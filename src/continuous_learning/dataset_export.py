@@ -1,0 +1,651 @@
+"""Export a project as a labelled dataset: class folders (ImageFolder) or a flat folder with a CSV.
+
+The export is a job that copies the originals of the store to a folder the person names. The folder must be
+new or empty and is never written into otherwise: nothing is overwritten, ever, and a cancel or a failure
+removes everything the job created (a partial dataset would look like a complete one).
+
+Layouts (``folders`` and ``csv``); both write ``labels.csv`` and ``manifest.json`` at the top::
+
+    <out>/images/<class name>/<file>      folders: one folder per class, ``_unlabeled`` for images with none
+    <out>/images/<file>                   csv: every image in one folder
+    <out>/masks/<class name>/<file>       the masks, when asked: the same tree as the images, the name of the
+                                          image with the extension of the mask (so a re-import pairs them)
+    <out>/labels.csv                      image_id,file,class_id,class_name,source (UTF-8 with a BOM, which
+                                          Excel needs for accents; this app reads it with or without)
+    <out>/manifest.json                   format_version, project, classes with colours, counts, scope, app
+                                          version and export time
+
+Files keep the name they were imported with (a name that cannot be a file name on Windows is made safe, and a
+name whose extension does not match the real format gets the real one); two files with the same name in a
+folder get ``_2``, ``_3``... The ``file`` column is the path of the image from the folder, with ``/``.
+The images exported are fixed when the export is queued (what the person saw when pressing Export).
+"""
+
+import csv
+import errno
+import re
+import shutil
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from functools import partial
+from pathlib import Path, PurePosixPath, PureWindowsPath
+
+from continuous_learning import __version__
+from continuous_learning.errors import (
+    DamagedFile,
+    DiskFull,
+    ExportFolderInsideWorkspace,
+    ExportFolderNotEmpty,
+    FolderNotFound,
+    NothingToExport,
+    WriteFailed,
+)
+from continuous_learning.images import CHUNK, EXTENSIONS, ImageRecord, Images
+from continuous_learning.labeled_import import UNLABELED_NAME
+from continuous_learning.labels import Labels, LabelState
+from continuous_learning.projects import Project
+from continuous_learning.scheduler import Job, JobContext, Scheduler
+from continuous_learning.storage import JsonObject, write_json
+from continuous_learning.workspace import now_iso
+
+EXPORT_DATASET = "export_dataset"
+FORMAT_VERSION = 1
+FOLDERS = "folders"
+CSV = "csv"
+LAYOUTS: tuple[str, ...] = (FOLDERS, CSV)
+ALL = "all"
+LABELED = "labeled"
+SELECTED = "selected"
+SCOPES: tuple[str, ...] = (ALL, LABELED, SELECTED)
+IMAGES_FOLDER = "images"
+MASKS_FOLDER = "masks"
+UNLABELED_FOLDER = UNLABELED_NAME
+CSV_FILE = "labels.csv"
+MANIFEST_FILE = "manifest.json"
+CSV_COLUMNS: tuple[str, ...] = ("image_id", "file", "class_id", "class_name", "source")
+FAILED_KEPT = 200  # images that could not be copied listed in the result; the count covers all
+NAME_LIMIT = 120  # characters of a class folder or of a file stem
+BUSY_REASON = "export"
+INVALID_CHARACTERS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+RESERVED_NAMES = frozenset(
+    {"con", "prn", "aux", "nul", *(f"com{n}" for n in range(1, 10)), *(f"lpt{n}" for n in range(1, 10))}
+)
+SAME_FORMAT: dict[str, frozenset[str]] = {
+    ".jpg": frozenset({".jpg", ".jpeg"}),
+    ".tiff": frozenset({".tif", ".tiff"}),
+}
+
+
+@dataclass(frozen=True)
+class ExportOptions:
+    """What to export and how.
+
+    Attributes:
+        scope: ``all`` images, only the ``labeled`` ones or the ``selected`` ids.
+        layout: ``folders`` (a folder per class) or ``csv`` (one folder of images).
+        include_masks: also copy the segmentation masks kept with the images.
+        ids: the image ids of ``selected`` (ignored for the other scopes; ids the project lacks are skipped).
+    """
+
+    scope: str = ALL
+    layout: str = FOLDERS
+    include_masks: bool = False
+    ids: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ExportFile:
+    """One file to copy.
+
+    Attributes:
+        source: the file in the store.
+        target: the path inside the export folder, with ``/``.
+    """
+
+    source: Path
+    target: PurePosixPath
+
+
+@dataclass(frozen=True)
+class ExportItem:
+    """One image of the export with its label and its masks.
+
+    Attributes:
+        record: the image.
+        class_id: its class id, or None.
+        source: the provenance of its label, or None.
+        image: where its original goes.
+        masks: where its masks go.
+    """
+
+    record: ImageRecord
+    class_id: str | None
+    source: str | None
+    image: ExportFile
+    masks: tuple[ExportFile, ...] = ()
+
+
+@dataclass(frozen=True)
+class ExportPlan:
+    """Everything an export will do, decided before anything is written.
+
+    Attributes:
+        project: the project (its classes go to the manifest).
+        options: what was asked.
+        items: the images, in import order.
+    """
+
+    project: Project
+    options: ExportOptions
+    items: list[ExportItem]
+
+
+@dataclass
+class _Written:
+    """What the job created, so that a cancel or a failure can remove exactly that.
+
+    Attributes:
+        root: the export folder.
+        root_is_new: True when the job created ``root`` (it is removed again on a rollback).
+        files: the files written, in order.
+        folders: the folders created, in order.
+    """
+
+    root: Path
+    root_is_new: bool
+    files: list[Path] = field(default_factory=list)
+    folders: list[Path] = field(default_factory=list)
+
+
+def safe_name(text: str, fallback: str, limit: int = NAME_LIMIT) -> str:
+    """Make a name that is a valid file or folder name on Windows, Linux and macOS.
+
+    Args:
+        text: the name as it is.
+        fallback: the name to use when nothing usable is left.
+        limit: the most characters kept.
+
+    Returns:
+        The name with the characters Windows forbids (and control characters) replaced by ``_``, no space or
+        dot at the end and not a reserved Windows name (``CON``, ``NUL``, ``COM1``...).
+    """
+    cleaned = INVALID_CHARACTERS.sub("_", text).strip().rstrip(". ")[:limit].rstrip(". ")
+    if not cleaned:
+        return fallback
+    if cleaned.split(".")[0].lower() in RESERVED_NAMES:
+        return f"_{cleaned}"
+    return cleaned
+
+
+def image_file_name(record: ImageRecord) -> str:
+    """Give the file name an image is exported with: the one it was imported with, with the real extension.
+
+    Args:
+        record: the image.
+
+    Returns:
+        The imported name made safe; a missing or wrong image extension is replaced by the real one.
+    """
+    last = PureWindowsPath(record.name).name
+    path = PurePosixPath(last)
+    suffix = path.suffix.lower()
+    stem = safe_name(path.stem if suffix in EXTENSIONS else last, record.id)
+    keep = suffix in SAME_FORMAT.get(record.extension, frozenset({record.extension}))
+    return f"{stem}{path.suffix if keep else record.extension}"
+
+
+class Namer:
+    """Hands out names that are unique in a folder, ignoring case (Windows and macOS ignore it too)."""
+
+    def __init__(self) -> None:
+        self._used: dict[str, set[str]] = {}
+
+    def unique(self, folder: str, name: str) -> str:
+        """Reserve a name in a folder.
+
+        Args:
+            folder: the folder, as any text that identifies it.
+            name: the wanted file or folder name.
+
+        Returns:
+            The name, or ``stem_2.ext``, ``stem_3.ext``... when it is already taken in that folder.
+        """
+        used = self._used.setdefault(folder, set())
+        candidate = name
+        path = PurePosixPath(name)
+        number = 1
+        while candidate.casefold() in used:
+            number += 1
+            candidate = f"{path.stem}_{number}{path.suffix}"
+        used.add(candidate.casefold())
+        return candidate
+
+
+def _folder_of(class_id: str | None, project: Project, namer: Namer, cache: dict[str | None, str]) -> str:
+    """Give the folder name of a class.
+
+    Args:
+        class_id: the class id, or None for the images without a class.
+        project: the project.
+        namer: reserves the folder names (two classes can sanitize to the same one).
+        cache: the names given so far.
+
+    Returns:
+        The folder name, the same every time for the same class.
+    """
+    if class_id not in cache:
+        names = {item.id: item.name for item in project.classes}
+        wanted = UNLABELED_FOLDER if class_id is None else safe_name(names.get(class_id, class_id), class_id)
+        cache[class_id] = namer.unique("", wanted)
+    return cache[class_id]
+
+
+def _select(
+    images: Images, labels: Labels, project_id: str, options: ExportOptions
+) -> list[tuple[ImageRecord, str | None, str | None]]:
+    """Pick the images to export with their label.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        project_id: the project id.
+        options: what was asked.
+
+    Returns:
+        ``(image, class id, provenance)`` in import order.
+    """
+    state: LabelState = "labeled" if options.scope == LABELED else "all"
+    _, page = labels.list_images(project_id, state, 0, max(1, len(images.load(project_id))))
+    wanted = set(options.ids)
+    return [
+        (record, None if entry is None else entry.class_id, None if entry is None else entry.source)
+        for record, entry in page
+        if options.scope != SELECTED or record.id in wanted
+    ]
+
+
+def plan_export(images: Images, labels: Labels, project_id: str, options: ExportOptions) -> ExportPlan:
+    """Decide which files go where, without writing anything.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        project_id: the project id.
+        options: what to export.
+
+    Returns:
+        The plan.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        NothingToExport: if no image matches.
+    """
+    project = images.projects.get(project_id)
+    chosen = _select(images, labels, project_id, options)
+    if not chosen:
+        raise NothingToExport
+    namer = Namer()
+    folders: dict[str | None, str] = {}
+    items: list[ExportItem] = []
+    for record, class_id, source in chosen:
+        sub = _folder_of(class_id, project, namer, folders) if options.layout == FOLDERS else ""
+        name = namer.unique(f"{IMAGES_FOLDER}/{sub}", image_file_name(record))
+        image = ExportFile(
+            images.original_path(record.id, record.extension), PurePosixPath(IMAGES_FOLDER, sub, name)
+        )
+        masks: list[ExportFile] = []
+        for number, mask in enumerate(record.masks if options.include_masks else (), 1):
+            stem = PurePosixPath(name).stem
+            wanted = f"{stem}{mask.ext}" if number == 1 else f"{stem}_mask{number}{mask.ext}"
+            target = namer.unique(f"{MASKS_FOLDER}/{sub}", wanted)
+            masks.append(
+                ExportFile(images.mask_path(mask.id, mask.ext), PurePosixPath(MASKS_FOLDER, sub, target))
+            )
+        items.append(ExportItem(record, class_id, source, image, tuple(masks)))
+    return ExportPlan(project, options, items)
+
+
+def check_export_folder(path: str, workspace_root: Path) -> Path:
+    """Validate the folder chosen for an export: new or empty, outside the workspace.
+
+    Args:
+        path: the folder as typed (``~`` is expanded; a relative path is relative to where the app runs).
+        workspace_root: the folder of the workspace.
+
+    Returns:
+        The absolute folder.
+
+    Raises:
+        ExportFolderInsideWorkspace: if it is the workspace or inside it.
+        FolderNotFound: if it is a file, or the folder above it does not exist.
+        ExportFolderNotEmpty: if it exists and has anything in it.
+    """
+    folder = Path(path).expanduser().resolve()
+    root = workspace_root.resolve()
+    if folder == root or root in folder.parents:
+        raise ExportFolderInsideWorkspace(path)
+    if folder.exists():
+        if not folder.is_dir():
+            raise FolderNotFound(path)
+        if any(folder.iterdir()):
+            raise ExportFolderNotEmpty(path)
+    elif not folder.parent.is_dir():
+        raise FolderNotFound(str(folder.parent))
+    return folder
+
+
+def _make_folder(written: _Written, folder: Path) -> None:
+    """Create a folder inside the export (and the missing ones above it) and remember what was created.
+
+    Args:
+        written: what the job has created.
+        folder: the folder to make.
+    """
+    chain: list[Path] = []
+    current = folder
+    while current != written.root and not current.exists():
+        chain.append(current)
+        current = current.parent
+    for item in reversed(chain):
+        item.mkdir()
+        written.folders.append(item)
+
+
+def _copy_file(written: _Written, source: Path, target: Path) -> None:
+    """Copy a file into the export, never over an existing file.
+
+    Args:
+        written: what the job has created.
+        source: the file to read.
+        target: the file to create.
+
+    Raises:
+        DamagedFile: if the source is missing from the store.
+        DiskFull: if the disk has no space left.
+        WriteFailed: if the target cannot be written.
+    """
+    if not source.is_file():
+        raise DamagedFile(source)
+    _make_folder(written, target.parent)
+    try:
+        with source.open("rb") as reader, target.open("xb") as writer:
+            written.files.append(target)
+            shutil.copyfileobj(reader, writer, CHUNK)
+    except OSError as error:
+        if error.errno == errno.ENOSPC:
+            raise DiskFull(target) from error
+        raise WriteFailed(target) from error
+
+
+def _rollback(written: _Written) -> None:
+    """Remove what the job created: its files, its folders (deepest first) and the export folder if new.
+
+    Args:
+        written: what the job has created.
+    """
+    for file in reversed(written.files):
+        file.unlink(missing_ok=True)
+    for folder in reversed(written.folders):
+        try:
+            folder.rmdir()
+        except OSError:
+            continue  # something else put a file there: leave it
+    if written.root_is_new:
+        try:
+            written.root.rmdir()
+        except OSError:
+            return
+
+
+def _write_csv(path: Path, rows: Sequence[Sequence[str]]) -> None:
+    """Write ``labels.csv`` (UTF-8 with a BOM) without overwriting.
+
+    Args:
+        path: the file to create.
+        rows: the data rows (the header is written first).
+    """
+    with path.open("x", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(CSV_COLUMNS)
+        writer.writerows(rows)
+
+
+def _manifest(plan: ExportPlan, written: Sequence[ExportItem], masks: int) -> JsonObject:
+    """Build ``manifest.json``.
+
+    Args:
+        plan: the plan.
+        written: the items that were copied.
+        masks: the masks copied.
+
+    Returns:
+        The JSON object (no path of this computer is in it).
+    """
+    per_class: dict[str, int] = {}
+    for item in written:
+        if item.class_id is not None:
+            per_class[item.class_id] = per_class.get(item.class_id, 0) + 1
+    labeled = sum(per_class.values())
+    project = plan.project
+    return {
+        "format_version": FORMAT_VERSION,
+        "project": {"id": project.id, "name": project.name, "description": project.description},
+        "classes": [
+            {"id": item.id, "name": item.name, "color": item.color, "images": per_class.get(item.id, 0)}
+            for item in project.classes
+        ],
+        "counts": {
+            "images": len(written),
+            "labeled": labeled,
+            "unlabeled": len(written) - labeled,
+            "masks": masks,
+        },
+        "scope": plan.options.scope,
+        "layout": plan.options.layout,
+        "app_version": __version__,
+        "exported": now_iso(),
+        "files": {
+            "images": IMAGES_FOLDER,
+            "masks": MASKS_FOLDER if plan.options.include_masks else None,
+            "labels": CSV_FILE,
+        },
+    }
+
+
+def _copy_all(
+    plan: ExportPlan, written: _Written, context: JobContext
+) -> tuple[list[ExportItem], int, list[JsonObject], bool]:
+    """Copy the images and masks of the plan.
+
+    Args:
+        plan: the plan.
+        written: what the job has created.
+        context: the context of the job.
+
+    Returns:
+        The items that were copied, the masks copied, the images that could not be copied (name and code) and
+        True when the job was cancelled.
+    """
+    copied: list[ExportItem] = []
+    failed: list[JsonObject] = []
+    masks = 0
+    total = len(plan.items)
+    context.progress(0, total)
+    for done, item in enumerate(plan.items, 1):
+        if context.cancelled():
+            return copied, masks, failed, True
+        start = len(written.files)
+        try:
+            for part in (item.image, *item.masks):
+                _copy_file(written, part.source, written.root / part.target)
+        except DamagedFile as error:  # a file of the store is gone: leave this image out, whole
+            for partial_file in written.files[start:]:
+                partial_file.unlink(missing_ok=True)
+            del written.files[start:]
+            failed.append({"name": item.record.name, "code": error.code, "params": dict(error.params)})
+        else:
+            copied.append(item)
+            masks += len(item.masks)
+        context.progress(done, total)
+    return copied, masks, failed, False
+
+
+def run_export(images: Images, plan: ExportPlan, folder: Path, context: JobContext) -> JsonObject:
+    """Copy the images of a plan to a folder and write ``labels.csv`` and ``manifest.json``.
+
+    The project is marked busy meanwhile (images cannot be removed from it). A cancel, a full disk or a failed
+    write removes everything the job created.
+
+    Args:
+        images: the image store (it marks the project busy).
+        plan: what to export.
+        folder: the export folder, as returned by ``check_export_folder``.
+        context: the context of the job.
+
+    Returns:
+        The result: ``folder``, ``layout``, ``counts`` (images, labeled, unlabeled, masks, classes, failed),
+        ``failed`` (up to 200 images that could not be copied, with the code of the reason),
+        ``failed_omitted`` and ``cancelled`` (then nothing was left in the folder).
+
+    Raises:
+        ExportFolderNotEmpty: if the folder got files after it was checked.
+        DiskFull: if the disk has no space left.
+        WriteFailed: if a file cannot be written.
+    """
+    projects = images.projects
+    projects.mark_busy(plan.project.id, BUSY_REASON)
+    try:
+        return _export(plan, folder, context)
+    finally:
+        projects.clear_busy(plan.project.id, BUSY_REASON)
+
+
+def _export(plan: ExportPlan, folder: Path, context: JobContext) -> JsonObject:
+    """Do the export of ``run_export``: create the folder, copy, write the two index files.
+
+    Args:
+        plan: what to export.
+        folder: the export folder.
+        context: the context of the job.
+
+    Returns:
+        The result of the job.
+
+    Raises:
+        ExportFolderNotEmpty: if the folder got files after it was checked.
+        DiskFull: if the disk has no space left.
+        WriteFailed: if a file or the folder cannot be written.
+    """
+    if folder.exists() and any(folder.iterdir()):
+        raise ExportFolderNotEmpty(str(folder))
+    written = _Written(folder, not folder.exists())
+    try:
+        if written.root_is_new:
+            try:
+                folder.mkdir()
+            except OSError as error:
+                raise WriteFailed(folder) from error
+        copied, masks, failed, stopped = _copy_all(plan, written, context)
+        if stopped:
+            _rollback(written)
+            return _result(plan, folder, [], 0, failed, True)
+        rows = [[item.record.id, item.image.target.as_posix(), *_label_cells(plan, item)] for item in copied]
+        _write_csv(folder / CSV_FILE, rows)
+        written.files.append(folder / CSV_FILE)
+        write_json(folder / MANIFEST_FILE, _manifest(plan, copied, masks))
+    except BaseException:
+        _rollback(written)
+        raise
+    return _result(plan, folder, copied, masks, failed, False)
+
+
+def _label_cells(plan: ExportPlan, item: ExportItem) -> list[str]:
+    """Give the class and provenance cells of a row of ``labels.csv``.
+
+    Args:
+        plan: the plan.
+        item: the image.
+
+    Returns:
+        ``class_id``, ``class_name`` and ``source`` (empty texts for an image without a class).
+    """
+    if item.class_id is None:
+        return ["", "", ""]
+    names = {entry.id: entry.name for entry in plan.project.classes}
+    return [item.class_id, names.get(item.class_id, ""), item.source or ""]
+
+
+def _result(
+    plan: ExportPlan,
+    folder: Path,
+    copied: Sequence[ExportItem],
+    masks: int,
+    failed: Sequence[JsonObject],
+    cancelled: bool,
+) -> JsonObject:
+    """Build the result of the job.
+
+    Args:
+        plan: the plan.
+        folder: the export folder.
+        copied: the items copied (none after a cancel).
+        masks: the masks copied.
+        failed: the images that could not be copied.
+        cancelled: True when the job was cancelled.
+
+    Returns:
+        The JSON result (see ``run_export``).
+    """
+    labeled = [item for item in copied if item.class_id is not None]
+    return {
+        "folder": str(folder),
+        "layout": plan.options.layout,
+        "counts": {
+            "images": len(copied),
+            "labeled": len(labeled),
+            "unlabeled": len(copied) - len(labeled),
+            "masks": masks,
+            "classes": len({item.class_id for item in labeled}),
+            "failed": len(failed),
+        },
+        "failed": list(failed[:FAILED_KEPT]),
+        "failed_omitted": max(0, len(failed) - FAILED_KEPT),
+        "cancelled": cancelled,
+    }
+
+
+def submit_export(
+    scheduler: Scheduler,
+    images: Images,
+    labels: Labels,
+    project_id: str,
+    folder: Path,
+    options: ExportOptions,
+) -> Job:
+    """Plan an export and queue it.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        project_id: the project id.
+        folder: the export folder, as returned by ``check_export_folder``.
+        options: what to export.
+
+    Returns:
+        The queued ``export_dataset`` job.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        NothingToExport: if no image matches.
+    """
+    plan = plan_export(images, labels, project_id, options)
+    run = partial(run_export, images, plan, folder)
+    params: dict[str, str | int] = {
+        "folder": str(folder),
+        "scope": options.scope,
+        "layout": options.layout,
+        "masks": int(options.include_masks),
+        "images": len(plan.items),
+    }
+    return scheduler.submit(EXPORT_DATASET, run, project_id, params)

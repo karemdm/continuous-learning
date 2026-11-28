@@ -14,6 +14,7 @@ from continuous_learning.projects import Projects
 from continuous_learning.scheduler import Scheduler
 from continuous_learning.web import (
     errors,
+    export_api,
     images_api,
     jobs_api,
     labeled_import_api,
@@ -91,6 +92,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(images_api.router)
     app.include_router(labels_api.router)
     app.include_router(labeled_import_api.router)
+    app.include_router(export_api.router)
     app.include_router(jobs_api.router)
     app.include_router(pages.router)
     app.mount("/static", pages.RevalidatedStaticFiles(directory=pages.STATIC_DIR), name="static")

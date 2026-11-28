@@ -1,0 +1,62 @@
+"""Route of the export: queue the export of a project to a folder of this computer.
+
+The route checks the folder (new or empty, outside the workspace) and the selection, then queues an
+``export_dataset`` job and answers 202; the interface polls ``/api/jobs/{id}`` and can cancel it.
+"""
+
+from typing import Literal
+
+from fastapi import APIRouter, status
+from pydantic import Field
+
+from continuous_learning.dataset_export import ExportOptions, check_export_folder, submit_export
+from continuous_learning.web.images_api import ImagesDep
+from continuous_learning.web.jobs_api import JobOut, SchedulerDep, job_out
+from continuous_learning.web.labels_api import LabelsDep
+from continuous_learning.web.projects_api import ProjectsDep, Strict
+
+router = APIRouter(prefix="/api")
+
+IDS_MAX = 100_000
+
+
+class ExportBody(Strict):
+    """Body of ``POST /api/projects/{id}/export``."""
+
+    folder: str = Field(min_length=1)
+    scope: Literal["all", "labeled", "selected"] = "all"
+    ids: list[str] = Field(default_factory=list, max_length=IDS_MAX)
+    layout: Literal["folders", "csv"] = "folders"
+    masks: bool = False
+
+
+@router.post("/projects/{project_id}/export", status_code=status.HTTP_202_ACCEPTED)
+def export_project(
+    project_id: str,
+    body: ExportBody,
+    projects: ProjectsDep,
+    images: ImagesDep,
+    labels: LabelsDep,
+    scheduler: SchedulerDep,
+) -> JobOut:
+    """Queue the export of a project as class folders or as a folder of images with a CSV.
+
+    Args:
+        project_id: the project id.
+        body: ``folder`` (new or empty, outside the workspace; nothing is ever overwritten), ``scope``
+            (``all``, ``labeled`` or ``selected`` with the image ``ids``), ``layout`` (``folders`` or ``csv``)
+            and ``masks`` (also copy the segmentation masks).
+        projects: the project store.
+        images: the image store.
+        labels: the label store.
+        scheduler: the job queue.
+
+    Returns:
+        The queued ``export_dataset`` job (202); its result has the folder and the counts. 422
+        ``nothing_to_export``, ``export_folder_inside_workspace`` or ``folder_not_found``; 409
+        ``export_folder_not_empty``.
+    """
+    projects.get(project_id)
+    folder = check_export_folder(body.folder, projects.workspace.root)
+    options = ExportOptions(body.scope, body.layout, body.masks, tuple(body.ids))
+    return job_out(submit_export(scheduler, images, labels, project_id, folder, options))
