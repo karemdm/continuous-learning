@@ -854,3 +854,29 @@ def test_a_mask_imported_as_an_image_is_resolved_and_a_kept_mask_is_not(store, p
     report = store.ingest(pid, found.candidates)
     names = {found.candidates[position].name for position in report.resolved}
     assert names == {"a.jpg", "b.jpg", "b.png"} and report.masks == 1 and report.masks_unsure == 1
+
+
+@pytest.mark.parametrize(
+    ("path", "folder"),
+    [
+        ("a.jpg", ""),
+        ("set/masks/a.png", "set/masks"),
+        ("set\\masks\\a.png", "set/masks"),
+        ("../../x//./a.png", "x"),
+        ("/abs/a.png", "abs"),
+        ("", ""),
+    ],
+)
+def test_upload_folder_keeps_only_safe_folder_parts(path, folder):
+    assert images.upload_folder(path) == folder
+
+
+def test_spooled_uploads_pair_masks_by_their_relative_paths(store, pid, make_image, tmp_path):
+    data = make_image(tmp_path / "x.jpg", seed=1).read_bytes()
+    spooled = store.spool_uploads(
+        pid,
+        [("a.jpg", io.BytesIO(data)), ("a.png", io.BytesIO(b"x")), ("b.jpg", io.BytesIO(data))],
+        ["set/images/a.jpg", "set/masks/a.png"],
+    )
+    assert [item.folder for item in spooled.candidates] == ["set/images", "set/masks", ""]
+    assert names(spooled.candidates) == ["a.jpg", "a.png", "b.jpg"]

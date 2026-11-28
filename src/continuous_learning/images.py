@@ -196,12 +196,15 @@ class Candidate:
         name: the file name to record.
         group: the import folder to record.
         source: what to record as the origin (an upload has no path of its own); empty means ``path``.
+        folder: the folder the file had inside an upload (the browser's relative path), used only to pair
+            masks with images; empty means ``group``.
     """
 
     path: Path
     name: str
     group: str
     source: str = ""
+    folder: str = ""
 
 
 @dataclass(frozen=True)
@@ -370,6 +373,19 @@ def clean_upload_name(name: str) -> str:
     """
     last = PureWindowsPath(PurePosixPath(name).name).name.strip()
     return last[-NAME_MAX:] if last else "image"
+
+
+def upload_folder(path: str) -> str:
+    r"""Reduce the relative path sent by a browser to the folder of the file, safe to compare.
+
+    Args:
+        path: the relative path as sent (``set/masks/a.png``, with ``/`` or ``\``); empty when none was sent.
+
+    Returns:
+        The folder with ``/``, without empty, ``.`` and ``..`` parts; empty for a loose file.
+    """
+    parts = [part for part in re.split(r"[\\/]+", path)[:-1] if part not in ("", ".", "..")]
+    return "/".join(parts)
 
 
 def collect(paths: Iterable[Path]) -> Collected:
@@ -686,7 +702,9 @@ class Images:
         finally:
             shutil.rmtree(spooled.folder, ignore_errors=True)
 
-    def spool_uploads(self, project_id: str, uploads: Sequence[tuple[str, BinaryIO]]) -> Spooled:
+    def spool_uploads(
+        self, project_id: str, uploads: Sequence[tuple[str, BinaryIO]], paths: Sequence[str] = ()
+    ) -> Spooled:
         """Copy uploaded streams to a temporary folder, so the request can end before the import runs.
 
         The caller imports ``Spooled.candidates`` and then removes ``Spooled.folder``.
@@ -694,6 +712,8 @@ class Images:
         Args:
             project_id: the project id.
             uploads: pairs of the name sent by the browser and the open stream of its bytes.
+            paths: the relative path of each upload, in the same order (a shorter list leaves the rest
+                without a folder). Only the pairing of masks uses it; the names stay plain.
 
         Returns:
             The folder and the files to import; the names are the plain file names (no folders).
@@ -714,7 +734,8 @@ class Images:
                 suffix = Path(clean).suffix.lower()
                 target = folder / f"{number:05d}{suffix if SUFFIX.match(suffix) else ''}"
                 self._spool(stream, target)
-                candidates.append(Candidate(target, clean, group, clean))
+                inside = upload_folder(paths[number - 1]) if number <= len(paths) else ""
+                candidates.append(Candidate(target, clean, group, clean, inside))
         except BaseException:
             shutil.rmtree(folder, ignore_errors=True)
             raise
@@ -800,7 +821,8 @@ class Images:
             The report.
         """
         run = _Run(dict(self.load(project_id)), ImportReport(ignored=ignored))
-        pairs = find_pairs([(item.group, item.name) for item in candidates]) if detect_masks else Pairs()
+        places = [(item.folder or item.group, item.name) for item in candidates]
+        pairs = find_pairs(places) if detect_masks else Pairs()
         masks_of = pairs.of_image()
         run.report.masks_unsure += len(pairs.ambiguous)
         total = len(candidates)

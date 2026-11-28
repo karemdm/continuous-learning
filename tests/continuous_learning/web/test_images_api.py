@@ -366,3 +366,34 @@ def test_upload_pairs_masks_and_detection_can_be_off(client, pid, tmp_path, make
     )
     job = wait_for(client, response.json()["id"])
     assert (job["result"]["counts"]["masks"], job["result"]["counts"]["added"]) == (0, 2)
+
+
+def test_upload_pairs_masks_by_the_relative_paths(client, pid, tmp_path, make_image):
+    photo = make_image(tmp_path / "a.jpg", seed=1, size=(120, 80)).read_bytes()
+    mask = write_mask(tmp_path / "a.png").read_bytes()
+    other = make_image(tmp_path / "b.jpg", seed=2, size=(120, 80)).read_bytes()
+    files = [
+        ("files", ("a.jpg", photo, "image/jpeg")),
+        ("files", ("a.png", mask, "image/png")),
+        ("files", ("b.jpg", other, "image/jpeg")),
+    ]
+    paths = ["set/images/a.jpg", "set\\masks\\a.png", "set/images/b.jpg"]
+    response = client.post(f"/api/projects/{pid}/images/upload", files=files, data={"paths": paths})
+    job = wait_for(client, response.json()["id"])
+    assert (job["result"]["counts"]["masks"], job["result"]["counts"]["added"]) == (1, 2)
+    # without the paths the three files share one folder: a.png still pairs by name, as before
+    again = create(client, "Again")
+    response = client.post(f"/api/projects/{again}/images/upload", files=files[:2])
+    job = wait_for(client, response.json()["id"])
+    assert job["result"]["counts"]["masks"] == 1
+
+
+def test_upload_does_not_pair_masks_of_different_folders(client, pid, tmp_path, make_image):
+    photo = make_image(tmp_path / "a.jpg", seed=1, size=(120, 80)).read_bytes()
+    mask = write_mask(tmp_path / "a.png").read_bytes()
+    files = [("files", ("a.jpg", photo, "image/jpeg")), ("files", ("a.png", mask, "image/png"))]
+    response = client.post(
+        f"/api/projects/{pid}/images/upload", files=files, data={"paths": ["one/a.jpg", "two/a.png"]}
+    )
+    job = wait_for(client, response.json()["id"])
+    assert (job["result"]["counts"]["masks"], job["result"]["counts"]["added"]) == (0, 2)

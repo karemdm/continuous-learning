@@ -170,6 +170,7 @@ def upload_images(
     scheduler: SchedulerDep,
     files: Annotated[list[UploadFile], File()],
     detect_masks: Annotated[bool, Form()] = True,
+    paths: Annotated[list[str] | None, Form()] = None,
 ) -> JobOut:
     """Queue the import of images sent by the browser (``multipart/form-data``, one ``files`` part each).
 
@@ -182,12 +183,14 @@ def upload_images(
         scheduler: the job queue.
         files: the uploaded files.
         detect_masks: as for a folder; a mask is only paired with an image of the same request.
+        paths: one ``paths`` part per file, in the same order: its relative path in the chosen or dropped
+            folder. Masks are paired by it, as in a folder (``masks/a.png`` with ``images/a.jpg``).
 
     Returns:
         The queued ``import_images`` job (202), as for a folder.
     """
     uploads = [(item.filename or "", item.file) for item in files]
-    spooled = images.spool_uploads(project_id, uploads)
+    spooled = images.spool_uploads(project_id, uploads, paths or [])
     return job_out(submit_import_uploads(scheduler, images, project_id, spooled, detect_masks))
 
 
