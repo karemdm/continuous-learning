@@ -1,0 +1,208 @@
+"""The light index of the labels of a project: what the list, the filters and the counts read.
+
+The truth is one JSON file per image (``labels/<image_id>.json``, see ``labels.py``). Reading 50,000 small
+files for every request would be slow, so each project keeps an index in memory with one small
+``LabelEntry`` per file (revision, class and provenance). The index is built on first use by scanning the
+folder and is then kept up to date by every write, so a count or a filter never touches the files.
+
+The index is also saved to ``labels.index.json`` so a restart does not read every file again. That file is a
+cache and always disposable: each row carries the ``(mtime_ns, size)`` stamp of the label file it describes,
+and on the next start only the files whose stamp changed (or that are new) are read again; rows of files that
+no longer exist are dropped. Deleting the cache only makes the next start slower. It is saved after a scan
+that read files, every ``SAVE_EVERY`` writes and when the server stops, never on each write (rewriting 50,000
+rows for each click would cost more than the label itself).
+"""
+
+import logging
+import os
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from continuous_learning.errors import AppError
+from continuous_learning.storage import JsonObject, read_json, write_json
+
+LOGGER = logging.getLogger(__name__)
+
+FORMAT_VERSION = 1
+LABEL_SUFFIX = ".json"
+SAVE_EVERY = 500  # writes between two saves of the cache file
+SEPARATOR = "|"
+DAMAGED_FLAG = "d"
+
+# (mtime_ns, size) of a file: if both are the same, the file is taken as unchanged
+Stamp = tuple[int, int]
+
+
+@dataclass(frozen=True)
+class LabelEntry:
+    """What the index knows about the label of one image.
+
+    Attributes:
+        image_id: the image id.
+        rev: the revision of the label (0 when it never changed anything).
+        class_id: the class of the image, or None when it has no label (also after a clear).
+        source: the provenance of that class (``human``, ...), or None when there is no class.
+    """
+
+    image_id: str
+    rev: int
+    class_id: str | None
+    source: str | None
+
+
+@dataclass
+class LabelIndex:
+    """The entries of a project, the stamps of their files and the files that could not be read.
+
+    Attributes:
+        entries: the readable labels by image id.
+        stamps: the stamp of the file of every entry and every damaged file.
+        damaged: ids whose file is damaged or has a format this version does not understand.
+        unsaved: writes since the cache file was last saved.
+    """
+
+    entries: dict[str, LabelEntry] = field(default_factory=dict)
+    stamps: dict[str, Stamp] = field(default_factory=dict)
+    damaged: set[str] = field(default_factory=set)
+    unsaved: int = 0
+
+    def put(self, entry: LabelEntry, stamp: Stamp) -> None:
+        """Record a label that was read or written.
+
+        Args:
+            entry: its entry.
+            stamp: the stamp of its file after the write.
+        """
+        self.entries[entry.image_id] = entry
+        self.stamps[entry.image_id] = stamp
+        self.damaged.discard(entry.image_id)
+        self.unsaved += 1
+
+    def drop(self, image_id: str) -> None:
+        """Forget a label whose file was removed.
+
+        Args:
+            image_id: the image id; an unknown id is ignored.
+        """
+        self.entries.pop(image_id, None)
+        self.stamps.pop(image_id, None)
+        self.damaged.discard(image_id)
+        self.unsaved += 1
+
+
+def encode_row(entry: LabelEntry | None, stamp: Stamp) -> str:
+    """Turn a cache row into one line of text (one line per row keeps a 50,000-row file small).
+
+    Args:
+        entry: the entry, or None for a damaged file.
+        stamp: the stamp of the file.
+
+    Returns:
+        ``mtime|size|rev|class|source|d``, with the class and source empty when absent and ``d`` for damaged.
+    """
+    if entry is None:
+        return SEPARATOR.join((str(stamp[0]), str(stamp[1]), "0", "", "", DAMAGED_FLAG))
+    return SEPARATOR.join(
+        (str(stamp[0]), str(stamp[1]), str(entry.rev), entry.class_id or "", entry.source or "", "")
+    )
+
+
+def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp]:
+    """Read a cache row written by ``encode_row``.
+
+    Args:
+        image_id: the key of the row.
+        text: the row.
+
+    Returns:
+        The entry (None for a damaged file) and the stamp.
+
+    Raises:
+        ValueError: if the row has not the expected shape.
+    """
+    mtime, size, rev, class_id, source, flag = text.split(SEPARATOR)
+    stamp = (int(mtime), int(size))
+    if flag == DAMAGED_FLAG:
+        return None, stamp
+    return LabelEntry(image_id, int(rev), class_id or None, source or None), stamp
+
+
+def load_cache(cache_file: Path) -> dict[str, tuple[LabelEntry | None, Stamp]]:
+    """Read the saved index; anything wrong with it just means "no cache".
+
+    Args:
+        cache_file: ``labels.index.json``.
+
+    Returns:
+        The rows by image id; empty when the file is missing, damaged or of another version.
+    """
+    try:
+        data = read_json(cache_file, FORMAT_VERSION)
+        return {key: decode_row(key, text) for key, text in data["rows"].items()}
+    except (AppError, KeyError, TypeError, ValueError, AttributeError):
+        return {}
+
+
+def save_cache(index: LabelIndex, cache_file: Path) -> None:
+    """Save the index so the next start reads only what changed.
+
+    A failure is logged and ignored: the cache is disposable and the labels are already safe on disk.
+
+    Args:
+        index: the index.
+        cache_file: ``labels.index.json``.
+    """
+    rows = {key: encode_row(entry, index.stamps[key]) for key, entry in index.entries.items()}
+    for key in index.damaged:
+        rows[key] = encode_row(None, index.stamps[key])
+    data: JsonObject = {"format_version": FORMAT_VERSION, "rows": rows}
+    try:
+        write_json(cache_file, data)
+    except (AppError, OSError) as error:
+        LOGGER.warning("could not save the label index %s: %s", cache_file, error)
+        return
+    index.unsaved = 0
+
+
+def scan(
+    folder: Path, cache_file: Path, read_entry: Callable[[Path], LabelEntry], is_id: Callable[[str], bool]
+) -> tuple[LabelIndex, int]:
+    """Build the index of a project from its labels folder, reusing the saved rows of unchanged files.
+
+    Args:
+        folder: ``labels/`` of the project (may not exist).
+        cache_file: ``labels.index.json``.
+        read_entry: reads one label file into its entry; it raises ``AppError`` when the file is damaged.
+        is_id: tells whether a file stem is an image id (anything else in the folder is ignored).
+
+    Returns:
+        The index and how many label files had to be read (0 when the cache was complete).
+    """
+    index = LabelIndex()
+    cached = load_cache(cache_file)
+    read = 0
+    if not folder.is_dir():
+        return index, read
+    with os.scandir(folder) as found:
+        for item in found:
+            image_id = item.name.removesuffix(LABEL_SUFFIX)
+            if image_id == item.name or not is_id(image_id):
+                continue
+            info = item.stat()
+            stamp = (info.st_mtime_ns, info.st_size)
+            row = cached.get(image_id)
+            if row is not None and row[1] == stamp:
+                entry = row[0]
+            else:
+                read += 1
+                try:
+                    entry = read_entry(Path(item.path))
+                except AppError:
+                    entry = None
+            if entry is None:
+                index.damaged.add(image_id)
+            else:
+                index.entries[image_id] = entry
+            index.stamps[image_id] = stamp
+    return index, read

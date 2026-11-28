@@ -64,6 +64,8 @@ SUFFIX = re.compile(r"^\.[a-z0-9]{1,8}$")
 Progress = Callable[[int, int], None]
 # True when the import should stop (checked before each file)
 Cancelled = Callable[[], bool]
+# (project id, removed image ids) after images left a project
+RemovalListener = Callable[[str, list[str]], None]
 
 
 @dataclass(frozen=True)
@@ -380,6 +382,15 @@ class Images:
         self._guard = threading.Lock()
         self._active: set[str] = set()
         self._cache: dict[str, tuple[tuple[int, int], dict[str, ImageRecord]]] = {}
+        self._removal_listeners: list[RemovalListener] = []
+
+    def add_removal_listener(self, listener: RemovalListener) -> None:
+        """Register a function to call after images are removed from a project (the label store uses it).
+
+        Args:
+            listener: called with the project id and the removed ids, under the lock of the project.
+        """
+        self._removal_listeners.append(listener)
 
     @property
     def store(self) -> Path:
@@ -642,9 +653,10 @@ class Images:
     def remove(self, project_id: str, image_ids: Iterable[str]) -> list[str]:
         """Remove images from a project.
 
-        Only the index of the project changes. The original stays in the store because another project may use
-        the same bytes, and the thumbnail stays in the cache; freeing what no project uses is left to the
-        garbage collection of the disk budget.
+        The index of the project changes and the listeners (the label store) are told, so the labels of the
+        images go too. The original stays in the store because another project may use the same bytes, and the
+        thumbnail stays in the cache; freeing what no project uses is left to the garbage collection of the
+        disk budget.
 
         Args:
             project_id: the project id.
@@ -669,6 +681,8 @@ class Images:
                 del records[key]
             if removed:
                 self._write(project_id, records)
+                for listener in self._removal_listeners:
+                    listener(project_id, removed)
             return removed
 
     def _begin(self, project_id: str) -> None:

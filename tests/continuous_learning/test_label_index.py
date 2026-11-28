@@ -1,0 +1,117 @@
+import json
+
+import pytest
+
+from continuous_learning import label_index
+from continuous_learning.errors import DamagedFile
+from continuous_learning.label_index import (
+    LabelEntry,
+    LabelIndex,
+    decode_row,
+    encode_row,
+    load_cache,
+    save_cache,
+    scan,
+)
+
+A = "a" * 16
+B = "b" * 16
+
+
+def is_id(text):
+    return len(text) == 16 and set(text) <= set("0123456789abcdef")
+
+
+def reader(path):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("broken"):
+        raise DamagedFile(path)
+    return LabelEntry(path.stem, data["rev"], data.get("class"), data.get("source"))
+
+
+def write(folder, image_id, **data):
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{image_id}.json").write_text(json.dumps({"rev": 1, **data}), encoding="utf-8")
+
+
+def test_rows_round_trip_for_a_label_an_empty_label_and_a_damaged_file():
+    labeled = LabelEntry(A, 7, "c001", "human")
+    empty = LabelEntry(A, 3, None, None)
+    assert decode_row(A, encode_row(labeled, (11, 22))) == (labeled, (11, 22))
+    assert decode_row(A, encode_row(empty, (1, 2))) == (empty, (1, 2))
+    assert decode_row(A, encode_row(None, (5, 6))) == (None, (5, 6))
+
+
+def test_a_bad_row_is_a_value_error():
+    with pytest.raises(ValueError):
+        decode_row(A, "not|a|row")
+
+
+@pytest.mark.parametrize(
+    "content", ["not json", "[]", '{"format_version": 9, "rows": {}}', '{"format_version": 1}']
+)
+def test_a_bad_cache_means_no_cache(tmp_path, content):
+    cache = tmp_path / "cache.json"
+    cache.write_text(content, encoding="utf-8")
+    assert load_cache(cache) == {}
+    assert load_cache(tmp_path / "missing.json") == {}
+
+
+def test_cache_with_one_bad_row_is_ignored_whole(tmp_path):
+    cache = tmp_path / "cache.json"
+    cache.write_text(json.dumps({"format_version": 1, "rows": {A: "bad"}}), encoding="utf-8")
+    assert load_cache(cache) == {}
+
+
+def test_put_and_drop_track_unsaved_writes():
+    index = LabelIndex()
+    index.damaged.add(A)
+    index.put(LabelEntry(A, 1, "c001", "human"), (1, 1))
+    assert A in index.entries and A not in index.damaged and index.unsaved == 1
+    index.drop(A)
+    index.drop(B)  # unknown ids are ignored
+    assert index.entries == {} and index.stamps == {} and index.unsaved == 3
+
+
+def test_scan_reads_files_skips_strangers_and_lists_damaged_ones(tmp_path):
+    folder = tmp_path / "labels"
+    write(folder, A, **{"class": "c001", "source": "human"})
+    write(folder, B, broken=True)
+    (folder / "notes.json").write_text("{}", encoding="utf-8")
+    (folder / f"{'c' * 16}.json.1.tmp").write_text("half", encoding="utf-8")
+    (folder / "readme.txt").write_text("x", encoding="utf-8")
+    index, read = scan(folder, tmp_path / "cache.json", reader, is_id)
+    assert read == 2
+    assert list(index.entries) == [A] and index.entries[A].class_id == "c001"
+    assert index.damaged == {B} and set(index.stamps) == {A, B}
+
+
+def test_scan_without_a_folder_is_empty(tmp_path):
+    index, read = scan(tmp_path / "none", tmp_path / "cache.json", reader, is_id)
+    assert (index.entries, read) == ({}, 0)
+
+
+def test_saved_index_makes_the_next_scan_read_only_what_changed(tmp_path):
+    folder, cache = tmp_path / "labels", tmp_path / "cache.json"
+    write(folder, A, **{"class": "c001", "source": "human"})
+    write(folder, B, broken=True)
+    first, _ = scan(folder, cache, reader, is_id)
+    save_cache(first, cache)
+    assert first.unsaved == 0
+    again, read = scan(folder, cache, reader, is_id)
+    assert read == 0 and again.entries == first.entries and again.damaged == {B}
+    write(folder, A, rev=2, **{"class": "c002", "source": "human", "pad": "x" * 10})  # another size
+    (folder / f"{B}.json").unlink()
+    changed, read = scan(folder, cache, reader, is_id)
+    assert read == 1 and changed.entries[A].class_id == "c002" and changed.damaged == set()
+
+
+def test_a_failed_save_is_ignored_and_keeps_the_writes_unsaved(tmp_path, monkeypatch):
+    def refuse(path, data):
+        raise OSError("disk")
+
+    monkeypatch.setattr(label_index, "write_json", refuse)
+    index = LabelIndex()
+    index.put(LabelEntry(A, 1, "c001", "human"), (1, 1))
+    save_cache(index, tmp_path / "cache.json")
+    assert index.unsaved == 1

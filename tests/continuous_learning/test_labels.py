@@ -1,0 +1,496 @@
+import json
+import time
+from pathlib import Path
+
+import pytest
+
+from continuous_learning.classes import Classes
+from continuous_learning.errors import (
+    ClassInUse,
+    ClassNotFound,
+    DamagedFile,
+    ImageNotFound,
+    InvalidProvenance,
+    LabelConflict,
+    LabelProtected,
+    ProjectNotFound,
+    WriteFailed,
+)
+from continuous_learning.images import ImageRecord, Images
+from continuous_learning.label_index import SAVE_EVERY, LabelEntry, LabelIndex, save_cache
+from continuous_learning.labels import (
+    ACCEPTED_BATCH,
+    CONFIRMED,
+    CORRECTED,
+    HUMAN,
+    LABEL_SOURCES,
+    SOURCES,
+    LabelRecord,
+    Labels,
+    derive_support,
+    is_image_id,
+)
+from continuous_learning.projects import Projects
+from continuous_learning.storage import write_json
+from continuous_learning.workspace import Workspace
+
+
+def image_id(number):
+    return f"{number:016x}"
+
+
+def fake_images(projects, project_id, count):
+    """Write an ``images.json`` of ``count`` images without any file (a label needs only the index)."""
+    records = {
+        image_id(n): ImageRecord(image_id(n), f"{n}.jpg", (), ".jpg", "x", 10, 4, 3, "2026-01-01", "g")
+        for n in range(1, count + 1)
+    }
+    data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
+    write_json(projects.path_of(project_id) / "images.json", data)
+    return list(records)
+
+
+@pytest.fixture
+def workspace(tmp_path):
+    with Workspace.open(tmp_path / "ws") as opened:
+        yield opened
+
+
+@pytest.fixture
+def projects(workspace):
+    return Projects(workspace)
+
+
+@pytest.fixture
+def images(projects):
+    return Images(projects)
+
+
+@pytest.fixture
+def labels(projects, images):
+    store = Labels(projects, images)
+    images.add_removal_listener(store.discard)
+    return store
+
+
+@pytest.fixture
+def classes(projects, labels):
+    return Classes(projects, labels.count_class)
+
+
+@pytest.fixture
+def project(projects, classes):
+    created = projects.create("Flowers")
+    classes.add(created.id, "Rose")
+    classes.add(created.id, "Tulip")
+    return created
+
+
+@pytest.fixture
+def pid(project):
+    return project.id
+
+
+@pytest.fixture
+def ids(projects, pid):
+    return fake_images(projects, pid, 6)
+
+
+def test_an_image_never_labelled_reads_as_revision_zero(labels, pid, ids):
+    record = labels.get(pid, ids[0])
+    assert (record.rev, record.state, record.image_classes, record.updated) == (0, "unlabeled", (), None)
+    assert not labels.path_of(pid, ids[0]).exists()
+
+
+def test_set_get_and_clear_with_revisions_and_history(labels, pid, ids):
+    first = labels.set_class(pid, ids[0], "c001", 0)
+    assert (first.rev, first.state) == (1, "labeled")
+    assert first.class_label.class_id == "c001" and first.class_label.source == "human"
+    assert first.updated["by"] == "human" and first.updated["at"] == first.class_label.at
+    second = labels.set_class(pid, ids[0], "c002", 1)
+    assert second.rev == 2 and labels.get(pid, ids[0]) == second
+    cleared = labels.clear(pid, ids[0], 2)
+    assert (cleared.rev, cleared.state, cleared.image_classes) == (3, "unlabeled", ())
+    assert labels.path_of(pid, ids[0]).is_file()  # the file stays, so a rev is never reused
+    assert labels.set_class(pid, ids[0], "c001", 3).rev == 4
+
+
+def test_file_has_the_documented_shape(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c002", 0)
+    data = json.loads(labels.path_of(pid, ids[0]).read_text(encoding="utf-8"))
+    assert data["format_version"] == 1 and data["image_id"] == ids[0] and data["rev"] == 1
+    assert data["state"] == "labeled" and data["objects"] == [] and data["suggestions"] == []
+    assert data["rejected_suggestions"] == []
+    assert data["image_classes"][0].keys() == {"class", "source", "at"}
+    assert data["image_classes"][0]["class"] == "c002"
+
+
+def test_clearing_an_image_without_a_file_writes_nothing(labels, pid, ids):
+    record = labels.clear(pid, ids[0], 0)
+    assert record.rev == 0 and not labels.path_of(pid, ids[0]).exists()
+    with pytest.raises(LabelConflict):
+        labels.clear(pid, ids[0], 1)
+
+
+def test_two_writers_the_second_gets_a_conflict_with_the_current_label(labels, pid, ids):
+    seen_by_a = seen_by_b = labels.get(pid, ids[0]).rev
+    labels.set_class(pid, ids[0], "c001", seen_by_a)
+    with pytest.raises(LabelConflict) as caught:
+        labels.set_class(pid, ids[0], "c002", seen_by_b)
+    error = caught.value
+    assert error.code == "label_conflict"
+    assert (error.params["rev"], error.params["current_rev"]) == (0, 1)
+    assert error.params["current"]["image_classes"][0]["class"] == "c001"
+    assert labels.get(pid, ids[0]).class_label.class_id == "c001"  # the loser changed nothing
+    with pytest.raises(LabelConflict):
+        labels.clear(pid, ids[0], seen_by_b)
+    assert labels.set_class(pid, ids[0], "c002", error.params["current_rev"]).rev == 2
+
+
+def test_unknown_project_image_class_and_provenance(labels, pid, ids):
+    with pytest.raises(ProjectNotFound):
+        labels.get("p9999", ids[0])
+    with pytest.raises(ImageNotFound):
+        labels.get(pid, image_id(99))
+    with pytest.raises(ImageNotFound):
+        labels.get(pid, "../project")
+    with pytest.raises(ClassNotFound):
+        labels.set_class(pid, ids[0], "c099", 0)
+    for source in ("model", "rejected", "robot"):
+        with pytest.raises(InvalidProvenance) as caught:
+            labels.set_class(pid, ids[0], "c001", 0, source)
+        assert caught.value.params["value"] == source
+    assert labels.get(pid, ids[0]).rev == 0
+
+
+def test_provenance_values_are_the_ones_of_d5():
+    assert SOURCES == ("human", "corrected", "confirmed", "accepted_batch", "model", "rejected")
+    assert LABEL_SOURCES == SOURCES[:4]
+
+
+@pytest.mark.parametrize("source", ["human", "corrected", "confirmed", "accepted_batch"])
+def test_every_label_provenance_can_be_stored_and_read_back(labels, pid, ids, source):
+    labels.set_class(pid, ids[0], "c001", 0, source)
+    assert labels.get(pid, ids[0]).class_label.source == source
+    assert labels.summary(pid).labeled == 1
+
+
+def test_bulk_labels_a_selection_and_reports_the_image_that_is_missing(labels, pid, ids):
+    report = labels.bulk_set(pid, [ids[0], image_id(99), ids[1], ids[0]], "c002")
+    assert report.updated == (ids[0], ids[1])
+    assert [(item.image_id, item.code) for item in report.failed] == [(image_id(99), "image_not_found")]
+    first = labels.get(pid, ids[0])
+    assert (first.rev, first.class_label.source, first.class_label.via) == (1, "human", "batch")
+    assert (
+        json.loads(labels.path_of(pid, ids[1]).read_text(encoding="utf-8"))["image_classes"][0]["via"]
+        == "batch"
+    )
+    assert labels.summary(pid).per_class == {"c001": 0, "c002": 2}
+
+
+def test_bulk_replaces_any_label_and_one_damaged_file_fails_alone(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.path_of(pid, ids[1]).parent.mkdir(parents=True, exist_ok=True)
+    labels.path_of(pid, ids[1]).write_text("{broken", encoding="utf-8")
+    report = labels.bulk_set(pid, [ids[0], ids[1], ids[2]], "c002")
+    assert report.updated == (ids[0], ids[2])
+    assert [(item.image_id, item.code) for item in report.failed] == [(ids[1], "damaged_file")]
+    assert labels.get(pid, ids[0]).class_label.class_id == "c002"
+
+
+def test_bulk_needs_a_known_project_and_class(labels, pid, ids):
+    with pytest.raises(ClassNotFound):
+        labels.bulk_set(pid, ids, "c099")
+    with pytest.raises(ProjectNotFound):
+        labels.bulk_set("p9999", ids, "c001")
+    assert labels.summary(pid).labeled == 0
+
+
+def test_class_with_labels_cannot_be_deleted_until_they_are_gone(labels, classes, projects, pid, ids):
+    labels.bulk_set(pid, ids[:3], "c001")
+    with pytest.raises(ClassInUse) as caught:
+        classes.delete(pid, "c001")
+    assert caught.value.params == {"name": "Rose", "count": 3}
+    classes.delete(pid, "c002")  # no labels: free to go
+    for image in ids[:3]:
+        labels.clear(pid, image, 1)
+    classes.delete(pid, "c001")
+    assert projects.get(pid).classes == ()
+
+
+def test_renaming_and_recolouring_a_class_does_not_touch_the_labels(labels, classes, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    path = labels.path_of(pid, ids[0])
+    before = path.read_bytes()
+    classes.rename(pid, "c001", "Red rose")
+    classes.recolor(pid, "c001", "#112233")
+    assert path.read_bytes() == before
+    assert labels.summary(pid).per_class["c001"] == 1
+
+
+def test_summary_and_filters_give_golden_numbers(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.set_class(pid, ids[1], "c001", 0)
+    labels.set_class(pid, ids[2], "c002", 0)
+    labels.set_class(pid, ids[3], "c002", 0)
+    labels.clear(pid, ids[3], 1)  # cleared: back to unlabeled
+    summary = labels.summary(pid)
+    assert (summary.total_images, summary.labeled, summary.unlabeled) == (6, 3, 3)
+    assert summary.per_class == {"c001": 2, "c002": 1} and summary.damaged == ()
+    total, page = labels.list_images(pid, "labeled", 0, 10)
+    assert total == 3 and [item.id for item, _ in page] == ids[:3]
+    assert [entry.class_id for _, entry in page] == ["c001", "c001", "c002"]
+    total, page = labels.list_images(pid, "unlabeled", 0, 10)
+    assert total == 3 and [item.id for item, _ in page] == ids[3:]
+    assert page[0][1].class_id is None  # the cleared image keeps an entry without class
+    assert page[1][1] is None  # never labelled: no entry
+    total, page = labels.list_images(pid, "all", 4, 10)
+    assert total == 6 and [item.id for item, _ in page] == ids[4:]
+    total, page = labels.list_images(pid, "unlabeled", 1, 1)
+    assert total == 3 and [item.id for item, _ in page] == [ids[4]]
+
+
+def test_summary_of_a_project_without_images_or_labels(labels, projects, pid):
+    summary = labels.summary(pid)
+    assert (summary.total_images, summary.labeled, summary.unlabeled) == (0, 0, 0)
+    assert summary.per_class == {"c001": 0, "c002": 0}
+    assert labels.list_images(pid, "all", 0, 10) == (0, [])
+
+
+def test_support_follows_the_provenance(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0, HUMAN)
+    labels.set_class(pid, ids[1], "c002", 0, CORRECTED)
+    labels.set_class(pid, ids[2], "c001", 0, CONFIRMED)
+    labels.set_class(pid, ids[3], "c002", 0, ACCEPTED_BATCH)
+    labels.suggest(pid, ids[4], "c001", 0.9, 1, "r1")
+    assert labels.support(pid) == {ids[0]: "c001", ids[1]: "c002", ids[2]: "c001"}
+    assert labels.support(pid, include_batch_accepted=True) == {
+        ids[0]: "c001",
+        ids[1]: "c002",
+        ids[2]: "c001",
+        ids[3]: "c002",
+    }
+
+
+def test_derive_support_is_pure_and_skips_images_without_a_class():
+    entries = [
+        LabelRecord("a").entry(),
+        LabelRecord("b", 1).entry(),
+    ]
+    assert derive_support(entries) == {}
+    assert derive_support([]) == {}
+
+
+def test_accepting_in_bulk_never_replaces_what_a_person_decided(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0, HUMAN)
+    with pytest.raises(LabelProtected) as caught:
+        labels.set_class(pid, ids[0], "c002", 1, ACCEPTED_BATCH)
+    assert caught.value.params == {"image": ids[0], "source": "human"}
+    assert labels.get(pid, ids[0]).class_label.class_id == "c001"
+    labels.set_class(pid, ids[1], "c001", 0, ACCEPTED_BATCH)
+    assert labels.set_class(pid, ids[1], "c002", 1, ACCEPTED_BATCH).rev == 2
+    assert labels.set_class(pid, ids[1], "c001", 2, CORRECTED).class_label.source == "corrected"
+
+
+def test_suggestions_live_apart_and_change_neither_the_class_nor_the_revision(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    guessed = labels.suggest(pid, ids[0], "c002", 0.7, 3, "r1")
+    assert guessed.rev == 1 and guessed.class_label.class_id == "c001"
+    assert guessed.suggestions[0]["class"] == "c002" and guessed.suggestions[0]["model"] == 3
+    again = labels.suggest(pid, ids[0], "c001", 0.4, 4, "r2")
+    assert len(again.suggestions) == 1 and again.suggestions[0]["run"] == "r2"
+    kept = labels.set_class(pid, ids[0], "c002", 1)  # a person labels: the guess is still there
+    assert kept.suggestions == again.suggestions
+    only = labels.suggest(pid, ids[1], "c001", 0.5, 1, "r1")
+    assert (only.rev, only.state) == (0, "unlabeled") and labels.summary(pid).labeled == 1
+    with pytest.raises(ClassNotFound):
+        labels.suggest(pid, ids[1], "c099", 0.5, 1, "r1")
+    with pytest.raises(ImageNotFound):
+        labels.suggest(pid, image_id(99), "c001", 0.5, 1, "r1")
+
+
+def test_labels_are_kept_after_reopening_the_workspace(tmp_path):
+    with Workspace.open(tmp_path / "again") as opened:
+        projects = Projects(opened)
+        pid = projects.create("P").id
+        Classes(projects).add(pid, "A")
+        ids = fake_images(projects, pid, 3)
+        first = Labels(projects, Images(projects))
+        first.set_class(pid, ids[0], "c001", 0)
+        first.flush()
+    with Workspace.open(tmp_path / "again") as opened:
+        projects = Projects(opened)
+        second = Labels(projects, Images(projects))
+        assert second.get(pid, ids[0]).rev == 1
+        assert second.summary(pid).per_class == {"c001": 1}
+
+
+def test_restart_reads_no_label_file_when_the_saved_index_is_current(tmp_path, monkeypatch):
+    with Workspace.open(tmp_path / "again") as opened:
+        projects = Projects(opened)
+        pid = projects.create("P").id
+        Classes(projects).add(pid, "A")
+        ids = fake_images(projects, pid, 4)
+        first = Labels(projects, Images(projects))
+        first.bulk_set(pid, ids, "c001")
+        first.flush()
+        assert (projects.path_of(pid) / "labels.index.json").is_file()
+        reads = []
+        original = Labels._entry_of
+        monkeypatch.setattr(
+            Labels, "_entry_of", staticmethod(lambda path: reads.append(path) or original(path))
+        )
+        second = Labels(projects, Images(projects))
+        assert second.summary(pid).labeled == 4 and reads == []
+        (projects.path_of(pid) / "labels.index.json").unlink()  # the cache is disposable
+        third = Labels(projects, Images(projects))
+        assert third.summary(pid).labeled == 4 and len(reads) == 4
+
+
+def test_the_index_is_saved_every_so_many_writes(labels, projects, pid):
+    ids = fake_images(projects, pid, SAVE_EVERY + 1)
+    labels.summary(pid)
+    cache = projects.path_of(pid) / "labels.index.json"
+    assert not cache.exists()
+    labels.bulk_set(pid, ids[:SAVE_EVERY], "c001")
+    assert cache.is_file()
+
+
+def test_a_label_file_changed_outside_is_read_again_on_the_next_start(projects, images, pid, ids):
+    first = Labels(projects, images)
+    first.set_class(pid, ids[0], "c001", 0)
+    first.flush()
+    path = first.path_of(pid, ids[0])
+    path.write_text(
+        path.read_text(encoding="utf-8").replace("c001", "c002").replace('"rev": 1', '"rev": 10'), "utf-8"
+    )
+    assert Labels(projects, images).summary(pid).per_class == {"c001": 0, "c002": 1}
+
+
+def test_a_damaged_label_is_listed_and_never_breaks_the_list(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.path_of(pid, ids[1]).write_text("{broken", encoding="utf-8")
+    newer = labels.path_of(pid, ids[2])
+    newer.write_text(json.dumps({"format_version": 99, "rev": 1}), encoding="utf-8")
+    fresh = Labels(labels.projects, labels.images)
+    summary = fresh.summary(pid)
+    assert (summary.labeled, summary.unlabeled) == (1, 5)
+    assert summary.damaged == (ids[1], ids[2])
+    total, page = fresh.list_images(pid, "unlabeled", 0, 10)
+    assert total == 5 and ids[1] in [item.id for item, _ in page]
+    with pytest.raises(DamagedFile):
+        fresh.get(pid, ids[1])
+    with pytest.raises(DamagedFile):
+        fresh.set_class(pid, ids[1], "c001", 0)
+    assert fresh.support(pid) == {ids[0]: "c001"}
+
+
+def test_a_label_with_the_wrong_shape_is_damaged(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    path = labels.path_of(pid, ids[0])
+    path.write_text(
+        json.dumps({"format_version": 1, "rev": 1, "image_classes": [{"class": "c001"}]}), "utf-8"
+    )
+    with pytest.raises(DamagedFile):
+        labels.get(pid, ids[0])
+    path.write_text(
+        json.dumps(
+            {
+                "format_version": 1,
+                "rev": 1,
+                "image_classes": [{"class": "c001", "source": "model", "at": "t"}],
+            }
+        ),
+        "utf-8",
+    )
+    with pytest.raises(DamagedFile):
+        labels.get(pid, ids[0])
+
+
+def test_removing_images_removes_their_labels(labels, images, pid, ids):
+    labels.bulk_set(pid, ids, "c001")
+    assert images.remove(pid, [ids[0], ids[1]]) == [ids[0], ids[1]]
+    assert not labels.path_of(pid, ids[0]).exists()
+    assert labels.path_of(pid, ids[2]).exists()
+    summary = labels.summary(pid)
+    assert (summary.total_images, summary.labeled, summary.per_class["c001"]) == (4, 4, 4)
+    assert labels.count_class(pid, "c001") == 4
+
+
+def test_a_label_of_an_image_the_project_no_longer_lists_is_ignored(labels, projects, pid, ids):
+    labels.bulk_set(pid, ids, "c001")
+    fake_images(projects, pid, 4)  # the index lost two images behind the labels' back
+    summary = labels.summary(pid)
+    assert (summary.total_images, summary.labeled, summary.per_class["c001"]) == (4, 4, 4)
+    assert set(labels.support(pid)) == set(ids[:4]) and labels.count_class(pid, "c001") == 4
+    with pytest.raises(ImageNotFound):
+        labels.get(pid, ids[5])
+
+
+def test_discard_ignores_ids_that_are_not_images(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.discard(pid, ["../../project", "nope", image_id(77), ids[0]])
+    assert not labels.path_of(pid, ids[0]).exists() and labels.summary(pid).labeled == 0
+    assert is_image_id(ids[0]) and not is_image_id("A" * 16) and not is_image_id("abc")
+
+
+def test_labels_can_be_edited_while_a_job_uses_the_project(labels, projects, pid, ids):
+    projects.mark_busy(pid, "import")
+    assert labels.set_class(pid, ids[0], "c001", 0).rev == 1
+    assert labels.bulk_set(pid, ids[1:3], "c002").updated == tuple(ids[1:3])
+    assert labels.clear(pid, ids[0], 1).rev == 2
+
+
+def test_deleting_a_project_moves_its_labels_to_the_trash_and_refuses_new_ones(labels, projects, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    trashed = projects.delete(pid)
+    assert (trashed / "labels" / f"{ids[0]}.json").is_file()
+    with pytest.raises(ProjectNotFound):
+        labels.set_class(pid, ids[0], "c001", 1)
+    labels.flush()  # a project that is gone has nothing to save
+    assert not projects.path_of(pid).exists()
+
+
+def test_5000_labels_summary_filters_and_counts_stay_fast_from_the_index(projects, images, pid, monkeypatch):
+    count = 5000
+    ids = fake_images(projects, pid, count)
+    folder = projects.path_of(pid) / "labels"
+    folder.mkdir()
+    index = LabelIndex()
+    for position, key in enumerate(ids[: count // 2]):
+        item = LabelRecord(key, 1).to_json()
+        class_id = f"c00{position % 2 + 1}"
+        item["image_classes"] = [{"class": class_id, "source": "human", "at": "t"}]
+        path = folder / f"{key}.json"
+        path.write_text(json.dumps(item), encoding="utf-8")
+        info = path.stat()
+        index.put(LabelEntry(key, 1, class_id, "human"), (info.st_mtime_ns, info.st_size))
+    # The index of a server that ran before (building it by reading the files is covered with few files above;
+    # reading thousands of cold files depends on the disk and the antivirus, so it is not timed here).
+    save_cache(index, projects.path_of(pid) / "labels.index.json")
+    reads = []
+    original = Labels._entry_of
+    monkeypatch.setattr(Labels, "_entry_of", staticmethod(lambda path: reads.append(path) or original(path)))
+    restarted = Labels(projects, images)
+    started = time.perf_counter()
+    for _ in range(20):
+        summary = restarted.summary(pid)
+        total, page = restarted.list_images(pid, "unlabeled", 0, 200)
+        restarted.count_class(pid, "c001")
+        restarted.support(pid)
+    elapsed = time.perf_counter() - started
+    assert reads == []  # not one label file was opened after the restart
+    assert summary.per_class == {"c001": count // 4, "c002": count // 4}
+    assert total == count // 2 and len(page) == 200
+    assert elapsed < 5  # 20 rounds of four calls over 5,000 labels; a loose bound, normally ~0.2 s
+
+
+def test_discard_reports_a_label_file_that_another_program_keeps_open(labels, pid, ids, monkeypatch):
+    labels.set_class(pid, ids[0], "c001", 0)
+
+    def locked(self, missing_ok=False):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(Path, "unlink", locked)
+    with pytest.raises(WriteFailed):
+        labels.discard(pid, [ids[0]])
