@@ -1,6 +1,8 @@
 import threading
 
+import numpy as np
 import pytest
+from PIL import Image
 
 from continuous_learning import labeled_import as module
 from continuous_learning.classes import Classes
@@ -313,3 +315,35 @@ def test_missing_and_conflicts_are_listed_up_to_a_limit(stack, pid, tmp_path, da
     stats = ended.result["labels"]
     assert len(stats["conflicts"]) == 1 and stats["conflicts_omitted"] == 2
     assert stats["missing"] == ["x.jpg"] and stats["missing_omitted"] == 2 and stats["missing_count"] == 3
+
+
+def test_the_preview_counts_what_the_import_will_do_with_a_picture_named_like_a_mask(
+    stack, pid, tmp_path, dataset
+):
+    root = dataset.build(tmp_path / "ds", {"a": 2}, masks=True)
+    data = np.random.default_rng(3).integers(0, 256, size=(48, 64, 3), dtype=np.uint8)
+    Image.fromarray(data).save(root / "a" / "0.png")  # replaces the mask of 0.jpg by a photograph
+    found = scan_folder(check_folder(str(root)), ROOT, 1)
+    preview = build_preview(found.scan, [], True)
+    assert (preview.total_images, preview.total_masks, preview.masks_unsure) == (3, 1, 1)
+    ended = run(stack, pid, found.scan, [ClassChoice("a", NEW)])
+    assert ended.result is not None
+    counts = ended.result["counts"]
+    assert counts["added"] + counts["duplicates"] == preview.total_images
+    assert counts["masks"] == preview.total_masks and counts["masks_unsure"] == preview.masks_unsure
+
+
+def test_a_choice_for_a_name_that_was_not_found_creates_no_class(stack, pid, tmp_path, dataset):
+    root = dataset.build(tmp_path / "ds", {"a": 2})
+    found = scan_folder(check_folder(str(root)), ROOT, 1)
+    choices = [ClassChoice("a", NEW), ClassChoice("images", NEW), ClassChoice("masks", NEW, new_name="Masks")]
+    ended = run(stack, pid, found.scan, choices)
+    assert ended.state == "done" and class_names(stack, pid) == ["a"]
+    assert ended.result is not None and ended.result["labels"]["classes_created"] == ["a"]
+
+
+def test_the_name_of_a_choice_is_still_checked_when_it_was_not_found(stack, pid):
+    _, _, _, classes, _ = stack
+    with pytest.raises(NameEmpty):
+        resolve_choices(classes, pid, [ClassChoice("zzz", NEW, new_name=" ")], {"a"})
+    assert class_names(stack, pid) == []

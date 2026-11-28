@@ -24,18 +24,24 @@ steps, and is conservative in both: when in doubt a file is imported as an image
    taken for a mask.
 """
 
+import os
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path, PurePath
 
 import numpy as np
 from PIL import Image, UnidentifiedImageError
+
+from continuous_learning.errors import ImageRefused
+from continuous_learning.thumbnails import read_image
 
 MASK_EXTENSIONS = frozenset({".png", ".tif", ".tiff"})
 MASK_SUFFIXES = ("_mask", "-mask", "_gt", "-gt")
 MASK_FOLDERS = frozenset({"masks", "mask"})
 IMAGE_FOLDERS = ("images", "imgs", "image", "img")
 MAX_VALUES = 8  # most distinct pixel values of a mask
+CONFIRMED_CACHE = 20_000  # pairs whose content check is remembered (a preview is read again at every change)
 MAX_SPREAD = 256  # most distinct values counted, for a mask with smoothed edges
 DOMINANT = 0.95  # share of the pixels the two main values hold in such a mask
 # Pillow format name -> extension kept in the store
@@ -215,6 +221,63 @@ def _by_folder(
     for key in _parallel_folders(folder):
         found.extend(place for place in by_name.get((key, stem), []) if place not in masks)
     return found
+
+
+@lru_cache(maxsize=CONFIRMED_CACHE)
+def _is_mask_of(mask: str, image: str, stamp: tuple[int, int, int, int]) -> bool:
+    """Check by content that a file is the mask of an image (what the import does when it keeps a mask).
+
+    Args:
+        mask: the path of the candidate mask.
+        image: the path of its image.
+        stamp: modification time and size of both files, so a changed file is checked again.
+
+    Returns:
+        True when the image can be read and the mask passes ``read_mask`` for its size.
+    """
+    try:
+        info = read_image(Path(image))
+    except ImageRefused:
+        return False
+    return read_mask(Path(mask), info.width, info.height) is not None
+
+
+def _stamp(mask: str, image: str) -> tuple[int, int, int, int] | None:
+    """Read modification time and size of two files.
+
+    Args:
+        mask: the path of the mask.
+        image: the path of the image.
+
+    Returns:
+        ``(mask mtime, mask size, image mtime, image size)``, or None when one of them cannot be read.
+    """
+    try:
+        first, second = os.stat(mask), os.stat(image)
+    except OSError:
+        return None
+    return first.st_mtime_ns, first.st_size, second.st_mtime_ns, second.st_size
+
+
+def confirm_pairs(pairs: Pairs, paths: Sequence[Path]) -> tuple[Pairs, int]:
+    """Keep the pairs whose mask passes the content check, as the import will.
+
+    A preview that counted every pair found by name would promise masks that the import then imports as
+    images (a photo of the dataset named like the picture next to it, for example). The check is cached.
+
+    Args:
+        pairs: the result of ``find_pairs``.
+        paths: the file of every position of ``pairs``.
+
+    Returns:
+        The pairs that stand (the ambiguous masks are kept as they were) and how many pairs were dropped.
+    """
+    kept: dict[int, int] = {}
+    for mask, image in pairs.masks.items():
+        stamp = _stamp(str(paths[mask]), str(paths[image]))
+        if stamp is not None and _is_mask_of(str(paths[mask]), str(paths[image]), stamp):
+            kept[mask] = image
+    return Pairs(kept, pairs.ambiguous), len(pairs.masks) - len(kept)
 
 
 def _value_counts(image: Image.Image) -> list[int] | None:

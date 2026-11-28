@@ -199,6 +199,21 @@ export function openLabeledImport(project, onStarted, previous = null) {
 }
 
 /**
+ * Say what to do with a folder that this app exported, when the plain folder import is not the best way.
+ * @param {{layout: string, root: string, csv: string, is_root: boolean}|null} found - what the preview found.
+ * @returns {HTMLElement[]} the note, or nothing for any other folder (and for an export chosen at its root).
+ */
+function exportNote(found) {
+  if (!found) {
+    return [];
+  }
+  if (!found.is_root) {
+    return [el("p", { class: "muted", role: "status", text: t("ui.labeled.export.images_only", { root: found.root }) })];
+  }
+  return found.layout === "csv" ? [el("p", { class: "muted", role: "status", text: t("ui.labeled.export.csv", { csv: found.csv }) })] : [];
+}
+
+/**
  * Build a `<select>` from pairs.
  * @param {string} id - the id (the label points at it).
  * @param {Array<[string, string]>} options - value and text of each option.
@@ -328,7 +343,7 @@ function openPreview(project, state, first, onStarted) {
         state.detectMasks = masks.checked;
         reload();
       });
-      settings.append(field("labeled-level", t("ui.labeled.level.label"), level), el("label", { class: "check", for: "labeled-masks2" }, masks, el("span", { text: t("ui.data.folder.masks") })));
+      settings.append(field("labeled-level", t("ui.labeled.level.label"), level), el("label", { class: "check", for: "labeled-masks2" }, masks, el("span", { text: t("ui.data.folder.masks") })), ...exportNote(current.export));
       return;
     }
     const columns = current.columns.map((name) => [name, name || t("ui.labeled.csv.unnamed")]);

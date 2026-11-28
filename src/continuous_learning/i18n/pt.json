@@ -338,6 +338,8 @@
   "ui.labeled.csv.semicolon": "Ponto e vírgula (;)",
   "ui.labeled.csv.tab": "Tab",
   "ui.labeled.csv.not_recognised": "Nenhum nome de coluna é dos usuais, então foram usadas as duas primeiras colunas. Confira se a coluna do arquivo e a coluna da classe abaixo são as certas.",
+  "ui.labeled.export.images_only": "Esta é a pasta images de uma exportação: as máscaras estão na pasta ao lado dela. Para mantê-las, escolha a própria pasta da exportação ({root}).",
+  "ui.labeled.export.csv": "Esta pasta foi exportada como uma pasta de imagens com um CSV, então as classes estão no arquivo {csv}. Importe esse arquivo (escolha Arquivo CSV como origem) para mantê-las.",
   "ui.labeled.csv.unnamed": "(coluna sem nome)",
   "ui.labeled.facts.folder.one": "{images} imagens e {masks} máscaras em {count} nome de pasta. Arquivos sem classe neste nível: {unclassified}. Outros arquivos que não são imagens: {ignored}.",
   "ui.labeled.facts.folder.other": "{images} imagens e {masks} máscaras em {count} nomes de pasta. Arquivos sem classe neste nível: {unclassified}. Outros arquivos que não são imagens: {ignored}.",

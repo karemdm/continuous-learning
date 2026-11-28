@@ -64,6 +64,7 @@ class PreviewOut(BaseModel):
     ignored: int
     missing: list[str]
     missing_count: int
+    masks_unsure: int
 
 
 class LevelOut(BaseModel):
@@ -75,13 +76,23 @@ class LevelOut(BaseModel):
     example: str
 
 
+class ExportOut(BaseModel):
+    """A folder recognised as an export of this app (the classes of an export are in its ``labels.csv``)."""
+
+    layout: str
+    root: str
+    csv: str
+    is_root: bool
+
+
 class FolderPreviewOut(PreviewOut):
-    """The preview of a folder, with the level used and the levels the folder offers."""
+    """The preview of a folder: the level used, the levels it offers and whether it is an export."""
 
     anchor: str
     level: int
     levels: list[LevelOut]
     suggested: LevelOut
+    export: ExportOut | None = None
 
 
 class FolderTarget(Strict):
@@ -153,6 +164,7 @@ def preview_out(preview: Preview) -> PreviewOut:
         ignored=preview.ignored,
         missing=preview.missing,
         missing_count=preview.missing_count,
+        masks_unsure=preview.masks_unsure,
     )
 
 
@@ -196,7 +208,9 @@ def preview_folder(project_id: str, body: FolderTarget, projects: ProjectsDep) -
 
     Returns:
         Each name found with its image and mask counts and the proposed mapping, the levels the folder
-        offers, and the shared prefix as a suggestion.
+        offers, the shared prefix as a suggestion, ``masks_unsure`` (files named like a mask that the import
+        will keep as images) and ``export`` when the folder is an export of this app (or its ``images``
+        folder), whose suggested level is then the class folder.
     """
     project = projects.get(project_id)
     folder = check_folder(body.path)
@@ -204,6 +218,7 @@ def preview_folder(project_id: str, body: FolderTarget, projects: ProjectsDep) -
     found = scan_folder(folder, body.anchor, body.level)
     preview = build_preview(found.scan, project.classes, body.detect_masks, body.strip_prefix)
     suggested = found.suggested
+    export = found.export
     return FolderPreviewOut(
         **preview_out(preview).model_dump(),
         anchor=found.anchor,
@@ -211,6 +226,11 @@ def preview_folder(project_id: str, body: FolderTarget, projects: ProjectsDep) -
         levels=level_out(found),
         suggested=LevelOut(
             anchor=suggested.anchor, level=suggested.level, names=suggested.names, example=suggested.example
+        ),
+        export=None
+        if export is None
+        else ExportOut(
+            layout=export.layout, root=str(export.root), csv=str(export.csv), is_root=export.is_root
         ),
     )
 

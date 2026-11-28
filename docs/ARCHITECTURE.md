@@ -328,7 +328,11 @@ shared (`labeled_import.py`).
   grandparent, never the chosen folder itself). `MT_Crack/Imgs/a.jpg` needs `file` level 2. The scan walks the folder
   once (hidden folders skipped, other file types only counted) and says, for every level that exists, how many
   names it gives and an example; `suggested` is the first of: right under the root, parent, grandparent, ... with
-  two or more names. A file too near the root has no class name.
+  two or more names. A file too near the root has no class name. A folder this app exported (`manifest.json`,
+  `labels.csv` and `images/`) is recognised (`export` in the preview): with class folders the suggested level is
+  `root` 2, the class folder under `images/` and `masks/`, so the masks are paired again; the `images` folder alone is
+  recognised too (its masks are next to it, not in it: the dialog says to choose the export folder), and the flat
+  layout, whose classes are in `labels.csv`, suggests a level with no names and points to the CSV.
 - **CSV.** UTF-8 with or without BOM (anything else is `table_not_readable`, so a name is never garbled); the delimiter
   (`,` `;` tab) is detected from the header; the file and class columns are chosen (guessed from the usual names in English and Portuguese, ignoring case,
   accents, spaces and hyphens: `file`, `path`, `image`, `arquivo`, `nome_arquivo`, `caminho`... and `class_name`, `class`,
@@ -337,14 +341,17 @@ shared (`labeled_import.py`).
   columns the file has in `column_missing`, and a header with one column is `csv_too_few_columns`); paths are relative to the CSV or absolute; rows whose file does not
   exist are reported by name; an empty class cell has no class. A CSV import never looks for masks.
 - **Preview** (`POST .../labeled-import/{folder|csv}/preview`, a dry run: nothing is copied or hashed). It lists each name
-  with its images and masks (masks are paired by name, `masks.py`) and a *suggestion*: an existing class (matched ignoring
+  with its images and masks (masks are paired by name and then checked by content, `masks.confirm_pairs`, the
+  check the import makes, cached; a file named like a mask that is a picture counts as an image and in
+  `masks_unsure`, so the counts of the preview are the ones of the result) and a *suggestion*: an existing class (matched ignoring
   case and accents), a new class, or `unlabeled` for the name `_unlabeled` (what an export calls images without a class).
   A prefix shared by every name (`MT_`) is only *offered*; the suggestions use it only when the request says
   `strip_prefix`.
 - **Apply** (`POST .../labeled-import/{folder|csv}`): the body has one choice per name (`existing` + `class_id`, `new` +
   `new_name`, `ignore`, `unlabeled`; a name with no choice is ignored), `conflicts` (`keep` or `replace`) and
   `unclassified` (`skip` or `import` without a label the files with no class name). Every choice is validated before
-  any class is created; the new classes are then created (an existing name is reused) and an `import_images` job
+  any class is created; the new classes are then created (an existing name is reused; a choice for a name that the
+  scan did not find creates nothing) and an `import_images` job
   (`params.labeled`) imports the files as any import does (masks kept) and sets each image's class. Provenance
   (D5 has no "imported"): the label is `human` with `via: import`, because a person chose the mapping. An image that
   already has a different class keeps it unless `replace` was chosen; the same file found in two classes keeps the first.

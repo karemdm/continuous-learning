@@ -2,7 +2,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.masks import MAX_VALUES, Pairs, find_pairs, read_mask
+from continuous_learning import masks as module
+from continuous_learning.masks import MAX_VALUES, Pairs, confirm_pairs, find_pairs, read_mask
 
 SIZE = (64, 48)
 
@@ -145,3 +146,56 @@ def test_a_binary_mask_with_smoothed_edges_is_accepted(tmp_path, mode):
 
 def test_many_values_with_no_dominant_pair_is_not_a_mask(tmp_path):
     assert read_mask(noisy(tmp_path / "m.png", 0.2), *SIZE) is None
+
+
+def noise(path, size=SIZE):
+    """Write a picture with thousands of values (a photograph, not a mask) and return the path."""
+    data = np.random.default_rng(7).integers(0, 256, size=(size[1], size[0], 3), dtype=np.uint8)
+    Image.fromarray(data).save(path)
+    return path
+
+
+def test_confirm_pairs_drops_a_name_match_that_is_a_picture_not_a_mask(tmp_path):
+    photo = tmp_path / "a.jpg"
+    Image.new("RGB", SIZE, (10, 20, 30)).save(photo)
+    mask = save(tmp_path / "a.png", "L")
+    other = tmp_path / "b.jpg"
+    Image.new("RGB", SIZE, (30, 20, 10)).save(other)
+    figure = noise(tmp_path / "b.png")
+    paths = [photo, mask, other, figure]
+    pairs = find_pairs([(str(tmp_path), path.name) for path in paths])
+    assert pairs.masks == {1: 0, 3: 2}  # by name alone both look like masks
+    kept, dropped = confirm_pairs(pairs, paths)
+    assert kept.masks == {1: 0} and dropped == 1
+    assert kept.ambiguous == pairs.ambiguous
+
+
+def test_confirm_pairs_drops_a_mask_of_another_size_or_a_missing_file(tmp_path):
+    photo = tmp_path / "a.jpg"
+    Image.new("RGB", SIZE, (10, 20, 30)).save(photo)
+    small = save(tmp_path / "a.png", "L", size=(10, 10))
+    paths = [photo, small]
+    kept, dropped = confirm_pairs(Pairs({1: 0}), paths)
+    assert kept.masks == {} and dropped == 1
+    gone = [photo, tmp_path / "nope.png"]
+    assert confirm_pairs(Pairs({1: 0}), gone) == (Pairs(), 1)
+    broken = tmp_path / "x.jpg"
+    broken.write_bytes(b"not an image")
+    again = save(tmp_path / "x.png", "L")
+    assert confirm_pairs(Pairs({1: 0}), [broken, again]) == (Pairs(), 1)
+
+
+def test_the_content_check_is_remembered_until_a_file_changes(tmp_path, monkeypatch):
+    photo = tmp_path / "a.jpg"
+    Image.new("RGB", SIZE, (10, 20, 30)).save(photo)
+    mask = save(tmp_path / "a.png", "L")
+    calls = []
+    real = module.read_mask
+    monkeypatch.setattr(module, "read_mask", lambda *args: calls.append(args) or real(*args))
+    module._is_mask_of.cache_clear()
+    for _ in range(3):
+        assert confirm_pairs(Pairs({1: 0}), [photo, mask])[1] == 0
+    assert len(calls) == 1
+    noise(mask)  # the mask file changes: it is looked at again
+    assert confirm_pairs(Pairs({1: 0}), [photo, mask])[1] == 1
+    assert len(calls) == 2

@@ -250,3 +250,44 @@ def test_a_system_folder_is_warned_by_the_preview_and_the_apply_until_confirmed(
         response = client.post(url, json=body)
         assert response.status_code == 409 and response.json()["code"] == "folder_is_system"
     assert client.post(f"{base}/preview", json={"path": str(root), "confirmed": True}).status_code == 200
+
+
+def test_the_folder_preview_says_when_the_folder_is_an_export_and_suggests_its_class_level(
+    client, pid, tmp_path, dataset
+):
+    root = dataset.build(tmp_path / "src", {"Crack": 2, "Free": 3}, masks=True)
+    choices = [{"name": "Crack", "action": "new"}, {"name": "Free", "action": "new"}]
+    wait_for(client, apply(client, pid, root, choices).json()["id"])
+    out = tmp_path / "out"
+    queued = client.post(
+        f"/api/projects/{pid}/export", json={"folder": str(out), "scope": "labeled", "masks": True}
+    )
+    wait_for(client, queued.json()["id"])
+    other = client.post("/api/projects", json={"name": "Back"}).json()["id"]
+    shown = client.post(
+        f"/api/projects/{other}/labeled-import/folder/preview", json={"path": str(out)}
+    ).json()
+    assert (shown["anchor"], shown["level"]) == ("root", 2)
+    assert shown["export"] == {
+        "layout": "folders",
+        "root": str(out.resolve()),
+        "csv": str((out / "labels.csv").resolve()),
+        "is_root": True,
+    }
+    assert [(g["name"], g["images"], g["masks"]) for g in shown["groups"]] == [
+        ("Crack", 2, 2),
+        ("Free", 3, 3),
+    ]
+    assert (shown["total_images"], shown["total_masks"], shown["masks_unsure"]) == (5, 5, 0)
+    assert {"anchor": "root", "level": 2} == {key: shown["suggested"][key] for key in ("anchor", "level")}
+    plain = client.post(
+        f"/api/projects/{other}/labeled-import/folder/preview", json={"path": str(root)}
+    ).json()
+    assert plain["export"] is None
+
+
+def test_apply_with_a_choice_for_an_unknown_name_creates_no_class(client, pid, root):
+    choices = [{"name": "MT_Crack", "action": "new", "new_name": "A"}, {"name": "images", "action": "new"}]
+    done = wait_for(client, apply(client, pid, root, choices).json()["id"])
+    assert done["state"] == "done"
+    assert [c["name"] for c in client.get(f"/api/projects/{pid}").json()["classes"]] == ["A"]

@@ -28,7 +28,13 @@ from continuous_learning.errors import (
 from continuous_learning.images import ImageRecord, Images, check_folder, hash_file
 from continuous_learning.labeled_csv import scan_csv
 from continuous_learning.labeled_folder import FILE, ROOT, scan_folder
-from continuous_learning.labeled_import import NEW, UNLABELED, ClassChoice, submit_import_labeled
+from continuous_learning.labeled_import import (
+    NEW,
+    UNLABELED,
+    ClassChoice,
+    build_preview,
+    submit_import_labeled,
+)
 from continuous_learning.labels import Labels
 from continuous_learning.projects import Projects
 from continuous_learning.scheduler import Scheduler
@@ -520,3 +526,64 @@ def test_a_file_another_program_has_open_is_still_a_write_failure(stack, source,
     monkeypatch.setattr(module.shutil, "copyfileobj", busy)
     ended = export(stack, source, tmp_path / "busy")
     assert ended.state == "failed" and ended.error_code == "write_failed"
+
+
+def test_an_exported_folder_is_recognised_and_the_class_folders_are_suggested(stack, source, tmp_path):
+    projects, images, labels, *_ = stack
+    out = tmp_path / "exported"
+    assert export(stack, source, out, scope="labeled", include_masks=True).state == "done"
+    found = scan_folder(check_folder(str(out)))
+    assert found.export is not None and found.export.is_root and found.export.layout == "folders"
+    assert found.export.csv == out.resolve() / "labels.csv"
+    assert (found.anchor, found.level) == (ROOT, 2)
+    assert found.suggested.names == 2 and sorted(set(found.scan.keys), key=str) == ["Sem defeito", "Trinca"]
+    preview = build_preview(found.scan, projects.get(source).classes, True)
+    assert [(g.name, g.images, g.masks) for g in preview.groups] == [("Sem defeito", 2, 2), ("Trinca", 3, 3)]
+    assert preview.total_images == 5 and preview.total_masks == 5 and preview.masks_unsure == 0
+    assert [g.suggestion.action for g in preview.groups] == ["existing", "existing"]
+
+
+def test_the_preview_of_an_exported_folder_matches_the_result_of_importing_it(stack, source, tmp_path):
+    projects, images, labels, classes, scheduler = stack
+    out = tmp_path / "exported"
+    assert export(stack, source, out, scope="labeled", include_masks=True).state == "done"
+    found = scan_folder(check_folder(str(out)))
+    preview = build_preview(found.scan, [], True)
+    pid = projects.create("Back").id
+    choices = [ClassChoice(g.name, NEW) for g in preview.groups]
+    job = submit_import_labeled(scheduler, images, labels, classes, pid, found.scan, choices, False, True, {})
+    ended = scheduler.wait(job.id, WAIT)
+    assert ended.result is not None
+    counts = ended.result["counts"]
+    assert (counts["added"], counts["masks"], counts["masks_unsure"]) == (5, 5, 0)
+    assert counts["added"] == preview.total_images and counts["masks"] == preview.total_masks
+    assert sorted(item.name for item in projects.get(pid).classes) == ["Sem defeito", "Trinca"]
+
+
+def test_the_images_folder_of_an_export_is_recognised_but_not_as_the_root(stack, source, tmp_path):
+    out = tmp_path / "exported"
+    assert export(stack, source, out, scope="labeled", include_masks=True).state == "done"
+    found = scan_folder(check_folder(str(out / "images")))
+    assert found.export is not None and not found.export.is_root and found.export.root == out.resolve()
+    assert (found.anchor, found.level) == (ROOT, 1)  # the class folders are right under it
+    assert sorted(set(found.scan.keys), key=str) == ["Sem defeito", "Trinca"]
+
+
+def test_a_flat_export_has_no_class_folders_and_points_to_its_csv(stack, source, tmp_path):
+    out = tmp_path / "flat"
+    assert export(stack, source, out, layout="csv").state == "done"
+    found = scan_folder(check_folder(str(out)))
+    assert found.export is not None and found.export.layout == "csv"
+    assert found.suggested.names == 0 and set(found.scan.keys) == {None}
+    assert (found.anchor, found.level) == (ROOT, 2)
+
+
+def test_other_folders_are_not_taken_for_an_export(tmp_path, dataset):
+    root = dataset.build(tmp_path / "plain", {"a": 2, "b": 2})
+    assert scan_folder(check_folder(str(root))).export is None
+    fake = dataset.build(tmp_path / "fake", {"images": 1})
+    (fake / "manifest.json").write_text("not json", encoding="utf-8")
+    (fake / "labels.csv").write_text("x", encoding="utf-8")
+    assert scan_folder(check_folder(str(fake))).export is None
+    (fake / "manifest.json").write_text("[]", encoding="utf-8")
+    assert scan_folder(check_folder(str(fake))).export is None

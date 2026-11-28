@@ -338,6 +338,8 @@
   "ui.labeled.csv.semicolon": "Semicolon (;)",
   "ui.labeled.csv.tab": "Tab",
   "ui.labeled.csv.not_recognised": "None of the column names is a usual one, so the first two columns were taken. Check that the file column and the class column below are the right ones.",
+  "ui.labeled.export.images_only": "This is the images folder of an export: its masks are in the folder next to it. To keep them, choose the export folder itself ({root}).",
+  "ui.labeled.export.csv": "This folder was exported as one folder of images with a CSV, so the classes are in the file {csv}. Import that file (choose CSV file as the source) to keep them.",
   "ui.labeled.csv.unnamed": "(unnamed column)",
   "ui.labeled.facts.folder.one": "{images} images and {masks} masks in {count} folder name. Files with no class at this level: {unclassified}. Other files that are not images: {ignored}.",
   "ui.labeled.facts.folder.other": "{images} images and {masks} masks in {count} folder names. Files with no class at this level: {unclassified}. Other files that are not images: {ignored}.",

@@ -29,7 +29,7 @@ ignored name), ``conflicts`` (up to 200, each ``{image, from, to, kept}``), ``co
 
 import unicodedata
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 
@@ -37,7 +37,7 @@ from continuous_learning.classes import Classes, find
 from continuous_learning.images import Candidate, Images
 from continuous_learning.jobs import IMPORT_IMAGES, report_result
 from continuous_learning.labels import KEPT, REPLACED, SAME, SET, Labels
-from continuous_learning.masks import Pairs, find_pairs
+from continuous_learning.masks import Pairs, confirm_pairs, find_pairs
 from continuous_learning.projects import ProjectClass, clean_name, name_key
 from continuous_learning.scheduler import Job, JobContext, Scheduler
 from continuous_learning.storage import JsonObject
@@ -125,6 +125,8 @@ class Preview:
         ignored: files left out by the reader because they are not images.
         missing: the CSV files not found, up to ``MISSING_KEPT``.
         missing_count: how many were not found.
+        masks_unsure: files named like the mask of a photo that the import will not keep as masks (not a mask
+            by content, another size, several possible photos): they count as images, as in the result.
     """
 
     groups: list[PreviewGroup]
@@ -136,6 +138,7 @@ class Preview:
     ignored: int
     missing: list[str]
     missing_count: int
+    masks_unsure: int = 0
 
 
 @dataclass(frozen=True)
@@ -332,7 +335,10 @@ def _tally(scan: Scan, pairs: Pairs) -> tuple[dict[str, _Tally], int]:
 def build_preview(
     scan: Scan, classes: Sequence[ProjectClass], detect_masks: bool, use_prefix: bool = False
 ) -> Preview:
-    """Make the dry run of an import with classes: no file is read, copied or hashed.
+    """Make the dry run of an import with classes: nothing is copied or hashed.
+
+    The masks are paired by name and then checked by content, as the import does (``confirm_pairs``), so the
+    counts of the preview are the ones of the result. The check reads each mask once (cached).
 
     Args:
         scan: what the reader found.
@@ -343,7 +349,11 @@ def build_preview(
     Returns:
         The preview.
     """
-    pairs = find_pairs([(item.group, item.name) for item in scan.candidates]) if detect_masks else Pairs()
+    pairs, unsure = Pairs(), 0
+    if detect_masks:
+        found = find_pairs([(item.group, item.name) for item in scan.candidates])
+        pairs, unsure = confirm_pairs(found, [item.path for item in scan.candidates])
+        unsure += len(found.ambiguous)
     tallies, unclassified = _tally(scan, pairs)
     prefix = shared_prefix([entry.name for entry in tallies.values()])
     groups = []
@@ -369,10 +379,13 @@ def build_preview(
         ignored=scan.ignored,
         missing=scan.missing[:MISSING_KEPT],
         missing_count=len(scan.missing),
+        masks_unsure=unsure,
     )
 
 
-def resolve_choices(classes: Classes, project_id: str, choices: Sequence[ClassChoice]) -> Resolved:
+def resolve_choices(
+    classes: Classes, project_id: str, choices: Sequence[ClassChoice], found: Collection[str] | None = None
+) -> Resolved:
     """Turn the choices into classes: validate all of them, then create the new classes.
 
     A new class whose name an existing class already has (ignoring case) uses that class; two choices that
@@ -382,6 +395,8 @@ def resolve_choices(classes: Classes, project_id: str, choices: Sequence[ClassCh
         classes: the classes of the workspace.
         project_id: the project id.
         choices: the choices, one per name found.
+        found: the normalized names the scan found; a choice for any other name is left out (its class is not
+            created), None to keep every choice.
 
     Returns:
         The class of each name (None for an ignored one) and the names of the classes created.
@@ -399,7 +414,8 @@ def resolve_choices(classes: Classes, project_id: str, choices: Sequence[ClassCh
             find(project, choice.class_id or "")
         elif choice.action == NEW:
             clean = clean_name(choice.new_name if choice.new_name is not None else choice.name)
-            wanted.setdefault(name_key(clean), clean)
+            if found is None or normalize_name(choice.name) in found:
+                wanted.setdefault(name_key(clean), clean)
     known = {name_key(item.name): item.id for item in project.classes}
     created: list[str] = []
     for folded, name in wanted.items():
@@ -408,6 +424,8 @@ def resolve_choices(classes: Classes, project_id: str, choices: Sequence[ClassCh
             created.append(name)
     by_name: dict[str, str | None] = {}
     for choice in choices:
+        if choice.action == NEW and found is not None and normalize_name(choice.name) not in found:
+            continue
         if choice.action == EXISTING:
             by_name[normalize_name(choice.name)] = choice.class_id
         elif choice.action == NEW:
@@ -622,7 +640,8 @@ def submit_import_labeled(
         NameEmpty: if a new class has an empty name.
         NameTooLong: if a new class has a name that is too long.
     """
-    resolved = resolve_choices(classes, project_id, choices)
+    names = {normalize_name(key) for key in scan.keys if key is not None}
+    resolved = resolve_choices(classes, project_id, choices, names)
     plan = build_plan(scan, resolved, replace_existing, detect_masks, import_unclassified)
     run = partial(run_import_labeled, images, labels, project_id, plan)
     shown: dict[str, str | int] = {
