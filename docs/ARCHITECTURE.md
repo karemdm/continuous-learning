@@ -480,10 +480,10 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 
 | Group | Method and route | Notes |
 |---|---|---|
-| Health | `GET /health`, `GET /features` | versions, ML Python ok, detected devices, disk space, cache size |
+| Health | `GET /health`, `GET /features` | `/health` gives `{status, version}`; `/features` (later): ML Python ok, detected devices, disk space, cache size |
 | Settings | `GET/PUT /settings` | language, theme, hotkeys, device, disk budget, weights-cache consent |
-| Projects | `GET/POST /projects`, `GET/PATCH/DELETE /projects/{id}` | PATCH of classes validates (409 with a job); DELETE needs a named confirmation |
-| Classes | `PUT /projects/{id}/classes` | stable ids; rename free; delete needs a destination |
+| Projects | `GET/POST /projects`, `GET/PATCH/DELETE /projects/{id}` | `GET /projects` gives `{projects, damaged: [{id, code}]}`: a damaged `project.json` or a folder without one never breaks the list. PATCH changes `name` and/or `description` in one write; DELETE moves the folder to `trash/` (204, 409 `project_busy`); a named confirmation is a UI concern |
+| Classes | `GET/POST /projects/{id}/classes`, `PATCH/DELETE /projects/{id}/classes/{cid}`, `PUT /projects/{id}/classes/order` | stable ids; PATCH changes `name` and/or `color` in one write; order is the full list of ids (422 `invalid_class_order`); delete answers 409 `class_in_use` when it has labels |
 | Images | `POST /projects/{id}/images`, `GET .../images?state=&class=&source=&page=`, `GET .../images/{iid}/file`, `.../thumb` | `ETag` = id, `Cache-Control: immutable`; paginated (200) |
 | Labels | `GET/PUT /projects/{id}/images/{iid}/labels` (`rev`), `POST .../labels/accept` (`ids`, `scope`), `POST .../labels/clear-suggestions` | atomic PUT, 409 `label_conflict` |
 | Memory | `GET /projects/{id}/memory`, `GET .../memory/suggest?ids=&top=` | counts per class, readiness, `support_fp`, live suggestions |
@@ -496,6 +496,24 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Cache | `GET/DELETE /cache` | size per kind, clear embeddings, weights, thumbs |
 | Import/export | `POST /projects/{id}/import`, `POST .../export` | ImageFolder, CSV, COCO, YOLO, mask PNG; import shows a preview before applying |
 | Secrets | `GET/PUT/DELETE /secrets/hf` | status only; value in the keyring |
+
+The server (`web/`) is `create_app(settings)`: the lifespan opens the `Workspace` and releases the lock on
+shutdown; `LocalOnly` (`web/guard.py`) answers 403 `host_not_allowed` for a `Host` other than
+`127.0.0.1:<port>` / `localhost:<port>` and 403 `origin_not_allowed` for a POST, PUT, PATCH or DELETE whose
+`Origin` or `Referer` is another site. `continuous-learning serve [--port] [--open]` has no option to listen on
+another address. Errors always are `{detail, code, params}`; `detail` follows `Accept-Language` (pt or en, else the
+language of the settings) and an unexpected failure is `unknown` with no traceback.
+
+| Status | Codes |
+|---|---|
+| 403 | `host_not_allowed`, `origin_not_allowed` |
+| 404 | `not_found`, `project_not_found`, `class_not_found` |
+| 405 | `method_not_allowed` |
+| 409 | `project_busy`, `name_taken`, `class_in_use`, `workspace_in_use` |
+| 422 | `invalid_request` (body, query or path of the wrong shape; params `fields` names them, never the values), `name_empty`, `name_too_long`, `invalid_color`, `invalid_class_order`, `task_not_available` |
+| 503 | `write_failed` |
+| 507 | `disk_full` |
+| 500 | `damaged_file`, `unsupported_format_version`, `unknown` and any other code |
 
 Export formats: ImageFolder (folder = class), CSV `image,class`, COCO (boxes, polygons, RLE), YOLO detection and
 segmentation with `data.yaml`, indexed mask PNG + `classes.json`; plus `manifest.json` (fingerprints,

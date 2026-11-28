@@ -23,6 +23,18 @@ type at a time.
 - **Own annotation tool**: class per image, boxes, polygons, brush and click-to-segment.
 - **Local and private**: everything runs on your machine; the server listens on `127.0.0.1` only.
 
+## Quick start
+
+```
+pip install .            # from a checkout; add ".[ml]" later for training and inference
+continuous-learning serve --open
+```
+
+`serve` listens on `127.0.0.1` only (port 8095 by default; `--port` or `CONTINUOUS_LEARNING_PORT` changes it) and
+keeps its data in `~/.continuous-learning` (or the folder in `CONTINUOUS_LEARNING_HOME`). Only one instance can
+open a workspace at a time. The screens arrive with the next releases; for now `/api/health` and the projects
+API under `/api` answer.
+
 ## Hardware
 
 **GPU first** (CUDA; MPS where available), **CPU also supported**. The device is chosen per job (`auto` = cuda >
