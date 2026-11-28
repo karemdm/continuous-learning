@@ -1,0 +1,185 @@
+import pytest
+
+from continuous_learning.classes import PALETTE, Classes, clean_color, next_color
+from continuous_learning.errors import (
+    ClassInUse,
+    ClassNotFound,
+    DamagedFile,
+    InvalidClassOrder,
+    InvalidColor,
+    NameEmpty,
+    NameTaken,
+    ProjectBusy,
+    ProjectNotFound,
+)
+from continuous_learning.projects import Projects
+from continuous_learning.workspace import Workspace
+
+
+@pytest.fixture
+def workspace(tmp_path):
+    with Workspace.open(tmp_path / "ws") as opened:
+        yield opened
+
+
+@pytest.fixture
+def projects(workspace):
+    return Projects(workspace)
+
+
+@pytest.fixture
+def project(projects):
+    return projects.create("Flowers")
+
+
+@pytest.fixture
+def classes(projects):
+    return Classes(projects)
+
+
+def names(projects, project_id):
+    return [c.name for c in projects.get(project_id).classes]
+
+
+def test_add_gives_stable_ids_and_palette_colours_in_order(classes, projects, project):
+    added = [classes.add(project.id, name) for name in ("Rose", "Tulip", "Daisy")]
+    assert [c.id for c in added] == ["c001", "c002", "c003"]
+    assert [c.color for c in added] == list(PALETTE[:3])
+    assert projects.get(project.id).classes == tuple(added)
+
+
+def test_names_are_trimmed_and_unique_ignoring_case(classes, project):
+    assert classes.add(project.id, "  Rose ").name == "Rose"
+    with pytest.raises(NameTaken):
+        classes.add(project.id, "ROSE")
+    with pytest.raises(NameEmpty):
+        classes.add(project.id, " ")
+
+
+def test_same_name_is_allowed_in_another_project(classes, projects, project):
+    other = projects.create("Birds")
+    classes.add(project.id, "Rose")
+    assert classes.add(other.id, "Rose").id == "c001"
+
+
+def test_explicit_colour_is_validated_and_lowercased(classes, project):
+    assert classes.add(project.id, "A", "#AABBCC").color == "#aabbcc"
+    for bad in ("red", "#abc", "#gggggg", "aabbcc", ""):
+        with pytest.raises(InvalidColor):
+            classes.add(project.id, "B", bad)
+    assert clean_color("#00FF00") == "#00ff00"
+
+
+def test_palette_skips_used_colours_and_rotates_when_full(classes, project):
+    classes.add(project.id, "first", PALETTE[1])
+    assert classes.add(project.id, "second").color == PALETTE[0]
+    assert next_color([]) == PALETTE[0]
+    added = [classes.add(project.id, f"k{i}") for i in range(len(PALETTE))]
+    assert all(c.color in PALETTE for c in added)
+
+
+def test_palette_is_valid_hex_without_duplicates():
+    assert len(set(PALETTE)) == len(PALETTE)
+    assert all(clean_color(color) == color for color in PALETTE)
+
+
+def test_rename_keeps_id_colour_and_position(classes, projects, project):
+    a, b = classes.add(project.id, "A"), classes.add(project.id, "B")
+    renamed = classes.rename(project.id, a.id, "Alpha")
+    assert (renamed.id, renamed.color) == (a.id, a.color)
+    assert names(projects, project.id) == ["Alpha", "B"]
+    assert classes.rename(project.id, b.id, "b").name == "b"  # own name, other case
+    with pytest.raises(NameTaken):
+        classes.rename(project.id, b.id, "ALPHA")
+    with pytest.raises(ClassNotFound):
+        classes.rename(project.id, "c999", "x")
+
+
+def test_recolor(classes, projects, project):
+    a = classes.add(project.id, "A")
+    assert classes.recolor(project.id, a.id, "#112233").color == "#112233"
+    assert projects.get(project.id).classes[0].color == "#112233"
+    with pytest.raises(InvalidColor):
+        classes.recolor(project.id, a.id, "blue")
+    with pytest.raises(ClassNotFound):
+        classes.recolor(project.id, "c999", "#112233")
+
+
+def test_reorder_changes_only_the_order(classes, projects, project):
+    ids = [classes.add(project.id, n).id for n in ("A", "B", "C")]
+    result = classes.reorder(project.id, [ids[2], ids[0], ids[1]])
+    assert [c.name for c in result] == ["C", "A", "B"]
+    assert names(projects, project.id) == ["C", "A", "B"]
+    assert [c.id for c in projects.get(project.id).classes] == [ids[2], ids[0], ids[1]]
+
+
+@pytest.mark.parametrize("order", [["c001"], ["c001", "c001", "c002"], ["c001", "c002", "c009"], []])
+def test_reorder_rejects_anything_but_a_permutation(classes, projects, project, order):
+    for name in ("A", "B", "C"):
+        classes.add(project.id, name)
+    with pytest.raises(InvalidClassOrder):
+        classes.reorder(project.id, order)
+    assert names(projects, project.id) == ["A", "B", "C"]
+
+
+def test_class_ids_are_never_reused_after_a_delete(classes, projects, project):
+    a, b = classes.add(project.id, "A"), classes.add(project.id, "B")
+    classes.delete(project.id, b.id)
+    assert classes.add(project.id, "B").id == "c003"
+    classes.delete(project.id, a.id)
+    assert [c.id for c in projects.get(project.id).classes] == ["c003"]
+    assert projects.get(project.id).next_class == 4
+
+
+def test_delete_missing_class(classes, project):
+    with pytest.raises(ClassNotFound) as caught:
+        classes.delete(project.id, "c001")
+    assert caught.value.params == {"project": project.id, "class": "c001"}
+
+
+def test_delete_is_refused_when_the_class_has_labels(projects, project):
+    counts = {"c001": 3}
+    store = Classes(projects, lambda project_id, class_id: counts.get(class_id, 0))
+    a, b = store.add(project.id, "A"), store.add(project.id, "B")
+    with pytest.raises(ClassInUse) as caught:
+        store.delete(project.id, a.id)
+    assert caught.value.code == "class_in_use" and caught.value.params == {"name": "A", "count": 3}
+    assert names(projects, project.id) == ["A", "B"]
+    store.delete(project.id, b.id)
+    counts["c001"] = 0
+    store.delete(project.id, a.id)
+    assert names(projects, project.id) == []
+
+
+def test_delete_is_refused_while_the_project_is_busy(classes, projects, project):
+    a = classes.add(project.id, "A")
+    projects.mark_busy(project.id, "job j7")
+    with pytest.raises(ProjectBusy):
+        classes.delete(project.id, a.id)
+    classes.add(project.id, "B")  # adding and renaming stay free
+    classes.rename(project.id, a.id, "A2")
+    projects.clear_busy(project.id, "job j7")
+    classes.delete(project.id, a.id)
+
+
+def test_classes_of_a_missing_project(classes):
+    with pytest.raises(ProjectNotFound):
+        classes.add("p0042", "A")
+
+
+def test_classes_survive_reopen_and_a_project_rename(tmp_path):
+    with Workspace.open(tmp_path) as workspace:
+        projects = Projects(workspace)
+        project = projects.create("Flowers")
+        Classes(projects).add(project.id, "Rose")
+        projects.rename(project.id, "Garden")
+    with Workspace.open(tmp_path) as workspace:
+        project = Projects(workspace).get("p0001")
+        assert project.name == "Garden"
+        assert [(c.id, c.name) for c in project.classes] == [("c001", "Rose")]
+
+
+def test_damaged_project_file_surfaces_damaged_file(classes, projects, project):
+    (projects.path_of(project.id) / "project.json").write_text("[]", encoding="utf-8")
+    with pytest.raises(DamagedFile):
+        classes.add(project.id, "A")

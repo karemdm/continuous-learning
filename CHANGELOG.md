@@ -10,3 +10,4 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 - Repository skeleton: package, `continuous-learning` command line, CI and repository rules.
 - Error codes with pt and en texts (`errors.py`, `i18n/*.json`), atomic JSON files with `format_version`, migrations and a sync-folder check (`storage.py`), and settings read from `CONTINUOUS_LEARNING_*` (`config.py`).
+- Workspace with `workspace.json`, id counters and a single-instance `workspace.lock` with orphan takeover (`workspace.py`); projects with stable ids, unique names, busy refusal and a recoverable trash (`projects.py`); classes with stable ids, palette colours, reorder and a label-count hook (`classes.py`); new error codes with pt and en texts.

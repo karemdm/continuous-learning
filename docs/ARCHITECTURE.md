@@ -112,10 +112,18 @@ atomic (tmp + `os.replace`, retries with growing delay for antivirus or sync cli
 
 Settings come from the environment (`config.py`): `CONTINUOUS_LEARNING_HOME`, `CONTINUOUS_LEARNING_PORT` (1024 to 65535) and `CONTINUOUS_LEARNING_LANGUAGE` (`pt` or `en`); an invalid value raises an `AppError` with a code (`invalid_port`, `invalid_workspace`, `invalid_language`). `storage.read_json` applies the migrations (version N to N+1) in memory and never rewrites the file; the caller backs it up and writes it back. A write that stays locked raises `write_failed`, a full disk `disk_full`.
 
+**Workspace, projects and classes** (`workspace.py`, `projects.py`, `classes.py`):
+
+- `Workspace.open(root)` creates `workspace.json` (`counters` holds one number per kind of id, written before the id is used, so an id is never reused) and takes `workspace.lock` (`pid`, `host`, `started` = process start time). A lock of a missing process, of a PID that now has another start time, or an unreadable lock is an orphan and is taken over; a live owner (or a lock from another host, which cannot be checked) raises `workspace_in_use`. `close()` and the context manager release the lock.
+- Project ids are `p0001`, `p0002`, ... from the counter `project`; they do not depend on the name. Names (projects, and classes inside a project) are trimmed, 1 to 80 characters and unique ignoring case (`name_empty`, `name_too_long`, `name_taken`); the description has up to 500. Only the task `classification` is accepted now; any other gives `task_not_available`.
+- Changes of a project run under its in-process lock (`Projects.update`); creating and renaming also take a registry lock, because names are unique across projects. `Projects.mark_busy(id, reason)` and `clear_busy` are the hook of the job queue: deleting (or deleting a class of) a busy project gives `project_busy`. Delete moves the folder to `trash/<id>-<UTC time>/`, so it can be recovered by hand.
+- Classes live inside `project.json` (the list order is the display order). Ids are `c001`, `c002`, ... from `next_class`, never reused in the project. The colour is the first unused one of a fixed colour-blind-safe palette (`#rrggbb`), or one chosen by the user. Renaming, recolouring, reordering and adding are always allowed; deleting a class asks a label counter (`Classes(projects, count_labels)`, always 0 until the label store exists) and gives `class_in_use` when it has labels. The `key` (hotkey) of a class arrives with the annotation screen.
+
 ```
 <workspace>/
-  workspace.json              {format_version, created, counters}
-  workspace.lock              PID, host, started
+  workspace.json              {format_version, created, counters: {project: n}}
+  workspace.lock              {pid, host, started}
+  trash/<id>-<time>/          deleted projects, recoverable by hand
   settings.json               {language, theme, hotkeys, ml_python, limits, weights_cache, disk_budget_gb}
   queue.json                  persisted queue (waiting and running)
   registry.log.jsonl          promotion and rollback events of ALL projects (append-only)
@@ -128,7 +136,7 @@ Settings come from the environment (`config.py`): `CONTINUOUS_LEARNING_HOME`, `C
     patches/<extractor_fp>/<id>.npy      fp16, opt-in (anomaly, dense)
     sam/<id>.npy              SAM encoder embedding, on demand
   projects/<id>/
-    project.json              {id, name, tasks, classes[{id,name,color,key}], seed,
+    project.json              {id, name, description, tasks, created, updated, classes[{id,name,color,key}], next_class, seed,
                                support: {include_batch_accepted: false}, extractor}
     images.json               {image_id: {name, aliases[], w, h, bytes, added, group}}
     files/<image_id>.<ext>    original copied, content-addressed
