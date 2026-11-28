@@ -72,6 +72,7 @@ TEXT_PAIRS: list[tuple[str, str]] = (
     ]  # titles, links, icons
     + [("on-accent", f"area-{area}") for area in AREAS]  # primary button
     + [("on-accent", "danger")]
+    + [("danger", "area-projects-soft")]  # a field error inside the add-class form
     + [(name, bg) for name in SEMANTIC for bg in ("bg", "surface", f"{name}-soft")]  # status chips and text
     + [("text", f"{name}-soft") for name in SEMANTIC]
 )
@@ -95,6 +96,28 @@ def test_text_pairs_have_at_least_4_5_to_1(theme):
 def test_ui_pairs_have_at_least_3_to_1(theme):
     low = [(fg, bg, round(ratio(a, b), 2)) for fg, bg, a, b in pairs(UI_PAIRS, theme) if ratio(a, b) < 3]
     assert not low, f"below 3:1: {low}"
+
+
+def mix(foreground: str, background: str, share: float) -> str:
+    """The colour ``color-mix(in srgb, foreground share%, background)`` gives."""
+    channels = [
+        round(int(foreground[i : i + 2], 16) * share + int(background[i : i + 2], 16) * (1 - share))
+        for i in (1, 3, 5)
+    ]
+    return "#" + "".join(f"{channel:02x}" for channel in channels)
+
+
+@pytest.mark.parametrize("theme", [0, 1], ids=["light", "dark"])
+@pytest.mark.parametrize("share", [0.10, 0.14], ids=["class-row-10", "class-chip-14"])
+def test_text_stays_readable_on_a_tint_of_every_class_colour(theme, share):
+    # projects.css tints a class row (10%) and a class chip (14%) with the class colour; the text is --text
+    text, surface = COLOURS["text"][theme], COLOURS["surface"][theme]
+    low = [
+        (f"class-{n}", round(ratio(text, mix(COLOURS[f"class-{n}"][0], surface, share)), 2))
+        for n in range(1, len(PALETTE) + 1)
+        if ratio(text, mix(COLOURS[f"class-{n}"][0], surface, share)) < 4.5
+    ]
+    assert not low, f"below 4.5:1: {low}"
 
 
 def test_the_class_tokens_are_the_palette_of_the_classes():
