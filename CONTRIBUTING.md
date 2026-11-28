@@ -17,8 +17,8 @@
 
 ## Code rules
 
-- **Tests mirror the source**: `src/continuous_learning/x/y.py` -> `tests/continuous_learning/x/test_y.py` (and
-  `tests/js/<path>.test.mjs` for JavaScript). A rule test enforces it.
+- **Tests mirror the source**: `src/continuous_learning/x/y.py` -> `tests/continuous_learning/x/test_y.py`. A rule
+  test enforces it. JavaScript tests (`tests/js/<path>.test.mjs`) are planned; there are none yet.
 - **No nested `def` or `class`.**
 - **Imports at the top** of the file.
 - **Google-style docstrings** with `Args:` and `Returns:` (and `Raises:` where it applies).
