@@ -1,0 +1,213 @@
+import json
+import threading
+
+import pytest
+
+from continuous_learning.errors import (
+    DamagedFile,
+    NameEmpty,
+    NameTaken,
+    NameTooLong,
+    ProjectBusy,
+    ProjectNotFound,
+    TaskNotAvailable,
+    WriteFailed,
+)
+from continuous_learning.projects import DESCRIPTION_MAX, NAME_MAX, Projects
+from continuous_learning.workspace import Workspace
+
+
+@pytest.fixture
+def workspace(tmp_path):
+    with Workspace.open(tmp_path / "ws") as opened:
+        yield opened
+
+
+@pytest.fixture
+def projects(workspace):
+    return Projects(workspace)
+
+
+def deny(source, target):
+    raise PermissionError
+
+
+def fail(current):
+    raise NameEmpty
+
+
+def test_create_writes_the_project_file(projects, workspace):
+    project = projects.create("  Flowers ", "Petals", "classification")
+    assert (project.id, project.name, project.description) == ("p0001", "Flowers", "Petals")
+    assert project.tasks == ("classification",) and project.classes == ()
+    data = json.loads((workspace.root / "projects" / "p0001" / "project.json").read_text(encoding="utf-8"))
+    assert data["format_version"] == 1 and data["tasks"] == ["classification"]
+    assert projects.get("p0001") == project
+
+
+@pytest.mark.parametrize("task", ["detection", "segmentation", "", "anomaly"])
+def test_other_tasks_are_rejected_with_a_clear_code(projects, task):
+    with pytest.raises(TaskNotAvailable) as caught:
+        projects.create("A", task=task)
+    assert caught.value.code == "task_not_available"
+    assert caught.value.params["available"] == "classification"
+    assert projects.list_projects() == []
+
+
+def test_names_are_trimmed_limited_and_not_empty(projects):
+    with pytest.raises(NameEmpty):
+        projects.create("   ")
+    with pytest.raises(NameTooLong):
+        projects.create("x" * (NAME_MAX + 1))
+    with pytest.raises(NameTooLong):
+        projects.create("ok", "d" * (DESCRIPTION_MAX + 1))
+    assert projects.create("x" * NAME_MAX).name == "x" * NAME_MAX
+
+
+def test_names_are_unique_ignoring_case(projects):
+    projects.create("Flowers")
+    with pytest.raises(NameTaken):
+        projects.create(" fLOWERS ")
+    other = projects.create("Birds")
+    with pytest.raises(NameTaken):
+        projects.rename(other.id, "FLOWERS")
+    assert projects.rename(other.id, "BIRDS").name == "BIRDS"  # own name, other case
+
+
+def test_rename_keeps_the_id_and_the_folder(projects):
+    project = projects.create("Old")
+    renamed = projects.rename(project.id, "New")
+    assert renamed.id == project.id and projects.get(project.id).name == "New"
+    assert [p.id for p in projects.list_projects()] == [project.id]
+
+
+def test_description_can_be_changed_and_emptied(projects):
+    project = projects.create("A", "first")
+    assert projects.set_description(project.id, " second ").description == "second"
+    assert projects.set_description(project.id, "").description == ""
+    with pytest.raises(NameTooLong):
+        projects.set_description(project.id, "d" * (DESCRIPTION_MAX + 1))
+
+
+def test_get_and_update_of_a_missing_project(projects):
+    with pytest.raises(ProjectNotFound) as caught:
+        projects.get("p0042")
+    assert caught.value.params == {"project": "p0042"}
+    with pytest.raises(ProjectNotFound):
+        projects.rename("p0042", "x")
+
+
+def test_list_is_ordered_by_id_and_empty_at_first(projects):
+    assert projects.list_projects() == []
+    for name in ("b", "a", "c"):
+        projects.create(name)
+    assert [p.name for p in projects.list_projects()] == ["b", "a", "c"]
+
+
+def test_ids_are_never_reused_after_a_delete(projects):
+    first = projects.create("A")
+    projects.delete(first.id)
+    again = projects.create("A")  # the name is free again, the id is not
+    assert (first.id, again.id) == ("p0001", "p0002")
+
+
+def test_delete_moves_the_folder_to_the_trash(projects, workspace):
+    project = projects.create("A")
+    (projects.path_of(project.id) / "extra.txt").write_text("keep me", encoding="utf-8")
+    target = projects.delete(project.id)
+    assert not projects.path_of(project.id).exists()
+    assert target.parent == workspace.root / "trash" and target.name.startswith("p0001-")
+    assert (target / "extra.txt").read_text(encoding="utf-8") == "keep me"
+    assert (target / "project.json").is_file()
+    with pytest.raises(ProjectNotFound):
+        projects.get(project.id)
+
+
+def test_two_deleted_projects_keep_both_copies(projects, workspace):
+    project = projects.create("A")
+    projects.delete(project.id)
+    projects.create("A")
+    projects.delete("p0002")
+    assert len(list((workspace.root / "trash").iterdir())) == 2
+
+
+def test_busy_project_cannot_be_deleted(projects):
+    project = projects.create("A")
+    projects.mark_busy(project.id, "job j1")
+    with pytest.raises(ProjectBusy) as caught:
+        projects.delete(project.id)
+    assert caught.value.code == "project_busy" and caught.value.params["reason"] == "job j1"
+    assert projects.get(project.id).name == "A"
+    projects.clear_busy(project.id, "job j1")
+    projects.delete(project.id)
+
+
+def test_busy_marks_add_up_and_clear_one_by_one(projects):
+    project = projects.create("A")
+    projects.mark_busy(project.id, "job j1")
+    projects.mark_busy(project.id, "job j1")
+    projects.mark_busy(project.id, "job j2")
+    assert projects.busy_reason(project.id) == "job j1, job j2"
+    projects.clear_busy(project.id, "job j2")
+    projects.clear_busy(project.id, "job j1")
+    assert projects.busy_reason(project.id) == "job j1"
+    projects.clear_busy(project.id, "job j1")
+    projects.clear_busy(project.id, "job j1")  # clearing too much does nothing
+    projects.clear_busy("p9999", "none")
+    assert projects.busy_reason(project.id) is None
+    projects.delete(project.id)
+
+
+def test_a_failed_move_surfaces_write_failed(projects, monkeypatch):
+    project = projects.create("A")
+    monkeypatch.setattr("continuous_learning.projects.os.replace", deny)
+    with pytest.raises(WriteFailed):
+        projects.delete(project.id)
+
+
+def test_projects_persist_across_reopen(tmp_path):
+    with Workspace.open(tmp_path) as workspace:
+        Projects(workspace).create("Flowers", "d")
+    with Workspace.open(tmp_path) as workspace:
+        store = Projects(workspace)
+        assert [p.name for p in store.list_projects()] == ["Flowers"]
+        assert store.create("Birds").id == "p0002"
+
+
+def test_damaged_project_file_surfaces_damaged_file(projects):
+    project = projects.create("A")
+    (projects.path_of(project.id) / "project.json").write_text("{oops", encoding="utf-8")
+    with pytest.raises(DamagedFile):
+        projects.get(project.id)
+    with pytest.raises(DamagedFile):
+        projects.list_projects()
+
+
+def test_update_that_raises_writes_nothing(projects):
+    project = projects.create("A")
+    with pytest.raises(NameEmpty):
+        projects.update(project.id, fail)
+    assert projects.get(project.id) == project
+
+
+def test_concurrent_creates_get_distinct_ids_and_one_wins_a_name(projects):
+    results: list[str] = []
+    errors: list[Exception] = []
+
+    def make(name):
+        try:
+            results.append(projects.create(name).id)
+        except NameTaken as error:
+            errors.append(error)
+
+    threads = [threading.Thread(target=make, args=("same" if i < 4 else f"n{i}",)) for i in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(results) == len(set(results)) == 5 and len(errors) == 3
+
+
+def test_lock_is_reentrant_and_per_project(projects):
+    with projects.lock("p0001"), projects.lock("p0001"), projects.lock("p0002"):
+        pass
