@@ -530,15 +530,18 @@ ES modules without a build step. Layers (import rule enforced by a test), bottom
 
 ```
 js/main.js
-js/shell/    api.js dom.js i18n.js theme.js toast.js dialogs.js widgets.js errors.js poll.js hotkeys.js
+js/theme-init.js   (classic script in <head>: applies the saved theme before the first paint)
+js/shell/    api.js store.js i18n.js theme.js toast.js dialog.js hotkeys.js     (release 0.1)
+             dom.js widgets.js errors.js poll.js                              (later)
 js/annotate/ canvas.js viewport.js layers.js history.js classbar.js
              tool_class.js tool_box.js tool_polygon.js tool_brush.js tool_sam.js
              suggestions.js review_queue.js autosave.js
 js/project/  images.js grid.js memory.js models.js verdict.js rounds.js queue.js importexport.js settings.js
 js/pages/    projects.js new.js
 templates/   base.html index.html project.html annotate.html
-static/app.css   tokens on :root, light/dark by data-theme and prefers-color-scheme
-i18n/pt.json en.json
+templates/_icons.html   line icons as a Jinja macro (no icon font, no CDN)
+static/css/  tokens.css (colour tokens, light/dark by data-theme and prefers-color-scheme) app.css (layout, components)
+i18n/pt.json en.json   (in the package root, not under web/)
 ```
 
 - Pure `export function` modules testable in jsdom; I/O isolated in `shell/api.js`.
@@ -549,6 +552,11 @@ i18n/pt.json en.json
 - **Themes**: tokens use `light-dark()` with `color-scheme`; the manual selector sets
   `:root[data-theme="light"] { color-scheme: light }` and `[data-theme="dark"] { color-scheme: dark }`;
   `settings.theme = auto | light | dark`. Full token list in [UX.md](UX.md).
+- **Serving**: `web/pages.py` serves `/` (the shell, written in the language of the request) and
+  `GET /api/i18n/{lang}`; `web/static` is mounted at `/static`. The texts come from the route, not from copies
+  under `static/`, so `i18n/*.json` is the only source and the wheel carries one copy. File types for `.js` and
+  `.css` are fixed in code because a Windows registry can map `.js` to `text/plain`, which browsers refuse for
+  modules. Everything is served locally: no CDN, no web fonts (system font stack).
 - **i18n**: flat keys `area.name`, plural keys `x.one` / `x.other` (`Intl.PluralRules`), numbers and dates via
   `Intl`, pt-BR and en pure, technical terms kept in English in pt (dataset, embedding, batch, epoch, frame, grid,
   checkpoint, few-shot, fine-tuning). Key and placeholder parity tested; one glossary tested.

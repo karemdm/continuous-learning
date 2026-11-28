@@ -304,7 +304,8 @@ colours cannot guarantee 3:1 on arbitrary images, so boxes get a double outline 
   --surface-2: light-dark(#eef1f5, #1d232c);
   --text:      light-dark(#161a21, #e8ebf0);
   --muted:     light-dark(#566070, #9aa3b2);
-  --border:    light-dark(#d8dde4, #2c3440);
+  --border:    light-dark(#d8dde4, #2c3440);          /* decoration only (cards, dividers) */
+  --control-border: light-dark(#7a8494, #7d889a);     /* borders that identify a control: 3:1 */
   --on-accent: light-dark(#ffffff, #0b0f14);
   --focus:     light-dark(#0b57d0, #9dc0ff);
 
@@ -315,6 +316,7 @@ colours cannot guarantee 3:1 on arbitrary images, so boxes get a double outline 
   --area-learn:    light-dark(#9a4a00, #ffb067);  --area-learn-soft:    light-dark(#fdeedd, #3a2410);
   --area-review:   light-dark(#a1286f, #f592cc);  --area-review-soft:   light-dark(#fbe6f1, #3a1a2d);
   --area-evolve:   light-dark(#1b7a3d, #6fd391);  --area-evolve-soft:   light-dark(#e1f4e7, #173424);
+  --area-neutral:  light-dark(#3a4352, #c4cbd8);  --area-neutral-soft:  light-dark(#e9ecf1, #242b36);  /* Settings, Queue */
 
   /* active area, switched by [data-area] on <body> */
   --area: var(--area-projects);
@@ -330,12 +332,11 @@ colours cannot guarantee 3:1 on arbitrary images, so boxes get a double outline 
   --conf-uncertain: var(--warn);
   --conf-unknown:   var(--muted);
 
-  /* user classes (10; use with a double outline and a solid label) */
-  --class-1: light-dark(#2456d3, #86a8ff);  --class-2: light-dark(#c2410c, #fdba74);
-  --class-3: light-dark(#0a7d4f, #6ee7b7);  --class-4: light-dark(#a21caf, #f0abfc);
-  --class-5: light-dark(#0e7490, #67e8f9);  --class-6: light-dark(#a16207, #fde047);
-  --class-7: light-dark(#be123c, #fda4af);  --class-8: light-dark(#4d7c0f, #bef264);
-  --class-9: light-dark(#6d28d9, #c4b5fd);  --class-10: light-dark(#6b7280, #a3acb9);
+  /* user classes: the 12 colours of classes.PALETTE (one value for both themes: mid-tones with 3:1 on every
+     background of both themes); use with a double outline and a solid label */
+  --class-1:  #0072b2;  --class-2:  #b87800;  --class-3:  #009e73;  --class-4:  #d55e00;
+  --class-5:  #c0609a;  --class-6:  #3b8fd0;  --class-7:  #948500;  --class-8:  #7f7f7f;
+  --class-9:  #a06a5c;  --class-10: #0b97a5;  --class-11: #7d8c10;  --class-12: #9467bd;
 
   /* type */
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
@@ -348,7 +349,7 @@ colours cannot guarantee 3:1 on arbitrary images, so boxes get a double outline 
   --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
   --space-5: 1.5rem;  --space-6: 2rem;   --space-7: 3rem;
   --radius: 10px; --radius-sm: 8px; --radius-pill: 999px;
-  --touch: 36px;
+  --touch: 36px;   /* 44px on coarse pointers and on windows under 768 px */
   --shadow: 0 8px 28px light-dark(rgba(20,30,50,.14), rgba(0,0,0,.55)),
             0 1px 3px light-dark(rgba(20,30,50,.08), transparent);
   --area-fade: .24s ease;
@@ -356,6 +357,7 @@ colours cannot guarantee 3:1 on arbitrary images, so boxes get a double outline 
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"]  { color-scheme: dark; }
 @media (pointer: coarse) { :root { --touch: 44px; } }
+@media (max-width: 767px) { :root { --touch: 44px; } }
 @media (prefers-reduced-motion: reduce) { :root { --area-fade: 0s; } }
 
 [data-area="projects"] { --area: var(--area-projects); --area-soft: var(--area-projects-soft); }
@@ -364,7 +366,12 @@ colours cannot guarantee 3:1 on arbitrary images, so boxes get a double outline 
 [data-area="learn"]    { --area: var(--area-learn);    --area-soft: var(--area-learn-soft); }
 [data-area="review"]   { --area: var(--area-review);   --area-soft: var(--area-review-soft); }
 [data-area="evolve"]   { --area: var(--area-evolve);   --area-soft: var(--area-evolve-soft); }
+[data-area="settings"] { --area: var(--area-neutral);  --area-soft: var(--area-neutral-soft); }
 ```
+
+The file is `web/static/css/tokens.css` (the block above plus `--backdrop` for the dialog backdrop); `app.css` holds
+the layout and components and uses only these tokens. `light-dark()` needs Chrome/Edge 123, Firefox 120 or
+Safari 17.5 (spring 2024) or newer; there is no fallback for older browsers.
 
 ### 5.2 Type, space, components
 
@@ -373,6 +380,11 @@ colours cannot guarantee 3:1 on arbitrary images, so boxes get a double outline 
   `tabular-nums`. Prose at most 72ch; button labels at most 28 characters; no continuous caps; zoom to 200% without loss.
 - Spacing 4/8/12/16/24/32/48 px; radius 10 (cards), 8 (inputs), pill (chips); touch target 44 px on coarse
   pointers (36 px with a mouse) with 8 px gaps; shadows only on dialogs and popovers; cards use borders.
+- **Shell (release 0.1)**: rail with Projects, Data, Label and Settings (Learn, Review and Evolve have colours but
+  no screen yet, so they are not listed); icon-only rail from 768 px, a bottom bar of tabs under 768 px; theme
+  button (system, light, dark) and language button (pt, en) in the top bar, both also in Settings; shortcuts
+  `?` (list), `1` to `4` (areas), by physical key, never inside a text field or dialog, and switchable off in
+  Settings (WCAG 2.1.4). The rail is not collapsible yet.
 - **Components**: buttons (primary in the area colour, secondary outline, tertiary text, danger; size L for the main
   action; loading state "Learning..."; disabled **with a visible reason**); chips (class with colour/shape and
   count, status with icon, toggle filter with `aria-pressed`); cards (project, version, example, number); dialogs
