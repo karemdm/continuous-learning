@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
         python: ["3.10", "3.12"]
     runs-on: ${{ matrix.os }}
     steps:
@@ -63,29 +63,6 @@ jobs:
         with:
           name: coverage-xml
           path: coverage.xml
-
-  tests-macos:
-    # macOS is not a target yet: informative, never blocks a merge; on demand only (a macOS minute costs
-    # ten Linux minutes in a private repository)
-    name: tests (macos-latest, Python 3.12, non-blocking)
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-latest
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
-      - name: Install
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
-      - name: Tests
-        run: python -m pytest -q -m "not integration and not gpu" --cov
 
   package:
     # the jobs above use an editable install: only the built wheel shows a file the build leaves out
