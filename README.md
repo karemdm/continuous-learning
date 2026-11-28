@@ -1,9 +1,66 @@
-# GrowingVision
+# Continuous Learning
 
-Projeto de pesquisa (não comercial): modelos de visão computacional que aprendem objetos abstratos com poucas
-imagens e continuam aprendendo com dados novos. Projeto irmão do [ActiveLabel](https://github.com/karemdm/activelabel).
+Few-shot and continual learning for computer vision. Teach a model **abstract visual concepts** (defects,
+textures, patterns, findings with no common name) from a few dozen images, let it suggest labels for the rest,
+correct it, and watch it keep improving. Covers **classification, detection, segmentation and anomaly**, added one
+type at a time.
 
-Comece pelo [HANDOFF.md](HANDOFF.md): objetivo, decisões, conclusões da pesquisa, pontes com o ActiveLabel, regras
-de trabalho e primeiros passos. A pesquisa e o plano estão em [research/](research/).
+**Status: planning. No code yet.** The research and the design are in [docs/](docs/).
 
-Estado: só documentação; nenhum código ainda.
+## Key ideas
+
+- **Memory + head, not retraining.** A frozen foundation backbone (DINOv2) turns each image into an embedding
+  that is computed once and cached. A light head (prototypes, ridge, k-NN) refits in milliseconds to seconds.
+  Every labelled image is kept, so there is nothing to forget.
+- **The loop**: Data, Label, Learn, Review, Evolve. The model suggests; a person accepts, corrects or rejects; the
+  model learns again.
+- **Honest uncertainty**: suggestions are Likely, Uncertain or Don't know; numbers always come with n and an
+  interval; with too little data the answer is "Not enough data".
+- **No self-promotion**: a model version becomes current only when the user decides, after a verdict against a
+  frozen, blind check set.
+- **Provenance** on every label: what a person saw is trusted, what a model guessed is not.
+- **Active learning** suggests the next images to label (k-means on a cold start, then margin + diversity).
+- **Own annotation tool**: class per image, boxes, polygons, brush and click-to-segment.
+- **Local and private**: everything runs on your machine; the server listens on `127.0.0.1` only.
+
+## Hardware
+
+**GPU first** (CUDA; MPS where available), **CPU also supported**. The device is chosen per job (`auto` = cuda >
+mps > cpu). Defaults scale with the hardware: DINOv2 ViT-B/14 and SAM 2.1 small on GPU, ViT-S/14 and SAM 2.1 tiny
+on CPU; fine-tuning is offered on GPU and, on CPU, only with a warning. The core install is light (no torch);
+machine learning comes with the `[ml]` extra.
+
+## Roadmap
+
+Releases vary mostly in the third number: each milestone is a theme, and every completed user-visible operation
+ships as a patch release (`v0.1.0`, `v0.1.1`, ...). Details, PR lists and acceptance criteria are in
+[docs/ROADMAP.md](docs/ROADMAP.md).
+
+| Milestone | Theme | Outcome |
+|---|---|---|
+| v0.1.x | Label | Import, classes, keyboard labelling, export |
+| v0.2.x | Learn and suggest | The model suggests labels and the next 20 images to label |
+| v0.3.x | Review | Accept, correct, reject; learn from corrections |
+| v0.4.x | Evolve | Check set, versions, verdict, rollback, learning curve |
+| v0.5.x | Boxes and masks | Box, polygon, brush, click-to-segment |
+| v0.6.x | Regions | Amorphous regions by examples |
+| v0.7.x | Defects | Anomaly from normal images, heatmap |
+| v0.8.x | Objects | Detection and instances by example |
+| v0.9.x | Fine-tune | Periodic fine-tuning, ONNX export |
+
+## Documentation
+
+| Document | Content |
+|---|---|
+| [docs/RESEARCH.md](docs/RESEARCH.md) | Verified findings, evidence, evaluation protocol, datasets, model licences |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data on disk, model versions, queue, worker protocol, API, testing, CI |
+| [docs/UX.md](docs/UX.md) | Core loop, screens, wording, visual system, accessibility |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Releases, PR lists, acceptance criteria, risks |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log |
+| [docs/GUIA.pt-BR.md](docs/GUIA.pt-BR.md) | Visão geral em português |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Workflow and code rules |
+| [docs/research-history/](docs/research-history/README.md) | Earlier research notes, kept for history |
+
+## Licence
+
+Research, non-commercial use. Model licences are listed in [docs/RESEARCH.md](docs/RESEARCH.md#8-model-and-package-licences).
