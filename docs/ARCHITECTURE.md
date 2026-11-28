@@ -128,6 +128,7 @@ Settings come from the environment (`config.py`): `CONTINUOUS_LEARNING_HOME`, `C
   queue.json                  {format_version, jobs}: waiting, running and the last 200 finished jobs
   registry.log.jsonl          promotion and rollback events of ALL projects (append-only)
   store/<id[:2]>/<image_id>.<ext>   original images, content-addressed, one copy per workspace
+  store/masks/<id[:2]>/<mask_id>.<ext>   segmentation masks found next to images, same idea (never listed as images)
   tmp/upload-*/               browser uploads while they are imported (removed after)
   cache/
     thumbs/<id[:2]>/<image_id>.webp   256 px long side, EXIF-upright, rebuildable
@@ -142,7 +143,7 @@ Settings come from the environment (`config.py`): `CONTINUOUS_LEARNING_HOME`, `C
     project.json              {id, name, description, tasks, created, updated, classes[{id,name,color,key}], next_class, seed,
                                support: {include_batch_accepted: false}, extractor}
     images.json               {format_version, images: {image_id: {name, aliases[], ext, source, bytes, w, h,
-                               added, group}}}; insertion order = import order
+                               added, group, masks?: [{id, ext, source}]}}}; insertion order = import order
     labels/<image_id>.json    see 3.2; no file = never labelled (rev 0)
     labels.index.json         disposable cache of the in-memory label index (see 3.2)
     masks/<image_id>/<object_id>.png     1-bit brush masks
@@ -212,6 +213,33 @@ sees (the EXIF orientation is applied). The decompression-bomb guard is set expl
 accepted and the thumbnail is made with JPEG `draft` (decoding at reduced scale) or `reduce` (integer box
 shrink) before the resize. The `group` of an image is the folder it came from (a browser upload gets
 `upload-<time>`); near-duplicate grouping (3.5) works inside groups.
+
+**Segmentation masks next to images** (`masks.py`, `detect_masks`, on by default). Datasets such as Magnetic Tile
+Defect keep the mask of `expX.jpg` in `expX.png` in the same folder; imported as images they would fill the grid, and
+the black ones would be duplicates of each other. The import therefore pairs, conservatively, in two steps:
+
+1. By name (`find_pairs`, pure, one decision per candidate): a `.png`, `.tif` or `.tiff` file is a candidate mask of
+   the image that has, with exactly one match and in this order, (a) the same base name in the same folder and another
+   extension that is not a mask extension (`a.jpg`, `a.png`), (b) the base name without a `_mask`, `-mask`, `_gt` or
+   `-gt` ending (`a.jpg`, `a_mask.png`; the image may be a PNG), (c) the same relative name in a parallel folder: the
+   mask in a folder called `masks` or `mask`, the image at the same place in `images`, `imgs`, `image` or `img`.
+   Names are compared ignoring case; several possible images make the mask ambiguous (not paired); a file matched as
+   the mask of an image is never the image of another. An upload pairs only files of the same request, by file name.
+2. By content (`read_mask`), after the image is stored and its displayed size is known: the file must really be a
+   PNG or TIFF (any extension is checked against the format), have exactly the image's width and height, and either at
+   most 8 distinct values (binary, palette, 0/255 in RGB, a few class numbers; one value, a black mask, is fine) or
+   up to 256 values of which the two most frequent hold at least 95% of the pixels (a binary mask whose edges were
+   smoothed by a resize, as in the real dataset). Photographs have far more values and no dominant pair.
+
+A mask that passes is copied (hash of its bytes, temporary file, `fsync`, rename) into `store/masks/` and added to the
+`masks` of the image it belongs to (`id`, real extension, `source`); an image without masks has no `masks` key, so
+old indexes read unchanged. Equal masks (many black ones) are one stored file, and re-importing the same folder keeps
+them without touching the index. A mask is attached to the existing image when its photo was a duplicate. When unsure
+(size mismatch, too many values, an ambiguous or refused photo, an unreadable file, a copy that failed) the file is
+imported as an ordinary image, so nothing is lost, and counted in `masks_unsure`. The job result `counts` carry
+`masks` (recognised and kept, those already kept included) and `masks_unsure`; `total` still counts images only.
+Masks are not in the grid or in the image list; the segmentation task (v0.5) reads them from `masks` and later
+turns them into `objects` of the labels.
 
 **Removing images** edits only the project index. The original stays in `store/` (another project may use
 the same bytes) and is not served any more, because the file routes answer only for ids that some project
@@ -568,7 +596,7 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Settings | `GET/PUT /settings` | language, theme, hotkeys, device, disk budget, weights-cache consent |
 | Projects | `GET/POST /projects`, `GET/PATCH/DELETE /projects/{id}` | `GET /projects` gives `{projects, damaged: [{id, code}]}`: a damaged `project.json` or a folder without one never breaks the list. PATCH changes `name` and/or `description` in one write; DELETE moves the folder to `trash/` (204, 409 `project_busy`); a named confirmation is a UI concern |
 | Classes | `GET/POST /projects/{id}/classes`, `PATCH/DELETE /projects/{id}/classes/{cid}`, `PUT /projects/{id}/classes/order` | stable ids; PATCH changes `name` and/or `color` in one write; order is the full list of ids (422 `invalid_class_order`); delete answers 409 `class_in_use` when it has labels |
-| Images | `POST /projects/{id}/images/import-folder` `{path}`, `POST .../images/upload` (multipart `files`), `GET .../images?offset=&limit=&state=`, `DELETE .../images` `{ids}`, `GET /images/{iid}/file`, `GET /images/{iid}/thumb` | import answers **202** with an `import_images` job (see 5.1; the report is the job `result`); list is paginated (default 200, max 500, `state` is `all`, `labeled` or `unlabeled` and filters for real, `total` counts the matching images and each item has `label: {class_id, source, rev}` or null); file and thumb answer only for ids a project lists, with `ETag`, `Cache-Control: immutable` and 304 |
+| Images | `POST /projects/{id}/images/import-folder` `{path, detect_masks?}`, `POST .../images/upload` (multipart `files`, form field `detect_masks`), `GET .../images?offset=&limit=&state=`, `DELETE .../images` `{ids}`, `GET /images/{iid}/file`, `GET /images/{iid}/thumb` | import answers **202** with an `import_images` job (see 5.1; the report is the job `result`); list is paginated (default 200, max 500, `state` is `all`, `labeled` or `unlabeled` and filters for real, `total` counts the matching images and each item has `label: {class_id, source, rev}` or null); file and thumb answer only for ids a project lists, with `ETag`, `Cache-Control: immutable` and 304 |
 | Labels | `GET/PUT/DELETE /projects/{id}/labels/{iid}` (PUT body `{class_id, rev}`, DELETE query `rev`), `POST /projects/{id}/labels/bulk` (`{image_ids, class_id}` answers `{updated, failed: [{image_id, code, params}]}`), `GET /projects/{id}/labels/summary` (`{total_images, labeled, unlabeled, per_class: {class_id: n}, damaged: [ids]}`) | atomic write, 409 `label_conflict` carries the current label in `params.current`; later: `POST .../labels/accept` (`ids`, `scope`), `POST .../labels/clear-suggestions` |
 | Memory | `GET /projects/{id}/memory`, `GET .../memory/suggest?ids=&top=` | counts per class, readiness, `support_fp`, live suggestions |
 | Embeddings | `POST /projects/{id}/embeddings`, `GET .../embeddings` | enqueue `embed`; coverage |

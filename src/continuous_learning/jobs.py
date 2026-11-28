@@ -25,8 +25,10 @@ def report_result(report: ImportReport) -> JsonObject:
         report: what the import did.
 
     Returns:
-        ``counts`` (added, duplicates, refused, ignored, total), ``refused`` (up to ``REFUSED_KEPT`` files
-        with the code and params of the reason), ``refused_omitted`` and ``cancelled``.
+        ``counts`` (added, duplicates, refused, ignored, total, masks, masks_unsure), ``refused`` (up to
+        ``REFUSED_KEPT`` files with the code and params of the reason), ``refused_omitted`` and ``cancelled``.
+        ``total`` counts images only; ``masks`` are the segmentation masks kept with their images and
+        ``masks_unsure`` the files that looked like masks but were imported as images.
     """
     refused = [
         {"name": item.name, "code": item.code, "params": item.params}
@@ -39,6 +41,8 @@ def report_result(report: ImportReport) -> JsonObject:
             "refused": len(report.refused),
             "ignored": report.ignored,
             "total": len(report.added) + len(report.duplicates) + len(report.refused),
+            "masks": report.masks,
+            "masks_unsure": report.masks_unsure,
         },
         "refused": refused,
         "refused_omitted": len(report.refused) - len(refused),
@@ -46,7 +50,9 @@ def report_result(report: ImportReport) -> JsonObject:
     }
 
 
-def run_import_folder(images: Images, project_id: str, folder: Path, context: JobContext) -> JsonObject:
+def run_import_folder(
+    images: Images, project_id: str, folder: Path, context: JobContext, detect_masks: bool = True
+) -> JsonObject:
     """Walk a folder and import its images.
 
     Args:
@@ -54,6 +60,7 @@ def run_import_folder(images: Images, project_id: str, folder: Path, context: Jo
         project_id: the project to import into.
         folder: the folder (already checked).
         context: the context of the job.
+        detect_masks: keep segmentation masks with their images instead of importing them as images.
 
     Returns:
         The result of the job, see ``report_result``.
@@ -63,12 +70,18 @@ def run_import_folder(images: Images, project_id: str, folder: Path, context: Jo
         DiskFull: if the disk has no space left.
     """
     found = collect([folder])
-    report = images.ingest(project_id, found.candidates, context.progress, context.cancelled, found.ignored)
+    report = images.ingest(
+        project_id, found.candidates, context.progress, context.cancelled, found.ignored, detect_masks
+    )
     return report_result(report)
 
 
 def run_import_files(
-    images: Images, project_id: str, candidates: list[Candidate], context: JobContext
+    images: Images,
+    project_id: str,
+    candidates: list[Candidate],
+    context: JobContext,
+    detect_masks: bool = True,
 ) -> JsonObject:
     """Import files that are already on disk (the spooled uploads of a browser).
 
@@ -77,6 +90,7 @@ def run_import_files(
         project_id: the project to import into.
         candidates: the files.
         context: the context of the job.
+        detect_masks: keep segmentation masks with their images instead of importing them as images.
 
     Returns:
         The result of the job, see ``report_result``.
@@ -85,11 +99,15 @@ def run_import_files(
         ProjectNotFound: if the project is gone by now.
         DiskFull: if the disk has no space left.
     """
-    report = images.ingest(project_id, candidates, context.progress, context.cancelled)
+    report = images.ingest(
+        project_id, candidates, context.progress, context.cancelled, detect_masks=detect_masks
+    )
     return report_result(report)
 
 
-def submit_import_folder(scheduler: Scheduler, images: Images, project_id: str, folder: Path) -> Job:
+def submit_import_folder(
+    scheduler: Scheduler, images: Images, project_id: str, folder: Path, detect_masks: bool = True
+) -> Job:
     """Queue the import of a folder.
 
     Args:
@@ -97,15 +115,19 @@ def submit_import_folder(scheduler: Scheduler, images: Images, project_id: str, 
         images: the image store.
         project_id: the project to import into.
         folder: the folder, as returned by ``check_folder``.
+        detect_masks: keep segmentation masks with their images instead of importing them as images.
 
     Returns:
         The queued job.
     """
-    run = partial(run_import_folder, images, project_id, folder)
-    return scheduler.submit(IMPORT_IMAGES, run, project_id, {"source": "folder", "path": str(folder)})
+    run = partial(run_import_folder, images, project_id, folder, detect_masks=detect_masks)
+    params: Params = {"source": "folder", "path": str(folder), "detect_masks": detect_masks}
+    return scheduler.submit(IMPORT_IMAGES, run, project_id, params)
 
 
-def submit_import_uploads(scheduler: Scheduler, images: Images, project_id: str, spooled: Spooled) -> Job:
+def submit_import_uploads(
+    scheduler: Scheduler, images: Images, project_id: str, spooled: Spooled, detect_masks: bool = True
+) -> Job:
     """Queue the import of uploaded files; their temporary folder is removed when the job is over.
 
     Args:
@@ -113,11 +135,12 @@ def submit_import_uploads(scheduler: Scheduler, images: Images, project_id: str,
         images: the image store.
         project_id: the project to import into.
         spooled: the files copied by ``Images.spool_uploads``.
+        detect_masks: keep segmentation masks with their images instead of importing them as images.
 
     Returns:
         The queued job.
     """
-    run = partial(run_import_files, images, project_id, spooled.candidates)
+    run = partial(run_import_files, images, project_id, spooled.candidates, detect_masks=detect_masks)
     cleanup = partial(shutil.rmtree, spooled.folder, ignore_errors=True)
-    params: Params = {"source": "upload", "files": len(spooled.candidates)}
+    params: Params = {"source": "upload", "files": len(spooled.candidates), "detect_masks": detect_masks}
     return scheduler.submit(IMPORT_IMAGES, run, project_id, params, cleanup=cleanup)

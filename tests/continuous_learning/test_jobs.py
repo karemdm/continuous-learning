@@ -83,7 +83,15 @@ def test_report_result_has_the_counts_and_the_refused_files():
         ignored=3,
     )
     assert jobs.report_result(report) == {
-        "counts": {"added": 1, "duplicates": 2, "refused": 2, "ignored": 3, "total": 5},
+        "counts": {
+            "added": 1,
+            "duplicates": 2,
+            "refused": 2,
+            "ignored": 3,
+            "total": 5,
+            "masks": 0,
+            "masks_unsure": 0,
+        },
         "refused": [
             {"name": "d.png", "code": "corrupted_image", "params": {}},
             {"name": "e.png", "code": "image_too_large", "params": {"pixels": 9}},
@@ -107,11 +115,19 @@ def test_import_folder_as_a_job(queue, store, pid, folder):
     (folder / "readme.txt").write_text("x", encoding="utf-8")
     job = jobs.submit_import_folder(queue, store, pid, check_folder(str(folder)))
     assert job.kind == "import_images" and job.project == pid and job.lane == "light"
-    assert job.params == {"source": "folder", "path": str(folder.resolve())}
+    assert job.params == {"source": "folder", "path": str(folder.resolve()), "detect_masks": True}
     ended = queue.wait(job.id, WAIT)
     assert ended.state == "done" and (ended.done, ended.total) == (8, 8)
     assert ended.result is not None
-    assert ended.result["counts"] == {"added": 6, "duplicates": 1, "refused": 1, "ignored": 1, "total": 8}
+    assert ended.result["counts"] == {
+        "added": 6,
+        "duplicates": 1,
+        "refused": 1,
+        "ignored": 1,
+        "total": 8,
+        "masks": 0,
+        "masks_unsure": 0,
+    }
     assert ended.result["refused"] == [{"name": "broken.png", "code": "not_an_image", "params": {}}]
     assert len(store.load(pid)) == 6
 
@@ -120,7 +136,7 @@ def test_import_uploads_as_a_job_removes_its_spool(queue, store, workspace, pid,
     one = make_image(tmp_path / "one.png", seed=1).read_bytes()
     spooled = store.spool_uploads(pid, [("one.png", io.BytesIO(one)), ("bad.jpg", io.BytesIO(b"nope"))])
     job = jobs.submit_import_uploads(queue, store, pid, spooled)
-    assert job.params == {"source": "upload", "files": 2}
+    assert job.params == {"source": "upload", "files": 2, "detect_masks": True}
     ended = queue.wait(job.id, WAIT)
     assert ended.state == "done" and ended.result is not None
     assert ended.result["counts"]["added"] == 1 and ended.result["refused"][0]["name"] == "bad.jpg"

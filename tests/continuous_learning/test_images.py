@@ -4,6 +4,7 @@ import io
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 from PIL import Image
 
@@ -14,6 +15,7 @@ from continuous_learning.errors import (
     FolderNotFound,
     FolderNotReadable,
     ImageNotFound,
+    ImageRefused,
     ProjectBusy,
     ProjectNotFound,
 )
@@ -647,3 +649,184 @@ def test_record_round_trip():
     record = images.ImageRecord("a" * 16, "n.jpg", ("m.jpg",), ".jpg", "/x/n.jpg", 10, 4, 3, "t", "/x")
     assert images.ImageRecord.from_json(record.id, record.to_json()) == record
     assert isinstance(Path(record.source), Path)
+
+
+def write_mask(path, mode="L", size=(64, 48), values=(0, 255)):
+    """Write a segmentation mask (a few distinct values) and return the path."""
+    data = np.resize(np.array(values, dtype=np.uint8), size[0] * size[1]).reshape(size[1], size[0])
+    if mode == "RGB":
+        data = np.stack([data] * 3, axis=-1)
+    image = Image.fromarray(data)
+    if mode == "P":
+        image = image.convert("P")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.save(path)
+    return path
+
+
+def masks_of(projects, pid):
+    return {key: entry.get("masks", []) for key, entry in index_file(projects, pid)["images"].items()}
+
+
+@pytest.mark.parametrize("mode", ["L", "P", "RGB"])
+def test_a_mask_next_to_its_image_is_kept_with_it_and_not_imported_as_an_image(
+    store, projects, workspace, pid, src, make_image, mode
+):
+    make_image(src / "a.jpg", seed=1)
+    mask = write_mask(src / "a.png", mode)
+    report = import_files(store, pid, src)
+    assert (names(report.added), report.masks, report.masks_unsure, report.refused) == (["a.jpg"], 1, 0, [])
+    (record,) = store.load(pid).values()
+    (reference,) = record.masks
+    assert reference.id == hash_file(mask) and reference.ext == ".png" and reference.source == str(mask)
+    assert store.mask_path(reference.id, reference.ext).read_bytes() == mask.read_bytes()
+    assert masks_of(projects, pid) == {record.id: [{"id": reference.id, "ext": ".png", "source": str(mask)}]}
+    assert not store.original_path(reference.id, ".png").exists()
+    assert store.page(pid, 0, 10)[0] == 1
+
+
+def test_an_image_without_masks_has_no_masks_key_in_the_index(store, projects, pid, src, make_image):
+    import_files(store, pid, make_image(src / "a.jpg"))
+    assert all("masks" not in entry for entry in index_file(projects, pid)["images"].values())
+
+
+def test_a_mask_of_another_size_is_imported_as_an_image_and_counted(store, pid, src, make_image):
+    make_image(src / "a.jpg", seed=1)
+    write_mask(src / "a.png", size=(32, 24))
+    report = import_files(store, pid, src)
+    assert (names(report.added), report.masks, report.masks_unsure) == (["a.jpg", "a.png"], 0, 1)
+
+
+def test_a_real_second_image_with_the_same_name_stays_an_image(store, pid, src, make_image):
+    make_image(src / "a.jpg", seed=1)
+    noise = np.random.default_rng(3).integers(0, 256, (48, 64, 3), dtype=np.uint8)
+    Image.fromarray(noise).save(src / "a.png")  # same size and name, but a photograph: many values
+    report = import_files(store, pid, src)
+    assert (names(report.added), report.masks, report.masks_unsure) == (["a.jpg", "a.png"], 0, 1)
+
+
+def test_suffix_names_and_masks_folders_are_recognised(store, pid, src, make_image):
+    make_image(src / "flat" / "a.jpg", seed=1)
+    write_mask(src / "flat" / "a_mask.png")
+    make_image(src / "flat" / "b.jpg", seed=2)
+    write_mask(src / "flat" / "b-gt.png")
+    make_image(src / "set" / "images" / "c.jpg", seed=3)
+    write_mask(src / "set" / "masks" / "c.png")
+    report = import_files(store, pid, src)
+    assert (names(report.added), report.masks, report.masks_unsure) == (["a.jpg", "b.jpg", "c.jpg"], 3, 0)
+
+
+def test_two_masks_of_one_image_and_equal_masks_are_kept_by_content(store, pid, src, make_image):
+    make_image(src / "a.jpg", seed=1)
+    make_image(src / "b.jpg", seed=2)
+    write_mask(src / "a.png")
+    write_mask(src / "a_mask.png", values=(0, 128))
+    write_mask(src / "b.png")  # the same bytes as the mask of a
+    report = import_files(store, pid, src)
+    records = list(store.load(pid).values())
+    assert [len(record.masks) for record in records] == [2, 1] and report.masks == 3
+    assert records[0].masks[0].id == records[1].masks[0].id
+    assert len(list((store.store / "masks").rglob("*.png"))) == 2
+
+
+def test_black_masks_are_not_duplicates_of_images(store, pid, src, make_image):
+    for number in range(3):
+        make_image(src / f"p{number}.jpg", seed=number)
+        write_mask(src / f"p{number}.png", values=(0,))
+    report = import_files(store, pid, src)
+    assert (len(report.added), len(report.duplicates), report.masks) == (3, 0, 3)
+
+
+def test_importing_the_same_folder_again_keeps_the_masks_without_changing_the_index(
+    store, projects, pid, src, make_image
+):
+    make_image(src / "a.jpg", seed=1)
+    write_mask(src / "a.png")
+    import_files(store, pid, src)
+    before = (projects.path_of(pid) / "images.json").read_bytes()
+    again = import_files(store, pid, src)
+    assert (len(again.added), len(again.duplicates), again.masks) == (0, 1, 1)
+    assert (projects.path_of(pid) / "images.json").read_bytes() == before
+
+
+def test_a_mask_of_a_duplicate_image_joins_the_existing_image(store, pid, src, make_image):
+    make_image(src / "a.jpg", seed=1)
+    import_files(store, pid, src)
+    (src / "b.jpg").write_bytes((src / "a.jpg").read_bytes())
+    write_mask(src / "b.png")
+    report = import_files(store, pid, src)
+    assert (len(report.duplicates), report.masks) == (2, 1)
+    (record,) = store.load(pid).values()
+    assert len(record.masks) == 1
+
+
+def test_detection_can_be_turned_off(store, pid, src, make_image):
+    make_image(src / "a.jpg", seed=1)
+    write_mask(src / "a.png")
+    report = import_files(store, pid, src, detect_masks=False)
+    assert (names(report.added), report.masks, report.masks_unsure) == (["a.jpg", "a.png"], 0, 0)
+
+
+def test_a_mask_that_matches_two_images_is_imported_as_an_image_and_counted(store, pid, src, make_image):
+    make_image(src / "a.jpg", seed=1)
+    make_image(src / "a.bmp", seed=2)
+    write_mask(src / "a.png")
+    report = import_files(store, pid, src)
+    assert (len(report.added), report.masks, report.masks_unsure) == (3, 0, 1)
+
+
+def test_a_mask_whose_image_is_refused_is_imported_as_an_image(store, pid, src):
+    (src / "a.jpg").write_bytes(b"not an image")
+    write_mask(src / "a.png")
+    report = import_files(store, pid, src)
+    assert (names(report.added), codes(report), report.masks, report.masks_unsure) == (
+        ["a.png"],
+        {"a.jpg": "not_an_image"},
+        0,
+        1,
+    )
+
+
+def test_an_unreadable_mask_is_imported_as_an_image_and_refused_there(store, pid, src, make_image):
+    make_image(src / "a.jpg", seed=1)
+    (src / "a.png").write_bytes(b"")
+    report = import_files(store, pid, src)
+    assert (names(report.added), codes(report), report.masks_unsure) == (
+        ["a.jpg"],
+        {"a.png": "empty_file"},
+        1,
+    )
+
+
+def test_a_mask_that_cannot_be_copied_is_imported_as_an_image(store, pid, src, make_image, monkeypatch):
+    make_image(src / "a.jpg", seed=1)
+    write_mask(src / "a.png")
+    original = Images._copy
+
+    def copy(self, source, image_id, folder=None):
+        if folder is not None:
+            raise ImageRefused("unreadable_file")
+        return original(self, source, image_id, folder)
+
+    monkeypatch.setattr(Images, "_copy", copy)
+    report = import_files(store, pid, src)
+    assert (report.masks, report.masks_unsure) == (0, 1)
+
+
+def test_progress_counts_the_masks_and_a_cancel_stops_between_images(store, pid, src, make_image):
+    for number in range(3):
+        make_image(src / f"p{number}.jpg", seed=number)
+        write_mask(src / f"p{number}.png")
+    calls = []
+    import_files(store, pid, src, progress=lambda done, total: calls.append((done, total)))
+    assert calls[0] == (0, 6) and calls[-1] == (6, 6)
+
+
+def test_uploads_pair_a_mask_sent_in_the_same_call(store, pid, make_image, tmp_path):
+    photo = make_image(tmp_path / "a.jpg", seed=1)
+    mask = write_mask(tmp_path / "a.png")
+    streams = [("a.jpg", io.BytesIO(photo.read_bytes())), ("a.png", io.BytesIO(mask.read_bytes()))]
+    report = store.ingest_uploads(pid, streams)
+    assert (names(report.added), report.masks) == (["a.jpg"], 1)
+    (record,) = store.load(pid).values()
+    assert record.masks[0].source == "a.png"

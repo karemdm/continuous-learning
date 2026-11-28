@@ -1,6 +1,7 @@
 import hashlib
 
 import pytest
+from PIL import Image
 
 from continuous_learning import images as images_module
 
@@ -55,7 +56,15 @@ def test_import_folder_queues_a_job_whose_result_has_the_counts(client, pid, fol
     assert job["state"] == "done" and job["progress"] == {"done": 6, "total": 6}
     result = job["result"]
     assert result["refused"] == [{"name": "broken.png", "code": "not_an_image", "params": {}}]
-    assert result["counts"] == {"added": 4, "duplicates": 1, "refused": 1, "ignored": 1, "total": 6}
+    assert result["counts"] == {
+        "added": 4,
+        "duplicates": 1,
+        "refused": 1,
+        "ignored": 1,
+        "total": 6,
+        "masks": 0,
+        "masks_unsure": 0,
+    }
     assert result["cancelled"] is False
     listed = client.get(f"/api/projects/{pid}/images").json()["items"]
     assert [item["name"] for item in listed] == ["0.jpg", "1.jpg", "2.jpg", "3.jpg"]
@@ -65,7 +74,15 @@ def test_import_folder_queues_a_job_whose_result_has_the_counts(client, pid, fol
 def test_importing_again_adds_nothing(client, pid, folder):
     import_done(client, pid, folder)
     body = import_done(client, pid, folder)["result"]
-    assert body["counts"] == {"added": 0, "duplicates": 4, "refused": 0, "ignored": 0, "total": 4}
+    assert body["counts"] == {
+        "added": 0,
+        "duplicates": 4,
+        "refused": 0,
+        "ignored": 0,
+        "total": 4,
+        "masks": 0,
+        "masks_unsure": 0,
+    }
     assert client.get(f"/api/projects/{pid}/images").json()["total"] == 4
 
 
@@ -117,9 +134,17 @@ def test_upload_accepts_several_files(client, pid, tmp_path, make_image):
     )
     assert response.status_code == 202, response.text
     queued = response.json()
-    assert queued["params"] == {"source": "upload", "files": 4}
+    assert queued["params"] == {"source": "upload", "files": 4, "detect_masks": True}
     result = wait_for(client, queued["id"])["result"]
-    assert result["counts"] == {"added": 2, "duplicates": 1, "refused": 1, "ignored": 0, "total": 4}
+    assert result["counts"] == {
+        "added": 2,
+        "duplicates": 1,
+        "refused": 1,
+        "ignored": 0,
+        "total": 4,
+        "masks": 0,
+        "masks_unsure": 0,
+    }
     assert result["refused"] == [{"name": "bad.jpg", "code": "not_an_image", "params": {}}]
     listed = client.get(f"/api/projects/{pid}/images").json()["items"]
     assert listed[0]["aliases"] == ["again.png"] and listed[0]["group"].startswith("upload-")
@@ -302,3 +327,42 @@ def test_openapi_lists_the_image_routes(client):
     paths = client.get("/api/openapi.json").json()["paths"]
     assert "/api/projects/{project_id}/images/import-folder" in paths
     assert "/api/images/{image_id}/thumb" in paths
+
+
+def write_mask(path, size=(120, 80)):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("L", size, 0).save(path)
+    return path
+
+
+def test_import_folder_keeps_masks_by_default_and_reports_them(client, pid, folder):
+    write_mask(folder / "0.png")
+    job = import_done(client, pid, folder)
+    assert job["params"]["detect_masks"] == 1
+    assert job["result"]["counts"]["masks"] == 1 and job["result"]["counts"]["added"] == 4
+    assert client.get(f"/api/projects/{pid}/images").json()["total"] == 4
+
+
+def test_import_folder_can_turn_mask_detection_off(client, pid, folder):
+    write_mask(folder / "0.png")
+    response = client.post(
+        f"/api/projects/{pid}/images/import-folder", json={"path": str(folder), "detect_masks": False}
+    )
+    job = wait_for(client, response.json()["id"])
+    assert job["params"]["detect_masks"] == 0
+    assert (job["result"]["counts"]["masks"], job["result"]["counts"]["added"]) == (0, 5)
+
+
+def test_upload_pairs_masks_and_detection_can_be_off(client, pid, tmp_path, make_image):
+    photo = make_image(tmp_path / "a.jpg", seed=1, size=(120, 80)).read_bytes()
+    mask = write_mask(tmp_path / "a.png").read_bytes()
+    files = [("files", ("a.jpg", photo, "image/jpeg")), ("files", ("a.png", mask, "image/png"))]
+    response = client.post(f"/api/projects/{pid}/images/upload", files=files)
+    job = wait_for(client, response.json()["id"])
+    assert (job["result"]["counts"]["masks"], job["result"]["counts"]["added"]) == (1, 1)
+    other = create(client, "Other")
+    response = client.post(
+        f"/api/projects/{other}/images/upload", files=files, data={"detect_masks": "false"}
+    )
+    job = wait_for(client, response.json()["id"])
+    assert (job["result"]["counts"]["masks"], job["result"]["counts"]["added"]) == (0, 2)

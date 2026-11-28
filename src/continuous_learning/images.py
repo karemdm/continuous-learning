@@ -3,6 +3,7 @@
 On disk (see ``docs/ARCHITECTURE.md``)::
 
     <workspace>/store/<id[:2]>/<id>.<ext>        the original, copied once per workspace
+    <workspace>/store/masks/<id[:2]>/<id>.<ext>  a segmentation mask found next to an image, same idea
     <workspace>/cache/thumbs/<id[:2]>/<id>.webp  256 px thumbnail, disposable
     <workspace>/projects/<project>/images.json   the images of one project
 
@@ -13,6 +14,10 @@ names they came with: a second copy of an image becomes an alias (an extra name)
 An import (``Images.ingest``) takes a progress callback and a cancel check so a job queue can run it. It
 writes the index in batches and always before it returns, and only lists an image after its original and
 thumbnail are in place, so a cancel, a crash or a full disk leaves a consistent index.
+
+A PNG or TIFF that is the segmentation mask of an image of the same import (see ``masks.py``) is not an image:
+it is stored under ``store/masks`` and listed in the ``masks`` of the image it belongs to, ready for the
+segmentation task, and it never reaches the grid. ``detect_masks=False`` imports everything as images.
 
 Removing an image from a project only edits that project's index. The original stays in the store (another
 project may use it); freeing unreferenced originals is the job of the garbage collection of the disk budget.
@@ -41,6 +46,7 @@ from continuous_learning.errors import (
     ImageRefused,
     ProjectBusy,
 )
+from continuous_learning.masks import Pairs, find_pairs, read_mask
 from continuous_learning.projects import Projects
 from continuous_learning.storage import JsonObject, read_json, replace_file, write_json
 from continuous_learning.thumbnails import FORMATS, ImageInfo, read_image, thumb_name
@@ -52,6 +58,7 @@ STORE_FOLDER = "store"
 THUMBS_FOLDER = Path("cache") / "thumbs"
 UPLOAD_FOLDER = "tmp"
 EXTENSIONS: tuple[str, ...] = (".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp")
+MASKS_FOLDER = "masks"  # inside the store; the folders of the originals are hex, so never the same name
 ID_LENGTH = 16
 ID_PATTERN = re.compile(rf"^[0-9a-f]{{{ID_LENGTH}}}$")
 CHUNK = 1024 * 1024  # bytes read at a time, so a huge file is never loaded whole
@@ -69,6 +76,41 @@ RemovalListener = Callable[[str, list[str]], None]
 
 
 @dataclass(frozen=True)
+class MaskRef:
+    """A segmentation mask kept for an image, as listed in the ``masks`` of its entry in ``images.json``.
+
+    Attributes:
+        id: first 16 hex digits of the SHA-256 of the mask file.
+        ext: extension of the stored file (``.png`` or ``.tiff``).
+        source: the full path (or upload name) the mask came from.
+    """
+
+    id: str
+    ext: str
+    source: str
+
+    def to_json(self) -> JsonObject:
+        """Turn the reference into its JSON object.
+
+        Returns:
+            The JSON object.
+        """
+        return {"id": self.id, "ext": self.ext, "source": self.source}
+
+    @classmethod
+    def from_json(cls, data: JsonObject) -> "MaskRef":
+        """Build a reference from its JSON object.
+
+        Args:
+            data: the object.
+
+        Returns:
+            The reference.
+        """
+        return cls(id=str(data["id"]), ext=str(data["ext"]), source=str(data.get("source", "")))
+
+
+@dataclass(frozen=True)
 class ImageRecord:
     """An image of a project, as written in ``images.json``.
 
@@ -83,6 +125,7 @@ class ImageRecord:
         height: height in pixels as displayed.
         added: import time, ISO 8601 UTC.
         group: the folder it was imported from; the images of a group are the candidates for near-duplicates.
+        masks: the segmentation masks that came with it, in order of arrival (empty for most images).
     """
 
     id: str
@@ -95,6 +138,7 @@ class ImageRecord:
     height: int
     added: str
     group: str
+    masks: tuple[MaskRef, ...] = ()
 
     def to_json(self) -> JsonObject:
         """Turn the record into its entry of ``images.json`` (the id is the key, not a field).
@@ -102,7 +146,7 @@ class ImageRecord:
         Returns:
             The JSON object.
         """
-        return {
+        data: JsonObject = {
             "name": self.name,
             "aliases": list(self.aliases),
             "ext": self.extension,
@@ -113,6 +157,9 @@ class ImageRecord:
             "added": self.added,
             "group": self.group,
         }
+        if self.masks:
+            data["masks"] = [mask.to_json() for mask in self.masks]
+        return data
 
     @classmethod
     def from_json(cls, image_id: str, data: JsonObject) -> "ImageRecord":
@@ -136,6 +183,7 @@ class ImageRecord:
             height=int(data["h"]),
             added=str(data["added"]),
             group=str(data.get("group", "")),
+            masks=tuple(MaskRef.from_json(mask) for mask in data.get("masks", [])),
         )
 
 
@@ -236,6 +284,9 @@ class ImportReport:
         refused: files that could not be imported, each with a reason.
         ignored: files of other types found while walking folders.
         cancelled: True when the import stopped early because of the cancel check.
+        masks: segmentation masks recognised and kept with their images (already kept ones included).
+        masks_unsure: files that looked like a mask by name but not by content (or matched several images)
+            and were imported as images instead.
     """
 
     added: list[Added] = field(default_factory=list)
@@ -243,6 +294,8 @@ class ImportReport:
     refused: list[Refusal] = field(default_factory=list)
     ignored: int = 0
     cancelled: bool = False
+    masks: int = 0
+    masks_unsure: int = 0
 
 
 @dataclass
@@ -422,6 +475,18 @@ class Images:
         """
         return self.store / image_id[:2] / f"{image_id}{extension}"
 
+    def mask_path(self, mask_id: str, extension: str) -> Path:
+        """Give where a stored mask is (or would be).
+
+        Args:
+            mask_id: the mask id (the hash of its bytes).
+            extension: the extension of the stored file.
+
+        Returns:
+            ``<workspace>/store/masks/<id[:2]>/<id><ext>``.
+        """
+        return self.store / MASKS_FOLDER / mask_id[:2] / f"{mask_id}{extension}"
+
     def thumb_path(self, image_id: str) -> Path:
         """Give where the thumbnail of an image is (or would be) cached.
 
@@ -552,6 +617,7 @@ class Images:
         progress: Progress | None = None,
         cancelled: Cancelled | None = None,
         ignored: int = 0,
+        detect_masks: bool = True,
     ) -> ImportReport:
         """Import files into a project.
 
@@ -565,6 +631,8 @@ class Images:
             progress: called as ``progress(done, total)`` before the first file and after each one.
             cancelled: called before each file; when it returns True the import stops and the report says so.
             ignored: files left out earlier (copied into the report).
+            detect_masks: keep a segmentation mask found next to its image with the image instead of
+                importing it as an image (see ``masks.py`` for the rules).
 
         Returns:
             The report.
@@ -577,7 +645,7 @@ class Images:
         self.projects.get(project_id)
         self._begin(project_id)
         try:
-            return self._run(project_id, candidates, progress, cancelled, ignored)
+            return self._run(project_id, candidates, progress, cancelled, ignored, detect_masks)
         finally:
             self.projects.clear_busy(project_id, IMPORT_REASON)
             with self._guard:
@@ -589,6 +657,7 @@ class Images:
         uploads: Sequence[tuple[str, BinaryIO]],
         progress: Progress | None = None,
         cancelled: Cancelled | None = None,
+        detect_masks: bool = True,
     ) -> ImportReport:
         """Import files sent by a browser: they are spooled to a temporary folder, imported and removed.
 
@@ -597,6 +666,7 @@ class Images:
             uploads: pairs of the name sent by the browser and the open stream of its bytes.
             progress: as in ``ingest``.
             cancelled: as in ``ingest``.
+            detect_masks: as in ``ingest`` (a mask is only paired with an image sent in the same call).
 
         Returns:
             The report; the names are the plain file names (no folders).
@@ -608,7 +678,7 @@ class Images:
         """
         spooled = self.spool_uploads(project_id, uploads)
         try:
-            return self.ingest(project_id, spooled.candidates, progress, cancelled)
+            return self.ingest(project_id, spooled.candidates, progress, cancelled, detect_masks=detect_masks)
         finally:
             shutil.rmtree(spooled.folder, ignore_errors=True)
 
@@ -707,8 +777,12 @@ class Images:
         progress: Progress | None,
         cancelled: Cancelled | None,
         ignored: int,
+        detect_masks: bool,
     ) -> ImportReport:
         """Go through the files, then write the index.
+
+        A file paired with an image by name is not imported on its own: it is checked and kept right after
+        its image, and counts in the progress when it is done.
 
         Args:
             project_id: the project id.
@@ -716,20 +790,31 @@ class Images:
             progress: the progress callback, or None.
             cancelled: the cancel check, or None.
             ignored: files left out earlier.
+            detect_masks: whether to look for segmentation masks.
 
         Returns:
             The report.
         """
         run = _Run(dict(self.load(project_id)), ImportReport(ignored=ignored))
+        pairs = find_pairs([(item.group, item.name) for item in candidates]) if detect_masks else Pairs()
+        masks_of = pairs.of_image()
+        run.report.masks_unsure += len(pairs.ambiguous)
         total = len(candidates)
+        done = 0
         if progress:
             progress(0, total)
         try:
-            for done, candidate in enumerate(candidates, 1):
+            for position, candidate in enumerate(candidates):
+                if position in pairs.masks:
+                    continue
                 if cancelled and cancelled():
                     run.report.cancelled = True
                     break
-                self._ingest_one(candidate, run)
+                image_id = self._ingest_one(candidate, run)
+                done += 1
+                for mask in masks_of.get(position, []):
+                    self._ingest_mask(candidates[mask], image_id, run)
+                    done += 1
                 if run.dirty >= batch_size(len(run.known)):
                     self._commit(project_id, run)
                 if progress:
@@ -738,27 +823,94 @@ class Images:
             self._commit(project_id, run)
         return run.report
 
-    def _ingest_one(self, candidate: Candidate, run: _Run) -> None:
+    def _ingest_one(self, candidate: Candidate, run: _Run) -> str | None:
         """Import one file, recording the result in the report of the run.
 
         Args:
             candidate: the file.
             run: the state of the import.
 
+        Returns:
+            The id of the image (new or the one it duplicates), or None when the file was refused.
+
         Raises:
             DiskFull: if the disk has no space left.
         """
         try:
-            self._import_file(candidate, run)
+            return self._import_file(candidate, run)
         except ImageRefused as error:
             run.report.refused.append(Refusal(candidate.name, error.code, dict(error.params)))
+            return None
 
-    def _import_file(self, candidate: Candidate, run: _Run) -> None:
+    def _ingest_mask(self, candidate: Candidate, image_id: str | None, run: _Run) -> None:
+        """Keep a file paired by name as the mask of its image, or import it as an image when unsure.
+
+        Args:
+            candidate: the candidate mask.
+            image_id: the id of its image; None when the image was refused.
+            run: the state of the import.
+
+        Raises:
+            DiskFull: if the disk has no space left.
+        """
+        record = run.known.get(image_id) if image_id else None
+        if record is None:
+            run.report.masks_unsure += 1
+            self._ingest_one(candidate, run)
+            return
+        try:
+            mask_id = hash_file(candidate.path)
+        except OSError:
+            mask_id = ""
+        if any(mask.id == mask_id for mask in record.masks):  # an earlier import already kept it
+            run.report.masks += 1
+            return
+        extension = read_mask(candidate.path, record.width, record.height) if mask_id else None
+        try:
+            if extension is not None:
+                self._store_mask(candidate.path, mask_id, extension)
+        except ImageRefused:  # unreadable or changed while it was copied: let the import of an image say so
+            extension = None
+        if extension is None:
+            run.report.masks_unsure += 1
+            self._ingest_one(candidate, run)
+            return
+        reference = MaskRef(mask_id, extension, candidate.source or str(candidate.path))
+        run.known[record.id] = replace(record, masks=(*record.masks, reference))
+        run.report.masks += 1
+        run.dirty += 1
+
+    def _store_mask(self, path: Path, mask_id: str, extension: str) -> None:
+        """Copy a mask into the store when it is not there yet.
+
+        Args:
+            path: the mask file.
+            mask_id: its id.
+            extension: the extension to store it with.
+
+        Raises:
+            ImageRefused: ``unreadable_file`` if the file cannot be read or changed while it was copied.
+            DiskFull: if the disk has no space left.
+        """
+        final = self.mask_path(mask_id, extension)
+        if final.is_file():
+            return
+        temp = self._copy(path, mask_id, final.parent)
+        try:
+            replace_file(temp, final)
+        except BaseException:
+            temp.unlink(missing_ok=True)
+            raise
+
+    def _import_file(self, candidate: Candidate, run: _Run) -> str:
         """Hash a file and add it to the run as a new image or as a duplicate.
 
         Args:
             candidate: the file.
             run: the state of the import.
+
+        Returns:
+            The id of the image: the new one, or the one the file duplicates.
 
         Raises:
             ImageRefused: if the file cannot be imported.
@@ -777,7 +929,7 @@ class Images:
         existing = run.known.get(image_id)
         if existing is not None:
             self._duplicate(existing, candidate, run)
-            return
+            return image_id
         info = self._store(path, image_id)
         run.known[image_id] = ImageRecord(
             id=image_id,
@@ -793,6 +945,7 @@ class Images:
         )
         run.report.added.append(Added(image_id, candidate.name))
         run.dirty += 1
+        return image_id
 
     def _duplicate(self, existing: ImageRecord, candidate: Candidate, run: _Run) -> None:
         """Record a file whose bytes the project already has; a new name becomes an alias.
@@ -856,12 +1009,13 @@ class Images:
                 return candidate
         return None
 
-    def _copy(self, source: Path, image_id: str) -> Path:
+    def _copy(self, source: Path, image_id: str, folder: Path | None = None) -> Path:
         """Copy a file into a temporary file of the store, hashing the bytes on the way.
 
         Args:
             source: the file.
             image_id: the id its bytes were hashed to before.
+            folder: where the temporary file goes (that of the final file); by default the folder of the id.
 
         Returns:
             The temporary file (the caller moves or removes it).
@@ -870,7 +1024,7 @@ class Images:
             ImageRefused: ``unreadable_file`` if the file cannot be read or its bytes are not the ones hashed.
             DiskFull: if the disk has no space left.
         """
-        folder = self.store / image_id[:2]
+        folder = folder or self.store / image_id[:2]
         folder.mkdir(parents=True, exist_ok=True)
         descriptor, name = tempfile.mkstemp(dir=folder, prefix=f"{image_id}.", suffix=".tmp")
         temp = Path(name)

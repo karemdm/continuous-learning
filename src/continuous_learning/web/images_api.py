@@ -7,7 +7,7 @@ project has: an id nobody lists is a 404, so the store is never browsable.
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
@@ -70,6 +70,7 @@ class FolderImport(Strict):
     """Body of ``POST /api/projects/{id}/images/import-folder``."""
 
     path: str = Field(min_length=1)
+    detect_masks: bool = True
 
 
 class ImageIds(Strict):
@@ -148,7 +149,8 @@ def import_folder(
 
     Args:
         project_id: the project id.
-        body: the path of the folder.
+        body: the path of the folder and ``detect_masks`` (default true: segmentation masks next to their
+            images are kept with the images instead of being imported as images).
         projects: the project store.
         images: the image store.
         scheduler: the job queue.
@@ -158,12 +160,16 @@ def import_folder(
     """
     projects.get(project_id)
     folder = check_folder(body.path)
-    return job_out(submit_import_folder(scheduler, images, project_id, folder))
+    return job_out(submit_import_folder(scheduler, images, project_id, folder, body.detect_masks))
 
 
 @router.post("/projects/{project_id}/images/upload", status_code=ACCEPTED)
 def upload_images(
-    project_id: str, images: ImagesDep, scheduler: SchedulerDep, files: Annotated[list[UploadFile], File()]
+    project_id: str,
+    images: ImagesDep,
+    scheduler: SchedulerDep,
+    files: Annotated[list[UploadFile], File()],
+    detect_masks: Annotated[bool, Form()] = True,
 ) -> JobOut:
     """Queue the import of images sent by the browser (``multipart/form-data``, one ``files`` part each).
 
@@ -175,13 +181,14 @@ def upload_images(
         images: the image store.
         scheduler: the job queue.
         files: the uploaded files.
+        detect_masks: as for a folder; a mask is only paired with an image of the same request.
 
     Returns:
         The queued ``import_images`` job (202), as for a folder.
     """
     uploads = [(item.filename or "", item.file) for item in files]
     spooled = images.spool_uploads(project_id, uploads)
-    return job_out(submit_import_uploads(scheduler, images, project_id, spooled))
+    return job_out(submit_import_uploads(scheduler, images, project_id, spooled, detect_masks))
 
 
 @router.get("/projects/{project_id}/images")
