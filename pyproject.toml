@@ -1,0 +1,135 @@
+[build-system]
+requires = ["setuptools>=77", "setuptools-scm>=8"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "continuous-learning"
+dynamic = ["version"]
+description = "Local web platform for few-shot and continual learning on abstract objects"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Karem Daiane Marcomini" }]
+keywords = ["few-shot learning", "continual learning", "computer vision", "annotation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Web Environment",
+    "Framework :: FastAPI",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Image Recognition",
+]
+# The core stays light: no torch, scikit-learn or OpenCV here (tests/rules/test_core_light.py).
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.9",
+    "pydantic>=2.7",
+    "numpy>=1.26",
+    "pillow>=10",
+    # secrets (passwords, tokens) live in the system keyring, never in files
+    "keyring>=24",
+    "psutil>=5.9",
+]
+
+[project.optional-dependencies]
+# training and inference of the models (heavy: PyTorch)
+ml = ["torch>=2.2", "timm>=1.0"]
+# the "sam" extra (assisted segmentation) arrives in v0.5
+onnx = ["onnxruntime>=1.17"]
+dev = [
+    "pytest>=8",
+    "pytest-cov>=5",
+    "httpx>=0.27",
+    "mypy>=1.10",
+    "ruff>=0.6",
+    "pre-commit>=3.7",
+]
+
+[project.urls]
+Homepage = "https://github.com/karemdm/continuous-learning"
+Source = "https://github.com/karemdm/continuous-learning"
+Issues = "https://github.com/karemdm/continuous-learning/issues"
+
+[project.scripts]
+continuous-learning = "continuous_learning.cli:main"
+cl = "continuous_learning.cli:main"
+
+# The single source of the version is the git tag (vMAJOR.MINOR.PATCH), read by setuptools-scm. The version is
+# always the plain number of the last tag (no ".devN", no "+gHASH"), also between two releases. Builds from a
+# checkout need the tags (actions/checkout with fetch-depth: 0). Before the first tag a checkout builds 0.0;
+# without any git data (a source archive) the build uses the fallback below.
+[tool.setuptools_scm]
+version_scheme = "only-version"
+local_scheme = "no-local-version"
+fallback_version = "0.0.0+unknown"
+tag_regex = '^v(?P<version>\d+(?:\.\d+)*.*)$'
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# ---------------------------------------------------------------------------
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+src = ["src", "tests"]
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+# PLC0415: imports only at the top of the module; DOC201/DOC402: Returns/Yields in docstrings
+select = ["E", "F", "W", "I", "B", "UP", "D", "ANN", "PLC0415", "DOC201", "DOC402"]
+preview = true          # the DOC rules are in preview
+explicit-preview-rules = true
+ignore = [
+    "ANN401",        # Any is used for third-party objects without type hints
+    "D105", "D107",  # magic methods / __init__ documented by the class
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "ANN", "DOC"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["continuous_learning"]
+
+# ---------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.12"
+files = ["src"]
+mypy_path = "src"
+explicit_package_bases = true
+strict = true
+warn_unused_ignores = true
+ignore_missing_imports = true
+
+# ---------------------------------------------------------------------------
+[tool.coverage.run]
+source = ["continuous_learning"]
+branch = true
+omit = [
+    # the ML workers run as scripts in the heavy environment (torch), never in the test environment
+    "*/continuous_learning/ml/workers/*",
+]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true
+
+# ---------------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = [
+    "integration: needs external services or the full stack",
+    "gpu: needs a GPU",
+    "slow: takes more than a few seconds",
+]
+addopts = "-p no:cacheprovider --import-mode=importlib"

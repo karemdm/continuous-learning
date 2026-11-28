@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+venv-*/
+env/
+
+# tools
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# local workspace of the app (data never goes to git)
+.continuous-learning/
+workspace/
+
+# scratch and editors
+scratch/
+tmp/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
