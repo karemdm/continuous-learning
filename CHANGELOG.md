@@ -8,6 +8,8 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+- Image ingestion backend (`images.py`, `thumbnails.py`, `web/images_api.py`): ids are the first 16 hex digits of the SHA-256 of the bytes; originals are stored once per workspace under `store/`; each project keeps `images.json` (names, aliases, size, EXIF-upright dimensions, group, import time); the same bytes under other names become aliases; corrupted, truncated, empty, not-an-image, unsupported and too-large files are refused with a reason in the import report; 256 px WebP thumbnails are made atomically (JPEG `draft` and `reduce` for huge pictures) and the decompression-bomb limit is set explicitly. `Images.ingest` takes a progress callback and a cancel check, writes the index in batches and marks the project busy; removing images only edits the index. API: import a folder, upload files, list with pagination, remove, and serve `file` and `thumb` with caching headers and 304. New error codes with pt and en texts.
+
 ## 0.1.0 - 2026-11-28
 
 First release: create and organise projects and their classes in a local web app (pt/en, light/dark, phone to wide

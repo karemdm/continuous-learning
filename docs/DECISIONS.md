@@ -54,3 +54,4 @@ Owner decisions and the architecture decisions D1 to D12, with a short rationale
 | Check set from k-means centroids | Rejected | Centroids are the most typical images and inflate the metric |
 | Port and paths | 8095 for the app, 8096 for tests, `~/.continuous-learning` | Do not collide with other local servers |
 | Licence stance | Apache-2.0 and MIT components through v0.9; DINOv3 and SAM 3 gated | Keeps the default stack simple |
+| Original images store | One copy per workspace in `store/<id[:2]>/`, thumbnails in `cache/thumbs/`; a project only keeps `images.json`; removing an image edits the index, `gc` frees unlisted originals later | The same bytes in two projects cost one file; thumbnails are plain cache; no reference counts to keep in sync |

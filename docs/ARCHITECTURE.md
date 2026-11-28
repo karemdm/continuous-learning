@@ -127,7 +127,10 @@ Settings come from the environment (`config.py`): `CONTINUOUS_LEARNING_HOME`, `C
   settings.json               {language, theme, hotkeys, ml_python, limits, weights_cache, disk_budget_gb}
   queue.json                  persisted queue (waiting and running)
   registry.log.jsonl          promotion and rollback events of ALL projects (append-only)
+  store/<id[:2]>/<image_id>.<ext>   original images, content-addressed, one copy per workspace
+  tmp/upload-*/               browser uploads while they are imported (removed after)
   cache/
+    thumbs/<id[:2]>/<image_id>.webp   256 px long side, EXIF-upright, rebuildable
     models/                   backbone weights (HF_HOME, TORCH_HOME), opt-in, allow-list only
     embeddings/<extractor_fp>/
       meta.json               {backbone, revision, sha256, preprocess, dims, dtype, created}
@@ -138,9 +141,8 @@ Settings come from the environment (`config.py`): `CONTINUOUS_LEARNING_HOME`, `C
   projects/<id>/
     project.json              {id, name, description, tasks, created, updated, classes[{id,name,color,key}], next_class, seed,
                                support: {include_batch_accepted: false}, extractor}
-    images.json               {image_id: {name, aliases[], w, h, bytes, added, group}}
-    files/<image_id>.<ext>    original copied, content-addressed
-    thumbs/<image_id>.jpg     256 px, rebuildable
+    images.json               {format_version, images: {image_id: {name, aliases[], ext, source, bytes, w, h,
+                               added, group}}}; insertion order = import order
     labels/<image_id>.json    see 3.2
     masks/<image_id>/<object_id>.png     1-bit brush masks
     snapshots/s<N>.json       frozen sets (role check or train)
@@ -184,6 +186,38 @@ flowchart TB
 different bytes (recompression) is another image: exact dedupe only; near-duplicates are handled by groups
 (3.5). Windows is case-insensitive and Unicode normalisation differs (NFC/NFD): names are stored as given and
 files are addressed by id, so there is no collision.
+
+Ingestion (`images.py`, `thumbnails.py`) in the order it runs for each file:
+
+1. Only `jpg jpeg png bmp tif tiff webp` (any case) are imported. Walking a folder skips other files (they
+   are counted as `ignored`), hidden folders and macOS `._` files; a file given by name with another
+   extension is refused as `unsupported_type`.
+2. The id is hashed in 1 MiB chunks. If the project already has the id the file is a **duplicate**: its name
+   becomes an alias when it is new, nothing else changes (same names again change nothing).
+3. A new original is copied into a temporary file of the store while the bytes are hashed again (a file
+   that changed in between is refused), decoded to make the thumbnail (this is what finds a truncated
+   or corrupted file) and only then moved to `store/`. The store never holds an unchecked file. The
+   extension in the store is the **real** format read from the bytes, so a PNG named `.jpg` is served as
+   `image/png`. When another project already stored the bytes, only the header is read.
+4. The project index is written every 32 new images (5% of the index when it is big) and always before the
+   import returns, also on cancel or on a full disk, and an image enters the index only after its original
+   and thumbnail exist, so a stop at any moment leaves a consistent index; at worst an original stays in
+   the store without being listed.
+
+Refusals carry a code in the report (`empty_file`, `unsupported_type`, `not_an_image`, `corrupted_image`,
+`truncated_image`, `image_too_large`, `unreadable_file`; text `error.<code>`). Dimensions are those a person
+sees (the EXIF orientation is applied). The decompression-bomb guard is set explicitly:
+`Image.MAX_IMAGE_PIXELS` = 256 MP, a picture above it is refused as `image_too_large`; below it any size is
+accepted and the thumbnail is made with JPEG `draft` (decoding at reduced scale) or `reduce` (integer box
+shrink) before the resize. The `group` of an image is the folder it came from (a browser upload gets
+`upload-<time>`); near-duplicate grouping (3.5) works inside groups.
+
+**Removing images** edits only the project index. The original stays in `store/` (another project may use
+the same bytes) and is not served any more, because the file routes answer only for ids that some project
+lists. No reference counting is kept: freeing originals that no project index lists (also looking at the
+indexes inside `trash/`) belongs to `gc` of the disk budget, a later issue. Removal and project deletion are
+refused with `project_busy` while an import or another job uses the project, and only one import per
+project runs at a time.
 
 ### 3.2 Labels and provenance (D5)
 
@@ -484,7 +518,7 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Settings | `GET/PUT /settings` | language, theme, hotkeys, device, disk budget, weights-cache consent |
 | Projects | `GET/POST /projects`, `GET/PATCH/DELETE /projects/{id}` | `GET /projects` gives `{projects, damaged: [{id, code}]}`: a damaged `project.json` or a folder without one never breaks the list. PATCH changes `name` and/or `description` in one write; DELETE moves the folder to `trash/` (204, 409 `project_busy`); a named confirmation is a UI concern |
 | Classes | `GET/POST /projects/{id}/classes`, `PATCH/DELETE /projects/{id}/classes/{cid}`, `PUT /projects/{id}/classes/order` | stable ids; PATCH changes `name` and/or `color` in one write; order is the full list of ids (422 `invalid_class_order`); delete answers 409 `class_in_use` when it has labels |
-| Images | `POST /projects/{id}/images`, `GET .../images?state=&class=&source=&page=`, `GET .../images/{iid}/file`, `.../thumb` | `ETag` = id, `Cache-Control: immutable`; paginated (200) |
+| Images | `POST /projects/{id}/images/import-folder` `{path}`, `POST .../images/upload` (multipart `files`), `GET .../images?offset=&limit=&state=`, `DELETE .../images` `{ids}`, `GET /images/{iid}/file`, `GET /images/{iid}/thumb` | import is synchronous until the queue exists and returns the report; list is paginated (default 200, max 500, `state` is `all` or `unlabeled` until labels exist); file and thumb answer only for ids a project lists, with `ETag`, `Cache-Control: immutable` and 304 |
 | Labels | `GET/PUT /projects/{id}/images/{iid}/labels` (`rev`), `POST .../labels/accept` (`ids`, `scope`), `POST .../labels/clear-suggestions` | atomic PUT, 409 `label_conflict` |
 | Memory | `GET /projects/{id}/memory`, `GET .../memory/suggest?ids=&top=` | counts per class, readiness, `support_fp`, live suggestions |
 | Embeddings | `POST /projects/{id}/embeddings`, `GET .../embeddings` | enqueue `embed`; coverage |
@@ -630,7 +664,7 @@ exceeds 70% of free RAM (VRAM on GPU); `DataLoader num_workers` 0 to 2; dense su
 | SAM embeddings | about 2 MB/image (fp16) | disposable cache |
 
 `disk_budget_gb` (default 10) per workspace. Before a heavy job, free space must be at least 2x the job's
-estimate plus a 2 GB reserve. `gc` removes in this order: patches, SAM, thumbs, unused embedding segments,
+estimate plus a 2 GB reserve. `gc` removes in this order: patches, SAM, thumbs, unused embedding segments, originals no project lists,
 unreferenced weights, checkpoints of non-current versions. Cards, `support.json`, `eval.json` and the registry
 log are **never** removed by `gc`.
 
