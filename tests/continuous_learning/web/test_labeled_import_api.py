@@ -201,3 +201,17 @@ def test_csv_apply_imports_labels_and_reports_the_missing_rows(client, pid, tabl
     assert labels["set"] == 3 and labels["missing"] == ["photos/gone.jpg"] and labels["missing_count"] == 1
     assert labels["classes_created"] == ["Trinca", "Bolhas"]
     assert done["result"]["counts"]["added"] == 3
+
+
+def test_apply_can_import_images_without_a_label(client, pid, tmp_path, dataset, make_image):
+    root = dataset.build(tmp_path / "plain", {"_unlabeled": 1, "cats": 1})
+    make_image(root / "loose.jpg", seed=5)
+    data = preview(client, pid, root).json()
+    actions = {group["name"]: group["suggestion"]["action"] for group in data["groups"]}
+    assert actions == {"_unlabeled": "unlabeled", "cats": "new"} and data["unclassified"] == 1
+    choices = [{"name": "_unlabeled", "action": "unlabeled"}, {"name": "cats", "action": "new"}]
+    done = wait_for(client, apply(client, pid, root, choices, unclassified="import").json()["id"])
+    labels = done["result"]["labels"]
+    assert labels["set"] == 1 and labels["unlabeled"] == 2 and labels["skipped"] == 0
+    assert client.get(f"/api/projects/{pid}/labels/summary").json()["unlabeled"] == 2
+    assert apply(client, pid, root, choices, unclassified="maybe").status_code == 422

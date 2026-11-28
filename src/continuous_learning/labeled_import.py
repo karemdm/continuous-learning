@@ -17,10 +17,14 @@ in a column of a CSV. Both readers (``labeled_folder.py``, ``labeled_csv.py``) t
    conflict is listed in the report, and so is an image that the import itself puts in two classes (the first
    wins, the same bytes found in two class folders).
 
+A name can also be imported with no label (``unlabeled``): an export names the folder of its images without a
+class ``_unlabeled`` and the preview suggests that. Files with no name at all (too near the root, an empty CSV
+cell) are skipped unless the apply asks to import them without a label.
+
 The result of the job is the one of ``import_images`` plus ``labels``: ``set``, ``replaced``, ``kept``,
-``same``, ``in_import``, ``classes_created``, ``skipped`` (files with no class or in an ignored name),
-``conflicts`` (up to 200, each ``{image, from, to, kept}``), ``conflicts_omitted``, ``missing``,
-``missing_omitted`` and ``missing_count`` (CSV rows whose file was not found).
+``same``, ``in_import``, ``unlabeled``, ``classes_created``, ``skipped`` (files with no class or in an
+ignored name), ``conflicts`` (up to 200, each ``{image, from, to, kept}``), ``conflicts_omitted``,
+``missing``, ``missing_omitted`` and ``missing_count`` (CSV rows whose file was not found).
 """
 
 import unicodedata
@@ -41,7 +45,10 @@ from continuous_learning.storage import JsonObject
 EXISTING = "existing"
 NEW = "new"
 IGNORE = "ignore"
-ACTIONS: tuple[str, ...] = (EXISTING, NEW, IGNORE)
+UNLABELED = "unlabeled"
+ACTIONS: tuple[str, ...] = (EXISTING, NEW, IGNORE, UNLABELED)
+UNLABELED_NAME = "_unlabeled"  # the folder (and the class name) an export gives to images with no class
+NO_CLASS = ""  # in a plan: import the file with no label
 KEEP = "keep"
 REPLACE = "replace"
 SEPARATORS = "_- ."  # a prefix of names ends at one of these (``MT_``, ``class-``, ``img.``)
@@ -73,7 +80,8 @@ class Suggestion:
     """What the preview proposes for a name.
 
     Attributes:
-        action: ``existing`` (it matches a class) or ``new``.
+        action: ``existing`` (it matches a class), ``new`` or ``unlabeled`` (the name an export gives to the
+            images that had no class: they are imported without a label).
         class_id: the class matched, for ``existing``.
         name: the name of the new class, for ``new``.
     """
@@ -137,7 +145,7 @@ class ClassChoice:
 
     Attributes:
         name: the name as found (matched ignoring case and accents).
-        action: ``existing``, ``new`` or ``ignore``.
+        action: ``existing``, ``new``, ``ignore`` or ``unlabeled`` (import the images with no label).
         class_id: the class, for ``existing``.
         new_name: the name of the class to create, for ``new`` (default: ``name``).
     """
@@ -153,7 +161,8 @@ class Resolved:
     """The choices turned into classes (the new ones created).
 
     Attributes:
-        by_name: normalized name found -> class id, or None when it is ignored.
+        by_name: normalized name found -> class id, ``NO_CLASS`` to import without a label, or None when it
+            is ignored.
         created: the names of the classes created.
     """
 
@@ -167,7 +176,7 @@ class LabeledPlan:
 
     Attributes:
         candidates: the files of the names that were not ignored.
-        class_ids: the class id of each candidate.
+        class_ids: the class id of each candidate (``NO_CLASS`` to import it with no label).
         ignored: non-image files the reader left out.
         skipped: files not imported because they have no class name or their name is ignored.
         missing: CSV files not found.
@@ -283,8 +292,11 @@ def _suggest(classes: Sequence[ProjectClass], name: str, label: str) -> Suggesti
         label: the name that would be used for a new class.
 
     Returns:
-        ``existing`` when the label (or the whole name) matches a class, else ``new`` with the label.
+        ``unlabeled`` for the name an export gives to images with no class, ``existing`` when the label (or
+        the whole name) matches a class, else ``new`` with the label.
     """
+    if normalize_name(name) == normalize_name(UNLABELED_NAME):
+        return Suggestion(UNLABELED)
     found = match_class(classes, label, name)
     if found is not None:
         return Suggestion(EXISTING, class_id=found.id)
@@ -402,28 +414,40 @@ def resolve_choices(classes: Classes, project_id: str, choices: Sequence[ClassCh
         elif choice.action == NEW:
             clean = clean_name(choice.new_name if choice.new_name is not None else choice.name)
             by_name[normalize_name(choice.name)] = known[clean.casefold()]
+        elif choice.action == UNLABELED:
+            by_name[normalize_name(choice.name)] = NO_CLASS
         else:
             by_name[normalize_name(choice.name)] = None
     return Resolved(by_name, tuple(created))
 
 
-def build_plan(scan: Scan, resolved: Resolved, replace_existing: bool, detect_masks: bool) -> LabeledPlan:
-    """Keep the files whose name maps to a class.
+def build_plan(
+    scan: Scan,
+    resolved: Resolved,
+    replace_existing: bool,
+    detect_masks: bool,
+    import_unclassified: bool = False,
+) -> LabeledPlan:
+    """Keep the files whose name maps to a class (or to no label).
 
     Args:
         scan: what the reader found.
         resolved: the classes of the names.
         replace_existing: True to replace a different class an image already has.
         detect_masks: keep masks with their photos.
+        import_unclassified: True to import the files that have no class name, without a label.
 
     Returns:
-        The plan: files without a name, with an ignored name or with no choice are counted as skipped.
+        The plan: files with an ignored name or with no choice are counted as skipped, and so are the files
+        without a name unless ``import_unclassified``.
     """
     candidates: list[Candidate] = []
     class_ids: list[str] = []
     skipped = 0
     for candidate, key in zip(scan.candidates, scan.keys, strict=True):
-        class_id = None if key is None else resolved.by_name.get(normalize_name(key))
+        class_id = NO_CLASS if key is None and import_unclassified else None
+        if key is not None:
+            class_id = resolved.by_name.get(normalize_name(key))
         if class_id is None:
             skipped += 1
             continue
@@ -487,7 +511,8 @@ def _label_all(
         context: the context of the job.
 
     Returns:
-        The counts by outcome (``set``, ``replaced``, ``kept``, ``same`` and ``in_import``), the conflicts
+        The counts by outcome (``set``, ``replaced``, ``kept``, ``same``, ``in_import`` and ``unlabeled``, the
+        images imported with no label), the conflicts
         (all of them) and True when the job was cancelled before every image was labelled.
     """
     names = {item.id: item.name for item in images.projects.get(project_id).classes}
@@ -500,6 +525,9 @@ def _label_all(
         if context.cancelled():
             return tally, conflicts, True
         image_id, class_id = resolved[position], plan.class_ids[position]
+        if class_id == NO_CLASS:
+            tally["unlabeled"] += 1
+            continue
         record = records.get(image_id)
         label = record.name if record is not None else image_id
         if image_id in given:  # the same bytes came twice: the first class wins
@@ -559,6 +587,7 @@ def run_import_labeled(
         "replaced": tally[REPLACED],
         "kept": tally[KEPT],
         "same": tally[SAME],
+        "unlabeled": tally["unlabeled"],
         "in_import": tally["in_import"],
         "classes_created": list(plan.created),
         "skipped": plan.skipped,
@@ -583,6 +612,7 @@ def submit_import_labeled(
     replace_existing: bool,
     detect_masks: bool,
     params: dict[str, str | int],
+    import_unclassified: bool = False,
 ) -> Job:
     """Create the new classes and queue the import of a scan with its classes.
 
@@ -599,6 +629,7 @@ def submit_import_labeled(
         replace_existing: True to replace a different class an image already has, False to keep it.
         detect_masks: keep masks with their photos.
         params: what the interface shows about the job (``source``, ``path``...); ``labeled`` is added.
+        import_unclassified: True to import the files that have no class name, without a label.
 
     Returns:
         The queued ``import_images`` job.
@@ -610,7 +641,7 @@ def submit_import_labeled(
         NameTooLong: if a new class has a name that is too long.
     """
     resolved = resolve_choices(classes, project_id, choices)
-    plan = build_plan(scan, resolved, replace_existing, detect_masks)
+    plan = build_plan(scan, resolved, replace_existing, detect_masks, import_unclassified)
     run = partial(run_import_labeled, images, labels, project_id, plan)
     shown: dict[str, str | int] = {
         **params,

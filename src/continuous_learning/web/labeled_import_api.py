@@ -97,7 +97,7 @@ class ChoiceIn(Strict):
     """What to do with a name found: map it to a class, create a class or ignore it."""
 
     name: str
-    action: Literal["existing", "new", "ignore"]
+    action: Literal["existing", "new", "ignore", "unlabeled"]
     class_id: str | None = None
     new_name: str | None = None
 
@@ -107,6 +107,7 @@ class FolderApply(FolderTarget):
 
     choices: list[ChoiceIn] = Field(max_length=CHOICES_MAX)
     conflicts: Literal["keep", "replace"] = "keep"
+    unclassified: Literal["skip", "import"] = "skip"
 
 
 def group_out(group: PreviewGroup) -> PreviewGroupOut:
@@ -223,8 +224,10 @@ def import_folder_labeled(
     Args:
         project_id: the project id.
         body: the folder and level as in the preview, ``choices`` (one per name found: ``existing`` with a
-            ``class_id``, ``new`` with an optional ``new_name`` or ``ignore``; a name without a choice is
-            ignored) and ``conflicts`` (``keep`` or ``replace`` a different class an image already has).
+            ``class_id``, ``new`` with an optional ``new_name`` or ``ignore`` or ``unlabeled``; a name
+            without a choice is ignored), ``conflicts`` (``keep`` or ``replace`` a different class an image
+            already has) and ``unclassified`` (``skip`` or ``import`` without a label the files that have no
+            class name).
         images: the image store.
         labels: the label store.
         classes: the classes of the workspace.
@@ -252,6 +255,7 @@ def import_folder_labeled(
         body.conflicts == REPLACE,
         body.detect_masks,
         params,
+        body.unclassified == "import",
     )
     return job_out(job)
 
@@ -281,6 +285,7 @@ class CsvApply(CsvTarget):
 
     choices: list[ChoiceIn] = Field(max_length=CHOICES_MAX)
     conflicts: Literal["keep", "replace"] = "keep"
+    unclassified: Literal["skip", "import"] = "skip"
 
 
 def read_csv(body: CsvTarget) -> tuple[CsvScan, str]:
@@ -359,5 +364,6 @@ def import_csv_labeled(
         body.conflicts == REPLACE,
         False,
         params,
+        body.unclassified == "import",
     )
     return job_out(job)
