@@ -320,14 +320,16 @@
 @media (max-width: 767px) {
   .label-layout { display: flex; flex-direction: column; block-size: auto; }
   .label-stage { position: sticky; inset-block-start: 0; z-index: 5; order: 1; padding: var(--space-2); gap: var(--space-2); }
-  .label-queue { order: 2; }
-  .label-classes { order: 3; }
+  .label-classes { order: 2; } /* the classes right under the image: one tap per photo */
+  .label-queue { order: 3; }
   .label-canvas { flex: none; block-size: 30dvh; min-block-size: 9rem; }
   #label-zoom-out, #label-zoom-in, #label-zoom { display: none; }  /* a pinch zooms on a phone */
   .label-meta, .label-stage-head .label-name { font-size: var(--font-sm); }
   .label-current { min-block-size: 2.5rem; padding-block: var(--space-1); }
   .label-toolbar .btn:not(.btn-icon) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .label-classes .picker { block-size: min(32rem, 62dvh); flex: none; }
+  /* the list takes only the room its classes need, so the first ones sit right under the image */
+  .label-classes .picker { block-size: auto; max-block-size: 50dvh; flex: none; }
+  #label-keys { display: none; }  /* keyboard shortcuts mean little on a phone */
   .progress-legend { display: none; }
   .progress { padding: var(--space-2) var(--space-3); }
   .progress-text { font-size: var(--font-md); }
