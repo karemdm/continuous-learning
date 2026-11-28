@@ -1,6 +1,7 @@
-"""Routes of the import with classes: a preview (dry run) and the apply, from class folders.
+"""Routes of the import with classes: a preview (dry run) and the apply, from class folders or a CSV.
 
-The preview reads the folder but copies nothing; the apply creates the new classes, queues an
+The sources are class folders (``/labeled-import/folder``) and a CSV (``/labeled-import/csv``). The preview
+reads the source but copies nothing; the apply creates the new classes, queues an
 ``import_images`` job (``params.labeled``) and answers 202, like any import. The job's result carries the
 labelling report.
 """
@@ -11,6 +12,7 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
 from continuous_learning.images import check_folder
+from continuous_learning.labeled_csv import CsvScan, check_csv, scan_csv
 from continuous_learning.labeled_folder import MAX_LEVEL, FolderScan, scan_folder
 from continuous_learning.labeled_import import (
     REPLACE,
@@ -249,6 +251,113 @@ def import_folder_labeled(
         choices_of(body.choices),
         body.conflicts == REPLACE,
         body.detect_masks,
+        params,
+    )
+    return job_out(job)
+
+
+class CsvPreviewOut(PreviewOut):
+    """The preview of a CSV, with the columns found and the ones used."""
+
+    delimiter: str
+    columns: list[str]
+    file_column: str
+    class_column: str
+    rows: int
+
+
+class CsvTarget(Strict):
+    """Which CSV to read: the columns (none takes the usual names) and the delimiter (none detects it)."""
+
+    path: str = Field(min_length=1)
+    file_column: str | None = None
+    class_column: str | None = None
+    delimiter: Literal[",", ";", "\t"] | None = None
+    strip_prefix: bool = False
+
+
+class CsvApply(CsvTarget):
+    """Body of the apply of a CSV: the CSV, the choices and what to do with a different class already set."""
+
+    choices: list[ChoiceIn] = Field(max_length=CHOICES_MAX)
+    conflicts: Literal["keep", "replace"] = "keep"
+
+
+def read_csv(body: CsvTarget) -> tuple[CsvScan, str]:
+    """Read the CSV of a request.
+
+    Args:
+        body: the request.
+
+    Returns:
+        The scan and the path of the file as resolved.
+    """
+    file = check_csv(body.path)
+    return scan_csv(file, body.file_column, body.class_column, body.delimiter), str(file)
+
+
+@router.post("/projects/{project_id}/labeled-import/csv/preview")
+def preview_csv(project_id: str, body: CsvTarget, projects: ProjectsDep) -> CsvPreviewOut:
+    """Read a CSV of this computer and tell what an import with classes would do (nothing is copied).
+
+    Args:
+        project_id: the project id (its classes are matched with the names found).
+        body: the CSV, the file and class columns (none takes the usual names, ``file`` and ``class_name``
+            among them), the delimiter (none detects it) and ``strip_prefix``.
+        projects: the project store.
+
+    Returns:
+        The names found with their image counts and the proposed mapping, the columns of the header and the
+        ones used, and the rows whose file does not exist (``missing``).
+    """
+    project = projects.get(project_id)
+    found, _ = read_csv(body)
+    preview = build_preview(found.scan, project.classes, False, body.strip_prefix)
+    return CsvPreviewOut(
+        **preview_out(preview).model_dump(),
+        delimiter=found.header.delimiter,
+        columns=found.header.columns,
+        file_column=found.file_column,
+        class_column=found.class_column,
+        rows=found.rows,
+    )
+
+
+@router.post("/projects/{project_id}/labeled-import/csv", status_code=status.HTTP_202_ACCEPTED)
+def import_csv_labeled(
+    project_id: str,
+    body: CsvApply,
+    images: ImagesDep,
+    labels: LabelsDep,
+    classes: ClassesDep,
+    scheduler: SchedulerDep,
+) -> JobOut:
+    """Create the new classes and queue the import of the files a CSV lists, with their classes.
+
+    Args:
+        project_id: the project id.
+        body: the CSV and columns as in the preview, ``choices`` and ``conflicts`` as for a folder.
+        images: the image store.
+        labels: the label store.
+        classes: the classes of the workspace.
+        scheduler: the job queue.
+
+    Returns:
+        The queued ``import_images`` job (202); its result has the usual counts and ``labels``, whose
+        ``missing`` lists the rows whose file was not found.
+    """
+    found, file = read_csv(body)
+    params: dict[str, str | int] = {"source": "csv", "path": file}
+    job = submit_import_labeled(
+        scheduler,
+        images,
+        labels,
+        classes,
+        project_id,
+        found.scan,
+        choices_of(body.choices),
+        body.conflicts == REPLACE,
+        False,
         params,
     )
     return job_out(job)

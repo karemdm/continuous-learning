@@ -139,3 +139,65 @@ def test_apply_with_a_bad_choice_changes_nothing(client, pid, root):
         apply(client, pid, root, [{"name": "A", "action": "new", "new_name": " "}]).json()["code"]
         == "name_empty"
     )
+
+
+@pytest.fixture
+def table(tmp_path, dataset):
+    root = dataset.build(tmp_path / "csvset", {"photos": 4})
+    rows = [
+        "file;class",
+        "photos/0.jpg;Trinca",
+        "photos/1.jpg;Trinca",
+        "photos/2.jpg;Bolha",
+        "photos/gone.jpg;Bolha",
+    ]
+    text = "\ufeff" + "\n".join(rows) + "\n"
+    path = root / "labels.csv"
+    path.write_bytes(text.encode("utf-8"))
+    return path
+
+
+def csv_preview(client, pid, path, **body):
+    return client.post(f"/api/projects/{pid}/labeled-import/csv/preview", json={"path": str(path), **body})
+
+
+def test_csv_preview_detects_the_delimiter_columns_and_missing_files(client, pid, table):
+    client.post(f"/api/projects/{pid}/classes", json={"name": "trinca"})
+    answer = csv_preview(client, pid, table)
+    assert answer.status_code == 200, answer.text
+    data = answer.json()
+    assert (data["delimiter"], data["columns"], data["rows"]) == (";", ["file", "class"], 4)
+    assert (data["file_column"], data["class_column"]) == ("file", "class")
+    assert [(g["name"], g["images"]) for g in data["groups"]] == [("Trinca", 2), ("Bolha", 1)]
+    assert data["groups"][0]["suggestion"]["action"] == "existing"
+    assert data["missing"] == ["photos/gone.jpg"] and data["missing_count"] == 1
+    assert data["total_masks"] == 0 and data["prefix"] is None
+
+
+def test_csv_preview_errors(client, pid, table, tmp_path):
+    assert csv_preview(client, pid, tmp_path / "nope.csv").json()["code"] == "file_not_found"
+    bad = csv_preview(client, pid, table, file_column="path")
+    assert bad.status_code == 422 and bad.json()["code"] == "column_missing"
+    assert bad.json()["params"] == {"column": "path"}
+    assert csv_preview(client, pid, table, delimiter="|").status_code == 422
+    empty = tmp_path / "empty.csv"
+    empty.write_text("", encoding="utf-8")
+    assert csv_preview(client, pid, empty).json()["code"] == "table_not_readable"
+
+
+def test_csv_apply_imports_labels_and_reports_the_missing_rows(client, pid, table):
+    choices = [
+        {"name": "Trinca", "action": "new"},
+        {"name": "Bolha", "action": "new", "new_name": "Bolhas"},
+    ]
+    response = client.post(
+        f"/api/projects/{pid}/labeled-import/csv",
+        json={"path": str(table), "choices": choices, "delimiter": ";"},
+    )
+    assert response.status_code == 202, response.text
+    done = wait_for(client, response.json()["id"])
+    assert done["params"]["source"] == "csv" and done["state"] == "done"
+    labels = done["result"]["labels"]
+    assert labels["set"] == 3 and labels["missing"] == ["photos/gone.jpg"] and labels["missing_count"] == 1
+    assert labels["classes_created"] == ["Trinca", "Bolhas"]
+    assert done["result"]["counts"]["added"] == 3
