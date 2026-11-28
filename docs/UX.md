@@ -170,13 +170,17 @@ the images done before were kept.
 hover and focus, the minimum box width is a slider (kept in the browser; 2 to 3 per row on phones, about 8 on a
 1440 px screen, more on wider ones). Pages of 120 images load as the end comes near (`IntersectionObserver`) with a
 visible "Load more images" button as the fallback; "Showing 120 of 5,000 images" says how many are loaded. Filters are
-the toggle chips **All** and **Unlabeled** (the same until labels exist). A grid is a multi-select `listbox`:
+the toggle chips **All**, **Unlabeled**, **Labeled** and **By class...** (the last opens the class picker and then
+shows only that class, with a button to clear it). A labelled image shows its class colour as a border and a chip
+with the class name. A grid is a multi-select `listbox`:
 - **Click** selects only that image (a second click on the only selected image clears it); the **check circle** in the
   corner, **Ctrl or Command-click** add or remove one; **Shift-click** selects a range from the last click (with Ctrl
   it adds the range); **Select all shown (N)** selects everything loaded; the checks are always visible on touch screens.
 - **Keyboard**: arrows move (up and down by one row), Home and End, Space toggles, Shift with an arrow or Space
   selects a range, Ctrl+A selects all loaded, Esc clears, Enter or double click opens the image. The selection bar
-  also has **Open image** (when one is selected), **Clear selection** and **Remove N images from project**.
+  also has **Open image** (when one is selected), **Label N selected** (opens the class picker, search included, and
+  labels the selection as a person with `via: batch`; images that fail are listed with their reason; with the
+  Unlabeled filter on, the labelled images leave the grid), **Clear selection** and **Remove N images from project**.
 - **Remove from project** asks first: the images leave the project, the files stay in the workspace store (nothing is
   deleted from disk, other projects keep them); a project busy with an import says so in the dialog.
 - **Lightbox**: the original (the thumbnail shows first), name, "7 of 150", dimensions and size, previous and next
@@ -209,13 +213,35 @@ collapsible). Tablet: right panel becomes a drawer. Phone: full-screen canvas, b
 +--------+---------+-------------------------------------------------+ [3 thumbs]      |
 ```
 
-**Class per image** (v0.1, the simplest mode)
-- Classes are large buttons with their key: `[1] stain A (12) [2] stain B (8) [3] normal (10) [0] Skip`, with a
-  count chip ("few" under 5). A number key labels and advances (one key per image). `Z` undoes, arrow keys
-  navigate without labelling, `Enter` or `A` accepts. Over 9 classes, `/` opens a text search.
-- **Grid labelling** ("Label in batch"): select many images (click, Shift, drag) and press `1..9` or click a class.
-  Recorded as `human` with `via: batch` and filterable. A quiet note: "Batch labelling is fast; check the images
-  really are the same class."
+**Class per image** (release 0.1.2, the simplest mode; built for 5 classes and for 500)
+- **Layout**: progress on top ("43 of 120 labeled" and a bar split in one coloured segment per class, with the biggest
+  classes and their counts); then the queue (filter chips All / Unlabeled / Labeled / By class, thumbnails with the
+  class colour and name of each labelled image, the current one with a heavier border and an inverted number), the
+  big image (fits the panel; wheel or pinch zoom towards the pointer, drag to pan, double click toggles, swipe sideways
+  on a phone for next/previous; toolbar with previous, next, zoom, fit, **Undo** and **Remove label**) and the
+  classes. Above the image, the current label with its provenance ("Labeled as [Crack] set by you, 28 Nov 2026,
+  11:03") and the save state (Saving, Saved, or a failure with **Retry**; every action is saved at once).
+- **Choosing a class** (all end in the same place; the label is drawn at once and confirmed in the background):
+  click a class; press `1` to `9` (the first nine classes in project order, the number is on the chip); type a letter
+  or press `/` to search; or pick a **recent** class (the last nine used, kept per project in the browser; `Shift + 1`
+  to `9`). After a class is chosen the next image opens (a checkbox turns this off).
+- **Search**: the box is sticky on top of the classes panel; it ignores accents and case, puts names that start with
+  the text first, says how many match, moves with the arrows, applies with Enter and clears with Esc. The same picker
+  opens in dialogs (Label N selected, filter By class).
+- **Many classes**: up to 30 the classes are wrapped chips; above 30 the panel becomes a compact list (one class per
+  line, colour bar on the side, count on the right) under the search and the recent row, scrolling inside the panel;
+  tested with 300 classes. On a phone the image stays on top while the classes scroll under it.
+- **Keys** (listed under `?`, never fire in a text field or dialog, off with the Settings switch): `1`-`9`,
+  `Shift + 1-9`, letters and `/` (search), `<-` and `->` (previous and next without labelling), `Backspace` or `Delete`
+  (remove the label), `Ctrl/Cmd + Z` (undo the last change; the image it touched opens), `+` `-` `0` (zoom, fit). On
+  this screen the digits label, so `1` to `4` do not open areas here.
+- **Concurrency**: every write sends the `rev` it saw. If another tab changed the image meanwhile, a dialog says in
+  plain words what is there now ("While you were choosing Crack, another tab labeled this image as Fray") and offers
+  **Keep Fray** or **Use mine: Crack**; closing keeps the current label. A failed save returns the screen to the
+  previous label and offers **Retry**.
+- **Grid labelling** ("Label N selected" in Data): select many images (click, Shift, drag), click the button and pick
+  a class with the same picker. Recorded as `human` with `via: batch`. A quiet note: "Labeling a selection is fast;
+  check that the images really are the same class."
 - After the model exists, the panel shows **"Looks like"**: the 3 nearest labelled examples.
 - Never fire a shortcut while a text field has focus (typing "3" in a class name must not label the image).
 
