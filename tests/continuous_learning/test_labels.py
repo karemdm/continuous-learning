@@ -250,6 +250,17 @@ def test_summary_and_filters_give_golden_numbers(labels, pid, ids):
     assert total == 3 and [item.id for item, _ in page] == [ids[4]]
 
 
+def test_the_list_filters_by_class(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.set_class(pid, ids[2], "c002", 0)
+    labels.set_class(pid, ids[3], "c001", 0)
+    total, page = labels.list_images(pid, "all", 0, 10, class_id="c001")
+    assert total == 2 and [item.id for item, _ in page] == [ids[0], ids[3]]
+    total, page = labels.list_images(pid, "unlabeled", 1, 10, "c001")  # the class wins over the state
+    assert total == 2 and [item.id for item, _ in page] == [ids[3]]
+    assert labels.list_images(pid, "all", 0, 10, "c099") == (0, [])
+
+
 def test_summary_of_a_project_without_images_or_labels(labels, projects, pid):
     summary = labels.summary(pid)
     assert (summary.total_images, summary.labeled, summary.unlabeled) == (0, 0, 0)

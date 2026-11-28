@@ -162,3 +162,12 @@ def test_a_damaged_label_file_is_listed_in_the_summary(client, pid, ids):
     assert summary["damaged"] == [ids[1]] and summary["labeled"] == 1
     assert client.get(label_url(pid, ids[1])).json()["code"] == "damaged_file"
     assert client.get(f"/api/projects/{pid}/images", params={"state": "unlabeled"}).json()["total"] == 3
+
+
+def test_the_image_list_filters_by_class(client, pid, ids):
+    assert put(client, pid, ids[1], "c002", 0).status_code == 200
+    assert put(client, pid, ids[2], "c001", 0).status_code == 200
+    body = client.get(f"/api/projects/{pid}/images", params={"class_id": "c002"}).json()
+    assert body["total"] == 1 and [item["id"] for item in body["items"]] == [ids[1]]
+    assert body["items"][0]["label"]["class_id"] == "c002"
+    assert client.get(f"/api/projects/{pid}/images", params={"class_id": "c077"}).json()["total"] == 0

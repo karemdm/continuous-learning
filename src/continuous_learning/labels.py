@@ -554,15 +554,16 @@ class Labels:
         return LabelSummary(len(known), labeled, len(known) - labeled, per_class, damaged)
 
     def list_images(
-        self, project_id: str, state: LabelState, offset: int, limit: int
+        self, project_id: str, state: LabelState, offset: int, limit: int, class_id: str | None = None
     ) -> tuple[int, list[tuple[ImageRecord, LabelEntry | None]]]:
-        """Give one page of the images of a project, filtered by label state, with their label entry.
+        """Give one page of the images of a project, filtered by label state or class, with their label entry.
 
         Args:
             project_id: the project id.
             state: ``all``, ``labeled`` or ``unlabeled``.
             offset: how many matching images to skip.
             limit: the most images to return.
+            class_id: when given, only the images labelled with this class (``state`` is then ignored).
 
         Returns:
             The number of matching images and the page, in import order.
@@ -574,8 +575,12 @@ class Labels:
         self.projects.get(project_id)
         records = self.images.load(project_id).values()
         entries = self._index(project_id).entries
-        if state == "all":
-            chosen: Sequence[ImageRecord] | Iterable[ImageRecord] = records
+        chosen: Sequence[ImageRecord] | Iterable[ImageRecord]
+        if class_id is not None:
+            chosen = [item for item in records if getattr(entries.get(item.id), "class_id", None) == class_id]
+            total = len(chosen)
+        elif state == "all":
+            chosen = records
             total = len(records)
         else:
             wanted = state == LABELED

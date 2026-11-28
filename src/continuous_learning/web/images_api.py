@@ -198,6 +198,7 @@ def list_images(
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=PAGE_MAX)] = PAGE_DEFAULT,
     state: Literal["all", "unlabeled", "labeled"] = "all",
+    class_id: str | None = None,
 ) -> ImageListOut:
     """List the images of a project, a page at a time, in import order.
 
@@ -207,11 +208,12 @@ def list_images(
         offset: how many images to skip.
         limit: the most images to return (up to 500).
         state: ``all``, ``labeled`` (has a class) or ``unlabeled``; the total counts the matching images.
+        class_id: when given, only the images labelled with this class (``state`` is then ignored).
 
     Returns:
         The page and the total of matching images, each with its label (class and provenance) when it has one.
     """
-    total, page = labels.list_images(project_id, state, offset, limit)
+    total, page = labels.list_images(project_id, state, offset, limit, class_id)
     items = [image_out(record, entry) for record, entry in page]
     return ImageListOut(total=total, offset=offset, limit=limit, items=items)
 
