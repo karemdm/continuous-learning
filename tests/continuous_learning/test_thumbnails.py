@@ -1,4 +1,5 @@
 import errno
+import io
 
 import numpy as np
 import pytest
@@ -252,3 +253,11 @@ def test_decoder_value_error_is_corrupted(tmp_path, make_image, monkeypatch):
 
     monkeypatch.setattr(thumbnails, "_write_thumbnail", broken)
     assert refusal(path, tmp_path / "t.webp").code == "corrupted_image"
+
+
+def test_an_image_can_be_read_from_its_bytes_in_memory(tmp_path, make_image):
+    path = make_image(tmp_path / "a.png", size=(80, 60))
+    info = read_image(io.BytesIO(path.read_bytes()), tmp_path / "t.webp")
+    assert (info.width, info.height, info.extension) == (80, 60, ".png")
+    assert (tmp_path / "t.webp").is_file()
+    assert refusal(io.BytesIO(b"not an image")).code == "not_an_image"

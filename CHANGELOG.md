@@ -8,6 +8,7 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+- Import speed (#105): the copy of a photo is decoded from the bytes already in memory (up to 32 MB) instead of opening the file just written, which an antivirus scans on open (about 25 ms against under 1 ms), and thumbnails use WebP effort 2 instead of 4 (about 4x faster to encode, 4% bigger files of about 2.6 KB). Measured on 400 files of Magnetic Tile (200 photos + 200 masks): 22 s before (56 ms per file), 12 s after (30 ms per file).
 - Names (#103): project and class names are saved and compared in Unicode NFC (`Ação` composed and with combining marks is one name, also against names saved before); control characters, text-direction (U+202E...) and other invisible format characters, and `.`/`..` are refused with `name_invalid`; the export folder names (`safe_name`) also drop those characters, so no class name can become `..` or a path.
 - Labels (#104): setting the class an image already has from the same source writes nothing and keeps the `rev`, so a second tab does not get a false `label_conflict`.
 - Phones (#101, #102): a project name with no spaces wraps instead of making Data and Label scroll sideways at 375 px, and on Label the sticky image panel is compact (about 40% of the screen height instead of 64%; the file name is shortened with the full name in its tooltip) so four or five classes show under it; pinch zoom is unchanged.

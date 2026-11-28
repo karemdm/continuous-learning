@@ -25,6 +25,7 @@ project may use it); freeing unreferenced originals is the job of the garbage co
 
 import errno
 import hashlib
+import io
 import os
 import re
 import shutil
@@ -62,6 +63,7 @@ MASKS_FOLDER = "masks"  # inside the store; the folders of the originals are hex
 ID_LENGTH = 16
 ID_PATTERN = re.compile(rf"^[0-9a-f]{{{ID_LENGTH}}}$")
 CHUNK = 1024 * 1024  # bytes read at a time, so a huge file is never loaded whole
+IN_MEMORY_MAX = 32 * 1024 * 1024  # a copy up to this size is also kept in memory to be decoded from there
 BATCH = 32  # new images between two writes of the index (more for a big index, see ``batch_size``)
 IMPORT_REASON = "import"
 NAME_MAX = 255
@@ -928,7 +930,7 @@ class Images:
         final = self.mask_path(mask_id, extension)
         if final.is_file():
             return
-        temp = self._copy(path, mask_id, final.parent)
+        temp, _ = self._copy(path, mask_id, final.parent)
         try:
             replace_file(temp, final)
         except BaseException:
@@ -1017,9 +1019,11 @@ class Images:
         stored = self._stored_original(image_id)
         if stored is not None:  # another project already imported these bytes
             return read_image(stored, None if thumb.is_file() else thumb)
-        temp = self._copy(path, image_id)
+        temp, data = self._copy(path, image_id)
         try:
-            info = read_image(temp, thumb)
+            # decode the bytes just copied (same bytes as the file, checked by hash): opening a file that was
+            # written a moment ago is slow where an antivirus scans new files (about 25 ms against under 1 ms)
+            info = read_image(io.BytesIO(data) if data is not None else temp, thumb)
             final = self.original_path(image_id, info.extension)
             replace_file(temp, final)
         except BaseException:
@@ -1042,7 +1046,7 @@ class Images:
                 return candidate
         return None
 
-    def _copy(self, source: Path, image_id: str, folder: Path | None = None) -> Path:
+    def _copy(self, source: Path, image_id: str, folder: Path | None = None) -> tuple[Path, bytes | None]:
         """Copy a file into a temporary file of the store, hashing the bytes on the way.
 
         Args:
@@ -1051,7 +1055,8 @@ class Images:
             folder: where the temporary file goes (that of the final file); by default the folder of the id.
 
         Returns:
-            The temporary file (the caller moves or removes it).
+            The temporary file (the caller moves or removes it) and its bytes when the file is at most
+            ``IN_MEMORY_MAX`` (so the caller does not have to read it again), else None.
 
         Raises:
             ImageRefused: ``unreadable_file`` if the file cannot be read or its bytes are not the ones hashed.
@@ -1062,11 +1067,18 @@ class Images:
         descriptor, name = tempfile.mkstemp(dir=folder, prefix=f"{image_id}.", suffix=".tmp")
         temp = Path(name)
         digest = hashlib.sha256()
+        kept: list[bytes] | None = []
+        size = 0
         try:
             with source.open("rb") as reader, os.fdopen(descriptor, "wb") as writer:
                 while chunk := reader.read(CHUNK):
                     digest.update(chunk)
                     writer.write(chunk)
+                    size += len(chunk)
+                    if kept is not None and size <= IN_MEMORY_MAX:
+                        kept.append(chunk)
+                    else:
+                        kept = None
                 writer.flush()
                 os.fsync(writer.fileno())
         except OSError as error:
@@ -1077,7 +1089,7 @@ class Images:
         if digest.hexdigest()[:ID_LENGTH] != image_id:
             temp.unlink(missing_ok=True)
             raise ImageRefused("unreadable_file")
-        return temp
+        return temp, None if kept is None else b"".join(kept)
 
     def _spool(self, stream: BinaryIO, target: Path) -> None:
         """Write an uploaded stream to a file.

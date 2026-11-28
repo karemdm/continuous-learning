@@ -17,6 +17,7 @@ import tempfile
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO
 
 import numpy as np
 from PIL import Image, UnidentifiedImageError
@@ -26,6 +27,9 @@ from continuous_learning.storage import replace_file
 
 THUMB_SIZE = 256  # pixels, long side
 THUMB_QUALITY = 80
+THUMB_METHOD = (
+    2  # WebP encoder effort (0 fastest to 6 slowest): about 4x faster than 4 for 4% bigger files at this size
+)
 THUMB_EXTENSION = ".webp"
 # Pillow format name -> (file extension kept in the store, content type)
 FORMATS: dict[str, tuple[str, str]] = {
@@ -99,14 +103,14 @@ def content_type_of(extension: str) -> str:
     return "application/octet-stream"
 
 
-def read_image(path: Path, thumb: Path | None = None) -> ImageInfo:
+def read_image(path: Path | BinaryIO, thumb: Path | None = None) -> ImageInfo:
     """Check that a file is an image the program supports, measure it and optionally make its thumbnail.
 
     Without ``thumb`` only the header is read (fast, used for a file already validated before). With
     ``thumb`` the whole picture is decoded, which also finds a truncated or corrupted file.
 
     Args:
-        path: the image file.
+        path: the image file, or its bytes in an open binary stream.
         thumb: where to write the WebP thumbnail (atomically; the folder is created; no fsync, because the
             cache is disposable); None to skip it.
 
@@ -265,7 +269,7 @@ def _write_thumbnail(image: Image.Image, target: Path) -> None:
     temp = Path(temp_name)
     try:
         with os.fdopen(descriptor, "wb") as handle:
-            small.save(handle, "WEBP", quality=THUMB_QUALITY, method=4)
+            small.save(handle, "WEBP", quality=THUMB_QUALITY, method=THUMB_METHOD)
         replace_file(temp, target)
     except OSError as error:
         temp.unlink(missing_ok=True)

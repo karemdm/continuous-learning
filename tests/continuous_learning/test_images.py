@@ -880,3 +880,24 @@ def test_spooled_uploads_pair_masks_by_their_relative_paths(store, pid, make_ima
     )
     assert [item.folder for item in spooled.candidates] == ["set/images", "set/masks", ""]
     assert names(spooled.candidates) == ["a.jpg", "a.png", "b.jpg"]
+
+
+@pytest.mark.parametrize("limit", [0, images.IN_MEMORY_MAX])
+def test_the_copy_is_decoded_from_memory_when_small_and_from_disk_when_big(
+    store, projects, pid, src, make_image, monkeypatch, limit
+):
+    make_image(src / "a.png", seed=1)
+    monkeypatch.setattr(images, "IN_MEMORY_MAX", limit)
+    real = images.read_image
+    seen = []
+
+    def read(source, thumb=None):
+        seen.append(isinstance(source, io.BytesIO))
+        return real(source, thumb)
+
+    monkeypatch.setattr(images, "read_image", read)
+    report = import_files(store, pid, src)
+    assert len(report.added) == 1 and seen == [limit > 0]
+    image_id = report.added[0].id
+    assert store.thumb_path(image_id).is_file() and store.original_path(image_id, ".png").is_file()
+    assert [p for p in (projects.workspace.root / "store").rglob("*.tmp")] == []
