@@ -261,7 +261,10 @@ collapsible). Tablet: right panel becomes a drawer. Phone: full-screen canvas, b
   opens in dialogs (Label N selected, filter By class).
 - **Many classes**: up to 30 the classes are wrapped chips; above 30 the panel becomes a compact list (one class per
   line, colour bar on the side, count on the right) under the search and the recent row, scrolling inside the panel;
-  tested with 300 classes. On a phone the image stays on top while the classes scroll under it.
+  tested with 300 classes. On a phone the image stays on top while the classes scroll under it; that panel is
+  compact (name and position on one line, the "how" line hidden, the image 17% of the screen height, at most about 40%
+  of it in total at 812 px high) so four or five classes show under it, and the search box scrolls with the list.
+  Long names typed by the person (project, class) wrap anywhere instead of widening the page.
 - **Keys** (listed under `?`, never fire in a text field or dialog, off with the Settings switch): `1`-`9`,
   `Shift + 1-9`, letters and `/` (search), `<-` and `->` (previous and next without labelling), `Backspace` or `Delete`
   (remove the label), `Ctrl/Cmd + Z` (undo the last change; the image it touched opens), `+` `-` `0` (zoom, fit). On

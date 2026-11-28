@@ -322,10 +322,17 @@
   .label-stage { position: sticky; inset-block-start: 0; z-index: 5; order: 1; padding: var(--space-2); gap: var(--space-2); }
   .label-classes { order: 2; } /* the classes right under the image: one tap per photo */
   .label-queue { order: 3; }
-  .label-canvas { flex: none; block-size: 30dvh; min-block-size: 9rem; }
+  /* the whole panel stays near 40% of the screen height, so at least four or five classes show under it */
+  .label-canvas { flex: none; block-size: clamp(7rem, 17dvh, 14rem); min-block-size: 7rem; }
+  .label-stage-head { flex-wrap: nowrap; align-items: baseline; gap: var(--space-2); }
+  .label-stage-text { flex: 1; }
+  .label-stage-head .label-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+  .label-save { flex: none; font-size: var(--font-sm); }
+  .current-how { display: none; }
   #label-zoom-out, #label-zoom-in, #label-zoom { display: none; }  /* a pinch zooms on a phone */
   .label-meta, .label-stage-head .label-name { font-size: var(--font-sm); }
   .label-current { min-block-size: 2.5rem; padding-block: var(--space-1); }
+  .label-classes .picker-search { position: static; }  /* a sticky search box would slide under the sticky image */
   .label-toolbar .btn:not(.btn-icon) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* the list takes only the room its classes need, so the first ones sit right under the image */
   .label-classes .picker { block-size: auto; max-block-size: 50dvh; flex: none; }

@@ -111,6 +111,9 @@ h1:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
 
 .page-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); margin-block-end: var(--space-5); }
 .area-title { font-size: var(--font-2xl); line-height: 1.2; color: var(--area); }
+/* names typed by the person (project, class) have no spaces to break at: wrap them anywhere instead of widening the page */
+.page-head, .page-head > *, .empty p, .prose, .btn { overflow-wrap: anywhere; }
+.btn { max-inline-size: 100%; }
 
 /* ---------- breakpoints (docs/UX.md 5.3) ---------- */
 

@@ -8,6 +8,8 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+- Phones (#101, #102): a project name with no spaces wraps instead of making Data and Label scroll sideways at 375 px, and on Label the sticky image panel is compact (about 40% of the screen height instead of 64%; the file name is shortened with the full name in its tooltip) so four or five classes show under it; pinch zoom is unchanged.
+
 ## 0.1.3 - 2026-11-28
 
 Import and export labelled datasets: class folders (choosing which folder level is the class, with a preview
