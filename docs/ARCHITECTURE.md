@@ -639,23 +639,29 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 
 | Group | Method and route | Notes |
 |---|---|---|
-| Health | `GET /health`, `GET /features` | `/health` gives `{status, version}`; `/features` (later): ML Python ok, detected devices, disk space, cache size |
-| Settings | `GET/PUT /settings` | language, theme, hotkeys, device, disk budget, weights-cache consent |
+| Health | `GET /health`, `GET /features` | `/health` gives `{status, version}`; `/features` does not exist yet (later): ML Python ok, detected devices, disk space, cache size |
 | Projects | `GET/POST /projects`, `GET/PATCH/DELETE /projects/{id}` | `GET /projects` gives `{projects, damaged: [{id, code}]}`: a damaged `project.json` or a folder without one never breaks the list. PATCH changes `name` and/or `description` in one write; DELETE moves the folder to `trash/` (204, 409 `project_busy`); a named confirmation is a UI concern |
 | Classes | `GET/POST /projects/{id}/classes`, `PATCH/DELETE /projects/{id}/classes/{cid}`, `PUT /projects/{id}/classes/order` | stable ids; PATCH changes `name` and/or `color` in one write; order is the full list of ids (422 `invalid_class_order`); delete answers 409 `class_in_use` when it has labels |
-| Images | `POST /projects/{id}/images/import-folder` `{path, detect_masks?}`, `POST .../images/upload` (multipart `files`, form field `detect_masks`), `GET .../images?offset=&limit=&state=&class_id=`, `DELETE .../images` `{ids}`, `GET /images/{iid}/file`, `GET /images/{iid}/thumb` | import answers **202** with an `import_images` job (see 5.1; the report is the job `result`); list is paginated (default 200, max 500, `state` is `all`, `labeled` or `unlabeled` and filters for real, `total` counts the matching images and each item has `label: {class_id, source, rev}` or null); file and thumb answer only for ids a project lists, with `ETag`, `Cache-Control: immutable` and 304 |
+| Images | `POST /projects/{id}/images/import-folder` `{path, detect_masks?}`, `POST .../images/upload` (multipart `files`, form fields `detect_masks` and `paths`, the relative path of each file, used to pair masks with images), `GET .../images?offset=&limit=&state=&class_id=`, `DELETE .../images` `{ids}`, `GET /images/{iid}/file`, `GET /images/{iid}/thumb` | import answers **202** with an `import_images` job (see 5.1; the report is the job `result`); list is paginated (default 200, max 500, `state` is `all`, `labeled` or `unlabeled` and filters for real, `total` counts the matching images and each item has `label: {class_id, source, rev}` or null); file and thumb answer only for ids a project lists, with `ETag`, `Cache-Control: immutable` and 304 |
 | Labels | `GET/PUT/DELETE /projects/{id}/labels/{iid}` (PUT body `{class_id, rev}`, DELETE query `rev`), `POST /projects/{id}/labels/bulk` (`{image_ids, class_id}` answers `{updated, failed: [{image_id, code, params}]}`), `GET /projects/{id}/labels/summary` (`{total_images, labeled, unlabeled, per_class: {class_id: n}, damaged: [ids]}`) | atomic write, 409 `label_conflict` carries the current label in `params.current`; later: `POST .../labels/accept` (`ids`, `scope`), `POST .../labels/clear-suggestions` |
-| Memory | `GET /projects/{id}/memory`, `GET .../memory/suggest?ids=&top=` | counts per class, readiness, `support_fp`, live suggestions |
-| Embeddings | `POST /projects/{id}/embeddings`, `GET .../embeddings` | enqueue `embed`; coverage |
-| Check set | `PUT/GET /projects/{id}/check` (`dry_run`) | creates a `check` snapshot; preview and floor warnings |
-| Rounds | `POST /projects/{id}/rounds`, `GET .../rounds`, `POST .../rounds/{n}/close` | builds the review queue |
-| Models | `GET /projects/{id}/models`, `GET .../models/{n}`, `POST .../models`, `POST .../models/{n}/verdict`, `.../promote`, `.../rollback`, `.../export` | promote is always manual |
-| Summary | `GET /projects/{id}/summary`, `GET .../next-step` | counts and the deterministic next-step rule, from the in-memory index |
-| Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; the UI polls every 500 ms while a job runs and every 2 s after a network failure (`shell/poll.js`); other intervals are planned; cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` may come later |
-| Cache | `GET/DELETE /cache` | size per kind, clear embeddings, weights, thumbs |
+| Pages | `GET /api/i18n/{lang}` | texts of the UI in `pt` or `en`, served from `i18n/*.json` (the shell itself is `GET /`) |
+| Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; the UI polls every 500 ms while a job runs and every 2 s after a network failure (`shell/poll.js`); other intervals are planned; cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` does not exist and may come later |
 | Labelled import | `POST /projects/{id}/labeled-import/folder/preview`, `.../folder`, `.../csv/preview`, `.../csv` | class folders (any level) and CSV; the preview is a dry run, the apply queues an `import_images` job with `labels` in its result (3.2.1) |
 | Export | `POST /projects/{id}/export` `{folder, scope, ids?, layout, masks}` | job `export_dataset` to a new or empty folder; class folders or CSV, with `labels.csv` and `manifest.json` (3.2.1); COCO, YOLO and mask PNG come later |
-| Secrets | `GET/PUT/DELETE /secrets/hf` | status only; value in the keyring |
+
+Planned routes (none of these exists yet; the release is the one in [ROADMAP.md](ROADMAP.md)):
+
+| Group | Method and route | Notes | Planned |
+|---|---|---|---|
+| Settings | `GET/PUT /settings` | language, theme, hotkeys, device, disk budget, weights-cache consent | later |
+| Memory | `GET /projects/{id}/memory`, `GET .../memory/suggest?ids=&top=` | counts per class, readiness, `support_fp`, live suggestions | v0.2.1 |
+| Embeddings | `POST /projects/{id}/embeddings`, `GET .../embeddings` | enqueue `embed`; coverage | v0.2.0 |
+| Check set | `PUT/GET /projects/{id}/check` (`dry_run`) | creates a `check` snapshot; preview and floor warnings | v0.4.0 |
+| Rounds | `POST /projects/{id}/rounds`, `GET .../rounds`, `POST .../rounds/{n}/close` | builds the review queue | v0.2.3 |
+| Models | `GET /projects/{id}/models`, `GET .../models/{n}`, `POST .../models`, `POST .../models/{n}/verdict`, `.../promote`, `.../rollback`, `.../export` | promote is always manual | v0.4.1 |
+| Summary | `GET /projects/{id}/summary`, `GET .../next-step` | counts and the deterministic next-step rule, from the in-memory index | v0.3 |
+| Cache | `GET/DELETE /cache` | size per kind, clear embeddings, weights, thumbs | later |
+| Secrets | `GET/PUT/DELETE /secrets/hf` | status only; value in the keyring | later |
 
 The server (`web/`) is `create_app(settings)`: the lifespan opens the `Workspace` and releases the lock on
 shutdown; `LocalOnly` (`web/guard.py`) answers 403 `host_not_allowed` for a `Host` other than
