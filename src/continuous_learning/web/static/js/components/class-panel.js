@@ -41,6 +41,7 @@ export function mountClassPanel(root, project, onChange = () => {}) {
   let classes = [...project.classes];
   let pendingColor = null;
   let highlight = null;
+  let adding = Promise.resolve(); // the queue of classes being saved, one at a time
   let dragged = null;
 
   const live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
@@ -229,20 +230,35 @@ export function mountClassPanel(root, project, onChange = () => {}) {
    * Add the class typed in the form.
    * @param {SubmitEvent} event - the submit of the form.
    */
-  async function add(event) {
+  function add(event) {
     event.preventDefault();
+    // The field is emptied at once, so a fast typist starts the next name on a clean field; the names wait in a
+    // queue and are saved one after the other, in the order they were typed.
+    const name = nameInput.value;
+    const color = pendingColor;
+    nameInput.value = "";
+    pendingColor = null;
+    paintColorButton();
     nameError.textContent = "";
     nameInput.removeAttribute("aria-invalid");
+    adding = adding.then(() => save(name, color));
+  }
+
+  /**
+   * Save one new class and show it, or show why it was refused.
+   * @param {string} name - the name as typed.
+   * @param {string|null} color - the chosen colour, or null for the next palette colour.
+   * @returns {Promise<void>} resolves when the answer is shown.
+   */
+  async function save(name, color) {
     try {
-      const created = await api(base, { method: "POST", quiet: true, body: { name: nameInput.value, color: pendingColor } });
+      const created = await api(base, { method: "POST", quiet: true, body: { name, color } });
       classes = [...classes, created];
       highlight = created.id;
-      pendingColor = null;
-      paintColorButton();
-      nameInput.value = "";
       draw();
       live.textContent = t("ui.class.added", { name: created.name });
     } catch (error) {
+      if (!nameInput.value) nameInput.value = name; // give the refused name back to fix it
       if (error instanceof ApiError && NAME_CODES.includes(error.code)) {
         nameError.textContent = errorText(error);
         nameInput.setAttribute("aria-invalid", "true");
