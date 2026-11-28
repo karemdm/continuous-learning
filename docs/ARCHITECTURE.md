@@ -548,7 +548,7 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Rounds | `POST /projects/{id}/rounds`, `GET .../rounds`, `POST .../rounds/{n}/close` | builds the review queue |
 | Models | `GET /projects/{id}/models`, `GET .../models/{n}`, `POST .../models`, `POST .../models/{n}/verdict`, `.../promote`, `.../rollback`, `.../export` | promote is always manual |
 | Summary | `GET /projects/{id}/summary`, `GET .../next-step` | counts and the deterministic next-step rule, from the in-memory index |
-| Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; polling 1 s with an active job, 5 s idle; cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` may come later |
+| Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; polling every 0.5 s while an import runs in the Data page (1 s with other active jobs, 5 s idle); cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` may come later |
 | Cache | `GET/DELETE /cache` | size per kind, clear embeddings, weights, thumbs |
 | Import/export | `POST /projects/{id}/import`, `POST .../export` | ImageFolder, CSV, COCO, YOLO, mask PNG; import shows a preview before applying |
 | Secrets | `GET/PUT/DELETE /secrets/hf` | status only; value in the keyring |

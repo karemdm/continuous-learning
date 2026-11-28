@@ -83,7 +83,7 @@ Empty state pattern: icon + one sentence + one primary button + one link.
 
 | Where | Text | Button |
 |---|---|---|
-| Data, no images | "This project has no images yet. Drop a folder here or choose files." | **Add images** |
+| Data, no images | "This project has no images yet. Drop a folder here or choose files." | **Choose files to import** and **Import a folder** |
 | Label, no classes | "Create the classes the model should recognise. Include a 'normal' or 'other' class." | **Create class** |
 | Label, one class | "Only 'stain A' has examples. Also label images that are NOT 'stain A'." | **Go to unlabelled images** |
 | Learn, too few | "'Stain B' needs more examples (1 of at least 2)." Disabled button with `aria-describedby` | **Label more** |
@@ -127,8 +127,56 @@ and down buttons (the keyboard and touch way), and each move is announced in an 
 asks first; `class_in_use` and `project_busy` are shown with their translated text where the person was working.
 
 **Current project**: the last project opened is shown at the bottom of the rail (initial only on the icon rail, in
-the top bar on phones) and the Data and Label placeholders say which project they will work on. Only the id is
+the top bar on phones) and the Label placeholder says which project it will work on (Data works on it). Only the id is
 kept in the browser; the name is read again from the API.
+
+### 3.3 Data (release 0.1.1)
+
+**Data** (`#/data`) works on the current project. With none it shows "Choose a project" with one button per project
+(the newest 12) and a link to Projects; a project deleted elsewhere is forgotten and the prompt appears.
+
+**Adding images** has three ways, all ending in the same progress and report: **Choose files to import** (the system
+file chooser, many files), **drag and drop** anywhere on the page (a veil says "Drop images or a folder to import
+them" and names the project; the images inside a dropped folder are found, the other files in it are only counted
+in the report), and **Import a folder**, a dialog with one path field. The dialog says the folder is read from the
+computer where the app runs and nothing is uploaded; a path the server refuses is written under the field and the
+dialog stays open. With no images the page is one large dashed drop zone with both buttons; once there are images
+the two buttons sit at the top right (full width on phones).
+
+**Browser uploads** are sent in batches of at most 200 files or 64 MB, one after the other (a project accepts one
+import at a time), and the progress and the report cover the whole selection ("Batch 2 of 3" is shown when there is
+more than one). Sending shows the bytes sent; importing shows "done of total images".
+
+**Progress card**: title (sending, waiting, looking for images in the folder, importing, cancelling), the source, a bar
+(indeterminate while the total is not known), "done of total", the time left **only when the API gives one**, and
+**Cancel import** with the note "Cancelling is safe: the images already imported are kept". The card polls
+`/api/jobs/{id}` every 500 ms, stops when the person leaves the page and is drawn again (with the same job) after a
+reload. While it runs, both import buttons are disabled and a visible sentence says why.
+
+**Report card** (on the page, under the buttons; "Hide report" dismisses it): the numbers **added**, **duplicates**
+(same content as an image already there), **refused** and **ignored** (other file types, only counted), each with a
+one-line meaning. "Show the new images" loads the grid down to the first new image, scrolls to it and marks the new
+images with an outline and the word "New" (not marked when the project was empty). "See refused files" opens the list
+of every refused file with its translated reason (`error.<code>`, the same texts as the API). A cancelled import says
+"cancelled after N images", an `interrupted` one (the app restarted) says so and that nothing ran again, and both say
+the images done before were kept.
+
+**Grid**: boxes of a fixed square shape (`aspect-ratio`), `object-fit: contain`, `alt` = file name, the name appears on
+hover and focus, the minimum box width is a slider (kept in the browser; 2 to 3 per row on phones, about 8 on a
+1440 px screen, more on wider ones). Pages of 120 images load as the end comes near (`IntersectionObserver`) with a
+visible "Load more images" button as the fallback; "Showing 120 of 5,000 images" says how many are loaded. Filters are
+the toggle chips **All** and **Unlabeled** (the same until labels exist). A grid is a multi-select `listbox`:
+- **Click** selects only that image (a second click on the only selected image clears it); the **check circle** in the
+  corner, **Ctrl or Command-click** add or remove one; **Shift-click** selects a range from the last click (with Ctrl
+  it adds the range); **Select all shown (N)** selects everything loaded; the checks are always visible on touch screens.
+- **Keyboard**: arrows move (up and down by one row), Home and End, Space toggles, Shift with an arrow or Space
+  selects a range, Ctrl+A selects all loaded, Esc clears, Enter or double click opens the image. The selection bar
+  also has **Open image** (when one is selected), **Clear selection** and **Remove N images from project**.
+- **Remove from project** asks first: the images leave the project, the files stay in the workspace store (nothing is
+  deleted from disk, other projects keep them); a project busy with an import says so in the dialog.
+- **Lightbox**: the original (the thumbnail shows first), name, "7 of 150", dimensions and size, previous and next
+  (buttons and arrow keys, loading the next page when needed), the X and a text **Close** button, Esc; the focus
+  returns to that image in the grid.
 
 ---
 

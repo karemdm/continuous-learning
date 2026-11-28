@@ -36,8 +36,11 @@ open a workspace at a time. The browser opens on **Projects**; the first steps a
 
 1. **Create a project** (name, description and the task; image classification is available now).
 2. **Add the classes** the model should tell apart (open the project; give each one a colour).
-3. Importing images and labelling arrive with the next releases; for now `/api/health` and the projects API under
-   `/api` also answer.
+3. **Import images** in **Data**: choose files, drop files or a whole folder anywhere on the page, or type the path of a
+   folder on this computer. A progress bar (with the time left and a safe Cancel) is followed by a report with the
+   images added, the duplicates and the refused files and why; the new images appear in the grid, which you can filter,
+   select and open large.
+4. Labelling arrives with the next releases; for now `/api/health` and the projects API under `/api` also answer.
 
 ## Hardware
 
