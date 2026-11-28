@@ -276,6 +276,10 @@ collapsible). Tablet: right panel becomes a drawer. Phone: full-screen canvas, b
 - **Grid labelling** ("Label N selected" in Data): select many images (click, Shift, drag), click the button and pick
   a class with the same picker. Recorded as `human` with `via: batch`. A quiet note: "Labeling a selection is fast;
   check that the images really are the same class."
+- The `?` dialog lists only the shortcuts that work on the page on screen: on Label the digits label, so "1 Go to
+  Projects" and the other area shortcuts are not listed there (they still work on the other pages).
+- Under the file name Label shows "Image 1 of 1,346 · 1,888 × 1,272 px": position and dimensions are separated by a
+  middle dot, so "1.346 1.888" is never read as one number in pt.
 - After the model exists, the panel shows **"Looks like"**: the 3 nearest labelled examples.
 - Never fire a shortcut while a text field has focus (typing "3" in a class name must not label the image).
 

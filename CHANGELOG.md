@@ -9,6 +9,7 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 ## Unreleased
 
 - Phones (#101, #102): a project name with no spaces wraps instead of making Data and Label scroll sideways at 375 px, and on Label the sticky image panel is compact (about 40% of the screen height instead of 64%; the file name is shortened with the full name in its tooltip) so four or five classes show under it; pinch zoom is unchanged.
+- Texts (#96, #99, #106): the error of a class in use no longer says "1 labels" (it gives the count after a colon), pt says "rótulo" everywhere (no "label"), en spells "labeled" with the American spelling in every text (two tests keep both rules), the shortcuts dialog lists only what works on the page on screen (no "1 Go to Projects" on Label), and Label separates the position from the dimensions with a middle dot.
 
 ## 0.1.3 - 2026-11-28
 

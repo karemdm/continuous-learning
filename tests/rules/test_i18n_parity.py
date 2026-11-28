@@ -120,3 +120,16 @@ def test_no_text_is_defined_that_the_pages_never_use():
         and not key.startswith(dynamic)
     )
     assert not unused, f"texts nothing uses: {unused}"
+
+
+def test_pt_says_rotulo_never_the_english_word_label():
+    # file names (labels.csv), identifiers and placeholders are not prose
+    word = re.compile(r"(?<![\w./{])labels?(?![\w./}])", re.IGNORECASE)
+    found = sorted(key for key, text in load("pt").items() if word.search(text))
+    assert not found, f"pt texts with the word label (use rótulo): {found}"
+
+
+def test_en_spells_labeled_the_american_way():
+    word = re.compile(r"(?<![{\w])labell", re.IGNORECASE)
+    found = sorted(key for key, text in load("en").items() if word.search(text))
+    assert not found, f"en texts with labelled/labelling (use labeled/labeling): {found}"

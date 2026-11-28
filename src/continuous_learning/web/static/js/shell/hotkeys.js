@@ -74,11 +74,27 @@ export function registerScopedHotkeys(list, signal) {
 }
 
 /**
- * List the registered shortcuts.
+ * Tell whether a shortcut of the page on screen takes the keys of a global one (so the global one does nothing here).
+ * @param {Object} item - a global binding.
+ * @returns {boolean} true when every key of the binding is taken by a shortcut of the page.
+ */
+function isShadowed(item) {
+  if (item.match || item.codes.length === 0) {
+    return false;
+  }
+  return item.codes.every((code) => {
+    const pressed = /** @type {KeyboardEvent} */ ({ code, key: "", shiftKey: item.shift, ctrlKey: item.mod, metaKey: false, altKey: false });
+    return scoped.some((mine) => matches(mine, pressed));
+  });
+}
+
+/**
+ * List the shortcuts that work on the page on screen: the page's own and the global ones it does not take over
+ * (on the Label screen the digits label, so "1 Go to Projects" is not listed there).
  * @returns {Array<{label: string, description: string}>} the key and its translated meaning.
  */
 export function listHotkeys() {
-  return [...scoped, ...bindings].map((item) => ({ label: item.label, description: item.description() }));
+  return [...scoped, ...bindings.filter((item) => !isShadowed(item))].map((item) => ({ label: item.label, description: item.description() }));
 }
 
 /**

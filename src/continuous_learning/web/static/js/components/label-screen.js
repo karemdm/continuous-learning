@@ -280,6 +280,7 @@ export async function mountLabel(root, project, signal) {
     paintQueue();
     q("#label-name").textContent = image ? image.name : "";
     q("#label-name").title = image ? image.name : "";  // the full name when a phone shortens it
+    q("#label-sep").hidden = !image;
     q("#label-dimensions").textContent = image ? t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }) : "";
     picker.setCurrent(image?.label?.class_id ?? null);
     paintCurrent();
