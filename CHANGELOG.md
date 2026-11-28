@@ -10,6 +10,7 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 - Phones (#101, #102): a project name with no spaces wraps instead of making Data and Label scroll sideways at 375 px, and on Label the sticky image panel is compact (about 40% of the screen height instead of 64%; the file name is shortened with the full name in its tooltip) so four or five classes show under it; pinch zoom is unchanged.
 - Texts (#96, #99, #106): the error of a class in use no longer says "1 labels" (it gives the count after a colon), pt says "rótulo" everywhere (no "label"), en spells "labeled" with the American spelling in every text (two tests keep both rules), the shortcuts dialog lists only what works on the page on screen (no "1 Go to Projects" on Label), and Label separates the position from the dimensions with a middle dot.
+- Dialogs and selectors (#90, #93, #94, #95): the "By class" picker of Data shows the real image count of each class (from `/labels/summary`); the project selector of Data and Label lists every project, newest first, with a search box from 8 projects on; the open dialog closes when the browser's Back or Forward changes the page; deleting a class says first how many images have it and offers **Label N images as...** (ids read by class in pages, sent to `/labels/bulk`; the delete confirmation follows) and **Show these images** (Data filtered by the class), instead of a confirmation that then fails.
 
 ## 0.1.3 - 2026-11-28
 

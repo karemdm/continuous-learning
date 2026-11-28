@@ -19,6 +19,7 @@ technical terms in English (dataset, embedding, batch, epoch, frame, grid, check
 6. **Full width**: panels (list | tool | context); no narrow centred column. Prose is capped at 72ch; grids and
    forms use the whole screen.
 7. **Every dialog has a visible Close button** (X and a "Close" text button), Esc closes, focus returns to the trigger.
+   Browser Back or Forward closes the open dialog, so it never stays over another page.
 8. **Few clicks**: the main path of each screen is one large primary button, always in the same corner (bottom right
    of the action panel; a fixed bar on mobile).
 9. **Small-n honesty**: always "measured on 24 images", with an interval and n per class.
@@ -124,11 +125,16 @@ button, the name (click it, or the pencil, to rename in place: Enter saves, Esc 
 rename and delete buttons. Colour is chosen in a dialog with the 12 palette colours (radio buttons, arrow keys) or
 any `#rrggbb`; "automatic" takes the next palette colour. Reordering works by dragging the grip **and** with the up
 and down buttons (the keyboard and touch way), and each move is announced in an `aria-live` line. Deleting a class
-asks first; `class_in_use` and `project_busy` are shown with their translated text where the person was working.
+first reads how many images have it. A class nobody uses gets the confirmation; a class in use gets a dialog that says
+"N images have the class X. Move them to another class first" with **Label N images as...** (pick the class; the ids
+are read from the list by class in pages and sent to `/labels/bulk`, so nothing is loaded into the grid, and the
+confirmation to delete opens when it is done) and **Show these images** (opens Data filtered by that class).
+`class_in_use` (a race) and `project_busy` are still shown with their translated text where the person was working.
 
 **Current project**: the last project opened is shown at the bottom of the rail (initial only on the icon rail, in
 the top bar on phones) and the Label placeholder says which project it will work on (Data works on it). Only the id is
-kept in the browser; the name is read again from the API.
+kept in the browser; the name is read again from the API. With no current project, Data and Label list **every**
+project, newest first; from 8 projects on a search box (accents and case ignored) narrows the list.
 
 ### 3.3 Data (release 0.1.1)
 

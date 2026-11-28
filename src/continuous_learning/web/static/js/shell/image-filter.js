@@ -49,3 +49,27 @@ export function matchesFilter(filter, classId) {
 export function sameFilter(first, second) {
   return first.kind === second.kind && first.classId === second.classId;
 }
+
+/** @type {{projectId: string, filter: ImageFilter}|null} */
+let requested = null;
+
+/**
+ * Ask the Data page to open with a filter (used by a link from another page, for example "Show these images" of
+ * a class that is in use). The next Data page of that project takes it, once.
+ * @param {string} projectId - the project the filter is for.
+ * @param {ImageFilter} filter - the filter to start with.
+ */
+export function requestFilter(projectId, filter) {
+  requested = { projectId, filter };
+}
+
+/**
+ * Take the filter another page asked for, if it is for this project.
+ * @param {string} projectId - the project the Data page shows.
+ * @returns {ImageFilter|null} the filter, or null when none was asked for (it is forgotten either way).
+ */
+export function takeRequestedFilter(projectId) {
+  const found = requested;
+  requested = null;
+  return found !== null && found.projectId === projectId ? found.filter : null;
+}

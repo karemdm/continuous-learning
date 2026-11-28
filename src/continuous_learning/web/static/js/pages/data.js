@@ -7,12 +7,10 @@
  */
 
 import { mountLibrary } from "../components/data-library.js";
+import { renderProjectPicker } from "../components/project-picker.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
-import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
-
-const MAX_PICKS = 12;
 
 /**
  * Show the prompt to pick a project.
@@ -32,15 +30,10 @@ async function showPicker(root) {
   if (!root.isConnected) {
     return;
   }
-  const picks = [...projects].reverse().slice(0, MAX_PICKS);
   root.querySelector("#data-picker-text").textContent = projects.length
     ? t("ui.data.pick.some")
     : t("ui.data.pick.none");
-  root.querySelector("#data-picker-list").replaceChildren(
-    ...picks.map((project) =>
-      el("button", { type: "button", class: "btn btn-primary", text: t("ui.data.pick.open", { name: project.name }), onclick: () => setCurrentProject(project) }),
-    ),
-  );
+  renderProjectPicker(root.querySelector("#data-picker-list"), projects, setCurrentProject);
   root.querySelector("#data-picker-link").textContent = projects.length ? t("ui.soon.go_projects") : t("ui.projects.new");
 }
 

@@ -11,6 +11,7 @@ import { showData } from "./pages/data.js";
 import { showLabel } from "./pages/label.js";
 import { showProject } from "./pages/project.js";
 import { showProjects } from "./pages/projects.js";
+import { closeOpenDialog } from "./shell/dialog.js";
 import { hotkeysEnabled, initHotkeys, registerHotkey, setHotkeysEnabled } from "./shell/hotkeys.js";
 import { LANGUAGES, currentLanguage, initI18n, setLanguage, t, translateDom } from "./shell/i18n.js";
 import { THEMES, applyTheme, currentTheme, cycleTheme, initTheme } from "./shell/theme.js";
@@ -217,7 +218,10 @@ async function boot() {
       updateTitle();
     }
   });
-  window.addEventListener("hashchange", () => renderRoute(true));
+  window.addEventListener("hashchange", () => {
+    closeOpenDialog();  // Back or Forward must not leave a dialog of the old page over the new one
+    renderRoute(true);
+  });
   const restoring = restoreCurrentProject();
   if (["data", "label"].includes(areaFromHash())) {
     await restoring;  // the Data and Label pages need to know the current project when it is drawn

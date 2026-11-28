@@ -50,6 +50,13 @@ function trapTab(event, dialog) {
 }
 
 /**
+ * Close the dialog that is open, if any (the page changed under it, for example with the browser's Back button).
+ */
+export function closeOpenDialog() {
+  active?.close();
+}
+
+/**
  * Open a modal dialog.
  * @param {Object} options - what to show.
  * @param {string} options.title - the (already translated) title.

@@ -13,7 +13,7 @@ import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { ALL } from "../shell/image-filter.js";
+import { ALL, takeRequestedFilter } from "../shell/image-filter.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { startBatchLabel } from "./batch-label.js";
@@ -45,8 +45,9 @@ const DISMISSED_EXPORT_KEY = "dismissed_export";
 export async function mountLibrary(root, project, signal) {
   const q = (selector) => root.querySelector(selector);
   const importButtons = [...root.querySelectorAll("[data-import]")];
-  let filter = ALL;
   let classes = project.classes ?? [];
+  const asked = takeRequestedFilter(project.id);  // "Show these images" of the class panel
+  let filter = asked !== null && classes.some((item) => item.id === asked.classId) ? asked : ALL;
   let session = null;
   let info = { total: 0, loaded: 0, selected: 0, hasMore: false, loading: true, failed: false };
   let shownReport = null;
@@ -314,6 +315,7 @@ export async function mountLibrary(root, project, signal) {
       grid.reload(filter);
     },
   });
+  filters.set(filter);
   q("#data-filters").append(filters.element);
   q("#selection-label").addEventListener("click", () => {
     if (classes.length === 0) {

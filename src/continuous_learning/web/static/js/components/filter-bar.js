@@ -5,6 +5,7 @@
  * @module components/filter-bar
  */
 
+import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { ALL } from "../shell/image-filter.js";
@@ -30,11 +31,25 @@ export function createFilterBar({ projectId, classes: initial, onChange }) {
   const element = el("div", { class: "chips filter-bar", role: "group" });
 
   /**
+   * Read the number of images of each class (the same counts as the Label screen).
+   * @returns {Promise<Object<string, number>>} images per class id; empty when they could not be read.
+   */
+  async function readCounts() {
+    try {
+      return (await api(`/api/projects/${projectId}/labels/summary`, { quiet: true })).per_class;
+    } catch (error) {
+      return {};  // the classes show without counts
+    }
+  }
+
+  /**
    * Open the picker to choose the class to show.
    */
-  function chooseClass() {
+  async function chooseClass() {
+    const counts = await readCounts();
     openClassDialog({
       projectId,
+      counts,
       title: t("ui.filter.class_title"),
       notes: [t("ui.filter.class_body")],
       classes,

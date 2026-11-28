@@ -7,13 +7,11 @@
  */
 
 import { mountLabel } from "../components/label-screen.js";
+import { renderProjectPicker } from "../components/project-picker.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
-import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { showShortcuts } from "../shell/shortcuts-dialog.js";
-
-const MAX_PICKS = 12;
 
 /**
  * Show the prompt to pick a project.
@@ -34,11 +32,7 @@ async function showPicker(root) {
     return;
   }
   root.querySelector("#label-picker-text").textContent = projects.length ? t("ui.label.pick.some") : t("ui.label.pick.none");
-  root.querySelector("#label-picker-list").replaceChildren(
-    ...[...projects].reverse().slice(0, MAX_PICKS).map((project) =>
-      el("button", { type: "button", class: "btn btn-primary", text: t("ui.data.pick.open", { name: project.name }), onclick: () => setCurrentProject(project) }),
-    ),
-  );
+  renderProjectPicker(root.querySelector("#label-picker-list"), projects, setCurrentProject);
   root.querySelector("#label-picker-link").textContent = projects.length ? t("ui.soon.go_projects") : t("ui.projects.new");
 }
 

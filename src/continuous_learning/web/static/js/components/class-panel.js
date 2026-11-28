@@ -12,6 +12,9 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { showToast } from "../shell/toast.js";
+import { requestFilter } from "../shell/image-filter.js";
+import { setCurrentProject } from "../shell/current-project.js";
+import { chooseClassToMoveTo } from "./class-move.js";
 import { classRow } from "./class-row.js";
 import { chooseColor } from "./color-dialog.js";
 
@@ -186,10 +189,66 @@ export function mountClassPanel(root, project, onChange = () => {}) {
   }
 
   /**
-   * Ask before deleting a class.
+   * Start deleting a class: say first how many images have it, because those must move to another class before
+   * it can go; only a class nobody uses gets the confirmation.
    * @param {{id: string, name: string}} item - the class.
    */
-  function remove(item) {
+  async function remove(item) {
+    let counts = {};
+    try {
+      ({ per_class: counts } = await api(`/api/projects/${project.id}/labels/summary`, { quiet: true }));
+    } catch (error) {
+      if (!(error instanceof ApiError)) {
+        throw error;
+      }
+      // not known: the confirmation below still works, and the server refuses a class in use
+    }
+    const used = counts[item.id] ?? 0;
+    if (used > 0) {
+      askToMove(item, used, counts);
+    } else {
+      confirmDelete(item);
+    }
+  }
+
+  /**
+   * Explain that a class with images cannot be deleted yet and offer the two ways out: look at those images in
+   * Data, or label them all with another class (no need to load them) and then delete.
+   * @param {{id: string, name: string}} item - the class.
+   * @param {number} used - how many images have it.
+   * @param {Object<string, number>} counts - images per class id (shown in the list of classes to move to).
+   */
+  function askToMove(item, used, counts) {
+    const actions = [
+      {
+        label: t("ui.class.in_use_show"),
+        kind: "secondary",
+        onClick: () => {
+          setCurrentProject(project);
+          requestFilter(project.id, { kind: "class", classId: item.id });
+          window.location.hash = "#/data";
+        },
+      },
+    ];
+    if (classes.length > 1) {
+      actions.unshift({
+        label: t("ui.class.in_use_move", { count: used }),
+        kind: "primary",
+        onClick: () => chooseClassToMoveTo({ projectId: project.id, from: item, count: used, classes, counts, onDone: () => remove(item) }),
+      });
+    }
+    openDialog({
+      title: t("ui.class.in_use_title", { name: item.name }),
+      body: el("div", { class: "form" }, el("p", { text: t("ui.class.in_use_body", { name: item.name, count: used }) })),
+      actions,
+    });
+  }
+
+  /**
+   * Ask before deleting a class that no image has.
+   * @param {{id: string, name: string}} item - the class.
+   */
+  function confirmDelete(item) {
     const problem = el("p", { class: "field-error", role: "alert" });
     const body = el("div", { class: "form" }, el("p", { text: t("ui.class.delete_body", { name: item.name }) }), problem);
     let deleted = false;
