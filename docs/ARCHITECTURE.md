@@ -117,7 +117,7 @@ Settings come from the environment (`config.py`): `CONTINUOUS_LEARNING_HOME`, `C
 - `Workspace.open(root)` creates `workspace.json` (`counters` holds one number per kind of id, written before the id is used, so an id is never reused) and takes `workspace.lock` (`pid`, `host`, `started` = process start time). A lock of a missing process, of a PID that now has another start time, or an unreadable lock is an orphan and is taken over; a live owner (or a lock from another host, which cannot be checked) raises `workspace_in_use`. `close()` and the context manager release the lock.
 - Project ids are `p0001`, `p0002`, ... from the counter `project`; they do not depend on the name. Names (projects, and classes inside a project) are trimmed, 1 to 80 characters and unique ignoring case (`name_empty`, `name_too_long`, `name_taken`); the description has up to 500. Only the task `classification` is accepted now; any other gives `task_not_available`.
 - Changes of a project run under its in-process lock (`Projects.update`); creating and renaming also take a registry lock, because names are unique across projects. `Projects.mark_busy(id, reason)` and `clear_busy` are the hook of the job queue: deleting (or deleting a class of) a busy project gives `project_busy`. Delete moves the folder to `trash/<id>-<UTC time>/`, so it can be recovered by hand.
-- Classes live inside `project.json` (the list order is the display order). Ids are `c001`, `c002`, ... from `next_class`, never reused in the project. The colour is the first unused one of a fixed colour-blind-safe palette (`#rrggbb`), or one chosen by the user. Renaming, recolouring, reordering and adding are always allowed; deleting a class asks a label counter (`Classes(projects, count_labels)`, always 0 until the label store exists) and gives `class_in_use` when it has labels. The `key` (hotkey) of a class arrives with the annotation screen.
+- Classes live inside `project.json` (the list order is the display order). Ids are `c001`, `c002`, ... from `next_class`, never reused in the project. The colour is the first unused one of a fixed colour-blind-safe palette (`#rrggbb`), or one chosen by the user. Renaming, recolouring, reordering and adding are always allowed; deleting a class asks a label counter (`Classes(projects, count_labels)`, wired to `Labels.count_class`: a real count from the label index) and gives `class_in_use` when it has labels; renaming or recolouring never rewrites a label because labels hold the class id. The `key` (hotkey) of a class arrives with the annotation screen.
 
 ```
 <workspace>/
@@ -143,7 +143,8 @@ Settings come from the environment (`config.py`): `CONTINUOUS_LEARNING_HOME`, `C
                                support: {include_batch_accepted: false}, extractor}
     images.json               {format_version, images: {image_id: {name, aliases[], ext, source, bytes, w, h,
                                added, group}}}; insertion order = import order
-    labels/<image_id>.json    see 3.2
+    labels/<image_id>.json    see 3.2; no file = never labelled (rev 0)
+    labels.index.json         disposable cache of the in-memory label index (see 3.2)
     masks/<image_id>/<object_id>.png     1-bit brush masks
     snapshots/s<N>.json       frozen sets (role check or train)
     rounds/r<N>.json          active-learning rounds
@@ -226,16 +227,18 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
 ```json
 {
   "format_version": 1, "image_id": "a1b2c3d4e5f60718", "rev": 7, "state": "labeled",
-  "image_classes": [{"class": 2, "source": "human", "at": "2026-12-01T10:00:00"}],
+  "image_classes": [{"class": "c002", "source": "human", "at": "2026-12-01T10:00:00+00:00", "via": "batch"}],
   "objects": [
-    {"id": "o1", "kind": "box", "class": 3, "bbox": [0.12, 0.30, 0.25, 0.18], "source": "human"},
-    {"id": "o2", "kind": "mask", "class": 5, "png": "masks/a1b2c3d4e5f60718/o2.png",
+    {"id": "o1", "kind": "box", "class": "c003", "bbox": [0.12, 0.30, 0.25, 0.18], "source": "human"},
+    {"id": "o2", "kind": "mask", "class": "c005", "png": "masks/a1b2c3d4e5f60718/o2.png",
      "source": "confirmed", "from": {"model": 4, "round": 2, "score": 0.81}}
   ],
   "suggestions": [
-    {"id": "s1", "kind": "box", "class": 3, "bbox": [0.5, 0.5, 0.1, 0.1], "score": 0.64, "model": 4, "run": "r2"}
+    {"id": "s1", "kind": "class", "class": "c003", "score": 0.64, "model": 4, "run": "r2"},
+    {"id": "s2", "kind": "box", "class": "c003", "bbox": [0.5, 0.5, 0.1, 0.1], "score": 0.64, "model": 4, "run": "r2"}
   ],
-  "rejected_suggestions": [{"class": 3, "model": 4}]
+  "rejected_suggestions": [{"class": "c003", "model": 4}],
+  "updated": {"by": "human", "at": "2026-12-01T10:00:00+00:00"}
 }
 ```
 
@@ -248,11 +251,36 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
 | `model` | A suggestion (lives only in `suggestions`) | No |
 | `rejected` | Suggestion refused (lives in `rejected_suggestions`) | No: only lowers its ranking, never a negative example |
 
-- Coordinates are relative (0 to 1); classes use **stable ids**, so renaming never breaks a fingerprint.
+- Coordinates are relative (0 to 1); classes use **stable ids** (`c001`, as in `project.json`, not numbers), so
+  renaming never breaks a fingerprint or rewrites a label.
+- **Extensible shape** (implemented for the image class; the rest is the same record): `image_classes` is the
+  class of the whole image, `objects` holds boxes, polygons and masks (`kind`, `class`, `source`, geometry or
+  `png`) and every operation keeps `objects`, `suggestions` and `rejected_suggestions` as it found them, so
+  the annotation tasks add items without a migration. `suggestions` items are typed by `kind` (`class` today).
+- `rev` counts changes to the labels (`image_classes`, `objects`). A **suggestion write does not bump `rev`**, so
+  a model job never makes a person's edit fail with 409. A cleared label keeps its file and its `rev` (the
+  `rev` of a file is never reused); an image that never had a change has no file and reads as `rev` 0.
+- `updated = {by, at}` is the light history: the provenance (`by`) and the time of the last change; `via: batch`
+  on an item marks a selection labelled in the grid. A bulk write has no `rev` check (the person picked the
+  class for the whole selection), each image is its own write and the report lists the ones that failed.
+- Only `human`, `corrected`, `confirmed` and `accepted_batch` can be stored in `image_classes`/`objects`
+  (`invalid_provenance` otherwise: `model` and `rejected` live only in the suggestion lists). A bulk
+  acceptance (`accepted_batch`) over a label a person made or reviewed is refused (`label_protected`).
+- **Label index** (`label_index.py`): counts, filters and the support never read the label files. Each project
+  has an in-memory index (revision, class and provenance per image) built on first use and updated by every
+  write; it is saved to `labels.index.json` (one row per file with its `(mtime, size)` stamp) after a scan, every
+  500 writes and on shutdown, so a restart re-reads only files that changed. The cache is disposable (delete it
+  and the next start scans). A file that cannot be read (damaged, or a newer `format_version`) is listed in
+  `damaged` and counts as unlabelled; it never breaks a list.
+- **Orphans**: removing images from a project removes their labels (the image store tells `Labels.discard`);
+  deleting a project moves its labels to the trash with it. A label whose image the project no longer lists
+  (a crash between the two steps) is ignored by lists, counts and the support. Labels stay editable while a job
+  runs; a project being deleted refuses them (404 once it is gone).
 - `state`: `unlabeled | labeled | reviewed | skipped`. "Normal" (for anomaly) is a reserved class.
 - Transitions: `model` -> accept one -> `confirmed`; accept in bulk -> `accepted_batch`; any edit of a
   `confirmed`, `accepted_batch` or `model` item -> `corrected`; `human` is never overwritten by a model write.
-- Concurrency: `PUT` requires the `rev` the client saw; mismatch = 409 `label_conflict`, the UI reloads the image.
+- Concurrency: `PUT` and `DELETE` require the `rev` the client saw; mismatch = 409 `label_conflict` with the current
+  label in `params.current`, so the UI can show it and reload the image.
 - `label_hash` = SHA-256 (16 hex) of the canonical JSON of `image_classes + objects` without timestamps, `rev`,
   `via` and `rejected_suggestions`, coordinates rounded to 1e-6.
 - Multi-label: an image labelled A without B is **not** a negative for B (open world). Negatives are explicit
@@ -540,8 +568,8 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Settings | `GET/PUT /settings` | language, theme, hotkeys, device, disk budget, weights-cache consent |
 | Projects | `GET/POST /projects`, `GET/PATCH/DELETE /projects/{id}` | `GET /projects` gives `{projects, damaged: [{id, code}]}`: a damaged `project.json` or a folder without one never breaks the list. PATCH changes `name` and/or `description` in one write; DELETE moves the folder to `trash/` (204, 409 `project_busy`); a named confirmation is a UI concern |
 | Classes | `GET/POST /projects/{id}/classes`, `PATCH/DELETE /projects/{id}/classes/{cid}`, `PUT /projects/{id}/classes/order` | stable ids; PATCH changes `name` and/or `color` in one write; order is the full list of ids (422 `invalid_class_order`); delete answers 409 `class_in_use` when it has labels |
-| Images | `POST /projects/{id}/images/import-folder` `{path}`, `POST .../images/upload` (multipart `files`), `GET .../images?offset=&limit=&state=`, `DELETE .../images` `{ids}`, `GET /images/{iid}/file`, `GET /images/{iid}/thumb` | import answers **202** with an `import_images` job (see 5.1; the report is the job `result`); list is paginated (default 200, max 500, `state` is `all` or `unlabeled` until labels exist); file and thumb answer only for ids a project lists, with `ETag`, `Cache-Control: immutable` and 304 |
-| Labels | `GET/PUT /projects/{id}/images/{iid}/labels` (`rev`), `POST .../labels/accept` (`ids`, `scope`), `POST .../labels/clear-suggestions` | atomic PUT, 409 `label_conflict` |
+| Images | `POST /projects/{id}/images/import-folder` `{path}`, `POST .../images/upload` (multipart `files`), `GET .../images?offset=&limit=&state=`, `DELETE .../images` `{ids}`, `GET /images/{iid}/file`, `GET /images/{iid}/thumb` | import answers **202** with an `import_images` job (see 5.1; the report is the job `result`); list is paginated (default 200, max 500, `state` is `all`, `labeled` or `unlabeled` and filters for real, `total` counts the matching images and each item has `label: {class_id, source, rev}` or null); file and thumb answer only for ids a project lists, with `ETag`, `Cache-Control: immutable` and 304 |
+| Labels | `GET/PUT/DELETE /projects/{id}/labels/{iid}` (PUT body `{class_id, rev}`, DELETE query `rev`), `POST /projects/{id}/labels/bulk` (`{image_ids, class_id}` answers `{updated, failed: [{image_id, code, params}]}`), `GET /projects/{id}/labels/summary` (`{total_images, labeled, unlabeled, per_class: {class_id: n}, damaged: [ids]}`) | atomic write, 409 `label_conflict` carries the current label in `params.current`; later: `POST .../labels/accept` (`ids`, `scope`), `POST .../labels/clear-suggestions` |
 | Memory | `GET /projects/{id}/memory`, `GET .../memory/suggest?ids=&top=` | counts per class, readiness, `support_fp`, live suggestions |
 | Embeddings | `POST /projects/{id}/embeddings`, `GET .../embeddings` | enqueue `embed`; coverage |
 | Check set | `PUT/GET /projects/{id}/check` (`dry_run`) | creates a `check` snapshot; preview and floor warnings |
@@ -565,8 +593,8 @@ language of the settings) and an unexpected failure is `unknown` with no traceba
 | 403 | `host_not_allowed`, `origin_not_allowed` |
 | 404 | `not_found`, `project_not_found`, `class_not_found` |
 | 405 | `method_not_allowed` |
-| 409 | `project_busy`, `name_taken`, `class_in_use`, `workspace_in_use` |
-| 422 | `invalid_request` (body, query or path of the wrong shape; params `fields` names them, never the values), `name_empty`, `name_too_long`, `invalid_color`, `invalid_class_order`, `task_not_available` |
+| 409 | `project_busy`, `name_taken`, `class_in_use`, `label_conflict`, `label_protected`, `workspace_in_use` |
+| 422 | `invalid_request` (body, query or path of the wrong shape; params `fields` names them, never the values), `name_empty`, `name_too_long`, `invalid_color`, `invalid_class_order`, `task_not_available`, `invalid_provenance` |
 | 503 | `write_failed` |
 | 507 | `disk_full` |
 | 500 | `damaged_file`, `unsupported_format_version`, `unknown` and any other code |
@@ -803,7 +831,7 @@ Commit and PR rules are in [../CONTRIBUTING.md](../CONTRIBUTING.md).
 | Few examples: few-shot out of domain is weak (NEU-DET at most 23.7 mAP) | Wrong expectation | Present as a **labelling accelerator**; metrics with intervals; "No clear difference" is normal |
 | Small check set, peeking | Promotes a worse model | Floors, blind labelling, candidate counter, no auto-promotion |
 | Throughput unknown per device | Slow UX | `bench`, device-aware defaults, interactive priority, background reindex |
-| One JSON per image does not scale past about 50,000 images | Slow listing | Rebuildable in-memory index; `LabelStore` interface allows SQLite later without an API change |
+| One JSON per image does not scale past about 50,000 images | Slow listing | In-memory index saved to `labels.index.json` (implemented, tested with 5,000 labels); `Labels` is the one interface, so SQLite could replace the files later without an API change |
 | Windows sync folders or antivirus block `os.replace` | Sporadic write failures | Retries with growing delay; warning when the workspace is in a sync folder |
 | torch/timm pin breaks CI | Red CI | single `ml/pins.py`; `ml-workers` on Linux, Windows weekly |
 | Path exposure via folder import | Read outside root | resolve paths, refuse `..` and escaping symlinks, roots chosen in the UI, traversal tests |
