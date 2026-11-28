@@ -33,7 +33,12 @@ def _texts(lang: str) -> dict[str, str]:
     Returns:
         The map of text key to text.
     """
-    raw = resources.files("continuous_learning").joinpath("i18n").joinpath(f"{lang}.json").read_text(encoding="utf-8")
+    raw = (
+        resources.files("continuous_learning")
+        .joinpath("i18n")
+        .joinpath(f"{lang}.json")
+        .read_text(encoding="utf-8")
+    )
     texts: dict[str, str] = json.loads(raw)
     return texts
 
