@@ -12,6 +12,7 @@
   "error.project_busy": "The project {project} is in use ({reason}). Wait for it to finish and try again.",
   "error.task_not_available": "The task \"{task}\" is not available yet; it arrives in a later release. Available now: {available}.",
   "error.name_empty": "The name cannot be empty.",
+  "error.name_invalid": "The name cannot have control, text-direction or invisible characters, or be only dots (found: {found}).",
   "error.name_too_long": "The text has {length} characters; the limit is {max}.",
   "error.name_taken": "The name \"{name}\" is already in use. Names are unique, ignoring upper and lower case.",
   "error.class_not_found": "The class {class} does not exist in the project {project}.",

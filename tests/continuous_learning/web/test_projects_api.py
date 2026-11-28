@@ -60,6 +60,8 @@ def test_list_survives_a_damaged_project_and_a_folder_without_project_json(clien
     [
         ({"name": "   "}, 422, "name_empty"),
         ({"name": "x" * 81}, 422, "name_too_long"),
+        ({"name": "a\u202eb"}, 422, "name_invalid"),
+        ({"name": ".."}, 422, "name_invalid"),
         ({"name": "A", "description": "x" * 501}, 422, "name_too_long"),
         ({"name": "A", "task": "detection"}, 422, "task_not_available"),
         ({"name": "Taken"}, 409, "name_taken"),

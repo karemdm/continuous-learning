@@ -530,3 +530,27 @@ def test_import_class_replaces_when_asked_and_checks_the_class_and_the_image(lab
         labels.import_class(pid, ids[1], "c099", False)
     with pytest.raises(ImageNotFound):
         labels.import_class(pid, image_id(99), "c001", False)
+
+
+def test_setting_the_same_class_again_neither_writes_nor_bumps_the_revision(labels, pid, ids):
+    first = labels.set_class(pid, ids[0], "c001", 0)
+    path = labels.path_of(pid, ids[0])
+    before = path.stat().st_mtime_ns, path.read_bytes()
+    again = labels.set_class(pid, ids[0], "c001", 1)
+    assert again == first and again.rev == 1
+    assert (path.stat().st_mtime_ns, path.read_bytes()) == before
+    # a second tab that still has rev 1 can go on without a false conflict
+    assert labels.set_class(pid, ids[0], "c001", 1).rev == 1
+    assert labels.set_class(pid, ids[0], "c002", 1).rev == 2
+
+
+def test_the_same_class_from_another_source_is_still_a_change(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0, ACCEPTED_BATCH)
+    assert labels.set_class(pid, ids[0], "c001", 1, HUMAN).rev == 2
+
+
+def test_a_stale_revision_still_conflicts_even_with_the_same_class(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.set_class(pid, ids[0], "c002", 1)
+    with pytest.raises(LabelConflict):
+        labels.set_class(pid, ids[0], "c002", 1)

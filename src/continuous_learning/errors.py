@@ -196,6 +196,13 @@ class NameTooLong(AppError):
         super().__init__("name_too_long", {"length": length, "max": maximum})
 
 
+class InvalidName(AppError):
+    """A name has a character that cannot be part of a name, or is only dots."""
+
+    def __init__(self, found: str) -> None:
+        super().__init__("name_invalid", {"found": found})
+
+
 class NameTaken(AppError):
     """Another project (or class of the project) already has the name."""
 
@@ -400,6 +407,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "name_empty",
         "name_too_long",
         "name_taken",
+        "name_invalid",
         "class_not_found",
         "class_in_use",
         "label_conflict",

@@ -187,3 +187,10 @@ def test_a_project_with_three_hundred_classes_summarises_and_filters(client, pid
     assert len(summary["per_class"]) == 302 and summary["per_class"][wanted] == 1
     body = client.get(f"/api/projects/{pid}/images", params={"class_id": wanted}).json()
     assert [item["id"] for item in body["items"]] == [ids[0]]
+
+
+def test_putting_the_same_class_again_answers_200_with_the_same_rev(client, pid, ids):
+    first = put(client, pid, ids[0], "c001", 0).json()
+    again = put(client, pid, ids[0], "c001", first["rev"])
+    assert again.status_code == 200 and again.json() == first
+    assert put(client, pid, ids[0], "c001", first["rev"]).status_code == 200  # a second tab with the same rev

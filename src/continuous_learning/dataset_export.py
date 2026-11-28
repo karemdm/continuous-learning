@@ -25,6 +25,7 @@ import csv
 import errno
 import re
 import shutil
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from functools import partial
@@ -66,7 +67,9 @@ CSV_COLUMNS: tuple[str, ...] = ("image_id", "file", "class_id", "class_name", "s
 FAILED_KEPT = 200  # images that could not be copied listed in the result; the count covers all
 NAME_LIMIT = 120  # characters of a class folder or of a file stem
 BUSY_REASON = "export"
-INVALID_CHARACTERS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+INVALID_CHARACTERS = re.compile(
+    r'[<>:"/\\|?*\x00-\x1f\x7f-\x9f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]'
+)  # forbidden by Windows, control, text-direction and zero-width characters
 RESERVED_NAMES = frozenset(
     {"con", "prn", "aux", "nul", *(f"com{n}" for n in range(1, 10)), *(f"lpt{n}" for n in range(1, 10))}
 )
@@ -166,10 +169,16 @@ def safe_name(text: str, fallback: str, limit: int = NAME_LIMIT) -> str:
         limit: the most characters kept.
 
     Returns:
-        The name with the characters Windows forbids (and control characters) replaced by ``_``, no space or
+        The name in NFC with the characters Windows forbids (control, text-direction and zero-width ones too)
+        replaced by ``_`` (so ``..`` and path separators never reach the disk), no space or
         dot at the end and not a reserved Windows name (``CON``, ``NUL``, ``COM1``...).
     """
-    cleaned = INVALID_CHARACTERS.sub("_", text).strip().rstrip(". ")[:limit].rstrip(". ")
+    cleaned = (
+        INVALID_CHARACTERS.sub("_", unicodedata.normalize("NFC", text))
+        .strip()
+        .rstrip(". ")[:limit]
+        .rstrip(". ")
+    )
     if not cleaned:
         return fallback
     if cleaned.split(".")[0].lower() in RESERVED_NAMES:

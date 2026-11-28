@@ -8,6 +8,7 @@ busy (the job queue marks a project while a job uses it) and moves the folder to
 
 import os
 import threading
+import unicodedata
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
@@ -17,6 +18,7 @@ from pathlib import Path
 from continuous_learning.errors import (
     AppError,
     DamagedFile,
+    InvalidName,
     NameEmpty,
     NameTaken,
     NameTooLong,
@@ -34,6 +36,9 @@ TRASH_FOLDER = "trash"
 PROJECT_FILE = "project.json"
 PROJECT_COUNTER = "project"
 NAME_MAX = 80
+# Unicode categories a name cannot have: control (Cc), invisible format such as text direction and zero width
+# (Cf), surrogates (Cs), line and paragraph separators (Zl, Zp).
+FORBIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
 DESCRIPTION_MAX = 500
 AVAILABLE_TASKS: tuple[str, ...] = ("classification",)
 
@@ -105,6 +110,19 @@ class ProjectListing:
     damaged: list[DamagedProject] = field(default_factory=list)
 
 
+def name_key(text: str) -> str:
+    """Give the key used to compare names: Unicode NFC, then case-folded.
+
+    Args:
+        text: a name.
+
+    Returns:
+        The key; two names are the same name when their keys are equal ("Ação" typed with composed or with
+        combining characters, "AÇÃO", "ação").
+    """
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", text).casefold())
+
+
 def clean_name(text: str) -> str:
     """Validate a name (of a project or a class).
 
@@ -112,17 +130,24 @@ def clean_name(text: str) -> str:
         text: the name as typed.
 
     Returns:
-        The name without spaces at the ends.
+        The name in Unicode NFC without spaces at the ends.
 
     Raises:
         NameEmpty: if nothing is left after trimming.
         NameTooLong: if it has more than ``NAME_MAX`` characters.
+        InvalidName: if it has a control character, a text-direction or other invisible format character, or
+            is only dots (``.`` or ``..``, which cannot be a folder name).
     """
-    name = text.strip()
+    name = unicodedata.normalize("NFC", text).strip()
     if not name:
         raise NameEmpty
     if len(name) > NAME_MAX:
         raise NameTooLong(len(name), NAME_MAX)
+    for char in name:
+        if unicodedata.category(char) in FORBIDDEN_CATEGORIES:
+            raise InvalidName(f"U+{ord(char):04X}")
+    if not name.strip("."):
+        raise InvalidName(name)
     return name
 
 
@@ -492,9 +517,9 @@ class Projects:
         Raises:
             NameTaken: if another project has it.
         """
-        wanted = name.casefold()
+        wanted = name_key(name)
         for project in self.scan().projects:
-            if project.id != ignore and project.name.casefold() == wanted:
+            if project.id != ignore and name_key(project.name) == wanted:
                 raise NameTaken(name)
 
     def _write(self, project: Project) -> None:

@@ -38,7 +38,7 @@ from continuous_learning.images import Candidate, Images
 from continuous_learning.jobs import IMPORT_IMAGES, report_result
 from continuous_learning.labels import KEPT, REPLACED, SAME, SET, Labels
 from continuous_learning.masks import Pairs, find_pairs
-from continuous_learning.projects import ProjectClass, clean_name
+from continuous_learning.projects import ProjectClass, clean_name, name_key
 from continuous_learning.scheduler import Job, JobContext, Scheduler
 from continuous_learning.storage import JsonObject
 
@@ -399,8 +399,8 @@ def resolve_choices(classes: Classes, project_id: str, choices: Sequence[ClassCh
             find(project, choice.class_id or "")
         elif choice.action == NEW:
             clean = clean_name(choice.new_name if choice.new_name is not None else choice.name)
-            wanted.setdefault(clean.casefold(), clean)
-    known = {item.name.casefold(): item.id for item in project.classes}
+            wanted.setdefault(name_key(clean), clean)
+    known = {name_key(item.name): item.id for item in project.classes}
     created: list[str] = []
     for folded, name in wanted.items():
         if folded not in known:
@@ -412,7 +412,7 @@ def resolve_choices(classes: Classes, project_id: str, choices: Sequence[ClassCh
             by_name[normalize_name(choice.name)] = choice.class_id
         elif choice.action == NEW:
             clean = clean_name(choice.new_name if choice.new_name is not None else choice.name)
-            by_name[normalize_name(choice.name)] = known[clean.casefold()]
+            by_name[normalize_name(choice.name)] = known[name_key(clean)]
         elif choice.action == UNLABELED:
             by_name[normalize_name(choice.name)] = NO_CLASS
         else:

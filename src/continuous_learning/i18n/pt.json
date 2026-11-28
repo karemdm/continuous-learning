@@ -12,6 +12,7 @@
   "error.project_busy": "O projeto {project} está em uso ({reason}). Aguarde terminar e tente de novo.",
   "error.task_not_available": "A task \"{task}\" ainda não está disponível; ela chega em uma versão futura. Disponível agora: {available}.",
   "error.name_empty": "O nome não pode ficar vazio.",
+  "error.name_invalid": "O nome não pode ter caracteres de controle, de direção de texto ou invisíveis, nem ser só pontos (encontrado: {found}).",
   "error.name_too_long": "O texto tem {length} caracteres; o limite é {max}.",
   "error.name_taken": "O nome \"{name}\" já está em uso. Os nomes são únicos, sem diferenciar maiúsculas de minúsculas.",
   "error.class_not_found": "A classe {class} não existe no projeto {project}.",

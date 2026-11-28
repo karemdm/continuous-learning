@@ -20,7 +20,7 @@ from continuous_learning.errors import (
     NameTaken,
     ProjectBusy,
 )
-from continuous_learning.projects import Project, ProjectClass, Projects, clean_name
+from continuous_learning.projects import Project, ProjectClass, Projects, clean_name, name_key
 
 # Okabe-Ito colours (colour-blind-safe) and Tableau-like tones, darkened to mid-tones that keep 3:1 on the
 # light AND the dark backgrounds of the interface (tests/rules/test_contrast.py). Assigned in order and reused
@@ -111,7 +111,7 @@ def find(project: Project, class_id: str) -> ProjectClass:
 
 
 def ensure_unused_name(project: Project, name: str, ignore: str | None = None) -> None:
-    """Check that no other class of the project has the name, ignoring case.
+    """Check that no other class of the project has the name, ignoring case and Unicode form.
 
     Args:
         project: the project.
@@ -121,8 +121,8 @@ def ensure_unused_name(project: Project, name: str, ignore: str | None = None) -
     Raises:
         NameTaken: if another class has it.
     """
-    wanted = name.casefold()
-    if any(c.id != ignore and c.name.casefold() == wanted for c in project.classes):
+    wanted = name_key(name)
+    if any(c.id != ignore and name_key(c.name) == wanted for c in project.classes):
         raise NameTaken(name)
 
 

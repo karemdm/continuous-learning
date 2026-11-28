@@ -426,7 +426,8 @@ class Labels:
                 person made or reviewed.
 
         Returns:
-            The label as written, with the next revision.
+            The label as written, with the next revision; when the image already has this class from the same
+            source it is returned as it is (no write, same revision).
 
         Raises:
             ProjectNotFound: if there is no such project.
@@ -748,6 +749,8 @@ class Labels:
             before = current.class_label
             if source == ACCEPTED_BATCH and before is not None and before.source in REVIEWED_SOURCES:
                 raise LabelProtected(image_id, before.source)
+            if before is not None and before.class_id == class_id and before.source == source:
+                return current  # same class and source: no change, no write
             stamp = now_iso()
             changed = replace(
                 current,

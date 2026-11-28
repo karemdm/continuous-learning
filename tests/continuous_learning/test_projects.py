@@ -5,6 +5,7 @@ import pytest
 
 from continuous_learning.errors import (
     DamagedFile,
+    InvalidName,
     NameEmpty,
     NameTaken,
     NameTooLong,
@@ -13,7 +14,7 @@ from continuous_learning.errors import (
     TaskNotAvailable,
     WriteFailed,
 )
-from continuous_learning.projects import DESCRIPTION_MAX, NAME_MAX, Projects
+from continuous_learning.projects import DESCRIPTION_MAX, NAME_MAX, Projects, clean_name, name_key
 from continuous_learning.workspace import Workspace
 
 
@@ -260,3 +261,29 @@ def test_edit_with_one_bad_value_changes_nothing(projects):
     with pytest.raises(NameTaken):
         projects.edit(project.id, name="taken", description="new")
     assert projects.get(project.id) == project
+
+
+def test_names_are_compared_in_nfc_and_stored_composed(projects):
+    created = projects.create("Ação")  # composed
+    with pytest.raises(NameTaken):
+        projects.create("Ac\u0327a\u0303o")  # combining cedilla and tilde (NFD)
+    other = projects.create("Birds")
+    assert projects.rename(other.id, "Ac\u0327a\u0303o2").name == "Ação2"
+    assert created.name == "Ação"
+    assert name_key("Ac\u0327a\u0303o") == name_key("AÇÃO")
+
+
+@pytest.mark.parametrize(
+    "name", ["a\u202eb", "a\u200bb", "a\u2066b", "a\ufeffb", "a\tb", "a\u0000b", "a\u2028b", ".", ".."]
+)
+def test_names_with_invisible_or_control_characters_or_only_dots_are_refused(projects, name):
+    with pytest.raises(InvalidName):
+        projects.create(name)
+    with pytest.raises(InvalidName):
+        clean_name(name)
+
+
+def test_ordinary_names_with_symbols_and_emoji_are_still_fine(projects):
+    assert projects.create("a/b").name == "a/b"
+    assert projects.create("😀").name == "😀"
+    assert projects.create("v1.2").name == "v1.2"

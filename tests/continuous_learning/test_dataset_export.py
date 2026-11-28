@@ -454,3 +454,11 @@ def test_the_unlabeled_folder_of_an_export_is_imported_without_a_label(stack, so
     assert ended.result is not None and ended.result["labels"]["unlabeled"] == 1
     assert ended.result["labels"]["set"] == 5 and set(images.load(pid)) == set(images.load(source))
     assert labels.summary(pid).labeled == 5 and labels.summary(pid).unlabeled == 1
+
+
+def test_safe_name_never_gives_a_dot_name_a_separator_or_an_invisible_character():
+    assert safe_name("..", "c001") == "c001" and safe_name(".", "c001") == "c001"
+    assert safe_name("../../x", "c") == ".._.._x"
+    assert "/" not in safe_name(r"a/b\c", "c")
+    assert safe_name("a\u202eb\u200bc", "c") == "a_b_c"
+    assert safe_name("Ac\u0327a\u0303o", "c") == "Ação"

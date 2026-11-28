@@ -7,6 +7,7 @@ from continuous_learning.errors import (
     DamagedFile,
     InvalidClassOrder,
     InvalidColor,
+    InvalidName,
     NameEmpty,
     NameTaken,
     ProjectBusy,
@@ -203,3 +204,13 @@ def test_edit_with_one_bad_value_changes_nothing(classes, project):
     with pytest.raises(ClassNotFound):
         classes.edit(project.id, "c999", name="x")
     assert classes.projects.get(project.id).classes[0] == item
+
+
+def test_class_names_are_compared_in_nfc_and_refuse_invisible_characters(classes, project):
+    classes.add(project.id, "Ação")
+    with pytest.raises(NameTaken):
+        classes.add(project.id, "Ac\u0327a\u0303o")
+    with pytest.raises(InvalidName):
+        classes.add(project.id, "a\u202eb")
+    with pytest.raises(InvalidName):
+        classes.add(project.id, "..")
