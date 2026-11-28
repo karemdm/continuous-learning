@@ -1,0 +1,192 @@
+"""The error contract of the API: every failure is ``{detail, code, params}``.
+
+``code`` and ``params`` are stable and translated by the interface; ``detail`` is a ready text in the
+language of the request (``Accept-Language``, falling back to the language of the settings). A traceback is
+never sent: an unexpected failure is the generic code ``unknown`` and only the log has the details.
+"""
+
+import logging
+from http import HTTPStatus
+from typing import cast
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from continuous_learning.config import Settings
+from continuous_learning.errors import LANGUAGES, UNKNOWN_CODE, AppError, InvalidRequest, Params, message
+
+LOGGER = logging.getLogger(__name__)
+
+# HTTP status of each error code; a code that is not here is a server-side fault (500).
+STATUS_BY_CODE: dict[str, int] = {
+    "host_not_allowed": HTTPStatus.FORBIDDEN,
+    "origin_not_allowed": HTTPStatus.FORBIDDEN,
+    "not_found": HTTPStatus.NOT_FOUND,
+    "project_not_found": HTTPStatus.NOT_FOUND,
+    "class_not_found": HTTPStatus.NOT_FOUND,
+    "method_not_allowed": HTTPStatus.METHOD_NOT_ALLOWED,
+    "project_busy": HTTPStatus.CONFLICT,
+    "name_taken": HTTPStatus.CONFLICT,
+    "class_in_use": HTTPStatus.CONFLICT,
+    "workspace_in_use": HTTPStatus.CONFLICT,
+    "invalid_request": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "name_empty": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "name_too_long": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "invalid_color": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "invalid_class_order": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "task_not_available": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "write_failed": HTTPStatus.SERVICE_UNAVAILABLE,
+    "disk_full": HTTPStatus.INSUFFICIENT_STORAGE,
+}
+DEFAULT_STATUS = HTTPStatus.INTERNAL_SERVER_ERROR
+# Status of a framework error (unknown route, wrong method) -> error code
+CODE_BY_STATUS: dict[int, str] = {
+    HTTPStatus.NOT_FOUND: "not_found",
+    HTTPStatus.METHOD_NOT_ALLOWED: "method_not_allowed",
+}
+
+
+def pick_language(header: str | None, default: str) -> str:
+    """Choose the language of a response from an ``Accept-Language`` header.
+
+    Args:
+        header: the header value (for example ``pt-BR,pt;q=0.9,en;q=0.8``), or None.
+        default: the language to use when the header names no supported language.
+
+    Returns:
+        ``pt`` or ``en``: the supported language with the highest quality (the first one on a tie).
+    """
+    ranked: list[tuple[float, int, str]] = []
+    for position, part in enumerate((header or "").split(",")):
+        tag, _, rest = part.strip().partition(";")
+        quality = 1.0
+        rest = rest.strip()
+        if rest.startswith("q="):
+            try:
+                quality = float(rest[2:])
+            except ValueError:
+                quality = 0.0
+        primary = tag.strip().lower().split("-")[0]
+        if primary in LANGUAGES and quality > 0:
+            ranked.append((-quality, position, primary))
+    return min(ranked)[2] if ranked else default
+
+
+def status_of(code: str) -> int:
+    """Give the HTTP status of an error code.
+
+    Args:
+        code: the error code.
+
+    Returns:
+        The status; 500 for a code that is not a client error.
+    """
+    return int(STATUS_BY_CODE.get(code, DEFAULT_STATUS))
+
+
+def error_response(code: str, params: Params, lang: str) -> JSONResponse:
+    """Build the response of an error.
+
+    Args:
+        code: the error code.
+        params: the values the text of the code needs.
+        lang: ``pt`` or ``en``.
+
+    Returns:
+        A JSON response ``{detail, code, params}`` with the status of the code.
+    """
+    body = {"detail": message(code, params, lang), "code": code, "params": params}
+    return JSONResponse(body, status_code=status_of(code))
+
+
+def request_language(request: Request) -> str:
+    """Give the language to answer a request in.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The language of its ``Accept-Language`` header, else the one of the settings.
+    """
+    settings: Settings = request.app.state.settings
+    return pick_language(request.headers.get("accept-language"), settings.language)
+
+
+async def app_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Answer an ``AppError`` with the error contract.
+
+    Args:
+        request: the request.
+        exc: the error (an ``AppError``).
+
+    Returns:
+        The JSON response of the error.
+    """
+    error = cast(AppError, exc)
+    return error_response(error.code, error.params, request_language(request))
+
+
+async def validation_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Answer a request that does not have the expected shape with the code ``invalid_request``.
+
+    Only the names of the wrong fields are sent, never the values.
+
+    Args:
+        request: the request.
+        exc: the validation error (a ``RequestValidationError``).
+
+    Returns:
+        A 422 response with the error contract.
+    """
+    errors = cast(RequestValidationError, exc).errors()
+    fields = sorted(
+        {".".join(str(part) for part in item["loc"][1:]) or str(item["loc"][0]) for item in errors}
+    )
+    error = InvalidRequest(", ".join(fields))
+    return error_response(error.code, error.params, request_language(request))
+
+
+async def http_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Answer a framework error (unknown route, wrong method) with the error contract.
+
+    Args:
+        request: the request.
+        exc: the error (a Starlette ``HTTPException``).
+
+    Returns:
+        The response, with the code ``not_found``, ``method_not_allowed`` or ``unknown``.
+    """
+    status = cast(StarletteHTTPException, exc).status_code
+    code = CODE_BY_STATUS.get(status, UNKNOWN_CODE)
+    params: Params = {} if code != UNKNOWN_CODE else {"code": str(status)}
+    response = error_response(code, params, request_language(request))
+    response.status_code = status
+    return response
+
+
+async def unexpected_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Answer an unexpected failure with the generic code ``unknown`` and log it; no traceback is sent.
+
+    Args:
+        request: the request.
+        exc: the failure.
+
+    Returns:
+        A 500 response with the error contract.
+    """
+    LOGGER.error("unexpected failure on %s %s", request.method, request.url.path, exc_info=exc)
+    return error_response(UNKNOWN_CODE, {"code": "500"}, request_language(request))
+
+
+def install(app: FastAPI) -> None:
+    """Register the handlers of the error contract.
+
+    Args:
+        app: the application.
+    """
+    app.add_exception_handler(AppError, app_error_handler)
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
+    app.add_exception_handler(StarletteHTTPException, http_error_handler)
+    app.add_exception_handler(Exception, unexpected_error_handler)

@@ -1,0 +1,53 @@
+import dataclasses
+
+import pytest
+from fastapi.testclient import TestClient
+
+from continuous_learning.classes import Classes
+from continuous_learning.errors import WorkspaceInUse
+from continuous_learning.projects import Projects
+from continuous_learning.web.app import create_app
+from continuous_learning.workspace import Workspace
+
+PORT = 8096  # same as conftest.py
+BASE_URL = f"http://127.0.0.1:{PORT}"
+
+
+def test_the_workspace_is_opened_on_startup_and_released_on_shutdown(app, settings):
+    lock = settings.workspace / "workspace.lock"
+    assert not lock.exists()  # creating the app opens nothing
+    with TestClient(app, base_url=BASE_URL):
+        assert lock.is_file()
+        assert isinstance(app.state.workspace, Workspace)
+        assert isinstance(app.state.projects, Projects)
+        assert isinstance(app.state.classes, Classes)
+        assert app.state.projects.workspace is app.state.workspace
+    assert not lock.exists()
+    with Workspace.open(settings.workspace):  # the lock is free again
+        pass
+
+
+def test_a_second_instance_on_the_same_workspace_does_not_start(client, settings):
+    other = create_app(dataclasses.replace(settings))
+    with pytest.raises(WorkspaceInUse):
+        with TestClient(other, base_url=BASE_URL):
+            pass
+
+
+def test_the_lock_is_released_even_when_the_server_fails(app, settings):
+    with pytest.raises(RuntimeError):
+        with TestClient(app, base_url=BASE_URL):
+            raise RuntimeError("boom")
+    assert not (settings.workspace / "workspace.lock").exists()
+
+
+def test_settings_are_kept_in_the_state(app, settings):
+    assert app.state.settings is settings
+
+
+def test_interactive_docs_are_off_and_the_schema_is_under_api(client):
+    assert client.get("/docs").status_code == 404
+    assert client.get("/redoc").status_code == 404
+    schema = client.get("/api/openapi.json")
+    assert schema.status_code == 200
+    assert "/api/health" in schema.json()["paths"]

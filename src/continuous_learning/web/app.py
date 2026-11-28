@@ -1,0 +1,65 @@
+"""The application factory: the workspace is opened on startup and closed (lock released) on shutdown."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from continuous_learning import __version__
+from continuous_learning.classes import Classes
+from continuous_learning.config import Settings
+from continuous_learning.projects import Projects
+from continuous_learning.web import errors, projects_api
+from continuous_learning.web.guard import LocalOnly
+from continuous_learning.workspace import Workspace
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Open the workspace for the life of the server and release its lock at the end.
+
+    The state of the app then holds ``workspace``, ``projects`` and ``classes``.
+
+    Args:
+        app: the application; ``app.state.settings`` tells which workspace to open.
+
+    Yields:
+        Nothing; the server runs inside the ``with`` block.
+
+    Raises:
+        WorkspaceInUse: if another instance holds the workspace (the server does not start).
+    """
+    settings: Settings = app.state.settings
+    workspace = Workspace.open(settings.workspace)
+    try:
+        projects = Projects(workspace)
+        app.state.workspace = workspace
+        app.state.projects = projects
+        app.state.classes = Classes(projects)
+        yield
+    finally:
+        workspace.close()
+
+
+def create_app(settings: Settings) -> FastAPI:
+    """Build the application.
+
+    Args:
+        settings: the process settings (workspace, port of the guard, default language of the errors).
+
+    Returns:
+        The FastAPI application. Run it inside its lifespan (uvicorn does, or ``with TestClient(app)``).
+    """
+    app = FastAPI(
+        title="Continuous Learning",
+        version=__version__,
+        lifespan=lifespan,
+        docs_url=None,  # the interactive docs load scripts from a CDN: no network use by the app
+        redoc_url=None,
+        openapi_url="/api/openapi.json",
+    )
+    app.state.settings = settings
+    app.add_middleware(LocalOnly, port=settings.port, language=settings.language)
+    errors.install(app)
+    app.include_router(projects_api.router)
+    return app

@@ -17,5 +17,10 @@
   "error.class_not_found": "A classe {class} não existe no projeto {project}.",
   "error.class_in_use": "A classe \"{name}\" tem {count} labels e não pode ser apagada. Mova ou remova os labels primeiro.",
   "error.invalid_color": "A cor \"{value}\" não é válida. Use o formato #rrggbb.",
-  "error.invalid_class_order": "A nova ordem das classes do projeto {project} deve listar cada classe exatamente uma vez."
+  "error.invalid_class_order": "A nova ordem das classes do projeto {project} deve listar cada classe exatamente uma vez.",
+  "error.host_not_allowed": "O endereço \"{host}\" não é deste servidor. Ele só responde em 127.0.0.1 ou localhost com a própria porta.",
+  "error.origin_not_allowed": "O pedido vem de outro site ({origin}) e foi recusado.",
+  "error.invalid_request": "O pedido não é válido. Verifique: {fields}.",
+  "error.not_found": "Nada foi encontrado neste endereço.",
+  "error.method_not_allowed": "Este endereço não aceita este método."
 }

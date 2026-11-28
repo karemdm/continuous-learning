@@ -17,5 +17,10 @@
   "error.class_not_found": "The class {class} does not exist in the project {project}.",
   "error.class_in_use": "The class \"{name}\" has {count} labels and cannot be deleted. Move or remove the labels first.",
   "error.invalid_color": "The colour \"{value}\" is not valid. Use the format #rrggbb.",
-  "error.invalid_class_order": "The new order of the classes of the project {project} must list every class exactly once."
+  "error.invalid_class_order": "The new order of the classes of the project {project} must list every class exactly once.",
+  "error.host_not_allowed": "The address \"{host}\" is not this server. It only answers on 127.0.0.1 or localhost with its own port.",
+  "error.origin_not_allowed": "The request comes from another site ({origin}) and was refused.",
+  "error.invalid_request": "The request is not valid. Check: {fields}.",
+  "error.not_found": "Nothing was found at this address.",
+  "error.method_not_allowed": "This address does not accept this method."
 }

@@ -211,6 +211,27 @@ class InvalidClassOrder(AppError):
         super().__init__("invalid_class_order", {"project": project_id})
 
 
+class HostNotAllowed(AppError):
+    """The ``Host`` header of a request is not this server (a defence against DNS rebinding)."""
+
+    def __init__(self, host: str) -> None:
+        super().__init__("host_not_allowed", {"host": host})
+
+
+class OriginNotAllowed(AppError):
+    """A request that changes data comes from a page of another site."""
+
+    def __init__(self, origin: str) -> None:
+        super().__init__("origin_not_allowed", {"origin": origin})
+
+
+class InvalidRequest(AppError):
+    """The body, query or path of a request does not have the expected shape."""
+
+    def __init__(self, fields: str) -> None:
+        super().__init__("invalid_request", {"fields": fields})
+
+
 # Every code that can be raised; the i18n parity test requires a text in each language for all of them.
 ERROR_CODES: frozenset[str] = frozenset(
     {
@@ -233,5 +254,10 @@ ERROR_CODES: frozenset[str] = frozenset(
         "class_in_use",
         "invalid_color",
         "invalid_class_order",
+        "host_not_allowed",
+        "origin_not_allowed",
+        "invalid_request",
+        "not_found",
+        "method_not_allowed",
     }
 )
