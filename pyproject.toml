@@ -73,6 +73,10 @@ tag_regex = '^v(?P<version>\d+(?:\.\d+)*.*)$'
 [tool.setuptools.packages.find]
 where = ["src"]
 
+# the pt and en texts ship inside the wheel
+[tool.setuptools.package-data]
+continuous_learning = ["i18n/*.json"]
+
 # ---------------------------------------------------------------------------
 [tool.ruff]
 line-length = 110

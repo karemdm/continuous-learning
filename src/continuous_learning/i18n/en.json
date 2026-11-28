@@ -1,0 +1,10 @@
+{
+  "error.unknown": "Unexpected error ({code}).",
+  "error.damaged_file": "The file {path} is damaged or is not valid JSON. Restore a backup copy of the file.",
+  "error.unsupported_format_version": "The file {path} uses format_version {found}, but this version understands up to {supported}. Update Continuous Learning.",
+  "error.write_failed": "Could not write the file {path}: another program is using it (antivirus or sync client). Try again in a moment.",
+  "error.disk_full": "There is no disk space to write {path}. Free some space and try again.",
+  "error.invalid_port": "The port \"{value}\" is not valid. Use a whole number from 1024 to 65535 in CONTINUOUS_LEARNING_PORT.",
+  "error.invalid_language": "The language \"{value}\" is not supported. Use one of: {allowed}.",
+  "error.invalid_workspace": "The value \"{value}\" of CONTINUOUS_LEARNING_HOME is not a valid folder path."
+}

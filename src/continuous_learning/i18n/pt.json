@@ -1,0 +1,10 @@
+{
+  "error.unknown": "Erro inesperado ({code}).",
+  "error.damaged_file": "O arquivo {path} está danificado ou não é um JSON válido. Restaure uma cópia de segurança do arquivo.",
+  "error.unsupported_format_version": "O arquivo {path} usa o format_version {found}, mas esta versão entende até {supported}. Atualize o Continuous Learning.",
+  "error.write_failed": "Não foi possível gravar o arquivo {path}: outro programa está usando o arquivo (antivírus ou sincronização). Tente de novo em instantes.",
+  "error.disk_full": "Não há espaço em disco para gravar {path}. Libere espaço e tente de novo.",
+  "error.invalid_port": "A porta \"{value}\" não é válida. Use um número inteiro de 1024 a 65535 em CONTINUOUS_LEARNING_PORT.",
+  "error.invalid_language": "O idioma \"{value}\" não é suportado. Use um destes: {allowed}.",
+  "error.invalid_workspace": "O valor \"{value}\" de CONTINUOUS_LEARNING_HOME não é um caminho de pasta válido."
+}
