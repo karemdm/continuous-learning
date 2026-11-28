@@ -72,8 +72,9 @@ Arrows mean "calls or uses". Rules that shape the design:
   `origin_not_allowed`).
 - Errors are `{detail, code, params}` on the API and `error_code` / `error_params` on jobs; the UI translates
   the code.
-- No endpoint accepts an arbitrary client path. Folder import works only inside roots chosen in the UI; paths are
-  resolved and `..` or symlinks escaping the root are refused.
+- Folder import, export and labelled import take a path typed by the user; the server resolves it
+  (`expanduser`, `resolve`) and checks that it exists, with no allowed root. Restricting paths to roots chosen in
+  the UI (refusing `..` and symlinks that escape) is pending.
 
 ### 2.1 The loop
 
@@ -107,8 +108,8 @@ sequenceDiagram
 ## 3. Data model on disk
 
 Root `~/.continuous-learning` (or `CONTINUOUS_LEARNING_HOME`). Every JSON file carries `format_version`; writes are
-atomic (tmp + `os.replace`, retries with growing delay for antivirus or sync clients on Windows); a backup goes to
-`format-backups/` before a migration, and migrations only add fields.
+atomic (tmp + `os.replace`, retries with growing delay for antivirus or sync clients on Windows); migrations only add fields. A backup to
+`format-backups/` before a migration is planned, not implemented yet.
 
 Settings come from the environment (`config.py`): `CONTINUOUS_LEARNING_HOME`, `CONTINUOUS_LEARNING_PORT` (1024 to 65535) and `CONTINUOUS_LEARNING_LANGUAGE` (`pt` or `en`); an invalid value raises an `AppError` with a code (`invalid_port`, `invalid_workspace`, `invalid_language`). `storage.read_json` applies the migrations (version N to N+1) in memory and never rewrites the file; the caller backs it up and writes it back. A write that stays locked raises `write_failed`, a full disk `disk_full`.
 
@@ -161,7 +162,7 @@ Settings come from the environment (`config.py`): `CONTINUOUS_LEARNING_HOME`, `C
     exports/                  generated ZIPs and ONNX
     logs/<job_id>.log         worker stderr (ring buffer)
   run/                        worker pidfiles
-  format-backups/
+  format-backups/             (planned, not created yet)
 ```
 
 Numbers (project, snapshot, round, model) are never reused. `cache/` is **always disposable**: deleting it loses
@@ -650,7 +651,7 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Rounds | `POST /projects/{id}/rounds`, `GET .../rounds`, `POST .../rounds/{n}/close` | builds the review queue |
 | Models | `GET /projects/{id}/models`, `GET .../models/{n}`, `POST .../models`, `POST .../models/{n}/verdict`, `.../promote`, `.../rollback`, `.../export` | promote is always manual |
 | Summary | `GET /projects/{id}/summary`, `GET .../next-step` | counts and the deterministic next-step rule, from the in-memory index |
-| Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; polling every 0.5 s while an import runs in the Data page (1 s with other active jobs, 5 s idle); cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` may come later |
+| Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; the UI polls every 500 ms while a job runs and every 2 s after a network failure (`shell/poll.js`); other intervals are planned; cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` may come later |
 | Cache | `GET/DELETE /cache` | size per kind, clear embeddings, weights, thumbs |
 | Labelled import | `POST /projects/{id}/labeled-import/folder/preview`, `.../folder`, `.../csv/preview`, `.../csv` | class folders (any level) and CSV; the preview is a dry run, the apply queues an `import_images` job with `labels` in its result (3.2.1) |
 | Export | `POST /projects/{id}/export` `{folder, scope, ids?, layout, masks}` | job `export_dataset` to a new or empty folder; class folders or CSV, with `labels.csv` and `manifest.json` (3.2.1); COCO, YOLO and mask PNG come later |
