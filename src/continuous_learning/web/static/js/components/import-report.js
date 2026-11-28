@@ -150,6 +150,12 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss }
     figure({ kind: "dup", value: counts.duplicates, label: t("ui.data.report.duplicates", { count: counts.duplicates }), hint: t("ui.data.report.duplicates_hint") }),
     figure({ kind: "refused", value: counts.refused, label: t("ui.data.report.refused", { count: counts.refused }), hint: t("ui.data.report.refused_hint"), action: seeRefused }),
   ];
+  if (counts.masks > 0) {
+    figures.push(figure({ kind: "ok", value: counts.masks, label: t("ui.data.report.masks", { count: counts.masks }), hint: t("ui.data.report.masks_hint") }));
+  }
+  if (counts.masks_unsure > 0) {
+    figures.push(figure({ kind: "refused", value: counts.masks_unsure, label: t("ui.data.report.masks_unsure", { count: counts.masks_unsure }), hint: t("ui.data.report.masks_unsure_hint") }));
+  }
   if (counts.ignored > 0) {
     figures.push(figure({ kind: "ignored", value: counts.ignored, label: t("ui.data.report.ignored", { count: counts.ignored }), hint: t("ui.data.report.ignored_hint") }));
   }

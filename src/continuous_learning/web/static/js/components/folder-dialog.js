@@ -4,6 +4,8 @@
  * The browser cannot read a folder path by itself, so the person types or pastes it and the server reads the
  * folder from its own disk (nothing is uploaded). A path the server refuses (`folder_not_found`,
  * `folder_not_readable`) is written under the field, and the dialog stays open so the path can be fixed.
+ * A checkbox, on by default and remembered, asks the server to keep segmentation masks next to their photos
+ * with the photos instead of importing them as images.
  * @module components/folder-dialog
  */
 
@@ -14,6 +16,7 @@ import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 
 const STORAGE_KEY = "import_folder";
+const MASKS_KEY = "import_folder_masks";
 
 /**
  * Open the dialog.
@@ -33,12 +36,16 @@ export function folderDialog(projectId, onStarted) {
     "aria-describedby": "folder-help folder-error",
   });
   const error = el("p", { class: "field-error", id: "folder-error", role: "alert" });
+  const masks = el("input", { type: "checkbox", id: "folder-masks", "aria-describedby": "folder-masks-help" });
+  masks.checked = readSetting(MASKS_KEY, "on") !== "off";
   const body = el(
     "div",
     { class: "form" },
     el("p", { text: t("ui.data.folder.intro") }),
     el("div", { class: "field" }, el("label", { class: "field-label", for: "folder-path", text: t("ui.data.folder.label") }), input, error),
     el("p", { class: "muted", id: "folder-help", text: t("ui.data.folder.help") }),
+    el("label", { class: "check", for: "folder-masks" }, masks, el("span", { text: t("ui.data.folder.masks") })),
+    el("p", { class: "muted", id: "folder-masks-help", text: t("ui.data.folder.masks_help") }),
   );
   /** @type {{close: Function}} */
   let dialog = null;
@@ -58,8 +65,13 @@ export function folderDialog(projectId, onStarted) {
       return false;
     }
     try {
-      const job = await api(`/api/projects/${projectId}/images/import-folder`, { method: "POST", body: { path }, quiet: true });
+      const job = await api(`/api/projects/${projectId}/images/import-folder`, {
+        method: "POST",
+        body: { path, detect_masks: masks.checked },
+        quiet: true,
+      });
       writeSetting(STORAGE_KEY, path);
+      writeSetting(MASKS_KEY, masks.checked ? "on" : "off");
       window.setTimeout(() => onStarted(job), 0);
       return undefined;
     } catch (failure) {

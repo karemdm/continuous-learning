@@ -140,7 +140,10 @@ file chooser, many files), **drag and drop** anywhere on the page (a veil says "
 them" and names the project; the images inside a dropped folder are found, the other files in it are only counted
 in the report), and **Import a folder**, a dialog with one path field. The dialog says the folder is read from the
 computer where the app runs and nothing is uploaded; a path the server refuses is written under the field and the
-dialog stays open. With no images the page is one large dashed drop zone with both buttons; once there are images
+dialog stays open. Under the field a checkbox, **Detect segmentation masks** (on by default, remembered), keeps a PNG
+or TIFF that is the mask of a photo next to it (same name, `_mask` or `_gt` ending, or `masks` and `images`
+folders; same size and only a few pixel values) with the photo instead of importing it as an image; its help text says
+that when in doubt the file is imported as an image. With no images the page is one large dashed drop zone with both buttons; once there are images
 the two buttons sit at the top right (full width on phones).
 
 **Browser uploads** are sent in batches of at most 200 files or 64 MB, one after the other (a project accepts one
@@ -156,7 +159,9 @@ reload. While it runs, both import buttons are disabled and a visible sentence s
 **Report card** (on the page, under the buttons; "Hide report" dismisses it): the numbers **added**, **duplicates**
 (same content as an image already there), **refused** and **ignored** (other file types, only counted), each with a
 one-line meaning. "Show the new images" loads the grid down to the first new image, scrolls to it and marks the new
-images with an outline and the word "New" (not marked when the project was empty). "See refused files" opens the list
+images with an outline and the word "New" (not marked when the project was empty). When masks were found the card
+adds **segmentation masks found** (kept with their images for segmentation, not shown in the grid) and, only when
+some file looked like a mask but did not fit its image, **files that may be masks** (imported as images). "See refused files" opens the list
 of every refused file with its translated reason (`error.<code>`, the same texts as the API). A cancelled import says
 "cancelled after N images", an `interrupted` one (the app restarted) says so and that nothing ran again, and both say
 the images done before were kept.
