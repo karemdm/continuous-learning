@@ -23,7 +23,7 @@
 - **Imports at the top** of the file.
 - **Google-style docstrings** with `Args:` and `Returns:` (and `Raises:` where it applies).
 - **Typing everywhere**, checked with strict `mypy`.
-- **ruff** for lint and format; **pre-commit** installed and passing.
+- **ruff** for lint and format; **pre-commit** installed and passing. Its pytest hook runs only the tests of the changed files (their mirror tests, the page tests for interface files, the repository rules; everything when the configuration changes: `tools/changed_tests.py`). Run `python -m pytest` for the whole suite; CI always runs it.
 - **Coverage above 80%.**
 - **Texts**: pt and en are pure (no mixing); in pt, technical terms stay in English (dataset, embedding, batch,
   epoch, frame, grid, checkpoint, few-shot, fine-tuning). All UI text lives in `i18n/pt.json` and `en.json`.

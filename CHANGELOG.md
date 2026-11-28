@@ -8,6 +8,8 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+- The pytest hook of pre-commit runs only the tests of the changed files and the repository rules (`tools/changed_tests.py`); CI still runs every test.
+
 Import and export of labelled classification datasets: class folders (ImageFolder) and CSV, in and out.
 
 - Import with classes (#27): from a folder, the person chooses which folder level is the class (right under the chosen folder, the parent, the grandparent...; `MT_Crack/Imgs/a.jpg` needs the grandparent), or from a CSV (file and class columns, delimiter `,` `;` tab detected, UTF-8 with or without BOM, paths relative to the CSV or absolute). A dry-run preview lists each name with its images and masks and maps it to an existing class (matched ignoring case and accents), a new class (created on apply) or ignores it; a prefix shared by all names (`MT_`) is only suggested, never applied silently. The apply imports as before (masks kept) and labels each image `human` with `via: import` (D5 has no "imported" provenance); an image that already has another class keeps it unless Replace was chosen, and every conflict is listed in the report. New modules `labeled_import.py`, `labeled_folder.py`, `labeled_csv.py`; API `POST /api/projects/{id}/labeled-import/{folder,csv}[/preview]`; the `import_images` result gets `labels`; `Labels.import_class`; `ImportReport.resolved`; new error codes `file_not_found`, `file_not_readable`, `table_not_readable`, `column_missing`.
