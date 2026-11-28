@@ -13,9 +13,12 @@ import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
+import { ALL } from "../shell/image-filter.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
+import { startBatchLabel } from "./batch-label.js";
 import { filesFromDrop, hasFiles } from "./dropped-files.js";
+import { createFilterBar } from "./filter-bar.js";
 import { folderDialog } from "./folder-dialog.js";
 import { createImageGrid } from "./image-grid.js";
 import { createImportCard } from "./import-card.js";
@@ -36,7 +39,8 @@ const DISMISSED_KEY = "dismissed_import";
 export async function mountLibrary(root, project, signal) {
   const q = (selector) => root.querySelector(selector);
   const importButtons = [...root.querySelectorAll("[data-import]")];
-  let filter = "all";
+  let filter = ALL;
+  const classes = project.classes ?? [];
   let session = null;
   let info = { total: 0, loaded: 0, selected: 0, hasMore: false, loading: true, failed: false };
   let shownReport = null;
@@ -46,6 +50,7 @@ export async function mountLibrary(root, project, signal) {
   q("#data-progress").append(progress.element);
   const grid = createImageGrid({
     projectId: project.id,
+    classes,
     signal,
     onChange: (next) => {
       info = next;
@@ -61,13 +66,13 @@ export async function mountLibrary(root, project, signal) {
   function paint() {
     const { total, loaded, selected, loading, failed } = info;
     settled = settled || !loading;
-    const bare = total === 0 && filter === "all" && !failed;  // nothing to list (yet): no library, no filters
+    const bare = total === 0 && filter.kind === "all" && !failed;  // nothing to list (yet): no library, no filters
     const empty = settled && bare && session === null && !loading;
     q("#data-loading").hidden = settled;
     q("#data-empty").hidden = !empty;
     q("#data-library").hidden = !settled || bare;
     q("#data-actions").hidden = !settled || empty;
-    q("#library-nomatch").hidden = !(total === 0 && filter !== "all" && !loading);
+    q("#library-nomatch").hidden = !(total === 0 && filter.kind !== "all" && !loading);
     q("#library-count").textContent =
       total === 0 ? t("ui.data.count", { count: 0 }) : t("ui.data.showing", { shown: loaded, count: total });
     const allShown = loaded > 0 && selected === loaded;
@@ -79,12 +84,11 @@ export async function mountLibrary(root, project, signal) {
     q("#selection-open").hidden = selected !== 1;
     q("#selection-clear").hidden = selected === 0;
     q("#selection-remove").hidden = selected === 0;
+    q("#selection-label").hidden = selected === 0;
+    q("#selection-label-text").textContent = t("ui.data.selection.label_n", { count: selected });
     q("#selection-remove-text").textContent = t("ui.data.selection.remove", { count: selected });
     q("#data-project").textContent = t("ui.data.project", { name: project.name });
     q("#drop-project").textContent = t("ui.data.drop.project", { name: project.name });
-    for (const chip of root.querySelectorAll("[data-filter]")) {
-      chip.setAttribute("aria-pressed", String(chip.dataset.filter === filter));
-    }
   }
 
   /**
@@ -240,13 +244,33 @@ export async function mountLibrary(root, project, signal) {
     startUpload(files);
   });
 
-  for (const chip of root.querySelectorAll("[data-filter]")) {
-    chip.addEventListener("click", () => {
-      filter = chip.dataset.filter;
+  const filters = createFilterBar({
+    projectId: project.id,
+    classes,
+    onChange: (next) => {
+      filter = next;
       paint();
       grid.reload(filter);
+    },
+  });
+  q("#data-filters").append(filters.element);
+  q("#selection-label").addEventListener("click", () => {
+    if (classes.length === 0) {
+      showToast(t("ui.data.selection.no_classes"), { kind: "error" });
+      return;
+    }
+    startBatchLabel({
+      project,
+      classes,
+      grid,
+      onLabeled: (ids, classId) => {
+        const stays = filter.kind === "all" || filter.kind === "labeled" || (filter.kind === "class" && filter.classId === classId);
+        if (!stays) {
+          grid.removeIds(ids);  // they no longer match the filter on screen
+        }
+      },
     });
-  }
+  });
   q("#select-all").addEventListener("click", () => grid.selectAll());
   q("#selection-clear").addEventListener("click", () => grid.clearSelection());
   q("#selection-open").addEventListener("click", () => {
@@ -323,6 +347,7 @@ export async function mountLibrary(root, project, signal) {
     "cl:language",
     () => {
       paint();
+      filters.refresh();
       progress.refresh();
       grid.refresh();
       if (shownReport) {

@@ -101,8 +101,16 @@ def test_no_text_is_defined_that_the_pages_never_use():
     texts = load("en")
     keys = used_keys()
     # keys built at run time: area.<name>, ui.theme.<choice>, ui.language.<code>, ui.toast.<kind>,
-    # ui.task.<task>.chip
-    dynamic = ("area.", "ui.theme.", "ui.language.", "ui.toast.", "ui.task.")
+    # ui.task.<task>.chip, ui.label.save.<state>, ui.label.source.<source>
+    dynamic = (
+        "area.",
+        "ui.theme.",
+        "ui.language.",
+        "ui.toast.",
+        "ui.task.",
+        "ui.label.save.",
+        "ui.label.source.",
+    )
     unused = sorted(
         key
         for key in texts

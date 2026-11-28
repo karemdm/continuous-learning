@@ -1,0 +1,112 @@
+/**
+ * The filter chips of an image list: All, Unlabeled, Labeled and "By class". Choosing "By class" opens the class
+ * picker; the chip then shows the class with its colour and a button to clear it. Used by the Data grid and the
+ * Label queue, so both filter the same way.
+ * @module components/filter-bar
+ */
+
+import { el } from "../shell/dom.js";
+import { t } from "../shell/i18n.js";
+import { ALL } from "../shell/image-filter.js";
+import { openClassDialog } from "./class-dialog.js";
+
+const KINDS = {
+  all: "ui.data.filter.all",
+  unlabeled: "ui.data.filter.unlabeled",
+  labeled: "ui.data.filter.labeled",
+};
+
+/**
+ * Create the chips.
+ * @param {Object} options - how they work.
+ * @param {string} options.projectId - the project (for the recent classes in the picker).
+ * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes of the project.
+ * @param {Function} options.onChange - called with the new filter `{kind, classId}` when the person picks one.
+ * @returns {Object} the bar: `element`, `set(filter)`, `setClasses(classes)` and `refresh()` (texts again).
+ */
+export function createFilterBar({ projectId, classes: initial, onChange }) {
+  let classes = initial;
+  let filter = ALL;
+  const element = el("div", { class: "chips filter-bar", role: "group" });
+
+  /**
+   * Open the picker to choose the class to show.
+   */
+  function chooseClass() {
+    openClassDialog({
+      projectId,
+      title: t("ui.filter.class_title"),
+      notes: [t("ui.filter.class_body")],
+      classes,
+      describe: (item) => t("ui.filter.show_class", { name: item.name }),
+      onPick: (item) => change({ kind: "class", classId: item.id }),
+    });
+  }
+
+  /**
+   * Apply a filter chosen by the person.
+   * @param {{kind: string, classId: string|null}} next - the filter.
+   */
+  function change(next) {
+    filter = next;
+    paint();
+    onChange(next);
+  }
+
+  /**
+   * Draw the chips for the current filter.
+   */
+  function paint() {
+    element.setAttribute("aria-label", t("ui.data.filter.label"));
+    const chips = Object.entries(KINDS).map(([kind, key]) =>
+      el("button", {
+        type: "button",
+        class: "chip",
+        "data-filter": kind,
+        "aria-pressed": String(filter.kind === kind),
+        text: t(key),
+        onclick: () => change({ kind, classId: null }),
+      }),
+    );
+    const chosen = filter.kind === "class" ? classes.find((item) => item.id === filter.classId) : null;
+    const byClass = el(
+      "button",
+      {
+        type: "button",
+        class: "chip chip-class",
+        "data-filter": "class",
+        "aria-pressed": String(filter.kind === "class"),
+        style: chosen ? `--c: ${chosen.color}` : null,
+        onclick: chooseClass,
+      },
+      chosen ? el("span", { class: "class-swatch", "aria-hidden": "true" }) : null,
+      el("span", { class: "chip-class-name", text: chosen ? t("ui.filter.class_chosen", { name: chosen.name }) : t("ui.data.filter.class") }),
+    );
+    element.replaceChildren(...chips, byClass);
+    if (chosen) {
+      element.append(el("button", { type: "button", class: "btn btn-tertiary", text: t("ui.filter.clear"), onclick: () => change(ALL) }));
+    }
+  }
+
+  paint();
+  return {
+    element,
+    /**
+     * Show a filter without calling `onChange`.
+     * @param {{kind: string, classId: string|null}} next - the filter.
+     */
+    set(next) {
+      filter = next;
+      paint();
+    },
+    /**
+     * Give the bar other classes.
+     * @param {Array<{id: string, name: string, color: string}>} next - the classes.
+     */
+    setClasses(next) {
+      classes = next;
+      paint();
+    },
+    refresh: paint,
+  };
+}

@@ -13,6 +13,7 @@ import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { ALL, filterQuery } from "../shell/image-filter.js";
 
 const PAGE_SIZE = 120;
 const REVEAL_PAGE_SIZE = 500;
@@ -27,12 +28,32 @@ function reducedMotion() {
 }
 
 /**
+ * Draw (or remove) the class chip of a box: the class colour and name of a labelled image.
+ * @param {HTMLElement} cell - the list item.
+ * @param {Object} image - the image, with its `label` (or null).
+ * @param {Map<string, {name: string, color: string}>} classes - the classes by id.
+ */
+function paintClass(cell, image, classes) {
+  const item = image.label ? classes.get(image.label.class_id) : undefined;
+  cell.querySelector(".thumb-class")?.remove();
+  cell.classList.toggle("is-labeled", item !== undefined);
+  cell.style.setProperty("--c", item ? item.color : "transparent");
+  cell.querySelector(".thumb-img").alt = item ? `${image.name}, ${item.name}` : image.name;
+  if (item) {
+    cell.append(
+      el("span", { class: "thumb-class", title: item.name }, el("span", { class: "class-swatch", "aria-hidden": "true" }), el("span", { class: "thumb-class-name", text: item.name })),
+    );
+  }
+}
+
+/**
  * Build the box of one image.
  * @param {Object} image - the image as the API gave it.
  * @param {number} index - its position in the grid.
+ * @param {Map<string, {name: string, color: string}>} classes - the classes by id (for the class chip).
  * @returns {HTMLElement} the list item.
  */
-function buildCell(image, index) {
+function buildCell(image, index, classes) {
   const picture = el("img", {
     class: "thumb-img",
     src: `/api/images/${image.id}/thumb`,
@@ -42,7 +63,7 @@ function buildCell(image, index) {
     draggable: "false",
   });
   picture.addEventListener("error", () => picture.closest(".thumb")?.classList.add("is-broken"));
-  return el(
+  const cell = el(
     "li",
     {
       class: "thumb",
@@ -58,24 +79,29 @@ function buildCell(image, index) {
     el("span", { class: "thumb-check", "aria-hidden": "true" }, icon("check")),
     el("span", { class: "thumb-name", "aria-hidden": "true", text: image.name }),
   );
+  paintClass(cell, image, classes);
+  return cell;
 }
 
 /**
  * Create the grid.
  * @param {Object} options - how the grid works.
  * @param {string} options.projectId - the project whose images are shown.
+ * @param {Array<{id: string, name: string, color: string}>} [options.classes] - its classes, so a labelled image
+ *   shows its class colour and name.
  * @param {AbortSignal} options.signal - aborting it stops the loading and the observer.
  * @param {Function} options.onChange - called with `{total, loaded, selected, hasMore, loading, failed}` whenever
  *   one of them changes.
  * @param {Function} options.onOpen - called with the index of an image to show large (Enter, double click).
- * @returns {Object} the grid: `element`, `reload`, `loadMore`, `loadAll`, `markNew`, `selectedIds`, `selectAll`,
- *   `clearSelection`, `removeIds`, `imageAt`, `activeIndex`, `focusIndex`, `refresh`, `state`.
+ * @returns {Object} the grid: `element`, `reload`, `loadMore`, `markNew`, `selectedIds`, `selectedImages`, `selectAll`,
+ *   `clearSelection`, `removeIds`, `setLabels`, `imageAt`, `activeIndex`, `focusIndex`, `setSize`, `refresh`, `state`.
  */
-export function createImageGrid({ projectId, signal, onChange, onOpen }) {
+export function createImageGrid({ projectId, classes: initialClasses = [], signal, onChange, onOpen }) {
   /** @type {Object[]} */
   let images = [];
   let total = 0;
-  let filter = "all";
+  let filter = ALL;
+  const classes = new Map(initialClasses.map((item) => [item.id, item]));
   let loading = false;
   let failed = false;
   let generation = 0;
@@ -146,7 +172,7 @@ export function createImageGrid({ projectId, signal, onChange, onOpen }) {
   const append = (page) => {
     const fragment = document.createDocumentFragment();
     for (const image of page) {
-      const cell = buildCell(image, images.length);
+      const cell = buildCell(image, images.length, classes);
       cell.setAttribute("aria-selected", String(selected.has(image.id)));
       if (images.length >= newFrom) {
         cell.classList.add("is-new");
@@ -176,7 +202,7 @@ export function createImageGrid({ projectId, signal, onChange, onOpen }) {
     notify();
     const mine = generation;
     try {
-      const path = `/api/projects/${projectId}/images?offset=${images.length}&limit=${size}&state=${filter}`;
+      const path = `/api/projects/${projectId}/images?offset=${images.length}&limit=${size}&${filterQuery(filter)}`;
       const data = await api(path, { quiet: true });
       if (mine !== generation || signal.aborted) {
         return false;
@@ -355,7 +381,7 @@ export function createImageGrid({ projectId, signal, onChange, onOpen }) {
     state: () => ({ total, loaded: images.length, selected: selected.size, hasMore: hasMore(), loading, failed }),
     /**
      * Start again from the first page.
-     * @param {string} [state="all"] - `all` or `unlabeled`.
+     * @param {{kind: string, classId: string|null}} [state] - the filter (default: the current one).
      * @param {number} [fromIndex=Infinity] - images from this position on are marked as new.
      * @returns {Promise<void>} resolves when the first page is shown (or failed).
      */
@@ -400,6 +426,21 @@ export function createImageGrid({ projectId, signal, onChange, onOpen }) {
       }
     },
     selectedIds: () => [...selected],
+    selectedImages: () => images.filter((image) => selected.has(image.id)),
+    /**
+     * Show a new label on images (after a batch label), without asking the server again.
+     * @param {string[]} ids - the image ids.
+     * @param {{class_id: string, source: string, rev: number}|null} label - the label, or null for none.
+     */
+    setLabels(ids, label) {
+      const wanted = new Set(ids);
+      images.forEach((image, index) => {
+        if (wanted.has(image.id)) {
+          image.label = label;
+          paintClass(cells()[index], image, classes);
+        }
+      });
+    },
     selectAll: selectEverything,
     /**
      * Clear the selection.

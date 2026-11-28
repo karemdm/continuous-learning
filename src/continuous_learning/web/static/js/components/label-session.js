@@ -1,0 +1,161 @@
+/**
+ * The writes of the Label screen: reading the label of an image (to know its `rev`), setting or clearing its class,
+ * undoing, and saying whether everything is saved.
+ *
+ * Every write goes through one queue, so quick key presses never overlap and an undo always sees what the
+ * writes before it did. Each write sends the `rev` it saw; when someone else changed the label in the meantime
+ * (another tab) the API answers 409 and the outcome is `conflict` with the label that is there now, so the page can
+ * ask what to do. The page draws the change at once (optimistic) and corrects itself from the outcome.
+ * @module components/label-session
+ */
+
+import { ApiError, api } from "../shell/api.js";
+
+const UNDO_MAX = 50;
+
+/**
+ * @typedef {Object} LabelInfo
+ * @property {number} rev - the revision to send with the next write.
+ * @property {string|null} classId - the class of the image, or null.
+ * @property {string|null} source - how the class was set (`human`, ...), or null.
+ * @property {string|null} at - when it was set (ISO 8601), or null.
+ * @property {string|null} via - `batch` when it came from a selection, else null.
+ */
+
+/**
+ * Turn the answer of the label API into a LabelInfo.
+ * @param {Object} out - `{rev, class_id, source, image_classes}` as the API gives it.
+ * @returns {LabelInfo} the label.
+ */
+function fromApi(out) {
+  const [first] = out.image_classes ?? [];
+  return { rev: out.rev, classId: out.class_id ?? null, source: out.source ?? null, at: first?.at ?? null, via: first?.via ?? null };
+}
+
+/**
+ * Turn the label stored in `params.current` of a conflict into a LabelInfo.
+ * @param {Object} raw - the label as stored (`{rev, image_classes: [{class, source, at, via}]}`).
+ * @returns {LabelInfo} the label.
+ */
+function fromStored(raw) {
+  const [first] = raw.image_classes ?? [];
+  return { rev: raw.rev ?? 0, classId: first?.class ?? null, source: first?.source ?? null, at: first?.at ?? null, via: first?.via ?? null };
+}
+
+/**
+ * Create the session of a project.
+ * @param {Object} options - how it works.
+ * @param {string} options.projectId - the project.
+ * @param {Function} options.onSave - called with `"saving"`, `"saved"` or `"error"` (and the error) as writes run.
+ * @param {Function} options.onSettled - called when the queue is empty again (the page refreshes its counts).
+ * @returns {Object} the session: `load`, `cached`, `remember`, `write`, `undo` and `canUndo`.
+ */
+export function createLabelSession({ projectId, onSave, onSettled }) {
+  /** @type {Map<string, LabelInfo>} */
+  const known = new Map();
+  /** @type {Array<{imageId: string, before: string|null}>} */
+  const undoStack = [];
+  let tail = Promise.resolve();
+  let pending = 0;
+
+  /**
+   * Read the label of an image from the API (and keep it).
+   * @param {string} imageId - the image id.
+   * @returns {Promise<LabelInfo>} the label with its current `rev`.
+   */
+  async function load(imageId) {
+    const info = fromApi(await api(`/api/projects/${projectId}/labels/${imageId}`, { quiet: true }));
+    known.set(imageId, info);
+    return info;
+  }
+
+  /**
+   * Run a job after the ones before it, counting it for the "saving" state.
+   * @param {Function} job - an async function that returns an outcome.
+   * @returns {Promise<Object>} the outcome of the job.
+   */
+  function enqueue(job) {
+    pending += 1;
+    onSave("saving");
+    const run = tail.then(job);
+    tail = run.then(() => undefined, () => undefined);
+    return run.then((outcome) => {
+      pending -= 1;
+      if (outcome.status === "error") {
+        onSave("error", outcome.error);
+      } else if (pending === 0) {
+        onSave("saved");
+      }
+      if (pending === 0) {
+        onSettled();
+      }
+      return outcome;
+    });
+  }
+
+  /**
+   * Set or clear the class of an image with the `rev` known for it.
+   * @param {string} imageId - the image id.
+   * @param {string|null} classId - the class, or null to clear.
+   * @param {boolean} record - remember it so it can be undone.
+   * @returns {Promise<Object>} `{status: "ok", label}`, `{status: "conflict", current}` or `{status: "error", error}`.
+   */
+  async function run(imageId, classId, record) {
+    try {
+      const before = known.get(imageId) ?? (await load(imageId));
+      const answer =
+        classId === null
+          ? await api(`/api/projects/${projectId}/labels/${imageId}?rev=${before.rev}`, { method: "DELETE", quiet: true })
+          : await api(`/api/projects/${projectId}/labels/${imageId}`, { method: "PUT", body: { class_id: classId, rev: before.rev }, quiet: true });
+      const label = fromApi(answer);
+      known.set(imageId, label);
+      if (record && before.classId !== classId) {
+        undoStack.push({ imageId, before: before.classId });
+        undoStack.splice(0, Math.max(0, undoStack.length - UNDO_MAX));
+      }
+      return { status: "ok", label, before: before.classId };
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409 && error.params?.current) {
+        const current = fromStored(error.params.current);
+        current.rev = error.params.current_rev ?? current.rev;
+        known.set(imageId, current);
+        return { status: "conflict", current };
+      }
+      return { status: "error", error };
+    }
+  }
+
+  return {
+    load,
+    cached: (imageId) => known.get(imageId),
+    /**
+     * Keep a label the page learned another way (the list of images, a resolved conflict).
+     * @param {string} imageId - the image id.
+     * @param {LabelInfo} info - the label.
+     */
+    remember(imageId, info) {
+      known.set(imageId, info);
+    },
+    /**
+     * Set the class of an image, or clear it with `null`.
+     * @param {string} imageId - the image id.
+     * @param {string|null} classId - the class id, or null to clear the label.
+     * @returns {Promise<Object>} the outcome (see `run`).
+     */
+    write: (imageId, classId) => enqueue(() => run(imageId, classId, true)),
+    /**
+     * Undo the last change made here (waits for the writes before it).
+     * @returns {Promise<Object|null>} the outcome plus `imageId` and `classId` restored, or null when there is nothing to undo.
+     */
+    undo() {
+      return enqueue(async () => {
+        const last = undoStack.pop();
+        if (!last) {
+          return { status: "nothing" };
+        }
+        return { ...(await run(last.imageId, last.before, false)), imageId: last.imageId, classId: last.before };
+      }).then((outcome) => (outcome.status === "nothing" ? null : outcome));
+    },
+    canUndo: () => undoStack.length > 0,
+  };
+}

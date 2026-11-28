@@ -1,0 +1,536 @@
+/**
+ * The Label screen of one project: progress on top, then three panels (the queue, the big image, the classes).
+ *
+ * One class per image. The person clicks a class, presses its number (1 to 9), types part of its name, or picks
+ * one of the recent classes; the label is saved at once and the next image opens (unless auto-advance is off).
+ * Everything the person does is drawn immediately and confirmed by the API in the background; an old `rev`
+ * (another tab labelled the image first) opens a dialog that says what is there and offers "keep" or "use mine".
+ * The markup comes from `<template id="view-label">`; this module fills and drives it.
+ * @module components/label-screen
+ */
+
+import { api, errorText } from "../shell/api.js";
+import { openDialog } from "../shell/dialog.js";
+import { el } from "../shell/dom.js";
+import { formatDate, formatNumber } from "../shell/format.js";
+import { registerScopedHotkeys } from "../shell/hotkeys.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+import { ALL } from "../shell/image-filter.js";
+import { pushRecent, readRecent } from "../shell/recent-classes.js";
+import { readSetting, writeSetting } from "../shell/store.js";
+import { showToast } from "../shell/toast.js";
+import { createClassPicker } from "./class-picker.js";
+import { createFilterBar } from "./filter-bar.js";
+import { createLabelCanvas } from "./label-canvas.js";
+import { createLabelProgress } from "./label-progress.js";
+import { createLabelQueue } from "./label-queue.js";
+import { createLabelSession } from "./label-session.js";
+
+const AUTO_KEY = "label_auto_advance";
+const SUMMARY_DELAY_MS = 400;
+const PRELOAD_AHEAD = 2;
+const DIGIT = /^(Digit|Numpad)([1-9])$/;
+
+/**
+ * Tell whether a key press is a letter (the start of a class name typed without opening the search first).
+ * @param {KeyboardEvent} event - the key press.
+ * @returns {boolean} true for a single letter, with or without Shift.
+ */
+function isLetter(event) {
+  return event.key.length === 1 && /^\p{L}$/u.test(event.key);
+}
+
+/**
+ * Mount the Label screen.
+ * @param {HTMLElement} root - the page (the cloned `view-label` template).
+ * @param {{id: string, name: string, classes: Array<{id: string, name: string, color: string}>}} project - the project.
+ * @param {AbortSignal} signal - aborted when the person leaves the page.
+ * @returns {Promise<void>} resolves when the first image is shown (or the empty state).
+ */
+export async function mountLabel(root, project, signal) {
+  const q = (selector) => root.querySelector(selector);
+  const classes = project.classes;
+  const byId = new Map(classes.map((item) => [item.id, item]));
+  q("#label-loading").hidden = true;
+  q("#label-project").textContent = t("ui.label.project", { name: project.name });
+
+  /**
+   * Show a sentence and a link instead of the screen (no classes yet, no images yet).
+   * @param {string} textKey - the text.
+   * @param {string} linkKey - the text of the link.
+   * @param {string} href - where the link goes.
+   */
+  function showEmpty(textKey, linkKey, href) {
+    q("#label-empty-text").textContent = t(textKey);
+    q("#label-empty-link").textContent = t(linkKey);
+    q("#label-empty-link").setAttribute("href", href);
+    q("#label-empty").hidden = false;
+  }
+
+  let summary;
+  try {
+    summary = await api(`/api/projects/${project.id}/labels/summary`, { quiet: true });
+  } catch (error) {
+    q("#label-error-text").textContent = errorText(error);
+    q("#label-error").hidden = false;
+    return;
+  }
+  if (signal.aborted) {
+    return;
+  }
+  if (classes.length === 0) {
+    showEmpty("ui.label.no_classes", "ui.label.go_project", `#/projects/${project.id}`);
+    return;
+  }
+  if (summary.total_images === 0) {
+    showEmpty("ui.label.no_images", "ui.label.go_data", "#/data");
+    return;
+  }
+
+  let filter = summary.unlabeled > 0 ? { kind: "unlabeled", classId: null } : ALL;
+  let retryLast = null;
+  let recent = readRecent(project.id);
+  let summaryTimer = null;
+  let autoAdvance = readSetting(AUTO_KEY, "on") !== "off";
+
+  const progress = createLabelProgress({ classes });
+  q("#label-progress").append(progress.element);
+  const filters = createFilterBar({
+    projectId: project.id,
+    classes,
+    onChange: (next) => {
+      filter = next;
+      queue.reload(filter);
+    },
+  });
+  filters.set(filter);
+  q("#label-filters").append(filters.element);
+
+  const session = createLabelSession({ projectId: project.id, onSave: paintSave, onSettled: scheduleSummary });
+  const canvas = createLabelCanvas({ onZoom: paintZoom, onSwipe: (step) => queue.move(step) });
+  q("#label-canvas").append(canvas.element);
+  const queue = createLabelQueue({
+    projectId: project.id,
+    signal,
+    classes,
+    onSelect: showImage,
+    onChange: paintQueue,
+  });
+  q("#label-queue").append(queue.element);
+  const picker = createClassPicker({
+    classes,
+    counts: summary.per_class,
+    recent,
+    describe: describeClass,
+    onPick: (item) => assign(item),
+  });
+  q("#label-picker-host").append(picker.element);
+  progress.update(summary);
+
+  /**
+   * Say what choosing a class does, for a screen reader and for the tooltip.
+   * @param {{id: string, name: string}} item - the class.
+   * @param {number} count - images with this class.
+   * @param {number} place - its position in the project order.
+   * @returns {string} for example "Label as Crack, 12 images, key 3".
+   */
+  function describeClass(item, count, place) {
+    const label = queue?.current()?.label ?? null;
+    const verb = label?.class_id === item.id ? "ui.label.class.current" : label ? "ui.label.class.replace" : "ui.label.class.assign";
+    return [t(verb, { name: item.name }), t("ui.picker.images", { count }), place < 9 ? t("ui.label.class.key", { key: place + 1 }) : null].filter(Boolean).join(", ");
+  }
+
+  /**
+   * Write the saving / saved / error state.
+   * @param {"saving"|"saved"|"error"} state - what the writes are doing.
+   * @param {Error} [error] - the error, for "error".
+   */
+  function paintSave(state, error) {
+    const box = q("#label-save");
+    box.dataset.state = state;
+    if (state === "error") {
+      const text = error?.status === 0 ? t("ui.label.save.offline") : t("ui.label.save.failed", { reason: error ? errorText(error) : "" });
+      box.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, icon("warning")), el("span", { text }), el("button", { type: "button", class: "btn btn-secondary", text: t("ui.retry"), onclick: () => retryLast?.() }));
+    } else {
+      retryLast = null;
+      box.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, state === "saved" ? icon("check") : null), el("span", { text: t(`ui.label.save.${state}`) }));
+    }
+  }
+
+  /**
+   * Show the queue count and enable the buttons that depend on the position.
+   */
+  function paintQueue() {
+    const { total } = queue.state();
+    const index = queue.index();
+    q("#label-position").textContent = index < 0 ? t("ui.label.queue.empty") : t("ui.label.position", { index: formatNumber(index + 1), total: formatNumber(total) });
+    q("#label-prev").disabled = index <= 0;
+    q("#label-next").disabled = index < 0 || index >= total - 1;
+    q("#label-queue-count").textContent = t("ui.data.count", { count: total });
+  }
+
+  /**
+   * Show the zoom and enable the zoom buttons.
+   * @param {number} zoom - 1 is "fit".
+   */
+  function paintZoom(zoom) {
+    q("#label-zoom").textContent = `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(zoom)}×`;
+    q("#label-fit").disabled = zoom === 1;
+    q("#label-zoom-out").disabled = zoom === 1;
+  }
+
+  /**
+   * Draw the "current label" strip of the image on screen: the class, how it was set and when.
+   */
+  function paintCurrent() {
+    const image = queue.current();
+    const holder = q("#label-current");
+    const item = image?.label ? byId.get(image.label.class_id) : null;
+    holder.classList.toggle("is-labeled", Boolean(item));
+    holder.style.setProperty("--c", item ? item.color : "transparent");
+    q("#label-clear").disabled = !item;
+    q("#label-undo").disabled = !session.canUndo();
+    if (!image) {
+      holder.replaceChildren();
+      return;
+    }
+    if (!item) {
+      holder.replaceChildren(el("span", { class: "current-state", text: t("ui.label.current.none") }));
+      return;
+    }
+    const info = session.cached(image.id);
+    const source = image.label.source ?? info?.source ?? "human";
+    const how = [t(`ui.label.source.${source}`), info?.via === "batch" ? t("ui.label.source.batch") : null, info?.at ? formatDate(info.at) : null].filter(Boolean).join(" · ");
+    holder.replaceChildren(
+      el("span", { class: "current-state", text: t("ui.label.current.is") }),
+      el("span", { class: "class-chip current-chip", style: `--c: ${item.color}` }, el("span", { class: "class-swatch", "aria-hidden": "true" }), el("span", { class: "class-chip-name", text: item.name })),
+      el("span", { class: "muted current-how", text: how }),
+    );
+  }
+
+  /**
+   * Change the label shown for an image everywhere (strip, counts, current strip, picker), before the API answers.
+   * @param {Object} image - the image of the queue.
+   * @param {string|null} classId - the new class, or null for none.
+   */
+  function apply(image, classId) {
+    const before = image.label?.class_id ?? null;
+    if (before === classId) {
+      return;
+    }
+    const counts = { ...summary.per_class };
+    if (before !== null) {
+      counts[before] = Math.max(0, (counts[before] ?? 0) - 1);
+    }
+    if (classId !== null) {
+      counts[classId] = (counts[classId] ?? 0) + 1;
+    }
+    const labeled = summary.labeled + (classId !== null ? 1 : 0) - (before !== null ? 1 : 0);
+    summary = { ...summary, per_class: counts, labeled, unlabeled: summary.total_images - labeled };
+    queue.setLabel(image.id, classId === null ? null : { class_id: classId, source: "human", rev: session.cached(image.id)?.rev ?? 0 });
+    progress.update(summary);
+    picker.setCounts(counts);
+    if (queue.current()?.id === image.id) {
+      picker.setCurrent(classId);
+      paintCurrent();
+    }
+  }
+
+  /**
+   * Fetch the true numbers a moment after the last write (also catches changes made in another tab).
+   */
+  function scheduleSummary() {
+    window.clearTimeout(summaryTimer);
+    summaryTimer = window.setTimeout(refreshSummary, SUMMARY_DELAY_MS);
+  }
+
+  /**
+   * Read the summary from the API and redraw the progress and the counts.
+   */
+  async function refreshSummary() {
+    try {
+      summary = await api(`/api/projects/${project.id}/labels/summary`, { quiet: true });
+      progress.update(summary);
+      picker.setCounts(summary.per_class);
+      paintCurrent();
+    } catch (error) {
+      /* the numbers on screen stay; the next write or focus asks again */
+    }
+  }
+
+  /**
+   * Show a note under the label strip (end of the queue, everything labelled), with an optional button.
+   * @param {string|null} text - the text, or null to hide the note.
+   * @param {{label: string, onClick: Function}} [action] - a button.
+   */
+  function showNote(text, action) {
+    const note = q("#label-note");
+    note.hidden = text === null;
+    note.replaceChildren(...(text === null ? [] : [el("span", { text }), action ? el("button", { type: "button", class: "btn btn-secondary", text: action.label, onclick: action.onClick }) : null].filter(Boolean)));
+  }
+
+  /**
+   * Open an image of the queue on screen.
+   * @param {number} index - its position (-1 when the queue is empty).
+   * @param {Object|null} image - the image.
+   */
+  function showImage(index, image) {
+    showNote(null);
+    paintQueue();
+    q("#label-name").textContent = image ? image.name : "";
+    q("#label-dimensions").textContent = image ? t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }) : "";
+    picker.setCurrent(image?.label?.class_id ?? null);
+    paintCurrent();
+    if (!image) {
+      canvas.fit();
+      q("#label-canvas").classList.add("is-empty");
+      return;
+    }
+    q("#label-canvas").classList.remove("is-empty");
+    const item = image.label ? byId.get(image.label.class_id) : null;
+    canvas.show({ thumb: `/api/images/${image.id}/thumb`, src: `/api/images/${image.id}/file`, alt: item ? `${image.name}, ${item.name}` : image.name });
+    for (let step = 1; step <= PRELOAD_AHEAD; step += 1) {
+      const next = queue.itemAt(index + step);
+      if (next) {
+        canvas.preload(`/api/images/${next.id}/file`);
+        session.load(next.id).catch(() => undefined);
+      }
+    }
+    session.load(image.id).then(
+      (info) => {
+        if (signal.aborted || queue.current()?.id !== image.id) {
+          return;
+        }
+        if (info.classId !== (image.label?.class_id ?? null)) {  // another tab changed it since the list was loaded
+          queue.setLabel(image.id, info.classId === null ? null : { class_id: info.classId, source: info.source, rev: info.rev });
+          picker.setCurrent(info.classId);
+          scheduleSummary();
+        }
+        paintCurrent();
+      },
+      () => undefined,
+    );
+  }
+
+  /**
+   * Go to an image that is in the queue (used after a conflict, an error or an undo).
+   * @param {string} imageId - the image id.
+   */
+  function goTo(imageId) {
+    const index = queue.indexOfId(imageId);
+    if (index !== -1 && index !== queue.index()) {
+      queue.select(index);
+    }
+  }
+
+  /**
+   * Open the next image, or say that the queue ended.
+   */
+  async function advance() {
+    if (await queue.move(1)) {
+      return;
+    }
+    if (summary.unlabeled > 0) {
+      showNote(t("ui.label.end.more", { count: summary.unlabeled }), filter.kind === "unlabeled" ? { label: t("ui.label.end.reload"), onClick: () => queue.reload(filter) } : { label: t("ui.label.end.show_unlabeled"), onClick: () => { filter = { kind: "unlabeled", classId: null }; filters.set(filter); queue.reload(filter); } });
+    } else {
+      showNote(t("ui.label.end.done"), { label: t("ui.label.go_data"), onClick: () => { window.location.hash = "#/data"; } });
+    }
+  }
+
+  /**
+   * Ask what to do when someone else labelled the image first, in plain words.
+   * @param {Object} image - the image.
+   * @param {string|null} wanted - the class the person chose (null: they wanted to clear the label).
+   * @param {{classId: string|null}} current - the label that is there now.
+   */
+  function askConflict(image, wanted, current) {
+    const mine = wanted === null ? null : byId.get(wanted)?.name;
+    const theirs = current.classId === null ? null : (byId.get(current.classId)?.name ?? current.classId);
+    let key = "ui.label.conflict.body";
+    if (wanted === null) {
+      key = "ui.label.conflict.body_clear";
+    } else if (theirs === null) {
+      key = "ui.label.conflict.body_cleared";
+    }
+    const overwrite = wanted === null ? t("ui.label.conflict.overwrite_clear") : t("ui.label.conflict.overwrite", { name: mine });
+    openDialog({
+      title: t("ui.label.conflict.title"),
+      body: el("div", { class: "form" }, el("p", { text: t(key, { mine: mine ?? "", theirs: theirs ?? "" }) }), el("p", { class: "muted", text: t("ui.label.conflict.hint") })),
+      actions: [
+        { label: theirs === null ? t("ui.label.conflict.keep_none") : t("ui.label.conflict.keep", { name: theirs }), kind: "secondary" },
+        { label: overwrite, kind: "primary", onClick: () => commit(image, wanted, false) },
+      ],
+    });
+  }
+
+  /**
+   * Save the class of an image, drawn at once, and correct the screen from what the API answers.
+   * @param {Object} image - the image.
+   * @param {string|null} classId - the class, or null to clear the label.
+   * @param {boolean} [moveOn=false] - open the next image right away (auto-advance).
+   * @returns {Promise<void>} resolves when the API has answered.
+   */
+  async function commit(image, classId, moveOn = false) {
+    const before = image.label?.class_id ?? null;
+    apply(image, classId);
+    if (moveOn) {
+      advance();
+    }
+    const outcome = await session.write(image.id, classId);
+    if (signal.aborted) {
+      return;
+    }
+    if (outcome.status === "ok") {
+      const item = image.label;
+      if (item) {
+        queue.setLabel(image.id, { ...item, rev: outcome.label.rev, source: outcome.label.source ?? item.source });
+      }
+      paintCurrent();
+    } else if (outcome.status === "conflict") {
+      queue.setLabel(image.id, outcome.current.classId === null ? null : { class_id: outcome.current.classId, source: outcome.current.source, rev: outcome.current.rev });
+      goTo(image.id);
+      picker.setCurrent(outcome.current.classId);
+      paintCurrent();
+      refreshSummary();
+      askConflict(image, classId, outcome.current);
+    } else {
+      apply(image, before);
+      goTo(image.id);
+      retryLast = () => commit(image, classId, false);
+    }
+  }
+
+  /**
+   * Label the image on screen with a class (the picker, the number keys and the recent row all end here).
+   * @param {{id: string}} item - the class.
+   */
+  function assign(item) {
+    const image = queue.current();
+    if (!image) {
+      return;
+    }
+    recent = pushRecent(project.id, item.id);
+    picker.setRecent(recent);
+    if (image.label?.class_id === item.id) {
+      if (autoAdvance) {
+        advance();
+      }
+      return;
+    }
+    commit(image, item.id, autoAdvance);
+  }
+
+  /**
+   * Take the label off the image on screen (it can be undone).
+   */
+  function clearLabel() {
+    const image = queue.current();
+    if (image?.label) {
+      commit(image, null, false);
+    }
+  }
+
+  /**
+   * Undo the last change made on this screen and show the image it touched.
+   */
+  async function undo() {
+    const outcome = await session.undo();
+    if (signal.aborted) {
+      return;
+    }
+    if (outcome === null) {
+      showToast(t("ui.label.undo.nothing"));
+      return;
+    }
+    if (outcome.status === "ok") {
+      queue.setLabel(outcome.imageId, outcome.classId === null ? null : { class_id: outcome.classId, source: outcome.label.source ?? "human", rev: outcome.label.rev });
+      goTo(outcome.imageId);
+      showToast(t("ui.label.undo.done"), { kind: "ok" });
+      refreshSummary();
+    } else if (outcome.status === "conflict") {
+      goTo(outcome.imageId);
+      refreshSummary();
+      showToast(t("ui.label.undo.conflict"), { kind: "error" });
+    } else {
+      showToast(t("ui.label.undo.failed", { reason: errorText(outcome.error) }), { kind: "error" });
+    }
+    paintCurrent();
+  }
+
+  /**
+   * Put the cursor in the class search (optionally with a letter already typed).
+   * @param {string} [seed=""] - the first typed character.
+   */
+  function openSearch(seed = "") {
+    picker.focusSearch(seed);
+  }
+
+  // ---------- buttons ----------
+  q("#label-prev").addEventListener("click", () => queue.move(-1));
+  q("#label-next").addEventListener("click", () => queue.move(1));
+  q("#label-zoom-in").addEventListener("click", () => canvas.zoomBy(1));
+  q("#label-zoom-out").addEventListener("click", () => canvas.zoomBy(-1));
+  q("#label-fit").addEventListener("click", () => canvas.fit());
+  q("#label-undo").addEventListener("click", undo);
+  q("#label-clear").addEventListener("click", clearLabel);
+  const auto = q("#label-auto");
+  auto.checked = autoAdvance;
+  auto.addEventListener("change", () => {
+    autoAdvance = auto.checked;
+    writeSetting(AUTO_KEY, autoAdvance ? "on" : "off");
+  });
+
+  // ---------- keys (listed in the shortcuts dialog, switched off by the Settings choice) ----------
+  registerScopedHotkeys(
+    [
+      { match: (event) => DIGIT.test(event.code) && !event.shiftKey, label: "1–9", description: () => t("ui.label.keys.pick"), handler: (event) => { const item = classes[Number(event.code.slice(-1)) - 1]; if (item) { assign(item); } } },
+      { match: (event) => DIGIT.test(event.code) && event.shiftKey, label: "Shift + 1–9", description: () => t("ui.label.keys.recent"), handler: (event) => { const item = byId.get(recent[Number(event.code.slice(-1)) - 1]); if (item) { assign(item); } } },
+      { codes: ["ArrowLeft"], label: "←", description: () => t("ui.label.keys.previous"), handler: () => queue.move(-1) },
+      { codes: ["ArrowRight"], label: "→", description: () => t("ui.label.keys.next"), handler: () => queue.move(1) },
+      { codes: ["Backspace", "Delete"], label: "Backspace / Delete", description: () => t("ui.label.keys.clear"), handler: clearLabel },
+      { codes: ["KeyZ"], mod: true, label: "Ctrl / ⌘ + Z", description: () => t("ui.label.keys.undo"), handler: undo },
+      { match: (event) => event.key === "/" && !event.shiftKey, label: "/", description: () => t("ui.label.keys.search"), handler: () => openSearch() },
+      { match: (event) => event.key === "+" || event.key === "=", label: "+", description: () => t("ui.label.keys.zoom_in"), handler: () => canvas.zoomBy(1) },
+      { match: (event) => event.key === "-" || event.key === "_", label: "−", description: () => t("ui.label.keys.zoom_out"), handler: () => canvas.zoomBy(-1) },
+      { codes: ["Digit0", "Numpad0"], label: "0", description: () => t("ui.label.keys.fit"), handler: () => canvas.fit() },
+      { match: isLetter, label: "A–Z", description: () => t("ui.label.keys.type"), handler: (event) => openSearch(event.key) },
+    ],
+    signal,
+  );
+
+  // ---------- other tabs and languages ----------
+  window.addEventListener("focus", () => {
+    refreshSummary();
+    const image = queue.current();
+    if (image) {
+      session.load(image.id).then((info) => {
+        if (!signal.aborted && queue.current()?.id === image.id && info.classId !== (image.label?.class_id ?? null)) {
+          queue.setLabel(image.id, info.classId === null ? null : { class_id: info.classId, source: info.source, rev: info.rev });
+          picker.setCurrent(info.classId);
+          paintCurrent();
+        }
+      }, () => undefined);
+    }
+  }, { signal });
+  document.addEventListener(
+    "cl:language",
+    () => {
+      q("#label-project").textContent = t("ui.label.project", { name: project.name });
+      progress.refresh();
+      filters.refresh();
+      picker.refresh();
+      queue.refresh();
+      paintQueue();
+      paintZoom(canvas.zoom());
+      paintSave(q("#label-save").dataset.state ?? "saved");
+      paintCurrent();
+    },
+    { signal },
+  );
+
+  q("#label-app").hidden = false;
+  paintZoom(1);
+  paintSave("saved");
+  await queue.reload(filter);
+}

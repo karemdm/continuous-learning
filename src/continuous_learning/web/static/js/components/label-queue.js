@@ -1,0 +1,277 @@
+/**
+ * The queue of the Label screen: a strip of thumbnails (a column on wide screens, a row on phones) with the
+ * image being labelled highlighted and each labelled image marked with the colour and the name of its class.
+ *
+ * The list is loaded in pages as the person gets near the end, for the filter chosen (unlabelled first by
+ * default). Labelling an image keeps it in the strip with its new mark, so positions never jump under the
+ * person's eyes and an undo can go back to it.
+ * @module components/label-queue
+ */
+
+import { api } from "../shell/api.js";
+import { el } from "../shell/dom.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+import { ALL, filterQuery } from "../shell/image-filter.js";
+
+const PAGE_SIZE = 200;
+const NEAR_END = 30;
+
+/**
+ * Create the queue.
+ * @param {Object} options - how it works.
+ * @param {string} options.projectId - the project.
+ * @param {AbortSignal} options.signal - aborted when the person leaves the page.
+ * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes of the project.
+ * @param {Function} options.onSelect - called with `(index, image)` when an image becomes the current one.
+ * @param {Function} options.onChange - called with `{total, loaded, loading, failed}` when the list changes.
+ * @returns {Object} the queue: `element`, `reload`, `select`, `move`, `current`, `index`, `itemAt`, `indexOfId`,
+ *   `setLabel`, `setClasses`, `refresh`, `state` and `loadMore`.
+ */
+export function createLabelQueue({ projectId, signal, classes: initial, onSelect, onChange }) {
+  let classes = new Map(initial.map((item) => [item.id, item]));
+  /** @type {Object[]} */
+  let items = [];
+  let total = 0;
+  let filter = ALL;
+  let current = -1;
+  let loading = false;
+  let failed = false;
+  let generation = 0;
+
+  const list = el("ul", { class: "queue-list", role: "listbox" });
+  const sentinel = el("li", { class: "queue-sentinel", "aria-hidden": "true" });
+  const status = el("p", { class: "muted queue-status", role: "status" });
+  const retry = el("button", { type: "button", class: "btn btn-secondary", hidden: true, onclick: () => loadMore() });
+  const element = el("div", { class: "queue" }, list, el("div", { class: "queue-foot" }, status, retry));
+
+  const notify = () => onChange({ total, loaded: items.length, loading, failed });
+
+  /**
+   * Say what the box of an image is, for a screen reader.
+   * @param {Object} image - the image.
+   * @param {number} index - its position.
+   * @returns {string} for example "Image 3 of 40: tile.jpg, labelled Crack".
+   */
+  function describe(image, index) {
+    const item = image.label ? classes.get(image.label.class_id) : null;
+    return t("ui.label.queue.item", {
+      index: index + 1,
+      total,
+      name: image.name,
+      state: item ? t("ui.label.queue.labeled_as", { name: item.name }) : t("ui.label.queue.unlabeled"),
+    });
+  }
+
+  /**
+   * Draw the mark of a box: the class colour and name, or nothing while unlabelled.
+   * @param {HTMLElement} box - the list item.
+   * @param {Object} image - the image.
+   * @param {number} index - its position.
+   */
+  function paintBox(box, image, index) {
+    const item = image.label ? classes.get(image.label.class_id) : null;
+    box.classList.toggle("is-labeled", item !== undefined && item !== null);
+    box.style.setProperty("--c", item ? item.color : "transparent");
+    box.setAttribute("aria-label", describe(image, index));
+    const mark = box.querySelector(".queue-mark");
+    mark.replaceChildren();
+    if (item) {
+      mark.append(el("span", { class: "queue-check", "aria-hidden": "true" }, icon("check")), el("span", { class: "queue-class", text: item.name }));
+    }
+  }
+
+  /**
+   * Build the box of an image.
+   * @param {Object} image - the image.
+   * @param {number} index - its position.
+   * @returns {HTMLElement} the list item.
+   */
+  function buildBox(image, index) {
+    const box = el(
+      "li",
+      { class: "queue-item", role: "option", "aria-selected": "false", tabindex: "-1", "data-id": image.id, "data-index": String(index), title: image.name },
+      el("img", { class: "queue-img", src: `/api/images/${image.id}/thumb`, alt: "", loading: "lazy", decoding: "async", draggable: "false" }),
+      el("span", { class: "queue-number", "aria-hidden": "true", text: String(index + 1) }),
+      el("span", { class: "queue-mark" }),
+    );
+    paintBox(box, image, index);
+    return box;
+  }
+
+  /**
+   * Write the texts of the foot (loading, error, retry button).
+   */
+  function paintFoot() {
+    list.setAttribute("aria-label", t("ui.label.queue.title"));
+    retry.textContent = t("ui.retry");
+    retry.hidden = !failed;
+    status.textContent = failed ? t("ui.label.queue.failed") : loading ? t("ui.loading") : "";
+  }
+
+  /**
+   * Ask for the next page and add it.
+   * @returns {Promise<boolean>} true when something was added.
+   */
+  async function loadMore() {
+    if (loading || signal.aborted || (items.length > 0 && items.length >= total)) {
+      return false;
+    }
+    loading = true;
+    failed = false;
+    paintFoot();
+    notify();
+    const mine = generation;
+    try {
+      const path = `/api/projects/${projectId}/images?offset=${items.length}&limit=${PAGE_SIZE}&${filterQuery(filter)}`;
+      const data = await api(path, { quiet: true });
+      if (mine !== generation || signal.aborted) {
+        return false;
+      }
+      total = data.items.length === 0 ? items.length : data.total;
+      sentinel.remove();
+      const fragment = document.createDocumentFragment();
+      for (const image of data.items) {
+        fragment.append(buildBox(image, items.length));
+        items.push(image);
+      }
+      list.append(fragment, sentinel);
+      return data.items.length > 0;
+    } catch (error) {
+      if (mine === generation) {
+        failed = true;
+      }
+      return false;
+    } finally {
+      if (mine === generation) {
+        loading = false;
+        paintFoot();
+        notify();
+      }
+    }
+  }
+
+  const observer = new IntersectionObserver((entries) => {
+    if (entries.some((entry) => entry.isIntersecting)) {
+      loadMore();
+    }
+  }, { root: list, rootMargin: "400px" });
+  observer.observe(sentinel);
+  signal.addEventListener("abort", () => observer.disconnect(), { once: true });
+
+  /**
+   * Make an image the current one: highlight it, scroll it into view and tell the page.
+   * @param {number} index - its position (must be loaded).
+   */
+  function select(index) {
+    const image = items[index];
+    if (!image) {
+      return;
+    }
+    list.children[current]?.setAttribute("aria-selected", "false");
+    list.children[current]?.setAttribute("tabindex", "-1");
+    current = index;
+    const box = list.children[index];
+    box.setAttribute("aria-selected", "true");
+    box.setAttribute("tabindex", "0");
+    box.scrollIntoView({ block: "nearest", inline: "nearest" });
+    onSelect(index, image);
+    if (index >= items.length - NEAR_END) {
+      loadMore();
+    }
+  }
+
+  /**
+   * Go to the previous or the next image, loading the next page when the end of what is loaded is reached.
+   * @param {number} step - -1 or 1.
+   * @returns {Promise<boolean>} true when it moved.
+   */
+  async function move(step) {
+    const target = current + step;
+    if (target < 0) {
+      return false;
+    }
+    if (target >= items.length && !(await loadMore())) {
+      return false;
+    }
+    if (target >= items.length) {
+      return false;
+    }
+    select(target);
+    return true;
+  }
+
+  list.addEventListener("click", (event) => {
+    const box = event.target.closest(".queue-item");
+    if (box) {
+      select(Number(box.dataset.index));
+    }
+  });
+  list.addEventListener("keydown", (event) => {
+    const box = event.target.closest(".queue-item");
+    if (box && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      select(Number(box.dataset.index));
+    }
+  });
+
+  return {
+    element,
+    /**
+     * Start again for a filter and show its first image.
+     * @param {{kind: string, classId: string|null}} next - the filter.
+     * @returns {Promise<void>} resolves when the first page is shown (or failed).
+     */
+    async reload(next) {
+      generation += 1;
+      filter = next;
+      items = [];
+      total = 0;
+      current = -1;
+      loading = false;
+      failed = false;
+      list.replaceChildren(sentinel);
+      await loadMore();
+      if (items.length > 0) {
+        select(0);
+      } else {
+        onSelect(-1, null);
+      }
+    },
+    select,
+    move,
+    loadMore,
+    current: () => items[current] ?? null,
+    index: () => current,
+    itemAt: (index) => items[index] ?? null,
+    indexOfId: (id) => items.findIndex((image) => image.id === id),
+    /**
+     * Change the label shown for an image of the strip.
+     * @param {string} imageId - the image id.
+     * @param {{class_id: string, source: string, rev: number}|null} label - the new label, or null for none.
+     */
+    setLabel(imageId, label) {
+      const index = items.findIndex((image) => image.id === imageId);
+      if (index !== -1) {
+        items[index].label = label;
+        paintBox(list.children[index], items[index], index);
+      }
+    },
+    /**
+     * Give the queue other classes (colours and names of the marks).
+     * @param {Array<{id: string, name: string, color: string}>} next - the classes.
+     */
+    setClasses(next) {
+      classes = new Map(next.map((item) => [item.id, item]));
+      items.forEach((image, index) => paintBox(list.children[index], image, index));
+    },
+    /**
+     * Write the texts again (after a language change).
+     */
+    refresh() {
+      paintFoot();
+      items.forEach((image, index) => paintBox(list.children[index], image, index));
+    },
+    state: () => ({ total, loaded: items.length, loading, failed }),
+  };
+}

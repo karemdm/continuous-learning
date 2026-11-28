@@ -1,0 +1,51 @@
+/**
+ * The filter of a list of images, shared by the Data grid and the Label queue: everything, unlabelled,
+ * labelled, or only the images of one class. It is a small object so a page can keep and compare it.
+ * @module shell/image-filter
+ */
+
+/** @typedef {{kind: "all"|"unlabeled"|"labeled"|"class", classId: string|null}} ImageFilter */
+
+/** @type {ImageFilter} */
+export const ALL = { kind: "all", classId: null };
+
+/**
+ * Build the query string of `GET /api/projects/{id}/images` for a filter.
+ * @param {ImageFilter} filter - the filter.
+ * @returns {string} for example "state=unlabeled" or "state=all&class_id=c003".
+ */
+export function filterQuery(filter) {
+  if (filter.kind === "class" && filter.classId) {
+    return `state=all&class_id=${encodeURIComponent(filter.classId)}`;
+  }
+  return `state=${filter.kind === "class" ? "all" : filter.kind}`;
+}
+
+/**
+ * Tell whether an image with this label belongs in a list with this filter.
+ * @param {ImageFilter} filter - the filter.
+ * @param {string|null} classId - the class of the image, or null when it has none.
+ * @returns {boolean} true when the image matches.
+ */
+export function matchesFilter(filter, classId) {
+  if (filter.kind === "unlabeled") {
+    return classId === null;
+  }
+  if (filter.kind === "labeled") {
+    return classId !== null;
+  }
+  if (filter.kind === "class") {
+    return classId === filter.classId;
+  }
+  return true;
+}
+
+/**
+ * Compare two filters.
+ * @param {ImageFilter} first - a filter.
+ * @param {ImageFilter} second - another filter.
+ * @returns {boolean} true when they select the same images.
+ */
+export function sameFilter(first, second) {
+  return first.kind === second.kind && first.classId === second.classId;
+}

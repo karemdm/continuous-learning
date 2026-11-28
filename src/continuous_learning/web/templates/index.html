@@ -145,12 +145,7 @@
   <section class="library" id="data-library" aria-labelledby="library-title" hidden>
     <h2 class="sr-only" id="library-title" data-i18n="ui.data.library">{{ t["ui.data.library"] }}</h2>
     <div class="library-bar">
-      <div class="chips" role="group" aria-label="{{ t['ui.data.filter.label'] }}" data-i18n-aria-label="ui.data.filter.label">
-        <button type="button" class="chip" data-filter="all" aria-pressed="true"
-                data-i18n="ui.data.filter.all">{{ t["ui.data.filter.all"] }}</button>
-        <button type="button" class="chip" data-filter="unlabeled" aria-pressed="false"
-                data-i18n="ui.data.filter.unlabeled">{{ t["ui.data.filter.unlabeled"] }}</button>
-      </div>
+      <div id="data-filters"></div>
       <p class="library-count" id="library-count" role="status"></p>
       <label class="size-control">
         <span data-i18n="ui.data.size">{{ t["ui.data.size"] }}</span>
@@ -160,6 +155,9 @@
     <div class="selection-bar" id="selection-bar" role="region" aria-label="{{ t['ui.data.selection.label'] }}"
          data-i18n-aria-label="ui.data.selection.label">
       <button type="button" class="btn btn-secondary" id="select-all"></button>
+      <button type="button" class="btn btn-primary" id="selection-label" hidden>
+        {{ icon("label") }}<span id="selection-label-text"></span>
+      </button>
       <p class="selection-count" id="selection-count" role="status"></p>
       <button type="button" class="btn btn-secondary" id="selection-open" hidden>
         {{ icon("zoom") }}<span data-i18n="ui.data.selection.open">{{ t["ui.data.selection.open"] }}</span>
@@ -180,6 +178,99 @@
       {{ icon("upload") }}
       <p data-i18n="ui.data.drop.title">{{ t["ui.data.drop.title"] }}</p>
       <p class="muted" id="drop-project"></p>
+    </div>
+  </div>
+</template>
+
+<template id="view-label">
+  <header class="page-head page-head-actions">
+    <div>
+      <h1 class="area-title" tabindex="-1" data-i18n="area.label">{{ t["area.label"] }}</h1>
+      <p class="muted" id="label-project"></p>
+    </div>
+    <button type="button" class="btn btn-secondary" id="label-keys">
+      {{ icon("keyboard") }}<span data-i18n="ui.label.keys.open">{{ t["ui.label.keys.open"] }}</span>
+    </button>
+  </header>
+
+  <p class="muted" id="label-loading" role="status" data-i18n="ui.loading">{{ t["ui.loading"] }}</p>
+  <section class="notice notice-danger" id="label-error" hidden>
+    <p id="label-error-text" role="alert"></p>
+    <a class="btn btn-secondary" href="#/projects" data-i18n="ui.soon.go_projects">{{ t["ui.soon.go_projects"] }}</a>
+  </section>
+
+  {#- no current project: say so and offer the projects to pick, or the way to create one -#}
+  <section class="panel" id="label-picker" aria-labelledby="label-picker-title" hidden>
+    <h2 class="panel-title" id="label-picker-title" data-i18n="ui.data.pick.title">{{ t["ui.data.pick.title"] }}</h2>
+    <p class="prose" id="label-picker-text"></p>
+    <div class="chips" id="label-picker-list"></div>
+    <p><a class="btn btn-secondary" id="label-picker-link" href="#/projects"></a></p>
+  </section>
+
+  {#- the project has no classes or no images yet: one sentence and one link -#}
+  <section class="empty" id="label-empty" hidden>
+    <span class="empty-icon" aria-hidden="true">{{ icon("label") }}</span>
+    <p class="prose" id="label-empty-text"></p>
+    <a class="btn btn-primary btn-lg" id="label-empty-link" href="#/projects"></a>
+  </section>
+
+  <div class="label-app" id="label-app" hidden>
+    <div id="label-progress"></div>
+    <div class="label-layout">
+      {#- left: the queue of images, with the filters -#}
+      <aside class="label-queue" aria-labelledby="label-queue-title">
+        <div class="label-queue-head">
+          <h2 class="panel-title" id="label-queue-title" data-i18n="ui.label.queue.title">{{ t["ui.label.queue.title"] }}</h2>
+          <p class="muted label-queue-count" id="label-queue-count"></p>
+        </div>
+        <div id="label-filters"></div>
+        <div id="label-queue"></div>
+      </aside>
+
+      {#- centre: the image, what it is labelled now, and the tools -#}
+      <section class="label-stage" aria-labelledby="label-name">
+        <div class="label-stage-head">
+          <div class="label-stage-text">
+            <h2 class="label-name" id="label-name"></h2>
+            <p class="muted label-meta"><span id="label-position"></span> <span id="label-dimensions"></span></p>
+          </div>
+          <p class="label-save" id="label-save" role="status" data-state="saved"></p>
+        </div>
+        <div class="label-current" id="label-current" aria-live="polite"></div>
+        <p class="label-note" id="label-note" role="status" hidden></p>
+        <div class="label-canvas" id="label-canvas"></div>
+        <div class="label-toolbar" role="toolbar" aria-label="{{ t['ui.label.tools'] }}" data-i18n-aria-label="ui.label.tools">
+          <button type="button" class="btn btn-secondary btn-icon" id="label-prev" data-i18n-aria-label="ui.label.previous"
+                  data-i18n-title="ui.label.previous" aria-label="{{ t['ui.label.previous'] }}">{{ icon("back") }}</button>
+          <button type="button" class="btn btn-secondary btn-icon" id="label-next" data-i18n-aria-label="ui.label.next"
+                  data-i18n-title="ui.label.next" aria-label="{{ t['ui.label.next'] }}">{{ icon("open") }}</button>
+          <span class="toolbar-gap" aria-hidden="true"></span>
+          <button type="button" class="btn btn-secondary btn-icon" id="label-zoom-out" data-i18n-aria-label="ui.label.zoom_out"
+                  data-i18n-title="ui.label.zoom_out" aria-label="{{ t['ui.label.zoom_out'] }}">{{ icon("minus") }}</button>
+          <span class="label-zoom" id="label-zoom" aria-live="off"></span>
+          <button type="button" class="btn btn-secondary btn-icon" id="label-zoom-in" data-i18n-aria-label="ui.label.zoom_in"
+                  data-i18n-title="ui.label.zoom_in" aria-label="{{ t['ui.label.zoom_in'] }}">{{ icon("plus") }}</button>
+          <button type="button" class="btn btn-secondary btn-icon" id="label-fit" data-i18n-aria-label="ui.label.fit"
+                  data-i18n-title="ui.label.fit" aria-label="{{ t['ui.label.fit'] }}">{{ icon("fit") }}</button>
+          <span class="toolbar-gap" aria-hidden="true"></span>
+          <button type="button" class="btn btn-secondary" id="label-undo" disabled>
+            {{ icon("undo") }}<span data-i18n="ui.label.undo">{{ t["ui.label.undo"] }}</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-danger-outline" id="label-clear" disabled>
+            {{ icon("trash") }}<span data-i18n="ui.label.clear">{{ t["ui.label.clear"] }}</span>
+          </button>
+        </div>
+      </section>
+
+      {#- right: the classes, with search on top, the recent ones and the whole list -#}
+      <aside class="label-classes" aria-labelledby="label-classes-title">
+        <h2 class="panel-title" id="label-classes-title" data-i18n="ui.label.classes">{{ t["ui.label.classes"] }}</h2>
+        <div class="label-picker-host" id="label-picker-host"></div>
+        <label class="check label-auto">
+          <input type="checkbox" id="label-auto">
+          <span data-i18n="ui.label.auto">{{ t["ui.label.auto"] }}</span>
+        </label>
+      </aside>
     </div>
   </div>
 </template>

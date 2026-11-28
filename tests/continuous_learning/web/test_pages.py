@@ -125,9 +125,8 @@ def test_the_data_view_has_both_import_buttons_the_drop_zone_and_the_grid(client
         assert marker in page, marker
     # the project picker and the progress and report slots
     assert 'id="data-picker"' in page and 'id="data-progress"' in page and 'id="data-report"' in page
-    # filters: all and unlabeled, as toggles
-    filters = re.findall(r'data-filter="(\w+)" aria-pressed="(\w+)"', page)
-    assert filters == [("all", "true"), ("unlabeled", "false")]
+    # the filter chips are drawn by components/filter-bar.js into this slot; a selection can be labelled
+    assert 'id="data-filters"' in page and 'id="selection-label"' in page
 
 
 def test_the_file_chooser_accepts_exactly_what_the_server_imports(client):
@@ -166,3 +165,68 @@ def test_the_data_view_is_written_in_the_language_of_the_request(client):
     assert "Escolher arquivos para importar" in page and "Importar uma pasta" in page
     assert "Choose files to import" not in page
     assert "Este projeto ainda não tem imagens" in page
+
+
+def test_the_label_view_has_the_three_panels_the_progress_and_the_tools(client):
+    page = client.get("/").text
+    assert 'id="view-label"' in page
+    for marker in (
+        'id="label-progress"',
+        'id="label-queue"',
+        'id="label-filters"',
+        'id="label-canvas"',
+        'id="label-picker-host"',
+        'id="label-current"',
+        'id="label-save"',
+        'id="label-auto"',
+        'id="label-undo"',
+        'id="label-clear"',
+        'id="label-keys"',
+        'id="label-picker"',
+    ):
+        assert marker in page, marker
+    # the three panels are landmarks with a name; the save state is announced
+    assert page.count('class="label-queue"') == 1 and page.count('class="label-classes"') == 1
+    assert re.search(r'id="label-save" role="status"', page)
+    assert "/static/css/label.css" in page
+
+
+def test_the_label_area_is_drawn_from_its_own_template(client):
+    router = (STATIC_DIR / "js" / "main.js").read_text(encoding="utf-8")
+    assert 'label: "view-label"' in router and "showLabel(" in router
+    assert "view-soon" in client.get("/").text  # the placeholder stays for areas without a screen
+
+
+def test_the_label_view_is_written_in_the_language_of_the_request(client):
+    page = client.get("/", headers={"Accept-Language": "pt-BR"}).text
+    assert "Imagens para rotular" in page and "Tirar o rótulo" in page and "Desfazer" in page
+    assert "Images to label" not in page
+
+
+def test_the_class_picker_goes_compact_above_thirty_classes_in_script_and_stylesheet():
+    script = (STATIC_DIR / "js" / "components" / "class-picker.js").read_text(encoding="utf-8")
+    threshold = re.search(r"COMPACT_ABOVE = (\d+)", script)
+    assert threshold is not None and int(threshold.group(1)) == 30
+    assert "dataset.compact = String(classes.length > COMPACT_ABOVE)" in script
+    css = (STATIC_DIR / "css" / "label.css").read_text(encoding="utf-8")
+    assert '.picker[data-compact="true"]' in css
+
+
+def test_the_label_page_registers_every_shortcut_it_documents():
+    script = (STATIC_DIR / "js" / "components" / "label-screen.js").read_text(encoding="utf-8")
+    described = set(re.findall(r't\("(ui\.label\.keys\.[a-z_]+)"\)', script))
+    expected = {
+        "pick",
+        "recent",
+        "previous",
+        "next",
+        "clear",
+        "undo",
+        "search",
+        "zoom_in",
+        "zoom_out",
+        "fit",
+        "type",
+    }
+    assert {key.rsplit(".", 1)[1] for key in described} == expected
+    assert "registerScopedHotkeys(" in script

@@ -171,3 +171,19 @@ def test_the_image_list_filters_by_class(client, pid, ids):
     assert body["total"] == 1 and [item["id"] for item in body["items"]] == [ids[1]]
     assert body["items"][0]["label"]["class_id"] == "c002"
     assert client.get(f"/api/projects/{pid}/images", params={"class_id": "c077"}).json()["total"] == 0
+
+
+def test_a_project_with_three_hundred_classes_summarises_and_filters(client, pid, ids):
+    for number in range(300):
+        assert (
+            client.post(f"/api/projects/{pid}/classes", json={"name": f"Class {number:03d}"}).status_code
+            == 201
+        )
+    classes = client.get(f"/api/projects/{pid}/classes").json()
+    assert len(classes) == 302
+    wanted = classes[-1]["id"]
+    assert put(client, pid, ids[0], wanted, 0).status_code == 200
+    summary = client.get(f"/api/projects/{pid}/labels/summary").json()
+    assert len(summary["per_class"]) == 302 and summary["per_class"][wanted] == 1
+    body = client.get(f"/api/projects/{pid}/images", params={"class_id": wanted}).json()
+    assert [item["id"] for item in body["items"]] == [ids[0]]

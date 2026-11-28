@@ -1,20 +1,21 @@
 /**
  * Entry point of the interface: starts the theme, the texts, the shortcuts and the area router.
  *
- * The shell has four areas in release 0.1 (Projects, Data, Label, Settings). The address (`#/projects`,
+ * The shell has four areas (Projects, Data, Label, Settings). The address (`#/projects`,
  * `#/data`, ...) picks the area; the area sets `data-area` on `<body>`, which switches the colours.
  * `#/projects/<id>` is the page of one project (still the Projects area).
  * @module main
  */
 
 import { showData } from "./pages/data.js";
+import { showLabel } from "./pages/label.js";
 import { showProject } from "./pages/project.js";
 import { showProjects } from "./pages/projects.js";
-import { openDialog } from "./shell/dialog.js";
-import { hotkeysEnabled, initHotkeys, listHotkeys, registerHotkey, setHotkeysEnabled } from "./shell/hotkeys.js";
+import { hotkeysEnabled, initHotkeys, registerHotkey, setHotkeysEnabled } from "./shell/hotkeys.js";
 import { LANGUAGES, currentLanguage, initI18n, setLanguage, t, translateDom } from "./shell/i18n.js";
 import { THEMES, applyTheme, currentTheme, cycleTheme, initTheme } from "./shell/theme.js";
 import { renderCurrentProject, renderProjectNote, restoreCurrentProject } from "./shell/current-project.js";
+import { showShortcuts } from "./shell/shortcuts-dialog.js";
 import { showToast } from "./shell/toast.js";
 
 const AREAS = ["projects", "data", "label", "settings"];
@@ -38,32 +39,6 @@ function parseRoute() {
  */
 function areaFromHash() {
   return parseRoute().area;
-}
-
-/**
- * Show the shortcuts in a dialog.
- */
-function showShortcuts() {
-  const body = document.createElement("div");
-  if (!hotkeysEnabled()) {
-    const note = document.createElement("p");
-    note.className = "muted";
-    note.textContent = t("ui.hotkeys.off");
-    body.append(note);
-  }
-  const list = document.createElement("dl");
-  list.className = "shortcuts";
-  for (const item of listHotkeys()) {
-    const key = document.createElement("dt");
-    const cap = document.createElement("kbd");
-    cap.textContent = item.label;
-    key.append(cap);
-    const meaning = document.createElement("dd");
-    meaning.textContent = item.description;
-    list.append(key, meaning);
-  }
-  body.append(list);
-  openDialog({ title: t("ui.hotkeys.title"), body });
 }
 
 /**
@@ -153,7 +128,7 @@ function renderRoute(moveFocus) {
 
   const id = projectId
     ? "view-project"
-    : { projects: "view-projects", settings: "view-settings", data: "view-data" }[area] ?? "view-soon";
+    : { projects: "view-projects", settings: "view-settings", data: "view-data", label: "view-label" }[area] ?? "view-soon";
   const content = document.getElementById(id).content.cloneNode(true);
   if (id === "view-soon") {
     content.querySelector("h1").dataset.i18n = `area.${area}`;
@@ -172,6 +147,8 @@ function renderRoute(moveFocus) {
     showProject(page, projectId).then(updateTitle);
   } else if (id === "view-data") {
     leavePage = showData(page, () => renderRoute(false));
+  } else if (id === "view-label") {
+    leavePage = showLabel(page, () => renderRoute(false));
   } else if (id === "view-settings") {
     bindSettings();
   } else {
@@ -242,8 +219,8 @@ async function boot() {
   });
   window.addEventListener("hashchange", () => renderRoute(true));
   const restoring = restoreCurrentProject();
-  if (areaFromHash() === "data") {
-    await restoring;  // the Data page needs to know the current project when it is drawn
+  if (["data", "label"].includes(areaFromHash())) {
+    await restoring;  // the Data and Label pages need to know the current project when it is drawn
   }
   renderRoute(false);
   restoring.then(() => {

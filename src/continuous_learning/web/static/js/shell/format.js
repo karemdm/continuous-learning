@@ -28,6 +28,15 @@ export function formatNumber(value) {
   return new Intl.NumberFormat(currentLocale()).format(value);
 }
 
+/**
+ * Format a share as a whole percentage.
+ * @param {number} fraction - a number from 0 to 1.
+ * @returns {string} for example "30%" (the sign and spacing follow the language).
+ */
+export function formatPercent(fraction) {
+  return new Intl.NumberFormat(currentLocale(), { style: "percent", maximumFractionDigits: 0 }).format(fraction);
+}
+
 const BYTE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"];
 
 /**

@@ -1,0 +1,100 @@
+/**
+ * Label the images selected in the Data grid with one class, using the same class picker (search included) as
+ * the Label screen. The class is asked in a dialog; the images are sent to `POST /labels/bulk` in chunks; the
+ * grid shows the new class chips at once; and any image that could not be written is listed with its reason,
+ * so nothing fails silently.
+ * @module components/batch-label
+ */
+
+import { ApiError, api, codeText } from "../shell/api.js";
+import { openDialog } from "../shell/dialog.js";
+import { el } from "../shell/dom.js";
+import { t } from "../shell/i18n.js";
+import { pushRecent } from "../shell/recent-classes.js";
+import { showToast } from "../shell/toast.js";
+import { openClassDialog } from "./class-dialog.js";
+
+const CHUNK = 10_000;  // the most images the API takes in one call
+
+/**
+ * Show the images a batch could not label, each with its reason.
+ * @param {Array<{image_id: string, code: string, params: Object}>} failed - the failures of the API.
+ * @param {Map<string, string>} names - image names by id.
+ */
+function showFailures(failed, names) {
+  const items = failed.map((failure) =>
+    el("li", { class: "refused-item" }, el("span", { class: "refused-name", text: names.get(failure.image_id) ?? failure.image_id }), el("span", { text: codeText(failure.code, failure.params) })),
+  );
+  openDialog({
+    title: t("ui.batch.failed_title", { count: failed.length }),
+    body: el("div", { class: "form" }, el("p", { text: t("ui.batch.failed_body") }), el("ul", { class: "refused-list" }, ...items)),
+  });
+}
+
+/**
+ * Ask for a class and label the selected images with it.
+ * @param {Object} options - what to label.
+ * @param {{id: string, name: string}} options.project - the project.
+ * @param {Array<{id: string, name: string, color: string}>} options.classes - its classes in order.
+ * @param {Object} options.grid - the image grid (its selection is labelled and its chips redrawn).
+ * @param {Function} options.onLabeled - called with `(ids, classId)` after some images were labelled.
+ * @returns {Promise<void>} resolves when the dialog is open.
+ */
+export async function startBatchLabel({ project, classes, grid, onLabeled }) {
+  const chosen = grid.selectedImages();
+  if (chosen.length === 0) {
+    return;
+  }
+  const ids = chosen.map((image) => image.id);
+  const names = new Map(chosen.map((image) => [image.id, image.name]));
+  const replaced = chosen.filter((image) => image.label).length;
+  let counts = {};
+  try {
+    ({ per_class: counts } = await api(`/api/projects/${project.id}/labels/summary`, { quiet: true }));
+  } catch (error) {
+    /* the classes show without counts */
+  }
+  const notes = [t("ui.batch.note")];
+  if (replaced > 0) {
+    notes.push(t("ui.batch.replace", { count: replaced }));
+  }
+
+  /**
+   * Send the images and report what happened.
+   * @param {{id: string, name: string}} item - the class chosen.
+   */
+  async function label(item) {
+    pushRecent(project.id, item.id);
+    const updated = [];
+    const failed = [];
+    try {
+      for (let at = 0; at < ids.length; at += CHUNK) {
+        const answer = await api(`/api/projects/${project.id}/labels/bulk`, { method: "POST", body: { image_ids: ids.slice(at, at + CHUNK), class_id: item.id } });
+        updated.push(...answer.updated);
+        failed.push(...answer.failed);
+      }
+    } catch (error) {
+      if (!(error instanceof ApiError)) {
+        throw error;
+      }
+    }
+    if (updated.length > 0) {
+      grid.setLabels(updated, { class_id: item.id, source: "human", rev: 0 });
+      showToast(t("ui.batch.done", { count: updated.length, name: item.name }), { kind: "ok" });
+      onLabeled(updated, item.id);
+    }
+    if (failed.length > 0) {
+      showFailures(failed, names);
+    }
+  }
+
+  openClassDialog({
+    projectId: project.id,
+    title: t("ui.batch.title", { count: ids.length }),
+    notes,
+    classes,
+    counts,
+    describe: (item) => t("ui.batch.label_as", { name: item.name }),
+    onPick: label,
+  });
+}
