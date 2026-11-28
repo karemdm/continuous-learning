@@ -819,11 +819,11 @@ log are **never** removed by `gc`.
 
 | Layer | Contents |
 |---|---|
-| **Core** `pip install continuous-learning` | fastapi, uvicorn, jinja2, python-multipart, pydantic, numpy, pillow, pyyaml, keyring, psutil, threadpoolctl. No torch, no scikit-learn, no opencv. Head, k-means, margin, bootstrap, McNemar (`math.comb`), KS-free drift rule, metrics are NumPy |
-| `[ml]` | torch, torchvision, timm, safetensors, huggingface_hub |
-| `[sam]` | SAM 2.1 runtime and weights loader (v0.5) |
-| `[onnx]` | onnxruntime (+ optional OpenVINO plugin EP) |
-| `[dev]` | pytest, ruff, mypy, scikit-learn and scipy (test oracles only), playwright helpers |
+| **Core** `pip install continuous-learning` | fastapi, uvicorn, jinja2, python-multipart, pydantic, numpy, pillow, keyring, psutil. No torch, no scikit-learn, no opencv. Head, k-means, margin, bootstrap, McNemar (`math.comb`), KS-free drift rule, metrics are NumPy |
+| `[ml]` | torch, timm (planned when the workers need them: torchvision, safetensors, huggingface_hub) |
+| `[sam]` | planned for v0.5, not defined in `pyproject.toml` yet: SAM 2.1 runtime and weights loader |
+| `[onnx]` | onnxruntime (an optional OpenVINO plugin EP is planned) |
+| `[dev]` | pytest, pytest-cov, httpx, mypy, ruff, pre-commit. Planned with the tests that need them: scikit-learn and scipy (test oracles only), playwright helpers |
 
 - **ML Python**: the interpreter that runs the workers. `auto` = the server's own interpreter if
   `python -m continuous_learning.ml.probe` (1 s subprocess) finds torch and timm; otherwise the UI shows
@@ -844,7 +844,7 @@ log are **never** removed by `gc`.
 ## 11. Testing strategy
 
 - **Tests mirror the source tree**: `src/continuous_learning/x/y.py` -> `tests/continuous_learning/x/test_y.py`,
-  enforced by a rule test. JS tests mirror too: `tests/js/<path>.test.mjs` (node:test + jsdom).
+  enforced by a rule test. JS tests (`tests/js/<path>.test.mjs`, node:test + jsdom) are planned; there are none yet and the rule test does not check JavaScript.
 - **No network and no model download in tests**: an autouse fixture blocks non-loopback connections, sets
   `HF_HUB_OFFLINE=1`, and points `TORCH_HOME` / `HF_HOME` at a non-existent temp directory. Real-model tests are
   marked `ml` and opt-in.
@@ -867,12 +867,13 @@ log are **never** removed by `gc`.
   changed check set, new class, interval touching zero); Monte Carlo interval coverage between 92% and 98% for
   n = 20, 50, 200 (marked `slow`, weekly); k-NN threshold on Gaussians with a known answer; under 3 examples per
   class returns "not enough data", not a threshold.
-- **Rules tests** (`tests/rules/`): `test_layout`, `test_no_nested` (no nested def or class), `test_imports`
-  (imports at top), `test_js_modules`, `test_no_heavy_imports` (AST: no torch, timm, transformers, onnxruntime,
-  sklearn, cv2 outside `ml/workers/` and `ml/probe.py`), `test_workers_isolated`, `test_i18n_parity`,
-  `test_glossary`, `test_contrast` (reads `app.css`, resolves `light-dark()`, AA on every pair including "soft"
-  ones), `test_no_auto_promote`, `test_labels_never_overwritten_by_model`, "every `<dialog>` has a close button",
-  and "no fake backbone selectable in a user build".
+- **Rules tests** (`tests/rules/`), existing: `test_layout` (mirror tests), `test_no_nested` (no nested def or
+  class), `test_imports_top` (imports at top), `test_core_light` (core has no torch, scikit-learn or opencv;
+  the AST check of heavy imports outside `ml/workers/` and `ml/probe.py` is planned with the workers),
+  `test_i18n_parity`, `test_contrast` (reads `app.css`, resolves `light-dark()`, AA on every pair including
+  "soft" ones), `test_labels_never_overwritten_by_model` and `test_changed_tests` (pre-commit helper).
+  Planned: `test_js_modules`, `test_workers_isolated`, `test_glossary`, `test_no_auto_promote`, "every
+  `<dialog>` has a close button" and "no fake backbone selectable in a user build".
 - **UI (Playwright)** against a real server on the test port. Matrix: pt/en x light/dark (forced by `data-theme`
   and `emulateMedia colorScheme`) x widths 375, 768, 1280, 1920, 2560. For every combination of the flow
   *import -> label -> suggest -> accept -> save*: no horizontal scroll (`scrollWidth <= innerWidth`), no truncated
@@ -897,7 +898,7 @@ GitHub Actions jobs:
 |---|---|
 | `checks` | ruff check + format, mypy strict, pytest with coverage over 80% (`-m "not ml and not integration"`); ubuntu, windows and macOS on Python 3.12, all blocking; checkout and temp directory in a path with accents and spaces |
 | `package` | build the wheel, version from setuptools-scm, venv without extras, `continuous-learning --version`, start the server, fetch the pages, assert `sys.modules` has no torch |
-| `ui` | node:test + jsdom, Playwright with the runner's Chrome (from the UI release on) |
+| `ui` | planned, not in the workflow yet: node:test + jsdom, Playwright with the runner's Chrome |
 | `ml-workers` | torch CPU, `-m ml`, no skip for missing packages, own coverage of at least 75% (from v0.2); Windows weekly and non-blocking |
 | `slow` | weekly statistical tests |
 
