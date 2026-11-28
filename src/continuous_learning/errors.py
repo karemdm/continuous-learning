@@ -279,6 +279,20 @@ class FolderNotReadable(AppError):
         super().__init__("folder_not_readable", {"path": path})
 
 
+class JobNotFound(AppError):
+    """There is no job with the id (it may have left the history of finished jobs)."""
+
+    def __init__(self, job_id: str) -> None:
+        super().__init__("job_not_found", {"job": job_id})
+
+
+class JobFinished(AppError):
+    """The job already finished, so it cannot be cancelled."""
+
+    def __init__(self, job_id: str, state: str) -> None:
+        super().__init__("job_finished", {"job": job_id, "state": state})
+
+
 # Why a file of an import is refused (they appear in the import report, not as an HTTP failure).
 IMAGE_REFUSAL_CODES: frozenset[str] = frozenset(
     {
@@ -320,6 +334,9 @@ ERROR_CODES: frozenset[str] = frozenset(
         "image_not_found",
         "folder_not_found",
         "folder_not_readable",
+        "job_not_found",
+        "job_finished",
+        "interrupted",
         *IMAGE_REFUSAL_CODES,
         "not_found",
         "method_not_allowed",

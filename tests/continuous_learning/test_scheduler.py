@@ -1,0 +1,492 @@
+import json
+import logging
+import threading
+from functools import partial
+
+import pytest
+
+from continuous_learning import scheduler as scheduler_module
+from continuous_learning.errors import DiskFull, JobFinished, JobNotFound, UnsupportedFormatVersion
+from continuous_learning.scheduler import Scheduler
+from continuous_learning.storage import write_json
+from continuous_learning.workspace import Workspace
+
+WAIT = 10  # seconds; only reached when a test is about to fail
+
+
+class Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+class Recorder:
+    """Records the order of the jobs and how many ran at once."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.events = []
+        self.running = 0
+        self.peak = 0
+
+
+def record(recorder, name, gate, context):
+    with recorder.lock:
+        recorder.running += 1
+        recorder.peak = max(recorder.peak, recorder.running)
+        recorder.events.append(("start", name))
+    if gate is not None:
+        assert gate.wait(WAIT)
+    with recorder.lock:
+        recorder.running -= 1
+        recorder.events.append(("end", name))
+    return {"name": name}
+
+
+def hold(started, gate, context):
+    """A job that says it started and then waits for the gate; it ignores cancel requests."""
+    started.set()
+    assert gate.wait(WAIT)
+    return {"held": True}
+
+
+def spin(started, context):
+    """A job that works until it is asked to stop, like an import between two files."""
+    started.set()
+    done = 0
+    while not context.cancelled():
+        done += 1
+        context.progress(done, 1_000_000)
+        threading.Event().wait(0.001)
+    return {"stopped_at": done}
+
+
+def fail_with(error, context):
+    raise error
+
+
+def with_progress(steps, started, gate, context):
+    started.set()
+    context.progress(*steps)
+    assert gate.wait(WAIT)
+    return {}
+
+
+def quick(context):
+    return {}
+
+
+@pytest.fixture
+def workspace(tmp_path):
+    with Workspace.open(tmp_path / "ws") as opened:
+        yield opened
+
+
+@pytest.fixture
+def queue(workspace):
+    scheduler = Scheduler(workspace)
+    scheduler.start()
+    yield scheduler
+    scheduler.shutdown()
+
+
+def queue_file(workspace):
+    return json.loads((workspace.root / "queue.json").read_text(encoding="utf-8"))
+
+
+def test_jobs_run_in_submission_order_one_at_a_time(queue):
+    recorder, gate = Recorder(), threading.Event()
+    first = queue.submit("demo", partial(record, recorder, "a", gate))
+    second = queue.submit("demo", partial(record, recorder, "b", None))
+    third = queue.submit("demo", partial(record, recorder, "c", None))
+    assert (first.id, second.id, third.id) == ("j0001", "j0002", "j0003")
+    assert first.state == "queued"
+    assert queue.get(second.id).state == "queued"  # waits behind the first
+    gate.set()
+    for job in (first, second, third):
+        assert queue.wait(job.id, WAIT).state == "done"
+    assert recorder.events == [
+        ("start", "a"),
+        ("end", "a"),
+        ("start", "b"),
+        ("end", "b"),
+        ("start", "c"),
+        ("end", "c"),
+    ]
+    assert recorder.peak == 1
+    assert queue.get(first.id).result == {"name": "a"}
+
+
+def test_job_record_has_the_timestamps_and_progress(queue):
+    started, gate = threading.Event(), threading.Event()
+    job = queue.submit("demo", partial(with_progress, (3, 10), started, gate), "p0001", {"path": "x"})
+    assert (
+        job.kind == "demo" and job.lane == "light" and job.project == "p0001" and job.params == {"path": "x"}
+    )
+    assert job.created and job.started is None and job.finished is None
+    assert started.wait(WAIT)
+    running = queue.get(job.id)
+    assert (running.state, running.done, running.total, running.started) == (
+        "running",
+        3,
+        10,
+        running.started,
+    )
+    assert running.started is not None and running.finished is None
+    gate.set()
+    done = queue.wait(job.id, WAIT)
+    assert done.state == "done" and done.finished and done.eta_seconds is None
+
+
+def test_list_is_newest_first_and_can_filter_by_project(queue):
+    one = queue.submit("demo", quick, "p0001")
+    two = queue.submit("demo", quick, "p0002")
+    three = queue.submit("demo", quick, "p0001")
+    queue.wait(three.id, WAIT)
+    assert [job.id for job in queue.list()] == [three.id, two.id, one.id]
+    assert [job.id for job in queue.list("p0001")] == [three.id, one.id]
+    assert queue.list("p0009") == []
+
+
+def test_get_and_cancel_of_an_unknown_job(queue):
+    with pytest.raises(JobNotFound) as error:
+        queue.get("j9999")
+    assert error.value.code == "job_not_found" and error.value.params == {"job": "j9999"}
+    with pytest.raises(JobNotFound):
+        queue.cancel("j9999")
+    with pytest.raises(JobNotFound):
+        queue.wait("j9999")
+
+
+def test_a_view_is_a_copy(queue):
+    job = queue.submit("demo", quick, params={"a": 1})
+    queue.wait(job.id, WAIT)
+    view = queue.get(job.id)
+    view.params["a"] = 2
+    view.state = "queued"
+    assert queue.get(job.id).params == {"a": 1} and queue.get(job.id).state == "done"
+
+
+def test_unknown_lane_is_a_programming_error(queue):
+    with pytest.raises(ValueError):
+        queue.submit("demo", quick, lane="gpu")
+
+
+def test_cancel_a_queued_job_takes_effect_at_once_and_it_never_runs(queue):
+    recorder, gate, started = Recorder(), threading.Event(), threading.Event()
+    queue.submit("demo", partial(hold, started, gate))
+    assert started.wait(WAIT)
+    cleaned = []
+    waiting = queue.submit(
+        "demo", partial(record, recorder, "never", None), cleanup=partial(cleaned.append, "x")
+    )
+    cancelled = queue.cancel(waiting.id)
+    assert cancelled.state == "cancelled" and cancelled.finished and cleaned == ["x"]
+    gate.set()
+    follower = queue.submit("demo", partial(record, recorder, "after", None))
+    assert queue.wait(follower.id, WAIT).state == "done"
+    assert recorder.events == [("start", "after"), ("end", "after")]
+    assert queue.get(waiting.id).state == "cancelled"
+
+
+def test_cancel_a_running_job_stops_it_at_its_next_check(queue):
+    started = threading.Event()
+    job = queue.submit("demo", partial(spin, started))
+    assert started.wait(WAIT)
+    asked = queue.cancel(job.id)
+    assert asked.state in ("running", "cancelled")  # cooperative: it may not have noticed yet
+    ended = queue.wait(job.id, WAIT)
+    assert ended.state == "cancelled" and ended.finished
+    assert ended.result is not None and ended.result["stopped_at"] > 0  # the partial result is kept
+    assert ended.error_code is None
+    with pytest.raises(JobFinished) as error:
+        queue.cancel(job.id)
+    assert error.value.code == "job_finished" and error.value.params == {"job": job.id, "state": "cancelled"}
+
+
+def test_asking_twice_to_cancel_a_running_job_is_harmless(queue):
+    started, gate = threading.Event(), threading.Event()
+    job = queue.submit("demo", partial(hold, started, gate))
+    assert started.wait(WAIT)
+    assert queue.cancel(job.id).state == "running"
+    assert queue.cancel(job.id).state == "running"
+    gate.set()
+    # the job never looked at the flag, so it was not stopped: it finished
+    assert queue.wait(job.id, WAIT).state == "done"
+
+
+def test_a_finished_job_cannot_be_cancelled(queue):
+    job = queue.submit("demo", quick)
+    queue.wait(job.id, WAIT)
+    with pytest.raises(JobFinished) as error:
+        queue.cancel(job.id)
+    assert error.value.params["state"] == "done"
+
+
+def test_an_app_error_becomes_a_failed_job_with_its_code_and_params(queue):
+    job = queue.submit("demo", partial(fail_with, DiskFull("x")))
+    ended = queue.wait(job.id, WAIT)
+    assert ended.state == "failed" and ended.result is None and ended.finished
+    assert ended.error_code == "disk_full" and ended.error_params == {"path": "x"}
+    after = queue.submit("demo", quick)
+    assert queue.wait(after.id, WAIT).state == "done"
+
+
+def test_an_unexpected_exception_becomes_unknown_and_is_logged(queue, caplog):
+    with caplog.at_level(logging.ERROR, logger=scheduler_module.LOGGER.name):
+        job = queue.submit("demo", partial(fail_with, RuntimeError("secret detail")))
+        ended = queue.wait(job.id, WAIT)
+    assert ended.state == "failed" and ended.error_code == "unknown"
+    assert "secret detail" not in json.dumps(ended.error_params)
+    assert "secret detail" in caplog.text  # the log has the traceback, the API never does
+
+
+def test_a_failing_cleanup_is_logged_and_the_job_still_ends(queue, caplog):
+    job = queue.submit("demo", quick, cleanup=partial(fail_with, RuntimeError("cleanup broke")))
+    with caplog.at_level(logging.ERROR, logger=scheduler_module.LOGGER.name):
+        assert queue.wait(job.id, WAIT).state == "done"
+    assert "cleanup of a job failed" in caplog.text
+
+
+def test_cleanup_runs_after_a_job_ended(queue):
+    cleaned = []
+    job = queue.submit("demo", quick, cleanup=partial(cleaned.append, "x"))
+    queue.wait(job.id, WAIT)
+    assert cleaned == ["x"]
+
+
+def test_wait_gives_the_running_job_when_the_timeout_passes(queue):
+    started, gate = threading.Event(), threading.Event()
+    job = queue.submit("demo", partial(hold, started, gate))
+    assert queue.wait(job.id, 0.01).state in ("queued", "running")
+    gate.set()
+    assert queue.wait(job.id, WAIT).state == "done"
+
+
+@pytest.mark.parametrize(
+    ("elapsed", "done", "total", "expected"),
+    [
+        (4.0, 50, 100, None),  # not 5 s yet
+        (6.0, 4, 100, None),  # not 5 % yet
+        (10.0, 10, 100, 90),  # 1 s per unit, 90 units left
+        (10.0, 100, 100, 0),
+        (10.0, 5, 0, None),  # total unknown
+        (10.0, 0, 100, None),  # nothing done: no rate
+    ],
+)
+def test_eta_only_after_5_seconds_and_5_percent(workspace, elapsed, done, total, expected):
+    clock = Clock()
+    scheduler = Scheduler(workspace, clock)
+    scheduler.start()
+    started, gate = threading.Event(), threading.Event()
+    try:
+        job = scheduler.submit("demo", partial(with_progress, (done, total), started, gate))
+        assert started.wait(WAIT)
+        clock.now += elapsed
+        assert scheduler.get(job.id).eta_seconds == expected
+        assert scheduler.list()[0].eta_seconds == expected
+    finally:
+        gate.set()
+        scheduler.shutdown()
+
+
+def test_queue_file_is_written_on_every_change(queue, workspace):
+    assert not (workspace.root / "queue.json").exists()
+    started, gate = threading.Event(), threading.Event()
+    job = queue.submit("demo", partial(hold, started, gate), "p0001", {"files": 2})
+    assert started.wait(WAIT)
+    data = queue_file(workspace)
+    assert data["format_version"] == 1
+    assert [(item["id"], item["state"]) for item in data["jobs"]] == [(job.id, "running")]
+    assert data["jobs"][0]["params"] == {"files": 2} and "eta_seconds" not in data["jobs"][0]
+    gate.set()
+    queue.wait(job.id, WAIT)
+    final = queue_file(workspace)["jobs"][0]
+    assert final["state"] == "done" and final["finished"] and final["result"] == {"held": True}
+
+
+def test_progress_is_written_at_most_once_per_interval(workspace):
+    clock = Clock()
+    scheduler = Scheduler(workspace, clock)
+    scheduler.start()
+    started, gate = threading.Event(), threading.Event()
+    try:
+        job = scheduler.submit("demo", partial(with_progress, (1, 10), started, gate))
+        assert started.wait(WAIT)
+        context = scheduler_module.JobContext(scheduler, scheduler._entries[job.id])
+        context.progress(5, 10)  # same instant as the write of "running": not written
+        assert queue_file(workspace)["jobs"][0]["progress"] == {"done": 0, "total": 0}
+        clock.now += scheduler_module.PERSIST_INTERVAL + 0.1
+        context.progress(7, 10)
+        assert queue_file(workspace)["jobs"][0]["progress"] == {"done": 7, "total": 10}
+        assert scheduler.get(job.id).done == 7  # readers always see the latest
+    finally:
+        gate.set()
+        scheduler.shutdown()
+
+
+def test_a_failing_write_of_the_queue_does_not_kill_the_worker(queue, workspace, monkeypatch, caplog):
+    def full(path, data):
+        raise DiskFull(path)
+
+    monkeypatch.setattr(scheduler_module, "write_json", full)
+    with caplog.at_level(logging.ERROR, logger=scheduler_module.LOGGER.name):
+        job = queue.submit("demo", quick)
+        assert queue.wait(job.id, WAIT).state == "done"
+    assert "could not write" in caplog.text
+
+
+def test_restart_marks_running_and_queued_jobs_as_interrupted_and_keeps_the_history(workspace):
+    def job(number, state, **extra):
+        return {
+            "id": f"j{number:04d}",
+            "kind": "import_images",
+            "lane": "light",
+            "project": "p0001",
+            "state": state,
+            "created": "2026-01-01T00:00:00+00:00",
+            "params": {},
+            "progress": {"done": 1, "total": 3},
+            "started": None,
+            "finished": None,
+            "result": None,
+            "error_code": None,
+            "error_params": {},
+            **extra,
+        }
+
+    jobs = [
+        job(1, "done", result={"counts": {"added": 1}}),
+        job(2, "failed", error_code="disk_full", error_params={"path": "x"}),
+        job(3, "cancelled"),
+        job(4, "running", started="2026-01-01T00:00:01+00:00"),
+        job(5, "queued"),
+    ]
+    write_json(workspace.root / "queue.json", {"format_version": 1, "jobs": jobs})
+    scheduler = Scheduler(workspace)
+    states = {item.id: (item.state, item.error_code) for item in scheduler.list()}
+    assert states == {
+        "j0001": ("done", None),
+        "j0002": ("failed", "disk_full"),
+        "j0003": ("cancelled", None),
+        "j0004": ("failed", "interrupted"),
+        "j0005": ("failed", "interrupted"),
+    }
+    assert scheduler.get("j0001").result == {"counts": {"added": 1}}
+    assert scheduler.get("j0004").finished and scheduler.get("j0005").done == 1
+    assert queue_file(workspace)["jobs"][4]["error_code"] == "interrupted"  # written back at once
+    scheduler.start()  # nothing is run again
+    follower = scheduler.submit("demo", quick)
+    try:
+        assert scheduler.wait(follower.id, WAIT).state == "done"
+        assert scheduler.get("j0005").state == "failed"
+    finally:
+        scheduler.shutdown()
+
+
+def test_restart_after_a_real_run_never_reruns_a_queued_job(workspace):
+    ran = []
+    first = Scheduler(workspace)  # never started: its jobs stay queued, as after a crash
+    waiting = first.submit("demo", partial(ran.append, "x"))
+    second = Scheduler(workspace)
+    assert second.get(waiting.id).state == "failed" and second.get(waiting.id).error_code == "interrupted"
+    second.start()
+    follower = second.submit("demo", quick)
+    try:
+        second.wait(follower.id, WAIT)
+        assert ran == [] and follower.id == "j0002"  # ids never repeat across restarts
+    finally:
+        second.shutdown()
+
+
+def test_a_damaged_queue_file_is_moved_aside_and_the_queue_starts_empty(workspace, caplog):
+    path = workspace.root / "queue.json"
+    path.write_text("{ not json", encoding="utf-8")
+    with caplog.at_level(logging.WARNING, logger=scheduler_module.LOGGER.name):
+        scheduler = Scheduler(workspace)
+    assert scheduler.list() == []
+    assert (
+        not path.exists()
+        and (workspace.root / "queue.damaged.json").read_text(encoding="utf-8") == "{ not json"
+    )
+    assert "damaged" in caplog.text
+
+
+def test_a_queue_file_with_a_broken_job_is_moved_aside(workspace):
+    write_json(workspace.root / "queue.json", {"format_version": 1, "jobs": [{"id": "j0001"}]})
+    assert Scheduler(workspace).list() == []
+    assert (workspace.root / "queue.damaged.json").is_file()
+
+
+def test_a_queue_file_from_a_newer_version_is_left_alone(workspace):
+    write_json(workspace.root / "queue.json", {"format_version": 99, "jobs": []})
+    with pytest.raises(UnsupportedFormatVersion):
+        Scheduler(workspace)
+    assert (workspace.root / "queue.json").is_file()
+
+
+def test_the_history_keeps_only_the_last_finished_jobs(workspace, monkeypatch):
+    monkeypatch.setattr(scheduler_module, "RETAIN", 3)
+    scheduler = Scheduler(workspace)
+    scheduler.start()
+    started, gate = threading.Event(), threading.Event()
+    try:
+        blocker = scheduler.submit("demo", partial(hold, started, gate))
+        assert started.wait(WAIT)
+        waiting = [scheduler.submit("demo", quick) for _ in range(5)]
+        gate.set()
+        scheduler.wait(waiting[-1].id, WAIT)
+        ids = [item.id for item in scheduler.list()]
+        assert ids == [item.id for item in reversed(waiting[-3:])]  # the blocker and two more were forgotten
+        assert blocker.id not in ids
+        assert [item["id"] for item in queue_file(workspace)["jobs"]] == ids[::-1]
+        with pytest.raises(JobNotFound):
+            scheduler.get(blocker.id)
+    finally:
+        gate.set()
+        scheduler.shutdown()
+
+
+def test_jobs_that_are_not_finished_are_never_forgotten(workspace, monkeypatch):
+    monkeypatch.setattr(scheduler_module, "RETAIN", 1)
+    scheduler = Scheduler(workspace)  # not started: everything stays queued
+    jobs = [scheduler.submit("demo", quick) for _ in range(4)]
+    for job in jobs[:3]:
+        scheduler.cancel(job.id)
+    assert [item.id for item in scheduler.list()] == [jobs[3].id, jobs[2].id]
+
+
+def test_shutdown_asks_the_running_job_to_stop_and_waits_for_it(workspace):
+    scheduler = Scheduler(workspace)
+    scheduler.start()
+    started = threading.Event()
+    running = scheduler.submit("demo", partial(spin, started))
+    assert started.wait(WAIT)
+    waiting = scheduler.submit("demo", quick)
+    scheduler.shutdown()
+    assert scheduler.get(running.id).state == "cancelled"
+    assert scheduler.get(waiting.id).state == "queued"  # it never ran
+    states = {item["id"]: item["state"] for item in queue_file(workspace)["jobs"]}
+    assert states == {running.id: "cancelled", waiting.id: "queued"}
+    restarted = Scheduler(workspace)
+    assert restarted.get(waiting.id).error_code == "interrupted"
+
+
+def test_shutdown_gives_up_on_a_job_that_does_not_stop(workspace):
+    scheduler = Scheduler(workspace)
+    scheduler.start()
+    started, gate = threading.Event(), threading.Event()
+    job = scheduler.submit("demo", partial(hold, started, gate))
+    assert started.wait(WAIT)
+    scheduler.shutdown(timeout=0.05)
+    assert scheduler.get(job.id).state == "running"
+    assert Scheduler(workspace).get(job.id).error_code == "interrupted"  # what the next start will see
+    gate.set()
+    scheduler.shutdown()  # now it ends
+
+
+def test_start_twice_does_not_add_workers(queue):
+    queue.start()
+    assert len(queue._threads) == len(scheduler_module.LANES)

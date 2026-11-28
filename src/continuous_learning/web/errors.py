@@ -27,6 +27,8 @@ STATUS_BY_CODE: dict[str, int] = {
     "project_not_found": HTTPStatus.NOT_FOUND,
     "class_not_found": HTTPStatus.NOT_FOUND,
     "image_not_found": HTTPStatus.NOT_FOUND,
+    "job_not_found": HTTPStatus.NOT_FOUND,
+    "job_finished": HTTPStatus.CONFLICT,
     "folder_not_found": HTTPStatus.UNPROCESSABLE_ENTITY,
     "folder_not_readable": HTTPStatus.UNPROCESSABLE_ENTITY,
     "method_not_allowed": HTTPStatus.METHOD_NOT_ALLOWED,
