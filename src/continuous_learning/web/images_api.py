@@ -13,8 +13,10 @@ from pydantic import BaseModel, Field
 
 from continuous_learning.images import ImageRecord, Images, check_folder
 from continuous_learning.jobs import submit_import_folder, submit_import_uploads
+from continuous_learning.label_index import LabelEntry
 from continuous_learning.thumbnails import THUMB_SIZE, content_type_of
 from continuous_learning.web.jobs_api import JobOut, SchedulerDep, job_out
+from continuous_learning.web.labels_api import LabelsDep
 from continuous_learning.web.projects_api import ProjectsDep, Strict
 
 router = APIRouter(prefix="/api")
@@ -27,8 +29,16 @@ NOT_MODIFIED = 304
 ACCEPTED = 202
 
 
+class ImageLabelOut(BaseModel):
+    """The class of an image in a list (the whole label is ``GET /api/projects/{id}/labels/{image_id}``)."""
+
+    class_id: str
+    source: str
+    rev: int
+
+
 class ImageOut(BaseModel):
-    """An image of a project."""
+    """An image of a project; ``label`` is null while it has no class."""
 
     id: str
     name: str
@@ -38,6 +48,7 @@ class ImageOut(BaseModel):
     bytes: int
     added: str
     group: str
+    label: ImageLabelOut | None = None
 
 
 class ImageListOut(BaseModel):
@@ -83,15 +94,19 @@ def get_images(request: Request) -> Images:
 ImagesDep = Annotated[Images, Depends(get_images)]
 
 
-def image_out(record: ImageRecord) -> ImageOut:
+def image_out(record: ImageRecord, entry: LabelEntry | None = None) -> ImageOut:
     """Turn an image of the domain into its JSON shape.
 
     Args:
         record: the image.
+        entry: its entry in the label index, or None.
 
     Returns:
         The response model.
     """
+    label = None
+    if entry is not None and entry.class_id is not None and entry.source is not None:
+        label = ImageLabelOut(class_id=entry.class_id, source=entry.source, rev=entry.rev)
     return ImageOut(
         id=record.id,
         name=record.name,
@@ -101,6 +116,7 @@ def image_out(record: ImageRecord) -> ImageOut:
         bytes=record.bytes,
         added=record.added,
         group=record.group,
+        label=label,
     )
 
 
@@ -171,25 +187,26 @@ def upload_images(
 @router.get("/projects/{project_id}/images")
 def list_images(
     project_id: str,
-    images: ImagesDep,
+    labels: LabelsDep,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=PAGE_MAX)] = PAGE_DEFAULT,
-    state: Literal["all", "unlabeled"] = "all",
+    state: Literal["all", "unlabeled", "labeled"] = "all",
 ) -> ImageListOut:
     """List the images of a project, a page at a time, in import order.
 
     Args:
         project_id: the project id.
-        images: the image store.
+        labels: the label store.
         offset: how many images to skip.
         limit: the most images to return (up to 500).
-        state: ``all``, or ``unlabeled``; until the label store exists every image is unlabeled.
+        state: ``all``, ``labeled`` (has a class) or ``unlabeled``; the total counts the matching images.
 
     Returns:
-        The page and the total.
+        The page and the total of matching images, each with its label (class and provenance) when it has one.
     """
-    total, page = images.page(project_id, offset, limit)
-    return ImageListOut(total=total, offset=offset, limit=limit, items=[image_out(item) for item in page])
+    total, page = labels.list_images(project_id, state, offset, limit)
+    items = [image_out(record, entry) for record, entry in page]
+    return ImageListOut(total=total, offset=offset, limit=limit, items=items)
 
 
 @router.delete("/projects/{project_id}/images")

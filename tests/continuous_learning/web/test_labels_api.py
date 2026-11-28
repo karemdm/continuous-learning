@@ -1,0 +1,164 @@
+import pytest
+
+WAIT = 10
+MISSING = "0" * 16
+
+
+def make_project(client):
+    pid = client.post("/api/projects", json={"name": "Flowers"}).json()["id"]
+    for name in ("Rose", "Tulip"):
+        assert client.post(f"/api/projects/{pid}/classes", json={"name": name}).status_code == 201
+    return pid
+
+
+@pytest.fixture
+def pid(client):
+    return make_project(client)
+
+
+@pytest.fixture
+def ids(client, pid, tmp_path, make_image):
+    folder = tmp_path / "photos"
+    for number in range(4):
+        make_image(folder / f"{number}.jpg", seed=number, size=(80, 60))
+    queued = client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(folder)}).json()
+    client.app.state.scheduler.wait(queued["id"], WAIT)
+    items = client.get(f"/api/projects/{pid}/images").json()["items"]
+    return [item["id"] for item in items]
+
+
+def label_url(pid, image_id):
+    return f"/api/projects/{pid}/labels/{image_id}"
+
+
+def put(client, pid, image_id, class_id, rev, **headers):
+    return client.put(label_url(pid, image_id), json={"class_id": class_id, "rev": rev}, headers=headers)
+
+
+def test_an_unlabelled_image_reads_as_revision_zero(client, pid, ids):
+    body = client.get(label_url(pid, ids[0])).json()
+    assert body["rev"] == 0 and body["state"] == "unlabeled" and body["class_id"] is None
+    assert body["image_classes"] == [] and body["suggestions"] == [] and body["updated"] is None
+
+
+def test_put_get_and_delete_walk_the_revisions(client, pid, ids):
+    saved = put(client, pid, ids[0], "c001", 0)
+    assert saved.status_code == 200
+    body = saved.json()
+    assert (body["rev"], body["state"], body["class_id"], body["source"]) == (1, "labeled", "c001", "human")
+    assert body["image_classes"][0]["via"] is None and body["updated"]["by"] == "human"
+    assert client.get(label_url(pid, ids[0])).json() == body
+    cleared = client.delete(label_url(pid, ids[0]), params={"rev": 1})
+    assert cleared.status_code == 200 and cleared.json()["rev"] == 2
+    assert cleared.json()["class_id"] is None and cleared.json()["state"] == "unlabeled"
+
+
+def test_a_stale_rev_is_a_409_with_the_current_label_in_params(client, pid, ids):
+    assert put(client, pid, ids[0], "c001", 0).status_code == 200
+    late = put(client, pid, ids[0], "c002", 0)
+    body = late.json()
+    assert late.status_code == 409 and body["code"] == "label_conflict"
+    assert body["params"]["current_rev"] == 1 and body["params"]["rev"] == 0
+    assert body["params"]["current"]["image_classes"][0]["class"] == "c001"
+    assert "revision 1" in body["detail"]
+    portuguese = put(client, pid, ids[0], "c002", 0, **{"Accept-Language": "pt-BR"}).json()["detail"]
+    assert "revisão 1" in portuguese
+    assert client.delete(label_url(pid, ids[0]), params={"rev": 0}).status_code == 409
+    assert client.get(label_url(pid, ids[0])).json()["class_id"] == "c001"
+
+
+@pytest.mark.parametrize(
+    ("body", "status", "code"),
+    [
+        ({"class_id": "c099", "rev": 0}, 404, "class_not_found"),
+        ({"class_id": "c001", "rev": -1}, 422, "invalid_request"),
+        ({"class_id": "c001"}, 422, "invalid_request"),
+        ({"class_id": "c001", "rev": 0, "source": "model"}, 422, "invalid_request"),
+    ],
+)
+def test_a_bad_put_gets_the_error_contract(client, pid, ids, body, status, code):
+    response = client.put(label_url(pid, ids[0]), json=body)
+    assert (response.status_code, response.json()["code"]) == (status, code)
+
+
+def test_an_image_the_project_does_not_have_is_404(client, pid, ids):
+    assert client.get(label_url(pid, MISSING)).json()["code"] == "image_not_found"
+    assert client.delete(label_url(pid, MISSING), params={"rev": 0}).status_code == 404
+    assert put(client, pid, MISSING, "c001", 0).status_code == 404
+
+
+def test_delete_without_rev_is_invalid_and_an_unknown_project_is_404(client, pid, ids):
+    assert client.delete(label_url(pid, ids[0])).json()["code"] == "invalid_request"
+    assert client.get(label_url("p9999", ids[0])).json()["code"] == "project_not_found"
+    assert client.get("/api/projects/p9999/labels/summary").status_code == 404
+
+
+def test_bulk_labels_a_selection_and_reports_failures(client, pid, ids):
+    selection = {"image_ids": [ids[0], MISSING, ids[1]], "class_id": "c002"}
+    response = client.post(f"/api/projects/{pid}/labels/bulk", json=selection)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["updated"] == [ids[0], ids[1]]
+    assert body["failed"] == [{"image_id": MISSING, "code": "image_not_found", "params": {"image": MISSING}}]
+    label = client.get(label_url(pid, ids[0])).json()
+    assert label["image_classes"][0]["via"] == "batch" and label["rev"] == 1
+    missing = client.post(
+        f"/api/projects/{pid}/labels/bulk", json={"image_ids": [ids[2]], "class_id": "c099"}
+    )
+    assert (missing.status_code, missing.json()["code"]) == (404, "class_not_found")
+
+
+def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
+    put(client, pid, ids[0], "c001", 0)
+    client.post(f"/api/projects/{pid}/labels/bulk", json={"image_ids": ids[1:3], "class_id": "c002"})
+    summary = client.get(f"/api/projects/{pid}/labels/summary").json()
+    assert summary == {
+        "total_images": 4,
+        "labeled": 3,
+        "unlabeled": 1,
+        "per_class": {"c001": 1, "c002": 2},
+        "damaged": [],
+    }
+    labeled = client.get(f"/api/projects/{pid}/images", params={"state": "labeled"}).json()
+    assert labeled["total"] == 3 and [item["id"] for item in labeled["items"]] == ids[:3]
+    assert labeled["items"][1]["label"] == {"class_id": "c002", "source": "human", "rev": 1}
+    unlabeled = client.get(f"/api/projects/{pid}/images", params={"state": "unlabeled"}).json()
+    assert unlabeled["total"] == 1 and unlabeled["items"][0]["id"] == ids[3]
+    assert unlabeled["items"][0]["label"] is None
+    everything = client.get(f"/api/projects/{pid}/images").json()
+    assert everything["total"] == 4 and everything["items"][0]["label"]["class_id"] == "c001"
+    paged = {"state": "labeled", "offset": 2, "limit": 5}
+    page = client.get(f"/api/projects/{pid}/images", params=paged).json()
+    assert page["total"] == 3 and [item["id"] for item in page["items"]] == [ids[2]]
+    assert client.get(f"/api/projects/{pid}/images", params={"state": "weird"}).status_code == 422
+
+
+def test_a_class_with_labels_cannot_be_deleted_and_removed_images_lose_their_labels(client, pid, ids):
+    put(client, pid, ids[0], "c001", 0)
+    refused = client.delete(f"/api/projects/{pid}/classes/c001")
+    assert (refused.status_code, refused.json()["code"]) == (409, "class_in_use")
+    assert refused.json()["params"] == {"name": "Rose", "count": 1}
+    assert client.request("DELETE", f"/api/projects/{pid}/images", json={"ids": [ids[0]]}).status_code == 200
+    assert client.get(f"/api/projects/{pid}/labels/summary").json()["per_class"]["c001"] == 0
+    assert client.delete(f"/api/projects/{pid}/classes/c001").status_code == 204
+
+
+def test_labels_are_editable_while_the_project_is_busy_but_not_after_it_is_deleted(client, pid, ids):
+    projects = client.app.state.projects
+    projects.mark_busy(pid, "import")
+    assert put(client, pid, ids[0], "c001", 0).status_code == 200
+    projects.clear_busy(pid, "import")
+    assert client.delete(f"/api/projects/{pid}").status_code == 204
+    assert put(client, pid, ids[0], "c001", 1).json()["code"] == "project_not_found"
+
+
+def test_a_damaged_label_file_is_listed_in_the_summary(client, pid, ids):
+    labels = client.app.state.labels
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.path_of(pid, ids[1]).write_text("{broken", encoding="utf-8")
+    labels.flush()
+    labels._indexes.clear()  # as after a restart
+    summary = client.get(f"/api/projects/{pid}/labels/summary").json()
+    assert summary["damaged"] == [ids[1]] and summary["labeled"] == 1
+    assert client.get(label_url(pid, ids[1])).json()["code"] == "damaged_file"
+    assert client.get(f"/api/projects/{pid}/images", params={"state": "unlabeled"}).json()["total"] == 3
