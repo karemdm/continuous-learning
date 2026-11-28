@@ -1,0 +1,101 @@
+/**
+ * Read what the person dropped on the page: loose files, and folders (their images, subfolders included).
+ *
+ * A file dropped on its own is always kept, so the server can say why it refuses one that is not an image.
+ * Inside a dropped folder only files with an image extension are kept (the rest are counted, not sent), so a
+ * folder full of other files does not upload gigabytes for nothing.
+ * @module components/dropped-files
+ */
+
+/** Extensions the server imports (the same list as `images.EXTENSIONS`), for the file chooser and folders. */
+export const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"];
+
+/**
+ * Tell whether a file name ends like an image the app imports.
+ * @param {string} name - the file name.
+ * @returns {boolean} true for jpg, jpeg, png, bmp, tif, tiff and webp, in any letter case.
+ */
+export function isImageName(name) {
+  const lower = name.toLowerCase();
+  return IMAGE_EXTENSIONS.some((extension) => lower.endsWith(extension));
+}
+
+/**
+ * Tell whether a drag carries files (and not, say, selected text).
+ * @param {DataTransfer|null} transfer - the `dataTransfer` of the drag event.
+ * @returns {boolean} true when files are being dragged.
+ */
+export function hasFiles(transfer) {
+  return Boolean(transfer) && [...transfer.types].includes("Files");
+}
+
+/**
+ * Read all entries of a directory (the browser gives them in chunks).
+ * @param {FileSystemDirectoryEntry} directory - the directory.
+ * @returns {Promise<FileSystemEntry[]>} its entries.
+ */
+async function readEntries(directory) {
+  const reader = directory.createReader();
+  const entries = [];
+  for (;;) {
+    const chunk = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+    if (chunk.length === 0) {
+      return entries;
+    }
+    entries.push(...chunk);
+  }
+}
+
+/**
+ * Collect the image files under an entry.
+ * @param {FileSystemEntry} entry - a file or a directory.
+ * @param {{files: File[], skipped: number}} found - where files are added and others are counted.
+ * @returns {Promise<void>} resolves when the entry is read.
+ */
+async function walk(entry, found) {
+  if (entry.isDirectory) {
+    for (const child of await readEntries(entry)) {
+      await walk(child, found);
+    }
+    return;
+  }
+  const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+  if (isImageName(file.name)) {
+    found.files.push(file);
+  } else {
+    found.skipped += 1;
+  }
+}
+
+/**
+ * Collect the files of a drop.
+ * @param {DataTransfer} transfer - the `dataTransfer` of the drop event (read before the first `await`, because
+ *   the browser empties it when the handler returns).
+ * @returns {Promise<{files: File[], skipped: number}>} the files to send and how many files of dropped folders
+ *   were left out because they are not images.
+ */
+export async function filesFromDrop(transfer) {
+  const found = { files: [], skipped: 0 };
+  const entries = [];
+  for (const item of transfer.items ?? []) {
+    if (item.kind !== "file") {
+      continue;
+    }
+    const entry = item.webkitGetAsEntry?.() ?? null;
+    if (entry?.isDirectory) {
+      entries.push(entry);
+    } else {
+      const file = item.getAsFile();
+      if (file) {
+        found.files.push(file);
+      }
+    }
+  }
+  if (!transfer.items?.length) {
+    found.files.push(...transfer.files);
+  }
+  for (const entry of entries) {
+    await walk(entry, found);
+  }
+  return found;
+}

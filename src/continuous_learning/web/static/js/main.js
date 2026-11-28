@@ -7,6 +7,7 @@
  * @module main
  */
 
+import { showData } from "./pages/data.js";
 import { showProject } from "./pages/project.js";
 import { showProjects } from "./pages/projects.js";
 import { openDialog } from "./shell/dialog.js";
@@ -18,6 +19,7 @@ import { showToast } from "./shell/toast.js";
 
 const AREAS = ["projects", "data", "label", "settings"];
 const view = document.getElementById("view");
+let leavePage = null;  // stops what the page on screen started (the Data page polls and listens)
 
 /**
  * Read the address.
@@ -138,6 +140,8 @@ function updateTitle() {
  */
 function renderRoute(moveFocus) {
   const { area, projectId } = parseRoute();
+  leavePage?.();
+  leavePage = null;
   document.body.dataset.area = area;
   for (const link of document.querySelectorAll("[data-nav]")) {
     if (link.dataset.nav === area) {
@@ -149,7 +153,7 @@ function renderRoute(moveFocus) {
 
   const id = projectId
     ? "view-project"
-    : { projects: "view-projects", settings: "view-settings" }[area] ?? "view-soon";
+    : { projects: "view-projects", settings: "view-settings", data: "view-data" }[area] ?? "view-soon";
   const content = document.getElementById(id).content.cloneNode(true);
   if (id === "view-soon") {
     content.querySelector("h1").dataset.i18n = `area.${area}`;
@@ -166,6 +170,8 @@ function renderRoute(moveFocus) {
     showProjects(page).then(updateTitle);
   } else if (id === "view-project") {
     showProject(page, projectId).then(updateTitle);
+  } else if (id === "view-data") {
+    leavePage = showData(page, () => renderRoute(false));
   } else if (id === "view-settings") {
     bindSettings();
   } else {
@@ -235,8 +241,12 @@ async function boot() {
     }
   });
   window.addEventListener("hashchange", () => renderRoute(true));
+  const restoring = restoreCurrentProject();
+  if (areaFromHash() === "data") {
+    await restoring;  // the Data page needs to know the current project when it is drawn
+  }
   renderRoute(false);
-  restoreCurrentProject().then(() => {
+  restoring.then(() => {
     const note = document.getElementById("project-note");
     if (note) {
       renderProjectNote(note);

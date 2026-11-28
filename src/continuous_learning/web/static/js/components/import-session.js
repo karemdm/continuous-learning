@@ -1,0 +1,288 @@
+/**
+ * An import in progress: starts or follows the `import_images` jobs, turns their answers into one progress
+ * state for the card and one report for the page.
+ *
+ * A folder is one job. A selection of files is sent in batches (at most 200 files or 64 MB each, so one request
+ * never gets too big) and each batch is a job that must end before the next one is sent, because a project
+ * accepts one import at a time. The progress and the report cover the whole selection.
+ * @module components/import-session
+ */
+
+import { ApiError, api } from "../shell/api.js";
+import { FINISHED_STATES, pollJob } from "../shell/poll.js";
+import { postFiles } from "../shell/upload.js";
+
+/** The kind of job this page follows. */
+export const IMPORT_KIND = "import_images";
+/** Largest batch of an upload, in files and in bytes (a single bigger file goes alone). */
+export const BATCH_MAX_FILES = 200;
+export const BATCH_MAX_BYTES = 64 * 1024 * 1024;
+
+/**
+ * Split files into batches that fit the limits, in order.
+ * @param {File[]} files - the selection.
+ * @param {number} [maxBytes] - most bytes in a batch (a file bigger than this still gets its own batch).
+ * @param {number} [maxFiles] - most files in a batch.
+ * @returns {File[][]} the batches; empty when there are no files.
+ */
+export function splitBatches(files, maxBytes = BATCH_MAX_BYTES, maxFiles = BATCH_MAX_FILES) {
+  const batches = [];
+  let batch = [];
+  let bytes = 0;
+  for (const file of files) {
+    if (batch.length > 0 && (batch.length >= maxFiles || bytes + file.size > maxBytes)) {
+      batches.push(batch);
+      batch = [];
+      bytes = 0;
+    }
+    batch.push(file);
+    bytes += file.size;
+  }
+  if (batch.length > 0) {
+    batches.push(batch);
+  }
+  return batches;
+}
+
+/**
+ * Add up a few counts.
+ * @param {Object[]} list - objects with `added`, `duplicates`, `refused`, `ignored` and `total`.
+ * @returns {{added: number, duplicates: number, refused: number, ignored: number, total: number}} the sums.
+ */
+function sumCounts(list) {
+  const sum = { added: 0, duplicates: 0, refused: 0, ignored: 0, total: 0 };
+  for (const counts of list) {
+    for (const key of Object.keys(sum)) {
+      sum[key] += counts[key] ?? 0;
+    }
+  }
+  return sum;
+}
+
+/**
+ * Turn a finished (or any) job into the report the page shows.
+ * @param {Object} job - the job as the API gave it.
+ * @returns {Object} `{jobId, state, errorCode, errorParams, counts, known, refused, refusedOmitted, source, path, finished}`;
+ *   `known` is false when the job has no result (it failed before its end), so the counts are not real zeros.
+ */
+export function reportFromJob(job) {
+  const result = job.result ?? {};
+  return {
+    jobId: job.id,
+    state: job.state,
+    errorCode: job.error_code ?? null,
+    errorParams: job.error_params ?? {},
+    counts: sumCounts([result.counts ?? {}]),
+    known: job.result !== null && job.result !== undefined,  // a job that failed before its end has no counts
+    refused: result.refused ?? [],
+    refusedOmitted: result.refused_omitted ?? 0,
+    source: job.params?.source ?? "folder",
+    path: job.params?.path ?? null,
+    finished: job.finished ?? null,
+  };
+}
+
+/**
+ * Join the reports of the batches of an upload into one.
+ * @param {Object[]} reports - the reports in order (see `reportFromJob`).
+ * @param {boolean} cancelled - true when the person cancelled (also between two batches).
+ * @returns {Object} one report; its state is the first batch that did not end `done`, else `cancelled` when asked
+ *   to, else `done`.
+ */
+export function mergeReports(reports, cancelled) {
+  const bad = reports.find((report) => report.state !== "done");
+  const state = bad ? bad.state : cancelled ? "cancelled" : "done";
+  return {
+    jobId: reports.at(-1)?.jobId ?? null,
+    state,
+    errorCode: bad?.errorCode ?? null,
+    errorParams: bad?.errorParams ?? {},
+    counts: sumCounts(reports.map((report) => report.counts)),
+    known: reports.length === 0 || reports.some((report) => report.known),
+    refused: reports.flatMap((report) => report.refused),
+    refusedOmitted: reports.reduce((total, report) => total + report.refusedOmitted, 0),
+    source: "upload",
+    path: null,
+    finished: reports.at(-1)?.finished ?? null,
+  };
+}
+
+/**
+ * Build the report of an import that could not even start.
+ * @param {ApiError} error - what the API said.
+ * @returns {Object} a `failed` report with no counts.
+ */
+function failedReport(error) {
+  return {
+    ...mergeReports([], false),
+    known: false,
+    state: "failed",
+    errorCode: error.code,
+    errorParams: error.params ?? {},
+    errorText: error.message,
+  };
+}
+
+/**
+ * Describe a job as the state of the progress card.
+ * @param {Object} job - the job.
+ * @returns {Object} `{stage, done, total, eta}` where stage is "queued", "scanning" (total not known yet) or "importing".
+ */
+function stateFromJob(job) {
+  const total = job.progress.total;
+  const stage = job.state === "queued" ? "queued" : total === 0 ? "scanning" : "importing";
+  return { stage, done: job.progress.done, total, eta: job.eta_seconds };
+}
+
+/**
+ * Ask a job to cancel (a job that already ended is not an error).
+ * @param {string} jobId - the job id.
+ * @returns {Promise<void>} resolves when the request was answered.
+ */
+async function cancelJob(jobId) {
+  try {
+    await api(`/api/jobs/${jobId}/cancel`, { method: "POST", quiet: true });
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 409) {
+      throw error;
+    }
+  }
+}
+
+/**
+ * Follow a job that is already queued or running (a folder, or one found again after a reload).
+ * @param {Object} job - the job as the API gave it.
+ * @param {Object} hooks - `onChange(state)` is called with the progress state; `signal` stops the following.
+ * @returns {{finished: Promise<Object|null>, cancel: Function}} `finished` resolves with the report (null when
+ *   the signal stopped it); `cancel()` asks the job to stop (the images done so far are kept).
+ */
+export function trackJob(job, { onChange, signal }) {
+  const detail = { source: job.params?.source ?? "folder", path: job.params?.path ?? null, files: job.params?.files ?? 0 };
+  let cancelling = false;
+  let last = job;
+  const emit = (current) => onChange({ ...detail, ...stateFromJob(current), cancelling });
+  emit(job);
+  const finished = (async () => {
+    const ended = await pollJob(
+      job.id,
+      (current) => {
+        last = current;
+        emit(current);
+      },
+      signal,
+    );
+    return ended ? reportFromJob(ended) : null;
+  })();
+  const cancel = async () => {
+    cancelling = true;
+    emit(last);
+    if (!FINISHED_STATES.includes(last.state)) {
+      await cancelJob(job.id);
+    }
+  };
+  return { finished, cancel };
+}
+
+/**
+ * Send files to a project in batches and import them.
+ * @param {string} projectId - the project id.
+ * @param {File[]} files - the files.
+ * @param {Object} hooks - `onChange(state)` gets the progress state; `signal` stops everything when the page goes.
+ * @returns {{finished: Promise<Object|null>, cancel: Function}} `finished` resolves with one report for all the
+ *   batches (null when the signal stopped it); `cancel()` stops sending and cancels the running batch.
+ */
+export function uploadFiles(projectId, files, { onChange, signal }) {
+  const batches = splitBatches(files);
+  const total = files.length;
+  const bytesTotal = files.reduce((sum, file) => sum + file.size, 0);
+  const sender = new AbortController();
+  const detail = { source: "upload", files: total, bytesTotal, path: null, batchCount: batches.length };
+  let cancelling = false;
+  let runningJob = null;
+  let last = { ...detail, stage: "sending", done: 0, total, eta: null, bytesSent: 0, batch: 1 };
+  const emit = (state) => {
+    last = { ...detail, ...state };
+    onChange({ ...last, cancelling });
+  };
+
+  const finished = (async () => {
+    const reports = [];
+    let doneFiles = 0;
+    let sentBytes = 0;
+    for (const [index, batch] of batches.entries()) {
+      if (cancelling) {
+        break;
+      }
+      const batchBytes = batch.reduce((sum, file) => sum + file.size, 0);
+      const batchNumber = index + 1;
+      emit({ stage: "sending", done: doneFiles, total, eta: null, bytesSent: sentBytes, batch: batchNumber });
+      let job;
+      try {
+        job = await postFiles(`/api/projects/${projectId}/images/upload`, batch, {
+          signal: sender.signal,
+          onProgress: (loaded, size) =>
+            emit({
+              stage: "sending",
+              done: doneFiles,
+              total,
+              eta: null,
+              bytesSent: sentBytes + batchBytes * (loaded / (size || 1)),
+              batch: batchNumber,
+            }),
+        });
+      } catch (error) {
+        if (error.code !== "aborted") {
+          reports.push(failedReport(error));
+        }
+        break;
+      }
+      runningJob = job.id;
+      const ended = await pollJob(
+        job.id,
+        (current) => {
+          const state = stateFromJob(current);
+          emit({ ...state, done: doneFiles + state.done, total, bytesSent: sentBytes + batchBytes, batch: batchNumber });
+        },
+        signal,
+      );
+      runningJob = null;
+      if (!ended) {
+        return null;
+      }
+      reports.push(reportFromJob(ended));
+      doneFiles += batch.length;
+      sentBytes += batchBytes;
+      if (ended.state !== "done") {
+        break;
+      }
+    }
+    const merged = mergeReports(reports, cancelling);
+    const failed = reports.find((report) => report.errorText);
+    return failed ? { ...merged, errorText: failed.errorText } : merged;
+  })();
+
+  const cancel = async () => {
+    cancelling = true;
+    onChange({ ...last, cancelling });
+    sender.abort();
+    if (runningJob) {
+      await cancelJob(runningJob);
+    }
+  };
+  return { finished, cancel };
+}
+
+/**
+ * Find the import of a project that should be on screen: one still running, else the latest one that ended.
+ * @param {string} projectId - the project id.
+ * @returns {Promise<{running: Object|null, last: Object|null}>} the running (or queued) job and the newest
+ *   finished one, as the API gives them.
+ */
+export async function findImports(projectId) {
+  const { jobs } = await api(`/api/jobs?project=${encodeURIComponent(projectId)}`, { quiet: true });
+  const imports = jobs.filter((job) => job.kind === IMPORT_KIND);
+  return {
+    running: imports.find((job) => !FINISHED_STATES.includes(job.state)) ?? null,
+    last: imports.find((job) => FINISHED_STATES.includes(job.state)) ?? null,
+  };
+}

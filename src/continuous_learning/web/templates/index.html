@@ -93,6 +93,97 @@
   </div>
 </template>
 
+<template id="view-data">
+  <header class="page-head page-head-actions">
+    <div>
+      <h1 class="area-title" tabindex="-1" data-i18n="area.data">{{ t["area.data"] }}</h1>
+      <p class="muted" id="data-project"></p>
+    </div>
+    <div class="data-actions" id="data-actions" hidden>
+      <button type="button" class="btn btn-primary btn-lg" data-import="files" aria-describedby="data-busy">
+        {{ icon("upload") }}<span data-i18n="ui.data.choose_files">{{ t["ui.data.choose_files"] }}</span>
+      </button>
+      <button type="button" class="btn btn-secondary btn-lg" data-import="folder" aria-describedby="data-busy">
+        {{ icon("folder") }}<span data-i18n="ui.data.import_folder">{{ t["ui.data.import_folder"] }}</span>
+      </button>
+    </div>
+  </header>
+
+  <p class="muted" id="data-loading" role="status" data-i18n="ui.loading">{{ t["ui.loading"] }}</p>
+  <p class="notice-inline" id="data-busy" hidden data-i18n="ui.data.busy">{{ t["ui.data.busy"] }}</p>
+  <section class="notice notice-danger" id="data-error" hidden>
+    <p id="data-error-text" role="alert"></p>
+    <a class="btn btn-secondary" href="#/projects" data-i18n="ui.soon.go_projects">{{ t["ui.soon.go_projects"] }}</a>
+  </section>
+
+  {#- no current project: say so and offer the projects to pick, or the way to create one -#}
+  <section class="panel" id="data-picker" aria-labelledby="data-picker-title" hidden>
+    <h2 class="panel-title" id="data-picker-title" data-i18n="ui.data.pick.title">{{ t["ui.data.pick.title"] }}</h2>
+    <p class="prose" id="data-picker-text"></p>
+    <div class="chips" id="data-picker-list"></div>
+    <p><a class="btn btn-secondary" id="data-picker-link" href="#/projects"></a></p>
+  </section>
+
+  {#- the progress card and the report card of an import are drawn here by scripts -#}
+  <div id="data-progress"></div>
+  <div id="data-report" aria-live="polite"></div>
+
+  <section class="dropzone" id="data-empty" aria-labelledby="data-empty-title" hidden>
+    <span class="dropzone-icon" aria-hidden="true">{{ icon("upload") }}</span>
+    <h2 id="data-empty-title" data-i18n="ui.data.empty.body">{{ t["ui.data.empty.body"] }}</h2>
+    <div class="dropzone-actions">
+      <button type="button" class="btn btn-primary btn-lg" data-import="files" aria-describedby="data-busy">
+        {{ icon("upload") }}<span data-i18n="ui.data.choose_files">{{ t["ui.data.choose_files"] }}</span>
+      </button>
+      <button type="button" class="btn btn-secondary btn-lg" data-import="folder" aria-describedby="data-busy">
+        {{ icon("folder") }}<span data-i18n="ui.data.import_folder">{{ t["ui.data.import_folder"] }}</span>
+      </button>
+    </div>
+    <p class="muted" data-i18n="ui.data.empty.formats">{{ t["ui.data.empty.formats"] }}</p>
+  </section>
+
+  <section class="library" id="data-library" aria-labelledby="library-title" hidden>
+    <h2 class="sr-only" id="library-title" data-i18n="ui.data.library">{{ t["ui.data.library"] }}</h2>
+    <div class="library-bar">
+      <div class="chips" role="group" aria-label="{{ t['ui.data.filter.label'] }}" data-i18n-aria-label="ui.data.filter.label">
+        <button type="button" class="chip" data-filter="all" aria-pressed="true"
+                data-i18n="ui.data.filter.all">{{ t["ui.data.filter.all"] }}</button>
+        <button type="button" class="chip" data-filter="unlabeled" aria-pressed="false"
+                data-i18n="ui.data.filter.unlabeled">{{ t["ui.data.filter.unlabeled"] }}</button>
+      </div>
+      <p class="library-count" id="library-count" role="status"></p>
+      <label class="size-control">
+        <span data-i18n="ui.data.size">{{ t["ui.data.size"] }}</span>
+        <input type="range" id="thumb-size" min="6" max="16" step="1" value="8">
+      </label>
+    </div>
+    <div class="selection-bar" id="selection-bar" role="region" aria-label="{{ t['ui.data.selection.label'] }}"
+         data-i18n-aria-label="ui.data.selection.label">
+      <button type="button" class="btn btn-secondary" id="select-all"></button>
+      <p class="selection-count" id="selection-count" role="status"></p>
+      <button type="button" class="btn btn-secondary" id="selection-open" hidden>
+        {{ icon("zoom") }}<span data-i18n="ui.data.selection.open">{{ t["ui.data.selection.open"] }}</span>
+      </button>
+      <button type="button" class="btn btn-secondary" id="selection-clear" hidden
+              data-i18n="ui.data.selection.clear">{{ t["ui.data.selection.clear"] }}</button>
+      <button type="button" class="btn btn-secondary btn-danger-outline" id="selection-remove" hidden>
+        {{ icon("trash") }}<span id="selection-remove-text"></span>
+      </button>
+    </div>
+    <p class="muted" id="library-nomatch" hidden data-i18n="ui.data.filter.none">{{ t["ui.data.filter.none"] }}</p>
+    <div id="data-grid"></div>
+  </section>
+
+  <input type="file" id="file-input" multiple hidden accept=".jpg,.jpeg,.png,.bmp,.tif,.tiff,.webp">
+  <div class="drop-overlay" id="drop-overlay" aria-hidden="true" hidden>
+    <div class="drop-overlay-box">
+      {{ icon("upload") }}
+      <p data-i18n="ui.data.drop.title">{{ t["ui.data.drop.title"] }}</p>
+      <p class="muted" id="drop-project"></p>
+    </div>
+  </div>
+</template>
+
 <template id="view-soon">
   <header class="page-head">
     <h1 class="area-title" tabindex="-1"></h1>
