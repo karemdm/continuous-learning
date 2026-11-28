@@ -306,6 +306,55 @@ class FolderNotReadable(AppError):
         super().__init__("folder_not_readable", {"path": path})
 
 
+class FileNotFound(AppError):
+    """The file to import (a CSV) does not exist or is not a file."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("file_not_found", {"path": path})
+
+
+class FileNotReadable(AppError):
+    """The file to import exists but this program may not read it."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("file_not_readable", {"path": path})
+
+
+class TableNotReadable(AppError):
+    """The CSV is empty, has no header or is not text this program can read."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("table_not_readable", {"path": path})
+
+
+class ColumnMissing(AppError):
+    """A column chosen for the import is not in the CSV header."""
+
+    def __init__(self, column: str) -> None:
+        super().__init__("column_missing", {"column": column})
+
+
+class ExportFolderNotEmpty(AppError):
+    """The folder chosen for an export already has files: an export never overwrites anything."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("export_folder_not_empty", {"path": path})
+
+
+class ExportFolderInsideWorkspace(AppError):
+    """The folder chosen for an export is inside the workspace of the app."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("export_folder_inside_workspace", {"path": path})
+
+
+class NothingToExport(AppError):
+    """No image of the project matches what was asked to export."""
+
+    def __init__(self) -> None:
+        super().__init__("nothing_to_export")
+
+
 class JobNotFound(AppError):
     """There is no job with the id (it may have left the history of finished jobs)."""
 
@@ -364,6 +413,13 @@ ERROR_CODES: frozenset[str] = frozenset(
         "image_not_found",
         "folder_not_found",
         "folder_not_readable",
+        "file_not_found",
+        "file_not_readable",
+        "table_not_readable",
+        "column_missing",
+        "export_folder_not_empty",
+        "export_folder_inside_workspace",
+        "nothing_to_export",
         "job_not_found",
         "job_finished",
         "interrupted",

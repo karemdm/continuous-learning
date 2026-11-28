@@ -830,3 +830,27 @@ def test_uploads_pair_a_mask_sent_in_the_same_call(store, pid, make_image, tmp_p
     assert (names(report.added), report.masks) == (["a.jpg"], 1)
     (record,) = store.load(pid).values()
     assert record.masks[0].source == "a.png"
+
+
+def test_the_report_tells_the_image_of_each_file_by_position(store, pid, src, make_image):
+    make_image(src / "a.jpg", seed=1)
+    make_image(src / "b.jpg", seed=2)
+    (src / "c.jpg").write_bytes((src / "a.jpg").read_bytes())
+    (src / "bad.jpg").write_bytes(b"nope")
+    found = collect([src])
+    report = store.ingest(pid, found.candidates)
+    names = [item.name for item in found.candidates]
+    by_name = {names[position]: image for position, image in report.resolved.items()}
+    ids = {record.name: key for key, record in store.load(pid).items()}
+    assert by_name == {"a.jpg": ids["a.jpg"], "b.jpg": ids["b.jpg"], "c.jpg": ids["a.jpg"]}
+
+
+def test_a_mask_imported_as_an_image_is_resolved_and_a_kept_mask_is_not(store, pid, src, make_image):
+    make_image(src / "a.jpg", seed=1)
+    write_mask(src / "a.png")
+    make_image(src / "b.jpg", seed=2, size=(10, 10))
+    write_mask(src / "b.png")  # not the size of b.jpg: becomes an image
+    found = collect([src])
+    report = store.ingest(pid, found.candidates)
+    names = {found.candidates[position].name for position in report.resolved}
+    assert names == {"a.jpg", "b.jpg", "b.png"} and report.masks == 1 and report.masks_unsure == 1

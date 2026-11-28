@@ -12,7 +12,15 @@ from continuous_learning.images import Images
 from continuous_learning.labels import Labels
 from continuous_learning.projects import Projects
 from continuous_learning.scheduler import Scheduler
-from continuous_learning.web import errors, images_api, jobs_api, labels_api, pages, projects_api
+from continuous_learning.web import (
+    errors,
+    images_api,
+    jobs_api,
+    labeled_import_api,
+    labels_api,
+    pages,
+    projects_api,
+)
 from continuous_learning.web.guard import LocalOnly
 from continuous_learning.workspace import Workspace
 
@@ -82,6 +90,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(projects_api.router)
     app.include_router(images_api.router)
     app.include_router(labels_api.router)
+    app.include_router(labeled_import_api.router)
     app.include_router(jobs_api.router)
     app.include_router(pages.router)
     app.mount("/static", pages.RevalidatedStaticFiles(directory=pages.STATIC_DIR), name="static")

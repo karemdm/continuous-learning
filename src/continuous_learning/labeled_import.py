@@ -1,0 +1,621 @@
+"""Import images together with their classes: the preview, the mapping of names to classes and the apply.
+
+A labelled dataset names the class of each image outside the image: by the folder it sits in (ImageFolder) or
+in a column of a CSV. Both readers (``labeled_folder.py``, ``labeled_csv.py``) turn their source into a
+``Scan``: the files to import and, for each, the *name* found for its class (or None). The rest is shared:
+
+1. **Preview** (``build_preview``, a dry run: no file is copied or hashed): the names found, the number of
+   images (and masks) of each, and for each name what to do with it. A name is auto-matched to an existing
+   class ignoring case and accents; a prefix common to every name (``MT_`` in ``MT_Crack``, ``MT_Free``) is
+   only *suggested* and is used for the suggestions only when asked (``strip_prefix``), never silently.
+2. **Choices** (``ClassChoice``): for each name, map it to an existing class, to a new class (created when the
+   import is applied) or ignore it (its files are not imported). A name without a choice is ignored.
+3. **Apply** (``submit_import_labeled``): classes are created, then a job imports the files as any import does
+   (masks included) and sets each image's class as ``human`` with ``via: import`` (D5 has no "imported"
+   provenance: a person chose the mapping, so the label is a person's; ``via`` records where it came from).
+   An image that already has a different class keeps it unless the person chose to replace it; every such
+   conflict is listed in the report, and so is an image that the import itself puts in two classes (the first
+   wins, the same bytes found in two class folders).
+
+The result of the job is the one of ``import_images`` plus ``labels``: ``set``, ``replaced``, ``kept``,
+``same``, ``in_import``, ``classes_created``, ``skipped`` (files with no class or in an ignored name),
+``conflicts`` (up to 200, each ``{image, from, to, kept}``), ``conflicts_omitted``, ``missing``,
+``missing_omitted`` and ``missing_count`` (CSV rows whose file was not found).
+"""
+
+import unicodedata
+from collections import Counter
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from functools import partial
+
+from continuous_learning.classes import Classes, find
+from continuous_learning.images import Candidate, Images
+from continuous_learning.jobs import IMPORT_IMAGES, report_result
+from continuous_learning.labels import KEPT, REPLACED, SAME, SET, Labels
+from continuous_learning.masks import Pairs, find_pairs
+from continuous_learning.projects import ProjectClass, clean_name
+from continuous_learning.scheduler import Job, JobContext, Scheduler
+from continuous_learning.storage import JsonObject
+
+EXISTING = "existing"
+NEW = "new"
+IGNORE = "ignore"
+ACTIONS: tuple[str, ...] = (EXISTING, NEW, IGNORE)
+KEEP = "keep"
+REPLACE = "replace"
+SEPARATORS = "_- ."  # a prefix of names ends at one of these (``MT_``, ``class-``, ``img.``)
+CONFLICTS_KEPT = 200  # conflicts (and missing files) listed in the result; the counts always cover all
+PROGRESS_EVERY = 50  # labels written between two progress reports
+MISSING_KEPT = 200
+
+
+@dataclass(frozen=True)
+class Scan:
+    """What a reader found: the files to import and the class name of each.
+
+    Attributes:
+        candidates: the files, in a stable order (masks next to photos are among them; the import pairs them).
+        keys: for each candidate, the class name found for it (a folder name or a CSV cell), or None when
+            there is none (a file too near the root, an empty cell).
+        ignored: files left out by the reader because they are not images (counted only).
+        missing: names of the files a CSV listed that were not found (empty for a folder).
+    """
+
+    candidates: list[Candidate]
+    keys: list[str | None]
+    ignored: int = 0
+    missing: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Suggestion:
+    """What the preview proposes for a name.
+
+    Attributes:
+        action: ``existing`` (it matches a class) or ``new``.
+        class_id: the class matched, for ``existing``.
+        name: the name of the new class, for ``new``.
+    """
+
+    action: str
+    class_id: str | None = None
+    name: str | None = None
+
+
+@dataclass(frozen=True)
+class PreviewGroup:
+    """One name found, with what it holds.
+
+    Attributes:
+        name: the name as first found (a folder or a CSV cell).
+        label: the name without the common prefix when the person asked to strip it, else the name.
+        images: images with this name (masks kept with a photo are not counted).
+        masks: masks that go with them.
+        example: the file name of the first image, to recognise the group.
+        suggestion: the proposed mapping.
+    """
+
+    name: str
+    label: str
+    images: int
+    masks: int
+    example: str
+    suggestion: Suggestion
+
+
+@dataclass(frozen=True)
+class Preview:
+    """The dry run of an import with classes.
+
+    Attributes:
+        groups: the names found, in the order of first appearance.
+        unclassified: files with no class name (they would not be imported).
+        total_images: images in all groups.
+        total_masks: masks in all groups.
+        prefix: the prefix shared by every name (``MT_``), or None; only a suggestion.
+        strip_prefix: True when the suggestions were made with the prefix removed.
+        ignored: files left out by the reader because they are not images.
+        missing: the CSV files not found, up to ``MISSING_KEPT``.
+        missing_count: how many were not found.
+    """
+
+    groups: list[PreviewGroup]
+    unclassified: int
+    total_images: int
+    total_masks: int
+    prefix: str | None
+    strip_prefix: bool
+    ignored: int
+    missing: list[str]
+    missing_count: int
+
+
+@dataclass(frozen=True)
+class ClassChoice:
+    """What to do with one name found.
+
+    Attributes:
+        name: the name as found (matched ignoring case and accents).
+        action: ``existing``, ``new`` or ``ignore``.
+        class_id: the class, for ``existing``.
+        new_name: the name of the class to create, for ``new`` (default: ``name``).
+    """
+
+    name: str
+    action: str
+    class_id: str | None = None
+    new_name: str | None = None
+
+
+@dataclass(frozen=True)
+class Resolved:
+    """The choices turned into classes (the new ones created).
+
+    Attributes:
+        by_name: normalized name found -> class id, or None when it is ignored.
+        created: the names of the classes created.
+    """
+
+    by_name: dict[str, str | None]
+    created: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class LabeledPlan:
+    """The files to import and the class of each, ready for the job.
+
+    Attributes:
+        candidates: the files of the names that were not ignored.
+        class_ids: the class id of each candidate.
+        ignored: non-image files the reader left out.
+        skipped: files not imported because they have no class name or their name is ignored.
+        missing: CSV files not found.
+        replace_existing: True to replace a different class an image already has.
+        detect_masks: keep masks with their photos.
+        created: names of the classes created for this import.
+    """
+
+    candidates: list[Candidate]
+    class_ids: list[str]
+    ignored: int
+    skipped: int
+    missing: list[str]
+    replace_existing: bool
+    detect_masks: bool
+    created: tuple[str, ...]
+
+
+@dataclass
+class _Tally:
+    """A name being counted.
+
+    Attributes:
+        name: the name as first found.
+        images: images counted.
+        masks: masks counted.
+        example: file name of the first image.
+    """
+
+    name: str
+    images: int = 0
+    masks: int = 0
+    example: str = ""
+
+
+def normalize_name(text: str) -> str:
+    """Make a name comparable: no accents, no case, single spaces.
+
+    Args:
+        text: any name.
+
+    Returns:
+        For example ``Sem  Defeito`` and ``sem defeitô`` both give ``sem defeito``.
+    """
+    plain = "".join(char for char in unicodedata.normalize("NFD", text) if not unicodedata.combining(char))
+    return " ".join(plain.casefold().split())
+
+
+def shared_prefix(names: Sequence[str]) -> str | None:
+    """Find the prefix every name starts with, ending at a separator (``MT_`` for ``MT_Crack``, ``MT_Free``).
+
+    Args:
+        names: the distinct names; at least two.
+
+    Returns:
+        The prefix as written in the first name, or None when there is none, when fewer than two names are
+        given or when a name would be left empty.
+    """
+    if len(names) < 2:
+        return None
+    folded = [name.lower() for name in names]
+    common = folded[0]
+    for other in folded[1:]:
+        length = 0
+        while length < min(len(common), len(other)) and common[length] == other[length]:
+            length += 1
+        common = common[:length]
+    cut = max(common.rfind(separator) for separator in SEPARATORS)
+    if cut < 1 or any(len(name) <= cut + 1 for name in names):
+        return None
+    return names[0][: cut + 1]
+
+
+def strip_prefix(name: str, prefix: str | None) -> str:
+    """Remove the shared prefix from a name when it starts with it (ignoring case).
+
+    Args:
+        name: the name.
+        prefix: the prefix, or None.
+
+    Returns:
+        The name without the prefix, or the name as it is.
+    """
+    if prefix and name.lower().startswith(prefix.lower()) and len(name) > len(prefix):
+        return name[len(prefix) :]
+    return name
+
+
+def match_class(classes: Sequence[ProjectClass], *names: str) -> ProjectClass | None:
+    """Find the class that has one of the names, ignoring case and accents.
+
+    Args:
+        classes: the classes of the project.
+        names: names to try, in order of preference.
+
+    Returns:
+        The first class found, or None.
+    """
+    by_name = {normalize_name(item.name): item for item in classes}
+    for name in names:
+        found = by_name.get(normalize_name(name))
+        if found is not None:
+            return found
+    return None
+
+
+def _suggest(classes: Sequence[ProjectClass], name: str, label: str) -> Suggestion:
+    """Propose the mapping of one name.
+
+    Args:
+        classes: the classes of the project.
+        name: the name as found.
+        label: the name that would be used for a new class.
+
+    Returns:
+        ``existing`` when the label (or the whole name) matches a class, else ``new`` with the label.
+    """
+    found = match_class(classes, label, name)
+    if found is not None:
+        return Suggestion(EXISTING, class_id=found.id)
+    return Suggestion(NEW, name=label)
+
+
+def _tally(scan: Scan, pairs: Pairs) -> tuple[dict[str, _Tally], int]:
+    """Count the images and masks of each name.
+
+    Args:
+        scan: what the reader found.
+        pairs: the masks paired with photos.
+
+    Returns:
+        The tallies by normalized name (in order of first appearance) and the files with no name that are not
+        masks of a photo.
+    """
+    tallies: dict[str, _Tally] = {}
+    unclassified = 0
+    for position, key in enumerate(scan.keys):
+        is_mask = position in pairs.masks
+        if key is None:
+            unclassified += 0 if is_mask else 1
+            continue
+        entry = tallies.setdefault(normalize_name(key), _Tally(key))
+        if is_mask:
+            entry.masks += 1
+            continue
+        entry.images += 1
+        entry.example = entry.example or scan.candidates[position].name
+    return tallies, unclassified
+
+
+def build_preview(
+    scan: Scan, classes: Sequence[ProjectClass], detect_masks: bool, use_prefix: bool = False
+) -> Preview:
+    """Make the dry run of an import with classes: no file is read, copied or hashed.
+
+    Args:
+        scan: what the reader found.
+        classes: the classes of the project.
+        detect_masks: count masks that go with a photo apart from the images.
+        use_prefix: make the suggestions with the shared prefix removed from the names.
+
+    Returns:
+        The preview.
+    """
+    pairs = find_pairs([(item.group, item.name) for item in scan.candidates]) if detect_masks else Pairs()
+    tallies, unclassified = _tally(scan, pairs)
+    prefix = shared_prefix([entry.name for entry in tallies.values()])
+    groups = []
+    for entry in tallies.values():
+        label = strip_prefix(entry.name, prefix) if use_prefix else entry.name
+        groups.append(
+            PreviewGroup(
+                entry.name,
+                label,
+                entry.images,
+                entry.masks,
+                entry.example,
+                _suggest(classes, entry.name, label),
+            )
+        )
+    return Preview(
+        groups=groups,
+        unclassified=unclassified,
+        total_images=sum(item.images for item in groups),
+        total_masks=sum(item.masks for item in groups),
+        prefix=prefix,
+        strip_prefix=use_prefix and prefix is not None,
+        ignored=scan.ignored,
+        missing=scan.missing[:MISSING_KEPT],
+        missing_count=len(scan.missing),
+    )
+
+
+def resolve_choices(classes: Classes, project_id: str, choices: Sequence[ClassChoice]) -> Resolved:
+    """Turn the choices into classes: validate all of them, then create the new classes.
+
+    A new class whose name an existing class already has (ignoring case) uses that class; two choices that
+    create the same name create it once. Nothing is created when any choice is not valid.
+
+    Args:
+        classes: the classes of the workspace.
+        project_id: the project id.
+        choices: the choices, one per name found.
+
+    Returns:
+        The class of each name (None for an ignored one) and the names of the classes created.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        ClassNotFound: if an ``existing`` choice names a class the project does not have (or names none).
+        NameEmpty: if a new class has an empty name.
+        NameTooLong: if a new class has a name that is too long.
+    """
+    project = classes.projects.get(project_id)
+    wanted: dict[str, str] = {}
+    for choice in choices:
+        if choice.action == EXISTING:
+            find(project, choice.class_id or "")
+        elif choice.action == NEW:
+            clean = clean_name(choice.new_name if choice.new_name is not None else choice.name)
+            wanted.setdefault(clean.casefold(), clean)
+    known = {item.name.casefold(): item.id for item in project.classes}
+    created: list[str] = []
+    for folded, name in wanted.items():
+        if folded not in known:
+            known[folded] = classes.add(project_id, name).id
+            created.append(name)
+    by_name: dict[str, str | None] = {}
+    for choice in choices:
+        if choice.action == EXISTING:
+            by_name[normalize_name(choice.name)] = choice.class_id
+        elif choice.action == NEW:
+            clean = clean_name(choice.new_name if choice.new_name is not None else choice.name)
+            by_name[normalize_name(choice.name)] = known[clean.casefold()]
+        else:
+            by_name[normalize_name(choice.name)] = None
+    return Resolved(by_name, tuple(created))
+
+
+def build_plan(scan: Scan, resolved: Resolved, replace_existing: bool, detect_masks: bool) -> LabeledPlan:
+    """Keep the files whose name maps to a class.
+
+    Args:
+        scan: what the reader found.
+        resolved: the classes of the names.
+        replace_existing: True to replace a different class an image already has.
+        detect_masks: keep masks with their photos.
+
+    Returns:
+        The plan: files without a name, with an ignored name or with no choice are counted as skipped.
+    """
+    candidates: list[Candidate] = []
+    class_ids: list[str] = []
+    skipped = 0
+    for candidate, key in zip(scan.candidates, scan.keys, strict=True):
+        class_id = None if key is None else resolved.by_name.get(normalize_name(key))
+        if class_id is None:
+            skipped += 1
+            continue
+        candidates.append(candidate)
+        class_ids.append(class_id)
+    return LabeledPlan(
+        candidates,
+        class_ids,
+        scan.ignored,
+        skipped,
+        scan.missing,
+        replace_existing,
+        detect_masks,
+        resolved.created,
+    )
+
+
+def _widen(report: Callable[[int, int], None], extra: int, done: int, total: int) -> None:
+    """Report the progress of the import step inside the whole job (import, then labels).
+
+    Args:
+        report: the progress callback of the job.
+        extra: the units reserved for the label step.
+        done: files done.
+        total: files in all.
+    """
+    report(done, total + extra)
+
+
+def _conflict(image: str, before: str, after: str, kept: bool) -> JsonObject:
+    """Describe a conflict for the result of the job.
+
+    Args:
+        image: the file name of the image.
+        before: the class name it had.
+        after: the class name the import wanted.
+        kept: True when the class it had stays.
+
+    Returns:
+        The JSON object of the conflict.
+    """
+    return {"image": image, "from": before, "to": after, "kept": kept}
+
+
+def _label_all(
+    images: Images,
+    labels: Labels,
+    project_id: str,
+    plan: LabeledPlan,
+    resolved: dict[int, str],
+    context: JobContext,
+) -> tuple[Counter[str], list[JsonObject], bool]:
+    """Set the class of every image the import resolved.
+
+    Args:
+        images: the image store (for the names listed in the conflicts).
+        labels: the label store.
+        project_id: the project id.
+        plan: the plan.
+        resolved: image id by candidate position, from the report of the import.
+        context: the context of the job.
+
+    Returns:
+        The counts by outcome (``set``, ``replaced``, ``kept``, ``same`` and ``in_import``), the conflicts
+        (all of them) and True when the job was cancelled before every image was labelled.
+    """
+    names = {item.id: item.name for item in images.projects.get(project_id).classes}
+    records = images.load(project_id)
+    count = len(plan.candidates)
+    given: dict[str, str] = {}
+    tally: Counter[str] = Counter()
+    conflicts: list[JsonObject] = []
+    for done, position in enumerate(sorted(resolved), 1):
+        if context.cancelled():
+            return tally, conflicts, True
+        image_id, class_id = resolved[position], plan.class_ids[position]
+        record = records.get(image_id)
+        label = record.name if record is not None else image_id
+        if image_id in given:  # the same bytes came twice: the first class wins
+            if given[image_id] != class_id:
+                tally["in_import"] += 1
+                before, after = names.get(given[image_id], ""), names.get(class_id, "")
+                conflicts.append(_conflict(label, before, after, True))
+            continue
+        given[image_id] = class_id
+        result = labels.import_class(project_id, image_id, class_id, plan.replace_existing)
+        tally[result.outcome] += 1
+        if result.outcome in (KEPT, REPLACED) and result.previous is not None:
+            before, after = names.get(result.previous, ""), names.get(class_id, "")
+            conflicts.append(_conflict(label, before, after, result.outcome == KEPT))
+        if done % PROGRESS_EVERY == 0:
+            context.progress(count + round(done / len(resolved) * count), 2 * count)
+    return tally, conflicts, False
+
+
+def run_import_labeled(
+    images: Images, labels: Labels, project_id: str, plan: LabeledPlan, context: JobContext
+) -> JsonObject:
+    """Import the files of a plan and set their classes.
+
+    The progress covers both steps: the files first, then (about the same amount of units) the labels. A
+    cancel stops either step; what was imported and labelled before it is kept.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        project_id: the project to import into.
+        plan: what to import and which class each file gets.
+        context: the context of the job.
+
+    Returns:
+        The result of the job: ``report_result`` of the import plus ``labels`` (see the module text).
+
+    Raises:
+        ProjectNotFound: if the project is gone by now.
+        DiskFull: if the disk has no space left.
+    """
+    count = len(plan.candidates)
+    report = images.ingest(
+        project_id,
+        plan.candidates,
+        partial(_widen, context.progress, count),
+        context.cancelled,
+        plan.ignored,
+        plan.detect_masks,
+    )
+    tally, conflicts, stopped = _label_all(images, labels, project_id, plan, report.resolved, context)
+    report.cancelled = report.cancelled or stopped
+    context.progress(2 * count, 2 * count)
+    result = report_result(report)
+    result["labels"] = {
+        "set": tally[SET],
+        "replaced": tally[REPLACED],
+        "kept": tally[KEPT],
+        "same": tally[SAME],
+        "in_import": tally["in_import"],
+        "classes_created": list(plan.created),
+        "skipped": plan.skipped,
+        "replace": plan.replace_existing,
+        "conflicts": conflicts[:CONFLICTS_KEPT],
+        "conflicts_omitted": max(0, len(conflicts) - CONFLICTS_KEPT),
+        "missing": plan.missing[:MISSING_KEPT],
+        "missing_omitted": max(0, len(plan.missing) - MISSING_KEPT),
+        "missing_count": len(plan.missing),
+    }
+    return result
+
+
+def submit_import_labeled(
+    scheduler: Scheduler,
+    images: Images,
+    labels: Labels,
+    classes: Classes,
+    project_id: str,
+    scan: Scan,
+    choices: Sequence[ClassChoice],
+    replace_existing: bool,
+    detect_masks: bool,
+    params: dict[str, str | int],
+) -> Job:
+    """Create the new classes and queue the import of a scan with its classes.
+
+    Every choice is validated before any class is created, so a bad request changes nothing.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        classes: the classes of the workspace.
+        project_id: the project to import into.
+        scan: what the reader found.
+        choices: what to do with each name found.
+        replace_existing: True to replace a different class an image already has, False to keep it.
+        detect_masks: keep masks with their photos.
+        params: what the interface shows about the job (``source``, ``path``...); ``labeled`` is added.
+
+    Returns:
+        The queued ``import_images`` job.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        ClassNotFound: if an ``existing`` choice names a class the project does not have.
+        NameEmpty: if a new class has an empty name.
+        NameTooLong: if a new class has a name that is too long.
+    """
+    resolved = resolve_choices(classes, project_id, choices)
+    plan = build_plan(scan, resolved, replace_existing, detect_masks)
+    run = partial(run_import_labeled, images, labels, project_id, plan)
+    shown: dict[str, str | int] = {
+        **params,
+        "labeled": 1,
+        "detect_masks": detect_masks,
+        "conflicts": REPLACE if replace_existing else KEEP,
+    }
+    return scheduler.submit(IMPORT_IMAGES, run, project_id, shown)

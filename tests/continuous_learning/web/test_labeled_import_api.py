@@ -1,0 +1,141 @@
+import pytest
+
+WAIT = 20
+
+
+def create(client, name="Tiles"):
+    response = client.post("/api/projects", json={"name": name})
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+@pytest.fixture
+def pid(client):
+    return create(client)
+
+
+@pytest.fixture
+def root(tmp_path, dataset):
+    return dataset.build(
+        tmp_path / "mt", {"MT_Crack": 3, "MT_Free": 4, "MT_Fray": 2}, inner=("Imgs",), masks=True
+    )
+
+
+def preview(client, pid, root, **body):
+    return client.post(f"/api/projects/{pid}/labeled-import/folder/preview", json={"path": str(root), **body})
+
+
+def wait_for(client, job_id):
+    client.app.state.scheduler.wait(job_id, WAIT)
+    return client.get(f"/api/jobs/{job_id}").json()
+
+
+def test_preview_lists_the_names_with_counts_levels_and_the_prefix_suggestion(client, pid, root):
+    client.post(f"/api/projects/{pid}/classes", json={"name": "Free"})
+    answer = preview(client, pid, root)
+    assert answer.status_code == 200, answer.text
+    data = answer.json()
+    assert (data["anchor"], data["level"]) == ("root", 1)  # the suggested level: the folder under the root
+    assert [(g["name"], g["images"], g["masks"]) for g in data["groups"]] == [
+        ("MT_Crack", 3, 3),
+        ("MT_Fray", 2, 2),
+        ("MT_Free", 4, 4),
+    ]
+    assert data["total_images"] == 9 and data["total_masks"] == 9 and data["unclassified"] == 0
+    assert data["prefix"] == "MT_" and data["strip_prefix"] is False
+    assert data["groups"][0]["suggestion"] == {"action": "new", "class_id": None, "name": "MT_Crack"}
+    assert {(item["anchor"], item["level"]) for item in data["levels"]} >= {("root", 1), ("file", 2)}
+    assert data["suggested"]["names"] == 3
+
+
+def test_preview_with_the_prefix_stripped_matches_the_stripped_names(client, pid, root):
+    free = client.post(f"/api/projects/{pid}/classes", json={"name": "free"}).json()["id"]
+    data = preview(client, pid, root, anchor="file", level=2, strip_prefix=True).json()
+    by_name = {group["name"]: group for group in data["groups"]}
+    assert data["strip_prefix"] is True and (data["anchor"], data["level"]) == ("file", 2)
+    assert by_name["MT_Free"]["suggestion"]["class_id"] == free and by_name["MT_Free"]["label"] == "Free"
+    assert by_name["MT_Crack"]["suggestion"]["name"] == "Crack"
+
+
+def test_preview_copies_nothing(client, pid, root, tmp_path):
+    preview(client, pid, root)
+    assert client.get(f"/api/projects/{pid}/images").json()["total"] == 0
+    assert not (client.app.state.workspace.root / "store").exists()
+
+
+def test_preview_refuses_a_folder_that_does_not_exist_and_a_bad_level(client, pid, tmp_path, root):
+    missing = preview(client, pid, tmp_path / "nope")
+    assert missing.status_code == 422 and missing.json()["code"] == "folder_not_found"
+    assert preview(client, pid, root, level=0).status_code == 422
+    assert preview(client, pid, root, anchor="up", level=1).status_code == 422
+    assert (
+        client.post("/api/projects/p9999/labeled-import/folder/preview", json={"path": str(root)}).status_code
+        == 404
+    )
+
+
+def apply(client, pid, root, choices, **body):
+    return client.post(
+        f"/api/projects/{pid}/labeled-import/folder",
+        json={"path": str(root), "choices": choices, **body},
+    )
+
+
+def test_apply_imports_labels_and_creates_the_classes(client, pid, root):
+    existing = client.post(f"/api/projects/{pid}/classes", json={"name": "Trinca"}).json()["id"]
+    choices = [
+        {"name": "MT_Crack", "action": "existing", "class_id": existing},
+        {"name": "MT_Free", "action": "new", "new_name": "Sem defeito"},
+        {"name": "MT_Fray", "action": "ignore"},
+    ]
+    response = apply(client, pid, root, choices, anchor="file", level=2)
+    assert response.status_code == 202, response.text
+    job = response.json()
+    assert job["kind"] == "import_images" and job["params"]["labeled"] == 1
+    assert job["params"]["anchor"] == "file" and job["params"]["level"] == 2
+    done = wait_for(client, job["id"])
+    assert done["state"] == "done"
+    assert done["result"]["labels"]["set"] == 7 and done["result"]["labels"]["classes_created"] == [
+        "Sem defeito"
+    ]
+    summary = client.get(f"/api/projects/{pid}/labels/summary").json()
+    classes = {c["id"]: c["name"] for c in client.get(f"/api/projects/{pid}").json()["classes"]}
+    assert {classes[key]: value for key, value in summary["per_class"].items()} == {
+        "Trinca": 3,
+        "Sem defeito": 4,
+    }
+    listed = client.get(f"/api/projects/{pid}/images").json()["items"]
+    assert {item["label"]["source"] for item in listed} == {"human"}
+
+
+def test_apply_uses_the_suggested_level_when_none_is_given_and_ignores_unchosen_names(client, pid, root):
+    response = apply(client, pid, root, [{"name": "MT_Crack", "action": "new"}])
+    done = wait_for(client, response.json()["id"])
+    assert done["params"]["level"] == 1 and done["result"]["labels"]["set"] == 3
+    assert done["result"]["labels"]["skipped"] == 12
+
+
+def test_apply_replace_option_is_remembered_in_the_job_and_replaces(client, pid, root):
+    first = [{"name": "MT_Crack", "action": "new", "new_name": "A"}]
+    wait_for(client, apply(client, pid, root, first).json()["id"])
+    second = [{"name": "MT_Crack", "action": "new", "new_name": "B"}]
+    kept = wait_for(client, apply(client, pid, root, second).json()["id"])
+    assert kept["result"]["labels"]["kept"] == 3 and kept["params"]["conflicts"] == "keep"
+    replaced = wait_for(client, apply(client, pid, root, second, conflicts="replace").json()["id"])
+    assert replaced["result"]["labels"]["replaced"] == 3 and replaced["params"]["conflicts"] == "replace"
+
+
+def test_apply_with_a_bad_choice_changes_nothing(client, pid, root):
+    bad = apply(
+        client,
+        pid,
+        root,
+        [{"name": "A", "action": "new"}, {"name": "B", "action": "existing", "class_id": "c9"}],
+    )
+    assert bad.status_code == 404 and bad.json()["code"] == "class_not_found"
+    assert client.get(f"/api/projects/{pid}").json()["classes"] == []
+    assert apply(client, pid, root, [{"name": "A", "action": "dance"}]).status_code == 422
+    assert (
+        apply(client, pid, root, [{"name": "A", "action": "new", "new_name": " "}]).json()["code"]
+        == "name_empty"
+    )

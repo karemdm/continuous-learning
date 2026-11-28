@@ -287,6 +287,9 @@ class ImportReport:
         masks: segmentation masks recognised and kept with their images (already kept ones included).
         masks_unsure: files that looked like a mask by name but not by content (or matched several images)
             and were imported as images instead.
+        resolved: for each file that ended up as an image of the project (new or duplicate), the image id by
+            the position of the file in the list given to ``ingest``; refused files and masks kept with their
+            image are not in it.
     """
 
     added: list[Added] = field(default_factory=list)
@@ -296,6 +299,7 @@ class ImportReport:
     cancelled: bool = False
     masks: int = 0
     masks_unsure: int = 0
+    resolved: dict[int, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -811,9 +815,13 @@ class Images:
                     run.report.cancelled = True
                     break
                 image_id = self._ingest_one(candidate, run)
+                if image_id is not None:
+                    run.report.resolved[position] = image_id
                 done += 1
                 for mask in masks_of.get(position, []):
-                    self._ingest_mask(candidates[mask], image_id, run)
+                    as_image = self._ingest_mask(candidates[mask], image_id, run)
+                    if as_image is not None:
+                        run.report.resolved[mask] = as_image
                     done += 1
                 if run.dirty >= batch_size(len(run.known)):
                     self._commit(project_id, run)
@@ -842,7 +850,7 @@ class Images:
             run.report.refused.append(Refusal(candidate.name, error.code, dict(error.params)))
             return None
 
-    def _ingest_mask(self, candidate: Candidate, image_id: str | None, run: _Run) -> None:
+    def _ingest_mask(self, candidate: Candidate, image_id: str | None, run: _Run) -> str | None:
         """Keep a file paired by name as the mask of its image, or import it as an image when unsure.
 
         Args:
@@ -850,21 +858,24 @@ class Images:
             image_id: the id of its image; None when the image was refused.
             run: the state of the import.
 
+        Returns:
+            None when the file was kept as a mask; otherwise what ``_ingest_one`` gave for it (the id of the
+            image it was imported as, or None when it was refused).
+
         Raises:
             DiskFull: if the disk has no space left.
         """
         record = run.known.get(image_id) if image_id else None
         if record is None:
             run.report.masks_unsure += 1
-            self._ingest_one(candidate, run)
-            return
+            return self._ingest_one(candidate, run)
         try:
             mask_id = hash_file(candidate.path)
         except OSError:
             mask_id = ""
         if any(mask.id == mask_id for mask in record.masks):  # an earlier import already kept it
             run.report.masks += 1
-            return
+            return None
         extension = read_mask(candidate.path, record.width, record.height) if mask_id else None
         try:
             if extension is not None:
@@ -873,12 +884,12 @@ class Images:
             extension = None
         if extension is None:
             run.report.masks_unsure += 1
-            self._ingest_one(candidate, run)
-            return
+            return self._ingest_one(candidate, run)
         reference = MaskRef(mask_id, extension, candidate.source or str(candidate.path))
         run.known[record.id] = replace(record, masks=(*record.masks, reference))
         run.report.masks += 1
         run.dirty += 1
+        return None
 
     def _store_mask(self, path: Path, mask_id: str, extension: str) -> None:
         """Copy a mask into the store when it is not there yet.

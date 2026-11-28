@@ -84,6 +84,12 @@ REVIEWED_SOURCES: frozenset[str] = frozenset({HUMAN, CORRECTED, CONFIRMED})
 UNLABELED = "unlabeled"
 LABELED = "labeled"
 BATCH = "batch"  # ``via`` of a label set for a whole selection
+IMPORT = "import"  # ``via`` of a label that came with an imported dataset (the source is ``human``)
+# What ``Labels.import_class`` did with one image
+SET = "set"  # it had no class
+REPLACED = "replaced"  # it had another class and the import replaced it
+KEPT = "kept"  # it had another class and the import left it
+SAME = "same"  # it already had this class
 SUGGESTION_KIND = "class"
 SUGGESTION_ID = "s1"
 
@@ -98,7 +104,8 @@ class ClassLabel:
         class_id: the stable class id.
         source: the provenance, one of ``LABEL_SOURCES``.
         at: when it was set, ISO 8601 UTC.
-        via: ``batch`` when set for a whole selection, else None.
+        via: ``batch`` when set for a whole selection, ``import`` when it came with an imported dataset, else
+            None.
     """
 
     class_id: str
@@ -259,6 +266,20 @@ class BulkReport:
 
     updated: tuple[str, ...]
     failed: tuple[BulkFailure, ...]
+
+
+@dataclass(frozen=True)
+class ImportedLabel:
+    """What an imported class did to the label of one image.
+
+    Attributes:
+        outcome: ``set`` (no class before), ``replaced`` (another class was replaced), ``kept`` (another class
+            was left as it was) or ``same`` (it already had the class).
+        previous: the class id the image had before; None for ``set``.
+    """
+
+    outcome: str
+    previous: str | None = None
 
 
 @dataclass(frozen=True)
@@ -525,6 +546,45 @@ class Labels:
             changed = replace(current, suggestions=(guess,))
             self._store(project_id, changed)
             return changed
+
+    def import_class(
+        self, project_id: str, image_id: str, class_id: str, replace_existing: bool
+    ) -> ImportedLabel:
+        """Set the class that came with an imported dataset: ``human``, ``via: import``.
+
+        An image that already has a different class keeps it unless ``replace_existing`` is True; the answer
+        says which of the two happened so the import report can list the conflicts. Nothing is written when
+        the image already has the class.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            class_id: the class; it must exist in the project.
+            replace_existing: True to replace a different class, False to keep it.
+
+        Returns:
+            What was done and the class the image had before.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            ImageNotFound: if the project does not list the image.
+            ClassNotFound: if the project has no such class.
+            DamagedFile: if the label file cannot be read.
+            WriteFailed: if the file stays locked by another program.
+            DiskFull: if the disk has no space left.
+        """
+        with self.projects.lock(project_id):
+            find(self.projects.get(project_id), class_id)
+            self._ensure_image(project_id, image_id)
+            before = self._read(project_id, image_id).class_label
+            if before is not None and before.class_id == class_id:
+                return ImportedLabel(SAME, class_id)
+            if before is not None and not replace_existing:
+                return ImportedLabel(KEPT, before.class_id)
+            self._set_class(project_id, image_id, class_id, None, HUMAN, IMPORT)
+            return ImportedLabel(
+                SET if before is None else REPLACED, None if before is None else before.class_id
+            )
 
     def summary(self, project_id: str) -> LabelSummary:
         """Count the labels of a project from the index (no label file is read).

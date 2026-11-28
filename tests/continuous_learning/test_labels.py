@@ -505,3 +505,28 @@ def test_discard_reports_a_label_file_that_another_program_keeps_open(labels, pi
     monkeypatch.setattr(Path, "unlink", locked)
     with pytest.raises(WriteFailed):
         labels.discard(pid, [ids[0]])
+
+
+def test_import_class_sets_a_human_label_via_import_and_keeps_a_different_one(labels, pid, ids):
+    first = labels.import_class(pid, ids[0], "c001", replace_existing=False)
+    assert (first.outcome, first.previous) == ("set", None)
+    item = labels.get(pid, ids[0]).class_label
+    assert (item.class_id, item.source, item.via) == ("c001", "human", "import")
+    assert labels.get(pid, ids[0]).rev == 1
+    same = labels.import_class(pid, ids[0], "c001", replace_existing=True)
+    assert (same.outcome, same.previous) == ("same", "c001") and labels.get(pid, ids[0]).rev == 1
+    kept = labels.import_class(pid, ids[0], "c002", replace_existing=False)
+    assert (kept.outcome, kept.previous) == ("kept", "c001")
+    assert labels.get(pid, ids[0]).class_label.class_id == "c001" and labels.get(pid, ids[0]).rev == 1
+
+
+def test_import_class_replaces_when_asked_and_checks_the_class_and_the_image(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0, CONFIRMED)
+    replaced = labels.import_class(pid, ids[0], "c002", replace_existing=True)
+    assert (replaced.outcome, replaced.previous) == ("replaced", "c001")
+    item = labels.get(pid, ids[0]).class_label
+    assert (item.class_id, item.source, item.via) == ("c002", "human", "import")
+    with pytest.raises(ClassNotFound):
+        labels.import_class(pid, ids[1], "c099", False)
+    with pytest.raises(ImageNotFound):
+        labels.import_class(pid, image_id(99), "c001", False)
