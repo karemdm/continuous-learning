@@ -7,7 +7,7 @@ Owner decisions and the architecture decisions D1 to D12, with a short rationale
 
 | Topic | Decision | Rationale |
 |---|---|---|
-| Name | **Continuous Learning**; repository `karemdm/continuous-learning` (private); package `continuous_learning`; CLI `continuous-learning` (alias `cl`); env `CONTINUOUS_LEARNING_*`; port 8095; workspace `~/.continuous-learning` | Descriptive, one name everywhere |
+| Name | **Continuous Learning**; repository `karemdm/continuous-learning` (public, checked on 2026-11-28; the owner may change the visibility); package `continuous_learning`; CLI `continuous-learning` (alias `cl`); env `CONTINUOUS_LEARNING_*`; port 8095; workspace `~/.continuous-learning` | Descriptive, one name everywhere |
 | Hardware | Must run on any machine: **GPU first** (CUDA; MPS where available), **CPU also supported**. Device `auto` = cuda > mps > cpu, chosen per job and recorded in the job and model card, never in the project config | Best speed where a GPU exists, no hard requirement; the reference development laptop is CPU-only (12 threads, 16 GB) so CPU must be usable |
 | Device-aware defaults | Backbone ViT-B/14 on GPU, ViT-S/14 on CPU; SAM 2.1 small on GPU, tiny on CPU; fine-tuning offered on GPU, on CPU only with a warning | Defaults scale with the hardware |
 | CI | CPU-only with fake backbones; real-model tests marked and opt-in | Fast, reproducible, no downloads |
@@ -42,7 +42,7 @@ Owner decisions and the architecture decisions D1 to D12, with a short rationale
 | Topic | Decision | Rationale |
 |---|---|---|
 | Stack | FastAPI + Jinja + ES modules without a build step, JSON workspace with `format_version`, keyring, local-only guard | Small, inspectable, no build chain |
-| Core install | Light: FastAPI, NumPy, Pillow and similar; **no torch, scikit-learn or opencv**. Extras `[ml]` (torch, timm), `[sam]`, `[onnx]`, `[dev]` | Fast install and CI; scikit-learn only as a test oracle |
+| Core install | Light: FastAPI, NumPy, Pillow and similar; **no torch, scikit-learn or opencv**. Extras `[ml]` (torch, timm), `[onnx]`, `[dev]`; `[sam]` is planned for v0.5 | Fast install and CI; scikit-learn only as a test oracle |
 | Workers | Subprocesses with a JSON-lines protocol; they do not import the server package | Isolates crashes and RAM; free to pin versions |
 | Labels on disk | One JSON per image with `rev`; masks as 1-bit PNG | Small atomic autosave; several tabs |
 | Embeddings | fp32, L2-normalised before writing; patches fp16 opt-in; `allclose` not bit equality | Determinism of `fit`; patches dominate disk |
