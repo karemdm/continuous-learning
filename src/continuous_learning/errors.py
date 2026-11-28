@@ -249,6 +249,49 @@ class InvalidRequest(AppError):
         super().__init__("invalid_request", {"fields": fields})
 
 
+class ImageRefused(AppError):
+    """A file of an import was refused; ``code`` says why (it is also the reason in the import report)."""
+
+    def __init__(self, code: str, params: Params | None = None) -> None:
+        if code not in IMAGE_REFUSAL_CODES:
+            raise ValueError(f"{code} is not an image refusal code")
+        super().__init__(code, params)
+
+
+class ImageNotFound(AppError):
+    """No project has an image with the id."""
+
+    def __init__(self, image_id: str) -> None:
+        super().__init__("image_not_found", {"image": image_id})
+
+
+class FolderNotFound(AppError):
+    """The folder to import does not exist or is not a folder."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("folder_not_found", {"path": path})
+
+
+class FolderNotReadable(AppError):
+    """The folder to import exists but this program may not read it."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("folder_not_readable", {"path": path})
+
+
+# Why a file of an import is refused (they appear in the import report, not as an HTTP failure).
+IMAGE_REFUSAL_CODES: frozenset[str] = frozenset(
+    {
+        "empty_file",
+        "unsupported_type",
+        "not_an_image",
+        "corrupted_image",
+        "truncated_image",
+        "image_too_large",
+        "unreadable_file",
+    }
+)
+
 # Every code that can be raised; the i18n parity test requires a text in each language for all of them.
 ERROR_CODES: frozenset[str] = frozenset(
     {
@@ -274,6 +317,10 @@ ERROR_CODES: frozenset[str] = frozenset(
         "host_not_allowed",
         "origin_not_allowed",
         "invalid_request",
+        "image_not_found",
+        "folder_not_found",
+        "folder_not_readable",
+        *IMAGE_REFUSAL_CODES,
         "not_found",
         "method_not_allowed",
     }

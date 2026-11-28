@@ -61,3 +61,10 @@ def test_every_code_has_a_text_without_unfilled_markers(lang):
     for code in errors.ERROR_CODES - {errors.UNKNOWN_CODE}:
         assert not message(code, None, lang).startswith("Erro inesperado")
         assert not message(code, None, lang).startswith("Unexpected error")
+
+
+def test_image_refusal_takes_only_its_own_codes():
+    refused = errors.ImageRefused("empty_file")
+    assert refused.code == "empty_file" and "0 bytes" in str(refused)
+    with pytest.raises(ValueError, match="disk_full"):
+        errors.ImageRefused("disk_full")

@@ -61,7 +61,7 @@ def write_json(path: Path, data: JsonObject) -> None:
             handle.write(text)
             handle.flush()
             os.fsync(handle.fileno())
-        _replace(temp, path)
+        replace_file(temp, path)
     except OSError as error:
         temp.unlink(missing_ok=True)
         if error.errno == errno.ENOSPC:
@@ -72,7 +72,7 @@ def write_json(path: Path, data: JsonObject) -> None:
         raise
 
 
-def _replace(source: Path, target: Path) -> None:
+def replace_file(source: Path, target: Path) -> None:
     """Move ``source`` over ``target``, retrying while Windows reports the target as in use.
 
     Args:
