@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from types import TracebackType
-from typing import Self
 
 import psutil
 
@@ -116,7 +115,7 @@ class Workspace:
         self._closed = False
 
     @classmethod
-    def open(cls, root: Path) -> Self:
+    def open(cls, root: Path) -> "Workspace":
         """Open a workspace, creating the folder and ``workspace.json`` when they do not exist.
 
         Args:
@@ -178,7 +177,7 @@ class Workspace:
         if not self._closed:
             self._release()
 
-    def __enter__(self) -> Self:
+    def __enter__(self) -> "Workspace":
         return self
 
     def __exit__(
