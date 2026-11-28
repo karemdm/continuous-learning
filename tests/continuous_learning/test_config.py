@@ -1,0 +1,74 @@
+from pathlib import Path
+
+import pytest
+
+from continuous_learning import config
+from continuous_learning.errors import InvalidLanguage, InvalidPort, InvalidWorkspace
+
+
+def test_defaults_without_environment():
+    settings = config.load_settings({})
+    assert settings.workspace == Path.home() / ".continuous-learning"
+    assert settings.host == "127.0.0.1"
+    assert settings.port == 8095
+    assert settings.language == "en"
+
+
+def test_reads_the_environment(tmp_path):
+    env = {
+        config.ENV_HOME: str(tmp_path / "ws"),
+        config.ENV_PORT: " 8096 ",
+        config.ENV_LANGUAGE: "PT",
+    }
+    settings = config.load_settings(env)
+    assert settings.workspace == tmp_path / "ws"
+    assert settings.port == 8096
+    assert settings.language == "pt"
+
+
+def test_reads_os_environ_by_default(monkeypatch, tmp_path):
+    monkeypatch.setenv(config.ENV_HOME, str(tmp_path))
+    monkeypatch.delenv(config.ENV_PORT, raising=False)
+    monkeypatch.delenv(config.ENV_LANGUAGE, raising=False)
+    assert config.load_settings().workspace == tmp_path
+
+
+def test_home_expands_the_user_folder():
+    assert config.load_settings({config.ENV_HOME: "~/x"}).workspace == Path.home() / "x"
+
+
+def test_relative_home_becomes_absolute():
+    assert config.load_settings({config.ENV_HOME: "rel"}).workspace.is_absolute()
+
+
+@pytest.mark.parametrize("value", ["", "  ", "a\0b"])
+def test_invalid_home(value):
+    with pytest.raises(InvalidWorkspace) as raised:
+        config.load_settings({config.ENV_HOME: value})
+    assert raised.value.code == "invalid_workspace"
+
+
+@pytest.mark.parametrize("value", ["", "abc", "80", "1023", "65536", "-1", "80.5", "٨٠٩٥"])
+def test_invalid_port(value):
+    with pytest.raises(InvalidPort) as raised:
+        config.load_settings({config.ENV_PORT: value})
+    assert raised.value.code == "invalid_port"
+    assert raised.value.params == {"value": value}
+
+
+@pytest.mark.parametrize("value", ["1024", "8095", "65535"])
+def test_valid_port_limits(value):
+    assert config.parse_port(value) == int(value)
+
+
+def test_invalid_language():
+    with pytest.raises(InvalidLanguage) as raised:
+        config.load_settings({config.ENV_LANGUAGE: "fr"})
+    assert raised.value.code == "invalid_language"
+    assert "pt, en" in str(raised.value)
+
+
+def test_settings_are_immutable():
+    settings = config.Settings(workspace=Path("x"))
+    with pytest.raises(AttributeError):
+        settings.port = 1  # type: ignore[misc]
