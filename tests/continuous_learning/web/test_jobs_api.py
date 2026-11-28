@@ -93,7 +93,7 @@ def test_list_is_newest_first_and_filters_by_project(client, scheduler):
 def test_unknown_job_is_404_in_both_languages(client):
     response = client.get("/api/jobs/j9999")
     assert (response.status_code, response.json()["code"]) == (404, "job_not_found")
-    assert response.json()["params"] == {"job": "j9999"} and "j9999" in response.json()["detail"]
+    assert response.json()["params"] == {"job": "j9999"} and "j9999" not in response.json()["detail"]
     assert client.post("/api/jobs/j9999/cancel").status_code == 404
     pt = client.get("/api/jobs/j9999", headers={"Accept-Language": "pt-BR"}).json()["detail"]
     assert "não existe" in pt

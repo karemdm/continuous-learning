@@ -287,14 +287,16 @@ export function uploadFiles(projectId, files, { onChange, signal, detectMasks = 
 /**
  * Find the import of a project that should be on screen: one still running, else the latest one that ended.
  * @param {string} projectId - the project id.
- * @returns {Promise<{running: Object|null, last: Object|null}>} the running (or queued) job and the newest
- *   finished one, as the API gives them.
+ * @returns {Promise<{running: Object|null, last: Object|null}>} the running job (else the oldest queued one)
+ *   and the newest finished one, as the API gives them.
  */
 export async function findImports(projectId) {
   const { jobs } = await api(`/api/jobs?project=${encodeURIComponent(projectId)}`, { quiet: true });
   const imports = jobs.filter((job) => job.kind === IMPORT_KIND);
+  const active = imports.filter((job) => !FINISHED_STATES.includes(job.state));
   return {
-    running: imports.find((job) => !FINISHED_STATES.includes(job.state)) ?? null,
+    // the one that is running, not a queued one that is only waiting for it (the list is newest first)
+    running: active.find((job) => job.state === "running") ?? active.at(-1) ?? null,
     last: imports.find((job) => FINISHED_STATES.includes(job.state)) ?? null,
   };
 }

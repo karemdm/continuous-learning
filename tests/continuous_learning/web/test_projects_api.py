@@ -142,7 +142,12 @@ def test_delete_busy_project_is_409(client, app):
     response = client.delete(f"/api/projects/{created['id']}")
     assert response.status_code == 409
     assert response.json()["code"] == "project_busy"
-    assert response.json()["params"] == {"project": created["id"], "reason": "job j1"}
+    assert response.json()["params"] == {
+        "project": "Flowers",
+        "project_id": created["id"],
+        "reason": "job j1",
+    }
+    assert created["id"] not in response.json()["detail"] and "Flowers" in response.json()["detail"]
     app.state.projects.clear_busy(created["id"], "job j1")
     assert client.delete(f"/api/projects/{created['id']}").status_code == 204
 
@@ -278,3 +283,10 @@ def test_reorder_classes_errors(client):
     assert client.put(url, json={"order": "c001"}).json()["code"] == "invalid_request"
     assert client.put("/api/projects/p0042/classes/order", json={"order": []}).status_code == 404
     assert [c["id"] for c in client.get(f"/api/projects/{project_id}/classes").json()] == ["c001", "c002"]
+
+
+def test_a_missing_project_is_told_without_its_id_in_both_languages(client):
+    for header, word in (("en", "does not exist"), ("pt-BR", "não existe")):
+        response = client.get("/api/projects/p9999", headers={"Accept-Language": header})
+        assert response.status_code == 404 and response.json()["params"] == {"project": "p9999"}
+        assert word in response.json()["detail"] and "p9999" not in response.json()["detail"]

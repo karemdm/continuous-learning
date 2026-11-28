@@ -1,4 +1,5 @@
 import hashlib
+import threading
 
 import pytest
 from PIL import Image
@@ -301,7 +302,7 @@ def test_project_is_busy_while_the_import_runs(client, pid, folder, monkeypatch)
     def spy(path, thumb=None):
         if "delete" not in seen:  # the job runs in a worker thread; the server answers meanwhile
             seen["delete"] = client.delete(f"/api/projects/{pid}")
-            seen["second"] = import_folder(client, pid, folder)  # queued behind this one, not refused
+            seen["second"] = import_folder(client, pid, folder)  # one import at a time: refused
             seen["remove"] = client.request("DELETE", f"/api/projects/{pid}/images", json={"ids": []})
         return real(path, thumb)
 
@@ -312,8 +313,11 @@ def test_project_is_busy_while_the_import_runs(client, pid, folder, monkeypatch)
     for key in ("delete", "remove"):
         assert seen[key].status_code == 409 and seen[key].json()["code"] == "project_busy", key
     assert "import" in seen["delete"].json()["params"]["reason"]
-    assert seen["second"].status_code == 202
-    second = wait_for(client, seen["second"].json()["id"])
+    assert seen["second"].status_code == 409 and seen["second"].json()["code"] == "import_in_progress"
+    assert pid not in seen["second"].json()["detail"] and "Flowers" in seen["second"].json()["detail"]
+    again = import_folder(client, pid, folder)  # the first one is over: a new one is accepted
+    assert again.status_code == 202
+    second = wait_for(client, again.json()["id"])
     assert second["state"] == "done" and second["result"]["counts"]["duplicates"] == 4
     assert client.delete(f"/api/projects/{pid}").status_code == 204  # free again
 
@@ -411,3 +415,30 @@ def test_importing_a_system_folder_is_warned_until_confirmed(client, tmp_path, m
         f"/api/projects/{pid}/images/import-folder", json={"path": str(folder), "confirmed": True}
     )
     assert allowed.status_code == 202
+
+
+def test_a_second_upload_is_refused_while_an_import_is_queued_and_its_files_are_not_kept(
+    client, pid, folder, tmp_path, make_image
+):
+    started, gate = threading.Event(), threading.Event()
+
+    def hold(context):
+        started.set()
+        assert gate.wait(WAIT)
+        return {}
+
+    scheduler = client.app.state.scheduler
+    scheduler.submit("demo", hold)
+    assert started.wait(WAIT)
+    first = import_folder(client, pid, folder)
+    assert first.status_code == 202
+    data = make_image(tmp_path / "one.png", seed=1).read_bytes()
+    refused = client.post(
+        f"/api/projects/{pid}/images/upload", files=[("files", ("one.png", data, "image/png"))]
+    )
+    assert refused.status_code == 409 and refused.json()["code"] == "import_in_progress"
+    refused_folder = import_folder(client, pid, folder)
+    assert refused_folder.status_code == 409 and refused_folder.json()["code"] == "import_in_progress"
+    assert list((client.app.state.workspace.root / "tmp").glob("upload-*")) == []
+    gate.set()
+    assert wait_for(client, first.json()["id"])["state"] == "done"

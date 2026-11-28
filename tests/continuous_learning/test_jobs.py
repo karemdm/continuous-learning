@@ -6,6 +6,7 @@ import pytest
 
 from continuous_learning import images as images_module
 from continuous_learning import jobs
+from continuous_learning.errors import ImportInProgress
 from continuous_learning.images import Added, Duplicate, Images, ImportReport, Refusal, check_folder
 from continuous_learning.projects import Projects
 from continuous_learning.scheduler import Scheduler
@@ -195,3 +196,49 @@ def test_a_failed_import_has_the_error_code_and_cleans_up(queue, store, projects
     assert ended.state == "failed" and ended.error_code == "project_not_found"
     assert ended.error_params == {"project": pid} and ended.result is None
     assert not spooled.folder.exists()
+
+
+def test_a_second_import_into_a_project_is_refused_while_one_is_queued_or_running(
+    queue, store, projects, pid, folder, tmp_path, make_image
+):
+    started, gate = threading.Event(), threading.Event()
+    queue.submit("demo", partial(hold, started, gate))
+    assert started.wait(WAIT)  # the lane is busy, so the import below stays queued
+    first = jobs.submit_import_folder(queue, store, pid, check_folder(str(folder)))
+    assert queue.get(first.id).state == "queued"
+    with pytest.raises(ImportInProgress) as caught:
+        jobs.submit_import_folder(queue, store, pid, check_folder(str(folder)))
+    assert caught.value.code == "import_in_progress"
+    assert caught.value.params == {"project": "Flowers", "project_id": pid}
+    data = make_image(tmp_path / "one.png", seed=1).read_bytes()
+    spooled = store.spool_uploads(pid, [("one.png", io.BytesIO(data))])
+    with pytest.raises(ImportInProgress):
+        jobs.submit_import_uploads(queue, store, pid, spooled)
+    other = projects.create("Birds").id  # another project is not affected
+    assert jobs.submit_import_folder(queue, store, other, check_folder(str(folder))).state == "queued"
+    gate.set()
+    assert queue.wait(first.id, WAIT).state == "done"
+    again = jobs.submit_import_folder(queue, store, pid, check_folder(str(folder)))  # over: accepted
+    assert queue.wait(again.id, WAIT).state == "done"
+
+
+def test_the_check_and_the_queueing_are_one_step_even_with_several_threads(queue, store, pid, folder):
+    started, gate = threading.Event(), threading.Event()
+    queue.submit("demo", partial(hold, started, gate))
+    assert started.wait(WAIT)
+    outcomes = []
+
+    def attempt():
+        try:
+            jobs.submit_import_folder(queue, store, pid, check_folder(str(folder)))
+            outcomes.append("queued")
+        except ImportInProgress:
+            outcomes.append("refused")
+
+    threads = [threading.Thread(target=attempt) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(WAIT)
+    assert sorted(outcomes) == ["queued"] + ["refused"] * 7
+    gate.set()

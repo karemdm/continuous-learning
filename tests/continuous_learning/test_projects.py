@@ -138,6 +138,8 @@ def test_busy_project_cannot_be_deleted(projects):
     with pytest.raises(ProjectBusy) as caught:
         projects.delete(project.id)
     assert caught.value.code == "project_busy" and caught.value.params["reason"] == "job j1"
+    assert caught.value.params["project"] == "A" and caught.value.params["project_id"] == project.id
+    assert project.id not in str(caught.value)  # the text names the project, not its id
     assert projects.get(project.id).name == "A"
     projects.clear_busy(project.id, "job j1")
     projects.delete(project.id)

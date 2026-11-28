@@ -766,12 +766,12 @@ class Images:
             ProjectNotFound: if there is no such project.
             ProjectBusy: if a job (an import included) is using the project.
         """
-        self.projects.get(project_id)
+        project = self.projects.get(project_id)
         wanted = set(image_ids)
         with self.projects.lock(project_id):
             reason = self.projects.busy_reason(project_id)
             if reason is not None:
-                raise ProjectBusy(project_id, reason)
+                raise ProjectBusy(project.name, reason, project_id)
             records = dict(self.load(project_id))
             removed = [key for key in records if key in wanted]
             for key in removed:
@@ -793,7 +793,7 @@ class Images:
         """
         with self._guard:
             if project_id in self._active:
-                raise ProjectBusy(project_id, IMPORT_REASON)
+                raise ProjectBusy(self.projects.get(project_id).name, IMPORT_REASON, project_id)
             self._active.add(project_id)
         self.projects.mark_busy(project_id, IMPORT_REASON)
 

@@ -278,7 +278,8 @@ collapsible). Tablet: right panel becomes a drawer. Phone: full-screen canvas, b
 - **Concurrency**: every write sends the `rev` it saw. If another tab changed the image meanwhile, a dialog says in
   plain words what is there now ("While you were choosing Crack, another tab labeled this image as Fray") and offers
   **Keep Fray** or **Use mine: Crack**; closing keeps the current label. A failed save returns the screen to the
-  previous label and offers **Retry**.
+  previous label and offers **Retry**; when the project (or the class) is gone, retrying cannot work, so there is no
+  Retry: a **Go to Projects** link clears the current project instead.
 - **Grid labelling** ("Label N selected" in Data): select many images (click, Shift, drag), click the button and pick
   a class with the same picker. Recorded as `human` with `via: batch`. A quiet note: "Labeling a selection is fast;
   check that the images really are the same class."

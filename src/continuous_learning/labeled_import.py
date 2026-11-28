@@ -35,7 +35,7 @@ from functools import partial
 
 from continuous_learning.classes import Classes, find
 from continuous_learning.images import Candidate, Images
-from continuous_learning.jobs import IMPORT_IMAGES, report_result
+from continuous_learning.jobs import ensure_no_import, report_result, submit_import
 from continuous_learning.labels import KEPT, REPLACED, SAME, SET, Labels
 from continuous_learning.masks import Pairs, confirm_pairs, find_pairs
 from continuous_learning.projects import ProjectClass, clean_name, name_key
@@ -636,10 +636,12 @@ def submit_import_labeled(
 
     Raises:
         ProjectNotFound: if there is no such project.
+        ImportInProgress: if the project already has an import queued or running (nothing is created).
         ClassNotFound: if an ``existing`` choice names a class the project does not have.
         NameEmpty: if a new class has an empty name.
         NameTooLong: if a new class has a name that is too long.
     """
+    ensure_no_import(scheduler, images, project_id)
     names = {normalize_name(key) for key in scan.keys if key is not None}
     resolved = resolve_choices(classes, project_id, choices, names)
     plan = build_plan(scan, resolved, replace_existing, detect_masks, import_unclassified)
@@ -650,4 +652,4 @@ def submit_import_labeled(
         "detect_masks": detect_masks,
         "conflicts": REPLACE if replace_existing else KEEP,
     }
-    return scheduler.submit(IMPORT_IMAGES, run, project_id, shown)
+    return submit_import(scheduler, images, project_id, run, shown)

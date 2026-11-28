@@ -6,16 +6,65 @@ of every image added: the index of the project has those, and ``queue.json`` sta
 """
 
 import shutil
+import threading
 from functools import partial
 from pathlib import Path
 
-from continuous_learning.errors import Params
+from continuous_learning.errors import ImportInProgress, Params
 from continuous_learning.images import Candidate, Images, ImportReport, Spooled, collect
-from continuous_learning.scheduler import Job, JobContext, Scheduler
+from continuous_learning.scheduler import ACTIVE_STATES, Cleanup, Job, JobContext, Run, Scheduler
 from continuous_learning.storage import JsonObject
 
 IMPORT_IMAGES = "import_images"
 REFUSED_KEPT = 200  # refused files listed in the result; the counts always cover all of them
+_SUBMIT = threading.Lock()  # makes "no import queued or running" and "queue this one" one step
+
+
+def ensure_no_import(scheduler: Scheduler, images: Images, project_id: str) -> None:
+    """Refuse a second import into a project while one is queued or running (the interface says the same).
+
+    Args:
+        scheduler: the job queue.
+        images: the image store (it knows the name of the project).
+        project_id: the project to import into.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        ImportInProgress: if an ``import_images`` job of the project is queued or running.
+    """
+    project = images.projects.get(project_id)
+    if any(job.kind == IMPORT_IMAGES and job.state in ACTIVE_STATES for job in scheduler.list(project_id)):
+        raise ImportInProgress(project.name, project_id)
+
+
+def submit_import(
+    scheduler: Scheduler,
+    images: Images,
+    project_id: str,
+    run: Run,
+    params: Params,
+    cleanup: Cleanup | None = None,
+) -> Job:
+    """Queue an ``import_images`` job unless the project already has one queued or running.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        project_id: the project to import into.
+        run: the function of the job.
+        params: what the interface shows about the job.
+        cleanup: called when the job is over (or cancelled before it started).
+
+    Returns:
+        The queued job.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        ImportInProgress: if the project already has an import queued or running.
+    """
+    with _SUBMIT:
+        ensure_no_import(scheduler, images, project_id)
+        return scheduler.submit(IMPORT_IMAGES, run, project_id, params, cleanup=cleanup)
 
 
 def report_result(report: ImportReport) -> JsonObject:
@@ -119,10 +168,14 @@ def submit_import_folder(
 
     Returns:
         The queued job.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        ImportInProgress: if the project already has an import queued or running.
     """
     run = partial(run_import_folder, images, project_id, folder, detect_masks=detect_masks)
     params: Params = {"source": "folder", "path": str(folder), "detect_masks": detect_masks}
-    return scheduler.submit(IMPORT_IMAGES, run, project_id, params)
+    return submit_import(scheduler, images, project_id, run, params)
 
 
 def submit_import_uploads(
@@ -139,8 +192,16 @@ def submit_import_uploads(
 
     Returns:
         The queued job.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        ImportInProgress: if the project already has an import queued or running.
     """
     run = partial(run_import_files, images, project_id, spooled.candidates, detect_masks=detect_masks)
     cleanup = partial(shutil.rmtree, spooled.folder, ignore_errors=True)
     params: Params = {"source": "upload", "files": len(spooled.candidates), "detect_masks": detect_masks}
-    return scheduler.submit(IMPORT_IMAGES, run, project_id, params, cleanup=cleanup)
+    try:
+        return submit_import(scheduler, images, project_id, run, params, cleanup)
+    except BaseException:
+        shutil.rmtree(spooled.folder, ignore_errors=True)  # refused: nothing will remove the copy
+        raise

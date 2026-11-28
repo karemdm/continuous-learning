@@ -248,8 +248,12 @@ turns them into `objects` of the labels.
 the same bytes) and is not served any more, because the file routes answer only for ids that some project
 lists. No reference counting is kept: freeing originals that no project index lists (also looking at the
 indexes inside `trash/`) belongs to `gc` of the disk budget, a later issue. Removal and project deletion are
-refused with `project_busy` while an import or another job uses the project, and only one import per
-project runs at a time.
+refused with `project_busy` while an import or another job uses the project (the params are the project `name`
+in `project`, its `project_id` and the `reason`, which the texts put in words: `ui.reason.import`), and only one
+import per project is accepted at a time: while one is queued or running a second one (a folder, an upload or an
+import with classes) is refused with `import_in_progress` (409) before anything is copied or created (the check and
+the queueing are one step under a lock, `jobs.submit_import`). Error texts never show internal ids (`p0019`, `c004`)
+or tokens: they name the project or say that the thing "may have been deleted".
 
 ### 3.2 Labels and provenance (D5)
 
@@ -685,7 +689,7 @@ language of the settings) and an unexpected failure is `unknown` with no traceba
 | 403 | `host_not_allowed`, `origin_not_allowed` |
 | 404 | `not_found`, `project_not_found`, `class_not_found` |
 | 405 | `method_not_allowed` |
-| 409 | `project_busy`, `folder_is_system`, `folder_is_drive_root` (a warning: the folder is the system's or the root of a drive; send `confirmed: true` to go on, which the interface does when the button is pressed again), `name_taken`, `class_in_use`, `label_conflict`, `label_protected`, `workspace_in_use`, `export_folder_not_empty` |
+| 409 | `project_busy`, `import_in_progress`, `folder_is_system`, `folder_is_drive_root` (a warning: the folder is the system's or the root of a drive; send `confirmed: true` to go on, which the interface does when the button is pressed again), `name_taken`, `class_in_use`, `label_conflict`, `label_protected`, `workspace_in_use`, `export_folder_not_empty` |
 | 422 | `invalid_request` (body, query or path of the wrong shape; params `fields` names them, never the values), `name_empty`, `name_too_long`, `name_invalid`, `invalid_color`, `invalid_class_order`, `task_not_available`, `invalid_provenance`, `file_not_found`, `file_not_readable`, `table_not_readable`, `column_missing`, `csv_too_few_columns`, `export_folder_inside_workspace`, `export_folder_not_writable` (permission denied: choose another folder; checked before the job by creating and removing the folder, and again while writing), `export_parent_not_found` (the folder above a new export folder does not exist; the text names the folder typed and its parent), `nothing_to_export` |
 | 503 | `write_failed` |
 | 507 | `disk_full` |

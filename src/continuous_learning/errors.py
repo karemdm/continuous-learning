@@ -59,6 +59,19 @@ def texts(lang: str) -> dict[str, str]:
     return dict(_texts(lang if lang in LANGUAGES else DEFAULT_LANGUAGE))
 
 
+def _reason_text(texts: dict[str, str], reason: str) -> str:
+    """Translate why a project is busy (``import``, ``export``), keeping any reason without a text as it is.
+
+    Args:
+        texts: the texts of one language.
+        reason: the reasons joined by a comma, as ``Projects.busy_reason`` gives them.
+
+    Returns:
+        The reasons in words (``ui.reason.<name>`` texts), joined by a comma.
+    """
+    return ", ".join(texts.get(f"ui.reason.{part}", part) for part in reason.split(", "))
+
+
 def message(code: str, params: Params | None = None, lang: str = DEFAULT_LANGUAGE) -> str:
     """Translate an error code.
 
@@ -72,6 +85,8 @@ def message(code: str, params: Params | None = None, lang: str = DEFAULT_LANGUAG
     """
     texts = _texts(lang if lang in LANGUAGES else DEFAULT_LANGUAGE)
     values = _SafeParams(params or {})
+    if isinstance(values.get("reason"), str):
+        values["reason"] = _reason_text(texts, values["reason"])
     template = texts.get(f"error.{code}")
     if template is None:
         template = texts[f"error.{UNKNOWN_CODE}"]
@@ -172,8 +187,15 @@ class ProjectNotFound(AppError):
 class ProjectBusy(AppError):
     """The project is used by a running job, so the operation is refused."""
 
-    def __init__(self, project_id: str, reason: str) -> None:
-        super().__init__("project_busy", {"project": project_id, "reason": reason})
+    def __init__(self, project: str, reason: str, project_id: str = "") -> None:
+        super().__init__("project_busy", {"project": project, "reason": reason, "project_id": project_id})
+
+
+class ImportInProgress(AppError):
+    """An import into the project is already queued or running: a project takes one import at a time."""
+
+    def __init__(self, project: str, project_id: str = "") -> None:
+        super().__init__("import_in_progress", {"project": project, "project_id": project_id})
 
 
 class TaskNotAvailable(AppError):
@@ -439,6 +461,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "workspace_in_use",
         "project_not_found",
         "project_busy",
+        "import_in_progress",
         "task_not_available",
         "name_empty",
         "name_too_long",

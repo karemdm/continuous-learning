@@ -6,7 +6,7 @@ from PIL import Image
 
 from continuous_learning import labeled_import as module
 from continuous_learning.classes import Classes
-from continuous_learning.errors import ClassNotFound, NameEmpty
+from continuous_learning.errors import ClassNotFound, ImportInProgress, NameEmpty
 from continuous_learning.images import Candidate, Images, check_folder
 from continuous_learning.labeled_folder import FILE, ROOT, scan_folder
 from continuous_learning.labeled_import import (
@@ -347,3 +347,39 @@ def test_the_name_of_a_choice_is_still_checked_when_it_was_not_found(stack, pid)
     with pytest.raises(NameEmpty):
         resolve_choices(classes, pid, [ClassChoice("zzz", NEW, new_name=" ")], {"a"})
     assert class_names(stack, pid) == []
+
+
+def test_a_labeled_import_is_refused_before_creating_classes_while_another_import_is_queued(
+    stack, pid, tmp_path, dataset
+):
+    projects, images, labels, classes, scheduler = stack
+    root = dataset.build(tmp_path / "ds", {"a": 2})
+    found = scan_folder(check_folder(str(root)), ROOT, 1)
+    started, gate = threading.Event(), threading.Event()
+
+    def hold(context):
+        started.set()
+        assert gate.wait(WAIT)
+        return {}
+
+    scheduler.submit("demo", hold)
+    assert started.wait(WAIT)  # the lane is busy, so the first import stays queued
+    first = submit_import_labeled(
+        scheduler, images, labels, classes, pid, found.scan, [ClassChoice("a", NEW)], False, True, {}
+    )
+    with pytest.raises(ImportInProgress):
+        submit_import_labeled(
+            scheduler,
+            images,
+            labels,
+            classes,
+            pid,
+            found.scan,
+            [ClassChoice("a", NEW, new_name="Other")],
+            False,
+            True,
+            {},
+        )
+    assert class_names(stack, pid) == ["a"]  # the refused request created nothing
+    gate.set()
+    assert scheduler.wait(first.id, WAIT).state == "done"

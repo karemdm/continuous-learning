@@ -9,7 +9,8 @@
  * @module components/label-screen
  */
 
-import { api, errorText } from "../shell/api.js";
+import { api, canRetry, errorText } from "../shell/api.js";
+import { setCurrentProject } from "../shell/current-project.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatDate, formatNumber } from "../shell/format.js";
@@ -151,7 +152,13 @@ export async function mountLabel(root, project, signal) {
     box.dataset.state = state;
     if (state === "error") {
       const text = error?.status === 0 ? t("ui.label.save.offline") : t("ui.label.save.failed", { reason: error ? errorText(error) : "" });
-      box.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, icon("warning")), el("span", { text }), el("button", { type: "button", class: "btn btn-secondary", text: t("ui.retry"), onclick: () => retryLast?.() }));
+      const gone = error?.code === "project_not_found";
+      const action = canRetry(error)
+        ? el("button", { type: "button", class: "btn btn-secondary", text: t("ui.retry"), onclick: () => retryLast?.() })
+        : gone
+          ? el("a", { class: "btn btn-secondary", href: "#/projects", text: t("ui.soon.go_projects"), onclick: () => setCurrentProject(null) })
+          : null;
+      box.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, icon("warning")), el("span", { text }), ...(action ? [action] : []));
     } else {
       retryLast = null;
       box.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, state === "saved" ? icon("check") : null), el("span", { text: t(`ui.label.save.${state}`) }));

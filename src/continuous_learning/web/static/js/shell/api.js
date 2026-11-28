@@ -27,13 +27,41 @@ export class ApiError extends Error {
 }
 
 /**
+ * Put in words the reason a project is busy (`import`, `export`), so no internal token reaches a text.
+ * @param {Object} params - the params of an error.
+ * @returns {Object} the same params with `reason` translated when it has a text (`ui.reason.<name>`).
+ */
+function withReasonText(params) {
+  if (typeof params?.reason !== "string") {
+    return params;
+  }
+  const reason = params.reason
+    .split(", ")
+    .map((part) => (hasText(`ui.reason.${part}`) ? t(`ui.reason.${part}`) : part))
+    .join(", ");
+  return { ...params, reason };
+}
+
+/**
  * Turn an error answer into the text to show.
  * @param {ApiError} error - the error.
  * @returns {string} the translated text.
  */
 export function errorText(error) {
   const key = `error.${error.code}`;
-  return hasText(key) ? t(key, error.params) : error.message;
+  return hasText(key) ? t(key, withReasonText(error.params)) : error.message;
+}
+
+/** Codes of an error that trying again cannot fix: the project, the class or the image is gone. */
+const GONE_CODES = ["project_not_found", "class_not_found", "image_not_found"];
+
+/**
+ * Tell whether repeating the request could work.
+ * @param {ApiError} error - the error.
+ * @returns {boolean} false when the thing the request names does not exist any more.
+ */
+export function canRetry(error) {
+  return !GONE_CODES.includes(error?.code);
 }
 
 /**
@@ -44,7 +72,7 @@ export function errorText(error) {
  */
 export function codeText(code, params = {}) {
   const key = `error.${code}`;
-  return hasText(key) ? t(key, params) : t("error.unknown", { code });
+  return hasText(key) ? t(key, withReasonText(params)) : t("error.unknown", { code });
 }
 
 /**

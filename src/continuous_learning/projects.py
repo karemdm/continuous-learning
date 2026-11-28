@@ -437,10 +437,10 @@ class Projects:
             WriteFailed: if another program keeps the folder open.
         """
         with self._registry, self.lock(project_id):
-            self.get(project_id)
+            project = self.get(project_id)
             reason = self.busy_reason(project_id)
             if reason is not None:
-                raise ProjectBusy(project_id, reason)
+                raise ProjectBusy(project.name, reason, project_id)
             stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
             target = self.workspace.root / TRASH_FOLDER / f"{project_id}-{stamp}"
             target.parent.mkdir(parents=True, exist_ok=True)

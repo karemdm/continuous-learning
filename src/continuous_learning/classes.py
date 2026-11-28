@@ -396,7 +396,7 @@ class Classes:
         item = find(project, class_id)
         reason = self.projects.busy_reason(project.id)
         if reason is not None:
-            raise ProjectBusy(project.id, reason)
+            raise ProjectBusy(project.name, reason, project.id)
         count = self.count_labels(project.id, class_id)
         if count:
             raise ClassInUse(item.name, count)

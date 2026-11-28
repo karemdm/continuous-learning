@@ -78,3 +78,28 @@ def test_image_refusal_takes_only_its_own_codes():
     assert refused.code == "empty_file" and "0 bytes" in str(refused)
     with pytest.raises(ValueError, match="disk_full"):
         errors.ImageRefused("disk_full")
+
+
+def test_the_reason_a_project_is_busy_is_put_in_words_and_no_id_is_shown():
+    params = {"project": "Flores", "project_id": "p0019", "reason": "import"}
+    pt = message("project_busy", params, "pt")
+    assert "Flores" in pt and "importa" in pt and "p0019" not in pt and "(import)" not in pt
+    en = message("project_busy", {**params, "reason": "import, export"}, "en")
+    assert "an import is running, an export is running" in en and "p0019" not in en
+    assert "job j1" in message("project_busy", {**params, "reason": "job j1"}, "en")  # no text: kept
+
+
+def test_errors_about_something_that_is_gone_do_not_show_internal_ids():
+    for lang in ("pt", "en"):
+        for code, params in (
+            ("project_not_found", {"project": "p0019"}),
+            ("class_not_found", {"project": "p0019", "class": "c004"}),
+            ("image_not_found", {"image": "0123456789abcdef"}),
+            ("invalid_class_order", {"project": "p0019"}),
+            ("job_not_found", {"job": "j0007"}),
+            ("job_finished", {"job": "j0007"}),
+            ("label_protected", {"image": "0123456789abcdef", "source": "human"}),
+            ("label_conflict", {"image": "0123456789abcdef", "rev": 1, "current_rev": 2}),
+        ):
+            text = message(code, params, lang)
+            assert not any(token in text for token in ("p0019", "c004", "0123456789abcdef", "j0007", "human"))

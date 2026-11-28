@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from continuous_learning.images import ImageRecord, Images, check_folder
-from continuous_learning.jobs import submit_import_folder, submit_import_uploads
+from continuous_learning.jobs import ensure_no_import, submit_import_folder, submit_import_uploads
 from continuous_learning.label_index import LabelEntry
 from continuous_learning.system_folders import ensure_confirmed
 from continuous_learning.thumbnails import THUMB_SIZE, content_type_of
@@ -162,6 +162,7 @@ def import_folder(
         The queued ``import_images`` job (202); its result has the counts and the refused files.
 
     Raises:
+        ImportInProgress: (409) if the project already has an import queued or running.
         FolderIsSystem: (409) for a system folder that was not confirmed.
         FolderIsDriveRoot: (409) for the root of a drive that was not confirmed.
     """
@@ -196,7 +197,11 @@ def upload_images(
 
     Returns:
         The queued ``import_images`` job (202), as for a folder.
+
+    Raises:
+        ImportInProgress: (409) if the project already has an import queued or running.
     """
+    ensure_no_import(scheduler, images, project_id)  # before copying the files
     uploads = [(item.filename or "", item.file) for item in files]
     spooled = images.spool_uploads(project_id, uploads, paths or [])
     return job_out(submit_import_uploads(scheduler, images, project_id, spooled, detect_masks))

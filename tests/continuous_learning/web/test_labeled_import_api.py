@@ -1,3 +1,5 @@
+import threading
+
 import pytest
 
 WAIT = 20
@@ -291,3 +293,22 @@ def test_apply_with_a_choice_for_an_unknown_name_creates_no_class(client, pid, r
     done = wait_for(client, apply(client, pid, root, choices).json()["id"])
     assert done["state"] == "done"
     assert [c["name"] for c in client.get(f"/api/projects/{pid}").json()["classes"]] == ["A"]
+
+
+def test_a_labeled_import_is_refused_while_the_project_has_an_import_and_creates_nothing(client, pid, root):
+    started, gate = threading.Event(), threading.Event()
+
+    def hold(context):
+        started.set()
+        assert gate.wait(WAIT)
+        return {}
+
+    client.app.state.scheduler.submit("demo", hold)
+    assert started.wait(WAIT)
+    first = apply(client, pid, root, [{"name": "MT_Crack", "action": "new", "new_name": "A"}])
+    assert first.status_code == 202
+    second = apply(client, pid, root, [{"name": "MT_Free", "action": "new", "new_name": "B"}])
+    assert second.status_code == 409 and second.json()["code"] == "import_in_progress"
+    assert [c["name"] for c in client.get(f"/api/projects/{pid}").json()["classes"]] == ["A"]
+    gate.set()
+    assert wait_for(client, first.json()["id"])["state"] == "done"
