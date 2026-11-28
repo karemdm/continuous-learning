@@ -5,7 +5,9 @@ textures, patterns, findings with no common name) from a few dozen images, let i
 correct it, and watch it keep improving. Covers **classification, detection, segmentation and anomaly**, added one
 type at a time.
 
-**Status: planning. No code yet.** The research and the design are in [docs/](docs/).
+**Status: v0.1.3 released** (theme Label: projects and classes, image import with masks, labelling with the
+keyboard and search, labelled dataset import and export). Next: v0.1.4 (QA round), then v0.2 (learn and suggest;
+no model is trained yet). The research and the design are in [docs/](docs/).
 
 ## Key ideas
 

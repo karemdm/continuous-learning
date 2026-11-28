@@ -1,6 +1,8 @@
 # Guia rápido (pt-BR)
 
-Visão geral para quem vai usar o Continuous Learning. O projeto está em planejamento: ainda não há código. Os
+Visão geral para quem vai usar o Continuous Learning. Versão atual: v0.1.3 (tema Rotular: projetos e classes, importação de imagens com máscaras, rotulagem pelo
+teclado e com busca, importação e exportação de dataset rotulado). Próximo: v0.1.4 (rodada de QA) e v0.2
+(aprender e sugerir); o aprendizado ainda não existe. Os
 detalhes técnicos estão em inglês em [ARCHITECTURE.md](ARCHITECTURE.md), [UX.md](UX.md) e [ROADMAP.md](ROADMAP.md).
 
 ## O que ele vai fazer
