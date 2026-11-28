@@ -1,12 +1,17 @@
 # Changelog
 
 Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
-and the versions follow [Semantic Versioning](https://semver.org/). The project has no tagged release yet.
+and the versions follow [Semantic Versioning](https://semver.org/).
 
 The version of the package is read from the last git tag (`vMAJOR.MINOR.PATCH`), so there is no version
 number to edit in the code. How a release is made is in [RELEASING.md](RELEASING.md).
 
 ## Unreleased
+
+## 0.1.0 - 2026-11-28
+
+First release: create and organise projects and their classes in a local web app (pt/en, light/dark, phone to wide
+screen), on Windows, Linux and macOS with Python 3.12.
 
 - Repository skeleton: package, `continuous-learning` command line, CI and repository rules.
 - Error codes with pt and en texts (`errors.py`, `i18n/*.json`), atomic JSON files with `format_version`, migrations and a sync-folder check (`storage.py`), and settings read from `CONTINUOUS_LEARNING_*` (`config.py`).
@@ -14,5 +19,5 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 - Local web server: `create_app` (workspace opened on startup, lock released on shutdown), the `LocalOnly` guard (foreign `Host` and cross-site `Origin`/`Referer` get 403), the `{detail, code, params}` error contract translated by `Accept-Language`, and the API for health, projects and classes (`web/`); the project list reports damaged folders apart instead of failing; `Projects.scan`, `Projects.edit` and `Classes.edit`; new error codes with pt and en texts.
 - `continuous-learning serve [--port] [--open]` runs the server on `127.0.0.1` only, with a friendly message when the workspace is in use.
 - UI shell (`web/pages.py`, `web/static`, `web/templates`): colour tokens with `light-dark()` and one colour per area, layout across the full width with a rail that becomes a bottom bar on phones, buttons, cards, chips, dialogs (always with Close, focus trap, Esc), toasts and empty state; pt/en texts with plurals served by `GET /api/i18n/{lang}`, light/dark/system theme and shortcuts by `event.code` that can be turned off; `test_contrast` checks WCAG AA in both themes. The class palette is darkened to mid-tones that keep 3:1 on both themes.
-- CI runs the tests on macOS as a blocking job.
+- CI runs the tests on Linux, Windows and macOS with Python 3.12, the only supported version.
 - Projects page, New project dialog, project page with the classes panel and the onboarding empty state (`web/static/js/pages`, `web/static/js/components`, `projects.css`): cards with class-colour stripes and chips, create, rename, edit the description and delete (to the trash) with errors written next to the field, classes added, renamed in place, recoloured (palette or `#rrggbb`), reordered by drag and drop or with buttons, and deleted after a confirmation; the current project shows in the rail; damaged folders are listed apart; dates by `Intl`; pt and en texts; `test_contrast` also checks the text on the class-colour tints.
