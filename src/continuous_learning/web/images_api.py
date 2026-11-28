@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from continuous_learning.images import ImageRecord, Images, check_folder
 from continuous_learning.jobs import submit_import_folder, submit_import_uploads
 from continuous_learning.label_index import LabelEntry
+from continuous_learning.system_folders import ensure_confirmed
 from continuous_learning.thumbnails import THUMB_SIZE, content_type_of
 from continuous_learning.web.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.labels_api import LabelsDep
@@ -71,6 +72,7 @@ class FolderImport(Strict):
 
     path: str = Field(min_length=1)
     detect_masks: bool = True
+    confirmed: bool = False
 
 
 class ImageIds(Strict):
@@ -150,16 +152,22 @@ def import_folder(
     Args:
         project_id: the project id.
         body: the path of the folder and ``detect_masks`` (default true: segmentation masks next to their
-            images are kept with the images instead of being imported as images).
+            images are kept with the images instead of being imported as images) and ``confirmed`` (True after
+            the person was warned that the folder is a system folder or the root of a drive).
         projects: the project store.
         images: the image store.
         scheduler: the job queue.
 
     Returns:
         The queued ``import_images`` job (202); its result has the counts and the refused files.
+
+    Raises:
+        FolderIsSystem: (409) for a system folder that was not confirmed.
+        FolderIsDriveRoot: (409) for the root of a drive that was not confirmed.
     """
     projects.get(project_id)
     folder = check_folder(body.path)
+    ensure_confirmed(str(folder), body.confirmed)
     return job_out(submit_import_folder(scheduler, images, project_id, folder, body.detect_masks))
 
 

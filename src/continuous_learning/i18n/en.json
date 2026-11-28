@@ -28,6 +28,8 @@
   "error.image_not_found": "The image {image} does not exist in any project.",
   "error.folder_not_found": "The folder \"{path}\" does not exist or is not a folder.",
   "error.folder_not_readable": "The folder \"{path}\" cannot be read. Check its permissions.",
+  "error.folder_is_system": "The folder \"{path}\" belongs to the operating system or is inside it. Importing or exporting there is rarely what you want: it can take very long, mix in files that are not yours or fail. To go on anyway, press the button again.",
+  "error.folder_is_drive_root": "\"{path}\" is the root of a drive, with everything on it. Importing or exporting there is rarely what you want: it can take very long or mix in files that are not yours. To go on anyway, press the button again.",
   "error.file_not_found": "The file \"{path}\" does not exist or is not a file.",
   "error.file_not_readable": "The file \"{path}\" cannot be read. Check its permissions.",
   "error.table_not_readable": "The file \"{path}\" is empty, has no header or is not readable CSV text (use UTF-8).",

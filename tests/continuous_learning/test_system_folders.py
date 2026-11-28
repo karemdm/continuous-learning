@@ -1,0 +1,44 @@
+from pathlib import Path
+
+import pytest
+
+from continuous_learning.errors import FolderIsDriveRoot, FolderIsSystem
+from continuous_learning.system_folders import ensure_confirmed, folder_warning
+
+
+@pytest.fixture
+def fake_windows(tmp_path, monkeypatch):
+    root = tmp_path / "Windows"
+    (root / "System32").mkdir(parents=True)
+    monkeypatch.setenv("SystemRoot", str(root))
+    for name in ("windir", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData"):
+        monkeypatch.delenv(name, raising=False)
+    return root
+
+
+def test_a_system_folder_and_what_is_below_it_are_warned(fake_windows):
+    assert folder_warning(str(fake_windows)) == "system"
+    assert folder_warning(str(fake_windows / "System32" / "new folder")) == "system"
+    assert folder_warning(str(fake_windows.parent / "Windows2")) is None  # same prefix, other folder
+
+
+def test_the_root_of_a_drive_is_warned(tmp_path):
+    assert folder_warning(tmp_path.anchor) == "drive_root"
+
+
+def test_an_ordinary_folder_gets_no_warning(tmp_path, fake_windows):
+    assert folder_warning(str(tmp_path / "photos")) is None
+
+
+def test_a_folder_that_does_not_exist_yet_is_judged_by_where_it_would_be(fake_windows):
+    assert folder_warning(str(fake_windows / "no" / "such")) == "system"
+
+
+def test_ensure_confirmed_raises_unless_confirmed(tmp_path, fake_windows):
+    with pytest.raises(FolderIsSystem):
+        ensure_confirmed(str(fake_windows), False)
+    with pytest.raises(FolderIsDriveRoot):
+        ensure_confirmed(Path(tmp_path.anchor).as_posix(), False)
+    ensure_confirmed(str(fake_windows), True)
+    ensure_confirmed(tmp_path.anchor, True)
+    ensure_confirmed(str(tmp_path / "photos"), False)

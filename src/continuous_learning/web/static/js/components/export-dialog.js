@@ -9,6 +9,7 @@
 import { ApiError, api, errorText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
+import { createFolderWarning } from "../shell/folder-warning.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
@@ -28,10 +29,11 @@ const LAYOUT_HELP = { folders: "ui.export.layout.folders_help", csv: "ui.export.
  * @param {string} form.layout - `folders` or `csv`.
  * @param {boolean} form.masks - copy the masks too.
  * @param {string[]} form.ids - the selected image ids.
+ * @param {boolean} [form.confirmed] - the person was warned about a system folder and went on.
  * @returns {Object} the body for `POST /api/projects/{id}/export`.
  */
-export function exportBody({ folder, scope, layout, masks, ids }) {
-  const body = { folder, scope, layout, masks };
+export function exportBody({ folder, scope, layout, masks, ids, confirmed = false }) {
+  const body = { folder, scope, layout, masks, confirmed };
   if (scope === "selected") {
     body.ids = ids;
   }
@@ -113,6 +115,8 @@ export async function openExportDialog({ project, layout, selected = [], onStart
   );
   paintLayout();
 
+  const warning = createFolderWarning();
+
   /**
    * Ask the server to export.
    * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the server refused.
@@ -130,7 +134,7 @@ export async function openExportDialog({ project, layout, selected = [], onStart
     try {
       const job = await api(`/api/projects/${project.id}/export`, {
         method: "POST",
-        body: exportBody({ folder: typed, scope: chosen.scope, layout: chosen.layout, masks: masks.checked, ids: selected }),
+        body: exportBody({ folder: typed, scope: chosen.scope, layout: chosen.layout, masks: masks.checked, ids: selected, confirmed: warning.confirmed(typed) }),
         quiet: true,
       });
       writeSetting(FOLDER_KEY, typed);
@@ -143,6 +147,7 @@ export async function openExportDialog({ project, layout, selected = [], onStart
         throw failure;
       }
       error.textContent = errorText(failure);
+      warning.note(failure, typed);
       folder.setAttribute("aria-invalid", "true");
       folder.focus();
       return false;

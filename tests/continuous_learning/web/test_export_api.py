@@ -68,3 +68,14 @@ def test_other_refusals(client, pid, tmp_path):
     assert post(client, pid, tmp_path / "y", scope="everything").status_code == 422
     assert post(client, "p9999", tmp_path / "z").status_code == 404
     assert client.post(f"/api/projects/{pid}/export", json={"folder": ""}).status_code == 422
+
+
+def test_a_system_folder_is_warned_until_the_person_confirms(client, pid, tmp_path, monkeypatch):
+    system = tmp_path / "sysroot"
+    system.mkdir()
+    monkeypatch.setattr("continuous_learning.system_folders.system_roots", lambda: [system])
+    warned = post(client, pid, system / "out")
+    assert warned.status_code == 409 and warned.json()["code"] == "folder_is_system"
+    assert not (system / "out").exists()
+    done = wait_for(client, post(client, pid, system / "out", confirmed=True).json()["id"])
+    assert done["state"] == "done" and (system / "out" / "manifest.json").is_file()

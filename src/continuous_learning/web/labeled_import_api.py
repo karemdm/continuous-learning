@@ -22,6 +22,7 @@ from continuous_learning.labeled_import import (
     build_preview,
     submit_import_labeled,
 )
+from continuous_learning.system_folders import ensure_confirmed
 from continuous_learning.web.images_api import ImagesDep
 from continuous_learning.web.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.labels_api import LabelsDep
@@ -91,6 +92,7 @@ class FolderTarget(Strict):
     level: int | None = Field(default=None, ge=1, le=MAX_LEVEL)
     detect_masks: bool = True
     strip_prefix: bool = False
+    confirmed: bool = False
 
 
 class ChoiceIn(Strict):
@@ -188,7 +190,8 @@ def preview_folder(project_id: str, body: FolderTarget, projects: ProjectsDep) -
     Args:
         project_id: the project id (its classes are matched with the names found).
         body: the folder, the level (``anchor`` and ``level``; none takes the suggested one), ``detect_masks``
-            and ``strip_prefix`` (use the suggested shared prefix for the suggestions).
+            ``strip_prefix`` (use the suggested shared prefix for the suggestions) and ``confirmed`` (True
+            after the person was warned that the folder is a system folder or the root of a drive).
         projects: the project store.
 
     Returns:
@@ -196,7 +199,9 @@ def preview_folder(project_id: str, body: FolderTarget, projects: ProjectsDep) -
         offers, and the shared prefix as a suggestion.
     """
     project = projects.get(project_id)
-    found = scan_folder(check_folder(body.path), body.anchor, body.level)
+    folder = check_folder(body.path)
+    ensure_confirmed(str(folder), body.confirmed)
+    found = scan_folder(folder, body.anchor, body.level)
     preview = build_preview(found.scan, project.classes, body.detect_masks, body.strip_prefix)
     suggested = found.suggested
     return FolderPreviewOut(
@@ -237,6 +242,7 @@ def import_folder_labeled(
         The queued ``import_images`` job (202); its result has the usual counts and ``labels``.
     """
     folder = check_folder(body.path)
+    ensure_confirmed(str(folder), body.confirmed)
     found = scan_folder(folder, body.anchor, body.level)
     params: dict[str, str | int] = {
         "source": "folder",

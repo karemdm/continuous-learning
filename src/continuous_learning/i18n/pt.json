@@ -28,6 +28,8 @@
   "error.image_not_found": "A imagem {image} não existe em nenhum projeto.",
   "error.folder_not_found": "A pasta \"{path}\" não existe ou não é uma pasta.",
   "error.folder_not_readable": "A pasta \"{path}\" não pode ser lida. Verifique as permissões.",
+  "error.folder_is_system": "A pasta \"{path}\" é do sistema operacional ou está dentro dele. Importar ou exportar aí raramente é o que se quer: pode demorar muito, misturar arquivos que não são seus ou falhar. Para continuar mesmo assim, clique no botão de novo.",
+  "error.folder_is_drive_root": "\"{path}\" é a raiz de um disco, com tudo o que há nele. Importar ou exportar aí raramente é o que se quer: pode demorar muito ou misturar arquivos que não são seus. Para continuar mesmo assim, clique no botão de novo.",
   "error.file_not_found": "O arquivo \"{path}\" não existe ou não é um arquivo.",
   "error.file_not_readable": "O arquivo \"{path}\" não pode ser lido. Verifique as permissões.",
   "error.table_not_readable": "O arquivo \"{path}\" está vazio, não tem cabeçalho ou não é um texto CSV legível (use UTF-8).",

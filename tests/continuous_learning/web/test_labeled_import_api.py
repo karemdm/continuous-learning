@@ -215,3 +215,16 @@ def test_apply_can_import_images_without_a_label(client, pid, tmp_path, dataset,
     assert labels["set"] == 1 and labels["unlabeled"] == 2 and labels["skipped"] == 0
     assert client.get(f"/api/projects/{pid}/labels/summary").json()["unlabeled"] == 2
     assert apply(client, pid, root, choices, unclassified="maybe").status_code == 422
+
+
+def test_a_system_folder_is_warned_by_the_preview_and_the_apply_until_confirmed(
+    client, tmp_path, dataset, monkeypatch
+):
+    pid = client.post("/api/projects", json={"name": "Tiles"}).json()["id"]
+    root = dataset.build(tmp_path / "src", {"Crack": 2, "Free": 3})
+    monkeypatch.setattr("continuous_learning.system_folders.system_roots", lambda: [root])
+    base = f"/api/projects/{pid}/labeled-import/folder"
+    for url, body in ((f"{base}/preview", {"path": str(root)}), (base, {"path": str(root), "choices": []})):
+        response = client.post(url, json=body)
+        assert response.status_code == 409 and response.json()["code"] == "folder_is_system"
+    assert client.post(f"{base}/preview", json={"path": str(root), "confirmed": True}).status_code == 200

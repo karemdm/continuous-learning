@@ -12,6 +12,7 @@
 import { ApiError, api, errorText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
+import { createFolderWarning } from "../shell/folder-warning.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 
@@ -47,6 +48,7 @@ export function folderDialog(projectId, onStarted) {
     el("label", { class: "check", for: "folder-masks" }, masks, el("span", { text: t("ui.data.folder.masks") })),
     el("p", { class: "muted", id: "folder-masks-help", text: t("ui.data.folder.masks_help") }),
   );
+  const warning = createFolderWarning();
   /** @type {{close: Function}} */
   let dialog = null;
 
@@ -67,7 +69,7 @@ export function folderDialog(projectId, onStarted) {
     try {
       const job = await api(`/api/projects/${projectId}/images/import-folder`, {
         method: "POST",
-        body: { path, detect_masks: masks.checked },
+        body: { path, detect_masks: masks.checked, confirmed: warning.confirmed(path) },
         quiet: true,
       });
       writeSetting(STORAGE_KEY, path);
@@ -79,6 +81,7 @@ export function folderDialog(projectId, onStarted) {
         throw failure;
       }
       error.textContent = errorText(failure);
+      warning.note(failure, path);
       input.setAttribute("aria-invalid", "true");
       input.focus();
       return false;

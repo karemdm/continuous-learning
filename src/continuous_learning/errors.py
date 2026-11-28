@@ -313,6 +313,20 @@ class FolderNotReadable(AppError):
         super().__init__("folder_not_readable", {"path": path})
 
 
+class FolderIsSystem(AppError):
+    """The folder chosen is a system folder (or in one): a warning the person can confirm."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("folder_is_system", {"path": path})
+
+
+class FolderIsDriveRoot(AppError):
+    """The folder chosen is the root of a drive: a warning the person can confirm."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("folder_is_drive_root", {"path": path})
+
+
 class FileNotFound(AppError):
     """The file to import (a CSV) does not exist or is not a file."""
 
@@ -421,6 +435,8 @@ ERROR_CODES: frozenset[str] = frozenset(
         "image_not_found",
         "folder_not_found",
         "folder_not_readable",
+        "folder_is_system",
+        "folder_is_drive_root",
         "file_not_found",
         "file_not_readable",
         "table_not_readable",

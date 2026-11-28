@@ -17,6 +17,7 @@
 import { ApiError, api, errorText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
+import { createFolderWarning } from "../shell/folder-warning.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
@@ -72,7 +73,7 @@ export function sourceBody(state) {
     }
     return { kind: "csv", body };
   }
-  const body = { path: state.path, detect_masks: state.detectMasks, strip_prefix: state.stripPrefix };
+  const body = { path: state.path, detect_masks: state.detectMasks, strip_prefix: state.stripPrefix, confirmed: Boolean(state.confirmed) };
   if (state.anchor) {
     body.anchor = state.anchor;
     body.level = state.level;
@@ -106,6 +107,7 @@ export function openLabeledImport(project, onStarted, previous = null) {
     stripPrefix: false,
   };
   state.path = readSetting(PATH_KEYS[state.kind], "") ?? "";
+  const warning = createFolderWarning();
   const kinds = ["folder", "csv"].map((kind) => {
     const input = el("input", { type: "radio", name: "labeled-kind", id: `labeled-kind-${kind}`, value: kind });
     input.checked = state.kind === kind;
@@ -165,7 +167,7 @@ export function openLabeledImport(project, onStarted, previous = null) {
       path.focus();
       return false;
     }
-    const next = { ...state, path: typed, detectMasks: masks.checked, stripPrefix: false, anchor: null, level: null };
+    const next = { ...state, path: typed, detectMasks: masks.checked, stripPrefix: false, anchor: null, level: null, confirmed: warning.confirmed(typed) };
     status.textContent = t("ui.labeled.reading");
     try {
       const data = await requestPreview(project.id, next);
@@ -180,6 +182,7 @@ export function openLabeledImport(project, onStarted, previous = null) {
         throw failure;
       }
       error.textContent = errorText(failure);
+      warning.note(failure, typed);
       path.setAttribute("aria-invalid", "true");
       path.focus();
       return false;
