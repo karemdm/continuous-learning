@@ -8,11 +8,15 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+## 0.1.3 - 2026-11-28
+
+Import and export labelled datasets: class folders (choosing which folder level is the class, with a preview
+and a mapping to the project classes) and CSV; export as class folders or CSV with a manifest, never
+overwriting. Photos and masks chosen or dropped in the browser stay paired. The pre-commit test hook runs only
+the tests of the changed files.
+
 - The pytest hook of pre-commit runs only the tests of the changed files and the repository rules (`tools/changed_tests.py`); CI still runs every test.
 - Browser uploads keep photo and mask together: the files are grouped by the pairing rules before they are split into batches of 200 files or 64 MB (a group bigger than the limits goes alone), the relative path of each file (chosen or dropped folders) is sent in `paths` and the server pairs by it, and **Detect segmentation masks** is offered for chosen and dropped files (checkbox on the Data page, on by default, remembered). Checked on the Magnetic Tile dataset: 1,904 files in 10 batches give 952 images and 952 masks, 0 unsure.
-
-Import and export of labelled classification datasets: class folders (ImageFolder) and CSV, in and out.
-
 - Import with classes (#27): from a folder, the person chooses which folder level is the class (right under the chosen folder, the parent, the grandparent...; `MT_Crack/Imgs/a.jpg` needs the grandparent), or from a CSV (file and class columns, delimiter `,` `;` tab detected, UTF-8 with or without BOM, paths relative to the CSV or absolute). A dry-run preview lists each name with its images and masks and maps it to an existing class (matched ignoring case and accents), a new class (created on apply) or ignores it; a prefix shared by all names (`MT_`) is only suggested, never applied silently. The apply imports as before (masks kept) and labels each image `human` with `via: import` (D5 has no "imported" provenance); an image that already has another class keeps it unless Replace was chosen, and every conflict is listed in the report. New modules `labeled_import.py`, `labeled_folder.py`, `labeled_csv.py`; API `POST /api/projects/{id}/labeled-import/{folder,csv}[/preview]`; the `import_images` result gets `labels`; `Labels.import_class`; `ImportReport.resolved`; new error codes `file_not_found`, `file_not_readable`, `table_not_readable`, `column_missing`.
 - Export (#27): `POST /api/projects/{id}/export` runs the job `export_dataset` to a new or empty folder (never overwritten, outside the workspace): `images/<class>/<file>` (or one folder of images) with `labels.csv` (`image_id,file,class_id,class_name,source`) and `manifest.json`, masks in a sibling `masks/` tree, all, only labelled or the selection; progress, cancel (everything written is removed) and a result with the folder and the counts. Exporting and importing back into a new project gives the same images, class names and labels. New module `dataset_export.py`; error codes `export_folder_not_empty`, `export_folder_inside_workspace`, `nothing_to_export`.
 - Data page: **Import a labelled dataset** (source dialog, preview with the level or columns, mapping table with the class picker, live summary, report with the labelling) and an **Export** menu plus **Export N selected**, with progress and result cards; pt and en texts.
