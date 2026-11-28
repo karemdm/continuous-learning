@@ -1,0 +1,128 @@
+"""Routes of the job queue: the interface polls these for progress and sends the cancel."""
+
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel
+
+from continuous_learning.scheduler import Job, Scheduler
+
+router = APIRouter(prefix="/api")
+
+
+class ProgressOut(BaseModel):
+    """Work done and total (``total`` is 0 while it is not known)."""
+
+    done: int
+    total: int
+
+
+class JobOut(BaseModel):
+    """A job. ``error_code`` and ``error_params`` are translated by the interface (``error.<code>``)."""
+
+    id: str
+    kind: str
+    lane: str
+    project: str | None
+    state: str
+    progress: ProgressOut
+    eta_seconds: int | None
+    created: str
+    started: str | None
+    finished: str | None
+    params: dict[str, str | int]
+    result: dict[str, Any] | None
+    error_code: str | None
+    error_params: dict[str, str | int]
+
+
+class JobListOut(BaseModel):
+    """Answer of ``GET /api/jobs``: newest first."""
+
+    jobs: list[JobOut]
+
+
+def get_scheduler(request: Request) -> Scheduler:
+    """Give the job queue of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``Scheduler`` kept in the application state.
+    """
+    scheduler: Scheduler = request.app.state.scheduler
+    return scheduler
+
+
+SchedulerDep = Annotated[Scheduler, Depends(get_scheduler)]
+
+
+def job_out(job: Job) -> JobOut:
+    """Turn a job of the domain into its JSON shape.
+
+    Args:
+        job: the job.
+
+    Returns:
+        The response model.
+    """
+    return JobOut(
+        id=job.id,
+        kind=job.kind,
+        lane=job.lane,
+        project=job.project,
+        state=job.state,
+        progress=ProgressOut(done=job.done, total=job.total),
+        eta_seconds=job.eta_seconds,
+        created=job.created,
+        started=job.started,
+        finished=job.finished,
+        params=job.params,
+        result=job.result,
+        error_code=job.error_code,
+        error_params=job.error_params,
+    )
+
+
+@router.get("/jobs")
+def list_jobs(scheduler: SchedulerDep, project: Annotated[str | None, Query()] = None) -> JobListOut:
+    """List the jobs (the running and waiting ones and the recent history), newest first.
+
+    Args:
+        scheduler: the job queue.
+        project: only the jobs of this project id.
+
+    Returns:
+        The jobs.
+    """
+    return JobListOut(jobs=[job_out(job) for job in scheduler.list(project)])
+
+
+@router.get("/jobs/{job_id}")
+def get_job(job_id: str, scheduler: SchedulerDep) -> JobOut:
+    """Read one job; poll it for progress.
+
+    Args:
+        job_id: the job id.
+        scheduler: the job queue.
+
+    Returns:
+        The job; 404 ``job_not_found`` for an id that does not exist or left the history.
+    """
+    return job_out(scheduler.get(job_id))
+
+
+@router.post("/jobs/{job_id}/cancel")
+def cancel_job(job_id: str, scheduler: SchedulerDep) -> JobOut:
+    """Cancel a job: at once when it is queued, at its next check when it is running.
+
+    Args:
+        job_id: the job id.
+        scheduler: the job queue.
+
+    Returns:
+        The job after the request (a running job stays ``running`` until it stops); 404 ``job_not_found``, or
+        409 ``job_finished`` when it already ended.
+    """
+    return job_out(scheduler.cancel(job_id))

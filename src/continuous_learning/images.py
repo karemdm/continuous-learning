@@ -168,6 +168,19 @@ class Collected:
 
 
 @dataclass(frozen=True)
+class Spooled:
+    """Uploaded files copied to disk, waiting for the import.
+
+    Attributes:
+        folder: the temporary folder that holds them; remove it when the import is over.
+        candidates: the files to import.
+    """
+
+    folder: Path
+    candidates: list[Candidate]
+
+
+@dataclass(frozen=True)
 class Added:
     """An image new to the project.
 
@@ -582,6 +595,28 @@ class Images:
             ProjectBusy: if another import into the project is running.
             DiskFull: if the disk has no space left.
         """
+        spooled = self.spool_uploads(project_id, uploads)
+        try:
+            return self.ingest(project_id, spooled.candidates, progress, cancelled)
+        finally:
+            shutil.rmtree(spooled.folder, ignore_errors=True)
+
+    def spool_uploads(self, project_id: str, uploads: Sequence[tuple[str, BinaryIO]]) -> Spooled:
+        """Copy uploaded streams to a temporary folder, so the request can end before the import runs.
+
+        The caller imports ``Spooled.candidates`` and then removes ``Spooled.folder``.
+
+        Args:
+            project_id: the project id.
+            uploads: pairs of the name sent by the browser and the open stream of its bytes.
+
+        Returns:
+            The folder and the files to import; the names are the plain file names (no folders).
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            DiskFull: if the disk has no space left (the folder is removed).
+        """
         self.projects.get(project_id)
         base = self.projects.workspace.root / UPLOAD_FOLDER
         base.mkdir(parents=True, exist_ok=True)
@@ -595,9 +630,14 @@ class Images:
                 target = folder / f"{number:05d}{suffix if SUFFIX.match(suffix) else ''}"
                 self._spool(stream, target)
                 candidates.append(Candidate(target, clean, group, clean))
-            return self.ingest(project_id, candidates, progress, cancelled)
-        finally:
+        except BaseException:
             shutil.rmtree(folder, ignore_errors=True)
+            raise
+        return Spooled(folder, candidates)
+
+    def clear_uploads(self) -> None:
+        """Remove spooled uploads left by a run that stopped. Call it only when no import can be running."""
+        shutil.rmtree(self.projects.workspace.root / UPLOAD_FOLDER, ignore_errors=True)
 
     def remove(self, project_id: str, image_ids: Iterable[str]) -> list[str]:
         """Remove images from a project.

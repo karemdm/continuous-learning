@@ -125,7 +125,7 @@ Settings come from the environment (`config.py`): `CONTINUOUS_LEARNING_HOME`, `C
   workspace.lock              {pid, host, started}
   trash/<id>-<time>/          deleted projects, recoverable by hand
   settings.json               {language, theme, hotkeys, ml_python, limits, weights_cache, disk_budget_gb}
-  queue.json                  persisted queue (waiting and running)
+  queue.json                  {format_version, jobs}: waiting, running and the last 200 finished jobs
   registry.log.jsonl          promotion and rollback events of ALL projects (append-only)
   store/<id[:2]>/<image_id>.<ext>   original images, content-addressed, one copy per workspace
   tmp/upload-*/               browser uploads while they are imported (removed after)
@@ -423,7 +423,7 @@ Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background`
 
 | `kind` | What it does | Lane | Priority | Re-enters after crash |
 |---|---|---|---|---|
-| `ingest` | hash, copy, dimensions, thumbnail, dedupe, batches of 32 | light | interactive | yes |
+| `import_images` | walk a folder or take spooled uploads; hash, copy, dimensions, thumbnail, dedupe, batches of 32 | light | interactive | no (`interrupted`: an import never re-runs by itself) |
 | `import_labels`, `export` | formats in section 7 | light | normal | yes |
 | `download` | weights at a pinned revision, sha256 check | net | normal | yes |
 | `embed` | only `missing(ids)` | device | interactive if 64 images or fewer, else normal; background for reindex | yes (atomic segments) |
@@ -436,15 +436,37 @@ Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background`
 | `export_onnx` | backbone + head to ONNX | cpu | normal | yes |
 | `gc` | clean cache, merge segments | light | background | yes |
 
-State: `queued -> running -> done | failed | cancelled`. `queue.json` is written on every change; on start,
-waiting jobs are re-queued in order and running ones become `interrupted` (re-queued automatically only if
-idempotent). Jobs carry a `group` (the user action), `label_key` and `params`, so the UI shows **one row per user
-action**, not per internal job. ETA is computed on the client (only after 5 s and 5% of the work, rounded to the
-minute, no number if the rate varies by more than 2x). Double-clicking "Learn" or "Save version" is idempotent
-by key `kind + support_fp`.
+State: `queued -> running -> done | failed | cancelled`. Implemented in `scheduler.py` (kinds in `jobs.py`):
+one worker thread per lane, FIFO, concurrency 1 per lane; only `light` exists until the device lanes of v0.2
+(priorities come with them). A job is a function that gets a `JobContext` (`progress(done, total)` and
+`cancelled()`) and returns a JSON result; an `AppError` inside it makes the job `failed` with the error `code`
+and `params`, any other exception is logged and becomes `unknown` (no traceback in the API). The record has
+`id` (`j0001`, from a workspace counter, never reused), `kind`, `lane`, `project`, `params`, `progress`,
+`created`, `started`, `finished`, `result`, `error_code`, `error_params` and `eta_seconds`.
 
-Cancel = event + `{"cmd":"cancel"}` on the worker's stdin, then `kill_tree` after 5 s; worst loss is the segment
-in progress.
+`queue.json` is written (atomically) on every state change and, while a job runs, at most once a second for
+its progress. **v0.1 differs from the plan above:** on start, jobs that were `queued` or `running` all become
+`failed` with the code `interrupted`; nothing is re-queued automatically, because the only kind so far is an
+import, which must not run again behind the user's back (re-entry of idempotent kinds comes with the ML jobs). The
+last 200 finished jobs are kept; a damaged `queue.json` is moved to `queue.damaged.json` and the queue starts
+empty. On a clean shutdown the running job is asked to cancel and joined (10 s); queued jobs stay in the file
+and are marked `interrupted` at the next start.
+
+Jobs will carry a `group` (the user action) and `label_key`, so the UI shows **one row per user action**, not
+per internal job. ETA is computed by the server when a job is read (`eta_seconds`: only after 5 s and 5% of the
+work, otherwise null; the UI rounds it to the minute and may hide it if the rate varies by more than 2x).
+Double-clicking "Learn" or "Save version" is idempotent by key `kind + support_fp`.
+
+Cancel: a `queued` job is `cancelled` at once. A `running` one is asked (cooperative): it stops at its next
+`cancelled()` check and ends `cancelled` with the partial result; a job that had already passed its last
+check ends `done`. For an import the check runs before each file, the index is written before it returns, and
+the project stays consistent. Worker subprocesses (later) get `{"cmd":"cancel"}` on stdin, then `kill_tree`
+after 5 s; worst loss is the segment in progress.
+
+Importing images: the route validates (project, folder), spools uploaded files to `<workspace>/tmp/upload-*`
+(the request body ends with the answer), queues an `import_images` job and answers **202** with it; the job
+removes its spool when it ends or is cancelled while queued, and the app removes leftovers at start. The result
+holds the counts and the refused files (up to 200, with their codes), not the list of every image.
 
 ### 5.2 Device-aware defaults
 
@@ -518,7 +540,7 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Settings | `GET/PUT /settings` | language, theme, hotkeys, device, disk budget, weights-cache consent |
 | Projects | `GET/POST /projects`, `GET/PATCH/DELETE /projects/{id}` | `GET /projects` gives `{projects, damaged: [{id, code}]}`: a damaged `project.json` or a folder without one never breaks the list. PATCH changes `name` and/or `description` in one write; DELETE moves the folder to `trash/` (204, 409 `project_busy`); a named confirmation is a UI concern |
 | Classes | `GET/POST /projects/{id}/classes`, `PATCH/DELETE /projects/{id}/classes/{cid}`, `PUT /projects/{id}/classes/order` | stable ids; PATCH changes `name` and/or `color` in one write; order is the full list of ids (422 `invalid_class_order`); delete answers 409 `class_in_use` when it has labels |
-| Images | `POST /projects/{id}/images/import-folder` `{path}`, `POST .../images/upload` (multipart `files`), `GET .../images?offset=&limit=&state=`, `DELETE .../images` `{ids}`, `GET /images/{iid}/file`, `GET /images/{iid}/thumb` | import is synchronous until the queue exists and returns the report; list is paginated (default 200, max 500, `state` is `all` or `unlabeled` until labels exist); file and thumb answer only for ids a project lists, with `ETag`, `Cache-Control: immutable` and 304 |
+| Images | `POST /projects/{id}/images/import-folder` `{path}`, `POST .../images/upload` (multipart `files`), `GET .../images?offset=&limit=&state=`, `DELETE .../images` `{ids}`, `GET /images/{iid}/file`, `GET /images/{iid}/thumb` | import answers **202** with an `import_images` job (see 5.1; the report is the job `result`); list is paginated (default 200, max 500, `state` is `all` or `unlabeled` until labels exist); file and thumb answer only for ids a project lists, with `ETag`, `Cache-Control: immutable` and 304 |
 | Labels | `GET/PUT /projects/{id}/images/{iid}/labels` (`rev`), `POST .../labels/accept` (`ids`, `scope`), `POST .../labels/clear-suggestions` | atomic PUT, 409 `label_conflict` |
 | Memory | `GET /projects/{id}/memory`, `GET .../memory/suggest?ids=&top=` | counts per class, readiness, `support_fp`, live suggestions |
 | Embeddings | `POST /projects/{id}/embeddings`, `GET .../embeddings` | enqueue `embed`; coverage |
@@ -526,7 +548,7 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Rounds | `POST /projects/{id}/rounds`, `GET .../rounds`, `POST .../rounds/{n}/close` | builds the review queue |
 | Models | `GET /projects/{id}/models`, `GET .../models/{n}`, `POST .../models`, `POST .../models/{n}/verdict`, `.../promote`, `.../rollback`, `.../export` | promote is always manual |
 | Summary | `GET /projects/{id}/summary`, `GET .../next-step` | counts and the deterministic next-step rule, from the in-memory index |
-| Queue | `GET /queue`, `POST /queue/{job}/cancel`, `GET /queue/events?since=` | polling 1 s with an active job, 5 s idle |
+| Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; polling 1 s with an active job, 5 s idle; cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` may come later |
 | Cache | `GET/DELETE /cache` | size per kind, clear embeddings, weights, thumbs |
 | Import/export | `POST /projects/{id}/import`, `POST .../export` | ImageFolder, CSV, COCO, YOLO, mask PNG; import shows a preview before applying |
 | Secrets | `GET/PUT/DELETE /secrets/hf` | status only; value in the keyring |

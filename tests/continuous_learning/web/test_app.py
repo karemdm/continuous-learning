@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from continuous_learning.classes import Classes
 from continuous_learning.errors import WorkspaceInUse
 from continuous_learning.projects import Projects
+from continuous_learning.scheduler import Scheduler
 from continuous_learning.web.app import create_app
 from continuous_learning.workspace import Workspace
 
@@ -22,6 +23,10 @@ def test_the_workspace_is_opened_on_startup_and_released_on_shutdown(app, settin
         assert isinstance(app.state.projects, Projects)
         assert isinstance(app.state.classes, Classes)
         assert app.state.projects.workspace is app.state.workspace
+        assert (
+            isinstance(app.state.scheduler, Scheduler)
+            and app.state.scheduler.workspace is app.state.workspace
+        )
     assert not lock.exists()
     with Workspace.open(settings.workspace):  # the lock is free again
         pass
@@ -51,3 +56,11 @@ def test_interactive_docs_are_off_and_the_schema_is_under_api(client):
     schema = client.get("/api/openapi.json")
     assert schema.status_code == 200
     assert "/api/health" in schema.json()["paths"]
+
+
+def test_spooled_uploads_of_a_stopped_run_are_removed_on_startup(app, settings):
+    leftover = settings.workspace / "tmp" / "upload-abc"
+    leftover.mkdir(parents=True)
+    (leftover / "00001.jpg").write_bytes(b"x")
+    with TestClient(app, base_url=BASE_URL):
+        assert not (settings.workspace / "tmp").exists()

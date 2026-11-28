@@ -4,6 +4,8 @@ import pytest
 
 from continuous_learning import images as images_module
 
+WAIT = 10
+
 
 def create(client, name="Flowers"):
     response = client.post("/api/projects", json={"name": name})
@@ -28,23 +30,41 @@ def import_folder(client, pid, path, **headers):
     return client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(path)}, headers=headers)
 
 
-def test_import_folder_returns_the_report_with_counts(client, pid, folder):
+def wait_for(client, job_id):
+    """Wait for a job through the scheduler (no polling) and read it through the API."""
+    client.app.state.scheduler.wait(job_id, WAIT)
+    return client.get(f"/api/jobs/{job_id}").json()
+
+
+def import_done(client, pid, path):
+    response = import_folder(client, pid, path)
+    assert response.status_code == 202, response.text
+    return wait_for(client, response.json()["id"])
+
+
+def test_import_folder_queues_a_job_whose_result_has_the_counts(client, pid, folder):
     (folder / "copy.jpg").write_bytes((folder / "0.jpg").read_bytes())
     (folder / "broken.png").write_bytes(b"not an image")
     (folder / "readme.txt").write_text("x", encoding="utf-8")
     response = import_folder(client, pid, folder)
-    assert response.status_code == 200
-    body = response.json()
-    assert [item["name"] for item in body["added"]] == ["0.jpg", "1.jpg", "2.jpg", "3.jpg"]
-    assert body["duplicates"] == [{"id": body["added"][0]["id"], "name": "copy.jpg", "alias": True}]
-    assert body["refused"] == [{"name": "broken.png", "code": "not_an_image", "params": {}}]
-    assert body["counts"] == {"added": 4, "duplicates": 1, "refused": 1, "ignored": 1, "total": 6}
-    assert body["cancelled"] is False
+    assert response.status_code == 202
+    queued = response.json()
+    assert queued["kind"] == "import_images" and queued["project"] == pid
+    assert queued["state"] in ("queued", "running", "done")
+    job = wait_for(client, queued["id"])
+    assert job["state"] == "done" and job["progress"] == {"done": 6, "total": 6}
+    result = job["result"]
+    assert result["refused"] == [{"name": "broken.png", "code": "not_an_image", "params": {}}]
+    assert result["counts"] == {"added": 4, "duplicates": 1, "refused": 1, "ignored": 1, "total": 6}
+    assert result["cancelled"] is False
+    listed = client.get(f"/api/projects/{pid}/images").json()["items"]
+    assert [item["name"] for item in listed] == ["0.jpg", "1.jpg", "2.jpg", "3.jpg"]
+    assert listed[0]["aliases"] == ["copy.jpg"]
 
 
 def test_importing_again_adds_nothing(client, pid, folder):
-    import_folder(client, pid, folder)
-    body = import_folder(client, pid, folder).json()
+    import_done(client, pid, folder)
+    body = import_done(client, pid, folder)["result"]
     assert body["counts"] == {"added": 0, "duplicates": 4, "refused": 0, "ignored": 0, "total": 4}
     assert client.get(f"/api/projects/{pid}/images").json()["total"] == 4
 
@@ -95,11 +115,12 @@ def test_upload_accepts_several_files(client, pid, tmp_path, make_image):
             ("files", ("bad.jpg", b"nope", "image/jpeg")),
         ],
     )
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert [item["name"] for item in body["added"]] == ["one.png", "two.webp"]
-    assert body["duplicates"][0]["name"] == "again.png" and body["duplicates"][0]["alias"] is True
-    assert body["refused"] == [{"name": "bad.jpg", "code": "not_an_image", "params": {}}]
+    assert response.status_code == 202, response.text
+    queued = response.json()
+    assert queued["params"] == {"source": "upload", "files": 4}
+    result = wait_for(client, queued["id"])["result"]
+    assert result["counts"] == {"added": 2, "duplicates": 1, "refused": 1, "ignored": 0, "total": 4}
+    assert result["refused"] == [{"name": "bad.jpg", "code": "not_an_image", "params": {}}]
     listed = client.get(f"/api/projects/{pid}/images").json()["items"]
     assert listed[0]["aliases"] == ["again.png"] and listed[0]["group"].startswith("upload-")
 
@@ -118,7 +139,7 @@ def test_upload_into_a_missing_project_is_404(client, tmp_path, make_image):
 
 
 def test_list_is_paginated_in_import_order(client, pid, folder):
-    import_folder(client, pid, folder)
+    import_done(client, pid, folder)
     first = client.get(f"/api/projects/{pid}/images", params={"offset": 0, "limit": 3}).json()
     last = client.get(f"/api/projects/{pid}/images", params={"offset": 3, "limit": 3}).json()
     assert (first["total"], first["offset"], first["limit"]) == (4, 0, 3)
@@ -130,7 +151,7 @@ def test_list_is_paginated_in_import_order(client, pid, folder):
 
 
 def test_list_defaults_and_state_filter(client, pid, folder):
-    import_folder(client, pid, folder)
+    import_done(client, pid, folder)
     body = client.get(f"/api/projects/{pid}/images", params={"state": "unlabeled"}).json()
     assert (body["total"], body["offset"], body["limit"], len(body["items"])) == (4, 0, 200, 4)
 
@@ -160,7 +181,7 @@ def first_id(client, pid):
 
 
 def test_thumb_is_webp_with_cache_headers(client, pid, folder):
-    import_folder(client, pid, folder)
+    import_done(client, pid, folder)
     image_id = first_id(client, pid)
     response = client.get(f"/api/images/{image_id}/thumb")
     assert response.status_code == 200
@@ -174,7 +195,7 @@ def test_thumb_is_webp_with_cache_headers(client, pid, folder):
 def test_file_is_the_original_with_its_real_content_type(client, pid, folder, tmp_path, make_image):
     make_image(folder / "pic.png", seed=9)
     (folder / "pic.png").rename(folder / "disguised.jpg")  # the bytes are a PNG
-    import_folder(client, pid, folder)
+    import_done(client, pid, folder)
     items = client.get(f"/api/projects/{pid}/images").json()["items"]
     for item in items:
         response = client.get(f"/api/images/{item['id']}/file")
@@ -188,7 +209,7 @@ def test_file_is_the_original_with_its_real_content_type(client, pid, folder, tm
 
 @pytest.mark.parametrize("route", ["thumb", "file"])
 def test_conditional_request_gets_304(client, pid, folder, route):
-    import_folder(client, pid, folder)
+    import_done(client, pid, folder)
     image_id = first_id(client, pid)
     etag = client.get(f"/api/images/{image_id}/{route}").headers["etag"]
     for header in (etag, f"W/{etag}", f'"other", {etag}', "*"):
@@ -202,14 +223,14 @@ def test_conditional_request_gets_304(client, pid, folder, route):
 @pytest.mark.parametrize("route", ["thumb", "file"])
 @pytest.mark.parametrize("image_id", ["0123456789abcdef", "nothex", "..%2F..%2Fworkspace.json", "A" * 16])
 def test_unknown_ids_are_404(client, pid, folder, route, image_id):
-    import_folder(client, pid, folder)
+    import_done(client, pid, folder)
     response = client.get(f"/api/images/{image_id}/{route}")
     assert response.status_code == 404
     assert response.json()["code"] in {"image_not_found", "not_found"}
 
 
 def test_thumb_is_made_again_when_the_cache_was_cleared(client, pid, folder, settings):
-    import_folder(client, pid, folder)
+    import_done(client, pid, folder)
     image_id = first_id(client, pid)
     for thumb in (settings.workspace / "cache" / "thumbs").rglob("*.webp"):
         thumb.unlink()
@@ -217,7 +238,7 @@ def test_thumb_is_made_again_when_the_cache_was_cleared(client, pid, folder, set
 
 
 def test_remove_deletes_from_the_index_and_stops_serving(client, pid, folder):
-    import_folder(client, pid, folder)
+    import_done(client, pid, folder)
     ids = [item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]]
     response = client.request(
         "DELETE", f"/api/projects/{pid}/images", json={"ids": [ids[0], ids[1], "0" * 16]}
@@ -230,8 +251,8 @@ def test_remove_deletes_from_the_index_and_stops_serving(client, pid, folder):
 
 def test_file_stays_served_while_another_project_uses_it(client, pid, folder):
     other = create(client, "Other")
-    import_folder(client, pid, folder)
-    import_folder(client, other, folder)
+    import_done(client, pid, folder)
+    import_done(client, other, folder)
     image_id = first_id(client, pid)
     client.request("DELETE", f"/api/projects/{pid}/images", json={"ids": [image_id]})
     assert client.get(f"/api/images/{image_id}/file").status_code == 200
@@ -253,17 +274,22 @@ def test_project_is_busy_while_the_import_runs(client, pid, folder, monkeypatch)
     real = images_module.read_image
 
     def spy(path, thumb=None):
-        if "delete" not in seen:  # the request runs in another thread; the server answers meanwhile
+        if "delete" not in seen:  # the job runs in a worker thread; the server answers meanwhile
             seen["delete"] = client.delete(f"/api/projects/{pid}")
-            seen["second"] = import_folder(client, pid, folder)
+            seen["second"] = import_folder(client, pid, folder)  # queued behind this one, not refused
             seen["remove"] = client.request("DELETE", f"/api/projects/{pid}/images", json={"ids": []})
         return real(path, thumb)
 
     monkeypatch.setattr(images_module, "read_image", spy)
-    assert import_folder(client, pid, folder).status_code == 200
-    for key in ("delete", "second", "remove"):
+    first = import_folder(client, pid, folder)
+    assert first.status_code == 202
+    assert wait_for(client, first.json()["id"])["state"] == "done"
+    for key in ("delete", "remove"):
         assert seen[key].status_code == 409 and seen[key].json()["code"] == "project_busy", key
     assert "import" in seen["delete"].json()["params"]["reason"]
+    assert seen["second"].status_code == 202
+    second = wait_for(client, seen["second"].json()["id"])
+    assert second["state"] == "done" and second["result"]["counts"]["duplicates"] == 4
     assert client.delete(f"/api/projects/{pid}").status_code == 204  # free again
 
 

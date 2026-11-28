@@ -1,7 +1,8 @@
 """Routes of the images: import, list, remove and serve the files. Routers only validate and call the domain.
 
-The import runs inside the request for now (the job queue wraps ``Images.ingest`` later). The files are served
-by image id, and only ids that a project has: an id nobody lists is a 404, so the store is never browsable.
+An import is a job of the queue: the route validates, spools the uploaded files, queues the job and answers
+202 with it; the interface polls ``/api/jobs/{id}``. The files are served by image id, and only ids that a
+project has: an id nobody lists is a 404, so the store is never browsable.
 """
 
 from typing import Annotated, Literal
@@ -10,8 +11,10 @@ from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from continuous_learning.images import ImageRecord, Images, ImportReport, check_folder, collect
+from continuous_learning.images import ImageRecord, Images, check_folder
+from continuous_learning.jobs import submit_import_folder, submit_import_uploads
 from continuous_learning.thumbnails import THUMB_SIZE, content_type_of
+from continuous_learning.web.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.projects_api import ProjectsDep, Strict
 
 router = APIRouter(prefix="/api")
@@ -21,6 +24,7 @@ PAGE_MAX = 500
 REMOVE_MAX = 10_000
 CACHE_FOREVER = "public, max-age=31536000, immutable"  # the id is the hash of the bytes: it never changes
 NOT_MODIFIED = 304
+ACCEPTED = 202
 
 
 class ImageOut(BaseModel):
@@ -43,50 +47,6 @@ class ImageListOut(BaseModel):
     offset: int
     limit: int
     items: list[ImageOut]
-
-
-class AddedOut(BaseModel):
-    """An image new to the project."""
-
-    id: str
-    name: str
-
-
-class DuplicateOut(BaseModel):
-    """A file whose bytes the project already had."""
-
-    id: str
-    name: str
-    alias: bool
-
-
-class RefusedOut(BaseModel):
-    """A file that was not imported, with the code of the reason (text: ``error.<code>``)."""
-
-    name: str
-    code: str
-    params: dict[str, str | int]
-
-
-class CountsOut(BaseModel):
-    """The numbers of an import report."""
-
-    added: int
-    duplicates: int
-    refused: int
-    ignored: int
-    total: int
-
-
-class ReportOut(BaseModel):
-    """Answer of an import: what was added, repeated and refused."""
-
-    added: list[AddedOut]
-    duplicates: list[DuplicateOut]
-    refused: list[RefusedOut]
-    ignored: int
-    cancelled: bool
-    counts: CountsOut
 
 
 class RemovedOut(BaseModel):
@@ -144,32 +104,6 @@ def image_out(record: ImageRecord) -> ImageOut:
     )
 
 
-def report_out(report: ImportReport) -> ReportOut:
-    """Turn an import report into its JSON shape, with the counts.
-
-    Args:
-        report: the report.
-
-    Returns:
-        The response model.
-    """
-    counts = CountsOut(
-        added=len(report.added),
-        duplicates=len(report.duplicates),
-        refused=len(report.refused),
-        ignored=report.ignored,
-        total=len(report.added) + len(report.duplicates) + len(report.refused),
-    )
-    return ReportOut(
-        added=[AddedOut(id=item.id, name=item.name) for item in report.added],
-        duplicates=[DuplicateOut(id=item.id, name=item.name, alias=item.alias) for item in report.duplicates],
-        refused=[RefusedOut(name=item.name, code=item.code, params=item.params) for item in report.refused],
-        ignored=report.ignored,
-        cancelled=report.cancelled,
-        counts=counts,
-    )
-
-
 def file_response(request: Request, path: str, media_type: str, etag: str) -> Response:
     """Serve an immutable file with its cache headers, or a 304 when the browser already has it.
 
@@ -190,40 +124,48 @@ def file_response(request: Request, path: str, media_type: str, etag: str) -> Re
     return FileResponse(path, media_type=media_type, headers=headers)
 
 
-@router.post("/projects/{project_id}/images/import-folder")
-def import_folder(project_id: str, body: FolderImport, projects: ProjectsDep, images: ImagesDep) -> ReportOut:
-    """Import every image of a folder of this computer, subfolders included.
+@router.post("/projects/{project_id}/images/import-folder", status_code=ACCEPTED)
+def import_folder(
+    project_id: str, body: FolderImport, projects: ProjectsDep, images: ImagesDep, scheduler: SchedulerDep
+) -> JobOut:
+    """Queue the import of every image of a folder of this computer, subfolders included.
 
     Args:
         project_id: the project id.
         body: the path of the folder.
         projects: the project store.
         images: the image store.
+        scheduler: the job queue.
 
     Returns:
-        The report: added, duplicates (aliases), refused with a reason, and the counts.
+        The queued ``import_images`` job (202); its result has the counts and the refused files.
     """
     projects.get(project_id)
-    found = collect([check_folder(body.path)])
-    return report_out(images.ingest(project_id, found.candidates, ignored=found.ignored))
+    folder = check_folder(body.path)
+    return job_out(submit_import_folder(scheduler, images, project_id, folder))
 
 
-@router.post("/projects/{project_id}/images/upload")
+@router.post("/projects/{project_id}/images/upload", status_code=ACCEPTED)
 def upload_images(
-    project_id: str, images: ImagesDep, files: Annotated[list[UploadFile], File()]
-) -> ReportOut:
-    """Import images sent by the browser (``multipart/form-data``, one ``files`` part per image).
+    project_id: str, images: ImagesDep, scheduler: SchedulerDep, files: Annotated[list[UploadFile], File()]
+) -> JobOut:
+    """Queue the import of images sent by the browser (``multipart/form-data``, one ``files`` part each).
+
+    The files are copied to a temporary folder before the answer, because the request body ends with it; the
+    job imports them and removes the folder.
 
     Args:
         project_id: the project id.
         images: the image store.
+        scheduler: the job queue.
         files: the uploaded files.
 
     Returns:
-        The report, as for a folder.
+        The queued ``import_images`` job (202), as for a folder.
     """
     uploads = [(item.filename or "", item.file) for item in files]
-    return report_out(images.ingest_uploads(project_id, uploads))
+    spooled = images.spool_uploads(project_id, uploads)
+    return job_out(submit_import_uploads(scheduler, images, project_id, spooled))
 
 
 @router.get("/projects/{project_id}/images")

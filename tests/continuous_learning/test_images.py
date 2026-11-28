@@ -582,6 +582,41 @@ def test_upload_into_a_missing_project(store):
         store.ingest_uploads("p9999", [])
 
 
+def test_spooled_uploads_stay_on_disk_until_the_caller_removes_them(
+    store, workspace, pid, make_image, tmp_path
+):
+    data = make_image(tmp_path / "x.jpg", seed=1).read_bytes()
+    spooled = store.spool_uploads(pid, [("dir/Holiday.JPG", io.BytesIO(data))])
+    assert (
+        names(spooled.candidates) == ["Holiday.JPG"] and spooled.candidates[0].path.parent == spooled.folder
+    )
+    assert spooled.folder.parent == workspace.root / "tmp" and spooled.candidates[0].path.is_file()
+    report = store.ingest(pid, spooled.candidates)  # the request is over; the job imports later
+    assert names(report.added) == ["Holiday.JPG"]
+    assert spooled.folder.is_dir()
+
+
+def test_spooling_into_a_missing_project_or_a_full_disk_leaves_nothing(store, workspace, pid, monkeypatch):
+    with pytest.raises(ProjectNotFound):
+        store.spool_uploads("p9999", [])
+
+    def full(source, target, size):
+        raise OSError(errno.ENOSPC, "full")
+
+    monkeypatch.setattr(images.shutil, "copyfileobj", full)
+    with pytest.raises(DiskFull):
+        store.spool_uploads(pid, [("a.jpg", io.BytesIO(b"x"))])
+    assert list((workspace.root / "tmp").iterdir()) == []
+
+
+def test_clear_uploads_removes_what_a_stopped_run_left(store, workspace, pid):
+    store.spool_uploads(pid, [("a.jpg", io.BytesIO(b"x"))])
+    assert any((workspace.root / "tmp").iterdir())
+    store.clear_uploads()
+    assert not (workspace.root / "tmp").exists()
+    store.clear_uploads()  # nothing to remove is fine
+
+
 def test_check_folder(tmp_path, src, monkeypatch):
     assert check_folder(str(src)) == src.resolve()
     with pytest.raises(FolderNotFound):

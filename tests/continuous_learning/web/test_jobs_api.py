@@ -1,0 +1,170 @@
+import dataclasses
+import threading
+import time
+from functools import partial
+
+import pytest
+from fastapi.testclient import TestClient
+
+from continuous_learning.errors import DiskFull
+from continuous_learning.web.app import create_app
+
+WAIT = 10
+BASE_URL = "http://127.0.0.1:8096"
+
+
+def hold(started, gate, context):
+    started.set()
+    context.progress(2, 10)
+    assert gate.wait(WAIT)
+    return {"ok": True}
+
+
+def fail(context):
+    raise DiskFull("somewhere")
+
+
+def spin(started, context):
+    started.set()
+    while not context.cancelled():
+        threading.Event().wait(0.001)
+    return {"stopped": True}
+
+
+def poll(client, job_id, state):
+    """Poll like the interface does, but bounded."""
+    deadline = time.monotonic() + WAIT
+    while time.monotonic() < deadline:
+        job = client.get(f"/api/jobs/{job_id}").json()
+        if job["state"] == state:
+            return job
+        time.sleep(0.005)
+    raise AssertionError(f"job {job_id} never reached {state}")
+
+
+@pytest.fixture
+def scheduler(client):
+    return client.app.state.scheduler
+
+
+def test_the_list_is_empty_at_first(client):
+    response = client.get("/api/jobs")
+    assert response.status_code == 200 and response.json() == {"jobs": []}
+
+
+def test_a_job_has_the_shape_the_interface_polls(client, scheduler):
+    started, gate = threading.Event(), threading.Event()
+    job = scheduler.submit("demo", partial(hold, started, gate), "p0001", {"path": "x"})
+    assert started.wait(WAIT)
+    body = client.get(f"/api/jobs/{job.id}").json()
+    assert body == {
+        "id": job.id,
+        "kind": "demo",
+        "lane": "light",
+        "project": "p0001",
+        "state": "running",
+        "progress": {"done": 2, "total": 10},
+        "eta_seconds": None,
+        "created": body["created"],
+        "started": body["started"],
+        "finished": None,
+        "params": {"path": "x"},
+        "result": None,
+        "error_code": None,
+        "error_params": {},
+    }
+    assert body["created"] and body["started"]
+    gate.set()
+    done = poll(client, job.id, "done")
+    assert done["result"] == {"ok": True} and done["finished"]
+
+
+def test_list_is_newest_first_and_filters_by_project(client, scheduler):
+    first = scheduler.submit("demo", lambda context: {}, "p0001")
+    second = scheduler.submit("demo", lambda context: {}, "p0002")
+    scheduler.wait(second.id, WAIT)
+    ids = [item["id"] for item in client.get("/api/jobs").json()["jobs"]]
+    assert ids == [second.id, first.id]
+    only = client.get("/api/jobs", params={"project": "p0001"}).json()["jobs"]
+    assert [item["id"] for item in only] == [first.id]
+    assert client.get("/api/jobs", params={"project": "p0009"}).json() == {"jobs": []}
+
+
+def test_unknown_job_is_404_in_both_languages(client):
+    response = client.get("/api/jobs/j9999")
+    assert (response.status_code, response.json()["code"]) == (404, "job_not_found")
+    assert response.json()["params"] == {"job": "j9999"} and "j9999" in response.json()["detail"]
+    assert client.post("/api/jobs/j9999/cancel").status_code == 404
+    pt = client.get("/api/jobs/j9999", headers={"Accept-Language": "pt-BR"}).json()["detail"]
+    assert "não existe" in pt
+
+
+def test_a_failed_job_carries_the_code_and_params_never_a_traceback(client, scheduler):
+    job = scheduler.submit("demo", fail)
+    body = poll(client, job.id, "failed")
+    assert (body["error_code"], body["error_params"]) == ("disk_full", {"path": "somewhere"})
+    assert "Traceback" not in client.get(f"/api/jobs/{job.id}").text
+
+
+def test_cancel_a_queued_job(client, scheduler):
+    started, gate = threading.Event(), threading.Event()
+    scheduler.submit("demo", partial(hold, started, gate))
+    assert started.wait(WAIT)
+    waiting = scheduler.submit("demo", fail)
+    response = client.post(f"/api/jobs/{waiting.id}/cancel")
+    assert response.status_code == 200 and response.json()["state"] == "cancelled"
+    gate.set()
+
+
+def test_cancel_a_running_job_then_it_stops(client, scheduler):
+    started = threading.Event()
+    job = scheduler.submit("demo", partial(spin, started))
+    assert started.wait(WAIT)
+    response = client.post(f"/api/jobs/{job.id}/cancel")
+    assert response.status_code == 200 and response.json()["state"] in ("running", "cancelled")
+    assert poll(client, job.id, "cancelled")["result"] == {"stopped": True}
+
+
+def test_cancel_a_finished_job_is_409(client, scheduler):
+    job = scheduler.submit("demo", lambda context: {})
+    scheduler.wait(job.id, WAIT)
+    response = client.post(f"/api/jobs/{job.id}/cancel")
+    assert (response.status_code, response.json()["code"]) == (409, "job_finished")
+    assert response.json()["params"] == {"job": job.id, "state": "done"}
+
+
+def test_the_history_survives_a_restart(settings):
+    app = create_app(settings)
+    started, gate = threading.Event(), threading.Event()
+    with TestClient(app, base_url=BASE_URL) as client:
+        done = app.state.scheduler.submit("demo", lambda context: {"n": 1}, "p0001")
+        app.state.scheduler.wait(done.id, WAIT)
+        app.state.scheduler.submit("demo", partial(hold, started, gate))
+        assert started.wait(WAIT)
+        gate.set()  # lets the worker end cleanly when the app closes
+    again = create_app(dataclasses.replace(settings))
+    with TestClient(again, base_url=BASE_URL) as client:
+        jobs = {item["id"]: item for item in client.get("/api/jobs").json()["jobs"]}
+        assert jobs[done.id]["state"] == "done" and jobs[done.id]["result"] == {"n": 1}
+        assert len(jobs) == 2
+        later = again.state.scheduler.submit("demo", lambda context: {})
+        assert later.id == "j0003"
+
+
+def test_closing_the_app_stops_the_running_job_and_a_queued_one_is_interrupted_at_the_next_start(settings):
+    app = create_app(settings)
+    started = threading.Event()
+    with TestClient(app, base_url=BASE_URL):
+        running = app.state.scheduler.submit("demo", partial(spin, started))
+        assert started.wait(WAIT)
+        waiting = app.state.scheduler.submit("demo", lambda context: {})
+    assert app.state.scheduler.get(running.id).state == "cancelled"
+    again = create_app(dataclasses.replace(settings))
+    with TestClient(again, base_url=BASE_URL) as client:
+        body = client.get(f"/api/jobs/{waiting.id}").json()
+        assert (body["state"], body["error_code"]) == ("failed", "interrupted")
+
+
+def test_openapi_lists_the_job_routes(client):
+    paths = client.get("/api/openapi.json").json()["paths"]
+    assert {"/api/jobs", "/api/jobs/{job_id}", "/api/jobs/{job_id}/cancel"} <= set(paths)
