@@ -1,0 +1,429 @@
+# UX and visual design
+
+How Continuous Learning looks and behaves. Behaviour is bound by [ARCHITECTURE.md](ARCHITECTURE.md); delivery order
+is in [ROADMAP.md](ROADMAP.md). Screen text is shown in English; the pt-BR UI uses the same structure and keeps
+technical terms in English (dataset, embedding, batch, epoch, frame, grid, checkpoint, few-shot, fine-tuning).
+
+---
+
+## 1. Principles
+
+1. **A button says what happens**: verb + object + consequence ("Fix uncertain suggestions (12)", not "Annotate").
+   No one-word label when the action has an object.
+2. **Every result says where to look**: each count is a link that opens the grid already filtered
+   ("79 uncertain -> Show uncertain").
+3. **The model never promotes itself.** A new version is born from a click whose button says what it creates;
+   "Make current" is always manual.
+4. **Uncertainty = icon + word + position**, never colour alone, and no raw percentage for tiny n.
+5. **Colour changes by area** ("I am somewhere else"), while semantic colours (ok, warning, error) are fixed.
+6. **Full width**: panels (list | tool | context); no narrow centred column. Prose is capped at 72ch; grids and
+   forms use the whole screen.
+7. **Every dialog has a visible Close button** (X and a "Close" text button), Esc closes, focus returns to the trigger.
+8. **Few clicks**: the main path of each screen is one large primary button, always in the same corner (bottom right
+   of the action panel; a fixed bar on mobile).
+9. **Small-n honesty**: always "measured on 24 images", with an interval and n per class.
+10. **One heavy process at a time per device**, with honest ETA.
+
+---
+
+## 2. Core loop
+
+```
+ Data --> Label --> Learn --> Review suggestions --> Evolve
+   ^                                   |                |
+   +---------- (new images) <----------+----------------+
+              the model grows with every turn
+```
+
+**LoopBar**: a strip pinned under the project bar with the five steps and a live number each:
+
+`1 Data 412 images` > `2 Label 43 examples` > `3 Learn round 3` > `4 Review 12 to fix` > `5 Evolve v3 better than v2`
+
+- The recommended next step has a ring and the tag "Next". It is a suggestion; any step can be opened.
+- Under it, one state sentence (`aria-live`): "The model (v3) learned from **43 examples**. **12 new** since this
+  version. [Learn from the 12 new]".
+- The LoopBar grows with the releases: each release shows only the steps that exist (data, not disabled ghosts).
+  Until Evolve exists the counter is **Round N**; versions `v<N>` and "Make current" arrive with the Evolve area.
+- The "next step" card follows a deterministic rule, never automatic: not enough examples -> Label; examples but no
+  model -> Learn; pending uncertain suggestions -> Review; at least N new examples since the current version ->
+  Learn (update); a new version with no verdict applied -> Evolve.
+
+---
+
+## 3. Areas
+
+| # | Area | Colour | Question it answers | Primary action |
+|---|---|---|---|---|
+| 0 | **Projects** | indigo | "What am I working on?" | **New project** |
+| 1 | **Data** | teal | "Which images do I have?" | **Add images** (empty) / **Label these** (with a selection) |
+| 2 | **Label** | violet | "How do I teach the model?" | **Save and next** (Enter) |
+| 3 | **Learn** | amber | "Does the model know enough?" | **Learn from 43 examples and suggest** |
+| 4 | **Review** | magenta | "Are the suggestions right?" | **Fix the next uncertain one** |
+| 5 | **Evolve** | green | "Did the model improve?" | **Make current** / **Show what got worse** |
+| - | **Queue** (Alt+Q) | neutral | "What is running?" | n/a |
+| - | **Settings** | neutral | "Preferences" | n/a |
+
+Navigation: a left **rail** from 1024 px (icon + name, colour of the active area, collapsible); a **bottom bar of
+tabs** on phones. Projects sits above the five steps.
+
+### 3.1 First run and empty states
+
+First open (no projects): three cards side by side (stacked on phones): "1 Pick what to find", "2 Label about 30
+images", "3 Let the model suggest". Buttons **Create my first project** and **Open the sample project** (a
+downloadable sample with source and licence shown; not inside the wheel).
+
+New-project dialog (one screen, three fields): Name; "What do you want to do?" with three large cards (image
+classes first; boxes and masks arrive in their releases); Image folder (optional now).
+
+First use of a backbone: an inline note (no modal) in Learn: "The first time, this downloads the image model
+(about 90 MB, Apache-2.0) and keeps it on this computer. [Where it is / delete]". One dismissible contextual tip
+per area, remembered per project; never a blocking tour.
+
+Empty state pattern: icon + one sentence + one primary button + one link.
+
+| Where | Text | Button |
+|---|---|---|
+| Data, no images | "This project has no images yet. Drop a folder here or choose files." | **Add images** |
+| Label, no classes | "Create the classes the model should recognise. Include a 'normal' or 'other' class." | **Create class** |
+| Label, one class | "Only 'stain A' has examples. Also label images that are NOT 'stain A'." | **Go to unlabelled images** |
+| Learn, too few | "'Stain B' needs more examples (1 of at least 2)." Disabled button with `aria-describedby` | **Label more** |
+| Review, no suggestions | "The model has not suggested anything yet. Learn from your examples first." | **Go to Learn** |
+| Review, all done | "All reviewed. The 12 corrected labels can now teach the model." | **Learn from them** |
+| Evolve, one version | "Only v1 exists. Comparison starts at v2." | **Label more examples** |
+| Queue empty | "Nothing running." | n/a |
+
+---
+
+## 4. Screens and tools
+
+### 4.1 Label (>= 1280 px: three panels across the full width)
+
+Left: queue strip of images (240 px, collapsible). Centre: canvas (flex). Right: classes and context (320 px,
+collapsible). Tablet: right panel becomes a drawer. Phone: full-screen canvas, bottom toolbar, classes in a bottom sheet
+(from the release that adds it).
+
+```
++--rail--+-----------------------------------------------------------------------------+
+| Proj.  | Project "Fabric stains" - Label                  [? Keys] [Queue 0] [dark]   |
+| Data   | 1 Data 412 > 2 Label 43 > 3 Learn round 3 > 4 Review 12 > 5 Evolve           |
+|[Label] | "The model learned from 43 examples. 12 new since round 3."                  |
+| Learn  +---------+-------------------------------------------------+-----------------+
+| Review | Queue   |                                                 | Classes         |
+| Evolve | [img] ok|                                                 | [1] stain A  12 |
+|        | [img] ok|            [   IMAGE   ]                        | [2] stain B   8 |
+|        | [img] <-|                                                 | [3] normal   10 |
+|        | [img]   |                                                 | [0] Skip        |
+|        | [img]   | [V move][B box][P poly][R brush] 100% [F fit]   | (few: stain B)  |
+|        | 18/60   | [<-]  Z undo            [Save and next  Enter]  | Looks like:     |
++--------+---------+-------------------------------------------------+ [3 thumbs]      |
+```
+
+**Class per image** (v0.1, the simplest mode)
+- Classes are large buttons with their key: `[1] stain A (12) [2] stain B (8) [3] normal (10) [0] Skip`, with a
+  count chip ("few" under 5). A number key labels and advances (one key per image). `Z` undoes, arrow keys
+  navigate without labelling, `Enter` or `A` accepts. Over 9 classes, `/` opens a text search.
+- **Grid labelling** ("Label in batch"): select many images (click, Shift, drag) and press `1..9` or click a class.
+  Recorded as `human` with `via: batch` and filterable. A quiet note: "Batch labelling is fast; check the images
+  really are the same class."
+- After the model exists, the panel shows **"Looks like"**: the 3 nearest labelled examples.
+- Never fire a shortcut while a text field has focus (typing "3" in a class name must not label the image).
+
+**Boxes** (v0.5): `V` select/move, `B` box (drag or two clicks), `Del`, `Ctrl+D`; handles 12 px (24 px hit area on
+touch); the box takes the class colour plus a shape/label in the corner; zoom `+/-`/wheel, pan with `Space` + drag,
+`F` fit, minimap on large images; `N` = "no object of this class here" (explicit negative).
+
+**Polygon and brush** (v0.5): `P` polygon (click adds a vertex, Enter or double-click closes, Backspace removes the
+last vertex, drag to edit, click an edge to add); `R` brush/eraser (`[` `]` size, `E` toggles eraser, `O` cycles
+opacity 40/70/100%); union, subtract, fill holes. The mask is the truth; the polygon is one way to edit it.
+**Click-to-segment** `S`: left click positive, right click negative, `Enter` accepts, `Esc` discards; shows
+"Computing the image (first time about N s)" because the encoder runs once per image.
+
+Keyboard alternatives for drawing: arrow keys move a vertex or box 1 px (Shift 10 px); click-click instead of
+drag (WCAG 2.5.7).
+
+### 4.2 Learn
+
+```
++--rail--+-----------------------------------------------------------------------------+
+|        | Learn                                                         [Close panel] |
+|        +--------------------------------------+--------------------------------------+
+|        | Examples the model will use           | Result of the last round             |
+|        | (stain A 12) (stain B 8 few)          | Likely      301  -> [Show]           |
+|        | (normal 10)  Total 30 + 13 new = 43   | Uncertain    79  -> [Show uncertain] |
+|        | Check set: 6 images [Manage]          | Don't know   90  -> [Show]           |
+|        |                                       | Coverage: the model risks 78% of     |
+|        | Images to suggest: 412 unlabelled     | images (accuracy needs a check set)  |
+|        | Device: Auto (GPU) [Advanced v]       | Pipeline: * Reading images 120/412   |
+|        | [ Learn from 43 examples and suggest ]|   about 1 min  o Learning o Suggesting|
+|        | Classifies the whole image.           |   o Checking              [Cancel]   |
++--------+--------------------------------------+--------------------------------------+
+```
+
+- Memory is live (instant, no click). The button **Learn and suggest** is a job that materialises suggestions
+  on every image. "Suggest next 20" proposes what to label next (k-means centroids on a cold start, then margin +
+  diversity with 20% random) with the reason "Looks like these".
+- Progress as phases, current in bold: `Reading images 120 of 470 - about 1 min` > `Learning from examples` >
+  `Suggesting` > `Checking`. ETA only after 5 s and 5% of the work, rounded to the minute; "calculating" before; no
+  number if the rate varies by more than 2x. The queue shows one row per user action.
+
+### 4.3 Review (suggestions)
+
+```
++--rail--+-----------------------------------------------------------------------------+
+|        | Review - round 4   (Likely 301 | [Uncertain 79] | Don't know 90)  7 of 19 done|
+|        +--------------------+------------------------------------+-------------------+
+|        | Grid               |   [   IMAGE (dashed suggestion) ]  | Suggestion: ! Uncertain|
+|        | [!] [!] [!] [!]    |                                    | stain A           |
+|        | [!] [!] [!] [!]    |                                    | 2nd: stain B      |
+|        | (uncertain first)  | [Accept A] [Correct E] [Reject X]  | Looks like: [3]   |
+|        | Sort: most uncertain| [ Fix the next uncertain (12) ]   | Source: model r4  |
+|        |                    |                                    | [Accept the likely...]|
++--------+--------------------+------------------------------------+-------------------+
+```
+
+Same tool in **review mode**: the suggestion shows as a dashed label with a "Suggestion" tag.
+
+| Action | Key | Effect | Becomes an example? |
+|---|---|---|---|
+| **Accept** | `A` / Enter | Confirms as is and advances | Yes, as `confirmed` |
+| **Correct** | `E` or class number | Changes class or edits the shape and advances | Yes, as `corrected` (the most valuable example) |
+| **Reject** | `X` | Removes the suggestion; the image stays unlabelled; no negative example | No |
+
+- **Batch accept with caution**: "Accept the likely (301)" opens a dialog (with Close): "These 301 stay as
+  reviewed but **do not become examples** (the model does not learn from its own guesses). [Accept as they are]
+  [Also use as examples] [Close]". Before it, a sample is offered: "Check 12 random ones [Open sample]", a
+  recommendation, not an obligation. Recorded in provenance as `accepted_batch`.
+- **Provenance** on every label as a small icon and a filter: person, corrected, confirmed, suggestion, accepted in
+  batch. Only person, corrected and one-by-one confirmed count as examples by default.
+- Undo with `Z` per action; "Undo this suggestion run" removes unreviewed suggestions of the round.
+- A rolling **audit** re-presents about 5% of accepted suggestions blind; the KPI "accepted without edit" is shown
+  next to it so rubber-stamping is visible.
+
+### 4.4 Uncertainty wording (D6)
+
+Three levels plus one state, each with icon, word and position:
+
+| Level | Icon | Word (en / pt) | Where |
+|---|---|---|---|
+| Likely | check in a circle | **Likely** / Provável | tab 1; discreet green tag |
+| Uncertain | triangle with ! | **Uncertain** / Incerta | tab 2, **first in the queue**; amber tag |
+| Don't know | question mark in a diamond | **Don't know** / Não sei | tab 3; **no label** (the image stays unlabelled); grey tag |
+| Not enough data | dashed circle | **Not enough data** / Dados insuficientes | shown instead of a verdict or percentage when n is below the floor |
+
+- Tooltip on Likely: "Close to your examples; not a probability." Once per project, plain text:
+  "Warns when something differs from your examples; it can be wrong."
+- No percentages for tiny n; intervals always shown with n ("0.78 (0.61 to 0.90), measured on 24 images").
+  Example numbers in docs and mockups must be computable: Wilson interval of 18 of 19 correct is 74 to 99%.
+- Panel "Why this class?": the 3 nearest labelled examples with their class, plus "second option". For boxes and masks,
+  dashed outline means uncertain.
+- "How many should the model risk?" slider ("Few and sure" <-> "Many and risky") shows a **preview from
+  cross-validation on the support** (not the check set), or is marked "tuned on these images: may be optimistic".
+  An accuracy claim ("risks 78%, right 94%") exists only from Evolve, where there is a check set. Raw values stay
+  under "Advanced".
+- Thresholds are fixed and documented and are active from 5 examples per class; below that only Likely and
+  Uncertain exist.
+
+### 4.5 Evolve
+
+```
++--rail--+-----------------------------------------------------------------------------+
+|        | Evolve                                                                      |
+|        | ! v4 was right less often than v3 on "stain B".  [Show the 5] [Keep v3]     |
+|        | v1 ------ v2 ------ v3 [Current] ------ v4 (new)                            |
+|        | 30 ex.    38 ex.    43 ex.               55 ex.                             |
+|        |           Better    No clear diff.       Worse on "stain B"                 |
+|        +---------------------------------------------+-------------------------------+
+|        | macro-F1       curve with band              | v4 - 55 examples - 24 check   |
+|        | 0.9 |            ,-"""" band                | macro-F1 0.78 (0.61 to 0.90)  |
+|        | 0.7 |      ,-'"                             | stain A 0.85 (n=9)            |
+|        | 0.5 |  .-'                                  | stain B 0.62 (n=11)           |
+|        |     +----+----+----+--> number of examples  | [Make current anyway]         |
+|        | (stain A)(stain B)(normal) [View as table]  | [Back to v2]                  |
++--------+---------------------------------------------+-------------------------------+
+```
+
+- **Timeline**: one dot per version with examples, date and verdict badge; the current one is "Current", others
+  "Previous". Click opens details.
+- **Verdict** (always against a named version and the check set): **Better than v3**; **No clear difference from
+  v3** ("With 24 images the difference is smaller than the uncertainty. More examples help decide." [Label more]);
+  **Worse on 'stain B' (-0.08)** (only for classes with at least 10 check images; opens the images that got
+  worse); **Not enough data** (check set too small, never approves); **Not comparable** ("the check set changed",
+  grey). It shows "N discordant pairs" and the floor of 6.
+- **Regression banner** (amber, pinned): "v4 was right less often than v3 on 'stain B' (5 images turned wrong, 2 turned
+  right). [Show the 5] [Keep v3] [Make v4 current anyway]". "Anyway" opens a dialog that repeats the verdict and
+  asks for a reason; the choice is logged. Show both the images that got worse and the ones that got better.
+- **Learning curve**: x = number of examples (not time), y = primary metric with an interval band (group bootstrap),
+  one point per version, current highlighted; a general line plus chips to toggle classes. Versions share the
+  check set so points are correlated: overlapping bands say nothing about the difference between versions, and
+  the help text says so. If the check set changed, the line is segmented with "check set changed". A trend note
+  only when intervals separate, otherwise "within the uncertainty". "More examples stopped helping" is suggested only after
+  at least 4 versions. Accessible alternative: a table with the same numbers and an `aria-label`.
+- **"What the model does not know"**: images far from every example (candidate **new class** or noise), with
+  **Create a new class from these**, **Merge into a class**, **Ignore**; clusters of similar "Don't know" images
+  ("14 images alike and unlike everything else: maybe a new class?"). A new class is allowed at any time; the
+  verdict compares only common classes and reports the new class separately.
+- **Roll back**: "Back to v2" (secondary): "v2 becomes current. v3 and v4 stay saved. Reviewed suggestions do not
+  change." "Delete version" is separate, confirmed, and never deletes the current one.
+- **Check set**: "Fixed check" badge on reserved images (never examples). Dialog "Reserve for check" with a
+  preview ("6 images: 2 stain A, 2 stain B, 2 normal. They do not teach; they only measure."), random and blind. Under about 30 labelled
+  images it offers cross-validation and explains it is less comparable between versions.
+- **Different batch alert**: "This batch looks different" from the fraction of "Don't know" per imported batch
+  against the baseline.
+
+---
+
+## 5. Visual system
+
+### 5.1 Colour tokens
+
+Contrast computed with the WCAG 2.x formula for the area colour as text/icon on `--surface` and as a button
+background with `--on-accent` text. All pairs are at least 4.5:1. The "soft" fills are decoration only; text on
+them uses `--text` or the area colour, and `test_contrast` checks every pair including soft ones.
+
+| Area | Light | Dark | Light vs white / vs `--bg` | Dark vs `--surface` |
+|---|---|---|---|---|
+| Projects | `#2456d3` | `#86a8ff` | 6.27 / 5.80 | 7.54 |
+| Data | `#0a6f7a` | `#4fc8d1` | 5.89 / 5.44 | 8.75 |
+| Label | `#7438c2` | `#c3a2ff` | 6.80 / 6.29 | 8.27 |
+| Learn | `#9a4a00` | `#ffb067` | 6.26 / 5.79 | 9.70 |
+| Review | `#a1286f` | `#f592cc` | 6.89 / 6.37 | 8.21 |
+| Evolve | `#1b7a3d` | `#6fd391` | 5.39 / 4.98 | 9.49 |
+
+Semantic: ok `#1b7a3d`/`#6fd391`, warning `#8a5300`/`#f5c26b`, error `#b3261e`/`#ff8f86`, muted `#566070`/`#9aa3b2`.
+Notes: the Evolve green and "ok" share a family, so verdict badges always carry a check icon and the area uses a
+chart icon; focus colour is at least 3:1 against the background; state never relies on colour alone; user class
+colours cannot guarantee 3:1 on arbitrary images, so boxes get a double outline (light + dark) and a solid-fill label.
+
+```css
+:root {
+  color-scheme: light dark;
+
+  /* surfaces and text */
+  --bg:        light-dark(#f5f6f8, #0d1015);
+  --surface:   light-dark(#ffffff, #151a21);
+  --surface-2: light-dark(#eef1f5, #1d232c);
+  --text:      light-dark(#161a21, #e8ebf0);
+  --muted:     light-dark(#566070, #9aa3b2);
+  --border:    light-dark(#d8dde4, #2c3440);
+  --on-accent: light-dark(#ffffff, #0b0f14);
+  --focus:     light-dark(#0b57d0, #9dc0ff);
+
+  /* area colours and soft fills */
+  --area-projects: light-dark(#2456d3, #86a8ff);  --area-projects-soft: light-dark(#e7eefc, #1a2645);
+  --area-data:     light-dark(#0a6f7a, #4fc8d1);  --area-data-soft:     light-dark(#e2f3f4, #0e2c30);
+  --area-label:    light-dark(#7438c2, #c3a2ff);  --area-label-soft:    light-dark(#efe7fb, #261b42);
+  --area-learn:    light-dark(#9a4a00, #ffb067);  --area-learn-soft:    light-dark(#fdeedd, #3a2410);
+  --area-review:   light-dark(#a1286f, #f592cc);  --area-review-soft:   light-dark(#fbe6f1, #3a1a2d);
+  --area-evolve:   light-dark(#1b7a3d, #6fd391);  --area-evolve-soft:   light-dark(#e1f4e7, #173424);
+
+  /* active area, switched by [data-area] on <body> */
+  --area: var(--area-projects);
+  --area-soft: var(--area-projects-soft);
+
+  /* semantic, fixed */
+  --ok:     light-dark(#1b7a3d, #6fd391);  --ok-soft:     light-dark(#e1f4e7, #173424);
+  --warn:   light-dark(#8a5300, #f5c26b);  --warn-soft:   light-dark(#fdf0d9, #3a2d12);
+  --danger: light-dark(#b3261e, #ff8f86);  --danger-soft: light-dark(#fbe7e5, #3d1f1d);
+
+  /* uncertainty (always icon + word) */
+  --conf-likely:    var(--ok);
+  --conf-uncertain: var(--warn);
+  --conf-unknown:   var(--muted);
+
+  /* user classes (10; use with a double outline and a solid label) */
+  --class-1: light-dark(#2456d3, #86a8ff);  --class-2: light-dark(#c2410c, #fdba74);
+  --class-3: light-dark(#0a7d4f, #6ee7b7);  --class-4: light-dark(#a21caf, #f0abfc);
+  --class-5: light-dark(#0e7490, #67e8f9);  --class-6: light-dark(#a16207, #fde047);
+  --class-7: light-dark(#be123c, #fda4af);  --class-8: light-dark(#4d7c0f, #bef264);
+  --class-9: light-dark(#6d28d9, #c4b5fd);  --class-10: light-dark(#6b7280, #a3acb9);
+
+  /* type */
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  --font-xs: 0.8rem; --font-sm: 0.875rem; --font-md: 1rem;
+  --font-lg: 1.1rem; --font-xl: 1.3rem; --font-2xl: 1.75rem;
+  --leading: 1.5; --measure: 72ch;
+
+  /* space, shape, targets */
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+  --space-5: 1.5rem;  --space-6: 2rem;   --space-7: 3rem;
+  --radius: 10px; --radius-sm: 8px; --radius-pill: 999px;
+  --touch: 36px;
+  --shadow: 0 8px 28px light-dark(rgba(20,30,50,.14), rgba(0,0,0,.55)),
+            0 1px 3px light-dark(rgba(20,30,50,.08), transparent);
+  --area-fade: .24s ease;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"]  { color-scheme: dark; }
+@media (pointer: coarse) { :root { --touch: 44px; } }
+@media (prefers-reduced-motion: reduce) { :root { --area-fade: 0s; } }
+
+[data-area="projects"] { --area: var(--area-projects); --area-soft: var(--area-projects-soft); }
+[data-area="data"]     { --area: var(--area-data);     --area-soft: var(--area-data-soft); }
+[data-area="label"]    { --area: var(--area-label);    --area-soft: var(--area-label-soft); }
+[data-area="learn"]    { --area: var(--area-learn);    --area-soft: var(--area-learn-soft); }
+[data-area="review"]   { --area: var(--area-review);   --area-soft: var(--area-review-soft); }
+[data-area="evolve"]   { --area: var(--area-evolve);   --area-soft: var(--area-evolve-soft); }
+```
+
+### 5.2 Type, space, components
+
+- `system-ui` stack (no download, offline, perfect pt/en accents); mono for ids and shortcuts. Scale 12.8 / 14 / 16
+  / 17.6 / 20.8 / 28 px; body 16 px, line 1.5; area title 28 px in the area colour; summary numbers in
+  `tabular-nums`. Prose at most 72ch; button labels at most 28 characters; no continuous caps; zoom to 200% without loss.
+- Spacing 4/8/12/16/24/32/48 px; radius 10 (cards), 8 (inputs), pill (chips); touch target 44 px on coarse
+  pointers (36 px with a mouse) with 8 px gaps; shadows only on dialogs and popovers; cards use borders.
+- **Components**: buttons (primary in the area colour, secondary outline, tertiary text, danger; size L for the main
+  action; loading state "Learning..."; disabled **with a visible reason**); chips (class with colour/shape and
+  count, status with icon, toggle filter with `aria-pressed`); cards (project, version, example, number); dialogs
+  (title, body, primary button, X and "Close", Esc, focus trapped and returned, one modal at a time, bottom sheet
+  on phones); toasts (bottom corner, 5 s, "Undo" when reversible, `role=status`, pause on hover); progress with
+  ETA; tables (sticky header, `aria-sort`, focusable rows, cards on phones); image grid (state tag, provenance
+  badge, selection checkbox, size slider; paginated with `IntersectionObserver`, no full virtualisation under
+  about 20,000 images); LoopBar; verdict bar; curve with band; risk slider; shortcuts panel (`?`); dismissible
+  context banner; empty state; tool toolbar; minimap; tooltip (also on focus).
+
+### 5.3 Breakpoints
+
+| Width | Layout |
+|---|---|
+| under 480 | 1 column, bottom tabs, full-screen canvas, drawer for classes |
+| 480 to 767 | 1 to 2 columns, rail hidden |
+| 768 to 1023 | icon-only rail, 2 columns, right panel as a drawer |
+| 1024 to 1439 | rail with text, 3 panels |
+| 1440 to 1919 | 3 panels, more grid columns, curve and table side by side |
+| 1920 and up | uses the full width: auto-fill thumbnail grid, Evolve in 3 columns; **no page `max-width`** (paragraphs only) |
+
+Release 0.1 guarantees a readable phone layout and 44 px targets; bottom sheets, minimap and snapping arrive with
+boxes and polygons.
+
+---
+
+## 6. Accessibility and i18n checklist
+
+**Accessibility (WCAG 2.2 AA)**
+- [ ] Text contrast at least 4.5:1, components/icons/focus at least 3:1, in light and dark (every pair, including soft fills, in CI).
+- [ ] Nothing depends on colour alone: uncertainty, verdict, state and class carry an icon or shape plus text.
+- [ ] Fully keyboard-operable: logical focus order, visible 2 to 3 px focus ring, no traps; one-key shortcuts can be turned off or remapped (2.1.4) and are listed under `?`.
+- [ ] Drawing tools have keyboard and no-drag alternatives (2.5.7).
+- [ ] Targets at least 44 px on touch (24 px AA minimum), spaced.
+- [ ] Dialogs: `role=dialog`, `aria-modal`, title, **visible Close button**, Esc, focus trapped and restored.
+- [ ] `aria-live=polite` for progress phases, results and toasts; do not announce ETA every second.
+- [ ] Charts have a table alternative and a text description; the interval band is explained in text.
+- [ ] Image grid: each thumbnail has a useful `alt` ("image 18, stain A, uncertain"); `aria-selected`; arrow navigation.
+- [ ] Optional image description; brightness, contrast and zoom controls on the canvas.
+- [ ] `prefers-reduced-motion` disables the area transition; `prefers-color-scheme` plus manual light/dark/auto.
+- [ ] Reflow down to 320 px and zoom 200 to 400% without horizontal page scroll; adjustable text spacing.
+- [ ] Errors say what happened and what to do; fields have real labels; `autocomplete` where it fits.
+- [ ] No time limit for annotating; nothing flashes more than 3 times a second.
+
+**i18n**
+- [ ] pt-BR and en are pure (no mixing), except technical terms kept in English in pt: dataset, embedding, few-shot, batch, frame, grid, checkpoint, fine-tuning, epoch, GPU/CPU, job.
+- [ ] All strings in `pt.json` / `en.json`; parity of keys and placeholders tested; no hard-coded text in JS.
+- [ ] ICU-style plurals (`1 example / 43 examples`), never "example(s)"; agreement in sentences with numbers.
+- [ ] Numbers, dates and decimals by locale (`0,78` in pt, `0.78` in en); interval "0,61 a 0,90" / "0.61 to 0.90".
+- [ ] Shortcuts by physical key (`event.code`) so ABNT2 and other layouts work; none depends on en-only characters.
+- [ ] Text expansion of 30 to 40% without breaking layout (buttons grow, never truncate; tooltips show full text).
+- [ ] Icons carry no embedded text; CSS logical properties so RTL can be added later.
+- [ ] One glossary pt/en (version, example, check set, verdict, Likely/Provável, Uncertain/Incerta, Don't know/Não sei, Not enough data/Dados insuficientes) tested by `test_glossary`.
+- [ ] No text promises accuracy; a number never appears without n and an interval (a test scans the i18n files for `%` without `n=`).
