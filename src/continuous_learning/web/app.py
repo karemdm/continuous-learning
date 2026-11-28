@@ -9,8 +9,9 @@ from fastapi.staticfiles import StaticFiles
 from continuous_learning import __version__
 from continuous_learning.classes import Classes
 from continuous_learning.config import Settings
+from continuous_learning.images import Images
 from continuous_learning.projects import Projects
-from continuous_learning.web import errors, pages, projects_api
+from continuous_learning.web import errors, images_api, pages, projects_api
 from continuous_learning.web.guard import LocalOnly
 from continuous_learning.workspace import Workspace
 
@@ -19,7 +20,7 @@ from continuous_learning.workspace import Workspace
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Open the workspace for the life of the server and release its lock at the end.
 
-    The state of the app then holds ``workspace``, ``projects`` and ``classes``.
+    The state of the app then holds ``workspace``, ``projects``, ``classes`` and ``images``.
 
     Args:
         app: the application; ``app.state.settings`` tells which workspace to open.
@@ -37,6 +38,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.workspace = workspace
         app.state.projects = projects
         app.state.classes = Classes(projects)
+        app.state.images = Images(projects)
         yield
     finally:
         workspace.close()
@@ -63,6 +65,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.add_middleware(LocalOnly, port=settings.port, language=settings.language)
     errors.install(app)
     app.include_router(projects_api.router)
+    app.include_router(images_api.router)
     app.include_router(pages.router)
     app.mount("/static", StaticFiles(directory=pages.STATIC_DIR), name="static")
     return app
