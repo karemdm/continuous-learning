@@ -4,7 +4,6 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
 
 from continuous_learning import __version__
 from continuous_learning.classes import Classes
@@ -85,5 +84,5 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(labels_api.router)
     app.include_router(jobs_api.router)
     app.include_router(pages.router)
-    app.mount("/static", StaticFiles(directory=pages.STATIC_DIR), name="static")
+    app.mount("/static", pages.RevalidatedStaticFiles(directory=pages.STATIC_DIR), name="static")
     return app

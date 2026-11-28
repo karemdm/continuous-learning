@@ -230,3 +230,10 @@ def test_the_label_page_registers_every_shortcut_it_documents():
     }
     assert {key.rsplit(".", 1)[1] for key in described} == expected
     assert "registerScopedHotkeys(" in script
+
+
+def test_static_files_are_checked_again_before_reuse(client):
+    first = client.get("/static/css/app.css")
+    assert first.headers["cache-control"] == "no-cache"
+    again = client.get("/static/css/app.css", headers={"If-None-Match": first.headers["etag"]})
+    assert again.status_code == 304

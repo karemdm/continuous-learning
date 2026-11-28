@@ -12,7 +12,10 @@ from typing import Literal
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.responses import Response
+from starlette.types import Scope
 
 from continuous_learning import __version__
 from continuous_learning.errors import texts
@@ -32,6 +35,29 @@ for _extension, _type in ((".js", "text/javascript"), (".css", "text/css"), (".j
     mimetypes.add_type(_type, _extension)
 
 router = APIRouter()
+
+
+class RevalidatedStaticFiles(StaticFiles):
+    """Static files the browser must check again before using a copy it kept.
+
+    The modules import each other without a version in the URL, so a browser that kept old copies after an
+    update could run old and new modules together. ``no-cache`` keeps the copies but makes the browser ask
+    first; an unchanged file costs a 304 answer (the files carry ``ETag`` and ``Last-Modified``).
+    """
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        """Serve a static file with ``Cache-Control: no-cache``.
+
+        Args:
+            path: the path of the file under the static folder.
+            scope: the ASGI scope of the request.
+
+        Returns:
+            The response of :class:`StaticFiles` with the cache header added.
+        """
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
 
 @router.get("/", response_class=HTMLResponse, include_in_schema=False)
