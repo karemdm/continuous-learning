@@ -10,11 +10,13 @@ import os
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
 from continuous_learning.errors import (
+    AppError,
+    DamagedFile,
     NameEmpty,
     NameTaken,
     NameTooLong,
@@ -74,6 +76,33 @@ class Project:
     updated: str
     classes: tuple[ProjectClass, ...] = ()
     next_class: int = 1
+
+
+@dataclass(frozen=True)
+class DamagedProject:
+    """A folder under ``projects/`` that could not be read as a project.
+
+    Attributes:
+        id: the name of the folder.
+        code: the error code of the reason: ``damaged_file`` (also for a folder without ``project.json``) or
+            ``unsupported_format_version``.
+    """
+
+    id: str
+    code: str
+
+
+@dataclass(frozen=True)
+class ProjectListing:
+    """The result of scanning the projects folder: the good projects and, apart, the unreadable ones.
+
+    Attributes:
+        projects: the readable projects ordered by id.
+        damaged: the folders that could not be read, ordered by id.
+    """
+
+    projects: list[Project] = field(default_factory=list)
+    damaged: list[DamagedProject] = field(default_factory=list)
 
 
 def clean_name(text: str) -> str:
@@ -228,11 +257,34 @@ class Projects:
             The projects ordered by id (so by creation).
 
         Raises:
-            DamagedFile: if a ``project.json`` cannot be read.
+            AppError: if a ``project.json`` cannot be read (use ``scan`` to list around damaged ones).
         """
         if not self.folder.is_dir():
             return []
         return [self.get(path.name) for path in sorted(self.folder.iterdir()) if path.is_dir()]
+
+    def scan(self) -> ProjectListing:
+        """List the projects that can be read and, apart, the folders that cannot.
+
+        A damaged ``project.json``, a newer format version or a folder without ``project.json`` never breaks
+        the listing.
+
+        Returns:
+            The good projects and the damaged folders, both ordered by id.
+        """
+        listing = ProjectListing()
+        if not self.folder.is_dir():
+            return listing
+        for path in sorted(self.folder.iterdir()):
+            if not path.is_dir():
+                continue
+            try:
+                listing.projects.append(self.get(path.name))
+            except ProjectNotFound:
+                listing.damaged.append(DamagedProject(path.name, DamagedFile(path).code))
+            except AppError as error:
+                listing.damaged.append(DamagedProject(path.name, error.code))
+        return listing
 
     def get(self, project_id: str) -> Project:
         """Read a project.
@@ -245,12 +297,48 @@ class Projects:
 
         Raises:
             ProjectNotFound: if there is no such project.
-            DamagedFile: if its ``project.json`` cannot be read.
+            DamagedFile: if its ``project.json`` cannot be read or has not the expected shape.
         """
         path = self.path_of(project_id) / PROJECT_FILE
         if not path.is_file():
             raise ProjectNotFound(project_id)
-        return from_json(read_json(path, FORMAT_VERSION))
+        try:
+            return from_json(read_json(path, FORMAT_VERSION))
+        except (KeyError, TypeError, ValueError) as error:
+            raise DamagedFile(path) from error
+
+    def edit(self, project_id: str, name: str | None = None, description: str | None = None) -> Project:
+        """Change the name and/or the description of a project in one write.
+
+        Both values are validated before anything is written, so a bad one changes nothing.
+
+        Args:
+            project_id: the project id.
+            name: the new name, or None to keep it.
+            description: the new description, or None to keep it.
+
+        Returns:
+            The updated project.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            NameEmpty: if the name is empty.
+            NameTooLong: if the name or the description is too long.
+            NameTaken: if another project has the name.
+        """
+        clean = None if name is None else clean_name(name)
+        text = None if description is None else clean_description(description)
+        with self._registry:
+            if clean is not None:
+                self._ensure_free(clean, ignore=project_id)
+            return self.update(
+                project_id,
+                lambda project: replace(
+                    project,
+                    name=project.name if clean is None else clean,
+                    description=project.description if text is None else text,
+                ),
+            )
 
     def rename(self, project_id: str, name: str) -> Project:
         """Change the name of a project; its id stays the same.
@@ -405,7 +493,7 @@ class Projects:
             NameTaken: if another project has it.
         """
         wanted = name.casefold()
-        for project in self.list_projects():
+        for project in self.scan().projects:
             if project.id != ignore and project.name.casefold() == wanted:
                 raise NameTaken(name)
 

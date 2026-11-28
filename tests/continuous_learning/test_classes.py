@@ -183,3 +183,23 @@ def test_damaged_project_file_surfaces_damaged_file(classes, projects, project):
     (projects.path_of(project.id) / "project.json").write_text("[]", encoding="utf-8")
     with pytest.raises(DamagedFile):
         classes.add(project.id, "A")
+
+
+def test_edit_changes_name_and_colour_in_one_write(classes, project):
+    item = classes.add(project.id, "Rose")
+    changed = classes.edit(project.id, item.id, name=" Tulip ", color="#112233")
+    assert (changed.name, changed.color) == ("Tulip", "#112233")
+    assert classes.edit(project.id, item.id).name == "Tulip"
+    assert classes.edit(project.id, item.id, color="#445566").name == "Tulip"
+
+
+def test_edit_with_one_bad_value_changes_nothing(classes, project):
+    item = classes.add(project.id, "Rose")
+    classes.add(project.id, "Tulip")
+    with pytest.raises(InvalidColor):
+        classes.edit(project.id, item.id, name="Daisy", color="red")
+    with pytest.raises(NameTaken):
+        classes.edit(project.id, item.id, name="tulip", color="#112233")
+    with pytest.raises(ClassNotFound):
+        classes.edit(project.id, "c999", name="x")
+    assert classes.projects.get(project.id).classes[0] == item

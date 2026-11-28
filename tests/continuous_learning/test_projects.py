@@ -211,3 +211,52 @@ def test_concurrent_creates_get_distinct_ids_and_one_wins_a_name(projects):
 def test_lock_is_reentrant_and_per_project(projects):
     with projects.lock("p0001"), projects.lock("p0001"), projects.lock("p0002"):
         pass
+
+
+def test_scan_of_an_empty_workspace_is_empty(projects):
+    listing = projects.scan()
+    assert listing.projects == [] and listing.damaged == []
+
+
+def test_scan_separates_damaged_folders_and_keeps_the_good_projects(projects):
+    good = projects.create("Good")
+    bad = projects.create("Bad")
+    newer = projects.create("Newer")
+    shape = projects.create("Shape")
+    (projects.path_of(bad.id) / "project.json").write_text("{oops", encoding="utf-8")
+    (projects.path_of(newer.id) / "project.json").write_text('{"format_version": 99}', encoding="utf-8")
+    (projects.path_of(shape.id) / "project.json").write_text('{"format_version": 1}', encoding="utf-8")
+    (projects.folder / "p0099").mkdir()
+    (projects.folder / "stray.txt").write_text("x", encoding="utf-8")
+    listing = projects.scan()
+    assert [p.id for p in listing.projects] == [good.id]
+    assert [(d.id, d.code) for d in listing.damaged] == [
+        (bad.id, "damaged_file"),
+        (newer.id, "unsupported_format_version"),
+        (shape.id, "damaged_file"),
+        ("p0099", "damaged_file"),
+    ]
+
+
+def test_a_damaged_project_does_not_block_creating_another(projects):
+    bad = projects.create("Bad")
+    (projects.path_of(bad.id) / "project.json").write_text("{oops", encoding="utf-8")
+    assert projects.create("Other").name == "Other"
+
+
+def test_edit_changes_name_and_description_in_one_write(projects):
+    project = projects.create("A", "old")
+    changed = projects.edit(project.id, name=" B ", description="new")
+    assert (changed.name, changed.description) == ("B", "new")
+    assert projects.edit(project.id).name == "B"
+    assert projects.edit(project.id, description="").description == ""
+
+
+def test_edit_with_one_bad_value_changes_nothing(projects):
+    project = projects.create("A", "old")
+    projects.create("Taken")
+    with pytest.raises(NameTooLong):
+        projects.edit(project.id, name="ok", description="x" * (DESCRIPTION_MAX + 1))
+    with pytest.raises(NameTaken):
+        projects.edit(project.id, name="taken", description="new")
+    assert projects.get(project.id) == project

@@ -214,6 +214,35 @@ class Classes:
         project = self.projects.update(project_id, partial(self._recolored, class_id, clean))
         return find(project, class_id)
 
+    def edit(
+        self, project_id: str, class_id: str, name: str | None = None, color: str | None = None
+    ) -> ProjectClass:
+        """Change the name and/or the colour of a class in one write.
+
+        Both values are validated before anything is written, so a bad one changes nothing.
+
+        Args:
+            project_id: the project id.
+            class_id: the class id.
+            name: the new name, or None to keep it.
+            color: the new ``#rrggbb`` colour, or None to keep it.
+
+        Returns:
+            The updated class.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            ClassNotFound: if there is no such class.
+            NameEmpty: if the name is empty.
+            NameTooLong: if the name is too long.
+            NameTaken: if another class has the name.
+            InvalidColor: if the colour is not ``#rrggbb``.
+        """
+        clean = None if name is None else clean_name(name)
+        chosen = None if color is None else clean_color(color)
+        project = self.projects.update(project_id, partial(self._edited, class_id, clean, chosen))
+        return find(project, class_id)
+
     def reorder(self, project_id: str, order: Sequence[str]) -> tuple[ProjectClass, ...]:
         """Set the display order of the classes.
 
@@ -300,6 +329,33 @@ class Classes:
             ClassNotFound: if there is no such class.
         """
         return swap(project, replace(find(project, class_id), color=color))
+
+    @staticmethod
+    def _edited(class_id: str, name: str | None, color: str | None, project: Project) -> Project:
+        """Change the name and/or the colour of a class.
+
+        Args:
+            class_id: the class id.
+            name: the trimmed name, or None to keep it.
+            color: a valid colour, or None to keep it.
+            project: the current project.
+
+        Returns:
+            The project with the class changed.
+
+        Raises:
+            ClassNotFound: if there is no such class.
+            NameTaken: if another class has the name.
+        """
+        item = find(project, class_id)
+        if name is not None:
+            ensure_unused_name(project, name, ignore=class_id)
+        changed = replace(
+            item,
+            name=item.name if name is None else name,
+            color=item.color if color is None else color,
+        )
+        return swap(project, changed)
 
     @staticmethod
     def _reordered(order: tuple[str, ...], project: Project) -> Project:
