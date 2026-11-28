@@ -32,8 +32,12 @@ continuous-learning serve --open
 
 `serve` listens on `127.0.0.1` only (port 8095 by default; `--port` or `CONTINUOUS_LEARNING_PORT` changes it) and
 keeps its data in `~/.continuous-learning` (or the folder in `CONTINUOUS_LEARNING_HOME`). Only one instance can
-open a workspace at a time. The screens arrive with the next releases; for now `/api/health` and the projects
-API under `/api` answer.
+open a workspace at a time. The browser opens on **Projects**; the first steps are:
+
+1. **Create a project** (name, description and the task; image classification is available now).
+2. **Add the classes** the model should tell apart (open the project; give each one a colour).
+3. Importing images and labelling arrive with the next releases; for now `/api/health` and the projects API under
+   `/api` also answer.
 
 ## Hardware
 

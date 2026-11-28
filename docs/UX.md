@@ -92,6 +92,44 @@ Empty state pattern: icon + one sentence + one primary button + one link.
 | Evolve, one version | "Only v1 exists. Comparison starts at v2." | **Label more examples** |
 | Queue empty | "Nothing running." | n/a |
 
+### 3.2 Projects and the project page (release 0.1)
+
+**Projects** (`#/projects`): a responsive grid of project cards (1 column on phones, up to 4 or 5 on wide screens,
+the whole width of the screen). Each card has a stripe made of the class colours, the name (a link), the
+description, the task chip, the number of classes with one coloured chip per class (swatch, border and name; the
+colour is decoration, the name is the meaning), the created and updated dates formatted by `Intl` in the language
+of the interface, an **Open project** button and an actions menu (open, rename, edit description, **Delete project
+(goes to the trash)**). A project that was just created or renamed is highlighted, scrolled into view and focused,
+so the result shows where the person looks (the toast only confirms). Folders of the workspace that are not
+readable projects are listed apart, in a small warning with the translated reason; they never break the list.
+
+**First run**: with no projects the page shows the three steps of the loop as cards side by side (stacked on
+phones), each in the colour of its area: 1 **Create a project** (marked "Next step", with the large button
+**Create my first project**), 2 **Import images** and 3 **Label a few** (dashed, "Coming up"). "Open the sample
+project" waits for the downloadable sample.
+
+**New project** is one dialog: Name, Description (optional) and the task as radio cards. Classification is the
+only one that can be chosen; detection, segmentation and anomaly are shown disabled with "Arrives in a later
+version". Errors come from the API codes (`name_empty`, `name_taken`, `name_too_long`) and are written next to the
+field that caused them; Enter in the name field sends; the focus starts in the name field. There is no image
+folder field yet (importing arrives in its own release).
+
+**Project page** (`#/projects/<id>`, still the Projects area): the name as the title and a details card (description,
+task, dates, **Edit name and description**, **Delete project (goes to the trash)**) beside the **Classes** panel
+(stacked on screens under 1024 px). Opening it makes the project the **current project**. Deleting a project asks for
+a confirmation that says the folder moves to the `trash` folder of the workspace, where it can be recovered by hand.
+
+**Classes panel**: a form (name, colour, **Add class**) at the top, then one row per class with a grip, the colour
+button, the name (click it, or the pencil, to rename in place: Enter saves, Esc cancels), **move up**, **move down**,
+rename and delete buttons. Colour is chosen in a dialog with the 12 palette colours (radio buttons, arrow keys) or
+any `#rrggbb`; "automatic" takes the next palette colour. Reordering works by dragging the grip **and** with the up
+and down buttons (the keyboard and touch way), and each move is announced in an `aria-live` line. Deleting a class
+asks first; `class_in_use` and `project_busy` are shown with their translated text where the person was working.
+
+**Current project**: the last project opened is shown at the bottom of the rail (initial only on the icon rail, in
+the top bar on phones) and the Data and Label placeholders say which project they will work on. Only the id is
+kept in the browser; the name is read again from the API.
+
 ---
 
 ## 4. Screens and tools
