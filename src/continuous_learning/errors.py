@@ -8,15 +8,18 @@ import json
 from functools import lru_cache
 from importlib import resources
 from pathlib import Path
+from typing import Any
 
 LANGUAGES: tuple[str, ...] = ("pt", "en")
 DEFAULT_LANGUAGE = "en"
 UNKNOWN_CODE = "unknown"
 
-Params = dict[str, str | int]
+# Values for the placeholders of a text. A value may also be JSON (a dict or a list) that only the interface
+# reads, like the current label inside ``label_conflict``; the texts use plain values only.
+Params = dict[str, Any]
 
 
-class _SafeParams(dict[str, str | int]):
+class _SafeParams(dict[str, Any]):
     """Keeps an unknown ``{placeholder}`` as written instead of failing."""
 
     def __missing__(self, key: str) -> str:
@@ -214,6 +217,30 @@ class ClassInUse(AppError):
         super().__init__("class_in_use", {"name": name, "count": count})
 
 
+class LabelConflict(AppError):
+    """A label was changed by someone else since the client read it (its ``rev`` is not the current one)."""
+
+    def __init__(self, image_id: str, expected: int, current: Params) -> None:
+        super().__init__(
+            "label_conflict",
+            {"image": image_id, "rev": expected, "current_rev": current.get("rev", 0), "current": current},
+        )
+
+
+class LabelProtected(AppError):
+    """A bulk acceptance of model guesses may not replace a label that a person made or reviewed."""
+
+    def __init__(self, image_id: str, source: str) -> None:
+        super().__init__("label_protected", {"image": image_id, "source": source})
+
+
+class InvalidProvenance(AppError):
+    """The provenance of a label is not one that can be stored as a label."""
+
+    def __init__(self, value: str, allowed: str) -> None:
+        super().__init__("invalid_provenance", {"value": value, "allowed": allowed})
+
+
 class InvalidColor(AppError):
     """A colour is not a ``#rrggbb`` hex value."""
 
@@ -326,6 +353,9 @@ ERROR_CODES: frozenset[str] = frozenset(
         "name_taken",
         "class_not_found",
         "class_in_use",
+        "label_conflict",
+        "label_protected",
+        "invalid_provenance",
         "invalid_color",
         "invalid_class_order",
         "host_not_allowed",

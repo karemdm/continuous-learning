@@ -56,6 +56,16 @@ def test_specific_errors_use_registered_codes():
     assert raised[5].params["allowed"] == "pt, en"
 
 
+def test_label_errors_carry_the_current_label_and_translate():
+    current = {"rev": 4, "state": "labeled"}
+    conflict = errors.LabelConflict("a1", 2, current)
+    assert conflict.code == "label_conflict"
+    assert conflict.params == {"image": "a1", "rev": 2, "current_rev": 4, "current": current}
+    assert "4" in conflict.translate("pt") and "revision 4" in conflict.translate("en")
+    assert errors.LabelProtected("a1", "human").code == "label_protected"
+    assert errors.InvalidProvenance("model", "human").code == "invalid_provenance"
+
+
 @pytest.mark.parametrize("lang", errors.LANGUAGES)
 def test_every_code_has_a_text_without_unfilled_markers(lang):
     for code in errors.ERROR_CODES - {errors.UNKNOWN_CODE}:
