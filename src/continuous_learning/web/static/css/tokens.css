@@ -1,0 +1,84 @@
+/*
+ * Design tokens of Continuous Learning (see docs/UX.md, section 5).
+ *
+ * Colours use light-dark(light, dark) so one value holds both themes; color-scheme picks the side.
+ * tests/rules/test_contrast.py parses this file and checks every text/background pair in both themes,
+ * so a colour is changed here and nowhere else. Plain "#rrggbb" values and light-dark(#, #) only.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* surfaces and text */
+  --bg:        light-dark(#f5f6f8, #0d1015);
+  --surface:   light-dark(#ffffff, #151a21);
+  --surface-2: light-dark(#eef1f5, #1d232c);
+  --text:      light-dark(#161a21, #e8ebf0);
+  --muted:     light-dark(#566070, #9aa3b2);
+  --border:    light-dark(#d8dde4, #2c3440);          /* decoration only (cards, dividers) */
+  --control-border: light-dark(#7a8494, #7d889a);     /* borders that identify a control: 3:1 */
+  --on-accent: light-dark(#ffffff, #0b0f14);
+  --focus:     light-dark(#0b57d0, #9dc0ff);
+
+  /* area colours and soft fills */
+  --area-projects: light-dark(#2456d3, #86a8ff);  --area-projects-soft: light-dark(#e7eefc, #1a2645);
+  --area-data:     light-dark(#0a6f7a, #4fc8d1);  --area-data-soft:     light-dark(#e2f3f4, #0e2c30);
+  --area-label:    light-dark(#7438c2, #c3a2ff);  --area-label-soft:    light-dark(#efe7fb, #261b42);
+  --area-learn:    light-dark(#9a4a00, #ffb067);  --area-learn-soft:    light-dark(#fdeedd, #3a2410);
+  --area-review:   light-dark(#a1286f, #f592cc);  --area-review-soft:   light-dark(#fbe6f1, #3a1a2d);
+  --area-evolve:   light-dark(#1b7a3d, #6fd391);  --area-evolve-soft:   light-dark(#e1f4e7, #173424);
+  --area-neutral:  light-dark(#3a4352, #c4cbd8);  --area-neutral-soft:  light-dark(#e9ecf1, #242b36);
+
+  /* the active area, switched by [data-area] on <body> (and on any element that wants its own) */
+  --area: var(--area-projects);
+  --area-soft: var(--area-projects-soft);
+
+  /* semantic, fixed */
+  --ok:     light-dark(#1b7a3d, #6fd391);  --ok-soft:     light-dark(#e1f4e7, #173424);
+  --warn:   light-dark(#8a5300, #f5c26b);  --warn-soft:   light-dark(#fdf0d9, #3a2d12);
+  --danger: light-dark(#b3261e, #ff8f86);  --danger-soft: light-dark(#fbe7e5, #3d1f1d);
+
+  /* uncertainty (always icon + word) */
+  --conf-likely:    var(--ok);
+  --conf-uncertain: var(--warn);
+  --conf-unknown:   var(--muted);
+
+  /* user classes: the 12 colours of classes.PALETTE, mid-tones that keep 3:1 on both themes; use them
+     with a double outline and a solid label */
+  --class-1:  #0072b2;  --class-2:  #b87800;  --class-3:  #009e73;  --class-4:  #d55e00;
+  --class-5:  #c0609a;  --class-6:  #3b8fd0;  --class-7:  #948500;  --class-8:  #7f7f7f;
+  --class-9:  #a06a5c;  --class-10: #0b97a5;  --class-11: #7d8c10;  --class-12: #9467bd;
+
+  /* type: the system stack only (no download, nothing OS-specific) */
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  --font-xs: 0.8rem;  --font-sm: 0.875rem; --font-md: 1rem;
+  --font-lg: 1.1rem;  --font-xl: 1.3rem;   --font-2xl: 1.75rem;
+  --leading: 1.5;     --measure: 72ch;
+
+  /* space, shape, targets */
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+  --space-5: 1.5rem;  --space-6: 2rem;   --space-7: 3rem;
+  --radius: 10px;     --radius-sm: 8px;  --radius-pill: 999px;
+  --touch: 36px;
+  --shadow: 0 8px 28px light-dark(rgba(20, 30, 50, 0.14), rgba(0, 0, 0, 0.55)),
+            0 1px 3px light-dark(rgba(20, 30, 50, 0.08), transparent);
+  --backdrop: light-dark(rgba(20, 30, 50, 0.4), rgba(0, 0, 0, 0.6));
+  --area-fade: 0.24s ease;
+}
+
+/* the manual theme choice (settings.theme = auto | light | dark; auto sets no attribute) */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"]  { color-scheme: dark; }
+
+/* 44 px targets for fingers (also on every phone-sized window) */
+@media (pointer: coarse) { :root { --touch: 44px; } }
+@media (max-width: 767px) { :root { --touch: 44px; } }
+@media (prefers-reduced-motion: reduce) { :root { --area-fade: 0s; } }
+
+[data-area="projects"] { --area: var(--area-projects); --area-soft: var(--area-projects-soft); }
+[data-area="data"]     { --area: var(--area-data);     --area-soft: var(--area-data-soft); }
+[data-area="label"]    { --area: var(--area-label);    --area-soft: var(--area-label-soft); }
+[data-area="learn"]    { --area: var(--area-learn);    --area-soft: var(--area-learn-soft); }
+[data-area="review"]   { --area: var(--area-review);   --area-soft: var(--area-review-soft); }
+[data-area="evolve"]   { --area: var(--area-evolve);   --area-soft: var(--area-evolve-soft); }
+[data-area="settings"] { --area: var(--area-neutral);  --area-soft: var(--area-neutral-soft); }
