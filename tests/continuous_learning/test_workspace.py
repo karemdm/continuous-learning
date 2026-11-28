@@ -1,0 +1,141 @@
+import json
+import os
+import socket
+import subprocess
+import sys
+import threading
+
+import pytest
+
+from continuous_learning import workspace as ws
+from continuous_learning.errors import DamagedFile, UnsupportedFormatVersion, WorkspaceInUse
+from continuous_learning.workspace import LockInfo, Workspace
+
+
+def write_lock(root, pid, host=None, started=0.0):
+    root.mkdir(parents=True, exist_ok=True)
+    data = {"pid": pid, "host": host or socket.gethostname(), "started": started}
+    (root / "workspace.lock").write_text(json.dumps(data), encoding="utf-8")
+
+
+def dead_pid():
+    process = subprocess.Popen([sys.executable, "-c", "pass"])
+    process.wait()
+    return process.pid
+
+
+def lose_to_owner(root):
+    def lose(self):
+        write_lock(root, os.getpid(), started=ws.current_lock_info().started)
+        raise FileExistsError
+
+    return lose
+
+
+def lose_to_nobody(self):
+    raise FileExistsError
+
+
+def test_open_creates_the_files_and_the_lock(tmp_path):
+    root = tmp_path / "ws"
+    with Workspace.open(root) as workspace:
+        data = json.loads((root / "workspace.json").read_text(encoding="utf-8"))
+        assert data["format_version"] == 1 and data["counters"] == {} and data["created"]
+        lock = ws.read_lock(workspace.lock_path)
+        assert lock == LockInfo(os.getpid(), socket.gethostname(), lock.started)
+    assert not (root / "workspace.lock").exists()
+
+
+def test_a_second_open_is_refused_while_the_first_is_open(tmp_path):
+    with Workspace.open(tmp_path):
+        with pytest.raises(WorkspaceInUse) as caught:
+            Workspace.open(tmp_path)
+    assert caught.value.code == "workspace_in_use"
+    assert caught.value.params["pid"] == os.getpid()
+    Workspace.open(tmp_path).close()  # free again after the close
+
+
+def test_close_twice_and_close_keeps_a_foreign_lock(tmp_path):
+    workspace = Workspace.open(tmp_path)
+    workspace.close()
+    write_lock(tmp_path, pid=os.getpid() + 1, started=1.0)
+    workspace.close()
+    assert (tmp_path / "workspace.lock").exists()
+
+
+def test_lock_of_a_dead_process_is_taken_over(tmp_path):
+    write_lock(tmp_path, dead_pid())
+    with Workspace.open(tmp_path) as workspace:
+        assert ws.read_lock(workspace.lock_path).pid == os.getpid()
+
+
+def test_lock_with_another_start_time_is_taken_over(tmp_path):
+    write_lock(tmp_path, os.getpid(), started=ws.current_lock_info().started - 3600)
+    Workspace.open(tmp_path).close()
+
+
+def test_damaged_lock_is_taken_over(tmp_path):
+    (tmp_path / "workspace.lock").write_text("{not json", encoding="utf-8")
+    Workspace.open(tmp_path).close()
+
+
+def test_lock_of_another_host_is_respected(tmp_path):
+    write_lock(tmp_path, dead_pid(), host="other-machine")
+    with pytest.raises(WorkspaceInUse) as caught:
+        Workspace.open(tmp_path)
+    assert caught.value.params["host"] == "other-machine"
+
+
+def test_losing_the_race_for_the_lock_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(Workspace, "_create_lock", lose_to_owner(tmp_path))
+    with pytest.raises(WorkspaceInUse):
+        Workspace.open(tmp_path)
+
+
+def test_race_with_an_unreadable_winner_reports_no_owner(tmp_path, monkeypatch):
+    monkeypatch.setattr(Workspace, "_create_lock", lose_to_nobody)
+    with pytest.raises(WorkspaceInUse) as caught:
+        Workspace.open(tmp_path)
+    assert caught.value.params["pid"] == 0
+
+
+def test_counters_are_persisted_and_never_repeat(tmp_path):
+    with Workspace.open(tmp_path) as workspace:
+        assert [workspace.next_id("project") for _ in range(3)] == [1, 2, 3]
+        assert workspace.next_id("other") == 1
+    with Workspace.open(tmp_path) as workspace:
+        assert workspace.next_id("project") == 4
+    created = json.loads((tmp_path / "workspace.json").read_text(encoding="utf-8"))["created"]
+    assert created
+
+
+def test_counter_is_safe_between_threads(tmp_path):
+    with Workspace.open(tmp_path) as workspace:
+        numbers: list[int] = []
+
+        def take():
+            numbers.extend(workspace.next_id("p") for _ in range(10))
+
+        threads = [threading.Thread(target=take) for _ in range(5)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert sorted(numbers) == list(range(1, 51))
+
+
+def test_damaged_workspace_file_surfaces_and_frees_the_lock(tmp_path):
+    (tmp_path / "workspace.json").write_text("{broken", encoding="utf-8")
+    with pytest.raises(DamagedFile):
+        Workspace.open(tmp_path)
+    assert not (tmp_path / "workspace.lock").exists()
+
+
+def test_newer_workspace_file_is_refused(tmp_path):
+    (tmp_path / "workspace.json").write_text('{"format_version": 99}', encoding="utf-8")
+    with pytest.raises(UnsupportedFormatVersion):
+        Workspace.open(tmp_path)
+
+
+def test_is_alive_when_the_process_exists_with_the_same_start():
+    assert ws.is_alive(ws.current_lock_info())

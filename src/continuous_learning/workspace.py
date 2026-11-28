@@ -1,0 +1,247 @@
+"""The workspace folder: ``workspace.json``, the id counters and the single-instance ``workspace.lock``.
+
+Only one process may use a workspace at a time. The lock file holds the PID, the host and the start time of
+the
+owner. A lock whose process is gone, or whose PID now belongs to a process started at another time, is an
+orphan
+(a crash or a power loss) and is taken over; a lock of a live process refuses the second instance.
+"""
+
+import json
+import os
+import socket
+import threading
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from types import TracebackType
+from typing import Self
+
+import psutil
+
+from continuous_learning.errors import WorkspaceInUse
+from continuous_learning.storage import JsonObject, read_json, write_json
+
+WORKSPACE_FILE = "workspace.json"
+LOCK_FILE = "workspace.lock"
+FORMAT_VERSION = 1
+START_TOLERANCE = 2.0  # seconds; the process start time is read twice and may differ by rounding
+
+
+@dataclass(frozen=True)
+class LockInfo:
+    """Who holds a ``workspace.lock``.
+
+    Attributes:
+        pid: process id of the owner.
+        host: name of the machine of the owner.
+        started: start time of the owner process, in seconds since the epoch.
+    """
+
+    pid: int
+    host: str
+    started: float
+
+
+def now_iso() -> str:
+    """Give the current time for the files.
+
+    Returns:
+        UTC time in ISO 8601, to the second.
+    """
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def current_lock_info() -> LockInfo:
+    """Describe this process as a lock owner.
+
+    Returns:
+        The PID, host and start time of the running process.
+    """
+    pid = os.getpid()
+    return LockInfo(pid, socket.gethostname(), psutil.Process(pid).create_time())
+
+
+def read_lock(path: Path) -> LockInfo | None:
+    """Read a lock file.
+
+    Args:
+        path: the ``workspace.lock`` file.
+
+    Returns:
+        The owner, or None when the file is missing, unreadable or does not have the expected fields (a
+        damaged lock owns nothing).
+    """
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return LockInfo(int(data["pid"]), str(data["host"]), float(data["started"]))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def is_alive(info: LockInfo) -> bool:
+    """Tell whether the owner of a lock is still running.
+
+    Args:
+        info: the owner read from the lock file.
+
+    Returns:
+        True when the lock was made on another host (it cannot be checked, so it is respected) or when a
+        process with that PID exists and was started at the recorded time.
+    """
+    if info.host != socket.gethostname():
+        return True
+    try:
+        started = psutil.Process(info.pid).create_time()
+    except psutil.Error:
+        return False
+    return bool(abs(started - info.started) <= START_TOLERANCE)
+
+
+class Workspace:
+    """An open workspace, owning its lock.
+
+    Use it as a context manager, or call ``close`` when done. Opening a workspace that another live process
+    holds raises ``WorkspaceInUse``.
+
+    Attributes:
+        root: the workspace folder.
+    """
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self._guard = threading.Lock()
+        self._counters: dict[str, int] = {}
+        self._created = ""
+        self._closed = False
+
+    @classmethod
+    def open(cls, root: Path) -> Self:
+        """Open a workspace, creating the folder and ``workspace.json`` when they do not exist.
+
+        Args:
+            root: the workspace folder.
+
+        Returns:
+            The open workspace, with its lock held.
+
+        Raises:
+            WorkspaceInUse: if another live process holds the lock.
+            DamagedFile: if ``workspace.json`` cannot be read.
+            UnsupportedFormatVersion: if ``workspace.json`` is newer than this version understands.
+        """
+        root.mkdir(parents=True, exist_ok=True)
+        workspace = cls(root)
+        workspace._acquire()
+        try:
+            workspace._load()
+        except BaseException:
+            workspace._release()
+            raise
+        return workspace
+
+    @property
+    def lock_path(self) -> Path:
+        """The lock file of this workspace.
+
+        Returns:
+            ``<root>/workspace.lock``.
+        """
+        return self.root / LOCK_FILE
+
+    @property
+    def file_path(self) -> Path:
+        """The ``workspace.json`` file.
+
+        Returns:
+            ``<root>/workspace.json``.
+        """
+        return self.root / WORKSPACE_FILE
+
+    def next_id(self, kind: str) -> int:
+        """Take the next number of a counter and persist it, so a number is never used twice.
+
+        Args:
+            kind: the counter name, for example ``project``.
+
+        Returns:
+            The new number, starting at 1.
+        """
+        with self._guard:
+            number = self._counters.get(kind, 0) + 1
+            self._counters[kind] = number
+            self._save()
+            return number
+
+    def close(self) -> None:
+        """Release the lock. Calling it again does nothing."""
+        if not self._closed:
+            self._release()
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        self.close()
+
+    def _acquire(self) -> None:
+        """Create the lock file, taking over an orphan one.
+
+        Raises:
+            WorkspaceInUse: if a live process holds the lock, or wins a race for it.
+        """
+        for _ in range(2):
+            existing = read_lock(self.lock_path)
+            if existing is not None and is_alive(existing):
+                raise WorkspaceInUse(self.root, existing.pid, existing.host)
+            self.lock_path.unlink(missing_ok=True)
+            try:
+                self._create_lock()
+            except FileExistsError:
+                continue
+            return
+        owner = read_lock(self.lock_path)
+        raise WorkspaceInUse(self.root, owner.pid if owner else 0, owner.host if owner else "")
+
+    def _create_lock(self) -> None:
+        """Write the lock file exclusively.
+
+        Raises:
+            FileExistsError: if another process created it first.
+        """
+        info = current_lock_info()
+        text = json.dumps({"pid": info.pid, "host": info.host, "started": info.started})
+        descriptor = os.open(self.lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def _release(self) -> None:
+        """Remove the lock file when this process owns it."""
+        self._closed = True
+        owner = read_lock(self.lock_path)
+        if owner is not None and owner.pid == os.getpid():
+            self.lock_path.unlink(missing_ok=True)
+
+    def _load(self) -> None:
+        """Read ``workspace.json``, or create it on a new workspace."""
+        if self.file_path.exists():
+            data = read_json(self.file_path, FORMAT_VERSION)
+            self._created = str(data.get("created", ""))
+            self._counters = {str(key): int(value) for key, value in data.get("counters", {}).items()}
+        else:
+            self._created = now_iso()
+            self._save()
+
+    def _save(self) -> None:
+        """Write ``workspace.json``."""
+        data: JsonObject = {
+            "format_version": FORMAT_VERSION,
+            "created": self._created,
+            "counters": self._counters,
+        }
+        write_json(self.file_path, data)

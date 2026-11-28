@@ -134,6 +134,83 @@ class InvalidWorkspace(AppError):
         super().__init__("invalid_workspace", {"value": value})
 
 
+class WorkspaceInUse(AppError):
+    """Another running instance holds the lock of the workspace."""
+
+    def __init__(self, path: Path, pid: int, host: str) -> None:
+        super().__init__("workspace_in_use", {"path": str(path), "pid": pid, "host": host})
+
+
+class ProjectNotFound(AppError):
+    """There is no project with the id."""
+
+    def __init__(self, project_id: str) -> None:
+        super().__init__("project_not_found", {"project": project_id})
+
+
+class ProjectBusy(AppError):
+    """The project is used by a running job, so the operation is refused."""
+
+    def __init__(self, project_id: str, reason: str) -> None:
+        super().__init__("project_busy", {"project": project_id, "reason": reason})
+
+
+class TaskNotAvailable(AppError):
+    """The task type is not implemented yet."""
+
+    def __init__(self, task: str, available: str) -> None:
+        super().__init__("task_not_available", {"task": task, "available": available})
+
+
+class NameEmpty(AppError):
+    """A name is empty after trimming."""
+
+    def __init__(self) -> None:
+        super().__init__("name_empty")
+
+
+class NameTooLong(AppError):
+    """A name or description is longer than allowed."""
+
+    def __init__(self, length: int, maximum: int) -> None:
+        super().__init__("name_too_long", {"length": length, "max": maximum})
+
+
+class NameTaken(AppError):
+    """Another project (or class of the project) already has the name."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__("name_taken", {"name": name})
+
+
+class ClassNotFound(AppError):
+    """The project has no class with the id."""
+
+    def __init__(self, project_id: str, class_id: str) -> None:
+        super().__init__("class_not_found", {"project": project_id, "class": class_id})
+
+
+class ClassInUse(AppError):
+    """The class has labels, so it cannot be deleted."""
+
+    def __init__(self, name: str, count: int) -> None:
+        super().__init__("class_in_use", {"name": name, "count": count})
+
+
+class InvalidColor(AppError):
+    """A colour is not a ``#rrggbb`` hex value."""
+
+    def __init__(self, value: str) -> None:
+        super().__init__("invalid_color", {"value": value})
+
+
+class InvalidClassOrder(AppError):
+    """A new class order does not list every class of the project exactly once."""
+
+    def __init__(self, project_id: str) -> None:
+        super().__init__("invalid_class_order", {"project": project_id})
+
+
 # Every code that can be raised; the i18n parity test requires a text in each language for all of them.
 ERROR_CODES: frozenset[str] = frozenset(
     {
@@ -145,5 +222,16 @@ ERROR_CODES: frozenset[str] = frozenset(
         "invalid_port",
         "invalid_language",
         "invalid_workspace",
+        "workspace_in_use",
+        "project_not_found",
+        "project_busy",
+        "task_not_available",
+        "name_empty",
+        "name_too_long",
+        "name_taken",
+        "class_not_found",
+        "class_in_use",
+        "invalid_color",
+        "invalid_class_order",
     }
 )

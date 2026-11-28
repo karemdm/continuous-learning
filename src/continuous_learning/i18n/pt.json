@@ -6,5 +6,16 @@
   "error.disk_full": "Não há espaço em disco para gravar {path}. Libere espaço e tente de novo.",
   "error.invalid_port": "A porta \"{value}\" não é válida. Use um número inteiro de 1024 a 65535 em CONTINUOUS_LEARNING_PORT.",
   "error.invalid_language": "O idioma \"{value}\" não é suportado. Use um destes: {allowed}.",
-  "error.invalid_workspace": "O valor \"{value}\" de CONTINUOUS_LEARNING_HOME não é um caminho de pasta válido."
+  "error.invalid_workspace": "O valor \"{value}\" de CONTINUOUS_LEARNING_HOME não é um caminho de pasta válido.",
+  "error.workspace_in_use": "O workspace {path} já está aberto em outra instância do Continuous Learning (processo {pid} em {host}). Feche-a primeiro ou use outra pasta em CONTINUOUS_LEARNING_HOME.",
+  "error.project_not_found": "O projeto {project} não existe.",
+  "error.project_busy": "O projeto {project} está em uso ({reason}). Aguarde terminar e tente de novo.",
+  "error.task_not_available": "A task \"{task}\" ainda não está disponível; ela chega em uma versão futura. Disponível agora: {available}.",
+  "error.name_empty": "O nome não pode ficar vazio.",
+  "error.name_too_long": "O texto tem {length} caracteres; o limite é {max}.",
+  "error.name_taken": "O nome \"{name}\" já está em uso. Os nomes são únicos, sem diferenciar maiúsculas de minúsculas.",
+  "error.class_not_found": "A classe {class} não existe no projeto {project}.",
+  "error.class_in_use": "A classe \"{name}\" tem {count} labels e não pode ser apagada. Mova ou remova os labels primeiro.",
+  "error.invalid_color": "A cor \"{value}\" não é válida. Use o formato #rrggbb.",
+  "error.invalid_class_order": "A nova ordem das classes do projeto {project} deve listar cada classe exatamente uma vez."
 }

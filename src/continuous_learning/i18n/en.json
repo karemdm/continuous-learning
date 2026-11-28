@@ -6,5 +6,16 @@
   "error.disk_full": "There is no disk space to write {path}. Free some space and try again.",
   "error.invalid_port": "The port \"{value}\" is not valid. Use a whole number from 1024 to 65535 in CONTINUOUS_LEARNING_PORT.",
   "error.invalid_language": "The language \"{value}\" is not supported. Use one of: {allowed}.",
-  "error.invalid_workspace": "The value \"{value}\" of CONTINUOUS_LEARNING_HOME is not a valid folder path."
+  "error.invalid_workspace": "The value \"{value}\" of CONTINUOUS_LEARNING_HOME is not a valid folder path.",
+  "error.workspace_in_use": "The workspace {path} is already open in another Continuous Learning instance (process {pid} on {host}). Close it first, or use another folder in CONTINUOUS_LEARNING_HOME.",
+  "error.project_not_found": "The project {project} does not exist.",
+  "error.project_busy": "The project {project} is in use ({reason}). Wait for it to finish and try again.",
+  "error.task_not_available": "The task \"{task}\" is not available yet; it arrives in a later release. Available now: {available}.",
+  "error.name_empty": "The name cannot be empty.",
+  "error.name_too_long": "The text has {length} characters; the limit is {max}.",
+  "error.name_taken": "The name \"{name}\" is already in use. Names are unique, ignoring upper and lower case.",
+  "error.class_not_found": "The class {class} does not exist in the project {project}.",
+  "error.class_in_use": "The class \"{name}\" has {count} labels and cannot be deleted. Move or remove the labels first.",
+  "error.invalid_color": "The colour \"{value}\" is not valid. Use the format #rrggbb.",
+  "error.invalid_class_order": "The new order of the classes of the project {project} must list every class exactly once."
 }
