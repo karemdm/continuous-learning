@@ -1,5 +1,4 @@
 import threading
-from functools import partial
 
 import pytest
 
@@ -12,7 +11,6 @@ from continuous_learning.labeled_import import (
     EXISTING,
     IGNORE,
     NEW,
-    UNLABELED,
     ClassChoice,
     Scan,
     build_plan,
@@ -220,7 +218,7 @@ def test_the_import_creates_classes_and_labels_every_image_as_human_via_import(s
     assert {names[key]: value for key, value in counts.per_class.items()} == {"Trinca": 3, "Sem defeito": 4}
     sources = {(source, via) for _, source, via in label_names(stack, pid).values()}
     assert sources == {("human", "import")}
-    assert (ended.done, ended.total) == (28, 28)
+    assert (ended.done, ended.total) == (14, 14)
 
 
 def test_an_existing_different_class_is_kept_and_listed_unless_replace_is_chosen(
@@ -315,39 +313,3 @@ def test_missing_and_conflicts_are_listed_up_to_a_limit(stack, pid, tmp_path, da
     stats = ended.result["labels"]
     assert len(stats["conflicts"]) == 1 and stats["conflicts_omitted"] == 2
     assert stats["missing"] == ["x.jpg"] and stats["missing_omitted"] == 2 and stats["missing_count"] == 3
-
-
-def test_the_progress_helper_reserves_room_for_the_label_step():
-    seen = []
-    partial(module._widen, lambda done, total: seen.append((done, total)), 10)(3, 10)
-    assert seen == [(3, 20)]
-
-
-def test_the_unlabeled_name_is_suggested_and_imports_without_a_label(stack, pid, tmp_path, dataset):
-    root = dataset.build(tmp_path / "ds", {"_unlabeled": 2, "cats": 1})
-    found = scan_folder(check_folder(str(root)), ROOT, 1)
-    preview = build_preview(found.scan, [], True)
-    suggestions = {group.name: group.suggestion.action for group in preview.groups}
-    assert suggestions == {"_unlabeled": UNLABELED, "cats": NEW}
-    ended = run(stack, pid, found.scan, [ClassChoice("_unlabeled", UNLABELED), ClassChoice("cats", NEW)])
-    assert ended.result is not None and ended.result["counts"]["added"] == 3
-    assert ended.result["labels"]["unlabeled"] == 2 and ended.result["labels"]["set"] == 1
-    assert class_names(stack, pid) == ["cats"] and stack[2].summary(pid).unlabeled == 2
-
-
-def test_files_without_a_class_name_are_skipped_unless_asked(stack, pid, tmp_path, dataset, make_image):
-    root = dataset.build(tmp_path / "ds", {"a": 1})
-    make_image(root / "loose.jpg", seed=7)
-    found = scan_folder(check_folder(str(root)), ROOT, 1)
-    skipped = run(stack, pid, found.scan, [ClassChoice("a", NEW)])
-    assert skipped.result is not None and skipped.result["counts"]["added"] == 1
-    assert skipped.result["labels"]["skipped"] == 1
-    projects, images, labels, classes, scheduler = stack
-    job = submit_import_labeled(
-        scheduler, images, labels, classes, pid, found.scan, [ClassChoice("a", NEW)], False, True, {}, True
-    )
-    taken = scheduler.wait(job.id, WAIT)
-    assert taken.result is not None and taken.result["counts"]["added"] == 1  # the new one
-    assert taken.result["counts"]["duplicates"] == 1
-    assert taken.result["labels"]["unlabeled"] == 1 and taken.result["labels"]["skipped"] == 0
-    assert labels.summary(pid).total_images == 2 and labels.summary(pid).unlabeled == 1

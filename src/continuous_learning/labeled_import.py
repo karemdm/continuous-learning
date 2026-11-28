@@ -29,7 +29,7 @@ ignored name), ``conflicts`` (up to 200, each ``{image, from, to, kept}``), ``co
 
 import unicodedata
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from functools import partial
 
@@ -53,7 +53,6 @@ KEEP = "keep"
 REPLACE = "replace"
 SEPARATORS = "_- ."  # a prefix of names ends at one of these (``MT_``, ``class-``, ``img.``)
 CONFLICTS_KEPT = 200  # conflicts (and missing files) listed in the result; the counts always cover all
-PROGRESS_EVERY = 50  # labels written between two progress reports
 MISSING_KEPT = 200
 
 
@@ -465,18 +464,6 @@ def build_plan(
     )
 
 
-def _widen(report: Callable[[int, int], None], extra: int, done: int, total: int) -> None:
-    """Report the progress of the import step inside the whole job (import, then labels).
-
-    Args:
-        report: the progress callback of the job.
-        extra: the units reserved for the label step.
-        done: files done.
-        total: files in all.
-    """
-    report(done, total + extra)
-
-
 def _conflict(image: str, before: str, after: str, kept: bool) -> JsonObject:
     """Describe a conflict for the result of the job.
 
@@ -517,11 +504,10 @@ def _label_all(
     """
     names = {item.id: item.name for item in images.projects.get(project_id).classes}
     records = images.load(project_id)
-    count = len(plan.candidates)
     given: dict[str, str] = {}
     tally: Counter[str] = Counter()
     conflicts: list[JsonObject] = []
-    for done, position in enumerate(sorted(resolved), 1):
+    for position in sorted(resolved):
         if context.cancelled():
             return tally, conflicts, True
         image_id, class_id = resolved[position], plan.class_ids[position]
@@ -542,8 +528,6 @@ def _label_all(
         if result.outcome in (KEPT, REPLACED) and result.previous is not None:
             before, after = names.get(result.previous, ""), names.get(class_id, "")
             conflicts.append(_conflict(label, before, after, result.outcome == KEPT))
-        if done % PROGRESS_EVERY == 0:
-            context.progress(count + round(done / len(resolved) * count), 2 * count)
     return tally, conflicts, False
 
 
@@ -552,8 +536,8 @@ def run_import_labeled(
 ) -> JsonObject:
     """Import the files of a plan and set their classes.
 
-    The progress covers both steps: the files first, then (about the same amount of units) the labels. A
-    cancel stops either step; what was imported and labelled before it is kept.
+    The progress counts the files of the import (the labels are written in a moment afterwards). A cancel
+    stops either step; what was imported and labelled before it is kept.
 
     Args:
         images: the image store.
@@ -569,18 +553,16 @@ def run_import_labeled(
         ProjectNotFound: if the project is gone by now.
         DiskFull: if the disk has no space left.
     """
-    count = len(plan.candidates)
     report = images.ingest(
         project_id,
         plan.candidates,
-        partial(_widen, context.progress, count),
+        context.progress,
         context.cancelled,
         plan.ignored,
         plan.detect_masks,
     )
     tally, conflicts, stopped = _label_all(images, labels, project_id, plan, report.resolved, context)
     report.cancelled = report.cancelled or stopped
-    context.progress(2 * count, 2 * count)
     result = report_result(report)
     result["labels"] = {
         "set": tally[SET],
