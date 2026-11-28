@@ -5,6 +5,7 @@ import re
 import pytest
 
 from continuous_learning.errors import texts
+from continuous_learning.images import EXTENSIONS
 from continuous_learning.web.pages import ACTIVE_AREAS, STATIC_DIR
 
 ASSET = re.compile(r'(?:href|src)="(/static/[^"?]+)')
@@ -106,3 +107,62 @@ def test_the_projects_view_is_written_in_the_language_of_the_request(client):
     page = client.get("/", headers={"Accept-Language": "pt-BR"}).text
     assert "Criar meu primeiro projeto" in page and "Apagar projeto (vai para a lixeira)" in page
     assert "Create my first project" not in page
+
+
+def test_the_data_view_has_both_import_buttons_the_drop_zone_and_the_grid(client):
+    page = client.get("/").text
+    assert 'id="view-data"' in page
+    # the header and the empty state each have "choose files" and "import a folder"
+    assert page.count('data-import="files"') == 2 and page.count('data-import="folder"') == 2
+    markers = (
+        'id="data-empty"',
+        'id="data-library"',
+        'id="data-grid"',
+        'id="drop-overlay"',
+        'id="data-busy"',
+    )
+    for marker in markers:
+        assert marker in page, marker
+    # the project picker and the progress and report slots
+    assert 'id="data-picker"' in page and 'id="data-progress"' in page and 'id="data-report"' in page
+    # filters: all and unlabeled, as toggles
+    filters = re.findall(r'data-filter="(\w+)" aria-pressed="(\w+)"', page)
+    assert filters == [("all", "true"), ("unlabeled", "false")]
+
+
+def test_the_file_chooser_accepts_exactly_what_the_server_imports(client):
+    page = client.get("/").text
+    accept = re.search(r'id="file-input"[^>]*accept="([^"]+)"', page)
+    assert accept is not None
+    assert tuple(accept.group(1).split(",")) == EXTENSIONS
+
+
+def test_the_scripts_know_the_same_image_extensions_as_the_server():
+    script = (STATIC_DIR / "js" / "components" / "dropped-files.js").read_text(encoding="utf-8")
+    listed = re.search(r"IMAGE_EXTENSIONS = \[([^\]]+)\]", script)
+    assert listed is not None
+    assert tuple(re.findall(r'"([^"]+)"', listed.group(1))) == EXTENSIONS
+
+
+def test_the_data_area_is_drawn_from_its_own_template_and_stylesheet(client):
+    router = (STATIC_DIR / "js" / "main.js").read_text(encoding="utf-8")
+    assert 'data: "view-data"' in router and "showData(" in router
+    assert "/static/css/data.css" in client.get("/").text
+
+
+def test_the_data_stylesheet_uses_only_tokens_and_no_raw_colours():
+    css = re.sub(r"/\*.*?\*/", "", (STATIC_DIR / "css" / "data.css").read_text(encoding="utf-8"), flags=re.S)
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(", css), "colours belong in tokens.css"
+    defined: set[str] = set()
+    for sheet in ("tokens.css", "app.css", "projects.css", "data.css"):
+        sheet_text = (STATIC_DIR / "css" / sheet).read_text(encoding="utf-8")
+        defined.update(re.findall(r"(--[\w-]+)\s*:", sheet_text))
+    used = set(re.findall(r"var\((--[\w-]+)", css))
+    assert not used - defined, f"undefined custom properties: {sorted(used - defined)}"
+
+
+def test_the_data_view_is_written_in_the_language_of_the_request(client):
+    page = client.get("/", headers={"Accept-Language": "pt-BR"}).text
+    assert "Escolher arquivos para importar" in page and "Importar uma pasta" in page
+    assert "Choose files to import" not in page
+    assert "Este projeto ainda não tem imagens" in page
