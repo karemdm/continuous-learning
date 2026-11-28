@@ -3,8 +3,9 @@ import sys
 
 import pytest
 
-from continuous_learning import __version__
+from continuous_learning import __version__, cli
 from continuous_learning.cli import build_parser, main
+from continuous_learning.workspace import Workspace
 
 
 def test_version_flag_prints_the_version(capsys):
@@ -35,3 +36,115 @@ def test_python_dash_m_runs_the_command_line(monkeypatch, capsys):
         runpy.run_module("continuous_learning", run_name="__main__")
     assert exit_info.value.code == 0
     assert __version__ in capsys.readouterr().out
+
+
+class FakeTimer:
+    """Stands in for ``threading.Timer``: records the call and runs it at ``start``."""
+
+    created: list["FakeTimer"] = []
+
+    def __init__(self, delay, function, args=()):
+        self.delay, self.function, self.args = delay, function, args
+        self.daemon = False
+        FakeTimer.created.append(self)
+
+    def start(self):
+        self.function(*self.args)
+
+
+@pytest.fixture
+def served(monkeypatch, tmp_path):
+    """Run ``serve`` without a real server: uvicorn.run only records its arguments."""
+    calls: list[dict] = []
+
+    def fake_run(app, **options):
+        calls.append({"app": app, **options})
+
+    monkeypatch.setenv("CONTINUOUS_LEARNING_HOME", str(tmp_path / "ws"))
+    monkeypatch.delenv("CONTINUOUS_LEARNING_PORT", raising=False)
+    monkeypatch.delenv("CONTINUOUS_LEARNING_LANGUAGE", raising=False)
+    monkeypatch.setattr(cli.uvicorn, "run", fake_run)
+    return calls
+
+
+def test_serve_runs_uvicorn_on_loopback_with_the_default_port(served):
+    assert main(["serve"]) == 0
+    (call,) = served
+    assert (call["host"], call["port"]) == ("127.0.0.1", 8095)
+    assert call["app"].state.settings.port == 8095
+
+
+def test_serve_port_option_sets_the_port_of_the_server_and_the_guard(served):
+    assert main(["serve", "--port", "8096"]) == 0
+    assert served[0]["port"] == 8096
+    assert served[0]["app"].state.settings.port == 8096
+
+
+def test_serve_port_comes_from_the_environment(served, monkeypatch):
+    monkeypatch.setenv("CONTINUOUS_LEARNING_PORT", "9001")
+    main(["serve"])
+    assert served[0]["port"] == 9001
+
+
+@pytest.mark.parametrize("port", ["80", "70000", "abc", ""])
+def test_serve_rejects_an_invalid_port(served, capsys, port):
+    with pytest.raises(SystemExit) as exit_info:
+        main(["serve", "--port", port])
+    assert exit_info.value.code == 2
+    assert "port" in capsys.readouterr().err.lower()
+    assert served == []
+
+
+def test_there_is_no_option_to_listen_on_the_network(served, capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        main(["serve", "--host", "0.0.0.0"])
+    assert exit_info.value.code == 2
+    assert served == []
+
+
+def test_serve_with_an_invalid_environment_prints_the_error(served, monkeypatch, capsys):
+    monkeypatch.setenv("CONTINUOUS_LEARNING_LANGUAGE", "xx")
+    assert main(["serve"]) == 1
+    assert "xx" in capsys.readouterr().err
+    assert served == []
+
+
+def test_serve_says_so_when_the_workspace_is_in_use(served, tmp_path, capsys):
+    with Workspace.open(tmp_path / "ws"):
+        assert main(["serve"]) == 1
+    err = capsys.readouterr().err
+    assert "already open" in err and "Traceback" not in err
+    assert served == []
+
+
+def test_serve_message_follows_the_language_setting(served, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("CONTINUOUS_LEARNING_LANGUAGE", "pt")
+    with Workspace.open(tmp_path / "ws"):
+        assert main(["serve"]) == 1
+    assert "já está aberto" in capsys.readouterr().err
+
+
+def test_serve_releases_the_workspace_before_starting_the_server(served, tmp_path):
+    main(["serve"])
+    with Workspace.open(tmp_path / "ws"):  # the check did not keep the lock
+        pass
+
+
+def test_serve_open_opens_the_browser_after_a_delay(served, monkeypatch):
+    FakeTimer.created.clear()
+    opened: list[str] = []
+    monkeypatch.setattr(cli.threading, "Timer", FakeTimer)
+    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
+    assert main(["serve", "--port", "8096", "--open"]) == 0
+    assert opened == ["http://127.0.0.1:8096"]
+    assert FakeTimer.created[0].delay == cli.OPEN_DELAY and FakeTimer.created[0].daemon
+
+
+def test_serve_without_open_does_not_touch_the_browser(served, monkeypatch):
+    monkeypatch.setattr(cli.webbrowser, "open", lambda url: pytest.fail("browser opened"))
+    assert main(["serve"]) == 0
+
+
+def test_main_without_a_command_prints_the_help(capsys):
+    assert main([]) == 0
+    assert "serve" in capsys.readouterr().out
