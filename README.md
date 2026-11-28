@@ -59,8 +59,8 @@ ships as a patch release (`v0.1.0`, `v0.1.1`, ...). Details, PR lists and accept
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log |
 | [docs/GUIA.pt-BR.md](docs/GUIA.pt-BR.md) | Visão geral em português |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Workflow and code rules |
-| [docs/research-history/](docs/research-history/README.md) | Earlier research notes, kept for history |
 
 ## Licence
 
-Research, non-commercial use. Model licences are listed in [docs/RESEARCH.md](docs/RESEARCH.md#8-model-and-package-licences).
+Code under Apache-2.0. The project is meant for research, non-commercial use, and the model
+weights it downloads have their own licences, listed in [docs/RESEARCH.md](docs/RESEARCH.md#8-model-and-package-licences).

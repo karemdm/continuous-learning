@@ -27,14 +27,14 @@ flowchart LR
 | Release | Name | User-visible outcome | Needs ML extra | Main device |
 |---|---|---|---|---|
 | v0.1.x | Label | Import, create classes, label with the keyboard, export | No | any |
-| v0.2 | Learn and suggest | Label 10, the model suggests the rest and the next 20 to label | `[ml]` | GPU first, CPU ok |
-| v0.3 | Review | Accept, correct, reject suggestions; learn from corrections | `[ml]` | same |
-| v0.4 | Evolve | Check set, versions, verdict, rollback, learning curve | `[ml]` | same |
-| v0.5 | Boxes and masks | Box, polygon, brush, click-to-segment | `[ml]`, `[sam]` | GPU first |
-| v0.6 | Regions | Amorphous regions by examples (semantic segmentation) | `[ml]` | GPU first |
-| v0.7 | Defects | Anomaly from normal images, heatmap, sensitivity | `[ml]` | GPU first |
-| v0.8 | Objects | Detection and instances by example (batch) | `[ml]`, `[sam]` | best on GPU |
-| v0.9 | Fine-tune | Periodic fine-tuning and ONNX export | `[ml]`, `[onnx]` | GPU first |
+| v0.2.x | Learn and suggest | Label 10, the model suggests the rest and the next 20 to label | `[ml]` | GPU first, CPU ok |
+| v0.3.x | Review | Accept, correct, reject suggestions; learn from corrections | `[ml]` | same |
+| v0.4.x | Evolve | Check set, versions, verdict, rollback, learning curve | `[ml]` | same |
+| v0.5.x | Boxes and masks | Box, polygon, brush, click-to-segment | `[ml]`, `[sam]` | GPU first |
+| v0.6.x | Regions | Amorphous regions by examples (semantic segmentation) | `[ml]` | GPU first |
+| v0.7.x | Defects | Anomaly from normal images, heatmap, sensitivity | `[ml]` | GPU first |
+| v0.8.x | Objects | Detection and instances by example (batch) | `[ml]`, `[sam]` | best on GPU |
+| v0.9.x | Fine-tune | Periodic fine-tuning and ONNX export | `[ml]`, `[onnx]` | GPU first |
 
 PR numbers below are indicative and continue across releases; the order inside a release is the dependency order.
 
