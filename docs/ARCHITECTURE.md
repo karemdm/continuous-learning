@@ -314,6 +314,50 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
 - Multi-label: an image labelled A without B is **not** a negative for B (open world). Negatives are explicit
   (`N` key: "no object of this class here") or the loss is masked per (image, class).
 
+### 3.2.1 Labelled datasets: import with classes and export
+
+A dataset can come with its classes outside the images. Two readers turn their source into a `Scan` (the files and the
+class *name* found for each): `labeled_folder.py` (class folders, ImageFolder) and `labeled_csv.py` (a CSV). The rest is
+shared (`labeled_import.py`).
+
+- **Folder level.** The class is the name of one folder above the image; the person picks which, counted from the
+  chosen folder (`root`: 1 = the folder right under it) or from the image (`file`: 1 = its parent, 2 = the
+  grandparent, never the chosen folder itself). `MT_Crack/Imgs/a.jpg` needs `file` level 2. The scan walks the folder
+  once (hidden folders skipped, other file types only counted) and says, for every level that exists, how many
+  names it gives and an example; `suggested` is the first of: right under the root, parent, grandparent, ... with
+  two or more names. A file too near the root has no class name.
+- **CSV.** UTF-8 with or without BOM (anything else is `table_not_readable`, so a name is never garbled); the delimiter
+  (`,` `;` tab) is detected from the header; the file and class columns are chosen (guessed from `file`, `path`,
+  `image`... and `class_name`, `class`, `label`...); paths are relative to the CSV or absolute; rows whose file does not
+  exist are reported by name; an empty class cell has no class. A CSV import never looks for masks.
+- **Preview** (`POST .../labeled-import/{folder|csv}/preview`, a dry run: nothing is copied or hashed). It lists each name
+  with its images and masks (masks are paired by name, `masks.py`) and a *suggestion*: an existing class (matched ignoring
+  case and accents), a new class, or `unlabeled` for the name `_unlabeled` (what an export calls images without a class).
+  A prefix shared by every name (`MT_`) is only *offered*; the suggestions use it only when the request says
+  `strip_prefix`.
+- **Apply** (`POST .../labeled-import/{folder|csv}`): the body has one choice per name (`existing` + `class_id`, `new` +
+  `new_name`, `ignore`, `unlabeled`; a name with no choice is ignored), `conflicts` (`keep` or `replace`) and
+  `unclassified` (`skip` or `import` without a label the files with no class name). Every choice is validated before
+  any class is created; the new classes are then created (an existing name is reused) and an `import_images` job
+  (`params.labeled`) imports the files as any import does (masks kept) and sets each image's class. Provenance
+  (D5 has no "imported"): the label is `human` with `via: import`, because a person chose the mapping. An image that
+  already has a different class keeps it unless `replace` was chosen; the same file found in two classes keeps the first.
+  The job result is the usual `counts` plus `labels`: `set`, `replaced`, `kept`, `same`, `in_import`, `unlabeled`,
+  `skipped`, `classes_created`, `conflicts` (up to 200 of `{image, from, to, kept}`) and, for a CSV, `missing`. The
+  progress is that of the import; a cancel keeps what was imported and labelled.
+- **Export** (`dataset_export.py`, `POST /projects/{id}/export`, job `export_dataset`): `scope` (`all`, `labeled`,
+  `selected` + `ids`), `layout` (`folders`: `images/<class>/<file>`, `_unlabeled` for no class; `csv`: every image in
+  `images/`) and `masks` (a sibling `masks/` tree with the name of the image and the extension of the mask, so a
+  re-import pairs them). Both layouts write `labels.csv` (`image_id,file,class_id,class_name,source`, UTF-8 with BOM) and
+  `manifest.json` (`format_version`, project, classes with colours and counts, scope, layout, app version, export time;
+  no path of this computer). The folder must be new or empty and outside the workspace (`export_folder_not_empty`,
+  `export_folder_inside_workspace`); files are created with exclusive mode, so nothing is ever overwritten. File names
+  are kept (made safe for Windows, real extension, `_2`, `_3` on a clash ignoring case). The images are fixed when the
+  export is queued; the project is marked busy while it runs; a cancel, a full disk or a write error removes everything
+  the job created. An image whose original is missing from the store is left out whole and listed (`failed`).
+- Round trip (tested): exporting and importing the folders or the CSV into a new project gives the same images (by
+  hash), the same class names and the same label per image.
+
 ### 3.3 Embedding cache (D8, D11)
 
 - Row key = `(image_id, tile)`; `tile` is `0` for the global view. Tiling is off until v0.6 (D8), but the layout
@@ -606,7 +650,8 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Summary | `GET /projects/{id}/summary`, `GET .../next-step` | counts and the deterministic next-step rule, from the in-memory index |
 | Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; polling every 0.5 s while an import runs in the Data page (1 s with other active jobs, 5 s idle); cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` may come later |
 | Cache | `GET/DELETE /cache` | size per kind, clear embeddings, weights, thumbs |
-| Import/export | `POST /projects/{id}/import`, `POST .../export` | ImageFolder, CSV, COCO, YOLO, mask PNG; import shows a preview before applying |
+| Labelled import | `POST /projects/{id}/labeled-import/folder/preview`, `.../folder`, `.../csv/preview`, `.../csv` | class folders (any level) and CSV; the preview is a dry run, the apply queues an `import_images` job with `labels` in its result (3.2.1) |
+| Export | `POST /projects/{id}/export` `{folder, scope, ids?, layout, masks}` | job `export_dataset` to a new or empty folder; class folders or CSV, with `labels.csv` and `manifest.json` (3.2.1); COCO, YOLO and mask PNG come later |
 | Secrets | `GET/PUT/DELETE /secrets/hf` | status only; value in the keyring |
 
 The server (`web/`) is `create_app(settings)`: the lifespan opens the `Workspace` and releases the lock on
@@ -621,8 +666,8 @@ language of the settings) and an unexpected failure is `unknown` with no traceba
 | 403 | `host_not_allowed`, `origin_not_allowed` |
 | 404 | `not_found`, `project_not_found`, `class_not_found` |
 | 405 | `method_not_allowed` |
-| 409 | `project_busy`, `name_taken`, `class_in_use`, `label_conflict`, `label_protected`, `workspace_in_use` |
-| 422 | `invalid_request` (body, query or path of the wrong shape; params `fields` names them, never the values), `name_empty`, `name_too_long`, `invalid_color`, `invalid_class_order`, `task_not_available`, `invalid_provenance` |
+| 409 | `project_busy`, `name_taken`, `class_in_use`, `label_conflict`, `label_protected`, `workspace_in_use`, `export_folder_not_empty` |
+| 422 | `invalid_request` (body, query or path of the wrong shape; params `fields` names them, never the values), `name_empty`, `name_too_long`, `invalid_color`, `invalid_class_order`, `task_not_available`, `invalid_provenance`, `file_not_found`, `file_not_readable`, `table_not_readable`, `column_missing`, `export_folder_inside_workspace`, `nothing_to_export` |
 | 503 | `write_failed` |
 | 507 | `disk_full` |
 | 500 | `damaged_file`, `unsupported_format_version`, `unknown` and any other code |

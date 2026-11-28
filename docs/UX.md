@@ -166,6 +166,33 @@ of every refused file with its translated reason (`error.<code>`, the same texts
 "cancelled after N images", an `interrupted` one (the app restarted) says so and that nothing ran again, and both say
 the images done before were kept.
 
+**Import a labelled dataset** (button next to the two imports, also in the empty state): images that come with their
+classes. A first dialog asks for the kind (folders named after the class, or a CSV) and the path on this computer;
+**See the preview** reads it without copying anything. The second dialog (wide, with a sticky footer) shows what was found
+("1,344 images and 1,344 masks in 6 folder names..."), then the settings: for folders, **Which folder is the class?**
+(a select that says, for every level the folder has, what it means and an example: "the folder right under the chosen
+folder", "its parent", "the grandparent (for example MT_Crack)", with the number of names; the suggested one is marked)
+and the masks checkbox; for a CSV, the file column, the class column and the delimiter. Changing a setting reads the
+preview again and keeps the choices made by hand. When every name shares a prefix (`MT_`) a note offers **Suggest names
+without "MT_"**; nothing changes until it is pressed. The table has one row per name (name and an example file,
+images, masks) and a button that says in words what happens: **Existing class: Crack**, **New class: Crack**, **Ignore
+(do not import)** or **Import without a label**. Pressing it opens an editor under the row with the four choices; "Existing
+class" shows the same picker (search, compact list above 30 classes) as the Label screen, "New class" a text box.
+Names that match a class (ignoring case and accents) start mapped to it, the others start as a new class. With more
+than 20 names a filter box finds a name; on phones the rows are cards. Under the table a live sentence says how many
+images get a class, how many go in without a label, how many are ignored and which classes will be created; then the
+choice for an image that already has another class (**keep** is the default) and, when some files have no class, a
+checkbox to import them without a label. **Import with these classes** runs the usual progress card; the report adds
+the labelled images, the ones that kept another class (each conflict is listed with the class it had and the one
+the file came with), the classes created and, for a CSV, the files not found.
+
+**Export** (a menu next to the imports: *Class folders (ImageFolder)* or *CSV with the images*; and **Export N selected**
+in the selection bar). One dialog: the destination folder (new or empty; a refusal is written under the field), what to
+export (all, only the labelled, the current selection, each with its count), the layout, the masks checkbox and a note
+that nothing is ever overwritten. A card shows the progress with a Cancel that says nothing is left in the folder, and
+when it ends the folder (with **Copy path**) and the counts (images, with and without a class, masks); a cancelled or
+failed export says nothing was left in the folder.
+
 **Grid**: boxes of a fixed square shape (`aspect-ratio`), `object-fit: contain`, `alt` = file name, the name appears on
 hover and focus, the minimum box width is a slider (kept in the browser; 2 to 3 per row on phones, about 8 on a
 1440 px screen, more on wider ones). Pages of 120 images load as the end comes near (`IntersectionObserver`) with a

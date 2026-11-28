@@ -40,6 +40,9 @@ open a workspace at a time. The browser opens on **Projects**; the first steps a
    folder on this computer. A progress bar (with the time left and a safe Cancel) is followed by a report with the
    images added, the duplicates and the refused files and why; the new images appear in the grid, which you can filter,
    select and open large.
+   Datasets that already come with their classes (folders named after the class, or a CSV) are imported with
+   **Import a labelled dataset**: pick the folder level that is the class, check the preview and map each name to a
+   class. **Export** writes the project back as class folders or as a CSV with the images.
 4. **Label** the images in **Label**: click a class or press its number (`1` to `9`), or just start typing to search the
    class by name (it also works with hundreds of classes); the next image opens at once, `Ctrl+Z` undoes, and
    everything is saved as you go. To label many at once, select images in **Data** and use **Label N selected**.
