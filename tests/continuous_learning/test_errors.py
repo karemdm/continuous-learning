@@ -3,7 +3,15 @@ from pathlib import Path
 import pytest
 
 from continuous_learning import errors
-from continuous_learning.errors import AppError, DamagedFile, message
+from continuous_learning.errors import AppError, DamagedFile, message, texts
+
+
+def test_texts_give_a_copy_of_all_the_texts_of_a_language():
+    pt = texts("pt")
+    assert pt["ui.close"] == "Fechar" and pt["error.not_found"]
+    pt["ui.close"] = "changed"
+    assert texts("pt")["ui.close"] == "Fechar"  # the shared map is not touched
+    assert texts("xx") == texts("en")  # an unknown language falls back to the default
 
 
 def test_message_fills_the_placeholders_in_each_language():

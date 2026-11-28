@@ -1,0 +1,49 @@
+{% from "_icons.html" import icon %}
+<!doctype html>
+<html lang="{{ lang }}" data-default-lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{{ t["ui.app_name"] }}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/css/tokens.css?v={{ version }}">
+  <link rel="stylesheet" href="/static/css/app.css?v={{ version }}">
+  {#- sets data-theme before the first paint (no flash); a classic script, the modules load later -#}
+  <script src="/static/js/theme-init.js?v={{ version }}"></script>
+  <script type="module" src="/static/js/main.js?v={{ version }}"></script>
+</head>
+<body data-area="projects">
+  <a class="skip-link" href="#main" data-i18n="ui.skip_to_content">{{ t["ui.skip_to_content"] }}</a>
+  <div class="shell">
+    <nav class="rail" aria-label="{{ t['ui.nav_main'] }}" data-i18n-aria-label="ui.nav_main">
+      <p class="brand">{{ t["ui.app_name"] }}</p>
+      <ul class="nav-list">
+        {%- for area in areas %}
+        <li>
+          <a class="nav-item" href="#/{{ area }}" data-area="{{ area }}" data-nav="{{ area }}">
+            {{ icon(area) }}<span data-i18n="area.{{ area }}">{{ t["area." ~ area] }}</span>
+          </a>
+        </li>
+        {%- endfor %}
+      </ul>
+    </nav>
+    <div class="content">
+      <header class="topbar">
+        <p class="brand brand-compact">{{ t["ui.app_name"] }}</p>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-icon btn-secondary" id="theme-toggle"
+                  aria-label="{{ t['ui.theme.label'] }}">{{ icon("theme") }}</button>
+          <button type="button" class="btn btn-secondary" id="lang-toggle"
+                  aria-label="{{ t['ui.language.label'] }}"><span class="lang-code">{{ lang | upper }}</span></button>
+        </div>
+      </header>
+      <main id="main" class="page" tabindex="-1">
+        <noscript><p class="prose">{{ t["ui.noscript"] }}</p></noscript>
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -45,3 +45,69 @@ def test_placeholders_are_identical_in_pt_and_en():
 def test_texts_are_not_empty():
     for lang in LANGUAGES:
         assert all(text.strip() for text in load(lang).values())
+
+
+WEB = I18N.parent / "web"
+USED_KEY = re.compile(r"""["']((?:ui|area)\.[a-z_.]+[a-z_])["']""")
+TEMPLATE_KEY = re.compile(
+    r"""t\[["']((?:ui|area)\.[a-z_.]+[a-z_])["']\]|data-i18n(?:-[a-z-]+)?="((?:ui|area)\.[a-z_.]+)\""""
+)
+PLURAL_FORMS = ("zero", "one", "other")
+AREAS = ("projects", "data", "label", "learn", "review", "evolve", "settings")
+
+
+def test_every_area_has_a_name_in_both_languages():
+    for lang in LANGUAGES:
+        texts = load(lang)
+        assert all(texts.get(f"area.{area}") for area in AREAS), lang
+
+
+def test_ui_and_area_keys_exist_only_with_the_two_known_prefixes():
+    for lang in LANGUAGES:
+        for key in load(lang):
+            assert key.split(".")[0] in {"error", "ui", "area"}, f"{lang}: unknown prefix in {key}"
+
+
+def test_plural_texts_have_the_other_form():
+    for lang in LANGUAGES:
+        texts = load(lang)
+        bases = {key.rsplit(".", 1)[0] for key in texts if key.rsplit(".", 1)[-1] in PLURAL_FORMS}
+        missing = sorted(base for base in bases if f"{base}.other" not in texts)
+        assert not missing, f"{lang}: plural without .other: {missing}"
+
+
+def used_keys() -> set[str]:
+    """The ``ui.*`` and ``area.*`` keys written in the templates and scripts (dynamic keys are not found)."""
+    found: set[str] = set()
+    for path in (WEB / "templates").glob("*.html"):
+        text = path.read_text(encoding="utf-8")
+        found.update(first or second for first, second in TEMPLATE_KEY.findall(text))
+    for path in (WEB / "static" / "js").rglob("*.js"):
+        found.update(USED_KEY.findall(path.read_text(encoding="utf-8")))
+    return {key for key in found if "{" not in key}
+
+
+def test_every_key_used_by_the_pages_exists_in_both_languages():
+    keys = used_keys()
+    assert "ui.close" in keys and "ui.hotkeys.title" in keys  # the scan really found keys
+    for lang in LANGUAGES:
+        texts = load(lang)
+        plural = {key for key in keys if key not in texts and f"{key}.other" in texts}
+        missing = sorted(key for key in keys - plural if key not in texts)
+        assert not missing, f"{lang}: used but not defined: {missing}"
+
+
+def test_no_text_is_defined_that_the_pages_never_use():
+    texts = load("en")
+    keys = used_keys()
+    # keys built at run time: area.<name>, ui.theme.<choice>, ui.language.<code>, ui.toast.<kind>
+    dynamic = ("area.", "ui.theme.", "ui.language.", "ui.toast.")
+    unused = sorted(
+        key
+        for key in texts
+        if key.split(".")[0] in {"ui", "area"}
+        and key not in keys
+        and key.rsplit(".", 1)[0] not in keys
+        and not key.startswith(dynamic)
+    )
+    assert not unused, f"texts nothing uses: {unused}"

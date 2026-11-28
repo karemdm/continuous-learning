@@ -4,12 +4,13 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from continuous_learning import __version__
 from continuous_learning.classes import Classes
 from continuous_learning.config import Settings
 from continuous_learning.projects import Projects
-from continuous_learning.web import errors, projects_api
+from continuous_learning.web import errors, pages, projects_api
 from continuous_learning.web.guard import LocalOnly
 from continuous_learning.workspace import Workspace
 
@@ -62,4 +63,6 @@ def create_app(settings: Settings) -> FastAPI:
     app.add_middleware(LocalOnly, port=settings.port, language=settings.language)
     errors.install(app)
     app.include_router(projects_api.router)
+    app.include_router(pages.router)
+    app.mount("/static", StaticFiles(directory=pages.STATIC_DIR), name="static")
     return app

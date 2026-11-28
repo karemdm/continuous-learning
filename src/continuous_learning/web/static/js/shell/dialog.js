@@ -1,0 +1,123 @@
+/**
+ * Modal dialogs on the native `<dialog>` element.
+ *
+ * Every dialog has a title, an "X" button and a "Close" text button (both visible), closes with Esc and with
+ * a click on the backdrop, keeps the Tab key inside, and gives the focus back to the element that opened it.
+ * Only one is open at a time: opening another closes the first. On phones the CSS shows it as a bottom sheet.
+ * @module shell/dialog
+ */
+
+import { t } from "./i18n.js";
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
+
+let active = null;
+
+/**
+ * Build a button.
+ * @param {string} label - visible text.
+ * @param {string} kind - the CSS class suffix: "primary", "secondary", "danger" or "tertiary".
+ * @returns {HTMLButtonElement} the button.
+ */
+function makeButton(label, kind) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `btn btn-${kind}`;
+  button.textContent = label;
+  return button;
+}
+
+/**
+ * Keep the Tab key inside the dialog.
+ * @param {KeyboardEvent} event - the key press.
+ * @param {HTMLDialogElement} dialog - the open dialog.
+ */
+function trapTab(event, dialog) {
+  if (event.key !== "Tab") {
+    return;
+  }
+  const items = [...dialog.querySelectorAll(FOCUSABLE)];
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+/**
+ * Open a modal dialog.
+ * @param {Object} options - what to show.
+ * @param {string} options.title - the (already translated) title.
+ * @param {Node|string} options.body - the content: a node, or text.
+ * @param {Array<{label: string, kind?: string, onClick?: Function}>} [options.actions] - extra buttons before
+ *   "Close"; a handler that returns `false` keeps the dialog open.
+ * @returns {{element: HTMLDialogElement, close: Function}} the dialog and a function that closes it.
+ */
+export function openDialog({ title, body, actions = [] }) {
+  if (active) {
+    active.close();
+  }
+  const opener = document.activeElement;
+  const dialog = document.createElement("dialog");
+  dialog.className = "dialog";
+  const titleId = `dialog-title-${Date.now()}`;
+  dialog.setAttribute("aria-labelledby", titleId);
+
+  const head = document.createElement("div");
+  head.className = "dialog-head";
+  const heading = document.createElement("h2");
+  heading.className = "dialog-title";
+  heading.id = titleId;
+  heading.textContent = title;
+  const closeX = makeButton("×", "secondary");
+  closeX.classList.add("btn-icon");
+  closeX.setAttribute("aria-label", t("ui.close"));
+  head.append(heading, closeX);
+
+  const content = document.createElement("div");
+  content.className = "dialog-body";
+  content.append(body);
+
+  const foot = document.createElement("div");
+  foot.className = "dialog-foot";
+  const close = () => dialog.close();
+  for (const item of actions) {
+    const button = makeButton(item.label, item.kind ?? "primary");
+    button.addEventListener("click", () => {
+      if (item.onClick?.() !== false) {
+        close();
+      }
+    });
+    foot.append(button);
+  }
+  const closeText = makeButton(t("ui.close"), "secondary");
+  foot.append(closeText);
+
+  closeX.addEventListener("click", close);
+  closeText.addEventListener("click", close);
+  dialog.addEventListener("keydown", (event) => trapTab(event, dialog));
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) {  // a click on the backdrop lands on the dialog element itself
+      close();
+    }
+  });
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    if (active?.element === dialog) {
+      active = null;
+    }
+    if (opener instanceof HTMLElement && opener.isConnected) {
+      opener.focus();
+    }
+  });
+
+  dialog.append(head, content, foot);
+  document.body.append(dialog);
+  dialog.showModal();
+  active = { element: dialog, close };
+  return active;
+}

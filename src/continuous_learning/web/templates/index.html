@@ -1,0 +1,65 @@
+{% from "_icons.html" import icon %}
+{% extends "base.html" %}
+{#- The views of the shell. main.js copies the one that matches the address (#/projects, #/data, ...) into
+    #view. Texts are written in the language of the request and re-translated by i18n.js. -#}
+{% block content %}
+<div id="view"></div>
+
+<template id="view-projects">
+  <header class="page-head">
+    <h1 class="area-title" tabindex="-1" data-i18n="area.projects">{{ t["area.projects"] }}</h1>
+    <p class="muted" id="projects-count"></p>
+  </header>
+  <section class="empty">
+    <span class="empty-icon" aria-hidden="true">{{ icon("projects") }}</span>
+    <p class="prose" data-i18n="ui.projects.empty">{{ t["ui.projects.empty"] }}</p>
+    <button type="button" class="btn btn-primary btn-lg" disabled aria-describedby="new-reason"
+            data-i18n="ui.projects.new">{{ t["ui.projects.new"] }}</button>
+    <p class="muted" id="new-reason" data-i18n="ui.projects.new_reason">{{ t["ui.projects.new_reason"] }}</p>
+  </section>
+</template>
+
+<template id="view-soon">
+  <header class="page-head">
+    <h1 class="area-title" tabindex="-1"></h1>
+  </header>
+  <section class="empty">
+    <span class="empty-icon" aria-hidden="true"></span>
+    <p class="prose" data-i18n="ui.soon.body">{{ t["ui.soon.body"] }}</p>
+  </section>
+</template>
+
+<template id="view-settings">
+  <header class="page-head">
+    <h1 class="area-title" tabindex="-1" data-i18n="area.settings">{{ t["area.settings"] }}</h1>
+  </header>
+  <div class="cards">
+    <section class="card" aria-labelledby="set-appearance">
+      <h2 id="set-appearance" data-i18n="ui.settings.appearance">{{ t["ui.settings.appearance"] }}</h2>
+      <p class="field-label" id="set-theme" data-i18n="ui.theme.label">{{ t["ui.theme.label"] }}</p>
+      <div class="chips" role="group" aria-labelledby="set-theme">
+        {%- for choice in ("system", "light", "dark") %}
+        <button type="button" class="chip" data-theme-choice="{{ choice }}" aria-pressed="false"
+                data-i18n="ui.theme.{{ choice }}">{{ t["ui.theme." ~ choice] }}</button>
+        {%- endfor %}
+      </div>
+      <p class="field-label" id="set-lang" data-i18n="ui.language.label">{{ t["ui.language.label"] }}</p>
+      <div class="chips" role="group" aria-labelledby="set-lang">
+        {%- for choice in ("pt", "en") %}
+        <button type="button" class="chip" data-lang-choice="{{ choice }}" lang="{{ choice }}"
+                aria-pressed="false">{{ t["ui.language." ~ choice] }}</button>
+        {%- endfor %}
+      </div>
+    </section>
+    <section class="card" aria-labelledby="set-shortcuts">
+      <h2 id="set-shortcuts" data-i18n="ui.settings.shortcuts">{{ t["ui.settings.shortcuts"] }}</h2>
+      <label class="check">
+        <input type="checkbox" id="hotkeys-enabled">
+        <span data-i18n="ui.hotkeys.enabled">{{ t["ui.hotkeys.enabled"] }}</span>
+      </label>
+      <p><button type="button" class="btn btn-secondary" id="show-shortcuts"
+                 data-i18n="ui.hotkeys.show">{{ t["ui.hotkeys.show"] }}</button></p>
+    </section>
+  </div>
+</template>
+{% endblock %}

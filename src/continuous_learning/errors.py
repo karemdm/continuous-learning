@@ -43,6 +43,18 @@ def _texts(lang: str) -> dict[str, str]:
     return texts
 
 
+def texts(lang: str) -> dict[str, str]:
+    """Give all the texts of the interface in one language (errors, areas and screens).
+
+    Args:
+        lang: ``pt`` or ``en``; any other value falls back to the default language.
+
+    Returns:
+        A copy of the map of text key to text.
+    """
+    return dict(_texts(lang if lang in LANGUAGES else DEFAULT_LANGUAGE))
+
+
 def message(code: str, params: Params | None = None, lang: str = DEFAULT_LANGUAGE) -> str:
     """Translate an error code.
 

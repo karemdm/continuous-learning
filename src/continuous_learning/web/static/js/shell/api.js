@@ -1,0 +1,76 @@
+/**
+ * Calls to the local API.
+ *
+ * Every request sends `Accept-Language`, and an error answer `{detail, code, params}` becomes a toast in the
+ * current language: the text of `error.<code>` filled with `params`, or the server's `detail` when the code
+ * has no text here. The error is also thrown so the caller can stop what it was doing.
+ * @module shell/api
+ */
+
+import { currentLanguage, hasText, t } from "./i18n.js";
+import { showToast } from "./toast.js";
+
+/** An error answer of the API (status 0 means the server could not be reached). */
+export class ApiError extends Error {
+  /**
+   * @param {number} status - HTTP status, or 0 when there was no answer.
+   * @param {string} code - the stable error code, for example "name_taken".
+   * @param {Object} params - the values the text of the code needs.
+   * @param {string} detail - the server's own text, in the language of the request.
+   */
+  constructor(status, code, params, detail) {
+    super(detail || code);
+    this.status = status;
+    this.code = code;
+    this.params = params;
+  }
+}
+
+/**
+ * Turn an error answer into the text to show.
+ * @param {ApiError} error - the error.
+ * @returns {string} the translated text.
+ */
+function errorText(error) {
+  const key = `error.${error.code}`;
+  return hasText(key) ? t(key, error.params) : error.message;
+}
+
+/**
+ * Call the API.
+ * @param {string} path - the address, for example "/api/projects".
+ * @param {Object} [options] - how to call it.
+ * @param {string} [options.method="GET"] - the HTTP method.
+ * @param {*} [options.body] - sent as JSON when given.
+ * @param {boolean} [options.quiet=false] - do not show a toast on error (the caller shows its own message).
+ * @returns {Promise<*>} the JSON answer, or null for "no content".
+ * @throws {ApiError} when the server answers with an error or cannot be reached.
+ */
+export async function api(path, { method = "GET", body, quiet = false } = {}) {
+  const headers = { Accept: "application/json", "Accept-Language": currentLanguage() };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+  let response;
+  try {
+    response = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch (cause) {
+    const error = new ApiError(0, "network", {}, t("ui.error.network"));
+    if (!quiet) {
+      showToast(t("ui.error.network"), { kind: "error" });
+    }
+    throw error;
+  }
+  if (response.status === 204) {
+    return null;
+  }
+  const data = await response.json().catch(() => ({}));
+  if (response.ok) {
+    return data;
+  }
+  const error = new ApiError(response.status, data.code ?? "unknown", data.params ?? { code: String(response.status) }, data.detail ?? "");
+  if (!quiet) {
+    showToast(errorText(error), { kind: "error" });
+  }
+  throw error;
+}
