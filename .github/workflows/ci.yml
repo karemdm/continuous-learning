@@ -40,9 +40,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        # only the oldest supported Python: code that runs on 3.10 runs on newer versions, and mypy checks
-        # against 3.10; the lint job (3.12) and the package job (3.12) cover the newer interpreter
-        python: ["3.10"]
+        python: ["3.12"]  # the only supported version (requires-python)
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

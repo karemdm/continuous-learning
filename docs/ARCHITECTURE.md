@@ -728,13 +728,13 @@ GitHub Actions jobs:
 
 | Job | Content |
 |---|---|
-| `checks` | ruff check + format, mypy strict, pytest with coverage over 80% (`-m "not ml and not integration"`); ubuntu, windows and macOS on Python 3.10 (the oldest supported; lint and package run on 3.12), all blocking; checkout and temp directory in a path with accents and spaces |
+| `checks` | ruff check + format, mypy strict, pytest with coverage over 80% (`-m "not ml and not integration"`); ubuntu, windows and macOS on Python 3.12, all blocking; checkout and temp directory in a path with accents and spaces |
 | `package` | build the wheel, version from setuptools-scm, venv without extras, `continuous-learning --version`, start the server, fetch the pages, assert `sys.modules` has no torch |
 | `ui` | node:test + jsdom, Playwright with the runner's Chrome (from the UI release on) |
 | `ml-workers` | torch CPU, `-m ml`, no skip for missing packages, own coverage of at least 75% (from v0.2); Windows weekly and non-blocking |
 | `slow` | weekly statistical tests |
 
-CI is CPU-only with fake backbones; real-model tests are opt-in. Python >= 3.11. No secrets in logs or cards.
+CI is CPU-only with fake backbones; real-model tests are opt-in. Python >= 3.12. No secrets in logs or cards.
 Commit and PR rules are in [../CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ---

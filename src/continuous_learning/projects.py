@@ -11,7 +11,7 @@ import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from continuous_learning.errors import (
@@ -416,7 +416,7 @@ class Projects:
             reason = self.busy_reason(project_id)
             if reason is not None:
                 raise ProjectBusy(project_id, reason)
-            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
+            stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
             target = self.workspace.root / TRASH_FOLDER / f"{project_id}-{stamp}"
             target.parent.mkdir(parents=True, exist_ok=True)
             try:

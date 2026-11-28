@@ -12,7 +12,7 @@ import os
 import socket
 import threading
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from types import TracebackType
 
@@ -48,7 +48,7 @@ def now_iso() -> str:
     Returns:
         UTC time in ISO 8601, to the second.
     """
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def current_lock_info() -> LockInfo:
