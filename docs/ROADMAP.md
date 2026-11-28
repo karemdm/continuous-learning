@@ -43,7 +43,7 @@ PR numbers below are indicative and continue across releases; the order inside a
 ## v0.1 "Label"
 
 **Goal**: a usable labelling app on its own, green in CI without torch.
-**Outcome**: import images, create classes, label with the keyboard, undo, export CSV/JSON. Areas: Projects,
+**Outcome**: import images, create classes, label with the keyboard, undo, export class folders or CSV. Areas: Projects,
 Data, Label, Settings. No LoopBar, no Learn, no global Queue (import shows inline progress).
 
 | Release | Ships | PRs |
@@ -51,28 +51,28 @@ Data, Label, Settings. No LoopBar, no Learn, no global Queue (import shows inlin
 | **v0.1.0** | Projects page usable (create, list, rename, delete) on top of skeleton, storage, server and UI shell | 1 to 6 |
 | **v0.1.1** | Image import and the Data grid (with the `light` queue they need) | 7 to 9 |
 | **v0.1.2** | Class-per-image labelling with the keyboard | 10 to 11 |
-| **v0.1.3** | Import and export ImageFolder and CSV/JSON | 12 |
+| **v0.1.3** | Import and export ImageFolder and CSV | 12 |
 | **v0.1.4** | QA hardening: persona scenarios, security and accessibility sweep, docs review (fixes by subject, no new feature) | n/a |
 
 | PR | Subject |
 |---|---|
-| 1 | Skeleton, tooling, CI, rule tests (`layout`, `no_nested`, `imports`, `no_heavy_imports`), contributing docs |
+| 1 | Skeleton, tooling, CI, rule tests (`layout`, `no_nested`, `imports_top`, `core_light`), contributing docs |
 | 2 | `storage.py`, `errors.py`, `config.py`: atomic writes, retries, `format_version`, `DamagedFile` |
-| 3 | Workspace, projects, classes (stable ids, instance lock, orphan lock, empty migration with backup) |
+| 3 | Workspace, projects, classes (stable ids, instance lock, orphan lock, empty migration; the backup before a migration is still planned) |
 | 4 | Minimal web app: `LocalOnly` guard, error contract, health, project CRUD |
 | 5 | CSS tokens (`light-dark()`, `data-area`), `test_contrast`, JS shell (i18n with plurals, theme, dialogs with Close, toast, `hotkeys` by `event.code`) |
 | 6 | Projects page, New project, empty state with the three onboarding cards |
 | 7 | Ingest backend: hash, dedupe with aliases, EXIF, corrupt-file report, size limits, thumbnails |
 | 8 | `light` queue: minimal scheduler, `Progress`, `Cancelled`, `queue.json`, API |
-| 9 | Data area: import folder or files (root validation), paginated grid, state filters |
+| 9 | Data area: import folder or files, paginated grid, state filters |
 | 10 | Labels backend: `labels/<id>.json`, `rev` and 409, provenance, derived support |
 | 11 | Label area: class per image, keyboard, undo, autosave, batch labelling in the grid |
-| 12 | Export and import ImageFolder and CSV/JSON (preview before applying, `manifest.json`) |
+| 12 | Export and import ImageFolder and CSV (preview before applying, `manifest.json`) |
 
 **Acceptance criteria**
 1. `ruff`, strict `mypy` and `pytest --cov` (at least 80%) green on Linux and Windows; CI checkout path has accents and spaces.
 2. The wheel in a clean venv **without extras** runs `--version` and the server; `sys.modules` has no torch (rule test).
-3. `LocalOnly`: Host, Origin, `null`, IPv6 and DNS-rebinding cases tested; the server binds `127.0.0.1` only; no endpoint takes an arbitrary path (`..` and symlink traversal tested).
+3. `LocalOnly`: Host, Origin, `null`, IPv6 and DNS-rebinding cases tested; the server binds `127.0.0.1` only; the folder import, export and labelled import take a path typed by the user and check only that it exists and is a folder; restricting paths to chosen roots (`..` and symlink traversal) is pending.
 4. Every write is atomic; simulated corruption raises a recoverable `DamagedFile`; one JSON per image label; `rev` and 409 work.
 5. Import: hash, dedupe with aliases, EXIF, corrupt files listed with a reason; wrong files (PDF, HEIC, WebP, 16-bit TIFF, CMYK, animated GIF, SVG, 0 byte, truncated JPEG, zip) never abort the job; 100 MP and decompression-bomb images handled; `A.jpg` vs `a.jpg` and NFC/NFD names do not collide.
 6. Queue: one heavy job per lane; cancel; recovery after restart; double-click is idempotent.
