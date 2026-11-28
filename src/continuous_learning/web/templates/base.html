@@ -9,6 +9,7 @@
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/css/tokens.css?v={{ version }}">
   <link rel="stylesheet" href="/static/css/app.css?v={{ version }}">
+  <link rel="stylesheet" href="/static/css/projects.css?v={{ version }}">
   {#- sets data-theme before the first paint (no flash); a classic script, the modules load later -#}
   <script src="/static/js/theme-init.js?v={{ version }}"></script>
   <script type="module" src="/static/js/main.js?v={{ version }}"></script>
@@ -27,10 +28,13 @@
         </li>
         {%- endfor %}
       </ul>
+      {#- the project the person opened last, on every area; main.js fills it (hidden while there is none) -#}
+      <div class="current-project" data-area="projects" data-current-project hidden></div>
     </nav>
     <div class="content">
       <header class="topbar">
         <p class="brand brand-compact">{{ t["ui.app_name"] }}</p>
+        <div class="current-project current-project-compact" data-area="projects" data-current-project hidden></div>
         <div class="topbar-actions">
           <button type="button" class="btn btn-icon btn-secondary" id="theme-toggle"
                   aria-label="{{ t['ui.theme.label'] }}">{{ icon("theme") }}</button>

@@ -1,6 +1,6 @@
 import json
+import posixpath
 import re
-from pathlib import Path
 
 import pytest
 
@@ -41,9 +41,9 @@ def test_every_file_the_page_loads_is_served(client):
 def test_every_module_imported_by_the_scripts_is_served(client):
     for script in sorted((STATIC_DIR / "js").rglob("*.js")):
         folder = script.parent.relative_to(STATIC_DIR).as_posix()
-        for target in re.findall(r'from "(\./[^"]+)"', script.read_text(encoding="utf-8")):
-            path = Path("/static") / folder / target
-            assert client.get(path.as_posix().replace("/./", "/")).status_code == 200, (script.name, target)
+        for target in re.findall(r'from "(\.{1,2}/[^"]+)"', script.read_text(encoding="utf-8")):
+            path = posixpath.normpath(posixpath.join("/static", folder, target))
+            assert client.get(path).status_code == 200, (script.name, target)
 
 
 @pytest.mark.parametrize(
@@ -78,3 +78,31 @@ def test_the_texts_route_refuses_another_language(client):
 def test_the_texts_route_is_json_with_plural_forms(client):
     data = json.loads(client.get("/api/i18n/en").text)
     assert {"ui.projects.count.zero", "ui.projects.count.one", "ui.projects.count.other"} <= data.keys()
+
+
+def test_the_projects_view_has_the_list_the_empty_state_and_the_new_project_button(client):
+    page = client.get("/").text
+    assert 'id="view-projects"' in page and 'id="project-grid"' in page and 'id="new-project"' in page
+    # the three first steps, in order, step 1 being the one to do now
+    steps = re.findall(r'<li class="step (step-current|step-upcoming)" data-area="(\w+)"', page)
+    assert steps == [("step-current", "projects"), ("step-upcoming", "data"), ("step-upcoming", "label")]
+    assert "Create my first project" in page and "Import images" in page and "Label a few" in page
+    assert 'id="damaged"' in page  # damaged folders are listed apart from the projects
+
+
+def test_the_project_view_has_the_classes_panel(client):
+    page = client.get("/").text
+    assert 'id="view-project"' in page and 'id="class-panel"' in page
+    assert 'id="project-edit"' in page and "Delete project (goes to the trash)" in page
+
+
+def test_the_rail_and_the_top_bar_have_a_place_for_the_current_project(client):
+    page = client.get("/").text
+    assert page.count("data-current-project") == 2  # the rail and the compact one of the phone top bar
+    assert 'id="project-note"' in page  # Data and Label say which project they will work on
+
+
+def test_the_projects_view_is_written_in_the_language_of_the_request(client):
+    page = client.get("/", headers={"Accept-Language": "pt-BR"}).text
+    assert "Criar meu primeiro projeto" in page and "Apagar projeto (vai para a lixeira)" in page
+    assert "Create my first project" not in page

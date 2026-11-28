@@ -1,0 +1,334 @@
+/**
+ * The classes panel of the project page: add a class (name and colour), rename it in place, recolour it,
+ * reorder it by dragging or with the up and down buttons, and delete it after a confirmation.
+ * Every change is one API call; the panel draws what the API answered, and a refused change is explained next
+ * to where the person was working (or in a toast when it belongs to the whole project, like `project_busy`).
+ * @module components/class-panel
+ */
+
+import { ApiError, api, errorText } from "../shell/api.js";
+import { openDialog } from "../shell/dialog.js";
+import { el } from "../shell/dom.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+import { showToast } from "../shell/toast.js";
+import { classRow } from "./class-row.js";
+import { chooseColor } from "./color-dialog.js";
+
+/** Codes of the API that belong to the name field of a class. */
+const NAME_CODES = ["name_empty", "name_taken", "name_too_long"];
+
+/**
+ * Show an error that belongs to the whole project (busy, not found, network) as a toast.
+ * @param {Error} error - what was thrown.
+ */
+function reportError(error) {
+  if (!(error instanceof ApiError)) {
+    throw error;
+  }
+  showToast(errorText(error), { kind: "error" });
+}
+
+/**
+ * Build the panel and keep it up to date.
+ * @param {HTMLElement} root - the element to fill (it is emptied first).
+ * @param {{id: string, classes: Array<{id: string, name: string, color: string}>}} project - the project.
+ * @param {Function} [onChange] - called with the list of classes after each change, for the page to redraw
+ *   what depends on it (the colour stripe).
+ */
+export function mountClassPanel(root, project, onChange = () => {}) {
+  const base = `/api/projects/${project.id}/classes`;
+  let classes = [...project.classes];
+  let pendingColor = null;
+  let highlight = null;
+  let dragged = null;
+
+  const live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
+  const list = el("ul", { class: "class-list", "aria-label": t("ui.project.classes.title") });
+  const empty = el("p", { class: "muted class-empty", text: t("ui.project.classes.none") });
+  const count = el("span", { class: "chip", "aria-live": "polite" });
+
+  const nameInput = el("input", {
+    id: "class-name",
+    class: "input",
+    type: "text",
+    autocomplete: "off",
+    "aria-describedby": "class-name-error",
+  });
+  const nameError = el("p", { id: "class-name-error", class: "field-error", role: "alert" });
+  nameInput.addEventListener("input", () => {
+    nameError.textContent = "";
+    nameInput.removeAttribute("aria-invalid");
+  });
+  const colorButton = el("button", { type: "button", class: "btn btn-secondary class-color-pick", onclick: () => pickNewColor() });
+
+  /** Show the colour that the next class will get on its button. */
+  function paintColorButton() {
+    const label = pendingColor === null ? t("ui.class.color_auto") : pendingColor;
+    colorButton.replaceChildren(
+      el("span", { class: pendingColor === null ? "class-swatch class-swatch-auto" : "class-swatch", style: `--c: ${pendingColor ?? "transparent"}`, "aria-hidden": "true" }),
+      el("span", { text: t("ui.class.color_button", { color: label }) }),
+    );
+  }
+
+  /** Let the person choose the colour of the class about to be added. */
+  async function pickNewColor() {
+    const color = await chooseColor({ title: t("ui.class.color_new_title"), confirm: t("ui.color.use"), current: pendingColor });
+    if (color !== null) {
+      pendingColor = color;
+      paintColorButton();
+    }
+    nameInput.focus();
+  }
+
+  /**
+   * Draw the list from `classes`.
+   * @param {{focus?: string, move?: string}} [keep] - the button to focus again after the redraw: the id of a
+   *   class and the kind of button ("up" or "down").
+   */
+  function draw(keep = {}) {
+    const handlers = { rename, recolor, move, remove };
+    list.replaceChildren(...classes.map((item, index) => classRow(item, index, classes.length, handlers)));
+    empty.hidden = classes.length > 0;
+    list.hidden = classes.length === 0;
+    count.textContent = t("ui.project.classes.count", { count: classes.length });
+    if (highlight) {
+      const row = list.querySelector(`[data-class="${highlight}"]`);
+      row?.classList.add("is-new");
+      row?.scrollIntoView({ block: "nearest" });
+      highlight = null;
+    }
+    if (keep.focus) {
+      const row = list.querySelector(`[data-class="${keep.focus}"]`);
+      const wanted = row?.querySelector(`[data-move="${keep.move}"]`);
+      (wanted && !wanted.disabled ? wanted : row?.querySelector(".class-actions .btn:not(:disabled)"))?.focus();
+    }
+    onChange(classes);
+  }
+
+  /**
+   * Save a new name.
+   * @param {{id: string}} item - the class.
+   * @param {string} name - the name typed.
+   * @returns {Promise<string|null>} null when saved, else the text of the refusal for the field.
+   */
+  async function rename(item, name) {
+    try {
+      const saved = await api(`${base}/${item.id}`, { method: "PATCH", quiet: true, body: { name } });
+      classes = classes.map((entry) => (entry.id === item.id ? saved : entry));
+      draw();
+      live.textContent = t("ui.class.renamed", { name: saved.name });
+      return null;
+    } catch (error) {
+      if (error instanceof ApiError && NAME_CODES.includes(error.code)) {
+        return errorText(error);
+      }
+      reportError(error);
+      return errorText(error);
+    }
+  }
+
+  /**
+   * Choose and save another colour.
+   * @param {{id: string, name: string, color: string}} item - the class.
+   */
+  async function recolor(item) {
+    const color = await chooseColor({ title: t("ui.class.color_title", { name: item.name }), confirm: t("ui.color.save"), current: item.color });
+    if (color === null || color === item.color) {
+      return;
+    }
+    try {
+      const saved = await api(`${base}/${item.id}`, { method: "PATCH", quiet: true, body: { color } });
+      classes = classes.map((entry) => (entry.id === item.id ? saved : entry));
+      draw();
+      live.textContent = t("ui.class.recolored", { name: saved.name, color: saved.color });
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  /**
+   * Save a new order and draw what the API answered (or the old order when it refuses).
+   * @param {string[]} order - every class id once.
+   * @param {{focus?: string, move?: string}} [keep] - the button to focus again.
+   * @returns {Promise<boolean>} true when the order was saved.
+   */
+  async function reorder(order, keep = {}) {
+    try {
+      classes = await api(`${base}/order`, { method: "PUT", quiet: true, body: { order } });
+      draw(keep);
+      return true;
+    } catch (error) {
+      draw(keep);
+      reportError(error);
+      return false;
+    }
+  }
+
+  /**
+   * Move a class one place.
+   * @param {{id: string, name: string}} item - the class.
+   * @param {number} delta - -1 for up, 1 for down.
+   */
+  async function move(item, delta) {
+    const from = classes.findIndex((entry) => entry.id === item.id);
+    const to = from + delta;
+    if (to < 0 || to >= classes.length) {
+      return;
+    }
+    const order = classes.map((entry) => entry.id);
+    order.splice(to, 0, order.splice(from, 1)[0]);
+    const saved = await reorder(order, { focus: item.id, move: delta < 0 ? "up" : "down" });
+    if (saved) {
+      live.textContent = t("ui.class.moved", { name: item.name, position: to + 1, total: classes.length });
+    }
+  }
+
+  /**
+   * Ask before deleting a class.
+   * @param {{id: string, name: string}} item - the class.
+   */
+  function remove(item) {
+    const problem = el("p", { class: "field-error", role: "alert" });
+    const body = el("div", { class: "form" }, el("p", { text: t("ui.class.delete_body", { name: item.name }) }), problem);
+    let deleted = false;
+    openDialog({
+      title: t("ui.class.delete_title", { name: item.name }),
+      body,
+      onClose: () => {
+        if (deleted) {
+          nameInput.focus();  // the button that opened the dialog is gone: continue at the add form
+        }
+      },
+      actions: [
+        {
+          label: t("ui.class.delete_confirm"),
+          kind: "danger",
+          onClick: async () => {
+            try {
+              await api(`${base}/${item.id}`, { method: "DELETE", quiet: true });
+            } catch (error) {
+              if (!(error instanceof ApiError)) {
+                throw error;
+              }
+              problem.textContent = errorText(error);
+              return false;
+            }
+            deleted = true;
+            classes = classes.filter((entry) => entry.id !== item.id);
+            draw();
+            live.textContent = t("ui.class.deleted", { name: item.name });
+            return undefined;
+          },
+        },
+      ],
+    });
+  }
+
+  /**
+   * Add the class typed in the form.
+   * @param {SubmitEvent} event - the submit of the form.
+   */
+  async function add(event) {
+    event.preventDefault();
+    nameError.textContent = "";
+    nameInput.removeAttribute("aria-invalid");
+    try {
+      const created = await api(base, { method: "POST", quiet: true, body: { name: nameInput.value, color: pendingColor } });
+      classes = [...classes, created];
+      highlight = created.id;
+      pendingColor = null;
+      paintColorButton();
+      nameInput.value = "";
+      draw();
+      live.textContent = t("ui.class.added", { name: created.name });
+    } catch (error) {
+      if (error instanceof ApiError && NAME_CODES.includes(error.code)) {
+        nameError.textContent = errorText(error);
+        nameInput.setAttribute("aria-invalid", "true");
+      } else if (error instanceof ApiError && error.code === "invalid_color") {
+        nameError.textContent = errorText(error);
+      } else {
+        reportError(error);
+      }
+    }
+    nameInput.focus();
+  }
+
+  /**
+   * Find the row the dragged row should go before.
+   * @param {number} y - the vertical position of the pointer.
+   * @returns {Element|null} the row to insert before, or null to put it last.
+   */
+  function rowAfter(y) {
+    const rows = [...list.querySelectorAll(".class-row:not(.is-dragging)")];
+    return rows.find((row) => y < row.getBoundingClientRect().top + row.offsetHeight / 2) ?? null;
+  }
+
+  list.addEventListener("pointerdown", (event) => {
+    const grip = event.target.closest(".class-grip");
+    if (grip) {
+      grip.closest(".class-row").draggable = true;
+    }
+  });
+  list.addEventListener("dragstart", (event) => {
+    dragged = event.target.closest(".class-row");
+    if (!dragged) {
+      return;
+    }
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", dragged.dataset.class);
+    dragged.classList.add("is-dragging");
+  });
+  list.addEventListener("dragover", (event) => {
+    if (!dragged) {
+      return;
+    }
+    event.preventDefault();
+    list.insertBefore(dragged, rowAfter(event.clientY));
+  });
+  list.addEventListener("drop", (event) => event.preventDefault());
+  list.addEventListener("dragend", async () => {
+    if (!dragged) {
+      return;
+    }
+    const row = dragged;
+    dragged = null;
+    row.draggable = false;
+    row.classList.remove("is-dragging");
+    const order = [...list.querySelectorAll(".class-row")].map((entry) => entry.dataset.class);
+    if (order.join() === classes.map((entry) => entry.id).join()) {
+      return;
+    }
+    const saved = await reorder(order, { focus: row.dataset.class });
+    if (saved) {
+      const item = classes.find((entry) => entry.id === row.dataset.class);
+      live.textContent = t("ui.class.moved", { name: item.name, position: order.indexOf(item.id) + 1, total: classes.length });
+    }
+  });
+
+  const form = el(
+    "form",
+    { class: "class-add", novalidate: true, onsubmit: add },
+    el(
+      "div",
+      { class: "field class-add-name" },
+      el("label", { class: "field-label", for: "class-name", text: t("ui.class.name_label") }),
+      nameInput,
+      nameError,
+    ),
+    el("div", { class: "field" }, el("span", { class: "field-label", text: t("ui.class.color_label") }), colorButton),
+    el("button", { type: "submit", class: "btn btn-primary class-add-button" }, icon("plus"), t("ui.class.add")),
+  );
+
+  paintColorButton();
+  root.replaceChildren(
+    el("div", { class: "panel-head" }, el("h2", { class: "panel-title", text: t("ui.project.classes.title") }), count),
+    el("p", { class: "muted prose", text: t("ui.project.classes.intro") }),
+    form,
+    empty,
+    list,
+    live,
+  );
+  draw();
+}

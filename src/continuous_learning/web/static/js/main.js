@@ -3,53 +3,39 @@
  *
  * The shell has four areas in release 0.1 (Projects, Data, Label, Settings). The address (`#/projects`,
  * `#/data`, ...) picks the area; the area sets `data-area` on `<body>`, which switches the colours.
+ * `#/projects/<id>` is the page of one project (still the Projects area).
  * @module main
  */
 
-import { api } from "./shell/api.js";
+import { showProject } from "./pages/project.js";
+import { showProjects } from "./pages/projects.js";
 import { openDialog } from "./shell/dialog.js";
 import { hotkeysEnabled, initHotkeys, listHotkeys, registerHotkey, setHotkeysEnabled } from "./shell/hotkeys.js";
 import { LANGUAGES, currentLanguage, initI18n, setLanguage, t, translateDom } from "./shell/i18n.js";
 import { THEMES, applyTheme, currentTheme, cycleTheme, initTheme } from "./shell/theme.js";
+import { renderCurrentProject, renderProjectNote, restoreCurrentProject } from "./shell/current-project.js";
 import { showToast } from "./shell/toast.js";
 
 const AREAS = ["projects", "data", "label", "settings"];
 const view = document.getElementById("view");
 
 /**
+ * Read the address.
+ * @returns {{area: string, projectId: string|null}} the area ("projects" when the address names none) and,
+ *   for `#/projects/<id>`, the project id.
+ */
+function parseRoute() {
+  const [name, id] = window.location.hash.replace(/^#\//, "").split("/");
+  const area = AREAS.includes(name) ? name : "projects";
+  return { area, projectId: area === "projects" && id ? id : null };
+}
+
+/**
  * Give the area named by the address.
- * @returns {string} one of AREAS ("projects" when the address names none).
+ * @returns {string} one of AREAS.
  */
 function areaFromHash() {
-  const name = window.location.hash.replace(/^#\//, "");
-  return AREAS.includes(name) ? name : "projects";
-}
-
-/**
- * Fill the project count of the Projects view (the count is kept in `data-count` so a language change can
- * rewrite the sentence).
- */
-function renderProjectCount() {
-  const line = document.getElementById("projects-count");
-  if (line && line.dataset.count !== undefined) {
-    line.textContent = t("ui.projects.count", { count: Number(line.dataset.count) });
-  }
-}
-
-/**
- * Ask the API for the projects and show how many there are.
- */
-async function loadProjectCount() {
-  try {
-    const listing = await api("/api/projects", { quiet: true });
-    const line = document.getElementById("projects-count");
-    if (line) {
-      line.dataset.count = String(listing.projects.length);
-      renderProjectCount();
-    }
-  } catch (error) {
-    /* the count is optional: without it the page just shows the empty state */
-  }
+  return parseRoute().area;
 }
 
 /**
@@ -139,10 +125,11 @@ function bindSettings() {
 }
 
 /**
- * Set the title of the browser tab from the area.
+ * Set the title of the browser tab from the area (or the project name on a project page).
  */
 function updateTitle() {
-  document.title = t("ui.page_title", { area: t(`area.${areaFromHash()}`) });
+  const name = view.firstElementChild?.dataset.title;
+  document.title = t("ui.page_title", { area: name ?? t(`area.${areaFromHash()}`) });
 }
 
 /**
@@ -150,7 +137,7 @@ function updateTitle() {
  * @param {boolean} moveFocus - move the focus to the area title (after a click or a shortcut, not at start).
  */
 function renderRoute(moveFocus) {
-  const area = areaFromHash();
+  const { area, projectId } = parseRoute();
   document.body.dataset.area = area;
   for (const link of document.querySelectorAll("[data-nav]")) {
     if (link.dataset.nav === area) {
@@ -160,21 +147,31 @@ function renderRoute(moveFocus) {
     }
   }
 
-  const id = { projects: "view-projects", settings: "view-settings" }[area] ?? "view-soon";
+  const id = projectId
+    ? "view-project"
+    : { projects: "view-projects", settings: "view-settings" }[area] ?? "view-soon";
   const content = document.getElementById(id).content.cloneNode(true);
   if (id === "view-soon") {
     content.querySelector("h1").dataset.i18n = `area.${area}`;
     const icon = document.querySelector(`[data-nav="${area}"] svg`).cloneNode(true);
     content.querySelector(".empty-icon").append(icon);
   }
-  view.replaceChildren(content);
-  translateDom(view);
-  updateTitle();
+  // every render gets its own wrapper, so an answer that arrives after the person left the page draws nowhere
+  const page = document.createElement("div");
+  page.className = "view-page";
+  page.append(content);
+  view.replaceChildren(page);
+  translateDom(page);
   if (id === "view-projects") {
-    loadProjectCount();
+    showProjects(page).then(updateTitle);
+  } else if (id === "view-project") {
+    showProject(page, projectId).then(updateTitle);
   } else if (id === "view-settings") {
     bindSettings();
+  } else {
+    renderProjectNote(page.querySelector("#project-note"));
   }
+  updateTitle();
   syncControls();
   if (moveFocus) {
     view.querySelector("h1").focus();
@@ -230,11 +227,21 @@ async function boot() {
   document.addEventListener("cl:theme", syncControls);
   document.addEventListener("cl:language", () => {
     syncControls();
-    updateTitle();
-    renderProjectCount();
+    renderCurrentProject();
+    if (areaFromHash() === "projects" || document.getElementById("project-note")) {
+      renderRoute(false);  // these views are drawn by scripts from the data, so they are drawn again
+    } else {
+      updateTitle();
+    }
   });
   window.addEventListener("hashchange", () => renderRoute(true));
   renderRoute(false);
+  restoreCurrentProject().then(() => {
+    const note = document.getElementById("project-note");
+    if (note) {
+      renderProjectNote(note);
+    }
+  });
 }
 
 boot();

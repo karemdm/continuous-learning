@@ -6,17 +6,91 @@
 <div id="view"></div>
 
 <template id="view-projects">
-  <header class="page-head">
-    <h1 class="area-title" tabindex="-1" data-i18n="area.projects">{{ t["area.projects"] }}</h1>
-    <p class="muted" id="projects-count"></p>
+  <header class="page-head page-head-actions">
+    <div>
+      <h1 class="area-title" tabindex="-1" data-i18n="area.projects">{{ t["area.projects"] }}</h1>
+      <p class="muted" id="projects-count"></p>
+    </div>
+    <button type="button" class="btn btn-primary btn-lg" id="new-project" hidden>
+      {{ icon("plus") }}<span data-i18n="ui.projects.new">{{ t["ui.projects.new"] }}</span>
+    </button>
   </header>
-  <section class="empty">
-    <span class="empty-icon" aria-hidden="true">{{ icon("projects") }}</span>
-    <p class="prose" data-i18n="ui.projects.empty">{{ t["ui.projects.empty"] }}</p>
-    <button type="button" class="btn btn-primary btn-lg" disabled aria-describedby="new-reason"
-            data-i18n="ui.projects.new">{{ t["ui.projects.new"] }}</button>
-    <p class="muted" id="new-reason" data-i18n="ui.projects.new_reason">{{ t["ui.projects.new_reason"] }}</p>
+
+  <p class="muted" id="projects-loading" role="status" data-i18n="ui.loading">{{ t["ui.loading"] }}</p>
+  <section class="notice notice-danger" id="projects-error" hidden>
+    <p id="projects-error-text" role="alert"></p>
+    <button type="button" class="btn btn-secondary" id="projects-retry"
+            data-i18n="ui.retry">{{ t["ui.retry"] }}</button>
   </section>
+
+  {#- first run: the three steps of the loop; step 1 is the one to do now, the others show what comes next -#}
+  <section class="onboarding" id="onboarding" aria-labelledby="onboarding-title" hidden>
+    <h2 id="onboarding-title" data-i18n="ui.onboarding.title">{{ t["ui.onboarding.title"] }}</h2>
+    <p class="muted prose" data-i18n="ui.projects.empty">{{ t["ui.projects.empty"] }}</p>
+    <ol class="steps">
+      <li class="step step-current" data-area="projects" aria-current="step">
+        <span class="step-number" aria-hidden="true">1</span>
+        <h3 data-i18n="ui.onboarding.step_one.title">{{ t["ui.onboarding.step_one.title"] }}</h3>
+        <p data-i18n="ui.onboarding.step_one.body">{{ t["ui.onboarding.step_one.body"] }}</p>
+        <span class="chip chip-step" data-i18n="ui.onboarding.next">{{ t["ui.onboarding.next"] }}</span>
+        <button type="button" class="btn btn-primary btn-lg" id="onboarding-create">
+          {{ icon("plus") }}<span data-i18n="ui.onboarding.create">{{ t["ui.onboarding.create"] }}</span>
+        </button>
+      </li>
+      <li class="step step-upcoming" data-area="data">
+        <span class="step-number" aria-hidden="true">2</span>
+        <h3 data-i18n="ui.onboarding.step_two.title">{{ t["ui.onboarding.step_two.title"] }}</h3>
+        <p data-i18n="ui.onboarding.step_two.body">{{ t["ui.onboarding.step_two.body"] }}</p>
+        <span class="chip" data-i18n="ui.onboarding.upcoming">{{ t["ui.onboarding.upcoming"] }}</span>
+      </li>
+      <li class="step step-upcoming" data-area="label">
+        <span class="step-number" aria-hidden="true">3</span>
+        <h3 data-i18n="ui.onboarding.step_three.title">{{ t["ui.onboarding.step_three.title"] }}</h3>
+        <p data-i18n="ui.onboarding.step_three.body">{{ t["ui.onboarding.step_three.body"] }}</p>
+        <span class="chip" data-i18n="ui.onboarding.upcoming">{{ t["ui.onboarding.upcoming"] }}</span>
+      </li>
+    </ol>
+  </section>
+
+  <div class="project-grid" id="project-grid"></div>
+
+  <section class="notice notice-warn" id="damaged" aria-labelledby="damaged-title" hidden>
+    <h2 id="damaged-title">{{ icon("warning") }}<span data-i18n="ui.projects.damaged.title">{{ t["ui.projects.damaged.title"] }}</span></h2>
+    <p data-i18n="ui.projects.damaged.body">{{ t["ui.projects.damaged.body"] }}</p>
+    <ul id="damaged-list"></ul>
+  </section>
+</template>
+
+<template id="view-project">
+  <p class="back">
+    <a class="btn btn-tertiary" href="#/projects">{{ icon("back") }}<span data-i18n="ui.project.back">{{ t["ui.project.back"] }}</span></a>
+  </p>
+  <header class="page-head">
+    <h1 class="area-title" tabindex="-1" id="project-title"></h1>
+  </header>
+  <div class="project-layout">
+  <section class="project-hero" id="project-hero" hidden>
+    <div class="project-stripe" id="hero-stripe" aria-hidden="true"></div>
+    <div class="hero-body">
+      <p class="prose" id="project-description"></p>
+      <div class="chips" id="project-chips"></div>
+      <p class="muted" id="project-dates"></p>
+      <div class="hero-actions">
+        <button type="button" class="btn btn-secondary" id="project-edit">
+          {{ icon("edit") }}<span data-i18n="ui.project.edit">{{ t["ui.project.edit"] }}</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-danger-outline" id="project-delete">
+          {{ icon("trash") }}<span data-i18n="ui.project.menu.delete">{{ t["ui.project.menu.delete"] }}</span>
+        </button>
+      </div>
+    </div>
+  </section>
+  <section class="panel" id="class-panel" aria-label="{{ t['ui.project.classes.title'] }}" hidden></section>
+  <section class="notice notice-danger" id="project-error" hidden>
+    <p id="project-error-text" role="alert"></p>
+    <a class="btn btn-secondary" href="#/projects" data-i18n="ui.project.back">{{ t["ui.project.back"] }}</a>
+  </section>
+  </div>
 </template>
 
 <template id="view-soon">
@@ -26,6 +100,7 @@
   <section class="empty">
     <span class="empty-icon" aria-hidden="true"></span>
     <p class="prose" data-i18n="ui.soon.body">{{ t["ui.soon.body"] }}</p>
+    <div class="project-note" id="project-note"></div>
   </section>
 </template>
 

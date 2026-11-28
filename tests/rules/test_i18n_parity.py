@@ -100,8 +100,9 @@ def test_every_key_used_by_the_pages_exists_in_both_languages():
 def test_no_text_is_defined_that_the_pages_never_use():
     texts = load("en")
     keys = used_keys()
-    # keys built at run time: area.<name>, ui.theme.<choice>, ui.language.<code>, ui.toast.<kind>
-    dynamic = ("area.", "ui.theme.", "ui.language.", "ui.toast.")
+    # keys built at run time: area.<name>, ui.theme.<choice>, ui.language.<code>, ui.toast.<kind>,
+    # ui.task.<task>.chip
+    dynamic = ("area.", "ui.theme.", "ui.language.", "ui.toast.", "ui.task.")
     unused = sorted(
         key
         for key in texts

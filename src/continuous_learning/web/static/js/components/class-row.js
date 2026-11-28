@@ -1,0 +1,137 @@
+/**
+ * One row of the class list: grip to drag, colour button, name (click to rename in place), and the buttons
+ * move up, move down, rename and delete. Every action has a button, so nothing depends on dragging.
+ * @module components/class-row
+ */
+
+import { el } from "../shell/dom.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+
+/**
+ * Build a small icon button.
+ * @param {string} name - the icon name (see `shell/icons.js`).
+ * @param {string} label - the (translated) accessible name, also shown as the tooltip.
+ * @param {Function} onClick - what the button does.
+ * @param {string} [extra] - extra CSS classes.
+ * @returns {HTMLButtonElement} the button.
+ */
+function iconButton(name, label, onClick, extra = "btn-secondary") {
+  return el(
+    "button",
+    { type: "button", class: `btn btn-icon ${extra}`, "aria-label": label, title: label, onclick: onClick },
+    icon(name),
+  );
+}
+
+/**
+ * Build the row of a class.
+ * @param {{id: string, name: string, color: string}} item - the class.
+ * @param {number} index - its position, starting at 0.
+ * @param {number} total - how many classes the project has.
+ * @param {Object} handlers - what the controls do.
+ * @param {Function} handlers.rename - `(item, name) => Promise<string|null>`: saves the name; resolves null when
+ *   saved, or the translated error text when refused.
+ * @param {Function} handlers.recolor - `(item) => void`: opens the colour dialog.
+ * @param {Function} handlers.move - `(item, delta) => void`: moves it up (-1) or down (1).
+ * @param {Function} handlers.remove - `(item) => void`: opens the confirmation to delete it.
+ * @returns {HTMLLIElement} the row.
+ */
+export function classRow(item, index, total, handlers) {
+  const nameWrap = el("div", { class: "class-name-wrap" });
+  const renameLabel = t("ui.class.rename", { name: item.name });
+  const nameButton = el("button", {
+    type: "button",
+    class: "class-name",
+    title: renameLabel,
+    "aria-label": renameLabel,
+    text: item.name,
+    onclick: () => startEdit(),
+  });
+  nameWrap.append(nameButton);
+
+  /** Replace the name by a field: Enter or leaving it saves, Esc gives up. */
+  function startEdit() {
+    const input = el("input", {
+      class: "input class-name-input",
+      type: "text",
+      value: item.name,
+      "aria-label": t("ui.class.rename_field", { name: item.name }),
+      autocomplete: "off",
+    });
+    const error = el("p", { class: "field-error", role: "alert" });
+    let busy = false;
+    let finished = false;
+
+    /** Put the name back as text. */
+    function finish() {
+      finished = true;
+      nameWrap.replaceChildren(nameButton);
+      nameButton.focus();
+    }
+
+    /** Send the new name unless it did not change. */
+    async function save() {
+      if (busy || finished) {
+        return;
+      }
+      if (input.value.trim() === item.name) {
+        finish();
+        return;
+      }
+      busy = true;
+      const problem = await handlers.rename(item, input.value);
+      busy = false;
+      if (problem === null) {
+        finished = true;  // the panel redraws the row; leaving the removed field must not save again
+      } else {
+        error.textContent = problem;
+        input.setAttribute("aria-invalid", "true");
+        input.focus();
+      }
+    }
+
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        save();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        finish();
+      }
+    });
+    input.addEventListener("blur", save);
+    nameWrap.replaceChildren(input, error);
+    input.focus();
+    input.select();
+  }
+
+  const colorLabel = t("ui.class.recolor", { name: item.name });
+  const up = iconButton("up", t("ui.class.move_up", { name: item.name }), () => handlers.move(item, -1));
+  const down = iconButton("down", t("ui.class.move_down", { name: item.name }), () => handlers.move(item, 1));
+  up.dataset.move = "up";
+  down.dataset.move = "down";
+  up.disabled = index === 0;
+  down.disabled = index === total - 1;
+
+  return el(
+    "li",
+    { class: "class-row", "data-class": item.id, style: `--c: ${item.color}` },
+    el("span", { class: "class-grip", "aria-hidden": "true", title: t("ui.class.drag") }, icon("grip")),
+    el(
+      "button",
+      { type: "button", class: "class-color", "aria-label": colorLabel, title: `${colorLabel} (${item.color})`, onclick: () => handlers.recolor(item) },
+      el("span", { class: "class-swatch class-swatch-lg", "aria-hidden": "true" }),
+    ),
+    nameWrap,
+    el(
+      "div",
+      { class: "class-actions" },
+      up,
+      down,
+      iconButton("edit", renameLabel, startEdit),
+      iconButton("trash", t("ui.class.delete", { name: item.name }), () => handlers.remove(item), "btn-secondary btn-danger-outline"),
+    ),
+  );
+}
