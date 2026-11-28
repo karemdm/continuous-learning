@@ -65,8 +65,10 @@ jobs:
           path: coverage.xml
 
   tests-macos:
-    # macOS is not a target yet: informative, never blocks a merge
+    # macOS is not a target yet: informative, never blocks a merge; on demand only (a macOS minute costs
+    # ten Linux minutes in a private repository)
     name: tests (macos-latest, Python 3.12, non-blocking)
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     continue-on-error: true
     steps:
