@@ -1,0 +1,55 @@
+name: release
+
+# A v* tag (vMAJOR.MINOR.PATCH, see RELEASING.md) builds the wheel and the sdist and creates a DRAFT GitHub
+# release. Nothing is public until a person reviews the draft and publishes it.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the version comes from the git tags (setuptools-scm)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the wheel and the sdist
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build
+      - name: The sdist and the wheel carry the version of the tag
+        run: |
+          test -f "dist/continuous_learning-${GITHUB_REF_NAME#v}.tar.gz"
+          test -f "dist/continuous_learning-${GITHUB_REF_NAME#v}-py3-none-any.whl"
+      - name: Install the wheel in a new environment and run the command line
+        run: |
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/python" -m pip install dist/*.whl
+          "$RUNNER_TEMP/clean/bin/continuous-learning" --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  draft-release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: Create the draft release with the wheel and the sdist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft \
+            --title "$GITHUB_REF_NAME" --generate-notes --verify-tag

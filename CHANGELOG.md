@@ -1,0 +1,11 @@
+# Changelog
+
+Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and the versions follow [Semantic Versioning](https://semver.org/). The project has no tagged release yet.
+
+The version of the package is read from the last git tag (`vMAJOR.MINOR.PATCH`), so there is no version
+number to edit in the code. How a release is made is in [RELEASING.md](RELEASING.md).
+
+## Unreleased
+
+- Repository skeleton: package, `continuous-learning` command line, CI and repository rules.
