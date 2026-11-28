@@ -61,7 +61,9 @@ def test_a_folder_with_files_is_refused_and_left_alone(client, pid, tmp_path):
 def test_other_refusals(client, pid, tmp_path):
     inside = post(client, pid, client.app.state.workspace.root / "export")
     assert inside.status_code == 422 and inside.json()["code"] == "export_folder_inside_workspace"
-    assert post(client, pid, tmp_path / "no" / "such" / "out").json()["code"] == "folder_not_found"
+    missing = post(client, pid, tmp_path / "no" / "such" / "out")
+    assert missing.status_code == 422 and missing.json()["code"] == "export_parent_not_found"
+    assert str(tmp_path / "no" / "such" / "out") in missing.json()["detail"]
     nothing = post(client, pid, tmp_path / "x", scope="selected", ids=["f" * 16])
     assert nothing.status_code == 422 and nothing.json()["code"] == "nothing_to_export"
     assert not (tmp_path / "x").exists()

@@ -25,6 +25,7 @@ import csv
 import errno
 import re
 import shutil
+import tempfile
 import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -37,6 +38,8 @@ from continuous_learning.errors import (
     DiskFull,
     ExportFolderInsideWorkspace,
     ExportFolderNotEmpty,
+    ExportFolderNotWritable,
+    ExportParentNotFound,
     FolderNotFound,
     NothingToExport,
     WriteFailed,
@@ -67,6 +70,7 @@ CSV_COLUMNS: tuple[str, ...] = ("image_id", "file", "class_id", "class_name", "s
 FAILED_KEPT = 200  # images that could not be copied listed in the result; the count covers all
 NAME_LIMIT = 120  # characters of a class folder or of a file stem
 BUSY_REASON = "export"
+SHARING_VIOLATION = 32  # the Windows error of a file another program has open
 INVALID_CHARACTERS = re.compile(
     r'[<>:"/\\|?*\x00-\x1f\x7f-\x9f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]'
 )  # forbidden by Windows, control, text-direction and zero-width characters
@@ -326,8 +330,10 @@ def check_export_folder(path: str, workspace_root: Path) -> Path:
 
     Raises:
         ExportFolderInsideWorkspace: if it is the workspace or inside it.
-        FolderNotFound: if it is a file, or the folder above it does not exist.
+        FolderNotFound: if it is a file.
+        ExportParentNotFound: if it does not exist and the folder above it does not either.
         ExportFolderNotEmpty: if it exists and has anything in it.
+        ExportFolderNotWritable: if this program is not allowed to create it (or to write in it).
     """
     folder = Path(path).expanduser().resolve()
     root = workspace_root.resolve()
@@ -339,8 +345,50 @@ def check_export_folder(path: str, workspace_root: Path) -> Path:
         if any(folder.iterdir()):
             raise ExportFolderNotEmpty(path)
     elif not folder.parent.is_dir():
-        raise FolderNotFound(str(folder.parent))
+        raise ExportParentNotFound(path, str(folder.parent))
+    _probe_writable(folder, path)
     return folder
+
+
+def _probe_writable(folder: Path, typed: str) -> None:
+    """Check that the folder can be created (or written in) now, so a refusal is told before the job.
+
+    Args:
+        folder: the resolved export folder (new or empty).
+        typed: the folder as the person typed it, for the error.
+
+    Raises:
+        ExportFolderNotWritable: if the system answers with a permission error.
+    """
+    try:
+        if folder.exists():
+            with tempfile.TemporaryFile(dir=folder):
+                pass
+        else:
+            folder.mkdir()
+            folder.rmdir()
+    except PermissionError as error:
+        raise ExportFolderNotWritable(typed) from error
+    except OSError:
+        return  # another cause (no space, a lock): the job reports it with its own code
+
+
+def _write_error(target: Path, error: OSError) -> DiskFull | ExportFolderNotWritable | WriteFailed:
+    """Choose the error for a failed write.
+
+    Args:
+        target: the file or folder being written.
+        error: what the system raised.
+
+    Returns:
+        ``DiskFull`` for a full disk, ``ExportFolderNotWritable`` for a permission error (access denied), and
+        ``WriteFailed`` for anything else, including a file another program has open (sharing violation).
+    """
+    if error.errno == errno.ENOSPC:
+        return DiskFull(target)
+    if isinstance(error, PermissionError) and getattr(error, "winerror", None) != SHARING_VIOLATION:
+        return ExportFolderNotWritable(str(target))
+    return WriteFailed(target)
 
 
 def _make_folder(written: _Written, folder: Path) -> None:
@@ -371,19 +419,18 @@ def _copy_file(written: _Written, source: Path, target: Path) -> None:
     Raises:
         DamagedFile: if the source is missing from the store.
         DiskFull: if the disk has no space left.
+        ExportFolderNotWritable: if this program may not write there (permissions).
         WriteFailed: if the target cannot be written.
     """
     if not source.is_file():
         raise DamagedFile(source)
-    _make_folder(written, target.parent)
     try:
+        _make_folder(written, target.parent)
         with source.open("rb") as reader, target.open("xb") as writer:
             written.files.append(target)
             shutil.copyfileobj(reader, writer, CHUNK)
     except OSError as error:
-        if error.errno == errno.ENOSPC:
-            raise DiskFull(target) from error
-        raise WriteFailed(target) from error
+        raise _write_error(target, error) from error
 
 
 def _rollback(written: _Written) -> None:
@@ -519,6 +566,7 @@ def run_export(images: Images, plan: ExportPlan, folder: Path, context: JobConte
     Raises:
         ExportFolderNotEmpty: if the folder got files after it was checked.
         DiskFull: if the disk has no space left.
+        ExportFolderNotWritable: if this program may not write in the folder.
         WriteFailed: if a file cannot be written.
     """
     projects = images.projects
@@ -543,6 +591,7 @@ def _export(plan: ExportPlan, folder: Path, context: JobContext) -> JsonObject:
     Raises:
         ExportFolderNotEmpty: if the folder got files after it was checked.
         DiskFull: if the disk has no space left.
+        ExportFolderNotWritable: if this program may not write in the folder.
         WriteFailed: if a file or the folder cannot be written.
     """
     if folder.exists() and any(folder.iterdir()):
@@ -553,7 +602,7 @@ def _export(plan: ExportPlan, folder: Path, context: JobContext) -> JsonObject:
             try:
                 folder.mkdir()
             except OSError as error:
-                raise WriteFailed(folder) from error
+                raise _write_error(folder, error) from error
         copied, masks, failed, stopped = _copy_all(plan, written, context)
         if stopped:
             _rollback(written)

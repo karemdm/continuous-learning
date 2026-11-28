@@ -676,7 +676,7 @@ language of the settings) and an unexpected failure is `unknown` with no traceba
 | 404 | `not_found`, `project_not_found`, `class_not_found` |
 | 405 | `method_not_allowed` |
 | 409 | `project_busy`, `folder_is_system`, `folder_is_drive_root` (a warning: the folder is the system's or the root of a drive; send `confirmed: true` to go on, which the interface does when the button is pressed again), `name_taken`, `class_in_use`, `label_conflict`, `label_protected`, `workspace_in_use`, `export_folder_not_empty` |
-| 422 | `invalid_request` (body, query or path of the wrong shape; params `fields` names them, never the values), `name_empty`, `name_too_long`, `name_invalid`, `invalid_color`, `invalid_class_order`, `task_not_available`, `invalid_provenance`, `file_not_found`, `file_not_readable`, `table_not_readable`, `column_missing`, `export_folder_inside_workspace`, `nothing_to_export` |
+| 422 | `invalid_request` (body, query or path of the wrong shape; params `fields` names them, never the values), `name_empty`, `name_too_long`, `name_invalid`, `invalid_color`, `invalid_class_order`, `task_not_available`, `invalid_provenance`, `file_not_found`, `file_not_readable`, `table_not_readable`, `column_missing`, `export_folder_inside_workspace`, `export_folder_not_writable` (permission denied: choose another folder; checked before the job by creating and removing the folder, and again while writing), `export_parent_not_found` (the folder above a new export folder does not exist; the text names the folder typed and its parent), `nothing_to_export` |
 | 503 | `write_failed` |
 | 507 | `disk_full` |
 | 500 | `damaged_file`, `unsupported_format_version`, `unknown` and any other code |

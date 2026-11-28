@@ -36,6 +36,8 @@
   "error.column_missing": "The column \"{column}\" is not in the header of the CSV.",
   "error.export_folder_not_empty": "The folder \"{path}\" already has files. An export never overwrites anything: choose a new or empty folder.",
   "error.export_folder_inside_workspace": "The folder \"{path}\" is inside the workspace of the app. Choose a folder outside it.",
+  "error.export_folder_not_writable": "The program is not allowed to write in \"{path}\". Choose another folder, for example one inside Documents or Pictures.",
+  "error.export_parent_not_found": "The folder \"{path}\" would be new, but the folder above it (\"{parent}\") does not exist. Create that one first, or choose a new folder inside one that exists.",
   "error.nothing_to_export": "No image of the project matches what you asked to export.",
   "error.job_not_found": "The job {job} does not exist. It may be too old and gone from the history.",
   "error.job_finished": "The job {job} already finished, so it cannot be cancelled.",

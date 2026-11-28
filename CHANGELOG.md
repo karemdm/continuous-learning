@@ -8,6 +8,8 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+- Export errors (#100): a folder this program may not write in (for example inside the Windows folder) is refused before the job with `export_folder_not_writable` (a permission error while writing gives the same code; `write_failed`, the file in use by another program, is kept for a sharing violation and other failures), and a new folder whose parent does not exist gives `export_parent_not_found`, with the folder as typed and its parent in the text, instead of `folder_not_found`.
+
 - System folders (#105): choosing a system folder (the Windows folder, Program Files, `/usr`, `/System`, `/bin`...) or the root of a drive to import (plain or with classes) or to export into is warned with `folder_is_system` or `folder_is_drive_root` (409) before anything is scanned or queued; sending `confirmed: true` goes on (the dialogs do it when the button is pressed again for the same path). New module `system_folders.py`.
 
 - Import speed (#105): the copy of a photo is decoded from the bytes already in memory (up to 32 MB) instead of opening the file just written, which an antivirus scans on open (about 25 ms against under 1 ms), and thumbnails use WebP effort 2 instead of 4 (about 4x faster to encode, 4% bigger files of about 2.6 KB). Measured on 400 files of Magnetic Tile (200 photos + 200 masks): 22 s before (56 ms per file), 12 s after (30 ms per file).

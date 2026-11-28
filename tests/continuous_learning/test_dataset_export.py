@@ -19,6 +19,8 @@ from continuous_learning.dataset_export import (
 from continuous_learning.errors import (
     ExportFolderInsideWorkspace,
     ExportFolderNotEmpty,
+    ExportFolderNotWritable,
+    ExportParentNotFound,
     FolderNotFound,
     NothingToExport,
     ProjectBusy,
@@ -174,8 +176,10 @@ def test_the_export_folder_must_be_new_or_empty_and_outside_the_workspace(tmp_pa
         check_export_folder(str(tmp_path / "full"), workspace.root)
     with pytest.raises(FolderNotFound):
         check_export_folder(str(tmp_path / "full" / "x.txt"), workspace.root)
-    with pytest.raises(FolderNotFound):
+    with pytest.raises(ExportParentNotFound) as caught:
         check_export_folder(str(tmp_path / "nope" / "out"), workspace.root)
+    assert caught.value.params["path"] == str(tmp_path / "nope" / "out")
+    assert caught.value.params["parent"] == str((tmp_path / "nope").resolve())
     with pytest.raises(ExportFolderInsideWorkspace):
         check_export_folder(str(workspace.root / "projects" / "out"), workspace.root)
     with pytest.raises(ExportFolderInsideWorkspace):
@@ -304,7 +308,12 @@ def test_a_cancel_keeps_a_folder_that_existed_but_empties_it(stack, source, tmp_
 
 
 @pytest.mark.parametrize(
-    "failure, expected", [(OSError(28, "full"), "disk_full"), (PermissionError(), "write_failed")]
+    "failure, expected",
+    [
+        (OSError(28, "full"), "disk_full"),
+        (PermissionError(), "export_folder_not_writable"),
+        (OSError(5, "io"), "write_failed"),
+    ],
 )
 def test_a_disk_failure_stops_the_export_and_removes_what_was_written(
     stack, source, tmp_path, monkeypatch, failure, expected
@@ -364,7 +373,9 @@ def test_the_failed_list_is_limited_but_counted(stack, source, tmp_path, monkeyp
     assert ended.result["failed_omitted"] == 2 and ended.result["counts"]["failed"] == 3
 
 
-def test_a_missing_folder_that_cannot_be_created_is_a_write_failure(stack, source, tmp_path, monkeypatch):
+def test_a_missing_folder_that_cannot_be_created_is_a_permission_failure(
+    stack, source, tmp_path, monkeypatch
+):
     real = module.Path.mkdir
 
     def refuse(self, *args, **kwargs):
@@ -374,7 +385,7 @@ def test_a_missing_folder_that_cannot_be_created_is_a_write_failure(stack, sourc
 
     monkeypatch.setattr(module.Path, "mkdir", refuse)
     ended = export(stack, source, tmp_path / "nope")
-    assert ended.state == "failed" and ended.error_code == "write_failed"
+    assert ended.state == "failed" and ended.error_code == "export_folder_not_writable"
 
 
 def test_folders_round_trip_keeps_images_names_and_labels(stack, source, tmp_path):
@@ -462,3 +473,50 @@ def test_safe_name_never_gives_a_dot_name_a_separator_or_an_invisible_character(
     assert "/" not in safe_name(r"a/b\c", "c")
     assert safe_name("a\u202eb\u200bc", "c") == "a_b_c"
     assert safe_name("Ac\u0327a\u0303o", "c") == "Ação"
+
+
+def test_a_folder_the_program_may_not_create_is_refused_before_the_job(tmp_path, workspace, monkeypatch):
+    real = module.Path.mkdir
+
+    def refuse(self, *args, **kwargs):
+        if self.name == "locked":
+            raise PermissionError(13, "denied")
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(module.Path, "mkdir", refuse)
+    with pytest.raises(ExportFolderNotWritable) as caught:
+        check_export_folder(str(tmp_path / "locked"), workspace.root)
+    assert caught.value.params["path"] == str(tmp_path / "locked")
+    assert not (tmp_path / "locked").exists()
+
+
+def test_an_empty_folder_that_cannot_be_written_in_is_refused(tmp_path, workspace, monkeypatch):
+    (tmp_path / "empty").mkdir()
+
+    def refuse(*args, **kwargs):
+        raise PermissionError(13, "denied")
+
+    monkeypatch.setattr(module.tempfile, "TemporaryFile", refuse)
+    with pytest.raises(ExportFolderNotWritable):
+        check_export_folder(str(tmp_path / "empty"), workspace.root)
+
+
+def test_another_failure_while_probing_is_left_to_the_job(tmp_path, workspace, monkeypatch):
+    (tmp_path / "empty").mkdir()
+
+    def fail(*args, **kwargs):
+        raise OSError(5, "io")
+
+    monkeypatch.setattr(module.tempfile, "TemporaryFile", fail)
+    assert check_export_folder(str(tmp_path / "empty"), workspace.root).is_dir()
+
+
+def test_a_file_another_program_has_open_is_still_a_write_failure(stack, source, tmp_path, monkeypatch):
+    def busy(reader, writer, size):
+        error = PermissionError(13, "in use")
+        error.winerror = 32
+        raise error
+
+    monkeypatch.setattr(module.shutil, "copyfileobj", busy)
+    ended = export(stack, source, tmp_path / "busy")
+    assert ended.state == "failed" and ended.error_code == "write_failed"

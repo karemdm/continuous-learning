@@ -39,6 +39,8 @@ STATUS_BY_CODE: dict[str, int] = {
     "column_missing": HTTPStatus.UNPROCESSABLE_ENTITY,
     "export_folder_not_empty": HTTPStatus.CONFLICT,
     "export_folder_inside_workspace": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "export_folder_not_writable": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "export_parent_not_found": HTTPStatus.UNPROCESSABLE_ENTITY,
     "nothing_to_export": HTTPStatus.UNPROCESSABLE_ENTITY,
     "method_not_allowed": HTTPStatus.METHOD_NOT_ALLOWED,
     "project_busy": HTTPStatus.CONFLICT,

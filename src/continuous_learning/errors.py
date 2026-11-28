@@ -362,6 +362,20 @@ class ExportFolderNotEmpty(AppError):
         super().__init__("export_folder_not_empty", {"path": path})
 
 
+class ExportFolderNotWritable(AppError):
+    """This program is not allowed to write in the folder chosen for an export (permissions)."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("export_folder_not_writable", {"path": path})
+
+
+class ExportParentNotFound(AppError):
+    """The folder chosen for an export is new, but the folder above it does not exist."""
+
+    def __init__(self, path: str, parent: str) -> None:
+        super().__init__("export_parent_not_found", {"path": path, "parent": parent})
+
+
 class ExportFolderInsideWorkspace(AppError):
     """The folder chosen for an export is inside the workspace of the app."""
 
@@ -443,6 +457,8 @@ ERROR_CODES: frozenset[str] = frozenset(
         "column_missing",
         "export_folder_not_empty",
         "export_folder_inside_workspace",
+        "export_folder_not_writable",
+        "export_parent_not_found",
         "nothing_to_export",
         "job_not_found",
         "job_finished",
