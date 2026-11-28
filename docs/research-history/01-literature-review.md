@@ -1,4 +1,4 @@
-# Few-shot e aprendizado contínuo para objetos "abstratos" — revisão para o ActiveLabel
+# Few-shot e aprendizado contínuo para objetos "abstratos" — revisão para o the host app
 
 Data: 2026-11-27. Escopo: classificação, detecção e segmentação com poucas dezenas de imagens rotuladas, generalização para um conjunto maior e melhoria contínua com novos rótulos.
 
@@ -79,7 +79,7 @@ Para defeitos, a anomalia é a abordagem **mais comprovada**: dezenas de imagens
 | **Memória de protótipos / k-NN que cresce** | Backbone congelado; cada novo rótulo vira *embedding* na memória; nova classe = novo protótipo | **Não há**: o backbone não muda | **Prática**. SimpleCIL e RanPAC mostram que isso compete com o SOTA de CIL [Fato, [2303.07338](https://arxiv.org/abs/2303.07338), [RanPAC 2307.02251](https://arxiv.org/abs/2307.02251)] |
 | Cabeça leve re-treinada (logistic regression / MLP) sobre *embeddings* | Re-treina só a cabeça em todos os dados acumulados, em segundos | Não há, porque re-treina com tudo | **Prática** |
 | **Fine-tuning periódico com *replay*** | A cada N novos rótulos, fine-tune do modelo completo com dados novos + amostra dos antigos (ou todos) | Controlado pelo *replay*; exige conjunto de validação fixo para detectar regressão | **Prática** — é o que a indústria faz (versões de modelo) |
-| **Active learning** (incerteza + diversidade, ex.: entropia, margem, *core-set* / k-center em *embeddings*) | Escolhe o que rotular a seguir | — | **Prática**; o ActiveLabel já tem |
+| **Active learning** (incerteza + diversidade, ex.: entropia, margem, *core-set* / k-center em *embeddings*) | Escolhe o que rotular a seguir | — | **Prática**; o the host app já tem |
 | Métodos class-incremental "puros" (EWC, LwF, iCaRL, prompts tipo L2P/CODA-Prompt) | Atualizam o modelo sem acesso aos dados antigos | É exatamente o que tentam reduzir; ainda perdem para *replay* quando se pode guardar dados | **Pesquisa**. Só fazem sentido se não se puder guardar dados antigos — não é o caso de uma ferramenta local [Estimativa] |
 | Atualização online, imagem a imagem, do backbone | — | Alto risco | **Pesquisa** |
 
@@ -88,7 +88,7 @@ Num produto local que **guarda todos os dados rotulados**, o problema de esqueci
 
 ---
 
-## 3. Recomendação para o ActiveLabel
+## 3. Recomendação para o the host app
 
 ### 3.1 Pipeline
 
@@ -116,7 +116,7 @@ Usuário corrige no CVAT ─► novos rótulos ─► memória cresce na hora (s
 | 2 | **SAM 3 com *exemplars*** para pré-anotação de detecção + segmentação "todas as instâncias deste conceito" (fallback CPU/licença: **OWLv2** image-conditioned, Apache-2.0) | **M** | GPU com memória de faixa ≥ 8–16 GB recomendada [Estimativa]; em CPU é lento demais para uso interativo [Estimativa] | SAM License (gated; revisar uso comercial com jurídico) |
 | 3 | **Anomalib (PatchCore / AnomalyDINO)** para defeitos e achados "fora do padrão" a partir de poucas imagens normais | **S–M** | CPU funciona para dezenas/centenas de imagens; GPU para escala | Apache-2.0 |
 
-Já existentes no ActiveLabel e que fecham o ciclo: fine-tuning periódico (torchvision/timm/smp/YOLO) com *replay* total + active learning. **Atenção à licença do YOLO (Ultralytics, AGPL-3.0)** e do YOLOE (AGPL-3.0): se a ferramenta for distribuída ou exposta em rede, o código todo precisa ser AGPL ou é preciso licença comercial.
+Já existentes no the host app e que fecham o ciclo: fine-tuning periódico (torchvision/timm/smp/YOLO) com *replay* total + active learning. **Atenção à licença do YOLO (Ultralytics, AGPL-3.0)** e do YOLOE (AGPL-3.0): se a ferramenta for distribuída ou exposta em rede, o código todo precisa ser AGPL ou é preciso licença comercial.
 
 Evitar para uso local: **T-Rex2, DINO-X, Grounding DINO 1.5/1.6** (somente API em nuvem — dados saem da máquina, custo por chamada, dependência externa).
 

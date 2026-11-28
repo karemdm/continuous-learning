@@ -49,7 +49,7 @@ Caveats: (1) some tables were read from arXiv HTML, where columns are flattened,
 ## 2. Newer literature (2025–2026)
 
 ### 2.1 Training-free few-shot detection and instance segmentation with SAM + DINO (the key new line)
-- **No-Time-to-Train** (Espinosa et al., arXiv 2507.02798, July 2025, revised February 2026). [Fato] Frozen SAM2 + DINOv2 with a reference memory bank and matching. Reports **36.8 nAP on COCO FSOD at 30-shot** (36.6 at 10-shot, FSOD-VFM Table 2), **71.2 nAP50 on VOC**, and **22.4 average on CD-FSOD**. The reference set is a **memory that grows without training**, which fits ActiveLabel's continual loop directly. Weakness: high variance at 1–3 shots. Uses SAM2-L + DINOv2-L, which needs a GPU [Estimativa].
+- **No-Time-to-Train** (Espinosa et al., arXiv 2507.02798, July 2025, revised February 2026). [Fato] Frozen SAM2 + DINOv2 with a reference memory bank and matching. Reports **36.8 nAP on COCO FSOD at 30-shot** (36.6 at 10-shot, FSOD-VFM Table 2), **71.2 nAP50 on VOC**, and **22.4 average on CD-FSOD**. The reference set is a **memory that grows without training**, which fits the host app's continual loop directly. Weakness: high variance at 1–3 shots. Uses SAM2-L + DINOv2-L, which needs a GPU [Estimativa].
 - **FSOD-VFM** (Intellindust / U. Macau, ICLR 2026, [2602.03137](https://arxiv.org/abs/2602.03137)). [Fato] UPN proposals + SAM2 masks + DINOv2 features, with graph diffusion to rescore boxes. CD-FSOD averages, training-free (Table 3): **25.3 / 31.3 / 31.6 nAP at 1 / 5 / 10-shot**, above fine-tuned CD-ViTO (29.6 at 10-shot), but still below the fine-tuned "Mixture" method (39.8). COCO 10-shot 44.0 nAP. About **2.4 s per image on an A40**, so not CPU-interactive. In the NTIRE 2026 report, team NTR found that FSOD-VFM **generalised better than fine-tuned GroundingDINO** on the test domains. Licence chain (UPN) unverified.
 - **CD-FSOD challenges.** [Fato] NTIRE 2025 ([2504.10685](https://arxiv.org/html/2504.10685v1)): the open-source track was won by MoveFree (GroundingDINO + MoE + self-training); the closed-source track by X-Few (CD-ViTO / DINOv2 with instance feature caching), at 125.9 against a 91.0 baseline. NTIRE 2026 ([2604.11998](https://arxiv.org/html/2604.11998v1); test sets RUOD, CARPK, CarDD): the winning recipe was **fine-tuned GroundingDINO, pseudo-labels and synthetic data**. SAM 3 was used by some teams. 1-shot remained the bottleneck. Scores are weighted sums, not mAP.
 - **RF100-VL** (NeurIPS 2025 D&B, [2505.20612](https://arxiv.org/html/2505.20612v4)). [Fato] Table 2, 10-shot, 100 datasets: fine-tuned GroundingDINO **33.6**, YOLOv8 20–24, MQ-GLIP image-only **6.4**, Gemini 2.5 Pro 9.8. On the CVPR 2025 FSOD challenge (RF20-VL subset), the winner reached 50.4 AP (Table 3). Message: **visual prompting without fine-tuning is weak out of domain; light fine-tuning wins**. SAM 3 (36.5) is now the best published 10-shot entry on full RF100-VL.
@@ -65,7 +65,7 @@ Caveats: (1) some tables were read from arXiv HTML, where columns are flattened,
 
 ### 2.4 Test-time adaptation (TDA, DPE, BoostAdapter)
 [Fato] These methods are all **CLIP-classification** cache or prototype adapters driven by text class names (TDA CVPR 2024, DPE and BoostAdapter NeurIPS 2024). The NeurIPS 2025 benchmark "Illusion of Progress" ([2506.24000](https://arxiv.org/abs/2506.24000)) finds **limited gains over early methods** and accuracy gains that **come at the cost of trustworthiness** (calibration and OOD detection).
-[Estimativa] Low value for ActiveLabel: they need text class names, which "concepts without a common name" lack, and they adapt on unlabelled stream data that the user already labels. A labelled prototype memory does the same job more safely. **Skip.**
+[Estimativa] Low value for the host app: they need text class names, which "concepts without a common name" lack, and they adapt on unlabelled stream data that the user already labels. A labelled prototype memory does the same job more safely. **Skip.**
 
 ### 2.5 Continual learning with pre-trained models
 [Fato] Survey: Zhou et al., IJCAI 2024 ([2401.16386](https://arxiv.org/abs/2401.16386)). The PILOT toolbox (revised 2025-03) implements SimpleCIL, RanPAC, EASE, L2P, DualPrompt and CODA-Prompt ([2309.07117](https://arxiv.org/abs/2309.07117)). The survey flags **unfair comparisons** caused by pre-training overlap with the benchmarks.
@@ -86,7 +86,7 @@ Caveats: (1) some tables were read from arXiv HTML, where columns are flattened,
 4. SAM 3.1 exists (video speed, same licence). Anomalib has added several DINO and foundation-model anomaly methods.
 5. TTA (TDA, DPE, BoostAdapter): not useful here. The challenge data (NTIRE 2025/26, RF100-VL) confirm that **light fine-tuning plus pseudo-labels** remains the winning recipe once there are tens of labels.
 
-### 3.2 Ranked candidates for ActiveLabel
+### 3.2 Ranked candidates for the host app
 | Rank | Task | Candidate | Licence | Size / CPU | Why |
 |---|---|---|---|---|---|
 | 1 | Classification + continual memory | **DINOv2 (or DINOv3) embeddings + prototype/k-NN + RanPAC-style ridge head** | DINOv2 Apache-2.0 (avoid XRay/Cell weights, which are non-commercial); DINOv3 custom Meta licence | ViT-S/B, CPU fine | Instant, no forgetting; SimpleCIL/RanPAC evidence |

@@ -1,21 +1,19 @@
-# Few-shot e aprendizado contínuo no ActiveLabel — plano de integração
+# Few-shot e aprendizado contínuo no the host app — plano de integração
 
 Data: 2026-11-27. Continuação da issue #729 (`fewshot-continual.md`).
 
-> **Conteúdo produzido com apoio de IA. Precisa de revisão humana** antes de virar decisão, issue oficial ou documentação. Os números de benchmark são dos papers dos autores e não indicam desempenho nos dados da usuária. As notas de licença são um resumo técnico, não um parecer jurídico.
 
 **Convenções**
-- **[Fato]**: lido no paper, no repositório, na licença ou no código do ActiveLabel. Vem com link ou com caminho e linha.
+- **[Fato]**: lido no paper, no repositório, na licença ou no código do the host app. Vem com link ou com caminho e linha.
 - **[Estimativa]**: julgamento da equipe, não medido.
 - **[Verificar]**: depende de uma versão upstream ou de um texto que ninguém leu inteiro.
 
 **Como o plano foi feito**
-- **Equipe (3 especialistas):** CV research scientist (Opus), ML platform/MLOps (Sonnet) e product/UX (Sonnet).
 - **Rodada 1:** propostas independentes.
 - **Rodada 2:** crítica cruzada: research → MLOps, UX → research + MLOps, MLOps → UX + research.
 - **Decisão final:** do líder técnico.
 - **Arquivos de trabalho**, na mesma pasta: `r1-research.md`, `r1-mlops.md`, `r1-ux.md`, `r2-research-critique.md` e `r2-mlops-critique.md`.
-- **Restrições:** leitura apenas (nada foi instalado, baixado ou postado). O código lido é o do repo `activelabel` no commit `10a35dff`.
+- **Restrições:** leitura apenas (nada foi instalado, baixado ou postado). O código lido é o do repo `hostapp` no commit `10a35dff`.
 
 ---
 
@@ -89,7 +87,7 @@ De 14 números, 11 foram confirmados (alguns precisam de contexto) e 3 foram cor
    - O **Anomalib** inclui o AnomalyDINO desde a v2.3.0, além de FoundAD, AnomalyVFM, MH-PatchCore (*streaming*) e Dinomaly [Fato, [repo](https://github.com/open-edge-platform/anomalib)].
    - **RF-DETR**: código Apache-2.0, modelos Nano–L sob Apache e XL/2XL sob PML 1.0. É uma alternativa sem AGPL ao YOLO [Fato, [docs](https://rfdetr.roboflow.com/latest/)].
 
-### 1.3 Candidatos, em ordem para o ActiveLabel
+### 1.3 Candidatos, em ordem para o the host app
 
 | Uso | Escolha | Por quê |
 |---|---|---|
@@ -130,7 +128,7 @@ De 14 números, 11 foram confirmados (alguns precisam de contexto) e 3 foram cor
 
 ### 2.2 Módulos e arquivos
 
-Novo pacote `src/activelabel/fewshot/`, espelhado em `tests/activelabel/fewshot/`, conforme `tests/rules/test_layout.py`.
+Novo pacote `src/hostapp/fewshot/`, espelhado em `tests/hostapp/fewshot/`, conforme `tests/rules/test_layout.py`.
 
 | Caminho | Papel | Fase |
 |---|---|---|
@@ -428,4 +426,3 @@ As fases 1–4 usam só modelos Apache. As licenças próprias da Meta (DINOv3, 
 
 ---
 
-*Documento gerado com apoio de IA (equipe de agentes). Fatos com link foram conferidos pelos agentes nas fontes originais; mesmo assim, recomenda-se revisão humana qualificada antes de qualquer uso oficial. Se este plano virar uma entrega oficial, sugere-se declarar o apoio de IA.*

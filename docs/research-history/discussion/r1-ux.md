@@ -1,7 +1,7 @@
-# r1 - Product/UX: few-shot + continual learning in ActiveLabel (issue #729)
+# r1 - Product/UX: few-shot + continual learning in the host app (issue #729)
 
 Role: product/UX designer. Read-only. Labels: **[Fato-UI]** = read in the UI code (path); **[Proposta]** = my design; **[Decisao]** = needs the owner's call.
-UI code actually read (all under `src/activelabel/web/static/js/` unless noted): `cv/project.js`, `cv/stepper.js`, `cv/annotations.js`, `cv/preannotate.js`, `cv/curation.js`, `cv/uniqueness.js`, `cv/similarity.js`, `cv/models.js`, `cv/model_picker.js`, `cv/compare.js`, `cv/queue.js`, `cv/activities.js`, `cv/grid.js`, `cv/training.js` (licence dialog only), `shell/widgets.js`; i18n `src/activelabel/i18n/pt.json` (keys `step.*`, `pre.*`, `md.*`, `queue.*`, `tasks.*`, `tr.*`, `cur.*`, `uniq.*`, `sim.*`); `web/static/app.css` (grep only). Research and MLOps reports read in full.
+UI code actually read (all under `src/hostapp/web/static/js/` unless noted): `cv/project.js`, `cv/stepper.js`, `cv/annotations.js`, `cv/preannotate.js`, `cv/curation.js`, `cv/uniqueness.js`, `cv/similarity.js`, `cv/models.js`, `cv/model_picker.js`, `cv/compare.js`, `cv/queue.js`, `cv/activities.js`, `cv/grid.js`, `cv/training.js` (licence dialog only), `shell/widgets.js`; i18n `src/hostapp/i18n/pt.json` (keys `step.*`, `pre.*`, `md.*`, `queue.*`, `tasks.*`, `tr.*`, `cur.*`, `uniq.*`, `sim.*`); `web/static/app.css` (grep only). Research and MLOps reports read in full.
 
 ## 0. What the current UI looks like (facts that constrain the design)
 
@@ -195,4 +195,3 @@ Research also confirms the message the UI must carry: visual prompts alone are w
 - New buttons/controls: 44 px touch targets, `aria-describedby` for disabled reasons, `aria-live` region for phase changes (the `live` p in `preannotate.js` is the model).
 - Keep wide layout: the "Exemplos" chips, result counts and rounds history go in a two-column grid on wide screens (form left, result/verdict right), one column under 760 px, like `.sim-body`.
 - Tests that apply to every new string: pt/en parity, `test_keys_used`, pt purity (technical terms in English by the rule above).
-- Content generated with AI support; the wording and clicks counts are proposals for review by the product owner.
