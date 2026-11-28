@@ -37,6 +37,17 @@ export function errorText(error) {
 }
 
 /**
+ * Translate an error code that did not come from a request (for example the reason a file was refused).
+ * @param {string} code - the stable code, for example "corrupted_image".
+ * @param {Object} [params] - the values the text of the code needs.
+ * @returns {string} the translated text of `error.<code>`, or the generic "unexpected error" text with the code.
+ */
+export function codeText(code, params = {}) {
+  const key = `error.${code}`;
+  return hasText(key) ? t(key, params) : t("error.unknown", { code });
+}
+
+/**
  * Call the API.
  * @param {string} path - the address, for example "/api/projects".
  * @param {Object} [options] - how to call it.

@@ -18,3 +18,47 @@ export function formatDate(iso) {
   }
   return new Intl.DateTimeFormat(currentLocale(), { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
+
+/**
+ * Format a whole number for the person reading it (thousands separator of the language).
+ * @param {number} value - the number.
+ * @returns {string} for example "5,000" in en and "5.000" in pt.
+ */
+export function formatNumber(value) {
+  return new Intl.NumberFormat(currentLocale()).format(value);
+}
+
+const BYTE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"];
+
+/**
+ * Format a size in bytes with the unit that fits (decimal units, as `Intl` knows them).
+ * @param {number} bytes - the size.
+ * @returns {string} for example "1.5 MB", "820 kB" or "12 byte" (the number and the unit follow the language).
+ */
+export function formatBytes(bytes) {
+  let value = Math.max(0, bytes);
+  let index = 0;
+  while (value >= 1000 && index < BYTE_UNITS.length - 1) {
+    value /= 1000;
+    index += 1;
+  }
+  return new Intl.NumberFormat(currentLocale(), {
+    style: "unit",
+    unit: BYTE_UNITS[index],
+    unitDisplay: "short",
+    maximumFractionDigits: index === 0 || value >= 100 ? 0 : 1,
+  }).format(value);
+}
+
+/**
+ * Format a time span as a short, rounded phrase of the biggest fitting unit.
+ * @param {number} seconds - the span.
+ * @returns {string} for example "40 s", "3 min" or "2 h" in the language of the interface.
+ */
+export function formatDuration(seconds) {
+  const [unit, value] =
+    seconds < 90 ? ["second", Math.max(1, Math.round(seconds))]
+    : seconds < 5400 ? ["minute", Math.round(seconds / 60)]
+    : ["hour", Math.round(seconds / 3600)];
+  return new Intl.NumberFormat(currentLocale(), { style: "unit", unit, unitDisplay: "short" }).format(value);
+}
