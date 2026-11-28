@@ -148,7 +148,11 @@ the two buttons sit at the top right (full width on phones).
 
 **Browser uploads** are sent in batches of at most 200 files or 64 MB, one after the other (a project accepts one
 import at a time), and the progress and the report cover the whole selection ("Batch 2 of 3" is shown when there is
-more than one). Sending shows the bytes sent; importing shows "done of total images".
+more than one). Sending shows the bytes sent; importing shows "done of total images". A photo and its mask are
+never split between two batches (the files are grouped by the same naming rules first; a group bigger than the
+limits goes alone), and the relative path of each file in a chosen or dropped folder is sent along, so `masks/a.png`
+pairs with `images/a.jpg`. Under the buttons the same **Detect segmentation masks** checkbox (on by default, remembered,
+shared with the folder dialog) applies to chosen and dropped files and folders.
 
 **Progress card**: title (sending, waiting, looking for images in the folder, importing, cancelling), the source, a bar
 (indeterminate while the total is not known), "done of total", the time left **only when the API gives one**, and

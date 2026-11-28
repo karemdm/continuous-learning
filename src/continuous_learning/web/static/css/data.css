@@ -347,3 +347,5 @@
 .export-folder { margin: 0; overflow-wrap: anywhere; }
 .export-folder code { font-family: var(--mono); font-size: var(--font-sm); }
 #data-export:not(:empty) { margin-block-end: var(--space-5); }
+
+.upload-masks[hidden] { display: none; }

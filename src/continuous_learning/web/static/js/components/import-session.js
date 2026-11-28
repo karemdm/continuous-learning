@@ -3,7 +3,7 @@
  * state for the card and one report for the page.
  *
  * A folder is one job. A selection of files is sent in batches (at most 200 files or 64 MB each, so one request
- * never gets too big) and each batch is a job that must end before the next one is sent, because a project
+ * never gets too big; a photo and its mask always share a batch, because the server pairs them per request) and each batch is a job that must end before the next one is sent, because a project
  * accepts one import at a time. The progress and the report cover the whole selection.
  * @module components/import-session
  */
@@ -11,6 +11,8 @@
 import { ApiError, api } from "../shell/api.js";
 import { FINISHED_STATES, pollJob } from "../shell/poll.js";
 import { postFiles } from "../shell/upload.js";
+import { pathOf } from "./dropped-files.js";
+import { groupUnits } from "./upload-units.js";
 
 /** The kind of job this page follows. */
 export const IMPORT_KIND = "import_images";
@@ -19,24 +21,26 @@ export const BATCH_MAX_FILES = 200;
 export const BATCH_MAX_BYTES = 64 * 1024 * 1024;
 
 /**
- * Split files into batches that fit the limits, in order.
+ * Split files into batches that fit the limits, in order. A photo and its masks (see `groupUnits`) are never split.
  * @param {File[]} files - the selection.
  * @param {number} [maxBytes] - most bytes in a batch (a file bigger than this still gets its own batch).
  * @param {number} [maxFiles] - most files in a batch.
- * @returns {File[][]} the batches; empty when there are no files.
+ * @returns {File[][]} the batches; empty when there are no files. A unit bigger than the limits goes alone.
  */
 export function splitBatches(files, maxBytes = BATCH_MAX_BYTES, maxFiles = BATCH_MAX_FILES) {
   const batches = [];
   let batch = [];
   let bytes = 0;
-  for (const file of files) {
-    if (batch.length > 0 && (batch.length >= maxFiles || bytes + file.size > maxBytes)) {
+  for (const unit of groupUnits(files.map(pathOf))) {
+    const members = unit.map((position) => files[position]);
+    const size = members.reduce((sum, file) => sum + file.size, 0);
+    if (batch.length > 0 && (batch.length + members.length > maxFiles || bytes + size > maxBytes)) {
       batches.push(batch);
       batch = [];
       bytes = 0;
     }
-    batch.push(file);
-    bytes += file.size;
+    batch.push(...members);
+    bytes += size;
   }
   if (batch.length > 0) {
     batches.push(batch);
@@ -193,10 +197,11 @@ export function trackJob(job, { onChange, signal }) {
  * @param {string} projectId - the project id.
  * @param {File[]} files - the files.
  * @param {Object} hooks - `onChange(state)` gets the progress state; `signal` stops everything when the page goes.
+ * @param {boolean} [hooks.detectMasks] - keep segmentation masks with their photos (sent with every batch).
  * @returns {{finished: Promise<Object|null>, cancel: Function}} `finished` resolves with one report for all the
  *   batches (null when the signal stopped it); `cancel()` stops sending and cancels the running batch.
  */
-export function uploadFiles(projectId, files, { onChange, signal }) {
+export function uploadFiles(projectId, files, { onChange, signal, detectMasks = true }) {
   const batches = splitBatches(files);
   const total = files.length;
   const bytesTotal = files.reduce((sum, file) => sum + file.size, 0);
@@ -225,6 +230,8 @@ export function uploadFiles(projectId, files, { onChange, signal }) {
       try {
         job = await postFiles(`/api/projects/${projectId}/images/upload`, batch, {
           signal: sender.signal,
+          paths: batch.map(pathOf),
+          fields: { detect_masks: detectMasks },
           onProgress: (loaded, size) =>
             emit({
               stage: "sending",

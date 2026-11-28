@@ -16,15 +16,23 @@ import { currentLanguage, t } from "./i18n.js";
  * @param {Object} [options] - how to send.
  * @param {Function} [options.onProgress] - called with `(sentBytes, totalBytes)` while the body goes out.
  * @param {AbortSignal} [options.signal] - aborting it cancels the request.
+ * @param {string[]} [options.paths] - the relative path of each file; each one is a `paths` part, in order.
+ * @param {Object<string, string|boolean>} [options.fields] - other form fields, for example `{detect_masks: true}`.
  * @returns {Promise<Object>} the JSON answer (the queued job).
  * @throws {ApiError} when the server answers with an error, cannot be reached (status 0) or the send was
  *   aborted (code "aborted").
  */
-export function postFiles(path, files, { onProgress, signal } = {}) {
+export function postFiles(path, files, { onProgress, signal, paths = [], fields = {} } = {}) {
   return new Promise((resolve, reject) => {
     const form = new FormData();
     for (const file of files) {
       form.append("files", file, file.name);
+    }
+    for (const relative of paths) {
+      form.append("paths", relative);
+    }
+    for (const [name, value] of Object.entries(fields)) {
+      form.append(name, String(value));
     }
     const request = new XMLHttpRequest();
     request.open("POST", path);

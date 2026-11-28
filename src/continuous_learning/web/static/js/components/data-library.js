@@ -32,6 +32,7 @@ import { createMenu } from "./menu.js";
 
 const SIZE_KEY = "thumb_size";
 const DISMISSED_KEY = "dismissed_import";
+const MASKS_KEY = "import_folder_masks";  // shared with the folder dialog: one remembered choice
 const DISMISSED_EXPORT_KEY = "dismissed_export";
 
 /**
@@ -88,6 +89,7 @@ export async function mountLibrary(root, project, signal) {
     q("#data-empty").hidden = !empty;
     q("#data-library").hidden = !settled || bare;
     q("#data-actions").hidden = !settled || empty;
+    q("#upload-masks-row").hidden = !settled;
     q("#library-nomatch").hidden = !(total === 0 && filter.kind !== "all" && !loading);
     q("#library-count").textContent =
       total === 0 ? t("ui.data.count", { count: 0 }) : t("ui.data.showing", { shown: loaded, count: total });
@@ -222,7 +224,7 @@ export async function mountLibrary(root, project, signal) {
       showToast(t("ui.data.no_images"), { kind: "error" });
       return;
     }
-    follow(uploadFiles(project.id, files, { onChange: progress.update, signal }), skipped);
+    follow(uploadFiles(project.id, files, { onChange: progress.update, signal, detectMasks: masksBox.checked }), skipped);
   }
 
   /**
@@ -283,6 +285,9 @@ export async function mountLibrary(root, project, signal) {
 
   // ---------- the buttons ----------
   const fileInput = q("#file-input");
+  const masksBox = q("#upload-masks");
+  masksBox.checked = readSetting(MASKS_KEY, "on") !== "off";
+  masksBox.addEventListener("change", () => writeSetting(MASKS_KEY, masksBox.checked ? "on" : "off"), { signal });
   for (const button of importButtons) {
     button.addEventListener("click", () => {
       if (button.dataset.import === "folder") {

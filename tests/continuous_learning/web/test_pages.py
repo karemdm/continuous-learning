@@ -4,6 +4,7 @@ import re
 
 import pytest
 
+from continuous_learning import masks
 from continuous_learning.errors import texts
 from continuous_learning.images import EXTENSIONS
 from continuous_learning.web.pages import ACTIVE_AREAS, STATIC_DIR
@@ -141,6 +142,20 @@ def test_the_scripts_know_the_same_image_extensions_as_the_server():
     listed = re.search(r"IMAGE_EXTENSIONS = \[([^\]]+)\]", script)
     assert listed is not None
     assert tuple(re.findall(r'"([^"]+)"', listed.group(1))) == EXTENSIONS
+
+
+def listed(script: str, name: str) -> tuple[str, ...]:
+    found = re.search(name + r" = \[([^\]]+)\]", script)
+    assert found is not None
+    return tuple(re.findall(r'"([^"]+)"', found.group(1)))
+
+
+def test_the_upload_grouping_knows_the_same_mask_rules_as_the_server():
+    script = (STATIC_DIR / "js" / "components" / "upload-units.js").read_text(encoding="utf-8")
+    assert set(listed(script, "MASK_EXTENSIONS")) == masks.MASK_EXTENSIONS
+    assert listed(script, "MASK_SUFFIXES") == masks.MASK_SUFFIXES
+    assert set(listed(script, "MASK_FOLDERS")) == masks.MASK_FOLDERS
+    assert listed(script, "IMAGE_FOLDERS") == masks.IMAGE_FOLDERS
 
 
 def test_the_data_area_is_drawn_from_its_own_template_and_stylesheet(client):

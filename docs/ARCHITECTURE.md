@@ -224,7 +224,9 @@ the black ones would be duplicates of each other. The import therefore pairs, co
    `-gt` ending (`a.jpg`, `a_mask.png`; the image may be a PNG), (c) the same relative name in a parallel folder: the
    mask in a folder called `masks` or `mask`, the image at the same place in `images`, `imgs`, `image` or `img`.
    Names are compared ignoring case; several possible images make the mask ambiguous (not paired); a file matched as
-   the mask of an image is never the image of another. An upload pairs only files of the same request, by file name.
+   the mask of an image is never the image of another. An upload pairs only files of the same request, by the relative path the browser sent in the `paths` form field
+   (one per file, same order; folders without `..`; the bare name when absent). The browser therefore groups a photo
+   and its masks with the same rules (`upload-units.js`) and never splits them between batches.
 2. By content (`read_mask`), after the image is stored and its displayed size is known: the file must really be a
    PNG or TIFF (any extension is checked against the format), have exactly the image's width and height, and either at
    most 8 distinct values (binary, palette, 0/255 in RGB, a few class numbers; one value, a black mask, is fine) or

@@ -113,6 +113,11 @@
     </div>
   </header>
 
+  <label class="check upload-masks" for="upload-masks" id="upload-masks-row" hidden>
+    <input type="checkbox" id="upload-masks">
+    <span data-i18n="ui.data.folder.masks">{{ t["ui.data.folder.masks"] }}</span>
+  </label>
+
   <p class="muted" id="data-loading" role="status" data-i18n="ui.loading">{{ t["ui.loading"] }}</p>
   <p class="notice-inline" id="data-busy" hidden data-i18n="ui.data.busy">{{ t["ui.data.busy"] }}</p>
   <section class="notice notice-danger" id="data-error" hidden>

@@ -10,6 +10,19 @@
 /** Extensions the server imports (the same list as `images.EXTENSIONS`), for the file chooser and folders. */
 export const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"];
 
+/** The relative path of the files read from dropped folders (a `File` has no way to carry it). */
+const PATHS = new WeakMap();
+
+/**
+ * Give the relative path of a file for the upload: where it was in the dropped or chosen folder, so a photo and
+ * its mask can be paired by folder on the server.
+ * @param {File} file - the file.
+ * @returns {string} the path with "/" (`Imgs/a.jpg`), or the bare name for a loose file.
+ */
+export function pathOf(file) {
+  return PATHS.get(file) ?? (file.webkitRelativePath || file.name);
+}
+
 /**
  * Tell whether a file name ends like an image the app imports.
  * @param {string} name - the file name.
@@ -50,16 +63,18 @@ async function readEntries(directory) {
  * Collect the image files under an entry.
  * @param {FileSystemEntry} entry - a file or a directory.
  * @param {{files: File[], skipped: number}} found - where files are added and others are counted.
+ * @param {string} [parent=""] - the path of the folder that holds the entry, with a trailing "/" (empty at the top).
  * @returns {Promise<void>} resolves when the entry is read.
  */
-async function walk(entry, found) {
+async function walk(entry, found, parent = "") {
   if (entry.isDirectory) {
     for (const child of await readEntries(entry)) {
-      await walk(child, found);
+      await walk(child, found, `${parent}${entry.name}/`);
     }
     return;
   }
   const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+  PATHS.set(file, `${parent}${file.name}`);
   if (isImageName(file.name)) {
     found.files.push(file);
   } else {

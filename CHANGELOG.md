@@ -9,6 +9,7 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 ## Unreleased
 
 - The pytest hook of pre-commit runs only the tests of the changed files and the repository rules (`tools/changed_tests.py`); CI still runs every test.
+- Browser uploads keep photo and mask together: the files are grouped by the pairing rules before they are split into batches of 200 files or 64 MB (a group bigger than the limits goes alone), the relative path of each file (chosen or dropped folders) is sent in `paths` and the server pairs by it, and **Detect segmentation masks** is offered for chosen and dropped files (checkbox on the Data page, on by default, remembered). Checked on the Magnetic Tile dataset: 1,904 files in 10 batches give 952 images and 952 masks, 0 unsure.
 
 Import and export of labelled classification datasets: class folders (ImageFolder) and CSV, in and out.
 
