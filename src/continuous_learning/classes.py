@@ -22,19 +22,21 @@ from continuous_learning.errors import (
 )
 from continuous_learning.projects import Project, ProjectClass, Projects, clean_name
 
-# Okabe-Ito colour-blind-safe colours, then Tableau-like tones; assigned in order, reused when all are taken.
+# Okabe-Ito colours (colour-blind-safe) and Tableau-like tones, darkened to mid-tones that keep 3:1 on the
+# light AND the dark backgrounds of the interface (tests/rules/test_contrast.py). Assigned in order and reused
+# when all are taken; a class also differs by name and position, never by colour alone.
 PALETTE: tuple[str, ...] = (
     "#0072b2",
-    "#e69f00",
+    "#b87800",
     "#009e73",
     "#d55e00",
-    "#cc79a7",
-    "#56b4e9",
-    "#f0e442",
+    "#c0609a",
+    "#3b8fd0",
+    "#948500",
     "#7f7f7f",
-    "#8c564b",
-    "#17becf",
-    "#bcbd22",
+    "#a06a5c",
+    "#0b97a5",
+    "#7d8c10",
     "#9467bd",
 )
 COLOR_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
