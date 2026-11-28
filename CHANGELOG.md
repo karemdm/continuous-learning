@@ -8,6 +8,8 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+- CSV import (#91): the file and class columns are recognised by their usual names in Portuguese and English (`arquivo`, `nome_arquivo`, `caminho`, `imagem`, `classe`, `rótulo`, `rotulo`, `categoria`, `y`... ignoring case, accents, spaces and hyphens); when none is usual the preview proposes the first two columns (`guessed: false`) and the dialog says so above the column selectors, which are always there; `column_missing` lists the columns the file has, and a one-column file is `csv_too_few_columns`.
+
 - Export errors (#100): a folder this program may not write in (for example inside the Windows folder) is refused before the job with `export_folder_not_writable` (a permission error while writing gives the same code; `write_failed`, the file in use by another program, is kept for a sharing violation and other failures), and a new folder whose parent does not exist gives `export_parent_not_found`, with the folder as typed and its parent in the text, instead of `folder_not_found`.
 
 - System folders (#105): choosing a system folder (the Windows folder, Program Files, `/usr`, `/System`, `/bin`...) or the root of a drive to import (plain or with classes) or to export into is warned with `folder_is_system` or `folder_is_drive_root` (409) before anything is scanned or queued; sending `confirmed: true` goes on (the dialogs do it when the button is pressed again for the same path). New module `system_folders.py`.

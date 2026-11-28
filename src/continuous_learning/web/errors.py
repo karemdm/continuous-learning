@@ -37,6 +37,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "file_not_readable": HTTPStatus.UNPROCESSABLE_ENTITY,
     "table_not_readable": HTTPStatus.UNPROCESSABLE_ENTITY,
     "column_missing": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "csv_too_few_columns": HTTPStatus.UNPROCESSABLE_ENTITY,
     "export_folder_not_empty": HTTPStatus.CONFLICT,
     "export_folder_inside_workspace": HTTPStatus.UNPROCESSABLE_ENTITY,
     "export_folder_not_writable": HTTPStatus.UNPROCESSABLE_ENTITY,

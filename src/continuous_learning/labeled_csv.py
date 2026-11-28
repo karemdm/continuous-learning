@@ -4,8 +4,11 @@ The file is UTF-8 with or without a byte order mark (Excel adds one); anything e
 that says to use UTF-8, so a name is never silently garbled. The delimiter is found from the header (``,``
 ``;`` or a tab: the one that splits it into the most columns) unless the person names it. The header names
 are shown and the person picks the file column and the class column; ``guess_columns`` proposes them from the
-usual names (``file``, ``path``, ``image``... and ``class_name``, ``class``, ``label``...), so the CSV that
-this app exports is read back with no choice to make.
+usual names in English and Portuguese (``file``, ``path``, ``arquivo``, ``caminho``... and ``class_name``,
+``class``, ``label``, ``classe``, ``rótulo``...; case, accents, spaces and hyphens do not matter), so the CSV
+that this app exports is read back with no choice to make. When no usual name is found the first two
+columns are proposed (``CsvScan.guessed`` is then False, so the interface can say that the choice is worth a
+look) and the person picks the right ones.
 
 A path is relative to the folder of the CSV unless it is absolute (a Windows backslash in a relative path
 is read as ``/`` elsewhere). Rows whose file does not exist are not imported and are reported by name; rows
@@ -15,15 +18,24 @@ Segmentation masks are not looked for in a CSV: every listed file is an image.
 
 import csv
 import os
+import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-from continuous_learning.errors import ColumnMissing, FileNotFound, FileNotReadable, TableNotReadable
+from continuous_learning.errors import (
+    ColumnMissing,
+    FileNotFound,
+    FileNotReadable,
+    TableNotReadable,
+    TooFewColumns,
+)
 from continuous_learning.images import Candidate
 from continuous_learning.labeled_import import Scan
 
 ENCODING = "utf-8-sig"  # reads UTF-8 with or without the byte order mark
 DELIMITERS: tuple[str, ...] = (",", ";", "\t")
+# Usual names of the column with the file and of the column with the class, as ``column_key`` writes them
 FILE_COLUMNS: tuple[str, ...] = (
     "file",
     "path",
@@ -33,8 +45,18 @@ FILE_COLUMNS: tuple[str, ...] = (
     "file_path",
     "image",
     "image_path",
+    "image_name",
     "img",
     "img_path",
+    "name",
+    "arquivo",
+    "nome_arquivo",
+    "nome_do_arquivo",
+    "caminho",
+    "imagem",
+    "nome_imagem",
+    "nome_da_imagem",
+    "foto",
 )
 CLASS_COLUMNS: tuple[str, ...] = (
     "class_name",
@@ -44,7 +66,16 @@ CLASS_COLUMNS: tuple[str, ...] = (
     "category",
     "target",
     "class_label",
+    "y",
+    "classe",
+    "nome_classe",
+    "nome_da_classe",
+    "rotulo",
+    "categoria",
+    "alvo",
+    "etiqueta",
 )
+SEPARATORS = re.compile(r"[\s\-.]+")
 
 
 @dataclass(frozen=True)
@@ -70,6 +101,8 @@ class CsvScan:
         file_column: the column used for the file.
         class_column: the column used for the class.
         rows: data rows read (empty lines are not rows).
+        guessed: False when a column was neither named by the person nor found by its usual name (the first
+            columns were taken), so the choice deserves a look.
     """
 
     scan: Scan
@@ -77,6 +110,7 @@ class CsvScan:
     file_column: str
     class_column: str
     rows: int
+    guessed: bool = True
 
 
 def check_csv(path: str) -> Path:
@@ -120,6 +154,19 @@ def detect_delimiter(line: str) -> str:
     return best
 
 
+def column_key(name: str) -> str:
+    """Make a header name comparable: no accents, no case, ``_`` for spaces, hyphens and dots.
+
+    Args:
+        name: a column name.
+
+    Returns:
+        For example ``Nome do Arquivo`` gives ``nome_do_arquivo`` and ``Rótulo`` gives ``rotulo``.
+    """
+    plain = "".join(char for char in unicodedata.normalize("NFD", name) if not unicodedata.combining(char))
+    return SEPARATORS.sub("_", plain.strip().lower()).strip("_")
+
+
 def guess_columns(columns: list[str]) -> tuple[str | None, str | None]:
     """Propose the file column and the class column from the usual header names.
 
@@ -129,7 +176,7 @@ def guess_columns(columns: list[str]) -> tuple[str | None, str | None]:
     Returns:
         The names of the file column and of the class column, each None when no usual name is there.
     """
-    lowered = {name.strip().lower(): name for name in reversed(columns)}
+    lowered = {column_key(name): name for name in reversed(columns)}
     file = next((lowered[name] for name in FILE_COLUMNS if name in lowered), None)
     chosen = next((lowered[name] for name in CLASS_COLUMNS if name in lowered), None)
     return file, chosen
@@ -177,6 +224,19 @@ def read_header(path: Path, delimiter: str | None = None) -> Header:
     return Header(used, [name.strip() for name in columns])
 
 
+def _fallback(columns: list[str], taken: str | None) -> str | None:
+    """Take the first column that is not the one already chosen.
+
+    Args:
+        columns: the header.
+        taken: the column chosen for the other role, or None.
+
+    Returns:
+        The first other column, or None when there is none.
+    """
+    return next((name for name in columns if name != taken), None)
+
+
 def _position(header: Header, column: str) -> int:
     """Find the position of a column.
 
@@ -191,7 +251,7 @@ def _position(header: Header, column: str) -> int:
         ColumnMissing: if there is none.
     """
     if column not in header.columns:
-        raise ColumnMissing(column)
+        raise ColumnMissing(column, header.columns)
     return header.columns.index(column)
 
 
@@ -211,17 +271,20 @@ def scan_csv(
 
     Raises:
         TableNotReadable: if the file is empty, has no header or is not UTF-8 text.
-        ColumnMissing: if a column is not in the header (or, with no name given, none could be guessed; the
-            name in the error is then ``file`` or ``class``).
+        ColumnMissing: if a column named is not in the header (the error lists the columns it has).
+        TooFewColumns: if no usual names are found and the header has fewer than two columns.
     """
     header = read_header(path, delimiter)
     guessed_file, guessed_class = guess_columns(header.columns)
     file_name = file_column if file_column is not None else guessed_file
     class_name = class_column if class_column is not None else guessed_class
+    found = file_name is not None and class_name is not None
     if file_name is None:
-        raise ColumnMissing("file")
+        file_name = _fallback(header.columns, class_name)
     if class_name is None:
-        raise ColumnMissing("class")
+        class_name = _fallback(header.columns, file_name)
+    if file_name is None or class_name is None:
+        raise TooFewColumns(header.columns)
     file_at, class_at = _position(header, file_name), _position(header, class_name)
     candidates: list[Candidate] = []
     keys: list[str | None] = []
@@ -247,4 +310,4 @@ def scan_csv(
                 keys.append(name or None)
     except (UnicodeDecodeError, OSError, csv.Error) as error:
         raise TableNotReadable(str(path)) from error
-    return CsvScan(Scan(candidates, keys, 0, missing), header, file_name, class_name, rows)
+    return CsvScan(Scan(candidates, keys, 0, missing), header, file_name, class_name, rows, found)

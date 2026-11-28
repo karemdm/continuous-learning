@@ -174,11 +174,33 @@ def test_csv_preview_detects_the_delimiter_columns_and_missing_files(client, pid
     assert data["total_masks"] == 0 and data["prefix"] is None
 
 
+def test_csv_preview_proposes_the_first_columns_when_no_name_is_usual(client, pid, tmp_path, table):
+    odd = table.parent / "odd.csv"
+    odd.write_text(
+        "foto_x;tipo_x\n" + "\n".join(f"photos/{n}.jpg;Trinca" for n in range(2)), encoding="utf-8"
+    )
+    shown = csv_preview(client, pid, odd).json()
+    assert (shown["file_column"], shown["class_column"], shown["guessed"]) == ("foto_x", "tipo_x", False)
+    portuguese = table.parent / "pt.csv"
+    portuguese.write_text("nome_arquivo,r\u00f3tulo\nphotos/0.jpg,Trinca\n", encoding="utf-8")
+    known = csv_preview(client, pid, portuguese).json()
+    assert (known["file_column"], known["class_column"], known["guessed"]) == (
+        "nome_arquivo",
+        "r\u00f3tulo",
+        True,
+    )
+    assert known["groups"][0]["name"] == "Trinca"
+    one = tmp_path / "one.csv"
+    one.write_text("photos\nphotos/0.jpg\n", encoding="utf-8")
+    assert csv_preview(client, pid, one).json()["code"] == "csv_too_few_columns"
+
+
 def test_csv_preview_errors(client, pid, table, tmp_path):
     assert csv_preview(client, pid, tmp_path / "nope.csv").json()["code"] == "file_not_found"
     bad = csv_preview(client, pid, table, file_column="path")
     assert bad.status_code == 422 and bad.json()["code"] == "column_missing"
-    assert bad.json()["params"] == {"column": "path"}
+    assert bad.json()["params"] == {"column": "path", "columns": "file, class"}
+    assert "file, class" in bad.json()["detail"]
     assert csv_preview(client, pid, table, delimiter="|").status_code == 422
     empty = tmp_path / "empty.csv"
     empty.write_text("", encoding="utf-8")

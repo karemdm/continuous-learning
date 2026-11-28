@@ -330,8 +330,11 @@ shared (`labeled_import.py`).
   names it gives and an example; `suggested` is the first of: right under the root, parent, grandparent, ... with
   two or more names. A file too near the root has no class name.
 - **CSV.** UTF-8 with or without BOM (anything else is `table_not_readable`, so a name is never garbled); the delimiter
-  (`,` `;` tab) is detected from the header; the file and class columns are chosen (guessed from `file`, `path`,
-  `image`... and `class_name`, `class`, `label`...); paths are relative to the CSV or absolute; rows whose file does not
+  (`,` `;` tab) is detected from the header; the file and class columns are chosen (guessed from the usual names in English and Portuguese, ignoring case,
+  accents, spaces and hyphens: `file`, `path`, `image`, `arquivo`, `nome_arquivo`, `caminho`... and `class_name`, `class`,
+  `label`, `classe`, `rótulo`...; with none of them the first two columns are proposed and the preview says
+  `guessed: false`, which the dialog shows as a note above the selectors; a column that is named but missing lists the
+  columns the file has in `column_missing`, and a header with one column is `csv_too_few_columns`); paths are relative to the CSV or absolute; rows whose file does not
   exist are reported by name; an empty class cell has no class. A CSV import never looks for masks.
 - **Preview** (`POST .../labeled-import/{folder|csv}/preview`, a dry run: nothing is copied or hashed). It lists each name
   with its images and masks (masks are paired by name, `masks.py`) and a *suggestion*: an existing class (matched ignoring
@@ -676,7 +679,7 @@ language of the settings) and an unexpected failure is `unknown` with no traceba
 | 404 | `not_found`, `project_not_found`, `class_not_found` |
 | 405 | `method_not_allowed` |
 | 409 | `project_busy`, `folder_is_system`, `folder_is_drive_root` (a warning: the folder is the system's or the root of a drive; send `confirmed: true` to go on, which the interface does when the button is pressed again), `name_taken`, `class_in_use`, `label_conflict`, `label_protected`, `workspace_in_use`, `export_folder_not_empty` |
-| 422 | `invalid_request` (body, query or path of the wrong shape; params `fields` names them, never the values), `name_empty`, `name_too_long`, `name_invalid`, `invalid_color`, `invalid_class_order`, `task_not_available`, `invalid_provenance`, `file_not_found`, `file_not_readable`, `table_not_readable`, `column_missing`, `export_folder_inside_workspace`, `export_folder_not_writable` (permission denied: choose another folder; checked before the job by creating and removing the folder, and again while writing), `export_parent_not_found` (the folder above a new export folder does not exist; the text names the folder typed and its parent), `nothing_to_export` |
+| 422 | `invalid_request` (body, query or path of the wrong shape; params `fields` names them, never the values), `name_empty`, `name_too_long`, `name_invalid`, `invalid_color`, `invalid_class_order`, `task_not_available`, `invalid_provenance`, `file_not_found`, `file_not_readable`, `table_not_readable`, `column_missing`, `csv_too_few_columns`, `export_folder_inside_workspace`, `export_folder_not_writable` (permission denied: choose another folder; checked before the job by creating and removing the folder, and again while writing), `export_parent_not_found` (the folder above a new export folder does not exist; the text names the folder typed and its parent), `nothing_to_export` |
 | 503 | `write_failed` |
 | 507 | `disk_full` |
 | 500 | `damaged_file`, `unsupported_format_version`, `unknown` and any other code |

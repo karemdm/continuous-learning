@@ -5,6 +5,7 @@ and the texts live in ``i18n/pt.json`` and ``i18n/en.json`` under ``error.<code>
 """
 
 import json
+from collections.abc import Sequence
 from functools import lru_cache
 from importlib import resources
 from pathlib import Path
@@ -351,8 +352,15 @@ class TableNotReadable(AppError):
 class ColumnMissing(AppError):
     """A column chosen for the import is not in the CSV header."""
 
-    def __init__(self, column: str) -> None:
-        super().__init__("column_missing", {"column": column})
+    def __init__(self, column: str, columns: Sequence[str] = ()) -> None:
+        super().__init__("column_missing", {"column": column, "columns": ", ".join(columns)})
+
+
+class TooFewColumns(AppError):
+    """The CSV has fewer than the two columns an import needs (the file and the class)."""
+
+    def __init__(self, columns: Sequence[str]) -> None:
+        super().__init__("csv_too_few_columns", {"columns": ", ".join(columns), "count": len(columns)})
 
 
 class ExportFolderNotEmpty(AppError):
@@ -455,6 +463,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "file_not_readable",
         "table_not_readable",
         "column_missing",
+        "csv_too_few_columns",
         "export_folder_not_empty",
         "export_folder_inside_workspace",
         "export_folder_not_writable",

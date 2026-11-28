@@ -274,6 +274,7 @@ class CsvPreviewOut(PreviewOut):
     file_column: str
     class_column: str
     rows: int
+    guessed: bool
 
 
 class CsvTarget(Strict):
@@ -319,7 +320,8 @@ def preview_csv(project_id: str, body: CsvTarget, projects: ProjectsDep) -> CsvP
 
     Returns:
         The names found with their image counts and the proposed mapping, the columns of the header and the
-        ones used, and the rows whose file does not exist (``missing``).
+        ones used (``guessed`` is false when no usual column name was found and the first two columns were
+        taken, so the person should check them), and the rows whose file does not exist (``missing``).
     """
     project = projects.get(project_id)
     found, _ = read_csv(body)
@@ -331,6 +333,7 @@ def preview_csv(project_id: str, body: CsvTarget, projects: ProjectsDep) -> CsvP
         file_column=found.file_column,
         class_column=found.class_column,
         rows=found.rows,
+        guessed=found.guessed,
     )
 
 

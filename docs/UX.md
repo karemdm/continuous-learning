@@ -182,7 +182,7 @@ classes. A first dialog asks for the kind (folders named after the class, or a C
 ("1,344 images and 1,344 masks in 6 folder names..."), then the settings: for folders, **Which folder is the class?**
 (a select that says, for every level the folder has, what it means and an example: "the folder right under the chosen
 folder", "its parent", "the grandparent (for example MT_Crack)", with the number of names; the suggested one is marked)
-and the masks checkbox; for a CSV, the file column, the class column and the delimiter. Changing a setting reads the
+and the masks checkbox; for a CSV, the file column, the class column and the delimiter (when no column has a usual name, a note says that the first two were taken and asks to check them). Changing a setting reads the
 preview again and keeps the choices made by hand. When every name shares a prefix (`MT_`) a note offers **Suggest names
 without "MT_"**; nothing changes until it is pressed. The table has one row per name (name and an example file,
 images, masks) and a button that says in words what happens: **Existing class: Crack**, **New class: Crack**, **Ignore

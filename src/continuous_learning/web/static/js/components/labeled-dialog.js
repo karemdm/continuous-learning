@@ -347,7 +347,8 @@ function openPreview(project, state, first, onStarted) {
       state.classColumn = null;
       reload();
     });
-    settings.append(...picks, field("labeled-delimiter", t("ui.labeled.csv.delimiter"), delimiter));
+    const note = current.guessed === false ? [el("p", { class: "muted", role: "status", text: t("ui.labeled.csv.not_recognised") })] : [];
+    settings.append(...note, ...picks, field("labeled-delimiter", t("ui.labeled.csv.delimiter"), delimiter));
   }
 
   /**
