@@ -1,0 +1,719 @@
+# Architecture
+
+Design of Continuous Learning: components, on-disk data, model versions, job queue, worker protocol, API,
+frontend, performance budgets, install extras, testing and CI. Evidence is in [RESEARCH.md](RESEARCH.md),
+user-facing behaviour in [UX.md](UX.md), delivery order in [ROADMAP.md](ROADMAP.md), the decision log in
+[DECISIONS.md](DECISIONS.md).
+
+Naming: product **Continuous Learning**, repository `continuous-learning`, Python package
+`continuous_learning`, CLI `continuous-learning` (alias `cl`), environment variables `CONTINUOUS_LEARNING_*`,
+default port **8095** (tests use 8096), workspace `~/.continuous-learning`.
+
+**Tags**: [Fact] read at a source; [Estimate] order of magnitude to be replaced by `bench`; [Decision] chosen here.
+
+---
+
+## 1. Principles
+
+1. **Memory + head, not retraining.** Frozen backbone, cached embeddings, a head that refits in milliseconds to
+   seconds. Fine-tuning is optional and later.
+2. **Any machine.** GPU first (CUDA, MPS where available), CPU also supported. Device `auto` = cuda > mps > cpu,
+   chosen **per job** and recorded in the job and model card, never in the project config.
+3. **Light core.** The server never imports torch. Heavy work runs in subprocess workers.
+4. **Nothing promotes itself.** A model version becomes current only by an explicit user action.
+5. **Provenance on every label.** What a person saw and confirmed is trusted; what a model guessed is not.
+6. **Honest numbers.** Every metric carries n and an interval; below the floors the answer is "Not enough data".
+7. **Files are the database.** JSON and NumPy on disk, atomic writes, `format_version` everywhere; caches are
+   always disposable.
+8. **Standard formats in and out.** ImageFolder, CSV, COCO, YOLO, mask PNG, ONNX are general features of the app.
+
+---
+
+## 2. Components
+
+```mermaid
+flowchart TB
+  UI["Browser<br/>ES modules"]
+  GRD["LocalOnly guard"]
+  API["FastAPI<br/>thin routers"]
+  DOM["Domain<br/>projects, labels,<br/>memory, rounds"]
+  REG["Registry<br/>model versions"]
+  JOB["Light jobs<br/>threads"]
+  SCH["Queue<br/>lanes, priority"]
+  RUN["Worker runner<br/>subprocess"]
+  WRK["ML workers<br/>JSON lines"]
+  PY["ML Python<br/>torch, timm"]
+  DISK[("Workspace<br/>JSON, npy, png")]
+  KEY["Keyring"]
+  UI --> GRD --> API
+  API --> DOM
+  API --> REG
+  API --> SCH
+  SCH --> JOB
+  SCH --> RUN
+  JOB --> DOM
+  RUN --> WRK
+  WRK --> PY
+  DOM --> DISK
+  REG --> DISK
+  WRK --> DISK
+  RUN --> KEY
+```
+
+Arrows mean "calls or uses". Rules that shape the design:
+
+- Routers hold no logic: they validate, call the domain or submit a job.
+- **Labels are always editable.** A job reads a snapshot (it records `support_fp` at start) and its result is
+  marked `stale` if the support changed. Only structural operations (delete project or images, change the class
+  set, delete a model) answer 409 while a job is active.
+- Workers are never launched directly by a route. Everything goes through the queue.
+- One instance per workspace: `workspace.lock` (PID + start time, orphan lock detected with `psutil`). The server
+  listens on `127.0.0.1` only; `LocalOnly` rejects foreign `Host` and `Origin` (403 `host_not_allowed` /
+  `origin_not_allowed`).
+- Errors are `{detail, code, params}` on the API and `error_code` / `error_params` on jobs; the UI translates
+  the code.
+- No endpoint accepts an arbitrary client path. Folder import works only inside roots chosen in the UI; paths are
+  resolved and `..` or symlinks escaping the root are refused.
+
+### 2.1 The loop
+
+```mermaid
+sequenceDiagram
+  actor P as Person
+  participant UI as Browser
+  participant API as FastAPI
+  participant MEM as Memory
+  participant Q as Queue
+  participant W as Worker
+  P->>UI: import images
+  UI->>API: POST images
+  API->>Q: ingest, embed
+  Q->>W: embed
+  W-->>API: npy segments
+  P->>UI: label 10 to 30
+  UI->>API: PUT label
+  API->>MEM: refit head
+  MEM-->>UI: suggestions
+  P->>UI: accept or correct
+  UI->>API: PUT label (rev)
+  P->>UI: Save version
+  API->>Q: fit, verdict
+  Q-->>UI: candidate + verdict
+  P->>UI: Make current
+```
+
+---
+
+## 3. Data model on disk
+
+Root `~/.continuous-learning` (or `CONTINUOUS_LEARNING_HOME`). Every JSON file carries `format_version`; writes are
+atomic (tmp + `os.replace`, retries with growing delay for antivirus or sync clients on Windows); a backup goes to
+`format-backups/` before a migration, and migrations only add fields.
+
+```
+<workspace>/
+  workspace.json              {format_version, created, counters}
+  workspace.lock              PID, host, started
+  settings.json               {language, theme, hotkeys, ml_python, limits, weights_cache, disk_budget_gb}
+  queue.json                  persisted queue (waiting and running)
+  registry.log.jsonl          promotion and rollback events of ALL projects (append-only)
+  cache/
+    models/                   backbone weights (HF_HOME, TORCH_HOME), opt-in, allow-list only
+    embeddings/<extractor_fp>/
+      meta.json               {backbone, revision, sha256, preprocess, dims, dtype, created}
+      seg-000001.npy          float32 (n, d), L2-normalised before writing
+      seg-000001.ids.json     [{image_id, tile}, ...]
+    patches/<extractor_fp>/<id>.npy      fp16, opt-in (anomaly, dense)
+    sam/<id>.npy              SAM encoder embedding, on demand
+  projects/<id>/
+    project.json              {id, name, tasks, classes[{id,name,color,key}], seed,
+                               support: {include_batch_accepted: false}, extractor}
+    images.json               {image_id: {name, aliases[], w, h, bytes, added, group}}
+    files/<image_id>.<ext>    original copied, content-addressed
+    thumbs/<image_id>.jpg     256 px, rebuildable
+    labels/<image_id>.json    see 3.2
+    masks/<image_id>/<object_id>.png     1-bit brush masks
+    snapshots/s<N>.json       frozen sets (role check or train)
+    rounds/r<N>.json          active-learning rounds
+    models/
+      current.json            {classification: {n, history[]}, ...}
+      m<N>/model.json         immutable card
+      m<N>/head.npz           prototypes / W, b; no pickle
+      m<N>/support.json       {image_id: class_id}
+      m<N>/eval.json          metrics per check snapshot
+      m<N>/verdict.json       verdict against the `current` of the time
+      m<N>/weights/           only fine-tuned families
+    suggestions/m<N>.jsonl    cached dense suggestions
+    exports/                  generated ZIPs and ONNX
+    logs/<job_id>.log         worker stderr (ring buffer)
+  run/                        worker pidfiles
+  format-backups/
+```
+
+Numbers (project, snapshot, round, model) are never reused. `cache/` is **always disposable**: deleting it loses
+no user data, only recompute time.
+
+```mermaid
+flowchart TB
+  IMG["Image<br/>images.json"] --> LAB["Labels<br/>labels/id.json"]
+  IMG --> EMB["Embedding<br/>content-hash cache"]
+  LAB --> SUP["Support set<br/>derived"]
+  EMB --> SUP
+  SUP --> SNP["Snapshot<br/>train or check"]
+  SNP --> MOD["Model m N<br/>immutable"]
+  MOD --> VER["Verdict<br/>vs current"]
+  MOD --> SUG["Suggestions<br/>model"]
+  SUG --> LAB
+  MOD --> RND["Round<br/>active learning"]
+  RND --> IMG
+```
+
+### 3.1 Image identity
+
+`image_id = sha256(bytes)[:16]`. Same bytes under different names = one id with aliases. Same pixels with
+different bytes (recompression) is another image: exact dedupe only; near-duplicates are handled by groups
+(3.5). Windows is case-insensitive and Unicode normalisation differs (NFC/NFD): names are stored as given and
+files are addressed by id, so there is no collision.
+
+### 3.2 Labels and provenance (D5)
+
+One JSON file per image keeps autosave small and atomic and lets several tabs work without rewriting a large file.
+
+```json
+{
+  "format_version": 1, "image_id": "a1b2c3d4e5f60718", "rev": 7, "state": "labeled",
+  "image_classes": [{"class": 2, "source": "human", "at": "2026-12-01T10:00:00"}],
+  "objects": [
+    {"id": "o1", "kind": "box", "class": 3, "bbox": [0.12, 0.30, 0.25, 0.18], "source": "human"},
+    {"id": "o2", "kind": "mask", "class": 5, "png": "masks/a1b2c3d4e5f60718/o2.png",
+     "source": "confirmed", "from": {"model": 4, "round": 2, "score": 0.81}}
+  ],
+  "suggestions": [
+    {"id": "s1", "kind": "box", "class": 3, "bbox": [0.5, 0.5, 0.1, 0.1], "score": 0.64, "model": 4, "run": "r2"}
+  ],
+  "rejected_suggestions": [{"class": 3, "model": 4}]
+}
+```
+
+| `source` | Meaning | Part of the support? |
+|---|---|---|
+| `human` | Created by a person (batch labelling in the grid also lands here with `via: batch`) | Yes |
+| `corrected` | A suggestion the person edited (`from` is kept) | Yes |
+| `confirmed` | A suggestion accepted one by one | Yes (it was reviewed) |
+| `accepted_batch` | Accepted in bulk with "Accept as they are" | **No**, unless the user opts in per project |
+| `model` | A suggestion (lives only in `suggestions`) | No |
+| `rejected` | Suggestion refused (lives in `rejected_suggestions`) | No: only lowers its ranking, never a negative example |
+
+- Coordinates are relative (0 to 1); classes use **stable ids**, so renaming never breaks a fingerprint.
+- `state`: `unlabeled | labeled | reviewed | skipped`. "Normal" (for anomaly) is a reserved class.
+- Transitions: `model` -> accept one -> `confirmed`; accept in bulk -> `accepted_batch`; any edit of a
+  `confirmed`, `accepted_batch` or `model` item -> `corrected`; `human` is never overwritten by a model write.
+- Concurrency: `PUT` requires the `rev` the client saw; mismatch = 409 `label_conflict`, the UI reloads the image.
+- `label_hash` = SHA-256 (16 hex) of the canonical JSON of `image_classes + objects` without timestamps, `rev`,
+  `via` and `rejected_suggestions`, coordinates rounded to 1e-6.
+- Multi-label: an image labelled A without B is **not** a negative for B (open world). Negatives are explicit
+  (`N` key: "no object of this class here") or the loss is masked per (image, class).
+
+### 3.3 Embedding cache (D8, D11)
+
+- Row key = `(image_id, tile)`; `tile` is `0` for the global view. Tiling is off until v0.6 (D8), but the layout
+  already allows `(image, tile)` rows so tiles can be added without a migration.
+- Cache key = `extractor_fp` = hash of `{backbone_id, revision, weights_sha256, preprocess, dtype}`, where
+  `preprocess = {size, resize, normalize, views, decode_mode, resample, exif_transpose, pillow_major_minor}`.
+  **Decode mode is part of the fingerprint** (D11): `Image.draft()` (DCT-scale decode) gives different pixels than
+  full decode + resize, as do resample filter, Pillow version, EXIF orientation, colour profile (CMYK, 16-bit),
+  alpha and grey-to-RGB. Changing any of them creates another directory; nothing is "half old".
+- Vectors are **fp32, L2-normalised before writing**; k-NN distance uses that normalised vector. fp16 is for patch
+  grids only.
+- Workspace level, not project level: the same image in two projects is embedded once.
+- **Append-only segments** (`seg-N.npy` + `seg-N.ids.json`), written to tmp and renamed; one segment = 64 images
+  (cancel granularity). A segment without its `.ids.json` is ignored and removed on open. Optional `gc` merges
+  segments; reads use `mmap`.
+- `EmbeddingStore.missing(ids)` is O(n) over an in-memory set; the `embed` job computes only what is missing.
+- Numerics: results depend on batch size and thread count (BLAS summation order), so embeddings compare with
+  `allclose(atol ~1e-5)`, never bit for bit.
+- Cropped regions (boxes as exemplars): key `sha256(image_id|bbox|extractor_fp)`.
+
+### 3.4 Support set, snapshots, check set (D4)
+
+- The support is **derived**, never stored as truth: `support(project) = {image -> class}` computed from `labels/`
+  with the policy (`human`, `corrected`, `confirmed` always; `accepted_batch` only if opted in) minus the check
+  set. `support_fp` = hash of sorted `(image_id, class_id, label_hash)`.
+- **Snapshot** `snapshots/s<N>.json`: `{role, image_ids, label_hashes, classes, groups, created, fp}`, immutable.
+  - `check`: the **check set**. Random, stratified by class and by group, about 20% with a per-task floor,
+    labelled **blind** (no suggestion shown). Never used to tune the head, lambda, the threshold or the "risk"
+    slider (those use cross-validation on the support). Below the floor the verdict is
+    "Not enough data". With few labelled images (under about 30) the UI offers cross-validation instead of a hold-out.
+  - Correcting a check label creates `s<N+1>`, marks it "not comparable with s<N>" and records
+    `label_changed_after_prediction` if the person had seen the model's prediction.
+  - `train`: what a fine-tuning consumed (replay = the whole support minus the check set, class-balanced).
+- `m<N>/support.json` copies the support: rebuilding `head.npz` from it plus the embeddings reproduces the model.
+- A lockbox (extra untouched set) only makes sense from about 60 labelled images; below that it is not reserved.
+
+### 3.5 Groups and near-duplicates (D10)
+
+- Up to v0.3, group = import folder. From v0.4, groups are generated automatically: connected components of
+  cosine similarity >= 0.95 on embeddings (and parent folder or EXIF date as hints).
+- The check set and the support never share a group; labelling an image of a check group later warns and excludes
+  it from the support. Minimums count **groups**, not images ("N groups").
+- Cross-validation on the support is group k-fold, otherwise the learning curve leaks.
+
+### 3.6 Active-learning rounds
+
+`rounds/r<N>.json`: `{n, created, strategy: kmeans | mixed | margin_diversity | random, params{random_fraction},
+base_model, candidate_ids[], excluded[], labeled_after[], model_after, metric_after{snapshot, primary, ci}, closed,
+kpi{accepted_without_edit}}`. A round is an ordered review queue; it closes when a version is saved. One seed per
+project (in `config_fp`) with derived seeds per purpose (projection, bootstrap, sampling, folds) via
+`SeedSequence.spawn`.
+
+---
+
+## 4. Model versions, registry, verdict
+
+### 4.1 Two layers (D1)
+
+1. **Live memory (no training).** Frozen embeddings + head. The head is **recomputed from scratch on every
+   update** (float64, centred features, bias term, Cholesky on `G + lambda I`, never an explicit inverse). No
+   `XᵀX` downdates: with small n a refit is cheap, and removal or relabel by subtraction accumulates error. Class
+   weights change globally when counts change, which also breaks incremental sums. Revisit incremental updates
+   only if `bench` shows a refit is slow, and then validate against the recompute with a test.
+   - When n < M (the usual case), solve in the **dual form** (`K = ΦΦᵀ`, n x n) and get leave-one-out lambda
+     selection from the hat-matrix diagonal.
+   - Random projection size **M starts at 1000** (D2), fixed only after `bench` has measured it on the device.
+   - Nothing is versioned per click.
+2. **Saved versions.** When a round closes or on request, `m<N>` is a candidate: `fit` + evaluation on the check
+   set. Fine-tuning (v0.9) uses the same versions. Replay is free: the whole support is always available.
+
+Head selection (prototype for 1 to 3 examples per class, ridge from 3, logistic regression as comparison) and
+lambda are chosen by cross-validation **on the support**, never on the check set.
+
+### 4.2 Model card (`model.json`, immutable after creation)
+
+```json
+{
+  "format_version": 1, "n": 5, "task": "classification", "family": "examples",
+  "parent": 4, "created": "2026-12-03T09:12:00", "round": 2,
+  "backbone": {"id": "dinov2_vitb14", "revision": "<commit>", "sha256": "...", "licence": "Apache-2.0"},
+  "head": {"type": "ridge_rp", "params": {"dims": 1000, "lam": 1.0}, "seed": 7},
+  "extractor_fp": "e1f2...", "support_fp": "9ab3...", "config_fp": "77c1...", "check_fp": "s2:3f9d...",
+  "repro_fp": "c0de...",
+  "env": {"package": "0.4.0", "python": "3.12.4", "numpy": "2.1.0", "torch": "2.9.0", "device": "cuda:0"},
+  "counts": {"classes": 4, "support": 62, "per_class": {"1": 20, "2": 15}},
+  "metrics": {"snapshot": "s2", "primary": "macro_f1", "value": 0.81, "ci95": [0.72, 0.89], "n_check": 24},
+  "licences": ["Apache-2.0"], "status": "candidate"
+}
+```
+
+`status`: `candidate -> current -> archived`, `candidate -> rejected`. Families: `examples` (kB to MB), `finetune`
+(+ `weights/`), `anomaly` (patch bank). Same card for all; the registry does not care about the family. A model
+built on a test backbone carries `fake` in its card and can never be promoted.
+
+Fingerprints (`fp = sha256(canonical JSON)[:16]`):
+
+| Fingerprint | Inputs |
+|---|---|
+| `extractor_fp` | backbone id, weights revision and sha256, preprocessing (3.3), dtype |
+| `support_fp` | sorted `(image_id, class_id, label_hash)` |
+| `config_fp` | family, head type and hyper-parameters, project seed, support policy, lambda selection |
+| `check_fp` | check snapshot (ids + label hashes) |
+| `repro_fp` | `H(extractor_fp, support_fp, config_fp)` |
+
+Same `repro_fp` + same machine = identical `head.npz` for `fit` over already-stored embeddings (single-thread
+NumPy for a fixed summation order); across machines `allclose`. LAPACK can differ by CPU instruction set, so
+"identical" holds only on one machine.
+
+### 4.3 States, verdict, promotion
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> candidate: fit
+  candidate --> current: promote (manual)
+  candidate --> rejected: reject
+  current --> archived: another promoted
+  archived --> current: rollback
+  rejected --> [*]
+```
+
+**Primary metric per task (D3)**: classification macro-F1; detection mAP50 (mAP50-95 informative); instance
+mask mAP50; semantic mIoU; anomaly image AUROC (AUPRO informative). Fixed before looking at data.
+
+**Verdict** (`verdict.json`), always against a named version and the current check snapshot:
+
+| State | Rule |
+|---|---|
+| **Better** | paired **cluster** bootstrap (by group, stratified by class, 10,000 resamples, 95% interval) of the primary metric above zero **and** at least 6 favourable discordant pairs (exact two-sided McNemar for classification, shown as confirmation) |
+| **Worse in X** | same test for a class with at least 10 check images |
+| **No clear difference** | the normal case |
+| **Not enough data** | below the floors (at least 10 check images per class, at least 6 discordant pairs available); never approves |
+| **Not comparable** | the check snapshot changed (grey) |
+
+- Seed derived from `(project id, version)` so reopening the screen shows identical numbers.
+- The interval is labelled approximate under 30 check images (percentile bootstrap is optimistic there).
+- The verdict reports how many candidates were evaluated on this snapshot; from 5, "Better" becomes
+  "Better, but many candidates tested".
+- **New class (D12)**: allowed at any time. The verdict compares only classes known to both versions and
+  reports the new class separately; if there is no common class it declares a new baseline (no verdict).
+- Changing the class set, merging (sum of columns) and deleting a class (needs a destination) are all tested.
+- First version: the verdict is informative only (the baseline is "no model").
+
+**Promotion**: `POST .../promote` requires `confirm=true`; with "Worse" or "Not enough data" it also requires
+`force=true` and a reason text, recorded in `registry.log.jsonl`. **No code path promotes by itself**: a rule
+test greps for `promote(` outside the router and `registry.py`. **Rollback** moves `current.json` to the
+previous `history` item or a chosen `n`; nothing is deleted; event logged. A version can be deleted only if it is
+not `current` and not in another model's `parent` chain.
+
+---
+
+## 5. Jobs, queue, devices
+
+### 5.1 Lanes and priority
+
+Lanes: `light` (server threads, short NumPy/Pillow work), `net` (weight downloads, limit 1), and **one lane per
+device** (`cpu`, `cuda:N`, `mps`) with limit 1 (a single heavy job per device). `auto` resolves to the lane of
+the best detected device at enqueue time: **cuda > mps > cpu**, recorded in the job and the model card, never in
+the project config. A machine with a GPU and a CPU can run one job on each.
+
+Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background` (2); FIFO within a priority;
+**no preemption**.
+
+| `kind` | What it does | Lane | Priority | Re-enters after crash |
+|---|---|---|---|---|
+| `ingest` | hash, copy, dimensions, thumbnail, dedupe, batches of 32 | light | interactive | yes |
+| `import_labels`, `export` | formats in section 7 | light | normal | yes |
+| `download` | weights at a pinned revision, sha256 check | net | normal | yes |
+| `embed` | only `missing(ids)` | device | interactive if 64 images or fewer, else normal; background for reindex | yes (atomic segments) |
+| `fit` | build the head, save candidate, evaluate on check | light | interactive | yes |
+| `round` | rank candidates, build the review queue | light | interactive | yes |
+| `verdict` | candidate vs current | light (examples) or device | normal | yes |
+| `suggest_dense` | boxes or masks by example | device | normal | no (`interrupted`) |
+| `finetune` | periodic fine-tuning with replay and checkpoint | device | normal | no (`interrupted`, manual resume) |
+| `anomaly_bank`, `anomaly_score` | patch bank, scoring | device | normal | no |
+| `export_onnx` | backbone + head to ONNX | cpu | normal | yes |
+| `gc` | clean cache, merge segments | light | background | yes |
+
+State: `queued -> running -> done | failed | cancelled`. `queue.json` is written on every change; on start,
+waiting jobs are re-queued in order and running ones become `interrupted` (re-queued automatically only if
+idempotent). Jobs carry a `group` (the user action), `label_key` and `params`, so the UI shows **one row per user
+action**, not per internal job. ETA is computed on the client (only after 5 s and 5% of the work, rounded to the
+minute, no number if the rate varies by more than 2x). Double-clicking "Learn" or "Save version" is idempotent
+by key `kind + support_fp`.
+
+Cancel = event + `{"cmd":"cancel"}` on the worker's stdin, then `kill_tree` after 5 s; worst loss is the segment
+in progress.
+
+### 5.2 Device-aware defaults
+
+| Setting | GPU | CPU |
+|---|---|---|
+| Backbone | DINOv2 ViT-B/14 | DINOv2 ViT-S/14 |
+| SAM | 2.1 small | 2.1 tiny |
+| Fine-tuning | offered | offered only with a warning |
+| Embed batch | larger, by free VRAM | 16 |
+| Threads | n/a | `min(logical - 2, physical)` |
+
+The user can override the backbone and device per job in "Advanced". Changing the backbone changes the
+`extractor_fp`, so existing embeddings stay valid under the old fingerprint and a reindex is a `background` job.
+
+---
+
+## 6. Worker protocol (JSON lines)
+
+Launch: `<ml_python> <path>/ml/workers/embed.py <job_dir>/spec.json`. `spec.json` carries everything (no
+secrets; a Hugging Face token travels only in the process environment). The server reads **stdout** (one JSON
+object per line, UTF-8); **stderr** goes to `logs/<job_id>.log` (1 MB ring). **Stdin** carries commands only
+(`cancel`, `ping`, and in `serve` mode `request`). Large payloads never travel in JSON: vectors and masks are
+files (`npy`, `png`) and the line carries a relative path. Workers do not import the server package; they use
+stdlib, NumPy, torch, timm and the neighbour `_protocol.py`.
+
+Every line has `v` (protocol version), `type`, `ts` and `job`:
+
+| `type` | Fields | When |
+|---|---|---|
+| `hello` | `protocol`, `python`, `torch`, `timm`, `device`, `threads`, `pid` | first line; the server refuses a mismatch (`worker_protocol_mismatch`) |
+| `log`, `warning` | `message`, `code?`, `params?` | informative |
+| `setup` | `phase: download or load`, `file`, `done`, `total` | weights |
+| `progress` | `phase`, `done`, `total`, `message?` | at most 2 per second; doubles as heartbeat |
+| `segment` | `path`, `ids_path`, `count` | an embedding segment written and committed |
+| `epoch` | `epoch`, `loss`, `metrics{}`, `checkpoint?` | fine-tuning |
+| `prediction` | `image_id`, `labels[]` | dense prediction |
+| `result` | `path` | large output file |
+| `done` | `result{}` | exactly one, last line |
+| `error` | `code`, `params`, `message`, `fatal` | `oom_guard`, `weights_unavailable`, `bad_image`, `device_unavailable` |
+
+```
+{"v":1,"type":"hello","job":"j17","protocol":1,"device":"cuda:0","threads":8,"torch":"2.9.0","pid":4120,"ts":"..."}
+{"v":1,"type":"setup","job":"j17","phase":"load","file":"dinov2_vitb14","done":1,"total":1,"ts":"..."}
+{"v":1,"type":"progress","job":"j17","phase":"embed","done":64,"total":500,"ts":"..."}
+{"v":1,"type":"segment","job":"j17","path":"seg-000007.npy","ids_path":"seg-000007.ids.json","count":64,"ts":"..."}
+{"v":1,"type":"done","job":"j17","result":{"embedded":500,"skipped":0,"seconds":9.8},"ts":"..."}
+```
+
+Rules:
+1. One bad image never kills the job: `warning{code: bad_image}`, listed in `done.result.skipped`.
+2. Cancel: the worker checks stdin between batches, commits the current segment and exits with
+   `done{cancelled: true}`.
+3. Watchdog: the server kills the process tree if no line arrives in 120 s (300 s during `setup:download`).
+4. Exit code != 0 without `done` or `error` = `worker_crashed` with the last 20 stderr lines, with any `hf_` token
+   masked.
+5. `_protocol.py` is the only shared module; the file hashes are recorded in `ml/pins.py` to detect an outdated
+   worker.
+6. The worker reports the device it actually used in `hello`; if the requested CUDA device is unavailable it
+   emits `error{device_unavailable}` and the runner may retry on `cpu` only if the job asked for `auto`.
+
+A **warm worker** (an `embed` or SAM process in `serve` mode that stays alive up to 5 minutes idle) is deferred
+until `bench` shows that embedding 1 to 5 new images is frequent; it would be shut down before any other heavy job.
+
+---
+
+## 7. API sketch (all under `/api`; errors `{detail, code, params}`)
+
+| Group | Method and route | Notes |
+|---|---|---|
+| Health | `GET /health`, `GET /features` | versions, ML Python ok, detected devices, disk space, cache size |
+| Settings | `GET/PUT /settings` | language, theme, hotkeys, device, disk budget, weights-cache consent |
+| Projects | `GET/POST /projects`, `GET/PATCH/DELETE /projects/{id}` | PATCH of classes validates (409 with a job); DELETE needs a named confirmation |
+| Classes | `PUT /projects/{id}/classes` | stable ids; rename free; delete needs a destination |
+| Images | `POST /projects/{id}/images`, `GET .../images?state=&class=&source=&page=`, `GET .../images/{iid}/file`, `.../thumb` | `ETag` = id, `Cache-Control: immutable`; paginated (200) |
+| Labels | `GET/PUT /projects/{id}/images/{iid}/labels` (`rev`), `POST .../labels/accept` (`ids`, `scope`), `POST .../labels/clear-suggestions` | atomic PUT, 409 `label_conflict` |
+| Memory | `GET /projects/{id}/memory`, `GET .../memory/suggest?ids=&top=` | counts per class, readiness, `support_fp`, live suggestions |
+| Embeddings | `POST /projects/{id}/embeddings`, `GET .../embeddings` | enqueue `embed`; coverage |
+| Check set | `PUT/GET /projects/{id}/check` (`dry_run`) | creates a `check` snapshot; preview and floor warnings |
+| Rounds | `POST /projects/{id}/rounds`, `GET .../rounds`, `POST .../rounds/{n}/close` | builds the review queue |
+| Models | `GET /projects/{id}/models`, `GET .../models/{n}`, `POST .../models`, `POST .../models/{n}/verdict`, `.../promote`, `.../rollback`, `.../export` | promote is always manual |
+| Summary | `GET /projects/{id}/summary`, `GET .../next-step` | counts and the deterministic next-step rule, from the in-memory index |
+| Queue | `GET /queue`, `POST /queue/{job}/cancel`, `GET /queue/events?since=` | polling 1 s with an active job, 5 s idle |
+| Cache | `GET/DELETE /cache` | size per kind, clear embeddings, weights, thumbs |
+| Import/export | `POST /projects/{id}/import`, `POST .../export` | ImageFolder, CSV, COCO, YOLO, mask PNG; import shows a preview before applying |
+| Secrets | `GET/PUT/DELETE /secrets/hf` | status only; value in the keyring |
+
+Export formats: ImageFolder (folder = class), CSV `image,class`, COCO (boxes, polygons, RLE), YOLO detection and
+segmentation with `data.yaml`, indexed mask PNG + `classes.json`; plus `manifest.json` (fingerprints,
+provenance, check set). Export includes `human`, `corrected`, `confirmed`; model suggestions only with a flag;
+GPS EXIF is stripped by default. Model export is ONNX (backbone + head fused, image to logits) with `model.json`.
+Fixtures for formats are written from each format's specification.
+
+---
+
+## 8. Frontend
+
+ES modules without a build step. Layers (import rule enforced by a test), bottom to top:
+`shell` < `annotate` < `project` < `pages`; `main.js` imports all.
+
+```
+js/main.js
+js/shell/    api.js dom.js i18n.js theme.js toast.js dialogs.js widgets.js errors.js poll.js hotkeys.js
+js/annotate/ canvas.js viewport.js layers.js history.js classbar.js
+             tool_class.js tool_box.js tool_polygon.js tool_brush.js tool_sam.js
+             suggestions.js review_queue.js autosave.js
+js/project/  images.js grid.js memory.js models.js verdict.js rounds.js queue.js importexport.js settings.js
+js/pages/    projects.js new.js
+templates/   base.html index.html project.html annotate.html
+static/app.css   tokens on :root, light/dark by data-theme and prefers-color-scheme
+i18n/pt.json en.json
+```
+
+- Pure `export function` modules testable in jsdom; I/O isolated in `shell/api.js`.
+- **Wide layout**: `.page` has no `max-width`; fluid CSS grid (`repeat(auto-fill, minmax(...))`); the annotation
+  tool is canvas in the centre plus collapsible side panels; prose only is capped at 72ch.
+- **Areas and colours**: Projects (indigo), Data (teal), Label (violet), Learn (amber), Review (magenta),
+  Evolve (green); the active area sets `--area` on `<body data-area>`. Semantic colours (ok, warn, danger) are fixed.
+- **Themes**: tokens use `light-dark()` with `color-scheme`; the manual selector sets
+  `:root[data-theme="light"] { color-scheme: light }` and `[data-theme="dark"] { color-scheme: dark }`;
+  `settings.theme = auto | light | dark`. Full token list in [UX.md](UX.md).
+- **i18n**: flat keys `area.name`, plural keys `x.one` / `x.other` (`Intl.PluralRules`), numbers and dates via
+  `Intl`, pt-BR and en pure, technical terms kept in English in pt (dataset, embedding, batch, epoch, frame, grid,
+  checkpoint, few-shot, fine-tuning). Key and placeholder parity tested; one glossary tested.
+- **Hotkeys**: captured only in `shell/hotkeys.js`, by `event.code` (works on ABNT2 and other layouts), disabled
+  while a text field has focus, one-key shortcuts can be turned off or remapped (`settings.hotkeys`).
+- **Responsive**: breakpoints below 480, 480 to 767, 768 to 1023, 1024 to 1439, 1440 to 1919, 1920 and up; touch
+  targets 44 px on coarse pointers; no horizontal page scroll at 320 px.
+- Dialogs always have a visible Close button, Esc, focus trap and focus return.
+
+---
+
+## 9. Performance and RAM budget
+
+Numbers marked [Estimate] are orders of magnitude to be replaced by `continuous-learning bench`, which measures
+embed images per second, fit and predict latency, and SAM encoder/decoder on the machine in use.
+
+### 9.1 Throughput [Estimate]
+
+FLOPs are about 2 x parameters x tokens. ViT-S/14 at 224 px is about 11 GFLOP per image, ViT-B/14 about 44.
+
+| Model and input | CPU (12-thread laptop) | GPU (consumer CUDA) |
+|---|---|---|
+| ViT-S/14, 224 px | 8 to 18 images/s | hundreds per second [Estimate] |
+| ViT-B/14, 224 px | 2.5 to 4.5 images/s | one hundred or more per second [Estimate] |
+| ViT-S/14, 448 px (patches) | 2 to 3 images/s | tens per second [Estimate] |
+
+On GPU the bottleneck becomes JPEG decode: a 12 MP photo takes 60 to 100 ms; use `Image.draft()` (3 to 5x faster,
+part of the fingerprint) and 2 decode threads overlapped with the forward pass. Add 10 to 30 s of import and
+load per job on CPU. Fine-tuning ViT-S fully is about 3x a forward pass; on CPU, 100 images x 20 epochs takes about
+7 to 11 min, ViT-B only with the last layers or LoRA; dense and detector fine-tuning on CPU takes hours, so it is
+recommended on GPU only.
+
+### 9.2 RAM and VRAM [Estimate]
+
+| Consumer | RAM |
+|---|---|
+| Server (FastAPI + NumPy + Pillow, no torch) | 150 to 300 MB |
+| Embeddings in memory (`mmap`), 50,000 x 384 x 4 B | about 77 MB |
+| Live head, M = 1000 (`G` 1000x1000 fp32) | 4 MB |
+| `light` thumbnails, batch of 32 | under 200 MB |
+| Worker `embed`, ViT-S / ViT-B / ViT-L | 0.8 to 1.2 GB / 1.3 to 2 GB / 3 to 4 GB (VRAM on GPU, plus host RAM about 1 GB) |
+| Worker `finetune`, ViT-S batch 16 / ViT-B | 2 to 3 GB / 6 to 8 GB (risky on a 16 GB machine without GPU) |
+| Worker anomaly 448 px with coreset | 1 to 3 GB |
+
+App ceiling about 5 GB on a 16 GB machine. Rules: one heavy job per device, so peak = server + one worker per
+active device; a RAM guard in the worker (`psutil` each batch) emits `error{oom_guard}`, saves the checkpoint and
+exits when RSS exceeds the limit or free memory falls below 1 GB; the runner refuses to start when the estimate
+exceeds 70% of free RAM (VRAM on GPU); `DataLoader num_workers` 0 to 2; dense suggestions stream one image at a time.
+
+### 9.3 Responsiveness
+
+- The server does nothing heavy: only small NumPy (fit, ranking) in `light` threads, BLAS limited to 4 threads.
+- CPU worker: `torch.set_num_threads(min(logical - 2, physical))`, below-normal priority on Windows, so the browser
+  and server keep 2 CPUs.
+- Browser: grid uses 256 px thumbs and `loading="lazy"`; full image only in the annotation view with prefetch of
+  plus or minus 2; lists paginated at 200; queue polling with `since` or `ETag`.
+- Latency targets [Estimate], watched by e2e tests (loose in CI, strict in a manual `perf` run): label written
+  under 50 ms; live head update under 100 ms; suggestions for 10,000 images under 300 ms; image switch under 150 ms.
+
+### 9.4 Disk
+
+| Item | Size | Example |
+|---|---|---|
+| Embeddings fp32 | `n x d x 4 B` | ViT-S 1.5 KB/image, 10,000 images = 15 MB; ViT-B 3 KB/image = 30 MB |
+| Patches fp16 (opt-in) | `n x (size/14)^2 x d x 2 B` | ViT-S at 448 px = 786 KB/image; 5000 images = 3.9 GB: opt-in with a ceiling |
+| Thumbs 256 px | about 15 KB/image | 10,000 = 150 MB |
+| Weights | ViT-S about 90 MB; ViT-B about 350 MB; ViT-L about 1.2 GB | opt-in cache |
+| `examples` version | `head.npz` kB to MB | store `W`, `b`, `lam`, projection seed |
+| Fine-tuned version | ViT-S checkpoint about 90 MB | `current`, `parent` and best keep `weights/` |
+| SAM embeddings | about 2 MB/image (fp16) | disposable cache |
+
+`disk_budget_gb` (default 10) per workspace. Before a heavy job, free space must be at least 2x the job's
+estimate plus a 2 GB reserve. `gc` removes in this order: patches, SAM, thumbs, unused embedding segments,
+unreferenced weights, checkpoints of non-current versions. Cards, `support.json`, `eval.json` and the registry
+log are **never** removed by `gc`.
+
+### 9.5 Failure recovery
+
+- Crash of a worker: `worker_crashed` + log; `embed` is re-queued once (atomic segments); `finetune` becomes
+  `interrupted` with a checkpoint.
+- Power loss or server crash: everything is written atomically; one JSON per label bounds damage to one image; on
+  open: take over an orphan lock; remove tmp files and incomplete segments; re-queue or mark `interrupted`; stop
+  orphan workers by checking the **command line** before killing (never by PID alone); a corrupt JSON raises
+  `DamagedFile` with recovery instructions.
+- Disk full: `ENOSPC` becomes `disk_full`, the job stops cleanly, tmp is removed.
+- Several tabs: `rev` + 409; the queue is the single source of truth for jobs.
+- A workspace inside a sync folder (OneDrive and similar) gets a warning; placeholder files get a timeout and a
+  message instead of freezing the UI.
+
+---
+
+## 10. Install and extras (D3)
+
+| Layer | Contents |
+|---|---|
+| **Core** `pip install continuous-learning` | fastapi, uvicorn, jinja2, python-multipart, pydantic, numpy, pillow, pyyaml, keyring, psutil, threadpoolctl. No torch, no scikit-learn, no opencv. Head, k-means, margin, bootstrap, McNemar (`math.comb`), KS-free drift rule, metrics are NumPy |
+| `[ml]` | torch, torchvision, timm, safetensors, huggingface_hub |
+| `[sam]` | SAM 2.1 runtime and weights loader (v0.5) |
+| `[onnx]` | onnxruntime (+ optional OpenVINO plugin EP) |
+| `[dev]` | pytest, ruff, mypy, scikit-learn and scipy (test oracles only), playwright helpers |
+
+- **ML Python**: the interpreter that runs the workers. `auto` = the server's own interpreter if
+  `python -m continuous_learning.ml.probe` (1 s subprocess) finds torch and timm; otherwise the UI shows
+  "ML not installed" with the exact command (installing needs the user's or IT's approval).
+- On Linux the default torch wheel pulls CUDA (GBs): the README documents the CUDA install for GPU machines and
+  `--extra-index-url https://download.pytorch.org/whl/cpu` for CPU-only ones; on Windows PyPI already ships the
+  CPU wheel. CI uses the CPU index.
+- A managed ML environment (`ml-env` with versions pinned in `ml/pins.py`, the single source of truth also read
+  by CI) is optional and later.
+- Pretrained weights come from an allow-list (`ml/backbones.py`: id, repo, **pinned revision**, expected sha256,
+  dims, size, licence, `needs_token`, `cacheable`); anything else needs explicit confirmation. The cache is
+  opt-in, shows consent, size and a delete button; `HF_HUB_OFFLINE=1` once complete. Gated weights (DINOv3,
+  SAM 3): token only in the keyring, passed to the worker by environment variable, never in `spec.json`, logs or
+  cards.
+
+---
+
+## 11. Testing strategy
+
+- **Tests mirror the source tree**: `src/continuous_learning/x/y.py` -> `tests/continuous_learning/x/test_y.py`,
+  enforced by a rule test. JS tests mirror too: `tests/js/<path>.test.mjs` (node:test + jsdom).
+- **No network and no model download in tests**: an autouse fixture blocks non-loopback connections, sets
+  `HF_HUB_OFFLINE=1`, and points `TORCH_HOME` / `HF_HOME` at a non-existent temp directory. Real-model tests are
+  marked `ml` and opt-in.
+- **FakeBackbone (D9)** lives in `tests/` (never in `src`). It goes through the **same preprocessing path**
+  (decode, EXIF, resize, normalise), so EXIF/CMYK/alpha tests mean something. Projection is derived from a seed
+  and the name with `Generator(PCG64(seed))` (never global `np.random.seed`), float64 rounded to 6 decimals
+  before L2, same result on Linux and Windows. A tiny random ViT from timm (`pretrained=False`, 2 blocks, dim
+  32) covers torch, timm and ONNX plumbing without network.
+- **Contract tests** shared by fake, tiny ViT and real backbones: shape, dtype, norm 1, determinism, batch
+  invariance (`atol`), error on an invalid image.
+- **Synthetic image generator** `make_image(class_id, seed)`: texture + colour + frequency per class, noise per
+  seed, to build separable classes, confusable classes, near-duplicates (same group), OOD and corrupt files,
+  without large binaries in git.
+- **Fake worker** (`tests/helpers/fake_worker.py`, pure Python) simulates progress, stall, crash, invalid line and
+  cancel: queue and cancel tests need no torch.
+- **Golden and property tests** (oracles from scikit-learn / scipy under `[dev]`): macro-F1, balanced accuracy,
+  AUROC, exact McNemar vs `binomtest`, Wilson interval, ridge primal vs dual; hand-computed confusion matrices;
+  identical models give difference exactly 0 and "No clear difference"; swapping candidate and current flips the
+  sign; reordering images changes nothing; verdict table of edge cases (5 vs 6 discordant, 9 vs 10 per class,
+  changed check set, new class, interval touching zero); Monte Carlo interval coverage between 92% and 98% for
+  n = 20, 50, 200 (marked `slow`, weekly); k-NN threshold on Gaussians with a known answer; under 3 examples per
+  class returns "not enough data", not a threshold.
+- **Rules tests** (`tests/rules/`): `test_layout`, `test_no_nested` (no nested def or class), `test_imports`
+  (imports at top), `test_js_modules`, `test_no_heavy_imports` (AST: no torch, timm, transformers, onnxruntime,
+  sklearn, cv2 outside `ml/workers/` and `ml/probe.py`), `test_workers_isolated`, `test_i18n_parity`,
+  `test_glossary`, `test_contrast` (reads `app.css`, resolves `light-dark()`, AA on every pair including "soft"
+  ones), `test_no_auto_promote`, `test_labels_never_overwritten_by_model`, "every `<dialog>` has a close button",
+  and "no fake backbone selectable in a user build".
+- **UI (Playwright)** against a real server on the test port. Matrix: pt/en x light/dark (forced by `data-theme`
+  and `emulateMedia colorScheme`) x widths 375, 768, 1280, 1920, 2560. For every combination of the flow
+  *import -> label -> suggest -> accept -> save*: no horizontal scroll (`scrollWidth <= innerWidth`), no truncated
+  button text, content uses the full width, axe-core clean (contrast, aria, accessible names), keyboard-only
+  flow, shortcuts by `event.code` and silent while a text field has focus, every dialog closes by button and Esc
+  and returns focus, no missing i18n key or hard-coded text, plurals right. Real screenshots are attached to PRs;
+  no pixel diffing.
+- **Persona scenarios**: cancel mid-import or mid-embed, double-click "Learn", reload with a job running, delete a
+  class in use, wrong files (PDF, HEIC, WebP, 16-bit TIFF, CMYK, animated GIF, SVG, 0 byte, truncated JPEG, zip),
+  100 MP and decompression-bomb images, duplicates by content and by name, one-class labelling, power loss
+  during a label write, workspace in a sync folder, two tabs, orphan lock, rename or merge a class with a job
+  running, edit the check set after seeing results, `force` promotion, 50,000 images and 100 versions, corrupt
+  `npy` or JSON, disk full.
+
+---
+
+## 12. CI and repository rules
+
+GitHub Actions jobs:
+
+| Job | Content |
+|---|---|
+| `checks` | ruff check + format, mypy strict, pytest with coverage over 80% (`-m "not ml and not integration"`); ubuntu + windows on Python 3.12, ubuntu on 3.11, macOS on `main` only and non-blocking; checkout and temp directory in a path with accents and spaces |
+| `package` | build the wheel, version from setuptools-scm, venv without extras, `continuous-learning --version`, start the server, fetch the pages, assert `sys.modules` has no torch |
+| `ui` | node:test + jsdom, Playwright with the runner's Chrome (from the UI release on) |
+| `ml-workers` | torch CPU, `-m ml`, no skip for missing packages, own coverage of at least 75% (from v0.2); Windows weekly and non-blocking |
+| `slow` | weekly statistical tests |
+
+CI is CPU-only with fake backbones; real-model tests are opt-in. Python >= 3.11. No secrets in logs or cards.
+Commit and PR rules are in [../CONTRIBUTING.md](../CONTRIBUTING.md).
+
+---
+
+## 13. Risks
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Few examples: few-shot out of domain is weak (NEU-DET at most 23.7 mAP) | Wrong expectation | Present as a **labelling accelerator**; metrics with intervals; "No clear difference" is normal |
+| Small check set, peeking | Promotes a worse model | Floors, blind labelling, candidate counter, no auto-promotion |
+| Throughput unknown per device | Slow UX | `bench`, device-aware defaults, interactive priority, background reindex |
+| One JSON per image does not scale past about 50,000 images | Slow listing | Rebuildable in-memory index; `LabelStore` interface allows SQLite later without an API change |
+| Windows sync folders or antivirus block `os.replace` | Sporadic write failures | Retries with growing delay; warning when the workspace is in a sync folder |
+| torch/timm pin breaks CI | Red CI | single `ml/pins.py`; `ml-workers` on Linux, Windows weekly |
+| Path exposure via folder import | Read outside root | resolve paths, refuse `..` and escaping symlinks, roots chosen in the UI, traversal tests |
+| Sensitive data in images | Confidentiality | Everything local; no uploads; weights only downloaded; GPS EXIF stripped on export |
+| Gated-weight tokens | Secret leak | keyring + process environment only; masked in logs |
+| Scope grows (3 tasks x 3 families) | Late delivery | One-subject PRs; each release complete; classification before detection and segmentation |
