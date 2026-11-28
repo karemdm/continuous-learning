@@ -1,0 +1,54 @@
+/**
+ * Line icons for the scripts (24 px grid, drawn with `currentColor`), the same style as `_icons.html`.
+ * They carry no text: the label is always next to them or in the `aria-label` of the button.
+ * @module shell/icons
+ */
+
+const SVG = "http://www.w3.org/2000/svg";
+
+const PATHS = {
+  folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+  plus: "M12 5v14M5 12h14",
+  edit: "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM14 6l4 4",
+  trash: "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3",
+  up: "M6 15l6-6 6 6",
+  down: "M6 9l6 6 6-6",
+  grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  open: "M5 12h14M13 6l6 6-6 6",
+  back: "M19 12H5M11 6l-6 6 6 6",
+  check: "M5 12l5 5 9-10",
+  palette: "M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2 0-1.5-1-1.5-1-3 0-1 1-2 2-2h3a3 3 0 0 0 3-3c0-4.5-4-8-9-8z",
+  warning: "M12 4l9 16H3zM12 10v4M12 17h.01",
+  image: "M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6",
+  tag: "M3 12V4h8l10 10-8 8z",
+  tasks: "M4 6h16M4 12h16M4 18h10",
+};
+
+/**
+ * Build an icon.
+ * @param {string} name - one of the keys of PATHS, for example "plus".
+ * @returns {SVGSVGElement} the decorative `<svg class="icon">` (hidden from screen readers).
+ */
+export function icon(name) {
+  const svg = document.createElementNS(SVG, "svg");
+  for (const [key, value] of Object.entries({
+    class: "icon",
+    viewBox: "0 0 24 24",
+    width: "24",
+    height: "24",
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": "2",
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round",
+    "aria-hidden": "true",
+    focusable: "false",
+  })) {
+    svg.setAttribute(key, value);
+  }
+  const path = document.createElementNS(SVG, "path");
+  path.setAttribute("d", PATHS[name] ?? PATHS.folder);
+  svg.append(path);
+  return svg;
+}

@@ -28,6 +28,14 @@ export function currentLanguage() {
 }
 
 /**
+ * Give the locale of the language now in use, for `Intl` (dates, numbers).
+ * @returns {string} "pt-BR" or "en".
+ */
+export function currentLocale() {
+  return LOCALES[language];
+}
+
+/**
  * Tell whether a text key exists in the loaded language.
  * @param {string} key - the text key.
  * @returns {boolean} true if there is a text for it.

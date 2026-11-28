@@ -12,6 +12,7 @@ import { t } from "./i18n.js";
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
 let active = null;
+let counter = 0;
 
 /**
  * Build a button.
@@ -54,17 +55,21 @@ function trapTab(event, dialog) {
  * @param {string} options.title - the (already translated) title.
  * @param {Node|string} options.body - the content: a node, or text.
  * @param {Array<{label: string, kind?: string, onClick?: Function}>} [options.actions] - extra buttons before
- *   "Close"; a handler that returns `false` keeps the dialog open.
+ *   "Close"; a handler (sync or async) that returns `false` keeps the dialog open. While an async handler
+ *   runs its button is disabled, so a double click cannot send twice.
+ * @param {string} [options.initialFocus] - CSS selector of the element that gets the focus (default: the
+ *   first control of the body, else the first button).
+ * @param {Function} [options.onClose] - called once when the dialog has closed, by any means.
  * @returns {{element: HTMLDialogElement, close: Function}} the dialog and a function that closes it.
  */
-export function openDialog({ title, body, actions = [] }) {
+export function openDialog({ title, body, actions = [], initialFocus, onClose }) {
   if (active) {
     active.close();
   }
   const opener = document.activeElement;
   const dialog = document.createElement("dialog");
   dialog.className = "dialog";
-  const titleId = `dialog-title-${Date.now()}`;
+  const titleId = `dialog-title-${++counter}`;
   dialog.setAttribute("aria-labelledby", titleId);
 
   const head = document.createElement("div");
@@ -87,8 +92,15 @@ export function openDialog({ title, body, actions = [] }) {
   const close = () => dialog.close();
   for (const item of actions) {
     const button = makeButton(item.label, item.kind ?? "primary");
-    button.addEventListener("click", () => {
-      if (item.onClick?.() !== false) {
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      let keepOpen = false;
+      try {
+        keepOpen = (await item.onClick?.()) === false;
+      } finally {
+        button.disabled = false;
+      }
+      if (!keepOpen) {
         close();
       }
     });
@@ -113,11 +125,14 @@ export function openDialog({ title, body, actions = [] }) {
     if (opener instanceof HTMLElement && opener.isConnected) {
       opener.focus();
     }
+    onClose?.();
   });
 
   dialog.append(head, content, foot);
   document.body.append(dialog);
   dialog.showModal();
+  const first = (initialFocus && content.querySelector(initialFocus)) || content.querySelector(FOCUSABLE);
+  first?.focus();
   active = { element: dialog, close };
   return active;
 }

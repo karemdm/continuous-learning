@@ -31,7 +31,7 @@ export class ApiError extends Error {
  * @param {ApiError} error - the error.
  * @returns {string} the translated text.
  */
-function errorText(error) {
+export function errorText(error) {
   const key = `error.${error.code}`;
   return hasText(key) ? t(key, error.params) : error.message;
 }
