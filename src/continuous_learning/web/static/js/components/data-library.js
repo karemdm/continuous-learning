@@ -1,6 +1,6 @@
 /**
- * The Data page of one project: the import buttons and drop zone, the progress card, the report, the filters,
- * the selection bar and the image grid, tied together.
+ * The Data page of one project: the import buttons and drop zone, the progress card, the report, the export menu
+ * and its card, the filters, the selection bar and the image grid, tied together.
  *
  * The markup comes from `<template id="view-data">`; this module fills and drives it. Only one import runs at
  * a time per project, so the import buttons are disabled with a visible reason while one runs. Everything
@@ -20,14 +20,19 @@ import { startBatchLabel } from "./batch-label.js";
 import { filesFromDrop, hasFiles } from "./dropped-files.js";
 import { createFilterBar } from "./filter-bar.js";
 import { folderDialog } from "./folder-dialog.js";
+import { cancelExport, createExportCard, findExports, followExport } from "./export-card.js";
+import { openExportDialog } from "./export-dialog.js";
 import { createImageGrid } from "./image-grid.js";
 import { createImportCard } from "./import-card.js";
 import { createImportReport } from "./import-report.js";
 import { findImports, reportFromJob, trackJob, uploadFiles } from "./import-session.js";
+import { openLabeledImport } from "./labeled-dialog.js";
 import { openLightbox } from "./lightbox.js";
+import { createMenu } from "./menu.js";
 
 const SIZE_KEY = "thumb_size";
 const DISMISSED_KEY = "dismissed_import";
+const DISMISSED_EXPORT_KEY = "dismissed_export";
 
 /**
  * Mount the Data page of a project.
@@ -40,7 +45,7 @@ export async function mountLibrary(root, project, signal) {
   const q = (selector) => root.querySelector(selector);
   const importButtons = [...root.querySelectorAll("[data-import]")];
   let filter = ALL;
-  const classes = project.classes ?? [];
+  let classes = project.classes ?? [];
   let session = null;
   let info = { total: 0, loaded: 0, selected: 0, hasMore: false, loading: true, failed: false };
   let shownReport = null;
@@ -59,6 +64,17 @@ export async function mountLibrary(root, project, signal) {
     onOpen: (index) => openAt(index),
   });
   q("#data-grid").append(grid.element);
+  const exportCard = createExportCard({
+    onCancel: (jobId) => {
+      exportCard.markCancelling();
+      cancelExport(jobId).catch(() => showToast(t("ui.error.network"), { kind: "error" }));
+    },
+    onDismiss: (jobId) => {
+      writeSetting(DISMISSED_EXPORT_KEY, jobId);
+      exportCard.hide();
+    },
+  });
+  q("#data-export").append(exportCard.element);
 
   /**
    * Write the texts that depend on the state: the count, the selection bar and which blocks are visible.
@@ -84,6 +100,8 @@ export async function mountLibrary(root, project, signal) {
     q("#selection-open").hidden = selected !== 1;
     q("#selection-clear").hidden = selected === 0;
     q("#selection-remove").hidden = selected === 0;
+    q("#selection-export").hidden = selected === 0;
+    q("#selection-export-text").textContent = t("ui.export.selection", { count: selected });
     q("#selection-label").hidden = selected === 0;
     q("#selection-label-text").textContent = t("ui.data.selection.label_n", { count: selected });
     q("#selection-remove-text").textContent = t("ui.data.selection.remove", { count: selected });
@@ -146,12 +164,48 @@ export async function mountLibrary(root, project, signal) {
       progress.hide();
       setBusy(false);
       showReport(report, skipped);
+      if (report.labels?.classes_created.length > 0) {
+        await refreshClasses();
+      }
       await grid.reload(filter);
       if (report.counts.added > 0 && info.total > report.counts.added) {  // all new = nothing to tell apart
         await grid.markNew(Math.max(0, info.total - report.counts.added), false);
       }
       paint();
     });
+  }
+
+  /**
+   * Read the classes of the project again (an import with classes may have created some) and show them.
+   * @returns {Promise<void>} resolves when the grid and the filters have them.
+   */
+  async function refreshClasses() {
+    try {
+      ({ classes } = await api(`/api/projects/${project.id}`, { quiet: true }));
+      project.classes = classes;
+      grid.setClasses(classes);
+      filters.setClasses(classes);
+    } catch (error) {
+      /* the old classes stay; the next visit of the page reads them again */
+    }
+  }
+
+  /**
+   * Follow an export until it ends; the card shows every state.
+   * @param {Object} job - the queued job as the API gave it.
+   */
+  function startExport(job) {
+    showReport(null);
+    followExport(job, exportCard, signal);
+  }
+
+  /**
+   * Open the export dialog.
+   * @param {string} [layout] - the layout to start with.
+   * @param {string[]} [selected] - the image ids selected in the grid.
+   */
+  function openExport(layout, selected = []) {
+    openExportDialog({ project, layout, selected, onStarted: startExport });
   }
 
   /**
@@ -233,6 +287,8 @@ export async function mountLibrary(root, project, signal) {
     button.addEventListener("click", () => {
       if (button.dataset.import === "folder") {
         folderDialog(project.id, (job) => follow(trackJob(job, { onChange: progress.update, signal })));
+      } else if (button.dataset.import === "labeled") {
+        openLabeledImport(project, (job) => follow(trackJob(job, { onChange: progress.update, signal })));
       } else {
         fileInput.click();
       }
@@ -281,6 +337,18 @@ export async function mountLibrary(root, project, signal) {
     }
   });
   q("#selection-remove").addEventListener("click", confirmRemove);
+  q("#selection-export").addEventListener("click", () => openExport(undefined, grid.selectedIds()));
+  q("#data-actions").append(
+    createMenu({
+      label: t("ui.export.menu"),
+      text: t("ui.export.menu"),
+      iconName: "download",
+      items: [
+        { label: t("ui.export.menu.folders"), icon: "folder", onSelect: () => openExport("folders") },
+        { label: t("ui.export.menu.csv"), icon: "tasks", onSelect: () => openExport("csv") },
+      ],
+    }),
+  );
 
   const size = q("#thumb-size");
   size.value = readSetting(SIZE_KEY, size.value);
@@ -349,6 +417,7 @@ export async function mountLibrary(root, project, signal) {
       paint();
       filters.refresh();
       progress.refresh();
+      exportCard.refresh();
       grid.refresh();
       if (shownReport) {
         showReport(shownReport.report, shownReport.skipped);
@@ -368,6 +437,12 @@ export async function mountLibrary(root, project, signal) {
       follow(trackJob(running, { onChange: progress.update, signal }));
     } else if (last && last.id !== readSetting(DISMISSED_KEY, "")) {
       showReport(reportFromJob(last));
+    }
+    const exports = await findExports(project.id);
+    if (exports.running) {
+      followExport(exports.running, exportCard, signal);
+    } else if (exports.last && exports.last.id !== readSetting(DISMISSED_EXPORT_KEY, "")) {
+      exportCard.update(exports.last);
     }
   } catch (error) {
     /* without the job list the page still works; a running import is found at the next visit */

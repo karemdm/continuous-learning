@@ -106,6 +106,10 @@
       <button type="button" class="btn btn-secondary btn-lg" data-import="folder" aria-describedby="data-busy">
         {{ icon("folder") }}<span data-i18n="ui.data.import_folder">{{ t["ui.data.import_folder"] }}</span>
       </button>
+      <button type="button" class="btn btn-secondary btn-lg" data-import="labeled" aria-describedby="data-busy">
+        {{ icon("tag") }}<span data-i18n="ui.labeled.entry">{{ t["ui.labeled.entry"] }}</span>
+      </button>
+      {#- the Export menu is added here by the script -#}
     </div>
   </header>
 
@@ -127,6 +131,7 @@
   {#- the progress card and the report card of an import are drawn here by scripts -#}
   <div id="data-progress"></div>
   <div id="data-report" aria-live="polite"></div>
+  <div id="data-export"></div>
 
   <section class="dropzone" id="data-empty" aria-labelledby="data-empty-title" hidden>
     <span class="dropzone-icon" aria-hidden="true">{{ icon("upload") }}</span>
@@ -137,6 +142,9 @@
       </button>
       <button type="button" class="btn btn-secondary btn-lg" data-import="folder" aria-describedby="data-busy">
         {{ icon("folder") }}<span data-i18n="ui.data.import_folder">{{ t["ui.data.import_folder"] }}</span>
+      </button>
+      <button type="button" class="btn btn-secondary btn-lg" data-import="labeled" aria-describedby="data-busy">
+        {{ icon("tag") }}<span data-i18n="ui.labeled.entry">{{ t["ui.labeled.entry"] }}</span>
       </button>
     </div>
     <p class="muted" data-i18n="ui.data.empty.formats">{{ t["ui.data.empty.formats"] }}</p>
@@ -164,6 +172,9 @@
       </button>
       <button type="button" class="btn btn-secondary" id="selection-clear" hidden
               data-i18n="ui.data.selection.clear">{{ t["ui.data.selection.clear"] }}</button>
+      <button type="button" class="btn btn-secondary" id="selection-export" hidden>
+        {{ icon("download") }}<span id="selection-export-text"></span>
+      </button>
       <button type="button" class="btn btn-secondary btn-danger-outline" id="selection-remove" hidden>
         {{ icon("trash") }}<span id="selection-remove-text"></span>
       </button>

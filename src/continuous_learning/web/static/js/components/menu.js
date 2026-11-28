@@ -14,20 +14,23 @@ import { icon } from "../shell/icons.js";
  * @param {string} options.label - the (translated) accessible name of the button, for example "Actions for X".
  * @param {Array<{label: string, icon: string, onSelect: Function, danger?: boolean}>} options.items - the
  *   actions; `icon` is a name of `shell/icons.js`.
+ * @param {string} [options.text] - the visible text of the button; without it the button is a "more" icon.
+ * @param {string} [options.iconName] - the icon in front of `text` (default "more").
  * @returns {HTMLElement} the wrapper to place in the page (button and list).
  */
-export function createMenu({ label, items }) {
+export function createMenu({ label, items, text, iconName = "more" }) {
   const button = el(
     "button",
     {
       type: "button",
-      class: "btn btn-icon btn-secondary",
-      "aria-label": label,
-      title: label,
+      class: text ? "btn btn-secondary btn-lg" : "btn btn-icon btn-secondary",
+      "aria-label": text ? null : label,
+      title: text ? null : label,
       "aria-haspopup": "menu",
       "aria-expanded": "false",
     },
-    icon("more"),
+    icon(iconName),
+    text ? el("span", { text }) : null,
   );
   const list = el("ul", { class: "menu-list", role: "menu", "aria-label": label, hidden: true });
   const wrapper = el("div", { class: "menu" }, button, list);

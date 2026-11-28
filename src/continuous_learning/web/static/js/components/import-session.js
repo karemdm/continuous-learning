@@ -64,8 +64,9 @@ function sumCounts(list) {
 /**
  * Turn a finished (or any) job into the report the page shows.
  * @param {Object} job - the job as the API gave it.
- * @returns {Object} `{jobId, state, errorCode, errorParams, counts, known, refused, refusedOmitted, source, path, finished}`;
- *   `known` is false when the job has no result (it failed before its end), so the counts are not real zeros.
+ * @returns {Object} `{jobId, state, errorCode, errorParams, counts, known, refused, refusedOmitted, labels, source, path,
+ *   finished}`; `known` is false when the job has no result (it failed before its end), so the counts are not real
+ *   zeros; `labels` is the labelling report of an import with classes, else null.
  */
 export function reportFromJob(job) {
   const result = job.result ?? {};
@@ -78,6 +79,7 @@ export function reportFromJob(job) {
     known: job.result !== null && job.result !== undefined,  // a job that failed before its end has no counts
     refused: result.refused ?? [],
     refusedOmitted: result.refused_omitted ?? 0,
+    labels: result.labels ?? null,
     source: job.params?.source ?? "folder",
     path: job.params?.path ?? null,
     finished: job.finished ?? null,
@@ -103,6 +105,7 @@ export function mergeReports(reports, cancelled) {
     known: reports.length === 0 || reports.some((report) => report.known),
     refused: reports.flatMap((report) => report.refused),
     refusedOmitted: reports.reduce((total, report) => total + report.refusedOmitted, 0),
+    labels: null,
     source: "upload",
     path: null,
     finished: reports.at(-1)?.finished ?? null,

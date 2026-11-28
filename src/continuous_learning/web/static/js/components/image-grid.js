@@ -94,7 +94,7 @@ function buildCell(image, index, classes) {
  *   one of them changes.
  * @param {Function} options.onOpen - called with the index of an image to show large (Enter, double click).
  * @returns {Object} the grid: `element`, `reload`, `loadMore`, `markNew`, `selectedIds`, `selectedImages`, `selectAll`,
- *   `clearSelection`, `removeIds`, `setLabels`, `imageAt`, `activeIndex`, `focusIndex`, `setSize`, `refresh`, `state`.
+ *   `clearSelection`, `removeIds`, `setLabels`, `setClasses`, `imageAt`, `activeIndex`, `focusIndex`, `setSize`, `refresh`, `state`.
  */
 export function createImageGrid({ projectId, classes: initialClasses = [], signal, onChange, onOpen }) {
   /** @type {Object[]} */
@@ -440,6 +440,17 @@ export function createImageGrid({ projectId, classes: initialClasses = [], signa
           paintClass(cells()[index], image, classes);
         }
       });
+    },
+    /**
+     * Give the grid the classes of the project again (after an import created some). The chips are drawn the next time
+     * the images are loaded.
+     * @param {Array<{id: string, name: string, color: string}>} next - the classes.
+     */
+    setClasses(next) {
+      classes.clear();
+      for (const item of next) {
+        classes.set(item.id, item);
+      }
     },
     selectAll: selectEverything,
     /**

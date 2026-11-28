@@ -13,6 +13,7 @@ import { el } from "../shell/dom.js";
 import { formatDate, formatNumber } from "../shell/format.js";
 import { hasText, t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { labelDetails, labelFigures, needsAttention } from "./labeled-report.js";
 
 /**
  * Pick the look of a report: the tone (a CSS class) and the icon.
@@ -23,7 +24,7 @@ function lookOf(report) {
   if (report.state === "failed") {
     return { tone: "danger", iconName: "warning" };
   }
-  if (report.state === "cancelled" || report.counts.refused > 0) {
+  if (report.state === "cancelled" || report.counts.refused > 0 || needsAttention(report.labels)) {
     return { tone: "warn", iconName: "warning" };
   }
   return { tone: "ok", iconName: "check" };
@@ -51,7 +52,9 @@ function titleOf(report) {
  */
 function sourceOf(report) {
   const from =
-    report.source === "upload" ? t("ui.data.report.from_files") : t("ui.data.report.from_folder", { path: report.path ?? "" });
+    report.source === "upload"
+      ? t("ui.data.report.from_files")
+      : t(report.source === "csv" ? "ui.data.report.from_csv" : "ui.data.report.from_folder", { path: report.path ?? "" });
   return report.finished ? `${from} · ${formatDate(report.finished)}` : from;
 }
 
@@ -156,6 +159,11 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss }
   if (counts.masks_unsure > 0) {
     figures.push(figure({ kind: "refused", value: counts.masks_unsure, label: t("ui.data.report.masks_unsure", { count: counts.masks_unsure }), hint: t("ui.data.report.masks_unsure_hint") }));
   }
+  if (report.known && report.labels) {
+    for (const item of labelFigures(report.labels)) {
+      figures.push(figure(item));
+    }
+  }
   if (counts.ignored > 0) {
     figures.push(figure({ kind: "ignored", value: counts.ignored, label: t("ui.data.report.ignored", { count: counts.ignored }), hint: t("ui.data.report.ignored_hint") }));
   }
@@ -177,6 +185,7 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss }
       dismiss,
     ),
     report.known ? el("ul", { class: "figures" }, ...figures) : null,
+    ...(report.known && report.labels ? labelDetails(report.labels) : []),
     note ? el("p", { class: "report-note", text: note }) : null,
     skipped > 0 ? el("p", { class: "report-note muted", text: t("ui.data.report.skipped", { count: skipped }) }) : null,
     details,

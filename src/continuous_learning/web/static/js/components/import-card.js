@@ -43,6 +43,9 @@ function sourceOf(state) {
   if (state.source === "upload") {
     return t("ui.data.import.from_files", { count: state.files, size: formatBytes(state.bytesTotal ?? 0) });
   }
+  if (state.source === "csv") {
+    return t("ui.data.import.from_csv", { path: state.path ?? "" });
+  }
   return t("ui.data.import.from_folder", { path: state.path ?? "" });
 }
 

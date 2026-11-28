@@ -24,6 +24,7 @@ const PATHS = {
   tag: "M3 12V4h8l10 10-8 8z",
   tasks: "M4 6h16M4 12h16M4 18h10",
   upload: "M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3",
+  download: "M12 4v12M7 11l5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3",
   close: "M6 6l12 12M18 6L6 18",
   zoom: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5M11 8v6M8 11h6",
   copy: "M8 8h12v12H8zM4 16V4h12",

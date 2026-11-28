@@ -292,3 +292,58 @@
   .lightbox { inline-size: 100%; block-size: 100dvh; border-radius: 0; border: 0; }
   .lightbox-nav { min-inline-size: 2.5rem; }
 }
+
+/* ---------- import with classes (preview and mapping) and export ---------- */
+
+.dialog-wide { inline-size: min(78rem, calc(100vw - 2 * var(--space-4))); }
+.dialog-wide .dialog-foot { position: sticky; inset-block-end: 0; z-index: 3; background: var(--surface); }
+.labeled { gap: var(--space-4); }
+.labeled-facts, .labeled-summary { margin: 0; }
+.labeled-summary { padding: var(--space-3) var(--space-4); border-inline-start: 6px solid var(--area); border-radius: var(--radius-sm); background: var(--area-soft); font-weight: 600; }
+.labeled-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-1) var(--space-4); align-items: end; }
+.labeled-settings .check { align-self: end; }
+.labeled-conflicts { border: 0; padding: 0; margin: 0; }
+.labeled-conflicts legend { padding: 0; }
+.notice-info { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-inline-start: 6px solid var(--area); border-radius: var(--radius-sm); background: var(--area-soft); }
+.notice-info[hidden] { display: none; }
+.export-hint { display: block; font-size: var(--font-sm); }
+
+.map-tools { margin-block-end: var(--space-2); }
+.map-filter { max-inline-size: 24rem; }
+.map-scroll { max-block-size: min(32rem, 48dvh); overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.map-table { inline-size: 100%; border-collapse: collapse; }
+.map-table th, .map-table td { padding: var(--space-2) var(--space-3); text-align: start; vertical-align: middle; border-block-end: 1px solid var(--border); }
+.map-table thead th { position: sticky; inset-block-start: 0; z-index: 1; background: var(--surface-2); font-size: var(--font-sm); }
+.map-table tbody tr:last-child > * { border-block-end: 0; }
+.map-name { font-weight: 600; overflow-wrap: anywhere; }
+.map-name code { font-family: var(--mono); font-size: var(--font-sm); }
+.map-example { display: block; font-size: var(--font-xs); font-weight: 400; overflow-wrap: anywhere; }
+.map-num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.map-class { inline-size: 45%; }
+.map-button { justify-content: flex-start; inline-size: 100%; max-inline-size: 30rem; gap: var(--space-2); text-align: start; }
+.map-button .icon:last-child { margin-inline-start: auto; flex: none; }
+.map-mark { display: inline-grid; place-items: center; flex: none; }
+.map-row[data-open="true"] > * { background: var(--area-soft); }
+.map-editor > td { padding: var(--space-3) var(--space-4); background: var(--surface-2); }
+.map-editor-box { display: grid; gap: var(--space-3); }
+.map-detail .picker { flex: none; max-block-size: min(22rem, 40dvh); }
+.map-detail p { margin: 0; }
+@media (max-width: 767px) {
+  .map-scroll { max-block-size: 52dvh; }
+  .map-table thead { display: none; }
+  .map-table, .map-table tbody, .map-editor, .map-editor > td { display: block; }
+  .map-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-3); padding: var(--space-2) var(--space-3); border-block-end: 1px solid var(--border); }
+  .map-table th, .map-table td { padding: var(--space-1) 0; border: 0; }
+  .map-name, .map-class { grid-column: 1 / -1; }
+  .map-class { inline-size: auto; }
+  .map-num { text-align: start; }
+  .map-num::before { content: attr(data-label) ": "; color: var(--muted); font-weight: 400; }
+  .map-button { max-inline-size: none; }
+}
+
+.export-card.export-done { border-color: var(--ok); background: var(--ok-soft); }
+.export-card.export-cancelled { border-color: var(--warn); background: var(--warn-soft); }
+.export-card.export-failed { border-color: var(--danger); background: var(--danger-soft); }
+.export-folder { margin: 0; overflow-wrap: anywhere; }
+.export-folder code { font-family: var(--mono); font-size: var(--font-sm); }
+#data-export:not(:empty) { margin-block-end: var(--space-5); }
