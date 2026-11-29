@@ -25,13 +25,19 @@ let leavePage = null;  // stops what the page on screen started (the Data page p
 
 /**
  * Read the address.
- * @returns {{area: string, projectId: string|null}} the area ("projects" when the address names none) and,
- *   for `#/projects/<id>`, the project id.
+ * @returns {{area: string, projectId: string|null, scope: {task: number, job: number|null}|null}} the area
+ *   ("projects" when the address names none), for `#/projects/<id>` the project id and, for `#/label/<task>/<job>`
+ *   (or `#/label/<task>`), the task and the job the Label screen is limited to.
  */
 function parseRoute() {
-  const [name, id] = window.location.hash.replace(/^#\//, "").split("/");
+  const [name, id, job] = window.location.hash.replace(/^#\//, "").split("/");
   const area = AREAS.includes(name) ? name : "projects";
-  return { area, projectId: area === "projects" && id ? id : null };
+  const task = area === "label" && /^\d+$/.test(id ?? "") ? Number(id) : null;
+  return {
+    area,
+    projectId: area === "projects" && id ? id : null,
+    scope: task === null ? null : { task, job: /^\d+$/.test(job ?? "") ? Number(job) : null },
+  };
 }
 
 /**
@@ -115,7 +121,7 @@ function updateTitle() {
  * @param {boolean} moveFocus - move the focus to the area title (after a click or a shortcut, not at start).
  */
 function renderRoute(moveFocus) {
-  const { area, projectId } = parseRoute();
+  const { area, projectId, scope } = parseRoute();
   leavePage?.();
   leavePage = null;
   document.body.dataset.area = area;
@@ -149,7 +155,7 @@ function renderRoute(moveFocus) {
   } else if (id === "view-data") {
     leavePage = showData(page, () => renderRoute(false));
   } else if (id === "view-label") {
-    leavePage = showLabel(page, () => renderRoute(false));
+    leavePage = showLabel(page, () => renderRoute(false), scope);
   } else if (id === "view-settings") {
     bindSettings();
   } else {

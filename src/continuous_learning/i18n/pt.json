@@ -703,5 +703,13 @@
   "ui.scope.job_option": "Job {n} ({first}–{last})",
   "ui.export.intro_task": "Copia as imagens da task “{name}” para uma pasta deste computador, com as classes. Os originais no app não são alterados.",
   "ui.data.add": "Adicionar imagens",
-  "ui.export.title_task": "Exportar a task"
+  "ui.export.title_task": "Exportar a task",
+  "ui.label.scope.label": "Task e job abertos",
+  "ui.label.scope.task": "{task} · todos os jobs",
+  "ui.label.scope.job": "{task} · Job {job} ({position} de {total})",
+  "ui.label.scope.previous": "Job anterior",
+  "ui.label.scope.next": "Próximo job",
+  "ui.label.scope.whole": "Todas as imagens do projeto",
+  "ui.label.end.job_done": "O job {job} está todo rotulado. Bom trabalho.",
+  "ui.label.end.next_job": "Abrir o job {job}"
 }

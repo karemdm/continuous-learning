@@ -40,6 +40,12 @@
 .label-head { flex-wrap: nowrap; align-items: center; gap: var(--space-2) var(--space-4); margin-block-end: var(--space-3); }
 .label-head .area-title { flex: none; font-size: var(--font-xl); }
 .label-project { flex: 0 1 auto; min-inline-size: 0; max-inline-size: 18rem; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+/* the task and job open (Label opened from a job): the name, the previous and next job, and the way out */
+.label-scope-host { flex: 0 1 auto; min-inline-size: 0; }
+.label-scope { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.label-scope-text { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.label-head:has(.label-scope-host:not([hidden])) .label-project { max-inline-size: 9rem; }
+@media (max-width: 1099px) { .label-head { flex-wrap: wrap; } .label-progress { flex-basis: 18rem; } }
 .label-progress { flex: 1 1 12rem; min-inline-size: 0; }
 .label-progress .progress { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-1) var(--space-3); }
 .label-progress .progress-text { flex: none; font-size: var(--font-md); white-space: nowrap; }
@@ -486,6 +492,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-head .area-title { font-size: var(--font-lg); }
   .label-project { display: none; }
   .label-progress { flex-basis: 8rem; }
+  .label-scope-host { flex-basis: 100%; }
   .label-progress .progress { padding-block: 0; border: 0; background: none; padding-inline: 0; }
   .label-progress .progress-text { font-size: var(--font-sm); }
   /* the image is 46% of the screen height. The stage is a small grid: the name line (position and save state) and

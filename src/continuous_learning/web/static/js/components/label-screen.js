@@ -13,7 +13,7 @@
  * @module components/label-screen
  */
 
-import { api, canRetry, errorText } from "../shell/api.js";
+import { ApiError, api, canRetry, errorText } from "../shell/api.js";
 import { setCurrentProject } from "../shell/current-project.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
@@ -26,6 +26,7 @@ import { ALL } from "../shell/image-filter.js";
 import { pushRecent, readRecent } from "../shell/recent-classes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
+import { typePath } from "../shell/types.js";
 import { createClassPicker } from "./class-picker.js";
 import { createFilterBar } from "./filter-bar.js";
 import { createImageTune } from "./image-tune.js";
@@ -33,15 +34,15 @@ import { createLabelCanvas } from "./label-canvas.js";
 import { createLabelInfo } from "./label-info.js";
 import { createLabelProgress } from "./label-progress.js";
 import { createLabelQueue } from "./label-queue.js";
+import { createScopeStrip, readScopeSummary } from "./label-scope.js";
 import { createLabelSession } from "./label-session.js";
 import { createLabelTabs } from "./label-tabs.js";
+import { scopeQuery } from "./scope-bar.js";
 import { TOOLS, createToolRail } from "./label-tools.js";
 
 const AUTO_KEY = "label_auto_advance";
 const QUEUE_KEY = "label_queue";
 const TAB_KEY = "label_tab";
-/** The annotation type this screen labels; the routes of the type are `/api/projects/{id}/types/{type}/...`. */
-const TYPE = "classification";
 /** From this width the queue is open the first time (a narrower window keeps the room for the image). */
 const QUEUE_OPEN_FROM = "(min-width: 1600px)";
 const SUMMARY_DELAY_MS = 400;
@@ -58,17 +59,39 @@ function isLetter(event) {
 }
 
 /**
+ * Read the task (and its jobs) the screen is scoped to.
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type (the jobs come with the labeled count of it).
+ * @param {{task: number, job: number|null}} scope - what the address names.
+ * @returns {Promise<{task: Object, jobs: number[]}>} the task and the job numbers of it.
+ * @throws {ApiError} when the task does not exist, or the job is not one of its jobs (`task_job_not_found`).
+ */
+async function readScope(projectId, type, scope) {
+  const route = `/api/projects/${projectId}/tasks/${scope.task}`;
+  const task = await api(`${route}?type=${encodeURIComponent(type)}`, { quiet: true });
+  const listing = await api(`${route}/jobs?type=${encodeURIComponent(type)}`, { quiet: true });
+  if (scope.job !== null && !listing.jobs.some((job) => job.n === scope.job)) {
+    throw new ApiError(404, "task_job_not_found", { job: scope.job, jobs: listing.jobs.length }, "");
+  }
+  return { task, jobs: listing.jobs.map((job) => job.n) };
+}
+
+/**
  * Mount the Label screen.
  * @param {HTMLElement} root - the page (the cloned `view-label` template).
- * @param {{id: string, name: string, classes: Array<{id: string, name: string, color: string}>}} project - the project.
+ * @param {{id: string, name: string, type: string, classes: Array<{id: string, name: string, color: string}>}} project - the
+ *   project, with the annotation type worked on and its classes (see `withTypes`).
  * @param {AbortSignal} signal - aborted when the person leaves the page.
+ * @param {{task: number, job: number|null}|null} [scope] - label only the images of this task or job (null: the whole project).
  * @returns {Promise<void>} resolves when the first image is shown (or the empty state).
  */
-export async function mountLabel(root, project, signal) {
+export async function mountLabel(root, project, signal, scope = null) {
   const q = (selector) => root.querySelector(selector);
   const classes = project.classes;
   const byId = new Map(classes.map((item) => [item.id, item]));
-  const typePath = `/api/projects/${project.id}/types/${TYPE}`;
+  const base = typePath(project.id, project.type);
+  const queueScope = { type: project.type, ...(scope ? scopeQuery(scope) : {}) };
+  let scopeInfo = null;
   q("#label-loading").hidden = true;
   q("#label-project").textContent = t("ui.label.project", { name: project.name });
 
@@ -85,11 +108,22 @@ export async function mountLabel(root, project, signal) {
     q("#label-empty").hidden = false;
   }
 
+  /**
+   * Read the numbers the screen works on: those of the job (or task) it is scoped to, else of the whole project.
+   * @returns {Promise<Object>} `{total_images, labeled, unlabeled, per_class}`.
+   */
+  function readSummary() {
+    return scope ? readScopeSummary(project.id, project.type, scope) : api(`${base}/labels/summary`, { quiet: true });
+  }
+
   let summary;
   try {
-    summary = await api(`${typePath}/labels/summary`, { quiet: true });
+    if (scope) {
+      scopeInfo = await readScope(project.id, project.type, scope);
+    }
+    summary = await readSummary();
   } catch (error) {
-    q("#label-error-text").textContent = errorText(error);
+    q("#label-error-text").textContent = error instanceof ApiError ? errorText(error) : String(error);
     q("#label-error").hidden = false;
     return;
   }
@@ -115,6 +149,7 @@ export async function mountLabel(root, project, signal) {
   q("#label-progress").append(progress.element);
   const filters = createFilterBar({
     projectId: project.id,
+    type: project.type,
     classes,
     onChange: (next) => {
       filter = next;
@@ -124,7 +159,7 @@ export async function mountLabel(root, project, signal) {
   filters.set(filter);
   q("#label-filters").append(filters.element);
 
-  const session = createLabelSession({ projectId: project.id, onSave: paintSave, onSettled: scheduleSummary });
+  const session = createLabelSession({ projectId: project.id, type: project.type, onSave: paintSave, onSettled: scheduleSummary });
   const canvas = createLabelCanvas({ onZoom: paintZoom, onSwipe: (step) => queue.move(step) });
   q("#label-canvas").append(canvas.element);
   let queueOpen = (readSetting(QUEUE_KEY) ?? (window.matchMedia(QUEUE_OPEN_FROM).matches ? "open" : "closed")) === "open";
@@ -132,7 +167,7 @@ export async function mountLabel(root, project, signal) {
   const rail = createToolRail({
     items: [
       { id: "queue", icon: "queue", label: "ui.label.queue.show", caption: "ui.label.queue.caption", pressed: queueOpen, onClick: () => setQueueOpen(!queueOpen) },
-      ...TOOLS[TYPE].map((tool) => ({ ...tool, pressed: true })),
+      ...(TOOLS[project.type] ?? []).map((tool) => ({ ...tool, pressed: true })),
       { id: "tune", icon: "sliders", label: "ui.label.tune.open", caption: "ui.label.tune.caption", onClick: () => tune.toggle() },
     ],
   });
@@ -150,6 +185,7 @@ export async function mountLabel(root, project, signal) {
     projectId: project.id,
     signal,
     classes,
+    scope: queueScope,
     onSelect: showImage,
     onChange: paintQueue,
   });
@@ -296,7 +332,7 @@ export async function mountLabel(root, project, signal) {
    * @returns {Promise<void>} resolves when the class exists; rejects with the refusal of the API.
    */
   async function createClass(name) {
-    const made = await api(`${typePath}/classes`, { method: "POST", body: { name }, quiet: true });
+    const made = await api(`${base}/classes`, { method: "POST", body: { name }, quiet: true });
     classes.push(made);
     byId.set(made.id, made);
     picker.setClasses([...classes]);
@@ -348,7 +384,7 @@ export async function mountLabel(root, project, signal) {
    */
   async function refreshSummary() {
     try {
-      summary = await api(`${typePath}/labels/summary`, { quiet: true });
+      summary = await readSummary();
       progress.update(summary);
       picker.setCounts(summary.per_class);
       paintCurrent();
@@ -433,8 +469,33 @@ export async function mountLabel(root, project, signal) {
     }
     if (summary.unlabeled > 0) {
       showNote(t("ui.label.end.more", { count: summary.unlabeled }), filter.kind === "unlabeled" ? { label: t("ui.label.end.reload"), onClick: () => queue.reload(filter) } : { label: t("ui.label.end.show_unlabeled"), onClick: () => { filter = { kind: "unlabeled", classId: null }; filters.set(filter); queue.reload(filter); } });
+    } else if (scope?.job != null) {
+      const next = scopeInfo.jobs[scopeInfo.jobs.indexOf(scope.job) + 1];
+      showNote(
+        t("ui.label.end.job_done", { job: scope.job }),
+        next === undefined ? { label: t("ui.label.go_data"), onClick: () => { window.location.hash = "#/data"; } } : { label: t("ui.label.end.next_job", { job: next }), onClick: () => goToJob(next) },
+      );
     } else {
       showNote(t("ui.label.end.done"), { label: t("ui.label.go_data"), onClick: () => { window.location.hash = "#/data"; } });
+    }
+  }
+
+  /**
+   * Open the Label screen on another job of the same task.
+   * @param {number} job - the job number.
+   */
+  function goToJob(job) {
+    window.location.hash = `#/label/${scope.task}/${job}`;
+  }
+
+  /**
+   * Show which task and job are open in the header, with the buttons for the previous and the next job.
+   */
+  function paintScope() {
+    const holder = q("#label-scope");
+    holder.hidden = scopeInfo === null;
+    if (scopeInfo !== null) {
+      holder.replaceChildren(createScopeStrip({ task: scopeInfo.task, job: scope.job, jobs: scopeInfo.jobs, onJob: goToJob }));
     }
   }
 
@@ -618,6 +679,7 @@ export async function mountLabel(root, project, signal) {
     "cl:language",
     () => {
       q("#label-project").textContent = t("ui.label.project", { name: project.name });
+      paintScope();
       progress.refresh();
       filters.refresh();
       picker.refresh();
@@ -637,6 +699,7 @@ export async function mountLabel(root, project, signal) {
   document.body.dataset.workspace = "label";  // the stylesheet makes the page as tall as the window while it is set
   signal.addEventListener("abort", () => delete document.body.dataset.workspace, { once: true });
   setQueueOpen(queueOpen);
+  paintScope();
   paintZoom(1);
   paintSave("saved");
   await queue.reload(filter);

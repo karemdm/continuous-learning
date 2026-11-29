@@ -323,7 +323,7 @@ def test_a_search_with_no_result_offers_to_create_the_class_on_the_label_screen_
     picker = read_static("js", "components", "class-picker.js")
     assert "onCreate" in picker and "ui.picker.create" in picker
     screen = read_static("js", "components", "label-screen.js")
-    assert "onCreate: createClass" in screen and "/types/${TYPE}" in screen
+    assert "onCreate: createClass" in screen and "${base}/classes" in screen
     # the dialogs of the Data screen only choose
     assert "onCreate" not in read_static("js", "components", "class-dialog.js")
 
@@ -497,3 +497,18 @@ def test_the_scope_of_the_grid_is_a_task_and_a_job_and_never_a_job_alone():
     )
     result = node_json(("components", "scope-bar.js"), "scopeQuery, WHOLE", expression)
     assert result == [{}, {"task": "2"}, {"task": "2", "job": "3"}, {}]
+
+
+def test_label_opens_on_a_job_from_the_address_and_scopes_the_queue_and_the_progress():
+    router = read_static("js", "main.js")
+    assert "#/label/<task>/<job>" in router and "showLabel(page, () => renderRoute(false), scope)" in router
+    screen = read_static("js", "components", "label-screen.js")
+    assert (
+        "scope: queueScope" in screen and "readScopeSummary(" in screen and "ui.label.end.job_done" in screen
+    )
+    scope = read_static("js", "components", "label-scope.js")
+    assert (
+        "ui.label.scope.job" in scope
+        and "ui.label.scope.previous" in scope
+        and "ui.label.scope.next" in scope
+    )
