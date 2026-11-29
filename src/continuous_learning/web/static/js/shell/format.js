@@ -71,3 +71,14 @@ export function formatDuration(seconds) {
     : ["hour", Math.round(seconds / 3600)];
   return new Intl.NumberFormat(currentLocale(), { style: "unit", unit, unitDisplay: "short" }).format(value);
 }
+
+/**
+ * Give the name of the last folder (or file) of a path, so a report says "MT_Crack" and not the whole path.
+ * @param {string|null|undefined} path - a path written with `/` or `\`, with or without a final separator.
+ * @returns {string} the last part, or the path itself when it has no parts (for example "/"), or "" for no path.
+ */
+export function folderName(path) {
+  const text = String(path ?? "");
+  const parts = text.split(/[\\/]+/).filter((part) => part !== "");
+  return parts.length > 0 ? parts[parts.length - 1] : text;
+}

@@ -9,7 +9,7 @@
  */
 
 import { el } from "../shell/dom.js";
-import { formatBytes, formatDuration } from "../shell/format.js";
+import { folderName, formatBytes, formatDuration } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 
@@ -37,16 +37,16 @@ function titleOf(state) {
 /**
  * Say where the images come from.
  * @param {Object} state - the progress state.
- * @returns {string} for example "From the folder C:\Photos" or "From 340 files (1.2 GB)".
+ * @returns {string} for example "From the folder Photos" (the last part of the path) or "From 340 files (1.2 GB)".
  */
 function sourceOf(state) {
   if (state.source === "upload") {
     return t("ui.data.import.from_files", { count: state.files, size: formatBytes(state.bytesTotal ?? 0) });
   }
   if (state.source === "csv") {
-    return t("ui.data.import.from_csv", { path: state.path ?? "" });
+    return t("ui.data.import.from_csv", { path: folderName(state.path) });
   }
-  return t("ui.data.import.from_folder", { path: state.path ?? "" });
+  return t("ui.data.import.from_folder", { path: folderName(state.path) });
 }
 
 /**

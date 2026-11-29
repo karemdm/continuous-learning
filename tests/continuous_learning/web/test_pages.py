@@ -545,3 +545,28 @@ def test_the_next_step_follows_the_classes_the_images_and_the_labels():
     )
     steps = node_json(("components", "project-summary.js"), "pickNextStep", expression)
     assert steps == ["classes", "images", "label", "keep", "done"]
+
+
+def test_the_import_report_is_one_line_with_the_folder_name_and_the_details_on_demand():
+    report = read_static("js", "components", "import-report.js")
+    assert "report-compact" in report and "folderName(report.path)" in report and "aria-expanded" in report
+    assert "ui.data.report.line.added" in report and "hidden: !expanded" in report
+    css = read_static("css", "data.css")
+    assert ".report-more[hidden] { display: none; }" in css
+    assert "folderName(state.path)" in read_static("js", "components", "import-card.js")
+
+
+@needs_node
+def test_a_report_names_the_folder_and_not_its_whole_path():
+    windows = r'folderName("C:\\Users\\you\\MT_Crack")'
+    expression = f'[{windows}, folderName("/home/you/MT_Crack/"), folderName("/"), folderName(null)]'
+    assert node_json(("shell", "format.js"), "folderName", expression) == ["MT_Crack", "MT_Crack", "/", ""]
+
+
+def test_no_script_uses_the_deprecated_routes_or_the_deprecated_project_fields():
+    for path, text in scripts():
+        assert not re.search(r"/api/projects/\$\{[\w.]+\}/(labels|classes)\b", text), path.name
+        assert not re.search(r"(?<![\w.])project\.tasks\b", text), (
+            path.name
+        )  # a text key may say project.tasks.x
+        assert "ui.task." not in text, path.name

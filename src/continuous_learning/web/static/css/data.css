@@ -132,6 +132,15 @@
 .report-text p { margin: 0; overflow-wrap: anywhere; }
 .report-note { margin: 0; max-inline-size: var(--measure); }
 
+/* the report is one line (icon, what was added and where, buttons); the figures open under it */
+.report-compact { gap: var(--space-3); padding: var(--space-3) var(--space-4); }
+.report-compact .report-icon { inline-size: 2.25rem; block-size: 2.25rem; border-width: 2px; }
+.report-compact .report-text h2 { font-size: var(--font-md); }
+.report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.report-more { display: grid; gap: var(--space-4); }
+.report-more[hidden] { display: none; }
+@media (max-width: 479px) { .report-dismiss-text { display: none; } }
+
 .figures { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-3); }
 .figure {
   display: grid;

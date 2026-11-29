@@ -735,5 +735,15 @@
   "ui.next.add_classes": "Adicionar classes",
   "ui.next.stat.images": "Imagens",
   "ui.next.stat.tasks": "Tasks",
-  "ui.next.stat.labeled": "Rotuladas"
+  "ui.next.stat.labeled": "Rotuladas",
+  "ui.data.report.line.added.one": "{count} imagem adicionada à {task}",
+  "ui.data.report.line.added.other": "{count} imagens adicionadas à {task}",
+  "ui.data.report.added_plain.one": "{count} imagem adicionada",
+  "ui.data.report.added_plain.other": "{count} imagens adicionadas",
+  "ui.data.report.line.none": "Nenhuma imagem nova foi adicionada",
+  "ui.data.report.line.duplicates.one": "{count} duplicada",
+  "ui.data.report.line.duplicates.other": "{count} duplicadas",
+  "ui.data.report.line.refused.one": "{count} arquivo recusado",
+  "ui.data.report.line.refused.other": "{count} arquivos recusados",
+  "ui.data.report.details": "Detalhes"
 }

@@ -1,16 +1,18 @@
 /**
- * The report card of an import, shown on the Data page after the job ends: how many images were added, how
- * many were duplicates and how many were refused, with every refused file and its reason one click away.
+ * The report of an import, shown on the Data page after the job ends. When everything went well it is one line:
+ * how many images were added and to which task, the duplicates, where they came from (the name of the folder,
+ * not its whole path) and when. The figures, the refused files with their reasons and the other details open
+ * with one button. When something went wrong (files refused, cancelled, failed, classes in conflict) the same
+ * card starts open, so nothing is hidden that needs a look.
  *
- * Done, cancelled and failed imports have their own title (an icon and a word, never colour alone). Anything
- * the job kept before it stopped is said plainly: cancelling and an interrupted import both keep the images
- * done so far.
+ * Done, cancelled and failed imports have their own icon and words (never colour alone). Anything the job kept
+ * before it stopped is said plainly: cancelling and an interrupted import both keep the images done so far.
  * @module components/import-report
  */
 
 import { codeText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { formatDate, formatNumber } from "../shell/format.js";
+import { folderName, formatDate, formatNumber } from "../shell/format.js";
 import { hasText, t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { labelDetails, labelFigures, needsAttention } from "./labeled-report.js";
@@ -46,16 +48,53 @@ function titleOf(report) {
 }
 
 /**
- * Say where the images came from and when it ended.
+ * Say where the images came from and when it ended. A folder or a CSV is named by its last part; the whole path is
+ * the tooltip of the line.
  * @param {Object} report - the report.
- * @returns {string} the line under the title.
+ * @returns {string} for example "From the folder MT_Crack · Nov 29, 2026, 3:02 PM".
  */
 function sourceOf(report) {
   const from =
     report.source === "upload"
       ? t("ui.data.report.from_files")
-      : t(report.source === "csv" ? "ui.data.report.from_csv" : "ui.data.report.from_folder", { path: report.path ?? "" });
+      : t(report.source === "csv" ? "ui.data.report.from_csv" : "ui.data.report.from_folder", { path: folderName(report.path) });
   return report.finished ? `${from} · ${formatDate(report.finished)}` : from;
+}
+
+/**
+ * Write the sentence of the one-line report: what was added and where, then the duplicates and the refused files.
+ * A cancelled or failed import says so instead.
+ * @param {Object} report - the report.
+ * @returns {string} for example "57 images added to Task 1 · 2 duplicates".
+ */
+function lineOf(report) {
+  if (report.state !== "done") {
+    return titleOf(report);
+  }
+  const { counts, task } = report;
+  const parts = [
+    counts.added > 0 && task
+      ? t("ui.data.report.line.added", { count: counts.added, task: task.name })
+      : counts.added > 0
+        ? t("ui.data.report.added_plain", { count: counts.added })
+        : t("ui.data.report.line.none"),
+  ];
+  if (counts.duplicates > 0) {
+    parts.push(t("ui.data.report.line.duplicates", { count: counts.duplicates }));
+  }
+  if (counts.refused > 0) {
+    parts.push(t("ui.data.report.line.refused", { count: counts.refused }));
+  }
+  return parts.join(" · ");
+}
+
+/**
+ * Tell whether the report has something the person should open and read (so its details start open).
+ * @param {Object} report - the report.
+ * @returns {boolean} true unless the import went through with nothing to look at.
+ */
+function needsLook(report) {
+  return lookOf(report).tone !== "ok" || report.counts.masks_unsure > 0;
 }
 
 /**
@@ -117,39 +156,41 @@ function refusedList(report) {
 }
 
 /**
- * Build the report card.
+ * Build the report.
  * @param {Object} report - the report (see `import-session`).
  * @param {Object} options - how the page reacts.
  * @param {number} [options.skipped=0] - files of a dropped folder that were not images and were not sent.
  * @param {Function} options.onShowNew - called when "Show the new images" is pressed.
  * @param {Function} options.onDismiss - called when "Hide report" is pressed.
- * @returns {HTMLElement} the card.
+ * @returns {HTMLElement} the card: the line, and under it the details (hidden until asked for, unless the import
+ *   needs a look).
  */
 export function createImportReport(report, { skipped = 0, onShowNew, onDismiss }) {
   const { tone, iconName } = lookOf(report);
   const { counts } = report;
   const note = noteOf(report);
-  const details = report.known && counts.refused > 0 ? refusedList(report) : null;
+  const refused = report.known && counts.refused > 0 ? refusedList(report) : null;
+  const expanded = needsLook(report);
 
   const showNew =
     counts.added > 0
       ? el("button", { type: "button", class: "btn btn-tertiary", onclick: onShowNew, text: t("ui.data.report.show_new") })
       : null;
-  const seeRefused = details
+  const seeRefused = refused
     ? el("button", {
         type: "button",
         class: "btn btn-tertiary",
         text: t("ui.data.report.see_refused"),
         onclick: () => {
-          details.open = true;
-          details.scrollIntoView({ block: "nearest" });
-          details.querySelector("summary").focus();
+          refused.open = true;
+          refused.scrollIntoView({ block: "nearest" });
+          refused.querySelector("summary").focus();
         },
       })
     : null;
 
   const figures = [
-    figure({ kind: "ok", value: counts.added, label: t("ui.data.report.added", { count: counts.added }), hint: t("ui.data.report.added_hint"), action: showNew }),
+    figure({ kind: "ok", value: counts.added, label: t("ui.data.report.added", { count: counts.added }), hint: t("ui.data.report.added_hint") }),
     figure({ kind: "dup", value: counts.duplicates, label: t("ui.data.report.duplicates", { count: counts.duplicates }), hint: t("ui.data.report.duplicates_hint") }),
     figure({ kind: "refused", value: counts.refused, label: t("ui.data.report.refused", { count: counts.refused }), hint: t("ui.data.report.refused_hint"), action: seeRefused }),
   ];
@@ -168,26 +209,42 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss }
     figures.push(figure({ kind: "ignored", value: counts.ignored, label: t("ui.data.report.ignored", { count: counts.ignored }), hint: t("ui.data.report.ignored_hint") }));
   }
 
-  const dismiss = el(
-    "button",
-    { type: "button", class: "btn btn-secondary", onclick: onDismiss },
-    icon("close"),
-    el("span", { text: t("ui.data.report.dismiss") }),
-  );
-  return el(
-    "section",
-    { class: `report report-${tone}`, "aria-labelledby": "report-title", role: "region" },
-    el(
-      "div",
-      { class: "report-head" },
-      el("span", { class: "report-icon", "aria-hidden": "true" }, icon(iconName)),
-      el("div", { class: "report-text" }, el("h2", { id: "report-title", tabindex: "-1", text: titleOf(report) }), el("p", { class: "muted", text: sourceOf(report) })),
-      dismiss,
-    ),
+  const more = el(
+    "div",
+    { class: "report-more", id: "report-more", hidden: !expanded },
     report.known ? el("ul", { class: "figures" }, ...figures) : null,
     ...(report.known && report.labels ? labelDetails(report.labels) : []),
     note ? el("p", { class: "report-note", text: note }) : null,
     skipped > 0 ? el("p", { class: "report-note muted", text: t("ui.data.report.skipped", { count: skipped }) }) : null,
-    details,
+    refused,
+  );
+  const toggle = el("button", { type: "button", class: "btn btn-secondary", "aria-expanded": String(expanded), "aria-controls": "report-more" }, el("span", { text: t("ui.data.report.details") }));
+  toggle.addEventListener("click", () => {
+    more.hidden = !more.hidden;
+    toggle.setAttribute("aria-expanded", String(!more.hidden));
+  });
+  const dismiss = el(
+    "button",
+    { type: "button", class: "btn btn-secondary", "aria-label": t("ui.data.report.dismiss"), title: t("ui.data.report.dismiss"), onclick: onDismiss },
+    icon("close"),
+    el("span", { class: "report-dismiss-text", text: t("ui.data.report.dismiss") }),
+  );
+  const source = sourceOf(report);
+  return el(
+    "section",
+    { class: `report report-compact report-${tone}`, "aria-labelledby": "report-title", role: "region" },
+    el(
+      "div",
+      { class: "report-head" },
+      el("span", { class: "report-icon", "aria-hidden": "true" }, icon(iconName)),
+      el(
+        "div",
+        { class: "report-text", title: report.path ?? null },
+        el("h2", { id: "report-title", tabindex: "-1", text: lineOf(report) }),
+        el("p", { class: "muted", text: source }),
+      ),
+      el("div", { class: "report-actions" }, showNew, toggle, dismiss),
+    ),
+    more,
   );
 }
