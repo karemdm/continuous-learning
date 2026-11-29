@@ -299,6 +299,13 @@ class LabelProtected(AppError):
         super().__init__("label_protected", {"image": image_id, "source": source})
 
 
+class NoReference(AppError):
+    """An image has no reference label to use as an example (or a person already labelled it)."""
+
+    def __init__(self, image_id: str) -> None:
+        super().__init__("no_reference", {"image": image_id})
+
+
 class InvalidProvenance(AppError):
     """The provenance of a label is not one that can be stored as a label."""
 
@@ -567,6 +574,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "class_in_use",
         "label_conflict",
         "label_protected",
+        "no_reference",
         "invalid_provenance",
         "invalid_color",
         "invalid_class_order",

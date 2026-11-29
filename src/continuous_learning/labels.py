@@ -42,6 +42,20 @@ a conflict. A file without ``types`` is written as format 1, exactly as the rele
 read by them); a file with the block of another annotation type is written as format 2, which older versions
 refuse instead of dropping the block. Reading needs no migration: format 1 is format 2 without ``types``.
 
+**Reference labels.** A label that came with an imported dataset can be kept *to measure* instead of to teach.
+It lives in its own optional ``reference`` block of the annotation type (a role, not a provenance), so
+``image_classes`` keeps meaning "what the project learns from"::
+
+    "reference": {"class": "c002", "source": "import", "at": "2026-12-01T10:00:00+00:00",
+                  "via": "measure_some", "seen_at": "2026-12-02T09:00:00+00:00"}
+
+``via`` is the choice of the import that kept it (``measure_some`` or ``measure_all``); ``seen_at``
+appears when a person labels the image: it then leaves the evaluation and the pair (the person's class and the
+reference's) feeds the agreement statistic. The support never reads the block, the image stays ``unlabeled``
+for the person, and a reference does not change ``rev``. A file with a reference is written as format 2 (an
+older version refuses it instead of dropping the block); a file without any is byte for byte what the
+released versions write.
+
 The support of a training (``derive_support``) is derived from the labels and never stored. The index that
 makes counts and filters fast is in ``label_index.py`` (one index per annotation type). Removing an image from
 a project removes its label file (every annotation type); a label of an image that the project no longer lists
@@ -65,6 +79,7 @@ from continuous_learning.errors import (
     InvalidProvenance,
     LabelConflict,
     LabelProtected,
+    NoReference,
     Params,
     TypeNotAvailable,
     WriteFailed,
@@ -110,6 +125,9 @@ UNLABELED = "unlabeled"
 LABELED = "labeled"
 BATCH = "batch"  # ``via`` of a label set for a whole selection
 IMPORT = "import"  # ``via`` of a label that came with an imported dataset (the source is ``human``)
+REFERENCE_SOURCE = "import"  # ``source`` of a reference label: it came with an imported dataset
+MEASURE_SOME = "measure_some"  # ``via`` of a reference kept after teaching from a few
+MEASURE_ALL = "measure_all"  # ``via`` of a reference when every label of the import is kept to measure
 # What ``Labels.import_class`` did with one image
 SET = "set"  # it had no class
 REPLACED = "replaced"  # it had another class and the import replaced it
@@ -119,6 +137,11 @@ SUGGESTION_KIND = "class"
 SUGGESTION_ID = "s1"
 
 LabelState = Literal["all", "unlabeled", "labeled"]
+# The role of an image in the evaluation of a project: what it is for
+ROLE_REFERENCE = "reference"  # has a reference label and no person labelled it: it measures
+ROLE_SUPPORT = "support"  # has a class: it teaches
+ROLE_UNLABELED = "unlabeled"  # nothing yet, or a reference that a person saw and cleared
+Role = Literal["reference", "support", "unlabeled"]
 
 
 @dataclass(frozen=True)
@@ -166,6 +189,55 @@ class ClassLabel:
 
 
 @dataclass(frozen=True)
+class ReferenceLabel:
+    """The class an imported dataset gave to an image, kept to measure and never to teach.
+
+    Attributes:
+        class_id: the stable class id.
+        at: when it was kept, ISO 8601 UTC.
+        via: the choice of the import that kept it (``measure_some`` or ``measure_all``).
+        seen_at: when a person labelled the image (it then left the evaluation), else None.
+        source: where it came from; always ``import`` for now.
+    """
+
+    class_id: str
+    at: str
+    via: str
+    seen_at: str | None = None
+    source: str = REFERENCE_SOURCE
+
+    def to_json(self) -> JsonObject:
+        """Turn the reference into its JSON shape.
+
+        Returns:
+            The JSON object (``seen_at`` only when set).
+        """
+        data: JsonObject = {"class": self.class_id, "source": self.source, "at": self.at, "via": self.via}
+        if self.seen_at is not None:
+            data["seen_at"] = self.seen_at
+        return data
+
+    @classmethod
+    def from_json(cls, data: JsonObject) -> "ReferenceLabel":
+        """Build the reference from its JSON shape.
+
+        Args:
+            data: the JSON object.
+
+        Returns:
+            The reference.
+        """
+        seen = data.get("seen_at")
+        return cls(
+            str(data["class"]),
+            str(data["at"]),
+            str(data["via"]),
+            None if seen is None else str(seen),
+            str(data["source"]),
+        )
+
+
+@dataclass(frozen=True)
 class LabelRecord:
     """Everything known about the label of one image (the content of its file).
 
@@ -178,6 +250,7 @@ class LabelRecord:
         rejected_suggestions: guesses a person refused.
         updated: ``{"by": provenance, "at": time}`` of the last change, None before the first.
         annotation_type: the annotation type the label belongs to.
+        reference: the answer kept aside to measure (never part of the support), or None.
     """
 
     image_id: str
@@ -188,6 +261,7 @@ class LabelRecord:
     rejected_suggestions: tuple[JsonObject, ...] = ()
     updated: JsonObject | None = None
     annotation_type: str = CLASSIFICATION
+    reference: ReferenceLabel | None = None
 
     @property
     def state(self) -> str:
@@ -209,27 +283,36 @@ class LabelRecord:
 
     @property
     def has_content(self) -> bool:
-        """Tell whether the label holds anything (a class, an object or a suggestion, kept or refused).
+        """Tell whether the label holds anything (a class, an object, a suggestion or a reference).
 
         Returns:
-            True when one of the lists is not empty.
+            True when one of the lists is not empty or there is a reference.
         """
-        return bool(self.image_classes or self.objects or self.suggestions or self.rejected_suggestions)
+        return bool(
+            self.image_classes
+            or self.objects
+            or self.suggestions
+            or self.rejected_suggestions
+            or self.reference is not None
+        )
 
     def entry(self) -> LabelEntry:
         """Summarise the record for the index.
 
         Returns:
-            The entry: revision, class id and provenance of the class (None when the image has no class) and
-            the number of objects.
+            The entry: revision, class id and provenance of the class (None when the image has no class), the
+            number of objects and the class of the reference with whether a person has seen the image.
         """
         item = self.class_label
+        reference = self.reference
         return LabelEntry(
             self.image_id,
             self.rev,
             None if item is None else item.class_id,
             None if item is None else item.source,
             len(self.objects),
+            None if reference is None else reference.class_id,
+            reference is not None and reference.seen_at is not None,
         )
 
     def block_json(self) -> JsonObject:
@@ -237,7 +320,7 @@ class LabelRecord:
 
         Returns:
             ``rev``, ``state``, ``image_classes``, ``objects``, ``suggestions``, ``rejected_suggestions`` and,
-            after the first change, ``updated``.
+            when there are, ``updated`` (after the first change) and ``reference``.
         """
         data: JsonObject = {
             "rev": self.rev,
@@ -249,6 +332,8 @@ class LabelRecord:
         }
         if self.updated is not None:
             data["updated"] = dict(self.updated)
+        if self.reference is not None:
+            data["reference"] = self.reference.to_json()
         return data
 
     def to_json(self) -> JsonObject:
@@ -277,6 +362,7 @@ class LabelRecord:
             ValueError: if a stored class has a provenance that cannot be a label.
         """
         updated = data.get("updated")
+        reference = data.get("reference")
         record = cls(
             image_id=image_id,
             rev=int(data["rev"]),
@@ -286,6 +372,7 @@ class LabelRecord:
             rejected_suggestions=tuple(dict(item) for item in data.get("rejected_suggestions", [])),
             updated=None if updated is None else dict(updated),
             annotation_type=annotation_type,
+            reference=None if reference is None else ReferenceLabel.from_json(reference),
         )
         if any(item.source not in LABEL_SOURCES for item in record.image_classes):
             raise ValueError("a label has a source that cannot be a label")
@@ -328,6 +415,15 @@ class LabelFile:
         found = self.records.get(annotation_type)
         return found if found is not None else LabelRecord(self.image_id, annotation_type=annotation_type)
 
+    @property
+    def has_reference(self) -> bool:
+        """Tell whether any block of the file holds a reference.
+
+        Returns:
+            True when at least one annotation type has a reference.
+        """
+        return any(record.reference is not None for record in self.records.values())
+
     def with_record(self, record: LabelRecord) -> "LabelFile":
         """Put the label of one annotation type in the file.
 
@@ -344,8 +440,8 @@ class LabelFile:
 
         Returns:
             The JSON object: the block of ``classification`` at the root, the other blocks under ``types``;
-            ``format_version`` is 1 when there is no other block (the bytes the released versions write) and 2
-            otherwise.
+            ``format_version`` is 1 when there is no other block and no reference (the bytes the released
+            versions write) and 2 otherwise.
         """
         others = {
             annotation_type: record.block_json()
@@ -353,7 +449,7 @@ class LabelFile:
             if annotation_type != CLASSIFICATION
         }
         data: JsonObject = {
-            "format_version": FORMAT_VERSION if others else LEGACY_VERSION,
+            "format_version": FORMAT_VERSION if others or self.has_reference else LEGACY_VERSION,
             "image_id": self.image_id,
             **self.record(CLASSIFICATION).block_json(),
         }
@@ -461,6 +557,26 @@ class LabelSummary:
     unlabeled: int
     per_class: dict[str, int]
     damaged: tuple[str, ...]
+    reference: "ReferenceSummary | None" = None
+
+
+@dataclass(frozen=True)
+class ReferenceSummary:
+    """Counts of the reference labels of a project (what measures the model).
+
+    Attributes:
+        total: images that have a reference and that no person labelled (the evaluation set).
+        per_class: those images per reference class id, every class of the annotation type included.
+        seen: images that left the evaluation because a person labelled them.
+        paired: seen images that still have a class of a person, so the pair can be compared.
+        agree: pairs where the person's class is the reference's.
+    """
+
+    total: int
+    per_class: dict[str, int]
+    seen: int
+    paired: int
+    agree: int
 
 
 def is_image_id(text: str) -> bool:
@@ -485,6 +601,45 @@ def is_labeled(entry: LabelEntry | None) -> bool:
         True when there is a class or an object.
     """
     return entry is not None and entry.labeled
+
+
+def role_of(entry: LabelEntry | None) -> str:
+    """Tell what an image is for in the evaluation.
+
+    Args:
+        entry: the entry of the index, or None for an image without a label file.
+
+    Returns:
+        ``support`` when it has a class (it teaches), ``reference`` when it has a reference no person has seen
+        (it measures), else ``unlabeled``.
+    """
+    if entry is None:
+        return ROLE_UNLABELED
+    if entry.class_id is not None:
+        return ROLE_SUPPORT
+    return ROLE_REFERENCE if entry.in_evaluation else ROLE_UNLABELED
+
+
+def reference_summary(entries: Collection[LabelEntry], class_ids: Iterable[str]) -> ReferenceSummary:
+    """Count the references of some entries.
+
+    Args:
+        entries: the entries of the images of the project.
+        class_ids: the class ids of the annotation type (each gets a count, 0 when none).
+
+    Returns:
+        The evaluation set, the images that left it and the agreement of the pairs.
+    """
+    counts = Counter(entry.reference for entry in entries if entry.in_evaluation)
+    pairs = [entry for entry in entries if entry.reference is not None and entry.seen]
+    paired = [entry for entry in pairs if entry.class_id is not None]
+    return ReferenceSummary(
+        total=sum(counts.values()),
+        per_class={class_id: counts.get(class_id, 0) for class_id in class_ids},
+        seen=len(pairs),
+        paired=len(paired),
+        agree=sum(1 for entry in paired if entry.class_id == entry.reference),
+    )
 
 
 def ensure_image_class_type(annotation_type: str) -> None:
@@ -829,6 +984,98 @@ class Labels:
                 SET if before is None else REPLACED, None if before is None else before.class_id
             )
 
+    def import_reference(
+        self,
+        project_id: str,
+        image_id: str,
+        class_id: str,
+        via: str,
+        *,
+        annotation_type: str = CLASSIFICATION,
+    ) -> ImportedLabel:
+        """Keep the class that came with an imported dataset to measure, not to teach.
+
+        The label of the image (``image_classes``) and its revision are not touched. An image that already
+        holds the same class from an earlier import as an example gets no reference (it is not both). A
+        reference with another class is replaced by the new one and ``seen_at`` is kept.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            class_id: the class; it must be a class of the annotation type.
+            via: the choice of the import, ``measure_some`` or ``measure_all``.
+            annotation_type: the annotation type; its label must be the class of the whole image.
+
+        Returns:
+            ``set`` (a reference was written), ``replaced`` (it replaced another one, ``previous`` says which)
+            or ``same`` (nothing was written).
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
+            ImageNotFound: if the project does not list the image.
+            ClassNotFound: if the annotation type has no such class.
+            DamagedFile: if the label file cannot be read.
+            WriteFailed: if the file stays locked by another program.
+            DiskFull: if the disk has no space left.
+        """
+        with self.projects.lock(project_id):
+            find(self.projects.get(project_id), class_id, annotation_type)
+            ensure_image_class_type(annotation_type)
+            self._ensure_image(project_id, image_id)
+            stored = self._read(project_id, image_id)
+            current = stored.record(annotation_type)
+            taught = current.class_label
+            if taught is not None and taught.via == IMPORT and taught.class_id == class_id:
+                return ImportedLabel(SAME, class_id)
+            before = current.reference
+            if before is not None and before.class_id == class_id:
+                return ImportedLabel(SAME, class_id)
+            seen = None if before is None else before.seen_at
+            if before is None and taught is not None:
+                seen = now_iso()  # a person labelled it already: the pair counts from the start
+            reference = ReferenceLabel(class_id, now_iso(), via, seen)
+            changed = replace(current, reference=reference)
+            self._store(project_id, stored.with_record(changed), annotation_type)
+            return ImportedLabel(
+                SET if before is None else REPLACED, None if before is None else before.class_id
+            )
+
+    def promote_reference(
+        self, project_id: str, image_ids: Sequence[str], *, annotation_type: str = CLASSIFICATION
+    ) -> BulkReport:
+        """Turn the reference labels of some images into examples (``human``, ``via: import``), by request.
+
+        The reference moves into the label: the image is no longer part of the evaluation. An image without
+        a reference, or that a person already labelled, is not changed. Each image is its own write.
+
+        Args:
+            project_id: the project id.
+            image_ids: the images; repeated ids count once.
+            annotation_type: the annotation type; its label must be the class of the whole image.
+
+        Returns:
+            The ids that were promoted and the ones that failed with the reason (``no_reference``).
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        ensure_image_class_type(annotation_type)
+        updated: list[str] = []
+        failed: list[BulkFailure] = []
+        for image_id in dict.fromkeys(image_ids):
+            try:
+                self._promote(project_id, annotation_type, image_id)
+            except AppError as error:
+                failed.append(BulkFailure(image_id, error.code, dict(error.params)))
+            else:
+                updated.append(image_id)
+        return BulkReport(tuple(updated), tuple(failed))
+
     def summary(self, project_id: str, *, annotation_type: str = CLASSIFICATION) -> LabelSummary:
         """Count the labels of an annotation type from the index (no label file is read).
 
@@ -837,7 +1084,7 @@ class Labels:
             annotation_type: the annotation type.
 
         Returns:
-            The totals, the count per class and the damaged label files.
+            The totals, the count per class, the reference labels and the damaged label files.
 
         Raises:
             ProjectNotFound: if there is no such project.
@@ -853,14 +1100,15 @@ class Labels:
             damaged = tuple(sorted(image_id for image_id in index.damaged if image_id in known))
         counts = Counter(entry.class_id for entry in found if entry.class_id is not None)
         labeled = sum(1 for entry in found if entry.labeled)
-        per_class = {item.id: counts.get(item.id, 0) for item in project.classes_of(annotation_type)}
+        class_ids = [item.id for item in project.classes_of(annotation_type)]
         return LabelSummary(
             annotation_type=annotation_type,
             total_images=len(known),
             labeled=labeled,
             unlabeled=len(known) - labeled,
-            per_class=per_class,
+            per_class={class_id: counts.get(class_id, 0) for class_id in class_ids},
             damaged=damaged,
+            reference=reference_summary(found, class_ids),
         )
 
     def list_images(
@@ -873,6 +1121,7 @@ class Labels:
         *,
         annotation_type: str = CLASSIFICATION,
         only: Sequence[str] | None = None,
+        role: Role | None = None,
     ) -> tuple[int, list[tuple[ImageRecord, LabelEntry | None]]]:
         """Give one page of the images of a project, filtered by label state or class in a type.
 
@@ -885,6 +1134,8 @@ class Labels:
             annotation_type: the annotation type whose labels filter and go with each image.
             only: when given, only these image ids (a task or a job), in this order; ids the project does not
                 have are skipped.
+            role: when given, only the images with this role (``reference``, ``support`` or ``unlabeled``, see
+                ``role_of``); ``state`` and ``class_id`` are then ignored.
 
         Returns:
             The number of matching images and the page, in import order (the order of ``only`` when given),
@@ -902,7 +1153,10 @@ class Labels:
         )
         entries = self._index(project_id, annotation_type).entries
         chosen: Sequence[ImageRecord] | Iterable[ImageRecord]
-        if class_id is not None:
+        if role is not None:
+            chosen = [item for item in records if role_of(entries.get(item.id)) == role]
+            total = len(chosen)
+        elif class_id is not None:
             chosen = [item for item in records if getattr(entries.get(item.id), "class_id", None) == class_id]
             total = len(chosen)
         elif state == "all":
@@ -1130,9 +1384,61 @@ class Labels:
                 rev=current.rev + 1,
                 image_classes=(ClassLabel(class_id, source, stamp, via),),
                 updated={"by": source, "at": stamp},
+                reference=self._after_label(current.reference, via, stamp),
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
+
+    def _promote(self, project_id: str, annotation_type: str, image_id: str) -> LabelRecord:
+        """Move the reference of an image into its label under the lock of the project.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            image_id: the image id.
+
+        Returns:
+            The label as written.
+
+        Raises:
+            ImageNotFound: if the project does not list the image.
+            NoReference: if the image has no reference, or a person already labelled it.
+        """
+        with self.projects.lock(project_id):
+            self._ensure_image(project_id, image_id)
+            stored, current = self._checked(project_id, image_id, annotation_type, None)
+            reference = current.reference
+            if reference is None or current.class_label is not None:
+                raise NoReference(image_id)
+            stamp = now_iso()
+            changed = replace(
+                current,
+                rev=current.rev + 1,
+                image_classes=(ClassLabel(reference.class_id, HUMAN, stamp, IMPORT),),
+                updated={"by": HUMAN, "at": stamp},
+                reference=None,
+            )
+            self._store(project_id, stored.with_record(changed), annotation_type)
+            return changed
+
+    @staticmethod
+    def _after_label(reference: ReferenceLabel | None, via: str | None, stamp: str) -> ReferenceLabel | None:
+        """Decide what happens to the reference of an image when its class is set.
+
+        A class that came with the same import moves the reference into the label (it is dropped); a class a
+        person gave marks the image as seen, so it leaves the evaluation.
+
+        Args:
+            reference: the reference before the write, or None.
+            via: how the class was set (``import``, ``batch`` or None).
+            stamp: the time of the write.
+
+        Returns:
+            The reference to keep: None, the same one, or the same one with ``seen_at``.
+        """
+        if reference is None or via == IMPORT:
+            return None
+        return reference if reference.seen_at is not None else replace(reference, seen_at=stamp)
 
     def _checked(
         self, project_id: str, image_id: str, annotation_type: str, rev: int | None

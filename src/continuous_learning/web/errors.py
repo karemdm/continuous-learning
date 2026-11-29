@@ -59,6 +59,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "class_in_use": HTTPStatus.CONFLICT,
     "label_conflict": HTTPStatus.CONFLICT,
     "label_protected": HTTPStatus.CONFLICT,
+    "no_reference": HTTPStatus.CONFLICT,
     "invalid_provenance": HTTPStatus.UNPROCESSABLE_ENTITY,
     "workspace_in_use": HTTPStatus.CONFLICT,
     "invalid_request": HTTPStatus.UNPROCESSABLE_ENTITY,

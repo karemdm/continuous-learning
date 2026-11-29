@@ -63,6 +63,7 @@ def test_label_errors_carry_the_current_label_and_translate():
     assert conflict.params == {"image": "a1", "rev": 2, "current_rev": 4, "current": current}
     assert "4" in conflict.translate("pt") and "revision 4" in conflict.translate("en")
     assert errors.LabelProtected("a1", "human").code == "label_protected"
+    assert errors.NoReference("a1").code == "no_reference"
     assert errors.InvalidProvenance("model", "human").code == "invalid_provenance"
 
 

@@ -73,6 +73,7 @@ def test_every_mapped_code_is_a_registered_code():
         ("class_in_use", 409),
         ("label_conflict", 409),
         ("label_protected", 409),
+        ("no_reference", 409),
         ("invalid_provenance", 422),
         ("workspace_in_use", 409),
         ("name_empty", 422),

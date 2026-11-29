@@ -1,0 +1,71 @@
+"""A reference label never teaches: it is kept to measure and the support does not read it.
+
+Whatever the import keeps as reference (all of it or the rest after teaching from a few), the class of the
+image, the support and the revision stay as they were, and only an explicit promotion turns a reference
+into an example.
+"""
+
+import pytest
+
+from continuous_learning.classes import Classes
+from continuous_learning.images import ImageRecord, Images
+from continuous_learning.label_index import LabelEntry
+from continuous_learning.labels import Labels, derive_support
+from continuous_learning.projects import Projects
+from continuous_learning.storage import write_json
+from continuous_learning.workspace import Workspace
+
+IMAGES = ["a" * 16, "b" * 16, "c" * 16]
+
+
+@pytest.fixture
+def setup(tmp_path):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        projects = Projects(workspace)
+        project = projects.create("P")
+        classes = Classes(projects)
+        classes.add(project.id, "A")
+        classes.add(project.id, "B")
+        records = {
+            item: ImageRecord(item, f"{item}.jpg", (), ".jpg", "x", 1, 1, 1, "2026-01-01", "g")
+            for item in IMAGES
+        }
+        write_json(
+            projects.path_of(project.id) / "images.json",
+            {"format_version": 1, "images": {key: record.to_json() for key, record in records.items()}},
+        )
+        yield Labels(projects, Images(projects)), project.id
+
+
+def test_a_reference_is_never_part_of_the_support(setup):
+    labels, pid = setup
+    for image, class_id in zip(IMAGES, ("c001", "c002", "c001"), strict=True):
+        labels.import_reference(pid, image, class_id, "measure_all")
+    assert labels.support(pid) == {}
+    assert labels.support(pid, include_batch_accepted=True) == {}
+    assert labels.summary(pid).labeled == 0 and labels.labeled_ids(pid, "classification") == set()
+    assert all(labels.get(pid, image).state == "unlabeled" for image in IMAGES)
+
+
+def test_the_support_derivation_reads_only_the_class_of_an_entry():
+    entries = [
+        LabelEntry(IMAGES[0], 0, None, None, 0, "c001", False),
+        LabelEntry(IMAGES[1], 1, "c002", "human", 0, "c001", True),
+    ]
+    assert derive_support(entries) == {IMAGES[1]: "c002"}
+
+
+def test_a_person_who_labels_a_reference_image_teaches_with_their_own_class(setup):
+    labels, pid = setup
+    labels.import_reference(pid, IMAGES[0], "c001", "measure_all")
+    labels.set_class(pid, IMAGES[0], "c002", 0)
+    assert labels.support(pid) == {IMAGES[0]: "c002"}
+
+
+def test_only_an_explicit_promotion_makes_a_reference_teach(setup):
+    labels, pid = setup
+    labels.import_reference(pid, IMAGES[0], "c001", "measure_all")
+    assert labels.support(pid) == {}
+    labels.promote_reference(pid, [IMAGES[0]])
+    assert labels.support(pid) == {IMAGES[0]: "c001"}
+    assert labels.get(pid, IMAGES[0]).reference is None

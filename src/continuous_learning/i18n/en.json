@@ -27,6 +27,7 @@
   "error.class_in_use": "The class \"{name}\" is in use (images with a label: {count}) and cannot be deleted. Move or remove the labels first.",
   "error.label_conflict": "The label of this image was changed by someone else (now revision {current_rev}, you had {rev}). Reload it and decide again.",
   "error.label_protected": "The label of this image was made or reviewed by a person, and a bulk acceptance of model guesses does not replace it.",
+  "error.no_reference": "This image has no reference label to use as an example, or a person already labeled it.",
   "error.invalid_provenance": "\"{value}\" cannot be stored as a label. Allowed: {allowed}. Model guesses are kept apart as suggestions.",
   "error.invalid_color": "The colour \"{value}\" is not valid. Use the format #rrggbb.",
   "error.invalid_class_order": "The new order of the classes must list every class exactly once.",

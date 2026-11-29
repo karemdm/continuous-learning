@@ -385,6 +385,23 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   its `type`), provenance and `label_protected` are per type, so editing boxes never makes a class edit fail.
   Only a type whose label is the class of the whole image (`classification`) takes a class (set, bulk, import,
   suggestion); another gives `type_not_available`.
+- **Reference labels** (role, not provenance). A label that came with an imported dataset can be kept *to
+  measure* instead of to teach. It lives in an optional `reference` block of the type, next to `image_classes`:
+  `{"class": "c002", "source": "import", "at": "...", "via": "measure_some", "seen_at": "..."}`. `via` is the
+  choice of the import that kept it (`measure_some`: the rest after teaching from a few; `measure_all`);
+  `seen_at` appears when a person labels the image. The support never reads the block (`derive_support` looks
+  at `image_classes` only; a rule test keeps it so), the image stays `unlabeled` for the person (it appears in
+  "to label", in suggestions and in review), and writing or removing a reference does not change `rev`. A file
+  with a reference is format 2 (an older version refuses it instead of dropping the block); a file without one
+  is byte for byte what the released versions write. An image has one **role** in the evaluation:
+  `support` (it has a class), `reference` (it has a reference that no person has seen) or `unlabeled`. When a
+  person labels an image that has a reference, `seen_at` is set: the image leaves the evaluation for good (even
+  if the label is cleared later) and the pair (the person's class, the reference's) feeds the agreement
+  statistic. A class set with the dataset's own label (`via: import`) moves the reference into the label (the
+  reference is dropped); "use as examples" (`POST .../labels/promote`) does the same on request and never
+  replaces a label a person made. `Labels.import_reference` writes a reference and gives no reference to an
+  image already taught by an import with the same class, so a re-import with a different choice never makes an
+  image both.
 - `rev` counts changes to the labels (`image_classes`, `objects`). A **suggestion write does not bump `rev`**, so
   a model job never makes a person's edit fail with 409. A cleared label keeps its file and its `rev` (the
   `rev` of a file is never reused); an image that never had a change has no file and reads as `rev` 0.
@@ -395,11 +412,12 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   (`invalid_provenance` otherwise: `model` and `rejected` live only in the suggestion lists). A bulk
   acceptance (`accepted_batch`) over a label a person made or reviewed is refused (`label_protected`).
 - **Label index** (`label_index.py`): counts, filters and the support never read the label files. Each
-  annotation type of a project has an in-memory index (revision, class, provenance and number of objects per
-  image) built on first use and updated by every write (a write updates every loaded index of the project,
+  annotation type of a project has an in-memory index (revision, class, provenance, number of objects and
+  reference per image) built on first use and updated by every write (a write updates every loaded index of the project,
   since the file stamp changed); it is saved to `labels.index.json` for classification and
   `labels.<type>.index.json` for another type (one row per file with its `(mtime, size)` stamp; a seventh cell,
-  the number of objects, only when there are objects, so the rows of classification are the released rows)
+  the number of objects, only when there are objects or a reference, then the class of the reference and `1`
+  when a person has seen the image, so the rows of classification without a reference are the released rows)
   after a scan, every
   500 writes and on shutdown, so a restart re-reads only files that changed. The cache is disposable (delete it
   and the next start scans). A file that cannot be read (damaged, or a newer `format_version`) is listed in
@@ -764,7 +782,7 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Types | `GET /types`, `GET/POST /projects/{id}/types`, `GET/DELETE /projects/{id}/types/{type}` | `/types` is the catalogue `[{id, available}]`; a type of a project is `{id, available, classes, labeled}`; POST `{type}` answers 201 (422 `type_not_available`, 409 `type_exists`); DELETE answers 204, 409 `type_has_labels` (`params.count`) until `?confirm=<count>`, 409 `type_last` or `project_busy`; an unknown type is 404 `type_not_found` (3.0) |
 | Classes | `GET/POST /projects/{id}/types/{type}/classes`, `PATCH/DELETE .../classes/{cid}`, `PUT .../classes/order` | stable ids, each class `{id, name, color, type}`; PATCH changes `name` and/or `color` in one write; order is the full list of ids of the type (422 `invalid_class_order`); delete answers 409 `class_in_use` when it has labels. |
 | Images | `POST /projects/{id}/images/import-folder` `{path, detect_masks?, confirmed?, task_name?, job_size?}`, `POST .../images/upload` (multipart `files`, form fields `detect_masks`, `paths`, the relative path of each file, used to pair masks with images, and `task_name`, `job_size`, `task`, `open`: see 3.0.1), `GET .../images?offset=&limit=&state=&class_id=&type=&task=&job=` (`task` limits to a task, `job` to one of its jobs and needs `task`; each item has its `task`), `DELETE .../images` `{ids}`, `GET /images/{iid}/file`, `GET /images/{iid}/thumb` | import answers **202** with an `import_images` job (see 5.1; the report is the job `result`); list is paginated (default 200, max 500, `state` is `all`, `labeled` or `unlabeled` and filters for real, `total` counts the matching images and each item has `label: {class_id, source, rev}` or null, in the annotation `type` given, `classification` by default); file and thumb answer only for ids a project lists, with `ETag`, `Cache-Control: immutable` and 304 |
-| Labels | `GET/PUT/DELETE /projects/{id}/types/{type}/labels/{iid}` (PUT body `{class_id, rev}`, DELETE query `rev`; the label has `type`), `POST .../types/{type}/labels/bulk` (`{image_ids, class_id}` answers `{updated, failed: [{image_id, code, params}]}`), `GET .../types/{type}/labels/summary` (`{type, total_images, labeled, unlabeled, per_class: {class_id: n}, damaged: [ids]}`). | atomic write, 409 `label_conflict` carries the current label in `params.current`; later: `POST .../labels/accept` (`ids`, `scope`), `POST .../labels/clear-suggestions` |
+| Labels | `GET/PUT/DELETE /projects/{id}/types/{type}/labels/{iid}` (PUT body `{class_id, rev}`, DELETE query `rev`; the label has `type`), `POST .../types/{type}/labels/bulk` (`{image_ids, class_id}` answers `{updated, failed: [{image_id, code, params}]}`), `POST .../types/{type}/labels/promote` (`{image_ids}`, same answer as bulk: the references of those images become `human` labels with `via: import`; `no_reference` in `failed` for an image without a reference or already labelled by a person), `GET .../types/{type}/labels/summary` (`{type, total_images, labeled, unlabeled, per_class: {class_id: n}, reference: {total, per_class, seen, paired, agree}, damaged: [ids]}`: `total` and `per_class` count the images that have a reference and that no person labelled, `seen` the ones that left the evaluation, `paired` those that still have a person's class and `agree` the pairs where it is the reference's). | atomic write, 409 `label_conflict` carries the current label in `params.current`; later: `POST .../labels/accept` (`ids`, `scope`), `POST .../labels/clear-suggestions` |
 | Pages | `GET /api/i18n/{lang}` | texts of the UI in `pt` or `en`, served from `i18n/*.json` (the shell itself is `GET /`) |
 | Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; the UI polls every 500 ms while a job runs and every 2 s after a network failure (`shell/poll.js`); other intervals are planned; cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` does not exist and may come later |
 | Tasks | `GET/POST /projects/{id}/tasks`, `GET/PATCH/DELETE /projects/{id}/tasks/{tid}`, `GET .../tasks/{tid}/jobs` | a task is `{id, name, created, job_size, open, incomplete, images, jobs, labeled}`, `labeled` in the annotation `?type=` (default `classification`, from the label index); `GET .../tasks` closes the open tasks that got no batch for 30 minutes and makes `Task 1` of an old project; POST is an upload that names the task (multipart `files`, `name`, `job_size`, `open`, `detect_masks`, `paths`) and answers 202 with the import job, whose `result.task` is the new task; PATCH `{name?, open?}` renames or closes (`open: true` on a closed task is 409 `task_closed`); DELETE needs `?confirm=<images>` and answers `{deleted}` (409 `task_not_empty_confirm` with `params.images`, 409 `project_busy`); `GET .../jobs` gives `{task, job_size, type, jobs: [{n, first, last, images, labeled}]}`; 404 `task_not_found`, `task_job_not_found`; 422 `job_size_invalid`; 409 `task_name_taken` |

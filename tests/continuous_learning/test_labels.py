@@ -823,3 +823,104 @@ def test_clearing_a_type_with_no_block_writes_nothing(labels, two_types):
     before = labels.path_of(pid, ids[0]).read_text(encoding="utf-8")
     assert labels.clear(pid, ids[0], 0, annotation_type="detection").rev == 0
     assert labels.path_of(pid, ids[0]).read_text(encoding="utf-8") == before
+
+
+def reference_file(labels, pid, image):
+    return json.loads(labels.path_of(pid, image).read_text(encoding="utf-8"))
+
+
+def test_a_reference_is_kept_apart_and_the_image_stays_unlabeled(labels, pid, ids):
+    result = labels.import_reference(pid, ids[0], "c002", "measure_some")
+    assert result.outcome == "set"
+    record = labels.get(pid, ids[0])
+    assert (record.state, record.rev, record.image_classes) == ("unlabeled", 0, ())
+    assert record.reference.class_id == "c002" and record.reference.via == "measure_some"
+    data = reference_file(labels, pid, ids[0])
+    assert data["format_version"] == 2 and data["image_classes"] == []
+    assert data["reference"].keys() == {"class", "source", "at", "via"}
+    assert data["reference"]["source"] == "import"
+    assert labels.support(pid) == {}
+    assert labels.import_reference(pid, ids[0], "c002", "measure_some").outcome == "same"
+    assert labels.import_reference(pid, ids[0], "c001", "measure_all").outcome == "replaced"
+    assert labels.get(pid, ids[0]).reference.class_id == "c001"
+
+
+def test_a_file_without_a_reference_keeps_the_bytes_of_the_released_versions(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    data = reference_file(labels, pid, ids[0])
+    assert data["format_version"] == 1 and "reference" not in data
+
+
+def test_a_person_labelling_an_image_with_a_reference_takes_it_out_of_the_evaluation(labels, pid, ids):
+    for image, reference in zip(ids[:4], ("c001", "c001", "c002", "c002"), strict=True):
+        labels.import_reference(pid, image, reference, "measure_all")
+    summary = labels.summary(pid).reference
+    assert (summary.total, summary.seen, summary.paired, summary.agree) == (4, 0, 0, 0)
+    assert summary.per_class == {"c001": 2, "c002": 2}
+    labels.set_class(pid, ids[0], "c001", 0)  # agrees
+    labels.set_class(pid, ids[2], "c001", 0)  # disagrees
+    summary = labels.summary(pid).reference
+    assert (summary.total, summary.seen, summary.paired, summary.agree) == (2, 2, 2, 1)
+    assert summary.per_class == {"c001": 1, "c002": 1}
+    record = labels.get(pid, ids[0])
+    assert record.reference.seen_at is not None and record.class_label.class_id == "c001"
+    roles = {
+        role: labels.list_images(pid, "all", 0, 10, role=role)[0]
+        for role in ("reference", "support", "unlabeled")
+    }
+    assert roles == {"reference": 2, "support": 2, "unlabeled": 2}
+    labels.clear(pid, ids[0], 1)  # the image stays seen: it does not come back to the evaluation
+    assert labels.summary(pid).reference.total == 2
+    assert labels.list_images(pid, "all", 0, 10, role="reference")[0] == 2
+
+
+def test_a_reference_of_an_image_a_person_already_labelled_counts_as_seen(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.import_reference(pid, ids[0], "c002", "measure_all")
+    summary = labels.summary(pid).reference
+    assert (summary.total, summary.seen, summary.paired, summary.agree) == (0, 1, 1, 0)
+
+
+def test_an_image_taught_by_an_import_gets_no_reference(labels, pid, ids):
+    labels.import_class(pid, ids[0], "c001", False)
+    assert labels.import_reference(pid, ids[0], "c001", "measure_all").outcome == "same"
+    assert labels.get(pid, ids[0]).reference is None
+    labels.import_reference(pid, ids[1], "c001", "measure_some")
+    labels.import_class(pid, ids[1], "c001", False)  # teaching with the own label of the dataset moves it
+    record = labels.get(pid, ids[1])
+    assert record.reference is None and record.class_label.via == "import"
+
+
+def test_promoting_moves_the_reference_into_the_label_and_refuses_the_rest(labels, pid, ids):
+    labels.import_reference(pid, ids[0], "c002", "measure_all")
+    labels.import_reference(pid, ids[1], "c001", "measure_all")
+    labels.set_class(pid, ids[1], "c002", 0)  # a person decided: promoting must not replace it
+    report = labels.promote_reference(pid, [ids[0], ids[0], ids[1], ids[2]])
+    assert report.updated == (ids[0],)
+    assert [(item.image_id, item.code) for item in report.failed] == [
+        (ids[1], "no_reference"),
+        (ids[2], "no_reference"),
+    ]
+    record = labels.get(pid, ids[0])
+    assert record.reference is None and record.rev == 1
+    label = record.class_label
+    assert (label.class_id, label.source, label.via) == ("c002", "human", "import")
+    assert labels.get(pid, ids[1]).class_label.class_id == "c002"
+    assert labels.summary(pid).reference.total == 0
+
+
+def test_the_index_keeps_the_reference_after_a_restart(tmp_path):
+    root = tmp_path / "ws"
+    with Workspace.open(root) as workspace:
+        projects = Projects(workspace)
+        store = Labels(projects, Images(projects))
+        created = projects.create("P")
+        Classes(projects, store.count_class).add(created.id, "A")
+        found = fake_images(projects, created.id, 2)
+        store.import_reference(created.id, found[0], "c001", "measure_all")
+        store.flush()
+    with Workspace.open(root) as workspace:
+        projects = Projects(workspace)
+        store = Labels(projects, Images(projects))
+        summary = store.summary(created.id).reference
+        assert (summary.total, summary.per_class) == (1, {"c001": 1})

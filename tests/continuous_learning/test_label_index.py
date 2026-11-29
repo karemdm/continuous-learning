@@ -134,3 +134,18 @@ def test_a_row_with_objects_has_a_seventh_cell():
     assert (
         entry.labeled and not LabelEntry(A, 1, None, None).labeled and LabelEntry(A, 1, "c1", "human").labeled
     )
+
+
+def test_a_row_with_a_reference_has_two_more_cells_and_one_without_is_unchanged():
+    entry = LabelEntry(A, 0, None, None, 0, "c002", False)
+    text = encode_row(entry, (1, 2))
+    assert text == "1|2|0||||0|c002|" and decode_row(A, text) == (entry, (1, 2))
+    seen = LabelEntry(A, 1, "c001", "human", 0, "c002", True)
+    assert decode_row(A, encode_row(seen, (3, 4))) == (seen, (3, 4))
+    assert encode_row(LabelEntry(A, 1, "c001", "human"), (3, 4)) == "3|4|1|c001|human|"
+
+
+def test_an_entry_is_in_the_evaluation_while_nobody_labelled_its_image():
+    assert LabelEntry(A, 0, None, None, 0, "c002", False).in_evaluation
+    assert not LabelEntry(A, 1, "c001", "human", 0, "c002", True).in_evaluation
+    assert not LabelEntry(A, 1, "c001", "human").in_evaluation
