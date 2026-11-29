@@ -1,9 +1,12 @@
 import json
+import os
 import time
 from pathlib import Path
 
 import pytest
 
+from continuous_learning import labels as labels_module
+from continuous_learning import projects as projects_module
 from continuous_learning.classes import Classes
 from continuous_learning.errors import (
     ClassInUse,
@@ -14,6 +17,8 @@ from continuous_learning.errors import (
     LabelConflict,
     LabelProtected,
     ProjectNotFound,
+    TypeNotAvailable,
+    TypeNotFound,
     WriteFailed,
 )
 from continuous_learning.images import ImageRecord, Images
@@ -25,9 +30,12 @@ from continuous_learning.labels import (
     HUMAN,
     LABEL_SOURCES,
     SOURCES,
+    LabelFile,
     LabelRecord,
     Labels,
+    cache_name,
     derive_support,
+    ensure_image_class_type,
     is_image_id,
 )
 from continuous_learning.projects import Projects
@@ -349,7 +357,9 @@ def test_restart_reads_no_label_file_when_the_saved_index_is_current(tmp_path, m
         reads = []
         original = Labels._entry_of
         monkeypatch.setattr(
-            Labels, "_entry_of", staticmethod(lambda path: reads.append(path) or original(path))
+            Labels,
+            "_entry_of",
+            staticmethod(lambda annotation_type, path: reads.append(path) or original(annotation_type, path)),
         )
         second = Labels(projects, Images(projects))
         assert second.summary(pid).labeled == 4 and reads == []
@@ -469,7 +479,7 @@ def test_5000_labels_summary_filters_and_counts_stay_fast_from_the_index(project
     folder.mkdir()
     index = LabelIndex()
     for position, key in enumerate(ids[: count // 2]):
-        item = LabelRecord(key, 1).to_json()
+        item = LabelFile(key).with_record(LabelRecord(key, 1)).to_json()
         class_id = f"c00{position % 2 + 1}"
         item["image_classes"] = [{"class": class_id, "source": "human", "at": "t"}]
         path = folder / f"{key}.json"
@@ -481,7 +491,11 @@ def test_5000_labels_summary_filters_and_counts_stay_fast_from_the_index(project
     save_cache(index, projects.path_of(pid) / "labels.index.json")
     reads = []
     original = Labels._entry_of
-    monkeypatch.setattr(Labels, "_entry_of", staticmethod(lambda path: reads.append(path) or original(path)))
+    monkeypatch.setattr(
+        Labels,
+        "_entry_of",
+        staticmethod(lambda annotation_type, path: reads.append(path) or original(annotation_type, path)),
+    )
     restarted = Labels(projects, images)
     started = time.perf_counter()
     for _ in range(20):
@@ -554,3 +568,229 @@ def test_a_stale_revision_still_conflicts_even_with_the_same_class(labels, pid, 
     labels.set_class(pid, ids[0], "c002", 1)
     with pytest.raises(LabelConflict):
         labels.set_class(pid, ids[0], "c002", 1)
+
+
+RELEASED_KEYS = [
+    "format_version",
+    "image_id",
+    "rev",
+    "state",
+    "image_classes",
+    "objects",
+    "suggestions",
+    "rejected_suggestions",
+    "updated",
+]
+
+
+def stamp_like_the_cache(project_folder):
+    """Give each label file the mtime its row in the released cache records (a copy changes the mtime)."""
+    rows = json.loads((project_folder / "labels.index.json").read_text(encoding="utf-8"))["rows"]
+    for key, row in rows.items():
+        mtime, size = (int(cell) for cell in row.split("|")[:2])
+        path = project_folder / "labels" / f"{key}.json"
+        assert path.stat().st_size == size  # the fixture is kept byte for byte
+        os.utime(path, ns=(mtime, mtime))
+
+
+@pytest.fixture
+def with_detection(monkeypatch):
+    """Make ``detection`` available and let it take image classes, so the code of a second type runs."""
+    monkeypatch.setattr(projects_module, "AVAILABLE_TYPES", ("classification", "detection"))
+    monkeypatch.setattr(labels_module, "IMAGE_CLASS_TYPES", frozenset({"classification", "detection"}))
+
+
+@pytest.fixture
+def two_types(projects, classes, labels, with_detection):
+    """A project with two types, two classes in each and four images."""
+    project = projects.create("Two", types=["classification", "detection"])
+    for name in ("A", "B"):
+        classes.add(project.id, name)
+        classes.add(project.id, name, annotation_type="detection")
+    return project.id, fake_images(projects, project.id, 4)
+
+
+def test_the_released_labels_read_as_the_classification_type(released_workspace, monkeypatch):
+    folder = released_workspace / "projects" / "p0001"
+    stamp_like_the_cache(folder)
+    reads = []
+    original = Labels._entry_of
+    monkeypatch.setattr(
+        Labels,
+        "_entry_of",
+        staticmethod(lambda annotation_type, path: reads.append(path) or original(annotation_type, path)),
+    )
+    with Workspace.open(released_workspace) as opened:
+        projects = Projects(opened)
+        labels = Labels(projects, Images(projects))
+        summary = labels.summary("p0001")
+        assert reads == []  # the released index cache is reused as it is
+        assert (summary.annotation_type, summary.total_images, summary.labeled) == ("classification", 4, 3)
+        assert summary.per_class == {"c001": 1, "c002": 2}
+        second = labels.get("p0001", image_id(2))
+        assert (second.rev, second.class_label.class_id, second.class_label.via) == (1, "c002", "batch")
+        assert second.suggestions[0]["class"] == "c001" and second.annotation_type == "classification"
+        cleared = labels.get("p0001", image_id(4))
+        assert (cleared.rev, cleared.state) == (2, "unlabeled")
+        total, page = labels.list_images("p0001", "labeled", 0, 10, annotation_type="classification")
+        assert total == 3 and [item.id for item, _ in page] == [image_id(1), image_id(2), image_id(3)]
+
+
+def test_a_write_keeps_the_released_shape_of_the_file(released_workspace):
+    path = released_workspace / "projects" / "p0001" / "labels" / f"{image_id(2)}.json"
+    with Workspace.open(released_workspace) as opened:
+        projects = Projects(opened)
+        Labels(projects, Images(projects)).set_class("p0001", image_id(2), "c001", 1)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert list(data) == RELEASED_KEYS and data["format_version"] == 1 and data["rev"] == 2
+    assert data["suggestions"][0]["class"] == "c001"  # kept
+
+
+def test_each_type_has_its_own_block_and_revision(labels, projects, two_types):
+    pid, ids = two_types
+    labels.set_class(pid, ids[0], "c001", 0)
+    box = labels.set_class(pid, ids[0], "c002", 0, annotation_type="detection")
+    assert (box.rev, box.annotation_type, box.class_label.class_id) == (1, "detection", "c002")
+    assert labels.set_class(pid, ids[0], "c003", 1).rev == 2  # no conflict with the detection write
+    data = json.loads(labels.path_of(pid, ids[0]).read_text(encoding="utf-8"))
+    assert data["format_version"] == 2 and data["rev"] == 2 and data["image_classes"][0]["class"] == "c003"
+    assert data["types"]["detection"]["rev"] == 1
+    assert data["types"]["detection"]["image_classes"][0]["class"] == "c002"
+    assert labels.get(pid, ids[0], annotation_type="detection").rev == 1
+    with pytest.raises(LabelConflict) as caught:
+        labels.set_class(pid, ids[0], "c004", 0, annotation_type="detection")
+    assert caught.value.params["current"]["type"] == "detection"
+
+
+def test_a_class_of_another_type_is_refused(labels, two_types):
+    pid, ids = two_types
+    with pytest.raises(ClassNotFound):
+        labels.set_class(pid, ids[0], "c002", 0)  # c002 is a detection class
+    with pytest.raises(ClassNotFound):
+        labels.bulk_set(pid, ids[:2], "c001", annotation_type="detection")
+
+
+def test_counts_filters_and_support_are_per_type(labels, two_types):
+    pid, ids = two_types
+    labels.bulk_set(pid, ids[:3], "c001")
+    labels.set_class(pid, ids[3], "c004", 0, annotation_type="detection")
+    detection = labels.summary(pid, annotation_type="detection")
+    assert (detection.labeled, detection.per_class) == (1, {"c002": 0, "c004": 1})
+    assert labels.summary(pid).labeled == 3
+    total, page = labels.list_images(pid, "labeled", 0, 10, annotation_type="detection")
+    assert total == 1 and page[0][0].id == ids[3]
+    assert list(labels.support(pid, annotation_type="detection")) == [ids[3]]
+    assert labels.count_class(pid, "c004", "detection") == 1 and labels.count_class(pid, "c004") == 0
+    assert labels.count_labeled(pid, "detection") == 1 and labels.count_labeled(pid, "classification") == 3
+
+
+def test_every_type_keeps_its_own_saved_index(labels, projects, images, two_types, monkeypatch):
+    pid, ids = two_types
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.set_class(pid, ids[1], "c002", 0, annotation_type="detection")
+    labels.flush()
+    folder = projects.path_of(pid)
+    assert (folder / "labels.index.json").is_file() and (folder / "labels.detection.index.json").is_file()
+    reads = []
+    original = Labels._entry_of
+    monkeypatch.setattr(
+        Labels,
+        "_entry_of",
+        staticmethod(lambda annotation_type, path: reads.append(path) or original(annotation_type, path)),
+    )
+    again = Labels(projects, images)
+    assert again.summary(pid, annotation_type="detection").labeled == 1 and reads == []
+    assert again.summary(pid).labeled == 1 and reads == []
+
+
+def test_discard_removes_the_file_of_every_type(labels, images, two_types):
+    pid, ids = two_types
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.set_class(pid, ids[0], "c002", 0, annotation_type="detection")
+    labels.summary(pid, annotation_type="detection")
+    images.remove(pid, [ids[0]])
+    assert not labels.path_of(pid, ids[0]).exists()
+    assert labels.summary(pid).labeled == 0 and labels.summary(pid, annotation_type="detection").labeled == 0
+
+
+def test_clear_type_empties_the_blocks_with_a_new_revision(labels, projects, two_types):
+    pid, ids = two_types
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.set_class(pid, ids[0], "c002", 0, annotation_type="detection")
+    labels.suggest(pid, ids[1], "c004", 0.5, 1, "r1", annotation_type="detection")
+    labels.summary(pid, annotation_type="detection")
+    labels.flush()
+    (labels.path_of(pid, ids[2]).parent / f"{ids[2]}.json").write_text("{broken", encoding="utf-8")
+    (labels.path_of(pid, ids[2]).parent / "notes.json").write_text("{}", encoding="utf-8")
+    assert labels.clear_type(pid, "detection") == 2
+    assert not (projects.path_of(pid) / "labels.detection.index.json").exists()
+    emptied = labels.get(pid, ids[0], annotation_type="detection")
+    assert (emptied.rev, emptied.state, emptied.suggestions) == (2, "unlabeled", ())
+    assert labels.get(pid, ids[1], annotation_type="detection").suggestions == ()
+    assert labels.get(pid, ids[0]).class_label.class_id == "c001"  # the other type is untouched
+    assert labels.clear_type(pid, "detection") == 0
+
+
+def test_clear_type_of_classification_keeps_the_files(labels, two_types):
+    pid, ids = two_types
+    labels.set_class(pid, ids[0], "c001", 0)
+    assert labels.clear_type(pid, "classification") == 1
+    data = json.loads(labels.path_of(pid, ids[0]).read_text(encoding="utf-8"))
+    assert (data["rev"], data["image_classes"]) == (2, [])
+
+
+def test_a_project_without_labels_has_nothing_to_clear(labels, pid):
+    assert labels.clear_type(pid, "classification") == 0
+
+
+def test_a_type_the_project_does_not_have_is_refused(labels, pid, ids):
+    for call in (
+        lambda: labels.get(pid, ids[0], annotation_type="detection"),
+        lambda: labels.clear(pid, ids[0], 0, annotation_type="detection"),
+        lambda: labels.summary(pid, annotation_type="detection"),
+        lambda: labels.list_images(pid, "all", 0, 10, annotation_type="detection"),
+        lambda: labels.support(pid, annotation_type="detection"),
+    ):
+        with pytest.raises(TypeNotFound):
+            call()
+
+
+def test_a_type_without_image_classes_takes_no_class(labels, projects, classes, monkeypatch):
+    monkeypatch.setattr(projects_module, "AVAILABLE_TYPES", ("classification", "detection"))
+    pid = projects.create("Boxes", types=["detection"]).id
+    box = classes.add(pid, "Box", annotation_type="detection")
+    ids = fake_images(projects, pid, 2)
+    with pytest.raises(TypeNotAvailable):
+        labels.set_class(pid, ids[0], box.id, 0, annotation_type="detection")
+    with pytest.raises(TypeNotAvailable):
+        labels.bulk_set(pid, ids, box.id, annotation_type="detection")
+    with pytest.raises(TypeNotFound):
+        labels.get(pid, ids[0])  # this project has no classification type
+    with pytest.raises(TypeNotAvailable):
+        ensure_image_class_type("instance_segmentation")
+    assert cache_name("classification") == "labels.index.json"
+    assert cache_name("anomaly") == "labels.anomaly.index.json"
+
+
+def test_label_files_round_trip_and_bad_type_blocks_are_damaged(labels, pid, ids):
+    box = {"id": "o1", "kind": "box", "class": "c009"}
+    record = LabelRecord(ids[0], 3, objects=(box,), annotation_type="x")
+    stored = LabelFile(ids[0]).with_record(record)
+    data = stored.to_json()
+    assert data["format_version"] == 2 and data["rev"] == 0 and data["types"]["x"]["state"] == "labeled"
+    assert LabelFile.from_json(ids[0], data).record("x") == record
+    assert record.entry().objects == 1 and record.entry().labeled
+    for bad in ({"classification": data["types"]["x"]}, ["x"]):
+        path = labels.path_of(pid, ids[0])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({**data, "types": bad}), encoding="utf-8")
+        with pytest.raises(DamagedFile):
+            labels.get(pid, ids[0])
+
+
+def test_clearing_a_type_with_no_block_writes_nothing(labels, two_types):
+    pid, ids = two_types
+    labels.set_class(pid, ids[0], "c001", 0)
+    before = labels.path_of(pid, ids[0]).read_text(encoding="utf-8")
+    assert labels.clear(pid, ids[0], 0, annotation_type="detection").rev == 0
+    assert labels.path_of(pid, ids[0]).read_text(encoding="utf-8") == before

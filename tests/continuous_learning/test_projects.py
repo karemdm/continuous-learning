@@ -1,20 +1,36 @@
 import json
 import threading
+from dataclasses import replace
 
 import pytest
 
+from continuous_learning import projects as projects_module
 from continuous_learning.errors import (
     DamagedFile,
     InvalidName,
+    LastType,
     NameEmpty,
     NameTaken,
     NameTooLong,
     ProjectBusy,
     ProjectNotFound,
-    TaskNotAvailable,
+    TypeExists,
+    TypeNotAvailable,
+    TypeNotFound,
+    TypeRequired,
     WriteFailed,
 )
-from continuous_learning.projects import DESCRIPTION_MAX, NAME_MAX, Projects, clean_name, name_key
+from continuous_learning.projects import (
+    AVAILABLE_TYPES,
+    DESCRIPTION_MAX,
+    KNOWN_TYPES,
+    NAME_MAX,
+    ProjectClass,
+    Projects,
+    clean_name,
+    name_key,
+    require_type,
+)
 from continuous_learning.workspace import Workspace
 
 
@@ -40,17 +56,17 @@ def fail(current):
 def test_create_writes_the_project_file(projects, workspace):
     project = projects.create("  Flowers ", "Petals", "classification")
     assert (project.id, project.name, project.description) == ("p0001", "Flowers", "Petals")
-    assert project.tasks == ("classification",) and project.classes == ()
+    assert project.types == ("classification",) and project.classes == ()
     data = json.loads((workspace.root / "projects" / "p0001" / "project.json").read_text(encoding="utf-8"))
-    assert data["format_version"] == 1 and data["tasks"] == ["classification"]
+    assert data["format_version"] == 1 and data["types"] == ["classification"] and "tasks" not in data
     assert projects.get("p0001") == project
 
 
-@pytest.mark.parametrize("task", ["detection", "segmentation", "", "anomaly"])
-def test_other_tasks_are_rejected_with_a_clear_code(projects, task):
-    with pytest.raises(TaskNotAvailable) as caught:
-        projects.create("A", task=task)
-    assert caught.value.code == "task_not_available"
+@pytest.mark.parametrize("annotation_type", ["detection", "segmentation", "", "anomaly"])
+def test_other_types_are_rejected_with_a_clear_code(projects, annotation_type):
+    with pytest.raises(TypeNotAvailable) as caught:
+        projects.create("A", annotation_type=annotation_type)
+    assert caught.value.code == "type_not_available"
     assert caught.value.params["available"] == "classification"
     assert projects.list_projects() == []
 
@@ -289,3 +305,115 @@ def test_ordinary_names_with_symbols_and_emoji_are_still_fine(projects):
     assert projects.create("a/b").name == "a/b"
     assert projects.create("😀").name == "😀"
     assert projects.create("v1.2").name == "v1.2"
+
+
+@pytest.fixture
+def with_detection(monkeypatch):
+    """Make ``detection`` available, as the release that brings boxes will."""
+    monkeypatch.setattr(projects_module, "AVAILABLE_TYPES", ("classification", "detection"))
+
+
+def test_the_released_project_file_reads_as_the_classification_type(released_workspace):
+    with Workspace.open(released_workspace) as opened:
+        project = Projects(opened).get("p0001")
+    assert project.types == ("classification",)
+    assert [(c.id, c.name, c.annotation_type) for c in project.classes] == [
+        ("c001", "Crack", "classification"),
+        ("c002", "Free", "classification"),
+    ]
+    assert project.classes_of("classification") == project.classes and project.classes_of("detection") == ()
+
+
+def test_a_change_writes_format_1_with_types_and_the_released_class_shape(released_workspace):
+    path = released_workspace / "projects" / "p0001" / "project.json"
+    before = json.loads(path.read_text(encoding="utf-8"))
+    with Workspace.open(released_workspace) as opened:
+        Projects(opened).set_description("p0001", "Tiles of a press")
+    after = json.loads(path.read_text(encoding="utf-8"))
+    assert after["format_version"] == 1 and after["types"] == ["classification"] and "tasks" not in after
+    assert after["classes"] == before["classes"]  # no "type" key for classification: the released shape
+    assert set(after) == set(before) - {"tasks"} | {"types"}
+
+
+def test_types_win_over_the_legacy_key_and_a_bad_list_is_a_damaged_file(projects):
+    project = projects.create("A")
+    path = projects.path_of(project.id) / "project.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["tasks"] = ["something else"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert projects.get(project.id).types == ("classification",)
+    for bad in ([], ["classification", "classification"], [3]):
+        data["types"] = bad
+        path.write_text(json.dumps(data), encoding="utf-8")
+        with pytest.raises(DamagedFile):
+            projects.get(project.id)
+
+
+def test_a_project_file_without_any_type_list_is_classification(projects):
+    project = projects.create("A")
+    path = projects.path_of(project.id) / "project.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    del data["types"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert projects.get(project.id).types == ("classification",)
+
+
+def test_create_with_several_types_keeps_the_order_and_counts_a_repeat_once(projects, with_detection):
+    project = projects.create("A", types=["detection", "classification", "detection"])
+    assert project.types == ("detection", "classification")
+    data = json.loads((projects.path_of(project.id) / "project.json").read_text(encoding="utf-8"))
+    assert data["format_version"] == 2 and data["types"] == ["detection", "classification"]
+    assert projects.get(project.id) == project
+
+
+def test_create_needs_a_type_and_only_available_ones(projects):
+    with pytest.raises(TypeRequired) as caught:
+        projects.create("A", types=[])
+    assert caught.value.code == "type_required"
+    with pytest.raises(TypeNotAvailable):
+        projects.create("A", types=["classification", "detection"])
+    assert projects.list_projects() == []
+    assert KNOWN_TYPES[0] == "classification" and set(AVAILABLE_TYPES) <= set(KNOWN_TYPES)
+
+
+def test_add_type_appends_it_once_and_refuses_the_rest(projects, with_detection):
+    project = projects.create("A")
+    with pytest.raises(TypeNotAvailable):
+        projects.add_type(project.id, "anomaly")
+    assert projects.add_type(project.id, "detection").types == ("classification", "detection")
+    with pytest.raises(TypeExists) as caught:
+        projects.add_type(project.id, "detection")
+    assert (caught.value.code, caught.value.params) == ("type_exists", {"type": "detection"})
+
+
+def test_remove_type_drops_its_classes_and_goes_back_to_format_1(projects, with_detection):
+    project = projects.create("A", types=["classification", "detection"])
+    stamp = project.created
+    classes = (
+        ProjectClass("c001", "Crack", "#0072b2"),
+        ProjectClass("c002", "Box", "#b87800", "detection"),
+    )
+    projects.update(project.id, lambda current: replace(current, classes=classes, next_class=3))
+    path = projects.path_of(project.id) / "project.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["classes"][1] == {"id": "c002", "name": "Box", "color": "#b87800", "type": "detection"}
+    left = projects.remove_type(project.id, "detection")
+    assert left.types == ("classification",) and left.classes == classes[:1] and left.next_class == 3
+    assert json.loads(path.read_text(encoding="utf-8"))["format_version"] == 1 and left.created == stamp
+
+
+def test_remove_type_refuses_an_unknown_the_last_and_a_busy_one(projects, with_detection):
+    project = projects.create("A", types=["classification", "detection"])
+    with pytest.raises(TypeNotFound) as caught:
+        projects.remove_type(project.id, "anomaly")
+    assert (caught.value.code, caught.value.params) == ("type_not_found", {"type": "anomaly"})
+    projects.mark_busy(project.id, "import")
+    with pytest.raises(ProjectBusy):
+        projects.remove_type(project.id, "detection")
+    projects.clear_busy(project.id, "import")
+    projects.remove_type(project.id, "detection")
+    with pytest.raises(LastType) as last:
+        projects.remove_type(project.id, "classification")
+    assert last.value.code == "type_last"
+    with pytest.raises(TypeNotFound):
+        require_type(projects.get(project.id), "detection")

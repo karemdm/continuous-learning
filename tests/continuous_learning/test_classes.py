@@ -1,6 +1,7 @@
 import pytest
 
-from continuous_learning.classes import PALETTE, Classes, clean_color, next_color
+from continuous_learning import projects as projects_module
+from continuous_learning.classes import PALETTE, Classes, clean_color, find, next_color, no_labels
 from continuous_learning.errors import (
     ClassInUse,
     ClassNotFound,
@@ -12,6 +13,7 @@ from continuous_learning.errors import (
     NameTaken,
     ProjectBusy,
     ProjectNotFound,
+    TypeNotFound,
 )
 from continuous_learning.projects import Projects
 from continuous_learning.workspace import Workspace
@@ -140,7 +142,7 @@ def test_delete_missing_class(classes, project):
 
 def test_delete_is_refused_when_the_class_has_labels(projects, project):
     counts = {"c001": 3}
-    store = Classes(projects, lambda project_id, class_id: counts.get(class_id, 0))
+    store = Classes(projects, lambda project_id, class_id, annotation_type: counts.get(class_id, 0))
     a, b = store.add(project.id, "A"), store.add(project.id, "B")
     with pytest.raises(ClassInUse) as caught:
         store.delete(project.id, a.id)
@@ -214,3 +216,66 @@ def test_class_names_are_compared_in_nfc_and_refuse_invisible_characters(classes
         classes.add(project.id, "a\u202eb")
     with pytest.raises(InvalidName):
         classes.add(project.id, "..")
+
+
+@pytest.fixture
+def two_types(projects, monkeypatch):
+    """A project with the classification and detection types (detection made available for the test)."""
+    monkeypatch.setattr(projects_module, "AVAILABLE_TYPES", ("classification", "detection"))
+    return projects.create("Tiles", types=["classification", "detection"])
+
+
+def test_classes_belong_to_one_type_with_ids_shared_by_the_project(classes, projects, two_types):
+    crack = classes.add(two_types.id, "Crack")
+    box = classes.add(two_types.id, "Crack", annotation_type="detection")  # the same name in another type
+    free = classes.add(two_types.id, "Free")
+    assert [(c.id, c.annotation_type) for c in (crack, box, free)] == [
+        ("c001", "classification"),
+        ("c002", "detection"),
+        ("c003", "classification"),
+    ]
+    assert box.color == PALETTE[0]  # the palette is per type
+    project = projects.get(two_types.id)
+    assert project.classes_of("detection") == (box,) and project.classes_of("classification") == (crack, free)
+    with pytest.raises(NameTaken):
+        classes.add(two_types.id, "crack", annotation_type="detection")
+
+
+def test_a_class_is_found_only_in_its_type(classes, projects, two_types):
+    box = classes.add(two_types.id, "Box", annotation_type="detection")
+    with pytest.raises(ClassNotFound):
+        classes.rename(two_types.id, box.id, "Other")
+    with pytest.raises(ClassNotFound):
+        find(projects.get(two_types.id), box.id, "classification")
+    assert find(projects.get(two_types.id), box.id) == box
+    renamed = classes.rename(two_types.id, box.id, "Other", annotation_type="detection")
+    assert renamed.name == "Other"
+    assert classes.recolor(two_types.id, box.id, "#123456", annotation_type="detection").color == "#123456"
+
+
+def test_a_type_the_project_does_not_have_is_type_not_found(classes, project):
+    with pytest.raises(TypeNotFound):
+        classes.add(project.id, "Box", annotation_type="detection")
+    with pytest.raises(TypeNotFound):
+        classes.reorder(project.id, [], annotation_type="detection")
+    with pytest.raises(TypeNotFound):
+        classes.delete(project.id, "c001", annotation_type="detection")
+
+
+def test_reorder_moves_only_the_classes_of_the_type(classes, projects, two_types):
+    a = classes.add(two_types.id, "A")
+    box = classes.add(two_types.id, "Box", annotation_type="detection")
+    b = classes.add(two_types.id, "B")
+    assert classes.reorder(two_types.id, [b.id, a.id]) == (b, a)
+    assert projects.get(two_types.id).classes == (b, box, a)  # the detection class keeps its place
+    with pytest.raises(InvalidClassOrder):
+        classes.reorder(two_types.id, [b.id, a.id, box.id])
+
+
+def test_delete_counts_the_labels_of_the_class_in_its_type(projects, two_types):
+    asked = []
+    store = Classes(projects, lambda project_id, class_id, kind: asked.append(kind) or 0)
+    box = store.add(two_types.id, "Box", annotation_type="detection")
+    store.delete(two_types.id, box.id, annotation_type="detection")
+    assert asked == ["detection"] and projects.get(two_types.id).classes == ()
+    assert no_labels(two_types.id, box.id, "detection") == 0

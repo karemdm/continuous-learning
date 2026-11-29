@@ -1,0 +1,21 @@
+{
+  "format_version": 1,
+  "image_id": "0000000000000003",
+  "rev": 1,
+  "state": "labeled",
+  "image_classes": [
+    {
+      "class": "c002",
+      "source": "human",
+      "at": "2026-11-29T12:29:32+00:00",
+      "via": "batch"
+    }
+  ],
+  "objects": [],
+  "suggestions": [],
+  "rejected_suggestions": [],
+  "updated": {
+    "by": "human",
+    "at": "2026-11-29T12:29:32+00:00"
+  }
+}

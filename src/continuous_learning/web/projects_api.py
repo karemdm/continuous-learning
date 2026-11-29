@@ -149,7 +149,7 @@ def project_out(project: Project) -> ProjectOut:
         id=project.id,
         name=project.name,
         description=project.description,
-        tasks=list(project.tasks),
+        tasks=list(project.types),
         created=project.created,
         updated=project.updated,
         classes=[class_out(item) for item in project.classes],

@@ -1,0 +1,24 @@
+{
+  "format_version": 1,
+  "id": "p0001",
+  "name": "Tiles",
+  "description": "Magnetic tiles",
+  "tasks": [
+    "classification"
+  ],
+  "created": "2026-11-29T12:29:32+00:00",
+  "updated": "2026-11-29T12:29:32+00:00",
+  "classes": [
+    {
+      "id": "c001",
+      "name": "Crack",
+      "color": "#0072b2"
+    },
+    {
+      "id": "c002",
+      "name": "Free",
+      "color": "#b87800"
+    }
+  ],
+  "next_class": 3
+}

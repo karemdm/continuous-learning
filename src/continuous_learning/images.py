@@ -17,7 +17,7 @@ thumbnail are in place, so a cancel, a crash or a full disk leaves a consistent 
 
 A PNG or TIFF that is the segmentation mask of an image of the same import (see ``masks.py``) is not an image:
 it is stored under ``store/masks`` and listed in the ``masks`` of the image it belongs to, ready for the
-segmentation task, and it never reaches the grid. ``detect_masks=False`` imports everything as images.
+segmentation types, and it never reaches the grid. ``detect_masks=False`` imports everything as images.
 
 Removing an image from a project only edits that project's index. The original stays in the store (another
 project may use it); freeing unreferenced originals is the job of the garbage collection of the disk budget.

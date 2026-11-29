@@ -115,3 +115,22 @@ def test_a_failed_save_is_ignored_and_keeps_the_writes_unsaved(tmp_path, monkeyp
     index.put(LabelEntry(A, 1, "c001", "human"), (1, 1))
     save_cache(index, tmp_path / "cache.json")
     assert index.unsaved == 1
+
+
+def test_the_rows_of_the_released_cache_decode_and_encode_unchanged(released_workspace):
+    cache = released_workspace / "projects" / "p0001" / "labels.index.json"
+    rows = json.loads(cache.read_text(encoding="utf-8"))["rows"]
+    for key, text in rows.items():
+        entry, stamp = decode_row(key, text)
+        assert entry is not None and entry.objects == 0 and not text.endswith("|0")
+        assert encode_row(entry, stamp) == text  # a classification row is the row of the released versions
+    assert len(load_cache(cache)) == 4
+
+
+def test_a_row_with_objects_has_a_seventh_cell():
+    entry = LabelEntry(A, 2, None, None, 3)
+    text = encode_row(entry, (1, 2))
+    assert text == "1|2|2||||3" and decode_row(A, text) == (entry, (1, 2))
+    assert (
+        entry.labeled and not LabelEntry(A, 1, None, None).labeled and LabelEntry(A, 1, "c1", "human").labeled
+    )

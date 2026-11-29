@@ -1,3 +1,4 @@
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -68,3 +69,17 @@ class Dataset:
 @pytest.fixture
 def dataset():
     return Dataset()
+
+
+# A workspace written by the code released before annotation types (format 1), not by hand: a project.json
+# with ``tasks``, classes c001 Crack and c002 Free, the labels of four images (c001; c002 in a batch; c002 in
+# a batch with a suggestion of c001; c001 then cleared) and the saved label index.
+RELEASED = Path(__file__).parent / "continuous_learning" / "fixtures" / "released_format_1"
+
+
+@pytest.fixture
+def released_workspace(tmp_path):
+    """Copy the released workspace into a temporary folder and give its root."""
+    target = tmp_path / "released"
+    shutil.copytree(RELEASED, target)
+    return target

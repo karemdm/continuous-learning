@@ -198,11 +198,46 @@ class ImportInProgress(AppError):
         super().__init__("import_in_progress", {"project": project, "project_id": project_id})
 
 
-class TaskNotAvailable(AppError):
-    """The task type is not implemented yet."""
+class TypeNotAvailable(AppError):
+    """The annotation type is not implemented yet."""
 
-    def __init__(self, task: str, available: str) -> None:
-        super().__init__("task_not_available", {"task": task, "available": available})
+    def __init__(self, annotation_type: str, available: str) -> None:
+        super().__init__("type_not_available", {"type": annotation_type, "available": available})
+
+
+class TypeNotFound(AppError):
+    """The project does not have the annotation type (it may have been removed)."""
+
+    def __init__(self, annotation_type: str) -> None:
+        super().__init__("type_not_found", {"type": annotation_type})
+
+
+class TypeExists(AppError):
+    """The project already has the annotation type (a project has at most one of each)."""
+
+    def __init__(self, annotation_type: str) -> None:
+        super().__init__("type_exists", {"type": annotation_type})
+
+
+class TypeRequired(AppError):
+    """A new project needs at least one annotation type."""
+
+    def __init__(self) -> None:
+        super().__init__("type_required")
+
+
+class LastType(AppError):
+    """The annotation type is the only one of the project, and a project keeps at least one."""
+
+    def __init__(self, annotation_type: str) -> None:
+        super().__init__("type_last", {"type": annotation_type})
+
+
+class TypeHasLabels(AppError):
+    """The annotation type has labels; removing it deletes them, so the request confirms with their number."""
+
+    def __init__(self, annotation_type: str, count: int) -> None:
+        super().__init__("type_has_labels", {"type": annotation_type, "count": count})
 
 
 class NameEmpty(AppError):
@@ -462,7 +497,12 @@ ERROR_CODES: frozenset[str] = frozenset(
         "project_not_found",
         "project_busy",
         "import_in_progress",
-        "task_not_available",
+        "type_not_available",
+        "type_not_found",
+        "type_exists",
+        "type_required",
+        "type_last",
+        "type_has_labels",
         "name_empty",
         "name_too_long",
         "name_taken",

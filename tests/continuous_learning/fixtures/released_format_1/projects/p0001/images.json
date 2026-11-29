@@ -1,0 +1,49 @@
+{
+  "format_version": 1,
+  "images": {
+    "0000000000000001": {
+      "name": "1.jpg",
+      "aliases": [],
+      "ext": ".jpg",
+      "source": "folder",
+      "bytes": 10,
+      "w": 4,
+      "h": 3,
+      "added": "2026-01-01T00:00:00+00:00",
+      "group": "g"
+    },
+    "0000000000000002": {
+      "name": "2.jpg",
+      "aliases": [],
+      "ext": ".jpg",
+      "source": "folder",
+      "bytes": 10,
+      "w": 4,
+      "h": 3,
+      "added": "2026-01-01T00:00:00+00:00",
+      "group": "g"
+    },
+    "0000000000000003": {
+      "name": "3.jpg",
+      "aliases": [],
+      "ext": ".jpg",
+      "source": "folder",
+      "bytes": 10,
+      "w": 4,
+      "h": 3,
+      "added": "2026-01-01T00:00:00+00:00",
+      "group": "g"
+    },
+    "0000000000000004": {
+      "name": "4.jpg",
+      "aliases": [],
+      "ext": ".jpg",
+      "source": "folder",
+      "bytes": 10,
+      "w": 4,
+      "h": 3,
+      "added": "2026-01-01T00:00:00+00:00",
+      "group": "g"
+    }
+  }
+}

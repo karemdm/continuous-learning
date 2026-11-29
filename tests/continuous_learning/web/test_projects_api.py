@@ -63,7 +63,7 @@ def test_list_survives_a_damaged_project_and_a_folder_without_project_json(clien
         ({"name": "a\u202eb"}, 422, "name_invalid"),
         ({"name": ".."}, 422, "name_invalid"),
         ({"name": "A", "description": "x" * 501}, 422, "name_too_long"),
-        ({"name": "A", "task": "detection"}, 422, "task_not_available"),
+        ({"name": "A", "task": "detection"}, 422, "type_not_available"),
         ({"name": "Taken"}, 409, "name_taken"),
         ({"name": "taken"}, 409, "name_taken"),
         ({}, 422, "invalid_request"),
@@ -247,12 +247,12 @@ def test_delete_class_errors(client, app):
     missing = client.delete(f"/api/projects/{project_id}/classes/c099")
     assert (missing.status_code, missing.json()["code"]) == (404, "class_not_found")
     assert client.delete("/api/projects/p0042/classes/c001").json()["code"] == "project_not_found"
-    app.state.classes.count_labels = lambda project, item: 3
+    app.state.classes.count_labels = lambda project, item, annotation_type: 3
     in_use = client.delete(f"/api/projects/{project_id}/classes/c001")
     assert (in_use.status_code, in_use.json()["code"]) == (409, "class_in_use")
     assert in_use.json()["params"] == {"name": "Rose", "count": 3}
     app.state.projects.mark_busy(project_id, "job j2")
-    app.state.classes.count_labels = lambda project, item: 0
+    app.state.classes.count_labels = lambda project, item, annotation_type: 0
     busy = client.delete(f"/api/projects/{project_id}/classes/c001")
     assert (busy.status_code, busy.json()["code"]) == (409, "project_busy")
 

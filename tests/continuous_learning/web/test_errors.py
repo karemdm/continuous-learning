@@ -79,7 +79,7 @@ def test_every_mapped_code_is_a_registered_code():
         ("name_too_long", 422),
         ("invalid_color", 422),
         ("invalid_class_order", 422),
-        ("task_not_available", 422),
+        ("type_not_available", 422),
         ("invalid_request", 422),
         ("write_failed", 503),
         ("disk_full", 507),

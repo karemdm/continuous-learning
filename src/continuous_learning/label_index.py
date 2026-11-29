@@ -1,9 +1,10 @@
 """The light index of the labels of a project: what the list, the filters and the counts read.
 
 The truth is one JSON file per image (``labels/<image_id>.json``, see ``labels.py``). Reading 50,000 small
-files for every request would be slow, so each project keeps an index in memory with one small
-``LabelEntry`` per file (revision, class and provenance). The index is built on first use by scanning the
-folder and is then kept up to date by every write, so a count or a filter never touches the files.
+files for every request would be slow, so each annotation type of a project keeps an index in memory with one
+small ``LabelEntry`` per file (revision, class, provenance and number of objects of that annotation type). The
+index is built on first use by scanning the folder and is then kept up to date by every write, so a count or a
+filter never touches the files.
 
 The index is also saved to ``labels.index.json`` so a restart does not read every file again. That file is a
 cache and always disposable: each row carries the ``(mtime_ns, size)`` stamp of the label file it describes,
@@ -29,6 +30,8 @@ LABEL_SUFFIX = ".json"
 SAVE_EVERY = 500  # writes between two saves of the cache file
 SEPARATOR = "|"
 DAMAGED_FLAG = "d"
+# The cells of a row the released versions write; a seventh cell, the number of objects, is optional.
+ROW_CELLS: tuple[str, ...] = ("mtime", "size", "rev", "class", "source", "flag")
 
 # (mtime_ns, size) of a file: if both are the same, the file is taken as unchanged
 Stamp = tuple[int, int]
@@ -40,15 +43,26 @@ class LabelEntry:
 
     Attributes:
         image_id: the image id.
-        rev: the revision of the label (0 when it never changed anything).
-        class_id: the class of the image, or None when it has no label (also after a clear).
+        rev: the revision of the label in the annotation type (0 when it never changed anything).
+        class_id: the class of the image, or None when it has no class (also after a clear).
         source: the provenance of that class (``human``, ...), or None when there is no class.
+        objects: the number of objects (boxes, polygons, masks) of the annotation type.
     """
 
     image_id: str
     rev: int
     class_id: str | None
     source: str | None
+    objects: int = 0
+
+    @property
+    def labeled(self) -> bool:
+        """Tell whether the image has a label in the annotation type.
+
+        Returns:
+            True when it has a class or at least one object.
+        """
+        return self.class_id is not None or self.objects > 0
 
 
 @dataclass
@@ -99,13 +113,16 @@ def encode_row(entry: LabelEntry | None, stamp: Stamp) -> str:
         stamp: the stamp of the file.
 
     Returns:
-        ``mtime|size|rev|class|source|d``, with the class and source empty when absent and ``d`` for damaged.
+        ``mtime|size|rev|class|source|d``, with the class and source empty when absent and ``d`` for damaged,
+        plus ``|objects`` when the entry has objects (so a row of the classification type is the
+        row the released versions write and read).
     """
     if entry is None:
         return SEPARATOR.join((str(stamp[0]), str(stamp[1]), "0", "", "", DAMAGED_FLAG))
-    return SEPARATOR.join(
-        (str(stamp[0]), str(stamp[1]), str(entry.rev), entry.class_id or "", entry.source or "", "")
-    )
+    cells = [str(stamp[0]), str(stamp[1]), str(entry.rev), entry.class_id or "", entry.source or "", ""]
+    if entry.objects:
+        cells.append(str(entry.objects))
+    return SEPARATOR.join(cells)
 
 
 def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp]:
@@ -121,11 +138,14 @@ def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp]:
     Raises:
         ValueError: if the row has not the expected shape.
     """
-    mtime, size, rev, class_id, source, flag = text.split(SEPARATOR)
+    cells = text.split(SEPARATOR)
+    if len(cells) == len(ROW_CELLS):
+        cells.append("0")
+    mtime, size, rev, class_id, source, flag, objects = cells
     stamp = (int(mtime), int(size))
     if flag == DAMAGED_FLAG:
         return None, stamp
-    return LabelEntry(image_id, int(rev), class_id or None, source or None), stamp
+    return LabelEntry(image_id, int(rev), class_id or None, source or None, int(objects)), stamp
 
 
 def load_cache(cache_file: Path) -> dict[str, tuple[LabelEntry | None, Stamp]]:

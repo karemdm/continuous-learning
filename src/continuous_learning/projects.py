@@ -4,33 +4,55 @@ The id (``p0001``, ``p0002``, ...) comes from a counter of the workspace, so it 
 is renamed and is never given to another project, not even after a delete. Names are unique ignoring case.
 Every change of a project runs under the lock of that project; a delete is refused while the project is marked
 busy (the job queue marks a project while a job uses it) and moves the folder to ``trash/``, not removing it.
+
+A project is a dataset (its images are shared) with one or more **annotation types**. An annotation type id is
+the name of its functionality (``classification``, ``detection``, ``instance_segmentation``,
+``semantic_segmentation``, ``anomaly``), so a project has at most one annotation type of each kind. Classes
+belong to an annotation type; class ids come from one counter of the project, so a class id names one class of
+one annotation type.
+
+On disk (``project.json``) ``types`` is the list of annotation type ids and ``classes`` the list of every
+class, where a class without ``type`` belongs to ``classification`` (every class written by format 1). The
+first versions wrote the types as ``tasks`` (always ``["classification"]``): that key is read as ``types`` and
+never written again (a *task* is a package of images added together, planned). A file is written as format 2
+only when it holds something an older version would misread (any list of types other than ``classification``
+alone); a project with only classification is written as format 1, which the released versions read (they
+take a missing ``tasks`` as classification), so nothing is ever migrated.
 """
 
 import os
 import threading
 import unicodedata
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 
 from continuous_learning.errors import (
     AppError,
     DamagedFile,
     InvalidName,
+    LastType,
     NameEmpty,
     NameTaken,
     NameTooLong,
     ProjectBusy,
     ProjectNotFound,
-    TaskNotAvailable,
+    TypeExists,
+    TypeNotAvailable,
+    TypeNotFound,
+    TypeRequired,
     WriteFailed,
 )
-from continuous_learning.storage import JsonObject, read_json, write_json
+from continuous_learning.storage import JsonObject, Migration, read_json, write_json
 from continuous_learning.workspace import Workspace, now_iso
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
+LEGACY_VERSION = 1  # written while the project has only the classification type (readable by older versions)
+# Where the first versions kept the annotation types: read, never written (a task is a package of images)
+LEGACY_TYPES_KEY = "tasks"
 PROJECTS_FOLDER = "projects"
 TRASH_FOLDER = "trash"
 PROJECT_FILE = "project.json"
@@ -40,7 +62,18 @@ NAME_MAX = 80
 # (Cf), surrogates (Cs), line and paragraph separators (Zl, Zp).
 FORBIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
 DESCRIPTION_MAX = 500
-AVAILABLE_TASKS: tuple[str, ...] = ("classification",)
+CLASSIFICATION = "classification"
+# Every annotation type kind the data model knows (the functionalities of docs/models), in display order. An
+# annotation type id is its kind: a project has at most one annotation type of each.
+KNOWN_TYPES: tuple[str, ...] = (
+    CLASSIFICATION,
+    "detection",
+    "instance_segmentation",
+    "semantic_segmentation",
+    "anomaly",
+)
+# The annotation types that can be added to a project now; the others give ``type_not_available``.
+AVAILABLE_TYPES: tuple[str, ...] = (CLASSIFICATION,)
 
 
 @dataclass(frozen=True)
@@ -49,13 +82,15 @@ class ProjectClass:
 
     Attributes:
         id: the stable id, ``c001``, ``c002``, ...; never reused inside the project.
-        name: the visible name, unique in the project ignoring case.
+        name: the visible name, unique in its annotation type ignoring case.
         color: ``#rrggbb``.
+        annotation_type: the annotation type the class belongs to.
     """
 
     id: str
     name: str
     color: str
+    annotation_type: str = CLASSIFICATION
 
 
 @dataclass(frozen=True)
@@ -66,21 +101,34 @@ class Project:
         id: the stable id, ``p0001``, ``p0002``, ...
         name: the visible name, unique in the workspace ignoring case.
         description: free text, may be empty.
-        tasks: the tasks of the project (only ``classification`` for now).
+        types: the annotation type ids of the project, in display order (at least one).
         created: creation time, ISO 8601 UTC.
         updated: time of the last change, ISO 8601 UTC.
-        classes: the classes, in display order.
-        next_class: the number of the next class id; only grows.
+        classes: the classes of every annotation type; the order of the classes of one type is their display
+            order.
+        next_class: the number of the next class id; only grows and is shared by the annotation types.
     """
 
     id: str
     name: str
     description: str
-    tasks: tuple[str, ...]
+    types: tuple[str, ...]
     created: str
     updated: str
     classes: tuple[ProjectClass, ...] = ()
     next_class: int = 1
+
+    def classes_of(self, annotation_type: str) -> tuple[ProjectClass, ...]:
+        """Give the classes of one annotation type.
+
+        Args:
+            annotation_type: the annotation type id.
+
+        Returns:
+            The classes of the annotation type in display order (empty for an annotation type the project does
+            not have).
+        """
+        return tuple(item for item in self.classes if item.annotation_type == annotation_type)
 
 
 @dataclass(frozen=True)
@@ -169,6 +217,116 @@ def clean_description(text: str) -> str:
     return description
 
 
+def clean_types(types: Sequence[str]) -> tuple[str, ...]:
+    """Validate the annotation types of a new project.
+
+    Args:
+        types: the annotation type ids asked for; a repeated id counts once.
+
+    Returns:
+        The annotation type ids, without repeats, in the order given.
+
+    Raises:
+        TypeRequired: if no annotation type is given.
+        TypeNotAvailable: if an annotation type is not available yet (or is not an annotation type at all).
+    """
+    chosen = tuple(dict.fromkeys(types))
+    if not chosen:
+        raise TypeRequired
+    for annotation_type in chosen:
+        ensure_available(annotation_type)
+    return chosen
+
+
+def ensure_available(annotation_type: str) -> None:
+    """Check that an annotation type can be added to a project now.
+
+    Args:
+        annotation_type: the annotation type id.
+
+    Raises:
+        TypeNotAvailable: if it is not in ``AVAILABLE_TYPES``.
+    """
+    if annotation_type not in AVAILABLE_TYPES:
+        raise TypeNotAvailable(annotation_type, ", ".join(AVAILABLE_TYPES))
+
+
+def require_type(project: Project, annotation_type: str) -> None:
+    """Check that a project has an annotation type.
+
+    Args:
+        project: the project.
+        annotation_type: the annotation type id.
+
+    Raises:
+        TypeNotFound: if the project does not have it.
+    """
+    if annotation_type not in project.types:
+        raise TypeNotFound(annotation_type)
+
+
+def with_type(annotation_type: str, project: Project) -> Project:
+    """Add an annotation type at the end of the annotation types of a project.
+
+    Args:
+        annotation_type: the annotation type id.
+        project: the current project.
+
+    Returns:
+        The project with the annotation type.
+
+    Raises:
+        TypeExists: if the project already has it.
+    """
+    if annotation_type in project.types:
+        raise TypeExists(annotation_type)
+    return replace(project, types=(*project.types, annotation_type))
+
+
+def class_json(item: ProjectClass) -> JsonObject:
+    """Turn a class into its JSON shape.
+
+    Args:
+        item: the class.
+
+    Returns:
+        ``{id, name, color}``, plus ``type`` when it is not ``classification`` (the shape of format 1).
+    """
+    data: JsonObject = {"id": item.id, "name": item.name, "color": item.color}
+    if item.annotation_type != CLASSIFICATION:
+        data["type"] = item.annotation_type
+    return data
+
+
+def written_version(project: Project) -> int:
+    """Give the format version a project is written with.
+
+    Args:
+        project: the project.
+
+    Returns:
+        ``LEGACY_VERSION`` while the project has only the classification type (the released
+        versions read it as they always did), else ``FORMAT_VERSION``, which older versions refuse instead of
+        misreading.
+    """
+    return LEGACY_VERSION if project.types == (CLASSIFICATION,) else FORMAT_VERSION
+
+
+def same_shape(data: JsonObject) -> JsonObject:
+    """Bring a ``project.json`` of format 1 to format 2: the shape is the same, nothing changes.
+
+    Args:
+        data: the content of format 1.
+
+    Returns:
+        The same content.
+    """
+    return data
+
+
+MIGRATIONS: dict[int, Migration] = {LEGACY_VERSION: same_shape}
+
+
 def to_json(project: Project) -> JsonObject:
     """Turn a project into the content of its file.
 
@@ -176,17 +334,17 @@ def to_json(project: Project) -> JsonObject:
         project: the project.
 
     Returns:
-        The JSON object, with ``format_version``.
+        The JSON object, with ``format_version`` (see ``written_version``).
     """
     return {
-        "format_version": FORMAT_VERSION,
+        "format_version": written_version(project),
         "id": project.id,
         "name": project.name,
         "description": project.description,
-        "tasks": list(project.tasks),
+        "types": list(project.types),
         "created": project.created,
         "updated": project.updated,
-        "classes": [{"id": c.id, "name": c.name, "color": c.color} for c in project.classes],
+        "classes": [class_json(c) for c in project.classes],
         "next_class": project.next_class,
     }
 
@@ -194,18 +352,36 @@ def to_json(project: Project) -> JsonObject:
 def from_json(data: JsonObject) -> Project:
     """Build a project from the content of its file.
 
+    The types are read from ``types``; a file of format 1 written before that name has them in ``tasks``
+    (always ``["classification"]``), which is read the same way and never written again.
+
     Args:
         data: the JSON object, already at the current format version.
 
     Returns:
         The project.
+
+    Raises:
+        ValueError: if the list of annotation types is empty, repeats a type or has something other than
+            texts.
     """
-    classes = tuple(ProjectClass(c["id"], c["name"], c["color"]) for c in data.get("classes", []))
+    classes = tuple(
+        ProjectClass(c["id"], c["name"], c["color"], str(c.get("type", CLASSIFICATION)))
+        for c in data.get("classes", [])
+    )
+    found = data["types"] if "types" in data else data.get(LEGACY_TYPES_KEY, [CLASSIFICATION])
+    types = tuple(found)
+    if (
+        not types
+        or len(set(types)) != len(types)
+        or not all(isinstance(annotation_type, str) for annotation_type in types)
+    ):
+        raise ValueError("a project needs a list of distinct annotation type ids")
     return Project(
         id=data["id"],
         name=data["name"],
         description=data.get("description", ""),
-        tasks=tuple(data.get("tasks", AVAILABLE_TASKS)),
+        types=types,
         created=data["created"],
         updated=str(data.get("updated", data["created"])),
         classes=classes,
@@ -246,32 +422,40 @@ class Projects:
         """
         return self.folder / project_id
 
-    def create(self, name: str, description: str = "", task: str = "classification") -> Project:
+    def create(
+        self,
+        name: str,
+        description: str = "",
+        annotation_type: str = CLASSIFICATION,
+        *,
+        types: Sequence[str] | None = None,
+    ) -> Project:
         """Create a project.
 
         Args:
             name: the name; unique ignoring case.
             description: free text, optional.
-            task: the task of the project; only ``classification`` is available now.
+            annotation_type: the one type of the project, used when ``types`` is None.
+            types: the annotation types of the project, in display order; only ``AVAILABLE_TYPES``.
 
         Returns:
             The new project.
 
         Raises:
-            TaskNotAvailable: if the task is not implemented yet.
+            TypeRequired: if ``types`` is empty.
+            TypeNotAvailable: if an annotation type is not implemented yet.
             NameEmpty: if the name is empty.
             NameTooLong: if the name or the description is too long.
             NameTaken: if another project has the name.
         """
-        if task not in AVAILABLE_TASKS:
-            raise TaskNotAvailable(task, ", ".join(AVAILABLE_TASKS))
+        chosen = clean_types((annotation_type,) if types is None else types)
         clean = clean_name(name)
         text = clean_description(description)
         with self._registry:
             self._ensure_free(clean, ignore=None)
             project_id = f"p{self.workspace.next_id(PROJECT_COUNTER):04d}"
             stamp = now_iso()
-            project = Project(project_id, clean, text, (task,), stamp, stamp)
+            project = Project(project_id, clean, text, chosen, stamp, stamp)
             self._write(project)
         return project
 
@@ -328,7 +512,7 @@ class Projects:
         if not path.is_file():
             raise ProjectNotFound(project_id)
         try:
-            return from_json(read_json(path, FORMAT_VERSION))
+            return from_json(read_json(path, FORMAT_VERSION, MIGRATIONS))
         except (KeyError, TypeError, ValueError) as error:
             raise DamagedFile(path) from error
 
@@ -422,6 +606,42 @@ class Projects:
             self._write(project)
             return project
 
+    def add_type(self, project_id: str, annotation_type: str) -> Project:
+        """Add an annotation type to a project (last in the display order), with no classes.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type id.
+
+        Returns:
+            The updated project.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotAvailable: if the annotation type is not available yet.
+            TypeExists: if the project already has the annotation type.
+        """
+        ensure_available(annotation_type)
+        return self.update(project_id, partial(with_type, annotation_type))
+
+    def remove_type(self, project_id: str, annotation_type: str) -> Project:
+        """Remove an annotation type and its classes from ``project.json`` (labels: the label store).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type id.
+
+        Returns:
+            The updated project.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            LastType: if it is the only annotation type of the project.
+            ProjectBusy: if a job is using the project.
+        """
+        return self.update(project_id, partial(self._without_type, annotation_type))
+
     def delete(self, project_id: str) -> Path:
         """Delete a project by moving its folder to ``trash/``, where it can be recovered by hand.
 
@@ -506,6 +726,47 @@ class Projects:
         with self._registry:
             reasons = self._busy.get(project_id)
             return ", ".join(sorted(reasons)) if reasons else None
+
+    def check_removable(self, project: Project, annotation_type: str) -> None:
+        """Check that an annotation type can leave a project.
+
+        Args:
+            project: the current project.
+            annotation_type: the annotation type id.
+
+        Raises:
+            TypeNotFound: if the project does not have the annotation type.
+            LastType: if it is the only annotation type of the project.
+            ProjectBusy: if a job is using the project.
+        """
+        require_type(project, annotation_type)
+        if len(project.types) == 1:
+            raise LastType(annotation_type)
+        reason = self.busy_reason(project.id)
+        if reason is not None:
+            raise ProjectBusy(project.name, reason, project.id)
+
+    def _without_type(self, annotation_type: str, project: Project) -> Project:
+        """Remove an annotation type and its classes when it can go.
+
+        Args:
+            annotation_type: the annotation type id.
+            project: the current project.
+
+        Returns:
+            The project without the annotation type.
+
+        Raises:
+            TypeNotFound: if the project does not have the annotation type.
+            LastType: if it is the only annotation type of the project.
+            ProjectBusy: if a job is using the project.
+        """
+        self.check_removable(project, annotation_type)
+        return replace(
+            project,
+            types=tuple(item for item in project.types if item != annotation_type),
+            classes=tuple(item for item in project.classes if item.annotation_type != annotation_type),
+        )
 
     def _ensure_free(self, name: str, ignore: str | None) -> None:
         """Check that no other project has the name, ignoring case.
