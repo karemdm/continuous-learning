@@ -8,6 +8,12 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+## 0.1.6 - 2026-11-29
+
+Tasks and jobs as in CVAT: each import is a task split into jobs of N images, shown in Data with their progress;
+Label works on one job at a time. Projects choose their annotation types. A project page with the next step,
+a one-line import report, and the old routes of the interface removed.
+
 - Removed the old routes without the annotation type (`/api/projects/{id}/classes...` and `/api/projects/{id}/labels...`), the `tasks` and `classes` fields of the project response and the `task` field of the project creation body; use `/api/projects/{id}/types/{type}/...`, `types` and `GET /api/projects/{id}/types`. Workspaces that still have `tasks` in `project.json` open as before.
 - Tasks and jobs (#134, frontend): the Data page has a Tasks panel (images, jobs, labeled of total, date, "upload cut off" badge; jobs with a progress bar each), rename, delete (the dialog shows the image count and sends it as `confirm`), export of one task, **Label this job** and Task and Job selects for the grid. Folder, files, drop and labeled import ask the task name and the images per job (remembered per project); an upload in batches follows the open / task / close protocol and closes its task when cancelled or failed. Label opens on a job (`#/label/<task>/<job>`) with the job progress, a header with the previous and next job, and the next job offered at the end.
 - Annotation types (#123, frontend): all calls use `/api/projects/{id}/types/{type}/...` and no page reads the deprecated `tasks` or `classes` fields of the project, so the backend aliases can go. The new project dialog chooses types (classification; the others disabled, "Arrives later"); the type switcher is built and appears with two or more types. The words are Task and Job in pt and en; the type is Tipo.
