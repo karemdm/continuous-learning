@@ -39,7 +39,7 @@ dependencies = [
 [project.optional-dependencies]
 # training and inference of the models (heavy: PyTorch)
 ml = ["torch>=2.2", "timm>=1.0"]
-# the "sam" extra (assisted segmentation) arrives in v0.5
+# the "sam" extra (assisted segmentation) is planned
 onnx = ["onnxruntime>=1.17"]
 dev = [
     "pytest>=8",
