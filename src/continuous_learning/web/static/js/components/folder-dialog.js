@@ -5,7 +5,8 @@
  * folder from its own disk (nothing is uploaded). A path the server refuses (`folder_not_found`,
  * `folder_not_readable`) is written under the field, and the dialog stays open so the path can be fixed.
  * A checkbox, on by default and remembered, asks the server to keep segmentation masks next to their photos
- * with the photos instead of importing them as images.
+ * with the photos instead of importing them as images. The new images make a task: the name (a suggestion is
+ * filled in) and the images per job are asked here too.
  * @module components/folder-dialog
  */
 
@@ -15,6 +16,7 @@ import { el } from "../shell/dom.js";
 import { createFolderWarning } from "../shell/folder-warning.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
+import { createTaskFields } from "./task-fields.js";
 
 const STORAGE_KEY = "import_folder";
 const MASKS_KEY = "import_folder_masks";
@@ -22,9 +24,11 @@ const MASKS_KEY = "import_folder_masks";
 /**
  * Open the dialog.
  * @param {string} projectId - the project that receives the images.
+ * @param {Array<{name: string}>} tasks - the tasks of the project (for the suggested name and the name check).
  * @param {Function} onStarted - called with the queued job (as the API gave it) after the dialog closed.
  */
-export function folderDialog(projectId, onStarted) {
+export function folderDialog(projectId, tasks, onStarted) {
+  const fields = createTaskFields({ projectId, tasks, idPrefix: "folder-task" });
   const input = el("input", {
     class: "input",
     id: "folder-path",
@@ -47,6 +51,7 @@ export function folderDialog(projectId, onStarted) {
     el("p", { class: "muted", id: "folder-help", text: t("ui.data.folder.help") }),
     el("label", { class: "check", for: "folder-masks" }, masks, el("span", { text: t("ui.data.folder.masks") })),
     el("p", { class: "muted", id: "folder-masks-help", text: t("ui.data.folder.masks_help") }),
+    fields.element,
   );
   const warning = createFolderWarning();
   /** @type {{close: Function}} */
@@ -66,12 +71,16 @@ export function folderDialog(projectId, onStarted) {
       input.focus();
       return false;
     }
+    if (!fields.validate()) {
+      return false;
+    }
     try {
       const job = await api(`/api/projects/${projectId}/images/import-folder`, {
         method: "POST",
-        body: { path, detect_masks: masks.checked, confirmed: warning.confirmed(path) },
+        body: { path, detect_masks: masks.checked, confirmed: warning.confirmed(path), ...fields.values() },
         quiet: true,
       });
+      fields.remember();
       writeSetting(STORAGE_KEY, path);
       writeSetting(MASKS_KEY, masks.checked ? "on" : "off");
       window.setTimeout(() => onStarted(job), 0);
@@ -79,6 +88,9 @@ export function folderDialog(projectId, onStarted) {
     } catch (failure) {
       if (!(failure instanceof ApiError)) {
         throw failure;
+      }
+      if (fields.showError(failure, errorText(failure))) {
+        return false;
       }
       error.textContent = errorText(failure);
       warning.note(failure, path);

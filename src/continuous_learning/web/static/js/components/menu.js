@@ -16,14 +16,15 @@ import { icon } from "../shell/icons.js";
  *   actions; `icon` is a name of `shell/icons.js`.
  * @param {string} [options.text] - the visible text of the button; without it the button is a "more" icon.
  * @param {string} [options.iconName] - the icon in front of `text` (default "more").
+ * @param {string} [options.variant] - the look of a button with `text`: "secondary" (default) or "primary".
  * @returns {HTMLElement} the wrapper to place in the page (button and list).
  */
-export function createMenu({ label, items, text, iconName = "more" }) {
+export function createMenu({ label, items, text, iconName = "more", variant = "secondary" }) {
   const button = el(
     "button",
     {
       type: "button",
-      class: text ? "btn btn-secondary btn-lg" : "btn btn-icon btn-secondary",
+      class: text ? `btn btn-${variant} btn-lg` : "btn btn-icon btn-secondary",
       "aria-label": text ? null : label,
       title: text ? null : label,
       "aria-haspopup": "menu",

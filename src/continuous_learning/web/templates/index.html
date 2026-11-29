@@ -98,17 +98,23 @@
     <div>
       <h1 class="area-title" tabindex="-1" data-i18n="area.data">{{ t["area.data"] }}</h1>
       <p class="muted" id="data-project"></p>
+      {#- the type switcher of the project bar: the script fills it and it stays hidden below two types -#}
+      <div id="data-type"></div>
     </div>
     <div class="data-actions" id="data-actions" hidden>
-      <button type="button" class="btn btn-primary btn-lg" data-import="files" aria-describedby="data-busy">
-        {{ icon("upload") }}<span data-i18n="ui.data.choose_files">{{ t["ui.data.choose_files"] }}</span>
-      </button>
-      <button type="button" class="btn btn-secondary btn-lg" data-import="folder" aria-describedby="data-busy">
-        {{ icon("folder") }}<span data-i18n="ui.data.import_folder">{{ t["ui.data.import_folder"] }}</span>
-      </button>
-      <button type="button" class="btn btn-secondary btn-lg" data-import="labeled" aria-describedby="data-busy">
-        {{ icon("tag") }}<span data-i18n="ui.labeled.entry">{{ t["ui.labeled.entry"] }}</span>
-      </button>
+      {#- three buttons from tablet width up; on a phone the script puts one "Add images" menu in `data-add-menu` -#}
+      <div class="add-buttons">
+        <button type="button" class="btn btn-primary btn-lg" data-import="files" aria-describedby="data-busy">
+          {{ icon("upload") }}<span data-i18n="ui.data.choose_files">{{ t["ui.data.choose_files"] }}</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-lg" data-import="folder" aria-describedby="data-busy">
+          {{ icon("folder") }}<span data-i18n="ui.data.import_folder">{{ t["ui.data.import_folder"] }}</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-lg" data-import="labeled" aria-describedby="data-busy">
+          {{ icon("tag") }}<span data-i18n="ui.labeled.entry">{{ t["ui.labeled.entry"] }}</span>
+        </button>
+      </div>
+      <span class="add-menu" data-add-menu></span>
       {#- the Export menu is added here by the script -#}
     </div>
   </header>
@@ -137,20 +143,24 @@
   <div id="data-progress"></div>
   <div id="data-report" aria-live="polite"></div>
   <div id="data-export"></div>
+  <div id="data-tasks" hidden></div>
 
   <section class="dropzone" id="data-empty" aria-labelledby="data-empty-title" hidden>
     <span class="dropzone-icon" aria-hidden="true">{{ icon("upload") }}</span>
     <h2 id="data-empty-title" data-i18n="ui.data.empty.body">{{ t["ui.data.empty.body"] }}</h2>
     <div class="dropzone-actions">
-      <button type="button" class="btn btn-primary btn-lg" data-import="files" aria-describedby="data-busy">
-        {{ icon("upload") }}<span data-i18n="ui.data.choose_files">{{ t["ui.data.choose_files"] }}</span>
-      </button>
-      <button type="button" class="btn btn-secondary btn-lg" data-import="folder" aria-describedby="data-busy">
-        {{ icon("folder") }}<span data-i18n="ui.data.import_folder">{{ t["ui.data.import_folder"] }}</span>
-      </button>
-      <button type="button" class="btn btn-secondary btn-lg" data-import="labeled" aria-describedby="data-busy">
-        {{ icon("tag") }}<span data-i18n="ui.labeled.entry">{{ t["ui.labeled.entry"] }}</span>
-      </button>
+      <div class="add-buttons">
+        <button type="button" class="btn btn-primary btn-lg" data-import="files" aria-describedby="data-busy">
+          {{ icon("upload") }}<span data-i18n="ui.data.choose_files">{{ t["ui.data.choose_files"] }}</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-lg" data-import="folder" aria-describedby="data-busy">
+          {{ icon("folder") }}<span data-i18n="ui.data.import_folder">{{ t["ui.data.import_folder"] }}</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-lg" data-import="labeled" aria-describedby="data-busy">
+          {{ icon("tag") }}<span data-i18n="ui.labeled.entry">{{ t["ui.labeled.entry"] }}</span>
+        </button>
+      </div>
+      <span class="add-menu" data-add-menu></span>
     </div>
     <p class="muted" data-i18n="ui.data.empty.formats">{{ t["ui.data.empty.formats"] }}</p>
   </section>
@@ -158,6 +168,7 @@
   <section class="library" id="data-library" aria-labelledby="library-title" hidden>
     <h2 class="sr-only" id="library-title" data-i18n="ui.data.library">{{ t["ui.data.library"] }}</h2>
     <div class="library-bar">
+      <div id="data-scope"></div>
       <div id="data-filters"></div>
       <p class="library-count" id="library-count" role="status"></p>
       <label class="size-control">

@@ -85,7 +85,7 @@ TEXT_PAIRS: list[tuple[str, str]] = (
     + [("on-accent", f"area-{area}") for area in AREAS]  # primary button
     + [("on-accent", "danger")]
     + [("danger", "area-projects-soft")]  # a field error inside the add-class form
-    + [(name, bg) for name in SEMANTIC for bg in ("bg", "surface", f"{name}-soft")]  # status chips and text
+    + [(name, bg) for name in SEMANTIC for bg in (*SURFACES, f"{name}-soft")]  # status chips and text
     + [("text", f"{name}-soft") for name in SEMANTIC]
 )
 # drawn as UI parts, large text or non-text: 3:1

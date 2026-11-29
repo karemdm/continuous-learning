@@ -1,6 +1,8 @@
 import json
 import posixpath
 import re
+import shutil
+import subprocess
 
 import pytest
 
@@ -10,6 +12,7 @@ from continuous_learning.images import EXTENSIONS
 from continuous_learning.web.pages import ACTIVE_AREAS, STATIC_DIR
 
 ASSET = re.compile(r'(?:href|src)="(/static/[^"?]+)')
+NODE = shutil.which("node")
 
 
 def test_the_shell_is_served_at_the_root(client):
@@ -128,6 +131,11 @@ def test_the_data_view_has_both_import_buttons_the_drop_zone_and_the_grid(client
     assert 'id="data-picker"' in page and 'id="data-progress"' in page and 'id="data-report"' in page
     # the filter chips are drawn by components/filter-bar.js into this slot; a selection can be labelled
     assert 'id="data-filters"' in page and 'id="selection-label"' in page
+    # the Tasks panel, the Task and Job selects and the type switcher have their slots; a phone gets one
+    # "Add images" menu in each place that has the three buttons
+    for marker in ('id="data-tasks"', 'id="data-scope"', 'id="data-type"'):
+        assert marker in page, marker
+    assert page.count("data-add-menu") == 2 and page.count('class="add-buttons"') == 2
 
 
 def test_the_file_chooser_accepts_exactly_what_the_server_imports(client):
@@ -367,3 +375,125 @@ def test_the_new_project_dialog_chooses_types_and_disables_the_ones_that_arrive_
 def test_the_type_switcher_shows_only_from_two_types():
     switcher = read_static("js", "components", "type-switcher.js")
     assert "types.length >= 2" in switcher and "hidden: !needsSwitcher(types)" in switcher
+
+
+def scripts():
+    """Every script of the interface with its path."""
+    return [(path, path.read_text(encoding="utf-8")) for path in sorted((STATIC_DIR / "js").rglob("*.js"))]
+
+
+def test_task_and_job_are_the_words_in_both_languages_and_the_type_is_tipo():
+    en = json.loads((STATIC_DIR.parents[1] / "i18n" / "en.json").read_text(encoding="utf-8"))
+    pt = json.loads((STATIC_DIR.parents[1] / "i18n" / "pt.json").read_text(encoding="utf-8"))
+    assert en["ui.tasks.title"] == pt["ui.tasks.title"] == "Tasks"
+    assert en["ui.tasks.job.name"] == pt["ui.tasks.job.name"] == "Job {n}"
+    assert "Tipo" in pt["ui.type.switch"] and "type" in en["ui.type.switch"].lower()
+    for key, text in pt.items():
+        if key.startswith("ui.tasks."):
+            assert "tarefa" not in text.lower() and "trabalho" not in text.lower(), key
+
+
+def test_the_tasks_panel_lists_tasks_with_jobs_and_deletes_with_the_confirmed_count():
+    panel = read_static("js", "components", "task-list.js")
+    assert "/tasks?type=" in panel and "/jobs?type=" in panel and "ui.tasks.incomplete" in panel
+    assert "labelJob(task.id, job.n)" in panel and "#/label/${task}/${job}" in panel
+    dialogs = read_static("js", "components", "task-dialogs.js")
+    assert (
+        "?confirm=${images}" in dialogs
+        and 'method: "DELETE"' in dialogs
+        and "ui.tasks.delete.body" in dialogs
+    )
+    assert '{ method: "PATCH", body: { name: input.value }' in dialogs
+
+
+def test_importing_asks_for_the_task_name_and_the_images_per_job_and_remembers_them():
+    fields = read_static("js", "components", "task-fields.js")
+    assert 'KEY_PREFIX = "job_size_"' in fields and "writeSetting(KEY_PREFIX + projectId" in fields
+    for name in ("folder-dialog.js", "labeled-dialog.js", "task-dialogs.js"):
+        assert "createTaskFields" in read_static("js", "components", name), name
+    assert "addFilesDialog(" in read_static("js", "components", "data-library.js")
+
+
+def test_uploads_follow_the_open_task_close_protocol():
+    session = read_static("js", "components", "import-session.js")
+    assert "batchFields({ taskId, last: index === batches.length - 1" in session
+    assert "body: { open: false }" in session  # a cancelled or failed upload closes the task it opened
+    upload = read_static("js", "shell", "upload.js")
+    assert "value !== null && value !== undefined" in upload
+
+
+def test_a_phone_gets_one_add_images_menu_instead_of_three_buttons():
+    css = read_static("css", "data.css")
+    assert ".add-menu { display: none; }" in css
+    block = css[css.index("@media (max-width: 899px)") :]
+    assert ".add-buttons { display: none; }" in block and ".add-menu { display: block;" in block
+
+
+def node_json(module: tuple[str, ...], names: str, expression: str):
+    """Evaluate an expression with functions of a module in Node (pure functions need no browser).
+
+    Args:
+        module: the path of the module under ``static/js``.
+        names: what to import, for example ``"pickNextStep"``.
+        expression: the JavaScript expression whose value (as JSON) is returned.
+
+    Returns:
+        The value of the expression.
+    """
+    url = STATIC_DIR.joinpath("js", *module).as_uri()
+    script = f'import {{ {names} }} from "{url}";\nconsole.log(JSON.stringify({expression}));'
+    done = subprocess.run(
+        [NODE, "--input-type=module", "-e", script], capture_output=True, text=True, check=True, timeout=60
+    )
+    return json.loads(done.stdout)
+
+
+needs_node = pytest.mark.skipif(NODE is None, reason="Node is not installed")
+
+
+@needs_node
+def test_the_default_task_name_is_one_more_than_the_highest_task_number():
+    names = "suggestTaskName, parseJobSize, jobCount"
+    expression = (
+        '[suggestTaskName([]), suggestTaskName([{name: "Task 1"}, {name: "task 7"}, {name: "Field trip"}]),'
+        ' parseJobSize(""), parseJobSize(" 20 "), parseJobSize("0"), parseJobSize("2.5"),'
+        ' parseJobSize("100001"), jobCount(57, 20), jobCount(57, null), jobCount(0, 5)]'
+    )
+    invalid = {"size": None, "valid": False}
+    assert node_json(("components", "task-fields.js"), names, expression) == [
+        "Task 1",
+        "Task 8",
+        {"size": None, "valid": True},
+        {"size": 20, "valid": True},
+        invalid,
+        invalid,
+        invalid,
+        3,
+        1,
+        0,
+    ]
+
+
+@needs_node
+def test_the_batches_of_an_upload_make_the_task_open_append_to_it_and_close_it():
+    expression = (
+        '[batchFields({taskId: null, last: false, taskName: "A", jobSize: 20}),'
+        ' batchFields({taskId: 3, last: false, taskName: "A", jobSize: 20}),'
+        ' batchFields({taskId: 3, last: true, taskName: "A", jobSize: 20}),'
+        " batchFields({taskId: null, last: true, taskName: null, jobSize: null})]"
+    )
+    first, middle, last, single = node_json(("components", "import-session.js"), "batchFields", expression)
+    assert first == {"task": None, "task_name": "A", "job_size": 20, "open": True}
+    assert middle == {"task": 3, "task_name": None, "job_size": None, "open": True}
+    assert last == {"task": 3, "task_name": None, "job_size": None, "open": None}  # no `open` closes the task
+    assert single == {"task": None, "task_name": None, "job_size": None, "open": None}
+
+
+@needs_node
+def test_the_scope_of_the_grid_is_a_task_and_a_job_and_never_a_job_alone():
+    expression = (
+        "[scopeQuery(WHOLE), scopeQuery({task: 2, job: null}), scopeQuery({task: 2, job: 3}),"
+        " scopeQuery({task: null, job: 3})]"
+    )
+    result = node_json(("components", "scope-bar.js"), "scopeQuery, WHOLE", expression)
+    assert result == [{}, {"task": "2"}, {"task": "2", "job": "3"}, {}]

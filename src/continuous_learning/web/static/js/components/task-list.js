@@ -1,0 +1,340 @@
+/**
+ * The Tasks panel of the Data page: every task of the project (name, images, jobs, labeled of total for the
+ * annotation type worked on, creation date and an "upload cut off" badge) and, when one is opened, its jobs
+ * with a progress bar each. A task can be renamed, exported and deleted; a job can be labeled (it opens the Label
+ * screen scoped to it) and both can narrow the image grid.
+ *
+ * It follows the structure of tasks and jobs of CVAT: a project holds tasks, a task is read in jobs of a fixed
+ * size. The jobs of a task are read when it is opened, so a project with thousands of jobs stays light, and only
+ * the first ones are drawn until the person asks for more.
+ * @module components/task-list
+ */
+
+import { ApiError, api, errorText } from "../shell/api.js";
+import { el } from "../shell/dom.js";
+import { formatDate, formatNumber, formatPercent } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+import { readSetting, writeSetting } from "../shell/store.js";
+import { showToast } from "../shell/toast.js";
+import { createMenu } from "./menu.js";
+import { deleteTaskDialog, renameTaskDialog } from "./task-dialogs.js";
+
+const PANEL_KEY = "tasks_panel";
+const JOBS_SHOWN = 30;
+const AUTO_OPEN_UP_TO = 3;  // with up to this many tasks a new task shows its jobs at once
+
+/**
+ * Build a thin progress bar with its numbers.
+ * @param {number} done - the images with a label.
+ * @param {number} total - the images.
+ * @returns {HTMLElement} the bar (a `progressbar` with its text as the value text).
+ */
+export function progressBar(done, total) {
+  const text = t("ui.tasks.progress", { labeled: formatNumber(done), total: formatNumber(total), percent: formatPercent(total ? done / total : 0) });
+  const fill = el("span", { class: "mini-bar-fill", style: `inline-size: ${total ? (done / total) * 100 : 0}%` });
+  return el(
+    "span",
+    { class: `mini-bar${total > 0 && done === total ? " is-done" : ""}`, role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done), "aria-valuetext": text },
+    fill,
+  );
+}
+
+/**
+ * Open the Label screen on a job, or on a whole task.
+ * @param {number} task - the task id.
+ * @param {number|null} [job] - the job number, from 1 (null: every image of the task).
+ */
+export function labelJob(task, job = null) {
+  window.location.hash = job === null ? `#/label/${task}` : `#/label/${task}/${job}`;
+}
+
+/**
+ * Create the panel.
+ * @param {Object} options - how it works.
+ * @param {{id: string, type: string}} options.project - the project and the annotation type worked on.
+ * @param {AbortSignal} options.signal - aborted when the person leaves the page.
+ * @param {Function} options.onShow - called with `(task, job)` (job null for the whole task) to narrow the grid.
+ * @param {Function} options.onExport - called with the task to export it.
+ * @param {Function} options.onChanged - called after a task was renamed or deleted (the grid reads the images again).
+ * @param {Function} options.onTasks - called with the list of tasks every time it is read.
+ * @returns {Object} the panel: `element`, `reload()`, `tasks()`, `setViewing(scope)` and `refresh()`.
+ */
+export function createTaskList({ project, signal, onShow, onExport, onChanged, onTasks }) {
+  /** @type {Object[]} */
+  let tasks = [];
+  const open = new Set();
+  const jobs = new Map();  // task id -> the answer of the jobs route
+  const shown = new Map();  // task id -> how many jobs are drawn
+  let viewing = { task: null, job: null };
+  let loaded = false;
+  let failure = null;
+
+  const list = el("ul", { class: "task-list" });
+  const note = el("p", { class: "muted", role: "status" });
+  const count = el("span", { class: "chip", "aria-live": "polite" });
+  const summary = el("summary", { class: "tasks-summary" }, icon("down"), el("h2", { class: "panel-title" }), count);
+  const element = el("details", { class: "panel tasks-panel", open: readSetting(PANEL_KEY, "open") !== "closed" }, summary, note, list);
+  element.addEventListener("toggle", () => writeSetting(PANEL_KEY, element.open ? "open" : "closed"), { signal });
+
+  /**
+   * Read the jobs of a task.
+   * @param {number} id - the task id.
+   * @returns {Promise<void>} resolves when they are kept (a failure is shown in a toast).
+   */
+  async function loadJobs(id) {
+    try {
+      jobs.set(id, await api(`/api/projects/${project.id}/tasks/${id}/jobs?type=${encodeURIComponent(project.type)}`, { quiet: true }));
+    } catch (error) {
+      if (!(error instanceof ApiError)) {
+        throw error;
+      }
+      showToast(errorText(error), { kind: "error" });
+    }
+  }
+
+  /**
+   * Build the badges of a task (an icon and a word, never colour alone).
+   * @param {Object} task - the task.
+   * @returns {HTMLElement[]} the badges.
+   */
+  function badgesOf(task) {
+    const badges = [];
+    if (task.incomplete) {
+      badges.push(el("span", { class: "chip chip-warn", title: t("ui.tasks.incomplete_help") }, icon("warning"), t("ui.tasks.incomplete")));
+    }
+    if (task.open) {
+      badges.push(el("span", { class: "chip chip-warn" }, t("ui.tasks.receiving")));
+    }
+    return badges;
+  }
+
+  /**
+   * Build the line of a job.
+   * @param {Object} task - the task.
+   * @param {{n: number, first: number, last: number, images: number, labeled: number}} job - the job.
+   * @returns {HTMLElement} the list item.
+   */
+  function jobRow(task, job) {
+    const done = job.images > 0 && job.labeled === job.images;
+    const viewingThis = viewing.task === task.id && viewing.job === job.n;
+    return el(
+      "li",
+      { class: `job${viewingThis ? " is-viewing" : ""}`, "data-job": String(job.n) },
+      el("span", { class: "job-name", text: t("ui.tasks.job.name", { n: job.n }) }),
+      el("span", { class: "muted job-range", text: t("ui.tasks.job.range", { first: formatNumber(job.first), last: formatNumber(job.last) }) }),
+      progressBar(job.labeled, job.images),
+      el(
+        "span",
+        { class: "job-count" },
+        done ? el("span", { class: "job-done" }, icon("check"), t("ui.tasks.done")) : t("ui.tasks.job.count", { labeled: formatNumber(job.labeled), total: formatNumber(job.images) }),
+      ),
+      el(
+        "span",
+        { class: "job-actions" },
+        el("button", {
+          type: "button",
+          class: "btn btn-primary btn-small",
+          "data-key": `label-${task.id}-${job.n}`,
+          "aria-label": t("ui.tasks.job.label_named", { task: task.name, job: job.n }),
+          text: t("ui.tasks.job.label"),
+          onclick: () => labelJob(task.id, job.n),
+        }),
+        el("button", {
+          type: "button",
+          class: "btn btn-secondary btn-small",
+          "aria-label": t("ui.tasks.job.show_named", { task: task.name, job: job.n }),
+          text: t("ui.tasks.job.show"),
+          onclick: () => onShow(task, job.n),
+        }),
+      ),
+    );
+  }
+
+  /**
+   * Build the jobs of an opened task.
+   * @param {Object} task - the task.
+   * @returns {HTMLElement} the block (a loading line, the list of jobs, or the button for more).
+   */
+  function jobsOf(task) {
+    const answer = jobs.get(task.id);
+    const holder = el("div", { class: "task-jobs", id: `task-jobs-${task.id}` });
+    if (!answer) {
+      holder.append(el("p", { class: "muted", text: t("ui.loading") }));
+      return holder;
+    }
+    const limit = shown.get(task.id) ?? JOBS_SHOWN;
+    holder.append(el("ol", { class: "job-list", "aria-label": t("ui.tasks.jobs_of", { name: task.name }) }, ...answer.jobs.slice(0, limit).map((job) => jobRow(task, job))));
+    if (answer.jobs.length > limit) {
+      holder.append(
+        el("button", {
+          type: "button",
+          class: "btn btn-secondary",
+          "data-key": `more-${task.id}`,
+          text: t("ui.tasks.jobs_more", { count: answer.jobs.length - limit }),
+          onclick: () => {
+            shown.set(task.id, limit + JOBS_SHOWN);
+            paint();
+          },
+        }),
+      );
+    }
+    return holder;
+  }
+
+  /**
+   * Build the box of one task.
+   * @param {Object} task - the task as the API gave it.
+   * @returns {HTMLElement} the list item.
+   */
+  function taskBox(task) {
+    const expanded = open.has(task.id);
+    const viewingThis = viewing.task === task.id && viewing.job === null;
+    const meta = [
+      t("ui.tasks.images", { count: task.images }),
+      t("ui.tasks.jobs", { count: task.jobs }),
+      task.job_size ? t("ui.tasks.per_job", { size: task.job_size }) : null,
+      t("ui.tasks.created", { date: formatDate(task.created) }),
+    ].filter(Boolean);
+    const toggle = el(
+      "button",
+      {
+        type: "button",
+        class: "task-toggle",
+        "data-key": `toggle-${task.id}`,
+        "aria-expanded": String(expanded),
+        "aria-controls": `task-jobs-${task.id}`,
+        title: expanded ? t("ui.tasks.hide_jobs") : t("ui.tasks.show_jobs"),
+        onclick: () => toggleTask(task),
+      },
+      icon("down"),
+      el("span", { class: "task-name", text: task.name }),
+    );
+    const menu = createMenu({
+      label: t("ui.tasks.actions", { name: task.name }),
+      items: [
+        { label: t("ui.tasks.menu.rename"), icon: "edit", onSelect: () => renameTaskDialog({ projectId: project.id, task, onSaved: changed }) },
+        { label: t("ui.tasks.menu.export"), icon: "download", onSelect: () => onExport(task) },
+        { label: t("ui.tasks.menu.delete"), icon: "trash", danger: true, onSelect: () => deleteTaskDialog({ projectId: project.id, task, onDeleted: changed }) },
+      ],
+    });
+    return el(
+      "li",
+      { class: `task${expanded ? " is-open" : ""}${viewingThis ? " is-viewing" : ""}`, "data-task": String(task.id) },
+      el(
+        "div",
+        { class: "task-head" },
+        toggle,
+        ...badgesOf(task),
+        el(
+          "div",
+          { class: "task-actions" },
+          el("button", { type: "button", class: "btn btn-tertiary", "aria-label": t("ui.tasks.show_named", { name: task.name }), text: t("ui.tasks.show"), onclick: () => onShow(task, null) }),
+          menu,
+        ),
+      ),
+      el("p", { class: "muted task-meta", text: meta.join(" · ") }),
+      el("div", { class: "task-progress" }, progressBar(task.labeled, task.images), el("span", { class: "task-count", text: t("ui.tasks.progress", { labeled: formatNumber(task.labeled), total: formatNumber(task.images), percent: formatPercent(task.images ? task.labeled / task.images : 0) }) })),
+      expanded ? jobsOf(task) : null,
+    );
+  }
+
+  /**
+   * Open or close the jobs of a task (they are read the first time).
+   * @param {Object} task - the task.
+   */
+  async function toggleTask(task) {
+    if (open.has(task.id)) {
+      open.delete(task.id);
+      paint();
+      return;
+    }
+    open.add(task.id);
+    paint();
+    if (!jobs.has(task.id)) {
+      await loadJobs(task.id);
+      if (!signal.aborted) {
+        paint();
+      }
+    }
+  }
+
+  /**
+   * Draw the panel from the state, keeping the keyboard focus on the same control.
+   */
+  function paint() {
+    const key = document.activeElement?.closest?.(".tasks-panel") ? document.activeElement.dataset.key : undefined;
+    element.querySelector(".panel-title").textContent = t("ui.tasks.title");
+    count.textContent = formatNumber(tasks.length);
+    note.textContent = failure ? errorText(failure) : loaded && tasks.length === 0 ? t("ui.tasks.none") : "";
+    note.hidden = note.textContent === "";
+    list.replaceChildren(...tasks.map(taskBox));
+    if (key) {
+      list.querySelector(`[data-key="${key}"]`)?.focus();
+    }
+  }
+
+  /**
+   * Read the tasks (and the jobs of the open ones) again and draw them.
+   * @returns {Promise<Object[]>} the tasks.
+   */
+  async function reload() {
+    try {
+      const answer = await api(`/api/projects/${project.id}/tasks?type=${encodeURIComponent(project.type)}`, { quiet: true });
+      if (signal.aborted) {
+        return tasks;
+      }
+      failure = null;
+      const before = new Set(tasks.map((task) => task.id));
+      tasks = answer.tasks;
+      for (const task of tasks) {
+        if (!before.has(task.id) && tasks.length <= AUTO_OPEN_UP_TO) {
+          open.add(task.id);  // a few tasks: the jobs of a new one are what the person came for
+        }
+      }
+      loaded = true;
+      for (const id of [...open]) {
+        if (tasks.some((task) => task.id === id)) {
+          await loadJobs(id);
+        } else {
+          open.delete(id);
+          jobs.delete(id);
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof ApiError)) {
+        throw error;
+      }
+      failure = error;
+    }
+    if (!signal.aborted) {
+      paint();
+      onTasks(tasks);
+    }
+    return tasks;
+  }
+
+  /**
+   * A task was renamed or deleted: read everything again and tell the page.
+   */
+  async function changed() {
+    await reload();
+    onChanged();
+  }
+
+  paint();
+  return {
+    element,
+    reload,
+    tasks: () => tasks,
+    /**
+     * Mark the task or job whose images the grid shows.
+     * @param {{task: number|null, job: number|null}} scope - the scope of the grid.
+     */
+    setViewing(scope) {
+      viewing = scope;
+      paint();
+    },
+    refresh: paint,
+  };
+}

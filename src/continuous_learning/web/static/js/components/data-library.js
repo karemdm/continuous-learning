@@ -13,9 +13,10 @@ import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { ALL, takeRequestedFilter } from "../shell/image-filter.js";
+import { ALL, takeRequestedFilter, takeRequestedTask } from "../shell/image-filter.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
+import { loadTypes } from "../shell/types.js";
 import { startBatchLabel } from "./batch-label.js";
 import { filesFromDrop, hasFiles } from "./dropped-files.js";
 import { createFilterBar } from "./filter-bar.js";
@@ -29,6 +30,10 @@ import { findImports, reportFromJob, trackJob, uploadFiles } from "./import-sess
 import { openLabeledImport } from "./labeled-dialog.js";
 import { openLightbox } from "./lightbox.js";
 import { createMenu } from "./menu.js";
+import { WHOLE, createScopeBar, scopeQuery } from "./scope-bar.js";
+import { addFilesDialog } from "./task-dialogs.js";
+import { createTaskList } from "./task-list.js";
+import { createTypeSwitcher } from "./type-switcher.js";
 
 const SIZE_KEY = "thumb_size";
 const DISMISSED_KEY = "dismissed_import";
@@ -38,16 +43,20 @@ const DISMISSED_EXPORT_KEY = "dismissed_export";
 /**
  * Mount the Data page of a project.
  * @param {HTMLElement} root - the page (the cloned `view-data` template).
- * @param {{id: string, name: string}} project - the project.
+ * @param {{id: string, name: string, type: string, typeList: Object[], classes: Object[]}} project - the project, with the
+ *   annotation type worked on and its classes (see `withTypes`).
  * @param {AbortSignal} signal - aborted when the person leaves the page.
+ * @param {Function} restart - draws the page again (used when another annotation type is chosen).
  * @returns {Promise<void>} resolves when the first page of images (or the running import) is shown.
  */
-export async function mountLibrary(root, project, signal) {
+export async function mountLibrary(root, project, signal, restart) {
   const q = (selector) => root.querySelector(selector);
   const importButtons = [...root.querySelectorAll("[data-import]")];
   let classes = project.classes ?? [];
   const asked = takeRequestedFilter(project.id);  // "Show these images" of the class panel
   let filter = asked !== null && classes.some((item) => item.id === asked.classId) ? asked : ALL;
+  let scope = WHOLE;
+  let tasks = [];
   let session = null;
   let info = { total: 0, loaded: 0, selected: 0, hasMore: false, loading: true, failed: false };
   let shownReport = null;
@@ -57,6 +66,7 @@ export async function mountLibrary(root, project, signal) {
   q("#data-progress").append(progress.element);
   const grid = createImageGrid({
     projectId: project.id,
+    scope: { type: project.type },
     classes,
     signal,
     onChange: (next) => {
@@ -77,6 +87,30 @@ export async function mountLibrary(root, project, signal) {
     },
   });
   q("#data-export").append(exportCard.element);
+  const scopeBar = createScopeBar({
+    projectId: project.id,
+    type: project.type,
+    onChange: (next) => showScope(next, false, false),
+  });
+  q("#data-scope").append(scopeBar.element);
+  const taskPanel = createTaskList({
+    project,
+    signal,
+    onShow: (task, job) => showScope({ task: task.id, job }, true),
+    onExport: (task) => openExport(undefined, [], task),
+    onChanged: () => grid.reload(filter),
+    onTasks: (next) => {
+      tasks = next;
+      if (scopeBar.setTasks(next)) {
+        showScope(WHOLE, false);  // the task of the grid is gone (deleted)
+      }
+      paint();
+    },
+  });
+  q("#data-tasks").append(taskPanel.element);
+  q("#data-type").append(
+    createTypeSwitcher({ projectId: project.id, types: project.typeList, current: project.type, onChange: () => restart() }),
+  );
 
   /**
    * Write the texts that depend on the state: the count, the selection bar and which blocks are visible.
@@ -84,14 +118,16 @@ export async function mountLibrary(root, project, signal) {
   function paint() {
     const { total, loaded, selected, loading, failed } = info;
     settled = settled || !loading;
-    const bare = total === 0 && filter.kind === "all" && !failed;  // nothing to list (yet): no library, no filters
+    const narrowed = filter.kind !== "all" || scope.task !== null;
+    const bare = total === 0 && !narrowed && !failed;  // nothing to list (yet): no library, no filters
     const empty = settled && bare && session === null && !loading;
     q("#data-loading").hidden = settled;
     q("#data-empty").hidden = !empty;
     q("#data-library").hidden = !settled || bare;
+    q("#data-tasks").hidden = !settled || tasks.length === 0;
     q("#data-actions").hidden = !settled || empty;
     q("#upload-masks-row").hidden = !settled;
-    q("#library-nomatch").hidden = !(total === 0 && filter.kind !== "all" && !loading);
+    q("#library-nomatch").hidden = !(total === 0 && narrowed && !loading);
     q("#library-count").textContent =
       total === 0 ? t("ui.data.count", { count: 0 }) : t("ui.data.showing", { shown: loaded, count: total });
     const allShown = loaded > 0 && selected === loaded;
@@ -117,7 +153,7 @@ export async function mountLibrary(root, project, signal) {
    * @param {boolean} busy - true while an import runs.
    */
   function setBusy(busy) {
-    for (const button of importButtons) {
+    for (const button of [...importButtons, ...root.querySelectorAll(".add-menu .menu > button")]) {
       button.disabled = busy;
     }
     q("#data-busy").hidden = !busy;
@@ -170,6 +206,7 @@ export async function mountLibrary(root, project, signal) {
       if (report.labels?.classes_created.length > 0) {
         await refreshClasses();
       }
+      await taskPanel.reload();
       await grid.reload(filter);
       if (report.counts.added > 0 && info.total > report.counts.added) {  // all new = nothing to tell apart
         await grid.markNew(Math.max(0, info.total - report.counts.added), false);
@@ -184,7 +221,8 @@ export async function mountLibrary(root, project, signal) {
    */
   async function refreshClasses() {
     try {
-      ({ classes } = await api(`/api/projects/${project.id}`, { quiet: true }));
+      const types = await loadTypes(project.id);
+      classes = types.find((item) => item.id === project.type)?.classes ?? classes;
       project.classes = classes;
       grid.setClasses(classes);
       filters.setClasses(classes);
@@ -206,13 +244,35 @@ export async function mountLibrary(root, project, signal) {
    * Open the export dialog.
    * @param {string} [layout] - the layout to start with.
    * @param {string[]} [selected] - the image ids selected in the grid.
+   * @param {Object|null} [task] - export only this task (as the API gave it).
    */
-  function openExport(layout, selected = []) {
-    openExportDialog({ project, layout, selected, onStarted: startExport });
+  function openExport(layout, selected = [], task = null) {
+    openExportDialog({ project, layout, selected, task, onStarted: startExport });
   }
 
   /**
-   * Send files chosen or dropped by the person.
+   * Show the images of the whole project, of a task or of one job in the grid, with the selects and the Tasks panel
+   * agreeing.
+   * @param {{task: number|null, job: number|null}} next - the scope.
+   * @param {boolean} reveal - bring the grid into view (a "Show images" button was pressed).
+   * @param {boolean} [setSelects=true] - write the scope in the selects too (false when they are the source).
+   */
+  function showScope(next, reveal, setSelects = true) {
+    scope = next;
+    taskPanel.setViewing(next);
+    paint();
+    if (setSelects) {
+      scopeBar.set(next);
+    }
+    grid.setScope({ type: project.type, ...scopeQuery(next) });
+    if (reveal) {
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      q("#data-library").scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+    }
+  }
+
+  /**
+   * Ask the name of the task and the images per job for files chosen or dropped by the person, then send them.
    * @param {File[]} files - the files.
    * @param {number} [skipped=0] - files of a dropped folder that were left out because they are not images.
    */
@@ -225,7 +285,30 @@ export async function mountLibrary(root, project, signal) {
       showToast(t("ui.data.no_images"), { kind: "error" });
       return;
     }
-    follow(uploadFiles(project.id, files, { onChange: progress.update, signal, detectMasks: masksBox.checked }), skipped);
+    addFilesDialog({
+      projectId: project.id,
+      tasks,
+      count: files.length,
+      onStart: ({ task_name: taskName, job_size: jobSize }) => {
+        const options = { onChange: progress.update, signal, detectMasks: masksBox.checked, taskName: taskName ?? null, jobSize };
+        follow(uploadFiles(project.id, files, options), skipped);
+      },
+    });
+  }
+
+  /**
+   * Start one of the ways to add images (the buttons and the phone menu both end here).
+   * @param {string} kind - "files", "folder" or "labeled".
+   */
+  function startImport(kind) {
+    const started = (job) => follow(trackJob(job, { onChange: progress.update, signal }));
+    if (kind === "folder") {
+      folderDialog(project.id, tasks, started);
+    } else if (kind === "labeled") {
+      openLabeledImport(project, started, null, tasks);
+    } else {
+      fileInput.click();
+    }
   }
 
   /**
@@ -265,6 +348,7 @@ export async function mountLibrary(root, project, signal) {
       try {
         const answer = await api(`/api/projects/${project.id}/images`, { method: "DELETE", body: { ids }, quiet: true });
         grid.removeIds(answer.removed);
+        taskPanel.reload();
         window.setTimeout(() => grid.state().loaded > 0 && grid.focusIndex(grid.activeIndex()), 0);  // the button that opened this is gone
         showToast(t("ui.data.remove.done", { count: answer.removed.length }), { kind: "ok" });
         return undefined;
@@ -290,16 +374,33 @@ export async function mountLibrary(root, project, signal) {
   masksBox.checked = readSetting(MASKS_KEY, "on") !== "off";
   masksBox.addEventListener("change", () => writeSetting(MASKS_KEY, masksBox.checked ? "on" : "off"), { signal });
   for (const button of importButtons) {
-    button.addEventListener("click", () => {
-      if (button.dataset.import === "folder") {
-        folderDialog(project.id, (job) => follow(trackJob(job, { onChange: progress.update, signal })));
-      } else if (button.dataset.import === "labeled") {
-        openLabeledImport(project, (job) => follow(trackJob(job, { onChange: progress.update, signal })));
-      } else {
-        fileInput.click();
-      }
-    });
+    button.addEventListener("click", () => startImport(button.dataset.import));
   }
+
+  /**
+   * Build the "Add images" menu of a phone (the three buttons are hidden there) in every place that has a slot.
+   */
+  function paintAddMenus() {
+    for (const holder of root.querySelectorAll("[data-add-menu]")) {
+      holder.replaceChildren(
+        createMenu({
+          label: t("ui.data.add"),
+          text: t("ui.data.add"),
+          iconName: "plus",
+          variant: "primary",
+          items: [
+            { label: t("ui.data.choose_files"), icon: "upload", onSelect: () => startImport("files") },
+            { label: t("ui.data.import_folder"), icon: "folder", onSelect: () => startImport("folder") },
+            { label: t("ui.labeled.entry"), icon: "tag", onSelect: () => startImport("labeled") },
+          ],
+        }),
+      );
+    }
+    for (const button of root.querySelectorAll(".add-menu .menu > button")) {
+      button.disabled = session !== null;
+    }
+  }
+  paintAddMenus();
   fileInput.addEventListener("change", () => {
     const files = [...fileInput.files];
     fileInput.value = "";
@@ -308,6 +409,7 @@ export async function mountLibrary(root, project, signal) {
 
   const filters = createFilterBar({
     projectId: project.id,
+    type: project.type,
     classes,
     onChange: (next) => {
       filter = next;
@@ -327,6 +429,7 @@ export async function mountLibrary(root, project, signal) {
       classes,
       grid,
       onLabeled: (ids, classId) => {
+        taskPanel.reload();
         const stays = filter.kind === "all" || filter.kind === "labeled" || (filter.kind === "class" && filter.classId === classId);
         if (!stays) {
           grid.removeIds(ids);  // they no longer match the filter on screen
@@ -422,6 +525,9 @@ export async function mountLibrary(root, project, signal) {
     "cl:language",
     () => {
       paint();
+      paintAddMenus();
+      taskPanel.refresh();
+      scopeBar.refresh();
       filters.refresh();
       progress.refresh();
       exportCard.refresh();
@@ -433,8 +539,16 @@ export async function mountLibrary(root, project, signal) {
     dropOptions,
   );
 
+  const wanted = takeRequestedTask(project.id);
+  if (wanted !== null) {
+    scope = { task: wanted, job: null };
+    taskPanel.setViewing(scope);
+    scopeBar.set(scope);
+    grid.setScope({ type: project.type, ...scopeQuery(scope) });
+  }
   paint();
-  const firstPage = grid.reload(filter);
+  const firstPage = scope.task === null ? grid.reload(filter) : Promise.resolve();
+  taskPanel.reload();
   try {
     const { running, last } = await findImports(project.id);
     if (signal.aborted) {

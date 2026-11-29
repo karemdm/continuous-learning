@@ -88,16 +88,19 @@ function buildCell(image, index, classes) {
  * Create the grid.
  * @param {Object} options - how the grid works.
  * @param {string} options.projectId - the project whose images are shown.
+ * @param {Object<string, string>} [options.scope] - extra query parameters of the images list: the annotation `type` whose
+ *   labels are shown and, to narrow the grid, `task` and `job`.
  * @param {Array<{id: string, name: string, color: string}>} [options.classes] - its classes, so a labelled image
  *   shows its class colour and name.
  * @param {AbortSignal} options.signal - aborting it stops the loading and the observer.
  * @param {Function} options.onChange - called with `{total, loaded, selected, hasMore, loading, failed}` whenever
  *   one of them changes.
  * @param {Function} options.onOpen - called with the index of an image to show large (Enter, double click).
- * @returns {Object} the grid: `element`, `reload`, `loadMore`, `markNew`, `selectedIds`, `selectedImages`, `selectAll`,
+ * @returns {Object} the grid: `element`, `reload`, `loadMore`, `setScope`, `markNew`, `selectedIds`, `selectedImages`, `selectAll`,
  *   `clearSelection`, `removeIds`, `setLabels`, `setClasses`, `imageAt`, `activeIndex`, `focusIndex`, `setSize`, `refresh`, `state`.
  */
-export function createImageGrid({ projectId, classes: initialClasses = [], signal, onChange, onOpen }) {
+export function createImageGrid({ projectId, scope: initialScope = {}, classes: initialClasses = [], signal, onChange, onOpen }) {
+  let scope = initialScope;
   /** @type {Object[]} */
   let images = [];
   let total = 0;
@@ -203,7 +206,8 @@ export function createImageGrid({ projectId, classes: initialClasses = [], signa
     notify();
     const mine = generation;
     try {
-      const path = `/api/projects/${projectId}/images?offset=${images.length}&limit=${size}&${filterQuery(filter)}`;
+      const extra = new URLSearchParams(scope).toString();
+      const path = `/api/projects/${projectId}/images?offset=${images.length}&limit=${size}&${filterQuery(filter)}${extra ? `&${extra}` : ""}`;
       const data = await api(path, { quiet: true });
       if (mine !== generation || signal.aborted) {
         return false;
@@ -401,6 +405,15 @@ export function createImageGrid({ projectId, classes: initialClasses = [], signa
       await loadMore();
     },
     loadMore,
+    /**
+     * Narrow the grid to a part of the project (a task or a job) and start again.
+     * @param {Object<string, string>} next - extra query parameters of the images list.
+     * @returns {Promise<void>} resolves when the first page is shown (or failed).
+     */
+    setScope(next) {
+      scope = next;
+      return this.reload(filter);
+    },
     /**
      * Mark the images from a position on as new; with `scroll`, load until the first of them is on the page.
      * @param {number} index - the position of the first new image.

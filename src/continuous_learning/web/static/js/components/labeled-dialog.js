@@ -22,6 +22,7 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { createMappingTable } from "./labeled-mapping.js";
+import { createTaskFields } from "./task-fields.js";
 
 const PATH_KEYS = { folder: "labeled_folder", csv: "labeled_csv" };
 const KIND_KEY = "labeled_kind";
@@ -61,7 +62,7 @@ export function levelText(item, suggested) {
  */
 export function sourceBody(state) {
   if (state.kind === "csv") {
-    const body = { path: state.path, strip_prefix: state.stripPrefix };
+    const body = { path: state.path, strip_prefix: state.stripPrefix, type: state.type };
     if (state.fileColumn) {
       body.file_column = state.fileColumn;
     }
@@ -73,7 +74,7 @@ export function sourceBody(state) {
     }
     return { kind: "csv", body };
   }
-  const body = { path: state.path, detect_masks: state.detectMasks, strip_prefix: state.stripPrefix, confirmed: Boolean(state.confirmed) };
+  const body = { path: state.path, detect_masks: state.detectMasks, strip_prefix: state.stripPrefix, confirmed: Boolean(state.confirmed), type: state.type };
   if (state.anchor) {
     body.anchor = state.anchor;
     body.level = state.level;
@@ -95,12 +96,15 @@ function requestPreview(projectId, state) {
 
 /**
  * Open the first dialog: the kind of source and its path.
- * @param {{id: string, name: string, classes?: Array}} project - the project that receives the images.
+ * @param {{id: string, name: string, type: string, classes?: Array}} project - the project that receives the images and
+ *   the annotation type the labels go to.
  * @param {Function} onStarted - called with the queued job after the dialogs closed.
  * @param {Object} [previous] - the settings to show again (when coming back from the preview).
+ * @param {Array<{name: string}>} [tasks] - the tasks of the project (the images go to a new one).
  */
-export function openLabeledImport(project, onStarted, previous = null) {
+export function openLabeledImport(project, onStarted, previous = null, tasks = []) {
   const state = previous ?? {
+    type: project.type,
     kind: readSetting(KIND_KEY, "folder") === "csv" ? "csv" : "folder",
     path: "",
     detectMasks: readSetting(MASKS_KEY, "on") !== "off",
@@ -174,7 +178,7 @@ export function openLabeledImport(project, onStarted, previous = null) {
       writeSetting(PATH_KEYS[next.kind], typed);
       writeSetting(KIND_KEY, next.kind);
       writeSetting(MASKS_KEY, next.detectMasks ? "on" : "off");
-      window.setTimeout(() => openPreview(project, next, data, onStarted), 0);
+      window.setTimeout(() => openPreview(project, next, data, onStarted, tasks), 0);
       return undefined;
     } catch (failure) {
       status.textContent = "";
@@ -245,9 +249,11 @@ function field(id, text, control) {
  * @param {Object} state - the source and its settings.
  * @param {Object} first - the first preview.
  * @param {Function} onStarted - called with the queued job after the dialog closed.
+ * @param {Array<{name: string}>} tasks - the tasks of the project.
  */
-function openPreview(project, state, first, onStarted) {
+function openPreview(project, state, first, onStarted, tasks) {
   const classes = project.classes ?? [];
+  const taskFields = createTaskFields({ projectId: project.id, tasks, idPrefix: "labeled-task" });
   let current = first;
   let serial = 0;
   const options = { conflicts: "keep", unclassified: state.kind === "csv" ? "import" : "skip" };
@@ -283,6 +289,7 @@ function openPreview(project, state, first, onStarted) {
     el("fieldset", { class: "labeled-conflicts" }, el("legend", { class: "field-label", text: t("ui.labeled.conflicts.title") }), ...conflicts),
     unclassifiedRow,
     missing,
+    taskFields.element,
     failure,
   );
 
@@ -418,20 +425,26 @@ function openPreview(project, state, first, onStarted) {
       failure.textContent = t("ui.labeled.nothing");
       return false;
     }
+    if (!taskFields.validate()) {
+      return false;
+    }
     const { kind, body } = sourceBody(state);
     try {
       const job = await api(`/api/projects/${project.id}/labeled-import/${kind}`, {
         method: "POST",
-        body: { ...body, choices: table.choices(), conflicts: options.conflicts, unclassified: options.unclassified },
+        body: { ...body, choices: table.choices(), conflicts: options.conflicts, unclassified: options.unclassified, ...taskFields.values() },
         quiet: true,
       });
+      taskFields.remember();
       window.setTimeout(() => onStarted(job), 0);
       return undefined;
     } catch (error) {
       if (!(error instanceof ApiError)) {
         throw error;
       }
-      failure.textContent = errorText(error);
+      if (!taskFields.showError(error, errorText(error))) {
+        failure.textContent = errorText(error);
+      }
       return false;
     }
   }
@@ -440,7 +453,7 @@ function openPreview(project, state, first, onStarted) {
     title: t("ui.labeled.preview_title"),
     body,
     actions: [
-      { label: t("ui.labeled.back"), kind: "secondary", onClick: () => window.setTimeout(() => openLabeledImport(project, onStarted, { ...state, stripPrefix: false }), 0) },
+      { label: t("ui.labeled.back"), kind: "secondary", onClick: () => window.setTimeout(() => openLabeledImport(project, onStarted, { ...state, stripPrefix: false }, tasks), 0) },
       { label: t("ui.labeled.apply"), kind: "primary", onClick: apply },
     ],
   });

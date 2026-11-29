@@ -68,8 +68,8 @@ function sumCounts(list) {
 /**
  * Turn a finished (or any) job into the report the page shows.
  * @param {Object} job - the job as the API gave it.
- * @returns {Object} `{jobId, state, errorCode, errorParams, counts, known, refused, refusedOmitted, labels, source, path,
- *   finished}`; `known` is false when the job has no result (it failed before its end), so the counts are not real
+ * @returns {Object} `{jobId, state, errorCode, errorParams, counts, known, refused, refusedOmitted, labels, task, source,
+ *   path, finished}`; `task` is the task that got the images (`{id, name, images, open}`, null when none was added); `known` is false when the job has no result (it failed before its end), so the counts are not real
  *   zeros; `labels` is the labelling report of an import with classes, else null.
  */
 export function reportFromJob(job) {
@@ -84,6 +84,7 @@ export function reportFromJob(job) {
     refused: result.refused ?? [],
     refusedOmitted: result.refused_omitted ?? 0,
     labels: result.labels ?? null,
+    task: result.task ?? null,
     source: job.params?.source ?? "folder",
     path: job.params?.path ?? null,
     finished: job.finished ?? null,
@@ -110,6 +111,7 @@ export function mergeReports(reports, cancelled) {
     refused: reports.flatMap((report) => report.refused),
     refusedOmitted: reports.reduce((total, report) => total + report.refusedOmitted, 0),
     labels: null,
+    task: reports.map((report) => report.task).filter(Boolean).at(-1) ?? null,  // its `images` is the running total
     source: "upload",
     path: null,
     finished: reports.at(-1)?.finished ?? null,
@@ -193,15 +195,50 @@ export function trackJob(job, { onChange, signal }) {
 }
 
 /**
+ * Say how a batch of an upload joins its task: the first batch makes the task (with its name and job size) and
+ * leaves it open when more batches follow, the next ones add to it with its id, and the last one closes it.
+ * @param {Object} options - the batch.
+ * @param {number|null} options.taskId - the id of the task the earlier batches made (null before the first).
+ * @param {boolean} options.last - true for the last batch.
+ * @param {string|null} options.taskName - the name of the new task.
+ * @param {number|null} options.jobSize - images per job of the new task.
+ * @returns {Object} the form fields: `task_name`, `job_size`, `task` and `open`; the ones that do not apply are null.
+ */
+export function batchFields({ taskId, last, taskName, jobSize }) {
+  return {
+    task: taskId,
+    task_name: taskId === null ? taskName : null,
+    job_size: taskId === null ? jobSize : null,
+    open: last ? null : true,
+  };
+}
+
+/**
+ * Close a task that an upload left open (cancelled or failed between two batches), so it is not cut off later.
+ * @param {string} projectId - the project id.
+ * @param {number} taskId - the task id.
+ * @returns {Promise<void>} resolves when the request was answered (a refusal is ignored: the app closes it itself).
+ */
+async function closeTask(projectId, taskId) {
+  try {
+    await api(`/api/projects/${projectId}/tasks/${taskId}`, { method: "PATCH", body: { open: false }, quiet: true });
+  } catch (error) {
+    /* the app closes an open task that got no batch for 30 minutes */
+  }
+}
+
+/**
  * Send files to a project in batches and import them.
  * @param {string} projectId - the project id.
  * @param {File[]} files - the files.
  * @param {Object} hooks - `onChange(state)` gets the progress state; `signal` stops everything when the page goes.
  * @param {boolean} [hooks.detectMasks] - keep segmentation masks with their photos (sent with every batch).
+ * @param {string|null} [hooks.taskName] - the name of the new task (null: the server's default, `Task <n>`).
+ * @param {number|null} [hooks.jobSize] - images per job of the new task (null: one job with every image).
  * @returns {{finished: Promise<Object|null>, cancel: Function}} `finished` resolves with one report for all the
  *   batches (null when the signal stopped it); `cancel()` stops sending and cancels the running batch.
  */
-export function uploadFiles(projectId, files, { onChange, signal, detectMasks = true }) {
+export function uploadFiles(projectId, files, { onChange, signal, detectMasks = true, taskName = null, jobSize = null }) {
   const batches = splitBatches(files);
   const total = files.length;
   const bytesTotal = files.reduce((sum, file) => sum + file.size, 0);
@@ -217,6 +254,7 @@ export function uploadFiles(projectId, files, { onChange, signal, detectMasks = 
 
   const finished = (async () => {
     const reports = [];
+    let taskId = null;
     let doneFiles = 0;
     let sentBytes = 0;
     for (const [index, batch] of batches.entries()) {
@@ -231,7 +269,7 @@ export function uploadFiles(projectId, files, { onChange, signal, detectMasks = 
         job = await postFiles(`/api/projects/${projectId}/images/upload`, batch, {
           signal: sender.signal,
           paths: batch.map(pathOf),
-          fields: { detect_masks: detectMasks },
+          fields: { detect_masks: detectMasks, ...batchFields({ taskId, last: index === batches.length - 1, taskName, jobSize }) },
           onProgress: (loaded, size) =>
             emit({
               stage: "sending",
@@ -262,6 +300,7 @@ export function uploadFiles(projectId, files, { onChange, signal, detectMasks = 
         return null;
       }
       reports.push(reportFromJob(ended));
+      taskId = reports.at(-1).task?.id ?? taskId;
       doneFiles += batch.length;
       sentBytes += batchBytes;
       if (ended.state !== "done") {
@@ -269,6 +308,9 @@ export function uploadFiles(projectId, files, { onChange, signal, detectMasks = 
       }
     }
     const merged = mergeReports(reports, cancelling);
+    if (taskId !== null && merged.state !== "done") {
+      await closeTask(projectId, taskId);  // stopped between two batches: the task keeps what arrived
+    }
     const failed = reports.find((report) => report.errorText);
     return failed ? { ...merged, errorText: failed.errorText } : merged;
   })();

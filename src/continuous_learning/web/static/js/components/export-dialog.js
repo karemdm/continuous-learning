@@ -13,6 +13,7 @@ import { createFolderWarning } from "../shell/folder-warning.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
+import { CLASSIFICATION, typePath } from "../shell/types.js";
 
 const FOLDER_KEY = "export_folder";
 const LAYOUT_KEY = "export_layout";
@@ -30,10 +31,15 @@ const LAYOUT_HELP = { folders: "ui.export.layout.folders_help", csv: "ui.export.
  * @param {boolean} form.masks - copy the masks too.
  * @param {string[]} form.ids - the selected image ids.
  * @param {boolean} [form.confirmed] - the person was warned about a system folder and went on.
+ * @param {string} [form.type] - the annotation type whose labels are exported.
+ * @param {number|null} [form.task] - the id of the task to export (all of the project when null).
  * @returns {Object} the body for `POST /api/projects/{id}/export`.
  */
-export function exportBody({ folder, scope, layout, masks, ids, confirmed = false }) {
-  const body = { folder, scope, layout, masks, confirmed };
+export function exportBody({ folder, scope, layout, masks, ids, confirmed = false, type = CLASSIFICATION, task = null }) {
+  const body = { folder, scope, layout, masks, confirmed, type };
+  if (task !== null) {
+    body.task = task;
+  }
   if (scope === "selected") {
     body.ids = ids;
   }
@@ -43,15 +49,16 @@ export function exportBody({ folder, scope, layout, masks, ids, confirmed = fals
 /**
  * Open the dialog.
  * @param {Object} options - what to show.
- * @param {{id: string, name: string}} options.project - the project to export.
+ * @param {{id: string, name: string, type: string}} options.project - the project to export and the annotation type worked on.
+ * @param {{id: number, name: string, images: number, labeled: number}|null} [options.task] - export only this task.
  * @param {string} [options.layout] - the layout to start with (default: the last one used).
  * @param {string[]} [options.selected] - ids of the images selected in the grid (the third scope needs some).
  * @param {Function} options.onStarted - called with the queued job after the dialog closed.
  */
-export async function openExportDialog({ project, layout, selected = [], onStarted }) {
+export async function openExportDialog({ project, layout, selected = [], task = null, onStarted }) {
   let counts = null;
   try {
-    counts = await api(`/api/projects/${project.id}/labels/summary`, { quiet: true });
+    counts = task ? { total_images: task.images, labeled: task.labeled } : await api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true });
   } catch (error) {
     /* the options show without counts */
   }
@@ -79,7 +86,7 @@ export async function openExportDialog({ project, layout, selected = [], onStart
   const body = el(
     "div",
     { class: "form" },
-    el("p", { text: t("ui.export.intro", { name: project.name }) }),
+    el("p", { text: task ? t("ui.export.intro_task", { name: task.name }) : t("ui.export.intro", { name: project.name }) }),
     el("div", { class: "field" }, el("label", { class: "field-label", for: "export-folder", text: t("ui.export.folder.label") }), folder, error),
     el("p", { class: "muted", id: "export-folder-help", text: t("ui.export.folder.help") }),
     el(
@@ -134,7 +141,7 @@ export async function openExportDialog({ project, layout, selected = [], onStart
     try {
       const job = await api(`/api/projects/${project.id}/export`, {
         method: "POST",
-        body: exportBody({ folder: typed, scope: chosen.scope, layout: chosen.layout, masks: masks.checked, ids: selected, confirmed: warning.confirmed(typed) }),
+        body: exportBody({ folder: typed, scope: chosen.scope, layout: chosen.layout, masks: masks.checked, ids: selected, confirmed: warning.confirmed(typed), type: project.type, task: task?.id ?? null }),
         quiet: true,
       });
       writeSetting(FOLDER_KEY, typed);
@@ -160,5 +167,5 @@ export async function openExportDialog({ project, layout, selected = [], onStart
       document.querySelector("dialog[open] .dialog-foot .btn-primary")?.click();
     }
   });
-  openDialog({ title: t("ui.export.title"), body, initialFocus: "#export-folder", actions: [{ label: t("ui.export.start"), kind: "primary", onClick: start }] });
+  openDialog({ title: task ? t("ui.export.title_task") : t("ui.export.title"), body, initialFocus: "#export-folder", actions: [{ label: t("ui.export.start"), kind: "primary", onClick: start }] });
 }

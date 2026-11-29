@@ -73,3 +73,27 @@ export function takeRequestedFilter(projectId) {
   requested = null;
   return found !== null && found.projectId === projectId ? found.filter : null;
 }
+
+/** @type {{projectId: string, task: number}|null} */
+let requestedTask = null;
+
+/**
+ * Ask the Data page to open on the images of one task (used by the project page). The next Data page of that
+ * project takes it, once.
+ * @param {string} projectId - the project the task belongs to.
+ * @param {number} task - the task id.
+ */
+export function requestTask(projectId, task) {
+  requestedTask = { projectId, task };
+}
+
+/**
+ * Take the task another page asked for, if it is for this project.
+ * @param {string} projectId - the project the Data page shows.
+ * @returns {number|null} the task id, or null when none was asked for (it is forgotten either way).
+ */
+export function takeRequestedTask(projectId) {
+  const found = requestedTask;
+  requestedTask = null;
+  return found !== null && found.projectId === projectId ? found.task : null;
+}
