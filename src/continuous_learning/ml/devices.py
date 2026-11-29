@@ -1,0 +1,309 @@
+"""Which devices the workers can use, asked of the ML Python by a probe; the server never imports torch.
+
+The **ML Python** is the interpreter that runs the workers. By default it is the Python that runs the
+server, so installing the ``ml`` extra in the same environment is enough; the setting
+``CONTINUOUS_LEARNING_ML_PYTHON`` points at another one (an environment kept apart for heavy packages). The
+probe (``ml/workers/probe.py``) runs once in that Python and its answer is cached until a refresh.
+
+Device ids are ``cpu``, ``mps`` and ``cuda:N``; each is also the name of its queue lane. ``auto`` resolves to
+the best detected device, **cuda > mps > cpu**, when a job is queued; the choice is recorded in the job, never
+in the project configuration. Without a GPU, or when the probe fails, the CPU is always there.
+"""
+
+import json
+import os
+import platform
+import re
+import subprocess
+import sys
+import threading
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from continuous_learning.errors import AppError, DeviceUnavailable, MlPythonUnavailable
+from continuous_learning.ml.runner import CREATION_FLAGS, WORKERS_DIR, mask_secrets
+
+PROBE_SCRIPT = WORKERS_DIR / "probe.py"
+PROBE_TIMEOUT = 180.0  # seconds; the first import of torch on a cold disk is slow
+AUTO = "auto"
+CPU = "cpu"
+MPS = "mps"
+CUDA = "cuda"
+DEVICE_KINDS: tuple[str, ...] = (CUDA, MPS, CPU)  # also the order of preference
+DEVICE_ID = re.compile(r"^(cpu|mps|cuda:\d+)$")
+
+
+@dataclass(frozen=True)
+class Device:
+    """One device the workers can use.
+
+    Attributes:
+        id: ``cpu``, ``mps`` or ``cuda:N``; also the name of its queue lane.
+        kind: ``cpu``, ``mps`` or ``cuda``.
+        name: what the system calls it (GPU model, processor).
+        memory_mb: total memory of a GPU, or None.
+        threads: logical threads of the CPU, or None.
+    """
+
+    id: str
+    kind: str
+    name: str
+    memory_mb: int | None = None
+    threads: int | None = None
+
+
+@dataclass(frozen=True)
+class Probe:
+    """What the ML Python answered.
+
+    Attributes:
+        python: the path of the ML Python.
+        ok: the probe ran and answered.
+        python_version: its version (``3.12.4``), or empty when the probe failed.
+        torch: the torch version, or None when torch is not installed.
+        torch_error: why torch failed to load, when it is installed but broken.
+        devices: the devices, best first; always ends with the CPU.
+        modules: version of each module asked for, or None when missing.
+        error_code: the error code when the probe failed (``ml_python_unavailable``), else None.
+        error_params: the values of its text.
+    """
+
+    python: str
+    ok: bool
+    python_version: str = ""
+    torch: str | None = None
+    torch_error: str = ""
+    devices: tuple[Device, ...] = ()
+    modules: dict[str, str | None] = field(default_factory=dict)
+    error_code: str | None = None
+    error_params: dict[str, Any] = field(default_factory=dict)
+
+    def device_ids(self) -> list[str]:
+        """List the ids of the devices.
+
+        Returns:
+            The ids, best first.
+        """
+        return [device.id for device in self.devices]
+
+    def missing(self, modules: Sequence[str]) -> list[str]:
+        """Tell which modules the ML Python lacks.
+
+        Args:
+            modules: import names.
+
+        Returns:
+            Those not installed (all of them when the probe failed).
+        """
+        return [name for name in modules if not self.modules.get(name)]
+
+
+def default_ml_python() -> Path:
+    """Give the default ML Python: the interpreter of the server.
+
+    Returns:
+        ``sys.executable``.
+    """
+    return Path(sys.executable)
+
+
+def core_cpu() -> Device:
+    """Describe the CPU from the server itself (used when the probe cannot run).
+
+    Returns:
+        The CPU device.
+    """
+    return Device(CPU, CPU, platform.processor() or platform.machine() or "CPU", None, os.cpu_count())
+
+
+def device_kind(device_id: str) -> str:
+    """Give the kind of a device id.
+
+    Args:
+        device_id: ``cpu``, ``mps`` or ``cuda:N``.
+
+    Returns:
+        ``cpu``, ``mps`` or ``cuda``.
+
+    Raises:
+        DeviceUnavailable: if the id is not a device id.
+    """
+    if not DEVICE_ID.match(device_id):
+        raise DeviceUnavailable(device_id)
+    return device_id.split(":")[0]
+
+
+def sort_devices(devices: Sequence[Device]) -> tuple[Device, ...]:
+    """Order devices by preference: cuda (by index) > mps > cpu.
+
+    Args:
+        devices: the devices.
+
+    Returns:
+        The same devices, best first.
+    """
+    return tuple(sorted(devices, key=_preference))
+
+
+def _preference(device: Device) -> tuple[int, int]:
+    """Give the sort key of a device.
+
+    Args:
+        device: the device.
+
+    Returns:
+        (rank of its kind, CUDA index).
+    """
+    index = int(device.id.split(":")[1]) if device.kind == CUDA else 0
+    return DEVICE_KINDS.index(device.kind), index
+
+
+def best_device(probe: Probe) -> str:
+    """Choose the device ``auto`` means.
+
+    Args:
+        probe: the probe answer.
+
+    Returns:
+        The id of the best device; ``cpu`` when nothing else was found.
+    """
+    return probe.devices[0].id if probe.devices else CPU
+
+
+def resolve_device(requested: str, probe: Probe) -> str:
+    """Turn the device a job asks for into a real device id.
+
+    Args:
+        requested: ``auto`` or a device id.
+        probe: the probe answer.
+
+    Returns:
+        The device id; it is also the lane of the job.
+
+    Raises:
+        DeviceUnavailable: if the device was not detected.
+    """
+    if requested == AUTO:
+        return best_device(probe)
+    device_kind(requested)
+    if requested not in probe.device_ids():
+        raise DeviceUnavailable(requested)
+    return requested
+
+
+def parse_probe(python: Path, answer: dict[str, Any]) -> Probe:
+    """Read the JSON the probe printed.
+
+    Args:
+        python: the ML Python.
+        answer: the JSON object.
+
+    Returns:
+        The probe answer, devices sorted best first, the CPU always present.
+
+    Raises:
+        KeyError: if a field is missing.
+        TypeError: if a field has the wrong type.
+        DeviceUnavailable: if a device id is not valid.
+    """
+    devices = []
+    for item in answer["devices"]:
+        device = Device(
+            id=str(item["id"]),
+            kind=device_kind(str(item["id"])),
+            name=str(item.get("name") or item["id"]),
+            memory_mb=None if item.get("memory_mb") is None else int(item["memory_mb"]),
+            threads=None if item.get("threads") is None else int(item["threads"]),
+        )
+        devices.append(device)
+    if not any(device.kind == CPU for device in devices):
+        devices.append(core_cpu())
+    modules = {
+        str(name): None if version is None else str(version) for name, version in answer["modules"].items()
+    }
+    return Probe(
+        python=str(python),
+        ok=True,
+        python_version=str(answer.get("python", "")),
+        torch=None if answer.get("torch") is None else str(answer["torch"]),
+        torch_error=mask_secrets(str(answer.get("torch_error") or "")),
+        devices=sort_devices(devices),
+        modules=modules,
+    )
+
+
+def run_probe(python: Path, modules: Sequence[str] = (), timeout: float = PROBE_TIMEOUT) -> Probe:
+    """Run the probe script in the ML Python.
+
+    Args:
+        python: the ML Python.
+        modules: import names to look for (the ``requires`` of the families).
+        timeout: seconds to wait.
+
+    Returns:
+        The answer; when the probe cannot run or answers nonsense, ``ok`` is false, the error is
+        ``ml_python_unavailable`` and the CPU seen by the server is the only device.
+    """
+    try:
+        completed = subprocess.run(
+            [str(python), str(PROBE_SCRIPT), *modules],
+            capture_output=True,
+            timeout=timeout,
+            check=False,
+            creationflags=CREATION_FLAGS,
+        )
+        lines = completed.stdout.decode("utf-8", errors="replace").strip().splitlines()
+        if completed.returncode != 0 or not lines:
+            tail = completed.stderr.decode("utf-8", errors="replace").strip().splitlines()[-3:]
+            raise ValueError(" ".join(tail) or f"exit code {completed.returncode}")
+        return parse_probe(python, json.loads(lines[-1]))
+    except (
+        OSError,
+        subprocess.SubprocessError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        AppError,
+    ) as error:
+        failure = MlPythonUnavailable(str(python), mask_secrets(str(error)) or type(error).__name__)
+        return Probe(
+            python=str(python),
+            ok=False,
+            devices=(core_cpu(),),
+            error_code=failure.code,
+            error_params=failure.params,
+        )
+
+
+class DeviceProbe:
+    """The cached probe of the ML Python. Thread-safe.
+
+    Args:
+        python: the ML Python.
+        modules: the import names to look for.
+        timeout: seconds the probe may take.
+    """
+
+    def __init__(self, python: Path, modules: Sequence[str] = (), timeout: float = PROBE_TIMEOUT) -> None:
+        self.python = python
+        self.modules = tuple(sorted(set(modules)))
+        self._timeout = timeout
+        self._lock = threading.Lock()
+        self._cached: Probe | None = None
+
+    def get(self, refresh: bool = False) -> Probe:
+        """Give the probe answer, running the probe the first time or when asked.
+
+        Args:
+            refresh: run the probe again (after installing packages or a driver).
+
+        Returns:
+            The answer.
+        """
+        with self._lock:
+            if self._cached is None or refresh:
+                self._cached = run_probe(self.python, self.modules, self._timeout)
+            return self._cached

@@ -490,3 +490,71 @@ def test_shutdown_gives_up_on_a_job_that_does_not_stop(workspace):
 def test_start_twice_does_not_add_workers(queue):
     queue.start()
     assert len(queue._threads) == len(scheduler_module.LANES)
+
+
+def test_a_device_lane_runs_beside_the_light_lane_and_records_its_device(queue):
+    recorder, gate = Recorder(), threading.Event()
+    light = queue.submit("demo", partial(record, recorder, "light", gate))
+    heavy = queue.submit("embed", partial(record, recorder, "cpu", gate), lane="cpu")
+    deadline = threading.Event()
+    while recorder.peak < 2 and not deadline.wait(0.01):
+        pass
+    assert recorder.peak == 2  # both run at once
+    gate.set()
+    assert queue.wait(light.id, WAIT).device is None
+    done = queue.wait(heavy.id, WAIT)
+    assert (done.lane, done.device, done.state) == ("cpu", "cpu", "done")
+    assert queue.lanes() == ["light", "cpu"]
+
+
+def test_one_heavy_job_per_device_and_devices_in_parallel(queue):
+    recorder, gate = Recorder(), threading.Event()
+    first = queue.submit("embed", partial(record, recorder, "gpu-a", gate), lane="cuda:0")
+    second = queue.submit("embed", partial(record, recorder, "gpu-b", None), lane="cuda:0")
+    other = queue.submit("embed", partial(record, recorder, "cpu", gate), lane="cpu")
+    while recorder.peak < 2:
+        threading.Event().wait(0.01)
+    assert queue.get(second.id).state == "queued"  # waits behind the first on the same GPU
+    gate.set()
+    for job in (first, second, other):
+        assert queue.wait(job.id, WAIT).state == "done"
+    assert recorder.peak == 2
+    assert queue_file(queue.workspace)["jobs"][0]["device"] == "cuda:0"
+
+
+def test_cancel_works_on_a_device_lane(queue):
+    started = threading.Event()
+    job = queue.submit("embed", partial(spin, started), lane="mps")
+    assert started.wait(WAIT)
+    queue.cancel(job.id)
+    assert queue.wait(job.id, WAIT).state == "cancelled"
+
+
+def test_unknown_lanes_are_refused(queue):
+    for lane in ("gpu", "cuda", "cuda:x", "net"):
+        with pytest.raises(ValueError):
+            queue.submit("demo", quick, lane=lane)
+
+
+def test_a_queue_file_without_devices_still_reads(workspace):
+    old = {
+        "id": "j0001",
+        "kind": "import_images",
+        "lane": "light",
+        "project": None,
+        "state": "done",
+        "created": "2026-01-01T00:00:00Z",
+    }
+    write_json(workspace.root / "queue.json", {"format_version": 1, "jobs": [old]})
+    job = Scheduler(workspace).get("j0001")
+    assert job.device is None and job.state == "done"
+
+
+def test_a_job_queued_on_a_device_before_start_gets_its_lane_at_start(workspace):
+    scheduler = Scheduler(workspace)
+    job = scheduler.submit("embed", quick, lane="cpu")
+    scheduler.start()
+    try:
+        assert scheduler.wait(job.id, WAIT).state == "done"
+    finally:
+        scheduler.shutdown()

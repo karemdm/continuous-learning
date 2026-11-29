@@ -2,7 +2,10 @@
 
 A job is a function that gets a ``JobContext`` (to report progress and to ask whether it should stop) and
 returns a JSON result. Each lane has one worker thread, so a lane runs one job at a time and runs the jobs in
-the order they were submitted (``light`` only for now; one lane per device comes with the ML jobs).
+the order they were submitted. Lanes: ``light`` (short work in the server) and one lane per device (``cpu``,
+``mps``, ``cuda:N``) for the heavy jobs that run a worker, so a computer with a GPU runs one heavy job on the
+GPU and one on the CPU at the same time, never two on the same device. A device lane starts with its first
+job; a heavy job records its ``device`` (the lane), never the project configuration.
 
 State of a job: ``queued -> running -> done | failed | cancelled``.
 
@@ -18,6 +21,7 @@ State of a job: ``queued -> running -> done | failed | cancelled``.
 """
 
 import logging
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -34,7 +38,8 @@ QUEUE_FILE = "queue.json"
 DAMAGED_FILE = "queue.damaged.json"
 JOB_COUNTER = "job"
 LIGHT = "light"
-LANES: tuple[str, ...] = (LIGHT,)
+LANES: tuple[str, ...] = (LIGHT,)  # started with the scheduler; device lanes start with their first job
+DEVICE_LANE = re.compile(r"^(cpu|mps|cuda:\d+)$")
 
 QUEUED = "queued"
 RUNNING = "running"
@@ -75,6 +80,7 @@ class Job:
         error_params: values for the text of the code.
         eta_seconds: seconds left; only set on a running job after 5 s and 5% of the work, else None. It is
             computed when the job is read and never stored.
+        device: the device a heavy job runs on (``cpu``, ``mps``, ``cuda:N``), None for a light job.
     """
 
     id: str
@@ -92,6 +98,7 @@ class Job:
     error_code: str | None = None
     error_params: Params = field(default_factory=dict)
     eta_seconds: int | None = None
+    device: str | None = None
 
     def to_json(self) -> JsonObject:
         """Give the shape written to ``queue.json`` (without the ETA).
@@ -113,6 +120,7 @@ class Job:
             "result": self.result,
             "error_code": self.error_code,
             "error_params": self.error_params,
+            "device": self.device,
         }
 
     @classmethod
@@ -132,6 +140,7 @@ class Job:
         """
         progress = data.get("progress") or {}
         project = data.get("project")
+        device = data.get("device")
         return cls(
             id=str(data["id"]),
             kind=str(data["kind"]),
@@ -147,6 +156,7 @@ class Job:
             result=data.get("result"),
             error_code=data.get("error_code"),
             error_params=dict(data.get("error_params") or {}),
+            device=None if device is None else str(device),
         )
 
 
@@ -202,6 +212,18 @@ class _Entry:
     started_at: float = 0.0
 
 
+def is_lane(name: str) -> bool:
+    """Tell whether a lane exists.
+
+    Args:
+        name: the lane.
+
+    Returns:
+        True for ``light`` and for a device lane (``cpu``, ``mps``, ``cuda:N``).
+    """
+    return name in LANES or bool(DEVICE_LANE.match(name))
+
+
 def interrupted(job: Job, finished: str) -> None:
     """Mark a job that was waiting or running when the app stopped.
 
@@ -224,21 +246,30 @@ class Scheduler:
         self._path = workspace.root / QUEUE_FILE
         self._cond = threading.Condition()  # guards everything below
         self._entries: dict[str, _Entry] = {}
-        self._threads: list[threading.Thread] = []
+        self._threads: dict[str, threading.Thread] = {}
+        self._started = False
         self._stopping = False
         self._saved_at = 0.0
         self._recover()
 
     def start(self) -> None:
-        """Start the worker of each lane. Calling it again does nothing."""
+        """Start the light lane and every lane that already has jobs. Calling it again does nothing."""
         with self._cond:
-            if self._threads:
+            if self._started:
                 return
+            self._started = True
             self._stopping = False
-            for lane in LANES:
-                thread = threading.Thread(target=self._work, args=(lane,), name=f"lane-{lane}", daemon=True)
-                self._threads.append(thread)
-                thread.start()
+            for lane in (*LANES, *(entry.job.lane for entry in self._entries.values())):
+                self._start_lane(lane)
+
+    def lanes(self) -> list[str]:
+        """List the lanes that have a worker.
+
+        Returns:
+            The lane names, ``light`` first.
+        """
+        with self._cond:
+            return list(self._threads)
 
     def shutdown(self, timeout: float = SHUTDOWN_TIMEOUT) -> None:
         """Stop the workers: running jobs are asked to cancel and waited for, up to a timeout.
@@ -255,11 +286,12 @@ class Scheduler:
                 if entry.job.state == RUNNING:
                     entry.cancel_requested = True
             self._cond.notify_all()
-            threads = list(self._threads)
-        for thread in threads:
+            threads = dict(self._threads)
+        for thread in threads.values():
             thread.join(timeout)
         with self._cond:
-            self._threads = [thread for thread in threads if thread.is_alive()]
+            self._threads = {lane: thread for lane, thread in threads.items() if thread.is_alive()}
+            self._started = False
             self._save()
 
     def submit(
@@ -271,14 +303,15 @@ class Scheduler:
         lane: str = LIGHT,
         cleanup: Cleanup | None = None,
     ) -> Job:
-        """Add a job to the end of its lane.
+        """Add a job to the end of its lane; a device lane gets its worker with its first job.
 
         Args:
             kind: what the job does.
             run: the function to run; it gets a ``JobContext`` and returns the result.
             project: the project it works on, if any.
             params: what the interface needs to describe the job.
-            lane: the lane to run it in.
+            lane: the lane to run it in: ``light`` or a device (``cpu``, ``mps``, ``cuda:N``), which is then
+                recorded as the ``device`` of the job.
             cleanup: called once when the job is over (any outcome) or cancelled before it started.
 
         Returns:
@@ -287,12 +320,15 @@ class Scheduler:
         Raises:
             ValueError: if the lane does not exist (a programming error).
         """
-        if lane not in LANES:
+        if not is_lane(lane):
             raise ValueError(f"unknown lane {lane}")
         with self._cond:
             number = self.workspace.next_id(JOB_COUNTER)
             job = Job(f"j{number:04d}", kind, lane, project, QUEUED, now_iso(), dict(params or {}))
+            job.device = None if lane == LIGHT else lane
             self._entries[job.id] = _Entry(job, run, cleanup)
+            if self._started and not self._stopping:
+                self._start_lane(lane)
             self._save()
             self._cond.notify_all()
             return self._view(self._entries[job.id])
@@ -404,6 +440,18 @@ class Scheduler:
             if entry.cancel_requested:
                 entry.cancel_seen = True
             return entry.cancel_requested
+
+    def _start_lane(self, lane: str) -> None:
+        """Start the worker thread of a lane unless it has one. The caller holds the lock.
+
+        Args:
+            lane: the lane.
+        """
+        if lane in self._threads or not is_lane(lane):
+            return
+        thread = threading.Thread(target=self._work, args=(lane,), name=f"lane-{lane}", daemon=True)
+        self._threads[lane] = thread
+        thread.start()
 
     def _entry(self, job_id: str) -> _Entry:
         """Find a job.

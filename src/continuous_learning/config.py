@@ -1,6 +1,7 @@
 """Settings read from the environment (``CONTINUOUS_LEARNING_*``)."""
 
 import os
+import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,6 +17,7 @@ from continuous_learning.errors import (
 ENV_HOME = "CONTINUOUS_LEARNING_HOME"
 ENV_PORT = "CONTINUOUS_LEARNING_PORT"
 ENV_LANGUAGE = "CONTINUOUS_LEARNING_LANGUAGE"
+ENV_ML_PYTHON = "CONTINUOUS_LEARNING_ML_PYTHON"
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8095
@@ -32,12 +34,27 @@ class Settings:
         host: the address the server listens on; always the loopback address.
         port: the port the server listens on.
         language: the default language of the interface, ``pt`` or ``en``.
+        ml_python: the Python that runs the ML workers; None means the Python of the server (see
+            ``ml_python_path``).
     """
 
     workspace: Path
     host: str = DEFAULT_HOST
     port: int = DEFAULT_PORT
     language: str = DEFAULT_LANGUAGE
+    ml_python: Path | None = None
+
+    def ml_python_path(self) -> Path:
+        """Give the Python that runs the ML workers.
+
+        The order is: the setting ``CONTINUOUS_LEARNING_ML_PYTHON``, else the Python running the server, so
+        that installing the ``ml`` extra in the same environment is enough. (An environment the app sets up
+        inside the workspace would come before the default here.)
+
+        Returns:
+            The path of the interpreter.
+        """
+        return self.ml_python if self.ml_python is not None else Path(sys.executable)
 
 
 def default_workspace() -> Path:
@@ -103,6 +120,24 @@ def parse_workspace(value: str) -> Path:
     return Path(text).expanduser().absolute()
 
 
+def parse_ml_python(value: str) -> Path | None:
+    """Read the path of the ML Python.
+
+    A path that does not lead to a Python is not refused here: the device probe reports it
+    (``ml_python_unavailable``) and the rest of the app works without the workers.
+
+    Args:
+        value: the text of the path; ``~`` is expanded.
+
+    Returns:
+        The absolute path, or None when the text is empty (the Python of the server is used).
+    """
+    text = value.strip()
+    if not text or "\0" in text:
+        return None
+    return Path(text).expanduser().absolute()
+
+
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     """Read the settings from the environment.
 
@@ -116,8 +151,10 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     home = source.get(ENV_HOME)
     port = source.get(ENV_PORT)
     language = source.get(ENV_LANGUAGE)
+    ml_python = source.get(ENV_ML_PYTHON)
     return Settings(
         workspace=default_workspace() if home is None else parse_workspace(home),
         port=DEFAULT_PORT if port is None else parse_port(port),
         language=DEFAULT_LANGUAGE if language is None else parse_language(language),
+        ml_python=None if ml_python is None else parse_ml_python(ml_python),
     )

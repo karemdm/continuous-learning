@@ -72,6 +72,7 @@ def test_a_job_has_the_shape_the_interface_polls(client, scheduler):
         "result": None,
         "error_code": None,
         "error_params": {},
+        "device": None,
     }
     assert body["created"] and body["started"]
     gate.set()

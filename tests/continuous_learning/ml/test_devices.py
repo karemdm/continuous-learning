@@ -1,0 +1,121 @@
+import sys
+from pathlib import Path
+
+import pytest
+
+from continuous_learning.errors import DeviceUnavailable
+from continuous_learning.ml import devices
+from continuous_learning.ml.devices import (
+    Device,
+    DeviceProbe,
+    Probe,
+    best_device,
+    device_kind,
+    parse_probe,
+    resolve_device,
+    run_probe,
+    sort_devices,
+)
+
+PYTHON = Path(sys.executable)
+
+
+def answer(*items, modules=None):
+    return {"python": "3.12.0", "torch": "2.9.0", "devices": list(items), "modules": modules or {}}
+
+
+GPU0 = {"id": "cuda:0", "name": "RTX", "memory_mb": 8192}
+GPU1 = {"id": "cuda:1", "name": "RTX 2", "memory_mb": 4096}
+MPS = {"id": "mps", "name": "Apple MPS"}
+CPU = {"id": "cpu", "name": "x86", "threads": 8}
+
+
+def test_the_probe_runs_in_the_ml_python_and_finds_at_least_the_cpu():
+    probe = run_probe(PYTHON, ["numpy", "surely_not_a_module"])
+    assert probe.ok is True
+    assert probe.python == str(PYTHON)
+    assert probe.python_version.startswith("3.")
+    assert probe.devices[-1].kind == "cpu"
+    assert probe.devices[-1].threads
+    assert probe.modules["numpy"]
+    assert probe.modules["surely_not_a_module"] is None
+    assert probe.missing(["numpy", "surely_not_a_module"]) == ["surely_not_a_module"]
+
+
+def test_a_python_that_does_not_exist_gives_the_cpu_and_an_error(tmp_path):
+    probe = run_probe(tmp_path / "python.exe", ["numpy"])
+    assert probe.ok is False
+    assert probe.error_code == "ml_python_unavailable"
+    assert probe.error_params["path"] == str(tmp_path / "python.exe")
+    assert [device.id for device in probe.devices] == ["cpu"]
+    assert probe.missing(["numpy"]) == ["numpy"]
+
+
+def test_a_probe_that_prints_nonsense_is_unavailable(monkeypatch, tmp_path):
+    script = tmp_path / "probe.py"
+    script.write_text("print('{\"devices\": 3}')\n", encoding="utf-8")
+    monkeypatch.setattr(devices, "PROBE_SCRIPT", script)
+    probe = run_probe(PYTHON)
+    assert probe.ok is False and probe.error_code == "ml_python_unavailable"
+
+
+def test_a_probe_that_fails_reports_its_stderr(monkeypatch, tmp_path):
+    script = tmp_path / "probe.py"
+    script.write_text("import sys\nsys.stderr.write('boom hf_TOKEN1\n')\nsys.exit(4)\n", encoding="utf-8")
+    monkeypatch.setattr(devices, "PROBE_SCRIPT", script)
+    probe = run_probe(PYTHON)
+    assert "boom" in probe.error_params["reason"]
+    assert "hf_TOKEN1" not in probe.error_params["reason"]
+
+
+def test_devices_are_sorted_cuda_then_mps_then_cpu():
+    probe = parse_probe(PYTHON, answer(CPU, MPS, GPU1, GPU0))
+    assert probe.device_ids() == ["cuda:0", "cuda:1", "mps", "cpu"]
+    assert probe.devices[0] == Device("cuda:0", "cuda", "RTX", 8192, None)
+    assert best_device(probe) == "cuda:0"
+
+
+def test_without_a_gpu_auto_is_the_cpu_and_the_cpu_is_always_there():
+    probe = parse_probe(PYTHON, answer(MPS))
+    assert probe.device_ids() == ["mps", "cpu"]
+    assert resolve_device("auto", parse_probe(PYTHON, answer())) == "cpu"
+    assert best_device(Probe(python="p", ok=False)) == "cpu"
+
+
+def test_resolve_device_checks_the_device_exists():
+    probe = parse_probe(PYTHON, answer(GPU0, CPU))
+    assert resolve_device("auto", probe) == "cuda:0"
+    assert resolve_device("cpu", probe) == "cpu"
+    with pytest.raises(DeviceUnavailable):
+        resolve_device("cuda:1", probe)
+    with pytest.raises(DeviceUnavailable):
+        resolve_device("gpu", probe)
+
+
+def test_device_kind():
+    assert [device_kind(name) for name in ("cpu", "mps", "cuda:3")] == ["cpu", "mps", "cuda"]
+    with pytest.raises(DeviceUnavailable):
+        device_kind("tpu")
+
+
+def test_sort_devices_keeps_every_device():
+    items = (Device("cpu", "cpu", "c"), Device("cuda:2", "cuda", "g"), Device("cuda:10", "cuda", "h"))
+    assert [device.id for device in sort_devices(items)] == ["cuda:2", "cuda:10", "cpu"]
+
+
+def test_the_cached_probe_runs_once_until_refresh(monkeypatch):
+    calls = []
+
+    def fake(python, modules, timeout):
+        calls.append(modules)
+        return Probe(python=str(python), ok=True, devices=(devices.core_cpu(),))
+
+    monkeypatch.setattr(devices, "run_probe", fake)
+    cached = DeviceProbe(PYTHON, ["timm", "numpy", "timm"])
+    assert cached.get() is cached.get()
+    cached.get(refresh=True)
+    assert calls == [("numpy", "timm"), ("numpy", "timm")]
+
+
+def test_the_default_ml_python_is_the_server_python():
+    assert devices.default_ml_python() == PYTHON

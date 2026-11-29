@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 
 import pytest
@@ -72,3 +73,15 @@ def test_settings_are_immutable():
     settings = config.Settings(workspace=Path("x"))
     with pytest.raises(AttributeError):
         settings.port = 1  # type: ignore[misc]
+
+
+def test_the_ml_python_defaults_to_the_python_of_the_server(tmp_path):
+    settings = config.load_settings({"CONTINUOUS_LEARNING_HOME": str(tmp_path)})
+    assert settings.ml_python is None
+    assert settings.ml_python_path() == Path(sys.executable)
+
+
+def test_the_ml_python_can_point_at_another_environment(tmp_path):
+    settings = config.load_settings({"CONTINUOUS_LEARNING_ML_PYTHON": f" {tmp_path / 'py.exe'} "})
+    assert settings.ml_python_path() == (tmp_path / "py.exe").absolute()
+    assert config.load_settings({"CONTINUOUS_LEARNING_ML_PYTHON": "  "}).ml_python is None
