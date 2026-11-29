@@ -116,9 +116,48 @@ Settings come from the environment (`config.py`): `CONTINUOUS_LEARNING_HOME`, `C
 **Workspace, projects and classes** (`workspace.py`, `projects.py`, `classes.py`):
 
 - `Workspace.open(root)` creates `workspace.json` (`counters` holds one number per kind of id, written before the id is used, so an id is never reused) and takes `workspace.lock` (`pid`, `host`, `started` = process start time). A lock of a missing process, of a PID that now has another start time, or an unreadable lock is an orphan and is taken over; a live owner (or a lock from another host, which cannot be checked) raises `workspace_in_use`. `close()` and the context manager release the lock.
-- Project ids are `p0001`, `p0002`, ... from the counter `project`; they do not depend on the name. Names (projects, and classes inside a project) are trimmed, 1 to 80 characters and unique ignoring case and Unicode form (saved and compared in NFC, so `Ação` typed composed or with combining marks is one name; `name_empty`, `name_too_long`, `name_taken`); control characters, text-direction and other invisible format characters, and names made only of dots are refused (`name_invalid`); the description has up to 500. Only the task `classification` is accepted now; any other gives `task_not_available`.
+- Project ids are `p0001`, `p0002`, ... from the counter `project`; they do not depend on the name. Names (projects, and classes inside a project) are trimmed, 1 to 80 characters and unique ignoring case and Unicode form (saved and compared in NFC, so `Ação` typed composed or with combining marks is one name; `name_empty`, `name_too_long`, `name_taken`); control characters, text-direction and other invisible format characters, and names made only of dots are refused (`name_invalid`); the description has up to 500. A project has one or more annotation types (3.0); only `classification` can be chosen or added now, any other gives `type_not_available`.
 - Changes of a project run under its in-process lock (`Projects.update`); creating and renaming also take a registry lock, because names are unique across projects. `Projects.mark_busy(id, reason)` and `clear_busy` are the hook of the job queue: deleting (or deleting a class of) a busy project gives `project_busy`. Delete moves the folder to `trash/<id>-<UTC time>/`, so it can be recovered by hand.
-- Classes live inside `project.json` (the list order is the display order). Ids are `c001`, `c002`, ... from `next_class`, never reused in the project. The colour is the first unused one of a fixed colour-blind-safe palette (`#rrggbb`), or one chosen by the user. Renaming, recolouring, reordering and adding are always allowed; deleting a class asks a label counter (`Classes(projects, count_labels)`, wired to `Labels.count_class`: a real count from the label index) and gives `class_in_use` when it has labels; renaming or recolouring never rewrites a label because labels hold the class id. The `key` (hotkey) of a class arrives with the annotation screen.
+- Classes belong to an annotation type and live inside `project.json` (the order of the classes of one type is their display order; a class without `type` is a `classification` class). Ids are `c001`, `c002`, ... from `next_class`, one counter shared by the types, never reused in the project; names are unique inside a type. The colour is the first unused one of a fixed colour-blind-safe palette (`#rrggbb`), or one chosen by the user. Renaming, recolouring, reordering and adding are always allowed; deleting a class asks a label counter (`Classes(projects, count_labels)`, wired to `Labels.count_class`: a real count from the label index) and gives `class_in_use` when it has labels; renaming or recolouring never rewrites a label because labels hold the class id. The `key` (hotkey) of a class arrives with the annotation screen.
+
+### 3.0 Annotation types (one project, several types)
+
+A project is a dataset: its images are imported once and shared. What is annotated on them is chosen by
+**annotation types** (*Type* in the interface, *Tipo* in Portuguese), the functionalities of
+[models/](models/README.md): `classification`, `detection`, `instance_segmentation`, `semantic_segmentation`,
+`anomaly`. Classes, labels and (later) models and their versions belong to a type. Decisions:
+
+- **The type id is the name of the functionality**, and a project has at most one type of each kind
+  (`type_exists`). Two classification types on the same images would be two label sets with nothing to tell
+  them apart in the interface; if that is ever needed, a second id (`classification-2`) can be added without
+  touching the existing ids, which are plain strings everywhere.
+- **Class ids are unique in the project**, from one counter shared by the types, so a class id alone names one
+  class of one type (labels, exports and model cards never need the pair). Names are unique inside a type
+  (`Crack` may exist in two types); the palette is assigned per type.
+- **Only `classification` is available**: `GET /api/types` lists every kind with `available`; adding or creating
+  with another gives `type_not_available` (422). The data model, the label files, the index and the API are
+  already per type, so boxes, masks and anomaly plug in without a migration.
+- **Compatibility, no migration.** The workspaces of the released versions are read as they are:
+  - `project.json`: the types are in `types`. Format 1 kept the (only) type in `tasks: ["classification"]`; that
+    key is read as `types` and never written again, because *task* is reserved for the planned image packages
+    (below). A class without `type` is a classification class; a class of another type carries `type`.
+  - A label file keeps the shape of format 1 at its root, which is the block of `classification`; another type has
+    the same block under `types.<type>` (3.2). Each type has its own `rev`.
+  - **Format version by content**: a file is written as format 1 while it holds only classification (exactly what
+    the released versions write and read; they take a missing `tasks` as classification) and as format 2 when it
+    holds another type, which older versions refuse (`unsupported_format_version`) instead of dropping the
+    block. Reading format 1 needs no change (the 1 to 2 migration of `storage.read_json` is the identity), so no
+    file is rewritten or backed up. Tests read a workspace written by the released code
+    (`tests/continuous_learning/fixtures/released_format_1`) and check that a write keeps its shape.
+- **Removing a type** (`DELETE /api/projects/{id}/types/{type}`) empties its labels in every label file (classes,
+  objects and suggestions; the `rev` goes on, so it is never reused) and deletes its classes; it cannot be undone,
+  so a type with labels answers `type_has_labels` (409, with `count`) until the request sends `confirm=<count>`.
+  A project keeps at least one type (`type_last`) and a project used by a job refuses it (`project_busy`).
+- **Room for tasks and jobs (planned, not built).** A *task* will be a package of images added together (each
+  import or upload is a new task, every image in exactly one task) and a *job* a fixed-size chunk of a task (the
+  size chosen when the task is created; job *k* is `images[(k-1)*N : k*N]`, computed, not stored). They will
+  live in their own file (`tasks.json`), independent of the types: a task holds images, a type says what is
+  annotated on them. The words *task* and *job* (also the background jobs of section 5) are not used for types.
 
 ```
 <workspace>/
@@ -141,12 +180,13 @@ Settings come from the environment (`config.py`): `CONTINUOUS_LEARNING_HOME`, `C
     patches/<extractor_fp>/<id>.npy      fp16, opt-in (anomaly, dense)
     sam/<id>.npy              SAM encoder embedding, on demand
   projects/<id>/
-    project.json              {id, name, description, tasks, created, updated, classes[{id,name,color,key}], next_class, seed,
+    project.json              {id, name, description, types, created, updated, classes[{id,name,color,type?,key}], next_class, seed,
                                support: {include_batch_accepted: false}, extractor}
     images.json               {format_version, images: {image_id: {name, aliases[], ext, source, bytes, w, h,
                                added, group, masks?: [{id, ext, source}]}}}; insertion order = import order
     labels/<image_id>.json    see 3.2; no file = never labelled (rev 0)
-    labels.index.json         disposable cache of the in-memory label index (see 3.2)
+    labels.index.json         disposable cache of the in-memory label index of classification (see 3.2)
+    labels.<type>.index.json  the same for another annotation type
     masks/<image_id>/<object_id>.png     1-bit brush masks
     snapshots/s<N>.json       frozen sets (role check or train)
     rounds/r<N>.json          active-learning rounds
@@ -241,7 +281,7 @@ them without touching the index. A mask is attached to the existing image when i
 (size mismatch, too many values, an ambiguous or refused photo, an unreadable file, a copy that failed) the file is
 imported as an ordinary image, so nothing is lost, and counted in `masks_unsure`. The job result `counts` carry
 `masks` (recognised and kept, those already kept included) and `masks_unsure`; `total` still counts images only.
-Masks are not in the grid or in the image list; the segmentation task (planned) reads them from `masks` and
+Masks are not in the grid or in the image list; the segmentation types (planned) read them from `masks` and
 turns them into `objects` of the labels.
 
 **Removing images** edits only the project index. The original stays in `store/` (another project may use
@@ -291,7 +331,16 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
 - **Extensible shape** (implemented for the image class; the rest is the same record): `image_classes` is the
   class of the whole image, `objects` holds boxes, polygons and masks (`kind`, `class`, `source`, geometry or
   `png`) and every operation keeps `objects`, `suggestions` and `rejected_suggestions` as it found them, so
-  the annotation tasks add items without a migration. `suggestions` items are typed by `kind` (`class` today).
+  the other annotation types add items without a migration. `suggestions` items are typed by `kind` (`class`
+  today).
+- **One block per annotation type** (3.0). The keys above (`rev`, `state`, `image_classes`, `objects`,
+  `suggestions`, `rejected_suggestions`, `updated`) are the label of one type. The root of the file is the block
+  of `classification` (the shape of format 1); another type has the same block under `types.<type>`
+  (`{"types": {"detection": {"rev": 2, "state": "labeled", "objects": [...], ...}}}`), and the file is
+  then format 2. `rev`, conflicts (409 with the current label of that type in `params.current`, which names
+  its `type`), provenance and `label_protected` are per type, so editing boxes never makes a class edit fail.
+  Only a type whose label is the class of the whole image (`classification`) takes a class (set, bulk, import,
+  suggestion); another gives `type_not_available`.
 - `rev` counts changes to the labels (`image_classes`, `objects`). A **suggestion write does not bump `rev`**, so
   a model job never makes a person's edit fail with 409. A cleared label keeps its file and its `rev` (the
   `rev` of a file is never reused); an image that never had a change has no file and reads as `rev` 0.
@@ -301,13 +350,18 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
 - Only `human`, `corrected`, `confirmed` and `accepted_batch` can be stored in `image_classes`/`objects`
   (`invalid_provenance` otherwise: `model` and `rejected` live only in the suggestion lists). A bulk
   acceptance (`accepted_batch`) over a label a person made or reviewed is refused (`label_protected`).
-- **Label index** (`label_index.py`): counts, filters and the support never read the label files. Each project
-  has an in-memory index (revision, class and provenance per image) built on first use and updated by every
-  write; it is saved to `labels.index.json` (one row per file with its `(mtime, size)` stamp) after a scan, every
+- **Label index** (`label_index.py`): counts, filters and the support never read the label files. Each
+  annotation type of a project has an in-memory index (revision, class, provenance and number of objects per
+  image) built on first use and updated by every write (a write updates every loaded index of the project,
+  since the file stamp changed); it is saved to `labels.index.json` for classification and
+  `labels.<type>.index.json` for another type (one row per file with its `(mtime, size)` stamp; a seventh cell,
+  the number of objects, only when there are objects, so the rows of classification are the released rows)
+  after a scan, every
   500 writes and on shutdown, so a restart re-reads only files that changed. The cache is disposable (delete it
   and the next start scans). A file that cannot be read (damaged, or a newer `format_version`) is listed in
   `damaged` and counts as unlabelled; it never breaks a list.
-- **Orphans**: removing images from a project removes their labels (the image store tells `Labels.discard`);
+- **Orphans**: removing images from a project removes their label files, every type (the image store tells
+  `Labels.discard`);
   deleting a project moves its labels to the trash with it. A label whose image the project no longer lists
   (a crash between the two steps) is ignored by lists, counts and the support. Labels stay editable while a job
   runs; a project being deleted refuses them (404 once it is gone).
@@ -351,6 +405,9 @@ shared (`labeled_import.py`).
   case and accents), a new class, or `unlabeled` for the name `_unlabeled` (what an export calls images without a class).
   A prefix shared by every name (`MT_`) is only *offered*; the suggestions use it only when the request says
   `strip_prefix`.
+- **Annotation type**: the preview and the apply take `type` (default `classification`), whose classes are matched
+  and created and whose labels are set; a type the project does not have is `type_not_found` (404) and a type
+  whose label is not the class of the whole image is `type_not_available`. The job `params` carry `type`.
 - **Apply** (`POST .../labeled-import/{folder|csv}`): the body has one choice per name (`existing` + `class_id`, `new` +
   `new_name`, `ignore`, `unlabeled`; a name with no choice is ignored), `conflicts` (`keep` or `replace`) and
   `unclassified` (`skip` or `import` without a label the files with no class name). Every choice is validated before
@@ -362,11 +419,12 @@ shared (`labeled_import.py`).
   The job result is the usual `counts` plus `labels`: `set`, `replaced`, `kept`, `same`, `in_import`, `unlabeled`,
   `skipped`, `classes_created`, `conflicts` (up to 200 of `{image, from, to, kept}`) and, for a CSV, `missing`. The
   progress is that of the import; a cancel keeps what was imported and labelled.
-- **Export** (`dataset_export.py`, `POST /projects/{id}/export`, job `export_dataset`): `scope` (`all`, `labeled`,
+- **Export** (`dataset_export.py`, `POST /projects/{id}/export`, job `export_dataset`): `type` (default
+  `classification`: its classes and labels are exported; the manifest and the job `params` name it), `scope` (`all`, `labeled`,
   `selected` + `ids`), `layout` (`folders`: `images/<class>/<file>`, `_unlabeled` for no class; `csv`: every image in
   `images/`) and `masks` (a sibling `masks/` tree with the name of the image and the extension of the mask, so a
   re-import pairs them). Both layouts write `labels.csv` (`image_id,file,class_id,class_name,source`, UTF-8 with BOM) and
-  `manifest.json` (`format_version`, project, classes with colours and counts, scope, layout, app version, export time;
+  `manifest.json` (`format_version`, project, `type`, classes with colours and counts, scope, layout, app version, export time;
   no path of this computer). The folder must be new or empty and outside the workspace (`export_folder_not_empty`,
   `export_folder_inside_workspace`); files are created with exclusive mode, so nothing is ever overwritten. File names
   are kept (made safe for Windows, real extension, `_2`, `_3` on a clash ignoring case). The images are fixed when the
@@ -401,7 +459,7 @@ shared (`labeled_import.py`).
   with the policy (`human`, `corrected`, `confirmed` always; `accepted_batch` only if opted in) minus the check
   set. `support_fp` = hash of sorted `(image_id, class_id, label_hash)`.
 - **Snapshot** `snapshots/s<N>.json`: `{role, image_ids, label_hashes, classes, groups, created, fp}`, immutable.
-  - `check`: the **check set**. Random, stratified by class and by group, about 20% with a per-task floor,
+  - `check`: the **check set**. Random, stratified by class and by group, about 20% with a per-type floor,
     labelled **blind** (no suggestion shown). Never used to tune the head, lambda, the threshold or the "risk"
     slider (those use cross-validation on the support). Below the floor the verdict is
     "Not enough data". With few labelled images (under about 30) the UI offers cross-validation instead of a hold-out.
@@ -452,7 +510,7 @@ lambda are chosen by cross-validation **on the support**, never on the check set
 
 ```json
 {
-  "format_version": 1, "n": 5, "task": "classification", "family": "examples",
+  "format_version": 1, "n": 5, "type": "classification", "family": "examples",
   "parent": 4, "created": "2026-12-03T09:12:00", "round": 2,
   "backbone": {"id": "dinov2_vitb14", "revision": "<commit>", "sha256": "...", "licence": "Apache-2.0"},
   "head": {"type": "ridge_rp", "params": {"dims": 1000, "lam": 1.0}, "seed": 7},
@@ -498,7 +556,7 @@ stateDiagram-v2
   rejected --> [*]
 ```
 
-**Primary metric per task**: classification macro-F1; detection mAP50 (mAP50-95 informative); instance
+**Primary metric per annotation type**: classification macro-F1; detection mAP50 (mAP50-95 informative); instance
 mask mAP50; semantic mIoU; anomaly image AUROC (AUPRO informative). Fixed before looking at data.
 
 **Verdict** (`verdict.json`), always against a named version and the current check snapshot:
@@ -658,14 +716,15 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Group | Method and route | Notes |
 |---|---|---|
 | Health | `GET /health`, `GET /features` | `/health` gives `{status, version}`; `/features` does not exist yet (planned): ML Python ok, detected devices, disk space, cache size |
-| Projects | `GET/POST /projects`, `GET/PATCH/DELETE /projects/{id}` | `GET /projects` gives `{projects, damaged: [{id, code}]}`: a damaged `project.json` or a folder without one never breaks the list. PATCH changes `name` and/or `description` in one write; DELETE moves the folder to `trash/` (204, 409 `project_busy`); a named confirmation is a UI concern |
-| Classes | `GET/POST /projects/{id}/classes`, `PATCH/DELETE /projects/{id}/classes/{cid}`, `PUT /projects/{id}/classes/order` | stable ids; PATCH changes `name` and/or `color` in one write; order is the full list of ids (422 `invalid_class_order`); delete answers 409 `class_in_use` when it has labels |
-| Images | `POST /projects/{id}/images/import-folder` `{path, detect_masks?, confirmed?}`, `POST .../images/upload` (multipart `files`, form fields `detect_masks` and `paths`, the relative path of each file, used to pair masks with images), `GET .../images?offset=&limit=&state=&class_id=`, `DELETE .../images` `{ids}`, `GET /images/{iid}/file`, `GET /images/{iid}/thumb` | import answers **202** with an `import_images` job (see 5.1; the report is the job `result`); list is paginated (default 200, max 500, `state` is `all`, `labeled` or `unlabeled` and filters for real, `total` counts the matching images and each item has `label: {class_id, source, rev}` or null); file and thumb answer only for ids a project lists, with `ETag`, `Cache-Control: immutable` and 304 |
-| Labels | `GET/PUT/DELETE /projects/{id}/labels/{iid}` (PUT body `{class_id, rev}`, DELETE query `rev`), `POST /projects/{id}/labels/bulk` (`{image_ids, class_id}` answers `{updated, failed: [{image_id, code, params}]}`), `GET /projects/{id}/labels/summary` (`{total_images, labeled, unlabeled, per_class: {class_id: n}, damaged: [ids]}`) | atomic write, 409 `label_conflict` carries the current label in `params.current`; later: `POST .../labels/accept` (`ids`, `scope`), `POST .../labels/clear-suggestions` |
+| Projects | `GET/POST /projects`, `GET/PATCH/DELETE /projects/{id}` | `GET /projects` gives `{projects, damaged: [{id, code}]}`: a damaged `project.json` or a folder without one never breaks the list. POST takes `types` (one or more; 422 `type_required` when empty) or, deprecated, `task` (one type), not both; a project has `types` and, deprecated, `tasks` (the same list) and `classes` (those of classification). PATCH changes `name` and/or `description` in one write; DELETE moves the folder to `trash/` (204, 409 `project_busy`); a named confirmation is a UI concern |
+| Types | `GET /types`, `GET/POST /projects/{id}/types`, `GET/DELETE /projects/{id}/types/{type}` | `/types` is the catalogue `[{id, available}]`; a type of a project is `{id, available, classes, labeled}`; POST `{type}` answers 201 (422 `type_not_available`, 409 `type_exists`); DELETE answers 204, 409 `type_has_labels` (`params.count`) until `?confirm=<count>`, 409 `type_last` or `project_busy`; an unknown type is 404 `type_not_found` (3.0) |
+| Classes | `GET/POST /projects/{id}/types/{type}/classes`, `PATCH/DELETE .../classes/{cid}`, `PUT .../classes/order` | stable ids, each class `{id, name, color, type}`; PATCH changes `name` and/or `color` in one write; order is the full list of ids of the type (422 `invalid_class_order`); delete answers 409 `class_in_use` when it has labels. **Deprecated aliases** of the classification type, kept until the interface moves to the type routes: `GET/POST /projects/{id}/classes`, `PATCH/DELETE /projects/{id}/classes/{cid}`, `PUT /projects/{id}/classes/order` |
+| Images | `POST /projects/{id}/images/import-folder` `{path, detect_masks?, confirmed?}`, `POST .../images/upload` (multipart `files`, form fields `detect_masks` and `paths`, the relative path of each file, used to pair masks with images), `GET .../images?offset=&limit=&state=&class_id=&type=`, `DELETE .../images` `{ids}`, `GET /images/{iid}/file`, `GET /images/{iid}/thumb` | import answers **202** with an `import_images` job (see 5.1; the report is the job `result`); list is paginated (default 200, max 500, `state` is `all`, `labeled` or `unlabeled` and filters for real, `total` counts the matching images and each item has `label: {class_id, source, rev}` or null, in the annotation `type` given, `classification` by default); file and thumb answer only for ids a project lists, with `ETag`, `Cache-Control: immutable` and 304 |
+| Labels | `GET/PUT/DELETE /projects/{id}/types/{type}/labels/{iid}` (PUT body `{class_id, rev}`, DELETE query `rev`; the label has `type`), `POST .../types/{type}/labels/bulk` (`{image_ids, class_id}` answers `{updated, failed: [{image_id, code, params}]}`), `GET .../types/{type}/labels/summary` (`{type, total_images, labeled, unlabeled, per_class: {class_id: n}, damaged: [ids]}`). **Deprecated aliases** of the classification type: the same routes without `/types/{type}` | atomic write, 409 `label_conflict` carries the current label in `params.current`; later: `POST .../labels/accept` (`ids`, `scope`), `POST .../labels/clear-suggestions` |
 | Pages | `GET /api/i18n/{lang}` | texts of the UI in `pt` or `en`, served from `i18n/*.json` (the shell itself is `GET /`) |
 | Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; the UI polls every 500 ms while a job runs and every 2 s after a network failure (`shell/poll.js`); other intervals are planned; cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` does not exist and may come later |
-| Labelled import | `POST /projects/{id}/labeled-import/folder/preview`, `.../folder`, `.../csv/preview`, `.../csv` | class folders (any level) and CSV; the preview is a dry run, the apply queues an `import_images` job with `labels` in its result (3.2.1) |
-| Export | `POST /projects/{id}/export` `{folder, scope, ids?, layout, masks}` | job `export_dataset` to a new or empty folder; class folders or CSV, with `labels.csv` and `manifest.json` (3.2.1); COCO, YOLO and mask PNG come later |
+| Labelled import | `POST /projects/{id}/labeled-import/folder/preview`, `.../folder`, `.../csv/preview`, `.../csv` | class folders (any level) and CSV, into the annotation `type` of the body (default `classification`); the preview is a dry run, the apply queues an `import_images` job with `labels` in its result (3.2.1) |
+| Export | `POST /projects/{id}/export` `{folder, scope, ids?, layout, masks, type?}` | job `export_dataset` to a new or empty folder; class folders or CSV, with `labels.csv` and `manifest.json` (3.2.1); COCO, YOLO and mask PNG come later |
 
 Planned routes (none of these exists yet):
 
@@ -692,10 +751,10 @@ language of the settings) and an unexpected failure is `unknown` with no traceba
 | Status | Codes |
 |---|---|
 | 403 | `host_not_allowed`, `origin_not_allowed` |
-| 404 | `not_found`, `project_not_found`, `class_not_found` |
+| 404 | `not_found`, `project_not_found`, `class_not_found`, `type_not_found` |
 | 405 | `method_not_allowed` |
-| 409 | `project_busy`, `import_in_progress`, `folder_is_system`, `folder_is_drive_root` (a warning: the folder is the system's or the root of a drive; send `confirmed: true` to go on, which the interface does when the button is pressed again), `name_taken`, `class_in_use`, `label_conflict`, `label_protected`, `workspace_in_use`, `export_folder_not_empty` |
-| 422 | `invalid_request` (body, query or path of the wrong shape; params `fields` names them, never the values), `name_empty`, `name_too_long`, `name_invalid`, `invalid_color`, `invalid_class_order`, `task_not_available`, `invalid_provenance`, `file_not_found`, `file_not_readable`, `table_not_readable`, `column_missing`, `csv_too_few_columns`, `export_folder_inside_workspace`, `export_folder_not_writable` (permission denied: choose another folder; checked before the job by creating and removing the folder, and again while writing), `export_parent_not_found` (the folder above a new export folder does not exist; the text names the folder typed and its parent), `nothing_to_export` |
+| 409 | `project_busy`, `import_in_progress`, `folder_is_system`, `folder_is_drive_root` (a warning: the folder is the system's or the root of a drive; send `confirmed: true` to go on, which the interface does when the button is pressed again), `name_taken`, `class_in_use`, `type_exists`, `type_last`, `type_has_labels`, `label_conflict`, `label_protected`, `workspace_in_use`, `export_folder_not_empty` |
+| 422 | `invalid_request` (body, query or path of the wrong shape; params `fields` names them, never the values), `name_empty`, `name_too_long`, `name_invalid`, `invalid_color`, `invalid_class_order`, `type_not_available`, `type_required`, `invalid_provenance`, `file_not_found`, `file_not_readable`, `table_not_readable`, `column_missing`, `csv_too_few_columns`, `export_folder_inside_workspace`, `export_folder_not_writable` (permission denied: choose another folder; checked before the job by creating and removing the folder, and again while writing), `export_parent_not_found` (the folder above a new export folder does not exist; the text names the folder typed and its parent), `nothing_to_export` |
 | 503 | `write_failed` |
 | 507 | `disk_full` |
 | 500 | `damaged_file`, `unsupported_format_version`, `unknown` and any other code |
@@ -939,7 +998,7 @@ Commit and pull request rules are in [../CONTRIBUTING.md](../CONTRIBUTING.md).
 | Path exposure via folder import | Read outside root | resolve paths, refuse `..` and escaping symlinks, roots chosen in the UI, traversal tests |
 | Sensitive data in images | Confidentiality | Everything local; no uploads; weights only downloaded; GPS EXIF stripped on export |
 | Gated-weight tokens | Secret leak | keyring + process environment only; masked in logs |
-| Scope grows (3 tasks x 3 families) | Late delivery | One functionality at a time, each complete; classification before detection and segmentation |
+| Scope grows (3 types x 3 families) | Late delivery | One functionality at a time, each complete; classification before detection and segmentation |
 
 ---
 
@@ -952,7 +1011,7 @@ Short rationales behind the choices that shape the architecture.
 | Memory + head instead of retraining | With a frozen backbone and cached embeddings, a refit costs milliseconds to seconds, nothing is forgotten (all data kept) and suggestions can update on every label |
 | Head recomputed from scratch on each update | With small n a refit is cheap; subtracting from `XᵀX` accumulates error and class weights change globally when counts change, which breaks incremental sums. Revisit only if `bench` shows it is slow |
 | Random projection size M starts at 1000 | Larger projections cost seconds per solve (Cholesky is O(M^3)) and do not help with few examples; fixed after `bench` measures it on the device |
-| One primary metric per task, fixed in advance | No metric shopping; McNemar only confirms |
+| One primary metric per annotation type, fixed in advance | No metric shopping; McNemar only confirms |
 | Check set random, stratified by class and group, labelled blind | Selection by centroids or by active learning is not an i.i.d. sample, and anchoring on suggestions biases labels; the bootstrap by group stops near-duplicates from narrowing intervals |
 | Explicit provenance | An explicit, testable rule: what a person saw is trusted, what a model guessed is not. Batch acceptance is not a training example by default (opt-in) so the model does not reinforce its own guesses; one-by-one acceptance counts because it was reviewed |
 | Uncertainty wording "Likely / Uncertain / Don't know" | "Confident" suggests a calibrated probability; k-NN distance and margin are not. No percentages for tiny n; intervals always with n |

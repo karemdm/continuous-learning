@@ -77,7 +77,7 @@ images", "3 Let the model suggest". Buttons **Create my first project** and **Op
 downloadable sample with source and licence shown; not inside the wheel).
 
 New-project dialog (one screen, three fields): Name; "What do you want to do?" with three large cards (image
-classes first; the other tasks are shown disabled until they exist); Image folder (optional).
+classes first; the other annotation types are shown disabled until they exist); Image folder (optional).
 
 First use of a backbone: an inline note (no modal) in Learn: "The first time, this downloads the image model
 (about 90 MB, Apache-2.0) and keeps it on this computer. [Where it is / delete]". One dismissible contextual tip
@@ -100,7 +100,7 @@ Empty state pattern: icon + one sentence + one primary button + one link.
 
 **Projects** (`#/projects`): a responsive grid of project cards (1 column on phones, up to 4 or 5 on wide screens,
 the whole width of the screen). Each card has a stripe made of the class colours, the name (a link), the
-description, the task chip, the number of classes with one coloured chip per class (swatch, border and name; the
+description, the annotation type chip, the number of classes with one coloured chip per class (swatch, border and name; the
 colour is decoration, the name is the meaning), the created and updated dates formatted by `Intl` in the language
 of the interface, an **Open project** button and an actions menu (open, rename, edit description, **Delete project
 (goes to the trash)**). A project that was just created or renamed is highlighted, scrolled into view and focused,
@@ -112,14 +112,14 @@ phones), each in the colour of its area: 1 **Create a project** (marked "Next st
 **Create my first project**), 2 **Import images** and 3 **Label a few** (dashed, "Coming up"). "Open the sample
 project" waits for the downloadable sample.
 
-**New project** is one dialog: Name, Description (optional) and the task as radio cards. Classification is the
+**New project** is one dialog: Name, Description (optional) and the annotation type (*Type*) as radio cards. Classification is the
 only one that can be chosen; detection, segmentation and anomaly are shown disabled with "Arrives in a later
-version" (to be replaced by task checkboxes, see 3.4). Errors come from the API codes (`name_empty`, `name_taken`, `name_too_long`) and are written next to the
+version" (to be replaced by type checkboxes, see 3.4). Errors come from the API codes (`name_empty`, `name_taken`, `name_too_long`) and are written next to the
 field that caused them; Enter in the name field sends; the focus starts in the name field. There is no image
 folder field: images are imported in Data.
 
 **Project page** (`#/projects/<id>`, still the Projects area): the name as the title and a details card (description,
-task, dates, **Edit name and description**, **Delete project (goes to the trash)**) beside the **Classes** panel
+annotation type, dates, **Edit name and description**, **Delete project (goes to the trash)**) beside the **Classes** panel
 (stacked on screens under 1024 px). Opening it makes the project the **current project**. Deleting a project asks for
 a confirmation that says the folder moves to the `trash` folder of the workspace, where it can be recovered by hand.
 
@@ -227,27 +227,31 @@ with the class name. A grid is a multi-select `listbox`:
   (buttons and arrow keys, loading the next page when needed), the X and a text **Close** button, Esc; the focus
   returns to that image in the grid.
 
-### 3.4 Tasks in a project (planned)
+### 3.4 Annotation types in a project (planned)
 
-A project owns its images once. Each **task** (classification, boxes, masks, anomaly) has its own classes (anomaly
+The interface calls an annotation type **Type** (*Tipo*); the words *Task* and *Job* are kept for the packages of
+images and their chunks (planned, as in CVAT: each import is a task, split into jobs of N images) and must not be
+used for types. A project owns its images once. Each **annotation type** (classification, boxes, masks, anomaly)
+has its own classes (anomaly
 has none: it has "Normal images" and optional defect types for display), its own labels and its own model line
-(families, versions, verdicts). Images are shared; labels are per task. The project already stores a list of tasks;
+(families, versions, verdicts). Images are shared; labels are per type. The project already stores a list of types
+(and the API is per type, `/api/projects/{id}/types/{type}/...`);
 the interface offers one at a time today.
 
-- **Task switcher** in the project bar, under the page title and visible on Data, Label, Learn, Review and Evolve:
-  tabs `Classify | Boxes | Masks | Anomaly | + Add task`. The active task puts a small icon on every count and chip
-  ("Boxes: 120 on 31 images"). Switching keeps the area. The rail does not carry the task.
-- **Project page**: a **Tasks** section above Classes with one card per task (icon, name, "43 examples", current
-  model family and version, **Open in Label**, **Learn**) and an **Add a task** card. The Classes panel belongs to a
-  task. The page also shows next actions (**Open Data**, **Open Label**) and counts (images, labelled, per task);
+- **Type switcher** in the project bar, under the page title and visible on Data, Label, Learn, Review and Evolve:
+  tabs `Classify | Boxes | Masks | Anomaly | + Add type`. The active type puts a small icon on every count and chip
+  ("Boxes: 120 on 31 images"). Switching keeps the area. The rail does not carry the type.
+- **Project page**: a **Types** section above Classes with one card per type (icon, name, "43 examples", current
+  model family and version, **Open in Label**, **Learn**) and an **Add a type** card. The Classes panel belongs to a
+  type. The page also shows next actions (**Open Data**, **Open Label**) and counts (images, labelled, per type);
   Delete is a secondary action in the menu.
-- **New project**: task checkboxes (classification selected by default) instead of one radio; tasks can be added
-  later. Tasks that do not exist yet are shown disabled with a muted chip.
+- **New project**: type checkboxes (classification selected by default) instead of one radio; types can be added
+  later (removing one with labels asks for a confirmation with their number). Types that do not exist yet are shown disabled with a muted chip.
 
 ```
  Project bar (all areas)
  +--------------------------------------------------------------------------------------------+
- | Magnetic tile   [Classify 43] [Boxes 31] [Masks 12] [Anomaly 200 normal]  [+ Add task]      |
+ | Magnetic tile   [Classify 43] [Boxes 31] [Masks 12] [Anomaly 200 normal]  [+ Add type]      |
  +--------------------------------------------------------------------------------------------+
 ```
 
@@ -261,11 +265,11 @@ the interface offers one at a time today.
 viewport-fit workspace (`height: 100dvh` minus the header). Panels scroll inside themselves and the canvas takes all
 the remaining space, so the image is as large as the screen allows and the page does not scroll.
 
-- **Header strip**: progress in one line ("15 of 40 labelled" with a segmented bar), the task switcher and the
+- **Header strip**: progress in one line ("15 of 40 labelled" with a segmented bar), the type switcher and the
   keyboard help; the title and subtitle collapse into the project bar.
 - **Tool rail** left of the canvas (vertical, 48 px; 44 px targets on touch; a bottom bar on phones):
   `Classify (1) | Select/move (V) | Box (B) | Polygon (P) | Brush (R) | Click-to-segment (S) | Pan (Space) | Zoom
-  (+/-/0)`. Tools belong to the task: the rail shows the tools of the active task, only the ones that exist (no
+  (+/-/0)`. Tools belong to the type: the rail shows the tools of the active type, only the ones that exist (no
   ghosts).
 - **Canvas layers**, bottom to top: `image` < `reference` (hidden by default) < `human labels` < `suggestions`
   (dashed) < `heatmap` < `selection and handles` < `HUD`. A small **Layers** popover in the canvas corner has an eye
@@ -273,7 +277,7 @@ the remaining space, so the image is as large as the screen allows and the page 
   labels are never painted into the image canvas.
 - **Right panel in contextual tabs**: `Classes | Shapes (this image) | Model (suggestion, "Looks like", why) | Info`.
   Classification shows Classes; boxes show the Shapes list with class chip and delete.
-- **Queue** (left, collapsible): follows the active task (an image is "done" per task); a horizontal filmstrip under
+- **Queue** (left, collapsible): follows the active type (an image is "done" per type); a horizontal filmstrip under
   the canvas on tablets and phones.
 - **Label header** (class chip, source icon person, model, confirmed or corrected, time, save state) is one reusable
   component: shapes reuse it (tooltip and list) instead of a new one.

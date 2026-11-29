@@ -18,7 +18,7 @@ flowchart LR
 
 | Level | Meaning | Examples |
 |---|---|---|
-| **Functionality** | The output the person gets. Equals a project task. | `classification`, `detection`, `instance_segmentation`, `semantic_segmentation`, `anomaly`; plus `interactive`, an annotation helper that is not a task and produces no model versions |
+| **Functionality** | The output the person gets. Equals an annotation type of a project (*Type* in the interface). | `classification`, `detection`, `instance_segmentation`, `semantic_segmentation`, `anomaly`; plus `interactive`, an annotation helper that is not an annotation type and produces no model versions |
 | **Approach** | How the family learns from the project's data. Decides cost, continual-learning behaviour and the data it needs. | `memory` (frozen embeddings + light head), `matching` (training-free, reference examples matched at prediction), `finetune` (weights updated with full replay), `normal_only` (learns "normal" from images without defects), `derived` (output computed from another functionality's output, no new network) |
 | **Family** | One network family implementing one approach for one functionality. Unique id. | `cls-memory-dinov2`, `det-finetune-rfdetr`, `ano-anomalydino` |
 | **Variant** | A size or weight set of the family. | DINOv2 ViT-S/14 or ViT-B/14; SAM 2.1 tiny, small, base+, large; RF-DETR Nano to Large |
@@ -329,7 +329,7 @@ The registry is family-agnostic: every version is `m<N>` with the same card, sta
 
 ```json
 {
-  "format_version": 1, "n": 7, "task": "detection", "status": "candidate", "parent": 5,
+  "format_version": 1, "n": 7, "type": "detection", "status": "candidate", "parent": 5,
   "family": {"id": "det-finetune-rfdetr", "version": 1, "approach": "finetune", "variant": "base",
              "worker_sha256": "..."},
   "params": {"resolution": 560, "epochs": 30, "lr": 0.0001},
@@ -390,7 +390,7 @@ comparison shows "Not enough data" for every row.
 Learn area, "Model" panel, one list per level:
 
 ```
-Functionality   Classification  (the project task; projects with several tasks show a tab per task)
+Functionality   Classification  (the annotation type; projects with several types show a tab per type)
 Family          ( ) DINOv2 memory            Recommended for this device   Apache-2.0   needs 1 label/class
                 ( ) SigLIP 2 memory                                         Apache-2.0
                 ( ) ConvNeXt fine-tune       Slow on this computer          weights [Verify]   needs 50/class (12)

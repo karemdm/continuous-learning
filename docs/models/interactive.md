@@ -1,6 +1,6 @@
 # Interactive segmentation
 
-Click or box to mask, while labelling. It is a tool, not a task: it creates labels (`human` objects, because the
+Click or box to mask, while labelling. It is a tool, not an annotation type: it creates labels (`human` objects, because the
 person accepts each mask), never model versions, so it has no verdict.
 
 The image encoder runs once per image and its embedding is cached (`cache/sam/`, key = image id + family + variant);

@@ -28,9 +28,9 @@ measure on a held-out check set. Licence notes are technical summaries, not lega
   is kept, there is nothing to forget. The real risks are regression and confusion between similar classes,
   controlled with a frozen check set and a verdict that never promotes itself.
 
-### Per task, with tens of images
+### Per functionality, with tens of images
 
-| Task | Verdict | GPU | CPU |
+| Functionality | Verdict | GPU | CPU |
 |---|---|---|---|
 | Classification of texture or pattern (whole image) | **Realistic** | ViT-B/14, seconds for hundreds of images | ViT-S/14, about 0.1 s per image once |
 | Anomaly / defects from normal images only | **Realistic** on MVTec-like data, hard on MVTec AD 2-like data | Fast, larger backbones help on complex scenes | About 1 s per image at 448 px, once |
@@ -125,7 +125,7 @@ vectors takes milliseconds.
 
 ---
 
-## 4. Methods per task
+## 4. Methods per functionality
 
 ### 4.1 Classification
 
@@ -320,7 +320,7 @@ outside it.
 
 ### 7.1 Metrics (primary metric fixed before seeing data)
 
-| Task | Primary | Also reported |
+| Functionality | Primary | Also reported |
 |---|---|---|
 | Classification | macro-F1 | balanced accuracy, per-class recall, coverage vs accuracy ("Don't know") |
 | Detection | mAP50 | mAP50-95 (informative) |
@@ -347,7 +347,7 @@ outside it.
 
 ### 7.3 Product-level check set (inside the app)
 
-- Random sample, **stratified by class and by group** (near-duplicates share a group); about 20% with a per-task
+- Random sample, **stratified by class and by group** (near-duplicates share a group); about 20% with a per-type
   floor; labelled **blind** (no model suggestion shown); never used to tune the head, lambda, the threshold or the
   "risk" slider (those use cross-validation on the support).
 - Cross-validation on the support is also group k-fold, otherwise the learning curve leaks.
@@ -379,7 +379,7 @@ download scripts and seeds.
 | MoNuSeg | Instance (nuclei) | 30 train images | CC BY 4.0 on Zenodo | [Verify on official page] |
 | BUSI | Breast ultrasound: classes + masks | 780 | Not confirmed | [Verify] |
 
-**Minimal set** (small to download, covers every task): DTD (texture classification), KolektorSDD2 (defect by
+**Minimal set** (small to download, covers every functionality): DTD (texture classification), KolektorSDD2 (defect by
 image and amorphous mask), VisA or 3 to 4 MVTec AD categories (anomaly), Kvasir-SEG (amorphous medical region),
 NEU-DET (detection, if the licence is clarified). All fit research use. The downloadable sample project uses
 public-domain or redistributable images with source and licence shown on screen.
