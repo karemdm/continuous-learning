@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from continuous_learning import __version__
+from continuous_learning.annotation_types import AnnotationTypes
 from continuous_learning.classes import Classes
 from continuous_learning.config import Settings
 from continuous_learning.images import Images
@@ -21,6 +22,7 @@ from continuous_learning.web import (
     labels_api,
     pages,
     projects_api,
+    types_api,
 )
 from continuous_learning.web.guard import LocalOnly
 from continuous_learning.workspace import Workspace
@@ -30,9 +32,9 @@ from continuous_learning.workspace import Workspace
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Open the workspace for the life of the server and release its lock at the end.
 
-    The state of the app then holds ``workspace``, ``projects``, ``classes``, ``images``, ``labels`` and
-    ``scheduler``. On shutdown the running job is asked to cancel, the queue stops and the label index is
-    saved before the lock is released.
+    The state of the app then holds ``workspace``, ``projects``, ``classes``, ``images``, ``labels``,
+    ``types`` and ``scheduler``. On shutdown the running job is asked to cancel, the queue stops and the label
+    index is saved before the lock is released.
 
     Args:
         app: the application; ``app.state.settings`` tells which workspace to open.
@@ -56,6 +58,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         images.add_removal_listener(labels.discard)
         app.state.labels = labels
         app.state.classes = Classes(projects, labels.count_class)
+        app.state.types = AnnotationTypes(projects, labels)
         scheduler = Scheduler(workspace)
         app.state.scheduler = scheduler
         scheduler.start()
@@ -89,6 +92,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.add_middleware(LocalOnly, port=settings.port, language=settings.language)
     errors.install(app)
     app.include_router(projects_api.router)
+    app.include_router(types_api.router)
     app.include_router(images_api.router)
     app.include_router(labels_api.router)
     app.include_router(labeled_import_api.router)

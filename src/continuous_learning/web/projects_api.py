@@ -1,15 +1,24 @@
-"""Routes of the API: health, projects and classes. Routers only validate and call the domain."""
+"""Routes of the API: health, projects and the classes of an annotation type.
 
-from typing import Annotated
+Routers only validate and call the domain.
+
+The classes belong to an annotation type: ``/api/projects/{id}/types/{annotation_type}/classes...``. The
+routes without the annotation type (``/api/projects/{id}/classes...``) are deprecated aliases of the
+``classification`` annotation type, kept while the interface moves to the annotation type routes.
+"""
+
+from typing import Annotated, Self
 
 from fastapi import APIRouter, Depends, Request, Response, status
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from continuous_learning import __version__
 from continuous_learning.classes import Classes
-from continuous_learning.projects import Project, ProjectClass, Projects
+from continuous_learning.projects import CLASSIFICATION, Project, ProjectClass, Projects, require_type
 
 router = APIRouter(prefix="/api")
+
+TYPE_PATH = "/projects/{project_id}/types/{annotation_type}"
 
 
 class Strict(BaseModel):
@@ -26,19 +35,26 @@ class HealthOut(BaseModel):
 
 
 class ClassOut(BaseModel):
-    """A class of a project."""
+    """A class of an annotation type of a project."""
 
     id: str
     name: str
     color: str
+    type: str
 
 
 class ProjectOut(BaseModel):
-    """A project with its classes in display order."""
+    """A project with its annotation type ids.
+
+    Deprecated fields, kept while the interface moves to the type routes: ``tasks`` repeats ``types`` (the
+    name the first versions used) and ``classes`` are the classes of ``classification`` (``GET
+    /api/projects/{id}/types`` gives the classes of every annotation type).
+    """
 
     id: str
     name: str
     description: str
+    types: list[str]
     tasks: list[str]
     created: str
     updated: str
@@ -60,11 +76,36 @@ class ProjectListOut(BaseModel):
 
 
 class ProjectCreate(Strict):
-    """Body of ``POST /api/projects``."""
+    """Body of ``POST /api/projects``: ``types`` (one or more), or ``task`` (deprecated); not both."""
 
     name: str
     description: str = ""
-    task: str = "classification"
+    task: str | None = None
+    types: list[str] | None = None
+
+    @model_validator(mode="after")
+    def one_way_to_say_the_types(self) -> Self:
+        """Refuse a body that gives both ``task`` and ``types``.
+
+        Returns:
+            The body.
+
+        Raises:
+            ValueError: if both are given (answered as ``invalid_request``).
+        """
+        if self.task is not None and self.types is not None:
+            raise ValueError("give types or task, not both")
+        return self
+
+    def chosen_types(self) -> list[str]:
+        """Give the annotation types asked for.
+
+        Returns:
+            ``types``, or ``[task]``, or ``["classification"]`` when the body names none.
+        """
+        if self.types is not None:
+            return self.types
+        return [self.task or CLASSIFICATION]
 
 
 class ProjectPatch(Strict):
@@ -133,7 +174,7 @@ def class_out(item: ProjectClass) -> ClassOut:
     Returns:
         The response model.
     """
-    return ClassOut(id=item.id, name=item.name, color=item.color)
+    return ClassOut(id=item.id, name=item.name, color=item.color, type=item.annotation_type)
 
 
 def project_out(project: Project) -> ProjectOut:
@@ -149,10 +190,11 @@ def project_out(project: Project) -> ProjectOut:
         id=project.id,
         name=project.name,
         description=project.description,
+        types=list(project.types),
         tasks=list(project.types),
         created=project.created,
         updated=project.updated,
-        classes=[class_out(item) for item in project.classes],
+        classes=[class_out(item) for item in project.classes_of(CLASSIFICATION)],
     )
 
 
@@ -188,13 +230,13 @@ def create_project(body: ProjectCreate, projects: ProjectsDep) -> ProjectOut:
     """Create a project.
 
     Args:
-        body: name, description and task.
+        body: name, description and the annotation types.
         projects: the project store.
 
     Returns:
         The new project.
     """
-    return project_out(projects.create(body.name, body.description, body.task))
+    return project_out(projects.create(body.name, body.description, types=body.chosen_types()))
 
 
 @router.get("/projects/{project_id}")
@@ -241,9 +283,102 @@ def delete_project(project_id: str, projects: ProjectsDep) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/projects/{project_id}/classes")
+@router.get(TYPE_PATH + "/classes")
+def list_type_classes(project_id: str, annotation_type: str, projects: ProjectsDep) -> list[ClassOut]:
+    """List the classes of an annotation type in display order.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        projects: the project store.
+
+    Returns:
+        The classes; 404 ``type_not_found`` when the project does not have the annotation type.
+    """
+    project = projects.get(project_id)
+    require_type(project, annotation_type)
+    return [class_out(item) for item in project.classes_of(annotation_type)]
+
+
+@router.post(TYPE_PATH + "/classes", status_code=status.HTTP_201_CREATED)
+def create_type_class(
+    project_id: str, annotation_type: str, body: ClassCreate, classes: ClassesDep
+) -> ClassOut:
+    """Add a class at the end of the classes of an annotation type.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        body: the name and optional colour.
+        classes: the class store.
+
+    Returns:
+        The new class.
+    """
+    return class_out(classes.add(project_id, body.name, body.color, annotation_type=annotation_type))
+
+
+@router.put(TYPE_PATH + "/classes/order")
+def reorder_type_classes(
+    project_id: str, annotation_type: str, body: ClassOrder, classes: ClassesDep
+) -> list[ClassOut]:
+    """Set the display order of the classes of an annotation type.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        body: every class id of the annotation type once, in the new order.
+        classes: the class store.
+
+    Returns:
+        The classes of the annotation type in the new order.
+    """
+    return [
+        class_out(item) for item in classes.reorder(project_id, body.order, annotation_type=annotation_type)
+    ]
+
+
+@router.patch(TYPE_PATH + "/classes/{class_id}")
+def patch_type_class(
+    project_id: str, annotation_type: str, class_id: str, body: ClassPatch, classes: ClassesDep
+) -> ClassOut:
+    """Change the name and/or the colour of a class of an annotation type.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        class_id: the class id.
+        body: the new values.
+        classes: the class store.
+
+    Returns:
+        The updated class.
+    """
+    return class_out(
+        classes.edit(project_id, class_id, body.name, body.color, annotation_type=annotation_type)
+    )
+
+
+@router.delete(TYPE_PATH + "/classes/{class_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_type_class(project_id: str, annotation_type: str, class_id: str, classes: ClassesDep) -> Response:
+    """Delete a class of an annotation type that has no labels.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        class_id: the class id.
+        classes: the class store.
+
+    Returns:
+        An empty 204 response; 409 ``class_in_use`` when the class has labels.
+    """
+    classes.delete(project_id, class_id, annotation_type=annotation_type)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/projects/{project_id}/classes", deprecated=True)
 def list_classes(project_id: str, projects: ProjectsDep) -> list[ClassOut]:
-    """List the classes of a project in display order.
+    """List the classes of the classification type (deprecated alias of the type route).
 
     Args:
         project_id: the project id.
@@ -252,12 +387,12 @@ def list_classes(project_id: str, projects: ProjectsDep) -> list[ClassOut]:
     Returns:
         The classes.
     """
-    return [class_out(item) for item in projects.get(project_id).classes]
+    return list_type_classes(project_id, CLASSIFICATION, projects)
 
 
-@router.post("/projects/{project_id}/classes", status_code=status.HTTP_201_CREATED)
+@router.post("/projects/{project_id}/classes", status_code=status.HTTP_201_CREATED, deprecated=True)
 def create_class(project_id: str, body: ClassCreate, classes: ClassesDep) -> ClassOut:
-    """Add a class at the end of the list.
+    """Add a class to the classification type (deprecated alias of the type route).
 
     Args:
         project_id: the project id.
@@ -267,12 +402,12 @@ def create_class(project_id: str, body: ClassCreate, classes: ClassesDep) -> Cla
     Returns:
         The new class.
     """
-    return class_out(classes.add(project_id, body.name, body.color))
+    return create_type_class(project_id, CLASSIFICATION, body, classes)
 
 
-@router.put("/projects/{project_id}/classes/order")
+@router.put("/projects/{project_id}/classes/order", deprecated=True)
 def reorder_classes(project_id: str, body: ClassOrder, classes: ClassesDep) -> list[ClassOut]:
-    """Set the display order of the classes.
+    """Set the display order of the classes of the classification type (deprecated alias).
 
     Args:
         project_id: the project id.
@@ -282,12 +417,12 @@ def reorder_classes(project_id: str, body: ClassOrder, classes: ClassesDep) -> l
     Returns:
         The classes in the new order.
     """
-    return [class_out(item) for item in classes.reorder(project_id, body.order)]
+    return reorder_type_classes(project_id, CLASSIFICATION, body, classes)
 
 
-@router.patch("/projects/{project_id}/classes/{class_id}")
+@router.patch("/projects/{project_id}/classes/{class_id}", deprecated=True)
 def patch_class(project_id: str, class_id: str, body: ClassPatch, classes: ClassesDep) -> ClassOut:
-    """Change the name and/or the colour of a class.
+    """Change a class of the classification type (deprecated alias of the type route).
 
     Args:
         project_id: the project id.
@@ -298,12 +433,14 @@ def patch_class(project_id: str, class_id: str, body: ClassPatch, classes: Class
     Returns:
         The updated class.
     """
-    return class_out(classes.edit(project_id, class_id, body.name, body.color))
+    return patch_type_class(project_id, CLASSIFICATION, class_id, body, classes)
 
 
-@router.delete("/projects/{project_id}/classes/{class_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/projects/{project_id}/classes/{class_id}", status_code=status.HTTP_204_NO_CONTENT, deprecated=True
+)
 def delete_class(project_id: str, class_id: str, classes: ClassesDep) -> Response:
-    """Delete a class that has no labels.
+    """Delete a class of the classification type (deprecated alias of the type route).
 
     Args:
         project_id: the project id.
@@ -313,5 +450,4 @@ def delete_class(project_id: str, class_id: str, classes: ClassesDep) -> Respons
     Returns:
         An empty 204 response.
     """
-    classes.delete(project_id, class_id)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return delete_type_class(project_id, CLASSIFICATION, class_id, classes)

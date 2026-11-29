@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from continuous_learning.images import ImageRecord, Images, check_folder
 from continuous_learning.jobs import ensure_no_import, submit_import_folder, submit_import_uploads
 from continuous_learning.label_index import LabelEntry
+from continuous_learning.projects import CLASSIFICATION
 from continuous_learning.system_folders import ensure_confirmed
 from continuous_learning.thumbnails import THUMB_SIZE, content_type_of
 from continuous_learning.web.jobs_api import JobOut, SchedulerDep, job_out
@@ -31,7 +32,7 @@ ACCEPTED = 202
 
 
 class ImageLabelOut(BaseModel):
-    """The class of an image in a list (the whole label is ``GET /api/projects/{id}/labels/{image_id}``)."""
+    """The class of an image in an annotation type, in a list (the whole label: ``GET .../labels/{id}``)."""
 
     class_id: str
     source: str
@@ -215,21 +216,32 @@ def list_images(
     limit: Annotated[int, Query(ge=1, le=PAGE_MAX)] = PAGE_DEFAULT,
     state: Literal["all", "unlabeled", "labeled"] = "all",
     class_id: str | None = None,
+    annotation_type: Annotated[str, Query(alias="type")] = CLASSIFICATION,
 ) -> ImageListOut:
     """List the images of a project, a page at a time, in import order.
+
+    The images are shared by the annotation types of the project; the filter and the label of each image are
+    those of one annotation type.
 
     Args:
         project_id: the project id.
         labels: the label store.
         offset: how many images to skip.
         limit: the most images to return (up to 500).
-        state: ``all``, ``labeled`` (has a class) or ``unlabeled``; the total counts the matching images.
+        state: ``all``, ``labeled`` (has a label in the annotation type) or ``unlabeled``; the total counts
+            the matching images.
         class_id: when given, only the images labelled with this class (``state`` is then ignored).
+        annotation_type: the query parameter ``type``: the annotation type whose labels filter and go with
+            the images (``classification`` when not given); 404 ``type_not_found`` when the project does not
+            have it.
 
     Returns:
-        The page and the total of matching images, each with its label (class and provenance) when it has one.
+        The page and the total of matching images, each with its label in the annotation type (class and
+        provenance) when it has one.
     """
-    total, page = labels.list_images(project_id, state, offset, limit, class_id)
+    total, page = labels.list_images(
+        project_id, state, offset, limit, class_id, annotation_type=annotation_type
+    )
     items = [image_out(record, entry) for record, entry in page]
     return ImageListOut(total=total, offset=offset, limit=limit, items=items)
 

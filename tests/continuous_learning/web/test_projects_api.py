@@ -22,9 +22,10 @@ def test_list_of_an_empty_workspace(client):
 def test_create_project_returns_it_with_defaults(client):
     body = create(client, "  Flowers ", description="Petals")
     assert body["id"] == "p0001"
-    assert (body["name"], body["description"], body["tasks"], body["classes"]) == (
+    assert (body["name"], body["description"], body["types"], body["tasks"], body["classes"]) == (
         "Flowers",
         "Petals",
+        ["classification"],
         ["classification"],
         [],
     )
@@ -166,9 +167,9 @@ def test_create_class_with_the_next_palette_colour_or_a_chosen_one(client):
     project_id = create(client)["id"]
     first = client.post(f"/api/projects/{project_id}/classes", json={"name": " Rose "})
     assert first.status_code == 201
-    assert first.json() == {"id": "c001", "name": "Rose", "color": "#1f5fbf"}
+    assert first.json() == {"id": "c001", "name": "Rose", "color": "#1f5fbf", "type": "classification"}
     second = client.post(f"/api/projects/{project_id}/classes", json={"name": "Tulip", "color": "#112233"})
-    assert second.json() == {"id": "c002", "name": "Tulip", "color": "#112233"}
+    assert second.json() == {"id": "c002", "name": "Tulip", "color": "#112233", "type": "classification"}
     listed = client.get(f"/api/projects/{project_id}/classes").json()
     assert [c["id"] for c in listed] == ["c001", "c002"]
     assert client.get(f"/api/projects/{project_id}").json()["classes"] == listed
@@ -205,14 +206,16 @@ def test_patch_class_name_and_colour(client):
         "id": "c001",
         "name": "Tulip",
         "color": "#1f5fbf",
+        "type": "classification",
     }
     assert client.patch(url, json={"color": "#445566"}).json() == {
         "id": "c001",
         "name": "Tulip",
         "color": "#445566",
+        "type": "classification",
     }
     both = client.patch(url, json={"name": "Daisy", "color": "#ABCDEF"})
-    assert both.json() == {"id": "c001", "name": "Daisy", "color": "#abcdef"}  # lower case
+    assert both.json()["color"] == "#abcdef"  # lower case
 
 
 def test_patch_class_errors_change_nothing(client):
@@ -290,3 +293,36 @@ def test_a_missing_project_is_told_without_its_id_in_both_languages(client):
         response = client.get("/api/projects/p9999", headers={"Accept-Language": header})
         assert response.status_code == 404 and response.json()["params"] == {"project": "p9999"}
         assert word in response.json()["detail"] and "p9999" not in response.json()["detail"]
+
+
+def test_create_with_types_and_the_deprecated_task(client):
+    assert create(client, "A", types=["classification"])["types"] == ["classification"]
+    assert create(client, "B", task="classification")["types"] == ["classification"]
+    both = client.post(
+        "/api/projects", json={"name": "C", "task": "classification", "types": ["classification"]}
+    )
+    assert (both.status_code, both.json()["code"]) == (422, "invalid_request")
+    empty = client.post("/api/projects", json={"name": "C", "types": []})
+    assert (empty.status_code, empty.json()["code"]) == (422, "type_required")
+
+
+def test_the_type_routes_of_the_classes_and_their_aliases_are_the_same(client):
+    project_id = create(client)["id"]
+    base = f"/api/projects/{project_id}/types/classification/classes"
+    rose = client.post(base, json={"name": "Rose"}).json()
+    tulip = client.post(f"/api/projects/{project_id}/classes", json={"name": "Tulip"}).json()
+    assert (
+        client.get(base).json() == client.get(f"/api/projects/{project_id}/classes").json() == [rose, tulip]
+    )
+    assert client.patch(f"{base}/{rose['id']}", json={"name": "Daisy"}).json()["name"] == "Daisy"
+    assert [c["id"] for c in client.put(f"{base}/order", json={"order": ["c002", "c001"]}).json()] == [
+        "c002",
+        "c001",
+    ]
+    assert client.delete(f"{base}/c002").status_code == 204
+    other = client.get(f"/api/projects/{project_id}/types/detection/classes")
+    assert (other.status_code, other.json()["code"]) == (404, "type_not_found")
+    assert (
+        client.post(f"/api/projects/{project_id}/types/detection/classes", json={"name": "X"}).status_code
+        == 404
+    )

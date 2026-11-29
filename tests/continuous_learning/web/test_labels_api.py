@@ -113,6 +113,7 @@ def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
     client.post(f"/api/projects/{pid}/labels/bulk", json={"image_ids": ids[1:3], "class_id": "c002"})
     summary = client.get(f"/api/projects/{pid}/labels/summary").json()
     assert summary == {
+        "type": "classification",
         "total_images": 4,
         "labeled": 3,
         "unlabeled": 1,
@@ -194,3 +195,28 @@ def test_putting_the_same_class_again_answers_200_with_the_same_rev(client, pid,
     again = put(client, pid, ids[0], "c001", first["rev"])
     assert again.status_code == 200 and again.json() == first
     assert put(client, pid, ids[0], "c001", first["rev"]).status_code == 200  # a second tab with the same rev
+
+
+def test_the_type_routes_and_their_aliases_read_and_write_the_same_labels(client, pid, ids):
+    base = f"/api/projects/{pid}/types/classification/labels"
+    saved = client.put(f"{base}/{ids[0]}", json={"class_id": "c001", "rev": 0}).json()
+    assert saved["type"] == "classification" and saved["rev"] == 1
+    assert client.get(label_url(pid, ids[0])).json() == saved == client.get(f"{base}/{ids[0]}").json()
+    client.post(f"{base}/bulk", json={"image_ids": ids[1:3], "class_id": "c002"})
+    summary = client.get(f"{base}/summary").json()
+    assert summary == client.get(f"/api/projects/{pid}/labels/summary").json() and summary["labeled"] == 3
+    cleared = client.delete(f"{base}/{ids[0]}", params={"rev": 1}).json()
+    assert cleared["rev"] == 2 and cleared["class_id"] is None
+    listed = client.get(f"/api/projects/{pid}/images", params={"state": "labeled", "type": "classification"})
+    assert listed.json()["total"] == 2
+
+
+def test_a_type_the_project_does_not_have_is_404_everywhere(client, pid, ids):
+    base = f"/api/projects/{pid}/types/detection/labels"
+    for answer in (
+        client.get(f"{base}/summary"),
+        client.get(f"{base}/{ids[0]}"),
+        client.put(f"{base}/{ids[0]}", json={"class_id": "c001", "rev": 0}),
+        client.get(f"/api/projects/{pid}/images", params={"type": "detection"}),
+    ):
+        assert (answer.status_code, answer.json()["code"]) == (404, "type_not_found")
