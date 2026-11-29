@@ -17,6 +17,14 @@ in a column of a CSV. Both readers (``labeled_folder.py``, ``labeled_csv.py``) t
    conflict is listed in the report, and so is an image that the import itself puts in two classes (the first
    wins, the same bytes found in two class folders).
 
+**What the labels are for.** The apply also says what the labels of the dataset are for (``purpose``):
+``teach_some`` (the default: ``per_class`` images of each class, drawn at random and spread over the import
+folders, become examples and every other labelled image is kept as a *reference label* to measure),
+``measure_all`` (every label is kept to measure) or ``teach_all`` (every label is an example). The draw is
+``reference_split.choose_taught``: reproducible from a seed (the one of the project unless the request
+gives one), which the result records, and independent of the order of the files, so importing the same
+dataset again keeps the choice. An image taught by the import has no reference.
+
 A name can also be imported with no label (``unlabeled``): an export names the folder of its images without a
 class ``_unlabeled`` and the preview suggests that. Files with no name at all (too near the root, an empty CSV
 cell) are skipped unless the apply asks to import them without a label.
@@ -28,7 +36,8 @@ annotation type whose label is the class of the whole image takes an import with
 The result of the job is the one of ``import_images`` plus ``labels``: ``set``, ``replaced``, ``kept``,
 ``same``, ``in_import``, ``unlabeled``, ``classes_created``, ``skipped`` (files with no class or in an
 ignored name), ``conflicts`` (up to 200, each ``{image, from, to, kept}``), ``conflicts_omitted``,
-``missing``, ``missing_omitted`` and ``missing_count`` (CSV rows whose file was not found).
+``missing``, ``missing_omitted`` and ``missing_count`` (CSV rows whose file was not found), and the split:
+``purpose``, ``per_class``, ``seed``, ``taught`` (images that teach) and ``reference`` (kept to measure).
 """
 
 import unicodedata
@@ -38,6 +47,7 @@ from dataclasses import dataclass, field
 from functools import partial
 
 from continuous_learning.classes import Classes, find
+from continuous_learning.errors import InvalidRequest
 from continuous_learning.images import Candidate, Images
 from continuous_learning.jobs import (
     ensure_no_import,
@@ -46,9 +56,31 @@ from continuous_learning.jobs import (
     submit_import,
     target_params,
 )
-from continuous_learning.labels import KEPT, REPLACED, SAME, SET, Labels, ensure_image_class_type
+from continuous_learning.labels import (
+    KEPT,
+    REPLACED,
+    SAME,
+    SET,
+    Labels,
+    ensure_image_class_type,
+)
+from continuous_learning.labels import (
+    MEASURE_ALL as REFERENCE_ALL,
+)
+from continuous_learning.labels import (
+    MEASURE_SOME as REFERENCE_SOME,
+)
 from continuous_learning.masks import Pairs, confirm_pairs, find_pairs
 from continuous_learning.projects import CLASSIFICATION, ProjectClass, clean_name, name_key, require_type
+from continuous_learning.reference_split import (
+    DEFAULT_PER_CLASS,
+    MEASURE_ALL,
+    PURPOSES,
+    TEACH_ALL,
+    Labelled,
+    choose_taught,
+    default_seed,
+)
 from continuous_learning.scheduler import Job, JobContext, Scheduler
 from continuous_learning.storage import JsonObject
 from continuous_learning.tasks import ImportTarget
@@ -199,6 +231,9 @@ class LabeledPlan:
         detect_masks: keep masks with their photos.
         created: names of the classes created for this import.
         annotation_type: the annotation type the classes and labels belong to.
+        purpose: what the labels are for: ``teach_some``, ``measure_all`` or ``teach_all``.
+        per_class: images per class that teach, for ``teach_some``.
+        seed: the seed of the draw of the images that teach.
     """
 
     candidates: list[Candidate]
@@ -210,6 +245,9 @@ class LabeledPlan:
     detect_masks: bool
     created: tuple[str, ...]
     annotation_type: str = CLASSIFICATION
+    purpose: str = TEACH_ALL
+    per_class: int = DEFAULT_PER_CLASS
+    seed: int = 0
 
 
 @dataclass
@@ -469,6 +507,9 @@ def build_plan(
     replace_existing: bool,
     detect_masks: bool,
     import_unclassified: bool = False,
+    purpose: str = TEACH_ALL,
+    per_class: int = DEFAULT_PER_CLASS,
+    seed: int = 0,
 ) -> LabeledPlan:
     """Keep the files whose name maps to a class (or to no label).
 
@@ -478,6 +519,9 @@ def build_plan(
         replace_existing: True to replace a different class an image already has.
         detect_masks: keep masks with their photos.
         import_unclassified: True to import the files that have no class name, without a label.
+        purpose: what the labels are for: ``teach_some``, ``measure_all`` or ``teach_all``.
+        per_class: images per class that teach, for ``teach_some``.
+        seed: the seed of the draw of the images that teach.
 
     Returns:
         The plan: files with an ignored name or with no choice are counted as skipped, and so are the files
@@ -505,6 +549,9 @@ def build_plan(
         detect_masks,
         resolved.created,
         resolved.annotation_type,
+        purpose,
+        per_class,
+        seed,
     )
 
 
@@ -523,6 +570,40 @@ def _conflict(image: str, before: str, after: str, kept: bool) -> JsonObject:
     return {"image": image, "from": before, "to": after, "kept": kept}
 
 
+def _first_classes(
+    images: Images, plan: LabeledPlan, project_id: str, resolved: dict[int, str], tally: Counter[str]
+) -> tuple[dict[str, Labelled], list[JsonObject]]:
+    """Find the class of each image of the import (the first class wins when the same bytes came twice).
+
+    Args:
+        images: the image store (for the names listed in the conflicts).
+        plan: the plan.
+        project_id: the project id.
+        resolved: image id by candidate position, from the report of the import.
+        tally: the counts by outcome; ``unlabeled`` and ``in_import`` are counted here.
+
+    Returns:
+        The labelled images by id, in the order of the files, and the conflicts between two classes.
+    """
+    names = {item.id: item.name for item in images.projects.get(project_id).classes_of(plan.annotation_type)}
+    records = images.load(project_id)
+    chosen: dict[str, Labelled] = {}
+    conflicts: list[JsonObject] = []
+    for position in sorted(resolved):
+        image_id, class_id = resolved[position], plan.class_ids[position]
+        if class_id == NO_CLASS:
+            tally["unlabeled"] += 1
+        elif image_id not in chosen:
+            chosen[image_id] = Labelled(image_id, class_id, plan.candidates[position].group)
+        elif chosen[image_id].class_id != class_id:
+            tally["in_import"] += 1
+            record = records.get(image_id)
+            label = record.name if record is not None else image_id
+            before, after = names.get(chosen[image_id].class_id, ""), names.get(class_id, "")
+            conflicts.append(_conflict(label, before, after, True))
+    return chosen, conflicts
+
+
 def _label_all(
     images: Images,
     labels: Labels,
@@ -531,7 +612,7 @@ def _label_all(
     resolved: dict[int, str],
     context: JobContext,
 ) -> tuple[Counter[str], list[JsonObject], bool]:
-    """Set the class of every image the import resolved.
+    """Set the class of every image the import resolved: the ones that teach as labels, the rest as reference.
 
     Args:
         images: the image store (for the names listed in the conflicts).
@@ -542,37 +623,35 @@ def _label_all(
         context: the context of the job.
 
     Returns:
-        The counts by outcome (``set``, ``replaced``, ``kept``, ``same``, ``in_import`` and ``unlabeled``, the
-        images imported with no label), the conflicts
-        (all of them) and True when the job was cancelled before every image was labelled.
+        The counts by outcome (``set``, ``replaced``, ``kept``, ``same`` for the images that teach;
+        ``in_import`` and ``unlabeled``, the images imported with no label; ``taught`` and ``reference``,
+        the split), the conflicts (all of them) and True when the job was cancelled before every image was
+        labelled.
     """
+    tally: Counter[str] = Counter()
+    chosen, conflicts = _first_classes(images, plan, project_id, resolved, tally)
+    taught = choose_taught(chosen.values(), plan.purpose, plan.per_class, plan.seed)
+    via = REFERENCE_SOME if plan.purpose != MEASURE_ALL else REFERENCE_ALL
     names = {item.id: item.name for item in images.projects.get(project_id).classes_of(plan.annotation_type)}
     records = images.load(project_id)
-    given: dict[str, str] = {}
-    tally: Counter[str] = Counter()
-    conflicts: list[JsonObject] = []
-    for position in sorted(resolved):
+    for image_id, item in chosen.items():
         if context.cancelled():
             return tally, conflicts, True
-        image_id, class_id = resolved[position], plan.class_ids[position]
-        if class_id == NO_CLASS:
-            tally["unlabeled"] += 1
+        if image_id not in taught:
+            tally["reference"] += 1
+            labels.import_reference(
+                project_id, image_id, item.class_id, via, annotation_type=plan.annotation_type
+            )
             continue
-        record = records.get(image_id)
-        label = record.name if record is not None else image_id
-        if image_id in given:  # the same bytes came twice: the first class wins
-            if given[image_id] != class_id:
-                tally["in_import"] += 1
-                before, after = names.get(given[image_id], ""), names.get(class_id, "")
-                conflicts.append(_conflict(label, before, after, True))
-            continue
-        given[image_id] = class_id
+        tally["taught"] += 1
         result = labels.import_class(
-            project_id, image_id, class_id, plan.replace_existing, annotation_type=plan.annotation_type
+            project_id, image_id, item.class_id, plan.replace_existing, annotation_type=plan.annotation_type
         )
         tally[result.outcome] += 1
         if result.outcome in (KEPT, REPLACED) and result.previous is not None:
-            before, after = names.get(result.previous, ""), names.get(class_id, "")
+            record = records.get(image_id)
+            label = record.name if record is not None else image_id
+            before, after = names.get(result.previous, ""), names.get(item.class_id, "")
             conflicts.append(_conflict(label, before, after, result.outcome == KEPT))
     return tally, conflicts, False
 
@@ -625,6 +704,11 @@ def run_import_labeled(
         "same": tally[SAME],
         "unlabeled": tally["unlabeled"],
         "in_import": tally["in_import"],
+        "purpose": plan.purpose,
+        "per_class": plan.per_class,
+        "seed": plan.seed,
+        "taught": tally["taught"],
+        "reference": tally["reference"],
         "classes_created": list(plan.created),
         "skipped": plan.skipped,
         "replace": plan.replace_existing,
@@ -651,6 +735,9 @@ def submit_import_labeled(
     import_unclassified: bool = False,
     annotation_type: str = CLASSIFICATION,
     target: ImportTarget | None = None,
+    purpose: str = TEACH_ALL,
+    per_class: int = DEFAULT_PER_CLASS,
+    seed: int | None = None,
 ) -> Job:
     """Create the new classes and queue the import of a scan with its classes.
 
@@ -671,6 +758,10 @@ def submit_import_labeled(
         import_unclassified: True to import the files that have no class name, without a label.
         annotation_type: the annotation type whose classes are created and whose labels are set.
         target: the task that gets the new images, as checked by ``Tasks.target``.
+        purpose: what the labels are for: ``teach_some`` (``per_class`` of each class teach, the rest is
+            kept to measure), ``measure_all`` or ``teach_all`` (the default of this function).
+        per_class: images per class that teach, for ``teach_some``.
+        seed: the seed of the draw; None takes the one of the project.
 
     Returns:
         The queued ``import_images`` job.
@@ -683,11 +774,17 @@ def submit_import_labeled(
         ClassNotFound: if an ``existing`` choice names a class the annotation type does not have.
         NameEmpty: if a new class has an empty name.
         NameTooLong: if a new class has a name that is too long.
+        InvalidRequest: if ``purpose`` is not one of ``PURPOSES`` or ``per_class`` is less than 1.
     """
+    if purpose not in PURPOSES or per_class < 1:
+        raise InvalidRequest("purpose" if purpose not in PURPOSES else "per_class")
     ensure_no_import(scheduler, images, project_id)
     names = {normalize_name(key) for key in scan.keys if key is not None}
     resolved = resolve_choices(classes, project_id, choices, names, annotation_type)
-    plan = build_plan(scan, resolved, replace_existing, detect_masks, import_unclassified)
+    drawn = default_seed(project_id) if seed is None else seed
+    plan = build_plan(
+        scan, resolved, replace_existing, detect_masks, import_unclassified, purpose, per_class, drawn
+    )
     run = partial(run_import_labeled, images, labels, project_id, plan, target=target)
     shown: dict[str, str | int] = {
         **params,
@@ -696,5 +793,8 @@ def submit_import_labeled(
         "type": annotation_type,
         "detect_masks": detect_masks,
         "conflicts": REPLACE if replace_existing else KEEP,
+        "purpose": purpose,
+        "per_class": per_class,
+        "seed": drawn,
     }
     return submit_import(scheduler, images, project_id, run, shown)

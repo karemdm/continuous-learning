@@ -42,8 +42,18 @@ class ImageLabelOut(BaseModel):
     rev: int
 
 
+class ImageReferenceOut(BaseModel):
+    """The reference label of an image: it has one; ``class_id`` only when the request asked to see it."""
+
+    class_id: str | None
+    seen: bool
+
+
 class ImageOut(BaseModel):
-    """An image of a project; ``label`` is null while it has no class."""
+    """An image of a project.
+
+    ``label`` is null while it has no class and ``reference`` while it has no reference label.
+    """
 
     id: str
     name: str
@@ -55,6 +65,7 @@ class ImageOut(BaseModel):
     group: str
     task: int | None = None
     label: ImageLabelOut | None = None
+    reference: ImageReferenceOut | None = None
 
 
 class ImageListOut(BaseModel):
@@ -104,13 +115,19 @@ def get_images(request: Request) -> Images:
 ImagesDep = Annotated[Images, Depends(get_images)]
 
 
-def image_out(record: ImageRecord, entry: LabelEntry | None = None, task: int | None = None) -> ImageOut:
+def image_out(
+    record: ImageRecord,
+    entry: LabelEntry | None = None,
+    task: int | None = None,
+    show_reference: bool = False,
+) -> ImageOut:
     """Turn an image of the domain into its JSON shape.
 
     Args:
         record: the image.
         entry: its entry in the label index, or None.
         task: the id of its task, or None.
+        show_reference: True to give the class of its reference label (else only that it has one).
 
     Returns:
         The response model.
@@ -118,6 +135,9 @@ def image_out(record: ImageRecord, entry: LabelEntry | None = None, task: int | 
     label = None
     if entry is not None and entry.class_id is not None and entry.source is not None:
         label = ImageLabelOut(class_id=entry.class_id, source=entry.source, rev=entry.rev)
+    reference = None
+    if entry is not None and entry.reference is not None:
+        reference = ImageReferenceOut(class_id=entry.reference if show_reference else None, seen=entry.seen)
     return ImageOut(
         id=record.id,
         name=record.name,
@@ -128,6 +148,7 @@ def image_out(record: ImageRecord, entry: LabelEntry | None = None, task: int | 
         added=record.added,
         group=record.group,
         task=task,
+        reference=reference,
         label=label,
     )
 
@@ -298,6 +319,8 @@ def list_images(
     annotation_type: Annotated[str, Query(alias="type")] = CLASSIFICATION,
     task: Annotated[int | None, Query(ge=1)] = None,
     job: Annotated[int | None, Query(ge=1)] = None,
+    role: Literal["reference", "support", "unlabeled"] | None = None,
+    show_reference: bool = False,
 ) -> ImageListOut:
     """List the images of a project, a page at a time, in import order.
 
@@ -319,19 +342,24 @@ def list_images(
         task: only the images of this task (404 ``task_not_found``), in the order of the task.
         job: only the images of this job of the task, from 1 (404 ``task_job_not_found``); it needs ``task``
             (422 ``invalid_request``).
+        role: only the images with this role: ``reference`` (has a reference label that no person has seen:
+            it measures), ``support`` (has a class: it teaches) or ``unlabeled``; ``state`` and ``class_id``
+            are then ignored.
+        show_reference: True to give the class of each reference label; by default an image only says that it
+            has one, so a screen that must stay blind never receives the answer.
 
     Returns:
-        The page and the total of matching images, each with its task and its label in the annotation type
-        (class and provenance) when it has one.
+        The page and the total of matching images, each with its task, its label in the annotation type
+        (class and provenance) when it has one and its reference (see ``show_reference``).
     """
     if job is not None and task is None:
         raise InvalidRequest("job")
     only = None if task is None else tasks.image_ids(project_id, task, job)
     total, page = labels.list_images(
-        project_id, state, offset, limit, class_id, annotation_type=annotation_type, only=only
+        project_id, state, offset, limit, class_id, annotation_type=annotation_type, only=only, role=role
     )
     member = tasks.membership(project_id)
-    items = [image_out(record, entry, member.get(record.id)) for record, entry in page]
+    items = [image_out(record, entry, member.get(record.id), show_reference) for record, entry in page]
     return ImageListOut(total=total, offset=offset, limit=limit, items=items)
 
 

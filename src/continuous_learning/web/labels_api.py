@@ -1,4 +1,4 @@
-"""Routes of the labels of an annotation type: read, set and clear the class of an image, bulk label, count.
+"""Routes of the labels of an annotation type: read, set, clear, bulk label, count and promote references.
 
 The routes are ``/api/projects/{id}/types/{annotation_type}/labels...``.
 
@@ -6,6 +6,10 @@ Every write of one image says the ``rev`` the client saw; another revision answe
 the current label in ``params.current``, so the interface can show it. A bulk label has no ``rev``: the person
 chose the class for the whole selection. Labels stay editable while an import runs; only a project that is
 being deleted refuses them.
+
+A reference label (what an imported dataset says, kept to measure) is never part of the label of an image
+here: ``has_reference`` only says that there is one, so the screen where a person labels stays blind. The
+count of references is in the summary and the class of each one in the list of images (see ``images_api``).
 """
 
 from typing import Annotated, Any
@@ -13,7 +17,14 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
-from continuous_learning.labels import BulkReport, ClassLabel, LabelRecord, Labels, LabelSummary
+from continuous_learning.labels import (
+    BulkReport,
+    ClassLabel,
+    LabelRecord,
+    Labels,
+    LabelSummary,
+    ReferenceSummary,
+)
 from continuous_learning.web.projects_api import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
@@ -43,6 +54,7 @@ class LabelOut(BaseModel):
     objects: list[dict[str, Any]]
     suggestions: list[dict[str, Any]]
     updated: dict[str, Any] | None
+    has_reference: bool = False
 
 
 class LabelSet(Strict):
@@ -74,6 +86,22 @@ class BulkOut(BaseModel):
     failed: list[BulkFailureOut]
 
 
+class PromoteSet(Strict):
+    """Body of ``POST /api/projects/{id}/types/{annotation_type}/labels/promote``."""
+
+    image_ids: list[str] = Field(max_length=BULK_MAX)
+
+
+class ReferenceOut(BaseModel):
+    """The reference labels of a project: the evaluation set, what left it and how a person agrees with it."""
+
+    total: int
+    per_class: dict[str, int]
+    seen: int
+    paired: int
+    agree: int
+
+
 class SummaryOut(BaseModel):
     """Answer of ``GET /api/projects/{id}/types/{annotation_type}/labels/summary``."""
 
@@ -82,6 +110,7 @@ class SummaryOut(BaseModel):
     labeled: int
     unlabeled: int
     per_class: dict[str, int]
+    reference: ReferenceOut
     damaged: list[str]
 
 
@@ -134,6 +163,7 @@ def label_out(record: LabelRecord) -> LabelOut:
         objects=list(record.objects),
         suggestions=list(record.suggestions),
         updated=record.updated,
+        has_reference=record.reference is not None,
     )
 
 
@@ -152,6 +182,24 @@ def bulk_out(report: BulkReport) -> BulkOut:
     )
 
 
+def reference_out(summary: ReferenceSummary) -> ReferenceOut:
+    """Turn the counts of the references into their JSON shape.
+
+    Args:
+        summary: the counts.
+
+    Returns:
+        The response model.
+    """
+    return ReferenceOut(
+        total=summary.total,
+        per_class=summary.per_class,
+        seen=summary.seen,
+        paired=summary.paired,
+        agree=summary.agree,
+    )
+
+
 def summary_out(summary: LabelSummary) -> SummaryOut:
     """Turn the counts into their JSON shape.
 
@@ -167,6 +215,7 @@ def summary_out(summary: LabelSummary) -> SummaryOut:
         labeled=summary.labeled,
         unlabeled=summary.unlabeled,
         per_class=summary.per_class,
+        reference=reference_out(summary.reference),
         damaged=list(summary.damaged),
     )
 
@@ -203,6 +252,28 @@ def type_bulk_labels(project_id: str, annotation_type: str, body: BulkSet, label
     return bulk_out(
         labels.bulk_set(project_id, body.image_ids, body.class_id, annotation_type=annotation_type)
     )
+
+
+@router.post(TYPE_PATH + "/labels/promote")
+def type_promote_references(
+    project_id: str, annotation_type: str, body: PromoteSet, labels: LabelsDep
+) -> BulkOut:
+    """Turn the reference labels of some images into examples (``human``, ``via: import``), on request.
+
+    The reference moves into the label of the image, which then leaves the evaluation. Nothing else is
+    changed: an image without a reference, or that a person already labelled, is listed in ``failed`` with
+    ``no_reference``.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        body: the images.
+        labels: the label store.
+
+    Returns:
+        The ids that were promoted and the ones that failed with the reason.
+    """
+    return bulk_out(labels.promote_reference(project_id, body.image_ids, annotation_type=annotation_type))
 
 
 @router.get(TYPE_PATH + "/labels/{image_id}")

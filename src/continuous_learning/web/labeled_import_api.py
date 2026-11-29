@@ -23,6 +23,7 @@ from continuous_learning.labeled_import import (
     submit_import_labeled,
 )
 from continuous_learning.projects import CLASSIFICATION, require_type
+from continuous_learning.reference_split import DEFAULT_PER_CLASS
 from continuous_learning.system_folders import ensure_confirmed
 from continuous_learning.web.images_api import ImagesDep
 from continuous_learning.web.jobs_api import JobOut, SchedulerDep, job_out
@@ -32,6 +33,7 @@ from continuous_learning.web.projects_api import ClassesDep, ProjectsDep, Strict
 router = APIRouter(prefix="/api")
 
 CHOICES_MAX = 20_000
+PER_CLASS_MAX = 100_000
 
 
 class SuggestionOut(BaseModel):
@@ -119,8 +121,16 @@ class ChoiceIn(Strict):
     new_name: str | None = None
 
 
-class FolderApply(FolderTarget):
-    """Body of the apply: the folder, the choices and what to do with a different class already set."""
+class Purpose(Strict):
+    """What the labels of the dataset are for: teach from a few and keep the rest to measure, or not."""
+
+    purpose: Literal["teach_some", "measure_all", "teach_all"] = "teach_some"
+    per_class: int = Field(default=DEFAULT_PER_CLASS, ge=1, le=PER_CLASS_MAX)
+    seed: int | None = Field(default=None, ge=0)
+
+
+class FolderApply(FolderTarget, Purpose):
+    """Body of the apply of a folder: the folder, the choices, the conflicts and what the labels are for."""
 
     choices: list[ChoiceIn] = Field(max_length=CHOICES_MAX)
     conflicts: Literal["keep", "replace"] = "keep"
@@ -258,7 +268,10 @@ def import_folder_labeled(
             ``class_id``, ``new`` with an optional ``new_name`` or ``ignore`` or ``unlabeled``; a name
             without a choice is ignored), ``conflicts`` (``keep`` or ``replace`` a different class an image
             already has) and ``unclassified`` (``skip`` or ``import`` without a label the files that have no
-            class name); ``task_name`` and ``job_size`` name and split the new task.
+            class name); ``purpose`` (``teach_some``, the default: ``per_class`` images of each class, 10 by
+            default, teach and every other labelled image is kept as a reference label to measure;
+            ``measure_all``; ``teach_all``) with ``per_class`` and ``seed`` (none takes the one of the
+            project); ``task_name`` and ``job_size`` name and split the new task.
         images: the image store.
         labels: the label store.
         classes: the classes of the workspace.
@@ -295,6 +308,9 @@ def import_folder_labeled(
         body.unclassified == "import",
         body.type,
         tasks.target(project_id, body.task_name, body.job_size),
+        body.purpose,
+        body.per_class,
+        body.seed,
     )
     return job_out(job)
 
@@ -323,8 +339,8 @@ class CsvTarget(Strict):
     job_size: int | None = None
 
 
-class CsvApply(CsvTarget):
-    """Body of the apply of a CSV: the CSV, the choices and what to do with a different class already set."""
+class CsvApply(CsvTarget, Purpose):
+    """Body of the apply of a CSV: the CSV, the choices, the conflicts and what the labels are for."""
 
     choices: list[ChoiceIn] = Field(max_length=CHOICES_MAX)
     conflicts: Literal["keep", "replace"] = "keep"
@@ -388,8 +404,8 @@ def import_csv_labeled(
 
     Args:
         project_id: the project id.
-        body: the CSV and columns as in the preview, ``choices``, ``conflicts``, ``task_name`` and
-            ``job_size`` as for a folder.
+        body: the CSV and columns as in the preview, ``choices``, ``conflicts``, ``purpose``, ``per_class``,
+            ``seed``, ``task_name`` and ``job_size`` as for a folder.
         images: the image store.
         labels: the label store.
         classes: the classes of the workspace.
@@ -416,5 +432,8 @@ def import_csv_labeled(
         body.unclassified == "import",
         body.type,
         tasks.target(project_id, body.task_name, body.job_size),
+        body.purpose,
+        body.per_class,
+        body.seed,
     )
     return job_out(job)

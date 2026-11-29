@@ -539,28 +539,6 @@ class ImportedLabel:
 
 
 @dataclass(frozen=True)
-class LabelSummary:
-    """Counts of the labels of a project (what the Label area shows).
-
-    Attributes:
-        annotation_type: the annotation type counted.
-        total_images: images of the project.
-        labeled: images with a label in the annotation type (a class, or objects).
-        unlabeled: ``total_images - labeled`` (an image with a damaged label file counts here).
-        per_class: images per class id, every class of the annotation type included (0 when none).
-        damaged: ids of images whose label file cannot be read.
-    """
-
-    annotation_type: str
-    total_images: int
-    labeled: int
-    unlabeled: int
-    per_class: dict[str, int]
-    damaged: tuple[str, ...]
-    reference: "ReferenceSummary | None" = None
-
-
-@dataclass(frozen=True)
 class ReferenceSummary:
     """Counts of the reference labels of a project (what measures the model).
 
@@ -577,6 +555,29 @@ class ReferenceSummary:
     seen: int
     paired: int
     agree: int
+
+
+@dataclass(frozen=True)
+class LabelSummary:
+    """Counts of the labels of a project (what the Label area shows).
+
+    Attributes:
+        annotation_type: the annotation type counted.
+        total_images: images of the project.
+        labeled: images with a label in the annotation type (a class, or objects).
+        unlabeled: ``total_images - labeled`` (an image with a damaged label file counts here).
+        per_class: images per class id, every class of the annotation type included (0 when none).
+        reference: the reference labels (the evaluation set and what left it).
+        damaged: ids of images whose label file cannot be read.
+    """
+
+    annotation_type: str
+    total_images: int
+    labeled: int
+    unlabeled: int
+    per_class: dict[str, int]
+    reference: ReferenceSummary
+    damaged: tuple[str, ...]
 
 
 def is_image_id(text: str) -> bool:

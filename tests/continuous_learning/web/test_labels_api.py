@@ -125,6 +125,7 @@ def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
         "labeled": 3,
         "unlabeled": 1,
         "per_class": {"c001": 1, "c002": 2},
+        "reference": {"total": 0, "per_class": {"c001": 0, "c002": 0}, "seen": 0, "paired": 0, "agree": 0},
         "damaged": [],
     }
     labeled = client.get(f"/api/projects/{pid}/images", params={"state": "labeled"}).json()

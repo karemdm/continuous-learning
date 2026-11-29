@@ -375,3 +375,114 @@ def test_a_labelled_import_with_a_bad_task_changes_nothing(client, pid, root, ta
     done = wait_for(client, made.json()["id"])
     assert done["result"]["task"]["name"] == "Sheet"
     assert done["result"]["task"]["images"] == done["result"]["counts"]["added"] > 0
+
+
+def import_with_purpose(client, pid, root, **body):
+    choices = [{"name": "MT_Crack", "action": "new"}, {"name": "MT_Free", "action": "new"}]
+    response = apply(client, pid, root, choices, anchor="file", level=2, **body)
+    assert response.status_code == 202, response.text
+    return wait_for(client, response.json()["id"])
+
+
+def labels_url(pid, tail):
+    return f"/api/projects/{pid}/types/classification/labels/{tail}"
+
+
+def test_the_default_teaches_ten_per_class_and_keeps_the_rest_as_reference(client, pid, tmp_path, dataset):
+    root = dataset.build(tmp_path / "big", {"MT_Crack": 14, "MT_Free": 4}, inner=("Imgs",))
+    done = import_with_purpose(client, pid, root)
+    labels = done["result"]["labels"]
+    assert (labels["purpose"], labels["per_class"], labels["taught"], labels["reference"]) == (
+        "teach_some",
+        10,
+        14,
+        4,
+    )
+    summary = client.get(labels_url(pid, "summary")).json()
+    assert summary["labeled"] == 14 and summary["per_class"] == {"c001": 10, "c002": 4}
+    assert summary["reference"] == {
+        "total": 4,
+        "per_class": {"c001": 4, "c002": 0},
+        "seen": 0,
+        "paired": 0,
+        "agree": 0,
+    }
+
+
+def test_the_purpose_and_the_number_per_class_are_chosen_in_the_request(client, pid, tmp_path, dataset):
+    root = dataset.build(tmp_path / "big", {"MT_Crack": 6, "MT_Free": 6}, inner=("Imgs",))
+    done = import_with_purpose(client, pid, root, purpose="teach_some", per_class=2, seed=5)
+    assert done["result"]["labels"]["taught"] == 4 and done["result"]["labels"]["seed"] == 5
+    assert done["params"]["per_class"] == 2
+    other = create(client, "All")
+    done = import_with_purpose(client, other, root, purpose="measure_all")
+    assert done["result"]["labels"]["reference"] == 12
+    assert client.get(labels_url(other, "summary")).json()["labeled"] == 0
+    third = create(client, "Teach")
+    import_with_purpose(client, third, root, purpose="teach_all")
+    assert client.get(labels_url(third, "summary")).json()["reference"]["total"] == 0
+    refused = apply(client, pid, root, [], purpose="none")
+    assert refused.status_code == 422 and refused.json()["code"] == "invalid_request"
+    assert apply(client, pid, root, [], per_class=0).status_code == 422
+
+
+def test_the_list_filters_by_role_and_shows_the_reference_class_only_when_asked(
+    client, pid, tmp_path, dataset
+):
+    root = dataset.build(tmp_path / "big", {"MT_Crack": 5, "MT_Free": 3}, inner=("Imgs",))
+    import_with_purpose(client, pid, root, purpose="teach_some", per_class=2)
+    url = f"/api/projects/{pid}/images"
+    roles = {
+        role: client.get(url, params={"role": role}).json() for role in ("reference", "support", "unlabeled")
+    }
+    assert {role: data["total"] for role, data in roles.items()} == {
+        "reference": 4,
+        "support": 4,
+        "unlabeled": 0,
+    }
+    blind = roles["reference"]["items"][0]
+    assert blind["label"] is None and blind["reference"] == {"class_id": None, "seen": False}
+    shown = client.get(url, params={"role": "reference", "show_reference": True}).json()["items"]
+    assert {item["reference"]["class_id"] for item in shown} == {"c001", "c002"}
+    assert all(item["reference"] is None for item in roles["support"]["items"])
+    assert client.get(url, params={"role": "other"}).status_code == 422
+
+
+def test_labelling_a_reference_image_takes_it_out_and_the_label_hides_the_reference(
+    client, pid, tmp_path, dataset
+):
+    root = dataset.build(tmp_path / "big", {"MT_Crack": 3, "MT_Free": 3}, inner=("Imgs",))
+    import_with_purpose(client, pid, root, purpose="measure_all")
+    items = client.get(
+        f"/api/projects/{pid}/images", params={"role": "reference", "show_reference": True}
+    ).json()["items"]
+    first = items[0]
+    label = client.get(labels_url(pid, first["id"])).json()
+    assert label["state"] == "unlabeled" and label["has_reference"] is True
+    assert "reference" not in label and first["reference"]["class_id"] not in str(label)
+    wrong = "c002" if first["reference"]["class_id"] == "c001" else "c001"
+    put = client.put(labels_url(pid, first["id"]), json={"class_id": wrong, "rev": 0})
+    assert put.status_code == 200
+    summary = client.get(labels_url(pid, "summary")).json()["reference"]
+    assert (summary["total"], summary["seen"], summary["paired"], summary["agree"]) == (5, 1, 1, 0)
+    left = client.get(f"/api/projects/{pid}/images", params={"role": "reference"}).json()
+    assert left["total"] == 5 and first["id"] not in [item["id"] for item in left["items"]]
+
+
+def test_promoting_turns_references_into_human_labels_and_reports_the_rest(client, pid, tmp_path, dataset):
+    root = dataset.build(tmp_path / "big", {"MT_Crack": 3, "MT_Free": 2}, inner=("Imgs",))
+    import_with_purpose(client, pid, root, purpose="measure_all")
+    items = client.get(f"/api/projects/{pid}/images", params={"role": "reference"}).json()["items"]
+    ids = [item["id"] for item in items]
+    client.put(labels_url(pid, ids[0]), json={"class_id": "c001", "rev": 0})
+    answer = client.post(labels_url(pid, "promote"), json={"image_ids": ids[:3]})
+    assert answer.status_code == 200, answer.text
+    data = answer.json()
+    assert data["updated"] == ids[1:3]
+    assert [(item["image_id"], item["code"]) for item in data["failed"]] == [(ids[0], "no_reference")]
+    label = client.get(labels_url(pid, ids[1])).json()
+    assert (label["class_id"], label["source"], label["has_reference"]) == ("c001", "human", False)
+    assert label["image_classes"][0]["via"] == "import"
+    assert client.get(labels_url(pid, "summary")).json()["reference"]["total"] == 2
+    bad = client.post(labels_url(pid, "promote"), json={"image_ids": ["x"], "other": 1})
+    assert bad.status_code == 422

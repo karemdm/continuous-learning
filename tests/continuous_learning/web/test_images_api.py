@@ -183,6 +183,7 @@ def test_list_is_paginated_in_import_order(client, pid, folder):
         "group",
         "task",
         "label",
+        "reference",
     }
     assert (item["width"], item["height"]) == (120, 80)
 
