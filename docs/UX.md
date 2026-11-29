@@ -614,7 +614,8 @@ them uses `--text` or the area colour, and `test_contrast` checks every pair inc
 Semantic: ok `#1b7a3d`/`#6fd391`, warning `#8a5300`/`#f5c26b`, error `#b3261e`/`#ff8f86`, muted `#566070`/`#9aa3b2`.
 Notes: the Evolve green and "ok" share a family, so verdict badges always carry a check icon and the area uses a
 chart icon; focus colour is at least 3:1 against the background; state never relies on colour alone; user class
-colours cannot guarantee 3:1 on arbitrary images, so boxes get a double outline (light + dark) and a solid-fill label.
+colours cannot guarantee 3:1 on arbitrary images or on both themes, so a swatch has a ring, boxes get a double
+outline (light + dark halo) and a solid-fill label (5.4 and 5.6).
 
 ```css
 :root {
@@ -630,6 +631,7 @@ colours cannot guarantee 3:1 on arbitrary images, so boxes get a double outline 
   --control-border: light-dark(#7a8494, #7d889a);     /* borders that identify a control: 3:1 */
   --on-accent: light-dark(#ffffff, #0b0f14);
   --focus:     light-dark(#0b57d0, #9dc0ff);
+  --focus-inner: #ffffff;  --focus-outer: #0b0f14;      /* the two-tone ring, 5.5 */
 
   /* area colours and soft fills */
   --area-projects: light-dark(#2456d3, #86a8ff);  --area-projects-soft: light-dark(#e7eefc, #1a2645);
@@ -654,11 +656,12 @@ colours cannot guarantee 3:1 on arbitrary images, so boxes get a double outline 
   --conf-uncertain: var(--warn);
   --conf-unknown:   var(--muted);
 
-  /* user classes: the 12 colours of classes.PALETTE today, one value for both themes (3:1 on the UI surfaces,
-     not on images; the planned palette is in 5.4); use with a double outline and a solid label */
-  --class-1:  #0072b2;  --class-2:  #b87800;  --class-3:  #009e73;  --class-4:  #d55e00;
-  --class-5:  #c0609a;  --class-6:  #3b8fd0;  --class-7:  #948500;  --class-8:  #7f7f7f;
-  --class-9:  #a06a5c;  --class-10: #0b97a5;  --class-11: #7d8c10;  --class-12: #9467bd;
+  /* user classes: the 12 colours of classes.PALETTE (5.4), one value for both themes; drawn in a ring
+     (--class-ring) with a number and a shape; text on them is --on-class-dark or --on-class-light */
+  --class-1:  #1f5fbf;  --class-2:  #f2a900;  --class-3:  #00a37a;  --class-4:  #d9480f;
+  --class-5:  #e377c2;  --class-6:  #6fc3ff;  --class-7:  #f5e663;  --class-8:  #3b1f8f;
+  --class-9:  #8c1c4f;  --class-10: #8fd9c8;  --class-11: #6b7a1a;  --class-12: #b06fe0;
+  --class-ring: var(--text);  --on-class-dark: #000000;  --on-class-light: #ffffff;
 
   /* type */
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
@@ -736,67 +739,97 @@ with boxes and polygons.
 The 12 class colours are chosen for three things: contrast against industrial images (mostly mid-grey), separation
 under colour-vision deficiency, and a wide spread of lightness (3 light, 4 dark, 5 medium), which is what keeps
 colours apart for people with colour-vision deficiency. Grey is the "no class / unknown" colour and is not in the
-palette (a class colour of `#808080` vanishes on a grey image).
+palette (a class colour of `#808080` vanishes on a grey image). The palette is `classes.PALETTE` and the
+`--class-N` tokens (one test keeps them equal).
 
-| # | Name | Hex | # | Name | Hex |
-|---|---|---|---|---|---|
-| 1 | blue | `#1f5fbf` | 7 | yellow | `#f5e663` |
-| 2 | amber | `#f2a900` | 8 | indigo | `#3b1f8f` |
-| 3 | green | `#00a37a` | 9 | wine | `#8c1c4f` |
-| 4 | vermillion | `#d9480f` | 10 | mint | `#8fd9c8` |
-| 5 | pink | `#e377c2` | 11 | olive | `#6b7a1a` |
-| 6 | sky | `#6fc3ff` | 12 | violet | `#b06fe0` |
+| # | Name | Hex | Shape | # | Name | Hex | Shape |
+|---|---|---|---|---|---|---|---|
+| 1 | blue | `#1f5fbf` | circle | 7 | yellow | `#f5e663` | circle |
+| 2 | amber | `#f2a900` | square | 8 | indigo | `#3b1f8f` | square |
+| 3 | green | `#00a37a` | triangle | 9 | wine | `#8c1c4f` | triangle |
+| 4 | vermillion | `#d9480f` | diamond | 10 | mint | `#8fd9c8` | diamond |
+| 5 | pink | `#e377c2` | hexagon | 11 | olive | `#6b7a1a` | hexagon |
+| 6 | sky | `#6fc3ff` | pentagon | 12 | violet | `#b06fe0` | pentagon |
 
-- Minimum colour difference (dE76 in Lab, Machado simulation): 28.6 for normal vision, 16.2 deuteranopia, 14.0
-  tritanopia and 6.7 protanopia (the weakest pair is 4 with 11, separated by the shape code below).
-- Label text colour is chosen by luminance in code: dark text (`#161a21`) on the light colours (6, 7, 10), white on
-  the dark ones (1, 8, 9, 11).
-- Classes already created keep their stored colour; the palette applies to new classes, and the colour dialog offers
-  "Use the new palette".
-- **Colour is never the only code for a class**: every class also has a shape or letter code (circle, square,
-  triangle, diamond, cross, star, cycling) and its number, shown in chips, box corners (corner tag "3 Fray") and the
-  legend.
+- **Measured** (CIE76 colour difference in Lab, Machado 2009 matrices at severity 1.0, in
+  `tests/rules/test_contrast.py`): the closest pair is 28.6 apart for normal vision, 16.2 for deuteranopia, 14.0 for
+  tritanopia and 6.7 for protanopia (4 vermillion with 11 olive). The test requires 25 for normal vision and 10 under
+  each simulation, and where a pair is closer it requires different shapes (4 and 11 are a diamond and a hexagon);
+  no pair may be under 5 in any simulation.
+- **No colour has 3:1 on both themes**: one value must sit between a white and a black surface, which leaves almost
+  no room, and a wide lightness spread is the better trade. So on a surface a class colour is always inside a ring in
+  `--class-ring` (`--text`, at least 3:1 on every surface in both themes) and carries its number; on images the
+  outline has its halo (5.6). The colour is decoration; the name, number and shape carry the meaning.
+- **Text on a class colour** is black (`--on-class-dark`) or white (`--on-class-light`), whichever has the higher
+  contrast (`onColor` in `class-chip.js`, the same rule in the test): 4.75 to 16.4 over the 12 colours, at least
+  4.5:1 each. Black is on 2, 3, 4, 5, 6, 7, 10 and 12; white on 1, 8, 9 and 11.
+- **Colour is never the only code for a class**: the swatch (`classSwatch`, `.class-swatch`) is a shape in a ring
+  with the class number inside. The shape comes from the position of the class in its project (six shapes in the
+  order above, then cycling), the number is the position plus one. Chips on the project cards and the rows of the
+  class list use it; the plain swatches of the pickers and thumbnails are a ringed circle in the class colour next
+  to the name. Box corner tags (planned) use the same code.
+- Classes already created keep their stored colour (no migration); only new classes take the palette, in order.
+  The colour dialog lists the new palette (`paletteColors()` reads the tokens).
 
-The palette is planned; `tokens.css` and `classes.PALETTE` still hold the previous colours until it lands.
+### 5.5 State tokens and area identity
 
-### 5.5 State tokens (planned)
-
-Semantic tokens above stay. These are added:
+Semantic tokens above stay. These exist in `tokens.css`:
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--selected` (fill) | `#0b57d0` (`#e7eefc`) | `#9dc0ff` (`#1a2645`) | selected image or shape; outline 3:1 plus a check icon |
-| `--focus` with inner ring | `#0b57d0` + 2 px `--bg` | `#9dc0ff` + 2 px `--bg` | two-tone focus ring, visible on coloured buttons |
+| `--selected` (`--selected-soft`) | `#0b57d0` (`#e7eefc`) | `#9dc0ff` (`#1a2645`) | selected image or shape; outline 3:1 plus a check icon |
+| `--focus-inner` / `--focus-outer` | `#ffffff` / `#0b0f14` | same | two-tone focus ring: 2 px light inside, 3 px dark outside |
 | `--suggest` (= `--area-review`) | `#a1286f` | `#f592cc` | model suggestion outline and tag, always dashed |
-| `--human` | `#161a21` | `#e8ebf0` | human label: solid stroke (solid versus dashed carries the meaning, not colour) |
+| `--human` (= `--text`) | `#161a21` | `#e8ebf0` | human label: solid stroke (solid versus dashed carries the meaning, not colour) |
 | `--reference` | `#00695c` | `#5fd0bf` | reference badge; teal belongs to the Data family, so reference reads as "data", not "model" |
-| `--conf-low-n` | `#566070` dashed ring | `#9aa3b2` | "Not enough data": a dashed ring, no colour value |
 
-Uncertainty also has a channel on images: stroke dash density (solid = person, long dash = likely, short dash =
-uncertain, dotted = don't know).
+`--focus` (blue, 3:1 on every surface) stays for borders of the skip link. The focus ring is the same on every
+element: `outline: 3px solid var(--focus-outer)` at 2 px offset with `box-shadow: 0 0 0 2px var(--focus-inner)`.
+Whatever the background, one of the two tones has at least 3:1 (4.4 at worst, on a mid-grey); the test sweeps all
+greys, the 12 class colours and the area colours. The ring replaced the single blue ring on buttons, thumbnails, the
+queue, the canvas and the picker.
 
-**Area identity** (planned): a 2 px (3 px on touch) area-coloured bar across the full content width and the header
-band tinted with `--area-soft`, so on a wide screen "I am somewhere else" is more than a small title.
+Planned: `--conf-low-n`, a dashed ring for "Not enough data" (a dashed ring, no colour value). Uncertainty also has a
+channel on images: stroke dash density (solid = person, long dash = likely, short dash = uncertain, dotted = don't
+know).
 
-### 5.6 Overlays on images (planned)
+**Area identity**: a bar in the area colour across the full width of the window (4 px, 6 px on touch and phones,
+`body::before` with `--area-bar`, above the rail and the content) and the header band (`.topbar`) tinted with
+`--area-soft`. Both follow `[data-area]` and use the `--area-fade` transition. Text and borders on the tinted header
+are measured on all seven soft fills (muted 4.5:1, control border 3:1).
+
+### 5.6 Overlays on images
 
 Industrial images are mostly grey, low in contrast, and the defects are subtle: labels must be visible and must not
-hide the defect.
+hide the defect. The tokens and the CSS (`overlays.css`) exist; the screens that draw on images use them as they
+arrive.
 
-- **Shapes** (box, polygon outline): a 3 px outline in the class colour with a 1.5 px outer halo of `#ffffff` at 90%
-  and a 1 px inner `#000000` at 70%, which reads from black to white. Stroke width is constant in screen pixels.
-- **Fill**: 0% for boxes, 18% for polygons, 35% for brush masks, in the class colour; `O` cycles 0, 35, 70, 100%; a
-  "Show outline only" layer option. The outline is always on, so a mask never disappears on a grey image.
-- **Peek**: hold `H` to hide every overlay and look at the raw pixels.
-- **Label tag**: solid fill in the class colour, text colour by luminance, at least 12 px, with the class number and
-  shape code; outside the box at the top left, inside when clipped.
-- **Suggestions**: dashed stroke in `--suggest`, no fill (an optional 10% hatch), tag "Suggestion" with the
-  uncertainty icon and word. Accepting makes it solid with a 150 ms transition (off with reduced motion).
-- **Heatmaps** (attention, anomaly): one sequential colour-blind-safe ramp (dark blue-purple `#440154`, teal
-  `#21918c`, yellow `#fde725`), 55% opacity (45% on colour images) with a slider and a legend ("low to high", "score
-  0.0 to 1.0, not a probability"). No red-green.
-- **Brush cursor**: a ring in the class colour with a white and black double outline; the size in image pixels in
-  the HUD.
+- **Shapes** (box, polygon outline): `--overlay-outline-width` 3px in the class colour with `--halo-outer` (white,
+  90%, `--overlay-halo-width` 1.5px) outside and `--halo-inner` (black, 70%, `--overlay-inner-width` 1px) inside, so
+  it reads from black to white. Stroke width is constant in screen pixels. Measured over the halo's two tones, one
+  has at least 3:1 on each of mid-grey `#808080` (3.83, black line), near-black `#202020` (13.4, white halo) and
+  near-white `#e0e0e0` (7.5, black line); each class colour has at least 3:1 against black or white, which are the
+  colours next to it. `.overlay-shape` draws it with box shadows.
+- **Fill**: `--fill-box` 0, `--fill-polygon` 0.18, `--fill-mask` 0.35 in the class colour (`.overlay-polygon`,
+  `.overlay-mask`); planned: `O` cycles 0, 35, 70, 100%, and a "Show outline only" layer option. The outline is
+  always on, so a mask never disappears on a grey image.
+- **Peek** (planned): hold `H` to hide every overlay and look at the raw pixels.
+- **Label tag** (planned): solid fill in the class colour, text colour by luminance (`onColor`), at least 12 px, with
+  the class number and shape code; outside the box at the top left, inside when clipped.
+- **Suggestions**: dashed stroke in `--suggest` (`--suggest-dash` 8 5; `.overlay-suggest`), no fill (an optional 10%
+  hatch), tag "Suggestion" with the uncertainty icon and word. Accepting makes it solid with a 150 ms transition (off
+  with reduced motion). Reference labels use `--reference`, a selected shape `--selected` (`.overlay-reference`,
+  `.overlay-selected`).
+- **Heatmaps** (attention, anomaly): one sequential colour-blind-safe ramp, seven stops `--heat-1` to `--heat-7`
+  (viridis-like: `#440154`, `#443983`, `#31688e`, `#21918c`, `#35b779`, `#90d743`, `#fde725`), `--heat-opacity` 0.55
+  (45% on colour images) with a slider and a legend. The test requires lightness to rise at every stop and each
+  step to be at least 12 apart under normal vision and the three simulations (13.7 at worst). No red-green.
+- **Legend component** (`.legend`, in `overlays.css`): a titled box with `.legend-ramp` (the ramp bar),
+  `.legend-scale` (low and high end labels), `.legend-note` ("score 0.0 to 1.0, not a probability"),
+  `.legend-classes` (class chips with their codes) and `.legend-line` (solid for a person, `.is-suggest` dashed,
+  `.is-reference`), so a later screen only fills in the text.
+- **Brush cursor** (planned): a ring in the class colour with a white and black double outline; the size in image
+  pixels in the HUD.
 
 ---
 

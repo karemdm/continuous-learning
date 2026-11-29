@@ -8,6 +8,8 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+- Visual system (#116, #117, #118): the 12 class colours are a new palette chosen for grey images and colour-blind separation (closest pair at least 28.6 apart for normal vision, 16.2 deuteranopia, 14.0 tritanopia, 6.7 protanopia where shapes differ); new classes take it, existing classes keep their colour. A class swatch is a shape in a ring with the class number (six shapes), and text on a class colour is black or white by luminance (at least 4.5:1). New overlay tokens (outline with halo, fills, `--suggest`, `--reference`, `--selected`, a seven-stop heatmap ramp) with `overlays.css` and a legend component; each area has a full-width coloured bar and a tinted header, and the focus ring is two-tone (light inside, dark outside). `tests/rules/test_contrast.py` measures all of it, including halos on grey image backgrounds and the three colour-vision simulations.
+
 ## 0.1.4 - 2026-11-29
 
 QA round of the Label theme, tested with two personas and the real Magnetic Tile Defect dataset: 17 fixes in
