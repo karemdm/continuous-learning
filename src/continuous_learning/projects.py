@@ -305,9 +305,8 @@ def written_version(project: Project) -> int:
         project: the project.
 
     Returns:
-        ``LEGACY_VERSION`` while the project has only the classification type (the released
-        versions read it as they always did), else ``FORMAT_VERSION``, which older versions refuse instead of
-        misreading.
+        ``LEGACY_VERSION`` while the project has only the classification type (the released versions read
+        it as they always did), else ``FORMAT_VERSION``, which older versions refuse instead of misreading.
     """
     return LEGACY_VERSION if project.types == (CLASSIFICATION,) else FORMAT_VERSION
 

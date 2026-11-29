@@ -105,7 +105,7 @@ class ProjectCreate(Strict):
         """
         if self.types is not None:
             return self.types
-        return [self.task or CLASSIFICATION]
+        return [CLASSIFICATION if self.task is None else self.task]
 
 
 class ProjectPatch(Strict):

@@ -114,8 +114,8 @@ def encode_row(entry: LabelEntry | None, stamp: Stamp) -> str:
 
     Returns:
         ``mtime|size|rev|class|source|d``, with the class and source empty when absent and ``d`` for damaged,
-        plus ``|objects`` when the entry has objects (so a row of the classification type is the
-        row the released versions write and read).
+        plus ``|objects`` when the entry has objects (so a row of classification is the row the released
+        versions write and read).
     """
     if entry is None:
         return SEPARATOR.join((str(stamp[0]), str(stamp[1]), "0", "", "", DAMAGED_FLAG))

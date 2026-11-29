@@ -304,6 +304,8 @@ def test_create_with_types_and_the_deprecated_task(client):
     assert (both.status_code, both.json()["code"]) == (422, "invalid_request")
     empty = client.post("/api/projects", json={"name": "C", "types": []})
     assert (empty.status_code, empty.json()["code"]) == (422, "type_required")
+    blank = client.post("/api/projects", json={"name": "C", "task": ""})
+    assert (blank.status_code, blank.json()["code"]) == (422, "type_not_available")
 
 
 def test_the_type_routes_of_the_classes_and_their_aliases_are_the_same(client):

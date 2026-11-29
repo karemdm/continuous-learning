@@ -1,4 +1,4 @@
-"""Annotation types of a project: the catalogue, and listing, adding and removing the types of a project.
+"""Annotation types of a project: the catalogue, and listing, adding and removing them.
 
 A project is a dataset with one or more annotation types (``projects.py``); classes and labels belong to an
 annotation type. Adding an annotation type is allowed only for the annotation types available now
@@ -130,7 +130,8 @@ class AnnotationTypes:
         """Remove an annotation type: labels are emptied in every file, then the type and its classes go.
 
         Everything runs under the lock of the project, so no label is written between the count and the
-        removal.
+        removal. The labels are emptied first: if writing ``project.json`` then fails, the type stays listed
+        with no labels, and removing it again needs no confirmation (nothing is left to lose).
 
         Args:
             project_id: the project id.

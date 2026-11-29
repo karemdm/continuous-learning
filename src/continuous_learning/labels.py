@@ -1,8 +1,8 @@
 """Labels with provenance and revision: one JSON file per image, never overwritten by a model.
 
 ``projects/<id>/labels/<image_id>.json`` holds everything known about one image. An image with nothing yet has
-no file (it reads as revision 0). The file is shaped for the annotation types that come later, so adding
-boxes, polygons or masks needs no migration::
+no file (it reads as revision 0). The file is shaped for every annotation type (see below), so adding boxes,
+polygons or masks needs no migration::
 
     {"format_version": 1, "image_id": "a1b2c3d4e5f60718", "rev": 7, "state": "labeled",
      "image_classes": [{"class": "c002", "source": "human", "at": "2026-12-01T10:00:00+00:00",
@@ -15,7 +15,7 @@ boxes, polygons or masks needs no migration::
 - ``image_classes``: the class of the whole image (classification). ``class`` is the stable class id, so
   renaming or recolouring a class never touches a label. Today it has at most one item.
 - ``objects``: items with a ``kind`` (``box``, ``polygon``, ``mask``), a ``class`` and a ``source``; kept
-  untouched by every operation here until the annotation types arrive.
+  untouched by every operation here until the annotation types that use them are available.
 - ``source`` is the provenance of D5: ``human``, ``corrected``, ``confirmed`` and ``accepted_batch`` can be
   stored as a label; ``model`` and ``rejected`` only live in ``suggestions`` and ``rejected_suggestions``,
   apart from the labels, so a guess can never replace what a person decided.
@@ -87,8 +87,7 @@ LOGGER = logging.getLogger(__name__)
 FORMAT_VERSION = 2
 LEGACY_VERSION = 1  # a file with only the classification block (what the released versions write)
 LABELS_FOLDER = "labels"
-# The saved index of the classification type; another annotation type saves to
-# labels.<type>.index.json
+# The saved index of classification; another annotation type saves to labels.<type>.index.json
 CACHE_FILE = "labels.index.json"
 TYPES_KEY = "types"  # the blocks of the annotation types other than classification
 # Annotation types whose label is the class of the whole image: only they take a class (set, bulk, import,
@@ -448,12 +447,12 @@ class LabelSummary:
     """Counts of the labels of a project (what the Label area shows).
 
     Attributes:
+        annotation_type: the annotation type counted.
         total_images: images of the project.
         labeled: images with a label in the annotation type (a class, or objects).
         unlabeled: ``total_images - labeled`` (an image with a damaged label file counts here).
         per_class: images per class id, every class of the annotation type included (0 when none).
         damaged: ids of images whose label file cannot be read.
-        annotation_type: the annotation type counted.
     """
 
     annotation_type: str
@@ -559,7 +558,7 @@ class Labels:
     Writes run under the lock of the project (the one that class changes and deletes also use), so a class
     cannot be deleted while a label is being set to it. Labels stay editable while a job runs: only a project
     that is being deleted refuses them (it is gone by the time the lock is free). Every method takes the
-    ``type`` (``classification`` by default); a project without that annotation type gives ``type_not_found``.
+    ``annotation_type`` (``classification`` by default); a project without that type gives ``type_not_found``.
 
     Attributes:
         projects: the project store.
@@ -621,7 +620,7 @@ class Labels:
             project_id: the project id.
             image_id: the image id.
             class_id: the class; it must be a class of the annotation type.
-            rev: the revision of the label of the type the client saw (0 for an image it saw without label).
+            rev: the revision of the label in the annotation type that the client saw (0 when it had none).
             source: the provenance; one of ``LABEL_SOURCES``. ``accepted_batch`` never replaces a label a
                 person made or reviewed.
             annotation_type: the annotation type; its label must be the class of the whole image.
@@ -655,7 +654,7 @@ class Labels:
         Args:
             project_id: the project id.
             image_id: the image id.
-            rev: the revision of the annotation type label the client saw.
+            rev: the revision of the label in the annotation type that the client saw.
             annotation_type: the annotation type.
 
         Returns:
@@ -947,8 +946,11 @@ class Labels:
             The number of images of the project whose label in the annotation type has that class.
 
         Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
             DamagedFile: if ``images.json`` cannot be read.
         """
+        require_type(self.projects.get(project_id), annotation_type)
         known = self.images.load(project_id)
         with self.projects.lock(project_id):
             entries = self._index(project_id, annotation_type).entries
@@ -967,8 +969,11 @@ class Labels:
             The number of images of the project with a class or objects in the annotation type.
 
         Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
             DamagedFile: if ``images.json`` cannot be read.
         """
+        require_type(self.projects.get(project_id), annotation_type)
         known = self.images.load(project_id)
         with self.projects.lock(project_id):
             entries = self._index(project_id, annotation_type).entries
@@ -977,7 +982,9 @@ class Labels:
     def clear_type(self, project_id: str, annotation_type: str) -> int:
         """Empty the label of an annotation type in every label file of a project (the type is being removed).
 
-        Each block that holds anything is emptied (classes, objects and suggestions) with the next revision,
+        The emptied blocks stay in the files (so a file with another type stays format 2, which older
+        versions refuse even after the type is gone). Each block that holds anything is emptied (classes,
+        objects and suggestions) with the next revision,
         so a revision is never reused if the annotation type is added again; damaged files are left as they
         are. The index of the annotation type and its saved cache are dropped.
 
@@ -1210,12 +1217,12 @@ class Labels:
         path = self.path_of(project_id, stored.image_id)
         write_json(path, stored.to_json())
         info = path.stat()
-        for (owner, annotation_type), index in list(self._indexes.items()):
+        for (owner, other_type), index in list(self._indexes.items()):
             if owner != project_id:
                 continue
-            index.put(stored.record(annotation_type).entry(), (info.st_mtime_ns, info.st_size))
+            index.put(stored.record(other_type).entry(), (info.st_mtime_ns, info.st_size))
             if index.unsaved >= SAVE_EVERY:
-                save_cache(index, self._cache_path(project_id, annotation_type))
+                save_cache(index, self._cache_path(project_id, other_type))
 
     def _cache_path(self, project_id: str, annotation_type: str) -> Path:
         """Give the file where the index of an annotation type is saved.

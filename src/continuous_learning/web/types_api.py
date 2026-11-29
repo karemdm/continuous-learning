@@ -45,7 +45,7 @@ def get_types(request: Request) -> AnnotationTypes:
         request: the request.
 
     Returns:
-        The ``Annotation types`` kept in the application state.
+        The ``AnnotationTypes`` kept in the application state.
     """
     types: AnnotationTypes = request.app.state.types
     return types
