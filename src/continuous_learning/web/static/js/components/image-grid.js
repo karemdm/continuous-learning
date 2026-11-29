@@ -11,6 +11,7 @@
 
 import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
+import { classSwatch, classPosition } from "./class-chip.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { ALL, filterQuery } from "../shell/image-filter.js";
@@ -41,7 +42,7 @@ function paintClass(cell, image, classes) {
   cell.querySelector(".thumb-img").alt = item ? `${image.name}, ${item.name}` : image.name;
   if (item) {
     cell.append(
-      el("span", { class: "thumb-class", title: item.name }, el("span", { class: "class-swatch", "aria-hidden": "true" }), el("span", { class: "thumb-class-name", text: item.name })),
+      el("span", { class: "thumb-class", title: item.name }, classSwatch(item, classPosition(classes, image.label.class_id)), el("span", { class: "thumb-class-name", text: item.name })),
     );
   }
 }

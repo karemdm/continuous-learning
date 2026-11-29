@@ -295,7 +295,9 @@
   font-size: var(--font-xs);
   font-weight: 700;
 }
-.thumb-class .class-swatch { inline-size: 0.7rem; block-size: 0.7rem; }
+.thumb-class .class-swatch, .queue-mark .class-swatch { inline-size: 0.7rem; block-size: 0.7rem; }
+.thumb-class .class-swatch[data-code], .queue-mark .class-swatch[data-code] { inline-size: 1.2rem; block-size: 1.2rem; }
+.thumb-class .class-code, .queue-mark .class-code { font-size: 0.6rem; }
 .thumb-class-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thumb.is-labeled .thumb-name { inset-block: 0 auto; transform: translateY(-100%); }
 .thumb.is-labeled:hover .thumb-name, .thumb.is-labeled:focus-visible .thumb-name { transform: none; }

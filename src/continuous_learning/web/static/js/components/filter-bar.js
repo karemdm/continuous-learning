@@ -7,6 +7,7 @@
 
 import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
+import { classSwatch, classPosition } from "./class-chip.js";
 import { t } from "../shell/i18n.js";
 import { ALL } from "../shell/image-filter.js";
 import { openClassDialog } from "./class-dialog.js";
@@ -94,7 +95,7 @@ export function createFilterBar({ projectId, classes: initial, onChange }) {
         style: chosen ? `--c: ${chosen.color}` : null,
         onclick: chooseClass,
       },
-      chosen ? el("span", { class: "class-swatch", "aria-hidden": "true" }) : null,
+      chosen ? classSwatch(chosen, classPosition(classes, chosen.id)) : null,
       el("span", { class: "chip-class-name", text: chosen ? t("ui.filter.class_chosen", { name: chosen.name }) : t("ui.data.filter.class") }),
     );
     element.replaceChildren(...chips, byClass);

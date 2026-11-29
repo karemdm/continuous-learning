@@ -10,6 +10,7 @@
 
 import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
+import { classSwatch, classPosition } from "./class-chip.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { ALL, filterQuery } from "../shell/image-filter.js";
@@ -77,7 +78,7 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
     const mark = box.querySelector(".queue-mark");
     mark.replaceChildren();
     if (item) {
-      mark.append(el("span", { class: "queue-check", "aria-hidden": "true" }, icon("check")), el("span", { class: "queue-class", text: item.name }));
+      mark.append(el("span", { class: "queue-check", "aria-hidden": "true" }, icon("check")), classSwatch(item, classPosition(classes, item.id)), el("span", { class: "queue-class", text: item.name }));
     }
   }
 

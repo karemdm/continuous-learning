@@ -13,6 +13,7 @@
  */
 
 import { el } from "../shell/dom.js";
+import { classSwatch, classPosition } from "./class-chip.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -242,7 +243,7 @@ export function createMappingTable({ classes, onChange }) {
     const button = el(
       "button",
       { type: "button", class: `btn btn-secondary map-button map-${choice.action}`, "aria-expanded": String(shown), "aria-controls": entry.editor.id, style: chosen ? `--c: ${chosen.color}` : null, onclick: () => toggle(name) },
-      el("span", { class: choice.action === "existing" ? "class-swatch" : "map-mark", "aria-hidden": "true" }, choice.action === "existing" ? null : icon(choice.action === "new" ? "plus" : choice.action === "ignore" ? "close" : "image")),
+      chosen ? classSwatch(chosen, classPosition(byId, chosen.id)) : el("span", { class: "map-mark", "aria-hidden": "true" }, icon(choice.action === "new" ? "plus" : choice.action === "ignore" ? "close" : "image")),
       document.createTextNode(describe(choice, byId)),
       icon(shown ? "up" : "down"),
     );

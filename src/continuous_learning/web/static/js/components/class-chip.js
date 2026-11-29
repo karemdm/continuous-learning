@@ -26,6 +26,18 @@ export function onColor(color) {
 }
 
 /**
+ * The 0-based position of a class in its project, which gives it its number and shape.
+ * @param {Array<{id: string}>|Map<string, Object>} classes - the classes in project order (a Map keeps its insertion order).
+ * @param {string} id - the class id.
+ * @returns {number|null} the position, or null when the class is not in the list.
+ */
+export function classPosition(classes, id) {
+  const ids = classes instanceof Map ? [...classes.keys()] : classes.map((item) => item.id);
+  const index = ids.indexOf(id);
+  return index < 0 ? null : index;
+}
+
+/**
  * Build the swatch of a class: its shape in a ring, in the class colour, with the class number inside.
  * @param {{color: string}} item - the class.
  * @param {number|null} [index] - the 0-based position of the class in its project; without it the swatch is a

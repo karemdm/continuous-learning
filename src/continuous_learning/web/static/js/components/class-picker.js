@@ -12,6 +12,7 @@
  */
 
 import { el } from "../shell/dom.js";
+import { classSwatch } from "./class-chip.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -117,7 +118,7 @@ export function createClassPicker({
         style: `--c: ${item.color}`,
       },
       numbered && place < KEYED ? el("span", { class: "picker-key", "aria-hidden": "true", text: String(place + 1) }) : null,
-      el("span", { class: "class-swatch", "aria-hidden": "true" }),
+      classSwatch(item, positions.get(item.id) ?? null),
       el("span", { class: "picker-name", text: item.name }),
       el("span", { class: "picker-count", "aria-hidden": "true", text: formatNumber(count) }),
       item.id === currentId ? el("span", { class: "picker-current", "aria-hidden": "true" }, icon("check")) : null,
@@ -160,7 +161,7 @@ export function createClassPicker({
                 onclick: () => pick(item),
               },
               el("span", { class: "picker-key picker-key-shift", "aria-hidden": "true", text: `⇧${index + 1}` }),
-              el("span", { class: "class-swatch", "aria-hidden": "true" }),
+              classSwatch(item, positions.get(item.id) ?? null),
               el("span", { class: "picker-name", text: item.name }),
             ),
           ),

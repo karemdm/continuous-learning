@@ -6,6 +6,7 @@
  */
 
 import { el } from "../shell/dom.js";
+import { classSwatch, classPosition } from "./class-chip.js";
 import { formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -46,7 +47,7 @@ export function createLabelProgress({ classes: initial }) {
     const top = [...used].sort((a, b) => perClass[b.id] - perClass[a.id]).slice(0, LEGEND_MAX);
     legend.replaceChildren(
       ...[...top.map((item) =>
-        el("li", { class: "progress-class", style: `--c: ${item.color}` }, el("span", { class: "class-swatch", "aria-hidden": "true" }), el("span", { class: "progress-class-name", text: item.name }), el("strong", { text: formatNumber(perClass[item.id]) })),
+        el("li", { class: "progress-class", style: `--c: ${item.color}` }, classSwatch(item, classPosition(classes, item.id)), el("span", { class: "progress-class-name", text: item.name }), el("strong", { text: formatNumber(perClass[item.id]) })),
       ), used.length > top.length ? el("li", { class: "progress-more muted", text: t("ui.label.progress.more", { count: used.length - top.length }) }) : null].filter(Boolean),
     );
   }

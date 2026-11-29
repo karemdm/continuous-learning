@@ -346,3 +346,14 @@ def test_every_colour_token_is_measured():
     measured |= set(CLASSES) | set(HEAT) | {"on-class-dark", "on-class-light"}  # by the tests above
     unmeasured = sorted(set(COLOURS) - measured - {"border"})  # --border is decoration only (cards, dividers)
     assert not unmeasured, f"colour tokens without a contrast check: {unmeasured}"
+
+
+def test_every_class_swatch_is_drawn_by_the_shared_component():
+    # a swatch built by hand has no shape and number; only classSwatch (and the "automatic colour" button) may
+    components = TOKENS.parents[1] / "js" / "components"
+    raw = [
+        path.name
+        for path in components.glob("*.js")
+        if path.name != "class-chip.js" and re.search(r'class: "class-swatch"|"class-swatch class-swatch-auto"', path.read_text(encoding="utf-8").replace("pendingColor === null ? ", ""))
+    ]
+    assert raw == ["class-panel.js"], raw  # the colour button of the add-class form has no class yet

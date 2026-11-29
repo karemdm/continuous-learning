@@ -13,6 +13,7 @@ import { api, canRetry, errorText } from "../shell/api.js";
 import { setCurrentProject } from "../shell/current-project.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
+import { classSwatch, classPosition } from "./class-chip.js";
 import { formatDate, formatNumber } from "../shell/format.js";
 import { registerScopedHotkeys } from "../shell/hotkeys.js";
 import { t } from "../shell/i18n.js";
@@ -211,7 +212,7 @@ export async function mountLabel(root, project, signal) {
     const how = [t(`ui.label.source.${source}`), info?.via === "batch" ? t("ui.label.source.batch") : null, info?.at ? formatDate(info.at) : null].filter(Boolean).join(" · ");
     holder.replaceChildren(
       el("span", { class: "current-state", text: t("ui.label.current.is") }),
-      el("span", { class: "class-chip current-chip", style: `--c: ${item.color}` }, el("span", { class: "class-swatch", "aria-hidden": "true" }), el("span", { class: "class-chip-name", text: item.name })),
+      el("span", { class: "class-chip current-chip", style: `--c: ${item.color}` }, classSwatch(item, classPosition(classes, item.id)), el("span", { class: "class-chip-name", text: item.name })),
       el("span", { class: "muted current-how", text: how }),
     );
   }
