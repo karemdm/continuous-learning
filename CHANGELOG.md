@@ -8,6 +8,11 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+## 0.1.4 - 2026-11-29
+
+QA round of the Label theme, tested with two personas and the real Magnetic Tile Defect dataset: 17 fixes in
+import and export, labelling, texts, dialogs and phones; import about 38% faster.
+
 - Error texts (#97): no text shows an internal id (`p0019`, `c004`, an image or job id) or an untranslated token (`(import)`): `project_busy` names the project and says why in words (`an import is running`), the `not_found` ones say that the thing may have been deleted; the params keep the ids for the interface. On the Label screen a save that fails because the project is gone offers **Go to Projects** (which also forgets it as the current project) instead of **Retry**.
 - One import at a time (#98): a second import into a project that has one queued or running (folder, upload or import with classes) is refused with `import_in_progress` (409) before anything is copied or created, and the check and the queueing are one step; after a reload the Data page follows the import that is running, not the queued one behind it. New `jobs.submit_import`, `jobs.ensure_no_import`.
 - Export and import back (#92): an export folder is recognised when imported (`export` in the folder preview) and the class folders under `images/` and `masks/` (`root` level 2) are suggested, so the masks stay paired and no class `images` or `masks` is made; choosing only `images/` or a flat (CSV layout) export says what to choose instead. The preview checks the masks by content as the import does (`masks.confirm_pairs`, cached), so a picture named like a mask (`dataset.png` next to `dataset.jpg`) counts as an image and in the new `masks_unsure`, and preview and result agree. A choice for a name the scan did not find no longer creates a class.
