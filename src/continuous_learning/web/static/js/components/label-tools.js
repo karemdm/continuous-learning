@@ -1,0 +1,84 @@
+/**
+ * The tool rail of the Label workspace: a vertical strip of big buttons left of the image (a small floating strip
+ * on a phone). It holds the tools of the annotation type being labelled and a few view buttons (the queue of
+ * images, the image adjustments). Only what exists is listed: classification has one tool today, and boxes,
+ * polygons and the brush add entries to `TOOLS` when they are built (docs/UX.md 4.1), with no ghost buttons.
+ * @module components/label-tools
+ */
+
+import { el } from "../shell/dom.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+
+/**
+ * The tools of each annotation type, in the order of the rail. A tool has an `id`, an `icon`, the text keys of
+ * its name (`label`, a sentence that says what it does) and its caption (`caption`, one short word).
+ * @type {Object<string, Array<{id: string, icon: string, label: string, caption: string}>>}
+ */
+export const TOOLS = {
+  classification: [{ id: "classify", icon: "tag", label: "ui.label.tool.classify", caption: "ui.label.tool.classify_short" }],
+};
+
+/**
+ * Create the rail.
+ * @param {Object} options - how it works.
+ * @param {Array<{id: string, icon: string, label: string, caption: string, pressed?: boolean, onClick?: Function}>} options.items
+ *   - the buttons in order (text keys, not texts). Tools and view buttons look the same; `onClick` is optional
+ *   for a tool that is always active.
+ * @returns {Object} the rail: `element`, `setPressed(id, pressed)`, `setLabel(id, key)`, `setMarked(id, marked)`
+ *   and `refresh()` (texts again).
+ */
+export function createToolRail({ items }) {
+  const state = new Map(items.map((item) => [item.id, { ...item, pressed: item.pressed ?? false, marked: false }]));
+  const buttons = new Map();
+  const element = el("div", { class: "tool-rail", role: "toolbar", "aria-orientation": "vertical" });
+
+  /**
+   * Write the name, caption and state of one button.
+   * @param {string} id - the item id.
+   */
+  function paint(id) {
+    const item = state.get(id);
+    const button = buttons.get(id);
+    button.setAttribute("aria-pressed", String(item.pressed));
+    button.setAttribute("aria-label", t(item.label));
+    button.title = t(item.label);
+    button.classList.toggle("is-marked", item.marked);
+    button.querySelector(".tool-caption").textContent = t(item.caption);
+  }
+
+  for (const item of items) {
+    const button = el(
+      "button",
+      { type: "button", class: "tool-button", "data-tool": item.id, onclick: () => item.onClick?.() },
+      icon(item.icon),
+      el("span", { class: "tool-caption", "aria-hidden": "true" }),
+      el("span", { class: "tool-dot", "aria-hidden": "true" }),
+    );
+    buttons.set(item.id, button);
+    element.append(button);
+    paint(item.id);
+  }
+
+  /**
+   * Change a field of an item and draw it.
+   * @param {string} id - the item id.
+   * @param {Object} change - the fields to set.
+   */
+  function update(id, change) {
+    Object.assign(state.get(id), change);
+    paint(id);
+  }
+
+  element.setAttribute("aria-label", t("ui.label.tools"));
+  return {
+    element,
+    setPressed: (id, pressed) => update(id, { pressed }),
+    setLabel: (id, key) => update(id, { label: key }),
+    setMarked: (id, marked) => update(id, { marked }),
+    refresh() {
+      element.setAttribute("aria-label", t("ui.label.tools"));
+      state.forEach((_, id) => paint(id));
+    },
+  };
+}

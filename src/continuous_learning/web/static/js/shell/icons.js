@@ -32,6 +32,8 @@ const PATHS = {
   undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",
   fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
   minus: "M5 12h14",
+  sliders: "M4 7h9M17 7h3M4 17h3M11 17h9M13 4v6M7 14v6",
+  queue: "M4 5h16v4H4zM4 11h16v4H4zM4 17h16v3H4z",
   keyboard: "M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10",
 };
 

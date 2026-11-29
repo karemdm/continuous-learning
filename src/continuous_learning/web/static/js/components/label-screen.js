@@ -1,5 +1,9 @@
 /**
- * The Label screen of one project: progress on top, then three panels (the queue, the big image, the classes).
+ * The Label screen of one project, a workspace that fits the window: the header strip (title, project and the
+ * progress in one line), then the collapsible queue, the stage (tool rail, the image with all the free space,
+ * previous / next / zoom / undo) and the right panel with its tabs (Classes, Info). The page does not scroll
+ * on a computer; each panel scrolls inside itself. On a phone the image gets about half of the height with the
+ * classes under it.
  *
  * One class per image. The person clicks a class, presses its number (1 to 9), types part of its name, or picks
  * one of the recent classes; the label is saved at once and the next image opens (unless auto-advance is off).
@@ -24,12 +28,22 @@ import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { createClassPicker } from "./class-picker.js";
 import { createFilterBar } from "./filter-bar.js";
+import { createImageTune } from "./image-tune.js";
 import { createLabelCanvas } from "./label-canvas.js";
+import { createLabelInfo } from "./label-info.js";
 import { createLabelProgress } from "./label-progress.js";
 import { createLabelQueue } from "./label-queue.js";
 import { createLabelSession } from "./label-session.js";
+import { createLabelTabs } from "./label-tabs.js";
+import { TOOLS, createToolRail } from "./label-tools.js";
 
 const AUTO_KEY = "label_auto_advance";
+const QUEUE_KEY = "label_queue";
+const TAB_KEY = "label_tab";
+/** The annotation type this screen labels; the routes of the type are `/api/projects/{id}/types/{type}/...`. */
+const TYPE = "classification";
+/** From this width the queue is open the first time (a narrower window keeps the room for the image). */
+const QUEUE_OPEN_FROM = "(min-width: 1600px)";
 const SUMMARY_DELAY_MS = 400;
 const PRELOAD_AHEAD = 2;
 const DIGIT = /^(Digit|Numpad)([1-9])$/;
@@ -54,6 +68,7 @@ export async function mountLabel(root, project, signal) {
   const q = (selector) => root.querySelector(selector);
   const classes = project.classes;
   const byId = new Map(classes.map((item) => [item.id, item]));
+  const typePath = `/api/projects/${project.id}/types/${TYPE}`;
   q("#label-loading").hidden = true;
   q("#label-project").textContent = t("ui.label.project", { name: project.name });
 
@@ -72,7 +87,7 @@ export async function mountLabel(root, project, signal) {
 
   let summary;
   try {
-    summary = await api(`/api/projects/${project.id}/labels/summary`, { quiet: true });
+    summary = await api(`${typePath}/labels/summary`, { quiet: true });
   } catch (error) {
     q("#label-error-text").textContent = errorText(error);
     q("#label-error").hidden = false;
@@ -96,7 +111,7 @@ export async function mountLabel(root, project, signal) {
   let summaryTimer = null;
   let autoAdvance = readSetting(AUTO_KEY, "on") !== "off";
 
-  const progress = createLabelProgress({ classes });
+  const progress = createLabelProgress({ classes, legend: false });
   q("#label-progress").append(progress.element);
   const filters = createFilterBar({
     projectId: project.id,
@@ -112,6 +127,25 @@ export async function mountLabel(root, project, signal) {
   const session = createLabelSession({ projectId: project.id, onSave: paintSave, onSettled: scheduleSummary });
   const canvas = createLabelCanvas({ onZoom: paintZoom, onSwipe: (step) => queue.move(step) });
   q("#label-canvas").append(canvas.element);
+  let queueOpen = (readSetting(QUEUE_KEY) ?? (window.matchMedia(QUEUE_OPEN_FROM).matches ? "open" : "closed")) === "open";
+  // the tool rail: the queue button, the tools of the type, then the image adjustments
+  const rail = createToolRail({
+    items: [
+      { id: "queue", icon: "queue", label: "ui.label.queue.show", caption: "ui.label.queue.caption", pressed: queueOpen, onClick: () => setQueueOpen(!queueOpen) },
+      ...TOOLS[TYPE].map((tool) => ({ ...tool, pressed: true })),
+      { id: "tune", icon: "sliders", label: "ui.label.tune.open", caption: "ui.label.tune.caption", onClick: () => tune.toggle() },
+    ],
+  });
+  q("#label-rail").append(rail.element);
+  const tune = createImageTune({
+    projectId: project.id,
+    onChange: (values) => {
+      canvas.setTune(values);
+      rail.setMarked("tune", values !== null);
+    },
+    onToggle: (open) => rail.setPressed("tune", open),
+  });
+  q("#label-work").append(tune.element, tune.badge);
   const queue = createLabelQueue({
     projectId: project.id,
     signal,
@@ -120,12 +154,24 @@ export async function mountLabel(root, project, signal) {
     onChange: paintQueue,
   });
   q("#label-queue").append(queue.element);
+  const info = createLabelInfo();
+  const tabs = createLabelTabs({
+    tabs: [
+      { id: "classes", label: "ui.label.classes", panel: q("#label-panel-classes") },
+      { id: "info", label: "ui.label.tab.info", panel: info.element },
+    ],
+    initial: readSetting(TAB_KEY, "classes"),
+    onChange: (id) => writeSetting(TAB_KEY, id),
+  });
+  q("#label-panel-info").remove();
+  q("#label-tabs").append(tabs.element);
   const picker = createClassPicker({
     classes,
     counts: summary.per_class,
     recent,
     describe: describeClass,
     onPick: (item) => assign(item),
+    onCreate: createClass,
   });
   q("#label-picker-host").append(picker.element);
   progress.update(summary);
@@ -189,7 +235,7 @@ export async function mountLabel(root, project, signal) {
   }
 
   /**
-   * Draw the "current label" strip of the image on screen: the class, how it was set and when.
+   * Draw the "current label" strip of the image on screen (the class, how it was set and when) and the Info tab.
    */
   function paintCurrent() {
     const image = queue.current();
@@ -201,20 +247,64 @@ export async function mountLabel(root, project, signal) {
     q("#label-undo").disabled = !session.canUndo();
     if (!image) {
       holder.replaceChildren();
+      info.update(null);
       return;
     }
+    let how = "";
+    if (item) {
+      const cached = session.cached(image.id);
+      const source = image.label.source ?? cached?.source ?? "human";
+      how = [t(`ui.label.source.${source}`), cached?.via === "batch" ? t("ui.label.source.batch") : null, cached?.at ? formatDate(cached.at) : null].filter(Boolean).join(" · ");
+    }
+    info.update({
+      name: image.name,
+      size: t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }),
+      position: t("ui.label.position", { index: formatNumber(queue.index() + 1), total: formatNumber(queue.state().total) }),
+      item: item ?? null,
+      how,
+    });
     if (!item) {
       holder.replaceChildren(el("span", { class: "current-state", text: t("ui.label.current.none") }));
       return;
     }
-    const info = session.cached(image.id);
-    const source = image.label.source ?? info?.source ?? "human";
-    const how = [t(`ui.label.source.${source}`), info?.via === "batch" ? t("ui.label.source.batch") : null, info?.at ? formatDate(info.at) : null].filter(Boolean).join(" · ");
     holder.replaceChildren(
       el("span", { class: "current-state", text: t("ui.label.current.is") }),
       el("span", { class: "class-chip current-chip", style: `--c: ${item.color}` }, classSwatch(item), el("span", { class: "class-chip-name", text: item.name })),
       el("span", { class: "muted current-how", text: how }),
     );
+  }
+
+  /**
+   * Open or close the queue of images (the choice is kept in this browser).
+   * @param {boolean} open - true to show the queue.
+   */
+  function setQueueOpen(open) {
+    queueOpen = open;
+    writeSetting(QUEUE_KEY, open ? "open" : "closed");
+    q("#label-layout").dataset.queue = open ? "open" : "closed";
+    q("#label-queue-panel").hidden = !open;
+    rail.setPressed("queue", open);
+    rail.setLabel("queue", open ? "ui.label.queue.hide" : "ui.label.queue.show");
+    if (open) {
+      queue.reveal();
+    }
+  }
+
+  /**
+   * Make a class from a name typed in the picker, add it to every list on the screen and give it to the image.
+   * @param {string} name - the name typed.
+   * @returns {Promise<void>} resolves when the class exists; rejects with the refusal of the API.
+   */
+  async function createClass(name) {
+    const made = await api(`${typePath}/classes`, { method: "POST", body: { name }, quiet: true });
+    classes.push(made);
+    byId.set(made.id, made);
+    picker.setClasses([...classes]);
+    queue.setClasses(classes);
+    filters.setClasses(classes);
+    progress.setClasses(classes);
+    showToast(t("ui.label.class_created", { name: made.name }), { kind: "ok" });
+    assign(made);
   }
 
   /**
@@ -258,7 +348,7 @@ export async function mountLabel(root, project, signal) {
    */
   async function refreshSummary() {
     try {
-      summary = await api(`/api/projects/${project.id}/labels/summary`, { quiet: true });
+      summary = await api(`${typePath}/labels/summary`, { quiet: true });
       progress.update(summary);
       picker.setCounts(summary.per_class);
       paintCurrent();
@@ -299,7 +389,7 @@ export async function mountLabel(root, project, signal) {
     }
     q("#label-canvas").classList.remove("is-empty");
     const item = image.label ? byId.get(image.label.class_id) : null;
-    canvas.show({ thumb: `/api/images/${image.id}/thumb`, src: `/api/images/${image.id}/file`, alt: item ? `${image.name}, ${item.name}` : image.name });
+    canvas.show({ thumb: `/api/images/${image.id}/thumb`, src: `/api/images/${image.id}/file`, alt: item ? `${image.name}, ${item.name}` : image.name, width: image.width, height: image.height });
     for (let step = 1; step <= PRELOAD_AHEAD; step += 1) {
       const next = queue.itemAt(index + step);
       if (next) {
@@ -484,6 +574,7 @@ export async function mountLabel(root, project, signal) {
   q("#label-fit").addEventListener("click", () => canvas.fit());
   q("#label-undo").addEventListener("click", undo);
   q("#label-clear").addEventListener("click", clearLabel);
+  q("#label-queue-close").addEventListener("click", () => setQueueOpen(false));
   const auto = q("#label-auto");
   auto.checked = autoAdvance;
   auto.addEventListener("change", () => {
@@ -531,6 +622,9 @@ export async function mountLabel(root, project, signal) {
       filters.refresh();
       picker.refresh();
       queue.refresh();
+      rail.refresh();
+      tabs.refresh();
+      tune.refresh();
       paintQueue();
       paintZoom(canvas.zoom());
       paintSave(q("#label-save").dataset.state ?? "saved");
@@ -540,6 +634,9 @@ export async function mountLabel(root, project, signal) {
   );
 
   q("#label-app").hidden = false;
+  document.body.dataset.workspace = "label";  // the stylesheet makes the page as tall as the window while it is set
+  signal.addEventListener("abort", () => delete document.body.dataset.workspace, { once: true });
+  setQueueOpen(queueOpen);
   paintZoom(1);
   paintSave("saved");
   await queue.reload(filter);

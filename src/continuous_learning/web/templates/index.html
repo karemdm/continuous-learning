@@ -199,11 +199,11 @@
 </template>
 
 <template id="view-label">
-  <header class="page-head page-head-actions">
-    <div>
-      <h1 class="area-title" tabindex="-1" data-i18n="area.label">{{ t["area.label"] }}</h1>
-      <p class="muted" id="label-project"></p>
-    </div>
+  {#- the title, the project and the progress (one line) share the header strip, so the workspace gets the height -#}
+  <header class="page-head page-head-actions label-head">
+    <h1 class="area-title" tabindex="-1" data-i18n="area.label">{{ t["area.label"] }}</h1>
+    <p class="muted label-project" id="label-project"></p>
+    <div class="label-progress" id="label-progress"></div>
     <button type="button" class="btn btn-secondary" id="label-keys">
       {{ icon("keyboard") }}<span data-i18n="ui.label.keys.open">{{ t["ui.label.keys.open"] }}</span>
     </button>
@@ -231,31 +231,33 @@
   </section>
 
   <div class="label-app" id="label-app" hidden>
-    <div id="label-progress"></div>
-    <div class="label-layout">
-      {#- left: the queue of images, with the filters -#}
-      <aside class="label-queue" aria-labelledby="label-queue-title">
+    <div class="label-layout" id="label-layout" data-queue="closed">
+      {#- left (collapsible): the queue of images, with the filters; a filmstrip under the image on narrow screens -#}
+      <aside class="label-queue" id="label-queue-panel" aria-labelledby="label-queue-title" hidden>
         <div class="label-queue-head">
           <h2 class="panel-title" id="label-queue-title" data-i18n="ui.label.queue.title">{{ t["ui.label.queue.title"] }}</h2>
           <p class="muted label-queue-count" id="label-queue-count"></p>
+          <button type="button" class="btn btn-secondary btn-icon" id="label-queue-close" data-i18n-aria-label="ui.label.queue.hide"
+                  data-i18n-title="ui.label.queue.hide" aria-label="{{ t['ui.label.queue.hide'] }}">{{ icon("close") }}</button>
         </div>
         <div id="label-filters"></div>
         <div id="label-queue"></div>
       </aside>
 
-      {#- centre: the image, what it is labelled now, and the tools -#}
+      {#- centre: what the image is, then the tool rail and the image, then previous / next / zoom / undo -#}
       <section class="label-stage" aria-labelledby="label-name">
         <div class="label-stage-head">
-          <div class="label-stage-text">
-            <h2 class="label-name" id="label-name"></h2>
-            <p class="muted label-meta"><span id="label-position"></span><span id="label-sep" hidden> · </span><span id="label-dimensions"></span></p>
-          </div>
+          <h2 class="label-name" id="label-name"></h2>
+          <p class="muted label-meta"><span id="label-position"></span><span id="label-sep" hidden> · </span><span id="label-dimensions"></span></p>
           <p class="label-save" id="label-save" role="status" data-state="saved"></p>
         </div>
         <div class="label-current" id="label-current" aria-live="polite"></div>
         <p class="label-note" id="label-note" role="status" hidden></p>
-        <div class="label-canvas" id="label-canvas"></div>
-        <div class="label-toolbar" role="toolbar" aria-label="{{ t['ui.label.tools'] }}" data-i18n-aria-label="ui.label.tools">
+        <div class="label-work" id="label-work">
+          <div class="label-rail" id="label-rail"></div>
+          <div class="label-canvas" id="label-canvas"></div>
+        </div>
+        <div class="label-toolbar" role="toolbar" aria-label="{{ t['ui.label.nav'] }}" data-i18n-aria-label="ui.label.nav">
           <button type="button" class="btn btn-secondary btn-icon" id="label-prev" data-i18n-aria-label="ui.label.previous"
                   data-i18n-title="ui.label.previous" aria-label="{{ t['ui.label.previous'] }}">{{ icon("back") }}</button>
           <button type="button" class="btn btn-secondary btn-icon" id="label-next" data-i18n-aria-label="ui.label.next"
@@ -278,14 +280,18 @@
         </div>
       </section>
 
-      {#- right: the classes, with search on top, the recent ones and the whole list -#}
-      <aside class="label-classes" aria-labelledby="label-classes-title">
-        <h2 class="panel-title" id="label-classes-title" data-i18n="ui.label.classes">{{ t["ui.label.classes"] }}</h2>
-        <div class="label-picker-host" id="label-picker-host"></div>
-        <label class="check label-auto">
-          <input type="checkbox" id="label-auto">
-          <span data-i18n="ui.label.auto">{{ t["ui.label.auto"] }}</span>
-        </label>
+      {#- right: tabs. Only the panels that exist today (Classes, Info); Shapes and Model join when they have content -#}
+      <aside class="label-classes" aria-label="{{ t['ui.label.panel'] }}" data-i18n-aria-label="ui.label.panel">
+        <div class="label-tabs-host" id="label-tabs">
+          <div id="label-panel-classes">
+            <div class="label-picker-host" id="label-picker-host"></div>
+            <label class="check label-auto">
+              <input type="checkbox" id="label-auto">
+              <span data-i18n="ui.label.auto">{{ t["ui.label.auto"] }}</span>
+            </label>
+          </div>
+          <div id="label-panel-info"></div>
+        </div>
       </aside>
     </div>
   </div>

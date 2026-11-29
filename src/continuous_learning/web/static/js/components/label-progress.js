@@ -1,6 +1,7 @@
 /**
  * The progress of labelling: "N of M labelled", a bar split into one coloured segment per class (so the balance of
- * the classes is visible at a glance) and the biggest classes with their counts. It is redrawn from the
+ * the classes is visible at a glance) and, unless `legend` is off, the biggest classes with their counts. The
+ * workspace header uses it as one line (text and bar) and leaves the counts to the class list. It is redrawn from the
  * `/labels/summary` numbers whenever they change.
  * @module components/label-progress
  */
@@ -17,15 +18,16 @@ const LEGEND_MAX = 8;
  * Create the progress block.
  * @param {Object} options - how it works.
  * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes of the project.
+ * @param {boolean} [options.legend=true] - list the biggest classes with their counts under the bar.
  * @returns {Object} the block: `element`, `update(summary)`, `setClasses(classes)` and `refresh()`.
  */
-export function createLabelProgress({ classes: initial }) {
+export function createLabelProgress({ classes: initial, legend: withLegend = true }) {
   let classes = initial;
   let summary = { total_images: 0, labeled: 0, unlabeled: 0, per_class: {} };
   const text = el("p", { class: "progress-text", "aria-live": "polite" });
   const bar = el("div", { class: "progress-bar", role: "progressbar", "aria-valuemin": "0" });
   const legend = el("ul", { class: "progress-legend" });
-  const element = el("section", { class: "progress", "aria-label": t("ui.label.progress.title") }, text, bar, legend);
+  const element = el("section", { class: "progress", "aria-label": t("ui.label.progress.title") }, text, bar, ...(withLegend ? [legend] : []));
 
   /**
    * Draw the numbers.

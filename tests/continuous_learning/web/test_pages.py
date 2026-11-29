@@ -247,6 +247,91 @@ def test_the_label_page_registers_every_shortcut_it_documents():
     assert "registerScopedHotkeys(" in script
 
 
+def read_static(*parts):
+    return STATIC_DIR.joinpath(*parts).read_text(encoding="utf-8")
+
+
+def test_the_label_workspace_has_the_strip_the_rail_the_work_area_and_the_tabs(client):
+    page = client.get("/").text
+    for marker in (
+        'class="page-head page-head-actions label-head"',
+        'id="label-progress"',
+        'id="label-layout"',
+        'id="label-queue-panel"',
+        'id="label-queue-close"',
+        'id="label-rail"',
+        'id="label-work"',
+        'id="label-tabs"',
+        'id="label-panel-classes"',
+        'id="label-panel-info"',
+    ):
+        assert marker in page, marker
+    # the queue is hidden until the script opens it (a collapsed panel takes no room)
+    assert re.search(r'<aside class="label-queue" id="label-queue-panel"[^>]*\bhidden\b', page)
+    # the progress is in the header strip, before the workspace
+    assert page.index('id="label-progress"') < page.index('id="label-layout"')
+
+
+def test_the_label_stylesheet_fits_the_window_and_gives_the_phone_half_the_screen():
+    css = read_static("css", "label.css")
+    assert "body[data-workspace] .shell { block-size: 100vh; block-size: 100dvh;" in css
+    assert "overflow: clip" in css  # the page never scrolls by itself, not even for scrollIntoView
+    assert re.search(r"grid-template-rows: auto 4[5-9]dvh auto", css)  # phones: image 45 to 49% of the height
+    assert '.label-layout[data-queue="open"]' in css
+    screen = read_static("js", "components", "label-screen.js")
+    assert 'document.body.dataset.workspace = "label"' in screen
+    assert "delete document.body.dataset.workspace" in screen
+
+
+def test_the_canvas_has_the_five_layers_in_order_and_the_filter_is_view_only():
+    script = read_static("js", "components", "label-canvas.js")
+    assert 'LAYERS = ["image", "labels", "suggestions", "heatmap", "handles"]' in script
+    assert 'setAttribute("type", "gamma")' in script and "setTune" in script
+    css = read_static("css", "label.css")
+    assert ".canvas-layer { position: absolute; inset: 0; pointer-events: none; }" in css
+
+
+def test_the_tool_rail_lists_only_tools_that_exist_and_the_tabs_only_panels_that_exist():
+    tools = read_static("js", "components", "label-tools.js")
+    assert re.search(r"export const TOOLS = \{\s*classification: \[\{", tools)
+    # one tool today: boxes, polygons and the brush join when they are built
+    assert tools.count('{ id: "') == 1
+    screen = read_static("js", "components", "label-screen.js")
+    ids = re.findall(r'\{ id: "([a-z]+)", label: "ui\.label\.(?:classes|tab\.[a-z]+)"', screen)
+    assert ids == ["classes", "info"]
+
+
+def test_the_image_adjustments_are_kept_per_project_and_can_go_back_to_the_original():
+    script = read_static("js", "shell", "image-tune.js")
+    assert "image_tune_${projectId}" in script
+    assert "ORIGINAL = Object.freeze({ brightness: 100, contrast: 100, gamma: 1 })" in script
+    panel = read_static("js", "components", "image-tune.js")
+    # a visible Close and the way back to the original
+    assert 'icon("close")' in panel and "ui.label.tune.reset" in panel and "ui.close" in panel
+    assert 'event.key === "Escape"' in panel
+
+
+def test_a_search_with_no_result_offers_to_create_the_class_on_the_label_screen_only():
+    picker = read_static("js", "components", "class-picker.js")
+    assert "onCreate" in picker and "ui.picker.create" in picker
+    screen = read_static("js", "components", "label-screen.js")
+    assert "onCreate: createClass" in screen and "/types/${TYPE}" in screen
+    # the dialogs of the Data screen only choose
+    assert "onCreate" not in read_static("js", "components", "class-dialog.js")
+
+
+def test_the_label_calls_use_the_routes_of_the_classification_type():
+    for name in ("label-screen.js", "label-session.js"):
+        script = read_static("js", "components", name)
+        assert "/labels/" in script
+        assert not re.search(r"/api/projects/\$\{[a-zA-Z.]+\}/(labels|classes)", script), name
+
+
+def test_the_queue_can_be_scoped_by_extra_query_parameters():
+    script = read_static("js", "components", "label-queue.js")
+    assert "setScope" in script and "URLSearchParams(scope)" in script
+
+
 def test_static_files_are_checked_again_before_reuse(client):
     first = client.get("/static/css/app.css")
     assert first.headers["cache-control"] == "no-cache"

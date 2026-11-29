@@ -1,12 +1,12 @@
 /*
- * The Label screen and the class picker: progress on top, then three panels across the whole width (the
- * queue of images, the big image, the classes). The picker is also used inside the dialogs of the Data
- * screen. Colours come from tokens.css only; the colour of a class arrives as --c on its chip. Meaning is
+ * The Label workspace and the class picker: a header strip with the progress, then the queue (collapsible), the
+ * stage (tool rail and the image with all the free space) and the tabs, across the whole width. The picker is
+ * also used inside the dialogs of the Data screen. Colours come from tokens.css only; the colour of a class arrives as --c on its chip. Meaning is
  * never carried by colour alone: a labelled image has a check and the class name, the current image has a
  * heavier border and an inverted number, the highlighted match has an outline.
  */
 
-.label-app { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.label-app { min-inline-size: 0; }
 
 /* ---------- progress ---------- */
 
@@ -35,31 +35,46 @@
 .progress-class-name { overflow-wrap: anywhere; }
 .progress-class strong { font-variant-numeric: tabular-nums; }
 
-/* ---------- the three panels ---------- */
+/* ---------- the header strip: title, project and the progress in one line ---------- */
+
+.label-head { flex-wrap: nowrap; align-items: center; gap: var(--space-2) var(--space-4); margin-block-end: var(--space-3); }
+.label-head .area-title { flex: none; font-size: var(--font-xl); }
+.label-project { flex: 0 1 auto; min-inline-size: 0; max-inline-size: 18rem; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+.label-progress { flex: 1 1 12rem; min-inline-size: 0; }
+.label-progress .progress { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-1) var(--space-3); }
+.label-progress .progress-text { flex: none; font-size: var(--font-md); white-space: nowrap; }
+.label-progress .progress-done { margin-inline-end: var(--space-2); }
+.label-progress .progress-bar { flex: 1; min-inline-size: 4rem; block-size: 1rem; }
+
+/* ---------- the workspace: queue | stage (rail + image) | tabs ---------- */
 
 .label-layout {
-  display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr) 22rem;
-  gap: var(--space-4);
-  block-size: max(34rem, calc(100dvh - 19rem));
+  --side-w: clamp(17rem, 22vw, 26rem);
+  flex: 1;
   min-block-size: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--side-w);
+  gap: var(--space-2);
 }
+.label-layout[data-queue="open"] { grid-template-columns: 13rem minmax(0, 1fr) var(--side-w); }
 .label-queue, .label-stage, .label-classes {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-block-size: 0;
   min-inline-size: 0;
-  padding: var(--space-3);
+  padding: var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
 }
-.label-queue-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.label-queue[hidden] { display: none; }
+.label-queue-head { display: flex; align-items: center; gap: var(--space-2); }
+.label-queue-head .btn { margin-inline-start: auto; }
 .label-queue-count { margin: 0; font-size: var(--font-sm); font-variant-numeric: tabular-nums; }
 .label-queue .filter-bar { gap: var(--space-1); }
 .label-queue .chip, .label-queue .btn-tertiary { min-block-size: var(--touch); padding-inline: var(--space-3); font-size: var(--font-sm); }
-.label-queue .panel-title, .label-classes .panel-title { font-size: var(--font-lg); }
+.label-queue .panel-title { font-size: var(--font-md); }
 
 /* ---------- the queue ---------- */
 
@@ -73,7 +88,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
   align-content: start;
   gap: var(--space-2);
 }
@@ -128,13 +143,12 @@
 .queue-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .queue-status { margin: 0; font-size: var(--font-sm); }
 
-/* ---------- the stage: name, current label, image, tools ---------- */
+/* ---------- the stage: name, current label, tool rail + image, tools ---------- */
 
-.label-stage-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-2) var(--space-4); }
-.label-stage-text { min-inline-size: 0; }
-.label-name { font-size: var(--font-lg); line-height: 1.25; overflow-wrap: anywhere; }
-.label-meta { margin: 0; font-size: var(--font-sm); font-variant-numeric: tabular-nums; }
-.label-save { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; font-weight: 600; color: var(--muted); }
+.label-stage-head { display: flex; align-items: baseline; gap: var(--space-3); min-inline-size: 0; }
+.label-name { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-md); line-height: 1.25; }
+.label-meta { flex: 1 1 0; min-inline-size: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-sm); font-variant-numeric: tabular-nums; }
+.label-save { flex: none; display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 0 auto; font-weight: 600; color: var(--muted); }
 .label-save[data-state="saved"] { color: var(--ok); }
 .label-save[data-state="error"] { color: var(--danger); }
 .label-save .icon { inline-size: 1.1rem; block-size: 1.1rem; stroke-width: 3; }
@@ -142,11 +156,11 @@
 
 .label-current {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
-  min-block-size: 3rem;
-  padding: var(--space-2) var(--space-3);
+  min-block-size: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+  overflow: hidden;
   border: 1px solid var(--border);
   border-inline-start: 8px solid var(--c, var(--border));
   border-radius: var(--radius-sm);
@@ -155,7 +169,7 @@
 .label-current.is-labeled { background: color-mix(in srgb, var(--c) 10%, var(--surface)); }
 .current-state { font-weight: 600; }
 .current-chip { font-size: var(--font-md); }
-.current-how { font-size: var(--font-sm); }
+.current-how { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-sm); }
 .label-note {
   display: flex;
   flex-wrap: wrap;
@@ -170,7 +184,10 @@
 }
 .label-note[hidden] { display: none; }
 
-.label-canvas { flex: 1; min-block-size: 12rem; display: flex; }
+/* the image takes everything that is left: the rail on its left, the panels of the tune and its badge over it */
+.label-work { position: relative; flex: 1; min-block-size: 0; display: flex; gap: var(--space-2); }
+.label-rail { flex: none; display: flex; }
+.label-canvas { flex: 1; min-inline-size: 0; min-block-size: 0; display: flex; }
 .label-canvas.is-empty { opacity: 0.4; }
 .canvas {
   position: relative;
@@ -186,6 +203,11 @@
 .canvas.is-zoomed { cursor: grab; }
 
 .canvas-stage { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+/* the layers share the frame that the fitted image covers; labels, suggestions, heatmap and handles are drawn in
+   image coordinates by the tool that owns them, and none of them takes the pointer from the canvas */
+.canvas-frame { position: absolute; }
+.canvas-layer { position: absolute; inset: 0; pointer-events: none; }
+.canvas-defs { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }
 .canvas-img { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; }
 .canvas-img.is-loading { filter: blur(2px); }
 .canvas-failure { position: absolute; inset-inline: var(--space-3); inset-block-start: var(--space-3); margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--danger-soft); color: var(--danger); font-weight: 600; }
@@ -195,7 +217,107 @@
 .toolbar-gap { flex: 1 1 0; min-inline-size: 0; }
 .label-zoom { min-inline-size: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
 
-/* ---------- the classes panel ---------- */
+/* ---------- the tool rail ---------- */
+
+.tool-rail { flex: none; inline-size: 4.5rem; display: flex; flex-direction: column; gap: var(--space-2); overflow: auto; }
+.tool-button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  inline-size: 100%;
+  min-block-size: 3.5rem;
+  padding: var(--space-1);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-xs);
+  font-weight: 600;
+  line-height: 1.1;
+  cursor: pointer;
+}
+.tool-button:hover { background: var(--surface-2); }
+.tool-button .icon { inline-size: 1.4rem; block-size: 1.4rem; color: var(--area); }
+.tool-button[aria-pressed="true"] { border-color: var(--area); background: var(--area-soft); box-shadow: inset 0 0 0 1px var(--area); }
+.tool-caption { max-inline-size: 100%; overflow-wrap: normal; text-align: center; }
+.tool-dot { display: none; position: absolute; inset-block-start: 5px; inset-inline-end: 5px; inline-size: 0.6rem; block-size: 0.6rem; border-radius: 50%; background: var(--area); box-shadow: 0 0 0 2px var(--surface); }
+.tool-button.is-marked .tool-dot { display: block; }
+
+/* ---------- adjust the view (brightness, contrast, gamma) ---------- */
+
+.tune {
+  position: absolute;
+  z-index: 4;
+  inset-block-start: 0;
+  inset-inline-start: calc(4.5rem + var(--space-2));
+  inline-size: min(19rem, calc(100% - 4.5rem));
+  max-block-size: 100%;
+  overflow: auto;
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--text) 30%, transparent);
+}
+.tune[hidden], .tune-badge[hidden] { display: none; }
+.tune-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.tune-title { margin: 0; font-size: var(--font-lg); }
+.tune-note { margin: 0; font-size: var(--font-sm); }
+.tune-row { display: grid; gap: var(--space-1); }
+.tune-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); font-weight: 600; }
+.tune-value { font-variant-numeric: tabular-nums; font-weight: 400; }
+.tune-range { inline-size: 100%; min-block-size: var(--touch); accent-color: var(--area); }
+.tune-actions { display: flex; justify-content: flex-start; }
+.tune-badge {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  max-inline-size: calc(100% - var(--space-4));
+  min-block-size: var(--touch);
+  padding: 0 var(--space-3);
+  border: 2px solid var(--area);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.tune-badge:hover { background: var(--area-soft); }
+
+/* ---------- the right panel: tabs ---------- */
+
+.label-classes { padding: var(--space-1) var(--space-3) var(--space-3); }
+.label-tabs-host, .label-tabs { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
+.label-tabs { gap: var(--space-2); }
+.tabs { display: flex; gap: var(--space-1); border-block-end: 2px solid var(--border); }
+.tab {
+  min-block-size: var(--touch);
+  margin-block-end: -2px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-block-end: 4px solid transparent;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tab:hover { background: var(--surface-2); }
+.tab[aria-selected="true"] { border-block-end-color: var(--area); background: var(--area-soft); }
+.tab-panel { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
+.tab-panel[hidden] { display: none; }
+.label-info { overflow: auto; overscroll-behavior: contain; }
+.info-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-3); margin: 0; }
+.info-list dt { font-weight: 600; color: var(--muted); }
+.info-list dd { margin: 0; overflow-wrap: anywhere; }
 
 .label-picker-host { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
 .label-auto { margin-block-start: var(--space-1); font-size: var(--font-sm); }
@@ -248,6 +370,8 @@
 }
 .picker-key-shift { min-inline-size: 2rem; font-size: var(--font-xs); }
 .picker-empty { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-3) 0; }
+.picker-empty p { margin: 0; overflow-wrap: anywhere; }
+.picker-create-hint { margin: 0; font-size: var(--font-sm); }
 .picker-empty[hidden], .picker-recent[hidden], .picker-section[hidden], .picker-list[hidden] { display: none; }
 
 /* many classes: one per line with a colour bar on the side; hundreds stay readable and cheap to draw */
@@ -301,43 +425,83 @@
 .thumb.is-labeled:hover .thumb-name, .thumb.is-labeled:focus-visible .thumb-name { transform: none; }
 .thumb-check, .thumb-new { z-index: 2; }
 
+/* ---------- fit the window (768 and up): the page does not scroll, the panels do ---------- */
+
+@media (min-width: 768px) {
+  body[data-workspace] .shell { block-size: 100vh; block-size: 100dvh; min-block-size: 0; grid-template-rows: minmax(0, 1fr); --rail-width: 4.75rem; }
+  body[data-workspace] .content { min-block-size: 0; }
+  body[data-workspace] .page { display: flex; flex-direction: column; min-block-size: 0; overflow: hidden; overflow: clip; }
+  body[data-workspace] .page > div, body[data-workspace] .view-page { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
+  body[data-workspace] .label-app { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
+  /* the area rail keeps only its icons while labelling, so the image gets the width */
+  body[data-workspace] .rail { padding-inline: var(--space-2); align-items: center; }
+  body[data-workspace] .rail .brand, body[data-workspace] .rail .current-project { display: none; }  /* the project is named in the strip */
+  body[data-workspace] .nav-item { justify-content: center; padding-inline: var(--space-2); }
+  body[data-workspace] .nav-item span:not(.icon) {
+    position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
+body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-3); }
+
 /* ---------- narrower screens ---------- */
 
-/* 768 to 1279: the queue becomes a row above, the image and the classes sit side by side */
-@media (max-width: 1279px) {
-  .label-layout {
-    grid-template-columns: minmax(0, 1fr) 21rem;
-    grid-template-rows: auto minmax(30rem, calc(100dvh - 24rem));
-    block-size: auto;
-  }
-  .label-queue { grid-column: 1 / -1; }
+/* 768 to 1023: the image and the tabs side by side; the queue is a filmstrip under the image */
+@media (max-width: 1023px) {
+  .label-layout, .label-layout[data-queue="open"] { --side-w: 17rem; grid-template-columns: minmax(0, 1fr) var(--side-w); grid-template-rows: minmax(0, 1fr) auto; }
+  .label-stage { grid-column: 1; grid-row: 1; }
+  .label-classes { grid-column: 2; grid-row: 1 / span 2; }
+  .label-queue { grid-column: 1; grid-row: 2; }
   .queue-list { display: flex; overflow-x: auto; overflow-y: hidden; padding-block: 4px; }
   .queue-item { flex: none; inline-size: 5.5rem; }
   .queue-sentinel { flex: none; inline-size: 1px; block-size: auto; }
 }
 
-/* under 768: one column; the image stays on top while the classes scroll under it */
+/* under 768: one column; the image (about half of the screen) stays on top while the classes scroll under it */
 @media (max-width: 767px) {
-  .label-layout { display: flex; flex-direction: column; block-size: auto; }
+  .label-layout, .label-layout[data-queue="open"] { display: flex; flex-direction: column; }
   .label-stage { position: sticky; inset-block-start: 0; z-index: 5; order: 1; padding: var(--space-2); gap: var(--space-2); }
   .label-classes { order: 2; } /* the classes right under the image: one tap per photo */
   .label-queue { order: 3; }
-  /* the whole panel stays near 40% of the screen height, so at least four or five classes show under it */
-  .label-canvas { flex: none; block-size: clamp(7rem, 17dvh, 14rem); min-block-size: 7rem; }
-  .label-stage-head { flex-wrap: nowrap; align-items: baseline; gap: var(--space-2); }
-  .label-stage-text { flex: 1; }
-  .label-stage-head .label-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
-  .label-save { flex: none; font-size: var(--font-sm); }
+  .label-head { flex-wrap: wrap; margin-block-end: var(--space-2); }
+  .label-head .area-title { font-size: var(--font-lg); }
+  .label-project { display: none; }
+  .label-progress { flex-basis: 8rem; }
+  .label-progress .progress { padding-block: 0; border: 0; background: none; padding-inline: 0; }
+  .label-progress .progress-text { font-size: var(--font-sm); }
+  /* the image is 46% of the screen height. The stage is a small grid: the name line (position and save state) and
+     the current label float over the image, the rail floats over its top left corner, and the tools sit under it */
+  .label-stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 46dvh auto; row-gap: 0; }
+  .label-stage > * { grid-column: 1; }
+  .label-note { grid-row: 1; margin-block-end: var(--space-2); }
+  .label-work { grid-row: 2; min-block-size: 10rem; }
+  .label-stage-head, .label-current { grid-row: 2; z-index: 3; margin: var(--space-2); background: color-mix(in srgb, var(--surface) 90%, transparent); }
+  .label-stage-head { align-self: start; justify-self: end; max-inline-size: calc(100% - var(--touch) - var(--space-4)); padding: 0 var(--space-3); border-radius: var(--radius-pill); gap: var(--space-2); }
+  .label-current { align-self: end; justify-self: start; max-inline-size: calc(100% - var(--space-4)); border-radius: var(--radius-pill); border-inline-start-width: 6px; }
+  .label-current.is-labeled { background: color-mix(in srgb, var(--c) 18%, var(--surface)); }
+  .label-toolbar { grid-row: 3; margin-block-start: var(--space-2); }
+  .label-name { display: none; }  /* the file name is in the Info tab */
+  .label-rail { position: absolute; z-index: 3; inset-block-start: var(--space-2); inset-inline-start: var(--space-2); }
+  .tool-rail { inline-size: auto; overflow: visible; gap: var(--space-1); }
+  .tool-button { inline-size: var(--touch); min-block-size: var(--touch); padding: 0; background: color-mix(in srgb, var(--surface) 88%, transparent); }
+  .tool-button[data-tool="classify"] { display: none; }  /* the only tool is always on; nothing to switch */
+  .tool-caption { display: none; }
+  .tune { inset-inline-start: calc(var(--touch) + var(--space-3)); inline-size: calc(100% - var(--touch) - var(--space-4)); }
+  .tune-badge { inset-block-start: calc(var(--touch) + var(--space-2)); }
+  .label-save { font-size: var(--font-sm); }
   .current-how { display: none; }
   #label-zoom-out, #label-zoom-in, #label-zoom { display: none; }  /* a pinch zooms on a phone */
-  .label-meta, .label-stage-head .label-name { font-size: var(--font-sm); }
-  .label-current { min-block-size: 2.5rem; padding-block: var(--space-1); }
+  .label-meta { flex: 0 1 auto; font-size: var(--font-sm); }
+  .label-current { min-block-size: 2rem; padding-block: 0; }
+  .tab { min-block-size: 2.25rem; }
+  body[data-workspace] .topbar { padding-block: var(--space-1); }
+  .label-classes { padding-inline: var(--space-2); }
   .label-classes .picker-search { position: static; }  /* a sticky search box would slide under the sticky image */
   .label-toolbar .btn:not(.btn-icon) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* the list takes only the room its classes need, so the first ones sit right under the image */
   .label-classes .picker { block-size: auto; max-block-size: 50dvh; flex: none; }
+  .label-classes .picker-list { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+  .label-classes .picker-option { gap: var(--space-1); padding-inline: var(--space-1) var(--space-2); font-size: var(--font-sm); }
+  .label-classes .picker-count { font-size: var(--font-xs); }
+  .label-classes .picker[data-compact="true"] .picker-list { grid-template-columns: 1fr; }
   #label-keys { display: none; }  /* keyboard shortcuts mean little on a phone */
-  .progress-legend { display: none; }
-  .progress { padding: var(--space-2) var(--space-3); }
-  .progress-text { font-size: var(--font-md); }
 }

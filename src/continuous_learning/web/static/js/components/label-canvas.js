@@ -3,6 +3,12 @@
  * two-finger pinch, pans by dragging when zoomed, and goes back to "fit" with a double click. A swipe sideways on
  * a fitted image on a touch screen asks for the next or the previous image. The thumbnail shows at once and is
  * replaced by the original when it has loaded, so moving through the queue feels immediate.
+ *
+ * The picture sits in a stack of layers that share one frame (the rectangle the fitted image covers), bottom to
+ * top: `image`, `labels`, `suggestions`, `heatmap` and `handles` (docs/UX.md 4.1). Only the image layer is drawn
+ * today; the others are empty containers a later tool fills (an SVG for shapes, a canvas for masks) in image
+ * coordinates, so zoom and pan move every layer together and nothing is ever painted into the picture. A view-only
+ * filter (brightness, contrast, gamma) applies to the image layer alone.
  * @module components/label-canvas
  */
 
@@ -15,15 +21,24 @@ const WHEEL_SPEED = 0.0018;
 const BUTTON_STEP = 1.4;
 const DOUBLE_CLICK_ZOOM = 2.5;
 const SWIPE_PX = 70;
+const SVG_NS = "http://www.w3.org/2000/svg";
+/** The layers of the stack, bottom to top. */
+export const LAYERS = ["image", "labels", "suggestions", "heatmap", "handles"];
+
+let counter = 0;
 
 /**
  * Create the canvas.
  * @param {Object} options - how it works.
  * @param {Function} options.onZoom - called with the zoom (1 is "fit") whenever it changes.
  * @param {Function} options.onSwipe - called with -1 (previous) or 1 (next) after a swipe on a fitted image.
- * @returns {Object} the canvas: `element`, `show`, `zoomBy`, `fit`, `zoom` and `preload`.
+ * @returns {Object} the canvas: `element`, `show`, `zoomBy`, `fit`, `zoom`, `preload`, `layer(name)` and
+ *   `setTune(tune)`.
  */
 export function createLabelCanvas({ onZoom, onSwipe }) {
+  counter += 1;
+  const filterId = `canvas-gamma-${counter}`;
+  let size = null;
   let zoom = 1;
   let x = 0;
   let y = 0;
@@ -32,9 +47,53 @@ export function createLabelCanvas({ onZoom, onSwipe }) {
   let gesture = null;
 
   const picture = el("img", { class: "canvas-img", alt: "", decoding: "async", draggable: "false" });
-  const stage = el("div", { class: "canvas-stage" }, picture);
+  const layers = new Map(LAYERS.map((name) => [name, el("div", { class: "canvas-layer", "data-layer": name })]));
+  layers.get("image").append(picture);
+  const frame = el("div", { class: "canvas-frame" }, ...layers.values());
+  const stage = el("div", { class: "canvas-stage" }, frame);
   const failure = el("p", { class: "canvas-failure", role: "alert", hidden: true });
-  const element = el("div", { class: "canvas", tabindex: "-1" }, stage, failure);
+  // gamma has no CSS filter function: an SVG filter does it, with the exponent set from the slider
+  const gamma = [..."RGB"].map((channel) => {
+    const func = document.createElementNS(SVG_NS, `feFunc${channel}`);
+    func.setAttribute("type", "gamma");
+    func.setAttribute("amplitude", "1");
+    func.setAttribute("offset", "0");
+    func.setAttribute("exponent", "1");
+    return func;
+  });
+  const transfer = document.createElementNS(SVG_NS, "feComponentTransfer");
+  transfer.append(...gamma);
+  const filter = document.createElementNS(SVG_NS, "filter");
+  filter.setAttribute("id", filterId);
+  filter.setAttribute("color-interpolation-filters", "sRGB");
+  filter.append(transfer);
+  const defs = document.createElementNS(SVG_NS, "svg");
+  defs.setAttribute("class", "canvas-defs");
+  defs.setAttribute("aria-hidden", "true");
+  defs.setAttribute("focusable", "false");
+  defs.append(filter);
+  const element = el("div", { class: "canvas", tabindex: "-1" }, stage, failure, defs);
+
+  /**
+   * Put the frame over the rectangle that the fitted image covers (the whole panel until the size is known).
+   */
+  function placeFrame() {
+    const box = element.getBoundingClientRect();
+    if (!size || box.width === 0 || box.height === 0) {
+      Object.assign(frame.style, { inset: "0", inlineSize: "", blockSize: "" });
+      return;
+    }
+    const scale = Math.min(box.width / size.width, box.height / size.height);
+    const width = size.width * scale;
+    const height = size.height * scale;
+    Object.assign(frame.style, {
+      inset: "auto",
+      insetInlineStart: `${(box.width - width) / 2}px`,
+      insetBlockStart: `${(box.height - height) / 2}px`,
+      inlineSize: `${width}px`,
+      blockSize: `${height}px`,
+    });
+  }
 
   /**
    * Keep the image from being dragged out of the panel.
@@ -53,6 +112,7 @@ export function createLabelCanvas({ onZoom, onSwipe }) {
    * Draw the current zoom and position.
    */
   function apply() {
+    placeFrame();
     clamp();
     stage.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
     element.classList.toggle("is-zoomed", zoom > 1);
@@ -157,10 +217,13 @@ export function createLabelCanvas({ onZoom, onSwipe }) {
      * @param {string} options.thumb - address of the thumbnail.
      * @param {string} options.src - address of the original.
      * @param {string} options.alt - the text alternative (name and class).
+     * @param {number} [options.width] - width of the original in pixels (sizes the layer frame).
+     * @param {number} [options.height] - height of the original in pixels.
      */
-    show({ thumb, src, alt }) {
+    show({ thumb, src, alt, width, height }) {
       token += 1;
       const mine = token;
+      size = width > 0 && height > 0 ? { width, height } : null;
       zoom = 1;
       apply();
       failure.hidden = true;
@@ -203,5 +266,24 @@ export function createLabelCanvas({ onZoom, onSwipe }) {
       apply();
     },
     zoom: () => zoom,
+    /**
+     * Get a layer of the stack, to draw into it.
+     * @param {"image"|"labels"|"suggestions"|"heatmap"|"handles"} name - the layer.
+     * @returns {HTMLElement} its container, as big as the frame.
+     */
+    layer: (name) => layers.get(name),
+    /**
+     * Change how the image looks, without touching the file.
+     * @param {{brightness: number, contrast: number, gamma: number}|null} tune - percentages and a gamma (1 is
+     *   unchanged), or null to show the image as it is.
+     */
+    setTune(tune) {
+      if (tune === null) {
+        picture.style.filter = "";
+        return;
+      }
+      gamma.forEach((func) => func.setAttribute("exponent", String(1 / tune.gamma)));
+      picture.style.filter = `url(#${filterId}) brightness(${tune.brightness / 100}) contrast(${tune.contrast / 100})`;
+    },
   };
 }

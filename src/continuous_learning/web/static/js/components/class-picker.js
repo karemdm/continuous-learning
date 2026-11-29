@@ -8,9 +8,13 @@
  * hundreds of them. Typing filters by name (accents and case ignored, best matches first); the arrow keys move
  * through the matches, Enter picks, Esc clears the text. The list is a `listbox` driven from the search box
  * (`aria-activedescendant`), so a screen reader hears the match count and the highlighted class.
+ *
+ * With `onCreate` (the Label screen) a search with no result offers "Create the class ..." with the text typed,
+ * and Enter does the same, so a class that is missing is added without leaving the screen.
  * @module components/class-picker
  */
 
+import { errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { classSwatch } from "./class-chip.js";
 import { formatNumber } from "../shell/format.js";
@@ -37,6 +41,8 @@ let counter = 0;
  * @param {boolean} [options.numbered=true] - show the number key (1 to 9) on the first nine classes.
  * @param {Function} options.onPick - called with the class that was chosen.
  * @param {Function} [options.onEscape] - called when Esc is pressed with nothing typed.
+ * @param {Function} [options.onCreate] - makes a class from the text typed, `(name) => Promise`; it rejects
+ *   with the refusal (shown under the button). Without it the picker only chooses.
  * @param {Function} [options.describe] - gives the accessible name of a class, `(class, count, place) => string`
  *   (`place` is its position in the project order, 0 for the first).
  * @returns {Object} the picker: `element`, `focusSearch(seed)`, `clearSearch()`, `hasQuery()`, `setClasses`,
@@ -50,6 +56,7 @@ export function createClassPicker({
   numbered = true,
   onPick,
   onEscape,
+  onCreate,
   describe = (item, count) => `${item.name}, ${t("ui.picker.images", { count })}`,
 }) {
   counter += 1;
@@ -62,6 +69,8 @@ export function createClassPicker({
   let shown = [];
   let active = null;
   let query = "";
+  let creating = false;
+  let createError = "";
 
   const input = el("input", {
     type: "search",
@@ -190,7 +199,15 @@ export function createClassPicker({
     input.setAttribute("aria-label", t("ui.picker.search_label", { count: classes.length }));
     if (shown.length === 0) {
       const clear = el("button", { type: "button", class: "btn btn-secondary", text: t("ui.picker.clear"), onclick: () => { clearSearch(); input.focus(); } });
-      empty.replaceChildren(el("p", { text: t("ui.picker.none", { query }) }), clear);
+      const name = query.trim();
+      const make = onCreate && name !== ""
+        ? [
+            el("button", { type: "button", class: "btn btn-primary picker-create", disabled: creating, onclick: create }, icon("plus"), el("span", { text: t("ui.picker.create", { name }) })),
+            el("p", { class: "muted picker-create-hint", text: t("ui.picker.create_hint") }),
+            createError ? el("p", { class: "field-error", role: "alert", text: createError }) : null,
+          ].filter(Boolean)
+        : [];
+      empty.replaceChildren(el("p", { text: t("ui.picker.none", { query }) }), ...make, clear);
     }
     status.textContent = query === "" ? "" : t("ui.picker.results", { count: shown.length });
     input.setAttribute("aria-activedescendant", active ? `${uid}-${active}` : "");
@@ -210,6 +227,30 @@ export function createClassPicker({
   }
 
   /**
+   * Make a class from the text typed and let the page use it (a refusal is shown under the button).
+   * @returns {Promise<void>} resolves when the class was made or refused.
+   */
+  async function create() {
+    const name = query.trim();
+    if (!onCreate || name === "" || creating) {
+      return;
+    }
+    creating = true;
+    createError = "";
+    render(false);
+    try {
+      await onCreate(name);
+      creating = false;
+      clearSearch();
+      input.blur();
+    } catch (error) {
+      creating = false;
+      createError = errorText(error);
+      render(false);
+    }
+  }
+
+  /**
    * Empty the search box and show every class again.
    */
   function clearSearch() {
@@ -220,6 +261,7 @@ export function createClassPicker({
 
   input.addEventListener("input", () => {
     query = input.value;
+    createError = "";
     render();
   });
   input.addEventListener("keydown", (event) => {
@@ -237,6 +279,8 @@ export function createClassPicker({
       const chosen = shown.find((item) => item.id === active) ?? (query === "" ? null : shown[0]);
       if (chosen) {
         pick(chosen);
+      } else if (shown.length === 0) {
+        create();
       }
     } else if (event.key === "Escape") {
       if (query !== "") {

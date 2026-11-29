@@ -64,7 +64,7 @@ export function createLabelSession({ projectId, onSave, onSettled }) {
    * @returns {Promise<LabelInfo>} the label with its current `rev`.
    */
   async function load(imageId) {
-    const info = fromApi(await api(`/api/projects/${projectId}/labels/${imageId}`, { quiet: true }));
+    const info = fromApi(await api(`/api/projects/${projectId}/types/classification/labels/${imageId}`, { quiet: true }));
     known.set(imageId, info);
     return info;
   }
@@ -105,8 +105,8 @@ export function createLabelSession({ projectId, onSave, onSettled }) {
       const before = known.get(imageId) ?? (await load(imageId));
       const answer =
         classId === null
-          ? await api(`/api/projects/${projectId}/labels/${imageId}?rev=${before.rev}`, { method: "DELETE", quiet: true })
-          : await api(`/api/projects/${projectId}/labels/${imageId}`, { method: "PUT", body: { class_id: classId, rev: before.rev }, quiet: true });
+          ? await api(`/api/projects/${projectId}/types/classification/labels/${imageId}?rev=${before.rev}`, { method: "DELETE", quiet: true })
+          : await api(`/api/projects/${projectId}/types/classification/labels/${imageId}`, { method: "PUT", body: { class_id: classId, rev: before.rev }, quiet: true });
       const label = fromApi(answer);
       known.set(imageId, label);
       if (record && before.classId !== classId) {

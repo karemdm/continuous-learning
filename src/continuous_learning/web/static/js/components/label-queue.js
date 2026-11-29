@@ -3,7 +3,8 @@
  * image being labelled highlighted and each labelled image marked with the colour and the name of its class.
  *
  * The list is loaded in pages as the person gets near the end, for the filter chosen (unlabelled first by
- * default). Labelling an image keeps it in the strip with its new mark, so positions never jump under the
+ * default) and for the `scope`: extra query parameters of the images list that narrow it to a part of the
+ * project (for example the images of one job), so the screen scopes the queue without changing this module. Labelling an image keeps it in the strip with its new mark, so positions never jump under the
  * person's eyes and an undo can go back to it.
  * @module components/label-queue
  */
@@ -26,10 +27,12 @@ const NEAR_END = 30;
  * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes of the project.
  * @param {Function} options.onSelect - called with `(index, image)` when an image becomes the current one.
  * @param {Function} options.onChange - called with `{total, loaded, loading, failed}` when the list changes.
+ * @param {Object<string, string>} [options.scope] - extra query parameters for the images list (default none).
  * @returns {Object} the queue: `element`, `reload`, `select`, `move`, `current`, `index`, `itemAt`, `indexOfId`,
- *   `setLabel`, `setClasses`, `refresh`, `state` and `loadMore`.
+ *   `setLabel`, `setClasses`, `setScope`, `reveal`, `refresh`, `state` and `loadMore`.
  */
-export function createLabelQueue({ projectId, signal, classes: initial, onSelect, onChange }) {
+export function createLabelQueue({ projectId, signal, classes: initial, onSelect, onChange, scope: initialScope = {} }) {
+  let scope = initialScope;
   let classes = new Map(initial.map((item) => [item.id, item]));
   /** @type {Object[]} */
   let items = [];
@@ -124,7 +127,8 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
     notify();
     const mine = generation;
     try {
-      const path = `/api/projects/${projectId}/images?offset=${items.length}&limit=${PAGE_SIZE}&${filterQuery(filter)}`;
+      const extra = new URLSearchParams(scope).toString();
+      const path = `/api/projects/${projectId}/images?offset=${items.length}&limit=${PAGE_SIZE}&${filterQuery(filter)}${extra ? `&${extra}` : ""}`;
       const data = await api(path, { quiet: true });
       if (mine !== generation || signal.aborted) {
         return false;
@@ -161,6 +165,17 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
   signal.addEventListener("abort", () => observer.disconnect(), { once: true });
 
   /**
+   * Scroll the list (and only the list, never the page around it) so a box is fully visible.
+   * @param {HTMLElement} box - the list item.
+   */
+  function bring(box) {
+    const view = list.getBoundingClientRect();
+    const rect = box.getBoundingClientRect();
+    list.scrollTop += rect.top < view.top ? rect.top - view.top : Math.max(0, rect.bottom - view.bottom);
+    list.scrollLeft += rect.left < view.left ? rect.left - view.left : Math.max(0, rect.right - view.right);
+  }
+
+  /**
    * Make an image the current one: highlight it, scroll it into view and tell the page.
    * @param {number} index - its position (must be loaded).
    */
@@ -175,7 +190,7 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
     const box = list.children[index];
     box.setAttribute("aria-selected", "true");
     box.setAttribute("tabindex", "0");
-    box.scrollIntoView({ block: "nearest", inline: "nearest" });
+    bring(box);
     onSelect(index, image);
     if (index >= items.length - NEAR_END) {
       loadMore();
@@ -237,6 +252,23 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
         select(0);
       } else {
         onSelect(-1, null);
+      }
+    },
+    /**
+     * Narrow the queue to a part of the project and start again.
+     * @param {Object<string, string>} next - extra query parameters of the images list.
+     * @returns {Promise<void>} resolves when the first page is shown (or failed).
+     */
+    setScope(next) {
+      scope = next;
+      return this.reload(filter);
+    },
+    /**
+     * Scroll the current image into view (the strip was hidden while the image changed).
+     */
+    reveal() {
+      if (list.children[current]) {
+        bring(list.children[current]);
       }
     },
     select,
