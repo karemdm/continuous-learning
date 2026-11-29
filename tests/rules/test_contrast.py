@@ -4,11 +4,17 @@
 drawn together is measured:
 
 - text on its backgrounds: at least 4.5:1;
-- large text, icons, focus rings, control borders and the 12 class colours: at least 3:1.
+- large text, icons, focus rings, control borders, the class ring and the overlay colours: at least 3:1;
+- the 12 class colours (``classes.PALETTE``, docs/UX.md 5.4) are one value for both themes, so no colour can have
+  3:1 on a white and on a black surface; they are drawn in a ring (``--class-ring``) with a number and a shape.
+  Their tests are below: black or white text by luminance, the halo of an overlay on image-like greys, and
+  separation under colour-vision deficiency (Machado 2009 matrices, CIE76 colour difference).
 
 A new colour token is added to ``TEXT_PAIRS`` or ``UI_PAIRS`` here, or the last test fails.
 """
 
+import itertools
+import math
 import re
 from pathlib import Path
 
@@ -26,6 +32,9 @@ TOKENS = (
     / "tokens.css"
 )
 LIGHT_DARK = re.compile(r"--([\w-]+):\s*light-dark\(\s*(#[0-9a-fA-F]{6})\s*,\s*(#[0-9a-fA-F]{6})\s*\)")
+CSS_DIR = TOKENS.parent
+CHIP_JS = TOKENS.parents[1] / "js" / "components" / "class-chip.js"
+RGBA = re.compile(r"--([\w-]+):\s*rgb\((\d+) (\d+) (\d+) / ([\d.]+)\)")
 PLAIN = re.compile(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})\s*;")
 AREAS = ("projects", "data", "label", "learn", "review", "evolve", "neutral")
 SEMANTIC = ("ok", "warn", "danger")
@@ -66,7 +75,10 @@ def pairs(spec: list[tuple[str, str]], theme: int) -> list[tuple[str, str, str, 
 TEXT_PAIRS: list[tuple[str, str]] = (
     [(fg, bg) for fg in ("text", "muted") for bg in SURFACES]
     + [("text", f"area-{area}-soft") for area in AREAS]
-    + [("muted", "area-projects-soft")]
+    + [("muted", f"area-{area}-soft") for area in AREAS]  # the header band is tinted with the area
+    + [("reference", bg) for bg in (*SURFACES, "selected-soft")]  # reference badge text
+    + [("selected", "selected-soft"), ("text", "selected-soft")]
+    + [("on-class-dark", "on-class-light")]  # placeholder pair so both text colours are measured, see below
     + [
         (f"area-{area}", bg) for area in AREAS for bg in (*SURFACES, f"area-{area}-soft")
     ]  # titles, links, icons
@@ -79,8 +91,11 @@ TEXT_PAIRS: list[tuple[str, str]] = (
 # drawn as UI parts, large text or non-text: 3:1
 UI_PAIRS: list[tuple[str, str]] = (
     [("focus", bg) for bg in SURFACES]
-    + [("control-border", bg) for bg in SURFACES]
-    + [(f"class-{n}", bg) for n in range(1, len(PALETTE) + 1) for bg in ("bg", "surface")]
+    + [("control-border", bg) for bg in (*SURFACES, *(f"area-{a}-soft" for a in AREAS))]
+    + [("text", bg) for bg in SURFACES]  # --class-ring is --text: the ring that shows a class swatch
+    + [("selected", bg) for bg in SURFACES]
+    + [("reference", bg) for bg in SURFACES]
+    + [("focus-inner", "focus-outer")]
     + [(f"area-{area}", f"area-{area}-soft") for area in AREAS]  # nav marker next to a soft fill
     + [(name, f"{name}-soft") for name in SEMANTIC]
 )
@@ -127,12 +142,6 @@ def test_the_class_tokens_are_the_palette_of_the_classes():
     assert f"class-{len(PALETTE) + 1}" not in COLOURS
 
 
-def test_every_colour_token_is_measured():
-    measured = {name for spec in (TEXT_PAIRS, UI_PAIRS) for pair in spec for name in pair}
-    unmeasured = sorted(set(COLOURS) - measured - {"border"})  # --border is decoration only (cards, dividers)
-    assert not unmeasured, f"colour tokens without a contrast check: {unmeasured}"
-
-
 def test_both_themes_really_differ():
     assert COLOURS["bg"][0] != COLOURS["bg"][1]
     assert luminance(COLOURS["bg"][0]) > 0.5 > luminance(COLOURS["bg"][1])
@@ -151,3 +160,189 @@ def test_every_area_selector_uses_its_own_tokens():
         assert rule, area
         assert f"--area: var(--area-{token})" in rule.group(1)
         assert f"--area-soft: var(--area-{token}-soft)" in rule.group(1)
+
+
+# ---------------------------------------------------------------- class palette (docs/UX.md 5.4) and overlays
+
+CLASSES = [f"class-{n}" for n in range(1, len(PALETTE) + 1)]
+HEAT = [f"heat-{n}" for n in range(1, 8)]
+IMAGE_GREYS = {"mid-grey": "#808080", "near-black": "#202020", "near-white": "#e0e0e0"}
+MIN_DELTA_E = 10.0  # CIE76 (Euclidean distance in CIELAB, D65): below this a pair needs another code than colour
+MIN_DELTA_E_NORMAL = 25.0
+# Machado, Oliveira and Fernandes 2009, severity 1.0, applied to linear sRGB
+CVD = {
+    "protanopia": ((0.152286, 1.052583, -0.204868), (0.114503, 0.786281, 0.099216), (-0.003882, -0.048116, 1.051998)),
+    "deuteranopia": ((0.367322, 0.860646, -0.227968), (0.280085, 0.672501, 0.047413), (-0.011820, 0.042940, 0.968881)),
+    "tritanopia": ((1.255528, -0.076749, -0.178779), (-0.078411, 0.930809, 0.147602), (0.004733, 0.691367, 0.303900)),
+}
+
+
+def linear(colour: str) -> list[float]:
+    """The linear-light sRGB channels (0 to 1) of ``#rrggbb``."""
+    return [
+        (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4)
+        for c in (int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5))
+    ]
+
+
+def lab(rgb: list[float]) -> tuple[float, float, float]:
+    """CIELAB (D65) of linear sRGB channels."""
+    x = 0.4124564 * rgb[0] + 0.3575761 * rgb[1] + 0.1804375 * rgb[2]
+    y = 0.2126729 * rgb[0] + 0.7151522 * rgb[1] + 0.0721750 * rgb[2]
+    z = 0.0193339 * rgb[0] + 0.1191920 * rgb[1] + 0.9503041 * rgb[2]
+
+    def f(t: float) -> float:
+        return t ** (1 / 3) if t > 216 / 24389 else (24389 / 27 * t + 16) / 116
+
+    fx, fy, fz = f(x / 0.95047), f(y), f(z / 1.08883)
+    return 116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)
+
+
+def seen_by(colour: str, kind: str | None) -> tuple[float, float, float]:
+    """The Lab colour a person sees: ``kind`` is a key of ``CVD`` or None for normal vision."""
+    rgb = linear(colour)
+    if kind is not None:
+        rgb = [min(1.0, max(0.0, sum(m * c for m, c in zip(row, rgb)))) for row in CVD[kind]]
+    return lab(rgb)
+
+
+def shapes() -> list[str]:
+    """The shape of each class by position, read from the component that draws it."""
+    source = CHIP_JS.read_text(encoding="utf-8")
+    return re.search(r"SHAPES = \[([^\]]*)\]", source).group(1).replace('"', "").replace(" ", "").split(",")
+
+
+def shape_of(index: int) -> str:
+    """The shape code of the class at a 0-based position (cycling)."""
+    return shapes()[index % len(shapes())]
+
+
+def on_class(colour: str) -> str:
+    """Black or white text by luminance, as ``onColor`` in class-chip.js."""
+    return "#000000" if ratio(colour, "#000000") > ratio(colour, "#ffffff") else "#ffffff"
+
+
+def test_text_on_every_class_colour_is_black_or_white_by_luminance_with_4_5_to_1():
+    assert COLOURS["on-class-dark"][0] == "#000000" and COLOURS["on-class-light"][0] == "#ffffff"
+    low = [(c, round(ratio(c, on_class(c)), 2)) for c in PALETTE if ratio(c, on_class(c)) < 4.5]
+    assert not low, f"below 4.5:1: {low}"
+    assert "(luminance + 0.05) * (luminance + 0.05) > 0.0525" in CHIP_JS.read_text(encoding="utf-8")  # the same rule
+
+
+@pytest.mark.parametrize("theme", [0, 1], ids=["light", "dark"])
+def test_a_class_swatch_is_seen_on_both_themes_through_its_ring(theme):
+    # a colour cannot have 3:1 on a white and on a black surface at once; the ring (--text) has it on both
+    assert re.search(r"--class-ring:\s*var\(--text\)", TOKENS.read_text(encoding="utf-8"))
+    assert "background: var(--class-ring)" in (CSS_DIR / "projects.css").read_text(encoding="utf-8")
+    ring = COLOURS["text"][theme]
+    low = [(bg, round(ratio(ring, COLOURS[bg][theme]), 2)) for bg in SURFACES if ratio(ring, COLOURS[bg][theme]) < 3]
+    assert not low, f"ring below 3:1: {low}"
+
+
+def halo(token: str, ground: str) -> str:
+    """The colour of a halo token (``rgb(r g b / alpha)``) over ``ground``."""
+    tokens = {name: (r, g, b, a) for name, r, g, b, a in RGBA.findall(TOKENS.read_text(encoding="utf-8"))}
+    r, g, b, alpha = tokens[token]
+    return mix("#" + "".join(f"{int(c):02x}" for c in (r, g, b)), ground, float(alpha))
+
+
+@pytest.mark.parametrize("ground", IMAGE_GREYS.values(), ids=IMAGE_GREYS.keys())
+def test_the_halo_of_an_overlay_has_3_to_1_on_image_like_greys(ground):
+    # the outline sits between a white halo outside and a black line inside; one of them reads on any grey
+    outer, inner = halo("halo-outer", ground), halo("halo-inner", ground)
+    assert max(ratio(outer, ground), ratio(inner, ground)) >= 3, (outer, inner)
+    # and each class colour has 3:1 against the black or the white next to it
+    low = [c for c in PALETTE if max(ratio(c, "#000000"), ratio(c, "#ffffff")) < 3]
+    assert not low
+
+
+def test_overlay_widths_and_fills_follow_the_spec():
+    css = TOKENS.read_text(encoding="utf-8")
+    for token, value in {
+        "overlay-outline-width": "3px",
+        "overlay-halo-width": "1.5px",
+        "overlay-inner-width": "1px",
+        "fill-box": "0",
+        "fill-polygon": "0.18",
+        "fill-mask": "0.35",
+    }.items():
+        assert re.search(rf"--{token}:\s*{re.escape(value)}\s*;", css), token
+    for token in ("suggest", "reference", "selected", "human", "heat-opacity", "heat-ramp", "suggest-dash"):
+        assert f"--{token}:" in css, token
+
+
+def test_the_palette_is_apart_for_normal_vision_and_for_each_colour_vision_deficiency():
+    too_close = []
+    for kind in (None, *CVD):
+        labs = [seen_by(c, kind) for c in PALETTE]
+        for i, j in itertools.combinations(range(len(PALETTE)), 2):
+            distance = math.dist(labs[i], labs[j])
+            # a pair this close must not rely on colour: it has to differ in shape (the number always differs)
+            if distance < (MIN_DELTA_E if kind else MIN_DELTA_E_NORMAL) and shape_of(i) == shape_of(j):
+                too_close.append((kind, i + 1, j + 1, round(distance, 1)))
+    assert not too_close, f"close in colour and with the same shape: {too_close}"
+
+
+def test_the_palette_has_no_pair_below_five_delta_e_under_any_simulation():
+    # a hard floor: even with a different shape, two colours this close would be a poor palette
+    worst = min(
+        math.dist(seen_by(a, kind), seen_by(b, kind))
+        for kind in (None, *CVD)
+        for a, b in itertools.combinations(PALETTE, 2)
+    )
+    assert worst >= 5, worst
+
+
+def test_the_weak_pair_has_different_shapes_and_there_are_six_distinct_shapes():
+    # the palette's known weak pair (protanopia, 4 vermillion with 11 olive) is one position apart in shape
+    assert shape_of(3) != shape_of(10)
+    assert len(set(shapes())) == len(shapes()) == 6
+
+
+def test_the_shapes_of_the_script_are_drawn_by_the_stylesheet():
+    css = (CSS_DIR / "projects.css").read_text(encoding="utf-8")
+    for shape in shapes():
+        assert shape == "circle" or f'data-shape="{shape}"' in css, shape  # circle is the default shape
+
+
+def test_the_heatmap_ramp_rises_in_lightness_and_stays_apart_for_everyone():
+    ramp = [COLOURS[name][0] for name in HEAT]
+    assert all(COLOURS[name][0] == COLOURS[name][1] for name in HEAT)
+    for kind in (None, *CVD):
+        lightness = [seen_by(c, kind)[0] for c in ramp]
+        assert lightness == sorted(lightness) and len(set(lightness)) == len(lightness), kind
+        steps = [math.dist(seen_by(a, kind), seen_by(b, kind)) for a, b in zip(ramp, ramp[1:])]
+        assert min(steps) >= 12, (kind, steps)
+
+
+def grey(level: int) -> str:
+    """A grey ``#rrggbb`` of one level (0 to 255)."""
+    return "#" + f"{level:02x}" * 3
+
+
+def test_the_two_tone_focus_ring_shows_on_any_background():
+    inner, outer = COLOURS["focus-inner"][0], COLOURS["focus-outer"][0]
+    assert COLOURS["focus-inner"][0] == COLOURS["focus-inner"][1]
+    assert COLOURS["focus-outer"][0] == COLOURS["focus-outer"][1]
+    backgrounds = [grey(level) for level in range(0, 256, 5)] + list(PALETTE)
+    backgrounds += [COLOURS[f"area-{a}"][t] for a in AREAS for t in (0, 1)]
+    best = {bg: max(ratio(inner, bg), ratio(outer, bg)) for bg in backgrounds}
+    low = {bg: round(value, 2) for bg, value in best.items() if value < 3}
+    assert not low, f"focus ring below 3:1: {low}"
+    css = (CSS_DIR / "app.css").read_text(encoding="utf-8")
+    assert "outline: 3px solid var(--focus-outer)" in css and "box-shadow: 0 0 0 2px var(--focus-inner)" in css
+    assert "outline: 3px solid var(--focus);" not in "".join(p.read_text(encoding="utf-8") for p in CSS_DIR.glob("*.css"))
+
+
+def test_the_area_identity_bar_and_tinted_header_are_in_the_stylesheet():
+    css = (CSS_DIR / "app.css").read_text(encoding="utf-8")
+    assert re.search(r"body::before\s*\{[^}]*inset: 0 0 auto 0;[^}]*background: var\(--area\);", css, re.S)
+    assert re.search(r"\.topbar\s*\{[^}]*background: var\(--area-soft\);", css, re.S)
+    assert re.search(r"--area-bar:\s*4px", TOKENS.read_text(encoding="utf-8"))
+
+
+def test_every_colour_token_is_measured():
+    measured = {name for spec in (TEXT_PAIRS, UI_PAIRS) for pair in spec for name in pair}
+    measured |= set(CLASSES) | set(HEAT) | {"on-class-dark", "on-class-light"}  # by the tests above
+    unmeasured = sorted(set(COLOURS) - measured - {"border"})  # --border is decoration only (cards, dividers)
+    assert not unmeasured, f"colour tokens without a contrast check: {unmeasured}"

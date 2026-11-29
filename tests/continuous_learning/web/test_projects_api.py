@@ -166,7 +166,7 @@ def test_create_class_with_the_next_palette_colour_or_a_chosen_one(client):
     project_id = create(client)["id"]
     first = client.post(f"/api/projects/{project_id}/classes", json={"name": " Rose "})
     assert first.status_code == 201
-    assert first.json() == {"id": "c001", "name": "Rose", "color": "#0072b2"}
+    assert first.json() == {"id": "c001", "name": "Rose", "color": "#1f5fbf"}
     second = client.post(f"/api/projects/{project_id}/classes", json={"name": "Tulip", "color": "#112233"})
     assert second.json() == {"id": "c002", "name": "Tulip", "color": "#112233"}
     listed = client.get(f"/api/projects/{project_id}/classes").json()
@@ -204,7 +204,7 @@ def test_patch_class_name_and_colour(client):
     assert client.patch(url, json={"name": "Tulip"}).json() == {
         "id": "c001",
         "name": "Tulip",
-        "color": "#0072b2",
+        "color": "#1f5fbf",
     }
     assert client.patch(url, json={"color": "#445566"}).json() == {
         "id": "c001",

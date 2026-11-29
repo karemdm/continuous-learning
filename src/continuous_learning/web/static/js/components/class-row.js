@@ -7,6 +7,7 @@
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { classSwatch } from "./class-chip.js";
 
 /**
  * Build a small icon button.
@@ -122,7 +123,7 @@ export function classRow(item, index, total, handlers) {
     el(
       "button",
       { type: "button", class: "class-color", "aria-label": colorLabel, title: `${colorLabel} (${item.color})`, onclick: () => handlers.recolor(item) },
-      el("span", { class: "class-swatch class-swatch-lg", "aria-hidden": "true" }),
+      classSwatch(item, index, "class-swatch-lg"),
     ),
     nameWrap,
     el(

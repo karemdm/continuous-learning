@@ -18,6 +18,9 @@
   --control-border: light-dark(#7a8494, #7d889a);     /* borders that identify a control: 3:1 */
   --on-accent: light-dark(#ffffff, #0b0f14);
   --focus:     light-dark(#0b57d0, #9dc0ff);
+  /* two-tone focus ring: an inner light ring and an outer dark one, one of them shows on any background */
+  --focus-inner: #ffffff;
+  --focus-outer: #0b0f14;
 
   /* area colours and soft fills */
   --area-projects: light-dark(#2456d3, #86a8ff);  --area-projects-soft: light-dark(#e7eefc, #1a2645);
@@ -42,11 +45,41 @@
   --conf-uncertain: var(--warn);
   --conf-unknown:   var(--muted);
 
-  /* user classes: the 12 colours of classes.PALETTE, mid-tones that keep 3:1 on both themes; use them
-     with a double outline and a solid label */
-  --class-1:  #0072b2;  --class-2:  #b87800;  --class-3:  #009e73;  --class-4:  #d55e00;
-  --class-5:  #c0609a;  --class-6:  #3b8fd0;  --class-7:  #948500;  --class-8:  #7f7f7f;
-  --class-9:  #a06a5c;  --class-10: #0b97a5;  --class-11: #7d8c10;  --class-12: #9467bd;
+  /* user classes: the 12 colours of classes.PALETTE (docs/UX.md 5.4), one value for both themes. They are
+     chosen for grey images and colour-blind separation, so on a surface they are drawn inside a ring
+     (--class-ring) and always with a number and a shape; text on a class colour is black or white by luminance */
+  --class-1:  #1f5fbf;  --class-2:  #f2a900;  --class-3:  #00a37a;  --class-4:  #d9480f;
+  --class-5:  #e377c2;  --class-6:  #6fc3ff;  --class-7:  #f5e663;  --class-8:  #3b1f8f;
+  --class-9:  #8c1c4f;  --class-10: #8fd9c8;  --class-11: #6b7a1a;  --class-12: #b06fe0;
+  --class-ring: var(--text);
+  --on-class-dark:  #000000;
+  --on-class-light: #ffffff;
+
+  /* overlays on images (docs/UX.md 5.6): a class-colour outline between a white halo outside and a black line
+     inside, so it reads on any pixel; fills in the class colour; widths are constant screen pixels */
+  --overlay-outline-width: 3px;
+  --overlay-halo-width: 1.5px;
+  --overlay-inner-width: 1px;
+  --halo-outer: rgb(255 255 255 / 0.9);
+  --halo-inner: rgb(0 0 0 / 0.7);
+  --fill-box: 0;
+  --fill-polygon: 0.18;
+  --fill-mask: 0.35;
+  --suggest: var(--area-review);       /* a model suggestion: dashed outline, no fill */
+  --suggest-dash: 8 5;
+  --human: var(--text);                /* a person's label: solid stroke */
+  --reference: light-dark(#00695c, #5fd0bf);
+  --selected: light-dark(#0b57d0, #9dc0ff);
+  --selected-soft: light-dark(#e7eefc, #1a2645);
+
+  /* heatmap ramp (viridis-like, colour-blind safe, dark to bright) and its opacity */
+  --heat-1: #440154;  --heat-2: #443983;  --heat-3: #31688e;  --heat-4: #21918c;
+  --heat-5: #35b779;  --heat-6: #90d743;  --heat-7: #fde725;
+  --heat-opacity: 0.55;
+  --heat-ramp: linear-gradient(to right, var(--heat-1), var(--heat-2), var(--heat-3), var(--heat-4), var(--heat-5), var(--heat-6), var(--heat-7));
+
+  /* area identity: the coloured bar across the top of the window */
+  --area-bar: 4px;
 
   /* type: the system stack only (no download, nothing OS-specific) */
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
@@ -72,7 +105,8 @@
 
 /* 44 px targets for fingers (also on every phone-sized window) */
 @media (pointer: coarse) { :root { --touch: 44px; } }
-@media (max-width: 767px) { :root { --touch: 44px; } }
+@media (max-width: 767px) { :root { --touch: 44px; --area-bar: 6px; } }
+@media (pointer: coarse) { :root { --area-bar: 6px; } }
 @media (prefers-reduced-motion: reduce) { :root { --area-fade: 0s; } }
 
 [data-area="projects"] { --area: var(--area-projects); --area-soft: var(--area-projects-soft); }
