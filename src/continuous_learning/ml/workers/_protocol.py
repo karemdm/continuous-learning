@@ -1,0 +1,171 @@
+"""The JSON-lines protocol on the worker side: the only module shared by the server and the workers.
+
+It uses the standard library only, because it runs in the ML Python, which may be another environment than
+the server's. A worker writes one JSON object per line on stdout (``Session`` does it, a family never writes
+lines itself). The server asks a worker to stop by creating the file named in ``spec["cancel_file"]``: a file
+works the same on every system, where a thread blocked on a stdin pipe can stall the whole process on Windows.
+"""
+
+import io
+import json
+import os
+import sys
+import threading
+import time
+from datetime import UTC, datetime
+from typing import Any, TextIO
+
+PROTOCOL_VERSION = 1
+
+HELLO = "hello"
+PROGRESS = "progress"
+LOG = "log"
+WARNING = "warning"
+SEGMENT = "segment"
+DONE = "done"
+ERROR = "error"
+MESSAGE_TYPES: tuple[str, ...] = (HELLO, PROGRESS, LOG, WARNING, SEGMENT, DONE, ERROR)
+
+CANCEL_FILE = "cancel"  # created in the run folder to ask the worker to stop
+
+PROGRESS_INTERVAL = 0.5  # seconds between two progress lines (the first and the last always go)
+
+
+def timestamp() -> str:
+    """Give the time of a line.
+
+    Returns:
+        The UTC time in ISO 8601 with milliseconds.
+    """
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
+
+
+def encode(kind: str, job: str, fields: dict[str, Any]) -> str:
+    """Build one protocol line.
+
+    Args:
+        kind: the message type, one of ``MESSAGE_TYPES``.
+        job: the job id.
+        fields: the fields of the type.
+
+    Returns:
+        The JSON text, without the newline.
+
+    Raises:
+        ValueError: if the type is unknown.
+    """
+    if kind not in MESSAGE_TYPES:
+        raise ValueError(f"unknown message type {kind}")
+    line = {"v": PROTOCOL_VERSION, "type": kind, "job": job, "ts": timestamp(), **fields}
+    return json.dumps(line, ensure_ascii=False, separators=(",", ":"))
+
+
+class Session:
+    """What a family gets: progress, logs and the cancel check, written as protocol lines.
+
+    Args:
+        job: the job id written in every line.
+        out: where the lines go (stdout).
+        cancel_file: the file whose existence asks the worker to stop; None never asks.
+    """
+
+    def __init__(self, job: str, out: TextIO, cancel_file: str | None = None) -> None:
+        self.job = job
+        self._out = out
+        self._cancel_file = cancel_file
+        self._lock = threading.Lock()
+        self._cancel = threading.Event()
+        self._last_progress = 0.0
+
+    def send(self, kind: str, **fields: Any) -> None:
+        """Write one line and flush it.
+
+        Args:
+            kind: the message type.
+            **fields: its fields.
+        """
+        line = encode(kind, self.job, fields)
+        with self._lock:
+            self._out.write(line + "\n")
+            self._out.flush()
+
+    def progress(self, phase: str, done: int, total: int) -> None:
+        """Report progress; lines closer than ``PROGRESS_INTERVAL`` are dropped, except the last one.
+
+        Args:
+            phase: what is being done (``embed``, ``self_check``...).
+            done: units done.
+            total: units in all.
+        """
+        now = time.monotonic()
+        if done < total and now - self._last_progress < PROGRESS_INTERVAL and self._last_progress:
+            return
+        self._last_progress = now
+        self.send(PROGRESS, phase=phase, done=done, total=total)
+
+    def log(self, message: str) -> None:
+        """Write an informative line.
+
+        Args:
+            message: the text (English, for the log).
+        """
+        self.send(LOG, message=message)
+
+    def warning(self, code: str, message: str, params: dict[str, Any] | None = None) -> None:
+        """Write a warning that does not stop the job (a bad image, for example).
+
+        Args:
+            code: the warning code.
+            message: the text (English, for the log).
+            params: values for the text of the code.
+        """
+        self.send(WARNING, code=code, message=message, params=params or {})
+
+    def segment(self, path: str, ids_path: str, count: int) -> None:
+        """Announce an embedding segment written and committed.
+
+        Args:
+            path: the vectors file, relative to the run folder.
+            ids_path: the ids file, relative to the run folder.
+            count: the number of vectors.
+        """
+        self.send(SEGMENT, path=path, ids_path=ids_path, count=count)
+
+    def cancelled(self) -> bool:
+        """Tell whether the server asked the worker to stop.
+
+        Returns:
+            True once the cancel file exists (or ``request_cancel`` was called); it stays True.
+        """
+        if not self._cancel.is_set() and self._cancel_file and os.path.exists(self._cancel_file):
+            self._cancel.set()
+        return self._cancel.is_set()
+
+    def request_cancel(self) -> None:
+        """Mark the session as cancelled from inside the worker."""
+        self._cancel.set()
+
+
+def stdout_session(job: str, cancel_file: str | None) -> Session:
+    """Open the session of a worker process on its stdout.
+
+    Args:
+        job: the job id.
+        cancel_file: the file that asks the worker to stop, from the spec.
+
+    Returns:
+        The session.
+    """
+    stream = sys.stdout
+    if isinstance(stream, io.TextIOWrapper):
+        stream.reconfigure(encoding="utf-8", newline="\n")
+    return Session(job, stream, cancel_file)
+
+
+def process_id() -> int:
+    """Give the id of this process (written in ``hello``).
+
+    Returns:
+        The pid.
+    """
+    return os.getpid()

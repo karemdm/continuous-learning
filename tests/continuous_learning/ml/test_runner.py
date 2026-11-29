@@ -1,0 +1,239 @@
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import psutil
+import pytest
+
+from continuous_learning.errors import (
+    AppError,
+    WorkerCrashed,
+    WorkerError,
+    WorkerProtocol,
+    WorkerProtocolMismatch,
+    WorkerTimeout,
+)
+from continuous_learning.ml import runner
+from continuous_learning.ml.runner import Limits, kill_tree, log_tail, mask_secrets, run_worker
+
+PYTHON = Path(sys.executable)
+FAKE = runner.WORKERS_DIR / "fake.py"
+FAST = Limits(heartbeat=5.0, cancel_grace=1.0, exit_grace=5.0, poll=0.02)
+
+
+class Context:
+    """Records progress; ``cancel`` is set by the test."""
+
+    def __init__(self):
+        self.updates = []
+        self.cancel = threading.Event()
+
+    def progress(self, done, total):
+        self.updates.append((done, total))
+
+    def cancelled(self):
+        return self.cancel.is_set()
+
+
+def spec(op="self_check", params=None, test=None, **extra):
+    return {
+        "protocol": 1,
+        "job": "j0001",
+        "op": op,
+        "family": "fake-memory",
+        "family_version": 1,
+        "worker": str(FAKE),
+        "device": "cpu",
+        "threads": 1,
+        "params": params or {},
+        "test": test or {},
+        **extra,
+    }
+
+
+def test_the_fake_self_check_runs_end_to_end(tmp_path):
+    context = Context()
+    messages = []
+    outcome = run_worker(PYTHON, spec(), tmp_path / "run", context, FAST, messages.append)
+    assert outcome.result["ok"] is True
+    assert outcome.result["checks"] == ["shape", "norm", "determinism"]
+    assert outcome.cancelled is False
+    assert outcome.hello["family"] == "fake-memory"
+    assert outcome.hello["device"] == "cpu"
+    assert len(outcome.hello["worker_sha256"]) == 64
+    assert context.updates[-1] == (10, 10)
+    assert messages[0].type == "hello" and messages[-1].type == "done"
+    assert (tmp_path / "run" / "spec.json").is_file()
+
+
+def test_embed_writes_a_segment_and_skips_unreadable_files(tmp_path):
+    image = tmp_path / "a.bin"
+    image.write_bytes(b"pixels")
+    images = [{"id": "a", "path": str(image)}, {"id": "gone", "path": str(tmp_path / "missing")}]
+    out = tmp_path / "run" / "out"
+    outcome = run_worker(
+        PYTHON, spec("embed", inputs={"images": images}, out_dir=str(out)), tmp_path / "run", Context(), FAST
+    )
+    assert outcome.result == {"embedded": 1, "skipped": ["gone"], "cancelled": False}
+    assert outcome.warnings[0]["code"] == "bad_image"
+    assert (out / "seg-000000.npy").is_file()
+
+
+def test_cancel_asks_the_worker_which_stops_early(tmp_path):
+    context = Context()
+    started = threading.Event()
+
+    def watch(message):
+        if message.type == "progress":
+            started.set()
+            context.cancel.set()
+
+    outcome = run_worker(PYTHON, spec(params={"delay_ms": 200}), tmp_path / "run", context, FAST, watch)
+    assert started.is_set()
+    assert outcome.cancelled is True
+    assert outcome.result["steps"] < 10
+    assert outcome.result["ok"] is False
+
+
+def test_cancel_stops_a_worker_that_does_not_listen(tmp_path):
+    context = Context()
+    context.cancel.set()
+    pids = []
+    begin = time.monotonic()
+    outcome = run_worker(
+        PYTHON,
+        spec(test={"hang_at": 0, "ignore_cancel": True}),
+        tmp_path / "run",
+        context,
+        FAST,
+        lambda m: pids.append(m.fields.get("pid")),
+    )
+    assert outcome.cancelled is True
+    assert outcome.result == {}
+    assert time.monotonic() - begin < FAST.heartbeat
+    assert not psutil.pid_exists(pids[0]) or psutil.Process(pids[0]).status() == psutil.STATUS_ZOMBIE
+
+
+def test_the_watchdog_stops_a_silent_worker_and_its_children(tmp_path):
+    seen = {}
+
+    def watch(message):
+        if message.type == "hello":
+            seen["pid"] = message.fields["pid"]
+        if message.type == "log" and message.fields["message"].startswith("child "):
+            seen["child"] = int(message.fields["message"].split()[1])
+
+    limits = Limits(heartbeat=1.0, cancel_grace=1.0, exit_grace=5.0, poll=0.02)
+    with pytest.raises(WorkerTimeout) as caught:
+        run_worker(
+            PYTHON, spec(test={"hang_at": 0, "spawn_child": True}), tmp_path / "run", Context(), limits, watch
+        )
+    assert caught.value.code == "worker_timeout"
+    for pid in (seen["pid"], seen["child"]):
+        assert not psutil.pid_exists(pid) or psutil.Process(pid).status() == psutil.STATUS_ZOMBIE
+
+
+def test_a_crash_becomes_worker_crashed_with_the_log_masked(tmp_path):
+    with pytest.raises(WorkerCrashed) as caught:
+        run_worker(PYTHON, spec(test={"crash_at": 2}), tmp_path / "run", Context(), FAST)
+    assert caught.value.params["exit_code"] == 3
+    assert "crash requested" in caught.value.params["stderr"]
+    assert "hf_secretvalue123" not in caught.value.params["stderr"]
+    assert "hf_***" in caught.value.params["stderr"]
+
+
+def test_a_malformed_line_stops_the_worker(tmp_path):
+    with pytest.raises(WorkerProtocol) as caught:
+        run_worker(PYTHON, spec(test={"garbage_at": 1, "hang_at": 3}), tmp_path / "run", Context(), FAST)
+    assert caught.value.params["reason"] == "line is not JSON"
+
+
+def test_an_unknown_family_module_is_family_not_found(tmp_path):
+    with pytest.raises(AppError) as caught:
+        run_worker(PYTHON, spec(worker=str(tmp_path / "nope.py")), tmp_path / "run", Context(), FAST)
+    assert caught.value.code == "family_not_found"
+    assert caught.value.params == {"family": "fake-memory"}
+
+
+def test_a_spec_of_another_protocol_is_refused_by_the_worker(tmp_path):
+    with pytest.raises(AppError) as caught:
+        run_worker(PYTHON, spec(protocol=99), tmp_path / "run", Context(), FAST)
+    assert caught.value.code == "worker_protocol_mismatch"
+
+
+def test_an_unknown_operation_is_reported(tmp_path):
+    with pytest.raises(AppError) as caught:
+        run_worker(PYTHON, spec("dance"), tmp_path / "run", Context(), FAST)
+    assert caught.value.code == "worker_operation_unknown"
+
+
+def test_a_family_exception_becomes_worker_error(tmp_path):
+    with pytest.raises(WorkerError) as caught:
+        run_worker(PYTHON, spec(params={"dim": "many"}), tmp_path / "run", Context(), FAST)
+    assert caught.value.params["error"] == "ValueError"
+    assert "traceback" in log_tail(tmp_path / "run" / "worker.log").lower()
+
+
+def test_a_missing_python_is_worker_crashed(tmp_path):
+    with pytest.raises(WorkerCrashed):
+        run_worker(tmp_path / "no-python.exe", spec(), tmp_path / "run", Context(), FAST)
+
+
+def test_a_hello_with_another_protocol_is_a_mismatch(tmp_path):
+    run = make_run(['{"v":1,"type":"hello","job":"j","ts":"t","protocol":7,"pid":1,"device":"cpu"}'])
+    with pytest.raises(WorkerProtocolMismatch):
+        run.follow()
+
+
+def test_the_first_line_must_be_hello():
+    run = make_run(['{"v":1,"type":"log","job":"j","ts":"t","message":"m"}'])
+    with pytest.raises(WorkerProtocol, match="hello"):
+        run.follow()
+
+
+def test_a_non_fatal_error_is_a_warning_and_a_registered_code_keeps_its_code():
+    hello = '{"v":1,"type":"hello","job":"j","ts":"t","protocol":1,"pid":1,"device":"cpu"}'
+    soft = '{"v":1,"type":"error","job":"j","ts":"t","code":"oom","params":{},"message":"m","fatal":false}'
+    hard = (
+        '{"v":1,"type":"error","job":"j","ts":"t","code":"device_unavailable",'
+        '"params":{"device":"cuda:3"},"message":"m","fatal":true}'
+    )
+    run = make_run([hello, soft, hard])
+    assert run.follow() is False
+    assert run.warnings[0]["code"] == "oom"
+    error = runner.failure(run.fatal)
+    assert error.code == "device_unavailable" and error.params == {"device": "cuda:3"}
+
+
+def test_the_end_of_the_output_without_a_final_line_ends_the_loop():
+    run = make_run([])
+    assert run.follow() is False
+    assert run.result is None
+
+
+class FakeProcess:
+    pid = 0
+
+
+def make_run(lines):
+    run = runner._Run(FakeProcess(), Context(), FAST, None, Path("unused-cancel"))
+    for text in lines:
+        run.lines.put(text.encode())
+    run.lines.put(None)
+    return run
+
+
+def test_mask_and_tail(tmp_path):
+    assert mask_secrets("token hf_AbC123 here") == "token hf_*** here"
+    log = tmp_path / "w.log"
+    log.write_text("\n".join(str(n) for n in range(30)), encoding="utf-8")
+    assert log_tail(log, 2) == "28\n29"
+    assert log_tail(tmp_path / "missing.log") == ""
+
+
+def test_kill_tree_ignores_a_process_that_is_gone():
+    process = subprocess.Popen([sys.executable, "-c", "pass"])
+    process.wait()
+    kill_tree(process.pid, timeout=0.1)

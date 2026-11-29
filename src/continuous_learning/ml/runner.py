@@ -1,0 +1,457 @@
+"""Run one worker subprocess and follow it line by line, with a watchdog and cancel.
+
+``run_worker`` writes ``spec.json`` in the run folder, starts ``<ml_python> -u ml/workers/run.py spec.json``
+and reads its stdout as protocol lines (``ml/protocol.py``) on a reader thread, so the main loop can watch the
+time. stderr goes to a log file. Outcomes:
+
+- ``done`` -> the result (``cancelled`` is true when the worker stopped early after a cancel).
+- ``error`` with ``fatal`` -> the ``AppError`` of its code when the code is registered, else ``worker_error``.
+- no line for ``Limits.heartbeat`` seconds -> the process tree is stopped and ``worker_timeout`` is raised.
+- a malformed line -> the process tree is stopped and ``worker_protocol`` is raised
+  (``worker_protocol_mismatch`` when ``hello`` names another protocol version).
+- the process ends without ``done`` or ``error`` -> ``worker_crashed`` with the last log lines, tokens masked.
+- cancel (``context.cancelled()``) -> the file ``cancel`` is created in the run folder (the worker checks it
+  between steps); a worker that has not ended ``Limits.cancel_grace`` seconds later is stopped with its whole
+  process tree (``psutil``). The worker's stdin is not used.
+"""
+
+import json
+import logging
+import os
+import queue
+import re
+import subprocess
+import sys
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import IO, Protocol
+
+import psutil
+
+from continuous_learning.errors import (
+    ERROR_CODES,
+    AppError,
+    WorkerCrashed,
+    WorkerError,
+    WorkerProtocol,
+    WorkerProtocolMismatch,
+    WorkerTimeout,
+)
+from continuous_learning.ml.protocol import (
+    CANCEL_FILE,
+    DONE,
+    ERROR,
+    HELLO,
+    PROGRESS,
+    PROTOCOL_VERSION,
+    WARNING,
+    Message,
+    ProtocolError,
+    parse_line,
+)
+from continuous_learning.storage import JsonObject
+
+LOGGER = logging.getLogger(__name__)
+
+WORKERS_DIR = Path(__file__).resolve().parent / "workers"
+RUN_SCRIPT = WORKERS_DIR / "run.py"
+SPEC_FILE = "spec.json"
+WORKER_ERROR = "worker_error"
+LOG_FILE = "worker.log"
+STDERR_LINES = 20  # lines of the log kept in ``worker_crashed``
+KILL_TIMEOUT = 5.0  # seconds to wait for terminated processes before killing them
+SECRET = re.compile(r"hf_[A-Za-z0-9]+")
+# Windows: no console window for the worker when the server runs without one.
+CREATION_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
+
+
+class Context(Protocol):
+    """What the runner reports to: the ``JobContext`` of the scheduler fits."""
+
+    def progress(self, done: int, total: int) -> None:
+        """Report the work done.
+
+        Args:
+            done: units done.
+            total: units in all.
+        """
+
+    def cancelled(self) -> bool:
+        """Tell whether the job must stop.
+
+        Returns:
+            True after a cancel request.
+        """
+
+
+@dataclass(frozen=True)
+class Limits:
+    """Times of the watchdog, in seconds.
+
+    Attributes:
+        heartbeat: the longest silence allowed (any line counts, ``progress`` doubles as a heartbeat).
+        cancel_grace: how long a worker has to end after ``cancel`` before its tree is stopped.
+        exit_grace: how long a worker has to exit after its final line.
+        poll: how often the loop checks the clock and the cancel flag.
+    """
+
+    heartbeat: float = 120.0
+    cancel_grace: float = 5.0
+    exit_grace: float = 10.0
+    poll: float = 0.1
+
+
+@dataclass
+class Outcome:
+    """How a worker ended when it did not fail.
+
+    Attributes:
+        result: the ``result`` of ``done`` (empty when a cancelled worker had to be stopped).
+        cancelled: the worker stopped early because of a cancel.
+        hello: the fields of the ``hello`` line (python, pid, device...), empty if none came.
+        warnings: the fields of each ``warning`` line and non-fatal ``error`` line.
+    """
+
+    result: JsonObject
+    cancelled: bool
+    hello: JsonObject = field(default_factory=dict)
+    warnings: list[JsonObject] = field(default_factory=list)
+
+
+def mask_secrets(text: str) -> str:
+    """Hide tokens in text that may reach the interface.
+
+    Args:
+        text: log text.
+
+    Returns:
+        The text with every ``hf_...`` token replaced by ``hf_***``.
+    """
+    return SECRET.sub("hf_***", text)
+
+
+def log_tail(path: Path, lines: int = STDERR_LINES) -> str:
+    """Read the end of a worker log, secrets masked.
+
+    Args:
+        path: the log file.
+        lines: how many lines to keep.
+
+    Returns:
+        The last lines joined by newlines; empty when the file cannot be read.
+    """
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    return mask_secrets("\n".join(text.splitlines()[-lines:]))
+
+
+def kill_tree(pid: int, timeout: float = KILL_TIMEOUT) -> None:
+    """Stop a process and all its descendants: terminate, wait, then kill what is left.
+
+    Args:
+        pid: the root process.
+        timeout: seconds to wait after terminating.
+    """
+    try:
+        root = psutil.Process(pid)
+        processes = [*root.children(recursive=True), root]
+    except psutil.NoSuchProcess:
+        return
+    for process in processes:
+        try:
+            process.terminate()
+        except psutil.NoSuchProcess:
+            continue
+    _, alive = psutil.wait_procs(processes, timeout=timeout)
+    for process in alive:
+        try:
+            process.kill()
+        except psutil.NoSuchProcess:
+            continue
+
+
+def pump(stream: IO[bytes], lines: "queue.Queue[bytes | None]") -> None:
+    """Copy the lines of a stream into a queue, then ``None`` at the end (the reader thread).
+
+    Args:
+        stream: the stdout of the worker.
+        lines: the queue the main loop reads.
+    """
+    try:
+        for raw in iter(stream.readline, b""):
+            lines.put(raw)
+    except (OSError, ValueError):  # the pipe was closed under the reader
+        pass
+    finally:
+        lines.put(None)
+
+
+def failure(message: Message) -> AppError:
+    """Turn a fatal ``error`` line into the error of the job.
+
+    Args:
+        message: the line.
+
+    Returns:
+        The ``AppError`` of its code when the code is registered, else ``worker_error`` (also for a
+        ``worker_error`` line, whose ``params.error`` names the exception).
+    """
+    code = str(message.fields["code"])
+    if code in ERROR_CODES and code != WORKER_ERROR:
+        return AppError(code, dict(message.fields["params"]))
+    if code == WORKER_ERROR:
+        code = str(message.fields["params"].get("error", code))
+    return WorkerError(code, mask_secrets(str(message.fields["message"])))
+
+
+def write_spec(run_dir: Path, spec: JsonObject) -> Path:
+    """Write the spec of a run.
+
+    Args:
+        run_dir: the run folder (created if needed).
+        spec: the spec.
+
+    Returns:
+        The path of ``spec.json``.
+    """
+    run_dir.mkdir(parents=True, exist_ok=True)
+    path = run_dir / SPEC_FILE
+    path.write_text(json.dumps(spec, ensure_ascii=False, indent=1), encoding="utf-8")
+    return path
+
+
+def worker_environment() -> dict[str, str]:
+    """Give the environment of a worker: the server's, with UTF-8 and unbuffered output.
+
+    Returns:
+        The variables.
+    """
+    return {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
+
+
+class _Run:
+    """The state of one worker while it runs (``run_worker`` drives it).
+
+    Args:
+        process: the worker process.
+        context: where progress goes and the cancel comes from.
+        limits: the watchdog times.
+        on_message: called with every valid line, or None.
+        cancel_file: the file that asks the worker to stop.
+    """
+
+    def __init__(
+        self,
+        process: "subprocess.Popen[bytes]",
+        context: Context,
+        limits: Limits,
+        on_message: Callable[[Message], None] | None,
+        cancel_file: Path,
+    ) -> None:
+        self.process = process
+        self.cancel_file = cancel_file
+        self.context = context
+        self.limits = limits
+        self.on_message = on_message
+        self.lines: queue.Queue[bytes | None] = queue.Queue()
+        self.hello: JsonObject = {}
+        self.warnings: list[JsonObject] = []
+        self.result: JsonObject | None = None
+        self.fatal: Message | None = None
+        self.cancel_sent_at: float | None = None
+
+    def follow(self) -> bool:
+        """Read lines until the final one, the end of the output, a silence or a cancel past its grace.
+
+        Returns:
+            True when the worker had to be stopped after a cancel; False otherwise.
+
+        Raises:
+            WorkerTimeout: on a silence longer than the heartbeat.
+            WorkerProtocol: on a malformed line.
+            WorkerProtocolMismatch: when ``hello`` names another protocol version.
+        """
+        last_line = time.monotonic()
+        while True:
+            try:
+                raw = self.lines.get(timeout=self.limits.poll)
+            except queue.Empty:
+                raw = b""
+            else:
+                if raw is None:
+                    return False
+                last_line = time.monotonic()
+            if raw.strip():
+                self.handle(raw)
+                if self.result is not None or self.fatal is not None:
+                    return False
+            now = time.monotonic()
+            if self.cancel_sent_at is None and self.context.cancelled():
+                self.send_cancel()
+                self.cancel_sent_at = now
+            if self.cancel_sent_at is not None and now - self.cancel_sent_at > self.limits.cancel_grace:
+                return True
+            if now - last_line > self.limits.heartbeat:
+                raise WorkerTimeout(self.limits.heartbeat)
+
+    def handle(self, raw: bytes) -> None:
+        """Validate one line and act on it.
+
+        Args:
+            raw: the line.
+
+        Raises:
+            WorkerProtocol: if the line is malformed or the first line is not ``hello``.
+            WorkerProtocolMismatch: if ``hello`` names another protocol version.
+        """
+        try:
+            message = parse_line(raw)
+        except ProtocolError as error:
+            raise WorkerProtocol(error.reason) from error
+        if not self.hello and message.type not in (HELLO, ERROR):
+            raise WorkerProtocol(f"first line is {message.type}, expected hello")
+        if message.type == HELLO:
+            if message.fields["protocol"] != PROTOCOL_VERSION:
+                raise WorkerProtocolMismatch(message.fields["protocol"], PROTOCOL_VERSION)
+            self.hello = dict(message.fields)
+        elif message.type == PROGRESS:
+            self.context.progress(int(message.fields["done"]), int(message.fields["total"]))
+        elif message.type == WARNING or (message.type == ERROR and not message.fields["fatal"]):
+            self.warnings.append(dict(message.fields))
+        elif message.type == ERROR:
+            self.fatal = message
+        elif message.type == DONE:
+            self.result = dict(message.fields["result"])
+        if self.on_message is not None:
+            self.on_message(message)
+
+    def send_cancel(self) -> None:
+        """Create the cancel file the worker checks; a failure only shortens the wait to the grace time."""
+        try:
+            self.cancel_file.touch()
+        except OSError:
+            LOGGER.warning("could not create %s", self.cancel_file)
+
+    def wait_exit(self) -> int | None:
+        """Wait for the process to exit after its final line, stopping it if it lingers.
+
+        Returns:
+            The exit code (None when it had to be killed and gave none).
+        """
+        try:
+            return self.process.wait(self.limits.exit_grace)
+        except subprocess.TimeoutExpired:
+            kill_tree(self.process.pid)
+            return self.process.poll()
+
+
+def run_worker(
+    python: Path,
+    spec: JsonObject,
+    run_dir: Path,
+    context: Context,
+    limits: Limits | None = None,
+    on_message: Callable[[Message], None] | None = None,
+) -> Outcome:
+    """Run one operation in a worker subprocess and wait for its end.
+
+    Args:
+        python: the ML Python that runs the worker.
+        spec: the spec (``protocol``, ``job``, ``op``, ``family``, ``worker``, ``device``, ``params``...).
+        run_dir: the run folder (keep it short: Windows paths are limited); ``spec.json``, ``worker.log``
+            (stderr) and the cancel file go there.
+        context: where progress goes and the cancel comes from.
+        limits: the watchdog times; None uses the defaults.
+        on_message: called with every valid line (the tests and the log use it).
+
+    Returns:
+        How the worker ended.
+
+    Raises:
+        AppError: the error the worker reported (its own code, or ``worker_error``).
+        WorkerTimeout: the worker was silent too long; its process tree was stopped.
+        WorkerProtocol: a malformed line; the worker was stopped.
+        WorkerProtocolMismatch: the worker speaks another protocol version.
+        WorkerCrashed: the process ended without a final line, or could not be started.
+    """
+    limits = limits or Limits()
+    cancel_file = run_dir / CANCEL_FILE
+    spec_path = write_spec(run_dir, {**spec, "cancel_file": str(cancel_file)})
+    log_path = run_dir / LOG_FILE
+    with log_path.open("wb") as log:
+        try:
+            process = subprocess.Popen(
+                [str(python), "-u", str(RUN_SCRIPT), str(spec_path)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=log,
+                cwd=run_dir,
+                env=worker_environment(),
+                creationflags=CREATION_FLAGS,
+            )
+        except OSError as error:
+            raise WorkerCrashed(None, mask_secrets(str(error))) from error
+        run = _Run(process, context, limits, on_message, cancel_file)
+        assert process.stdout is not None
+        reader = threading.Thread(
+            target=pump, args=(process.stdout, run.lines), name="worker-stdout", daemon=True
+        )
+        reader.start()
+        try:
+            stopped = run.follow()
+        except BaseException:  # watchdog, malformed line, or the server itself stopping: no orphan left
+            kill_tree(process.pid)
+            process.wait()
+            _close(process)
+            raise
+        if stopped:
+            kill_tree(process.pid)
+            exit_code: int | None = process.wait()
+        else:
+            exit_code = run.wait_exit()
+        _close(process)
+        reader.join(limits.exit_grace)
+    return _outcome(run, exit_code, log_path)
+
+
+def _close(process: "subprocess.Popen[bytes]") -> None:
+    """Close the pipes of a finished worker.
+
+    Args:
+        process: the process.
+    """
+    for stream in (process.stdout,):
+        if stream is not None:
+            try:
+                stream.close()
+            except OSError:
+                continue
+
+
+def _outcome(run: _Run, exit_code: int | None, log_path: Path) -> Outcome:
+    """Decide how a run ended once its process is gone.
+
+    Args:
+        run: the state of the run.
+        exit_code: the exit code of the process.
+        log_path: its stderr log.
+
+    Returns:
+        The outcome of a run that did not fail.
+
+    Raises:
+        AppError: the fatal error the worker reported.
+        WorkerCrashed: no final line came and no cancel explains it.
+    """
+    if run.fatal is not None:
+        raise failure(run.fatal)
+    if run.result is not None:
+        return Outcome(run.result, bool(run.result.get("cancelled")), run.hello, run.warnings)
+    if run.cancel_sent_at is not None:
+        return Outcome({}, True, run.hello, run.warnings)
+    raise WorkerCrashed(exit_code, log_tail(log_path))

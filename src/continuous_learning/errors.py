@@ -532,6 +532,94 @@ class TaskNotEmptyConfirm(AppError):
         super().__init__("task_not_empty_confirm", {"task": task_id, "images": images})
 
 
+class WorkerCrashed(AppError):
+    """A worker process ended without its final line; ``stderr`` holds its last lines, secrets masked."""
+
+    def __init__(self, exit_code: int | None, stderr: str) -> None:
+        super().__init__(
+            "worker_crashed", {"exit_code": "?" if exit_code is None else exit_code, "stderr": stderr}
+        )
+
+
+class WorkerTimeout(AppError):
+    """A worker wrote nothing for longer than the watchdog allows, so its process tree was stopped."""
+
+    def __init__(self, seconds: float) -> None:
+        super().__init__("worker_timeout", {"seconds": round(seconds)})
+
+
+class WorkerProtocol(AppError):
+    """A worker wrote a line that does not follow the protocol, so it was stopped."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__("worker_protocol", {"reason": reason})
+
+
+class WorkerProtocolMismatch(AppError):
+    """The worker speaks another version of the protocol than the server (an outdated install)."""
+
+    def __init__(self, found: object, supported: int) -> None:
+        super().__init__("worker_protocol_mismatch", {"found": str(found), "supported": supported})
+
+
+class WorkerError(AppError):
+    """The worker reported a failure of the family that has no code of its own."""
+
+    def __init__(self, error: str, detail: str) -> None:
+        super().__init__("worker_error", {"error": error, "message": detail})
+
+
+class DeviceUnavailable(AppError):
+    """The device asked for does not exist on this computer (or the ML Python cannot use it)."""
+
+    def __init__(self, device: str) -> None:
+        super().__init__("device_unavailable", {"device": device})
+
+
+class MlPythonUnavailable(AppError):
+    """The ML Python cannot be started or did not answer the device probe."""
+
+    def __init__(self, path: str, reason: str) -> None:
+        super().__init__("ml_python_unavailable", {"path": path, "reason": reason})
+
+
+class FamilyNotFound(AppError):
+    """There is no model family with the id (or its manifest is damaged)."""
+
+    def __init__(self, family: str) -> None:
+        super().__init__("family_not_found", {"family": family})
+
+
+class FamilyNotInstalled(AppError):
+    """The ML Python lacks packages the family needs; ``extra`` is what to install."""
+
+    def __init__(self, family: str, extra: str, missing: Sequence[str]) -> None:
+        super().__init__(
+            "family_not_installed", {"family": family, "extra": extra, "missing": ", ".join(missing)}
+        )
+
+
+class FamilyDeviceNotSupported(AppError):
+    """The family does not run on the device asked for (``no`` in its manifest)."""
+
+    def __init__(self, family: str, device: str) -> None:
+        super().__init__("family_device_not_supported", {"family": family, "device": device})
+
+
+class FamilyLicenceGate(AppError):
+    """The family's licence must be accepted before it is used."""
+
+    def __init__(self, family: str) -> None:
+        super().__init__("family_licence_gate", {"family": family})
+
+
+class FamilyParamsInvalid(AppError):
+    """A parameter given for a family is unknown or outside what its schema allows."""
+
+    def __init__(self, family: str, name: str) -> None:
+        super().__init__("family_params_invalid", {"family": family, "field": name})
+
+
 # Why a file of an import is refused (they appear in the import report, not as an HTTP failure).
 IMAGE_REFUSAL_CODES: frozenset[str] = frozenset(
     {
@@ -542,6 +630,25 @@ IMAGE_REFUSAL_CODES: frozenset[str] = frozenset(
         "truncated_image",
         "image_too_large",
         "unreadable_file",
+    }
+)
+
+# Codes of the ML plumbing (workers, devices, families). A worker may report any of them in an ``error`` line.
+ML_ERROR_CODES: frozenset[str] = frozenset(
+    {
+        "worker_crashed",
+        "worker_timeout",
+        "worker_protocol",
+        "worker_protocol_mismatch",
+        "worker_error",
+        "worker_operation_unknown",
+        "device_unavailable",
+        "ml_python_unavailable",
+        "family_not_found",
+        "family_not_installed",
+        "family_device_not_supported",
+        "family_licence_gate",
+        "family_params_invalid",
     }
 )
 
@@ -607,6 +714,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "task_closed",
         "task_not_empty_confirm",
         "interrupted",
+        *ML_ERROR_CODES,
         *IMAGE_REFUSAL_CODES,
         "not_found",
         "method_not_allowed",
