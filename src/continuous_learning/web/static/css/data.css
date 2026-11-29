@@ -454,3 +454,10 @@
 .task-fields { margin-block-start: var(--space-3); padding-block-start: var(--space-3); border-block-start: 1px solid var(--border); }
 .task-job-size { max-inline-size: 10rem; }
 .task-plan:not(:empty) { margin-block-start: var(--space-2); }
+
+@media (max-width: 767px) {
+  /* a phone: less padding in the nested boxes, so the jobs get the width */
+  .tasks-panel { padding: var(--space-3); }
+  .task { padding: var(--space-3); }
+  .job { padding: var(--space-2) var(--space-3); }
+}

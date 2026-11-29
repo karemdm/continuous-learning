@@ -178,7 +178,7 @@ textarea.input { resize: vertical; }
 
 .project-layout { display: grid; gap: var(--space-5); align-items: start; }
 @media (min-width: 1024px) {
-  .project-layout { grid-template-columns: minmax(18rem, 26rem) minmax(0, 1fr); }
+  .project-layout { grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr); }
   .project-hero { position: sticky; inset-block-start: var(--space-4); }
 }
 .project-hero { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
@@ -326,7 +326,8 @@ textarea.input { resize: vertical; }
 
 /* ---------- project page: the next step, the annotation types and the tasks ---------- */
 
-.project-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); min-inline-size: 0; }
+.project-main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: var(--space-5); min-inline-size: 0; align-items: start; }
+.project-main > .next-step, .project-main > #class-panel { grid-column: 1 / -1; }
 .next-step { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4) var(--space-5); border: 2px solid var(--area); background: var(--area-soft); }
 .next-step-text { flex: 1 1 22rem; display: grid; gap: var(--space-2); min-inline-size: 0; }
 .next-step-text > * { margin: 0; }
