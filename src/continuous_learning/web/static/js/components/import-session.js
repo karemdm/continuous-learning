@@ -329,7 +329,7 @@ export function uploadFiles(projectId, files, { onChange, signal, detectMasks = 
 /**
  * Find the import of a project that should be on screen: one still running, else the latest one that ended.
  * @param {string} projectId - the project id.
- * @returns {Promise<{running: Object|null, last: Object|null}>} the running job (else the oldest queued one)
+ * @returns {Promise<{running: Object|null, last: Object|null, finished: Object[]}>} the running job (else the oldest queued one)
  *   and the newest finished one, as the API gives them.
  */
 export async function findImports(projectId) {
@@ -340,5 +340,26 @@ export async function findImports(projectId) {
     // the one that is running, not a queued one that is only waiting for it (the list is newest first)
     running: active.find((job) => job.state === "running") ?? active.at(-1) ?? null,
     last: imports.find((job) => FINISHED_STATES.includes(job.state)) ?? null,
+    finished: imports.filter((job) => FINISHED_STATES.includes(job.state)),
   };
+}
+
+/**
+ * Build the report of the last import after a reload. An upload sent in batches is several jobs that fill one
+ * task, so the report adds up every finished job of that task (the last job alone would count only its batch).
+ * @param {Object} last - the newest finished import job.
+ * @param {Object[]} finished - every finished import job, newest first.
+ * @returns {Object} the report (see `reportFromJob`).
+ */
+export function reportOfLast(last, finished) {
+  const task = last.result?.task;
+  if (!task || last.params?.source !== "upload") {
+    return reportFromJob(last);
+  }
+  const batches = finished.filter((job) => job.params?.source === "upload" && job.result?.task?.id === task.id);
+  if (batches.length < 2) {
+    return reportFromJob(last);
+  }
+  const merged = mergeReports(batches.reverse().map(reportFromJob), false);
+  return { ...merged, jobId: last.id };
 }

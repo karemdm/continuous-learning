@@ -26,7 +26,7 @@ import { openExportDialog } from "./export-dialog.js";
 import { createImageGrid } from "./image-grid.js";
 import { createImportCard } from "./import-card.js";
 import { createImportReport } from "./import-report.js";
-import { findImports, reportFromJob, trackJob, uploadFiles } from "./import-session.js";
+import { findImports, reportOfLast, trackJob, uploadFiles } from "./import-session.js";
 import { openLabeledImport } from "./labeled-dialog.js";
 import { openLightbox } from "./lightbox.js";
 import { createMenu } from "./menu.js";
@@ -550,14 +550,14 @@ export async function mountLibrary(root, project, signal, restart) {
   const firstPage = scope.task === null ? grid.reload(filter) : Promise.resolve();
   taskPanel.reload();
   try {
-    const { running, last } = await findImports(project.id);
+    const { running, last, finished } = await findImports(project.id);
     if (signal.aborted) {
       return;
     }
     if (running) {
       follow(trackJob(running, { onChange: progress.update, signal }));
     } else if (last && last.id !== readSetting(DISMISSED_KEY, "")) {
-      showReport(reportFromJob(last));
+      showReport(reportOfLast(last, finished));
     }
     const exports = await findExports(project.id);
     if (exports.running) {

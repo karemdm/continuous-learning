@@ -570,3 +570,20 @@ def test_no_script_uses_the_deprecated_routes_or_the_deprecated_project_fields()
             path.name
         )  # a text key may say project.tasks.x
         assert "ui.task." not in text, path.name
+
+
+@needs_node
+def test_the_report_after_a_reload_adds_up_every_batch_of_the_task():
+    expression = """(() => {
+  const job = (id, added, images) => ({
+    id, state: "done", params: {source: "upload"},
+    result: {counts: {added, duplicates: 0, refused: 0, ignored: 0, total: added, masks: 0, masks_unsure: 0},
+             task: {id: 4, name: "Upload test", images, open: false}},
+  });
+  const first = job("a", 200, 200), last = job("b", 10, 210);
+  const report = reportOfLast(last, [last, first]);
+  const alone = reportOfLast(last, [last]);
+  return [report.counts.added, report.task.images, report.task.name, report.jobId, alone.counts.added];
+})()"""
+    result = node_json(("components", "import-session.js"), "reportOfLast", expression)
+    assert result == [210, 210, "Upload test", "b", 10]
