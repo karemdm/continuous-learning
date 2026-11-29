@@ -6,9 +6,6 @@
 
 import { el } from "../shell/dom.js";
 
-/** The shape of a class by position (six shapes, cycling); with the number it makes the class code. */
-export const SHAPES = ["circle", "square", "triangle", "diamond", "hexagon", "pentagon"];
-
 /**
  * Black or white text for a class colour: whichever has the higher WCAG contrast (at least 4.5:1 for every
  * colour of the palette, which `tests/rules/test_contrast.py` checks with the same rule).
@@ -26,48 +23,23 @@ export function onColor(color) {
 }
 
 /**
- * The 0-based position of a class in its project, which gives it its number and shape.
- * @param {Array<{id: string}>|Map<string, Object>} classes - the classes in project order (a Map keeps its insertion order).
- * @param {string} id - the class id.
- * @returns {number|null} the position, or null when the class is not in the list.
- */
-export function classPosition(classes, id) {
-  const ids = classes instanceof Map ? [...classes.keys()] : classes.map((item) => item.id);
-  const index = ids.indexOf(id);
-  return index < 0 ? null : index;
-}
-
-/**
- * Build the swatch of a class: its shape in a ring, in the class colour, with the class number inside.
+ * Build the swatch of a class: a dot in the class colour inside a ring (`--class-ring`) that keeps it visible on
+ * any surface. The name always goes next to it, because colour alone is not a code for a class.
  * @param {{color: string}} item - the class.
- * @param {number|null} [index] - the 0-based position of the class in its project; without it the swatch is a
- *   plain circle with no number.
  * @param {string} [extra] - extra CSS classes.
  * @returns {HTMLElement} the swatch, hidden from assistive technology (the name carries the meaning).
  */
-export function classSwatch(item, index = null, extra = "") {
-  const attrs = { class: `class-swatch ${extra}`.trim(), "aria-hidden": "true", style: `--c: ${item.color}; --on-c: ${onColor(item.color)}` };
-  if (index === null) {
-    return el("span", attrs);
-  }
-  attrs["data-shape"] = SHAPES[index % SHAPES.length];
-  attrs["data-code"] = String(index + 1);
-  return el("span", attrs, el("span", { class: "class-code", text: String(index + 1) }));
+export function classSwatch(item, extra = "") {
+  return el("span", { class: `class-swatch ${extra}`.trim(), "aria-hidden": "true", style: `--c: ${item.color}` });
 }
 
 /**
  * Build the chip of a class.
  * @param {{name: string, color: string}} item - the class.
- * @param {number|null} [index] - the 0-based position of the class in its project (adds the code).
  * @returns {HTMLElement} the chip, a `<span>` (the caller wraps it in a list item if needed).
  */
-export function classChip(item, index = null) {
-  return el(
-    "span",
-    { class: "class-chip", style: `--c: ${item.color}` },
-    classSwatch(item, index),
-    el("span", { class: "class-chip-name", text: item.name }),
-  );
+export function classChip(item) {
+  return el("span", { class: "class-chip", style: `--c: ${item.color}` }, classSwatch(item), el("span", { class: "class-chip-name", text: item.name }));
 }
 
 /**

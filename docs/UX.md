@@ -362,7 +362,7 @@ Reject, the queue sorted by uncertainty): one editor, two modes.
 - Never fire a shortcut while a text field has focus (typing "3" in a class name must not label the image).
 
 **Boxes** (planned): `V` select/move, `B` box (drag or two clicks), `Del`, `Ctrl+D`; handles 12 px (24 px hit area on
-touch); the box takes the class colour plus a shape/label in the corner; zoom `+/-`/wheel, pan with `Space` + drag,
+touch); the box takes the class colour plus the class name in the corner; zoom `+/-`/wheel, pan with `Space` + drag,
 `F` fit, minimap on large images; `N` = "no object of this class here" (explicit negative).
 
 **Polygon and brush** (planned): `P` polygon (click adds a vertex, Enter or double-click closes, Backspace removes the
@@ -657,7 +657,7 @@ outline (light + dark halo) and a solid-fill label (5.4 and 5.6).
   --conf-unknown:   var(--muted);
 
   /* user classes: the 12 colours of classes.PALETTE (5.4), one value for both themes; drawn in a ring
-     (--class-ring) with a number and a shape; text on them is --on-class-dark or --on-class-light */
+     (--class-ring) next to the class name; text on them is --on-class-dark or --on-class-light */
   --class-1:  #1f5fbf;  --class-2:  #f2a900;  --class-3:  #00a37a;  --class-4:  #d9480f;
   --class-5:  #e377c2;  --class-6:  #6fc3ff;  --class-7:  #f5e663;  --class-8:  #3b1f8f;
   --class-9:  #8c1c4f;  --class-10: #8fd9c8;  --class-11: #6b7a1a;  --class-12: #b06fe0;
@@ -711,7 +711,7 @@ Safari 17.5 (spring 2024) or newer; there is no fallback for older browsers.
   `?` (list), `1` to `4` (areas), by physical key, never inside a text field or dialog, and switchable off in
   Settings (WCAG 2.1.4). The rail collapses and scrolls (planned).
 - **Components**: buttons (primary in the area colour, secondary outline, tertiary text, danger; size L for the main
-  action; loading state "Learning..."; disabled **with a visible reason**); chips (class with colour/shape and
+  action; loading state "Learning..."; disabled **with a visible reason**); chips (class with colour dot and name,
   count, status with icon, toggle filter with `aria-pressed`); cards (project, version, example, number); dialogs
   (title, body, primary button, X and "Close", Esc, focus trapped and returned, one modal at a time, bottom sheet
   on phones); toasts (bottom corner, 5 s, "Undo" when reversible, `role=status`, pause on hover); progress with
@@ -742,32 +742,34 @@ colours apart for people with colour-vision deficiency. Grey is the "no class / 
 palette (a class colour of `#808080` vanishes on a grey image). The palette is `classes.PALETTE` and the
 `--class-N` tokens (one test keeps them equal).
 
-| # | Name | Hex | Shape | # | Name | Hex | Shape |
-|---|---|---|---|---|---|---|---|
-| 1 | blue | `#1f5fbf` | circle | 7 | yellow | `#f5e663` | circle |
-| 2 | amber | `#f2a900` | square | 8 | indigo | `#3b1f8f` | square |
-| 3 | green | `#00a37a` | triangle | 9 | wine | `#8c1c4f` | triangle |
-| 4 | vermillion | `#d9480f` | diamond | 10 | mint | `#8fd9c8` | diamond |
-| 5 | pink | `#e377c2` | hexagon | 11 | olive | `#6b7a1a` | hexagon |
-| 6 | sky | `#6fc3ff` | pentagon | 12 | violet | `#b06fe0` | pentagon |
+| # | Name | Hex | # | Name | Hex |
+|---|---|---|---|---|---|
+| 1 | blue | `#1f5fbf` | 7 | yellow | `#f5e663` |
+| 2 | amber | `#f2a900` | 8 | indigo | `#3b1f8f` |
+| 3 | green | `#00a37a` | 9 | wine | `#8c1c4f` |
+| 4 | vermillion | `#d9480f` | 10 | mint | `#8fd9c8` |
+| 5 | pink | `#e377c2` | 11 | olive | `#6b7a1a` |
+| 6 | sky | `#6fc3ff` | 12 | violet | `#b06fe0` |
 
 - **Measured** (CIE76 colour difference in Lab, Machado 2009 matrices at severity 1.0, in
   `tests/rules/test_contrast.py`): the closest pair is 28.6 apart for normal vision, 16.2 for deuteranopia, 14.0 for
   tritanopia and 6.7 for protanopia (4 vermillion with 11 olive). The test requires 25 for normal vision and 10 under
-  each simulation, and where a pair is closer it requires different shapes (4 and 11 are a diamond and a hexagon);
-  no pair may be under 5 in any simulation.
+  each simulation, except that a closer pair is accepted when the two colours are 6 or more places apart in palette
+  order (4 and 11 are 7 apart: classes are assigned in order, so they rarely sit side by side); no pair may be
+  under 5 in any simulation. The palette is the report, not a promise that colour alone tells every pair apart.
 - **No colour has 3:1 on both themes**: one value must sit between a white and a black surface, which leaves almost
   no room, and a wide lightness spread is the better trade. So on a surface a class colour is always inside a ring in
-  `--class-ring` (`--text`, at least 3:1 on every surface in both themes) and carries its number; on images the
-  outline has its halo (5.6). The colour is decoration; the name, number and shape carry the meaning.
+  `--class-ring` (`--text`, at least 3:1 on every surface in both themes) next to the class name; on images the
+  outline has its halo (5.6). The colour is decoration; the name carries the meaning.
 - **Text on a class colour** is black (`--on-class-dark`) or white (`--on-class-light`), whichever has the higher
   contrast (`onColor` in `class-chip.js`, the same rule in the test): 4.75 to 16.4 over the 12 colours, at least
   4.5:1 each. Black is on 2, 3, 4, 5, 6, 7, 10 and 12; white on 1, 8, 9 and 11.
-- **Colour is never the only code for a class**: the swatch (`classSwatch`, `.class-swatch`) is a shape in a ring
-  with the class number inside. The shape comes from the position of the class in its project (six shapes in the
-  order above, then cycling), the number is the position plus one. Every swatch uses it (project chips, class list, pickers and their recent row, the current-label chip, the
-  progress legend, queue marks, Data grid chips, the "By class" filter, the import mapping); the position comes
-  from the project's class order (`classPosition`), no backend field. Box corner tags (planned) use the same code.
+- **The name is always next to the swatch**: the owner decided against icons, shapes or numbers on classes (classes
+  appear that nobody planned), so a swatch (`classSwatch`, `.class-swatch`) is a plain colour dot in a ring, and
+  every place that shows one (project chips, class list, pickers and their recent row, the current-label chip, the
+  progress legend, queue marks, Data grid chips, the "By class" filter, the import mapping) also shows the class
+  name (`aria-hidden` on the dot, the name is the accessible text). The only number is the keyboard shortcut badge
+  (1 to 9) on the Label chips, which is a shortcut and not a class code.
 - Classes already created keep their stored colour (no migration); only new classes take the palette, in order.
   The colour dialog lists the new palette (`paletteColors()` reads the tokens).
 
@@ -815,7 +817,7 @@ arrive.
   always on, so a mask never disappears on a grey image.
 - **Peek** (planned): hold `H` to hide every overlay and look at the raw pixels.
 - **Label tag** (planned): solid fill in the class colour, text colour by luminance (`onColor`), at least 12 px, with
-  the class number and shape code; outside the box at the top left, inside when clipped.
+  the class name; outside the box at the top left, inside when clipped.
 - **Suggestions**: dashed stroke in `--suggest` (`--suggest-dash` 8 5; `.overlay-suggest`), no fill (an optional 10%
   hatch), tag "Suggestion" with the uncertainty icon and word. Accepting makes it solid with a 150 ms transition (off
   with reduced motion). Reference labels use `--reference`, a selected shape `--selected` (`.overlay-reference`,
@@ -837,7 +839,7 @@ arrive.
 
 **Accessibility (WCAG 2.2 AA)**
 - [ ] Text contrast at least 4.5:1, components/icons/focus at least 3:1, in light and dark (every pair, including soft fills, in CI).
-- [ ] Nothing depends on colour alone: uncertainty, verdict, state and class carry an icon or shape plus text.
+- [ ] Nothing depends on colour alone: uncertainty, verdict, and state carry an icon or shape plus text, and a class carries its name next to the colour.
 - [ ] Fully keyboard-operable: logical focus order, visible 2 to 3 px focus ring, no traps; one-key shortcuts can be turned off or remapped (2.1.4) and are listed under `?`.
 - [ ] Drawing tools have keyboard and no-drag alternatives (2.5.7).
 - [ ] Targets at least 44 px on touch (24 px AA minimum), spaced.

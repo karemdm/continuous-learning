@@ -123,7 +123,7 @@ export function classRow(item, index, total, handlers) {
     el(
       "button",
       { type: "button", class: "class-color", "aria-label": colorLabel, title: `${colorLabel} (${item.color})`, onclick: () => handlers.recolor(item) },
-      classSwatch(item, index, "class-swatch-lg"),
+      classSwatch(item, "class-swatch-lg"),
     ),
     nameWrap,
     el(

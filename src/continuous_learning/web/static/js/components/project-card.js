@@ -38,9 +38,9 @@ function stripe(classes) {
 export function projectCard(project, actions) {
   const count = project.classes.length;
   const chips = el("ul", { class: "class-chips", "aria-label": t("ui.project.classes.title") });
-  project.classes.slice(0, MAX_CHIPS).forEach((item, index) => {
-    chips.append(el("li", {}, classChip(item, index)));
-  });
+  for (const item of project.classes.slice(0, MAX_CHIPS)) {
+    chips.append(el("li", {}, classChip(item)));
+  }
   if (count > MAX_CHIPS) {
     chips.append(el("li", {}, el("span", { class: "chip", text: t("ui.project.classes.more", { count: count - MAX_CHIPS }) })));
   }

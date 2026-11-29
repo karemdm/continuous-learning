@@ -74,33 +74,21 @@ textarea.input { resize: vertical; }
 }
 .class-chip-name { overflow-wrap: anywhere; }
 /*
- * The swatch is the class code: a shape (data-shape) in a ring with the class number inside, so a class never
- * depends on colour alone. The ring (--class-ring) is what keeps it 3:1 on the surface whatever the colour;
- * --on-c is black or white by luminance (set by classSwatch). Without data-shape it is a plain ringed circle.
+ * The swatch is a dot in the class colour inside a ring (--class-ring), which keeps it 3:1 on the surface whatever
+ * the colour. It never stands alone: the class name is always next to it.
  */
 .class-swatch {
-  --shape: circle(50%);
   position: relative;
-  display: inline-grid;
-  place-items: center;
   flex: none;
   inline-size: 0.9rem;
   block-size: 0.9rem;
-  background: var(--class-ring);
-  clip-path: var(--shape);
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 2px var(--class-ring);
+  margin: 2px;
 }
-.class-swatch::before { content: ""; position: absolute; inset: 2px; background: var(--c); clip-path: var(--shape); }
-.class-swatch[data-shape="square"]   { --shape: inset(0 round 2px); }
-.class-swatch[data-shape="triangle"] { --shape: polygon(50% 0, 100% 100%, 0 100%); }
-.class-swatch[data-shape="diamond"]  { --shape: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
-.class-swatch[data-shape="hexagon"]  { --shape: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
-.class-swatch[data-shape="pentagon"] { --shape: polygon(50% 0, 100% 38%, 82% 100%, 18% 100%, 0 38%); }
-.class-swatch[data-code] { inline-size: 1.6rem; block-size: 1.6rem; }
-.class-code { position: relative; color: var(--on-c); font: 700 0.7rem / 1 var(--mono); }
-.class-swatch[data-shape="triangle"] .class-code { translate: 0 22%; }
-.class-swatch.class-swatch-lg { inline-size: 1.9rem; block-size: 1.9rem; }
-.class-swatch-auto { background: transparent; clip-path: none; border: 2px dashed var(--control-border); border-radius: 50%; }
-.class-swatch-auto::before { display: none; }
+.class-swatch.class-swatch-lg { inline-size: 1.5rem; block-size: 1.5rem; }
+.class-swatch-auto { background: transparent; box-shadow: none; border: 2px dashed var(--control-border); }
 .chip-task { background: var(--area-soft); color: var(--area); border-color: var(--area); font-weight: 600; }
 .chip-step { background: var(--area); color: var(--on-accent); border-color: var(--area); font-weight: 700; }
 

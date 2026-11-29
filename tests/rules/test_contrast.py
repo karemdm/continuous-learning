@@ -6,8 +6,7 @@ drawn together is measured:
 - text on its backgrounds: at least 4.5:1;
 - large text, icons, focus rings, control borders, the class ring and the overlay colours: at least 3:1;
 - the 12 class colours (``classes.PALETTE``, docs/UX.md 5.4) are one value for both themes, so no colour can
-  have 3:1 on a white and on a black surface; they are drawn in a ring (``--class-ring``) with a number and a
-  shape.
+  have 3:1 on a white and on a black surface; they are drawn in a ring (``--class-ring``) by the class name.
   Their tests are below: black or white text by luminance, the halo of an overlay on image-like greys, and
   separation under colour-vision deficiency (Machado 2009 matrices, CIE76 colour difference).
 
@@ -220,17 +219,6 @@ def seen_by(colour: str, kind: str | None) -> tuple[float, float, float]:
     return lab(rgb)
 
 
-def shapes() -> list[str]:
-    """The shape of each class by position, read from the component that draws it."""
-    source = CHIP_JS.read_text(encoding="utf-8")
-    return re.search(r"SHAPES = \[([^\]]*)\]", source).group(1).replace('"', "").replace(" ", "").split(",")
-
-
-def shape_of(index: int) -> str:
-    """The shape code of the class at a 0-based position (cycling)."""
-    return shapes()[index % len(shapes())]
-
-
 def on_class(colour: str) -> str:
     """Black or white text by luminance, as ``onColor`` in class-chip.js."""
     return "#000000" if ratio(colour, "#000000") > ratio(colour, "#ffffff") else "#ffffff"
@@ -248,7 +236,7 @@ def test_text_on_every_class_colour_is_black_or_white_by_luminance_with_4_5_to_1
 def test_a_class_swatch_is_seen_on_both_themes_through_its_ring(theme):
     # a colour cannot have 3:1 on a white and on a black surface at once; the ring (--text) has it on both
     assert re.search(r"--class-ring:\s*var\(--text\)", TOKENS.read_text(encoding="utf-8"))
-    assert "background: var(--class-ring)" in (CSS_DIR / "projects.css").read_text(encoding="utf-8")
+    assert "var(--class-ring)" in (CSS_DIR / "projects.css").read_text(encoding="utf-8")
     ring = COLOURS["text"][theme]
     low = [
         (bg, round(ratio(ring, COLOURS[bg][theme]), 2))
@@ -291,37 +279,27 @@ def test_overlay_widths_and_fills_follow_the_spec():
 
 
 def test_the_palette_is_apart_for_normal_vision_and_for_each_colour_vision_deficiency():
+    # The colour is never alone (the name is always next to a swatch), so a close pair is not fatal, but it is
+    # only accepted when the two colours are far apart in palette order (6 or more places: classes that
+    # are assigned in order and rarely look alike on screen at once).
     too_close = []
     for kind in (None, *CVD):
         labs = [seen_by(c, kind) for c in PALETTE]
         for i, j in itertools.combinations(range(len(PALETTE)), 2):
             distance = math.dist(labs[i], labs[j])
-            # a pair this close must not rely on colour: it has to differ in shape (the number always differs)
-            if distance < (MIN_DELTA_E if kind else MIN_DELTA_E_NORMAL) and shape_of(i) == shape_of(j):
+            if distance < (MIN_DELTA_E if kind else MIN_DELTA_E_NORMAL) and j - i < 6:
                 too_close.append((kind, i + 1, j + 1, round(distance, 1)))
-    assert not too_close, f"close in colour and with the same shape: {too_close}"
+    assert not too_close, f"close in colour and near in palette order: {too_close}"
 
 
 def test_the_palette_has_no_pair_below_five_delta_e_under_any_simulation():
-    # a hard floor: even with a different shape, two colours this close would be a poor palette
+    # a hard floor: even far apart in order, two colours this close would be a poor palette
     worst = min(
         math.dist(seen_by(a, kind), seen_by(b, kind))
         for kind in (None, *CVD)
         for a, b in itertools.combinations(PALETTE, 2)
     )
     assert worst >= 5, worst
-
-
-def test_the_weak_pair_has_different_shapes_and_there_are_six_distinct_shapes():
-    # the palette's known weak pair (protanopia, 4 vermillion with 11 olive) is one position apart in shape
-    assert shape_of(3) != shape_of(10)
-    assert len(set(shapes())) == len(shapes()) == 6
-
-
-def test_the_shapes_of_the_script_are_drawn_by_the_stylesheet():
-    css = (CSS_DIR / "projects.css").read_text(encoding="utf-8")
-    for shape in shapes():
-        assert shape == "circle" or f'data-shape="{shape}"' in css, shape  # circle is the default shape
 
 
 def test_the_heatmap_ramp_rises_in_lightness_and_stays_apart_for_everyone():
@@ -369,8 +347,8 @@ def test_every_colour_token_is_measured():
     assert not unmeasured, f"colour tokens without a contrast check: {unmeasured}"
 
 
-def test_every_class_swatch_is_drawn_by_the_shared_component():
-    # a swatch built by hand has no shape and number; only classSwatch (and the "automatic colour" button) may
+def test_every_class_swatch_is_drawn_by_the_shared_component_next_to_a_name():
+    # a swatch built by hand skips the ring; only classSwatch (and the "automatic colour" button) builds one
     components = TOKENS.parents[1] / "js" / "components"
     raw = [
         path.name
@@ -382,3 +360,5 @@ def test_every_class_swatch_is_drawn_by_the_shared_component():
         )
     ]
     assert raw == ["class-panel.js"], raw  # the colour button of the add-class form has no class yet
+    css = (CSS_DIR / "projects.css").read_text(encoding="utf-8")
+    assert re.search(r"\.class-swatch\s*\{[^}]*box-shadow: 0 0 0 2px var\(--class-ring\)", css, re.S)
