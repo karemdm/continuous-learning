@@ -11,6 +11,7 @@ import { renderProjectPicker } from "../components/project-picker.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { t } from "../shell/i18n.js";
+import { withTypes } from "../shell/types.js";
 import { showShortcuts } from "../shell/shortcuts-dialog.js";
 
 /**
@@ -40,10 +41,11 @@ async function showPicker(root) {
  * Show the Label page.
  * @param {HTMLElement} root - the element that holds the cloned `view-label` template.
  * @param {Function} restart - draws the page again (used when another project becomes the current one).
+ * @param {{task: number, job: number|null}|null} [scope] - label only a task or a job (`#/label/<task>/<job>`).
  * @returns {Function} stops everything the page started (shortcuts, observers, listeners); call it when the
  *   person leaves the page.
  */
-export function showLabel(root, restart) {
+export function showLabel(root, restart, scope = null) {
   const controller = new AbortController();
   const { signal } = controller;
   const shown = currentProject();
@@ -63,8 +65,8 @@ export function showLabel(root, restart) {
     showPicker(root);
     document.addEventListener("cl:language", () => showPicker(root), { signal });
   } else {
-    api(`/api/projects/${shown.id}`, { quiet: true }).then(
-      (project) => (signal.aborted ? undefined : mountLabel(root, project, signal)),
+    api(`/api/projects/${shown.id}`, { quiet: true }).then(withTypes).then(
+      (project) => (signal.aborted ? undefined : mountLabel(root, project, signal, scope)),
       (error) => {
         if (signal.aborted) {
           return;

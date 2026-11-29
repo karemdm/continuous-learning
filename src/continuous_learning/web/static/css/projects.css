@@ -279,16 +279,16 @@ textarea.input { resize: vertical; }
 .color-preview { flex: none; inline-size: var(--touch); block-size: var(--touch); border: 2px solid var(--control-border); border-radius: var(--radius-sm); background: var(--c, transparent); }
 .color-preview.is-empty { background: repeating-linear-gradient(45deg, var(--surface-2) 0 6px, var(--surface) 6px 12px); }
 
-/* ---------- task cards of the New project dialog ---------- */
+/* ---------- type cards of the New project dialog ---------- */
 
-.tasks { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; min-inline-size: 0; }
-.tasks legend { padding: 0; }
-.task-card { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; }
-.task-card input { inline-size: 1.25rem; block-size: 1.25rem; margin-block-start: 2px; accent-color: var(--area); flex: none; }
-.task-card:has(input:checked) { border-color: var(--area); background: var(--area-soft); box-shadow: inset 0 0 0 1px var(--area); }
-.task-card.is-soon { border-style: dashed; cursor: not-allowed; }
-.task-text { display: grid; gap: 2px; justify-items: start; }
-.task-soon { margin-block-start: var(--space-1); min-block-size: 0; padding-block: 0; font-size: var(--font-sm); }
+.type-cards { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.type-cards legend { padding: 0; }
+.type-card { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; }
+.type-card input { inline-size: 1.25rem; block-size: 1.25rem; margin-block-start: 2px; accent-color: var(--area); flex: none; }
+.type-card:has(input:checked) { border-color: var(--area); background: var(--area-soft); box-shadow: inset 0 0 0 1px var(--area); }
+.type-card.is-soon { border-style: dashed; cursor: not-allowed; }
+.type-text { display: grid; gap: 2px; justify-items: start; }
+.type-soon { margin-block-start: var(--space-1); min-block-size: 0; padding-block: 0; font-size: var(--font-sm); }
 
 /* ---------- the current project: bottom of the rail; in the top bar on phones ---------- */
 

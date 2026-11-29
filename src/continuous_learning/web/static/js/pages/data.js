@@ -11,6 +11,7 @@ import { renderProjectPicker } from "../components/project-picker.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { t } from "../shell/i18n.js";
+import { withTypes } from "../shell/types.js";
 
 /**
  * Show the prompt to pick a project.
@@ -63,8 +64,8 @@ export function showData(root, restart) {
     showPicker(root);
     document.addEventListener("cl:language", () => showPicker(root), { signal });
   } else {
-    api(`/api/projects/${shown.id}`, { quiet: true }).then(
-      (project) => (signal.aborted ? undefined : mountLibrary(root, project, signal)),
+    api(`/api/projects/${shown.id}`, { quiet: true }).then(withTypes).then(
+      (project) => (signal.aborted ? undefined : mountLibrary(root, project, signal, restart)),
       (error) => {
         if (signal.aborted) {
           return;

@@ -356,3 +356,14 @@ def test_static_files_are_checked_again_before_reuse(client):
     assert first.headers["cache-control"] == "no-cache"
     again = client.get("/static/css/app.css", headers={"If-None-Match": first.headers["etag"]})
     assert again.status_code == 304
+
+
+def test_the_new_project_dialog_chooses_types_and_disables_the_ones_that_arrive_later():
+    dialog = read_static("js", "components", "project-dialogs.js")
+    assert "types }" in dialog and "disabled: !item.available" in dialog and "ui.type.soon" in dialog
+    assert "loadCatalogue" in dialog and 'codeText("type_required")' in dialog
+
+
+def test_the_type_switcher_shows_only_from_two_types():
+    switcher = read_static("js", "components", "type-switcher.js")
+    assert "types.length >= 2" in switcher and "hidden: !needsSwitcher(types)" in switcher

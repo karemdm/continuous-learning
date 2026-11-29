@@ -14,6 +14,7 @@ import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
+import { withTypes } from "../shell/types.js";
 
 /** Text of each reason a folder of the workspace is not a project (codes of the API). */
 const DAMAGED_REASONS = {
@@ -89,7 +90,8 @@ export async function showProjects(root) {
    */
   async function refresh(highlight) {
     try {
-      render(root, await api("/api/projects", { quiet: true }), actions, highlight);
+      const listing = await api("/api/projects", { quiet: true });
+      render(root, { ...listing, projects: await Promise.all(listing.projects.map(withTypes)) }, actions, highlight);
     } catch (error) {
       root.querySelector("#projects-loading").hidden = true;
       root.querySelector("#projects-error").hidden = false;

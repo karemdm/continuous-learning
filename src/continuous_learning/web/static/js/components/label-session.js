@@ -10,6 +10,7 @@
  */
 
 import { ApiError, api } from "../shell/api.js";
+import { CLASSIFICATION, typePath } from "../shell/types.js";
 
 const UNDO_MAX = 50;
 
@@ -46,11 +47,13 @@ function fromStored(raw) {
  * Create the session of a project.
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project.
+ * @param {string} [options.type] - the annotation type whose labels are written.
  * @param {Function} options.onSave - called with `"saving"`, `"saved"` or `"error"` (and the error) as writes run.
  * @param {Function} options.onSettled - called when the queue is empty again (the page refreshes its counts).
  * @returns {Object} the session: `load`, `cached`, `remember`, `write`, `undo` and `canUndo`.
  */
-export function createLabelSession({ projectId, onSave, onSettled }) {
+export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, onSettled }) {
+  const base = typePath(projectId, type);
   /** @type {Map<string, LabelInfo>} */
   const known = new Map();
   /** @type {Array<{imageId: string, before: string|null}>} */
@@ -64,7 +67,7 @@ export function createLabelSession({ projectId, onSave, onSettled }) {
    * @returns {Promise<LabelInfo>} the label with its current `rev`.
    */
   async function load(imageId) {
-    const info = fromApi(await api(`/api/projects/${projectId}/types/classification/labels/${imageId}`, { quiet: true }));
+    const info = fromApi(await api(`${base}/labels/${imageId}`, { quiet: true }));
     known.set(imageId, info);
     return info;
   }
@@ -105,8 +108,8 @@ export function createLabelSession({ projectId, onSave, onSettled }) {
       const before = known.get(imageId) ?? (await load(imageId));
       const answer =
         classId === null
-          ? await api(`/api/projects/${projectId}/types/classification/labels/${imageId}?rev=${before.rev}`, { method: "DELETE", quiet: true })
-          : await api(`/api/projects/${projectId}/types/classification/labels/${imageId}`, { method: "PUT", body: { class_id: classId, rev: before.rev }, quiet: true });
+          ? await api(`${base}/labels/${imageId}?rev=${before.rev}`, { method: "DELETE", quiet: true })
+          : await api(`${base}/labels/${imageId}`, { method: "PUT", body: { class_id: classId, rev: before.rev }, quiet: true });
       const label = fromApi(answer);
       known.set(imageId, label);
       if (record && before.classId !== classId) {

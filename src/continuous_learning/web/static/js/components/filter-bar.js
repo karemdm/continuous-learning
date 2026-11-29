@@ -10,6 +10,7 @@ import { el } from "../shell/dom.js";
 import { classSwatch } from "./class-chip.js";
 import { t } from "../shell/i18n.js";
 import { ALL } from "../shell/image-filter.js";
+import { CLASSIFICATION, typePath } from "../shell/types.js";
 import { openClassDialog } from "./class-dialog.js";
 
 const KINDS = {
@@ -22,11 +23,12 @@ const KINDS = {
  * Create the chips.
  * @param {Object} options - how they work.
  * @param {string} options.projectId - the project (for the recent classes in the picker).
+ * @param {string} [options.type] - the annotation type whose labels the filter is about.
  * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes of the project.
  * @param {Function} options.onChange - called with the new filter `{kind, classId}` when the person picks one.
  * @returns {Object} the bar: `element`, `set(filter)`, `setClasses(classes)` and `refresh()` (texts again).
  */
-export function createFilterBar({ projectId, classes: initial, onChange }) {
+export function createFilterBar({ projectId, type = CLASSIFICATION, classes: initial, onChange }) {
   let classes = initial;
   let filter = ALL;
   const element = el("div", { class: "chips filter-bar", role: "group" });
@@ -37,7 +39,7 @@ export function createFilterBar({ projectId, classes: initial, onChange }) {
    */
   async function readCounts() {
     try {
-      return (await api(`/api/projects/${projectId}/labels/summary`, { quiet: true })).per_class;
+      return (await api(`${typePath(projectId, type)}/labels/summary`, { quiet: true })).per_class;
     } catch (error) {
       return {};  // the classes show without counts
     }

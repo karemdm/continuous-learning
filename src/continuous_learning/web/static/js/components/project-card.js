@@ -1,6 +1,6 @@
 /**
  * The card of a project in the Projects list: a stripe with the class colours, the name, the description,
- * the task, the classes as coloured chips, the dates and the actions.
+ * the annotation types, the classes as coloured chips, the dates and the actions.
  * @module components/project-card
  */
 
@@ -27,7 +27,7 @@ function stripe(classes) {
 
 /**
  * Build the card of a project.
- * @param {Object} project - the project as the API gave it.
+ * @param {Object} project - the project as the API gave it, with its `typeList` and `classes` (see `withTypes`).
  * @param {Object} actions - what the buttons do; each takes the project.
  * @param {Function} actions.open - open the project page.
  * @param {Function} actions.rename - open the dialog to rename it.
@@ -73,7 +73,7 @@ export function projectCard(project, actions) {
       el(
         "div",
         { class: "chips" },
-        ...project.tasks.map((task) => el("span", { class: "chip chip-task", text: t(`ui.task.${task}.chip`) })),
+        ...project.typeList.map((type) => el("span", { class: "chip chip-task", text: t(`ui.type.${type.id}.chip`) })),
         el("span", { class: "chip", text: t("ui.project.classes.count", { count }) }),
       ),
       count ? chips : null,

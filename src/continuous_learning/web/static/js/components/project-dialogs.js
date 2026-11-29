@@ -7,19 +7,16 @@
  * @module components/project-dialogs
  */
 
-import { ApiError, api, errorText } from "../shell/api.js";
+import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
+import { CLASSIFICATION, loadCatalogue } from "../shell/types.js";
 
-/** Tasks shown in the New project dialog; only the first one can be chosen in this version. */
-const TASKS = [
-  { id: "classification", title: "ui.task.classification.title", hint: "ui.task.classification.hint", ready: true },
-  { id: "detection", title: "ui.task.detection.title", hint: "ui.task.detection.hint", ready: false },
-  { id: "segmentation", title: "ui.task.segmentation.title", hint: "ui.task.segmentation.hint", ready: false },
-  { id: "anomaly", title: "ui.task.anomaly.title", hint: "ui.task.anomaly.hint", ready: false },
-];
+/** The annotation types the dialog knows how to describe, in the order to show them (used when the catalogue
+ *  cannot be read; the server's catalogue says which ones can be chosen). */
+const KNOWN_TYPES = [CLASSIFICATION, "detection", "instance_segmentation", "semantic_segmentation", "anomaly"];
 
 /**
  * Build a labelled field with room for its error text.
@@ -93,34 +90,64 @@ function placeError(error, { name, description, general }) {
 }
 
 /**
- * Open the New project dialog.
- * @param {Function} onCreated - called with the new project (as the API gave it) after the dialog closed.
+ * Read which annotation types can be chosen now.
+ * @returns {Promise<Array<{id: string, available: boolean}>>} the catalogue of the server, or the known types with
+ *   only classification available when the server cannot be asked.
  */
-export function newProjectDialog(onCreated) {
-  const name = makeField({ id: "np-name", label: t("ui.project.field.name"), value: "" });
-  const description = makeField({ id: "np-description", label: t("ui.project.field.description"), value: "", multiline: true });
-  const general = el("p", { class: "field-error", role: "alert" });
+async function readCatalogue() {
+  try {
+    return await loadCatalogue();
+  } catch (error) {
+    return KNOWN_TYPES.map((id) => ({ id, available: id === CLASSIFICATION }));
+  }
+}
 
-  const tasks = el("fieldset", { class: "tasks" }, el("legend", { class: "field-label", text: t("ui.project.field.task") }));
-  for (const task of TASKS) {
-    const radio = el("input", { type: "radio", name: "np-task", value: task.id, checked: task.ready, disabled: !task.ready });
-    tasks.append(
+/**
+ * Build the cards to choose the annotation types of a new project: the types that exist can be ticked, the
+ * others are shown dimmed and disabled with "Arrives later".
+ * @param {Array<{id: string, available: boolean}>} catalogue - every type, in the order to show them.
+ * @returns {HTMLElement} the fieldset.
+ */
+function typeCards(catalogue) {
+  const cards = el(
+    "fieldset",
+    { class: "type-cards", "aria-describedby": "np-types-hint" },
+    el("legend", { class: "field-label", text: t("ui.project.field.types") }),
+    el("p", { class: "muted", id: "np-types-hint", text: t("ui.project.field.types_hint") }),
+  );
+  for (const item of catalogue) {
+    const first = item.available && !cards.querySelector("input:checked");
+    const checkbox = el("input", { type: "checkbox", name: "np-type", value: item.id, checked: first, disabled: !item.available });
+    cards.append(
       el(
         "label",
-        { class: task.ready ? "task-card" : "task-card is-soon" },
-        radio,
+        { class: item.available ? "type-card" : "type-card is-soon" },
+        checkbox,
         el(
           "span",
-          { class: "task-text" },
-          el("strong", { text: t(task.title) }),
-          el("span", { class: "muted", text: t(task.hint) }),
-          task.ready ? null : el("span", { class: "chip chip-warn task-soon", text: t("ui.task.soon") }),
+          { class: "type-text" },
+          el("strong", { text: t(`ui.type.${item.id}.title`) }),
+          el("span", { class: "muted", text: t(`ui.type.${item.id}.hint`) }),
+          item.available ? null : el("span", { class: "chip chip-warn type-soon", text: t("ui.type.soon") }),
         ),
       ),
     );
   }
+  return cards;
+}
 
-  const body = el("div", { class: "form" }, name.row, description.row, tasks, general);
+/**
+ * Open the New project dialog.
+ * @param {Function} onCreated - called with the new project (as the API gave it) after the dialog closed.
+ * @returns {Promise<void>} resolves when the dialog is open.
+ */
+export async function newProjectDialog(onCreated) {
+  const catalogue = await readCatalogue();
+  const name = makeField({ id: "np-name", label: t("ui.project.field.name"), value: "" });
+  const description = makeField({ id: "np-description", label: t("ui.project.field.description"), value: "", multiline: true });
+  const general = el("p", { class: "field-error", role: "alert" });
+
+  const body = el("div", { class: "form" }, name.row, description.row, typeCards(catalogue), general);
   submitOnEnter(body);
 
   /**
@@ -131,12 +158,16 @@ export function newProjectDialog(onCreated) {
     setFieldError(name, "");
     setFieldError(description, "");
     general.textContent = "";
-    const task = body.querySelector('input[name="np-task"]:checked')?.value ?? "classification";
+    const types = [...body.querySelectorAll('input[name="np-type"]:checked')].map((input) => input.value);
+    if (types.length === 0) {
+      general.textContent = codeText("type_required");
+      return false;
+    }
     try {
       const project = await api("/api/projects", {
         method: "POST",
         quiet: true,
-        body: { name: name.input.value, description: description.input.value, task },
+        body: { name: name.input.value, description: description.input.value, types },
       });
       window.setTimeout(() => onCreated(project), 0);
       return undefined;

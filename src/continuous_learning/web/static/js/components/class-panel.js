@@ -14,6 +14,7 @@ import { icon } from "../shell/icons.js";
 import { showToast } from "../shell/toast.js";
 import { requestFilter } from "../shell/image-filter.js";
 import { setCurrentProject } from "../shell/current-project.js";
+import { typePath } from "../shell/types.js";
 import { chooseClassToMoveTo } from "./class-move.js";
 import { classRow } from "./class-row.js";
 import { chooseColor } from "./color-dialog.js";
@@ -35,12 +36,13 @@ function reportError(error) {
 /**
  * Build the panel and keep it up to date.
  * @param {HTMLElement} root - the element to fill (it is emptied first).
- * @param {{id: string, classes: Array<{id: string, name: string, color: string}>}} project - the project.
+ * @param {{id: string, type: string, classes: Array<{id: string, name: string, color: string}>}} project - the project, with
+ *   the annotation type shown and its classes (see `withTypes`).
  * @param {Function} [onChange] - called with the list of classes after each change, for the page to redraw
  *   what depends on it (the colour stripe).
  */
 export function mountClassPanel(root, project, onChange = () => {}) {
-  const base = `/api/projects/${project.id}/classes`;
+  const base = `${typePath(project.id, project.type)}/classes`;
   let classes = [...project.classes];
   let pendingColor = null;
   let highlight = null;
@@ -196,7 +198,7 @@ export function mountClassPanel(root, project, onChange = () => {}) {
   async function remove(item) {
     let counts = {};
     try {
-      ({ per_class: counts } = await api(`/api/projects/${project.id}/labels/summary`, { quiet: true }));
+      ({ per_class: counts } = await api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true }));
     } catch (error) {
       if (!(error instanceof ApiError)) {
         throw error;
@@ -234,7 +236,7 @@ export function mountClassPanel(root, project, onChange = () => {}) {
       actions.unshift({
         label: t("ui.class.in_use_move", { count: used }),
         kind: "primary",
-        onClick: () => chooseClassToMoveTo({ projectId: project.id, from: item, count: used, classes, counts, onDone: () => remove(item) }),
+        onClick: () => chooseClassToMoveTo({ projectId: project.id, type: project.type, from: item, count: used, classes, counts, onDone: () => remove(item) }),
       });
     }
     openDialog({

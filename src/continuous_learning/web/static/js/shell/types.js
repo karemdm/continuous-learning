@@ -1,0 +1,86 @@
+/**
+ * The annotation types of a project (*Type* in the interface, *Tipo* in Portuguese): the routes of one type, the
+ * type the person works on, and the project as the pages need it (its types with their classes).
+ *
+ * A project has one or more types. Classes and labels belong to a type, so every call that reads or writes them
+ * uses `/api/projects/{id}/types/{type}/...`. The project response lists only the ids of the types; the classes
+ * come from the type route (`GET /api/projects/{id}/types`). Only `classification` exists now, so the switcher
+ * of the project bar is hidden; it shows when a project has two or more types.
+ * @module shell/types
+ */
+
+import { api } from "./api.js";
+import { readSetting, writeSetting } from "./store.js";
+
+/** The only annotation type that can be used now, and the one a project always has first. */
+export const CLASSIFICATION = "classification";
+
+const STORAGE_PREFIX = "type_";
+
+/**
+ * Give the base of the routes of one annotation type of a project.
+ * @param {string} projectId - the project id.
+ * @param {string} [type] - the annotation type id.
+ * @returns {string} for example "/api/projects/p0001/types/classification".
+ */
+export function typePath(projectId, type = CLASSIFICATION) {
+  return `/api/projects/${projectId}/types/${encodeURIComponent(type)}`;
+}
+
+/**
+ * Read the types of a project with their classes and how many images are labeled in each.
+ * @param {string} projectId - the project id.
+ * @returns {Promise<Array<{id: string, available: boolean, classes: Object[], labeled: number}>>} the types.
+ */
+export function loadTypes(projectId) {
+  return api(`/api/projects/${projectId}/types`, { quiet: true });
+}
+
+/**
+ * Read the catalogue of annotation types the application knows (which can be chosen now and which arrive later).
+ * @returns {Promise<Array<{id: string, available: boolean}>>} every kind, in the order to show them.
+ */
+export function loadCatalogue() {
+  return api("/api/types", { quiet: true });
+}
+
+/**
+ * Pick the type the person works on: the last one chosen in this browser for the project when it still exists,
+ * else the first type of the project.
+ * @param {string} projectId - the project id.
+ * @param {Array<{id: string}>} types - the types of the project.
+ * @returns {string} the type id (`classification` when the list is empty).
+ */
+export function chosenType(projectId, types) {
+  const saved = readSetting(STORAGE_PREFIX + projectId, "");
+  const found = types.find((item) => item.id === saved) ?? types[0];
+  return found ? found.id : CLASSIFICATION;
+}
+
+/**
+ * Remember the type the person works on in this project.
+ * @param {string} projectId - the project id.
+ * @param {string} type - the type id.
+ */
+export function chooseType(projectId, type) {
+  writeSetting(STORAGE_PREFIX + projectId, type);
+}
+
+/**
+ * Give a project the data of its types: `typeList` (each type with its classes), `type` (the id of the type the
+ * person works on) and `classes` (the classes of that type). The deprecated `tasks` and `classes` fields of the
+ * project response are never read.
+ * @param {Object} project - the project as the API gave it.
+ * @returns {Promise<Object>} a copy of the project with `typeList`, `type` and `classes`; a project whose types
+ *   cannot be read gets an empty list, so a list of projects still draws.
+ */
+export async function withTypes(project) {
+  let typeList = [];
+  try {
+    typeList = await loadTypes(project.id);
+  } catch (error) {
+    /* the page shows the project without its classes; the next visit reads them again */
+  }
+  const type = chosenType(project.id, typeList);
+  return { ...project, typeList, type, classes: typeList.find((item) => item.id === type)?.classes ?? [] };
+}

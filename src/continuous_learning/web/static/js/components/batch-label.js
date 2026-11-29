@@ -12,6 +12,7 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { pushRecent } from "../shell/recent-classes.js";
 import { showToast } from "../shell/toast.js";
+import { typePath } from "../shell/types.js";
 import { openClassDialog } from "./class-dialog.js";
 
 const CHUNK = 10_000;  // the most images the API takes in one call
@@ -34,7 +35,7 @@ function showFailures(failed, names) {
 /**
  * Ask for a class and label the selected images with it.
  * @param {Object} options - what to label.
- * @param {{id: string, name: string}} options.project - the project.
+ * @param {{id: string, name: string, type: string}} options.project - the project and the annotation type worked on.
  * @param {Array<{id: string, name: string, color: string}>} options.classes - its classes in order.
  * @param {Object} options.grid - the image grid (its selection is labelled and its chips redrawn).
  * @param {Function} options.onLabeled - called with `(ids, classId)` after some images were labelled.
@@ -50,7 +51,7 @@ export async function startBatchLabel({ project, classes, grid, onLabeled }) {
   const replaced = chosen.filter((image) => image.label).length;
   let counts = {};
   try {
-    ({ per_class: counts } = await api(`/api/projects/${project.id}/labels/summary`, { quiet: true }));
+    ({ per_class: counts } = await api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true }));
   } catch (error) {
     /* the classes show without counts */
   }
@@ -69,7 +70,7 @@ export async function startBatchLabel({ project, classes, grid, onLabeled }) {
     const failed = [];
     try {
       for (let at = 0; at < ids.length; at += CHUNK) {
-        const answer = await api(`/api/projects/${project.id}/labels/bulk`, { method: "POST", body: { image_ids: ids.slice(at, at + CHUNK), class_id: item.id } });
+        const answer = await api(`${typePath(project.id, project.type)}/labels/bulk`, { method: "POST", body: { image_ids: ids.slice(at, at + CHUNK), class_id: item.id } });
         updated.push(...answer.updated);
         failed.push(...answer.failed);
       }
