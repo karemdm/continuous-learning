@@ -74,18 +74,24 @@
     <div class="hero-body">
       <p class="prose" id="project-description"></p>
       <div class="chips" id="project-chips"></div>
+      {#- the type switcher of the project bar: the script fills it and it stays hidden below two types -#}
+      <div id="project-type"></div>
       <p class="muted" id="project-dates"></p>
       <div class="hero-actions">
         <button type="button" class="btn btn-secondary" id="project-edit">
           {{ icon("edit") }}<span data-i18n="ui.project.edit">{{ t["ui.project.edit"] }}</span>
         </button>
-        <button type="button" class="btn btn-secondary btn-danger-outline" id="project-delete">
-          {{ icon("trash") }}<span data-i18n="ui.project.menu.delete">{{ t["ui.project.menu.delete"] }}</span>
-        </button>
+        {#- Delete is not a button of its own: it is the only item of this quiet menu -#}
+        <span id="project-more"></span>
       </div>
     </div>
   </section>
-  <section class="panel" id="class-panel" aria-label="{{ t['ui.project.classes.title'] }}" hidden></section>
+  <div class="project-main" id="project-main">
+    <section class="panel next-step" id="next-step" hidden></section>
+    <section class="panel" id="project-types" hidden></section>
+    <section class="panel" id="project-tasks" hidden></section>
+    <section class="panel" id="class-panel" aria-label="{{ t['ui.project.classes.title'] }}" hidden></section>
+  </div>
   <section class="notice notice-danger" id="project-error" hidden>
     <p id="project-error-text" role="alert"></p>
     <a class="btn btn-secondary" href="#/projects" data-i18n="ui.project.back">{{ t["ui.project.back"] }}</a>

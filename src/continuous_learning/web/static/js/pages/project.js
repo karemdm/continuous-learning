@@ -1,18 +1,24 @@
 /**
- * The page of one project (`#/projects/<id>`): its name and description (editable), the task, the dates
- * and the panel to manage its classes. Opening it makes the project the current one in the rail.
+ * The page of one project (`#/projects/<id>`): its name and description (editable), the annotation types, the next
+ * step with the buttons to open Data and Label, the tasks with their progress, and the panel to manage the
+ * classes of the type worked on. Opening it makes the project the current one in the rail. Delete is a quiet item
+ * of a menu, not a button of its own.
  *
  * The markup is `<template id="view-project">` in `index.html`; this module fills it.
  * @module pages/project
  */
 
 import { mountClassPanel } from "../components/class-panel.js";
+import { createMenu } from "../components/menu.js";
 import { deleteProjectDialog, editProjectDialog } from "../components/project-dialogs.js";
+import { mountProjectSummary } from "../components/project-summary.js";
+import { createTypeSwitcher } from "../components/type-switcher.js";
 import { api, errorText } from "../shell/api.js";
 import { setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
 import { formatDate } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
+import { withTypes } from "../shell/types.js";
 
 /**
  * Draw the colour stripe of the page header (one segment per class).
@@ -29,7 +35,7 @@ function paintStripe(stripe, classes) {
 /**
  * Fill the page with a project.
  * @param {HTMLElement} root - the page.
- * @param {Object} project - the project as the API gave it.
+ * @param {Object} project - the project with its types (see `withTypes`).
  */
 function fillHeader(root, project) {
   root.dataset.title = project.name;
@@ -39,7 +45,7 @@ function fillHeader(root, project) {
   description.textContent = project.description || t("ui.project.no_description");
   description.classList.toggle("muted", !project.description);
   root.querySelector("#project-chips").replaceChildren(
-    ...project.tasks.map((task) => el("span", { class: "chip chip-task", text: t(`ui.task.${task}.chip`) })),
+    ...project.typeList.map((type) => el("span", { class: "chip chip-task", text: t(`ui.type.${type.id}.chip`) })),
   );
   root.querySelector("#project-dates").textContent = `${t("ui.project.created", { date: formatDate(project.created) })} · ${t("ui.project.updated", { date: formatDate(project.updated) })}`;
 }
@@ -53,7 +59,7 @@ function fillHeader(root, project) {
 export async function showProject(root, id) {
   let project;
   try {
-    project = await api(`/api/projects/${id}`, { quiet: true });
+    project = await withTypes(await api(`/api/projects/${id}`, { quiet: true }));
     if (!root.isConnected) {
       return;  // the person already went elsewhere
     }
@@ -63,28 +69,84 @@ export async function showProject(root, id) {
     root.querySelector("#project-error").hidden = false;
     return;
   }
-  setCurrentProject(project);
-  const hero = root.querySelector("#project-hero");
-  const stripe = root.querySelector("#hero-stripe");
-  hero.hidden = false;
-  fillHeader(root, project);
-  paintStripe(stripe, project.classes);
+  const q = (selector) => root.querySelector(selector);
+  const stripe = q("#hero-stripe");
+  q("#project-hero").hidden = false;
 
-  const edit = (focus) =>
-    editProjectDialog(project, focus, (saved) => {
-      project = saved;
-      setCurrentProject(saved);
-      fillHeader(root, saved);
+  /**
+   * Read the counts again and draw the next step, the types and the tasks.
+   * @returns {Promise<void>} resolves when they are drawn.
+   */
+  async function showSummary() {
+    project = await withTypes(project);
+    await mountProjectSummary(
+      { nextStep: q("#next-step"), types: q("#project-types"), tasks: q("#project-tasks") },
+      project,
+      {
+        onAddClasses: () => {
+          const field = q("#class-name");
+          field.scrollIntoView({ block: "center" });
+          field.focus();
+        },
+        onTypeAdded: async () => {
+          project = await withTypes(project);
+          draw();
+        },
+      },
+    );
+  }
+
+  /**
+   * Draw everything that depends on the annotation type in use: the stripe, the type switcher, the classes
+   * panel, and (below) the next step with the types and the tasks.
+   */
+  function draw() {
+    fillHeader(root, project);
+    paintStripe(stripe, project.classes);
+    q("#project-type").replaceChildren(
+      createTypeSwitcher({
+        projectId: project.id,
+        types: project.typeList,
+        current: project.type,
+        onChange: async () => {
+          project = await withTypes(project);
+          draw();
+        },
+      }),
+    );
+    const panel = q("#class-panel");
+    panel.hidden = false;
+    mountClassPanel(panel, project, (classes) => {
+      paintStripe(stripe, classes);
+      showSummary();
     });
-  root.querySelector("#project-edit").addEventListener("click", () => edit("name"));
-  root.querySelector("#project-delete").addEventListener("click", () =>
-    deleteProjectDialog(project, () => {
-      setCurrentProject(null);
-      window.location.hash = "#/projects";
+    showSummary();
+  }
+
+  setCurrentProject(project);
+  draw();
+  q("#project-edit").addEventListener("click", () =>
+    editProjectDialog(project, "name", async (saved) => {
+      project = await withTypes(saved);
+      setCurrentProject(saved);
+      fillHeader(root, project);
     }),
   );
-
-  const panel = root.querySelector("#class-panel");
-  panel.hidden = false;
-  mountClassPanel(panel, project, (classes) => paintStripe(stripe, classes));
+  q("#project-more").append(
+    createMenu({
+      label: t("ui.project.more"),
+      items: [
+        {
+          label: t("ui.project.menu.delete"),
+          icon: "trash",
+          danger: true,
+          onSelect: () =>
+            deleteProjectDialog(project, () => {
+              setCurrentProject(null);
+              window.location.hash = "#/projects";
+            }),
+        },
+      ],
+    }),
+  );
 }

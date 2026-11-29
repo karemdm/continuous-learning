@@ -101,7 +101,7 @@ def test_no_text_is_defined_that_the_pages_never_use():
     texts = load("en")
     keys = used_keys()
     # keys built at run time: area.<name>, ui.theme.<choice>, ui.language.<code>, ui.toast.<kind>,
-    # ui.type.<type>.title|hint|chip, ui.label.save.<state>,
+    # ui.type.<type>.title|hint|chip, ui.next.<step>.title|text, ui.label.save.<state>,
     # ui.label.source.<source>, ui.reason.<why a project is busy>
     dynamic = (
         "area.",
@@ -109,6 +109,7 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.language.",
         "ui.toast.",
         "ui.type.",
+        "ui.next.",
         "ui.label.save.",
         "ui.label.source.",
         "ui.reason.",

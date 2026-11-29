@@ -98,7 +98,12 @@ def test_the_projects_view_has_the_list_the_empty_state_and_the_new_project_butt
 def test_the_project_view_has_the_classes_panel(client):
     page = client.get("/").text
     assert 'id="view-project"' in page and 'id="class-panel"' in page
-    assert 'id="project-edit"' in page and "Delete project (goes to the trash)" in page
+    assert 'id="project-edit"' in page
+    # Delete is a quiet item of the "More actions" menu, not a button of its own; the next step, the types
+    # and the tasks have their places
+    assert 'id="project-more"' in page and 'id="project-delete"' not in page
+    for marker in ('id="next-step"', 'id="project-types"', 'id="project-tasks"', 'id="project-type"'):
+        assert marker in page, marker
 
 
 def test_the_rail_and_the_top_bar_have_a_place_for_the_current_project(client):
@@ -109,7 +114,7 @@ def test_the_rail_and_the_top_bar_have_a_place_for_the_current_project(client):
 
 def test_the_projects_view_is_written_in_the_language_of_the_request(client):
     page = client.get("/", headers={"Accept-Language": "pt-BR"}).text
-    assert "Criar meu primeiro projeto" in page and "Apagar projeto (vai para a lixeira)" in page
+    assert "Criar meu primeiro projeto" in page and "Todos os projetos" in page
     assert "Create my first project" not in page
 
 
@@ -512,3 +517,31 @@ def test_label_opens_on_a_job_from_the_address_and_scopes_the_queue_and_the_prog
         and "ui.label.scope.previous" in scope
         and "ui.label.scope.next" in scope
     )
+
+
+def test_every_page_that_shows_a_project_reads_its_types_from_the_type_route():
+    for name in ("data.js", "label.js", "project.js", "projects.js"):
+        assert "withTypes" in read_static("js", "pages", name), name
+    types = read_static("js", "shell", "types.js")
+    assert "/api/projects/${projectId}/types`" in types and "/types/${encodeURIComponent(type)}" in types
+    assert "project.classes" not in types and ".tasks" not in types
+    # the type switcher is in the project bar of Data and in the project page (hidden below two types)
+    assert "createTypeSwitcher" in read_static("js", "components", "data-library.js")
+    assert "createTypeSwitcher" in read_static("js", "pages", "project.js")
+
+
+def test_the_project_page_picks_the_next_step_from_classes_images_and_labels():
+    summary = read_static("js", "components", "project-summary.js")
+    assert "pickNextStep" in summary and "ui.next.open_data" in summary and "ui.next.open_label" in summary
+    assert 'href: "#/data"' in summary and 'href: "#/label"' in summary
+    assert "ui.type.soon" in summary and "requestTask(" in summary
+
+
+@needs_node
+def test_the_next_step_follows_the_classes_the_images_and_the_labels():
+    expression = (
+        "[[0, 0, 0], [2, 0, 0], [2, 5, 0], [2, 5, 2], [2, 5, 5]]"
+        ".map(([classes, images, labeled]) => pickNextStep({classes, images, labeled}))"
+    )
+    steps = node_json(("components", "project-summary.js"), "pickNextStep", expression)
+    assert steps == ["classes", "images", "label", "keep", "done"]
