@@ -31,10 +31,10 @@ kbd {
   background: var(--surface-2);
 }
 
-/* focus: a 3 px ring, always visible for the keyboard */
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* focus: a two-tone ring (2 px light inside, 3 px dark outside), visible on any background and on coloured buttons */
+:focus-visible { outline: 3px solid var(--focus-outer); outline-offset: 2px; box-shadow: 0 0 0 2px var(--focus-inner); }
 .page:focus, h1:focus { outline: none; }  /* programmatic focus after navigation: no ring on the container */
-h1:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+h1:focus-visible { outline-offset: 4px; box-shadow: 0 0 0 4px var(--focus-inner); }
 
 .skip-link {
   position: absolute;
@@ -96,6 +96,18 @@ h1:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
   font-weight: 700;
 }
 
+/* area identity: a coloured bar across the whole window and a header tinted with the area's soft colour */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  block-size: var(--area-bar);
+  background: var(--area);
+  z-index: 60;
+  transition: background-color var(--area-fade);
+  pointer-events: none;
+}
+
 .content { min-inline-size: 0; display: flex; flex-direction: column; }
 
 .topbar {
@@ -104,6 +116,9 @@ h1:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
   justify-content: flex-end;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-5);
+  background: var(--area-soft);
+  border-block-end: 1px solid var(--border);
+  transition: background-color var(--area-fade);
 }
 .topbar-actions { display: flex; gap: var(--space-2); }
 
