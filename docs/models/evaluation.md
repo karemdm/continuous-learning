@@ -1,0 +1,119 @@
+# Evaluation
+
+Continuous Learning learns from **few** labelled examples. Measuring how well it does needs labelled images that
+the model never learned from. This page defines where those images come from, how their labels are kept apart
+from the examples, what the product shows, and the rules that stop an evaluation from leaking.
+
+**Status**: planned. The application already imports labelled datasets (classes and masks) and labels images;
+reference labels, the check set, verdicts and the simulated learning curve described here are not built yet.
+
+## 1. Three sources of evaluation, in order of preference
+
+| Source | What it is | When | Strength | Weakness |
+|---|---|---|---|---|
+| **Reference** | Labels that came with an imported dataset and were kept **to measure**, not to teach | A labelled dataset was imported (folders, CSV, masks next to images) | Large, independent of the model, no extra work | Labels made by others, not reviewed here; can disagree with how this person labels |
+| **Check set** | Images the person labels **blind** (no suggestion shown), reserved before learning | No reference, or to measure on the person's own labelling | Same labelling as the support | Small: most verdicts are "No clear difference" or "Not enough data" |
+| **Cross-validation** | Group k-fold on the support | Nothing else is above the floor | Always available | Optimistic, changes with every label, not comparable between versions; shown as "very uncertain estimate" |
+
+Every number on screen says which source and how many images it used: "macro-F1 0.81 (0.78 to 0.84), measured on
+1,214 reference images". The verdict uses the reference when it is above the floor for the functionality, else the
+check set, else it says "Not enough data" (cross-validation never approves a version).
+
+## 2. Reference labels in the data model
+
+**Role, not provenance.** Provenance (`human`, `corrected`, `confirmed`, `accepted_batch`, `model`, `rejected`) says
+who made a label and whether it teaches. A reference label is a different thing: an answer kept aside. It lives in
+its own optional block of the label file, so `image_classes` and `objects` keep meaning "what this person's project
+learns from":
+
+```json
+{
+  "format_version": 1, "image_id": "a1b2c3d4e5f60718", "rev": 0, "state": "unlabeled",
+  "image_classes": [], "objects": [],
+  "reference": {
+    "image_classes": [{"class": "c002"}],
+    "objects": [{"id": "r1", "kind": "mask", "class": "c002", "png": "masks/a1b2c3d4e5f60718/r1.png"}],
+    "via": "import", "at": "2026-12-01T10:00:00+00:00", "source_name": "MT_Blowhole"
+  }
+}
+```
+
+- The support never reads `reference` (the support rule is not affected). `label_hash` and `support_fp` ignore it;
+  a separate `reference_fp` (sorted image id + hash of the reference block) identifies the reference snapshot.
+- The image stays `unlabeled` for the person: it appears in "to label", in suggestions and in review like any other.
+- **Hidden while labelling.** Label and Review never show the reference answer, so the person is not anchored by it.
+  The Data area shows a "Reference" chip and filter, and the class of the reference in the image details; opening
+  it there is a deliberate act and is recorded on the image (`reference_seen`), which only matters for the
+  agreement statistic below.
+- If the person labels an image that has a reference, both stay: the person's label teaches (support) and the image
+  **leaves the reference evaluation**; the pair feeds the statistic "your labels agree with the dataset's on 93% of
+  41 images", which tells whether the reference measures the same thing the person labels.
+- Editing a reference is possible only in the Data area ("This reference is wrong"); it creates a new reference
+  snapshot, marked not comparable with the previous one, as a corrected check label does.
+- "Use as examples" in the Data area moves selected references into `image_classes` as `human` with `via: import`
+  (logged); "Keep as reference" does the opposite for imported labels that no person has edited.
+
+### 2.1 What the labelled import asks
+
+After the class mapping, one question: **"What are these labels for?"**
+
+| Option | Effect | Default |
+|---|---|---|
+| **Teach from a few, keep the rest to measure** | N images per class (N in 1, 3, 5, 10, 20, 50; default 10) become examples (`human`, `via: import`); every other labelled image becomes reference. The N are drawn at random, stratified by class and by group, with the project seed; the dialog shows the counts ("10 per class = 50 examples; 1,294 kept to measure") | **Yes** |
+| **Keep all to measure** | Every label becomes reference; the person labels from zero and the model is measured against the dataset | |
+| **Teach from all** | Every label is an example (the default). The dialog warns that evaluation then needs a check set | |
+
+Masks imported next to the images follow the same choice (they become `reference.objects` or `objects`).
+Images without a class name are imported unlabelled.
+
+### 2.2 Simulated learning curve
+
+With a reference, the app can answer "how many examples does this need?" without the person labelling anything:
+
+1. The reference is split once, by group and stratified by class, into a **simulation pool** (50%) and an
+   **evaluation pool** (50%); the split is frozen with the project seed.
+2. For k in 1, 3, 5, 10, 20, 50 per class (only values the pool allows) and 5 seeds, k images per class are drawn
+   from the simulation pool, the family is fitted and measured on the evaluation pool.
+3. The curve shows the mean and the spread across seeds for each k, with the person's real versions as points on
+   the same axes ("your 43 examples"). Several families of one functionality appear as several curves on the same
+   draws, which is the fairest comparison the app can make.
+
+Cost: memory, matching and normal-only families reuse the cached embeddings, so the whole curve is a light NumPy
+job (seconds to minutes). Fine-tuned families are simulated only on request, on GPU, at chosen k values.
+
+## 3. What is shown, and where
+
+| Area | What |
+|---|---|
+| **Data** | Import choice (2.1); "Reference" chip, filter and counts per class; "Use as examples" / "Keep as reference" |
+| **Learn** | One line under the button: the latest measure with its source, n and interval; "Simulate how many examples are needed" (2.2) |
+| **Evolve, Measure tab** | Source chip (Reference / Check set / Cross-validation) and n; primary metric with 95% interval; per-class table (metric, n, interval; classes below the floor marked "Not enough data"); functionality-specific view (below); simulated curve with the versions on it; agreement person vs reference |
+| **Evolve, Compare tab** | Families of one functionality on the same snapshot and the same simulation draws: metric, interval, verdict against current, cost, licence |
+| **Evolve, timeline and verdict** | Versions in order, with the source of the verdict named |
+
+| Functionality | Primary | Also shown | Functionality view |
+|---|---|---|---|
+| Classification | macro-F1 | balanced accuracy, per-class recall, coverage vs accuracy of "Don't know" | confusion matrix with links to the images of each cell |
+| Detection | mAP50 | mAP50-95, recall at the chosen score threshold, per class | false positives and misses, side by side with the reference boxes |
+| Instance segmentation | mask mAP50 | per class | worst images by mask IoU |
+| Semantic segmentation | mIoU | Dice, per-class IoU | overlay of predicted and reference regions, worst images first |
+| Anomaly | image AUROC | AUPRO at FPR 30% and pixel AUROC (only with reference masks), F1 at the chosen threshold | score distribution of normal vs defective, the threshold on it |
+
+Floors (see [RESEARCH.md](../RESEARCH.md)) apply to the reference as to the check set. A large reference is capped for
+expensive functionalities (detection and segmentation on CPU): a frozen, stratified evaluation subset of at most
+300 images [Estimate: tuned by `bench`], so a measure never costs hours.
+
+## 4. Leakage rules
+
+| Rule | Why |
+|---|---|
+| One image has one role in an evaluation: **support**, **check** or **reference evaluation**. Precedence: a person's label (support) > check > reference | The same image cannot teach and grade |
+| **Groups, not images.** Support, check, reference evaluation and the simulation pools never share a near-duplicate group; a reference image in a group that has a support image is left out of the measure (and counted as "left out: similar to an example") | Near-duplicates inflate any metric |
+| Groups for evaluation are the **near-duplicate groups by embedding** (connected components of cosine at least 0.95, plus the same base name across folders as a hint), computed by the `embed` job. The import folder is **not** used as the group when the dataset's folders are its classes (class folders would put every image of a class in one group and exclude the whole reference) | Folder = class is the usual layout of labelled datasets (Magnetic Tile: `MT_Blowhole/Imgs`) |
+| Exact duplicates are one image already (same bytes, one id); the same file under two classes keeps the first class and is reported as a conflict | |
+| The evaluation snapshot is frozen when it is created. Active learning ("Suggest next 20", rounds) never proposes images of the reference evaluation or of the check set | Otherwise the loop would pull the hardest images out of the measure and inflate it |
+| A person can still label any image by hand; if it was in the reference evaluation it leaves it and the snapshot gets a new number, marked not comparable | Honest, without forbidding work |
+| Head, lambda, threshold, "risk" slider and family parameters are tuned only by cross-validation on the support; never on the reference or the check set | The evaluation stays blind |
+| Every candidate measured on a snapshot increments its counter, across families and simulations; from 5, "Better" becomes "Better, but many candidates tested" | Comparing many families is peeking too |
+| The reference answer is never shown in Label or Review; looking at it in Data is recorded | Anchoring |
+| Public datasets may have been seen by a pretrained backbone during its pre-training; the app cannot check this and the help text says so | Numbers on public data can be optimistic [Estimate] |

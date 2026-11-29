@@ -1,0 +1,53 @@
+# Detection
+
+Boxes around objects of each class. Data: `objects` with `kind: box`; images marked complete give negatives.
+Primary metric: mAP50 (mAP50-95 informative). Few-shot detection outside common-object domains is weak (CD-FSOD
+22.4 on average with large models; NEU-DET at most 23.7 [Fact, RESEARCH.md]), so detection is presented as a
+labelling accelerator: its boxes are suggestions to review.
+
+## Approaches
+
+| Approach | When | Cost |
+|---|---|---|
+| `derived` | a region (semantic) or anomaly model already exists; the object is a blob | no new network; connected components of the map |
+| `matching` | from 1 to about 10 boxes per class | heavy per image (automatic masks + embedding), background job, GPU recommended |
+| `finetune` | from about 30 to 50 instances per class | GPU: minutes to an hour; CPU: hours, warned |
+
+## Families
+
+| Family id | Network | Licence | Variants and weights | CPU / GPU | Input | ONNX | Maturity | Status |
+|---|---|---|---|---|---|---|---|---|
+| `det-derived-regions` | Connected components of a region or anomaly map | inherits the source family | none | good / good | source map | via source | practical | planned |
+| `det-matching-ntt` | SAM 2.1 automatic masks + DINOv2 prototypes of the exemplars (No-Time-to-Train style; own implementation) | Apache-2.0 (code of the method and both components) [Fact] | SAM 2.1 tiny to large + DINOv2 S to L; 36.8 nAP COCO 30-shot and 22.4 CD-FSOD with the large ones [Fact] | batch / good | SAM 1024 px; DINOv2 crops 224 | partial (components) | practical | planned |
+| `det-matching-owlv2` | OWLv2 image-conditioned queries (no text) | Apache-2.0 [Fact] | base patch16 [Fact]; about 600 MB [Estimate] | batch / good | 960 px [Verify] | [Verify] | experimental for abstract classes | planned |
+| `det-finetune-rfdetr` | RF-DETR | Apache-2.0 for Nano to Large; XL/2XL under PML 1.0 not offered [Fact] | Nano, Small, Medium, Base, Large; sizes [Verify] | Nano slow / good | multiples of the patch size per variant [Verify] | yes [Verify] | proven on RF100-VL style data | planned |
+| `det-finetune-dfine` | D-FINE or RT-DETR (second DETR family, no YOLO code) | Apache-2.0 [Verify] | S, M, L, X [Verify] | slow / good | 640 px | yes [Verify] | practical | planned |
+| `det-matching-sam3` | SAM 3 with exemplars | SAM License, gated [Fact] | 0.9 B | no / good | 1008 px | [Verify] | proven (paper) | planned |
+
+Ultralytics and YOLOE (AGPL-3.0) are not integrated. GroundingDINO fine-tuning (used by the CD-FSOD challenge
+winners) needs its licence read first [Verify].
+
+## Parameters
+
+| Parameter | Families | Default |
+|---|---|---|
+| `score_threshold`, `nms_iou` | all | 0.3, 0.5; tuned on the support by cross-validation when `auto` |
+| `min_area` | derived | 0.1% of the image |
+| `sam_variant`, `dino_variant`, `points_per_side`, `top_k_exemplars` | ntt | small + ViT-B on GPU, tiny + ViT-S on CPU; 32; 5 |
+| `variant`, `resolution`, `epochs`, `lr`, `batch`, `freeze_backbone` | finetune | Base on GPU, Nano on CPU; family default; 50 GPU, 20 CPU |
+
+## Recommended family
+
+| Device | Rule |
+|---|---|
+| GPU | under 30 instances per class: `det-matching-ntt` (SAM 2.1 small + DINOv2 ViT-B); from 30: `det-finetune-rfdetr` Base. If a region or anomaly model is current and the objects are blobs, `det-derived-regions` is offered first because it is free |
+| CPU | `det-derived-regions` when possible; otherwise `det-finetune-rfdetr` Nano from 30 instances per class (time estimate shown); `det-matching-ntt` with tiny + ViT-S only as a background job |
+
+## Continual learning
+
+Matching: the exemplar set grows with every box; no training. Fine-tune: periodic with full replay; new classes
+extend the head and need a new fine-tune.
+
+## Evaluation
+
+Measured by the core from standard prediction files, with the primary metric above, on the reference labels or the check set. See [evaluation.md](evaluation.md) and [the family contract](README.md#2-family-contract).

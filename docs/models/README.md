@@ -1,0 +1,425 @@
+# Models
+
+How Continuous Learning organises its models: what each **functionality** does, which **approaches** exist for it,
+which **families** of networks implement each approach, and the contract every family follows so new ones can be
+added without touching the core. Per-functionality details:
+[classification](classification.md), [detection](detection.md), [segmentation](segmentation.md),
+[anomaly](anomaly.md), [interactive](interactive.md). How every model is measured: [evaluation](evaluation.md).
+
+## 1. Taxonomy
+
+```mermaid
+flowchart LR
+  F["Functionality<br/>what the person wants"] --> A["Approach<br/>how it learns"]
+  A --> M["Family<br/>which network"]
+  M --> V["Variant<br/>size, weights"]
+  V --> P["Parameters<br/>typed, device-aware"]
+```
+
+| Level | Meaning | Examples |
+|---|---|---|
+| **Functionality** | The output the person gets. Equals a project task. | `classification`, `detection`, `instance_segmentation`, `semantic_segmentation`, `anomaly`; plus `interactive`, an annotation helper that is not a task and produces no model versions |
+| **Approach** | How the family learns from the project's data. Decides cost, continual-learning behaviour and the data it needs. | `memory` (frozen embeddings + light head), `matching` (training-free, reference examples matched at prediction), `finetune` (weights updated with full replay), `normal_only` (learns "normal" from images without defects), `derived` (output computed from another functionality's output, no new network) |
+| **Family** | One network family implementing one approach for one functionality. Unique id. | `cls-memory-dinov2`, `det-finetune-rfdetr`, `ano-anomalydino` |
+| **Variant** | A size or weight set of the family. | DINOv2 ViT-S/14 or ViT-B/14; SAM 2.1 tiny, small, base+, large; RF-DETR Nano to Large |
+| **Parameters** | Typed hyper-parameters the family exposes, with device-aware defaults. | resolution, head type, lambda selection, epochs, learning rate, k neighbours |
+
+Shared networks (a DINOv2 backbone used by a classifier, an anomaly family and a dense head) are **components**: a
+family references components; components own weights and the embedding cache key (`extractor_fp`). Two families
+that use the same component at the same preprocessing share one cache.
+
+### 1.1 Overview of families
+
+Status: **available** means the family can be used in the application today; **planned** means it is designed
+but not built. No model family is available yet: the application today covers projects, classes, image import,
+labelling and dataset import and export; the families below are what the model features will use.
+
+Licence column: code / weights. "Research only" licences are accepted (the project is research, non-commercial) and
+recorded in every model card. Gated = needs a token kept in the OS keyring and an explicit licence acceptance.
+
+| Functionality | Approach | Family | Licence | CPU | Default | Status |
+|---|---|---|---|---|---|---|
+| Classification | memory | DINOv2 + automatic head | Apache-2.0 | good | GPU ViT-B/14, CPU ViT-S/14 | planned |
+| Classification | memory | SigLIP 2 + automatic head | Apache-2.0 | fair | | planned |
+| Classification | memory | ConvNeXt / EfficientNet (timm) + automatic head | timm Apache-2.0; weights per checkpoint [Verify] | good | | planned |
+| Classification | memory | DINOv3 + automatic head | DINOv3 License, gated | good (S) | | planned |
+| Classification | finetune | timm ConvNeXt / EfficientNet | as above | slow, warned | | planned |
+| Classification | finetune | DINOv2 last blocks or LoRA | Apache-2.0 | slow, warned | | planned |
+| Detection | derived | Boxes from regions or anomaly map | inherits | good | | planned |
+| Detection | matching | SAM 2.1 + DINOv2 (No-Time-to-Train style) | Apache-2.0 | batch only | GPU, few boxes | planned |
+| Detection | matching | OWLv2 image-conditioned | Apache-2.0 | batch only | | planned |
+| Detection | finetune | RF-DETR Nano to Large | Apache-2.0 (XL/2XL: PML 1.0, not offered) | Nano, warned | GPU and CPU once there are enough boxes | planned |
+| Detection | finetune | D-FINE or RT-DETR (second DETR family) | Apache-2.0 [Verify] | slow, warned | | planned |
+| Detection | matching | SAM 3 exemplars | SAM License, gated | not viable | | planned |
+| Instance seg. | derived | Detector boxes + SAM 2.1 box prompt | Apache-2.0 | batch only | GPU and CPU | planned |
+| Instance seg. | matching | SAM 2.1 + DINOv2 (No-Time-to-Train style) | Apache-2.0 | batch only | | planned |
+| Instance seg. | finetune | RF-DETR segmentation head | Apache-2.0 [Verify] | slow, warned | | planned |
+| Instance seg. | finetune | Mask R-CNN (torchvision) | BSD-3 code; COCO weights [Verify] | slow, warned | | planned |
+| Semantic seg. | memory | Dense linear / MLP head on DINOv2 patches | Apache-2.0 | good at 448 px | GPU ViT-B/14, CPU ViT-S/14 | planned |
+| Semantic seg. | matching | Patch k-NN on labelled patches | Apache-2.0 | good | | planned |
+| Semantic seg. | finetune | U-Net (segmentation_models_pytorch) | MIT [Verify]; encoder weights per checkpoint [Verify] | slow, warned | | planned |
+| Semantic seg. | finetune | SegFormer | NVIDIA non-commercial licence [Verify]: research only | slow, warned | | planned |
+| Semantic seg. | matching | INSID3 (in-context, frozen DINOv3) | Code Apache-2.0; DINOv3 weights, gated | slow | | planned |
+| Anomaly | normal_only | AnomalyDINO (patch k-NN on DINOv2) | Apache-2.0 | good at 448 px | GPU and CPU | planned |
+| Anomaly | normal_only | PatchCore (own implementation or Anomalib) | Apache-2.0 | fair | | planned |
+| Anomaly | normal_only | PaDiM / EfficientAD (Anomalib) | Apache-2.0 (Anomalib); EfficientAD weights [Verify] | fair | | planned |
+| Anomaly | derived | Defect type: anomaly region + classification memory | inherits | good | | planned |
+| Interactive | n/a | SAM 2.1 tiny / small / base+ / large | Apache-2.0 | tiny, small | GPU small, CPU tiny | planned |
+| Interactive | n/a | MobileSAM | Code Apache-2.0; weights [Verify] | good | | planned |
+| Interactive | n/a | EfficientSAM Ti / S | Apache-2.0; weights [Verify] | good | | planned |
+| Interactive | n/a | EfficientViT-SAM L0 | Apache-2.0 | unmeasured | | planned |
+| Interactive | n/a | EdgeSAM | NTU S-Lab License 1.0: research only | good | | planned |
+| Interactive | n/a | SAM 3 | SAM License, gated | not viable | | planned |
+
+Never integrated: DINOv2 XRay-DINO and Cell-DINO weights (FAIR Noncommercial), Ultralytics / YOLOE (AGPL-3.0),
+Matcher (academic only), cloud-only detectors (DINO-X, T-Rex2, Grounding DINO 1.5/1.6: data would leave the machine).
+Families whose licence is unverified (FSOD-VFM, GF-SAM, MuSc) stay out until it is read.
+
+## 2. Family contract
+
+A family is a folder with a **manifest** (static JSON the core can read without torch) and a **worker module** (runs
+only inside the ML Python). The core never imports a family's code.
+
+```
+src/continuous_learning/ml/
+  family_api.py              base class and helpers for worker modules (stdlib + NumPy only)
+  workers/_protocol.py       JSON-lines protocol (shared, unchanged)
+  workers/run.py             single entry: loads the family named in spec.json, calls the operation
+  components/<id>.json       shared networks: DINOv2, SAM 2.1, ... (weights catalogue, preprocessing)
+  families/<family_id>/
+    manifest.json            declaration (section 2.1)
+    worker.py                implementation (section 2.3); imports torch and its own dependencies
+    README.md                short card: method, sources, licence, limits
+tests/continuous_learning/ml/families/<family_id>/test_worker.py   contract tests (section 2.6)
+```
+
+### 2.1 Manifest
+
+```json
+{
+  "manifest_version": 1,
+  "id": "cls-memory-dinov2",
+  "family_version": 1,
+  "functionality": "classification",
+  "approach": "memory",
+  "name_key": "family.cls-memory-dinov2.name",
+  "summary_key": "family.cls-memory-dinov2.summary",
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "components": ["dinov2"],
+  "licence": {
+    "code": "Apache-2.0", "weights": "Apache-2.0", "kind": "permissive",
+    "gated": false, "research_only": false, "source": "https://github.com/facebookresearch/dinov2",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "good", "cpu": "good"},
+  "needs": {
+    "data": ["image_classes"],
+    "min_per_class": 1,
+    "uses_normal_class": false
+  },
+  "produces": ["class_scores", "novelty"],
+  "operations": {
+    "embed":   {"where": "worker", "lane": "device"},
+    "fit":     {"where": "core",   "lane": "light", "head": "auto"},
+    "predict": {"where": "core",   "lane": "light"},
+    "export":  {"where": "worker", "lane": "cpu", "formats": ["onnx"]}
+  },
+  "artefact": "head",
+  "variants": [
+    {"id": "vits14", "component_variant": "dinov2:vits14", "label": "ViT-S/14", "params_m": 22,
+     "default_for": ["cpu"], "ram_mb": [800, 1200]},
+    {"id": "vitb14", "component_variant": "dinov2:vitb14", "label": "ViT-B/14", "params_m": 86,
+     "default_for": ["cuda", "mps"], "ram_mb": [1300, 2000]}
+  ],
+  "params": { "...": "section 2.2" },
+  "maturity": "proven"
+}
+```
+
+| Field | Rule |
+|---|---|
+| `id` | `<functionality prefix>-<approach>-<network>`, lower case, stable forever. Prefixes: `cls`, `det`, `ins`, `sem`, `ano`, `int` |
+| `family_version` | Integer bumped when the family's behaviour changes for the same parameters (new preprocessing, fixed bug). Part of `config_fp`, so a new version never compares as "the same model" |
+| `extra` | The pip extra that installs its dependencies (`ml`, `sam`, `rfdetr`, `owl`, `anomalib`, `segtrain`). Families with conflicting pins may name a separate ML Python (section 2.5) |
+| `requires` | Import names the probe checks in the ML Python. Missing = "not installed", with the install command shown |
+| `components` | Shared networks it uses (by id); their weights and preprocessing live in `components/<id>.json` |
+| `licence.kind` | `permissive`, `custom`, `research_only` or `copyleft`. `copyleft` is refused by the manifest validator. `gated: true` needs a recorded licence acceptance and a keyring token |
+| `licence.verified` | `false` while RESEARCH.md marks it [Verify]. The UI shows "licence not verified" and the card records it |
+| `devices` | `good`, `slow` (offered with a warning), `batch` (only as a background job), `no` (not offered) per device type |
+| `needs` | What app data it learns from (section 2.4) and the minimum count to offer it. Below the minimum the family is listed but disabled with the reason |
+| `produces` | Prediction types (section 2.3.2). The core decides metrics from the functionality, not from the family |
+| `operations` | Which operations exist, where they run (`core` = NumPy in the server, `worker` = subprocess) and on which queue lane |
+| `artefact` | What a model version stores: `head` (`head.npz`), `bank` (patch bank `bank.npz`), `references` (exemplar list, no weights), `weights` (fine-tuned checkpoint in `weights/`) |
+| `maturity` | `proven`, `practical` or `experimental`, taken from [RESEARCH.md](../RESEARCH.md); `experimental` families are under "More families" in the UI |
+
+**Component file** (`components/dinov2.json`): `id`, `kind` (`backbone`, `segmenter`, `detector_base`),
+preprocessing (`mean`, `std`, `sizes`, `multiple_of`, `resize`, `decode_mode`), outputs (`global`, `patches`,
+`image_embedding`), and the **weights catalogue**:
+
+```json
+{"variant": "vits14", "files": [{"name": "model.safetensors", "repo": "timm/vit_small_patch14_dinov2.lvd142m",
+  "revision": "<pinned commit>", "sha256": "<64 hex>", "bytes": 88000000, "licence": "Apache-2.0"}],
+ "needs_token": false}
+```
+
+The weights allow-list is the union of all component and family catalogues. Anything outside it needs the person's
+explicit confirmation; a gated file needs the token and a recorded acceptance.
+
+### 2.2 Parameters schema
+
+A subset of JSON Schema that the UI renders as a form and the core validates with its own small validator (no
+dependency):
+
+```json
+"params": {
+  "type": "object",
+  "properties": {
+    "resolution": {"type": "integer", "enum": [224, 448, 672], "default": 224,
+                   "x-label": "param.resolution", "x-help": "param.resolution.help", "x-fingerprint": "extractor"},
+    "tiling":     {"type": "boolean", "default": false, "x-label": "param.tiling", "x-fingerprint": "extractor"},
+    "head":       {"type": "string", "enum": ["auto", "prototype", "ridge_rp", "logistic"], "default": "auto",
+                   "x-label": "param.head"},
+    "rp_dims":    {"type": "integer", "minimum": 100, "maximum": 10000, "default": 1000,
+                   "x-advanced": true, "x-label": "param.rp_dims"},
+    "epochs":     {"type": "integer", "minimum": 1, "maximum": 200, "default": 20,
+                   "x-default-by-device": {"cpu": 10}, "x-advanced": true}
+  }
+}
+```
+
+| Keyword | Meaning |
+|---|---|
+| `type`, `enum`, `minimum`, `maximum`, `default` | Standard JSON Schema; only `integer`, `number`, `boolean`, `string` + `enum` are allowed |
+| `x-label`, `x-help` | i18n keys (pt and en, parity tested) |
+| `x-default-by-device` | Overrides `default` per device type (`cpu`, `cuda`, `mps`) |
+| `x-advanced` | Shown under "Advanced", collapsed |
+| `x-fingerprint` | `extractor` when the value changes embeddings (enters `extractor_fp`); otherwise it enters `config_fp` |
+| `x-tuned` | The value is chosen by cross-validation on the support when left at `auto`; never on the check set |
+
+Resolved parameters (defaults filled for the device) are written in the job and in the model card, so a version is
+reproducible without the manifest that created it.
+
+### 2.3 Operations and worker protocol
+
+Every heavy operation is one queued job running `ml/workers/run.py <job_dir>/spec.json`. The protocol lines
+(`hello`, `setup`, `progress`, `segment`, `epoch`, `prediction`, `result`, `done`, `error`) are those of
+ARCHITECTURE.md section 6; `hello` also reports `family`, `family_version` and the worker file hash.
+
+```json
+{
+  "protocol": 1, "op": "fit", "family": "det-finetune-rfdetr", "family_version": 1, "variant": "base",
+  "params": {"resolution": 560, "epochs": 30, "lr": 0.0001},
+  "device": "cuda:0", "threads": 8, "seed": 1234,
+  "inputs": {"dataset": "dataset.jsonl", "classes": ["c001", "c003"], "parent_weights": null},
+  "cache": {"embeddings": "<workspace>/cache/embeddings", "weights": "<workspace>/cache/models"},
+  "out_dir": "out/"
+}
+```
+
+| Operation | Input | Output | Who runs it |
+|---|---|---|---|
+| `embed` | image list + component variant + preprocessing | embedding segments (global or patches) in the shared cache | worker, device lane |
+| `fit` | `dataset.jsonl` (section 2.4), parent artefact for warm start | the artefact (`head.npz`, `bank.npz`, `references.json` or `weights/`) | core (memory heads, NumPy) or worker |
+| `predict` | image list + artefact | standard prediction files (2.3.2) | core (memory heads) or worker |
+| `export` | artefact | `model.onnx` (+ `model.json`), or a reason why the family cannot export | worker, cpu lane |
+| `encode` / `decode` | interactive only: image -> cached image embedding; prompt -> mask | `sam/<id>.npy`; mask PNG | worker (`serve` mode for decode) |
+| `self_check` | none | contract checks on tiny inputs | worker; used by the probe and tests |
+
+**Evaluation is not a family operation.** The core computes every metric from the standard prediction files with
+one NumPy implementation per functionality, so all families are measured the same way (section 3).
+
+A worker module subclasses `family_api.Family` and implements only what its manifest declares:
+
+```python
+class Family:
+    def load(self, variant: str, device: str, params: dict) -> None: ...
+    def embed(self, images: list[ImageRef], out: SegmentWriter) -> None: ...
+    def fit(self, dataset: Dataset, parent: Path | None, out_dir: Path) -> FitReport: ...
+    def predict(self, images: list[ImageRef], artefact: Path, out: PredictionWriter) -> None: ...
+    def export(self, artefact: Path, out_dir: Path, fmt: str) -> Path: ...
+```
+
+`family_api` gives the progress, cancel check, RAM guard, seeding (`SeedSequence` derived from `seed`) and the
+writers; a family never writes protocol lines itself.
+
+#### 2.3.1 What the core hands to a worker
+
+Workers never read the project folder. For `fit` and `predict` the core writes a **dataset view** into the job
+folder:
+
+```json
+{"image_id": "a1b2c3d4e5f60718", "path": "<workspace>/store/a1/a1b2c3d4e5f60718.jpg", "w": 4000, "h": 3000,
+ "group": "folder-3", "image_class": "c002",
+ "objects": [{"kind": "box", "class": "c003", "bbox": [0.12, 0.30, 0.25, 0.18]},
+             {"kind": "mask", "class": "c005", "png": "<project>/masks/a1b2.../o2.png"}],
+ "absent": ["c004"], "complete": true}
+```
+
+Only support items appear (provenance rule, check set excluded). Geometry is relative; polygons arrive as
+polygons and also rasterised when the manifest asks for `masks`.
+
+#### 2.3.2 Standard prediction files
+
+| `produces` | File | Content |
+|---|---|---|
+| `class_scores` | `scores.npy` + `ids.json` + `classes.json` | float32 (n, C), one row per image, columns in `classes.json` order |
+| `novelty` | `novelty.npy` | float32 (n,), k-NN distance to the support ("Don't know") |
+| `boxes` | `boxes.jsonl` | one line per image: `[{bbox, class, score}]`, bbox relative `x, y, w, h` |
+| `instance_masks` | `instances/<image_id>.npz` | RLE masks + class + score per instance |
+| `region_probs` | `regions/<image_id>.npz` | float16 (C, h, w) at patch or model resolution; the core upsamples |
+| `anomaly_maps` | `anomaly/<image_id>.npy` + `image_scores.npy` | float16 heat map; float32 image score |
+
+The core turns these into `suggestions` in the label files (kinds `class`, `box`, `mask`, `region`, `anomaly`), the
+review queue and the uncertainty levels.
+
+### 2.4 Data each family can use
+
+| `needs.data` | App data | Notes |
+|---|---|---|
+| `image_classes` | `image_classes` of the label | whole-image class |
+| `boxes` | `objects` with `kind: box` | |
+| `masks` | `objects` with `kind: mask` or `polygon`; imported masks (`images.json` `masks`) once turned into objects | instance and semantic |
+| `normal_images` | images whose `image_classes` is the reserved "Normal" class | anomaly |
+| `defect_masks` | optional masks on non-normal images | only for evaluation (pixel metrics), never for fitting |
+| `none` | nothing | interactive helpers |
+
+Negatives: an image marked **complete** for a functionality (every object or region of every class is drawn) makes
+the rest of the image a negative; `absent` lists classes known not to be present. Without either, missing objects
+are unknown, never negatives (open world, ARCHITECTURE.md 3.2).
+
+### 2.5 Discovery, installation and isolation
+
+1. **Catalogue (core).** At start the core reads the in-tree manifests and the manifests cached by the probe for
+   external families (`cache/families/<id>.json`). Reading is JSON only; a rule test fails if the core imports a
+   family module or torch.
+2. **Availability (ML Python).** `<ml_python> -m continuous_learning.ml.probe` reports devices, which `requires`
+   import, the `family_version` and worker hash of each family, and the manifests of external families found
+   through the entry-point group `continuous_learning.families`. The result is cached and refreshed on demand and
+   when the ML Python changes.
+3. **External families.** A separate package installed in the ML Python declares an entry point
+   `continuous_learning.families = myfamily = my_pkg.family` that points at a module containing `MANIFEST` (a
+   path) and the `Family` subclass. The core never imports it: it only sees what the probe copied. Its weights
+   are outside the built-in allow-list, so the first download asks for confirmation.
+4. **Isolation.**
+   - One optional extra per family group; the core install has no torch, scikit-learn or opencv.
+   - A family whose dependencies conflict with another's pins can declare `"ml_python": "<name>"`, a separate
+     environment listed in settings; the runner launches that interpreter for that family only.
+   - Workers import only the standard library, NumPy, `family_api`, `_protocol` and their own dependencies; a rule
+     test checks this by AST.
+   - One heavy job per device lane, whatever the family (no family may bypass the queue).
+
+**Adding a family** = a new folder with `manifest.json`, `worker.py`, `README.md` and the contract tests, plus
+i18n keys and, if new, an extra in `pyproject.toml`. The registry, queue, verdict, review and UI need no change.
+
+### 2.6 Validation and tests
+
+- **Manifest validator** (core, at load): schema, unique id, known functionality and approach, licence present,
+  every variant with sha256 and pinned revision, `copyleft` refused, parameters schema restricted to the subset.
+  An invalid manifest is listed as damaged with a code and never offered.
+- **Contract tests** shared by all families of a functionality, run against a tiny random-weight variant (no
+  download): `self_check`, output shapes and types of 2.3.2, determinism with a fixed seed (`allclose`), cancel
+  between batches, one bad image gives `warning{bad_image}` and does not kill the job, ONNX export round trip when
+  declared.
+- Real-weight tests are marked `ml` and opt-in; the fake backbone stays in `tests/`.
+
+## 3. Model versions across families
+
+The registry is family-agnostic: every version is `m<N>` with the same card, states and verdict.
+
+```json
+{
+  "format_version": 1, "n": 7, "task": "detection", "status": "candidate", "parent": 5,
+  "family": {"id": "det-finetune-rfdetr", "version": 1, "approach": "finetune", "variant": "base",
+             "worker_sha256": "..."},
+  "params": {"resolution": 560, "epochs": 30, "lr": 0.0001},
+  "components": [{"id": "rfdetr", "variant": "base", "revision": "<commit>", "sha256": "...",
+                  "licence": "Apache-2.0", "licence_verified": true}],
+  "artefact": {"kind": "weights", "files": ["weights/model.safetensors"]},
+  "extractor_fp": null, "support_fp": "9ab3...", "config_fp": "77c1...", "check_fp": "s4:3f9d...",
+  "repro_fp": "c0de...",
+  "env": {"package": "...", "python": "3.12.4", "torch": "2.9.0", "device": "cuda:0"},
+  "counts": {"classes": 3, "support_images": 80, "instances": 412},
+  "metrics": {"snapshot": "s4", "primary": "map50", "value": 0.41, "ci95": [0.33, 0.49], "n_check": 22},
+  "timing": {"fit_s": 512.0, "predict_ms_per_image": 38.0, "device": "cuda:0"},
+  "licences": ["Apache-2.0"], "research_only": false
+}
+```
+
+- `config_fp` = hash of family id, `family_version`, variant, resolved parameters, project seed, support policy.
+- `current.json` keeps one current version **per functionality**, whatever its family.
+- `parent` may point to a version of another family (the timeline is per functionality); warm start
+  (`parent_weights`) is only used when parent and child share the family and variant.
+
+### 3.1 Comparing families
+
+Where the evaluation images come from (reference labels, check set, cross-validation) is described in
+[evaluation.md](evaluation.md). Families of the same functionality are compared on equal terms:
+
+| Rule | Why |
+|---|---|
+| Same evaluation snapshot (`check_fp`: reference or check) and same support (`support_fp`) for every candidate in a comparison | Paired test needs the same images |
+| Metrics computed by the core from standard prediction files, one implementation per functionality | No family grades itself |
+| Primary metric per functionality fixed in advance | No metric shopping |
+| Hyper-parameters, head and thresholds tuned only by cross-validation on the support (group k-fold) | The check set stays blind |
+| Verdict = paired cluster bootstrap by group (+ exact McNemar for classification), as for any version | One rule for all |
+| Every candidate evaluated on a snapshot increments its candidate counter, across families; from 5, "Better" becomes "Better, but many candidates tested" | Trying many families is peeking too |
+| Cost columns measured on this machine: fit time, prediction ms per image, device, disk of the artefact | Quality is not the only criterion |
+| Licence column with `research_only` and `verified` flags | Visible before promoting |
+
+**Compare** (Evolve area) runs `fit` + `predict` for several family/variant choices on the same snapshot, one job
+at a time per device, and shows a table: rows = candidates, columns = primary metric with interval and n, verdict
+against current, cost, licence. Nothing is promoted by the comparison; the person promotes one version as usual.
+
+Floors per functionality (from [RESEARCH.md](../RESEARCH.md)): classification at least 10 check images per class; detection 30
+to 50 instances per class; segmentation 20 images with masks; anomaly 10 defective and 20 normal. Below them the
+comparison shows "Not enough data" for every row.
+
+### 3.2 Continual learning per approach
+
+| Approach | On a new label | On "Save version" | Forgetting control |
+|---|---|---|---|
+| `memory` | head recomputed from scratch on all cached embeddings (milliseconds); live suggestions | `fit` freezes the head as `m<N>` | none needed: backbone frozen, all data kept |
+| `matching` | the reference set (support exemplars and their embeddings) grows; nothing is trained | `references.json` frozen with the exemplar ids | none needed |
+| `normal_only` | a new Normal image adds its patches to the bank; threshold recomputed by cross-validation on normal images | `bank.npz` frozen (coreset with a seeded sampler) | none needed |
+| `finetune` | nothing (too expensive per label); counter "N new labels since the last version" | weights trained with **full replay** of the support, warm-started from the parent when same family and variant | replay + check set verdict; never automatic |
+| `derived` | follows its source | records the source version numbers | inherits |
+
+## 4. Choosing a model in the UI
+
+Learn area, "Model" panel, one list per level:
+
+```
+Functionality   Classification  (the project task; projects with several tasks show a tab per task)
+Family          ( ) DINOv2 memory            Recommended for this device   Apache-2.0   needs 1 label/class
+                ( ) SigLIP 2 memory                                         Apache-2.0
+                ( ) ConvNeXt fine-tune       Slow on this computer          weights [Verify]   needs 50/class (12)
+                ( ) DINOv3 memory            Licence to accept              DINOv3 License
+                More families v  (experimental)
+Size            ( ) ViT-S/14  22 M  88 MB  ~12 img/s here     ( ) ViT-B/14  86 M  346 MB  ~3 img/s here
+Parameters      Resolution [224 v]   Head [Auto v]   Advanced v
+                [ Learn from 43 examples and suggest ]
+```
+
+- The **recommended** badge follows the rule of the functionality's page (device and data counts), not a fixed
+  choice.
+- A family whose `needs` are not met is shown disabled with the reason and the current count.
+- "Not installed" families show the extra to install; installing needs the person's or IT's approval and is never
+  done by the app.
+- Gated families show the licence summary and an acceptance step; the token is stored in the OS keyring.
+- Speed figures come from `bench` (planned) on this machine; before a measurement they read "not measured".
+- The choice is saved per project and functionality as the **active configuration** for live suggestions; every
+  version records its own choice in the card.
+
+API: `GET /api/families?functionality=` (catalogue merged with availability, licence acceptance and device
+recommendation), `GET /api/families/{id}`, `GET/PUT /api/projects/{id}/models/config` (active configuration per
+functionality, validated against the parameters schema).
+
+## 5. Devices
+
+`auto` = cuda > mps > cpu, chosen per job (ARCHITECTURE.md 5). Each family declares `good`, `slow`, `batch` or `no`
+per device type; `slow` families on CPU are offered with a time estimate from `bench` and a warning, `batch` ones
+only as background jobs. Variant defaults come from `default_for`. A family that fails to load on the GPU with
+`device_unavailable` is retried on CPU only when the job asked for `auto` and the family is not `no` on CPU.
+Optional accelerators (ONNX Runtime, OpenVINO) run exported models; they are a property of the export, not of the
+family.
