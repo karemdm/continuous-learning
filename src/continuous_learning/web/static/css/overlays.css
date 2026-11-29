@@ -1,0 +1,65 @@
+/*
+ * Overlays on images and their legends (docs/UX.md 5.6), ready for the screens that draw them. Everything
+ * comes from the overlay tokens of tokens.css; the class colour of a shape is data and arrives as --c.
+ * A shape is an element placed over the image: its outline is the class colour between a black line inside and
+ * a white halo outside, so it reads on any pixel; widths are screen pixels, whatever the zoom.
+ */
+
+.overlay-shape {
+  --fill: var(--fill-box);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--c) calc(var(--fill) * 100%), transparent);
+  box-shadow:
+    inset 0 0 0 var(--overlay-inner-width) var(--halo-inner),
+    0 0 0 var(--overlay-outline-width) var(--c),
+    0 0 0 calc(var(--overlay-outline-width) + var(--overlay-halo-width)) var(--halo-outer);
+}
+.overlay-polygon { --fill: var(--fill-polygon); }
+.overlay-mask    { --fill: var(--fill-mask); }
+
+/* a model suggestion: dashed, no fill; a person's label stays solid (the dash is the meaning, not the colour) */
+.overlay-suggest {
+  background: none;
+  outline: var(--overlay-outline-width) dashed var(--suggest);
+  outline-offset: calc(var(--overlay-outline-width) * -1);
+  box-shadow:
+    0 0 0 var(--overlay-halo-width) var(--halo-outer),
+    inset 0 0 0 var(--overlay-halo-width) var(--halo-outer);
+}
+.overlay-reference { outline: var(--overlay-outline-width) solid var(--reference); }
+.overlay-selected  { outline: var(--overlay-outline-width) solid var(--selected); outline-offset: 3px; }
+
+/* the heatmap layer: the ramp over the image at --heat-opacity */
+.overlay-heat { opacity: var(--heat-opacity); mix-blend-mode: normal; pointer-events: none; }
+
+/* ---------- legends ---------- */
+
+.legend {
+  display: grid;
+  gap: var(--space-2);
+  max-inline-size: 22rem;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--font-sm);
+}
+.legend-title { font-weight: 700; }
+.legend-ramp {
+  block-size: 0.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--heat-ramp);
+  box-shadow: 0 0 0 1px var(--control-border);
+}
+.legend-scale { display: flex; justify-content: space-between; color: var(--muted); font: var(--font-xs) / 1.2 var(--mono); }
+.legend-note { color: var(--muted); font-size: var(--font-xs); }
+.legend-classes { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.legend-line { display: inline-flex; align-items: center; gap: var(--space-2); }
+.legend-line::before {
+  content: "";
+  inline-size: 2rem;
+  border-block-start: var(--overlay-outline-width) solid var(--human);
+}
+.legend-line.is-suggest::before   { border-block-start-style: dashed; border-color: var(--suggest); }
+.legend-line.is-reference::before { border-color: var(--reference); }
