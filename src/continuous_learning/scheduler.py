@@ -167,6 +167,15 @@ class JobContext:
         self._scheduler = scheduler
         self._entry = entry
 
+    @property
+    def job_id(self) -> str:
+        """Give the id of the running job (a worker names its run folder after it).
+
+        Returns:
+            The job id.
+        """
+        return self._entry.job.id
+
     def progress(self, done: int, total: int) -> None:
         """Report the work done so far.
 

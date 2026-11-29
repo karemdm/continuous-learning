@@ -1,0 +1,54 @@
+{
+  "manifest_version": 1,
+  "id": "fake-memory",
+  "family_version": 1,
+  "functionality": "classification",
+  "approach": "memory",
+  "name": {"pt": "Fake (teste, sem rede neural)", "en": "Fake (test, no neural network)"},
+  "summary": {
+    "pt": "Vetores determinísticos a partir de um hash dos bytes. Testa a fila, os workers e os dispositivos sem PyTorch.",
+    "en": "Deterministic vectors from a hash of the bytes. Tests the queue, the workers and the devices without PyTorch."
+  },
+  "extra": "",
+  "requires": ["numpy"],
+  "components": [],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "none",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/karemdm/continuous-learning",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "good", "cpu": "good"},
+  "needs": {"data": ["image_classes"], "min_per_class": 1, "uses_normal_class": false},
+  "produces": ["embeddings"],
+  "operations": {
+    "embed": {"where": "worker", "lane": "device"},
+    "self_check": {"where": "worker", "lane": "device"}
+  },
+  "artefact": "none",
+  "variants": [{"id": "sha256", "label": "SHA-256", "params_m": 0, "default_for": ["cuda", "mps", "cpu"]}],
+  "params": {
+    "type": "object",
+    "properties": {
+      "dim": {
+        "type": "integer", "minimum": 2, "maximum": 4096, "default": 16,
+        "x-label": {"pt": "Tamanho do vetor", "en": "Vector size"},
+        "x-fingerprint": "extractor"
+      },
+      "delay_ms": {
+        "type": "integer", "minimum": 0, "maximum": 5000, "default": 0,
+        "x-label": {"pt": "Pausa por passo (ms)", "en": "Pause per step (ms)"},
+        "x-help": {
+          "pt": "Deixa o worker lento de propósito, para ver o progresso e testar o cancelamento.",
+          "en": "Makes the worker slow on purpose, to watch the progress and try the cancel."
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "experimental",
+  "worker": "../../workers/fake.py"
+}

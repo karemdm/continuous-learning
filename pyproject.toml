@@ -74,7 +74,7 @@ where = ["src"]
 
 # the pt and en texts and the web interface (templates, CSS, JavaScript, icons) ship inside the wheel
 [tool.setuptools.package-data]
-continuous_learning = ["i18n/*.json", "web/templates/*.html", "web/static/*.svg", "web/static/css/*.css", "web/static/js/*.js", "web/static/js/*/*.js"]
+continuous_learning = ["i18n/*.json", "web/templates/*.html", "web/static/*.svg", "web/static/css/*.css", "web/static/js/*.js", "web/static/js/*/*.js", "ml/families/*/manifest.json"]
 
 # ---------------------------------------------------------------------------
 [tool.ruff]

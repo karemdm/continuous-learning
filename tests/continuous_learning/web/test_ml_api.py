@@ -1,0 +1,93 @@
+import time
+
+WAIT = 30
+
+
+def poll(client, job_id, states):
+    deadline = time.monotonic() + WAIT
+    while time.monotonic() < deadline:
+        job = client.get(f"/api/jobs/{job_id}").json()
+        if job["state"] in states:
+            return job
+        time.sleep(0.02)
+    raise AssertionError(f"job {job_id} never reached {states}")
+
+
+def make_project(client):
+    return client.post("/api/projects", json={"name": "P"}).json()["id"]
+
+
+def test_devices_lists_the_ml_python_and_at_least_the_cpu(client):
+    body = client.get("/api/devices").json()
+    assert body["ml_python"]["ok"] is True
+    assert body["ml_python"]["error_code"] is None
+    assert body["devices"][-1]["id"] == "cpu"
+    assert body["auto"] == body["devices"][0]["id"]
+    assert body["lanes"] == ["light"]
+    assert client.get("/api/devices?refresh=true").status_code == 200
+
+
+def test_families_lists_the_fake_family_with_its_schema(client):
+    body = client.get("/api/families?functionality=classification").json()
+    family = next(item for item in body["families"] if item["id"] == "fake-memory")
+    assert family["status"] == "installed"
+    assert family["params"]["properties"]["dim"]["x-label"]["pt"]
+    assert family["recommended_device"]
+    assert body["damaged"] == []
+    assert client.get("/api/families?functionality=detection").json()["families"] == []
+    assert len(client.get("/api/families").json()["families"]) >= 1
+
+
+def test_an_unknown_functionality_is_refused(client):
+    response = client.get("/api/families?functionality=poetry")
+    assert response.status_code == 422
+    assert response.json()["code"] == "invalid_request"
+
+
+def test_the_self_check_runs_as_a_job_end_to_end(client):
+    project = make_project(client)
+    response = client.post(f"/api/projects/{project}/ml/self-check", json={})
+    assert response.status_code == 202
+    job = response.json()
+    assert job["kind"] == "ml_self_check" and job["device"] == job["lane"] and job["project"] == project
+    done = poll(client, job["id"], {"done", "failed"})
+    assert done["state"] == "done", done
+    assert done["result"]["ok"] is True
+    assert job["device"] in client.get("/api/devices").json()["lanes"]
+
+
+def test_a_self_check_can_be_cancelled_through_the_api(client):
+    project = make_project(client)
+    body = {"device": "cpu", "params": {"delay_ms": 300}}
+    job = client.post(f"/api/projects/{project}/ml/self-check", json=body).json()
+    poll(client, job["id"], {"running"})
+    assert client.post(f"/api/jobs/{job['id']}/cancel").status_code == 200
+    assert poll(client, job["id"], {"cancelled", "done", "failed"})["state"] == "cancelled"
+
+
+def test_self_check_refusals(client):
+    project = make_project(client)
+    cases = [
+        ({"family": "cls-memory-none"}, 404, "family_not_found"),
+        ({"device": "cuda:9"}, 409, "device_unavailable"),
+        ({"params": {"dim": 0}}, 422, "family_params_invalid"),
+    ]
+    for body, status, code in cases:
+        response = client.post(f"/api/projects/{project}/ml/self-check", json=body)
+        assert (response.status_code, response.json()["code"]) == (status, code)
+    response = client.post("/api/projects/p9999/ml/self-check", json={})
+    assert response.json()["code"] == "project_not_found"
+
+
+def test_an_ml_python_that_does_not_answer(client, tmp_path):
+    devices = client.app.state.devices
+    devices.python = tmp_path / "python.exe"
+    body = client.get("/api/devices?refresh=true").json()
+    assert body["ml_python"]["ok"] is False
+    assert body["ml_python"]["error_code"] == "ml_python_unavailable"
+    assert [device["id"] for device in body["devices"]] == ["cpu"]
+    family = client.get("/api/families").json()["families"][0]
+    assert family["status"] == "needs_extra"
+    project = make_project(client)
+    response = client.post(f"/api/projects/{project}/ml/self-check", json={})
+    assert (response.status_code, response.json()["code"]) == (503, "ml_python_unavailable")

@@ -75,6 +75,13 @@ STATUS_BY_CODE: dict[str, int] = {
     "type_has_labels": HTTPStatus.CONFLICT,
     "write_failed": HTTPStatus.SERVICE_UNAVAILABLE,
     "disk_full": HTTPStatus.INSUFFICIENT_STORAGE,
+    "family_not_found": HTTPStatus.NOT_FOUND,
+    "device_unavailable": HTTPStatus.CONFLICT,
+    "family_not_installed": HTTPStatus.CONFLICT,
+    "family_device_not_supported": HTTPStatus.CONFLICT,
+    "family_licence_gate": HTTPStatus.CONFLICT,
+    "family_params_invalid": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "ml_python_unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
 }
 DEFAULT_STATUS = HTTPStatus.INTERNAL_SERVER_ERROR
 # Status of a framework error (unknown route, wrong method) -> error code

@@ -1,0 +1,214 @@
+import copy
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from continuous_learning.errors import (
+    FamilyDeviceNotSupported,
+    FamilyLicenceGate,
+    FamilyNotFound,
+    FamilyNotInstalled,
+    FamilyParamsInvalid,
+    MlPythonUnavailable,
+)
+from continuous_learning.ml import families as families_module
+from continuous_learning.ml.devices import Device, Probe
+from continuous_learning.ml.families import (
+    FAMILIES_DIR,
+    Families,
+    ManifestError,
+    availability,
+    check_ready,
+    load_manifest,
+    resolve_params,
+    validate_manifest,
+)
+
+FAKE = FAMILIES_DIR / "fake-memory"
+MANIFEST = json.loads((FAKE / "manifest.json").read_text(encoding="utf-8"))
+CPU = Device("cpu", "cpu", "x86", None, 8)
+GPU = Device("cuda:0", "cuda", "RTX", 8192, None)
+
+
+def probe(*devices, modules=None, ok=True):
+    found = {"numpy": "2.0"} if modules is None else modules
+    return Probe(python="py", ok=ok, devices=devices or (CPU,), modules=found)
+
+
+def changed(**fields):
+    """Copy the fake manifest with fields changed; ``a__b`` is the path a.b, None deletes."""
+    data = copy.deepcopy(MANIFEST)
+    for path, value in fields.items():
+        target = data
+        keys = path.split("__")
+        for key in keys[:-1]:
+            target = target[key]
+        if value is None:
+            del target[keys[-1]]
+        else:
+            target[keys[-1]] = value
+    return data
+
+
+def test_the_fake_manifest_loads():
+    family = load_manifest(FAKE)
+    assert family.id == "fake-memory"
+    assert family.functionality == "classification"
+    assert family.worker.name == "fake.py" and family.worker.is_file()
+    assert family.name["pt"] and family.name["en"]
+    assert family.params["properties"]["dim"]["default"] == 16
+
+
+@pytest.mark.parametrize(
+    ("fields", "field"),
+    [
+        ({"manifest_version": 2}, "manifest_version"),
+        ({"id": "Fake-Memory"}, "id"),
+        ({"id": "det-memory-x"}, "id"),
+        ({"functionality": "poetry"}, "functionality"),
+        ({"family_version": 0}, "family_version"),
+        ({"family_version": True}, "family_version"),
+        ({"approach": "magic"}, "approach"),
+        ({"name": {"pt": "x"}}, "name"),
+        ({"licence__kind": "copyleft"}, "licence.kind"),
+        ({"licence__kind": "whatever"}, "licence.kind"),
+        ({"licence__gated": "no"}, "licence.gated"),
+        ({"licence": None}, "licence"),
+        ({"devices": {"cpu": "good"}}, "devices"),
+        ({"devices__cpu": "fast"}, "devices"),
+        ({"needs__data": ["poems"]}, "needs.data"),
+        ({"requires": [""]}, "requires"),
+        ({"produces": ["poems"]}, "produces"),
+        ({"operations__train": {"where": "worker", "lane": "device"}}, "operations"),
+        ({"operations__embed__where": "cloud"}, "operations.embed.where"),
+        ({"operations__embed": "x"}, "operations.embed"),
+        ({"artefact": "zip"}, "artefact"),
+        ({"variants": []}, "variants"),
+        ({"variants": ["x"]}, "variants.0"),
+        ({"variants": [{"id": "a", "label": "A"}, {"id": "a", "label": "B"}]}, "variants.1.id"),
+        ({"variants": [{"id": "a", "label": "A", "default_for": ["tpu"]}]}, "variants.0.default_for"),
+        ({"maturity": "beta"}, "maturity"),
+        ({"worker": "../../../errors.py"}, "worker"),
+        ({"worker": "missing.py"}, "worker"),
+        ({"worker": 3}, "worker"),
+        ({"params": {"type": "array"}}, "params"),
+        ({"params__properties": []}, "params.properties"),
+        ({"params__properties__dim": 3}, "params.dim"),
+        ({"params__properties__dim__pattern": "x"}, "params.dim"),
+        ({"params__properties__dim__type": "array"}, "params.dim.type"),
+        ({"params__properties__dim__enum": []}, "params.dim.enum"),
+        ({"params__properties__dim__minimum": "2"}, "params.dim.minimum"),
+        ({"params__properties__dim__default": 1}, "params.dim.default"),
+        ({"params__properties__dim__default": None}, "params.dim.default"),
+        ({"params__properties__dim__x-default-by-device": {"tpu": 4}}, "params.dim.x-default-by-device.tpu"),
+        ({"params__properties__dim__x-default-by-device": 4}, "params.dim.x-default-by-device"),
+        ({"params__properties__dim__x-label": "Vector"}, "params.dim.x-label"),
+        ({"params__properties__delay_ms__x-help": {"en": "only en"}}, "params.delay_ms.x-help"),
+        ({"params__properties__dim__x-fingerprint": "both"}, "params.dim.x-fingerprint"),
+        ({"params__properties__dim__x-advanced": "yes"}, "params.dim.x-advanced"),
+    ],
+)
+def test_manifests_that_break_the_contract_are_refused(fields, field):
+    with pytest.raises(ManifestError) as caught:
+        validate_manifest(changed(**fields), FAKE)
+    assert caught.value.field == field
+
+
+def test_a_manifest_must_be_an_object_and_match_its_folder(tmp_path):
+    with pytest.raises(ManifestError):
+        validate_manifest([], FAKE)
+    with pytest.raises(ManifestError, match="folder"):
+        validate_manifest(MANIFEST, tmp_path / "other-name")
+
+
+def test_a_damaged_manifest_is_listed_not_offered(tmp_path):
+    shutil.copytree(FAKE, tmp_path / "fake-memory")
+    broken = tmp_path / "fake-broken"
+    broken.mkdir()
+    (broken / "manifest.json").write_text("{not json", encoding="utf-8")
+    (tmp_path / "_private").mkdir()
+    catalogue = Families(roots=(tmp_path,))
+    assert list(catalogue.families) == []  # the copied fake points at a worker outside the ML folder
+    assert {item.id: item.field for item in catalogue.damaged} == {
+        "fake-broken": "manifest",
+        "fake-memory": "worker",
+    }
+
+
+def test_a_family_id_seen_twice_is_damaged():
+    catalogue = Families(roots=(FAMILIES_DIR, FAMILIES_DIR))
+    assert [item.reason for item in catalogue.damaged] == ["repeats another family"]
+
+
+def test_list_get_and_requires():
+    catalogue = Families()
+    assert [family.id for family in catalogue.select("classification")] == ["fake-memory"]
+    assert catalogue.select("detection") == []
+    assert catalogue.get("fake-memory").id == "fake-memory"
+    with pytest.raises(FamilyNotFound):
+        catalogue.get("cls-memory-nothing")
+    assert catalogue.requires() == ["numpy"]
+
+
+def test_resolve_params_fills_defaults_per_device():
+    family = validate_manifest(changed(**{"params__properties__dim__x-default-by-device": {"cpu": 8}}), FAKE)
+    assert resolve_params(family, {}, "cpu") == {"dim": 8, "delay_ms": 0}
+    assert resolve_params(family, {}, "cuda") == {"dim": 16, "delay_ms": 0}
+    assert resolve_params(family, {"dim": 32}, "cpu")["dim"] == 32
+
+
+@pytest.mark.parametrize("values", [{"dim": 1}, {"dim": 5000}, {"dim": "8"}, {"dim": True}, {"size": 3}])
+def test_resolve_params_refuses_bad_values(values):
+    with pytest.raises(FamilyParamsInvalid):
+        resolve_params(load_manifest(FAKE), values, "cpu")
+
+
+def test_enum_parameters():
+    label = {"pt": "a", "en": "b"}
+    data = changed(
+        params__properties__dim={"type": "integer", "enum": [8, 16], "default": 8, "x-label": label}
+    )
+    family = validate_manifest(data, FAKE)
+    assert resolve_params(family, {"dim": 16}, "cpu")["dim"] == 16
+    with pytest.raises(FamilyParamsInvalid):
+        resolve_params(family, {"dim": 12}, "cpu")
+
+
+def test_availability_statuses():
+    family = load_manifest(FAKE)
+    found = availability(family, probe(GPU, CPU))
+    assert (found.status, found.devices, found.recommended_device) == (
+        "installed",
+        ("cuda:0", "cpu"),
+        "cuda:0",
+    )
+    assert availability(family, probe(modules={})).status == "needs_extra"
+    assert availability(family, probe(modules={})).missing == ("numpy",)
+    gpu_only = validate_manifest(changed(devices={"cuda": "good", "mps": "no", "cpu": "no"}), FAKE)
+    assert availability(gpu_only, probe(CPU)).status == "not_available"
+    assert availability(gpu_only, probe(CPU)).recommended_device is None
+    slow_cpu = validate_manifest(changed(devices={"cuda": "no", "mps": "no", "cpu": "slow"}), FAKE)
+    assert availability(slow_cpu, probe(GPU, CPU)).recommended_device == "cpu"
+    gated = validate_manifest(changed(licence__gated=True), FAKE)
+    assert availability(gated, probe()).status == "licence_gate"
+
+
+def test_check_ready():
+    family = load_manifest(FAKE)
+    check_ready(family, probe(), "cpu")
+    with pytest.raises(MlPythonUnavailable):
+        check_ready(family, probe(ok=False), "cpu")
+    with pytest.raises(FamilyNotInstalled) as caught:
+        check_ready(family, probe(modules={}), "cpu")
+    assert caught.value.params["missing"] == "numpy"
+    gpu_only = validate_manifest(changed(devices={"cuda": "good", "mps": "no", "cpu": "no"}), FAKE)
+    with pytest.raises(FamilyDeviceNotSupported):
+        check_ready(gpu_only, probe(GPU, CPU), "cpu")
+    with pytest.raises(FamilyLicenceGate):
+        check_ready(validate_manifest(changed(licence__gated=True), FAKE), probe(), "cpu")
+
+
+def test_the_families_folder_is_inside_the_package():
+    assert families_module.ML_DIR == Path(families_module.__file__).resolve().parent

@@ -1,0 +1,265 @@
+"""Routes of the ML plumbing: the devices, the family catalogue and a self check that runs a worker."""
+
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel, Field
+
+from continuous_learning.errors import InvalidRequest
+from continuous_learning.ml.devices import AUTO, DeviceProbe, best_device
+from continuous_learning.ml.families import PREFIXES, Families, Family, availability
+from continuous_learning.ml.self_check import DEFAULT_FAMILY, submit_self_check
+from continuous_learning.projects import Projects
+from continuous_learning.web.jobs_api import JobOut, SchedulerDep, job_out
+
+router = APIRouter(prefix="/api")
+ACCEPTED = 202
+
+
+class MlPythonOut(BaseModel):
+    """The Python that runs the workers and whether it answered the probe."""
+
+    path: str
+    ok: bool
+    python: str
+    torch: str | None
+    torch_error: str
+    error_code: str | None
+    error_params: dict[str, Any]
+
+
+class DeviceOut(BaseModel):
+    """A device: ``cpu``, ``mps`` or ``cuda:N`` (also the name of its queue lane)."""
+
+    id: str
+    kind: str
+    name: str
+    memory_mb: int | None
+    threads: int | None
+
+
+class DevicesOut(BaseModel):
+    """Answer of ``GET /api/devices``: ``auto`` is the device a job asking for ``auto`` gets."""
+
+    ml_python: MlPythonOut
+    devices: list[DeviceOut]
+    auto: str
+    lanes: list[str]
+
+
+class FamilyOut(BaseModel):
+    """A family of the catalogue with what it can do on this computer.
+
+    ``status`` is ``installed``, ``needs_extra`` (install ``extra``; ``missing`` lists the modules),
+    ``not_available`` (no detected device it runs on) or ``licence_gate``.
+    """
+
+    id: str
+    version: int
+    functionality: str
+    approach: str
+    name: dict[str, str]
+    summary: dict[str, str]
+    maturity: str
+    extra: str
+    requires: list[str]
+    licence: dict[str, Any]
+    devices: dict[str, str]
+    needs: dict[str, Any]
+    produces: list[str]
+    operations: dict[str, dict[str, Any]]
+    variants: list[dict[str, Any]]
+    params: dict[str, Any]
+    status: str
+    missing: list[str]
+    usable_devices: list[str]
+    recommended_device: str | None
+
+
+class DamagedFamilyOut(BaseModel):
+    """A family folder whose manifest is invalid (never offered)."""
+
+    id: str
+    field: str
+    reason: str
+
+
+class FamiliesOut(BaseModel):
+    """Answer of ``GET /api/families``."""
+
+    families: list[FamilyOut]
+    damaged: list[DamagedFamilyOut]
+
+
+class SelfCheckIn(BaseModel):
+    """Body of ``POST /api/projects/{id}/ml/self-check``; everything has a default."""
+
+    family: str = DEFAULT_FAMILY
+    device: str = AUTO
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
+def get_devices(request: Request) -> DeviceProbe:
+    """Give the device probe of the app.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``DeviceProbe`` kept in the application state.
+    """
+    devices: DeviceProbe = request.app.state.devices
+    return devices
+
+
+def get_families(request: Request) -> Families:
+    """Give the family catalogue of the app.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``Families`` kept in the application state.
+    """
+    families: Families = request.app.state.families
+    return families
+
+
+def get_projects(request: Request) -> Projects:
+    """Give the projects of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``Projects`` kept in the application state.
+    """
+    projects: Projects = request.app.state.projects
+    return projects
+
+
+DevicesDep = Annotated[DeviceProbe, Depends(get_devices)]
+FamiliesDep = Annotated[Families, Depends(get_families)]
+ProjectsDep = Annotated[Projects, Depends(get_projects)]
+
+
+def family_out(family: Family, devices: DeviceProbe) -> FamilyOut:
+    """Describe a family with its availability.
+
+    Args:
+        family: the family.
+        devices: the device probe.
+
+    Returns:
+        The response model.
+    """
+    found = availability(family, devices.get())
+    return FamilyOut(
+        id=family.id,
+        version=family.version,
+        functionality=family.functionality,
+        approach=family.approach,
+        name=family.name,
+        summary=family.summary,
+        maturity=family.maturity,
+        extra=family.extra,
+        requires=list(family.requires),
+        licence=family.licence,
+        devices=family.devices,
+        needs=family.needs,
+        produces=list(family.produces),
+        operations=family.operations,
+        variants=list(family.variants),
+        params=family.params,
+        status=found.status,
+        missing=list(found.missing),
+        usable_devices=list(found.devices),
+        recommended_device=found.recommended_device,
+    )
+
+
+@router.get("/devices")
+def list_devices(devices: DevicesDep, scheduler: SchedulerDep, refresh: bool = False) -> DevicesOut:
+    """Tell which Python runs the workers and which devices it can use.
+
+    The first call runs the probe in the ML Python (seconds when torch is installed); later calls use the
+    cached answer until ``refresh=true``. A probe that fails still lists the CPU, with the error.
+
+    Args:
+        devices: the device probe.
+        scheduler: the job queue (for its lanes).
+        refresh: run the probe again (after installing packages or a driver).
+
+    Returns:
+        The ML Python, the devices best first, the device ``auto`` means and the lanes running now.
+    """
+    probe = devices.get(refresh)
+    return DevicesOut(
+        ml_python=MlPythonOut(
+            path=probe.python,
+            ok=probe.ok,
+            python=probe.python_version,
+            torch=probe.torch,
+            torch_error=probe.torch_error,
+            error_code=probe.error_code,
+            error_params=probe.error_params,
+        ),
+        devices=[DeviceOut(**vars(device)) for device in probe.devices],
+        auto=best_device(probe),
+        lanes=scheduler.lanes(),
+    )
+
+
+@router.get("/families")
+def list_families(
+    families: FamiliesDep, devices: DevicesDep, functionality: Annotated[str | None, Query()] = None
+) -> FamiliesOut:
+    """List the model families with their status on this computer and their parameters schema.
+
+    Args:
+        families: the catalogue.
+        devices: the device probe.
+        functionality: only the families of this functionality (``classification``, ``detection``...).
+
+    Returns:
+        The families sorted by id and the damaged manifests; 422 ``invalid_request`` for an unknown
+        functionality.
+
+    Raises:
+        InvalidRequest: if the functionality is unknown.
+    """
+    if functionality is not None and functionality not in PREFIXES:
+        raise InvalidRequest("functionality")
+    return FamiliesOut(
+        families=[family_out(family, devices) for family in families.select(functionality)],
+        damaged=[DamagedFamilyOut(**vars(item)) for item in families.damaged],
+    )
+
+
+@router.post("/projects/{project_id}/ml/self-check", status_code=ACCEPTED)
+def self_check(
+    project_id: str,
+    body: SelfCheckIn,
+    scheduler: SchedulerDep,
+    families: FamiliesDep,
+    devices: DevicesDep,
+    projects: ProjectsDep,
+) -> JobOut:
+    """Queue a self check of a family: a worker runs its ``self_check`` on the device's lane.
+
+    Args:
+        project_id: the project the job is shown with.
+        body: the family, the device (``auto`` by default) and parameter values.
+        scheduler: the job queue.
+        families: the catalogue.
+        devices: the device probe.
+        projects: the projects.
+
+    Returns:
+        202 with the queued job (poll ``/api/jobs/{id}``); 404 ``project_not_found`` or ``family_not_found``,
+        409 ``device_unavailable``, ``family_not_installed``, ``family_device_not_supported`` or
+        ``family_licence_gate``, 422 ``family_params_invalid``, 503 ``ml_python_unavailable``.
+    """
+    projects.get(project_id)
+    job = submit_self_check(scheduler, families, devices, project_id, body.family, body.device, body.params)
+    return job_out(job)

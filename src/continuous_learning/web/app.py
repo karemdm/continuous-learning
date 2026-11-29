@@ -11,6 +11,8 @@ from continuous_learning.classes import Classes
 from continuous_learning.config import Settings
 from continuous_learning.images import Images
 from continuous_learning.labels import Labels
+from continuous_learning.ml.devices import DeviceProbe
+from continuous_learning.ml.families import Families
 from continuous_learning.projects import Projects
 from continuous_learning.scheduler import Scheduler
 from continuous_learning.tasks import Tasks
@@ -21,6 +23,7 @@ from continuous_learning.web import (
     jobs_api,
     labeled_import_api,
     labels_api,
+    ml_api,
     pages,
     projects_api,
     tasks_api,
@@ -35,8 +38,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Open the workspace for the life of the server and release its lock at the end.
 
     The state of the app then holds ``workspace``, ``projects``, ``classes``, ``images``, ``labels``,
-    ``tasks``, ``types`` and ``scheduler``. On shutdown the running job is asked to cancel, the queue stops,
-    and the label index is saved before the lock is released.
+    ``tasks``, ``types``, ``families`` (the model family catalogue), ``devices`` (the probe of the ML
+    Python, run on first use) and ``scheduler``. On shutdown the running job is asked to cancel, the queue
+    stops, and the label index is saved before the lock is released.
 
     Args:
         app: the application; ``app.state.settings`` tells which workspace to open.
@@ -64,6 +68,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.labels = labels
         app.state.classes = Classes(projects, labels.count_class)
         app.state.types = AnnotationTypes(projects, labels)
+        families = Families()
+        app.state.families = families
+        app.state.devices = DeviceProbe(settings.ml_python_path(), families.requires())
         scheduler = Scheduler(workspace)
         app.state.scheduler = scheduler
         scheduler.start()
@@ -104,6 +111,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(labeled_import_api.router)
     app.include_router(export_api.router)
     app.include_router(jobs_api.router)
+    app.include_router(ml_api.router)
     app.include_router(pages.router)
     app.mount("/static", pages.RevalidatedStaticFiles(directory=pages.STATIC_DIR), name="static")
     return app
