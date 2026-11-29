@@ -227,7 +227,37 @@ with the class name. A grid is a multi-select `listbox`:
   (buttons and arrow keys, loading the next page when needed), the X and a text **Close** button, Esc; the focus
   returns to that image in the grid.
 
-### 3.4 Annotation types in a project (planned)
+### 3.3.1 Tasks and jobs in Data
+
+A project holds **tasks** and each task is read in **jobs** (the words are *Task* and *Job* in every language, as
+in CVAT; the annotation type is *Type*, *Tipo*). Every way of adding images makes a new task, so the dialogs of the
+folder, the files (also when dropped) and the labeled dataset all ask the **task name** (a suggestion, `Task <n>`,
+is filled in) and the **images per job** (empty is one job with every image; remembered per project, with a line
+that says how many jobs the files make). A name already in use or a size that is not a whole number from 1 to
+100000 is written under its field.
+
+- **Tasks panel** (collapsible, under the progress and report cards): one box per task with its name, images, jobs,
+  images per job, creation date, a bar and "N of M labeled" for the type worked on, and a badge with an icon and
+  words for a task whose upload was cut off or is still receiving. Opening a task (a few open by themselves when
+  they are new) lists its jobs as cards in as many columns as the width allows: **Job k**, the images it covers, a
+  bar, "N of M labeled" or a check with **Done**, **Label this job** and **Show images**. After 30 jobs a button
+  shows more. A menu has **Rename task**, **Export this task** and **Delete task**; the delete dialog says how many
+  images go with their labels, that it cannot be undone, and its button carries the number.
+- **Task and Job selects** above the grid show the images of the project, of one task or of one job; **Show images**
+  in the panel sets them, and the selected box is outlined.
+- **Add images**: three buttons from 900 px up, one **Add images** menu below that (header and empty state).
+- A big upload is sent in batches into one task (first batch opens it, the others add to it, the last closes it); a
+  cancelled or failed upload closes the task it opened, with the images that arrived.
+
+**Label by job** (`#/label/<task>/<job>`, or `#/label/<task>`): the queue and the progress cover only that job, and
+the header strip says **Task X - Job k (n of m)** with buttons for the previous and the next job and a link to all
+the images of the project. When the job is fully labeled the screen says so and offers the next job.
+
+**Import report**: one line when everything went well (images added and to which task, duplicates, the *name* of the
+folder, the time) with **Show the new images**, **Details** and **Hide report**; the figures and the refused files
+open under it, and a report with something to look at starts open.
+
+### 3.4 Annotation types in a project
 
 The interface calls an annotation type **Type** (*Tipo*); the words *Task* and *Job* are kept for the packages of
 images and their chunks (planned, as in CVAT: each import is a task, split into jobs of N images) and must not be
@@ -243,8 +273,10 @@ the interface offers one at a time today.
   ("Boxes: 120 on 31 images"). Switching keeps the area. The rail does not carry the type.
 - **Project page**: a **Types** section above Classes with one card per type (icon, name, "43 examples", current
   model family and version, **Open in Label**, **Learn**) and an **Add a type** card. The Classes panel belongs to a
-  type. The page also shows next actions (**Open Data**, **Open Label**) and counts (images, labelled, per type);
-  Delete is a secondary action in the menu.
+  type. The page also shows one **next step** (add classes, import images, label a few, keep labeling, every image
+  labeled) with **Open Data** and **Open Label**, the counts (images, tasks, labeled), the types with their labeled
+  counts (types that do not exist yet are listed as arriving later), and the tasks with a bar, **Show images** and
+  **Label**; Delete is the only item of a quiet "More actions" menu.
 - **New project**: type checkboxes (classification selected by default) instead of one radio; types can be added
   later (removing one with labels asks for a confirmation with their number). Types that do not exist yet are shown disabled with a muted chip.
 
