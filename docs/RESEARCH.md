@@ -2,11 +2,11 @@
 
 What the literature and public benchmarks say about learning abstract visual concepts from a few dozen images,
 and what that means for Continuous Learning. This is the evidence base behind [ARCHITECTURE.md](ARCHITECTURE.md)
-and [ROADMAP.md](ROADMAP.md).
+and [models/](models/README.md).
 
 **Tags**
 - **[Fact]**: read at the source (paper table, official page, repository), with a link.
-- **[Estimate]**: reasoning or arithmetic, not measured. Replaced by measurements from the `bench` command (v0.2).
+- **[Estimate]**: reasoning or arithmetic, not measured. Replaced by measurements from the planned `bench` command.
 - **[Verify]**: secondary source, inaccessible page, or version-dependent. Check before relying on it.
 
 Benchmark numbers come from the authors' own papers. They do not predict performance on your data: always
@@ -80,8 +80,8 @@ is a proxy for both [Estimate].
 | SAM tiny encoder, 1024 px | 0.3 to 1.5 s [Verify] | n/a | n/a |
 | SAM decoder per click | 10 to 50 ms | n/a | n/a |
 
-GPU rows are not tabulated: published GPU numbers are for larger models and other cards. The `bench` command
-(v0.2) measures the user's own machine and replaces every estimate here.
+GPU rows are not tabulated: published GPU numbers are for larger models and other cards. The planned `bench` command
+measures the user's own machine and replaces every estimate here.
 
 Design consequences: one heavy job per device at a time; embeddings cached once per image; learning runs only on
 the cache; SAM encoder embeddings computed on demand.
@@ -91,7 +91,7 @@ the cache; SAM encoder embeddings computed on demand.
 | Item | Licence | Support | Source |
 |---|---|---|---|
 | PyTorch CUDA / MPS / CPU | BSD | Primary path | [Fact] |
-| ONNX Runtime | MIT [Verify: LICENSE not opened] | CPU EP by default; export target for v0.9 | [Fact, docs](https://onnxruntime.ai/docs/) |
+| ONNX Runtime | MIT [Verify: LICENSE not opened] | CPU EP by default; export target | [Fact, docs](https://onnxruntime.ai/docs/) |
 | OpenVINO | Apache-2.0 | CPU and Intel integrated or discrete GPU; Windows iGPU needs the Intel driver [Verify per release] | [Fact, repo](https://github.com/openvinotoolkit/openvino) |
 | ORT OpenVINO EP | n/a | Built-in EP is deprecated; use the separate Plugin EP with matched versions | [Fact, docs](https://onnxruntime.ai/docs/execution-providers/OpenVINO-ExecutionProvider.html) |
 | ORT DirectML EP | n/a | Sustained engineering only | [Fact](https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html) |
@@ -99,7 +99,7 @@ the cache; SAM encoder embeddings computed on demand.
 
 OpenVINO usually gives 30 to 60% on Intel CPUs for CNNs, less for some transformers; no DINOv2 measurement found
 [Fact partial, [2607.11356](https://arxiv.org/pdf/2607.11356); ViT gain = Estimate]. It stays an optional
-accelerator (v0.9). faiss, NNCF and Intel iGPU paths are out of scope: exact NumPy search over 30,000 x 384
+accelerator (planned). faiss, NNCF and Intel iGPU paths are out of scope: exact NumPy search over 30,000 x 384
 vectors takes milliseconds.
 
 ---
@@ -310,7 +310,7 @@ fine-tuning only on request.
 | Round 3 onward | Margin (or "Don't know") candidates, then k-means among candidates, one per cluster (DropQuery-like uncertainty + diversity) |
 | Always | Show the strategy used; log the check metric after each round so the user can see whether active learning beats random |
 
-ProbCover is not implemented at first. The check set is a **random** stratified sample, never built from
+ProbCover is not used. The check set is a **random** stratified sample, never built from
 centroids (centroids pick the most typical images and inflate the metric); k-means only suggests what to label
 outside it.
 
@@ -412,7 +412,7 @@ the model card for a possible future commercial use.
 | DINO-X, T-Rex2, Grounding DINO 1.5/1.6 | Cloud API only | n/a | Data leaves the machine; not used | [API](https://github.com/IDEA-Research/DINO-X-API) |
 | faiss | MIT (wheel may bundle OpenBLAS, BSD-3) | Permissive | OK | [repo](https://github.com/facebookresearch/faiss) |
 
-Releases v0.1 to v0.9 use only Apache-2.0 or MIT components. DINOv3 and SAM 3 stay behind a licence gate: gated
+The default stack uses only Apache-2.0 or MIT components. DINOv3 and SAM 3 stay behind a licence gate: gated
 download with a token stored in the OS keyring, and approval by the organisation's IT before use.
 
 ---
