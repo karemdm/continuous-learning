@@ -81,3 +81,11 @@ def test_a_system_folder_is_warned_until_the_person_confirms(client, pid, tmp_pa
     assert not (system / "out").exists()
     done = wait_for(client, post(client, pid, system / "out", confirmed=True).json()["id"])
     assert done["state"] == "done" and (system / "out" / "manifest.json").is_file()
+
+
+def test_the_export_names_its_type_and_refuses_one_the_project_does_not_have(client, pid, tmp_path):
+    done = wait_for(client, post(client, pid, tmp_path / "out", type="classification").json()["id"])
+    manifest = json.loads((tmp_path / "out" / "manifest.json").read_text(encoding="utf-8"))
+    assert done["params"]["type"] == "classification" and manifest["type"] == "classification"
+    missing = post(client, pid, tmp_path / "other", type="detection")
+    assert (missing.status_code, missing.json()["code"]) == (404, "type_not_found")

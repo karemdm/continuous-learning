@@ -21,6 +21,10 @@ A name can also be imported with no label (``unlabeled``): an export names the f
 class ``_unlabeled`` and the preview suggests that. Files with no name at all (too near the root, an empty CSV
 cell) are skipped unless the apply asks to import them without a label.
 
+The classes and labels are those of one annotation type of the project, ``classification`` by default; only an
+annotation type whose label is the class of the whole image takes an import with classes
+(``type_not_available`` otherwise).
+
 The result of the job is the one of ``import_images`` plus ``labels``: ``set``, ``replaced``, ``kept``,
 ``same``, ``in_import``, ``unlabeled``, ``classes_created``, ``skipped`` (files with no class or in an
 ignored name), ``conflicts`` (up to 200, each ``{image, from, to, kept}``), ``conflicts_omitted``,
@@ -36,9 +40,9 @@ from functools import partial
 from continuous_learning.classes import Classes, find
 from continuous_learning.images import Candidate, Images
 from continuous_learning.jobs import ensure_no_import, report_result, submit_import
-from continuous_learning.labels import KEPT, REPLACED, SAME, SET, Labels
+from continuous_learning.labels import KEPT, REPLACED, SAME, SET, Labels, ensure_image_class_type
 from continuous_learning.masks import Pairs, confirm_pairs, find_pairs
-from continuous_learning.projects import ProjectClass, clean_name, name_key
+from continuous_learning.projects import CLASSIFICATION, ProjectClass, clean_name, name_key, require_type
 from continuous_learning.scheduler import Job, JobContext, Scheduler
 from continuous_learning.storage import JsonObject
 
@@ -166,10 +170,12 @@ class Resolved:
         by_name: normalized name found -> class id, ``NO_CLASS`` to import without a label, or None when it
             is ignored.
         created: the names of the classes created.
+        annotation_type: the annotation type the classes belong to.
     """
 
     by_name: dict[str, str | None]
     created: tuple[str, ...]
+    annotation_type: str = CLASSIFICATION
 
 
 @dataclass(frozen=True)
@@ -185,6 +191,7 @@ class LabeledPlan:
         replace_existing: True to replace a different class an image already has.
         detect_masks: keep masks with their photos.
         created: names of the classes created for this import.
+        annotation_type: the annotation type the classes and labels belong to.
     """
 
     candidates: list[Candidate]
@@ -195,6 +202,7 @@ class LabeledPlan:
     replace_existing: bool
     detect_masks: bool
     created: tuple[str, ...]
+    annotation_type: str = CLASSIFICATION
 
 
 @dataclass
@@ -384,7 +392,11 @@ def build_preview(
 
 
 def resolve_choices(
-    classes: Classes, project_id: str, choices: Sequence[ClassChoice], found: Collection[str] | None = None
+    classes: Classes,
+    project_id: str,
+    choices: Sequence[ClassChoice],
+    found: Collection[str] | None = None,
+    annotation_type: str = CLASSIFICATION,
 ) -> Resolved:
     """Turn the choices into classes: validate all of them, then create the new classes.
 
@@ -397,30 +409,36 @@ def resolve_choices(
         choices: the choices, one per name found.
         found: the normalized names the scan found; a choice for any other name is left out (its class is not
             created), None to keep every choice.
+        annotation_type: the annotation type whose classes are matched and created.
 
     Returns:
         The class of each name (None for an ignored one) and the names of the classes created.
 
     Raises:
         ProjectNotFound: if there is no such project.
-        ClassNotFound: if an ``existing`` choice names a class the project does not have (or names none).
+        TypeNotFound: if the project does not have the annotation type.
+        TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
+        ClassNotFound: if an ``existing`` choice names a class the annotation type does not have (or names
+            none).
         NameEmpty: if a new class has an empty name.
         NameTooLong: if a new class has a name that is too long.
     """
     project = classes.projects.get(project_id)
+    require_type(project, annotation_type)
+    ensure_image_class_type(annotation_type)
     wanted: dict[str, str] = {}
     for choice in choices:
         if choice.action == EXISTING:
-            find(project, choice.class_id or "")
+            find(project, choice.class_id or "", annotation_type)
         elif choice.action == NEW:
             clean = clean_name(choice.new_name if choice.new_name is not None else choice.name)
             if found is None or normalize_name(choice.name) in found:
                 wanted.setdefault(name_key(clean), clean)
-    known = {name_key(item.name): item.id for item in project.classes}
+    known = {name_key(item.name): item.id for item in project.classes_of(annotation_type)}
     created: list[str] = []
     for folded, name in wanted.items():
         if folded not in known:
-            known[folded] = classes.add(project_id, name).id
+            known[folded] = classes.add(project_id, name, annotation_type=annotation_type).id
             created.append(name)
     by_name: dict[str, str | None] = {}
     for choice in choices:
@@ -435,7 +453,7 @@ def resolve_choices(
             by_name[normalize_name(choice.name)] = NO_CLASS
         else:
             by_name[normalize_name(choice.name)] = None
-    return Resolved(by_name, tuple(created))
+    return Resolved(by_name, tuple(created), annotation_type)
 
 
 def build_plan(
@@ -479,6 +497,7 @@ def build_plan(
         replace_existing,
         detect_masks,
         resolved.created,
+        resolved.annotation_type,
     )
 
 
@@ -520,7 +539,7 @@ def _label_all(
         images imported with no label), the conflicts
         (all of them) and True when the job was cancelled before every image was labelled.
     """
-    names = {item.id: item.name for item in images.projects.get(project_id).classes}
+    names = {item.id: item.name for item in images.projects.get(project_id).classes_of(plan.annotation_type)}
     records = images.load(project_id)
     given: dict[str, str] = {}
     tally: Counter[str] = Counter()
@@ -541,7 +560,9 @@ def _label_all(
                 conflicts.append(_conflict(label, before, after, True))
             continue
         given[image_id] = class_id
-        result = labels.import_class(project_id, image_id, class_id, plan.replace_existing)
+        result = labels.import_class(
+            project_id, image_id, class_id, plan.replace_existing, annotation_type=plan.annotation_type
+        )
         tally[result.outcome] += 1
         if result.outcome in (KEPT, REPLACED) and result.previous is not None:
             before, after = names.get(result.previous, ""), names.get(class_id, "")
@@ -613,6 +634,7 @@ def submit_import_labeled(
     detect_masks: bool,
     params: dict[str, str | int],
     import_unclassified: bool = False,
+    annotation_type: str = CLASSIFICATION,
 ) -> Job:
     """Create the new classes and queue the import of a scan with its classes.
 
@@ -628,8 +650,10 @@ def submit_import_labeled(
         choices: what to do with each name found.
         replace_existing: True to replace a different class an image already has, False to keep it.
         detect_masks: keep masks with their photos.
-        params: what the interface shows about the job (``source``, ``path``...); ``labeled`` is added.
+        params: what the interface shows about the job (``source``, ``path``...); ``labeled`` and ``type`` are
+            added.
         import_unclassified: True to import the files that have no class name, without a label.
+        annotation_type: the annotation type whose classes are created and whose labels are set.
 
     Returns:
         The queued ``import_images`` job.
@@ -637,18 +661,21 @@ def submit_import_labeled(
     Raises:
         ProjectNotFound: if there is no such project.
         ImportInProgress: if the project already has an import queued or running (nothing is created).
-        ClassNotFound: if an ``existing`` choice names a class the project does not have.
+        TypeNotFound: if the project does not have the annotation type.
+        TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
+        ClassNotFound: if an ``existing`` choice names a class the annotation type does not have.
         NameEmpty: if a new class has an empty name.
         NameTooLong: if a new class has a name that is too long.
     """
     ensure_no_import(scheduler, images, project_id)
     names = {normalize_name(key) for key in scan.keys if key is not None}
-    resolved = resolve_choices(classes, project_id, choices, names)
+    resolved = resolve_choices(classes, project_id, choices, names, annotation_type)
     plan = build_plan(scan, resolved, replace_existing, detect_masks, import_unclassified)
     run = partial(run_import_labeled, images, labels, project_id, plan)
     shown: dict[str, str | int] = {
         **params,
         "labeled": 1,
+        "type": annotation_type,
         "detect_masks": detect_masks,
         "conflicts": REPLACE if replace_existing else KEEP,
     }

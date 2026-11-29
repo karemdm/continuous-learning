@@ -12,13 +12,15 @@ Layouts (``folders`` and ``csv``); both write ``labels.csv`` and ``manifest.json
                                           image with the extension of the mask (so a re-import pairs them)
     <out>/labels.csv                      image_id,file,class_id,class_name,source (UTF-8 with a BOM, which
                                           Excel needs for accents; this app reads it with or without)
-    <out>/manifest.json                   format_version, project, classes with colours, counts, scope, app
-                                          version and export time
+    <out>/manifest.json                   format_version, project, type (the annotation type), classes
+                                          with colours, counts, scope, app version and export time
 
 Files keep the name they were imported with (a name that cannot be a file name on Windows is made safe, and a
 name whose extension does not match the real format gets the real one); two files with the same name in a
-folder get ``_2``, ``_3``... The ``file`` column is the path of the image from the folder, with ``/``.
-The images exported are fixed when the export is queued (what the person saw when pressing Export).
+folder get ``_2``, ``_3``... The ``file`` column is the path of the image from the folder, with ``/``. The
+images exported are fixed when the export is queued (what the person saw when pressing Export). The classes
+and labels are those of one annotation type of the project (``classification`` by default), which must label
+the class of the whole image (boxes and masks go to COCO and YOLO, planned).
 """
 
 import csv
@@ -46,8 +48,8 @@ from continuous_learning.errors import (
 )
 from continuous_learning.images import CHUNK, EXTENSIONS, ImageRecord, Images
 from continuous_learning.labeled_import import UNLABELED_NAME
-from continuous_learning.labels import Labels, LabelState
-from continuous_learning.projects import Project
+from continuous_learning.labels import Labels, LabelState, ensure_image_class_type
+from continuous_learning.projects import CLASSIFICATION, Project, require_type
 from continuous_learning.scheduler import Job, JobContext, Scheduler
 from continuous_learning.storage import JsonObject, write_json
 from continuous_learning.workspace import now_iso
@@ -92,12 +94,14 @@ class ExportOptions:
         layout: ``folders`` (a folder per class) or ``csv`` (one folder of images).
         include_masks: also copy the segmentation masks kept with the images.
         ids: the image ids of ``selected`` (ignored for the other scopes; ids the project lacks are skipped).
+        annotation_type: the annotation type whose classes and labels are exported.
     """
 
     scope: str = ALL
     layout: str = FOLDERS
     include_masks: bool = False
     ids: tuple[str, ...] = ()
+    annotation_type: str = CLASSIFICATION
 
 
 @dataclass(frozen=True)
@@ -268,7 +272,8 @@ def _select(
         ``(image, class id, provenance)`` in import order.
     """
     state: LabelState = "labeled" if options.scope == LABELED else "all"
-    _, page = labels.list_images(project_id, state, 0, max(1, len(images.load(project_id))))
+    total = max(1, len(images.load(project_id)))
+    _, page = labels.list_images(project_id, state, 0, total, annotation_type=options.annotation_type)
     wanted = set(options.ids)
     return [
         (record, None if entry is None else entry.class_id, None if entry is None else entry.source)
@@ -291,9 +296,13 @@ def plan_export(images: Images, labels: Labels, project_id: str, options: Export
 
     Raises:
         ProjectNotFound: if there is no such project.
+        TypeNotFound: if the project does not have the annotation type.
+        TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
         NothingToExport: if no image matches.
     """
     project = images.projects.get(project_id)
+    require_type(project, options.annotation_type)
+    ensure_image_class_type(options.annotation_type)
     chosen = _select(images, labels, project_id, options)
     if not chosen:
         raise NothingToExport
@@ -486,9 +495,10 @@ def _manifest(plan: ExportPlan, written: Sequence[ExportItem], masks: int) -> Js
     return {
         "format_version": FORMAT_VERSION,
         "project": {"id": project.id, "name": project.name, "description": project.description},
+        "type": plan.options.annotation_type,
         "classes": [
             {"id": item.id, "name": item.name, "color": item.color, "images": per_class.get(item.id, 0)}
-            for item in project.classes
+            for item in project.classes_of(plan.options.annotation_type)
         ],
         "counts": {
             "images": len(written),
@@ -695,6 +705,8 @@ def submit_export(
 
     Raises:
         ProjectNotFound: if there is no such project.
+        TypeNotFound: if the project does not have the annotation type.
+        TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
         NothingToExport: if no image matches.
     """
     plan = plan_export(images, labels, project_id, options)
@@ -704,6 +716,7 @@ def submit_export(
         "scope": options.scope,
         "layout": options.layout,
         "masks": int(options.include_masks),
+        "type": options.annotation_type,
         "images": len(plan.items),
     }
     return scheduler.submit(EXPORT_DATASET, run, project_id, params)

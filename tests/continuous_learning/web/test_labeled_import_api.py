@@ -312,3 +312,15 @@ def test_a_labeled_import_is_refused_while_the_project_has_an_import_and_creates
     assert [c["name"] for c in client.get(f"/api/projects/{pid}").json()["classes"]] == ["A"]
     gate.set()
     assert wait_for(client, first.json()["id"])["state"] == "done"
+
+
+def test_the_import_with_classes_goes_to_a_type_of_the_project(client, pid, root):
+    missing = preview(client, pid, root, type="detection")
+    assert (missing.status_code, missing.json()["code"]) == (404, "type_not_found")
+    choices = [{"name": "MT_Crack", "action": "new"}]
+    body = {"path": str(root), "choices": choices, "type": "detection"}
+    refused = client.post(f"/api/projects/{pid}/labeled-import/folder", json=body)
+    assert (refused.status_code, refused.json()["code"]) == (404, "type_not_found")
+    body["type"] = "classification"
+    done = wait_for(client, client.post(f"/api/projects/{pid}/labeled-import/folder", json=body).json()["id"])
+    assert done["params"]["type"] == "classification" and done["result"]["labels"]["set"] == 3

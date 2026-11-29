@@ -285,10 +285,10 @@ def test_a_cancel_keeps_what_was_labelled_and_says_cancelled(stack, pid, tmp_pat
     reached, gate = threading.Event(), threading.Event()
     real = labels.import_class
 
-    def slow(project_id, image_id, class_id, replace_existing):
+    def slow(project_id, image_id, class_id, replace_existing, annotation_type):
         reached.set()
         assert gate.wait(WAIT)
-        return real(project_id, image_id, class_id, replace_existing)
+        return real(project_id, image_id, class_id, replace_existing, annotation_type=annotation_type)
 
     monkeypatch.setattr(labels, "import_class", slow)
     job = submit_import_labeled(

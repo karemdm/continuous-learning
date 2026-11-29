@@ -22,6 +22,7 @@ from continuous_learning.labeled_import import (
     build_preview,
     submit_import_labeled,
 )
+from continuous_learning.projects import CLASSIFICATION, require_type
 from continuous_learning.system_folders import ensure_confirmed
 from continuous_learning.web.images_api import ImagesDep
 from continuous_learning.web.jobs_api import JobOut, SchedulerDep, job_out
@@ -104,6 +105,7 @@ class FolderTarget(Strict):
     detect_masks: bool = True
     strip_prefix: bool = False
     confirmed: bool = False
+    type: str = CLASSIFICATION
 
 
 class ChoiceIn(Strict):
@@ -216,7 +218,8 @@ def preview_folder(project_id: str, body: FolderTarget, projects: ProjectsDep) -
     folder = check_folder(body.path)
     ensure_confirmed(str(folder), body.confirmed)
     found = scan_folder(folder, body.anchor, body.level)
-    preview = build_preview(found.scan, project.classes, body.detect_masks, body.strip_prefix)
+    require_type(project, body.type)
+    preview = build_preview(found.scan, project.classes_of(body.type), body.detect_masks, body.strip_prefix)
     suggested = found.suggested
     export = found.export
     return FolderPreviewOut(
@@ -282,6 +285,7 @@ def import_folder_labeled(
         body.detect_masks,
         params,
         body.unclassified == "import",
+        body.type,
     )
     return job_out(job)
 
@@ -305,6 +309,7 @@ class CsvTarget(Strict):
     class_column: str | None = None
     delimiter: Literal[",", ";", "\t"] | None = None
     strip_prefix: bool = False
+    type: str = CLASSIFICATION
 
 
 class CsvApply(CsvTarget):
@@ -345,7 +350,8 @@ def preview_csv(project_id: str, body: CsvTarget, projects: ProjectsDep) -> CsvP
     """
     project = projects.get(project_id)
     found, _ = read_csv(body)
-    preview = build_preview(found.scan, project.classes, False, body.strip_prefix)
+    require_type(project, body.type)
+    preview = build_preview(found.scan, project.classes_of(body.type), False, body.strip_prefix)
     return CsvPreviewOut(
         **preview_out(preview).model_dump(),
         delimiter=found.header.delimiter,
@@ -394,5 +400,6 @@ def import_csv_labeled(
         False,
         params,
         body.unclassified == "import",
+        body.type,
     )
     return job_out(job)
