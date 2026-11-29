@@ -764,7 +764,7 @@ palette (a class colour of `#808080` vanishes on a grey image). The palette is `
 - **Text on a class colour** is black (`--on-class-dark`) or white (`--on-class-light`), whichever has the higher
   contrast (`onColor` in `class-chip.js`, the same rule in the test): 4.75 to 16.4 over the 12 colours, at least
   4.5:1 each. Black is on 2, 3, 4, 5, 6, 7, 10 and 12; white on 1, 8, 9 and 11.
-- **The name is always next to the swatch**: the owner decided against icons, shapes or numbers on classes (classes
+- **The name is always next to the swatch**: classes carry no icon, shape or number (classes
   appear that nobody planned), so a swatch (`classSwatch`, `.class-swatch`) is a plain colour dot in a ring, and
   every place that shows one (project chips, class list, pickers and their recent row, the current-label chip, the
   progress legend, queue marks, Data grid chips, the "By class" filter, the import mapping) also shows the class
