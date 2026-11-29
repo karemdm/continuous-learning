@@ -111,7 +111,7 @@ Root `~/.continuous-learning` (or `CONTINUOUS_LEARNING_HOME`). Every JSON file c
 atomic (tmp + `os.replace`, retries with growing delay for antivirus or sync clients on Windows); migrations only add fields. A backup to
 `format-backups/` before a migration is planned, not implemented yet.
 
-Settings come from the environment (`config.py`): `CONTINUOUS_LEARNING_HOME`, `CONTINUOUS_LEARNING_PORT` (1024 to 65535) and `CONTINUOUS_LEARNING_LANGUAGE` (`pt` or `en`); an invalid value raises an `AppError` with a code (`invalid_port`, `invalid_workspace`, `invalid_language`). `storage.read_json` applies the migrations (version N to N+1) in memory and never rewrites the file; the caller backs it up and writes it back. A write that stays locked raises `write_failed`, a full disk `disk_full`.
+Settings come from the environment (`config.py`): `CONTINUOUS_LEARNING_HOME`, `CONTINUOUS_LEARNING_PORT` (1024 to 65535), `CONTINUOUS_LEARNING_LANGUAGE` (`pt` or `en`) and `CONTINUOUS_LEARNING_ML_PYTHON` (the Python that runs the ML workers; by default the Python of the server, see section 10); an invalid value raises an `AppError` with a code (`invalid_port`, `invalid_workspace`, `invalid_language`). `storage.read_json` applies the migrations (version N to N+1) in memory and never rewrites the file; the caller backs it up and writes it back. A write that stays locked raises `write_failed`, a full disk `disk_full`.
 
 **Workspace, projects and classes** (`workspace.py`, `projects.py`, `classes.py`):
 
@@ -244,8 +244,9 @@ and the number of exported images of each).
       m<N>/weights/           only fine-tuned families
     suggestions/m<N>.jsonl    cached dense suggestions
     exports/                  generated ZIPs and ONNX
-    logs/<job_id>.log         worker stderr (ring buffer)
-  run/                        worker pidfiles
+    logs/<job_id>.log         worker stderr (ring buffer, planned)
+  runs/<job_id>/              run folder of a worker job: spec.json, worker.log, cancel, out/; removed when the
+                              job ends done or cancelled, kept after a failure (short path on purpose)
   format-backups/             (planned, not created yet)
 ```
 
@@ -686,13 +687,16 @@ Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background`
 | `export_onnx` | backbone + head to ONNX | cpu | normal | yes |
 | `gc` | clean cache, merge segments | light | background | yes |
 
-State: `queued -> running -> done | failed | cancelled`. Implemented in `scheduler.py` (kinds in `jobs.py`):
-one worker thread per lane, FIFO, concurrency 1 per lane; only `light` exists until the device lanes exist
-(priorities come with them). A job is a function that gets a `JobContext` (`progress(done, total)` and
+State: `queued -> running -> done | failed | cancelled`. Implemented in `scheduler.py` (kinds in `jobs.py`
+and `ml/self_check.py`): one worker thread per lane, FIFO, concurrency 1 per lane. The lanes that exist are
+`light` and the device lanes `cpu`, `mps` and `cuda:N`; a device lane gets its thread with its first job, and a
+job on a device lane records that lane as its `device` (`null` for a light job). `net` and the priorities are
+planned. A job is a function that gets a `JobContext` (`progress(done, total)` and
 `cancelled()`) and returns a JSON result; an `AppError` inside it makes the job `failed` with the error `code`
 and `params`, any other exception is logged and becomes `unknown` (no traceback in the API). The record has
 `id` (`j0001`, from a workspace counter, never reused), `kind`, `lane`, `project`, `params`, `progress`,
-`created`, `started`, `finished`, `result`, `error_code`, `error_params` and `eta_seconds`.
+`created`, `started`, `finished`, `result`, `error_code`, `error_params`, `device` and `eta_seconds`
+(`queue.json` files without `device` read as before).
 
 `queue.json` is written (atomically) on every state change and, while a job runs, at most once a second for
 its progress. **Current behaviour differs from the plan above:** on start, jobs that were `queued` or `running` all become
@@ -710,8 +714,13 @@ Double-clicking "Learn" or "Save version" is idempotent by key `kind + support_f
 Cancel: a `queued` job is `cancelled` at once. A `running` one is asked (cooperative): it stops at its next
 `cancelled()` check and ends `cancelled` with the partial result; a job that had already passed its last
 check ends `done`. For an import the check runs before each file, the index is written before it returns, and
-the project stays consistent. Worker subprocesses (planned) get `{"cmd":"cancel"}` on stdin, then `kill_tree`
-after 5 s; worst loss is the segment in progress.
+the project stays consistent. A worker subprocess is asked through the file `cancel` in its run folder and
+checks it between steps; a worker still alive 5 s later is stopped with its whole process tree (`psutil`); worst
+loss is the segment in progress.
+
+`ml_self_check` (`POST /api/projects/{id}/ml/self-check`) runs a family's `self_check` operation in a worker on
+the lane of the resolved device: the device probe, the family catalogue, the lane, the subprocess and its
+protocol, end to end, without project data. With the fake family it works before PyTorch is installed.
 
 Importing images: the route validates (project, folder), spools uploaded files to `<workspace>/tmp/upload-*`
 (the request body ends with the answer), queues an `import_images` job and answers **202** with it; the job
@@ -735,27 +744,35 @@ The user can override the backbone and device per job in "Advanced". Changing th
 
 ## 6. Worker protocol (JSON lines)
 
-Launch: `<ml_python> <path>/ml/workers/run.py <job_dir>/spec.json` (planned; one entry point loads the family named in the spec). `spec.json` carries everything (no
-secrets; a Hugging Face token travels only in the process environment). The server reads **stdout** (one JSON
-object per line, UTF-8); **stderr** goes to `logs/<job_id>.log` (1 MB ring). **Stdin** carries commands only
-(`cancel`, `ping`, and in `serve` mode `request`). Large payloads never travel in JSON: vectors and masks are
-files (`npy`, `png`) and the line carries a relative path. Workers do not import the server package; they use
-stdlib, NumPy, torch, timm and the neighbour `_protocol.py`.
+Launch (`ml/runner.py`): `<ml_python> -u ml/workers/run.py <workspace>/runs/<job_id>/spec.json`, with the run
+folder as working directory. `run.py` is the single entry point: it loads the worker module of the family named
+in the spec (by file path, from the manifest), says `hello`, calls the operation and writes exactly one `done` or
+`error` line. `spec.json` carries everything (`protocol`, `job`, `op`, `family`, `family_version`, `worker`,
+`variant`, `device`, `threads`, `seed`, `params`, `inputs`, `out_dir`, `cancel_file`; no secrets: a Hugging Face
+token travels only in the process environment). The server reads **stdout** (one JSON object per line, UTF-8)
+on a reader thread; **stderr** goes to `worker.log` in the run folder. Stdin is not used: a thread blocked on a
+stdin pipe can stall the whole worker process on Windows, so the cancel request is the file `cancel` in the run
+folder (`spec.cancel_file`). Large payloads never travel in JSON: vectors and masks are files (`npy`, `png`) and
+the line carries a relative path. Workers do not import the server package (it may not even be installed in
+the ML Python); they use the standard library, NumPy, torch, timm and the neighbour `_protocol.py`
+(`tests/rules/test_workers_isolated.py` checks it by AST).
 
-Every line has `v` (protocol version), `type`, `ts` and `job`:
+Every line has `v` (protocol version), `type`, `ts` and `job`. `ml/workers/_protocol.py` writes them (a family
+never writes lines itself: it gets a `Session` with `progress`, `log`, `warning`, `segment` and `cancelled`)
+and `ml/protocol.py` validates each one on the server side:
 
 | `type` | Fields | When |
 |---|---|---|
-| `hello` | `protocol`, `python`, `torch`, `timm`, `device`, `threads`, `pid` | first line; the server refuses a mismatch (`worker_protocol_mismatch`) |
-| `log`, `warning` | `message`, `code?`, `params?` | informative |
-| `setup` | `phase: download or load`, `file`, `done`, `total` | weights |
-| `progress` | `phase`, `done`, `total`, `message?` | at most 2 per second; doubles as heartbeat |
+| `hello` | `protocol`, `pid`, `device` (required); `python`, `threads`, `family`, `family_version`, `worker_sha256` | first line (only an `error` may come before it); a mismatch is `worker_protocol_mismatch` |
+| `log` | `message` | informative |
+| `warning` | `code`, `message`, `params` | does not stop the job (`bad_image`) |
+| `progress` | `phase`, `done`, `total` | at most 2 per second (the last one always goes); doubles as heartbeat |
 | `segment` | `path`, `ids_path`, `count` | an embedding segment written and committed |
-| `epoch` | `epoch`, `loss`, `metrics{}`, `checkpoint?` | fine-tuning |
-| `prediction` | `image_id`, `labels[]` | dense prediction |
-| `result` | `path` | large output file |
-| `done` | `result{}` | exactly one, last line |
-| `error` | `code`, `params`, `message`, `fatal` | `oom_guard`, `weights_unavailable`, `bad_image`, `device_unavailable` |
+| `done` | `result{}` (with `cancelled`) | exactly one, last line |
+| `error` | `code`, `params`, `message`, `fatal` | `fatal: false` is kept as a warning; a fatal one fails the job with its code when the code is registered (`device_unavailable`, `family_not_found`...), else `worker_error` |
+
+Planned types: `setup` (weights download or load), `epoch` (fine-tuning), `prediction` (dense prediction) and
+`result` (large output file).
 
 ```
 {"v":1,"type":"hello","job":"j17","protocol":1,"device":"cuda:0","threads":8,"torch":"2.9.0","pid":4120,"ts":"..."}
@@ -767,15 +784,17 @@ Every line has `v` (protocol version), `type`, `ts` and `job`:
 
 Rules:
 1. One bad image never kills the job: `warning{code: bad_image}`, listed in `done.result.skipped`.
-2. Cancel: the worker checks stdin between batches, commits the current segment and exits with
-   `done{cancelled: true}`.
-3. Watchdog: the server kills the process tree if no line arrives in 120 s (300 s during `setup:download`).
-4. Exit code != 0 without `done` or `error` = `worker_crashed` with the last 20 stderr lines, with any `hf_` token
-   masked.
-5. `_protocol.py` is the only shared module; the file hashes are recorded in `ml/pins.py` to detect an outdated
-   worker.
-6. The worker reports the device it actually used in `hello`; if the requested CUDA device is unavailable it
-   emits `error{device_unavailable}` and the runner may retry on `cpu` only if the job asked for `auto`.
+2. Cancel: the worker checks the cancel file between batches, commits the current segment and exits with
+   `done{cancelled: true}`; the job ends `cancelled`. A worker that ignores it is stopped after 5 s.
+3. Watchdog: the server stops the process tree (`psutil`: terminate, wait, kill) if no line arrives in 120 s
+   (`worker_timeout`); 300 s during `setup:download` is planned with `setup`.
+4. A line that is not valid protocol stops the worker (`worker_protocol`, with the reason).
+5. The process ends without `done` or `error` = `worker_crashed` with the exit code and the last 20 stderr lines,
+   any `hf_` token masked.
+6. `_protocol.py` is the only shared module; `hello` carries the sha256 of the worker file (recording the hashes
+   in `ml/pins.py` to detect an outdated worker is planned).
+7. The worker reports the device it actually used in `hello`; if the requested CUDA device is unavailable it
+   emits `error{device_unavailable}` (a retry on `cpu` when the job asked for `auto` is planned).
 
 A **warm worker** (an `embed` or SAM process in `serve` mode that stays alive up to 5 minutes idle) is deferred
 until `bench` shows that embedding 1 to 5 new images is frequent; it would be shut down before any other heavy job.
@@ -793,7 +812,10 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Images | `POST /projects/{id}/images/import-folder` `{path, detect_masks?, confirmed?, task_name?, job_size?}`, `POST .../images/upload` (multipart `files`, form fields `detect_masks`, `paths`, the relative path of each file, used to pair masks with images, and `task_name`, `job_size`, `task`, `open`: see 3.0.1), `GET .../images?offset=&limit=&state=&class_id=&type=&task=&job=&role=&show_reference=` (`task` limits to a task, `job` to one of its jobs and needs `task`; `role` is `reference`, `support` or `unlabeled` and replaces `state` and `class_id`; each item has its `task` and, when it has a reference label, `reference: {class_id, seen}` where `class_id` is null unless `show_reference=true`, so a screen that must stay blind never receives the answer), `DELETE .../images` `{ids}`, `GET /images/{iid}/file`, `GET /images/{iid}/thumb` | import answers **202** with an `import_images` job (see 5.1; the report is the job `result`); list is paginated (default 200, max 500, `state` is `all`, `labeled` or `unlabeled` and filters for real, `total` counts the matching images and each item has `label: {class_id, source, rev}` or null, in the annotation `type` given, `classification` by default); file and thumb answer only for ids a project lists, with `ETag`, `Cache-Control: immutable` and 304 |
 | Labels | `GET/PUT/DELETE /projects/{id}/types/{type}/labels/{iid}` (PUT body `{class_id, rev}`, DELETE query `rev`; the label has `type`), `POST .../types/{type}/labels/bulk` (`{image_ids, class_id}` answers `{updated, failed: [{image_id, code, params}]}`), `POST .../types/{type}/labels/promote` (`{image_ids}`, same answer as bulk: the references of those images become `human` labels with `via: import`; `no_reference` in `failed` for an image without a reference or already labelled by a person), `GET .../types/{type}/labels/summary` (`{type, total_images, labeled, unlabeled, per_class: {class_id: n}, reference: {total, per_class, seen, paired, agree}, damaged: [ids]}`: `total` and `per_class` count the images that have a reference and that no person labelled, `seen` the ones that left the evaluation, `paired` those that still have a person's class and `agree` the pairs where it is the reference's). | atomic write, 409 `label_conflict` carries the current label in `params.current`; later: `POST .../labels/accept` (`ids`, `scope`), `POST .../labels/clear-suggestions` |
 | Pages | `GET /api/i18n/{lang}` | texts of the UI in `pt` or `en`, served from `i18n/*.json` (the shell itself is `GET /`) |
-| Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; the UI polls every 500 ms while a job runs and every 2 s after a network failure (`shell/poll.js`); other intervals are planned; cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` does not exist and may come later |
+| Devices | `GET /devices?refresh=` | `{ml_python: {path, ok, python, torch, torch_error, error_code, error_params}, devices: [{id, kind, name, memory_mb, threads}], auto, lanes}`: devices best first (cuda > mps > cpu, the CPU always there), `auto` is what a job asking for `auto` gets, `lanes` the queue lanes running now; the probe of the ML Python runs on first use and is cached until `refresh=true`; a probe that fails still answers with the CPU and `ml_python_unavailable` |
+| Families | `GET /families?functionality=` | the catalogue `{families, damaged}`; each family has its manifest fields (texts in pt and en, licence, devices, needs, operations, variants, `params` schema) plus `status` (`installed`, `needs_extra`, `not_available`, `licence_gate`), `missing`, `usable_devices` and `recommended_device`; a damaged manifest is `{id, field, reason}`; an unknown functionality is 422 `invalid_request` ([models/](models/README.md#2-family-contract)) |
+| ML self check | `POST /projects/{id}/ml/self-check` `{family?, device?, params?}` | queues `ml_self_check` (default family `fake-memory`, device `auto`) and answers **202** with the job; 404 `family_not_found`, 409 `device_unavailable`, `family_not_installed`, `family_device_not_supported`, `family_licence_gate`, 422 `family_params_invalid`, 503 `ml_python_unavailable` |
+| Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; a job has `device` (the device lane of a heavy job, null for a light one); the UI polls every 500 ms while a job runs and every 2 s after a network failure (`shell/poll.js`); other intervals are planned; cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` does not exist and may come later |
 | Tasks | `GET/POST /projects/{id}/tasks`, `GET/PATCH/DELETE /projects/{id}/tasks/{tid}`, `GET .../tasks/{tid}/jobs` | a task is `{id, name, created, job_size, open, incomplete, images, jobs, labeled}`, `labeled` in the annotation `?type=` (default `classification`, from the label index); `GET .../tasks` closes the open tasks that got no batch for 30 minutes and makes `Task 1` of an old project; POST is an upload that names the task (multipart `files`, `name`, `job_size`, `open`, `detect_masks`, `paths`) and answers 202 with the import job, whose `result.task` is the new task; PATCH `{name?, open?}` renames or closes (`open: true` on a closed task is 409 `task_closed`); DELETE needs `?confirm=<images>` and answers `{deleted}` (409 `task_not_empty_confirm` with `params.images`, 409 `project_busy`); `GET .../jobs` gives `{task, job_size, type, jobs: [{n, first, last, images, labeled}]}`; 404 `task_not_found`, `task_job_not_found`; 422 `job_size_invalid`; 409 `task_name_taken` |
 | Labelled import | `POST /projects/{id}/labeled-import/folder/preview`, `.../folder`, `.../csv/preview`, `.../csv` | class folders (any level) and CSV, into the annotation `type` of the body (default `classification`) and a new task (`task_name`, `job_size`); the apply takes `purpose` (`teach_some` by default, `measure_all`, `teach_all`), `per_class` (default 10) and `seed`; the preview is a dry run, the apply queues an `import_images` job with `labels` in its result (3.2.1) |
 | Export | `POST /projects/{id}/export` `{folder, scope, ids?, layout, masks, type?, task?}` | job `export_dataset` to a new or empty folder; class folders or CSV, with `labels.csv` and `manifest.json` (3.2.1); COCO, YOLO and mask PNG come later |
@@ -809,7 +831,7 @@ Planned routes (none of these exists yet):
 | Rounds | `POST /projects/{id}/rounds`, `GET .../rounds`, `POST .../rounds/{n}/close` | builds the review queue |
 | Models | `GET /projects/{id}/models`, `GET .../models/{n}`, `POST .../models`, `POST .../models/{n}/verdict`, `.../promote`, `.../rollback`, `.../export` | promote is always manual |
 | Summary | `GET /projects/{id}/summary`, `GET .../next-step` | counts and the deterministic next-step rule, from the in-memory index |
-| Families | `GET /families?functionality=`, `GET /families/{id}`, `GET/PUT /projects/{id}/models/config` | model families with availability, licence and device recommendation; active configuration per functionality ([models/](models/README.md#4-choosing-a-model-in-the-ui)) |
+| Families | `GET /families/{id}`, `GET/PUT /projects/{id}/models/config` | one family; active configuration per functionality ([models/](models/README.md#4-choosing-a-model-in-the-ui)) |
 | Cache | `GET/DELETE /cache` | size per kind, clear embeddings, weights, thumbs |
 | Secrets | `GET/PUT/DELETE /secrets/hf` | status only; value in the keyring |
 
@@ -823,13 +845,17 @@ language of the settings) and an unexpected failure is `unknown` with no traceba
 | Status | Codes |
 |---|---|
 | 403 | `host_not_allowed`, `origin_not_allowed` |
-| 404 | `not_found`, `project_not_found`, `class_not_found`, `type_not_found` |
+| 404 | `not_found`, `project_not_found`, `class_not_found`, `type_not_found`, `family_not_found` |
 | 405 | `method_not_allowed` |
-| 409 | `project_busy`, `import_in_progress`, `folder_is_system`, `folder_is_drive_root` (a warning: the folder is the system's or the root of a drive; send `confirmed: true` to go on, which the interface does when the button is pressed again), `name_taken`, `class_in_use`, `type_exists`, `type_last`, `type_has_labels`, `label_conflict`, `label_protected`, `workspace_in_use`, `export_folder_not_empty` |
-| 422 | `invalid_request` (body, query or path of the wrong shape; params `fields` names them, never the values), `name_empty`, `name_too_long`, `name_invalid`, `invalid_color`, `invalid_class_order`, `type_not_available`, `type_required`, `invalid_provenance`, `file_not_found`, `file_not_readable`, `table_not_readable`, `column_missing`, `csv_too_few_columns`, `export_folder_inside_workspace`, `export_folder_not_writable` (permission denied: choose another folder; checked before the job by creating and removing the folder, and again while writing), `export_parent_not_found` (the folder above a new export folder does not exist; the text names the folder typed and its parent), `nothing_to_export` |
-| 503 | `write_failed` |
+| 409 | `project_busy`, `import_in_progress`, `folder_is_system`, `folder_is_drive_root` (a warning: the folder is the system's or the root of a drive; send `confirmed: true` to go on, which the interface does when the button is pressed again), `name_taken`, `class_in_use`, `type_exists`, `type_last`, `type_has_labels`, `label_conflict`, `label_protected`, `workspace_in_use`, `export_folder_not_empty`, `device_unavailable`, `family_not_installed`, `family_device_not_supported`, `family_licence_gate` |
+| 422 | `invalid_request` (body, query or path of the wrong shape; params `fields` names them, never the values), `name_empty`, `name_too_long`, `name_invalid`, `invalid_color`, `invalid_class_order`, `type_not_available`, `type_required`, `invalid_provenance`, `file_not_found`, `file_not_readable`, `table_not_readable`, `column_missing`, `csv_too_few_columns`, `export_folder_inside_workspace`, `export_folder_not_writable` (permission denied: choose another folder; checked before the job by creating and removing the folder, and again while writing), `export_parent_not_found` (the folder above a new export folder does not exist; the text names the folder typed and its parent), `nothing_to_export`, `family_params_invalid` |
+| 503 | `write_failed`, `ml_python_unavailable` |
 | 507 | `disk_full` |
 | 500 | `damaged_file`, `unsupported_format_version`, `unknown` and any other code |
+
+A job that runs a worker fails with `worker_crashed`, `worker_timeout`, `worker_protocol`,
+`worker_protocol_mismatch`, `worker_error`, `worker_operation_unknown` or the code the worker reported; these
+reach the interface through the job, not as an HTTP status.
 
 Export formats: ImageFolder (folder = class), CSV `image,class`, COCO (boxes, polygons, RLE), YOLO detection and
 segmentation with `data.yaml`, indexed mask PNG + `classes.json`; plus `manifest.json` (fingerprints,
@@ -975,9 +1001,14 @@ log are **never** removed by `gc`.
 | `[onnx]` | onnxruntime (an optional OpenVINO plugin EP is planned) |
 | `[dev]` | pytest, pytest-cov, httpx, mypy, ruff, pre-commit. Planned with the tests that need them: scikit-learn and scipy (test oracles only), playwright helpers |
 
-- **ML Python**: the interpreter that runs the workers. `auto` = the server's own interpreter if
-  `python -m continuous_learning.ml.probe` (1 s subprocess) finds torch and timm; otherwise the UI shows
-  "ML not installed" with the exact command (installing needs the user's or IT's approval).
+- **ML Python**: the interpreter that runs the workers. By default it is the Python of the server, so
+  `pip install "continuous-learning[ml]"` in the same environment is enough; `CONTINUOUS_LEARNING_ML_PYTHON`
+  points at another environment (for heavy or conflicting packages). An environment that the app sets up inside
+  the workspace is planned and would come before the default. `ml/workers/probe.py` runs in that Python (the
+  server never imports torch) and reports its version, torch, the devices (each CUDA device with name and
+  memory, MPS, the CPU threads) and the installed version of each module the families `require`; the answer is
+  cached until `GET /api/devices?refresh=true`. A family whose modules are missing shows `needs_extra` with the
+  extra to install (installing needs the user's or IT's approval and is never done by the app).
 - On Linux the default torch wheel pulls CUDA (GBs): the README documents the CUDA install for GPU machines and
   `--extra-index-url https://download.pytorch.org/whl/cpu` for CPU-only ones; on Windows PyPI already ships the
   CPU wheel. CI uses the CPU index.
@@ -1008,8 +1039,9 @@ log are **never** removed by `gc`.
 - **Synthetic image generator** `make_image(class_id, seed)`: texture + colour + frequency per class, noise per
   seed, to build separable classes, confusable classes, near-duplicates (same group), OOD and corrupt files,
   without large binaries in git.
-- **Fake worker** (`tests/helpers/fake_worker.py`, pure Python) simulates progress, stall, crash, invalid line and
-  cancel: queue and cancel tests need no torch.
+- **Fake family** (`ml/workers/fake.py`, NumPy only, manifest in `ml/families/fake-memory/`) embeds with a hash
+  and, through test-only knobs in `spec.test`, simulates a crash, a silent worker, an invalid line, a worker that
+  ignores cancel and a child process: runner, watchdog, cancel and queue tests need no torch.
 - **Golden and property tests** (oracles from scikit-learn / scipy under `[dev]`): macro-F1, balanced accuracy,
   AUROC, exact McNemar vs `binomtest`, Wilson interval, ridge primal vs dual; hand-computed confusion matrices;
   identical models give difference exactly 0 and "No clear difference"; swapping candidate and current flips the
@@ -1018,11 +1050,13 @@ log are **never** removed by `gc`.
   n = 20, 50, 200 (marked `slow`, weekly); k-NN threshold on Gaussians with a known answer; under 3 examples per
   class returns "not enough data", not a threshold.
 - **Rules tests** (`tests/rules/`), existing: `test_layout` (mirror tests), `test_no_nested` (no nested def or
-  class), `test_imports_top` (imports at top), `test_core_light` (core has no torch, scikit-learn or opencv;
-  the AST check of heavy imports outside `ml/workers/` and `ml/probe.py` is planned with the workers),
+  class), `test_imports_top` (imports at top), `test_core_light` (only `ml/workers/` may import torch,
+  scikit-learn or opencv), `test_workers_isolated` (workers import only the standard library, NumPy, the
+  heavy ML packages and their neighbours, never `continuous_learning`), `test_family_manifests` (every
+  in-tree manifest validates),
   `test_i18n_parity`, `test_contrast` (reads `app.css`, resolves `light-dark()`, AA on every pair including
   "soft" ones), `test_labels_never_overwritten_by_model` and `test_changed_tests` (pre-commit helper).
-  Planned: `test_js_modules`, `test_workers_isolated`, `test_glossary`, `test_no_auto_promote`, "every
+  Planned: `test_js_modules`, `test_glossary`, `test_no_auto_promote`, "every
   `<dialog>` has a close button" and "no fake backbone selectable in a user build".
 - **UI (Playwright)** against a real server on the test port. Matrix: pt/en x light/dark (forced by `data-theme`
   and `emulateMedia colorScheme`) x widths 375, 768, 1280, 1920, 2560. For every combination of the flow

@@ -32,7 +32,10 @@ that use the same component at the same preprocessing share one cache.
 
 Status: **available** means the family can be used in the application today; **planned** means it is designed
 but not built. No model family is available yet: the application today covers projects, classes, image import,
-labelling and dataset import and export; the families below are what the model features will use.
+labelling and dataset import and export; the families below are what the model features will use. What exists
+is the plumbing they run on (section 2): manifests and their validator, the catalogue with a status per
+computer, the device probe, one queue lane per device, the worker protocol and runner, and the test family
+`fake-memory`, which embeds with a hash of the bytes and needs no PyTorch.
 
 Licence column: code / weights. "Research only" licences are accepted (the project is research, non-commercial) and
 recorded in every model card. Gated = needs a token kept in the OS keyring and an explicit licence acceptance.
@@ -82,16 +85,24 @@ only inside the ML Python). The core never imports a family's code.
 
 ```
 src/continuous_learning/ml/
-  family_api.py              base class and helpers for worker modules (stdlib + NumPy only)
-  workers/_protocol.py       JSON-lines protocol (shared, unchanged)
+  protocol.py                server side of the JSON-lines protocol: validates every line
+  runner.py                  starts a worker, follows its lines, watchdog, cancel, stops the process tree
+  devices.py                 device probe of the ML Python (cached), cuda > mps > cpu, auto
+  families.py                manifest validator, catalogue, status on this computer, parameters
+  self_check.py              the ml_self_check job (a family's self_check, end to end)
+  workers/_protocol.py       JSON-lines protocol on the worker side (the only shared module)
   workers/run.py             single entry: loads the family named in spec.json, calls the operation
-  components/<id>.json       shared networks: DINOv2, SAM 2.1, ... (weights catalogue, preprocessing)
+  workers/probe.py           devices and installed modules, run in the ML Python
+  workers/fake.py            worker of the test family fake-memory (NumPy only)
   families/<family_id>/
     manifest.json            declaration (section 2.1)
     worker.py                implementation (section 2.3); imports torch and its own dependencies
     README.md                short card: method, sources, licence, limits
-tests/continuous_learning/ml/families/<family_id>/test_worker.py   contract tests (section 2.6)
 ```
+
+Planned: `family_api.py` (base class and helpers for worker modules: RAM guard, seeding, writers),
+`components/<id>.json` (shared networks: DINOv2, SAM 2.1... with their weights catalogue and preprocessing) and
+the shared contract tests `tests/continuous_learning/ml/families/<family_id>/test_worker.py` (section 2.6).
 
 ### 2.1 Manifest
 
@@ -102,8 +113,8 @@ tests/continuous_learning/ml/families/<family_id>/test_worker.py   contract test
   "family_version": 1,
   "functionality": "classification",
   "approach": "memory",
-  "name_key": "family.cls-memory-dinov2.name",
-  "summary_key": "family.cls-memory-dinov2.summary",
+  "name": {"pt": "DINOv2 com memória", "en": "DINOv2 memory"},
+  "summary": {"pt": "...", "en": "..."},
   "extra": "ml",
   "requires": ["torch", "timm"],
   "components": ["dinov2"],
@@ -133,15 +144,18 @@ tests/continuous_learning/ml/families/<family_id>/test_worker.py   contract test
      "default_for": ["cuda", "mps"], "ram_mb": [1300, 2000]}
   ],
   "params": { "...": "section 2.2" },
-  "maturity": "proven"
+  "maturity": "proven",
+  "worker": "worker.py"
 }
 ```
 
 | Field | Rule |
 |---|---|
-| `id` | `<functionality prefix>-<approach>-<network>`, lower case, stable forever. Prefixes: `cls`, `det`, `ins`, `sem`, `ano`, `int` |
+| `manifest_version` | `1` |
+| `id` | `<functionality prefix>-<approach>-<network>`, lower case, stable forever, equal to the folder name. Prefixes: `cls`, `det`, `ins`, `sem`, `ano`, `int`; `fake` is reserved for test families |
+| `name`, `summary` | Texts in pt and en carried by the manifest, so a family brings its own texts |
 | `family_version` | Integer bumped when the family's behaviour changes for the same parameters (new preprocessing, fixed bug). Part of `config_fp`, so a new version never compares as "the same model" |
-| `extra` | The pip extra that installs its dependencies (`ml`, `sam`, `rfdetr`, `owl`, `anomalib`, `segtrain`). Families with conflicting pins may name a separate ML Python (section 2.5) |
+| `extra` | The pip extra that installs its dependencies (`ml`, `sam`, `rfdetr`, `owl`, `anomalib`, `segtrain`); empty when the core install is enough. Families with conflicting pins may name a separate ML Python (section 2.5) |
 | `requires` | Import names the probe checks in the ML Python. Missing = "not installed", with the install command shown |
 | `components` | Shared networks it uses (by id); their weights and preprocessing live in `components/<id>.json` |
 | `licence.kind` | `permissive`, `custom`, `research_only` or `copyleft`. `copyleft` is refused by the manifest validator. `gated: true` needs a recorded licence acceptance and a keyring token |
@@ -152,6 +166,12 @@ tests/continuous_learning/ml/families/<family_id>/test_worker.py   contract test
 | `operations` | Which operations exist, where they run (`core` = NumPy in the server, `worker` = subprocess) and on which queue lane |
 | `artefact` | What a model version stores: `head` (`head.npz`), `bank` (patch bank `bank.npz`), `references` (exemplar list, no weights), `weights` (fine-tuned checkpoint in `weights/`) |
 | `maturity` | `proven`, `practical` or `experimental`, taken from [RESEARCH.md](../RESEARCH.md); `experimental` families are under "More families" in the UI |
+| `worker` | The worker module, relative to the family folder (default `worker.py`); it must lie inside `ml/` |
+
+Allowed values: `approach` in `memory`, `matching`, `finetune`, `normal_only`, `derived`, `none`; `needs.data` in
+section 2.4; `produces` in section 2.3.2 plus `embeddings`; `operations` keys in `embed`, `fit`, `predict`,
+`export`, `encode`, `decode`, `self_check`, each with `where` (`core` or `worker`) and `lane` (`light`, `device`
+or `cpu`); `artefact` also `none`; every variant has a unique `id`, a `label` and `default_for` device kinds.
 
 **Component file** (`components/dinov2.json`): `id`, `kind` (`backbone`, `segmenter`, `detector_base`),
 preprocessing (`mean`, `std`, `sizes`, `multiple_of`, `resize`, `decode_mode`), outputs (`global`, `patches`,
@@ -191,31 +211,37 @@ dependency):
 | Keyword | Meaning |
 |---|---|
 | `type`, `enum`, `minimum`, `maximum`, `default` | Standard JSON Schema; only `integer`, `number`, `boolean`, `string` + `enum` are allowed |
-| `x-label`, `x-help` | i18n keys (pt and en, parity tested) |
+| `x-label`, `x-help` | Texts `{"pt": ..., "en": ...}`; `x-label` is required, both languages always |
 | `x-default-by-device` | Overrides `default` per device type (`cpu`, `cuda`, `mps`) |
 | `x-advanced` | Shown under "Advanced", collapsed |
 | `x-fingerprint` | `extractor` when the value changes embeddings (enters `extractor_fp`); otherwise it enters `config_fp` |
 | `x-tuned` | The value is chosen by cross-validation on the support when left at `auto`; never on the check set |
 
-Resolved parameters (defaults filled for the device) are written in the job and in the model card, so a version is
-reproducible without the manifest that created it.
+Every parameter needs a `default` the schema allows; any other keyword is refused. Resolved parameters
+(`families.resolve_params`: the values given, checked against the schema, plus the defaults of the device kind)
+are written in the job spec and in the model card, so a version is reproducible without the manifest that
+created it. An unknown parameter or a value out of range is `family_params_invalid`.
 
 ### 2.3 Operations and worker protocol
 
-Every heavy operation is one queued job running `ml/workers/run.py <job_dir>/spec.json`. The protocol lines
-(`hello`, `setup`, `progress`, `segment`, `epoch`, `prediction`, `result`, `done`, `error`) are those of
-ARCHITECTURE.md section 6; `hello` also reports `family`, `family_version` and the worker file hash.
+Every heavy operation is one queued job running `<ml_python> ml/workers/run.py <workspace>/runs/<job>/spec.json`
+on the lane of its device. The protocol lines are those of ARCHITECTURE.md section 6 (today `hello`, `progress`,
+`log`, `warning`, `segment`, `done`, `error`; `setup`, `epoch`, `prediction` and `result` are planned); `hello`
+also reports `family`, `family_version` and the sha256 of the worker file. The spec the server writes today:
 
 ```json
 {
-  "protocol": 1, "op": "fit", "family": "det-finetune-rfdetr", "family_version": 1, "variant": "base",
+  "protocol": 1, "job": "j0042", "op": "fit", "family": "det-finetune-rfdetr", "family_version": 1,
+  "worker": "<package>/ml/families/det-finetune-rfdetr/worker.py", "variant": "base",
   "params": {"resolution": 560, "epochs": 30, "lr": 0.0001},
-  "device": "cuda:0", "threads": 8, "seed": 1234,
+  "device": "cuda:0", "threads": 0, "seed": 1234,
   "inputs": {"dataset": "dataset.jsonl", "classes": ["c001", "c003"], "parent_weights": null},
-  "cache": {"embeddings": "<workspace>/cache/embeddings", "weights": "<workspace>/cache/models"},
-  "out_dir": "out/"
+  "out_dir": "out", "cancel_file": "<workspace>/runs/j0042/cancel"
 }
 ```
+
+`cache` (`<workspace>/cache/embeddings`, `<workspace>/cache/models`) joins the spec with the first family that
+caches embeddings or downloads weights. Every path is under the workspace or the package; none is fixed.
 
 | Operation | Input | Output | Who runs it |
 |---|---|---|---|
@@ -229,7 +255,10 @@ ARCHITECTURE.md section 6; `hello` also reports `family`, `family_version` and t
 **Evaluation is not a family operation.** The core computes every metric from the standard prediction files with
 one NumPy implementation per functionality, so all families are measured the same way (section 3).
 
-A worker module subclasses `family_api.Family` and implements only what its manifest declares:
+Today a worker module defines a class `Family`, built with `Family(spec)`, with one method per operation it
+declares; each method takes the protocol `Session` (`progress`, `log`, `warning`, `segment`, `cancelled`) and
+returns the JSON result that goes into `done`. `run.py` writes `hello`, `done` and `error`. The planned base
+class `family_api.Family` gives typed operations:
 
 ```python
 class Family:
@@ -290,23 +319,27 @@ are unknown, never negatives (open world, ARCHITECTURE.md 3.2).
 
 ### 2.5 Discovery, installation and isolation
 
-1. **Catalogue (core).** At start the core reads the in-tree manifests and the manifests cached by the probe for
-   external families (`cache/families/<id>.json`). Reading is JSON only; a rule test fails if the core imports a
-   family module or torch.
-2. **Availability (ML Python).** `<ml_python> -m continuous_learning.ml.probe` reports devices, which `requires`
-   import, the `family_version` and worker hash of each family, and the manifests of external families found
-   through the entry-point group `continuous_learning.families`. The result is cached and refreshed on demand and
-   when the ML Python changes.
-3. **External families.** A separate package installed in the ML Python declares an entry point
+1. **Catalogue (core).** At start the core reads the in-tree manifests (`ml/families/*/manifest.json`).
+   Reading is JSON only; a rule test fails if the core imports torch, and the workers never import the core.
+   Manifests of external families cached by the probe (`cache/families/<id>.json`) are planned.
+2. **Availability (ML Python).** `<ml_python> ml/workers/probe.py <module>...` reports the Python, torch, the
+   devices and, for each module the families `require`, its installed version. The answer is cached until
+   `GET /api/devices?refresh=true`. Each family then gets a **status**: `not_available` (every detected device
+   is `no` in its manifest), `needs_extra` (a required module is missing; `missing` lists them and `extra` says
+   what to install), `licence_gate` (gated licence not accepted yet) or `installed`, with the usable devices and
+   a `recommended_device` (the first `good` one). Reporting the worker hash and the manifests of external
+   families found through the entry-point group `continuous_learning.families` is planned.
+3. **External families** (planned). A separate package installed in the ML Python declares an entry point
    `continuous_learning.families = myfamily = my_pkg.family` that points at a module containing `MANIFEST` (a
    path) and the `Family` subclass. The core never imports it: it only sees what the probe copied. Its weights
    are outside the built-in allow-list, so the first download asks for confirmation.
 4. **Isolation.**
    - One optional extra per family group; the core install has no torch, scikit-learn or opencv.
-   - A family whose dependencies conflict with another's pins can declare `"ml_python": "<name>"`, a separate
-     environment listed in settings; the runner launches that interpreter for that family only.
-   - Workers import only the standard library, NumPy, `family_api`, `_protocol` and their own dependencies; a rule
-     test checks this by AST.
+   - The ML Python is the server's own Python unless `CONTINUOUS_LEARNING_ML_PYTHON` names another one; a
+     family whose dependencies conflict with another's pins may later declare `"ml_python": "<name>"`, a
+     separate environment listed in settings (planned).
+   - Workers import only the standard library, NumPy, the heavy ML packages and their neighbours (`_protocol`),
+     never `continuous_learning`; `tests/rules/test_workers_isolated.py` checks this by AST.
    - One heavy job per device lane, whatever the family (no family may bypass the queue).
 
 **Adding a family** = a new folder with `manifest.json`, `worker.py`, `README.md` and the contract tests, plus
@@ -314,9 +347,12 @@ i18n keys and, if new, an extra in `pyproject.toml`. The registry, queue, verdic
 
 ### 2.6 Validation and tests
 
-- **Manifest validator** (core, at load): schema, unique id, known functionality and approach, licence present,
-  every variant with sha256 and pinned revision, `copyleft` refused, parameters schema restricted to the subset.
-  An invalid manifest is listed as damaged with a code and never offered.
+- **Manifest validator** (`families.validate_manifest`, at load): fields and types, id pattern equal to the
+  folder name, unique id, known functionality and approach, licence block with `copyleft` refused, devices for
+  exactly `cuda`, `mps` and `cpu`, known data, outputs, operations and artefact, unique variants, parameters
+  schema restricted to the subset with valid defaults, worker module inside `ml/`. An invalid manifest is listed
+  in `damaged` with the field and the reason and never offered; `tests/rules/test_family_manifests.py` keeps every
+  in-tree manifest valid. Checking sha256 and pinned revisions comes with the component files.
 - **Contract tests** shared by all families of a functionality, run against a tiny random-weight variant (no
   download): `self_check`, output shapes and types of 2.3.2, determinism with a fixed seed (`allclose`), cancel
   between batches, one bad image gives `warning{bad_image}` and does not kill the job, ONNX export round trip when
@@ -411,15 +447,21 @@ Parameters      Resolution [224 v]   Head [Auto v]   Advanced v
 - The choice is saved per project and functionality as the **active configuration** for live suggestions; every
   version records its own choice in the card.
 
-API: `GET /api/families?functionality=` (catalogue merged with availability, licence acceptance and device
-recommendation), `GET /api/families/{id}`, `GET/PUT /api/projects/{id}/models/config` (active configuration per
-functionality, validated against the parameters schema).
+API: `GET /api/families?functionality=` (the catalogue with status, missing modules, usable devices,
+recommended device and parameters schema; damaged manifests apart) and `POST /api/projects/{id}/ml/self-check`
+(runs a family's `self_check` as a job). Planned: `GET /api/families/{id}` and `GET/PUT
+/api/projects/{id}/models/config` (active configuration per functionality, validated against the parameters
+schema).
 
 ## 5. Devices
 
-`auto` = cuda > mps > cpu, chosen per job (ARCHITECTURE.md 5). Each family declares `good`, `slow`, `batch` or `no`
+`auto` = cuda > mps > cpu, chosen per job when it is queued and recorded in the job (`device`), never in the
+project configuration (ARCHITECTURE.md 5). `GET /api/devices` lists what the probe found: each CUDA device
+(`cuda:N`) with its name and memory, MPS, and the CPU with its threads; without a GPU, or when the ML Python does
+not answer, the CPU is always there. Each device is a queue lane, so one heavy job runs per device. Each family declares `good`, `slow`, `batch` or `no`
 per device type; `slow` families on CPU are offered with a time estimate from `bench` and a warning, `batch` ones
 only as background jobs. Variant defaults come from `default_for`. A family that fails to load on the GPU with
-`device_unavailable` is retried on CPU only when the job asked for `auto` and the family is not `no` on CPU.
+`device_unavailable` will be retried on CPU (planned) only when the job asked for `auto` and the family is not
+`no` on CPU.
 Optional accelerators (ONNX Runtime, OpenVINO) run exported models; they are a property of the export, not of the
 family.

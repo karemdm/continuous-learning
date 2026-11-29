@@ -9,6 +9,28 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 ## Unreleased
 
 - Reference labels (#111): a labelled import asks what the labels are for (teach from N per class and keep the rest to measure, the default with 10; keep all to measure; teach from all). References live in their own block of the label file, never reach the support, and stay hidden in Label; Data has a Reference filter, a "Show reference labels" switch (off) and "Use as examples". The summary reports the references and how a person's labels agree with them; the image list filters by `role`; `POST .../labels/promote` turns references into examples.
+Machine learning plumbing, before any real model: workers, devices and model families.
+
+- Worker protocol and runner (#29): every heavy operation runs as a worker subprocess
+  (`ml/workers/run.py <workspace>/runs/<job>/spec.json`) that writes JSON lines (`hello`, `progress`, `log`,
+  `warning`, `segment`, `done`, `error`), validated by the server. A worker that stays silent for 120 s is
+  stopped with its whole process tree (`worker_timeout`), a malformed line stops it (`worker_protocol`), a crash
+  is `worker_crashed` with the last lines of its log (tokens masked), and cancel goes through a file in the run
+  folder, then stops the tree after 5 s. The workers never import the server (rule test). A test family
+  `fake-memory` embeds with a hash of the bytes and needs no PyTorch.
+- Devices and lanes (#30): the device probe runs in the ML Python (the server's own Python by default, or
+  `CONTINUOUS_LEARNING_ML_PYTHON`) and lists each CUDA device with name and memory, Apple MPS and the CPU; `auto`
+  is cuda > mps > cpu. The queue has one lane per device (`cpu`, `mps`, `cuda:N`) beside `light`, one heavy job
+  at a time per device; a job records its `device`. New route `GET /api/devices`.
+- Model families (#124): each family is a folder `ml/families/<id>/` with a `manifest.json` validated against the
+  contract (licence, devices, data, operations, variants, parameters in a JSON-Schema subset with texts in pt and
+  en); a damaged manifest is listed, never offered. `GET /api/families?functionality=` gives each family its
+  status on this computer (`installed`, `needs_extra`, `not_available`, `licence_gate`) and its parameters
+  schema; `POST /api/projects/{id}/ml/self-check` runs a family's self check as a job, end to end. New codes
+  `worker_crashed`, `worker_timeout`, `worker_protocol`, `worker_protocol_mismatch`, `worker_error`,
+  `worker_operation_unknown`, `device_unavailable`, `ml_python_unavailable`, `family_not_found`,
+  `family_not_installed`, `family_device_not_supported`, `family_licence_gate`, `family_params_invalid` (pt and
+  en).
 
 ## 0.1.6 - 2026-11-29
 

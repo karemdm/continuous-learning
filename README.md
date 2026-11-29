@@ -40,7 +40,10 @@ pip install ".[onnx]"    # adds ONNX Runtime
 pip install ".[dev]"     # tests and tools, for contributors
 ```
 
-The core install is light (no torch); machine learning comes with the `ml` extra.
+The core install is light (no torch); machine learning comes with the `ml` extra. The models run in worker
+processes that use the same Python by default, so installing the extra in the same environment is enough;
+`CONTINUOUS_LEARNING_ML_PYTHON` points them at another environment instead. The server finds the GPUs (CUDA,
+Apple MPS) by asking that Python, and works on the CPU when there is none.
 
 ## Run
 
