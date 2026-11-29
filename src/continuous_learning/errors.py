@@ -469,6 +469,62 @@ class JobFinished(AppError):
         super().__init__("job_finished", {"job": job_id, "state": state})
 
 
+class TaskNotFound(AppError):
+    """The project has no task with this id (it may have been deleted)."""
+
+    def __init__(self, task_id: int) -> None:
+        super().__init__("task_not_found", {"task": task_id})
+
+
+class TaskJobNotFound(AppError):
+    """The task has no job with this number (jobs are numbered from 1 up to their count)."""
+
+    def __init__(self, task_id: int, job: int, jobs: int) -> None:
+        super().__init__("task_job_not_found", {"task": task_id, "job": job, "jobs": jobs})
+
+
+class TaskNameEmpty(AppError):
+    """A task name is empty after trimming."""
+
+    def __init__(self) -> None:
+        super().__init__("task_name_empty")
+
+
+class TaskNameTooLong(AppError):
+    """A task name has more characters than allowed."""
+
+    def __init__(self, length: int, maximum: int) -> None:
+        super().__init__("task_name_too_long", {"length": length, "max": maximum})
+
+
+class TaskNameTaken(AppError):
+    """Another task of the project already has the name."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__("task_name_taken", {"name": name})
+
+
+class JobSizeInvalid(AppError):
+    """The images per job is not a whole number from 1 to the maximum."""
+
+    def __init__(self, maximum: int) -> None:
+        super().__init__("job_size_invalid", {"max": maximum})
+
+
+class TaskClosed(AppError):
+    """Images cannot be added to a task that is closed, and a closed task cannot be reopened."""
+
+    def __init__(self, task_id: int) -> None:
+        super().__init__("task_closed", {"task": task_id})
+
+
+class TaskNotEmptyConfirm(AppError):
+    """Deleting a task deletes its images: the request must confirm the number of images."""
+
+    def __init__(self, task_id: int, images: int) -> None:
+        super().__init__("task_not_empty_confirm", {"task": task_id, "images": images})
+
+
 # Why a file of an import is refused (they appear in the import report, not as an HTTP failure).
 IMAGE_REFUSAL_CODES: frozenset[str] = frozenset(
     {
@@ -534,6 +590,14 @@ ERROR_CODES: frozenset[str] = frozenset(
         "nothing_to_export",
         "job_not_found",
         "job_finished",
+        "task_not_found",
+        "task_job_not_found",
+        "task_name_empty",
+        "task_name_too_long",
+        "task_name_taken",
+        "job_size_invalid",
+        "task_closed",
+        "task_not_empty_confirm",
         "interrupted",
         *IMAGE_REFUSAL_CODES,
         "not_found",

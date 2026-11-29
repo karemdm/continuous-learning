@@ -258,6 +258,35 @@ def test_summary_and_filters_give_golden_numbers(labels, pid, ids):
     assert total == 3 and [item.id for item, _ in page] == [ids[4]]
 
 
+def test_labeled_ids_come_from_the_index_and_only_images_of_the_project(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.set_class(pid, ids[2], "c002", 0)
+    labels.set_class(pid, ids[3], "c002", 0)
+    labels.clear(pid, ids[3], 1)
+    assert labels.labeled_ids(pid, "classification") == {ids[0], ids[2]}
+    labels.discard(pid, [ids[2]])
+    assert labels.labeled_ids(pid, "classification") == {ids[0]}
+    with pytest.raises(TypeNotFound):
+        labels.labeled_ids(pid, "detection")
+    with pytest.raises(ProjectNotFound):
+        labels.labeled_ids("p9999", "classification")
+
+
+def test_the_list_can_be_limited_to_some_images_in_their_order(labels, pid, ids):
+    labels.set_class(pid, ids[1], "c001", 0)
+    labels.set_class(pid, ids[4], "c001", 0)
+    chosen = [ids[4], ids[1], ids[2], "f" * 16]  # an id the project lacks is skipped
+    total, page = labels.list_images(pid, "all", 0, 10, only=chosen)
+    assert total == 3 and [item.id for item, _ in page] == [ids[4], ids[1], ids[2]]
+    total, page = labels.list_images(pid, "labeled", 0, 10, only=chosen)
+    assert total == 2 and [item.id for item, _ in page] == [ids[4], ids[1]]
+    total, page = labels.list_images(pid, "unlabeled", 0, 10, only=chosen)
+    assert total == 1 and [item.id for item, _ in page] == [ids[2]]
+    total, page = labels.list_images(pid, "all", 1, 1, class_id="c001", only=chosen)
+    assert total == 2 and [item.id for item, _ in page] == [ids[1]]
+    assert labels.list_images(pid, "all", 0, 10, only=[]) == (0, [])
+
+
 def test_the_list_filters_by_class(labels, pid, ids):
     labels.set_class(pid, ids[0], "c001", 0)
     labels.set_class(pid, ids[2], "c002", 0)
