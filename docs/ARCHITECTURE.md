@@ -2,21 +2,21 @@
 
 Design of Continuous Learning: components, on-disk data, model versions, job queue, worker protocol, API,
 frontend, performance budgets, install extras, testing and CI. Evidence is in [RESEARCH.md](RESEARCH.md),
-user-facing behaviour in [UX.md](UX.md), delivery order in [ROADMAP.md](ROADMAP.md), the decision log in
-[DECISIONS.md](DECISIONS.md).
+user-facing behaviour in [UX.md](UX.md), models, families and evaluation in [models/](models/README.md). Parts
+that are not built yet are marked **planned**; the rest describes what the application does today.
 
 Naming: product **Continuous Learning**, repository `continuous-learning`, Python package
 `continuous_learning`, CLI `continuous-learning` (alias `cl`), environment variables `CONTINUOUS_LEARNING_*`,
 default port **8095** (tests use 8096), workspace `~/.continuous-learning`.
 
-**Tags**: [Fact] read at a source; [Estimate] order of magnitude to be replaced by `bench`; [Decision] chosen here.
+**Tags**: [Fact] read at a source; [Estimate] order of magnitude, to be replaced by the planned `bench` command.
 
 ---
 
 ## 1. Principles
 
 1. **Memory + head, not retraining.** Frozen backbone, cached embeddings, a head that refits in milliseconds to
-   seconds. Fine-tuning is optional and later.
+   seconds. Fine-tuning is optional.
 2. **Any machine.** GPU first (CUDA, MPS where available), CPU also supported. Device `auto` = cuda > mps > cpu,
    chosen **per job** and recorded in the job and model card, never in the project config.
 3. **Light core.** The server never imports torch. Heavy work runs in subprocess workers.
@@ -241,13 +241,13 @@ them without touching the index. A mask is attached to the existing image when i
 (size mismatch, too many values, an ambiguous or refused photo, an unreadable file, a copy that failed) the file is
 imported as an ordinary image, so nothing is lost, and counted in `masks_unsure`. The job result `counts` carry
 `masks` (recognised and kept, those already kept included) and `masks_unsure`; `total` still counts images only.
-Masks are not in the grid or in the image list; the segmentation task (v0.5) reads them from `masks` and later
+Masks are not in the grid or in the image list; the segmentation task (planned) reads them from `masks` and
 turns them into `objects` of the labels.
 
 **Removing images** edits only the project index. The original stays in `store/` (another project may use
 the same bytes) and is not served any more, because the file routes answer only for ids that some project
 lists. No reference counting is kept: freeing originals that no project index lists (also looking at the
-indexes inside `trash/`) belongs to `gc` of the disk budget, a later issue. Removal and project deletion are
+indexes inside `trash/`) belongs to `gc` of the disk budget (planned). Removal and project deletion are
 refused with `project_busy` while an import or another job uses the project (the params are the project `name`
 in `project`, its `project_id` and the `reason`, which the texts put in words: `ui.reason.import`), and only one
 import per project is accepted at a time: while one is queued or running a second one (a folder, an upload or an
@@ -255,7 +255,7 @@ import with classes) is refused with `import_in_progress` (409) before anything 
 the queueing are one step under a lock, `jobs.submit_import`). Error texts never show internal ids (`p0019`, `c004`)
 or tokens: they name the project or say that the thing "may have been deleted".
 
-### 3.2 Labels and provenance (D5)
+### 3.2 Labels and provenance
 
 One JSON file per image keeps autosave small and atomic and lets several tabs work without rewriting a large file.
 
@@ -357,7 +357,7 @@ shared (`labeled_import.py`).
   any class is created; the new classes are then created (an existing name is reused; a choice for a name that the
   scan did not find creates nothing) and an `import_images` job
   (`params.labeled`) imports the files as any import does (masks kept) and sets each image's class. Provenance
-  (D5 has no "imported"): the label is `human` with `via: import`, because a person chose the mapping. An image that
+  (there is no "imported" provenance): the label is `human` with `via: import`, because a person chose the mapping. An image that
   already has a different class keeps it unless `replace` was chosen; the same file found in two classes keeps the first.
   The job result is the usual `counts` plus `labels`: `set`, `replaced`, `kept`, `same`, `in_import`, `unlabeled`,
   `skipped`, `classes_created`, `conflicts` (up to 200 of `{image, from, to, kept}`) and, for a CSV, `missing`. The
@@ -375,13 +375,13 @@ shared (`labeled_import.py`).
 - Round trip (tested): exporting and importing the folders or the CSV into a new project gives the same images (by
   hash), the same class names and the same label per image.
 
-### 3.3 Embedding cache (D8, D11)
+### 3.3 Embedding cache
 
-- Row key = `(image_id, tile)`; `tile` is `0` for the global view. Tiling is off until v0.6 (D8), but the layout
+- Row key = `(image_id, tile)`; `tile` is `0` for the global view. Tiling is off by default (five views cost five times as much and turn labels into multiple-instance ones), but the layout
   already allows `(image, tile)` rows so tiles can be added without a migration.
 - Cache key = `extractor_fp` = hash of `{backbone_id, revision, weights_sha256, preprocess, dtype}`, where
   `preprocess = {size, resize, normalize, views, decode_mode, resample, exif_transpose, pillow_major_minor}`.
-  **Decode mode is part of the fingerprint** (D11): `Image.draft()` (DCT-scale decode) gives different pixels than
+  **Decode mode is part of the fingerprint**: `Image.draft()` (DCT-scale decode) gives different pixels than
   full decode + resize, as do resample filter, Pillow version, EXIF orientation, colour profile (CMYK, 16-bit),
   alpha and grey-to-RGB. Changing any of them creates another directory; nothing is "half old".
 - Vectors are **fp32, L2-normalised before writing**; k-NN distance uses that normalised vector. fp16 is for patch
@@ -395,7 +395,7 @@ shared (`labeled_import.py`).
   `allclose(atol ~1e-5)`, never bit for bit.
 - Cropped regions (boxes as exemplars): key `sha256(image_id|bbox|extractor_fp)`.
 
-### 3.4 Support set, snapshots, check set (D4)
+### 3.4 Support set, snapshots, check set
 
 - The support is **derived**, never stored as truth: `support(project) = {image -> class}` computed from `labels/`
   with the policy (`human`, `corrected`, `confirmed` always; `accepted_batch` only if opted in) minus the check
@@ -411,10 +411,10 @@ shared (`labeled_import.py`).
 - `m<N>/support.json` copies the support: rebuilding `head.npz` from it plus the embeddings reproduces the model.
 - A lockbox (extra untouched set) only makes sense from about 60 labelled images; below that it is not reserved.
 
-### 3.5 Groups and near-duplicates (D10)
+### 3.5 Groups and near-duplicates
 
-- Up to v0.3, group = import folder. From v0.4, groups are generated automatically: connected components of
-  cosine similarity >= 0.95 on embeddings (and parent folder or EXIF date as hints).
+- A group starts as the import folder. Automatic grouping (planned) generates groups as connected components of
+  cosine similarity >= 0.95 on embeddings (with the parent folder or EXIF date as hints).
 - The check set and the support never share a group; labelling an image of a check group later warns and excludes
   it from the support. Minimums count **groups**, not images ("N groups").
 - Cross-validation on the support is group k-fold, otherwise the learning curve leaks.
@@ -431,7 +431,7 @@ project (in `config_fp`) with derived seeds per purpose (projection, bootstrap, 
 
 ## 4. Model versions, registry, verdict
 
-### 4.1 Two layers (D1)
+### 4.1 Two layers
 
 1. **Live memory (no training).** Frozen embeddings + head. The head is **recomputed from scratch on every
    update** (float64, centred features, bias term, Cholesky on `G + lambda I`, never an explicit inverse). No
@@ -440,10 +440,10 @@ project (in `config_fp`) with derived seeds per purpose (projection, bootstrap, 
    only if `bench` shows a refit is slow, and then validate against the recompute with a test.
    - When n < M (the usual case), solve in the **dual form** (`K = ΦΦᵀ`, n x n) and get leave-one-out lambda
      selection from the hat-matrix diagonal.
-   - Random projection size **M starts at 1000** (D2), fixed only after `bench` has measured it on the device.
+   - Random projection size **M starts at 1000**, fixed only after `bench` has measured it on the device.
    - Nothing is versioned per click.
 2. **Saved versions.** When a round closes or on request, `m<N>` is a candidate: `fit` + evaluation on the check
-   set. Fine-tuning (v0.9) uses the same versions. Replay is free: the whole support is always available.
+   set. Fine-tuning (planned) uses the same versions. Replay is free: the whole support is always available.
 
 Head selection (prototype for 1 to 3 examples per class, ridge from 3, logistic regression as comparison) and
 lambda are chosen by cross-validation **on the support**, never on the check set.
@@ -465,8 +465,10 @@ lambda are chosen by cross-validation **on the support**, never on the check set
 }
 ```
 
-`status`: `candidate -> current -> archived`, `candidate -> rejected`. Families: `examples` (kB to MB), `finetune`
-(+ `weights/`), `anomaly` (patch bank). Same card for all; the registry does not care about the family. A model
+`status`: `candidate -> current -> archived`, `candidate -> rejected`. Artefacts: `examples` (kB to MB), `finetune`
+(+ `weights/`), `anomaly` (patch bank). Same card for all; the registry does not care about the family. The card of
+a version made by a pluggable family adds the family id, version and variant
+([models/README.md](models/README.md#3-model-versions-across-families)). A model
 built on a test backbone carries `fake` in its card and can never be promoted.
 
 Fingerprints (`fp = sha256(canonical JSON)[:16]`):
@@ -496,7 +498,7 @@ stateDiagram-v2
   rejected --> [*]
 ```
 
-**Primary metric per task (D3)**: classification macro-F1; detection mAP50 (mAP50-95 informative); instance
+**Primary metric per task**: classification macro-F1; detection mAP50 (mAP50-95 informative); instance
 mask mAP50; semantic mIoU; anomaly image AUROC (AUPRO informative). Fixed before looking at data.
 
 **Verdict** (`verdict.json`), always against a named version and the current check snapshot:
@@ -513,7 +515,7 @@ mask mAP50; semantic mIoU; anomaly image AUROC (AUPRO informative). Fixed before
 - The interval is labelled approximate under 30 check images (percentile bootstrap is optimistic there).
 - The verdict reports how many candidates were evaluated on this snapshot; from 5, "Better" becomes
   "Better, but many candidates tested".
-- **New class (D12)**: allowed at any time. The verdict compares only classes known to both versions and
+- **New class**: allowed at any time. The verdict compares only classes known to both versions and
   reports the new class separately; if there is no common class it declares a new baseline (no verdict).
 - Changing the class set, merging (sum of columns) and deleting a class (needs a destination) are all tested.
 - First version: the verdict is informative only (the baseline is "no model").
@@ -527,6 +529,8 @@ not `current` and not in another model's `parent` chain.
 ---
 
 ## 5. Jobs, queue, devices
+
+The families that run in the workers, their manifests and the evaluation rules are described in [models/](models/README.md).
 
 ### 5.1 Lanes and priority
 
@@ -554,7 +558,7 @@ Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background`
 | `gc` | clean cache, merge segments | light | background | yes |
 
 State: `queued -> running -> done | failed | cancelled`. Implemented in `scheduler.py` (kinds in `jobs.py`):
-one worker thread per lane, FIFO, concurrency 1 per lane; only `light` exists until the device lanes of v0.2
+one worker thread per lane, FIFO, concurrency 1 per lane; only `light` exists until the device lanes exist
 (priorities come with them). A job is a function that gets a `JobContext` (`progress(done, total)` and
 `cancelled()`) and returns a JSON result; an `AppError` inside it makes the job `failed` with the error `code`
 and `params`, any other exception is logged and becomes `unknown` (no traceback in the API). The record has
@@ -562,9 +566,9 @@ and `params`, any other exception is logged and becomes `unknown` (no traceback 
 `created`, `started`, `finished`, `result`, `error_code`, `error_params` and `eta_seconds`.
 
 `queue.json` is written (atomically) on every state change and, while a job runs, at most once a second for
-its progress. **v0.1 differs from the plan above:** on start, jobs that were `queued` or `running` all become
+its progress. **Current behaviour differs from the plan above:** on start, jobs that were `queued` or `running` all become
 `failed` with the code `interrupted`; nothing is re-queued automatically, because the only kind so far is an
-import, which must not run again behind the user's back (re-entry of idempotent kinds comes with the ML jobs). The
+import, which must not run again behind the user's back (re-entry of idempotent kinds is planned with the ML jobs). The
 last 200 finished jobs are kept; a damaged `queue.json` is moved to `queue.damaged.json` and the queue starts
 empty. On a clean shutdown the running job is asked to cancel and joined (10 s); queued jobs stay in the file
 and are marked `interrupted` at the next start.
@@ -577,7 +581,7 @@ Double-clicking "Learn" or "Save version" is idempotent by key `kind + support_f
 Cancel: a `queued` job is `cancelled` at once. A `running` one is asked (cooperative): it stops at its next
 `cancelled()` check and ends `cancelled` with the partial result; a job that had already passed its last
 check ends `done`. For an import the check runs before each file, the index is written before it returns, and
-the project stays consistent. Worker subprocesses (later) get `{"cmd":"cancel"}` on stdin, then `kill_tree`
+the project stays consistent. Worker subprocesses (planned) get `{"cmd":"cancel"}` on stdin, then `kill_tree`
 after 5 s; worst loss is the segment in progress.
 
 Importing images: the route validates (project, folder), spools uploaded files to `<workspace>/tmp/upload-*`
@@ -602,7 +606,7 @@ The user can override the backbone and device per job in "Advanced". Changing th
 
 ## 6. Worker protocol (JSON lines)
 
-Launch: `<ml_python> <path>/ml/workers/embed.py <job_dir>/spec.json`. `spec.json` carries everything (no
+Launch: `<ml_python> <path>/ml/workers/run.py <job_dir>/spec.json` (planned; one entry point loads the family named in the spec). `spec.json` carries everything (no
 secrets; a Hugging Face token travels only in the process environment). The server reads **stdout** (one JSON
 object per line, UTF-8); **stderr** goes to `logs/<job_id>.log` (1 MB ring). **Stdin** carries commands only
 (`cancel`, `ping`, and in `serve` mode `request`). Large payloads never travel in JSON: vectors and masks are
@@ -653,7 +657,7 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 
 | Group | Method and route | Notes |
 |---|---|---|
-| Health | `GET /health`, `GET /features` | `/health` gives `{status, version}`; `/features` does not exist yet (later): ML Python ok, detected devices, disk space, cache size |
+| Health | `GET /health`, `GET /features` | `/health` gives `{status, version}`; `/features` does not exist yet (planned): ML Python ok, detected devices, disk space, cache size |
 | Projects | `GET/POST /projects`, `GET/PATCH/DELETE /projects/{id}` | `GET /projects` gives `{projects, damaged: [{id, code}]}`: a damaged `project.json` or a folder without one never breaks the list. PATCH changes `name` and/or `description` in one write; DELETE moves the folder to `trash/` (204, 409 `project_busy`); a named confirmation is a UI concern |
 | Classes | `GET/POST /projects/{id}/classes`, `PATCH/DELETE /projects/{id}/classes/{cid}`, `PUT /projects/{id}/classes/order` | stable ids; PATCH changes `name` and/or `color` in one write; order is the full list of ids (422 `invalid_class_order`); delete answers 409 `class_in_use` when it has labels |
 | Images | `POST /projects/{id}/images/import-folder` `{path, detect_masks?, confirmed?}`, `POST .../images/upload` (multipart `files`, form fields `detect_masks` and `paths`, the relative path of each file, used to pair masks with images), `GET .../images?offset=&limit=&state=&class_id=`, `DELETE .../images` `{ids}`, `GET /images/{iid}/file`, `GET /images/{iid}/thumb` | import answers **202** with an `import_images` job (see 5.1; the report is the job `result`); list is paginated (default 200, max 500, `state` is `all`, `labeled` or `unlabeled` and filters for real, `total` counts the matching images and each item has `label: {class_id, source, rev}` or null); file and thumb answer only for ids a project lists, with `ETag`, `Cache-Control: immutable` and 304 |
@@ -663,19 +667,20 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Labelled import | `POST /projects/{id}/labeled-import/folder/preview`, `.../folder`, `.../csv/preview`, `.../csv` | class folders (any level) and CSV; the preview is a dry run, the apply queues an `import_images` job with `labels` in its result (3.2.1) |
 | Export | `POST /projects/{id}/export` `{folder, scope, ids?, layout, masks}` | job `export_dataset` to a new or empty folder; class folders or CSV, with `labels.csv` and `manifest.json` (3.2.1); COCO, YOLO and mask PNG come later |
 
-Planned routes (none of these exists yet; the release is the one in [ROADMAP.md](ROADMAP.md)):
+Planned routes (none of these exists yet):
 
-| Group | Method and route | Notes | Planned |
-|---|---|---|---|
-| Settings | `GET/PUT /settings` | language, theme, hotkeys, device, disk budget, weights-cache consent | later |
-| Memory | `GET /projects/{id}/memory`, `GET .../memory/suggest?ids=&top=` | counts per class, readiness, `support_fp`, live suggestions | v0.2.1 |
-| Embeddings | `POST /projects/{id}/embeddings`, `GET .../embeddings` | enqueue `embed`; coverage | v0.2.0 |
-| Check set | `PUT/GET /projects/{id}/check` (`dry_run`) | creates a `check` snapshot; preview and floor warnings | v0.4.0 |
-| Rounds | `POST /projects/{id}/rounds`, `GET .../rounds`, `POST .../rounds/{n}/close` | builds the review queue | v0.2.3 |
-| Models | `GET /projects/{id}/models`, `GET .../models/{n}`, `POST .../models`, `POST .../models/{n}/verdict`, `.../promote`, `.../rollback`, `.../export` | promote is always manual | v0.4.1 |
-| Summary | `GET /projects/{id}/summary`, `GET .../next-step` | counts and the deterministic next-step rule, from the in-memory index | v0.3 |
-| Cache | `GET/DELETE /cache` | size per kind, clear embeddings, weights, thumbs | later |
-| Secrets | `GET/PUT/DELETE /secrets/hf` | status only; value in the keyring | later |
+| Group | Method and route | Notes |
+|---|---|---|
+| Settings | `GET/PUT /settings` | language, theme, hotkeys, device, disk budget, weights-cache consent |
+| Memory | `GET /projects/{id}/memory`, `GET .../memory/suggest?ids=&top=` | counts per class, readiness, `support_fp`, live suggestions |
+| Embeddings | `POST /projects/{id}/embeddings`, `GET .../embeddings` | enqueue `embed`; coverage |
+| Check set | `PUT/GET /projects/{id}/check` (`dry_run`) | creates a `check` snapshot; preview and floor warnings |
+| Rounds | `POST /projects/{id}/rounds`, `GET .../rounds`, `POST .../rounds/{n}/close` | builds the review queue |
+| Models | `GET /projects/{id}/models`, `GET .../models/{n}`, `POST .../models`, `POST .../models/{n}/verdict`, `.../promote`, `.../rollback`, `.../export` | promote is always manual |
+| Summary | `GET /projects/{id}/summary`, `GET .../next-step` | counts and the deterministic next-step rule, from the in-memory index |
+| Families | `GET /families?functionality=`, `GET /families/{id}`, `GET/PUT /projects/{id}/models/config` | model families with availability, licence and device recommendation; active configuration per functionality ([models/](models/README.md#4-choosing-a-model-in-the-ui)) |
+| Cache | `GET/DELETE /cache` | size per kind, clear embeddings, weights, thumbs |
+| Secrets | `GET/PUT/DELETE /secrets/hf` | status only; value in the keyring |
 
 The server (`web/`) is `create_app(settings)`: the lifespan opens the `Workspace` and releases the lock on
 shutdown; `LocalOnly` (`web/guard.py`) answers 403 `host_not_allowed` for a `Host` other than
@@ -705,14 +710,14 @@ Fixtures for formats are written from each format's specification.
 
 ## 8. Frontend
 
-ES modules without a build step. Layers (import rule enforced by a test), bottom to top:
+ES modules without a build step. Files marked planned are not written yet. Layers (import rule enforced by a test), bottom to top:
 `shell` < `annotate` < `project` < `pages`; `main.js` imports all.
 
 ```
 js/main.js
 js/theme-init.js   (classic script in <head>: applies the saved theme before the first paint)
-js/shell/    api.js store.js i18n.js theme.js toast.js dialog.js hotkeys.js     (release 0.1)
-             dom.js widgets.js errors.js poll.js                              (later)
+js/shell/    api.js store.js i18n.js theme.js toast.js dialog.js hotkeys.js     (implemented)
+             dom.js widgets.js errors.js poll.js                              (planned)
 js/annotate/ canvas.js viewport.js layers.js history.js classbar.js
              tool_class.js tool_box.js tool_polygon.js tool_brush.js tool_sam.js
              suggestions.js review_queue.js autosave.js
@@ -751,7 +756,7 @@ i18n/pt.json en.json   (in the package root, not under web/)
 
 ## 9. Performance and RAM budget
 
-Numbers marked [Estimate] are orders of magnitude to be replaced by `continuous-learning bench`, which measures
+Numbers marked [Estimate] are orders of magnitude to be replaced by `continuous-learning bench` (planned), which measures
 embed images per second, fit and predict latency, and SAM encoder/decoder on the machine in use.
 
 ### 9.1 Throughput [Estimate]
@@ -829,13 +834,13 @@ log are **never** removed by `gc`.
 
 ---
 
-## 10. Install and extras (D3)
+## 10. Install and extras
 
 | Layer | Contents |
 |---|---|
 | **Core** `pip install continuous-learning` | fastapi, uvicorn, jinja2, python-multipart, pydantic, numpy, pillow, keyring, psutil. No torch, no scikit-learn, no opencv. Head, k-means, margin, bootstrap, McNemar (`math.comb`), KS-free drift rule, metrics are NumPy |
 | `[ml]` | torch, timm (planned when the workers need them: torchvision, safetensors, huggingface_hub) |
-| `[sam]` | planned for v0.5, not defined in `pyproject.toml` yet: SAM 2.1 runtime and weights loader |
+| `[sam]` | planned, not defined in `pyproject.toml` yet: SAM 2.1 runtime and weights loader |
 | `[onnx]` | onnxruntime (an optional OpenVINO plugin EP is planned) |
 | `[dev]` | pytest, pytest-cov, httpx, mypy, ruff, pre-commit. Planned with the tests that need them: scikit-learn and scipy (test oracles only), playwright helpers |
 
@@ -846,7 +851,7 @@ log are **never** removed by `gc`.
   `--extra-index-url https://download.pytorch.org/whl/cpu` for CPU-only ones; on Windows PyPI already ships the
   CPU wheel. CI uses the CPU index.
 - A managed ML environment (`ml-env` with versions pinned in `ml/pins.py`, the single source of truth also read
-  by CI) is optional and later.
+  by CI) is optional and planned.
 - Pretrained weights come from an allow-list (`ml/backbones.py`: id, repo, **pinned revision**, expected sha256,
   dims, size, licence, `needs_token`, `cacheable`); anything else needs explicit confirmation. The cache is
   opt-in, shows consent, size and a delete button; `HF_HUB_OFFLINE=1` once complete. Gated weights (DINOv3,
@@ -862,7 +867,7 @@ log are **never** removed by `gc`.
 - **No network and no model download in tests**: an autouse fixture blocks non-loopback connections, sets
   `HF_HUB_OFFLINE=1`, and points `TORCH_HOME` / `HF_HOME` at a non-existent temp directory. Real-model tests are
   marked `ml` and opt-in.
-- **FakeBackbone (D9)** lives in `tests/` (never in `src`). It goes through the **same preprocessing path**
+- **FakeBackbone** lives in `tests/` (never in `src`). It goes through the **same preprocessing path**
   (decode, EXIF, resize, normalise), so EXIF/CMYK/alpha tests mean something. Projection is derived from a seed
   and the name with `Generator(PCG64(seed))` (never global `np.random.seed`), float64 rounded to 6 decimals
   before L2, same result on Linux and Windows. A tiny random ViT from timm (`pretrained=False`, 2 blocks, dim
@@ -893,7 +898,7 @@ log are **never** removed by `gc`.
   *import -> label -> suggest -> accept -> save*: no horizontal scroll (`scrollWidth <= innerWidth`), no truncated
   button text, content uses the full width, axe-core clean (contrast, aria, accessible names), keyboard-only
   flow, shortcuts by `event.code` and silent while a text field has focus, every dialog closes by button and Esc
-  and returns focus, no missing i18n key or hard-coded text, plurals right. Real screenshots are attached to PRs;
+  and returns focus, no missing i18n key or hard-coded text, plurals right. Real screenshots are attached to pull requests;
   no pixel diffing.
 - **Persona scenarios**: cancel mid-import or mid-embed, double-click "Learn", reload with a job running, delete a
   class in use, wrong files (PDF, HEIC, WebP, 16-bit TIFF, CMYK, animated GIF, SVG, 0 byte, truncated JPEG, zip),
@@ -913,11 +918,11 @@ GitHub Actions jobs:
 | `checks` | ruff check + format, mypy strict, pytest with coverage over 80% (`-m "not ml and not integration"`); ubuntu, windows and macOS on Python 3.12, all blocking; checkout and temp directory in a path with accents and spaces |
 | `package` | build the wheel, version from setuptools-scm, venv without extras, `continuous-learning --version`, start the server, fetch the pages, assert `sys.modules` has no torch |
 | `ui` | planned, not in the workflow yet: node:test + jsdom, Playwright with the runner's Chrome |
-| `ml-workers` | torch CPU, `-m ml`, no skip for missing packages, own coverage of at least 75% (from v0.2); Windows weekly and non-blocking |
+| `ml-workers` | torch CPU, `-m ml`, no skip for missing packages, own coverage of at least 75% (planned with the workers); Windows weekly and non-blocking |
 | `slow` | weekly statistical tests |
 
 CI is CPU-only with fake backbones; real-model tests are opt-in. Python >= 3.12. No secrets in logs or cards.
-Commit and PR rules are in [../CONTRIBUTING.md](../CONTRIBUTING.md).
+Commit and pull request rules are in [../CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ---
 
@@ -934,4 +939,34 @@ Commit and PR rules are in [../CONTRIBUTING.md](../CONTRIBUTING.md).
 | Path exposure via folder import | Read outside root | resolve paths, refuse `..` and escaping symlinks, roots chosen in the UI, traversal tests |
 | Sensitive data in images | Confidentiality | Everything local; no uploads; weights only downloaded; GPS EXIF stripped on export |
 | Gated-weight tokens | Secret leak | keyring + process environment only; masked in logs |
-| Scope grows (3 tasks x 3 families) | Late delivery | One-subject PRs; each release complete; classification before detection and segmentation |
+| Scope grows (3 tasks x 3 families) | Late delivery | One functionality at a time, each complete; classification before detection and segmentation |
+
+---
+
+## 14. Why these choices
+
+Short rationales behind the choices that shape the architecture.
+
+| Choice | Why |
+|---|---|
+| Memory + head instead of retraining | With a frozen backbone and cached embeddings, a refit costs milliseconds to seconds, nothing is forgotten (all data kept) and suggestions can update on every label |
+| Head recomputed from scratch on each update | With small n a refit is cheap; subtracting from `XᵀX` accumulates error and class weights change globally when counts change, which breaks incremental sums. Revisit only if `bench` shows it is slow |
+| Random projection size M starts at 1000 | Larger projections cost seconds per solve (Cholesky is O(M^3)) and do not help with few examples; fixed after `bench` measures it on the device |
+| One primary metric per task, fixed in advance | No metric shopping; McNemar only confirms |
+| Check set random, stratified by class and group, labelled blind | Selection by centroids or by active learning is not an i.i.d. sample, and anchoring on suggestions biases labels; the bootstrap by group stops near-duplicates from narrowing intervals |
+| Explicit provenance | An explicit, testable rule: what a person saw is trusted, what a model guessed is not. Batch acceptance is not a training example by default (opt-in) so the model does not reinforce its own guesses; one-by-one acceptance counts because it was reviewed |
+| Uncertainty wording "Likely / Uncertain / Don't know" | "Confident" suggests a calibrated probability; k-NN distance and margin are not. No percentages for tiny n; intervals always with n |
+| Tiling off by default, cache keyed by `(image, tile)` | Five views cost 5x and make labels multiple-instance; the layout keeps the door open without a migration |
+| Fake backbone only in `tests/` | A fake in `src` could leak to users and produce meaningless results; contract tests are shared by real and fake backbones |
+| Near-duplicate groups by embedding | Manual groups are never filled in; leakage between support and check set inflates metrics |
+| Decode mode and preprocessing in the embedding fingerprint | `Image.draft()`, resample filter, EXIF, colour profile and Pillow version change the pixels |
+| New class allowed at any time | The verdict compares only classes known to both versions, so a new class never makes versions incomparable |
+| Light core, ML in subprocess workers | Fast install and CI; crashes and RAM are isolated; the workers can pin their own versions. scikit-learn is only a test oracle |
+| One JSON per label with `rev` | Small atomic autosave and several browser tabs without rewriting a big file |
+| One heavy job per device lane, no preemption | Responsive UI and predictable resources |
+| Promotion never automatic | Regression control: `force` needs a reason, logged append-only; rollback only moves a pointer |
+| Own annotation tool | The loop needs latency under 100 ms; exchange with other tools is by standard files (CVAT, COCO, YOLO) |
+| Original images stored once per workspace | The same bytes in two projects cost one file; thumbnails are plain cache; a project keeps only its index |
+| Warm worker deferred | Statefulness and RAM risk; only if `bench` shows frequent embedding of few images |
+| Not used: ProbCover, KS drift test, centroid check set | ProbCover lost to k-means on foundation features; a "Don't know" fraction per batch is explainable at 30 images; centroids are the most typical images and inflate the metric |
+| LLM and VLM out of scope | Weak for abstract concepts; the project is computer vision only |
