@@ -261,37 +261,56 @@ the interface offers one at a time today.
 
 ### 4.1 Label
 
-**Workspace layout** (planned for the whole screen; the class-per-image mode below is available): Label is a
-viewport-fit workspace (`height: 100dvh` minus the header). Panels scroll inside themselves and the canvas takes all
-the remaining space, so the image is as large as the screen allows and the page does not scroll.
+**Workspace layout** (built; the type switcher and the boxes, polygons and brush wait for their tools): Label is a
+viewport-fit workspace (`100dvh` minus the header, from 768 px up). Panels scroll inside themselves and the canvas
+takes all the remaining space, so the image is as large as the screen allows and the page does not scroll: at least 60%
+of the window width at 1280 px (queue collapsed). While the workspace shows, the area rail keeps only its icons.
 
-- **Header strip**: progress in one line ("15 of 40 labelled" with a segmented bar), the type switcher and the
-  keyboard help; the title and subtitle collapse into the project bar.
-- **Tool rail** left of the canvas (vertical, 48 px; 44 px targets on touch; a bottom bar on phones):
-  `Classify (1) | Select/move (V) | Box (B) | Polygon (P) | Brush (R) | Click-to-segment (S) | Pan (Space) | Zoom
-  (+/-/0)`. Tools belong to the type: the rail shows the tools of the active type, only the ones that exist (no
-  ghosts).
-- **Canvas layers**, bottom to top: `image` < `reference` (hidden by default) < `human labels` < `suggestions`
-  (dashed) < `heatmap` < `selection and handles` < `HUD`. A small **Layers** popover in the canvas corner has an eye
-  icon and an opacity slider per layer. Vector shapes and handles are an SVG overlay and masks a second canvas;
-  labels are never painted into the image canvas.
-- **Right panel in contextual tabs**: `Classes | Shapes (this image) | Model (suggestion, "Looks like", why) | Info`.
-  Classification shows Classes; boxes show the Shapes list with class chip and delete.
-- **Queue** (left, collapsible): follows the active type (an image is "done" per type); a horizontal filmstrip under
-  the canvas on tablets and phones.
+- **Header strip** (built): title, project and the progress in **one line** ("22 of 1,009 labeled (2%)" with the
+  segmented bar; the counts per class are in the class list) and the keyboard help. The type switcher is planned.
+- **Tool rail** left of the canvas (built; vertical, 72 px with an icon and a one-word caption; 44 px targets on touch;
+  on phones a small strip floating over the top left of the image): the queue button, the tools of the active type and
+  the image adjustments. Tools belong to the type and the rail shows only the ones that exist (no ghosts): today
+  `Classify` for classification; planned `Select/move (V) | Box (B) | Polygon (P) | Brush (R) | Click-to-segment (S) |
+  Pan (Space) | Zoom (+/-/0)` come in as the type gains them (`TOOLS` in `label-tools.js`).
+- **Canvas layers**, bottom to top (the stack is built in `label-canvas.js`; only `image` is drawn today): `image` <
+  `reference` (hidden by default, planned) < `human labels` < `suggestions` (dashed) < `heatmap` < `selection and
+  handles` < `HUD` (planned). All layers share one frame, the rectangle the fitted image covers, in image
+  coordinates, so zoom and pan move them together; `canvas.layer(name)` gives the container a tool draws into. A small
+  **Layers** popover in the canvas corner (eye icon and opacity slider per layer) is planned for when there is more
+  than one layer to show. Vector shapes and handles are an SVG overlay and masks a second canvas; labels are never
+  painted into the image canvas.
+- **Right panel in contextual tabs** (built): `Classes | Info` today (the panel lists only the tabs that have content);
+  `Shapes (this image)` and `Model (suggestion, "Looks like", why)` join when there are shapes and a model. Info shows
+  file, size, position in the list, class and how it was set. Classification shows Classes; boxes will show the Shapes
+  list with class chip and delete.
+- **Queue** (built; left, collapsible with the rail button and its own Close, the choice is kept in the browser; open
+  the first time only from 1600 px so a narrower window keeps the room for the image): follows the active type (an image
+  is "done" per type); a horizontal filmstrip under the canvas from 768 to 1023 px and under the classes on phones.
+  The component takes extra query parameters of the images list (`scope`), so the screen can show only the images of
+  one job.
 - **Label header** (class chip, source icon person, model, confirmed or corrected, time, save state) is one reusable
   component: shapes reuse it (tooltip and list) instead of a new one.
-- **Phones**: two modes. *Classify and review* keeps the image at 45 to 50% of the height. *Draw* is a full-screen
-  canvas with a bottom tool bar and classes in a bottom sheet; drawing is not done in the stacked layout.
+- **Phones** (built for classify and review): the image takes 46% of the height (375 x 812: 373 px) with the name line
+  (position and save state), the current label and the rail floating over it, the tools under it and the classes under
+  those (four visible without scrolling). *Draw* mode is planned: a full-screen canvas with a bottom tool bar and classes
+  in a bottom sheet; drawing is not done in the stacked layout.
 - **Reserved keys**: letters `V B P R S E N` for tools, digits stay for classes, `Alt+1` to `Alt+9` for tools when the
   digits are off.
-- **Image tools** for low-contrast images: brightness, contrast, gamma and invert sliders, a **Peek** key (hold `H`
-  hides every overlay), and a canvas background choice (dark, light, checker) so a dark image keeps its edge.
-- **Classes in Label**: an unknown class is created without leaving the screen: type a name in the picker and press
-  Enter to create and assign it.
+- **Image tools** for low-contrast images (built): brightness (40 to 250%), contrast (40 to 400%) and gamma (0.4 to 3)
+  sliders in an **Adjust the view** panel opened from the rail, with **Back to the original** and a visible Close.
+  They change only how the image is drawn here (a CSS filter and an SVG gamma filter on the image layer): the file,
+  the thumbnails, the labels and the exports are untouched; the values are kept per project in the browser, a dot on
+  the rail button and a badge on the image ("View adjusted. Show the original") say the view is adjusted, and the
+  badge goes back to the original in one click. Planned: invert, a **Peek** key (hold `H` hides every overlay) and a
+  canvas background choice (dark, light, checker) so a dark image keeps its edge.
+- **Classes in Label** (built): an unknown class is created without leaving the screen: type a name in the picker; when
+  nothing matches it offers **Create the class "name"** (Enter does the same), the class is added to the project and
+  set on the image, and the lists, the queue marks and the filters know it at once. A refusal (name too long) shows
+  under the button. The picker in the Data dialogs only chooses.
 
 ```
- Label, 1280x800, workspace layout (planned)
+ Label, 1280x800, workspace layout (the right panel shows Classes and Info today; the rest is planned)
  +--rail--+---------------------------------------------------------------------------------+
  | Proj.  | Magnetic tile  [Classify][Boxes][Masks]    15/40 [=====segments=====]  [? Keys]  |
  | Data   +--+-------+---------------------------------------------------+-------------------+
@@ -343,8 +362,8 @@ Reject, the queue sorted by uncertainty): one editor, two modes.
 - **Many classes**: up to 30 the classes are wrapped chips; above 30 the panel becomes a compact list (one class per
   line, colour bar on the side, count on the right) under the search and the recent row, scrolling inside the panel;
   tested with 300 classes. On a phone the image stays on top while the classes scroll under it; that panel is
-  compact (name and position on one line, the "how" line hidden, the image 17% of the screen height, at most about 40%
-  of it in total at 812 px high) so four or five classes show under it, and the search box scrolls with the list.
+  compact (position and save state over the image, the "how" line hidden, the image 46% of the screen height) so four
+  classes show under it, and the search box scrolls with the list.
   Long names typed by the person (project, class) wrap anywhere instead of widening the page.
 - **Keys** (listed under `?`, never fire in a text field or dialog, off with the Settings switch): `1`-`9`,
   `Shift + 1-9`, letters and `/` (search), `<-` and `->` (previous and next without labelling), `Backspace` or `Delete`
