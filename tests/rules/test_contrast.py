@@ -5,8 +5,9 @@ drawn together is measured:
 
 - text on its backgrounds: at least 4.5:1;
 - large text, icons, focus rings, control borders, the class ring and the overlay colours: at least 3:1;
-- the 12 class colours (``classes.PALETTE``, docs/UX.md 5.4) are one value for both themes, so no colour can have
-  3:1 on a white and on a black surface; they are drawn in a ring (``--class-ring``) with a number and a shape.
+- the 12 class colours (``classes.PALETTE``, docs/UX.md 5.4) are one value for both themes, so no colour can
+  have 3:1 on a white and on a black surface; they are drawn in a ring (``--class-ring``) with a number and a
+  shape.
   Their tests are below: black or white text by luminance, the halo of an overlay on image-like greys, and
   separation under colour-vision deficiency (Machado 2009 matrices, CIE76 colour difference).
 
@@ -167,13 +168,26 @@ def test_every_area_selector_uses_its_own_tokens():
 CLASSES = [f"class-{n}" for n in range(1, len(PALETTE) + 1)]
 HEAT = [f"heat-{n}" for n in range(1, 8)]
 IMAGE_GREYS = {"mid-grey": "#808080", "near-black": "#202020", "near-white": "#e0e0e0"}
-MIN_DELTA_E = 10.0  # CIE76 (Euclidean distance in CIELAB, D65): below this a pair needs another code than colour
+# CIE76 (Euclidean distance in CIELAB, D65): below this a pair needs another code than colour
+MIN_DELTA_E = 10.0
 MIN_DELTA_E_NORMAL = 25.0
 # Machado, Oliveira and Fernandes 2009, severity 1.0, applied to linear sRGB
 CVD = {
-    "protanopia": ((0.152286, 1.052583, -0.204868), (0.114503, 0.786281, 0.099216), (-0.003882, -0.048116, 1.051998)),
-    "deuteranopia": ((0.367322, 0.860646, -0.227968), (0.280085, 0.672501, 0.047413), (-0.011820, 0.042940, 0.968881)),
-    "tritanopia": ((1.255528, -0.076749, -0.178779), (-0.078411, 0.930809, 0.147602), (0.004733, 0.691367, 0.303900)),
+    "protanopia": (
+        (0.152286, 1.052583, -0.204868),
+        (0.114503, 0.786281, 0.099216),
+        (-0.003882, -0.048116, 1.051998),
+    ),
+    "deuteranopia": (
+        (0.367322, 0.860646, -0.227968),
+        (0.280085, 0.672501, 0.047413),
+        (-0.011820, 0.042940, 0.968881),
+    ),
+    "tritanopia": (
+        (1.255528, -0.076749, -0.178779),
+        (-0.078411, 0.930809, 0.147602),
+        (0.004733, 0.691367, 0.303900),
+    ),
 }
 
 
@@ -202,7 +216,7 @@ def seen_by(colour: str, kind: str | None) -> tuple[float, float, float]:
     """The Lab colour a person sees: ``kind`` is a key of ``CVD`` or None for normal vision."""
     rgb = linear(colour)
     if kind is not None:
-        rgb = [min(1.0, max(0.0, sum(m * c for m, c in zip(row, rgb)))) for row in CVD[kind]]
+        rgb = [min(1.0, max(0.0, sum(m * c for m, c in zip(row, rgb, strict=True)))) for row in CVD[kind]]
     return lab(rgb)
 
 
@@ -226,7 +240,8 @@ def test_text_on_every_class_colour_is_black_or_white_by_luminance_with_4_5_to_1
     assert COLOURS["on-class-dark"][0] == "#000000" and COLOURS["on-class-light"][0] == "#ffffff"
     low = [(c, round(ratio(c, on_class(c)), 2)) for c in PALETTE if ratio(c, on_class(c)) < 4.5]
     assert not low, f"below 4.5:1: {low}"
-    assert "(luminance + 0.05) * (luminance + 0.05) > 0.0525" in CHIP_JS.read_text(encoding="utf-8")  # the same rule
+    # the same rule in the interface
+    assert "(luminance + 0.05) * (luminance + 0.05) > 0.0525" in CHIP_JS.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("theme", [0, 1], ids=["light", "dark"])
@@ -235,7 +250,11 @@ def test_a_class_swatch_is_seen_on_both_themes_through_its_ring(theme):
     assert re.search(r"--class-ring:\s*var\(--text\)", TOKENS.read_text(encoding="utf-8"))
     assert "background: var(--class-ring)" in (CSS_DIR / "projects.css").read_text(encoding="utf-8")
     ring = COLOURS["text"][theme]
-    low = [(bg, round(ratio(ring, COLOURS[bg][theme]), 2)) for bg in SURFACES if ratio(ring, COLOURS[bg][theme]) < 3]
+    low = [
+        (bg, round(ratio(ring, COLOURS[bg][theme]), 2))
+        for bg in SURFACES
+        if ratio(ring, COLOURS[bg][theme]) < 3
+    ]
     assert not low, f"ring below 3:1: {low}"
 
 
@@ -311,7 +330,7 @@ def test_the_heatmap_ramp_rises_in_lightness_and_stays_apart_for_everyone():
     for kind in (None, *CVD):
         lightness = [seen_by(c, kind)[0] for c in ramp]
         assert lightness == sorted(lightness) and len(set(lightness)) == len(lightness), kind
-        steps = [math.dist(seen_by(a, kind), seen_by(b, kind)) for a, b in zip(ramp, ramp[1:])]
+        steps = [math.dist(seen_by(a, kind), seen_by(b, kind)) for a, b in zip(ramp, ramp[1:], strict=False)]
         assert min(steps) >= 12, (kind, steps)
 
 
@@ -330,8 +349,10 @@ def test_the_two_tone_focus_ring_shows_on_any_background():
     low = {bg: round(value, 2) for bg, value in best.items() if value < 3}
     assert not low, f"focus ring below 3:1: {low}"
     css = (CSS_DIR / "app.css").read_text(encoding="utf-8")
-    assert "outline: 3px solid var(--focus-outer)" in css and "box-shadow: 0 0 0 2px var(--focus-inner)" in css
-    assert "outline: 3px solid var(--focus);" not in "".join(p.read_text(encoding="utf-8") for p in CSS_DIR.glob("*.css"))
+    assert "outline: 3px solid var(--focus-outer)" in css
+    assert "box-shadow: 0 0 0 2px var(--focus-inner)" in css
+    every_css = "".join(p.read_text(encoding="utf-8") for p in CSS_DIR.glob("*.css"))
+    assert "outline: 3px solid var(--focus);" not in every_css
 
 
 def test_the_area_identity_bar_and_tinted_header_are_in_the_stylesheet():
@@ -354,6 +375,10 @@ def test_every_class_swatch_is_drawn_by_the_shared_component():
     raw = [
         path.name
         for path in components.glob("*.js")
-        if path.name != "class-chip.js" and re.search(r'class: "class-swatch"|"class-swatch class-swatch-auto"', path.read_text(encoding="utf-8").replace("pendingColor === null ? ", ""))
+        if path.name != "class-chip.js"
+        and re.search(
+            r'class: "class-swatch"|"class-swatch class-swatch-auto"',
+            path.read_text(encoding="utf-8").replace("pendingColor === null ? ", ""),
+        )
     ]
     assert raw == ["class-panel.js"], raw  # the colour button of the add-class form has no class yet

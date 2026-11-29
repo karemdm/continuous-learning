@@ -23,7 +23,8 @@ from continuous_learning.errors import (
 from continuous_learning.projects import Project, ProjectClass, Projects, clean_name, name_key
 
 # The 12 class colours of docs/UX.md 5.4: chosen to be seen on grey industrial images and to stay apart under
-# colour-vision deficiency by a wide spread of lightness (tests/rules/test_contrast.py measures both). Assigned
+# colour-vision deficiency by a wide spread of lightness (tests/rules/test_contrast.py measures both).
+# Assigned
 # in order and reused when all are taken; a class also has a number and a shape code, never colour alone.
 # Classes created before this palette keep their stored colour; only new classes take these.
 PALETTE: tuple[str, ...] = (
