@@ -27,6 +27,7 @@ from continuous_learning.labeled_import import (
 from continuous_learning.labels import Labels
 from continuous_learning.projects import Projects
 from continuous_learning.scheduler import Scheduler
+from continuous_learning.tasks import Tasks
 from continuous_learning.workspace import Workspace
 
 WAIT = 20
@@ -383,3 +384,27 @@ def test_a_labeled_import_is_refused_before_creating_classes_while_another_impor
     assert class_names(stack, pid) == ["a"]  # the refused request created nothing
     gate.set()
     assert scheduler.wait(first.id, WAIT).state == "done"
+
+
+def test_a_labelled_import_makes_one_task_and_a_repeat_makes_none(stack, pid, tmp_path, dataset):
+    projects, images, labels, classes, scheduler = stack
+    tasks = Tasks(projects, images)
+    root = dataset.build(tmp_path / "src", {"Crack": 3, "Free": 2})
+    found = scan_folder(check_folder(str(root)), ROOT, 1)
+    choices = [ClassChoice("Crack", NEW), ClassChoice("Free", NEW)]
+
+    def queue(target):
+        job = submit_import_labeled(
+            scheduler, images, labels, classes, pid, found.scan, choices, False, True, {}, target=target
+        )
+        return scheduler.wait(job.id, WAIT)
+
+    first = queue(tasks.target(pid, "Tiles", 2))
+    assert first.params["task_name"] == "Tiles" and first.params["job_size"] == 2
+    assert first.result["task"] == {"id": 1, "name": "Tiles", "images": 5, "open": False}
+    assert first.result["labels"]["set"] == 5
+    again = queue(tasks.target(pid))
+    assert again.result["counts"]["duplicates"] == 5 and again.result["task"] is None
+    (task,) = tasks.load(pid)
+    assert (task.name, task.job_size, len(task.images)) == ("Tiles", 2, 5)
+    assert list(task.images) == list(images.load(pid))

@@ -39,12 +39,19 @@ from functools import partial
 
 from continuous_learning.classes import Classes, find
 from continuous_learning.images import Candidate, Images
-from continuous_learning.jobs import ensure_no_import, report_result, submit_import
+from continuous_learning.jobs import (
+    ensure_no_import,
+    place_in_task,
+    report_result,
+    submit_import,
+    target_params,
+)
 from continuous_learning.labels import KEPT, REPLACED, SAME, SET, Labels, ensure_image_class_type
 from continuous_learning.masks import Pairs, confirm_pairs, find_pairs
 from continuous_learning.projects import CLASSIFICATION, ProjectClass, clean_name, name_key, require_type
 from continuous_learning.scheduler import Job, JobContext, Scheduler
 from continuous_learning.storage import JsonObject
+from continuous_learning.tasks import ImportTarget
 
 EXISTING = "existing"
 NEW = "new"
@@ -571,7 +578,12 @@ def _label_all(
 
 
 def run_import_labeled(
-    images: Images, labels: Labels, project_id: str, plan: LabeledPlan, context: JobContext
+    images: Images,
+    labels: Labels,
+    project_id: str,
+    plan: LabeledPlan,
+    context: JobContext,
+    target: ImportTarget | None = None,
 ) -> JsonObject:
     """Import the files of a plan and set their classes.
 
@@ -584,9 +596,11 @@ def run_import_labeled(
         project_id: the project to import into.
         plan: what to import and which class each file gets.
         context: the context of the job.
+        target: the task that gets the new images (the duplicates keep their task).
 
     Returns:
-        The result of the job: ``report_result`` of the import plus ``labels`` (see the module text).
+        The result of the job: ``report_result`` of the import plus ``task`` and ``labels`` (see the module
+        text).
 
     Raises:
         ProjectNotFound: if the project is gone by now.
@@ -599,6 +613,7 @@ def run_import_labeled(
         context.cancelled,
         plan.ignored,
         plan.detect_masks,
+        partial(place_in_task, project_id, target),
     )
     tally, conflicts, stopped = _label_all(images, labels, project_id, plan, report.resolved, context)
     report.cancelled = report.cancelled or stopped
@@ -635,6 +650,7 @@ def submit_import_labeled(
     params: dict[str, str | int],
     import_unclassified: bool = False,
     annotation_type: str = CLASSIFICATION,
+    target: ImportTarget | None = None,
 ) -> Job:
     """Create the new classes and queue the import of a scan with its classes.
 
@@ -654,6 +670,7 @@ def submit_import_labeled(
             added.
         import_unclassified: True to import the files that have no class name, without a label.
         annotation_type: the annotation type whose classes are created and whose labels are set.
+        target: the task that gets the new images, as checked by ``Tasks.target``.
 
     Returns:
         The queued ``import_images`` job.
@@ -671,9 +688,10 @@ def submit_import_labeled(
     names = {normalize_name(key) for key in scan.keys if key is not None}
     resolved = resolve_choices(classes, project_id, choices, names, annotation_type)
     plan = build_plan(scan, resolved, replace_existing, detect_masks, import_unclassified)
-    run = partial(run_import_labeled, images, labels, project_id, plan)
+    run = partial(run_import_labeled, images, labels, project_id, plan, target=target)
     shown: dict[str, str | int] = {
         **params,
+        **target_params(target),
         "labeled": 1,
         "type": annotation_type,
         "detect_masks": detect_masks,

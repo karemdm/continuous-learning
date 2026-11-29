@@ -277,6 +277,34 @@ def test_progress_reports_before_and_after_each_file(store, pid, src, make_image
     assert calls == [(0, 4), (1, 4), (2, 4), (3, 4), (4, 4)]
 
 
+def test_finished_hook_gets_the_report_while_the_project_is_still_busy(store, projects, pid, src, make_image):
+    for n in range(2):
+        make_image(src / f"{n}.png", seed=n)
+    seen = []
+
+    def finished(report):
+        seen.append((len(report.added), projects.busy_reason(pid), len(store.load(pid))))
+
+    import_files(store, pid, src, finished=finished)
+    assert seen == [(2, "import", 2)]  # the images are in the index; the project is not free yet
+    assert projects.busy_reason(pid) is None
+
+
+def test_finished_hook_is_not_called_when_the_import_fails(
+    store, projects, pid, src, make_image, monkeypatch
+):
+    make_image(src / "a.png", seed=1)
+    calls = []
+
+    def broken(path, thumb=None):
+        raise DiskFull(path)
+
+    monkeypatch.setattr(images, "read_image", broken)
+    with pytest.raises(DiskFull):
+        import_files(store, pid, src, finished=calls.append)
+    assert calls == [] and projects.busy_reason(pid) is None
+
+
 def test_empty_import_reports_zero_total(store, pid):
     calls = []
     report = store.ingest(pid, [], progress=lambda done, total: calls.append((done, total)))

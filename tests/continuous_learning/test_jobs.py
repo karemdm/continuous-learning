@@ -10,6 +10,7 @@ from continuous_learning.errors import ImportInProgress
 from continuous_learning.images import Added, Duplicate, Images, ImportReport, Refusal, check_folder
 from continuous_learning.projects import Projects
 from continuous_learning.scheduler import Scheduler
+from continuous_learning.tasks import Tasks
 from continuous_learning.workspace import Workspace
 
 WAIT = 10
@@ -50,6 +51,11 @@ def folder(tmp_path, make_image):
     for number in range(6):
         make_image(root / f"{number}.jpg", seed=number)
     return root
+
+
+@pytest.fixture
+def tasks(projects, store):
+    return Tasks(projects, store)
 
 
 def hold(started, gate, context):
@@ -99,6 +105,7 @@ def test_report_result_has_the_counts_and_the_refused_files():
         ],
         "refused_omitted": 0,
         "cancelled": False,
+        "task": None,
     }
 
 
@@ -242,3 +249,68 @@ def test_the_check_and_the_queueing_are_one_step_even_with_several_threads(queue
         thread.join(WAIT)
     assert sorted(outcomes) == ["queued"] + ["refused"] * 7
     gate.set()
+
+
+def test_target_params_say_where_the_images_go(tasks, pid):
+    assert jobs.target_params(None) == {}
+    assert jobs.target_params(tasks.target(pid)) == {}
+    named = tasks.target(pid, name="Field", job_size=20, keep_open=True)
+    assert jobs.target_params(named) == {"task_open": 1, "task_name": "Field", "job_size": 20}
+
+
+def test_an_import_makes_a_task_named_and_split_as_asked(queue, store, tasks, pid, folder):
+    target = tasks.target(pid, name="Field trip", job_size=4)
+    job = jobs.submit_import_folder(queue, store, pid, check_folder(str(folder)), target=target)
+    assert job.params["task_name"] == "Field trip" and job.params["job_size"] == 4
+    ended = queue.wait(job.id, WAIT)
+    assert ended.result is not None
+    assert ended.result["task"] == {"id": 1, "name": "Field trip", "images": 6, "open": False}
+    (task,) = tasks.load(pid)
+    assert (task.name, task.job_size, list(task.images)) == ("Field trip", 4, list(store.load(pid)))
+
+
+def test_a_second_import_of_the_same_files_makes_no_task(queue, store, tasks, pid, folder):
+    first = jobs.submit_import_folder(queue, store, pid, check_folder(str(folder)), target=tasks.target(pid))
+    queue.wait(first.id, WAIT)
+    again = jobs.submit_import_folder(queue, store, pid, check_folder(str(folder)), target=tasks.target(pid))
+    ended = queue.wait(again.id, WAIT)
+    assert ended.result is not None and ended.result["counts"]["duplicates"] == 6
+    assert ended.result["task"] is None and [t.name for t in tasks.load(pid)] == ["Task 1"]
+
+
+def test_uploads_in_batches_fill_one_open_task_and_the_last_closes_it(
+    queue, store, tasks, pid, make_image, tmp_path
+):
+    data = [make_image(tmp_path / f"{n}.png", seed=n).read_bytes() for n in range(4)]
+    first = store.spool_uploads(pid, [(f"{n}.png", io.BytesIO(data[n])) for n in (0, 1)])
+    job = jobs.submit_import_uploads(
+        queue, store, pid, first, target=tasks.target(pid, job_size=3, keep_open=True)
+    )
+    started = queue.wait(job.id, WAIT).result["task"]
+    assert started == {"id": 1, "name": "Task 1", "images": 2, "open": True}
+    second = store.spool_uploads(pid, [(f"{n}.png", io.BytesIO(data[n])) for n in (2, 3)])
+    target = tasks.target(pid, task_id=1)
+    job = jobs.submit_import_uploads(queue, store, pid, second, target=target)
+    assert job.params["task"] == 1
+    assert queue.wait(job.id, WAIT).result["task"] == {"id": 1, "name": "Task 1", "images": 2, "open": False}
+    (task,) = tasks.load(pid)
+    assert len(task.images) == 4 and not task.open and not task.incomplete and task.job_size == 3
+
+
+def test_a_cancelled_import_keeps_the_images_it_added_in_the_task(
+    queue, store, projects, tasks, pid, tmp_path, make_image, monkeypatch
+):
+    root = tmp_path / "many"
+    for number in range(30):
+        make_image(root / f"{number:02d}.jpg", seed=number)
+    spy = StopAt(5, images_module.read_image)
+    monkeypatch.setattr(images_module, "read_image", spy)
+    job = jobs.submit_import_folder(queue, store, pid, check_folder(str(root)), target=tasks.target(pid))
+    assert spy.reached.wait(WAIT)
+    assert tasks.load(pid) == []  # the images of a running import are not adopted into a task meanwhile
+    queue.cancel(job.id)
+    spy.gate.set()
+    ended = queue.wait(job.id, WAIT)
+    assert ended.result is not None
+    (task,) = tasks.load(pid)
+    assert len(task.images) == ended.result["counts"]["added"] == len(store.load(pid))

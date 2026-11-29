@@ -73,6 +73,8 @@ SUFFIX = re.compile(r"^\.[a-z0-9]{1,8}$")
 Progress = Callable[[int, int], None]
 # True when the import should stop (checked before each file)
 Cancelled = Callable[[], bool]
+# Called with the report of an import while the project is still marked busy (the registration in a task).
+Finished = Callable[["ImportReport"], None]
 # (project id, removed image ids) after images left a project
 RemovalListener = Callable[[str, list[str]], None]
 
@@ -295,6 +297,8 @@ class ImportReport:
         resolved: for each file that ended up as an image of the project (new or duplicate), the image id by
             the position of the file in the list given to ``ingest``; refused files and masks kept with their
             image are not in it.
+        task: the task that got the added images, as the registration hook recorded it (``id``, ``name``,
+            ``images`` and ``open``); None when there was none.
     """
 
     added: list[Added] = field(default_factory=list)
@@ -305,6 +309,7 @@ class ImportReport:
     masks: int = 0
     masks_unsure: int = 0
     resolved: dict[int, str] = field(default_factory=dict)
+    task: JsonObject | None = None
 
 
 @dataclass
@@ -640,6 +645,7 @@ class Images:
         cancelled: Cancelled | None = None,
         ignored: int = 0,
         detect_masks: bool = True,
+        finished: Finished | None = None,
     ) -> ImportReport:
         """Import files into a project.
 
@@ -655,6 +661,8 @@ class Images:
             ignored: files left out earlier (copied into the report).
             detect_masks: keep a segmentation mask found next to its image with the image instead of
                 importing it as an image (see ``masks.py`` for the rules).
+            finished: called with the report once the images are in the index and the project is still marked
+                busy, so nothing reads the new images as unplaced meanwhile (the registration in a task).
 
         Returns:
             The report.
@@ -667,7 +675,10 @@ class Images:
         self.projects.get(project_id)
         self._begin(project_id)
         try:
-            return self._run(project_id, candidates, progress, cancelled, ignored, detect_masks)
+            report = self._run(project_id, candidates, progress, cancelled, ignored, detect_masks)
+            if finished is not None:
+                finished(report)
+            return report
         finally:
             self.projects.clear_busy(project_id, IMPORT_REASON)
             with self._guard:
