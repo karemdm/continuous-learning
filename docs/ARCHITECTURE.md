@@ -139,7 +139,7 @@ A project is a dataset: its images are imported once and shared. What is annotat
   already per type, so boxes, masks and anomaly plug in without a migration.
 - **Compatibility, no migration.** The workspaces of the released versions are read as they are:
   - `project.json`: the types are in `types`. Format 1 kept the (only) type in `tasks: ["classification"]`; that
-    key is read as `types` and never written again, because *task* is reserved for the planned image packages
+    key is read as `types` and never written again, because *task* is the name of the image packages (3.0.1)
     (below). A class without `type` is a classification class; a class of another type carries `type`.
   - A label file keeps the shape of format 1 at its root, which is the block of `classification`; another type has
     the same block under `types.<type>` (3.2). Each type has its own `rev`.
@@ -153,11 +153,53 @@ A project is a dataset: its images are imported once and shared. What is annotat
   objects and suggestions; the `rev` goes on, so it is never reused) and deletes its classes; it cannot be undone,
   so a type with labels answers `type_has_labels` (409, with `count`) until the request sends `confirm=<count>`.
   A project keeps at least one type (`type_last`) and a project used by a job refuses it (`project_busy`).
-- **Room for tasks and jobs (planned, not built).** A *task* will be a package of images added together (each
-  import or upload is a new task, every image in exactly one task) and a *job* a fixed-size chunk of a task (the
-  size chosen when the task is created; job *k* is `images[(k-1)*N : k*N]`, computed, not stored). They will
-  live in their own file (`tasks.json`), independent of the types: a task holds images, a type says what is
-  annotated on them. The words *task* and *job* (also the background jobs of section 5) are not used for types.
+
+### 3.0.1 Tasks and jobs (image packages)
+
+A project holds **tasks** (*Task* in every language) and each task is read in **jobs** (*Job*). They live in
+`tasks.json` (`tasks.py`), independent of the annotation types: a task holds images, a type says what is
+annotated on them, and labels stay per image and per type. The jobs of the queue (section 5) are another thing.
+
+- **Task**: every import or upload makes a new one, and every image of the project is in exactly one task. A
+  duplicate (bytes the project already has) never enters a new task, and an import that adds nothing leaves no
+  task: a task is never empty (the last image removed removes the task).
+- **Job**: a chunk of fixed size. The images per job (`job_size`, 1 to 100000, empty for a single job with
+  everything) are chosen when the task is created and never change; job *k* is `images[(k-1)*N : k*N]` of the
+  task, computed on demand and never stored. The progress of a job is its images with a label in one annotation
+  type, counted from the label index (no label file is read, also for 50,000 images).
+- **Names**: `Task <n>` unless given, one more than the highest `Task <n>` in use; unique in the project ignoring
+  case and Unicode form (NFC), 1 to 100 characters, no control or invisible characters (`task_name_empty`,
+  `task_name_too_long`, `task_name_taken`, `name_invalid`). Ids are sequential (`next_id`) and never reused.
+- **Open and closed**: a browser sends a big upload in batches. The first batch creates the task **open**
+  (`open=true`), the next ones append to it with `task=<id>` while it is open, and the batch sent without `open`
+  closes it. A closed task is fixed: appending gives `task_closed` and it cannot be reopened. An open task that is
+  still open when another task is created, or that got no batch for 30 minutes (checked when the tasks are
+  listed), was cut off: it is closed and marked `incomplete` (images may be missing).
+- **Registration**: an import registers the images it added in its task while the project is still marked busy
+  (`Images.ingest(finished=...)`), so a reader never sees them as unplaced; the job result has `task`
+  (`id`, `name`, `images`, `open`; null when nothing was added). `Tasks.target` checks the name, the size and the
+  task before the job is queued, so a bad request creates nothing; the checked target goes to the job.
+- **Deleting a task** deletes its images from the project, with their labels, through `Images.remove` (so
+  `project_busy` while a job uses the project); the request must carry `confirm=<number of images>` or it answers
+  `task_not_empty_confirm` (409) with the count. The stored files follow the cleanup rule of removed images.
+- **Compatibility, no migration**: a project without `tasks.json` that has images gets `Task 1` with every image
+  in the order of `images.json` the first time its tasks are read (the file is then written; no released file is
+  touched). Images found in no task later (added by code that does not know about tasks) go to a new task in the
+  same way, except while a job uses the project. Tests read the workspace written by the released code
+  (`fixtures/released_format_1`) and check that it reads as `Task 1` with nothing lost.
+
+`tasks.json`:
+
+```json
+{"format_version": 1, "next_id": 3, "tasks": [
+  {"id": 1, "name": "Task 1", "created": "2026-11-29T12:00:00+00:00", "job_size": 20, "open": false,
+   "incomplete": false, "touched": "", "images": ["a1b2c3d4e5f60718", "..."]}]}
+```
+
+The tasks of a project are kept in memory until the file changes (stamp of size and time), with the set of ids
+they hold, so listing 50,000 images costs one pass. Changes run under the lock of the project. Export can be
+limited to one task and its `manifest.json` records the tasks of the exported images (`id`, `name`, `job_size`
+and the number of exported images of each).
 
 ```
 <workspace>/
@@ -184,6 +226,8 @@ A project is a dataset: its images are imported once and shared. What is annotat
                                support: {include_batch_accepted: false}, extractor}
     images.json               {format_version, images: {image_id: {name, aliases[], ext, source, bytes, w, h,
                                added, group, masks?: [{id, ext, source}]}}}; insertion order = import order
+    tasks.json                {format_version, next_id, tasks: [{id, name, created, job_size, open, incomplete,
+                               touched, images[]}]}; see 3.0.1 (absent in a project made before tasks)
     labels/<image_id>.json    see 3.2; no file = never labelled (rev 0)
     labels.index.json         disposable cache of the in-memory label index of classification (see 3.2)
     labels.<type>.index.json  the same for another annotation type
@@ -284,7 +328,7 @@ imported as an ordinary image, so nothing is lost, and counted in `masks_unsure`
 Masks are not in the grid or in the image list; the segmentation types (planned) read them from `masks` and
 turns them into `objects` of the labels.
 
-**Removing images** edits only the project index. The original stays in `store/` (another project may use
+**Removing images** edits only the project index (and takes the images out of their task, 3.0.1; a task left empty goes too). The original stays in `store/` (another project may use
 the same bytes) and is not served any more, because the file routes answer only for ids that some project
 lists. No reference counting is kept: freeing originals that no project index lists (also looking at the
 indexes inside `trash/`) belongs to `gc` of the disk budget (planned). Removal and project deletion are
@@ -719,12 +763,13 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Projects | `GET/POST /projects`, `GET/PATCH/DELETE /projects/{id}` | `GET /projects` gives `{projects, damaged: [{id, code}]}`: a damaged `project.json` or a folder without one never breaks the list. POST takes `types` (one or more; 422 `type_required` when empty) or, deprecated, `task` (one type), not both; a project has `types` and, deprecated, `tasks` (the same list) and `classes` (those of classification). PATCH changes `name` and/or `description` in one write; DELETE moves the folder to `trash/` (204, 409 `project_busy`); a named confirmation is a UI concern |
 | Types | `GET /types`, `GET/POST /projects/{id}/types`, `GET/DELETE /projects/{id}/types/{type}` | `/types` is the catalogue `[{id, available}]`; a type of a project is `{id, available, classes, labeled}`; POST `{type}` answers 201 (422 `type_not_available`, 409 `type_exists`); DELETE answers 204, 409 `type_has_labels` (`params.count`) until `?confirm=<count>`, 409 `type_last` or `project_busy`; an unknown type is 404 `type_not_found` (3.0) |
 | Classes | `GET/POST /projects/{id}/types/{type}/classes`, `PATCH/DELETE .../classes/{cid}`, `PUT .../classes/order` | stable ids, each class `{id, name, color, type}`; PATCH changes `name` and/or `color` in one write; order is the full list of ids of the type (422 `invalid_class_order`); delete answers 409 `class_in_use` when it has labels. **Deprecated aliases** of the classification type, kept until the interface moves to the type routes: `GET/POST /projects/{id}/classes`, `PATCH/DELETE /projects/{id}/classes/{cid}`, `PUT /projects/{id}/classes/order` |
-| Images | `POST /projects/{id}/images/import-folder` `{path, detect_masks?, confirmed?}`, `POST .../images/upload` (multipart `files`, form fields `detect_masks` and `paths`, the relative path of each file, used to pair masks with images), `GET .../images?offset=&limit=&state=&class_id=&type=`, `DELETE .../images` `{ids}`, `GET /images/{iid}/file`, `GET /images/{iid}/thumb` | import answers **202** with an `import_images` job (see 5.1; the report is the job `result`); list is paginated (default 200, max 500, `state` is `all`, `labeled` or `unlabeled` and filters for real, `total` counts the matching images and each item has `label: {class_id, source, rev}` or null, in the annotation `type` given, `classification` by default); file and thumb answer only for ids a project lists, with `ETag`, `Cache-Control: immutable` and 304 |
+| Images | `POST /projects/{id}/images/import-folder` `{path, detect_masks?, confirmed?, task_name?, job_size?}`, `POST .../images/upload` (multipart `files`, form fields `detect_masks`, `paths`, the relative path of each file, used to pair masks with images, and `task_name`, `job_size`, `task`, `open`: see 3.0.1), `GET .../images?offset=&limit=&state=&class_id=&type=&task=&job=` (`task` limits to a task, `job` to one of its jobs and needs `task`; each item has its `task`), `DELETE .../images` `{ids}`, `GET /images/{iid}/file`, `GET /images/{iid}/thumb` | import answers **202** with an `import_images` job (see 5.1; the report is the job `result`); list is paginated (default 200, max 500, `state` is `all`, `labeled` or `unlabeled` and filters for real, `total` counts the matching images and each item has `label: {class_id, source, rev}` or null, in the annotation `type` given, `classification` by default); file and thumb answer only for ids a project lists, with `ETag`, `Cache-Control: immutable` and 304 |
 | Labels | `GET/PUT/DELETE /projects/{id}/types/{type}/labels/{iid}` (PUT body `{class_id, rev}`, DELETE query `rev`; the label has `type`), `POST .../types/{type}/labels/bulk` (`{image_ids, class_id}` answers `{updated, failed: [{image_id, code, params}]}`), `GET .../types/{type}/labels/summary` (`{type, total_images, labeled, unlabeled, per_class: {class_id: n}, damaged: [ids]}`). **Deprecated aliases** of the classification type: the same routes without `/types/{type}` | atomic write, 409 `label_conflict` carries the current label in `params.current`; later: `POST .../labels/accept` (`ids`, `scope`), `POST .../labels/clear-suggestions` |
 | Pages | `GET /api/i18n/{lang}` | texts of the UI in `pt` or `en`, served from `i18n/*.json` (the shell itself is `GET /`) |
 | Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; the UI polls every 500 ms while a job runs and every 2 s after a network failure (`shell/poll.js`); other intervals are planned; cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` does not exist and may come later |
-| Labelled import | `POST /projects/{id}/labeled-import/folder/preview`, `.../folder`, `.../csv/preview`, `.../csv` | class folders (any level) and CSV, into the annotation `type` of the body (default `classification`); the preview is a dry run, the apply queues an `import_images` job with `labels` in its result (3.2.1) |
-| Export | `POST /projects/{id}/export` `{folder, scope, ids?, layout, masks, type?}` | job `export_dataset` to a new or empty folder; class folders or CSV, with `labels.csv` and `manifest.json` (3.2.1); COCO, YOLO and mask PNG come later |
+| Tasks | `GET/POST /projects/{id}/tasks`, `GET/PATCH/DELETE /projects/{id}/tasks/{tid}`, `GET .../tasks/{tid}/jobs` | a task is `{id, name, created, job_size, open, incomplete, images, jobs, labeled}`, `labeled` in the annotation `?type=` (default `classification`, from the label index); `GET .../tasks` closes the open tasks that got no batch for 30 minutes and makes `Task 1` of an old project; POST is an upload that names the task (multipart `files`, `name`, `job_size`, `open`, `detect_masks`, `paths`) and answers 202 with the import job, whose `result.task` is the new task; PATCH `{name?, open?}` renames or closes (`open: true` on a closed task is 409 `task_closed`); DELETE needs `?confirm=<images>` and answers `{deleted}` (409 `task_not_empty_confirm` with `params.images`, 409 `project_busy`); `GET .../jobs` gives `{task, job_size, type, jobs: [{n, first, last, images, labeled}]}`; 404 `task_not_found`, `task_job_not_found`; 422 `job_size_invalid`; 409 `task_name_taken` |
+| Labelled import | `POST /projects/{id}/labeled-import/folder/preview`, `.../folder`, `.../csv/preview`, `.../csv` | class folders (any level) and CSV, into the annotation `type` of the body (default `classification`) and a new task (`task_name`, `job_size`); the preview is a dry run, the apply queues an `import_images` job with `labels` in its result (3.2.1) |
+| Export | `POST /projects/{id}/export` `{folder, scope, ids?, layout, masks, type?, task?}` | job `export_dataset` to a new or empty folder; class folders or CSV, with `labels.csv` and `manifest.json` (3.2.1); COCO, YOLO and mask PNG come later |
 
 Planned routes (none of these exists yet):
 
