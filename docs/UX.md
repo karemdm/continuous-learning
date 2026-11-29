@@ -1,8 +1,11 @@
 # UX and visual design
 
-How Continuous Learning looks and behaves. Behaviour is bound by [ARCHITECTURE.md](ARCHITECTURE.md); delivery order
-is in [ROADMAP.md](ROADMAP.md). Screen text is shown in English; the pt-BR UI uses the same structure and keeps
-technical terms in English (dataset, embedding, batch, epoch, frame, grid, checkpoint, few-shot, fine-tuning).
+How Continuous Learning looks and behaves. Behaviour is bound by [ARCHITECTURE.md](ARCHITECTURE.md); models and
+their evaluation are in [models/](models/README.md). Screen text is shown in English; the pt-BR UI uses the same
+structure and keeps technical terms in English (dataset, embedding, batch, epoch, frame, grid, checkpoint, few-shot,
+fine-tuning).
+
+Parts that are not built yet are marked **planned**; everything else describes the application as it is.
 
 ---
 
@@ -43,8 +46,8 @@ technical terms in English (dataset, embedding, batch, epoch, frame, grid, check
 - The recommended next step has a ring and the tag "Next". It is a suggestion; any step can be opened.
 - Under it, one state sentence (`aria-live`): "The model (v3) learned from **43 examples**. **12 new** since this
   version. [Learn from the 12 new]".
-- The LoopBar grows with the releases: each release shows only the steps that exist (data, not disabled ghosts).
-  Until Evolve exists the counter is **Round N**; versions `v<N>` and "Make current" arrive with the Evolve area.
+- The LoopBar (planned) shows only the steps that exist (data, not disabled ghosts). Until Evolve exists the counter
+  is **Round N**; versions `v<N>` and "Make current" belong to the Evolve area.
 - The "next step" card follows a deterministic rule, never automatic: not enough examples -> Label; examples but no
   model -> Learn; pending uncertain suggestions -> Review; at least N new examples since the current version ->
   Learn (update); a new version with no verdict applied -> Evolve.
@@ -74,7 +77,7 @@ images", "3 Let the model suggest". Buttons **Create my first project** and **Op
 downloadable sample with source and licence shown; not inside the wheel).
 
 New-project dialog (one screen, three fields): Name; "What do you want to do?" with three large cards (image
-classes first; boxes and masks arrive in their releases); Image folder (optional now).
+classes first; the other tasks are shown disabled until they exist); Image folder (optional).
 
 First use of a backbone: an inline note (no modal) in Learn: "The first time, this downloads the image model
 (about 90 MB, Apache-2.0) and keeps it on this computer. [Where it is / delete]". One dismissible contextual tip
@@ -93,7 +96,7 @@ Empty state pattern: icon + one sentence + one primary button + one link.
 | Evolve, one version | "Only v1 exists. Comparison starts at v2." | **Label more examples** |
 | Queue empty | "Nothing running." | n/a |
 
-### 3.2 Projects and the project page (release 0.1)
+### 3.2 Projects and the project page
 
 **Projects** (`#/projects`): a responsive grid of project cards (1 column on phones, up to 4 or 5 on wide screens,
 the whole width of the screen). Each card has a stripe made of the class colours, the name (a link), the
@@ -111,9 +114,9 @@ project" waits for the downloadable sample.
 
 **New project** is one dialog: Name, Description (optional) and the task as radio cards. Classification is the
 only one that can be chosen; detection, segmentation and anomaly are shown disabled with "Arrives in a later
-version". Errors come from the API codes (`name_empty`, `name_taken`, `name_too_long`) and are written next to the
+version" (to be replaced by task checkboxes, see 3.4). Errors come from the API codes (`name_empty`, `name_taken`, `name_too_long`) and are written next to the
 field that caused them; Enter in the name field sends; the focus starts in the name field. There is no image
-folder field yet (importing arrives in its own release).
+folder field: images are imported in Data.
 
 **Project page** (`#/projects/<id>`, still the Projects area): the name as the title and a details card (description,
 task, dates, **Edit name and description**, **Delete project (goes to the trash)**) beside the **Classes** panel
@@ -136,7 +139,7 @@ the top bar on phones) and the Label placeholder says which project it will work
 kept in the browser; the name is read again from the API. With no current project, Data and Label list **every**
 project, newest first; from 8 projects on a search box (accents and case ignored) narrows the list.
 
-### 3.3 Data (release 0.1.1)
+### 3.3 Data
 
 **Data** (`#/data`) works on the current project. With none it shows "Choose a project" with one button per project
 (the newest 12) and a link to Projects; a project deleted elsewhere is forgotten and the prompt appears.
@@ -224,15 +227,83 @@ with the class name. A grid is a multi-select `listbox`:
   (buttons and arrow keys, loading the next page when needed), the X and a text **Close** button, Esc; the focus
   returns to that image in the grid.
 
+### 3.4 Tasks in a project (planned)
+
+A project owns its images once. Each **task** (classification, boxes, masks, anomaly) has its own classes (anomaly
+has none: it has "Normal images" and optional defect types for display), its own labels and its own model line
+(families, versions, verdicts). Images are shared; labels are per task. The project already stores a list of tasks;
+the interface offers one at a time today.
+
+- **Task switcher** in the project bar, under the page title and visible on Data, Label, Learn, Review and Evolve:
+  tabs `Classify | Boxes | Masks | Anomaly | + Add task`. The active task puts a small icon on every count and chip
+  ("Boxes: 120 on 31 images"). Switching keeps the area. The rail does not carry the task.
+- **Project page**: a **Tasks** section above Classes with one card per task (icon, name, "43 examples", current
+  model family and version, **Open in Label**, **Learn**) and an **Add a task** card. The Classes panel belongs to a
+  task. The page also shows next actions (**Open Data**, **Open Label**) and counts (images, labelled, per task);
+  Delete is a secondary action in the menu.
+- **New project**: task checkboxes (classification selected by default) instead of one radio; tasks can be added
+  later. Tasks that do not exist yet are shown disabled with a muted chip.
+
+```
+ Project bar (all areas)
+ +--------------------------------------------------------------------------------------------+
+ | Magnetic tile   [Classify 43] [Boxes 31] [Masks 12] [Anomaly 200 normal]  [+ Add task]      |
+ +--------------------------------------------------------------------------------------------+
+```
+
 ---
 
 ## 4. Screens and tools
 
-### 4.1 Label (>= 1280 px: three panels across the full width)
+### 4.1 Label
 
-Left: queue strip of images (240 px, collapsible). Centre: canvas (flex). Right: classes and context (320 px,
-collapsible). Tablet: right panel becomes a drawer. Phone: full-screen canvas, bottom toolbar, classes in a bottom sheet
-(from the release that adds it).
+**Workspace layout** (planned for the whole screen; the class-per-image mode below is available): Label is a
+viewport-fit workspace (`height: 100dvh` minus the header). Panels scroll inside themselves and the canvas takes all
+the remaining space, so the image is as large as the screen allows and the page does not scroll.
+
+- **Header strip**: progress in one line ("15 of 40 labelled" with a segmented bar), the task switcher and the
+  keyboard help; the title and subtitle collapse into the project bar.
+- **Tool rail** left of the canvas (vertical, 48 px; 44 px targets on touch; a bottom bar on phones):
+  `Classify (1) | Select/move (V) | Box (B) | Polygon (P) | Brush (R) | Click-to-segment (S) | Pan (Space) | Zoom
+  (+/-/0)`. Tools belong to the task: the rail shows the tools of the active task, only the ones that exist (no
+  ghosts).
+- **Canvas layers**, bottom to top: `image` < `reference` (hidden by default) < `human labels` < `suggestions`
+  (dashed) < `heatmap` < `selection and handles` < `HUD`. A small **Layers** popover in the canvas corner has an eye
+  icon and an opacity slider per layer. Vector shapes and handles are an SVG overlay and masks a second canvas;
+  labels are never painted into the image canvas.
+- **Right panel in contextual tabs**: `Classes | Shapes (this image) | Model (suggestion, "Looks like", why) | Info`.
+  Classification shows Classes; boxes show the Shapes list with class chip and delete.
+- **Queue** (left, collapsible): follows the active task (an image is "done" per task); a horizontal filmstrip under
+  the canvas on tablets and phones.
+- **Label header** (class chip, source icon person, model, confirmed or corrected, time, save state) is one reusable
+  component: shapes reuse it (tooltip and list) instead of a new one.
+- **Phones**: two modes. *Classify and review* keeps the image at 45 to 50% of the height. *Draw* is a full-screen
+  canvas with a bottom tool bar and classes in a bottom sheet; drawing is not done in the stacked layout.
+- **Reserved keys**: letters `V B P R S E N` for tools, digits stay for classes, `Alt+1` to `Alt+9` for tools when the
+  digits are off.
+- **Image tools** for low-contrast images: brightness, contrast, gamma and invert sliders, a **Peek** key (hold `H`
+  hides every overlay), and a canvas background choice (dark, light, checker) so a dark image keeps its edge.
+- **Classes in Label**: an unknown class is created without leaving the screen: type a name in the picker and press
+  Enter to create and assign it.
+
+```
+ Label, 1280x800, workspace layout (planned)
+ +--rail--+---------------------------------------------------------------------------------+
+ | Proj.  | Magnetic tile  [Classify][Boxes][Masks]    15/40 [=====segments=====]  [? Keys]  |
+ | Data   +--+-------+---------------------------------------------------+-------------------+
+ |[Label] |Q |tools  |  Blowhole_exp1_265077.jpg   Image 1 of 25         | Classes|Shapes|Model|
+ | ...    |u |[V]    |  [Labelled by you, 11:03]       Saved             | [1] Blowhole   3  |
+ |        |e |[B]    | +-----------------------------------------------+ | [2] Crack      3  |
+ |        |u |[P]    | |                                               | | [3] Fray       3  |
+ |        |e |[R]    | |              CANVAS (all free space)           | | ...               |
+ |        |  |[S]    | |   layers: image/labels/suggestions/heatmap     | | Search ______     |
+ |        |  |       | +-----------------------------------------------+ | Looks like [3 pics]|
+ |        |  |       |  [<][>] [-] 100% [+] [fit] [Layers v] [Undo] [Del] | [Save and next]    |
+ +--------+--+-------+---------------------------------------------------+-------------------+
+```
+
+Review reuses this workspace in **review mode** (suggestion layer on, the tool rail reduced to Accept, Correct and
+Reject, the queue sorted by uncertainty): one editor, two modes.
 
 ```
 +--rail--+-----------------------------------------------------------------------------+
@@ -250,13 +321,13 @@ collapsible). Tablet: right panel becomes a drawer. Phone: full-screen canvas, b
 +--------+---------+-------------------------------------------------+ [3 thumbs]      |
 ```
 
-**Class per image** (release 0.1.2, the simplest mode; built for 5 classes and for 500)
+**Class per image** (available; built for 5 classes and for 500)
 - **Layout**: progress on top ("43 of 120 labeled" and a bar split in one coloured segment per class, with the biggest
   classes and their counts); then the queue (filter chips All / Unlabeled / Labeled / By class, thumbnails with the
   class colour and name of each labelled image, the current one with a heavier border and an inverted number), the
   big image (fits the panel; wheel or pinch zoom towards the pointer, drag to pan, double click toggles, swipe sideways
   on a phone for next/previous; toolbar with previous, next, zoom, fit, **Undo** and **Remove label**) and the
-  classes. Above the image, the current label with its provenance ("Labeled as [Crack] set by you, 28 Nov 2026,
+  classes. Above the image, the current label with its provenance ("Labeled as [Crack] set by you, 28 Nov,
   11:03") and the save state (Saving, Saved, or a failure with **Retry**; every action is saved at once).
 - **Choosing a class** (all end in the same place; the label is drawn at once and confirmed in the background):
   click a class; press `1` to `9` (the first nine classes in project order, the number is on the chip); type a letter
@@ -290,20 +361,52 @@ collapsible). Tablet: right panel becomes a drawer. Phone: full-screen canvas, b
 - After the model exists, the panel shows **"Looks like"**: the 3 nearest labelled examples.
 - Never fire a shortcut while a text field has focus (typing "3" in a class name must not label the image).
 
-**Boxes** (v0.5): `V` select/move, `B` box (drag or two clicks), `Del`, `Ctrl+D`; handles 12 px (24 px hit area on
+**Boxes** (planned): `V` select/move, `B` box (drag or two clicks), `Del`, `Ctrl+D`; handles 12 px (24 px hit area on
 touch); the box takes the class colour plus a shape/label in the corner; zoom `+/-`/wheel, pan with `Space` + drag,
 `F` fit, minimap on large images; `N` = "no object of this class here" (explicit negative).
 
-**Polygon and brush** (v0.5): `P` polygon (click adds a vertex, Enter or double-click closes, Backspace removes the
+**Polygon and brush** (planned): `P` polygon (click adds a vertex, Enter or double-click closes, Backspace removes the
 last vertex, drag to edit, click an edge to add); `R` brush/eraser (`[` `]` size, `E` toggles eraser, `O` cycles
 opacity 40/70/100%); union, subtract, fill holes. The mask is the truth; the polygon is one way to edit it.
-**Click-to-segment** `S`: left click positive, right click negative, `Enter` accepts, `Esc` discards; shows
+**Click-to-segment** (planned) `S`: left click positive, right click negative, `Enter` accepts, `Esc` discards; shows
 "Computing the image (first time about N s)" because the encoder runs once per image.
 
 Keyboard alternatives for drawing: arrow keys move a vertex or box 1 px (Shift 10 px); click-click instead of
 drag (WCAG 2.5.7).
 
+### 4.1.1 Annotation editor: own editor, standard files for exchange
+
+The editor is built into the Label screen. It is the one component for labelling and for reviewing suggestions in
+place (same canvas, suggestion layer, accept or correct per shape, provenance per shape), with its own keys, pt and
+en texts, accessibility and phone mode, no dependency and no network. Box, polygon, brush and click-to-segment are
+built in stages, each on the same tool contract (`activate`, pointer events, `commit`); MIT or BSD helper code is
+vendored in `static/vendor/` with its licence file only where it pays back (for example polygon union and
+subtraction), never copyleft code.
+
+Exchange with other annotation tools is by files, never a dependency: export of labels to **CVAT for images (XML)**,
+**COCO** and **YOLO** and import of the same back, with a class mapping dialog like the labelled import. The buttons
+say exactly what happens ("Export for CVAT (XML)", "Import from CVAT"). A person who annotates elsewhere imports the
+result as examples or as reference labels (see 4.5.1). The application never uploads images anywhere.
+
 ### 4.2 Learn
+
+**Model picker** (planned): one panel with four steps, all always visible, each a list or a segmented control, with
+the selection summarised on top. Choosing upstream filters downstream and defaults are pre-selected, so the main path
+is one click. The taxonomy and the families are in [models/](models/README.md).
+
+```
+ Learn - what should the model be?                 Summary: Classification > DINOv2 memory > ViT-B/14
+ 1 Functionality  (x) Classification  ( ) Detection  ( ) Segmentation  ( ) Anomaly
+ 2 Family         (x) DINOv2 memory   ( ) SigLIP 2 memory   ( ) ConvNeXt fine-tune (slow here)
+ 3 Size           ( ) ViT-S/14  22 M  ~12 img/s here     (x) ViT-B/14  86 M  ~3 img/s here*
+ 4 Parameters     [Advanced v]   resolution 224 | head auto                       [Reset]
+                  [ Learn from 43 examples and suggest ]
+```
+
+Speeds are shown only when measured on this computer (*never invented; otherwise "not measured"). Every option has a
+one-line "good for / needs" and a visible reason when it is disabled ("needs a GPU", "needs 10 images"). The device
+and the "one heavy process at a time" note sit under the button. A compact chip "Model: DINOv2 ViT-B/14 [Change]" in
+Review and Evolve keeps the family visible next to the results.
 
 ```
 +--rail--+-----------------------------------------------------------------------------+
@@ -361,7 +464,7 @@ Same tool in **review mode**: the suggestion shows as a dashed label with a "Sug
 - A rolling **audit** re-presents about 5% of accepted suggestions blind; the KPI "accepted without edit" is shown
   next to it so rubber-stamping is visible.
 
-### 4.4 Uncertainty wording (D6)
+### 4.4 Uncertainty wording
 
 Three levels plus one state, each with icon, word and position:
 
@@ -432,6 +535,63 @@ Three levels plus one state, each with icon, word and position:
 - **Different batch alert**: "This batch looks different" from the fraction of "Don't know" per imported batch
   against the baseline.
 
+### 4.5.1 Reference labels and evaluation screens (planned)
+
+The rules and the data model of evaluation are in [models/evaluation.md](models/evaluation.md). The screens:
+
+**Labelled import asks what the labels are for.** The preview dialog of the labelled import gets a step before
+"Import with these classes": three radio cards with plain consequences.
+
+```
+ What should the model do with these 1,344 labels?
+ ( ) Teach the model       "They become examples. Use this if you labelled them for the model."
+ (x) Keep as reference     "Hidden while you label. The model never learns from them. Used only to measure
+                            how right the model is."
+ ( ) Split                 "Teach with [ 30 ] images per class (random, balanced);
+                            the rest stay as reference."
+ [ ] Show me the reference labels while I label     (off by default: it would bias you)
+                                                [Close]  [Import with these classes]
+```
+
+- The default depends on the data: a dataset with labels and more than about 60 per class suggests "Split" with a
+  small teaching set (the point of the product is to learn from few); otherwise "Teach".
+- "Split" shows a live preview ("150 teach, 1,194 reference; 30 per class; seed 7") and a link "choose which ones".
+  The split is blind and stratified by class; the seed is recorded.
+- If some images already carry the person's label, the dialog says "N images already have your label; they stay as
+  they are".
+
+**How reference labels look**
+
+| Place | Hidden (default) | After reveal |
+|---|---|---|
+| Data grid | **Teal "Reference" badge** (lock icon) and no class colour border; filter chips All, Unlabeled, Labeled (yours), **Reference** | Class border drawn **dashed teal** and the chip "Ref: Crack"; never a solid border (solid means it teaches) |
+| Label | Not in the canvas, the header, the class counts or the progress bar; the queue treats the image as **unlabelled**; a note "1,194 images have hidden reference labels" | Layer toggle "Reference" (off by default) draws it dashed with the tag "Reference"; a banner says "Reference visible: your labels may be biased" |
+| Review | Not shown while judging a suggestion (blind) | After accepting or correcting, "Reveal reference" per image; the verdict does not change by revealing |
+| Evolve | Source of the metrics | Per-image error lists ("model said Fray, reference says Crack") |
+
+A reference label is **promoted** to an example by one explicit action ("Teach with these 20") that announces "this
+removes them from the measurement"; the reverse is never silent. Revealing is logged.
+
+**Where evaluation is shown.** Learn, after a round: one line under the result ("Measured on 1,194 reference images:
+91% right (86 to 94%). [See details in Evolve]"; without a reference: "Not measured: no reference images. [Reserve
+some]"). Review: a summary in the header. Evolve (top to bottom):
+
+1. Verdict bar for the current against the previous version, text first ("Better than v2", "No clear difference",
+   "Worse on Crack").
+2. **Metric cards** with interval and n ("0.78 (0.61 to 0.90), 24 images"); "Not enough data" below the floors.
+3. **Per-class table**: class, n, metric with interval, trend, **Show errors** (opens the grid filtered to the wrong
+   images with the reference visible). Cards on phones.
+4. **Learning curve**: x = number of teaching examples, one point per version, one line per family told apart by
+   marker shape (family colours never reuse the class palette), with a table alternative.
+5. **Comparison of families** on the same teaching set and the same reference set: one row per family and size with
+   metric and interval, training time on this computer (only if measured), size; "Best measured" only when the
+   intervals separate, otherwise "Not distinguishable from X". **Make current** is per row and always manual.
+6. Confusion matrix (classification) or error gallery (boxes, masks); a click opens the images.
+
+Everything says what was measured on and how many, never a bare percentage. Empty states: no reference -> "Reserve
+images to measure" with the two options (reserve a random 20% or import labels as reference); too small -> a "Not
+enough data" ring and no number.
+
 ---
 
 ## 5. Visual system
@@ -494,8 +654,8 @@ colours cannot guarantee 3:1 on arbitrary images, so boxes get a double outline 
   --conf-uncertain: var(--warn);
   --conf-unknown:   var(--muted);
 
-  /* user classes: the 12 colours of classes.PALETTE (one value for both themes: mid-tones with 3:1 on every
-     background of both themes); use with a double outline and a solid label */
+  /* user classes: the 12 colours of classes.PALETTE today, one value for both themes (3:1 on the UI surfaces,
+     not on images; the planned palette is in 5.4); use with a double outline and a solid label */
   --class-1:  #0072b2;  --class-2:  #b87800;  --class-3:  #009e73;  --class-4:  #d55e00;
   --class-5:  #c0609a;  --class-6:  #3b8fd0;  --class-7:  #948500;  --class-8:  #7f7f7f;
   --class-9:  #a06a5c;  --class-10: #0b97a5;  --class-11: #7d8c10;  --class-12: #9467bd;
@@ -542,11 +702,11 @@ Safari 17.5 (spring 2024) or newer; there is no fallback for older browsers.
   `tabular-nums`. Prose at most 72ch; button labels at most 28 characters; no continuous caps; zoom to 200% without loss.
 - Spacing 4/8/12/16/24/32/48 px; radius 10 (cards), 8 (inputs), pill (chips); touch target 44 px on coarse
   pointers (36 px with a mouse) with 8 px gaps; shadows only on dialogs and popovers; cards use borders.
-- **Shell (release 0.1)**: rail with Projects, Data, Label and Settings (Learn, Review and Evolve have colours but
+- **Shell**: rail with Projects, Data, Label and Settings (Learn, Review and Evolve have colours but
   no screen yet, so they are not listed); icon-only rail from 768 px, a bottom bar of tabs under 768 px; theme
   button (system, light, dark) and language button (pt, en) in the top bar, both also in Settings; shortcuts
   `?` (list), `1` to `4` (areas), by physical key, never inside a text field or dialog, and switchable off in
-  Settings (WCAG 2.1.4). The rail is not collapsible yet.
+  Settings (WCAG 2.1.4). The rail collapses and scrolls (planned).
 - **Components**: buttons (primary in the area colour, secondary outline, tertiary text, danger; size L for the main
   action; loading state "Learning..."; disabled **with a visible reason**); chips (class with colour/shape and
   count, status with icon, toggle filter with `aria-pressed`); cards (project, version, example, number); dialogs
@@ -568,8 +728,75 @@ Safari 17.5 (spring 2024) or newer; there is no fallback for older browsers.
 | 1440 to 1919 | 3 panels, more grid columns, curve and table side by side |
 | 1920 and up | uses the full width: auto-fill thumbnail grid, Evolve in 3 columns; **no page `max-width`** (paragraphs only) |
 
-Release 0.1 guarantees a readable phone layout and 44 px targets; bottom sheets, minimap and snapping arrive with
-boxes and polygons.
+The application guarantees a readable phone layout and 44 px targets; bottom sheets, minimap and snapping are planned
+with boxes and polygons.
+
+### 5.4 Class palette
+
+The 12 class colours are chosen for three things: contrast against industrial images (mostly mid-grey), separation
+under colour-vision deficiency, and a wide spread of lightness (3 light, 4 dark, 5 medium), which is what keeps
+colours apart for people with colour-vision deficiency. Grey is the "no class / unknown" colour and is not in the
+palette (a class colour of `#808080` vanishes on a grey image).
+
+| # | Name | Hex | # | Name | Hex |
+|---|---|---|---|---|---|
+| 1 | blue | `#1f5fbf` | 7 | yellow | `#f5e663` |
+| 2 | amber | `#f2a900` | 8 | indigo | `#3b1f8f` |
+| 3 | green | `#00a37a` | 9 | wine | `#8c1c4f` |
+| 4 | vermillion | `#d9480f` | 10 | mint | `#8fd9c8` |
+| 5 | pink | `#e377c2` | 11 | olive | `#6b7a1a` |
+| 6 | sky | `#6fc3ff` | 12 | violet | `#b06fe0` |
+
+- Minimum colour difference (dE76 in Lab, Machado simulation): 28.6 for normal vision, 16.2 deuteranopia, 14.0
+  tritanopia and 6.7 protanopia (the weakest pair is 4 with 11, separated by the shape code below).
+- Label text colour is chosen by luminance in code: dark text (`#161a21`) on the light colours (6, 7, 10), white on
+  the dark ones (1, 8, 9, 11).
+- Classes already created keep their stored colour; the palette applies to new classes, and the colour dialog offers
+  "Use the new palette".
+- **Colour is never the only code for a class**: every class also has a shape or letter code (circle, square,
+  triangle, diamond, cross, star, cycling) and its number, shown in chips, box corners (corner tag "3 Fray") and the
+  legend.
+
+The palette is planned; `tokens.css` and `classes.PALETTE` still hold the previous colours until it lands.
+
+### 5.5 State tokens (planned)
+
+Semantic tokens above stay. These are added:
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--selected` (fill) | `#0b57d0` (`#e7eefc`) | `#9dc0ff` (`#1a2645`) | selected image or shape; outline 3:1 plus a check icon |
+| `--focus` with inner ring | `#0b57d0` + 2 px `--bg` | `#9dc0ff` + 2 px `--bg` | two-tone focus ring, visible on coloured buttons |
+| `--suggest` (= `--area-review`) | `#a1286f` | `#f592cc` | model suggestion outline and tag, always dashed |
+| `--human` | `#161a21` | `#e8ebf0` | human label: solid stroke (solid versus dashed carries the meaning, not colour) |
+| `--reference` | `#00695c` | `#5fd0bf` | reference badge; teal belongs to the Data family, so reference reads as "data", not "model" |
+| `--conf-low-n` | `#566070` dashed ring | `#9aa3b2` | "Not enough data": a dashed ring, no colour value |
+
+Uncertainty also has a channel on images: stroke dash density (solid = person, long dash = likely, short dash =
+uncertain, dotted = don't know).
+
+**Area identity** (planned): a 2 px (3 px on touch) area-coloured bar across the full content width and the header
+band tinted with `--area-soft`, so on a wide screen "I am somewhere else" is more than a small title.
+
+### 5.6 Overlays on images (planned)
+
+Industrial images are mostly grey, low in contrast, and the defects are subtle: labels must be visible and must not
+hide the defect.
+
+- **Shapes** (box, polygon outline): a 3 px outline in the class colour with a 1.5 px outer halo of `#ffffff` at 90%
+  and a 1 px inner `#000000` at 70%, which reads from black to white. Stroke width is constant in screen pixels.
+- **Fill**: 0% for boxes, 18% for polygons, 35% for brush masks, in the class colour; `O` cycles 0, 35, 70, 100%; a
+  "Show outline only" layer option. The outline is always on, so a mask never disappears on a grey image.
+- **Peek**: hold `H` to hide every overlay and look at the raw pixels.
+- **Label tag**: solid fill in the class colour, text colour by luminance, at least 12 px, with the class number and
+  shape code; outside the box at the top left, inside when clipped.
+- **Suggestions**: dashed stroke in `--suggest`, no fill (an optional 10% hatch), tag "Suggestion" with the
+  uncertainty icon and word. Accepting makes it solid with a 150 ms transition (off with reduced motion).
+- **Heatmaps** (attention, anomaly): one sequential colour-blind-safe ramp (dark blue-purple `#440154`, teal
+  `#21918c`, yellow `#fde725`), 55% opacity (45% on colour images) with a slider and a legend ("low to high", "score
+  0.0 to 1.0, not a probability"). No red-green.
+- **Brush cursor**: a ring in the class colour with a white and black double outline; the size in image pixels in
+  the HUD.
 
 ---
 
