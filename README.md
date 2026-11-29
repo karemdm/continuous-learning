@@ -2,41 +2,60 @@
 
 Few-shot and continual learning for computer vision. Teach a model **abstract visual concepts** (defects,
 textures, patterns, findings with no common name) from a few dozen images, let it suggest labels for the rest,
-correct it, and watch it keep improving. Covers **classification, detection, segmentation and anomaly**, added one
-type at a time.
+correct it, and watch it keep improving. Covers **classification, detection, segmentation and anomaly**.
 
-**Status: v0.1.3 released** (theme Label: projects and classes, image import with masks, labelling with the
-keyboard and search, labelled dataset import and export). Next: v0.1.4 (QA round), then v0.2 (learn and suggest;
-no model is trained yet). The research and the design are in [docs/](docs/).
+Everything runs on your machine and the server listens on `127.0.0.1` only. The documents in [docs/](docs/) describe
+the application: what it does, how it is built, the models it uses and how to work on it.
 
-## Key ideas
+## Functionalities
 
-- **Memory + head, not retraining.** A frozen foundation backbone (DINOv2) turns each image into an embedding
-  that is computed once and cached. A light head (prototypes, ridge, k-NN) refits in milliseconds to seconds.
-  Every labelled image is kept, so there is nothing to forget.
-- **The loop**: Data, Label, Learn, Review, Evolve. The model suggests; a person accepts, corrects or rejects; the
-  model learns again.
-- **Honest uncertainty**: suggestions are Likely, Uncertain or Don't know; numbers always come with n and an
-  interval; with too little data the answer is "Not enough data".
-- **No self-promotion**: a model version becomes current only when the user decides, after a verdict against a
-  frozen, blind check set.
-- **Provenance** on every label: what a person saw is trusted, what a model guessed is not.
-- **Active learning** suggests the next images to label (k-means on a cold start, then margin + diversity).
-- **Own annotation tool**: class per image, boxes, polygons, brush and click-to-segment.
-- **Local and private**: everything runs on your machine; the server listens on `127.0.0.1` only.
+| Functionality | What you can do | Status |
+|---|---|---|
+| Projects and classes | Create projects, add classes with a colour, rename, recolour, reorder, delete | available |
+| Import images | Choose files, drop a folder, or type a folder path; duplicates and refused files in a report; masks next to the images recognised | available |
+| Label | One class per image with the keyboard (`1` to `9`), by search (also with hundreds of classes) or in batch; undo; autosave | available |
+| Labelled datasets | Import folders named after the class or a CSV; export class folders or a CSV with the images and masks | available |
+| Learn and suggest | The model learns as you label and suggests a class for each image (Likely, Uncertain, Don't know) and the next images to label | planned |
+| Review | Accept, correct or reject suggestions; learn from corrections | planned |
+| Evolve | Check set, model versions, verdict against the current version, rollback, learning curve | planned |
+| Evaluation with reference labels | Keep the labels that came with a dataset hidden and use them only to measure | planned |
+| Boxes, polygons, brush, click-to-segment | Own annotation editor; exchange with CVAT, COCO and YOLO files | planned |
+| Regions, detection by example, anomaly | Amorphous regions, objects from a few boxes, defects learned from normal images | planned |
+| Fine-tuning and ONNX export | Periodic fine-tuning with full replay; export a model to ONNX | planned |
 
-## Quick start
+Key ideas: a frozen foundation backbone (DINOv2) turns each image into an embedding that is computed once and
+cached, and a light head refits in milliseconds, so every labelled image is kept and nothing is forgotten;
+suggestions are Likely, Uncertain or Don't know, and every number comes with n and an interval; a model version
+becomes current only when you decide; every label records who made it (a person or a model). See
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Install
+
+Python 3.12 or newer, any operating system.
 
 ```
-pip install .            # from a checkout; add ".[ml]" later for training and inference
+pip install .            # from a checkout
+pip install ".[ml]"      # adds torch and timm, for the models
+pip install ".[onnx]"    # adds ONNX Runtime
+pip install ".[dev]"     # tests and tools, for contributors
+```
+
+The core install is light (no torch); machine learning comes with the `ml` extra.
+
+## Run
+
+```
 continuous-learning serve --open
 ```
 
 `serve` listens on `127.0.0.1` only (port 8095 by default; `--port` or `CONTINUOUS_LEARNING_PORT` changes it) and
 keeps its data in `~/.continuous-learning` (or the folder in `CONTINUOUS_LEARNING_HOME`). Only one instance can
-open a workspace at a time. The browser opens on **Projects**; the first steps are:
+open a workspace at a time. `--open` opens the browser on **Projects**. The interface is in Portuguese or English
+(`CONTINUOUS_LEARNING_LANGUAGE`, or the language button in the top bar).
 
-1. **Create a project** (name, description and the task; image classification is available now).
+## Quick start
+
+1. **Create a project** (name, description and the task; image classification is available).
 2. **Add the classes** the model should tell apart (open the project; give each one a colour).
 3. **Import images** in **Data**: choose files, drop files or a whole folder anywhere on the page, or type the path of a
    folder on this computer. A progress bar (with the time left and a safe Cancel) is followed by a report with the
@@ -46,45 +65,26 @@ open a workspace at a time. The browser opens on **Projects**; the first steps a
    **Import a labelled dataset**: pick the folder level that is the class, check the preview and map each name to a
    class. **Export** writes the project back as class folders or as a CSV with the images.
 4. **Label** the images in **Label**: click a class or press its number (`1` to `9`), or just start typing to search the
-   class by name (it also works with hundreds of classes); the next image opens at once, `Ctrl+Z` undoes, and
-   everything is saved as you go. To label many at once, select images in **Data** and use **Label N selected**.
+   class by name; the next image opens at once, `Ctrl+Z` undoes, and everything is saved as you go. To label many at
+   once, select images in **Data** and use **Label N selected**.
 
 ## Hardware
 
 **GPU first** (CUDA; MPS where available), **CPU also supported**. The device is chosen per job (`auto` = cuda >
 mps > cpu). Defaults scale with the hardware: DINOv2 ViT-B/14 and SAM 2.1 small on GPU, ViT-S/14 and SAM 2.1 tiny
-on CPU; fine-tuning is offered on GPU and, on CPU, only with a warning. The core install is light (no torch);
-machine learning comes with the `[ml]` extra.
-
-## Roadmap
-
-Releases vary mostly in the third number: each milestone is a theme, and every completed user-visible operation
-ships as a patch release (`v0.1.0`, `v0.1.1`, ...). Details, PR lists and acceptance criteria are in
-[docs/ROADMAP.md](docs/ROADMAP.md).
-
-| Milestone | Theme | Outcome |
-|---|---|---|
-| v0.1.x | Label | Import, classes, keyboard labelling, export |
-| v0.2.x | Learn and suggest | The model suggests labels and the next 20 images to label |
-| v0.3.x | Review | Accept, correct, reject; learn from corrections |
-| v0.4.x | Evolve | Check set, versions, verdict, rollback, learning curve |
-| v0.5.x | Boxes and masks | Box, polygon, brush, click-to-segment |
-| v0.6.x | Regions | Amorphous regions by examples |
-| v0.7.x | Defects | Anomaly from normal images, heatmap |
-| v0.8.x | Objects | Detection and instances by example |
-| v0.9.x | Fine-tune | Periodic fine-tuning, ONNX export |
+on CPU; fine-tuning is offered on GPU and, on CPU, only with a warning. See [docs/models/](docs/models/README.md).
 
 ## Documentation
 
 | Document | Content |
 |---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data on disk, model versions, queue, worker protocol, API, testing, CI, why the choices |
+| [docs/models/](docs/models/README.md) | Functionalities, approaches, model families and their contract, how to add a family, evaluation |
+| [docs/UX.md](docs/UX.md) | Core loop, screens, tools, wording, colour system, overlays, accessibility |
 | [docs/RESEARCH.md](docs/RESEARCH.md) | Verified findings, evidence, evaluation protocol, datasets, model licences |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data on disk, model versions, queue, worker protocol, API, testing, CI |
-| [docs/UX.md](docs/UX.md) | Core loop, screens, wording, visual system, accessibility |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Releases, PR lists, acceptance criteria, risks |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log |
 | [docs/GUIA.pt-BR.md](docs/GUIA.pt-BR.md) | Visão geral em português |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Workflow and code rules |
+| [RELEASING.md](RELEASING.md), [CHANGELOG.md](CHANGELOG.md) | How a release is made and what changed |
 
 ## Licence
 
