@@ -1,10 +1,11 @@
 /**
  * The filter of a list of images, shared by the Data grid and the Label queue: everything, unlabelled,
- * labelled, or only the images of one class. It is a small object so a page can keep and compare it.
+ * labelled, only the images of one class, or only the images with a reference label that measure (the Data
+ * grid only). It is a small object so a page can keep and compare it.
  * @module shell/image-filter
  */
 
-/** @typedef {{kind: "all"|"unlabeled"|"labeled"|"class", classId: string|null}} ImageFilter */
+/** @typedef {{kind: "all"|"unlabeled"|"labeled"|"class"|"reference", classId: string|null}} ImageFilter */
 
 /** @type {ImageFilter} */
 export const ALL = { kind: "all", classId: null };
@@ -12,9 +13,12 @@ export const ALL = { kind: "all", classId: null };
 /**
  * Build the query string of `GET /api/projects/{id}/images` for a filter.
  * @param {ImageFilter} filter - the filter.
- * @returns {string} for example "state=unlabeled" or "state=all&class_id=c003".
+ * @returns {string} for example "state=unlabeled", "state=all&class_id=c003" or "role=reference".
  */
 export function filterQuery(filter) {
+  if (filter.kind === "reference") {
+    return "role=reference";
+  }
   if (filter.kind === "class" && filter.classId) {
     return `state=all&class_id=${encodeURIComponent(filter.classId)}`;
   }
@@ -25,9 +29,13 @@ export function filterQuery(filter) {
  * Tell whether an image with this label belongs in a list with this filter.
  * @param {ImageFilter} filter - the filter.
  * @param {string|null} classId - the class of the image, or null when it has none.
+ * @param {boolean} [inEvaluation=false] - true when the image has a reference label that no person has seen.
  * @returns {boolean} true when the image matches.
  */
-export function matchesFilter(filter, classId) {
+export function matchesFilter(filter, classId, inEvaluation = false) {
+  if (filter.kind === "reference") {
+    return inEvaluation;
+  }
   if (filter.kind === "unlabeled") {
     return classId === null;
   }

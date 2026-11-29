@@ -30,6 +30,8 @@ import { findImports, reportOfLast, trackJob, uploadFiles } from "./import-sessi
 import { openLabeledImport } from "./labeled-dialog.js";
 import { openLightbox } from "./lightbox.js";
 import { createMenu } from "./menu.js";
+import { createReferenceBar } from "./reference-bar.js";
+import { canPromote, startPromote } from "./reference-promote.js";
 import { WHOLE, createScopeBar, scopeQuery } from "./scope-bar.js";
 import { addFilesDialog } from "./task-dialogs.js";
 import { createTaskList } from "./task-list.js";
@@ -39,6 +41,7 @@ const SIZE_KEY = "thumb_size";
 const DISMISSED_KEY = "dismissed_import";
 const MASKS_KEY = "import_folder_masks";  // shared with the folder dialog: one remembered choice
 const DISMISSED_EXPORT_KEY = "dismissed_export";
+const SHOW_REFERENCE_KEY = "show_reference";  // off by default: seeing the answers would bias the person
 
 /**
  * Mount the Data page of a project.
@@ -56,6 +59,7 @@ export async function mountLibrary(root, project, signal, restart) {
   const asked = takeRequestedFilter(project.id);  // "Show these images" of the class panel
   let filter = asked !== null && classes.some((item) => item.id === asked.classId) ? asked : ALL;
   let scope = WHOLE;
+  let showReference = readSetting(SHOW_REFERENCE_KEY, "off") === "on";
   let tasks = [];
   let session = null;
   let info = { total: 0, loaded: 0, selected: 0, hasMore: false, loading: true, failed: false };
@@ -66,7 +70,7 @@ export async function mountLibrary(root, project, signal, restart) {
   q("#data-progress").append(progress.element);
   const grid = createImageGrid({
     projectId: project.id,
-    scope: { type: project.type },
+    scope: { type: project.type, ...referenceQuery() },
     classes,
     signal,
     onChange: (next) => {
@@ -113,6 +117,15 @@ export async function mountLibrary(root, project, signal, restart) {
   );
 
   /**
+   * Give the query parameter that asks the server for the class of the reference labels, only when the person
+   * switched them on.
+   * @returns {Object<string, string>} `{show_reference: "true"}` or nothing.
+   */
+  function referenceQuery() {
+    return showReference ? { show_reference: "true" } : {};
+  }
+
+  /**
    * Write the texts that depend on the state: the count, the selection bar and which blocks are visible.
    */
   function paint() {
@@ -143,6 +156,9 @@ export async function mountLibrary(root, project, signal, restart) {
     q("#selection-export-text").textContent = t("ui.export.selection", { count: selected });
     q("#selection-label").hidden = selected === 0;
     q("#selection-label-text").textContent = t("ui.data.selection.label_n", { count: selected });
+    const promotable = grid.selectedImages().filter(canPromote).length;
+    q("#selection-promote").hidden = promotable === 0;
+    q("#selection-promote-text").textContent = t("ui.reference.promote.button", { count: promotable, images: formatNumber(promotable) });
     q("#selection-remove-text").textContent = t("ui.data.selection.remove", { count: selected });
     q("#data-project").textContent = t("ui.data.project", { name: project.name });
     q("#drop-project").textContent = t("ui.data.drop.project", { name: project.name });
@@ -208,6 +224,7 @@ export async function mountLibrary(root, project, signal, restart) {
       }
       await taskPanel.reload();
       await grid.reload(filter);
+      referenceBar.reload();
       if (report.counts.added > 0 && info.total > report.counts.added) {  // all new = nothing to tell apart
         await grid.markNew(Math.max(0, info.total - report.counts.added), false);
       }
@@ -264,7 +281,7 @@ export async function mountLibrary(root, project, signal, restart) {
     if (setSelects) {
       scopeBar.set(next);
     }
-    grid.setScope({ type: project.type, ...scopeQuery(next) });
+    grid.setScope({ type: project.type, ...scopeQuery(next), ...referenceQuery() });
     if (reveal) {
       const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       q("#data-library").scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
@@ -407,10 +424,23 @@ export async function mountLibrary(root, project, signal, restart) {
     startUpload(files);
   });
 
+  const referenceBar = createReferenceBar({
+    projectId: project.id,
+    type: project.type,
+    show: showReference,
+    onToggle: (on) => {
+      showReference = on;
+      writeSetting(SHOW_REFERENCE_KEY, on ? "on" : "off");
+      grid.setScope({ type: project.type, ...scopeQuery(scope), ...referenceQuery() });
+    },
+  });
+  q("#data-reference").append(referenceBar.element);
+  referenceBar.reload();
   const filters = createFilterBar({
     projectId: project.id,
     type: project.type,
     classes,
+    reference: true,
     onChange: (next) => {
       filter = next;
       paint();
@@ -434,9 +464,21 @@ export async function mountLibrary(root, project, signal, restart) {
         if (!stays) {
           grid.removeIds(ids);  // they no longer match the filter on screen
         }
+        referenceBar.reload();  // a labelled reference image leaves the evaluation
       },
     });
   });
+  q("#selection-promote").addEventListener("click", () =>
+    startPromote({
+      project,
+      images: grid.selectedImages(),
+      onDone: () => {
+        grid.reload(filter);
+        referenceBar.reload();
+        taskPanel.reload();
+      },
+    }),
+  );
   q("#select-all").addEventListener("click", () => grid.selectAll());
   q("#selection-clear").addEventListener("click", () => grid.clearSelection());
   q("#selection-open").addEventListener("click", () => {
@@ -529,6 +571,7 @@ export async function mountLibrary(root, project, signal, restart) {
       taskPanel.refresh();
       scopeBar.refresh();
       filters.refresh();
+      referenceBar.refresh();
       progress.refresh();
       exportCard.refresh();
       grid.refresh();
@@ -544,7 +587,7 @@ export async function mountLibrary(root, project, signal, restart) {
     scope = { task: wanted, job: null };
     taskPanel.setViewing(scope);
     scopeBar.set(scope);
-    grid.setScope({ type: project.type, ...scopeQuery(scope) });
+    grid.setScope({ type: project.type, ...scopeQuery(scope), ...referenceQuery() });
   }
   paint();
   const firstPage = scope.task === null ? grid.reload(filter) : Promise.resolve();

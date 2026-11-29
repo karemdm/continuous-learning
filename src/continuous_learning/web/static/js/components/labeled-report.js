@@ -28,6 +28,7 @@ export function labelFigures(labels) {
   const done = labels.set + labels.replaced;
   const all = [
     { kind: "ok", value: done, label: t("ui.labeled.report.labelled", { count: done }), hint: t("ui.labeled.report.labelled_hint") },
+    { kind: "ok", value: labels.reference ?? 0, label: t("ui.labeled.report.reference", { count: labels.reference ?? 0 }), hint: t("ui.labeled.report.reference_hint") },
     { kind: "ignored", value: labels.same, label: t("ui.labeled.report.same", { count: labels.same }), hint: t("ui.labeled.report.same_hint") },
     { kind: "refused", value: labels.kept, label: t("ui.labeled.report.kept", { count: labels.kept }), hint: t("ui.labeled.report.kept_hint") },
     { kind: "refused", value: labels.replaced, label: t("ui.labeled.report.replaced", { count: labels.replaced }), hint: t("ui.labeled.report.replaced_hint") },

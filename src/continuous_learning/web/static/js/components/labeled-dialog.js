@@ -22,6 +22,7 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { createMappingTable } from "./labeled-mapping.js";
+import { createPurposeChooser } from "./labeled-purpose.js";
 import { createTaskFields } from "./task-fields.js";
 
 const PATH_KEYS = { folder: "labeled_folder", csv: "labeled_csv" };
@@ -266,6 +267,7 @@ function openPreview(project, state, first, onStarted, tasks) {
   const unclassified = el("input", { type: "checkbox", id: "labeled-unclassified" });
   unclassified.checked = options.unclassified === "import";
   const unclassifiedRow = el("label", { class: "check", for: "labeled-unclassified" }, unclassified, el("span"));
+  const purpose = createPurposeChooser({ onChange: () => {} });
   const table = createMappingTable({ classes, onChange: paintSummary });
   const conflicts = ["keep", "replace"].map((value) => {
     const input = el("input", { type: "radio", name: "labeled-conflicts", id: `labeled-conflicts-${value}`, value });
@@ -286,6 +288,7 @@ function openPreview(project, state, first, onStarted, tasks) {
     prefix,
     table.element,
     summary,
+    purpose.element,
     el("fieldset", { class: "labeled-conflicts" }, el("legend", { class: "field-label", text: t("ui.labeled.conflicts.title") }), ...conflicts),
     unclassifiedRow,
     missing,
@@ -305,6 +308,8 @@ function openPreview(project, state, first, onStarted, tasks) {
       unlabeled: formatNumber(sum.unlabeled),
       ignored: formatNumber(sum.ignored),
     });
+    purpose.hide(sum.labelled === 0);
+    purpose.paint(table.classTotals());
     if (sum.created.length > 0) {
       summary.textContent += ` ${t("ui.labeled.summary_new", { count: sum.created.length, names: sum.created.slice(0, 6).join(", ") + (sum.created.length > 6 ? "…" : "") })}`;
     }
@@ -432,7 +437,7 @@ function openPreview(project, state, first, onStarted, tasks) {
     try {
       const job = await api(`/api/projects/${project.id}/labeled-import/${kind}`, {
         method: "POST",
-        body: { ...body, choices: table.choices(), conflicts: options.conflicts, unclassified: options.unclassified, ...taskFields.values() },
+        body: { ...body, choices: table.choices(), conflicts: options.conflicts, unclassified: options.unclassified, ...purpose.values(), ...taskFields.values() },
         quiet: true,
       });
       taskFields.remember();
@@ -459,7 +464,7 @@ function openPreview(project, state, first, onStarted, tasks) {
   });
   handle.element.classList.add("dialog-wide");
   paint();
-  document.addEventListener("cl:language", () => handle.element.isConnected && table.refresh(), { once: true });
+  document.addEventListener("cl:language", () => handle.element.isConnected && (table.refresh(), purpose.refresh()), { once: true });
 }
 
 /**

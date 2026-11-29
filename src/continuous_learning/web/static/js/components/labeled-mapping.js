@@ -74,6 +74,31 @@ export function summarize(groups, choices, classes) {
 }
 
 /**
+ * Count the images that will get each class.
+ * @param {Array<{name: string, images: number}>} groups - the names found.
+ * @param {Map<string, {action: string, classId: string|null, newName: string}>} choices - the choice of each name.
+ * @param {Array<{id: string, name: string}>} classes - the classes the project has now.
+ * @returns {Array<{key: string, name: string, images: number}>} one item per class that gets images, in the order of
+ *   the names: names mapped to the same class (or to new classes with the same name) are added up.
+ */
+export function classTotals(groups, choices, classes) {
+  const byId = new Map(classes.map((item) => [item.id, item.name]));
+  const found = new Map();
+  for (const group of groups) {
+    const choice = choices.get(group.name);
+    if (!choice || (choice.action !== "existing" && choice.action !== "new")) {
+      continue;
+    }
+    const name = choice.action === "existing" ? (byId.get(choice.classId) ?? "?") : choice.newName.trim();
+    const key = choice.action === "existing" ? `id:${choice.classId}` : `new:${name.toLowerCase()}`;
+    const item = found.get(key) ?? { key, name, images: 0 };
+    item.images += group.images;
+    found.set(key, item);
+  }
+  return [...found.values()];
+}
+
+/**
  * Build the body of a request from the choices.
  * @param {Array<{name: string}>} groups - the names found.
  * @param {Map<string, {action: string, classId: string|null, newName: string}>} choices - the choice of each name.
@@ -116,7 +141,8 @@ function describe(choice, byId) {
  * @param {Object} options - how it works.
  * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes of the project.
  * @param {Function} options.onChange - called after any choice changes.
- * @returns {Object} the table: `element`, `setGroups(groups)`, `choices()`, `summary()`, `groups()` and `refresh()`.
+ * @returns {Object} the table: `element`, `setGroups(groups)`, `choices()`, `summary()`, `classTotals()`, `groups()` and
+ *   `refresh()`.
  */
 export function createMappingTable({ classes, onChange }) {
   let groups = [];
@@ -335,6 +361,7 @@ export function createMappingTable({ classes, onChange }) {
     choices: () => choicesBody(groups, choices),
     groups: () => groups,
     summary: () => summarize(groups, choices, classes),
+    classTotals: () => classTotals(groups, choices, classes),
     /**
      * Write the texts again (after a language change).
      */

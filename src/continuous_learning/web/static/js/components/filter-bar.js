@@ -25,10 +25,12 @@ const KINDS = {
  * @param {string} options.projectId - the project (for the recent classes in the picker).
  * @param {string} [options.type] - the annotation type whose labels the filter is about.
  * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes of the project.
+ * @param {boolean} [options.reference=false] - add the "Reference" chip (the Data grid has it; the Label queue never
+ *   does, so the person labels blind).
  * @param {Function} options.onChange - called with the new filter `{kind, classId}` when the person picks one.
  * @returns {Object} the bar: `element`, `set(filter)`, `setClasses(classes)` and `refresh()` (texts again).
  */
-export function createFilterBar({ projectId, type = CLASSIFICATION, classes: initial, onChange }) {
+export function createFilterBar({ projectId, type = CLASSIFICATION, classes: initial, reference = false, onChange }) {
   let classes = initial;
   let filter = ALL;
   const element = el("div", { class: "chips filter-bar", role: "group" });
@@ -100,7 +102,19 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
       chosen ? classSwatch(chosen) : null,
       el("span", { class: "chip-class-name", text: chosen ? t("ui.filter.class_chosen", { name: chosen.name }) : t("ui.data.filter.class") }),
     );
-    element.replaceChildren(...chips, byClass);
+    const marked = reference
+      ? [
+          el("button", {
+            type: "button",
+            class: "chip chip-reference",
+            "data-filter": "reference",
+            "aria-pressed": String(filter.kind === "reference"),
+            text: t("ui.data.filter.reference"),
+            onclick: () => change({ kind: "reference", classId: null }),
+          }),
+        ]
+      : [];
+    element.replaceChildren(...chips, byClass, ...marked);
     if (chosen) {
       element.append(el("button", { type: "button", class: "btn btn-tertiary", text: t("ui.filter.clear"), onclick: () => change(ALL) }));
     }

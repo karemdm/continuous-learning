@@ -22,6 +22,7 @@ const PATHS = {
   warning: "M12 4l9 16H3zM12 10v4M12 17h.01",
   image: "M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6",
   tag: "M3 12V4h8l10 10-8 8z",
+  lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
   tasks: "M4 6h16M4 12h16M4 18h10",
   upload: "M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3",
   download: "M12 4v12M7 11l5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3",

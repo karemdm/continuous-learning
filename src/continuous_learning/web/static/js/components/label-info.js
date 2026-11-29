@@ -47,6 +47,9 @@ export function createLabelInfo() {
     if (facts.how) {
       row("ui.label.info.how", facts.how);
     }
+    if (facts.hasReference) {
+      row("ui.label.info.reference", t("ui.label.info.reference_hidden"));
+    }
   }
 
   paint();
@@ -54,8 +57,9 @@ export function createLabelInfo() {
     element,
     /**
      * Show the facts of an image.
-     * @param {{name: string, size: string, position: string, item: {name: string, color: string}|null, how: string}|null} next
-     *   - the facts, or null when no image is on screen.
+     * @param {{name: string, size: string, position: string, item: {name: string, color: string}|null, how: string,
+     *   hasReference: boolean}|null} next - the facts, or null when no image is on screen. `hasReference` only says that
+     *   the dataset gave the image a label; the answer itself never reaches this screen.
      */
     update(next) {
       facts = next;

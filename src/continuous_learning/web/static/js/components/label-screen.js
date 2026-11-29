@@ -298,6 +298,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       position: t("ui.label.position", { index: formatNumber(queue.index() + 1), total: formatNumber(queue.state().total) }),
       item: item ?? null,
       how,
+      hasReference: Boolean(image.reference),
     });
     if (!item) {
       holder.replaceChildren(el("span", { class: "current-state", text: t("ui.label.current.none") }));

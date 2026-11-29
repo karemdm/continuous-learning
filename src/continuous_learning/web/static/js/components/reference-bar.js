@@ -1,0 +1,79 @@
+/**
+ * The line of the Data page about reference labels: how many images are kept to measure (hidden while the
+ * person labels), how many left the evaluation because the person labelled them, how well the person's labels
+ * agree with the dataset's, and the "Show reference labels" switch.
+ *
+ * The switch is off by default: a reference label is the answer of the dataset, and seeing it while labelling
+ * would bias the person. The Label screen has no such switch and never asks the server for the answers. The
+ * line is hidden while the project has no reference labels.
+ * @module components/reference-bar
+ */
+
+import { api } from "../shell/api.js";
+import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
+import { typePath } from "../shell/types.js";
+
+/**
+ * Write the sentence about the labels of the person that were compared with the reference.
+ * @param {{paired: number, agree: number}} data - the counts of the summary.
+ * @returns {string} for example "Your labels agree with the dataset on 83% of 12 images", or "" when none were compared.
+ */
+export function agreementText(data) {
+  if (data.paired === 0) {
+    return "";
+  }
+  return t("ui.reference.agreement", { count: data.paired, percent: Math.round((100 * data.agree) / data.paired), images: formatNumber(data.paired) });
+}
+
+/**
+ * Create the line.
+ * @param {Object} options - how it works.
+ * @param {string} options.projectId - the project.
+ * @param {string} options.type - the annotation type.
+ * @param {boolean} options.show - whether the reference labels are shown on the thumbnails now.
+ * @param {Function} options.onToggle - called with the new value when the person flips the switch.
+ * @returns {Object} the line: `element`, `reload()` (read the counts again) and `refresh()` (texts again).
+ */
+export function createReferenceBar({ projectId, type, show, onToggle }) {
+  let data = null;
+  const note = el("p", { class: "reference-note", role: "status" });
+  const check = el("input", { type: "checkbox", id: "show-reference" });
+  check.checked = show;
+  check.addEventListener("change", () => onToggle(check.checked));
+  const label = el("span");
+  const element = el("div", { class: "reference-bar", hidden: true }, note, el("label", { class: "check reference-toggle", for: "show-reference" }, check, label));
+
+  /**
+   * Draw the sentence and the switch.
+   */
+  function paint() {
+    element.hidden = data === null || data.total + data.seen === 0;
+    if (data === null) {
+      return;
+    }
+    label.textContent = t("ui.reference.show");
+    const parts = [t("ui.reference.total", { count: data.total, images: formatNumber(data.total) })];
+    if (data.seen > 0) {
+      parts.push(t("ui.reference.seen", { count: data.seen, images: formatNumber(data.seen) }));
+    }
+    parts.push(agreementText(data));
+    note.textContent = parts.filter(Boolean).join(" ");
+  }
+
+  /**
+   * Read the counts of the references from the server.
+   * @returns {Promise<void>} resolves when the line is drawn.
+   */
+  async function reload() {
+    try {
+      data = (await api(`${typePath(projectId, type)}/labels/summary`, { quiet: true })).reference;
+    } catch (error) {
+      data = null;  // no line rather than a wrong one
+    }
+    paint();
+  }
+
+  return { element, reload, refresh: paint };
+}

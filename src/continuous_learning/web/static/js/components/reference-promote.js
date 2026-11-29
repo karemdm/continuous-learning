@@ -1,0 +1,73 @@
+/**
+ * "Use as examples": turn the reference labels of the images selected in the Data grid into the person's own
+ * labels. It is an explicit action with a confirmation that says what changes: the images start to teach and
+ * leave the evaluation, so the measure no longer uses them. Images that have no reference, or that the person
+ * already labelled, are not changed and are counted in the answer.
+ * @module components/reference-promote
+ */
+
+import { ApiError, api, errorText } from "../shell/api.js";
+import { openDialog } from "../shell/dialog.js";
+import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
+import { showToast } from "../shell/toast.js";
+import { typePath } from "../shell/types.js";
+
+/**
+ * Tell whether an image of the grid has a reference label that is still part of the evaluation.
+ * @param {{label: Object|null, reference: {seen: boolean}|null}} image - the image as the API gave it.
+ * @returns {boolean} true when it can be promoted.
+ */
+export function canPromote(image) {
+  return Boolean(image.reference) && !image.reference.seen && !image.label;
+}
+
+/**
+ * Ask for the confirmation and promote the references of the selected images.
+ * @param {Object} options - what to promote.
+ * @param {{id: string, type: string}} options.project - the project and the annotation type worked on.
+ * @param {Array<{id: string, label: Object|null, reference: Object|null}>} options.images - the selected images.
+ * @param {Function} options.onDone - called with the ids that were promoted.
+ */
+export function startPromote({ project, images, onDone }) {
+  const ids = images.filter(canPromote).map((image) => image.id);
+  if (ids.length === 0) {
+    showToast(t("ui.reference.promote.none"), { kind: "error" });
+    return;
+  }
+  const failure = el("p", { class: "field-error", role: "alert" });
+  const body = el(
+    "div",
+    { class: "form" },
+    el("p", { text: t("ui.reference.promote.body", { count: ids.length, images: formatNumber(ids.length) }) }),
+    el("p", { class: "muted", text: t("ui.reference.promote.effect") }),
+    failure,
+  );
+
+  /**
+   * Send the images.
+   * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the API refused.
+   */
+  async function promote() {
+    failure.textContent = "";
+    try {
+      const answer = await api(`${typePath(project.id, project.type)}/labels/promote`, { method: "POST", body: { image_ids: ids }, quiet: true });
+      showToast(t("ui.reference.promote.done", { count: answer.updated.length, images: formatNumber(answer.updated.length) }), { kind: "ok" });
+      onDone(answer.updated);
+      return undefined;
+    } catch (error) {
+      if (!(error instanceof ApiError)) {
+        throw error;
+      }
+      failure.textContent = errorText(error);
+      return false;
+    }
+  }
+
+  openDialog({
+    title: t("ui.reference.promote.title", { count: ids.length }),
+    body,
+    actions: [{ label: t("ui.reference.promote.confirm"), kind: "primary", onClick: promote }],
+  });
+}

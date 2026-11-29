@@ -182,6 +182,7 @@
         <input type="range" id="thumb-size" min="6" max="16" step="1" value="8">
       </label>
     </div>
+    <div id="data-reference"></div>
     <div class="selection-bar" id="selection-bar" role="region" aria-label="{{ t['ui.data.selection.label'] }}"
          data-i18n-aria-label="ui.data.selection.label">
       <button type="button" class="btn btn-secondary" id="select-all"></button>
@@ -194,6 +195,9 @@
       </button>
       <button type="button" class="btn btn-secondary" id="selection-clear" hidden
               data-i18n="ui.data.selection.clear">{{ t["ui.data.selection.clear"] }}</button>
+      <button type="button" class="btn btn-secondary" id="selection-promote" hidden>
+        {{ icon("tag") }}<span id="selection-promote-text"></span>
+      </button>
       <button type="button" class="btn btn-secondary" id="selection-export" hidden>
         {{ icon("download") }}<span id="selection-export-text"></span>
       </button>

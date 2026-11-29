@@ -37,6 +37,9 @@ function reducedMotion() {
 function paintClass(cell, image, classes) {
   const item = image.label ? classes.get(image.label.class_id) : undefined;
   cell.querySelector(".thumb-class")?.remove();
+  cell.querySelector(".thumb-reference")?.remove();
+  const reference = item === undefined && image.reference && !image.reference.seen ? image.reference : null;
+  cell.classList.toggle("is-reference", reference !== null);
   cell.classList.toggle("is-labeled", item !== undefined);
   cell.style.setProperty("--c", item ? item.color : "transparent");
   cell.querySelector(".thumb-img").alt = item ? `${image.name}, ${item.name}` : image.name;
@@ -44,6 +47,11 @@ function paintClass(cell, image, classes) {
     cell.append(
       el("span", { class: "thumb-class", title: item.name }, classSwatch(item), el("span", { class: "thumb-class-name", text: item.name })),
     );
+  }
+  if (reference) {
+    const shown = reference.class_id ? classes.get(reference.class_id) : undefined;
+    const text = shown ? t("ui.data.reference.chip", { name: shown.name }) : t("ui.data.reference.badge");
+    cell.append(el("span", { class: "thumb-reference", title: text }, icon("lock"), el("span", { class: "thumb-class-name", text })));
   }
 }
 
@@ -451,6 +459,9 @@ export function createImageGrid({ projectId, scope: initialScope = {}, classes: 
       images.forEach((image, index) => {
         if (wanted.has(image.id)) {
           image.label = label;
+          if (label && image.reference) {
+            image.reference = { ...image.reference, seen: true };  // a person labelled it: it left the evaluation
+          }
           paintClass(cells()[index], image, classes);
         }
       });

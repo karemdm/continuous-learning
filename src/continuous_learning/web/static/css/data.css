@@ -329,6 +329,32 @@
 .notice-info[hidden] { display: none; }
 .export-hint { display: block; font-size: var(--font-sm); }
 
+/* ---------- what the labels of an import are for ---------- */
+
+.purpose { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-3); min-inline-size: 0; }
+.purpose[hidden] { display: none; }
+.purpose legend { padding: 0; margin-block-end: var(--space-2); }
+.purpose-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-3); }
+.purpose-card { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 2px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; }
+.purpose-card:has(input:checked) { border-color: var(--area); background: var(--area-soft); }
+.purpose-card:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.purpose-card input { margin-block-start: 0.2rem; flex: none; }
+.purpose-text { display: grid; gap: var(--space-1); min-inline-size: 0; }
+.purpose-title { font-weight: 700; overflow-wrap: anywhere; }
+.purpose-help, .purpose-note { font-size: var(--font-sm); margin: 0; }
+.purpose-number { max-inline-size: 12rem; }
+.purpose-total { margin: 0; font-weight: 600; }
+.purpose-scroll { max-block-size: 14rem; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.purpose-table { inline-size: 100%; border-collapse: collapse; }
+.purpose-table th, .purpose-table td { padding: var(--space-2) var(--space-3); text-align: start; border-block-end: 1px solid var(--border); }
+.purpose-table td { font-variant-numeric: tabular-nums; }
+@media (max-width: 767px) {
+  .purpose-table thead { display: none; }
+  .purpose-table tr { display: grid; grid-template-columns: 1fr 1fr; }
+  .purpose-table th[scope="row"] { grid-column: 1 / -1; }
+  .purpose-table td::before { content: attr(data-label) ": "; color: var(--muted); }
+}
+
 .map-tools { margin-block-end: var(--space-2); }
 .map-filter { max-inline-size: 24rem; }
 .map-scroll { max-block-size: min(32rem, 48dvh); overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
