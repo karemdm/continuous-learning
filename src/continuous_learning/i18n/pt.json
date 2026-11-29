@@ -635,5 +635,6 @@
   "ui.label.tune.badge": "Visualização ajustada. Mostrar o original",
   "ui.label.class_created": "Classe \"{name}\" criada e dada a esta imagem.",
   "ui.picker.create": "Criar a classe \"{name}\"",
-  "ui.picker.create_hint": "Ela é adicionada ao projeto e dada a esta imagem. Enter faz o mesmo."
+  "ui.picker.create_hint": "Ela é adicionada ao projeto e dada a esta imagem. Aperte Enter duas vezes, ou clique no botão.",
+  "ui.picker.create_armed": "Aperte Enter de novo para criar a classe \"{name}\""
 }

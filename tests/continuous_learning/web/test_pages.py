@@ -320,6 +320,25 @@ def test_a_search_with_no_result_offers_to_create_the_class_on_the_label_screen_
     assert "onCreate" not in read_static("js", "components", "class-dialog.js")
 
 
+def test_the_first_enter_on_create_only_highlights_it_and_the_second_creates():
+    picker = read_static("js", "components", "class-picker.js")
+    start = picker.index('event.key === "Enter"')
+    enter = picker[start : picker.index('event.key === "Escape"')]
+    assert "if (armed)" in enter and "create();" in enter and "armed = true;" in enter
+    assert enter.index("armed = true;") > enter.index("if (armed)")  # armed first, created on the next press
+    assert picker.count("armed = false;") >= 3  # typing, clearing and creating all disarm it
+    assert "ui.picker.create_armed" in picker  # announced to a screen reader through the status line
+
+
+def test_below_1100_px_the_tabs_go_under_the_image_so_the_canvas_has_the_whole_width():
+    css = read_static("css", "label.css")
+    block = css[css.index("/* 768 to 1099 and tall") : css.index("/* 768 to 1099 and short")]
+    assert "(min-width: 768px) and (max-width: 1099px) and (min-height: 760px)" in block
+    assert "grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto;" in block
+    assert ".label-classes { grid-column: 1; grid-row: 3;" in block
+    assert "(max-height: 759px)" in css  # held sideways the tabs stay beside the image, narrower
+
+
 def test_the_label_calls_use_the_routes_of_the_classification_type():
     for name in ("label-screen.js", "label-session.js"):
         script = read_static("js", "components", name)

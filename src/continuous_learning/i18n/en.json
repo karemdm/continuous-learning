@@ -635,5 +635,6 @@
   "ui.label.tune.badge": "View adjusted. Show the original",
   "ui.label.class_created": "Class \"{name}\" created and set on this image.",
   "ui.picker.create": "Create the class \"{name}\"",
-  "ui.picker.create_hint": "It is added to the project and set on this image. Press Enter to do the same."
+  "ui.picker.create_hint": "It is added to the project and set on this image. Press Enter twice, or click the button.",
+  "ui.picker.create_armed": "Press Enter again to create the class \"{name}\""
 }

@@ -10,7 +10,7 @@
  * (`aria-activedescendant`), so a screen reader hears the match count and the highlighted class.
  *
  * With `onCreate` (the Label screen) a search with no result offers "Create the class ..." with the text typed,
- * and Enter does the same, so a class that is missing is added without leaving the screen.
+ * and a second Enter (the first one only highlights it) does the same, so a class that is missing is added without leaving the screen.
  * @module components/class-picker
  */
 
@@ -71,6 +71,7 @@ export function createClassPicker({
   let query = "";
   let creating = false;
   let createError = "";
+  let armed = false; // the first Enter on "Create the class" only highlights it; the second one creates
 
   const input = el("input", {
     type: "search",
@@ -202,14 +203,14 @@ export function createClassPicker({
       const name = query.trim();
       const make = onCreate && name !== ""
         ? [
-            el("button", { type: "button", class: "btn btn-primary picker-create", disabled: creating, onclick: create }, icon("plus"), el("span", { text: t("ui.picker.create", { name }) })),
-            el("p", { class: "muted picker-create-hint", text: t("ui.picker.create_hint") }),
+            el("button", { type: "button", class: `btn btn-primary picker-create${armed ? " is-armed" : ""}`, disabled: creating, onclick: create }, icon("plus"), el("span", { text: t("ui.picker.create", { name }) })),
+            el("p", { class: "muted picker-create-hint", text: armed ? t("ui.picker.create_armed", { name }) : t("ui.picker.create_hint") }),
             createError ? el("p", { class: "field-error", role: "alert", text: createError }) : null,
           ].filter(Boolean)
         : [];
       empty.replaceChildren(el("p", { text: t("ui.picker.none", { query }) }), ...make, clear);
     }
-    status.textContent = query === "" ? "" : t("ui.picker.results", { count: shown.length });
+    status.textContent = armed ? t("ui.picker.create_armed", { name: query.trim() }) : query === "" ? "" : t("ui.picker.results", { count: shown.length });
     input.setAttribute("aria-activedescendant", active ? `${uid}-${active}` : "");
   }
 
@@ -231,6 +232,7 @@ export function createClassPicker({
    * @returns {Promise<void>} resolves when the class was made or refused.
    */
   async function create() {
+    armed = false;
     const name = query.trim();
     if (!onCreate || name === "" || creating) {
       return;
@@ -255,6 +257,7 @@ export function createClassPicker({
    */
   function clearSearch() {
     query = "";
+    armed = false;
     input.value = "";
     render();
   }
@@ -262,6 +265,7 @@ export function createClassPicker({
   input.addEventListener("input", () => {
     query = input.value;
     createError = "";
+    armed = false;
     render();
   });
   input.addEventListener("keydown", (event) => {
@@ -279,8 +283,14 @@ export function createClassPicker({
       const chosen = shown.find((item) => item.id === active) ?? (query === "" ? null : shown[0]);
       if (chosen) {
         pick(chosen);
-      } else if (shown.length === 0) {
-        create();
+      } else if (shown.length === 0 && onCreate && query.trim() !== "") {
+        if (armed) {
+          create();
+        } else {
+          armed = true;  // a typo plus Enter must not make a class: highlight the option and say so
+          render(false);
+          empty.querySelector(".picker-create")?.scrollIntoView({ block: "nearest" });
+        }
       }
     } else if (event.key === "Escape") {
       if (query !== "") {

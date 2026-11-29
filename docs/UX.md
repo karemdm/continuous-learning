@@ -280,13 +280,14 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   **Layers** popover in the canvas corner (eye icon and opacity slider per layer) is planned for when there is more
   than one layer to show. Vector shapes and handles are an SVG overlay and masks a second canvas; labels are never
   painted into the image canvas.
-- **Right panel in contextual tabs** (built): `Classes | Info` today (the panel lists only the tabs that have content);
+- **Right panel in contextual tabs** (built; under the image on a tablet held upright, 768 to 1099 px wide and at least
+  760 px tall, so the image has the whole width; beside it, 15rem wide, when held sideways): `Classes | Info` today (the panel lists only the tabs that have content);
   `Shapes (this image)` and `Model (suggestion, "Looks like", why)` join when there are shapes and a model. Info shows
   file, size, position in the list, class and how it was set. Classification shows Classes; boxes will show the Shapes
   list with class chip and delete.
 - **Queue** (built; left, collapsible with the rail button and its own Close, the choice is kept in the browser; open
   the first time only from 1600 px so a narrower window keeps the room for the image): follows the active type (an image
-  is "done" per type); a horizontal filmstrip under the canvas from 768 to 1023 px and under the classes on phones.
+  is "done" per type); a horizontal filmstrip under the canvas from 768 to 1099 px and under the classes on phones.
   The component takes extra query parameters of the images list (`scope`), so the screen can show only the images of
   one job.
 - **Label header** (class chip, source icon person, model, confirmed or corrected, time, save state) is one reusable
@@ -305,7 +306,8 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   badge goes back to the original in one click. Planned: invert, a **Peek** key (hold `H` hides every overlay) and a
   canvas background choice (dark, light, checker) so a dark image keeps its edge.
 - **Classes in Label** (built): an unknown class is created without leaving the screen: type a name in the picker; when
-  nothing matches it offers **Create the class "name"** (Enter does the same), the class is added to the project and
+  nothing matches it offers **Create the class "name"** (a click creates it; Enter only highlights it and says so until a second Enter, so a typo plus Enter never makes a
+  class), the class is added to the project and
   set on the image, and the lists, the queue marks and the filters know it at once. A refusal (name too long) shows
   under the button. The picker in the Data dialogs only chooses.
 
@@ -749,7 +751,7 @@ Safari 17.5 (spring 2024) or newer; there is no fallback for older browsers.
 |---|---|
 | under 480 | 1 column, bottom tabs, full-screen canvas, drawer for classes |
 | 480 to 767 | 1 to 2 columns, rail hidden |
-| 768 to 1023 | icon-only rail, 2 columns, right panel as a drawer |
+| 768 to 1023 | icon-only rail; on Label the right panel sits under the image (upright) or beside it (sideways) |
 | 1024 to 1439 | rail with text, 3 panels |
 | 1440 to 1919 | 3 panels, more grid columns, curve and table side by side |
 | 1920 and up | uses the full width: auto-fill thumbnail grid, Evolve in 3 columns; **no page `max-width`** (paragraphs only) |
