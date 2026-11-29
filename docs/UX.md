@@ -765,9 +765,9 @@ palette (a class colour of `#808080` vanishes on a grey image). The palette is `
   4.5:1 each. Black is on 2, 3, 4, 5, 6, 7, 10 and 12; white on 1, 8, 9 and 11.
 - **Colour is never the only code for a class**: the swatch (`classSwatch`, `.class-swatch`) is a shape in a ring
   with the class number inside. The shape comes from the position of the class in its project (six shapes in the
-  order above, then cycling), the number is the position plus one. Chips on the project cards and the rows of the
-  class list use it; the plain swatches of the pickers and thumbnails are a ringed circle in the class colour next
-  to the name. Box corner tags (planned) use the same code.
+  order above, then cycling), the number is the position plus one. Every swatch uses it (project chips, class list, pickers and their recent row, the current-label chip, the
+  progress legend, queue marks, Data grid chips, the "By class" filter, the import mapping); the position comes
+  from the project's class order (`classPosition`), no backend field. Box corner tags (planned) use the same code.
 - Classes already created keep their stored colour (no migration); only new classes take the palette, in order.
   The colour dialog lists the new palette (`paletteColors()` reads the tokens).
 
