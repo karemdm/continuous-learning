@@ -2,15 +2,13 @@
 
 Routers only validate and call the domain.
 
-The classes belong to an annotation type: ``/api/projects/{id}/types/{annotation_type}/classes...``. The
-routes without the annotation type (``/api/projects/{id}/classes...``) are deprecated aliases of the
-``classification`` annotation type, kept while the interface moves to the annotation type routes.
+The classes belong to an annotation type: ``/api/projects/{id}/types/{annotation_type}/classes...``.
 """
 
-from typing import Annotated, Self
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict
 
 from continuous_learning import __version__
 from continuous_learning.classes import Classes
@@ -45,21 +43,14 @@ class ClassOut(BaseModel):
 
 
 class ProjectOut(BaseModel):
-    """A project with its annotation type ids.
-
-    Deprecated fields, kept while the interface moves to the type routes: ``tasks`` repeats ``types`` (the
-    name the first versions used) and ``classes`` are the classes of ``classification`` (``GET
-    /api/projects/{id}/types`` gives the classes of every annotation type).
-    """
+    """A project with its annotation type ids (``GET /api/projects/{id}/types`` gives their classes)."""
 
     id: str
     name: str
     description: str
     types: list[str]
-    tasks: list[str]
     created: str
     updated: str
-    classes: list[ClassOut]
 
 
 class DamagedOut(BaseModel):
@@ -77,36 +68,19 @@ class ProjectListOut(BaseModel):
 
 
 class ProjectCreate(Strict):
-    """Body of ``POST /api/projects``: ``types`` (one or more), or ``task`` (deprecated); not both."""
+    """Body of ``POST /api/projects``: ``types`` lists the annotation types (none: classification)."""
 
     name: str
     description: str = ""
-    task: str | None = None
     types: list[str] | None = None
-
-    @model_validator(mode="after")
-    def one_way_to_say_the_types(self) -> Self:
-        """Refuse a body that gives both ``task`` and ``types``.
-
-        Returns:
-            The body.
-
-        Raises:
-            ValueError: if both are given (answered as ``invalid_request``).
-        """
-        if self.task is not None and self.types is not None:
-            raise ValueError("give types or task, not both")
-        return self
 
     def chosen_types(self) -> list[str]:
         """Give the annotation types asked for.
 
         Returns:
-            ``types``, or ``[task]``, or ``["classification"]`` when the body names none.
+            ``types``, or ``["classification"]`` when the body names none.
         """
-        if self.types is not None:
-            return self.types
-        return [CLASSIFICATION if self.task is None else self.task]
+        return [CLASSIFICATION] if self.types is None else self.types
 
 
 class ProjectPatch(Strict):
@@ -206,10 +180,8 @@ def project_out(project: Project) -> ProjectOut:
         name=project.name,
         description=project.description,
         types=list(project.types),
-        tasks=list(project.types),
         created=project.created,
         updated=project.updated,
-        classes=[class_out(item) for item in project.classes_of(CLASSIFICATION)],
     )
 
 
@@ -389,80 +361,3 @@ def delete_type_class(project_id: str, annotation_type: str, class_id: str, clas
     """
     classes.delete(project_id, class_id, annotation_type=annotation_type)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
-@router.get("/projects/{project_id}/classes", deprecated=True)
-def list_classes(project_id: str, projects: ProjectsDep) -> list[ClassOut]:
-    """List the classes of the classification type (deprecated alias of the type route).
-
-    Args:
-        project_id: the project id.
-        projects: the project store.
-
-    Returns:
-        The classes.
-    """
-    return list_type_classes(project_id, CLASSIFICATION, projects)
-
-
-@router.post("/projects/{project_id}/classes", status_code=status.HTTP_201_CREATED, deprecated=True)
-def create_class(project_id: str, body: ClassCreate, classes: ClassesDep) -> ClassOut:
-    """Add a class to the classification type (deprecated alias of the type route).
-
-    Args:
-        project_id: the project id.
-        body: the name and optional colour.
-        classes: the class store.
-
-    Returns:
-        The new class.
-    """
-    return create_type_class(project_id, CLASSIFICATION, body, classes)
-
-
-@router.put("/projects/{project_id}/classes/order", deprecated=True)
-def reorder_classes(project_id: str, body: ClassOrder, classes: ClassesDep) -> list[ClassOut]:
-    """Set the display order of the classes of the classification type (deprecated alias).
-
-    Args:
-        project_id: the project id.
-        body: every class id once, in the new order.
-        classes: the class store.
-
-    Returns:
-        The classes in the new order.
-    """
-    return reorder_type_classes(project_id, CLASSIFICATION, body, classes)
-
-
-@router.patch("/projects/{project_id}/classes/{class_id}", deprecated=True)
-def patch_class(project_id: str, class_id: str, body: ClassPatch, classes: ClassesDep) -> ClassOut:
-    """Change a class of the classification type (deprecated alias of the type route).
-
-    Args:
-        project_id: the project id.
-        class_id: the class id.
-        body: the new values.
-        classes: the class store.
-
-    Returns:
-        The updated class.
-    """
-    return patch_type_class(project_id, CLASSIFICATION, class_id, body, classes)
-
-
-@router.delete(
-    "/projects/{project_id}/classes/{class_id}", status_code=status.HTTP_204_NO_CONTENT, deprecated=True
-)
-def delete_class(project_id: str, class_id: str, classes: ClassesDep) -> Response:
-    """Delete a class of the classification type (deprecated alias of the type route).
-
-    Args:
-        project_id: the project id.
-        class_id: the class id.
-        classes: the class store.
-
-    Returns:
-        An empty 204 response.
-    """
-    return delete_type_class(project_id, CLASSIFICATION, class_id, classes)

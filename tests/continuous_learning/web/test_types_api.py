@@ -67,7 +67,8 @@ def test_add_and_remove_a_type_with_the_confirmation_of_its_labels(client, pid, 
     assert client.delete(f"/api/projects/{pid}/types/detection", params={"confirm": 1}).status_code == 409
     assert client.delete(f"/api/projects/{pid}/types/detection", params={"confirm": 2}).status_code == 204
     project = client.get(f"/api/projects/{pid}").json()
-    assert project["types"] == ["classification"] and project["tasks"] == ["classification"]
+    assert project["types"] == ["classification"]
+    assert "tasks" not in project and "classes" not in project
     last = client.delete(f"/api/projects/{pid}/types/classification")
     assert (last.status_code, last.json()["code"]) == (409, "type_last")
 

@@ -128,7 +128,7 @@ def test_the_list_counts_labelled_images_per_type(client, two):
     ids = [
         item["id"] for item in client.get(f"/api/projects/{two}/images?task={first['id']}").json()["items"]
     ]
-    client.post(f"/api/projects/{two}/classes", json={"name": "Crack"})
+    client.post(f"/api/projects/{two}/types/classification/classes", json={"name": "Crack"})
     for image_id in ids[:3]:
         assert (
             client.put(
@@ -156,7 +156,7 @@ def test_one_task_is_read_by_id(client, two):
 
 def test_the_jobs_of_a_task_come_with_their_progress(client, two):
     first_images = client.get(f"/api/projects/{two}/images?task=1").json()["items"]
-    client.post(f"/api/projects/{two}/classes", json={"name": "Crack"})
+    client.post(f"/api/projects/{two}/types/classification/classes", json={"name": "Crack"})
     for item in (first_images[0], first_images[1], first_images[4]):
         client.put(
             f"/api/projects/{two}/types/classification/labels/{item['id']}",
@@ -227,7 +227,7 @@ def test_a_task_is_renamed_and_closed_with_patch(client, two):
 
 def test_deleting_a_task_needs_the_number_of_images_and_removes_them_with_their_labels(client, two):
     first_images = client.get(f"/api/projects/{two}/images?task=1").json()["items"]
-    client.post(f"/api/projects/{two}/classes", json={"name": "Crack"})
+    client.post(f"/api/projects/{two}/types/classification/classes", json={"name": "Crack"})
     client.put(
         f"/api/projects/{two}/types/classification/labels/{first_images[0]['id']}",
         json={"class_id": "c001", "rev": 0},

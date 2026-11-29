@@ -68,8 +68,7 @@ export function chooseType(projectId, type) {
 
 /**
  * Give a project the data of its types: `typeList` (each type with its classes), `type` (the id of the type the
- * person works on) and `classes` (the classes of that type). The deprecated `tasks` and `classes` fields of the
- * project response are never read.
+ * person works on) and `classes` (the classes of that type).
  * @param {Object} project - the project as the API gave it.
  * @returns {Promise<Object>} a copy of the project with `typeList`, `type` and `classes`; a project whose types
  *   cannot be read gets an empty list, so a list of projects still draws.

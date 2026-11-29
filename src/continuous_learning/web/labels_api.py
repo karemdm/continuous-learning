@@ -1,8 +1,6 @@
 """Routes of the labels of an annotation type: read, set and clear the class of an image, bulk label, count.
 
-The routes are ``/api/projects/{id}/types/{annotation_type}/labels...``; the routes without the annotation
-type (``/api/projects/{id}/labels...``) are deprecated aliases of the ``classification`` annotation type, kept
-while the interface moves to the annotation type routes.
+The routes are ``/api/projects/{id}/types/{annotation_type}/labels...``.
 
 Every write of one image says the ``rev`` the client saw; another revision answers 409 ``label_conflict`` with
 the current label in ``params.current``, so the interface can show it. A bulk label has no ``rev``: the person
@@ -16,7 +14,6 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
 from continuous_learning.labels import BulkReport, ClassLabel, LabelRecord, Labels, LabelSummary
-from continuous_learning.projects import CLASSIFICATION
 from continuous_learning.web.projects_api import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
@@ -262,81 +259,3 @@ def delete_type_label(
         The label, now unlabelled, with its new ``rev``; 409 ``label_conflict`` when ``rev`` is old.
     """
     return label_out(labels.clear(project_id, image_id, rev, annotation_type=annotation_type))
-
-
-@router.get("/projects/{project_id}/labels/summary", deprecated=True)
-def labels_summary(project_id: str, labels: LabelsDep) -> SummaryOut:
-    """Count the images of the classification type (deprecated alias of the type route).
-
-    Args:
-        project_id: the project id.
-        labels: the label store.
-
-    Returns:
-        The counts.
-    """
-    return type_labels_summary(project_id, CLASSIFICATION, labels)
-
-
-@router.post("/projects/{project_id}/labels/bulk", deprecated=True)
-def bulk_labels(project_id: str, body: BulkSet, labels: LabelsDep) -> BulkOut:
-    """Label a selection in the classification type (deprecated alias).
-
-    Args:
-        project_id: the project id.
-        body: the image ids and the class.
-        labels: the label store.
-
-    Returns:
-        The ids that were labelled and the ones that failed.
-    """
-    return type_bulk_labels(project_id, CLASSIFICATION, body, labels)
-
-
-@router.get("/projects/{project_id}/labels/{image_id}", deprecated=True)
-def get_label(project_id: str, image_id: str, labels: LabelsDep) -> LabelOut:
-    """Read the label of an image in the classification type (deprecated alias).
-
-    Args:
-        project_id: the project id.
-        image_id: the image id.
-        labels: the label store.
-
-    Returns:
-        The label.
-    """
-    return get_type_label(project_id, CLASSIFICATION, image_id, labels)
-
-
-@router.put("/projects/{project_id}/labels/{image_id}", deprecated=True)
-def put_label(project_id: str, image_id: str, body: LabelSet, labels: LabelsDep) -> LabelOut:
-    """Set the class of an image in the classification type (deprecated alias).
-
-    Args:
-        project_id: the project id.
-        image_id: the image id.
-        body: the class and the ``rev`` the client saw.
-        labels: the label store.
-
-    Returns:
-        The label with its new ``rev``.
-    """
-    return put_type_label(project_id, CLASSIFICATION, image_id, body, labels)
-
-
-@router.delete("/projects/{project_id}/labels/{image_id}", deprecated=True)
-def delete_label(
-    project_id: str, image_id: str, labels: LabelsDep, rev: Annotated[int, Query(ge=0)]
-) -> LabelOut:
-    """Remove the class of an image in the classification type (deprecated alias).
-
-    Args:
-        project_id: the project id.
-        image_id: the image id.
-        labels: the label store.
-        rev: the revision the client saw.
-
-    Returns:
-        The label, now unlabelled, with its new ``rev``.
-    """
-    return delete_type_label(project_id, CLASSIFICATION, image_id, labels, rev)

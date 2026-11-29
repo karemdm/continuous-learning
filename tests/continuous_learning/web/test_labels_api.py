@@ -7,7 +7,10 @@ MISSING = "0" * 16
 def make_project(client):
     pid = client.post("/api/projects", json={"name": "Flowers"}).json()["id"]
     for name in ("Rose", "Tulip"):
-        assert client.post(f"/api/projects/{pid}/classes", json={"name": name}).status_code == 201
+        assert (
+            client.post(f"/api/projects/{pid}/types/classification/classes", json={"name": name}).status_code
+            == 201
+        )
     return pid
 
 
@@ -28,7 +31,7 @@ def ids(client, pid, tmp_path, make_image):
 
 
 def label_url(pid, image_id):
-    return f"/api/projects/{pid}/labels/{image_id}"
+    return f"/api/projects/{pid}/types/classification/labels/{image_id}"
 
 
 def put(client, pid, image_id, class_id, rev, **headers):
@@ -90,12 +93,12 @@ def test_an_image_the_project_does_not_have_is_404(client, pid, ids):
 def test_delete_without_rev_is_invalid_and_an_unknown_project_is_404(client, pid, ids):
     assert client.delete(label_url(pid, ids[0])).json()["code"] == "invalid_request"
     assert client.get(label_url("p9999", ids[0])).json()["code"] == "project_not_found"
-    assert client.get("/api/projects/p9999/labels/summary").status_code == 404
+    assert client.get("/api/projects/p9999/types/classification/labels/summary").status_code == 404
 
 
 def test_bulk_labels_a_selection_and_reports_failures(client, pid, ids):
     selection = {"image_ids": [ids[0], MISSING, ids[1]], "class_id": "c002"}
-    response = client.post(f"/api/projects/{pid}/labels/bulk", json=selection)
+    response = client.post(f"/api/projects/{pid}/types/classification/labels/bulk", json=selection)
     assert response.status_code == 200
     body = response.json()
     assert body["updated"] == [ids[0], ids[1]]
@@ -103,15 +106,19 @@ def test_bulk_labels_a_selection_and_reports_failures(client, pid, ids):
     label = client.get(label_url(pid, ids[0])).json()
     assert label["image_classes"][0]["via"] == "batch" and label["rev"] == 1
     missing = client.post(
-        f"/api/projects/{pid}/labels/bulk", json={"image_ids": [ids[2]], "class_id": "c099"}
+        f"/api/projects/{pid}/types/classification/labels/bulk",
+        json={"image_ids": [ids[2]], "class_id": "c099"},
     )
     assert (missing.status_code, missing.json()["code"]) == (404, "class_not_found")
 
 
 def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
     put(client, pid, ids[0], "c001", 0)
-    client.post(f"/api/projects/{pid}/labels/bulk", json={"image_ids": ids[1:3], "class_id": "c002"})
-    summary = client.get(f"/api/projects/{pid}/labels/summary").json()
+    client.post(
+        f"/api/projects/{pid}/types/classification/labels/bulk",
+        json={"image_ids": ids[1:3], "class_id": "c002"},
+    )
+    summary = client.get(f"/api/projects/{pid}/types/classification/labels/summary").json()
     assert summary == {
         "type": "classification",
         "total_images": 4,
@@ -136,12 +143,15 @@ def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
 
 def test_a_class_with_labels_cannot_be_deleted_and_removed_images_lose_their_labels(client, pid, ids):
     put(client, pid, ids[0], "c001", 0)
-    refused = client.delete(f"/api/projects/{pid}/classes/c001")
+    refused = client.delete(f"/api/projects/{pid}/types/classification/classes/c001")
     assert (refused.status_code, refused.json()["code"]) == (409, "class_in_use")
     assert refused.json()["params"] == {"name": "Rose", "count": 1}
     assert client.request("DELETE", f"/api/projects/{pid}/images", json={"ids": [ids[0]]}).status_code == 200
-    assert client.get(f"/api/projects/{pid}/labels/summary").json()["per_class"]["c001"] == 0
-    assert client.delete(f"/api/projects/{pid}/classes/c001").status_code == 204
+    assert (
+        client.get(f"/api/projects/{pid}/types/classification/labels/summary").json()["per_class"]["c001"]
+        == 0
+    )
+    assert client.delete(f"/api/projects/{pid}/types/classification/classes/c001").status_code == 204
 
 
 def test_labels_are_editable_while_the_project_is_busy_but_not_after_it_is_deleted(client, pid, ids):
@@ -159,7 +169,7 @@ def test_a_damaged_label_file_is_listed_in_the_summary(client, pid, ids):
     labels.path_of(pid, ids[1]).write_text("{broken", encoding="utf-8")
     labels.flush()
     labels._indexes.clear()  # as after a restart
-    summary = client.get(f"/api/projects/{pid}/labels/summary").json()
+    summary = client.get(f"/api/projects/{pid}/types/classification/labels/summary").json()
     assert summary["damaged"] == [ids[1]] and summary["labeled"] == 1
     assert client.get(label_url(pid, ids[1])).json()["code"] == "damaged_file"
     assert client.get(f"/api/projects/{pid}/images", params={"state": "unlabeled"}).json()["total"] == 3
@@ -177,14 +187,16 @@ def test_the_image_list_filters_by_class(client, pid, ids):
 def test_a_project_with_three_hundred_classes_summarises_and_filters(client, pid, ids):
     for number in range(300):
         assert (
-            client.post(f"/api/projects/{pid}/classes", json={"name": f"Class {number:03d}"}).status_code
+            client.post(
+                f"/api/projects/{pid}/types/classification/classes", json={"name": f"Class {number:03d}"}
+            ).status_code
             == 201
         )
-    classes = client.get(f"/api/projects/{pid}/classes").json()
+    classes = client.get(f"/api/projects/{pid}/types/classification/classes").json()
     assert len(classes) == 302
     wanted = classes[-1]["id"]
     assert put(client, pid, ids[0], wanted, 0).status_code == 200
-    summary = client.get(f"/api/projects/{pid}/labels/summary").json()
+    summary = client.get(f"/api/projects/{pid}/types/classification/labels/summary").json()
     assert len(summary["per_class"]) == 302 and summary["per_class"][wanted] == 1
     body = client.get(f"/api/projects/{pid}/images", params={"class_id": wanted}).json()
     assert [item["id"] for item in body["items"]] == [ids[0]]
@@ -197,14 +209,14 @@ def test_putting_the_same_class_again_answers_200_with_the_same_rev(client, pid,
     assert put(client, pid, ids[0], "c001", first["rev"]).status_code == 200  # a second tab with the same rev
 
 
-def test_the_type_routes_and_their_aliases_read_and_write_the_same_labels(client, pid, ids):
+def test_the_type_routes_read_and_write_labels_summaries_and_clear(client, pid, ids):
     base = f"/api/projects/{pid}/types/classification/labels"
     saved = client.put(f"{base}/{ids[0]}", json={"class_id": "c001", "rev": 0}).json()
     assert saved["type"] == "classification" and saved["rev"] == 1
-    assert client.get(label_url(pid, ids[0])).json() == saved == client.get(f"{base}/{ids[0]}").json()
+    assert client.get(label_url(pid, ids[0])).json() == saved
     client.post(f"{base}/bulk", json={"image_ids": ids[1:3], "class_id": "c002"})
     summary = client.get(f"{base}/summary").json()
-    assert summary == client.get(f"/api/projects/{pid}/labels/summary").json() and summary["labeled"] == 3
+    assert summary["labeled"] == 3
     cleared = client.delete(f"{base}/{ids[0]}", params={"rev": 1}).json()
     assert cleared["rev"] == 2 and cleared["class_id"] is None
     listed = client.get(f"/api/projects/{pid}/images", params={"state": "labeled", "type": "classification"})

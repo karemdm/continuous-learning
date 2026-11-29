@@ -27,13 +27,17 @@ def preview(client, pid, root, **body):
     return client.post(f"/api/projects/{pid}/labeled-import/folder/preview", json={"path": str(root), **body})
 
 
+def class_list(client, pid):
+    return client.get(f"/api/projects/{pid}/types/classification/classes").json()
+
+
 def wait_for(client, job_id):
     client.app.state.scheduler.wait(job_id, WAIT)
     return client.get(f"/api/jobs/{job_id}").json()
 
 
 def test_preview_lists_the_names_with_counts_levels_and_the_prefix_suggestion(client, pid, root):
-    client.post(f"/api/projects/{pid}/classes", json={"name": "Free"})
+    client.post(f"/api/projects/{pid}/types/classification/classes", json={"name": "Free"})
     answer = preview(client, pid, root)
     assert answer.status_code == 200, answer.text
     data = answer.json()
@@ -51,7 +55,9 @@ def test_preview_lists_the_names_with_counts_levels_and_the_prefix_suggestion(cl
 
 
 def test_preview_with_the_prefix_stripped_matches_the_stripped_names(client, pid, root):
-    free = client.post(f"/api/projects/{pid}/classes", json={"name": "free"}).json()["id"]
+    free = client.post(f"/api/projects/{pid}/types/classification/classes", json={"name": "free"}).json()[
+        "id"
+    ]
     data = preview(client, pid, root, anchor="file", level=2, strip_prefix=True).json()
     by_name = {group["name"]: group for group in data["groups"]}
     assert data["strip_prefix"] is True and (data["anchor"], data["level"]) == ("file", 2)
@@ -84,7 +90,9 @@ def apply(client, pid, root, choices, **body):
 
 
 def test_apply_imports_labels_and_creates_the_classes(client, pid, root):
-    existing = client.post(f"/api/projects/{pid}/classes", json={"name": "Trinca"}).json()["id"]
+    existing = client.post(
+        f"/api/projects/{pid}/types/classification/classes", json={"name": "Trinca"}
+    ).json()["id"]
     choices = [
         {"name": "MT_Crack", "action": "existing", "class_id": existing},
         {"name": "MT_Free", "action": "new", "new_name": "Sem defeito"},
@@ -100,8 +108,8 @@ def test_apply_imports_labels_and_creates_the_classes(client, pid, root):
     assert done["result"]["labels"]["set"] == 7 and done["result"]["labels"]["classes_created"] == [
         "Sem defeito"
     ]
-    summary = client.get(f"/api/projects/{pid}/labels/summary").json()
-    classes = {c["id"]: c["name"] for c in client.get(f"/api/projects/{pid}").json()["classes"]}
+    summary = client.get(f"/api/projects/{pid}/types/classification/labels/summary").json()
+    classes = {c["id"]: c["name"] for c in class_list(client, pid)}
     assert {classes[key]: value for key, value in summary["per_class"].items()} == {
         "Trinca": 3,
         "Sem defeito": 4,
@@ -135,7 +143,7 @@ def test_apply_with_a_bad_choice_changes_nothing(client, pid, root):
         [{"name": "A", "action": "new"}, {"name": "B", "action": "existing", "class_id": "c9"}],
     )
     assert bad.status_code == 404 and bad.json()["code"] == "class_not_found"
-    assert client.get(f"/api/projects/{pid}").json()["classes"] == []
+    assert class_list(client, pid) == []
     assert apply(client, pid, root, [{"name": "A", "action": "dance"}]).status_code == 422
     assert (
         apply(client, pid, root, [{"name": "A", "action": "new", "new_name": " "}]).json()["code"]
@@ -164,7 +172,7 @@ def csv_preview(client, pid, path, **body):
 
 
 def test_csv_preview_detects_the_delimiter_columns_and_missing_files(client, pid, table):
-    client.post(f"/api/projects/{pid}/classes", json={"name": "trinca"})
+    client.post(f"/api/projects/{pid}/types/classification/classes", json={"name": "trinca"})
     answer = csv_preview(client, pid, table)
     assert answer.status_code == 200, answer.text
     data = answer.json()
@@ -237,7 +245,7 @@ def test_apply_can_import_images_without_a_label(client, pid, tmp_path, dataset,
     done = wait_for(client, apply(client, pid, root, choices, unclassified="import").json()["id"])
     labels = done["result"]["labels"]
     assert labels["set"] == 1 and labels["unlabeled"] == 2 and labels["skipped"] == 0
-    assert client.get(f"/api/projects/{pid}/labels/summary").json()["unlabeled"] == 2
+    assert client.get(f"/api/projects/{pid}/types/classification/labels/summary").json()["unlabeled"] == 2
     assert apply(client, pid, root, choices, unclassified="maybe").status_code == 422
 
 
@@ -292,7 +300,7 @@ def test_apply_with_a_choice_for_an_unknown_name_creates_no_class(client, pid, r
     choices = [{"name": "MT_Crack", "action": "new", "new_name": "A"}, {"name": "images", "action": "new"}]
     done = wait_for(client, apply(client, pid, root, choices).json()["id"])
     assert done["state"] == "done"
-    assert [c["name"] for c in client.get(f"/api/projects/{pid}").json()["classes"]] == ["A"]
+    assert [c["name"] for c in class_list(client, pid)] == ["A"]
 
 
 def test_a_labeled_import_is_refused_while_the_project_has_an_import_and_creates_nothing(client, pid, root):
@@ -309,7 +317,7 @@ def test_a_labeled_import_is_refused_while_the_project_has_an_import_and_creates
     assert first.status_code == 202
     second = apply(client, pid, root, [{"name": "MT_Free", "action": "new", "new_name": "B"}])
     assert second.status_code == 409 and second.json()["code"] == "import_in_progress"
-    assert [c["name"] for c in client.get(f"/api/projects/{pid}").json()["classes"]] == ["A"]
+    assert [c["name"] for c in class_list(client, pid)] == ["A"]
     gate.set()
     assert wait_for(client, first.json()["id"])["state"] == "done"
 
@@ -341,7 +349,9 @@ def test_a_labelled_import_with_a_bad_task_changes_nothing(client, pid, root, ta
     choices = [{"name": "MT_Crack", "action": "new"}]
     bad = apply(client, pid, root, choices, anchor="file", level=2, job_size=0)
     assert bad.status_code == 422 and bad.json()["code"] == "job_size_invalid"
-    assert client.get(f"/api/projects/{pid}/classes").json() == []  # no class was created either
+    assert (
+        client.get(f"/api/projects/{pid}/types/classification/classes").json() == []
+    )  # no class was created either
     taken_first = apply(client, pid, root, choices, anchor="file", level=2, task_name="One")
     wait_for(client, taken_first.json()["id"])
     again = apply(client, pid, root, choices, anchor="file", level=2, task_name="one")

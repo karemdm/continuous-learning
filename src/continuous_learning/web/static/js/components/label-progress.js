@@ -59,7 +59,7 @@ export function createLabelProgress({ classes: initial, legend: withLegend = tru
     element,
     /**
      * Show new numbers.
-     * @param {Object} next - the answer of `GET /api/projects/{id}/labels/summary`.
+     * @param {Object} next - the answer of `GET /api/projects/{id}/types/{type}/labels/summary`.
      */
     update(next) {
       summary = next;
