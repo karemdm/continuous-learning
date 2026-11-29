@@ -89,3 +89,31 @@ def test_the_export_names_its_type_and_refuses_one_the_project_does_not_have(cli
     assert done["params"]["type"] == "classification" and manifest["type"] == "classification"
     missing = post(client, pid, tmp_path / "other", type="detection")
     assert (missing.status_code, missing.json()["code"]) == (404, "type_not_found")
+
+
+def test_export_of_one_task_records_the_tasks_in_the_manifest(client, pid, tmp_path, dataset):
+    extra = dataset.build(tmp_path / "extra", {"more": 2})
+    queued = client.post(
+        f"/api/projects/{pid}/images/import-folder",
+        json={"path": str(extra), "task_name": "Extra", "job_size": 1},
+    )
+    assert wait_for(client, queued.json()["id"])["state"] == "done"
+    tasks = client.get(f"/api/projects/{pid}/tasks").json()["tasks"]
+    assert [t["name"] for t in tasks] == ["Task 1", "Extra"]
+    out = tmp_path / "one_task"
+    response = post(client, pid, out, task=tasks[1]["id"])
+    assert response.status_code == 202 and response.json()["params"]["task"] == tasks[1]["id"]
+    done = wait_for(client, response.json()["id"])
+    assert done["result"]["counts"]["images"] == 2
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["tasks"] == [{"id": tasks[1]["id"], "name": "Extra", "job_size": 1, "images": 2}]
+    whole = tmp_path / "whole"
+    assert wait_for(client, post(client, pid, whole).json()["id"])["state"] == "done"
+    names = [t["name"] for t in json.loads((whole / "manifest.json").read_text(encoding="utf-8"))["tasks"]]
+    assert names == ["Task 1", "Extra"]
+
+
+def test_export_of_a_task_that_does_not_exist_is_404(client, pid, tmp_path):
+    response = post(client, pid, tmp_path / "x", task=9)
+    assert response.status_code == 404 and response.json()["code"] == "task_not_found"
+    assert post(client, pid, tmp_path / "y", task=0).status_code == 422

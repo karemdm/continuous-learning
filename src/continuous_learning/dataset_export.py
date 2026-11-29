@@ -13,14 +13,16 @@ Layouts (``folders`` and ``csv``); both write ``labels.csv`` and ``manifest.json
     <out>/labels.csv                      image_id,file,class_id,class_name,source (UTF-8 with a BOM, which
                                           Excel needs for accents; this app reads it with or without)
     <out>/manifest.json                   format_version, project, type (the annotation type), classes
-                                          with colours, counts, scope, app version and export time
+                                          with colours, counts, scope, tasks (name, images per job and the
+                                          number of exported images of each), app version and export time
 
 Files keep the name they were imported with (a name that cannot be a file name on Windows is made safe, and a
 name whose extension does not match the real format gets the real one); two files with the same name in a
 folder get ``_2``, ``_3``... The ``file`` column is the path of the image from the folder, with ``/``. The
 images exported are fixed when the export is queued (what the person saw when pressing Export). The classes
 and labels are those of one annotation type of the project (``classification`` by default), which must label
-the class of the whole image (boxes and masks go to COCO and YOLO, planned).
+the class of the whole image (boxes and masks go to COCO and YOLO, planned). An export can be limited to one
+task of the project (``ExportOptions.task``).
 """
 
 import csv
@@ -29,6 +31,7 @@ import re
 import shutil
 import tempfile
 import unicodedata
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from functools import partial
@@ -52,6 +55,7 @@ from continuous_learning.labels import Labels, LabelState, ensure_image_class_ty
 from continuous_learning.projects import CLASSIFICATION, Project, require_type
 from continuous_learning.scheduler import Job, JobContext, Scheduler
 from continuous_learning.storage import JsonObject, write_json
+from continuous_learning.tasks import Tasks
 from continuous_learning.workspace import now_iso
 
 EXPORT_DATASET = "export_dataset"
@@ -95,6 +99,7 @@ class ExportOptions:
         include_masks: also copy the segmentation masks kept with the images.
         ids: the image ids of ``selected`` (ignored for the other scopes; ids the project lacks are skipped).
         annotation_type: the annotation type whose classes and labels are exported.
+        task: when given, only the images of this task (the scope applies inside it).
     """
 
     scope: str = ALL
@@ -102,6 +107,22 @@ class ExportOptions:
     include_masks: bool = False
     ids: tuple[str, ...] = ()
     annotation_type: str = CLASSIFICATION
+    task: int | None = None
+
+
+@dataclass(frozen=True)
+class ExportTask:
+    """A task the exported images come from, for the manifest.
+
+    Attributes:
+        id: the task id.
+        name: the task name.
+        job_size: images per job of the task, or None for one job.
+    """
+
+    id: int
+    name: str
+    job_size: int | None
 
 
 @dataclass(frozen=True)
@@ -127,6 +148,7 @@ class ExportItem:
         source: the provenance of its label, or None.
         image: where its original goes.
         masks: where its masks go.
+        task: the id of its task, or None.
     """
 
     record: ImageRecord
@@ -134,6 +156,7 @@ class ExportItem:
     source: str | None
     image: ExportFile
     masks: tuple[ExportFile, ...] = ()
+    task: int | None = None
 
 
 @dataclass(frozen=True)
@@ -144,11 +167,13 @@ class ExportPlan:
         project: the project (its classes go to the manifest).
         options: what was asked.
         items: the images, in import order.
+        tasks: the tasks the images come from, in creation order (empty when the plan knew no tasks).
     """
 
     project: Project
     options: ExportOptions
     items: list[ExportItem]
+    tasks: tuple[ExportTask, ...] = ()
 
 
 @dataclass
@@ -258,7 +283,7 @@ def _folder_of(class_id: str | None, project: Project, namer: Namer, cache: dict
 
 
 def _select(
-    images: Images, labels: Labels, project_id: str, options: ExportOptions
+    images: Images, labels: Labels, project_id: str, options: ExportOptions, only: Sequence[str] | None = None
 ) -> list[tuple[ImageRecord, str | None, str | None]]:
     """Pick the images to export with their label.
 
@@ -267,13 +292,16 @@ def _select(
         labels: the label store.
         project_id: the project id.
         options: what was asked.
+        only: when given, the ids of the task to export (the images of nothing else are picked).
 
     Returns:
         ``(image, class id, provenance)`` in import order.
     """
     state: LabelState = "labeled" if options.scope == LABELED else "all"
     total = max(1, len(images.load(project_id)))
-    _, page = labels.list_images(project_id, state, 0, total, annotation_type=options.annotation_type)
+    _, page = labels.list_images(
+        project_id, state, 0, total, annotation_type=options.annotation_type, only=only
+    )
     wanted = set(options.ids)
     return [
         (record, None if entry is None else entry.class_id, None if entry is None else entry.source)
@@ -282,7 +310,13 @@ def _select(
     ]
 
 
-def plan_export(images: Images, labels: Labels, project_id: str, options: ExportOptions) -> ExportPlan:
+def plan_export(
+    images: Images,
+    labels: Labels,
+    project_id: str,
+    options: ExportOptions,
+    tasks: Tasks | None = None,
+) -> ExportPlan:
     """Decide which files go where, without writing anything.
 
     Args:
@@ -290,12 +324,15 @@ def plan_export(images: Images, labels: Labels, project_id: str, options: Export
         labels: the label store.
         project_id: the project id.
         options: what to export.
+        tasks: the task store; with it the manifest records the tasks, and ``options.task`` can limit the
+            export to one task.
 
     Returns:
         The plan.
 
     Raises:
         ProjectNotFound: if there is no such project.
+        TaskNotFound: if ``options.task`` is not a task of the project.
         TypeNotFound: if the project does not have the annotation type.
         TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
         NothingToExport: if no image matches.
@@ -303,9 +340,11 @@ def plan_export(images: Images, labels: Labels, project_id: str, options: Export
     project = images.projects.get(project_id)
     require_type(project, options.annotation_type)
     ensure_image_class_type(options.annotation_type)
-    chosen = _select(images, labels, project_id, options)
+    only = None if tasks is None or options.task is None else tasks.image_ids(project_id, options.task)
+    chosen = _select(images, labels, project_id, options, only)
     if not chosen:
         raise NothingToExport
+    member = {} if tasks is None else tasks.membership(project_id)
     namer = Namer()
     folders: dict[str | None, str] = {}
     items: list[ExportItem] = []
@@ -323,8 +362,10 @@ def plan_export(images: Images, labels: Labels, project_id: str, options: Export
             masks.append(
                 ExportFile(images.mask_path(mask.id, mask.ext), PurePosixPath(MASKS_FOLDER, sub, target))
             )
-        items.append(ExportItem(record, class_id, source, image, tuple(masks)))
-    return ExportPlan(project, options, items)
+        items.append(ExportItem(record, class_id, source, image, tuple(masks), member.get(record.id)))
+    used = {item.task for item in items}
+    listed = () if tasks is None else tuple(t for t in tasks.load(project_id) if t.id in used)
+    return ExportPlan(project, options, items, tuple(ExportTask(t.id, t.name, t.job_size) for t in listed))
 
 
 def check_export_folder(path: str, workspace_root: Path) -> Path:
@@ -491,6 +532,7 @@ def _manifest(plan: ExportPlan, written: Sequence[ExportItem], masks: int) -> Js
         if item.class_id is not None:
             per_class[item.class_id] = per_class.get(item.class_id, 0) + 1
     labeled = sum(per_class.values())
+    in_task = Counter(item.task for item in written)
     project = plan.project
     return {
         "format_version": FORMAT_VERSION,
@@ -508,6 +550,10 @@ def _manifest(plan: ExportPlan, written: Sequence[ExportItem], masks: int) -> Js
         },
         "scope": plan.options.scope,
         "layout": plan.options.layout,
+        "tasks": [
+            {"id": task.id, "name": task.name, "job_size": task.job_size, "images": in_task[task.id]}
+            for task in plan.tasks
+        ],
         "app_version": __version__,
         "exported": now_iso(),
         "files": {
@@ -689,6 +735,7 @@ def submit_export(
     project_id: str,
     folder: Path,
     options: ExportOptions,
+    tasks: Tasks | None = None,
 ) -> Job:
     """Plan an export and queue it.
 
@@ -699,17 +746,19 @@ def submit_export(
         project_id: the project id.
         folder: the export folder, as returned by ``check_export_folder``.
         options: what to export.
+        tasks: the task store (see ``plan_export``).
 
     Returns:
         The queued ``export_dataset`` job.
 
     Raises:
         ProjectNotFound: if there is no such project.
+        TaskNotFound: if ``options.task`` is not a task of the project.
         TypeNotFound: if the project does not have the annotation type.
         TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
         NothingToExport: if no image matches.
     """
-    plan = plan_export(images, labels, project_id, options)
+    plan = plan_export(images, labels, project_id, options, tasks)
     run = partial(run_export, images, plan, folder)
     params: dict[str, str | int] = {
         "folder": str(folder),
@@ -719,4 +768,6 @@ def submit_export(
         "type": options.annotation_type,
         "images": len(plan.items),
     }
+    if options.task is not None:
+        params["task"] = options.task
     return scheduler.submit(EXPORT_DATASET, run, project_id, params)

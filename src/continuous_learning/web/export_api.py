@@ -15,7 +15,7 @@ from continuous_learning.system_folders import ensure_confirmed
 from continuous_learning.web.images_api import ImagesDep
 from continuous_learning.web.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.labels_api import LabelsDep
-from continuous_learning.web.projects_api import ProjectsDep, Strict
+from continuous_learning.web.projects_api import ProjectsDep, Strict, TasksDep
 
 router = APIRouter(prefix="/api")
 
@@ -32,6 +32,7 @@ class ExportBody(Strict):
     masks: bool = False
     confirmed: bool = False
     type: str = CLASSIFICATION
+    task: int | None = Field(default=None, ge=1)
 
 
 @router.post("/projects/{project_id}/export", status_code=status.HTTP_202_ACCEPTED)
@@ -42,6 +43,7 @@ def export_project(
     images: ImagesDep,
     labels: LabelsDep,
     scheduler: SchedulerDep,
+    tasks: TasksDep,
 ) -> JobOut:
     """Queue the export of a project as class folders or as a folder of images with a CSV.
 
@@ -51,19 +53,20 @@ def export_project(
             (``all``, ``labeled`` or ``selected`` with the image ``ids``), ``layout`` (``folders`` or ``csv``)
             ``masks`` (also copy the segmentation masks), ``confirmed`` (True after the person was
             warned that the folder is a system folder or the root of a drive) and ``type`` (whose classes and
-            labels are exported, ``classification`` by default).
+            labels are exported, ``classification`` by default) and ``task`` (only the images of this task).
         projects: the project store.
         images: the image store.
         labels: the label store.
         scheduler: the job queue.
+        tasks: the task store.
 
     Returns:
         The queued ``export_dataset`` job (202); its result has the folder and the counts. 422
         ``nothing_to_export``, ``export_folder_inside_workspace``, ``folder_not_found`` or
-        ``type_not_available``; 409 ``export_folder_not_empty``; 404 ``type_not_found``.
+        ``type_not_available``; 409 ``export_folder_not_empty``; 404 ``type_not_found`` or ``task_not_found``.
     """
     projects.get(project_id)
     ensure_confirmed(body.folder, body.confirmed)
     folder = check_export_folder(body.folder, projects.workspace.root)
-    options = ExportOptions(body.scope, body.layout, body.masks, tuple(body.ids), body.type)
-    return job_out(submit_export(scheduler, images, labels, project_id, folder, options))
+    options = ExportOptions(body.scope, body.layout, body.masks, tuple(body.ids), body.type, body.task)
+    return job_out(submit_export(scheduler, images, labels, project_id, folder, options, tasks))

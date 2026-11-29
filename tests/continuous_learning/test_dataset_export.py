@@ -6,6 +6,7 @@ from pathlib import PurePosixPath
 import pytest
 
 from continuous_learning import dataset_export as module
+from continuous_learning import jobs
 from continuous_learning.classes import Classes
 from continuous_learning.dataset_export import (
     ExportOptions,
@@ -24,6 +25,7 @@ from continuous_learning.errors import (
     FolderNotFound,
     NothingToExport,
     ProjectBusy,
+    TaskNotFound,
 )
 from continuous_learning.images import ImageRecord, Images, check_folder, hash_file
 from continuous_learning.labeled_csv import scan_csv
@@ -38,6 +40,7 @@ from continuous_learning.labeled_import import (
 from continuous_learning.labels import Labels
 from continuous_learning.projects import Projects
 from continuous_learning.scheduler import Scheduler
+from continuous_learning.tasks import Tasks
 from continuous_learning.workspace import Workspace
 
 WAIT = 20
@@ -587,3 +590,65 @@ def test_other_folders_are_not_taken_for_an_export(tmp_path, dataset):
     assert scan_folder(check_folder(str(fake))).export is None
     (fake / "manifest.json").write_text("[]", encoding="utf-8")
     assert scan_folder(check_folder(str(fake))).export is None
+
+
+@pytest.fixture
+def two_tasks(stack, tmp_path, dataset):
+    """A project with Task 1 (3 images, jobs of 2) and "Field" (2 images), and one label in each."""
+    projects, images, labels, classes, scheduler = stack
+    tasks = Tasks(projects, images)
+    pid = projects.create("Tiles").id
+    classes.add(pid, "Crack")
+    for name, count, size in (("one", 3, 2), ("two", 2, None)):
+        folder = dataset.build(tmp_path / name, {"x": count})
+        target = tasks.target(pid, "Field" if name == "two" else None, size)
+        job = jobs.submit_import_folder(scheduler, images, pid, check_folder(str(folder)), target=target)
+        assert scheduler.wait(job.id, WAIT).state == "done"
+    first, second = tasks.load(pid)
+    labels.set_class(pid, first.images[0], "c001", 0)
+    labels.set_class(pid, second.images[1], "c001", 0)
+    return pid, tasks, first, second
+
+
+def test_an_export_can_be_limited_to_one_task(stack, tmp_path, two_tasks):
+    projects, images, labels, classes, scheduler = stack
+    pid, tasks, first, second = two_tasks
+    plan = plan_export(images, labels, pid, ExportOptions(task=second.id), tasks)
+    assert [item.record.id for item in plan.items] == list(second.images)
+    assert [item.task for item in plan.items] == [second.id, second.id]
+    assert [(t.id, t.name) for t in plan.tasks] == [(second.id, "Field")]
+    scoped = plan_export(images, labels, pid, ExportOptions(task=first.id, scope="labeled"), tasks)
+    assert [item.record.id for item in scoped.items] == [first.images[0]]
+    everything = plan_export(images, labels, pid, ExportOptions(), tasks)
+    assert len(everything.items) == 5 and [t.id for t in everything.tasks] == [first.id, second.id]
+    with pytest.raises(TaskNotFound):
+        plan_export(images, labels, pid, ExportOptions(task=9), tasks)
+    with pytest.raises(NothingToExport):
+        plan_export(images, labels, pid, ExportOptions(task=second.id, scope="selected"), tasks)
+
+
+def test_the_manifest_records_the_tasks_and_their_job_size(stack, tmp_path, two_tasks):
+    projects, images, labels, classes, scheduler = stack
+    pid, tasks, first, second = two_tasks
+    out = tmp_path / "out_all"
+    job = submit_export(scheduler, images, labels, pid, out, ExportOptions(), tasks)
+    assert scheduler.wait(job.id, WAIT).state == "done"
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["tasks"] == [
+        {"id": first.id, "name": "Task 1", "job_size": 2, "images": 3},
+        {"id": second.id, "name": "Field", "job_size": None, "images": 2},
+    ]
+    one = tmp_path / "out_one"
+    job = submit_export(scheduler, images, labels, pid, one, ExportOptions(task=second.id), tasks)
+    ended = scheduler.wait(job.id, WAIT)
+    assert ended.state == "done" and ended.params["task"] == second.id and ended.params["images"] == 2
+    manifest = json.loads((one / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["tasks"] == [{"id": second.id, "name": "Field", "job_size": None, "images": 2}]
+    assert manifest["counts"]["images"] == 2 and manifest["counts"]["labeled"] == 1
+
+
+def test_an_export_without_the_task_store_has_no_tasks_in_the_manifest(stack, tmp_path, source):
+    out = tmp_path / "plain"
+    ended = export(stack, source, out)
+    assert ended.state == "done"
+    assert json.loads((out / "manifest.json").read_text(encoding="utf-8"))["tasks"] == []
