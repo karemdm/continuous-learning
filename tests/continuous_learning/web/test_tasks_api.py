@@ -1,0 +1,334 @@
+import json
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from continuous_learning.images import collect
+
+WAIT = 20
+
+
+def wait_for(client, job_id):
+    client.app.state.scheduler.wait(job_id, WAIT)
+    return client.get(f"/api/jobs/{job_id}").json()
+
+
+@pytest.fixture
+def pid(client):
+    response = client.post("/api/projects", json={"name": "Tiles"})
+    return response.json()["id"]
+
+
+def make_folder(tmp_path, dataset, name, count):
+    return dataset.build(tmp_path / name, {"x": count})
+
+
+def import_folder(client, pid, folder, **body):
+    response = client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(folder), **body})
+    assert response.status_code == 202, response.text
+    done = wait_for(client, response.json()["id"])
+    assert done["state"] == "done", done
+    return done
+
+
+def upload(client, pid, tmp_path, make_image, seeds, url=None, **fields):
+    files = [
+        ("files", (f"{n}.png", make_image(tmp_path / f"u{n}.png", seed=n).read_bytes(), "image/png"))
+        for n in seeds
+    ]
+    response = client.post(url or f"/api/projects/{pid}/images/upload", files=files, data=fields)
+    assert response.status_code == 202, response.text
+    done = wait_for(client, response.json()["id"])
+    assert done["state"] == "done", done
+    return done
+
+
+def tasks_of(client, pid, **query):
+    response = client.get(f"/api/projects/{pid}/tasks", params=query)
+    assert response.status_code == 200, response.text
+    return response.json()["tasks"]
+
+
+@pytest.fixture
+def two(client, pid, tmp_path, dataset):
+    """Task 1 with 5 images in jobs of 2, and "Field" with 3 images in one job."""
+    import_folder(client, pid, make_folder(tmp_path, dataset, "a", 5), job_size=2)
+    import_folder(client, pid, make_folder(tmp_path, dataset, "b", 3), task_name="Field")
+    return pid
+
+
+def test_an_empty_project_has_no_tasks(client, pid):
+    assert tasks_of(client, pid) == []
+
+
+def test_an_import_makes_a_task_and_the_job_result_says_which(client, pid, tmp_path, dataset):
+    done = import_folder(client, pid, make_folder(tmp_path, dataset, "a", 5), task_name=" Day 1 ", job_size=2)
+    assert done["result"]["task"] == {"id": 1, "name": "Day 1", "images": 5, "open": False}
+    assert done["params"]["task_name"] == "Day 1" and done["params"]["job_size"] == 2
+    (task,) = tasks_of(client, pid)
+    assert task["id"] == 1 and task["name"] == "Day 1" and task["job_size"] == 2
+    assert (task["images"], task["jobs"], task["labeled"], task["open"], task["incomplete"]) == (
+        5,
+        3,
+        0,
+        False,
+        False,
+    )
+
+
+def test_the_default_names_count_up_and_a_repeated_import_makes_no_task(client, pid, tmp_path, dataset):
+    folder = make_folder(tmp_path, dataset, "a", 2)
+    import_folder(client, pid, folder)
+    again = import_folder(client, pid, folder)  # the same files: only duplicates
+    assert again["result"]["task"] is None and again["result"]["counts"]["duplicates"] == 2
+    import_folder(client, pid, make_folder(tmp_path, dataset, "b", 1))
+    assert [t["name"] for t in tasks_of(client, pid)] == ["Task 1", "Task 2"]
+
+
+def test_a_task_name_in_use_is_refused_before_the_import_is_queued(client, two, tmp_path, dataset):
+    folder = make_folder(tmp_path, dataset, "c", 1)
+    response = client.post(
+        f"/api/projects/{two}/images/import-folder", json={"path": str(folder), "task_name": "field"}
+    )
+    assert response.status_code == 409 and response.json()["code"] == "task_name_taken"
+    assert response.json()["params"] == {"name": "Field"}
+    assert "already exists" in response.json()["detail"]
+    assert (
+        len(tasks_of(client, two)) == 2
+        and client.get(f"/api/jobs?project={two}").json()["jobs"][0]["state"] == "done"
+    )
+
+
+@pytest.mark.parametrize(
+    ("body", "code", "status"),
+    [
+        ({"task_name": "x" * 101}, "task_name_too_long", 422),
+        ({"task_name": "a\nb"}, "name_invalid", 422),
+        ({"job_size": 0}, "job_size_invalid", 422),
+        ({"job_size": 100_001}, "job_size_invalid", 422),
+        ({"job_size": "ten"}, "invalid_request", 422),
+    ],
+)
+def test_a_bad_task_name_or_job_size_is_refused(client, pid, tmp_path, dataset, body, code, status):
+    folder = make_folder(tmp_path, dataset, "a", 1)
+    response = client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(folder), **body})
+    assert (response.status_code, response.json()["code"]) == (status, code)
+
+
+def test_the_messages_come_in_both_languages(client, pid, tmp_path, dataset):
+    folder = make_folder(tmp_path, dataset, "a", 1)
+    body = {"path": str(folder), "job_size": 0}
+    url = f"/api/projects/{pid}/images/import-folder"
+    assert "whole number" in client.post(url, json=body, headers={"Accept-Language": "en"}).json()["detail"]
+    assert "número inteiro" in client.post(url, json=body, headers={"Accept-Language": "pt"}).json()["detail"]
+
+
+def test_the_list_counts_labelled_images_per_type(client, two):
+    first, second = tasks_of(client, two)
+    ids = [
+        item["id"] for item in client.get(f"/api/projects/{two}/images?task={first['id']}").json()["items"]
+    ]
+    client.post(f"/api/projects/{two}/classes", json={"name": "Crack"})
+    for image_id in ids[:3]:
+        assert (
+            client.put(
+                f"/api/projects/{two}/types/classification/labels/{image_id}",
+                json={"class_id": "c001", "rev": 0},
+            ).status_code
+            == 200
+        )
+    first, second = tasks_of(client, two)
+    assert (first["labeled"], second["labeled"]) == (3, 0)
+    assert tasks_of(client, two, type="classification")[0]["labeled"] == 3
+    response = client.get(f"/api/projects/{two}/tasks", params={"type": "detection"})
+    assert response.status_code == 404 and response.json()["code"] == "type_not_found"
+
+
+def test_one_task_is_read_by_id(client, two):
+    response = client.get(f"/api/projects/{two}/tasks/2")
+    assert (
+        response.status_code == 200 and response.json()["name"] == "Field" and response.json()["images"] == 3
+    )
+    missing = client.get(f"/api/projects/{two}/tasks/9")
+    assert missing.status_code == 404 and missing.json()["code"] == "task_not_found"
+    assert client.get("/api/projects/p0042/tasks").json()["code"] == "project_not_found"
+
+
+def test_the_jobs_of_a_task_come_with_their_progress(client, two):
+    first_images = client.get(f"/api/projects/{two}/images?task=1").json()["items"]
+    client.post(f"/api/projects/{two}/classes", json={"name": "Crack"})
+    for item in (first_images[0], first_images[1], first_images[4]):
+        client.put(
+            f"/api/projects/{two}/types/classification/labels/{item['id']}",
+            json={"class_id": "c001", "rev": 0},
+        )
+    response = client.get(f"/api/projects/{two}/tasks/1/jobs")
+    assert response.status_code == 200
+    assert response.json() == {
+        "task": 1,
+        "job_size": 2,
+        "type": "classification",
+        "jobs": [
+            {"n": 1, "first": 1, "last": 2, "images": 2, "labeled": 2},
+            {"n": 2, "first": 3, "last": 4, "images": 2, "labeled": 0},
+            {"n": 3, "first": 5, "last": 5, "images": 1, "labeled": 1},
+        ],
+    }
+    single = client.get(f"/api/projects/{two}/tasks/2/jobs").json()
+    assert single["job_size"] is None and single["jobs"] == [
+        {"n": 1, "first": 1, "last": 3, "images": 3, "labeled": 0}
+    ]
+    assert client.get(f"/api/projects/{two}/tasks/9/jobs").json()["code"] == "task_not_found"
+    assert client.get(f"/api/projects/{two}/tasks/1/jobs", params={"type": "x"}).status_code == 404
+
+
+def test_the_image_list_filters_by_task_and_job_and_tells_each_images_task(client, two):
+    everything = client.get(f"/api/projects/{two}/images").json()
+    assert everything["total"] == 8 and [i["task"] for i in everything["items"]] == [1] * 5 + [2] * 3
+    task = client.get(f"/api/projects/{two}/images?task=1").json()
+    assert task["total"] == 5 and {i["task"] for i in task["items"]} == {1}
+    job = client.get(f"/api/projects/{two}/images?task=1&job=2").json()
+    assert job["total"] == 2 and [i["id"] for i in job["items"]] == [i["id"] for i in task["items"][2:4]]
+    last = client.get(f"/api/projects/{two}/images?task=1&job=3").json()
+    assert last["total"] == 1 and last["items"][0]["id"] == task["items"][4]["id"]
+    page = client.get(f"/api/projects/{two}/images?task=1&offset=3&limit=1").json()
+    assert page["total"] == 5 and page["items"][0]["id"] == task["items"][3]["id"]
+    unlabeled = client.get(f"/api/projects/{two}/images?task=2&state=unlabeled").json()
+    assert unlabeled["total"] == 3
+
+
+def test_the_image_filters_refuse_what_does_not_exist(client, two):
+    base = f"/api/projects/{two}/images"
+    assert client.get(base, params={"task": 9}).json()["code"] == "task_not_found"
+    missing = client.get(base, params={"task": 1, "job": 4})
+    assert missing.status_code == 404 and missing.json()["code"] == "task_job_not_found"
+    assert missing.json()["params"] == {"task": 1, "job": 4, "jobs": 3}
+    alone = client.get(base, params={"job": 1})
+    assert alone.status_code == 422 and alone.json()["code"] == "invalid_request"
+    assert client.get(base, params={"task": 0}).status_code == 422
+
+
+def test_a_task_is_renamed_and_closed_with_patch(client, two):
+    renamed = client.patch(f"/api/projects/{two}/tasks/1", json={"name": "  First day "})
+    assert renamed.status_code == 200 and renamed.json()["name"] == "First day"
+    taken = client.patch(f"/api/projects/{two}/tasks/1", json={"name": "FIELD"})
+    assert taken.status_code == 409 and taken.json()["code"] == "task_name_taken"
+    assert client.patch(f"/api/projects/{two}/tasks/1", json={"name": "FIRST DAY"}).status_code == 200
+    assert (
+        client.patch(f"/api/projects/{two}/tasks/1", json={"name": " "}).json()["code"] == "task_name_empty"
+    )
+    assert client.patch(f"/api/projects/{two}/tasks/9", json={"name": "x"}).json()["code"] == "task_not_found"
+    assert client.patch(f"/api/projects/{two}/tasks/1", json={"other": 1}).json()["code"] == "invalid_request"
+    assert client.patch(f"/api/projects/{two}/tasks/1", json={"open": False}).json()["open"] is False
+    reopened = client.patch(f"/api/projects/{two}/tasks/1", json={"open": True})
+    assert reopened.status_code == 409 and reopened.json()["code"] == "task_closed"
+    assert [t["name"] for t in tasks_of(client, two)] == ["FIRST DAY", "Field"]
+
+
+def test_deleting_a_task_needs_the_number_of_images_and_removes_them_with_their_labels(client, two):
+    first_images = client.get(f"/api/projects/{two}/images?task=1").json()["items"]
+    client.post(f"/api/projects/{two}/classes", json={"name": "Crack"})
+    client.put(
+        f"/api/projects/{two}/types/classification/labels/{first_images[0]['id']}",
+        json={"class_id": "c001", "rev": 0},
+    )
+    url = f"/api/projects/{two}/tasks/1"
+    for query in ({}, {"confirm": 4}, {"confirm": 0}):
+        refused = client.delete(url, params=query)
+        assert refused.status_code == 409 and refused.json()["code"] == "task_not_empty_confirm"
+        assert refused.json()["params"] == {"task": 1, "images": 5}
+    assert client.delete(url, params={"confirm": -1}).status_code == 422
+    assert client.get(f"/api/projects/{two}/images").json()["total"] == 8
+    done = client.delete(url, params={"confirm": 5})
+    assert done.status_code == 200 and done.json() == {"deleted": 5}
+    assert client.get(f"/api/projects/{two}/images").json()["total"] == 3
+    assert [t["name"] for t in tasks_of(client, two)] == ["Field"]
+    assert client.delete(url, params={"confirm": 5}).json()["code"] == "task_not_found"
+    again = client.put(
+        f"/api/projects/{two}/types/classification/labels/{first_images[0]['id']}",
+        json={"class_id": "c001", "rev": 0},
+    )
+    assert again.status_code == 404  # the image is gone from the project
+
+
+def test_the_next_task_after_a_delete_gets_a_new_id(client, two, tmp_path, dataset):
+    assert client.delete(f"/api/projects/{two}/tasks/2", params={"confirm": 3}).status_code == 200
+    done = import_folder(client, two, make_folder(tmp_path, dataset, "c", 2))
+    assert done["result"]["task"]["id"] == 3 and done["result"]["task"]["name"] == "Task 2"
+
+
+def test_a_task_is_created_by_an_upload_with_a_name_and_a_job_size(client, pid, tmp_path, make_image):
+    done = upload(
+        client, pid, tmp_path, make_image, [1, 2, 3], f"/api/projects/{pid}/tasks", name="Phone", job_size="2"
+    )
+    assert done["result"]["task"] == {"id": 1, "name": "Phone", "images": 3, "open": False}
+    (task,) = tasks_of(client, pid)
+    assert (task["name"], task["job_size"], task["jobs"]) == ("Phone", 2, 2)
+    taken = client.post(
+        f"/api/projects/{pid}/tasks",
+        files=[("files", ("x.png", make_image(tmp_path / "x.png", seed=9).read_bytes(), "image/png"))],
+        data={"name": "phone"},
+    )
+    assert taken.status_code == 409 and taken.json()["code"] == "task_name_taken"
+    bad = client.post(
+        f"/api/projects/{pid}/tasks",
+        files=[("files", ("x.png", make_image(tmp_path / "x.png", seed=9).read_bytes(), "image/png"))],
+        data={"job_size": "abc"},
+    )
+    assert bad.status_code == 422 and bad.json()["code"] == "job_size_invalid"
+
+
+def test_a_plain_upload_makes_the_next_default_task_and_a_blank_job_size_is_one_job(
+    client, pid, tmp_path, make_image
+):
+    upload(client, pid, tmp_path, make_image, [1, 2], job_size="")
+    done = upload(client, pid, tmp_path, make_image, [3], task_name="")
+    assert done["result"]["task"]["name"] == "Task 2"
+    assert [(t["name"], t["job_size"]) for t in tasks_of(client, pid)] == [("Task 1", None), ("Task 2", None)]
+
+
+def test_an_upload_in_batches_fills_one_task_that_the_last_batch_closes(client, pid, tmp_path, make_image):
+    first = upload(client, pid, tmp_path, make_image, [1, 2], task_name="Big", job_size="3", open="true")
+    assert first["result"]["task"] == {"id": 1, "name": "Big", "images": 2, "open": True}
+    assert [t["open"] for t in tasks_of(client, pid)] == [True]
+    middle = upload(client, pid, tmp_path, make_image, [3, 4], task="1", open="true")
+    assert middle["params"]["task"] == 1 and middle["result"]["task"]["open"] is True
+    last = upload(client, pid, tmp_path, make_image, [5], task="1")
+    assert last["result"]["task"] == {"id": 1, "name": "Big", "images": 1, "open": False}
+    (task,) = tasks_of(client, pid)
+    assert (task["images"], task["jobs"], task["open"], task["incomplete"]) == (5, 2, False, False)
+    late = client.post(
+        f"/api/projects/{pid}/images/upload",
+        files=[("files", ("z.png", make_image(tmp_path / "z.png", seed=77).read_bytes(), "image/png"))],
+        data={"task": "1"},
+    )
+    assert late.status_code == 409 and late.json()["code"] == "task_closed"
+    missing = client.post(
+        f"/api/projects/{pid}/images/upload",
+        files=[("files", ("z.png", make_image(tmp_path / "z.png", seed=77).read_bytes(), "image/png"))],
+        data={"task": "9"},
+    )
+    assert missing.status_code == 404 and missing.json()["code"] == "task_not_found"
+
+
+def test_an_open_task_that_was_cut_off_is_closed_as_incomplete_when_the_list_is_read(
+    client, pid, tmp_path, make_image
+):
+    upload(client, pid, tmp_path, make_image, [1, 2], open="true")
+    assert tasks_of(client, pid)[0]["open"] is True  # a recent batch: still open
+    path = client.app.state.projects.path_of(pid) / "tasks.json"
+    state = json.loads(path.read_text(encoding="utf-8"))
+    state["tasks"][0]["touched"] = (datetime.now(UTC) - timedelta(minutes=31)).isoformat(timespec="seconds")
+    path.write_text(json.dumps(state), encoding="utf-8")
+    (task,) = tasks_of(client, pid)
+    assert (task["open"], task["incomplete"]) == (False, True)
+
+
+def test_an_old_workspace_project_reads_as_task_1_through_the_api(client, pid, tmp_path, make_image):
+    projects = client.app.state.projects
+    # images imported before tasks existed: no registration, no tasks.json
+    found = client.app.state.images.ingest(pid, collect([make_image(tmp_path / "a.png", 3)]).candidates)
+    assert len(found.added) == 1 and not (projects.path_of(pid) / "tasks.json").exists()
+    (task,) = tasks_of(client, pid)
+    assert (task["name"], task["images"], task["jobs"], task["job_size"]) == ("Task 1", 1, 1, None)
+    assert client.get(f"/api/projects/{pid}/images").json()["items"][0]["task"] == 1

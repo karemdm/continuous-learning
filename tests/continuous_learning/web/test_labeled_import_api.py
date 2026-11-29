@@ -324,3 +324,44 @@ def test_the_import_with_classes_goes_to_a_type_of_the_project(client, pid, root
     body["type"] = "classification"
     done = wait_for(client, client.post(f"/api/projects/{pid}/labeled-import/folder", json=body).json()["id"])
     assert done["params"]["type"] == "classification" and done["result"]["labels"]["set"] == 3
+
+
+def test_a_labelled_import_of_a_folder_makes_a_named_task_with_jobs(client, pid, root):
+    choices = [{"name": "MT_Crack", "action": "new"}, {"name": "MT_Free", "action": "new"}]
+    response = apply(client, pid, root, choices, anchor="file", level=2, task_name="Tiles", job_size=4)
+    assert response.status_code == 202, response.text
+    done = wait_for(client, response.json()["id"])
+    assert done["result"]["task"] == {"id": 1, "name": "Tiles", "images": 7, "open": False}
+    assert done["params"]["task_name"] == "Tiles" and done["params"]["job_size"] == 4
+    jobs = client.get(f"/api/projects/{pid}/tasks/1/jobs").json()["jobs"]
+    assert [(j["n"], j["images"], j["labeled"]) for j in jobs] == [(1, 4, 4), (2, 3, 3)]
+
+
+def test_a_labelled_import_with_a_bad_task_changes_nothing(client, pid, root, table):
+    choices = [{"name": "MT_Crack", "action": "new"}]
+    bad = apply(client, pid, root, choices, anchor="file", level=2, job_size=0)
+    assert bad.status_code == 422 and bad.json()["code"] == "job_size_invalid"
+    assert client.get(f"/api/projects/{pid}/classes").json() == []  # no class was created either
+    taken_first = apply(client, pid, root, choices, anchor="file", level=2, task_name="One")
+    wait_for(client, taken_first.json()["id"])
+    again = apply(client, pid, root, choices, anchor="file", level=2, task_name="one")
+    assert again.status_code == 409 and again.json()["code"] == "task_name_taken"
+    csv_choices = [{"name": "Trinca", "action": "new"}]
+    refused = client.post(
+        f"/api/projects/{pid}/labeled-import/csv",
+        json={"path": str(table), "choices": csv_choices, "delimiter": ";", "task_name": "One"},
+    )
+    assert refused.status_code == 409 and refused.json()["code"] == "task_name_taken"
+    made = client.post(
+        f"/api/projects/{pid}/labeled-import/csv",
+        json={
+            "path": str(table),
+            "choices": csv_choices,
+            "delimiter": ";",
+            "task_name": "Sheet",
+            "job_size": 2,
+        },
+    )
+    done = wait_for(client, made.json()["id"])
+    assert done["result"]["task"]["name"] == "Sheet"
+    assert done["result"]["task"]["images"] == done["result"]["counts"]["added"] > 0

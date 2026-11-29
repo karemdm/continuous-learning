@@ -172,7 +172,18 @@ def test_list_is_paginated_in_import_order(client, pid, folder):
     assert [item["name"] for item in first["items"]] == ["0.jpg", "1.jpg", "2.jpg"]
     assert [item["name"] for item in last["items"]] == ["3.jpg"]
     item = first["items"][0]
-    assert set(item) == {"id", "name", "aliases", "width", "height", "bytes", "added", "group", "label"}
+    assert set(item) == {
+        "id",
+        "name",
+        "aliases",
+        "width",
+        "height",
+        "bytes",
+        "added",
+        "group",
+        "task",
+        "label",
+    }
     assert (item["width"], item["height"]) == (120, 80)
 
 

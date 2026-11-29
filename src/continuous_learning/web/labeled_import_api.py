@@ -27,7 +27,7 @@ from continuous_learning.system_folders import ensure_confirmed
 from continuous_learning.web.images_api import ImagesDep
 from continuous_learning.web.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.labels_api import LabelsDep
-from continuous_learning.web.projects_api import ClassesDep, ProjectsDep, Strict
+from continuous_learning.web.projects_api import ClassesDep, ProjectsDep, Strict, TasksDep
 
 router = APIRouter(prefix="/api")
 
@@ -106,6 +106,8 @@ class FolderTarget(Strict):
     strip_prefix: bool = False
     confirmed: bool = False
     type: str = CLASSIFICATION
+    task_name: str | None = None
+    job_size: int | None = None
 
 
 class ChoiceIn(Strict):
@@ -246,6 +248,7 @@ def import_folder_labeled(
     labels: LabelsDep,
     classes: ClassesDep,
     scheduler: SchedulerDep,
+    tasks: TasksDep,
 ) -> JobOut:
     """Create the new classes and queue the import of a folder with its classes.
 
@@ -255,14 +258,19 @@ def import_folder_labeled(
             ``class_id``, ``new`` with an optional ``new_name`` or ``ignore`` or ``unlabeled``; a name
             without a choice is ignored), ``conflicts`` (``keep`` or ``replace`` a different class an image
             already has) and ``unclassified`` (``skip`` or ``import`` without a label the files that have no
-            class name).
+            class name); ``task_name`` and ``job_size`` name and split the new task.
         images: the image store.
         labels: the label store.
         classes: the classes of the workspace.
         scheduler: the job queue.
+        tasks: the task store.
 
     Returns:
-        The queued ``import_images`` job (202); its result has the usual counts and ``labels``.
+        The queued ``import_images`` job (202); its result has the usual counts, ``task`` and ``labels``.
+
+    Raises:
+        TaskNameTaken: (409) if another task has the name.
+        JobSizeInvalid: (422) if ``job_size`` is not a whole number from 1 to 100000.
     """
     folder = check_folder(body.path)
     ensure_confirmed(str(folder), body.confirmed)
@@ -286,6 +294,7 @@ def import_folder_labeled(
         params,
         body.unclassified == "import",
         body.type,
+        tasks.target(project_id, body.task_name, body.job_size),
     )
     return job_out(job)
 
@@ -310,6 +319,8 @@ class CsvTarget(Strict):
     delimiter: Literal[",", ";", "\t"] | None = None
     strip_prefix: bool = False
     type: str = CLASSIFICATION
+    task_name: str | None = None
+    job_size: int | None = None
 
 
 class CsvApply(CsvTarget):
@@ -371,16 +382,19 @@ def import_csv_labeled(
     labels: LabelsDep,
     classes: ClassesDep,
     scheduler: SchedulerDep,
+    tasks: TasksDep,
 ) -> JobOut:
     """Create the new classes and queue the import of the files a CSV lists, with their classes.
 
     Args:
         project_id: the project id.
-        body: the CSV and columns as in the preview, ``choices`` and ``conflicts`` as for a folder.
+        body: the CSV and columns as in the preview, ``choices``, ``conflicts``, ``task_name`` and
+            ``job_size`` as for a folder.
         images: the image store.
         labels: the label store.
         classes: the classes of the workspace.
         scheduler: the job queue.
+        tasks: the task store.
 
     Returns:
         The queued ``import_images`` job (202); its result has the usual counts and ``labels``, whose
@@ -401,5 +415,6 @@ def import_csv_labeled(
         params,
         body.unclassified == "import",
         body.type,
+        tasks.target(project_id, body.task_name, body.job_size),
     )
     return job_out(job)

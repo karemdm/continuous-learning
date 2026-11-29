@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from continuous_learning import __version__
 from continuous_learning.classes import Classes
 from continuous_learning.projects import CLASSIFICATION, Project, ProjectClass, Projects, require_type
+from continuous_learning.tasks import Tasks
 
 router = APIRouter(prefix="/api")
 
@@ -161,8 +162,22 @@ def get_classes(request: Request) -> Classes:
     return classes
 
 
+def get_tasks(request: Request) -> Tasks:
+    """Give the tasks of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``Tasks`` kept in the application state.
+    """
+    tasks: Tasks = request.app.state.tasks
+    return tasks
+
+
 ProjectsDep = Annotated[Projects, Depends(get_projects)]
 ClassesDep = Annotated[Classes, Depends(get_classes)]
+TasksDep = Annotated[Tasks, Depends(get_tasks)]
 
 
 def class_out(item: ProjectClass) -> ClassOut:

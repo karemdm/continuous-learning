@@ -1,0 +1,284 @@
+"""Routes of the tasks of a project and their jobs (a task is a package of images, a job a chunk of it).
+
+``GET/POST /api/projects/{id}/tasks``, ``GET/PATCH/DELETE /api/projects/{id}/tasks/{tid}`` and
+``GET /api/projects/{id}/tasks/{tid}/jobs``. A task is made by an import, so ``POST .../tasks`` is an upload
+that names the task (the same as ``POST .../images/upload``); the other imports name it with ``task_name``
+and ``job_size``. The progress of a task and of its jobs is the number of images with a label in one
+annotation type (``?type=``, ``classification`` when not given), counted in the label index. The jobs of the
+queue are ``/api/jobs``, a different thing.
+"""
+
+from typing import Annotated
+
+from fastapi import APIRouter, File, Form, Query, UploadFile, status
+from pydantic import BaseModel
+
+from continuous_learning.projects import CLASSIFICATION
+from continuous_learning.tasks import STALE_UPLOAD_SECONDS, Task, job_counts, jobs_of, parse_job_size
+from continuous_learning.web.images_api import ImagesDep, queue_upload
+from continuous_learning.web.jobs_api import JobOut, SchedulerDep
+from continuous_learning.web.labels_api import LabelsDep
+from continuous_learning.web.projects_api import ProjectsDep, Strict, TasksDep
+
+router = APIRouter(prefix="/api")
+
+TypeQuery = Annotated[str, Query(alias="type")]
+
+
+class TaskOut(BaseModel):
+    """A task with its counts: ``labeled`` is in the annotation type asked for."""
+
+    id: int
+    name: str
+    created: str
+    job_size: int | None
+    open: bool
+    incomplete: bool
+    images: int
+    jobs: int
+    labeled: int
+
+
+class TaskListOut(BaseModel):
+    """Answer of ``GET /api/projects/{id}/tasks``: the tasks in creation order."""
+
+    tasks: list[TaskOut]
+
+
+class JobCountOut(BaseModel):
+    """A job of a task: ``first`` and ``last`` are positions in the task, from 1."""
+
+    n: int
+    first: int
+    last: int
+    images: int
+    labeled: int
+
+
+class JobListOut(BaseModel):
+    """Answer of ``GET /api/projects/{id}/tasks/{tid}/jobs``: the jobs of a task with their progress."""
+
+    task: int
+    job_size: int | None
+    type: str
+    jobs: list[JobCountOut]
+
+
+class TaskPatch(Strict):
+    """Body of ``PATCH /api/projects/{id}/tasks/{tid}``: only the fields given change."""
+
+    name: str | None = None
+    open: bool | None = None
+
+
+class DeletedOut(BaseModel):
+    """Answer of ``DELETE /api/projects/{id}/tasks/{tid}``: how many images went with the task."""
+
+    deleted: int
+
+
+def task_out(task: Task, labeled: set[str]) -> TaskOut:
+    """Turn a task of the domain into its JSON shape.
+
+    Args:
+        task: the task.
+        labeled: the ids of the images that have a label in the annotation type.
+
+    Returns:
+        The response model.
+    """
+    return TaskOut(
+        id=task.id,
+        name=task.name,
+        created=task.created,
+        job_size=task.job_size,
+        open=task.open,
+        incomplete=task.incomplete,
+        images=len(task.images),
+        jobs=len(jobs_of(task)),
+        labeled=sum(1 for item in task.images if item in labeled),
+    )
+
+
+@router.get("/projects/{project_id}/tasks")
+def list_tasks(
+    project_id: str, tasks: TasksDep, labels: LabelsDep, annotation_type: TypeQuery = CLASSIFICATION
+) -> TaskListOut:
+    """List the tasks of a project; the first read of a project made before tasks existed makes ``Task 1``.
+
+    Open tasks that got no batch for 30 minutes were cut off: they are closed and marked ``incomplete``.
+
+    Args:
+        project_id: the project id.
+        tasks: the task store.
+        labels: the label store.
+        annotation_type: the query parameter ``type``: whose labels give ``labeled`` (``classification``).
+
+    Returns:
+        The tasks in creation order, each with its image, job and labelled counts.
+    """
+    tasks.close_stale(project_id, STALE_UPLOAD_SECONDS)
+    labeled = labels.labeled_ids(project_id, annotation_type)
+    return TaskListOut(tasks=[task_out(task, labeled) for task in tasks.load(project_id)])
+
+
+@router.post("/projects/{project_id}/tasks", status_code=status.HTTP_202_ACCEPTED)
+def create_task(
+    project_id: str,
+    images: ImagesDep,
+    scheduler: SchedulerDep,
+    tasks: TasksDep,
+    files: Annotated[list[UploadFile], File()],
+    name: Annotated[str | None, Form()] = None,
+    job_size: Annotated[str | None, Form()] = None,
+    detect_masks: Annotated[bool, Form()] = True,
+    paths: Annotated[list[str] | None, Form()] = None,
+    keep_open: Annotated[bool, Form(alias="open")] = False,
+) -> JobOut:
+    """Create a task from images sent by the browser (the same upload as ``POST .../images/upload``).
+
+    Args:
+        project_id: the project id.
+        images: the image store.
+        scheduler: the job queue.
+        tasks: the task store.
+        files: the uploaded files.
+        name: the name of the task (default ``Task <n>``).
+        job_size: images per job (1 to 100000; empty is one job with every image).
+        detect_masks: a mask is only paired with an image of the same request.
+        paths: one relative path per file, in the same order.
+        keep_open: the form field ``open``: leave the task open for the next batch of the upload.
+
+    Returns:
+        The queued ``import_images`` job (202); its result has ``task``, the new task.
+
+    Raises:
+        ImportInProgress: (409) if the project already has an import queued or running.
+        TaskNameTaken: (409) if another task has the name.
+        JobSizeInvalid: (422) if ``job_size`` is not a whole number from 1 to 100000.
+    """
+    target = tasks.target(project_id, name, parse_job_size(job_size), None, keep_open)
+    return queue_upload(project_id, images, scheduler, tasks, files, detect_masks, paths or [], target)
+
+
+@router.get("/projects/{project_id}/tasks/{task_id}")
+def get_task(
+    project_id: str,
+    task_id: int,
+    tasks: TasksDep,
+    labels: LabelsDep,
+    annotation_type: TypeQuery = CLASSIFICATION,
+) -> TaskOut:
+    """Read one task.
+
+    Args:
+        project_id: the project id.
+        task_id: the task id.
+        tasks: the task store.
+        labels: the label store.
+        annotation_type: the query parameter ``type``: whose labels give ``labeled``.
+
+    Returns:
+        The task; 404 ``task_not_found``.
+    """
+    task = tasks.get(project_id, task_id)
+    return task_out(task, labels.labeled_ids(project_id, annotation_type))
+
+
+@router.patch("/projects/{project_id}/tasks/{task_id}")
+def patch_task(
+    project_id: str,
+    task_id: int,
+    body: TaskPatch,
+    tasks: TasksDep,
+    labels: LabelsDep,
+    annotation_type: TypeQuery = CLASSIFICATION,
+) -> TaskOut:
+    """Rename a task, or close it (``open: false``, which ends a batched upload).
+
+    Args:
+        project_id: the project id.
+        task_id: the task id.
+        body: ``name`` (the new name) and ``open`` (``false`` closes the task; ``true`` is only accepted for a
+            task that is still open, since the images of a closed task are fixed).
+        tasks: the task store.
+        labels: the label store.
+        annotation_type: the query parameter ``type``: whose labels give ``labeled``.
+
+    Returns:
+        The task after the change.
+
+    Raises:
+        TaskNotFound: (404) if the project has no such task.
+        TaskNameTaken: (409) if another task has the new name.
+        TaskClosed: (409) for ``open: true`` on a closed task.
+    """
+    if body.open:
+        tasks.ensure_open(project_id, task_id)
+    if body.name is not None:
+        tasks.rename(project_id, task_id, body.name)
+    if body.open is False:
+        tasks.close(project_id, task_id)
+    return task_out(tasks.get(project_id, task_id), labels.labeled_ids(project_id, annotation_type))
+
+
+@router.delete("/projects/{project_id}/tasks/{task_id}")
+def delete_task(
+    project_id: str, task_id: int, tasks: TasksDep, confirm: Annotated[int | None, Query(ge=0)] = None
+) -> DeletedOut:
+    """Delete a task and its images from the project, with their labels.
+
+    The stored files are not deleted here: another project may use the same bytes.
+
+    Args:
+        project_id: the project id.
+        task_id: the task id.
+        tasks: the task store.
+        confirm: the number of images of the task (the person saw it in the confirmation).
+
+    Returns:
+        How many images were deleted.
+
+    Raises:
+        TaskNotFound: (404) if the project has no such task.
+        TaskNotEmptyConfirm: (409) if ``confirm`` is missing or is not the number of images the task has now
+            (``params.images`` has it).
+        ProjectBusy: (409) if a job is using the project.
+    """
+    return DeletedOut(deleted=tasks.delete(project_id, task_id, confirm))
+
+
+@router.get("/projects/{project_id}/tasks/{task_id}/jobs")
+def list_task_jobs(
+    project_id: str,
+    task_id: int,
+    tasks: TasksDep,
+    labels: LabelsDep,
+    projects: ProjectsDep,
+    annotation_type: TypeQuery = CLASSIFICATION,
+) -> JobListOut:
+    """List the jobs of a task with their progress in an annotation type (from the label index).
+
+    Args:
+        project_id: the project id.
+        task_id: the task id.
+        tasks: the task store.
+        labels: the label store.
+        projects: the project store.
+        annotation_type: the query parameter ``type``: whose labels give ``labeled``.
+
+    Returns:
+        The jobs in order: their positions in the task, images and labelled images.
+    """
+    projects.get(project_id)
+    task = tasks.get(project_id, task_id)
+    counts = job_counts(task, labels.labeled_ids(project_id, annotation_type))
+    return JobListOut(
+        task=task.id,
+        job_size=task.job_size,
+        type=annotation_type,
+        jobs=[
+            JobCountOut(n=item.n, first=item.first, last=item.last, images=item.images, labeled=item.labeled)
+            for item in counts
+        ],
+    )

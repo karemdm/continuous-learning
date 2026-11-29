@@ -13,6 +13,7 @@ from continuous_learning.images import Images
 from continuous_learning.labels import Labels
 from continuous_learning.projects import Projects
 from continuous_learning.scheduler import Scheduler
+from continuous_learning.tasks import Tasks
 from continuous_learning.web import (
     errors,
     export_api,
@@ -22,6 +23,7 @@ from continuous_learning.web import (
     labels_api,
     pages,
     projects_api,
+    tasks_api,
     types_api,
 )
 from continuous_learning.web.guard import LocalOnly
@@ -33,8 +35,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Open the workspace for the life of the server and release its lock at the end.
 
     The state of the app then holds ``workspace``, ``projects``, ``classes``, ``images``, ``labels``,
-    ``types`` and ``scheduler``. On shutdown the running job is asked to cancel, the queue stops and the label
-    index is saved before the lock is released.
+    ``tasks``, ``types`` and ``scheduler``. On shutdown the running job is asked to cancel, the queue stops,
+    and the label index is saved before the lock is released.
 
     Args:
         app: the application; ``app.state.settings`` tells which workspace to open.
@@ -56,6 +58,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.images = images
         labels = Labels(projects, images)
         images.add_removal_listener(labels.discard)
+        tasks = Tasks(projects, images)
+        images.add_removal_listener(tasks.discard)
+        app.state.tasks = tasks
         app.state.labels = labels
         app.state.classes = Classes(projects, labels.count_class)
         app.state.types = AnnotationTypes(projects, labels)
@@ -94,6 +99,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(projects_api.router)
     app.include_router(types_api.router)
     app.include_router(images_api.router)
+    app.include_router(tasks_api.router)
     app.include_router(labels_api.router)
     app.include_router(labeled_import_api.router)
     app.include_router(export_api.router)
