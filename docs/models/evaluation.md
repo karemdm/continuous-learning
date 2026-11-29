@@ -4,8 +4,10 @@ Continuous Learning learns from **few** labelled examples. Measuring how well it
 the model never learned from. This page defines where those images come from, how their labels are kept apart
 from the examples, what the product shows, and the rules that stop an evaluation from leaking.
 
-**Status**: planned. The application already imports labelled datasets (classes and masks) and labels images;
-reference labels, the check set, verdicts and the simulated learning curve described here are not built yet.
+**Status**: reference labels (2, 2.1) are built for the classification type: the labelled import keeps labels to
+measure, Data shows and filters them, Label hides them, and a person's label on a reference image feeds the
+agreement statistic. The check set, the evaluation snapshot, verdicts and the simulated learning curve (2.2 on) are
+planned.
 
 ## 1. Three sources of evaluation, in order of preference
 
@@ -28,30 +30,39 @@ learns from":
 
 ```json
 {
-  "format_version": 1, "image_id": "a1b2c3d4e5f60718", "rev": 0, "state": "unlabeled",
+  "format_version": 2, "image_id": "a1b2c3d4e5f60718", "rev": 0, "state": "unlabeled",
   "image_classes": [], "objects": [],
-  "reference": {
-    "image_classes": [{"class": "c002"}],
-    "objects": [{"id": "r1", "kind": "mask", "class": "c002", "png": "masks/a1b2c3d4e5f60718/r1.png"}],
-    "via": "import", "at": "2026-12-01T10:00:00+00:00", "source_name": "MT_Blowhole"
-  }
+  "reference": {"class": "c002", "source": "import", "at": "2026-12-01T10:00:00+00:00",
+                "via": "measure_some", "seen_at": "2026-12-02T09:00:00+00:00"}
 }
 ```
 
-- The support never reads `reference` (the support rule is not affected). `label_hash` and `support_fp` ignore it;
-  a separate `reference_fp` (sorted image id + hash of the reference block) identifies the reference snapshot.
+`via` is the choice of the import that kept it (`measure_some` or `measure_all`); `seen_at` is there only after a
+person labelled the image. The block has the same place in the block of every annotation type; today the
+classification type writes it.
+
+- The support never reads `reference` (`derive_support` looks at the class of an entry only, and a rule test keeps
+  it so). Writing a reference does not change `rev`. `label_hash` and `support_fp` ignore it. A file with a reference
+  is format 2, so an older version refuses it instead of dropping the block; a file without one is byte for byte
+  what a version without references writes.
 - The image stays `unlabeled` for the person: it appears in "to label", in suggestions and in review like any other.
-- **Hidden while labelling.** Label and Review never show the reference answer, so the person is not anchored by it.
-  The Data area shows a "Reference" chip and filter, and the class of the reference in the image details; opening
-  it there is a deliberate act and is recorded on the image (`reference_seen`), which only matters for the
-  agreement statistic below.
+- Each image has a **role**: `support` (it has a class: it teaches), `reference` (it has a reference that no person has
+  seen: it measures) or `unlabeled`. The list of images filters by role (`role=reference|support|unlabeled`) and the
+  label summary counts the references per class.
+- **Hidden while labelling.** Label never receives the answer: the list of images tells that an image has a reference
+  and gives its class only when asked (`show_reference`), which only the Data area does, after the person turns on
+  "Show reference labels" (off by default, so the person is not anchored by it).
 - If the person labels an image that has a reference, both stay: the person's label teaches (support) and the image
-  **leaves the reference evaluation**; the pair feeds the statistic "your labels agree with the dataset's on 93% of
-  41 images", which tells whether the reference measures the same thing the person labels.
-- Editing a reference is possible only in the Data area ("This reference is wrong"); it creates a new reference
-  snapshot, marked not comparable with the previous one, as a corrected check label does.
-- "Use as examples" in the Data area moves selected references into `image_classes` as `human` with `via: import`
-  (logged); "Keep as reference" does the opposite for imported labels that no person has edited.
+  **leaves the reference evaluation for good** (`seen_at`; clearing the label does not bring it back). The pair feeds
+  the statistic "your labels agree with the dataset's on 93% of 41 images" (`reference.paired` and `reference.agree`
+  of the summary), which tells whether the reference measures the same thing the person labels. An image the person
+  had already labelled when its reference arrived counts as seen from the start.
+- "Use as examples" in the Data area (`POST .../labels/promote`) moves the reference of the selected images into
+  `image_classes` as `human` with `via: import` and removes the block. It never replaces a label a person made. A
+  label that an import sets from the dataset's own class (teaching) also moves the reference into the label, and an
+  image already taught by an earlier import is not made a reference by a later one, so an image is never both.
+- Editing a reference ("This reference is wrong") and keeping examples back as reference are planned; an
+  example never turns back into a reference silently.
 
 ### 2.1 What the labelled import asks
 
@@ -59,12 +70,16 @@ After the class mapping, one question: **"What are these labels for?"**
 
 | Option | Effect | Default |
 |---|---|---|
-| **Teach from a few, keep the rest to measure** | N images per class (N in 1, 3, 5, 10, 20, 50; default 10) become examples (`human`, `via: import`); every other labelled image becomes reference. The N are drawn at random, stratified by class and by group, with the project seed; the dialog shows the counts ("10 per class = 50 examples; 1,294 kept to measure") | **Yes** |
+| **Teach from a few, keep the rest to measure** | N images per class (N in 1, 3, 5, 10, 20, 50; default 10) become examples (`human`, `via: import`); every other labelled image becomes reference. The N are drawn at random, stratified by class and spread over the import folders, from the seed of the project; the dialog shows the counts per class ("10 per class = 60 examples; 1,284 kept to measure") | **Yes** |
 | **Keep all to measure** | Every label becomes reference; the person labels from zero and the model is measured against the dataset | |
-| **Teach from all** | Every label is an example (the default). The dialog warns that evaluation then needs a check set | |
+| **Teach from all** | Every label is an example. The dialog says that evaluation then needs a check set | |
 
-Masks imported next to the images follow the same choice (they become `reference.objects` or `objects`).
-Images without a class name are imported unlabelled.
+The draw is reproducible and does not depend on the order of the files (an image is ranked by a hash of the seed and
+its id), so importing the same dataset again keeps the same examples and the same references. The seed, the number
+per class and the counts (taught, kept to measure) are in the result of the import. A class with fewer images than N
+teaches with all of them. The import folder is the group the examples are spread over; near-duplicate groups by
+embedding take its place once embeddings exist. Images without a class name are imported unlabelled. The choice
+concerns the classes of the classification type; masks found next to the images are kept as masks as before.
 
 ### 2.2 Simulated learning curve
 

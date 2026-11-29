@@ -306,7 +306,7 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   `Classify` for classification; planned `Select/move (V) | Box (B) | Polygon (P) | Brush (R) | Click-to-segment (S) |
   Pan (Space) | Zoom (+/-/0)` come in as the type gains them (`TOOLS` in `label-tools.js`).
 - **Canvas layers**, bottom to top (the stack is built in `label-canvas.js`; only `image` is drawn today): `image` <
-  `reference` (hidden by default, planned) < `human labels` < `suggestions` (dashed) < `heatmap` < `selection and
+  `reference` (hidden; it never reaches this screen, planned as a layer for Review) < `human labels` < `suggestions` (dashed) < `heatmap` < `selection and
   handles` < `HUD` (planned). All layers share one frame, the rectangle the fitted image covers, in image
   coordinates, so zoom and pan move them together; `canvas.layer(name)` gives the container a tool draws into. A small
   **Layers** popover in the canvas corner (eye icon and opacity slider per layer) is planned for when there is more
@@ -592,42 +592,54 @@ Three levels plus one state, each with icon, word and position:
 - **Different batch alert**: "This batch looks different" from the fraction of "Don't know" per imported batch
   against the baseline.
 
-### 4.5.1 Reference labels and evaluation screens (planned)
+### 4.5.1 Reference labels and evaluation screens
 
-The rules and the data model of evaluation are in [models/evaluation.md](models/evaluation.md). The screens:
+The rules and the data model of evaluation are in [models/evaluation.md](models/evaluation.md). Reference labels, the
+import question, their place in Data and their absence from Label are built; the evaluation screens below (Learn,
+Review, Evolve) are planned.
 
-**Labelled import asks what the labels are for.** The preview dialog of the labelled import gets a step before
-"Import with these classes": three radio cards with plain consequences.
+**Labelled import asks what the labels are for.** The preview dialog of the labelled import has a question under the
+table of names, "What are these labels for?", with three radio cards that say the consequence in plain words.
 
 ```
- What should the model do with these 1,344 labels?
- ( ) Teach the model       "They become examples. Use this if you labelled them for the model."
- (x) Keep as reference     "Hidden while you label. The model never learns from them. Used only to measure
-                            how right the model is."
- ( ) Split                 "Teach with [ 30 ] images per class (random, balanced);
-                            the rest stay as reference."
- [ ] Show me the reference labels while I label     (off by default: it would bias you)
-                                                [Close]  [Import with these classes]
+ What are these labels for?
+ (x) Teach from a few, keep the rest to measure   "Some images of each class become your examples. The other
+                                                   labels stay hidden and are used only to measure how well
+                                                   the model does."
+ ( ) Keep all to measure                          "You label from zero and the model is measured against
+                                                   the labels of the dataset."
+ ( ) Teach from all                               "Every label becomes an example of yours."
+ Examples per class [ 10 v ]          (1, 3, 5, 10, 20 or 50; shown only for the first card)
+
+ 60 will teach and 1,284 will be kept to measure.
+ Class      Teach   Measure
+ Blowhole    10      105
+ ...
 ```
 
-- The default depends on the data: a dataset with labels and more than about 60 per class suggests "Split" with a
-  small teaching set (the point of the product is to learn from few); otherwise "Teach".
-- "Split" shows a live preview ("150 teach, 1,194 reference; 30 per class; seed 7") and a link "choose which ones".
-  The split is blind and stratified by class; the seed is recorded.
-- If some images already carry the person's label, the dialog says "N images already have your label; they stay as
-  they are".
+- The default is the first card with 10 per class: the point of the product is to learn from few. The table and the
+  sentence follow the mapping of the names to classes and the number per class, live; a class with fewer images than
+  the number teaches with all of them. The third card says that measuring the model then needs images the person
+  labels later as a check.
+- The images that teach are drawn at random, balanced by class and spread over the import folders; the draw is
+  reproducible (a seed per project) and does not depend on the order of the files, so importing the same dataset
+  again keeps the choice. The report of the import says how many images teach and how many were kept to measure.
+- Images that already carry the person's label stay as they are.
 
 **How reference labels look**
 
-| Place | Hidden (default) | After reveal |
+| Place | Hidden (default) | With "Show reference labels" |
 |---|---|---|
-| Data grid | **Teal "Reference" badge** (lock icon) and no class colour border; filter chips All, Unlabeled, Labeled (yours), **Reference** | Class border drawn **dashed teal** and the chip "Ref: Crack"; never a solid border (solid means it teaches) |
-| Label | Not in the canvas, the header, the class counts or the progress bar; the queue treats the image as **unlabelled**; a note "1,194 images have hidden reference labels" | Layer toggle "Reference" (off by default) draws it dashed with the tag "Reference"; a banner says "Reference visible: your labels may be biased" |
-| Review | Not shown while judging a suggestion (blind) | After accepting or correcting, "Reveal reference" per image; the verdict does not change by revealing |
-| Evolve | Source of the metrics | Per-image error lists ("model said Fray, reference says Crack") |
+| Data grid | **Teal "Reference" badge** (lock icon) on a **dashed teal** border, no class chip or colour; filter chips All, Unlabeled, Labeled, By class, **Reference** | The badge reads "Ref: Crack"; the border stays dashed (a solid border means the label teaches) |
+| Data line above the grid | "1,282 images have a reference label: they are kept to measure and hidden while you label." plus, once the person labelled some, how many left the evaluation and "Your labels agree with the dataset on 50% of 2 images"; the "Show reference labels" switch (off) | The same line, switch on (kept in this browser) |
+| Label | Not in the canvas, the header, the class counts or the progress bar; the queue treats the image as **unlabeled** and asks the server without the answers; the Info tab says "This image has a reference label (hidden)." without the class | No switch: the person labels blind |
+| Review | Not shown while judging a suggestion (blind) | After accepting or correcting, "Reveal reference" per image (planned) |
+| Evolve | Source of the metrics (planned) | Per-image error lists ("model said Fray, reference says Crack") (planned) |
 
-A reference label is **promoted** to an example by one explicit action ("Teach with these 20") that announces "this
-removes them from the measurement"; the reverse is never silent. Revealing is logged.
+A reference label is **promoted** to an example by one explicit action: select the images in the Data grid and press
+"Use N as examples". The dialog says that they will teach and leave the evaluation, and that images without a
+reference label, or that the person already labelled, are not changed. Nothing else turns a reference into an
+example, and nothing turns an example back into a reference.
 
 **Where evaluation is shown.** Learn, after a round: one line under the result ("Measured on 1,194 reference images:
 91% right (86 to 94%). [See details in Evolve]"; without a reference: "Not measured: no reference images. [Reserve

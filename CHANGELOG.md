@@ -8,6 +8,8 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+- Reference labels (#111): a labelled import asks what the labels are for (teach from N per class and keep the rest to measure, the default with 10; keep all to measure; teach from all). References live in their own block of the label file, never reach the support, and stay hidden in Label; Data has a Reference filter, a "Show reference labels" switch (off) and "Use as examples". The summary reports the references and how a person's labels agree with them; the image list filters by `role`; `POST .../labels/promote` turns references into examples.
+
 ## 0.1.6 - 2026-11-29
 
 Tasks and jobs as in CVAT: each import is a task split into jobs of N images, shown in Data with their progress;
