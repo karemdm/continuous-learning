@@ -8,7 +8,9 @@
  * (size, licence and where they are kept). The card then follows the embedding job and the learning job that it
  * queues (`next_job`), with the same polling the imports use, and ends with one line: the model, how many examples
  * it learned from and what it measured on the reference images, always with n. After new examples a gentle hint
- * offers to learn again. Nothing here writes a label: the suggestions arrive in the label files and the screens
+ * offers to learn again. A job that is already waiting or running when the panel is drawn (the page was reloaded, or
+ * the person came back from another screen) is followed again: the card, the progress and Cancel show it and the button
+ * stays disabled; the server also answers a second click with that same job. Nothing here writes a label: the suggestions arrive in the label files and the screens
  * read them.
  * @module components/learn-panel
  */
@@ -19,13 +21,14 @@ import { el } from "../shell/dom.js";
 import { formatBytes, formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { pollJob } from "../shell/poll.js";
+import { findActiveJob, pollJob } from "../shell/poll.js";
 import { showToast } from "../shell/toast.js";
 import { typePath } from "../shell/types.js";
 
 /** New examples since the newest model from which the hint to learn again shows. */
 export const LEARN_AGAIN_FROM = 5;
 const EMBED = "ml_embed";
+const LEARN = "learn_and_suggest";
 const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn", finetune: "ui.learn.head.finetune" };
 
 /**
@@ -263,6 +266,15 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
       }
       failure = error instanceof ApiError ? errorText(error) : String(error);
     }
+    await finish(ended);
+  }
+
+  /**
+   * Show how a job ended: the failure or the new line, the toast and the call to the screen.
+   * @param {Object|null} ended - the job that ended last, or null (refused, or the page was left).
+   * @returns {Promise<void>} resolves when the panel shows the outcome.
+   */
+  async function finish(ended) {
     running = null;
     phase = null;
     if (signal.aborted) {
@@ -273,7 +285,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     }
     await refresh();
     paint();
-    if (ended && ended.state === "done" && ended.kind === "learn_and_suggest") {
+    if (ended && ended.state === "done" && ended.kind === LEARN) {
       showToast(t("ui.learn.done", { model: ended.result.model }), { kind: "ok" });
       onLearned(ended.result);
     } else if (ended && ended.state === "cancelled") {
@@ -284,7 +296,29 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     }
   }
 
+  /**
+   * Follow the learning (or the embedding before it) that was queued before the panel was drawn, if there is one.
+   * @returns {Promise<void>} resolves when that job ended, or at once when there is none.
+   */
+  async function adopt() {
+    const job = await findActiveJob(projectId, (item) => (item.kind === LEARN && item.params.type === type) || (item.kind === EMBED && item.params.learn_type === type));
+    if (job === null || running !== null || signal.aborted) {
+      return;
+    }
+    running = { stopping: false };
+    failure = null;
+    let ended = null;
+    try {
+      paint();
+      ended = await follow(job);
+    } catch (error) {
+      failure = error instanceof ApiError ? errorText(error) : String(error);
+    }
+    await finish(ended);
+  }
+
   paint();
+  adopt();
   return {
     button: wrap,
     card,

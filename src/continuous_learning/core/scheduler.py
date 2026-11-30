@@ -24,7 +24,7 @@ import logging
 import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 
 from continuous_learning.core.errors import (
@@ -376,6 +376,26 @@ class Scheduler:
         with self._cond:
             entries = reversed(list(self._entries.values()))
             return [self._view(entry) for entry in entries if project is None or entry.job.project == project]
+
+    def find_active(self, kind: str, project: str | None, params: Mapping[str, object]) -> Job | None:
+        """Find a job that is still waiting or running and asks for the same work.
+
+        Args:
+            kind: what the job does.
+            project: the project it works on.
+            params: values that must all be equal in the ``params`` of the job (a subset is enough).
+
+        Returns:
+            A copy of the newest such job, or None when there is none.
+        """
+        with self._cond:
+            for entry in reversed(list(self._entries.values())):
+                job = entry.job
+                if job.kind != kind or job.project != project or job.state not in ACTIVE_STATES:
+                    continue
+                if all(job.params.get(name) == value for name, value in params.items()):
+                    return self._view(entry)
+        return None
 
     def cancel(self, job_id: str) -> Job:
         """Cancel a job: a queued one at once, a running one at its next check.

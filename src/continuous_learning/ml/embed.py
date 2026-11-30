@@ -18,7 +18,7 @@ after a failure for its ``worker.log``.
 
 import os
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -314,6 +314,7 @@ def submit_embed(
     limits: Limits | None = None,
     after: After | None = None,
     views: int = 1,
+    extra: Mapping[str, str | int] | None = None,
 ) -> Job:
     """Queue the embedding of a project on the lane of its device.
 
@@ -332,6 +333,7 @@ def submit_embed(
         limits: the watchdog times; None uses the defaults.
         after: what to do when the embedding finished without a cancel (see ``run_embed``).
         views: 1, 4 or 8 rotated views averaged per image (see ``choose_extractor``).
+        extra: more values for the ``params`` of the job (the learning that follows says so here).
 
     Returns:
         The queued job; its ``device`` is the resolved device.
@@ -363,5 +365,6 @@ def submit_embed(
         "extractor_fp": extractor.fingerprint,
         "views": extractor.views,
         "download": not is_cached(root, component, extractor.variant),
+        **(extra or {}),
     }
     return scheduler.submit(EMBED, run, project_id, params, lane=resolved)

@@ -42,7 +42,7 @@ from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels, ensure_image_class_type
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import AUTO, DeviceProbe, resolve_device
-from continuous_learning.ml.embed import DEFAULT_COMPONENT, Extractor, choose_extractor, submit_embed
+from continuous_learning.ml.embed import DEFAULT_COMPONENT, EMBED, Extractor, choose_extractor, submit_embed
 from continuous_learning.ml.embeddings import EmbeddingStore
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.heads import (
@@ -417,7 +417,9 @@ def submit_learn(
 
     Returns:
         The queued job: ``ml_embed`` (its result has ``next_job``, the learning, when it finishes) or, when
-        every image is embedded, ``learn_and_suggest``.
+        every image is embedded, ``learn_and_suggest``. When the same learning (the same type, component,
+        variant, head and views) is already waiting or running, that job is returned and nothing is queued, so
+        a second click or a reloaded page follows the job that exists.
 
     Raises:
         ProjectNotFound: if the project does not exist.
@@ -438,7 +440,7 @@ def submit_learn(
     extractor = choose_extractor(component, variant_id, resolve_device(device, devices.get()), size, views)
     store = EmbeddingStore(scheduler.workspace.root, extractor.fingerprint)
     run = partial(run_learn, images, labels, project_id, annotation_type, extractor, head)
-    params = {
+    params: dict[str, str | int] = {
         "type": annotation_type,
         "component": component.id,
         "variant": extractor.variant.id,
@@ -446,8 +448,17 @@ def submit_learn(
         "views": extractor.views,
         "head": head,
     }
+    twin = scheduler.find_active(LEARN, project_id, params)
+    if twin is not None:  # the same learning is already waiting or running: follow it, do not queue it twice
+        return twin
     if not store.missing(images.load(project_id)):
         return scheduler.submit(LEARN, run, project_id, params, lane=LIGHT)
+    chained = {"learn_type": annotation_type, "learn_head": head}
+    twin = scheduler.find_active(
+        EMBED, project_id, {"extractor_fp": extractor.fingerprint, "views": extractor.views, **chained}
+    )
+    if twin is not None:  # its embedding is under way and queues the learning when it ends
+        return twin
     after = partial(chain_learn, scheduler, project_id, params, run)
     return submit_embed(
         scheduler,
@@ -463,4 +474,5 @@ def submit_learn(
         limits=limits,
         after=after,
         views=views,
+        extra=chained,
     )

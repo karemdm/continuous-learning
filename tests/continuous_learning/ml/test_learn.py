@@ -267,6 +267,25 @@ def test_images_without_an_embedding_are_embedded_first_and_the_learning_follows
     stack.scheduler.wait(again.id, WAIT)
 
 
+def test_the_same_learning_is_not_queued_twice_while_it_waits_or_runs(stack):
+    ids = stack.add_images(12)
+    for number, image_id in enumerate(ids[:6]):
+        stack.labels.set_class(stack.pid, image_id, stack.class_ids[number % 3], 0)
+    args = (stack.scheduler, stack.images, stack.labels, stack.components, stack.devices, stack.pid)
+    first = submit_learn(*args, component_id="fakenet", limits=FAST)
+    twin = submit_learn(*args, component_id="fakenet", limits=FAST)
+    assert (first.kind, twin.id) == ("ml_embed", first.id)  # the embedding that queues the learning
+    assert first.params["learn_type"] == "classification"
+    other = submit_learn(*args, component_id="fakenet", limits=FAST, head="knn")
+    assert other.id != first.id  # another head is another job
+    embedded = stack.scheduler.wait(first.id, WAIT)
+    other_done = stack.scheduler.wait(other.id, WAIT)
+    follow = stack.scheduler.wait(embedded.result["next_job"], WAIT)
+    assert follow.state == "done"
+    stack.scheduler.wait(other_done.result["next_job"], WAIT)
+    assert stack.scheduler.find_active(LEARN, stack.pid, {}) is None
+
+
 def test_a_cancelled_embedding_does_not_queue_the_learning(stack, tmp_path, component_kit):
     slow = Components((component_kit.write(tmp_path / "slow", model="slow"),))
     ids = stack.add_images(16)

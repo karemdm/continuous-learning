@@ -688,6 +688,13 @@ def test_a_training_started_before_the_page_was_drawn_is_followed_again():
     assert "export async function findActiveJob" in poll and "FINISHED_STATES.includes(job.state)" in poll
 
 
+def test_a_learning_that_was_queued_before_the_panel_was_drawn_is_followed_again():
+    panel = read_static("js", "components", "learn-panel.js")
+    assert "async function adopt()" in panel and "findActiveJob(projectId" in panel
+    assert "item.params.learn_type === type" in panel  # the embedding that queues the learning counts too
+    assert "adopt();" in panel and "await finish(ended);" in panel
+
+
 @needs_node
 def test_the_next_step_follows_the_classes_the_images_and_the_labels():
     expression = (

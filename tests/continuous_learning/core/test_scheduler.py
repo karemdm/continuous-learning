@@ -150,6 +150,21 @@ def test_list_is_newest_first_and_can_filter_by_project(queue):
     assert queue.list("p0009") == []
 
 
+def test_find_active_gives_the_newest_waiting_or_running_job_with_the_same_params(queue):
+    started, gate = threading.Event(), threading.Event()
+    first = queue.submit("demo", partial(hold, started, gate), "p0001", {"head": "knn", "views": 1})
+    assert started.wait(WAIT)
+    second = queue.submit("demo", quick, "p0001", {"head": "knn", "views": 1})
+    assert queue.find_active("demo", "p0001", {"head": "knn"}).id == second.id
+    assert queue.find_active("demo", "p0001", {"head": "ridge"}) is None
+    assert queue.find_active("demo", "p0002", {"head": "knn"}) is None
+    assert queue.find_active("other", "p0001", {}) is None
+    gate.set()
+    queue.wait(second.id, WAIT)
+    assert queue.get(first.id).state == "done"
+    assert queue.find_active("demo", "p0001", {"head": "knn"}) is None  # ended jobs are not twins
+
+
 def test_get_and_cancel_of_an_unknown_job(queue):
     with pytest.raises(JobNotFound) as error:
         queue.get("j9999")
