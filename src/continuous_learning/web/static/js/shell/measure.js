@@ -5,6 +5,7 @@
  * @module shell/measure
  */
 
+import { localized } from "./families.js";
 import { formatDecimal, formatNumber } from "./format.js";
 
 /** The four verdicts of a comparison with the tone of their badge and the icon that goes with the word. */
@@ -58,16 +59,21 @@ export function examplesPerClass(card) {
 }
 
 /**
- * Pick the points of the learning curve: the versions that were measured, with their examples per class.
+ * Pick the points of the learning curve: the versions that were measured, with their examples per class and their
+ * model family (one line per family).
  * @param {Array<Object>} cards - the version cards.
  * @param {number|null} current - the current version number.
- * @returns {Array<{number: number, x: number, value: number, low: number, high: number, current: boolean}>} the points
- *   from the fewest examples per class to the most, ties by version number.
+ * @param {Array<Object>} [families=[]] - the family catalogue, to name the families.
+ * @returns {Array<{number: number, family: string, familyName: string, x: number, value: number, low: number, high: number, current: boolean}>}
+ *   the points from the fewest examples per class to the most, ties by version number.
  */
-export function curvePoints(cards, current) {
+export function curvePoints(cards, current, families = []) {
   return cards
     .filter((card) => measureStatus(card.measure) === "measured")
-    .map((card) => ({ number: card.number, x: examplesPerClass(card), ...card.measure.macro_f1, current: card.number === current }))
+    .map((card) => {
+      const family = families.find((item) => item.id === card.family);
+      return { number: card.number, family: card.family ?? "", familyName: localized(family?.name) || card.family || "", x: examplesPerClass(card), ...card.measure.macro_f1, current: card.number === current };
+    })
     .sort((a, b) => a.x - b.x || a.number - b.number);
 }
 

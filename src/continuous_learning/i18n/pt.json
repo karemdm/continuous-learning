@@ -971,6 +971,8 @@
   "ui.evaluate.curve.title": "macro-F1 por exemplos",
   "ui.evaluate.curve.axis": "x: exemplos por classe",
   "ui.evaluate.curve.x": "Exemplos por classe",
+  "ui.evaluate.curve.family": "Família",
+  "ui.evaluate.curve.legend": "Famílias de modelo",
   "ui.evaluate.curve.summary": "Curva de aprendizado de {count} versões.",
   "ui.evaluate.curve.none": "Nenhuma versão foi medida ainda, então não há curva.",
   "ui.evaluate.curve.single": "Com uma só versão medida ainda não há curva: gere outra versão.",

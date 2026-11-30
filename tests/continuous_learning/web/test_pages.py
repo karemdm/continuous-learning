@@ -1161,7 +1161,7 @@ def test_the_curve_layout_puts_more_examples_to_the_right_and_a_single_point_in_
     two, one = node_json(("components", "learning-curve.js"), "curveLayout", expression)
     assert two["points"][0]["px"] == 40 and two["points"][1]["px"] == 544
     assert two["points"][0]["py"] > two["points"][1]["py"]  # a higher macro-F1 is higher on screen
-    assert two["band"] != "" and one["band"] == ""  # a band needs two points
+    assert two["series"][0]["band"] != "" and one["series"][0]["band"] == ""  # a band needs two points
     assert one["points"][0]["px"] == 40 + (560 - 40 - 16) / 2
 
 
@@ -1272,3 +1272,34 @@ def test_the_picker_styles_keep_a_ring_that_shows_on_any_colour_and_a_touch_size
     assert "var(--surface)" in handle.group(1) and "var(--text)" in handle.group(1)
     assert "touch-action: none" in css and "var(--hit-min)" in css
     assert ".picker-area:focus-visible" in css
+
+
+@needs_node
+def test_the_learning_curve_draws_one_line_per_family_with_points_of_the_same_examples_side_by_side():
+    points = (
+        "[{number: 1, family: 'ft', familyName: 'Fine-tuning', x: 10.7, value: 0.22, low: 0.1, high: 0.3},"  # noqa: E501 (JavaScript)
+        " {number: 2, family: 'mem', familyName: 'Memory', x: 10.3, value: 0.55, low: 0.5, high: 0.6},"  # noqa: E501 (JavaScript)
+        " {number: 3, family: 'mem', familyName: 'Memory', x: 20, value: 0.6, low: 0.5, high: 0.7},"  # noqa: E501 (JavaScript)
+        " {number: 4, family: 'ft', familyName: 'Fine-tuning', x: 20, value: 0.7, low: 0.6, high: 0.8}]"  # noqa: E501 (JavaScript)
+    )
+    box = "{width: 1000, height: 240, left: 40, right: 16, top: 16, bottom: 28}"
+    expression = (
+        f"(() => {{ const layout = curveLayout({points}, {box}); return ["  # noqa: E501 (JavaScript)
+        f"curveSeries({points}).map((item) => [item.family, item.name, item.tone, item.shape]), "
+        "layout.series.map((item) => [item.family, item.points.map((point) => point.number), item.band !== '']), "  # noqa: E501 (JavaScript)
+        "layout.points.map((point) => [point.number, Math.round(point.px * 10) / 10]), "
+        "layout.xTicks.map((tick) => [tick.value, Math.round(tick.x * 10) / 10]) ]; })()"
+    )
+    families, lines, placed, ticks = node_json(
+        ("components", "learning-curve.js"), "curveLayout, curveSeries", expression
+    )
+    # one colour per family, in the order of the first version of each
+    assert families == [["ft", "Fine-tuning", 0, "circle"], ["mem", "Memory", 1, "circle"]]
+    # each family joins its own versions only
+    assert lines == [["ft", [1, 4], True], ["mem", [2, 3], True]]
+    by_number = dict((number, px) for number, px in placed)
+    # the same examples: fine-tuning on the left, memory on the right
+    assert by_number[4] == 978 and by_number[3] == 990
+    assert by_number[2] == 40 and by_number[1] == 78.9
+    # one tick per number of examples, the last one at the right edge
+    assert ticks == [[10.3, 40], [10.7, 78.9], [20, 984]]

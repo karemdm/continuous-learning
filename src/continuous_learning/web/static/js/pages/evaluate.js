@@ -69,7 +69,7 @@ function mountEvaluate(root, project, data) {
     referenceSection.append(el("a", { class: "btn btn-secondary", href: projectHref(project.id, "data"), text: t("ui.evaluate.reference.go_data") }));
   }
   const modelSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-model-title" }, el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-model-title", text: t("ui.evaluate.measure.title") }), subtitle), cards.length > 0 ? el("div", { class: "field eval-pick" }, el("label", { class: "field-label", for: "evaluate-model", text: t("ui.evaluate.model") }), select) : null), measure);
-  const points = curvePoints(cards, data.current);
+  const points = curvePoints(cards, data.current, data.families);
   const curveSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-curve-title" }, el("h2", { id: "evaluate-curve-title", text: t("ui.evaluate.curve.heading") }), points.length > 0 ? drawLearningCurve(points) : el("p", { class: "muted", text: t("ui.evaluate.curve.none") }));
   body.replaceChildren(referenceSection, modelSection, curveSection);
   paintMeasure();

@@ -730,8 +730,11 @@ confusion matrix (the reference class in the rows, the answer in the columns; **
 matrix is a real table with a name for every cell, the right answers tinted in the brand colour and the mistakes in the
 danger colour, so the numbers carry the meaning. A version measured with too few reference images shows "Not enough
 data" with the counts and no metric; a version made before the matrix was kept says so. **Learning curve**: the
-macro-F1 of each measured version with its interval against the examples per class it learned from, with a table of the
-same numbers; versions that learned from the same number of examples sit side by side, and a note says that all
+macro-F1 of each measured version with its interval against the examples per class it learned from. There is one line
+per model family, named in a legend (its colour and marker come from the chart tokens, never from the class palette),
+so a fine-tuned version and a memory version are never joined; versions that learned from the same number of examples
+sit side by side; the drawing takes the full width of its container; a table with the same numbers has the family
+column. A note says that all
 versions share the reference images, so overlapping bands do not tell two of them apart (Compare does).
 
 ### 4.5.1 Reference labels and evaluation screens

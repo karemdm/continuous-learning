@@ -1,8 +1,11 @@
 /**
  * The learning curve: the macro-F1 of each version on the reference images (with its 95% interval as a band) against
- * the examples per class it learned from, so a person sees whether more examples still help. Inline SVG, no library,
- * with a text summary and a table of the same numbers. All versions share the reference images, so the points are
- * correlated: the note under the chart says that overlapping bands do not tell two versions apart (Compare does).
+ * the examples per class it learned from, so a person sees whether more examples still help. There is one line per
+ * model family (its colour and marker come from the chart tokens, never from the class palette) and a legend names
+ * them; versions that learned from the same number of examples sit side by side. The drawing takes the width of its
+ * container. Inline SVG, no library, with a table of the same numbers. All versions share the reference images, so the
+ * points are correlated: the note under the chart says that overlapping bands do not tell two versions apart (Compare
+ * does).
  * @module components/learning-curve
  */
 
@@ -12,33 +15,73 @@ import { t } from "../shell/i18n.js";
 import { rangeText } from "../shell/measure.js";
 
 const SVG = "http://www.w3.org/2000/svg";
-const BOX = { width: 560, height: 220, left: 40, right: 16, top: 12, bottom: 30 };
+const BOX = { width: 560, height: 240, left: 40, right: 16, top: 16, bottom: 28 };
+/** The distance in pixels between two points that learned from the same number of examples. */
+const SIDE = 12;
+/** The families take the colours `curve-tone-0` to `curve-tone-3` (models.css) and then the marker shapes in turn. */
+const TONES = 4;
+const SHAPES = ["circle", "square", "diamond", "triangle"];
 
 /**
- * Work out where the points, the band and the ticks of the curve go.
- * @param {Array<{x: number, value: number, low: number, high: number}>} points - the versions, by examples per class.
+ * Group the points by model family: one series per family, in the order of the versions that started each one.
+ * @param {Array<{number: number, family?: string, familyName?: string}>} points - the measured versions.
+ * @returns {Array<{family: string, name: string, points: Array<Object>, index: number, tone: number, shape: string}>}
+ *   the series, with the colour (`tone`) and the marker (`shape`) of the family.
+ */
+export function curveSeries(points) {
+  const groups = new Map();
+  for (const point of [...points].sort((a, b) => a.number - b.number)) {
+    const family = point.family ?? "";
+    if (!groups.has(family)) {
+      groups.set(family, { family, name: point.familyName || family, points: [] });
+    }
+    groups.get(family).points.push(point);
+  }
+  return [...groups.values()].map((series, index) => ({ ...series, index, tone: index % TONES, shape: SHAPES[Math.floor(index / TONES) % SHAPES.length] }));
+}
+
+/**
+ * Work out where the points, the bands and the ticks of the curve go.
+ * @param {Array<{number: number, family?: string, x: number, value: number, low: number, high: number}>} points - the
+ *   versions, by examples per class.
  * @param {{width: number, height: number, left: number, right: number, top: number, bottom: number}} [box] - the size
  *   of the drawing and its margins.
- * @returns {{points: Array<Object>, band: string, xTicks: Array<{x: number, value: number}>, yTicks: Array<{y: number, value: number}>}}
- *   the coordinates (y grows downwards); `band` is the `points` attribute of the polygon of the intervals.
+ * @returns {{points: Array<Object>, series: Array<Object>, xTicks: Array<{x: number, value: number}>, yTicks: Array<{y: number, value: number}>}}
+ *   the coordinates (y grows downwards), `points` in the order given; each series has its `line` (the `points` attribute
+ *   of its polyline) and its `band` (the `points` attribute of the polygon of its intervals), from left to right.
  */
 export function curveLayout(points, box = BOX) {
+  const series = curveSeries(points);
+  const order = new Map(series.map((item) => [item.family, item.index]));
   const xs = points.map((point) => point.x);
   const low = Math.min(...xs, Infinity);
   const high = Math.max(...xs, -Infinity);
   const span = high - low || 1;
   const width = box.width - box.left - box.right;
   const height = box.height - box.top - box.bottom;
-  // versions with the same examples per class sit side by side, in the order they were made
-  const x = (value, index) => (high === low ? box.left + (width * (index + 1)) / (points.length + 1) : box.left + (width * (value - low)) / span);
+  const x = (value) => (high === low ? box.left + width / 2 : box.left + (width * (value - low)) / span);
   const y = (value) => box.top + height - height * Math.min(1, Math.max(0, value));
-  const placed = points.map((point, index) => ({ ...point, px: x(point.x, index), py: y(point.value), pLow: y(point.low), pHigh: y(point.high) }));
-  const upper = placed.map((point) => `${point.px.toFixed(1)},${point.pHigh.toFixed(1)}`);
-  const lower = [...placed].reverse().map((point) => `${point.px.toFixed(1)},${point.pLow.toFixed(1)}`);
+  // the points with the same examples per class take one slot each, in the order of the families
+  const same = new Map();
+  for (const point of points) {
+    same.set(point.x, [...(same.get(point.x) ?? []), point]);
+  }
+  const offset = new Map();
+  for (const group of same.values()) {
+    group.sort((a, b) => (order.get(a.family ?? "") ?? 0) - (order.get(b.family ?? "") ?? 0) || a.number - b.number);
+    group.forEach((point, rank) => offset.set(point, (rank - (group.length - 1) / 2) * SIDE));
+  }
+  const placed = points.map((point) => ({ ...point, px: x(point.x) + (offset.get(point) ?? 0), py: y(point.value), pLow: y(point.low), pHigh: y(point.high) }));
+  const lines = series.map((item) => {
+    const own = placed.filter((point) => (point.family ?? "") === item.family).sort((a, b) => a.px - b.px);
+    const upper = own.map((point) => `${point.px.toFixed(1)},${point.pHigh.toFixed(1)}`);
+    const lower = [...own].reverse().map((point) => `${point.px.toFixed(1)},${point.pLow.toFixed(1)}`);
+    return { ...item, points: own, line: own.map((point) => `${point.px.toFixed(1)},${point.py.toFixed(1)}`).join(" "), band: own.length > 1 ? [...upper, ...lower].join(" ") : "" };
+  });
   return {
     points: placed,
-    band: placed.length > 1 ? [...upper, ...lower].join(" ") : "",
-    xTicks: placed.map((point) => ({ x: point.px, value: point.x })),
+    series: lines,
+    xTicks: [...same.keys()].sort((a, b) => a - b).map((value) => ({ x: x(value), value })),
     yTicks: [0, 0.5, 1].map((value) => ({ y: y(value), value })),
   };
 }
@@ -58,43 +101,104 @@ function svg(name, attributes = {}) {
 }
 
 /**
- * Draw the learning curve with its table.
- * @param {Array<{number: number, x: number, value: number, low: number, high: number, current: boolean}>} points - the
+ * Make the marker of a point or of a legend entry, coloured by its family through the classes of the chart.
+ * @param {string} shape - `circle`, `square`, `diamond` or `triangle`.
+ * @param {number} x - the centre.
+ * @param {number} y - the centre.
+ * @param {number} radius - the half size.
+ * @returns {SVGElement} the marker.
+ */
+function marker(shape, x, y, radius) {
+  const attributes = { class: "chart-dot chart-line-curve" };
+  if (shape === "square") {
+    return svg("rect", { ...attributes, x: x - radius, y: y - radius, width: radius * 2, height: radius * 2 });
+  }
+  if (shape === "diamond") {
+    return svg("polygon", { ...attributes, points: `${x},${y - radius} ${x + radius},${y} ${x},${y + radius} ${x - radius},${y}` });
+  }
+  if (shape === "triangle") {
+    return svg("polygon", { ...attributes, points: `${x},${y - radius} ${x + radius},${y + radius} ${x - radius},${y + radius}` });
+  }
+  return svg("circle", { ...attributes, cx: x, cy: y, r: radius });
+}
+
+/**
+ * Draw the learning curve with its legend, its table and its note.
+ * @param {Array<{number: number, family?: string, familyName?: string, x: number, value: number, low: number, high: number, current: boolean}>} points - the
  *   measured versions (`curvePoints`).
  * @returns {HTMLElement} the figure, the table toggle and the note.
  */
 export function drawLearningCurve(points) {
-  const layout = curveLayout(points);
+  const series = curveSeries(points);
   const summary = t("ui.evaluate.curve.summary", { count: points.length });
-  const root = svg("svg", { class: "chart", viewBox: `0 0 ${BOX.width} ${BOX.height}`, role: "img", "aria-label": summary });
-  for (const tick of layout.yTicks) {
-    root.append(svg("line", { class: "chart-grid", x1: BOX.left, x2: BOX.width - BOX.right, y1: tick.y, y2: tick.y }));
-    const label = svg("text", { class: "chart-tick", x: BOX.left - 5, y: tick.y + 4, "text-anchor": "end" });
-    label.textContent = formatDecimal(tick.value, 1);
-    root.append(label);
+  const root = svg("svg", { class: "chart curve-svg", role: "img", "aria-label": summary });
+  const chart = el("div", { class: "curve-chart" }, root);
+  let painted = 0;
+  /**
+   * Draw the curve for a width: the viewBox is that width in pixels, so the text keeps its size.
+   * @param {number} width - the width of the container in pixels.
+   */
+  const paint = (width) => {
+    const next = Math.round(width);
+    if (next <= 0 || next === painted) {
+      return;
+    }
+    painted = next;
+    const box = { ...BOX, width: next };
+    const layout = curveLayout(points, box);
+    root.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+    const parts = [];
+    for (const tick of layout.yTicks) {
+      parts.push(svg("line", { class: "chart-grid", x1: box.left, x2: box.width - box.right, y1: tick.y, y2: tick.y }));
+      const label = svg("text", { class: "chart-tick", x: box.left - 5, y: tick.y + 4, "text-anchor": "end" });
+      label.textContent = formatDecimal(tick.value, 1);
+      parts.push(label);
+    }
+    // a number of examples whose label would touch the one before it is left off the axis (the table has every one)
+    let previous = -Infinity;
+    for (const tick of layout.xTicks) {
+      if (tick.x - previous < 40) {
+        continue;
+      }
+      previous = tick.x;
+      const label = svg("text", { class: "chart-tick", x: tick.x, y: box.height - 8, "text-anchor": "middle" });
+      label.textContent = formatDecimal(tick.value, tick.value % 1 === 0 ? 0 : 1);
+      parts.push(label);
+    }
+    for (const line of layout.series) {
+      const group = svg("g", { class: `curve-tone-${line.tone}` });
+      if (line.band) {
+        group.append(svg("polygon", { class: "chart-band", points: line.band }));
+      }
+      if (line.points.length > 1) {
+        group.append(svg("polyline", { class: "chart-line chart-line-curve", points: line.line }));
+      }
+      for (const point of line.points) {
+        group.append(marker(line.shape, point.px, point.py, point.current ? 6 : 4));
+        const name = svg("text", { class: "chart-tick", x: point.px, y: Math.max(10, point.py - 9), "text-anchor": "middle" });
+        name.textContent = `m${point.number}`;
+        group.append(name);
+      }
+      parts.push(group);
+    }
+    root.replaceChildren(...parts);
+  };
+  paint(BOX.width);
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver((entries) => paint(entries[0].contentRect.width)).observe(chart);
   }
-  if (layout.band) {
-    root.append(svg("polygon", { class: "chart-band", points: layout.band }));
-  }
-  if (layout.points.length > 1) {
-    root.append(svg("polyline", { class: "chart-line chart-line-curve", points: layout.points.map((point) => `${point.px.toFixed(1)},${point.py.toFixed(1)}`).join(" ") }));
-  }
-  for (const point of layout.points) {
-    root.append(svg("circle", { class: "chart-dot chart-line-curve", cx: point.px.toFixed(1), cy: point.py.toFixed(1), r: point.current ? 6 : 4 }));
-    const label = svg("text", { class: "chart-tick", x: point.px, y: BOX.height - 14, "text-anchor": "middle" });
-    label.textContent = formatDecimal(point.x, point.x % 1 === 0 ? 0 : 1);
-    root.append(label);
-    const name = svg("text", { class: "chart-tick", x: point.px, y: BOX.height - 3, "text-anchor": "middle" });
-    name.textContent = `m${point.number}`;
-    root.append(name);
-  }
-  const rows = points.map((point) => el("tr", {}, el("td", {}, `m${point.number}`), el("td", { class: "num", text: formatDecimal(point.x, 1) }), el("td", { class: "num", text: rangeText(point) }), el("td", { text: point.current ? t("ui.models.versions.current") : "" })));
-  const table = el("div", { class: "table-frame chart-table", hidden: true }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.versions.col_version") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.curve.x") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.macro") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows)));
+  const legend = el("ul", { class: "curve-legend", "aria-label": t("ui.evaluate.curve.legend") }, ...series.map((item) => {
+    const key = svg("svg", { class: "curve-key", viewBox: "0 0 24 12", "aria-hidden": "true" });
+    key.append(svg("line", { class: "chart-line chart-line-curve", x1: 0, x2: 24, y1: 6, y2: 6 }), marker(item.shape, 12, 6, 4));
+    return el("li", { class: `curve-tone-${item.tone}` }, key, el("span", { text: item.name }));
+  }));
+  const rows = points.map((point) => el("tr", {}, el("td", {}, `m${point.number}`), el("td", { text: point.familyName || point.family || "" }), el("td", { class: "num", text: formatDecimal(point.x, 1) }), el("td", { class: "num", text: rangeText(point) }), el("td", { text: point.current ? t("ui.models.versions.current") : "" })));
+  const table = el("div", { class: "table-frame chart-table", hidden: true }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.versions.col_version") }), el("th", { scope: "col", text: t("ui.evaluate.curve.family") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.curve.x") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.macro") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows)));
   const toggle = el("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-expanded": "false", text: t("ui.models.chart.table"), onclick: () => {
     table.hidden = !table.hidden;
     toggle.setAttribute("aria-expanded", String(!table.hidden));
     toggle.textContent = table.hidden ? t("ui.models.chart.table") : t("ui.models.chart.hide_table");
   } });
-  const figure = el("figure", { class: "chart-figure curve-figure" }, el("figcaption", { class: "chart-title" }, el("span", { text: t("ui.evaluate.curve.title") }), el("span", { class: "muted", text: t("ui.evaluate.curve.axis") })), root);
+  const figure = el("figure", { class: "chart-figure curve-figure" }, el("figcaption", { class: "chart-title" }, el("span", { text: t("ui.evaluate.curve.title") }), el("span", { class: "muted", text: t("ui.evaluate.curve.axis") })), legend, chart);
   return el("div", { class: "curves" }, figure, points.length === 1 ? el("p", { class: "muted", text: t("ui.evaluate.curve.single") }) : null, toggle, table, el("p", { class: "muted", text: t("ui.evaluate.curve.note") }));
 }

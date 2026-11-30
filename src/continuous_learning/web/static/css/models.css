@@ -99,12 +99,13 @@
 .chart-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart-line-loss { stroke: var(--brand); }
 .chart-line-f1 { stroke: var(--ok); }
-.chart-line-curve { stroke: var(--brand); }
+.chart-line-curve { stroke: var(--tone, var(--brand)); }
 .chart-line-ref { stroke: var(--text-2); stroke-dasharray: 4 3; }
 .chart-dot { stroke: var(--surface); stroke-width: 1; }
-.chart-dot.chart-line-loss, .chart-dot.chart-line-curve { fill: var(--brand); }
+.chart-dot.chart-line-loss { fill: var(--brand); }
+.chart-dot.chart-line-curve { fill: var(--tone, var(--brand)); }
 .chart-dot.chart-line-f1 { fill: var(--ok); }
-.chart-band { fill: var(--brand); opacity: 0.16; stroke: none; }
+.chart-band { fill: var(--tone, var(--brand)); opacity: 0.16; stroke: none; }
 .chart-table { inline-size: 100%; max-block-size: 18rem; }
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; font-size: var(--text-base); }
 .facts dt { color: var(--text-2); font-weight: var(--weight-medium); }
@@ -157,4 +158,15 @@
 .matrix-right { background: color-mix(in srgb, var(--brand) calc(var(--share) * 40%), transparent); }
 .matrix-wrong { background: color-mix(in srgb, var(--danger) calc(var(--share) * 40%), transparent); }
 .table tbody tr:hover > .matrix-right, .table tbody tr:hover > .matrix-wrong { background: color-mix(in srgb, var(--brand) 12%, var(--surface-2)); }
-.curve-figure { inline-size: min(100%, 44rem); }
+.curve-figure { inline-size: 100%; }
+/* one colour per family: the tone is set on the group of a family, its line, markers, band and legend inherit it */
+.curve-tone-0 { --tone: var(--brand); }
+.curve-tone-1 { --tone: var(--ok); }
+.curve-tone-2 { --tone: var(--warn); }
+.curve-tone-3 { --tone: var(--info); }
+.curve-chart { inline-size: 100%; min-inline-size: 0; }
+.curve-svg { max-block-size: none; }
+.curve-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: var(--space-2) 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+.curve-legend li { display: flex; align-items: center; gap: var(--space-2); }
+.curve-key { inline-size: 24px; block-size: 12px; flex: none; overflow: visible; }
+.curve-key .chart-dot { stroke: none; }
