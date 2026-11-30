@@ -31,8 +31,7 @@ that use the same component at the same preprocessing share one cache.
 ### 1.1 Overview of families
 
 Status: **available** means the family can be used in the application today; **planned** means it is designed
-but not built. No model family is available yet: the application today covers projects, classes, image import,
-labelling and dataset import and export; the families below are what the model features will use. What exists
+but not built. One family is available, `cls-memory-dinov2` (classification by examples, [classification.md](classification.md#the-family-cls-memory-dinov2-available)); the others are what the next model features will use. What exists
 is the plumbing they run on (section 2): manifests and their validator, the catalogue with a status per
 computer, the device probe, one queue lane per device, the worker protocol and runner, the test family
 `fake-memory`, which embeds with a hash of the bytes and needs no PyTorch, and the first shared network: the
@@ -44,7 +43,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 
 | Functionality | Approach | Family | Licence | CPU | Default | Status |
 |---|---|---|---|---|---|---|
-| Classification | memory | DINOv2 + automatic head | Apache-2.0 | good | GPU ViT-B/14, CPU ViT-S/14 | planned |
+| Classification | memory | DINOv2 + automatic head | Apache-2.0 | good | GPU ViT-B/14, CPU ViT-S/14 | available |
 | Classification | memory | SigLIP 2 + automatic head | Apache-2.0 | fair | | planned |
 | Classification | memory | ConvNeXt / EfficientNet (timm) + automatic head | timm Apache-2.0; weights per checkpoint [Verify] | good | | planned |
 | Classification | memory | DINOv3 + automatic head | DINOv3 License, gated | good (S) | | planned |
@@ -104,6 +103,10 @@ src/continuous_learning/ml/
   embeddings.py              EmbeddingStore: the workspace cache keyed by (image hash, extractor_fp)
   embed.py                   the ml_embed job: weights, missing images, worker, segments, groups
   groups.py                  near-duplicate groups (connected components of cosine)
+  heads.py                   prototype, ridge and k-NN heads and the levels (NumPy, runs in the server)
+  learn.py                   the learn_and_suggest job: support, head, measure, card, suggestions
+  measure.py                 accuracy, macro-F1 and recall per class with a seeded group bootstrap
+  models.py                  the immutable model cards, models/m<N>/card.json in the project
   bench.py                   continuous-learning bench: images/s and peak RAM
   families/<family_id>/
     manifest.json            declaration (section 2.1)

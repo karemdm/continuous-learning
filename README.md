@@ -15,7 +15,8 @@ the application: what it does, how it is built, the models it uses and how to wo
 | Import images | Choose files, drop a folder, or type a folder path; duplicates and refused files in a report; masks next to the images recognised | available |
 | Label | One class per image with the keyboard (`1` to `9`), by search (also with hundreds of classes) or in batch; undo; autosave | available |
 | Labelled datasets | Import folders named after the class or a CSV; export class folders or a CSV with the images and masks | available |
-| Learn and suggest | The model learns as you label and suggests a class for each image (Likely, Uncertain, Don't know) and the next images to label | planned |
+| Learn and suggest | Learn from your examples (prototype, ridge or k-NN on DINOv2 embeddings, chosen by leave-one-out) and suggest a class for each unlabeled image (Likely, Uncertain, Don't know) with the three nearest examples; measured on the reference labels with n and an interval | available for classification |
+| Next images to label | The model proposes which images to label next | planned |
 | Review | Accept, correct or reject suggestions; learn from corrections | planned |
 | Evolve | Check set, model versions, verdict against the current version, rollback, learning curve | planned |
 | Evaluation with reference labels | Keep the labels that came with a dataset hidden and use them only to measure | planned |

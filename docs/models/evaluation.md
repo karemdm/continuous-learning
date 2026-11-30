@@ -7,7 +7,7 @@ from the examples, what the product shows, and the rules that stop an evaluation
 **Status**: reference labels (2, 2.1) are built for the classification type: the labelled import keeps labels to
 measure, Data shows and filters them, Label hides them, and a person's label on a reference image feeds the
 agreement statistic. Near-duplicate groups by embedding (section 5) are computed by the embed job and used by the
-labelled import. The check set, the evaluation snapshot, verdicts and the simulated learning curve (2.2 on) are
+labelled import. **Learn and suggest** measures the model it just learned on the reference (2.3). The check set, the evaluation snapshot, verdicts and the simulated learning curve (2.2 on) are
 planned.
 
 ## 1. Three sources of evaluation, in order of preference
@@ -98,6 +98,24 @@ With a reference, the app can answer "how many examples does this need?" without
 
 Cost: memory, matching and normal-only families reuse the cached embeddings, so the whole curve is a light NumPy
 job (seconds to minutes). Fine-tuned families are simulated only on request, on GPU, at chosen k values.
+
+### 2.3 What is measured now
+
+Each time `learn_and_suggest` finishes, the model is measured on the **reference images** (the ones with a reference
+label that no person has labeled) and the numbers go into its card (`models/m<N>/card.json`, `measure`):
+
+- accuracy, macro-F1 (primary) and balanced accuracy, each with a 95% interval; the recall of each class with its n;
+  the share of answers that are Likely with their accuracy, and how many are Don't know;
+- the interval is a **group bootstrap**: the near-duplicate groups are resampled with replacement (1,000 times,
+  seed 0), because copies of one picture are not independent evidence; the same predictions give the same interval;
+- the floor is 10 reference images per class: with fewer in any class the measure says **Not enough data** and keeps
+  only n and the per-class counts; with no reference it says so;
+- n always goes with the numbers: "Model m3: learned from 60 examples; measured on 1,284 reference images:
+  accuracy 0.93 (0.92-0.95), macro-F1 0.91 (0.89-0.93)".
+
+The reference never enters the support, and the images that a person labeled leave the reference (they become
+examples), so learning again measures on what is left. The check set, the verdict between versions and the learning
+curve (2.2) are still planned.
 
 ## 3. What is shown, and where
 

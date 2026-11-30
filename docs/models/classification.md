@@ -5,8 +5,8 @@ The class of the whole image (one or several classes per image). Data: `image_cl
 
 ## Backbone and embeddings
 
-What exists today is the shared part every `memory` family will use: the **component** `dinov2`
-(`ml/components/dinov2.json`) and the **embed job**. No classification family is available yet.
+The shared part every `memory` family uses: the **component** `dinov2` (`ml/components/dinov2.json`) and the
+**embed job**. The family `cls-memory-dinov2` (next section) is built on it.
 
 | Variant | timm model | Size of the embedding | Weights (pinned) | Default on |
 |---|---|---|---|---|
@@ -28,6 +28,48 @@ What exists today is the shared part every `memory` family will use: the **compo
 - **Speed**: `continuous-learning bench` measures images per second and the peak RAM of the worker on the
   computer in use and records them in the workspace; the interface will read them from there.
 
+## The family `cls-memory-dinov2` (available)
+
+Learning from examples: the embeddings above are frozen and a light head is fitted on the examples in the server,
+in NumPy only (`ml/heads.py`; the core never imports torch). The job `learn_and_suggest` (`ml/learn.py`) runs on
+the light lane.
+
+**Examples (the support).** Labels a person made, corrected or confirmed. Never a reference label, never a guess
+of a model, and `accepted_batch` only when the project opted in. The learning needs at least two classes with two
+examples each; any other class with one example is still used (prototype head).
+
+**Heads** (every one gives a score per class, the largest is the answer):
+
+| Head | What it computes |
+|---|---|
+| `prototype` | cosine to the normalised mean of each class; works from one example per class |
+| `ridge` | ridge regression to the one-hot classes, closed form in float64 solved with a Cholesky factorisation (dual form when there are fewer examples than dimensions), unpenalised intercept; `lambda` from 1e-3 to 1e3 chosen by leave-one-out, which is exact in closed form (`e_i / (1 - H_ii)`) |
+| `knn` | the `k = min(5, smallest class - 1)` most similar examples vote with the weight `max(cosine, 0)` |
+
+**Automatic choice.** With at least two classes and every class with at least two examples, the head with the best
+leave-one-out accuracy on the support wins; a tie goes to the simpler (prototype, ridge, k-NN). Otherwise the
+prototype is used. Nothing is random: the same examples give the same head and the same answers.
+
+**Levels** (never a percentage). For each image: the best class, its score, the margin to the second best and a level.
+
+- *Don't know*: the mean cosine distance to its 3 nearest examples is above a threshold calibrated on the
+  support: the same distance of each example to the *others* (leave one out), 95th percentile, times 1.1. It exists
+  only when every class has at least 5 examples.
+- *Likely*: the margin is at least the smallest margin from which the leave-one-out answers on the support were right
+  at least 90% of the time, counted from the largest margins down; if no margin reaches that, nothing is Likely.
+- *Uncertain*: everything else, and every answer while a class has a single example.
+
+**What the job writes.** The embeddings are read first (the job `ml_embed` queues the learning when it finishes, and
+asks for the consent to download the weights the first time). Every image nobody labeled gets a suggestion in the
+`suggestions` of its label file: class, score, level, margin, the three best classes and the three nearest
+examples; labels, provenance and `rev` are never touched. The card `models/m<N>/card.json` of the project (family,
+head and its thresholds, examples per class, the fingerprint of the support, the numbers measured) is written once
+and never changed; learning again after new labels makes the next card and replaces the suggestions.
+
+**Accepting.** `POST .../suggestions/{image}/accept` turns the suggestion into a `confirmed` label; a class chosen
+over a suggestion is `corrected` (`PUT .../labels/{image}` with `source: corrected`); both count as examples at the
+next learning.
+
 ## Approaches
 
 | Approach | When | Cost |
@@ -39,7 +81,7 @@ What exists today is the shared part every `memory` family will use: the **compo
 
 | Family id | Network | Licence | Variants and weights | CPU / GPU | Input | ONNX | Maturity | Status |
 |---|---|---|---|---|---|---|---|---|
-| `cls-memory-dinov2` | DINOv2 + automatic head | Apache-2.0 code and weights [Fact] | ViT-S/14 22 M, 88 MB; ViT-B/14 86 M, 346 MB (the backbone above); ViT-L/14 about 1.2 GB; `reg4` variants | good / good | 224, 448, 672 px (multiples of 14); optional 2x2 tiling + global | yes (backbone + head fused) | proven | planned |
+| `cls-memory-dinov2` | DINOv2 + automatic head (prototype, ridge, k-NN) | Apache-2.0 code and weights [Fact] | ViT-S/14 22 M, 88 MB; ViT-B/14 86 M, 346 MB (the backbone above); ViT-L/14 about 1.2 GB; `reg4` variants | good / good | 224, 448, 672 px (multiples of 14); optional 2x2 tiling + global | yes (backbone + head fused) | proven | available |
 | `cls-memory-siglip2` | SigLIP 2 vision tower + automatic head | Apache-2.0 [Fact] | B/16 about 86 M [Fact]; weights size [Estimate: about 350 MB] | fair / good | 224 or 256 px per checkpoint [Verify] | yes [Verify] | practical | planned |
 | `cls-memory-timm` | ConvNeXt or EfficientNet (timm, ImageNet weights) + automatic head | timm code Apache-2.0; weights per checkpoint [Verify] | ConvNeXt-T about 28 M; EfficientNet-B0 about 5 M [Estimate] | good / good | 224 to 384 px | yes | practical | planned |
 | `cls-memory-dinov3` | DINOv3 + automatic head | DINOv3 License, gated [Fact] | ViT-S/16 21 M, S+/16 29 M, ConvNeXt-T 29 M [Fact] | good / good | multiples of 16 | yes [Verify] | proven (paper) | planned |
@@ -58,7 +100,7 @@ distance to the support in the same embedding space.
 | `variant` | all | GPU ViT-B/14, CPU ViT-S/14 | |
 | `resolution` | all | 224 | 448 or tiling for small defects that a resize erases; changes `extractor_fp` |
 | `tiling` | memory | off | 5 views, max-pooling of per-tile scores; 5x the embedding cost |
-| `head` | memory | `auto` | `prototype`, `ridge_rp`, `logistic` |
+| `head` | memory | `auto` | `prototype`, `ridge`, `knn` |
 | `rp_dims` | memory | 1000 | fixed after `bench` |
 | `epochs`, `lr`, `unfrozen_blocks` / `lora_rank`, `batch` | finetune | 20, family default, 2 / 8, by memory | CPU defaults are smaller |
 

@@ -300,6 +300,19 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
 
 - **Header strip** (built): title, project and the progress in **one line** ("22 of 1,009 labeled (2%)" with the
   segmented bar; the counts per class are in the class list) and the keyboard help. The type switcher is planned.
+- **Learn and suggest** (built, classification): the button sits in the header strip (and in Data). It is disabled
+  with the reason beside it until two classes have two examples. A click asks, the first time, whether the weights
+  may be downloaded (size, licence, where they are kept), then a card follows the steps (Reading the images, Learning
+  from your examples, Suggesting) with Cancel, and ends with one line that always shows n: "Model m3: learned from
+  60 examples (k-NN); measured on 1,284 reference images: accuracy 0.93 (0.92-0.95), macro-F1 ...". After 5 new
+  examples a gentle hint offers "Learn again".
+- **Suggestion on the image** (built): a dashed outline around the image and a chip with the class colour, the class
+  name and the level in words (Likely, Uncertain, Don't know; never a percentage). **Enter** or **A** accepts it
+  (the label becomes `confirmed`), a class key corrects it (`corrected`); nothing becomes a label without an
+  action. For Don't know the chip shows only the level and Enter does nothing. The Info tab lists the suggestion,
+  the second option, the model and the strip **Looks like these**: the three nearest labeled examples with their
+  class. The queue filters **Suggested: Likely / Uncertain / Don't know** and marks suggestions with a dashed border.
+  In Data the grid chip is dashed in the class colour (a solid chip is a label) and the same filters exist.
 - **Tool rail** left of the canvas (built; vertical, 72 px with an icon and a one-word caption; 44 px targets on touch;
   on phones a small strip floating over the top left of the image): the queue button, the tools of the active type and
   the image adjustments. Tools belong to the type and the rail shows only the ones that exist (no ghosts): today
