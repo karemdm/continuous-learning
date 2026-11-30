@@ -10,6 +10,7 @@ from continuous_learning.ml.models import (
     next_number,
     numbers,
     read_card,
+    read_support,
     reserve_number,
     version_dir,
     write_card,
@@ -65,3 +66,13 @@ def test_a_reserved_number_is_never_given_twice_and_takes_its_card_later(tmp_pat
     assert list_cards(tmp_path) == []  # a reserved folder without a card is not a model yet
     write_card(tmp_path, 2, {"type": "classification"})
     assert [card["number"] for card in list_cards(tmp_path)] == [2]
+
+
+def test_the_images_a_version_learned_from_are_kept_next_to_its_card(tmp_path):
+    write_card(tmp_path, 1, {"type": "classification"}, ["b" * 16, "a" * 16])
+    write_card(tmp_path, 2, {"type": "classification"})
+    assert read_support(tmp_path, 1) == ["a" * 16, "b" * 16]
+    assert read_support(tmp_path, 2) is None  # made without the list
+    assert read_support(tmp_path, 9) is None
+    (version_dir(tmp_path, 1) / "support.json").write_text("{not json", encoding="utf-8")
+    assert read_support(tmp_path, 1) is None

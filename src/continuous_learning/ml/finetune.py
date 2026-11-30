@@ -609,7 +609,7 @@ def run_train(
             "seconds": round(time.monotonic() - started, 2),
         },
     }
-    write_card(project_dir, number, card)
+    write_card(project_dir, number, card, list(support))
     shutil.rmtree(folder, ignore_errors=True)
     log.write(state="done", finished=now_iso(), model=number)
     return {

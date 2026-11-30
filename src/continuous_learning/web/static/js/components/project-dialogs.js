@@ -13,6 +13,7 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 import { CLASSIFICATION, loadCatalogue } from "../shell/types.js";
+import { impactList, readImpact } from "./delete-impact.js";
 
 /** The annotation types the dialog knows how to describe, in the order to show them (used when the catalogue
  *  cannot be read; the server's catalogue says which ones can be chosen). */
@@ -240,26 +241,55 @@ export function editProjectDialog(project, focus, onSaved) {
 }
 
 /**
- * Open the confirmation to delete a project.
+ * Open the confirmation to delete a project. It says what the project holds (images, labels, references and
+ * suggestions) and keeps the button off until the person types the name of the project.
  * @param {{id: string, name: string}} project - the project.
  * @param {Function} onDeleted - called after the dialog closed and the project is in the trash.
+ * @returns {Promise<void>} resolves when the dialog is open (or the project could not be read).
  */
-export function deleteProjectDialog(project, onDeleted) {
+export async function deleteProjectDialog(project, onDeleted) {
+  let impact;
+  try {
+    impact = await readImpact(`/api/projects/${project.id}/impact`);
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    showToast(errorText(error), { kind: "error" });
+    onDeleted(project);  // a project that is gone: the page reads the projects again
+    return;
+  }
   const general = el("p", { class: "field-error", role: "alert" });
+  const typed = makeField({ id: "delete-project-name", label: t("ui.project.delete_type", { name: project.name }), value: "" });
   const body = el(
     "div",
     { class: "form" },
     el("p", { text: t("ui.project.delete_body", { name: project.name }) }),
+    impactList(impact),
     el("p", { class: "muted", text: t("ui.project.delete_recover") }),
+    typed.row,
     general,
   );
 
   /**
+   * Tell whether the name typed is the name of the project.
+   * @returns {boolean} true when it matches (ignoring spaces around it).
+   */
+  function matches() {
+    return typed.input.value.trim().normalize("NFC") === project.name.normalize("NFC");
+  }
+
+  /**
    * Delete the project.
-   * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the API refused it.
+   * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the name is not typed or the API refused it.
    */
   async function remove() {
     general.textContent = "";
+    if (!matches()) {
+      setFieldError(typed, t("ui.project.delete_type_wrong"));
+      typed.input.focus();
+      return false;
+    }
     try {
       await api(`/api/projects/${project.id}`, { method: "DELETE", quiet: true });
     } catch (error) {
@@ -274,9 +304,17 @@ export function deleteProjectDialog(project, onDeleted) {
     return undefined;
   }
 
-  openDialog({
+  const dialog = openDialog({
     title: t("ui.project.delete_title", { name: project.name }),
     body,
+    initialFocus: "#delete-project-name",
     actions: [{ label: t("ui.project.delete_confirm"), kind: "danger", onClick: remove }],
+  });
+  const button = dialog.element.querySelector(".btn-danger");
+  button.disabled = true;
+  typed.input.addEventListener("input", () => {
+    setFieldError(typed, "");
+    general.textContent = "";
+    button.disabled = !matches();
   });
 }

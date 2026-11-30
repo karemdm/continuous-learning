@@ -247,3 +247,24 @@ def test_the_orientation_option_embeds_the_images_again_for_its_own_variant(clie
     poll(client, poll(client, eight["id"])["result"]["next_job"])
     odd = client.post(f"/api/projects/{project}/{TYPE}/learn", json={"component": "fakenet", "symmetries": 5})
     assert odd.status_code == 422
+
+
+def test_a_version_says_how_many_of_its_training_images_no_longer_exist(client, project, ids):
+    teach(client, project, ids)
+    learn(client, project)
+    (card,) = client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"]
+    assert card["support_missing"] == 0
+    gone = client.request(
+        "DELETE", f"/api/projects/{project}/images", json={"ids": [ids[0], ids[2], ids[11]]}
+    )
+    assert gone.status_code == 200
+    (card,) = client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"]
+    assert card["support"]["n"] == 6 and card["support_missing"] == 2  # ids[11] was not in the support
+
+
+def test_a_version_made_before_the_list_was_kept_gives_none(client, project, ids, tmp_path):
+    teach(client, project, ids)
+    learn(client, project)
+    (tmp_path / "ws" / "projects" / project / "models" / "m1" / "support.json").unlink()
+    (card,) = client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"]
+    assert card["support_missing"] is None

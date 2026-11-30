@@ -929,3 +929,75 @@ def test_the_copy_is_decoded_from_memory_when_small_and_from_disk_when_big(
     image_id = report.added[0].id
     assert store.thumb_path(image_id).is_file() and store.original_path(image_id, ".png").is_file()
     assert [p for p in (projects.workspace.root / "store").rglob("*.tmp")] == []
+
+
+def test_remove_with_free_deletes_what_no_project_uses_and_tells_the_listeners(
+    store, projects, workspace, pid, src, make_image
+):
+    other = projects.create("Other").id
+    for n in range(3):
+        make_image(src / f"{n}.jpg", seed=n)
+    write_mask(src / "0.png")
+    import_files(store, pid, src)
+    import_files(store, other, src / "1.jpg")
+    records = dict(store.load(pid))
+    keep_shared = next(key for key, item in records.items() if item.name == "1.jpg")
+    freed_log = []
+    store.add_free_listener(freed_log.append)
+    gone = [key for key in records if key != keep_shared]
+    paths = [(store.original_path(key, records[key].extension), store.thumb_path(key)) for key in gone]
+    mask_paths = [store.mask_path(m.id, m.ext) for key in gone for m in records[key].masks]
+    shared = store.original_path(keep_shared, records[keep_shared].extension)
+    assert store.remove(pid, [*gone, keep_shared], free=True) == list(records)
+    assert freed_log == [gone]
+    assert all(not original.exists() and not thumb.exists() for original, thumb in paths)
+    assert mask_paths and all(not path.exists() for path in mask_paths)
+    assert shared.is_file() and store.thumb_path(keep_shared).is_file()  # the other project still lists it
+
+
+def test_remove_without_free_keeps_the_files(store, pid, src, make_image):
+    make_image(src / "a.png")
+    import_files(store, pid, src)
+    image_id = next(iter(store.load(pid)))
+    path = store.original_path(image_id, ".png")
+    store.remove(pid, [image_id])
+    assert path.is_file() and store.thumb_path(image_id).is_file()
+
+
+def test_free_keeps_the_files_a_project_in_the_trash_lists(store, projects, pid, src, make_image):
+    other = projects.create("Other").id
+    make_image(src / "a.png")
+    import_files(store, pid, src)
+    import_files(store, other, src)
+    image_id = next(iter(store.load(pid)))
+    projects.delete(other)
+    store.remove(pid, [image_id], free=True)
+    assert store.original_path(image_id, ".png").is_file()
+
+
+def test_free_deletes_nothing_when_an_index_cannot_be_read(store, projects, pid, src, make_image):
+    other = projects.create("Other").id
+    make_image(src / "a.png")
+    import_files(store, pid, src)
+    (projects.path_of(other) / "images.json").write_text("{not json", encoding="utf-8")
+    image_id = next(iter(store.load(pid)))
+    log = []
+    store.add_free_listener(log.append)
+    store.remove(pid, [image_id], free=True)
+    assert store.original_path(image_id, ".png").is_file() and log == []
+
+
+def test_free_goes_on_when_a_file_cannot_be_deleted(store, pid, src, make_image, monkeypatch):
+    make_image(src / "a.png")
+    import_files(store, pid, src)
+    image_id = next(iter(store.load(pid)))
+
+    def locked(path, missing_ok=False):
+        raise PermissionError(path)
+
+    monkeypatch.setattr(Path, "unlink", locked)
+    log = []
+    store.add_free_listener(log.append)
+    store.remove(pid, [image_id], free=True)
+    monkeypatch.undo()
+    assert store.original_path(image_id, ".png").is_file() and log == [[image_id]]

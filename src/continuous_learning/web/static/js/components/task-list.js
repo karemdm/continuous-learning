@@ -1,7 +1,7 @@
 /**
  * The Tasks tab of the Data page: one table with a row per task (name, images, jobs, a progress bar, the creation
  * date and an "upload cut off" badge) and, when a row is opened, one row per job under it (images, progress, Label
- * and Show images). A task can be renamed, exported and deleted; a job can be labeled (it opens the Label screen
+ * and Show images). A task can be renamed, exported and deleted; a job can be labeled, shown and deleted (it opens the Label screen
  * scoped to it) and both can narrow the image grid.
  *
  * It follows the structure of tasks and jobs of CVAT: a project holds tasks, a task is read in jobs of a fixed
@@ -17,7 +17,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { showToast } from "../shell/toast.js";
 import { createMenu } from "./menu.js";
-import { deleteTaskDialog, renameTaskDialog } from "./task-dialogs.js";
+import { deleteJobDialog, deleteTaskDialog, renameTaskDialog } from "./task-dialogs.js";
 import { sectionHref } from "../shell/current-project.js";
 
 const JOBS_SHOWN = 30;
@@ -164,6 +164,12 @@ export function createTaskList({ project, signal, onShow, onExport, onChanged, o
           "aria-label": t("ui.tasks.job.label_named", { task: task.name, job: job.n }),
           text: t("ui.tasks.job.label"),
           onclick: () => labelJob(task.id, job.n),
+        }),
+        createMenu({
+          label: t("ui.jobs.actions", { task: task.name, job: job.n }),
+          items: [
+            { label: t("ui.jobs.menu.delete"), icon: "trash", danger: true, onSelect: () => deleteJobDialog({ projectId: project.id, task, job: job.n, onDeleted: changed }) },
+          ],
         }),
       ),
     );

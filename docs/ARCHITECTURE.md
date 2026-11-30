@@ -199,9 +199,21 @@ annotated on them, and labels stay per image and per type. The jobs of the queue
   (`Images.ingest(finished=...)`), so a reader never sees them as unplaced; the job result has `task`
   (`id`, `name`, `images`, `open`; null when nothing was added). `Tasks.target` checks the name, the size and the
   task before the job is queued, so a bad request creates nothing; the checked target goes to the job.
-- **Deleting a task** deletes its images from the project, with their labels, through `Images.remove` (so
-  `project_busy` while a job uses the project); the request must carry `confirm=<number of images>` or it answers
-  `task_not_empty_confirm` (409) with the count. The stored files follow the cleanup rule of removed images.
+- **Deleting a task, or one job of it**, deletes its images from the project through `Images.remove(..., free=True)`:
+  the labels go (removal listener), and so do the original, the masks, the thumbnail and the embeddings of every
+  image that **no other project lists** (a project in `trash/` counts as listing its images, and an unreadable
+  `images.json` frees nothing). The files of an image another project uses stay for that project. The request must
+  carry `confirm=<number of images>` or it answers `task_not_empty_confirm` / `job_not_empty_confirm` (409) with the
+  count. Job *k* is always the *k*-th slice of the task, so the jobs after a deleted one move up by one number; a
+  task left without images is removed. The plain removal of images from the Data grid (`DELETE .../images`) keeps
+  the files, as before. Deleting a project only moves its folder to `trash/` and frees nothing, because it can be
+  recovered; the garbage collection of the disk budget frees what no project lists.
+- **Busy**: `project_busy` is answered while an import or export marks the project **or a job of the queue is
+  queued or running with that project** (`Projects.add_busy_source`, wired to `Scheduler.busy_reasons`, reason
+  `<kind> <job id>`). The same check refuses to delete the project, a class or an annotation type.
+- **Impact**: `GET .../tasks/{tid}/impact?job=` and `GET .../impact` count what a delete would take: `images`, and,
+  over every annotation type, `labels` (a class or objects), `references` and `suggestions`, read from the label
+  index (no label file is opened).
 - **Compatibility, no migration**: a project without `tasks.json` that has images gets `Task 1` with every image
   in the order of `images.json` the first time its tasks are read (the file is then written; no released file is
   touched). Images found in no task later (added by code that does not know about tasks) go to a new task in the
@@ -225,7 +237,7 @@ and the number of exported images of each).
 <workspace>/
   workspace.json              {format_version, created, counters: {project: n}}
   workspace.lock              {pid, host, started}
-  trash/<id>-<time>/          deleted projects, recoverable by hand
+  trash/<id>-<time>/          deleted projects, recoverable by hand (their images stay in store/)
   settings.json               {language, theme, hotkeys, ml_python, limits, weights_cache, disk_budget_gb}
   queue.json                  {format_version, jobs}: waiting, running and the last 200 finished jobs
   registry.log.jsonl          promotion and rollback events of ALL projects (append-only)
@@ -629,7 +641,7 @@ project (in `config_fp`) with derived seeds per purpose (projection, bootstrap, 
    (full replay), so a new version never forgets the classes of the previous ones.
 
 Today a version is `models/m<N>/` with its card, the answers it gave to every image nobody labelled
-(`answers.json`) and, for a fine-tuned one, its weights; `models/current.json` names the current version of
+(`answers.json`), the ids of the images it learned from (`support.json`, written with the card, so the card can say how many of them no longer exist after a delete: `support_missing` in `GET .../models`, null for a version made before the list was kept) and, for a fine-tuned one, its weights; `models/current.json` names the current version of
 each type, chosen by a person (`POST .../models/{n}/current`); while none was chosen, the newest learning by
 examples writes the suggestions (`ml/versions.py`).
 
@@ -878,7 +890,7 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Groups | `GET /projects/{id}/ml/groups` | `computed`, the summary (`groups`, `largest`, `singletons`, `in_groups`, `threshold`, `extractor_fp`) and `by_image` (the group id of each image) |
 | ML self check | `POST /projects/{id}/ml/self-check` `{family?, device?, params?}` | queues `ml_self_check` (default family `fake-memory`, device `auto`) and answers **202** with the job; 404 `family_not_found`, 409 `device_unavailable`, `family_not_installed`, `family_device_not_supported`, `family_licence_gate`, 422 `family_params_invalid`, 503 `ml_python_unavailable` |
 | Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; a job has `device` (the device lane of a heavy job, null for a light one); the UI polls every 500 ms while a job runs and every 2 s after a network failure (`shell/poll.js`); other intervals are planned; cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` does not exist and may come later |
-| Tasks | `GET/POST /projects/{id}/tasks`, `GET/PATCH/DELETE /projects/{id}/tasks/{tid}`, `GET .../tasks/{tid}/jobs` | a task is `{id, name, created, job_size, open, incomplete, images, jobs, labeled}`, `labeled` in the annotation `?type=` (default `classification`, from the label index); `GET .../tasks` closes the open tasks that got no batch for 30 minutes and makes `Task 1` of an old project; POST is an upload that names the task (multipart `files`, `name`, `job_size`, `open`, `detect_masks`, `paths`) and answers 202 with the import job, whose `result.task` is the new task; PATCH `{name?, open?}` renames or closes (`open: true` on a closed task is 409 `task_closed`); DELETE needs `?confirm=<images>` and answers `{deleted}` (409 `task_not_empty_confirm` with `params.images`, 409 `project_busy`); `GET .../jobs` gives `{task, job_size, type, jobs: [{n, first, last, images, labeled}]}`; 404 `task_not_found`, `task_job_not_found`; 422 `job_size_invalid`; 409 `task_name_taken` |
+| Tasks | `GET/POST /projects/{id}/tasks`, `GET/PATCH/DELETE /projects/{id}/tasks/{tid}`, `GET .../tasks/{tid}/jobs` | a task is `{id, name, created, job_size, open, incomplete, images, jobs, labeled}`, `labeled` in the annotation `?type=` (default `classification`, from the label index); `GET .../tasks` closes the open tasks that got no batch for 30 minutes and makes `Task 1` of an old project; POST is an upload that names the task (multipart `files`, `name`, `job_size`, `open`, `detect_masks`, `paths`) and answers 202 with the import job, whose `result.task` is the new task; PATCH `{name?, open?}` renames or closes (`open: true` on a closed task is 409 `task_closed`); DELETE needs `?confirm=<images>` and answers `{deleted}` (409 `task_not_empty_confirm` with `params.images`, 409 `project_busy`); `DELETE .../tasks/{tid}/jobs/{n}` does the same for the images of one job (409 `job_not_empty_confirm`); `GET .../tasks/{tid}/impact?job=` and `GET /projects/{id}/impact` answer `{images, labels, references, suggestions}` for the confirmation; `GET .../jobs` gives `{task, job_size, type, jobs: [{n, first, last, images, labeled}]}`; 404 `task_not_found`, `task_job_not_found`; 422 `job_size_invalid`; 409 `task_name_taken` |
 | Labelled import | `POST /projects/{id}/labeled-import/folder/preview`, `.../folder`, `.../csv/preview`, `.../csv` | class folders (any level) and CSV, into the annotation `type` of the body (default `classification`) and a new task (`task_name`, `job_size`); the apply takes `purpose` (`teach_some` by default, `measure_all`, `teach_all`), `per_class` (default 10) and `seed`; the preview is a dry run, the apply queues an `import_images` job with `labels` in its result (3.2.1) |
 | Export | `POST /projects/{id}/export` `{folder, scope, ids?, layout, masks, type?, task?}` | job `export_dataset` to a new or empty folder; class folders or CSV, with `labels.csv` and `manifest.json` (3.2.1); COCO, YOLO and mask PNG come later |
 | Train | `POST /projects/{id}/types/{type}/train` `{family?, variant?, device?, params?, consent?}` | queues `ml_train` on the lane of the device (a fine-tuning family, `cls-finetune-timm` by default) and answers **202**; 409 `not_enough_examples`, `weights_consent_required`, 422 `family_not_trainable`, `family_params_invalid` ([models/classification.md](models/classification.md#the-family-cls-finetune-timm-available)) |

@@ -7,7 +7,7 @@ import threading
 import numpy as np
 import pytest
 
-from continuous_learning.ml.embeddings import STALE_SECONDS, EmbeddingStore
+from continuous_learning.ml.embeddings import STALE_SECONDS, EmbeddingStore, drop_everywhere
 
 
 def unit(count, dim=8, seed=0):
@@ -119,3 +119,45 @@ def test_two_lanes_can_add_at_once(tmp_path):
     for thread in threads:
         thread.join()
     assert stores[0].stats().vectors == 20
+
+
+def test_dropping_images_deletes_whole_segments_and_rewrites_the_others(tmp_path):
+    store = EmbeddingStore(tmp_path, "fp1")
+    first, second = unit(3, seed=1), unit(2, seed=2)
+    store.add(["a", "b", "c"], first)
+    store.add(["d", "e"], second)
+    assert store.drop(["d", "e", "zz"]) == 2  # a whole segment goes
+    assert store.stats().segments == 1
+    assert store.drop(["b"]) == 1  # the segment is rewritten without it
+    ids, vectors = store.load()
+    assert sorted(ids) == ["a", "c"]
+    assert np.allclose(vectors[ids.index("c")], first[2])
+    assert store.missing(["a", "b", "d"]) == ["b", "d"]
+    assert store.stats().segments == 1 and not list(store.folder.glob("*.tmp"))
+    assert store.drop(["b"]) == 0
+
+
+def test_dropping_leaves_a_segment_that_cannot_be_deleted(tmp_path, monkeypatch):
+    store = EmbeddingStore(tmp_path, "fp1")
+    store.add(["a", "b"], unit(2))
+    (old,) = store.folder.glob("s*.json")
+    real = type(old).unlink
+
+    def locked(path, missing_ok=False):
+        if path == old:
+            raise PermissionError(path)
+        real(path, missing_ok=missing_ok)
+
+    monkeypatch.setattr(type(old), "unlink", locked)
+    assert store.drop(["a"]) == 0
+    monkeypatch.undo()
+    assert sorted(store.ids()) == ["a", "b"] and store.stats().segments == 1
+
+
+def test_dropping_everywhere_visits_every_extractor(tmp_path):
+    for name in ("fp1", "fp2"):
+        EmbeddingStore(tmp_path, name).add(["a", "b"], unit(2))
+    assert drop_everywhere(tmp_path, ["a"]) == 2
+    assert drop_everywhere(tmp_path, []) == 0
+    assert EmbeddingStore(tmp_path, "fp1").ids() == {"b"}
+    assert drop_everywhere(tmp_path / "nowhere", ["a"]) == 0

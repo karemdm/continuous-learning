@@ -512,10 +512,12 @@ def test_the_tasks_panel_lists_tasks_with_jobs_and_deletes_with_the_confirmed_co
     assert "labelJob(task.id, job.n)" in panel and 'sectionHref("label", task, job)' in panel
     dialogs = read_static("js", "components", "task-dialogs.js")
     assert (
-        "?confirm=${images}" in dialogs
+        "?confirm=${impact.images}" in dialogs
         and 'method: "DELETE"' in dialogs
         and "ui.tasks.delete.body" in dialogs
     )
+    assert "/impact?job=${job}" in dialogs and "ui.jobs.delete.renumber" in dialogs
+    assert "deleteJobDialog(" in panel and "ui.jobs.menu.delete" in panel
     assert '{ method: "PATCH", body: { name: input.value }' in dialogs
 
 
@@ -1342,3 +1344,9 @@ def test_the_learning_curve_draws_one_line_per_family_with_points_of_the_same_ex
     assert by_number[2] == 40 and by_number[1] == 78.9
     # one tick per number of examples, the last one at the right edge
     assert ticks == [[10.3, 40], [10.7, 78.9], [20, 984]]
+
+
+def test_deleting_a_project_shows_what_goes_and_asks_for_the_name():
+    dialog = read_static("js", "components", "project-dialogs.js")
+    assert "/impact`" in dialog and "impactList(impact)" in dialog
+    assert "ui.project.delete_type" in dialog and "button.disabled = !matches()" in dialog

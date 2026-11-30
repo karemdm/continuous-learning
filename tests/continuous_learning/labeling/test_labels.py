@@ -981,3 +981,17 @@ def test_the_list_filters_by_the_level_of_the_guess_among_the_unlabelled(labels,
     assert total == 2 and [item.id for item, _ in page] == [ids[3], ids[5]]
     assert labels.list_images(pid, "all", 0, 10, level="dont_know")[0] == 1
     assert labels.list_images(pid, "all", 0, 10, level="uncertain")[0] == 2
+
+
+def test_count_for_adds_labels_references_and_suggestions_of_the_images_asked(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.set_class(pid, ids[1], "c002", 0)
+    labels.import_reference(pid, ids[2], "c001", "measure_all")
+    labels.suggest(pid, ids[3], "c001", 0.9, 1, "r1")
+    everything = labels.count_for(pid, ids)
+    assert (everything.labels, everything.references, everything.suggestions) == (2, 1, 1)
+    some = labels.count_for(pid, [ids[0], ids[2], image_id(99)])  # an id the project does not have is ignored
+    assert (some.labels, some.references, some.suggestions) == (1, 1, 0)
+    assert labels.count_for(pid, []) == labels_module.LabelCounts(0, 0, 0)
+    with pytest.raises(ProjectNotFound):
+        labels.count_for("p9999", ids)

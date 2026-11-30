@@ -176,8 +176,20 @@ button (**Every image is kept to measure** when all of them are references).
 **Settings** (`#/p/<id>/settings`): the title "Settings" with the project name below it, then **General** (name,
 description, dates, and **Edit name and description**), **Annotation types** (a table with classes, labeled and a bar;
 only types that exist can be added, the ones that arrive later are not listed), **Classes** and, last, the
-**Danger zone** with **Delete project...** (a confirmation says the folder moves to the `trash` folder of the
-workspace, where it can be recovered by hand). Nothing on these pages is a card inside a card.
+**Danger zone** with **Delete project...** (the same confirmation as the Projects row menu, see **Deleting**
+below). Nothing on these pages is a card inside a card.
+
+**Deleting** a project, a task or a job always opens a confirmation that first reads what goes and writes it as a
+short list: the images (with their files, thumbnails and embeddings), the labels, the reference labels kept to
+measure the model and the suggestions of a model (lines with nothing are left out, except the images). A task or a
+job also says that a file another project uses stays on disk for that project, and that the model versions
+already made stay as they are (each one says, in its card, how many of its training images no longer exist). A
+**job** delete adds that the later jobs move up by one number. A **project** delete (Projects row menu and Settings
+danger zone) keeps its button off until the person types the name of the project, and says the folder moves to the
+`trash` folder of the workspace, where it can be recovered by hand (its files stay in the store). While a job of the
+queue (an import, learning, a training, a prediction) uses the project, the button is refused with the reason
+written inside the dialog, and nothing is deleted. The button of a delete is disabled while it runs, so a double
+click sends once; **Close**, the X, Esc and a click outside leave everything as it was.
 
 **Classes panel**: a form on one line (name, colour, **Add class**), then a dense table with one 36 px row per class
 and no tinted rows: a grip, the colour swatch (click it to change the colour in a dialog with the 12 palette colours,
@@ -310,8 +322,9 @@ that says how many jobs the files make). A name already in use or a size that is
   is still receiving. Opening a row (a few open by themselves when they are new) adds one row per job under it:
   **Job k** and the images it covers, the images, a bar with "N of M labeled" or a check with **Done**, **Show images**
   and **Label this job**. 40 jobs are one scrollable table with a sticky header; after 30 jobs of a task a button shows
-  more. A menu has **Rename task**, **Export this task** and **Delete task**; the delete dialog says how many
-  images go with their labels, that it cannot be undone, and its button carries the number.
+  more. A menu has **Rename task**, **Export this task** and **Delete task**, and each job row has a menu with
+  **Delete job**; the delete dialogs say what goes (see **Deleting** under Settings), that it cannot be undone, and
+  their button carries the number of images.
 - **Task and Job selects** above the grid show the images of the project, of one task or of one job; **Show images**
   in the panel sets them, and the selected box is outlined.
 - **Import**: one menu in the header; the empty state has the three buttons from 900 px up and one **Add images** menu below that.

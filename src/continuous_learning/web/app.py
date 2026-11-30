@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from functools import partial
 
 from fastapi import FastAPI
 
@@ -13,6 +14,7 @@ from continuous_learning.data.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import DeviceProbe
+from continuous_learning.ml.embeddings import drop_everywhere
 from continuous_learning.ml.families import Families
 from continuous_learning.ml.model_export import MODULES as EXPORT_MODULES
 from continuous_learning.projects.annotation_types import AnnotationTypes
@@ -66,6 +68,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.images = images
         labels = Labels(projects, images)
         images.add_removal_listener(labels.discard)
+        images.add_free_listener(partial(drop_everywhere, workspace.root))
         tasks = Tasks(projects, images)
         images.add_removal_listener(tasks.discard)
         app.state.tasks = tasks
@@ -80,6 +83,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.devices = DeviceProbe(settings.ml_python_path(), modules)
         scheduler = Scheduler(workspace)
         app.state.scheduler = scheduler
+        projects.add_busy_source(
+            scheduler.busy_reasons
+        )  # a queued or running job keeps its project from being emptied
         scheduler.start()
         try:
             yield

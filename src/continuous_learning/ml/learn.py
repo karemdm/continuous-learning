@@ -332,7 +332,7 @@ def run_learn(
         "measure": measured,
         "seconds": round(time.monotonic() - started, 2),
     }
-    write_card(project_dir, number, card)
+    write_card(project_dir, number, card, support_ids)
     guesses = [
         (image_id, guess_of(row, predictions, support_ids, support_classes, number, context.job_id))
         for row, image_id in enumerate(ids)

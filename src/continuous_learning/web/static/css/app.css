@@ -277,6 +277,8 @@ span.chip, .badge {
 .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-block-size: 48px; padding: var(--space-2) var(--space-5); border-block-end: 1px solid var(--border); }
 .dialog-title { font-size: var(--text-lg); line-height: 1.5; font-weight: var(--weight-strong); }
 .dialog-body { padding: var(--space-5); }
+.impact-list { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-1); }
+.impact-list li { overflow-wrap: anywhere; }
 .dialog-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-5); border-block-start: 1px solid var(--border); }
 
 @media (max-width: 767px) {

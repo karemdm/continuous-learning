@@ -38,6 +38,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "job_size_invalid": HTTPStatus.UNPROCESSABLE_ENTITY,
     "task_closed": HTTPStatus.CONFLICT,
     "task_not_empty_confirm": HTTPStatus.CONFLICT,
+    "job_not_empty_confirm": HTTPStatus.CONFLICT,
     "folder_not_found": HTTPStatus.UNPROCESSABLE_ENTITY,
     "folder_not_readable": HTTPStatus.UNPROCESSABLE_ENTITY,
     "folder_is_system": HTTPStatus.CONFLICT,

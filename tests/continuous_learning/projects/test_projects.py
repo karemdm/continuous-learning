@@ -417,3 +417,14 @@ def test_remove_type_refuses_an_unknown_the_last_and_a_busy_one(projects, with_d
     assert last.value.code == "type_last"
     with pytest.raises(TypeNotFound):
         require_type(projects.get(project.id), "detection")
+
+
+def test_a_busy_source_adds_its_reasons_to_the_marks(projects):
+    project = projects.create("Flowers")
+    projects.add_busy_source(lambda project_id: ["ml_train j7"] if project_id == project.id else [])
+    assert projects.busy_reason(project.id) == "ml_train j7"
+    projects.mark_busy(project.id, "export")
+    assert projects.busy_reason(project.id) == "export, ml_train j7"
+    assert projects.busy_reason("p9999") is None
+    with pytest.raises(ProjectBusy):
+        projects.delete(project.id)

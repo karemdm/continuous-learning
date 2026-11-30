@@ -21,6 +21,9 @@ segmentation types, and it never reaches the grid. ``detect_masks=False`` import
 
 Removing an image from a project only edits that project's index. The original stays in the store (another
 project may use it); freeing unreferenced originals is the job of the garbage collection of the disk budget.
+Deleting a task or a job (``remove(..., free=True)``) also frees the files of the images that no other project
+lists (and no project in the trash): the original, the masks and the thumbnail, and the free listeners (the
+embedding cache) are told, so what a delete leaves is only what something else still uses.
 """
 
 import errno
@@ -51,7 +54,7 @@ from continuous_learning.core.storage import JsonObject, read_json, replace_file
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.masks import Pairs, find_pairs, read_mask
 from continuous_learning.data.thumbnails import FORMATS, ImageInfo, read_image, thumb_name
-from continuous_learning.projects.projects import Projects
+from continuous_learning.projects.projects import TRASH_FOLDER, Projects
 
 FORMAT_VERSION = 1
 IMAGES_FILE = "images.json"
@@ -77,6 +80,8 @@ Cancelled = Callable[[], bool]
 Finished = Callable[["ImportReport"], None]
 # (project id, removed image ids) after images left a project
 RemovalListener = Callable[[str, list[str]], None]
+# (freed image ids) after the files of images no project uses were deleted from the store
+FreeListener = Callable[[list[str]], object]
 
 
 @dataclass(frozen=True)
@@ -463,6 +468,15 @@ class Images:
         self._active: set[str] = set()
         self._cache: dict[str, tuple[tuple[int, int], dict[str, ImageRecord]]] = {}
         self._removal_listeners: list[RemovalListener] = []
+        self._free_listeners: list[FreeListener] = []
+
+    def add_free_listener(self, listener: FreeListener) -> None:
+        """Register a function to call after the files of images no project uses were deleted.
+
+        Args:
+            listener: called with the ids whose files were freed (the embedding cache drops their vectors).
+        """
+        self._free_listeners.append(listener)
 
     def add_removal_listener(self, listener: RemovalListener) -> None:
         """Register a function to call after images are removed from a project (the label store uses it).
@@ -758,17 +772,19 @@ class Images:
         """Remove spooled uploads left by a run that stopped. Call it only when no import can be running."""
         shutil.rmtree(self.projects.workspace.root / UPLOAD_FOLDER, ignore_errors=True)
 
-    def remove(self, project_id: str, image_ids: Iterable[str]) -> list[str]:
+    def remove(self, project_id: str, image_ids: Iterable[str], *, free: bool = False) -> list[str]:
         """Remove images from a project.
 
         The index of the project changes and the listeners (the label store) are told, so the labels of the
-        images go too. The original stays in the store because another project may use the same bytes, and the
-        thumbnail stays in the cache; freeing what no project uses is left to the garbage collection of the
-        disk budget.
+        images go too. By default the original stays in the store because another project may use the same
+        bytes, and the thumbnail stays in the cache; freeing what no project uses is then left to the garbage
+        collection of the disk budget. With ``free`` the files of the images that no other project lists
+        (a project in the trash counts as listing them) are deleted now, and the free listeners are told.
 
         Args:
             project_id: the project id.
             image_ids: the ids to remove; ids the project does not have are ignored.
+            free: also delete the files of the removed images that nothing else uses.
 
         Returns:
             The ids that were removed, in index order.
@@ -785,13 +801,67 @@ class Images:
                 raise ProjectBusy(project.name, reason, project_id)
             records = dict(self.load(project_id))
             removed = [key for key in records if key in wanted]
+            gone = [records[key] for key in removed]
             for key in removed:
                 del records[key]
             if removed:
                 self._write(project_id, records)
                 for listener in self._removal_listeners:
                     listener(project_id, removed)
+                if free:
+                    self._free(gone)
             return removed
+
+    def _used_elsewhere(self) -> tuple[set[str], set[str]] | None:
+        """Collect the image ids and the mask ids that the projects list, in the workspace and in the trash.
+
+        Returns:
+            ``(image ids, mask ids)``, or None when an index cannot be read (then nothing may be freed).
+        """
+        root = self.projects.workspace.root
+        indexes = [folder / IMAGES_FILE for folder in sorted(self.projects.folder.glob("*"))]
+        indexes += sorted((root / TRASH_FOLDER).glob(f"*/{IMAGES_FILE}"))
+        used: set[str] = set()
+        masks: set[str] = set()
+        for path in indexes:
+            if not path.is_file():
+                continue
+            try:
+                entries = read_json(path, FORMAT_VERSION)["images"]
+                for key, entry in entries.items():
+                    used.add(key)
+                    masks.update(str(mask["id"]) for mask in entry.get("masks", []))
+            except (AppError, KeyError, TypeError, AttributeError):
+                return None
+        return used, masks
+
+    def _free(self, gone: Sequence[ImageRecord]) -> None:
+        """Delete the files of removed images that no project lists, and tell the free listeners.
+
+        A file that cannot be deleted (another program has it open) is left for the garbage collection.
+
+        Args:
+            gone: the records of the images just removed from a project (their index is already written).
+        """
+        used = self._used_elsewhere()
+        if used is None:
+            return
+        images, masks = used
+        freed: list[str] = []
+        for record in gone:
+            if record.id in images:
+                continue
+            paths = [self.original_path(record.id, record.extension), self.thumb_path(record.id)]
+            paths += [self.mask_path(mask.id, mask.ext) for mask in record.masks if mask.id not in masks]
+            for path in paths:
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    continue
+            freed.append(record.id)
+        if freed:
+            for listener in self._free_listeners:
+                listener(freed)
 
     def _begin(self, project_id: str) -> None:
         """Take the project for an import.

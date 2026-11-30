@@ -532,6 +532,13 @@ class TaskNotEmptyConfirm(AppError):
         super().__init__("task_not_empty_confirm", {"task": task_id, "images": images})
 
 
+class JobNotEmptyConfirm(AppError):
+    """Deleting a job deletes its images: the request must confirm the number of images."""
+
+    def __init__(self, task_id: int, job: int, images: int) -> None:
+        super().__init__("job_not_empty_confirm", {"task": task_id, "job": job, "images": images})
+
+
 class WorkerCrashed(AppError):
     """A worker process ended without its final line; ``stderr`` holds its last lines, secrets masked."""
 
@@ -835,6 +842,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "job_size_invalid",
         "task_closed",
         "task_not_empty_confirm",
+        "job_not_empty_confirm",
         "interrupted",
         "not_enough_examples",
         "no_suggestion",

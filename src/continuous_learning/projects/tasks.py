@@ -25,8 +25,9 @@ Rules:
 - A browser sends a big upload in batches. The first batch creates the task **open**, the next ones append to
   it while it is open, and the last closes it. An open task that gets nothing for ``STALE_UPLOAD_SECONDS``, or
   that is still open when another task is created, was cut off: it is closed and marked ``incomplete``.
-- Deleting a task deletes its images from the project (and their labels), after the caller confirms the
-  number of images.
+- Deleting a task, or one job of it, deletes its images from the project (their labels, and the files and
+  embeddings that no other project uses), after the caller confirms the number of images. The jobs after a
+  deleted one move up, because job *k* is always the *k*-th slice.
 """
 
 import re
@@ -40,6 +41,7 @@ from pathlib import Path
 from continuous_learning.core.errors import (
     DamagedFile,
     InvalidName,
+    JobNotEmptyConfirm,
     JobSizeInvalid,
     TaskClosed,
     TaskJobNotFound,
@@ -651,7 +653,9 @@ class Tasks:
             return stale
 
     def delete(self, project_id: str, task_id: int, confirm: int | None) -> int:
-        """Delete a task and its images from the project (their labels go too).
+        """Delete a task and its images from the project (their labels, files and embeddings go too).
+
+        The files of an image that another project (or a project in the trash) lists stay in the store.
 
         Args:
             project_id: the project id.
@@ -667,11 +671,57 @@ class Tasks:
             TaskNotEmptyConfirm: if ``confirm`` is not the number of images of the task.
             ProjectBusy: if a job (an import included) is using the project.
         """
-        task = self.get(project_id, task_id)
-        if confirm != len(task.images):
-            raise TaskNotEmptyConfirm(task_id, len(task.images))
-        removed = self.images.remove(project_id, task.images)  # the listener takes them out of the task
-        self.discard(project_id, task.images)
+        with self.projects.lock(project_id):
+            task = self.get(project_id, task_id)
+            if confirm != len(task.images):
+                raise TaskNotEmptyConfirm(task_id, len(task.images))
+            return self._drop_images(project_id, task.images)
+
+    def delete_job(self, project_id: str, task_id: int, number: int, confirm: int | None) -> int:
+        """Delete the images of one job of a task (a job is a slice of the task, so they leave the project).
+
+        The jobs after it move up by one number, because job *k* is always the *k*-th slice of the task; a
+        task left without images is removed.
+
+        Args:
+            project_id: the project id.
+            task_id: the task id.
+            number: the job number from 1.
+            confirm: the number of images the person was told would go; it must match the job now.
+
+        Returns:
+            How many images were removed.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TaskNotFound: if the project has no such task.
+            TaskJobNotFound: if the task has no such job.
+            JobNotEmptyConfirm: if ``confirm`` is not the number of images of the job.
+            ProjectBusy: if a job (an import included) is using the project.
+        """
+        with self.projects.lock(project_id):
+            images = job_of(self.get(project_id, task_id), number).images
+            if confirm != len(images):
+                raise JobNotEmptyConfirm(task_id, number, len(images))
+            return self._drop_images(project_id, images)
+
+    def _drop_images(self, project_id: str, image_ids: Sequence[str]) -> int:
+        """Remove images from the project and from their task, and free what nothing else uses.
+
+        Args:
+            project_id: the project id.
+            image_ids: the images.
+
+        Returns:
+            How many images were removed.
+
+        Raises:
+            ProjectBusy: if a job (an import included) is using the project.
+        """
+        removed = self.images.remove(
+            project_id, image_ids, free=True
+        )  # the listener takes them out of the task
+        self.discard(project_id, image_ids)
         return len(removed)
 
     def discard(self, project_id: str, image_ids: Iterable[str]) -> None:

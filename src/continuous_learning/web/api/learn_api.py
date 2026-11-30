@@ -17,7 +17,7 @@ from continuous_learning.ml.devices import AUTO
 from continuous_learning.ml.embed import DEFAULT_COMPONENT
 from continuous_learning.ml.heads import DONT_KNOW
 from continuous_learning.ml.learn import LearnState, learn_state, submit_learn
-from continuous_learning.ml.models import list_cards
+from continuous_learning.ml.models import list_cards, read_support
 from continuous_learning.web.api.embeddings_api import ComponentsDep
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
@@ -248,7 +248,14 @@ def models(project_id: str, annotation_type: str, images: ImagesDep, labels: Lab
         came after the newest model.
     """
     state = learn_state(images, labels, project_id, annotation_type)
-    cards = list_cards(images.projects.path_of(project_id), annotation_type)
+    project_dir = images.projects.path_of(project_id)
+    known = images.load(project_id)
+    cards = []
+    for card in list_cards(project_dir, annotation_type):
+        support = read_support(project_dir, int(card["number"]))
+        # how many of the images it learned from the project no longer has (None: the list was not kept)
+        gone = None if support is None else sum(1 for image_id in support if image_id not in known)
+        cards.append({**card, "support_missing": gone})
     return ModelsOut(models=list(reversed(cards)), state=state_out(state))
 
 

@@ -167,25 +167,90 @@ class EmbeddingStore:
         if not len(ids):
             return 0
         with self._lock:
-            self.folder.mkdir(parents=True, exist_ok=True)
-            name = f"s{time.time_ns():020d}{secrets.token_hex(4)}"
-            target = self.folder / f"{name}.npy"
-            descriptor, temp_name = tempfile.mkstemp(dir=self.folder, prefix=f"{name}.", suffix=".tmp")
-            temp = Path(temp_name)
-            try:
-                with os.fdopen(descriptor, "wb") as handle:
-                    np.save(handle, matrix)
-                    handle.flush()
-                    os.fsync(handle.fileno())
-                replace_file(temp, target)
-            except BaseException:
-                temp.unlink(missing_ok=True)
-                raise
-            write_json(
-                self.folder / f"{name}.json",
-                {"format_version": FORMAT_VERSION, "ids": list(ids), "dim": int(matrix.shape[1])},
-            )
+            self._commit(ids, matrix)
         return len(ids)
+
+    def _commit(self, ids: Sequence[str], matrix: np.ndarray) -> Path:
+        """Write one segment in its two atomic steps (the caller holds the lock of the store).
+
+        Args:
+            ids: the image ids, one per row.
+            matrix: the vectors, float32 (n, dim).
+
+        Returns:
+            The ``.json`` commit of the new segment.
+        """
+        self.folder.mkdir(parents=True, exist_ok=True)
+        name = f"s{time.time_ns():020d}{secrets.token_hex(4)}"
+        target = self.folder / f"{name}.npy"
+        descriptor, temp_name = tempfile.mkstemp(dir=self.folder, prefix=f"{name}.", suffix=".tmp")
+        temp = Path(temp_name)
+        try:
+            with os.fdopen(descriptor, "wb") as handle:
+                np.save(handle, matrix)
+                handle.flush()
+                os.fsync(handle.fileno())
+            replace_file(temp, target)
+        except BaseException:
+            temp.unlink(missing_ok=True)
+            raise
+        commit = self.folder / f"{name}.json"
+        write_json(commit, {"format_version": FORMAT_VERSION, "ids": list(ids), "dim": int(matrix.shape[1])})
+        return commit
+
+    @staticmethod
+    def _forget(commit: Path) -> None:
+        """Delete a segment of ours that is not wanted after all (best effort: ``prune`` removes leftovers).
+
+        Args:
+            commit: the ``.json`` commit of the segment.
+        """
+        for path in (commit, commit.with_suffix(".npy")):
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                continue
+
+    def drop(self, ids: Iterable[str]) -> int:
+        """Delete the vectors of some images (their files were deleted from the store).
+
+        A segment whose images all go is deleted; one that keeps some is rewritten without the others (the
+        new segment is committed before the old one goes, so a failure never loses a vector that stays). A
+        segment another program keeps open is left as it is.
+
+        Args:
+            ids: the image ids; ids with no vector are ignored.
+
+        Returns:
+            The number of vectors deleted.
+        """
+        gone = set(ids)
+        dropped = 0
+        with self._lock:
+            for vectors_path, segment_ids in self._segments():
+                hit = [image_id for image_id in segment_ids if image_id in gone]
+                if not hit:
+                    continue
+                keep = [row for row, image_id in enumerate(segment_ids) if image_id not in gone]
+                commit = vectors_path.with_suffix(".json")
+                fresh: Path | None = None
+                if keep:
+                    matrix = np.load(vectors_path, allow_pickle=False)
+                    fresh = self._commit(
+                        [segment_ids[row] for row in keep], np.ascontiguousarray(matrix[keep])
+                    )
+                try:
+                    commit.unlink()
+                except OSError:
+                    if fresh is not None:
+                        self._forget(fresh)
+                    continue
+                try:
+                    vectors_path.unlink(missing_ok=True)
+                except OSError:  # open elsewhere: an orphan without commit, ``prune`` removes it later
+                    pass
+                dropped += len(hit)
+        return dropped
 
     def adopt(self, vectors_path: Path, ids_path: Path) -> int:
         """Commit a segment a worker wrote (its ``.npy`` and its ids as a JSON list).
@@ -314,3 +379,24 @@ class EmbeddingStore:
             except OSError:
                 continue
         return removed
+
+
+def drop_everywhere(workspace_root: Path, ids: Iterable[str]) -> int:
+    """Delete the vectors of some images from the cache of every extractor of a workspace.
+
+    Args:
+        workspace_root: the workspace.
+        ids: the image ids.
+
+    Returns:
+        The number of vectors deleted (an image counted once per extractor).
+    """
+    wanted = list(ids)
+    base = workspace_root / EMBEDDINGS_FOLDER
+    if not wanted or not base.is_dir():
+        return 0
+    return sum(
+        EmbeddingStore(workspace_root, folder.name).drop(wanted)
+        for folder in sorted(base.iterdir())
+        if folder.is_dir()
+    )

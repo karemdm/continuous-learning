@@ -400,6 +400,7 @@ class Projects:
         self._registry = threading.RLock()  # names are unique across projects: create and rename take it
         self._locks: dict[str, threading.RLock] = {}
         self._busy: dict[str, dict[str, int]] = {}
+        self._busy_sources: list[Callable[[str], Sequence[str]]] = []
 
     @property
     def folder(self) -> Path:
@@ -713,6 +714,14 @@ class Projects:
             if not reasons:
                 self._busy.pop(project_id, None)
 
+    def add_busy_source(self, source: Callable[[str], Sequence[str]]) -> None:
+        """Register a function that tells what else uses a project (the job queue: queued and running jobs).
+
+        Args:
+            source: called with the project id; returns the reasons, empty when it is free.
+        """
+        self._busy_sources.append(source)
+
     def busy_reason(self, project_id: str) -> str | None:
         """Tell why a project is busy.
 
@@ -720,11 +729,14 @@ class Projects:
             project_id: the project id.
 
         Returns:
-            The reasons joined by a comma, or None when the project is free.
+            The reasons (the marks and the registered sources) joined by a comma, or None when the project
+            is free.
         """
         with self._registry:
-            reasons = self._busy.get(project_id)
-            return ", ".join(sorted(reasons)) if reasons else None
+            found = set(self._busy.get(project_id, {}))
+        for source in self._busy_sources:
+            found.update(source(project_id))
+        return ", ".join(sorted(found)) if found else None
 
     def check_removable(self, project: Project, annotation_type: str) -> None:
         """Check that an annotation type can leave a project.

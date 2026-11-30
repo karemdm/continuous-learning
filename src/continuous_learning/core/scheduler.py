@@ -24,7 +24,7 @@ import logging
 import re
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from continuous_learning.core.errors import (
@@ -396,6 +396,22 @@ class Scheduler:
                 if all(job.params.get(name) == value for name, value in params.items()):
                     return self._view(entry)
         return None
+
+    def busy_reasons(self, project: str) -> Sequence[str]:
+        """Tell which jobs of a project are queued or running (what keeps it from being deleted or emptied).
+
+        Args:
+            project: the project id.
+
+        Returns:
+            One text per active job, ``<kind> <id>`` (for example ``ml_train j0012``); empty when none.
+        """
+        with self._cond:
+            return [
+                f"{entry.job.kind} {entry.job.id}"
+                for entry in self._entries.values()
+                if entry.job.project == project and entry.job.state in ACTIVE_STATES
+            ]
 
     def cancel(self, job_id: str) -> Job:
         """Cancel a job: a queued one at once, a running one at its next check.

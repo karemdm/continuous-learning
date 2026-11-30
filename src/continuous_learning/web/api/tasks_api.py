@@ -1,18 +1,23 @@
 """Routes of the tasks of a project and their jobs (a task is a package of images, a job a chunk of it).
 
-``GET/POST /api/projects/{id}/tasks``, ``GET/PATCH/DELETE /api/projects/{id}/tasks/{tid}`` and
-``GET /api/projects/{id}/tasks/{tid}/jobs``. A task is made by an import, so ``POST .../tasks`` is an upload
-that names the task (the same as ``POST .../images/upload``); the other imports name it with ``task_name``
-and ``job_size``. The progress of a task and of its jobs is the number of images with a label in one
-annotation type (``?type=``, ``classification`` when not given), counted in the label index. The jobs of the
-queue are ``/api/jobs``, a different thing.
+``GET/POST /api/projects/{id}/tasks``, ``GET/PATCH/DELETE /api/projects/{id}/tasks/{tid}``,
+``GET /api/projects/{id}/tasks/{tid}/jobs``, ``DELETE /api/projects/{id}/tasks/{tid}/jobs/{n}`` and the
+``.../impact`` routes that count what a delete would take (a task, a job or the whole project).
+
+A task is made by an import, so ``POST .../tasks`` is an upload that names the task (the same as
+``POST .../images/upload``); the other imports name it with ``task_name`` and ``job_size``. The progress of a
+task and of its jobs is the number of images with a label in one annotation type (``?type=``,
+``classification`` when not given), counted in the label index. The jobs of the queue are ``/api/jobs``, a
+different thing.
 """
 
+from collections.abc import Collection
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, Query, UploadFile, status
 from pydantic import BaseModel
 
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.projects import CLASSIFICATION
 from continuous_learning.projects.tasks import STALE_UPLOAD_SECONDS, Task, job_counts, jobs_of, parse_job_size
 from continuous_learning.web.api.images_api import ImagesDep, queue_upload
@@ -80,6 +85,39 @@ class DeletedOut(BaseModel):
     """Answer of ``DELETE /api/projects/{id}/tasks/{tid}``: how many images went with the task."""
 
     deleted: int
+
+
+class ImpactOut(BaseModel):
+    """What deleting something takes with it, for the confirmation.
+
+    ``images`` and, over every annotation type, the ``labels`` (a class or objects), ``references`` (kept to
+    measure) and ``suggestions`` of those images.
+    """
+
+    images: int
+    labels: int
+    references: int
+    suggestions: int
+
+
+def impact_out(project_id: str, image_ids: Collection[str], labels: Labels) -> ImpactOut:
+    """Count what the removal of some images takes.
+
+    Args:
+        project_id: the project id.
+        image_ids: the images.
+        labels: the label store.
+
+    Returns:
+        The counts.
+    """
+    counts = labels.count_for(project_id, image_ids)
+    return ImpactOut(
+        images=len(image_ids),
+        labels=counts.labels,
+        references=counts.references,
+        suggestions=counts.suggestions,
+    )
 
 
 def task_out(task: Task, labeled: set[str], references: set[str] | None = None) -> TaskOut:
@@ -242,9 +280,9 @@ def patch_task(
 def delete_task(
     project_id: str, task_id: int, tasks: TasksDep, confirm: Annotated[int | None, Query(ge=0)] = None
 ) -> DeletedOut:
-    """Delete a task and its images from the project, with their labels.
+    """Delete a task and its images from the project, with their labels, files and embeddings.
 
-    The stored files are not deleted here: another project may use the same bytes.
+    The files of an image that another project (or a project in the trash) lists stay in the store.
 
     Args:
         project_id: the project id.
@@ -262,6 +300,73 @@ def delete_task(
         ProjectBusy: (409) if a job is using the project.
     """
     return DeletedOut(deleted=tasks.delete(project_id, task_id, confirm))
+
+
+@router.get("/projects/{project_id}/impact")
+def project_impact(project_id: str, images: ImagesDep, labels: LabelsDep) -> ImpactOut:
+    """Count what deleting the whole project would take (images, labels, references and suggestions).
+
+    Args:
+        project_id: the project id.
+        images: the image store.
+        labels: the label store.
+
+    Returns:
+        The counts; 404 ``project_not_found``.
+    """
+    return impact_out(project_id, list(images.load(project_id)), labels)
+
+
+@router.get("/projects/{project_id}/tasks/{task_id}/impact")
+def task_impact(
+    project_id: str,
+    task_id: int,
+    tasks: TasksDep,
+    labels: LabelsDep,
+    job: Annotated[int | None, Query(ge=1)] = None,
+) -> ImpactOut:
+    """Count what deleting a task, or one of its jobs (``?job=``), would take.
+
+    Args:
+        project_id: the project id.
+        task_id: the task id.
+        tasks: the task store.
+        labels: the label store.
+        job: the job number from 1; the whole task when not given.
+
+    Returns:
+        The counts; 404 ``task_not_found`` or ``task_job_not_found``.
+    """
+    return impact_out(project_id, tasks.image_ids(project_id, task_id, job), labels)
+
+
+@router.delete("/projects/{project_id}/tasks/{task_id}/jobs/{number}")
+def delete_task_job(
+    project_id: str,
+    task_id: int,
+    number: int,
+    tasks: TasksDep,
+    confirm: Annotated[int | None, Query(ge=0)] = None,
+) -> DeletedOut:
+    """Delete the images of one job of a task, with their labels (the later jobs move up by one number).
+
+    Args:
+        project_id: the project id.
+        task_id: the task id.
+        number: the job number from 1.
+        tasks: the task store.
+        confirm: the number of images of the job (the person saw it in the confirmation).
+
+    Returns:
+        How many images were deleted.
+
+    Raises:
+        TaskNotFound: (404) if the project has no such task.
+        TaskJobNotFound: (404) if the task has no such job.
+        JobNotEmptyConfirm: (409) if ``confirm`` is missing or is not the number of images the job has now.
+        ProjectBusy: (409) if a job of the queue is using the project.
+    """
+    return DeletedOut(deleted=tasks.delete_job(project_id, task_id, number, confirm))
 
 
 @router.get("/projects/{project_id}/tasks/{task_id}/jobs")

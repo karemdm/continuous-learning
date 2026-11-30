@@ -4,6 +4,7 @@ On disk, inside the project folder::
 
     models/m<N>/card.json
     models/m<N>/answers.json      what the version answered for every image it saw (``ml/versions.py``)
+    models/m<N>/support.json      the ids of the images it learned from (``{"format_version", "ids"}``)
     models/m<N>/weights/          the fine-tuned weights (family ``cls-finetune-timm``)
 
 ``N`` counts from 1 in the project; ``reserve_number`` takes the next one atomically (creating the folder),
@@ -14,14 +15,16 @@ examples per class, the fingerprint of the support, what was measured), never th
 """
 
 import re
+from collections.abc import Sequence
 from pathlib import Path
 
-from continuous_learning.core.errors import DamagedFile
+from continuous_learning.core.errors import AppError, DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 
 FORMAT_VERSION = 1
 MODELS_FOLDER = "models"
 CARD_FILE = "card.json"
+SUPPORT_FILE = "support.json"
 FOLDER_PATTERN = re.compile(r"^m(\d+)$")
 
 
@@ -112,13 +115,17 @@ def version_dir(project_dir: Path, number: int) -> Path:
     return models_dir(project_dir) / f"m{number}"
 
 
-def write_card(project_dir: Path, number: int, card: JsonObject) -> None:
-    """Write the card of a model. A card is never replaced.
+def write_card(
+    project_dir: Path, number: int, card: JsonObject, support_ids: Sequence[str] | None = None
+) -> None:
+    """Write the card of a model, and the ids of the images it learned from. A card is never replaced.
 
     Args:
         project_dir: the project folder.
         number: the model number (its folder may have been reserved already).
         card: the card (``number`` and ``format_version`` are filled in).
+        support_ids: the ids of the images the model learned from, kept next to the card so that it can say
+            later how many of them no longer exist; None writes no list.
 
     Raises:
         FileExistsError: if the model already has a card.
@@ -128,6 +135,29 @@ def write_card(project_dir: Path, number: int, card: JsonObject) -> None:
     if path.exists():
         raise FileExistsError(path)
     write_json(path, {"format_version": FORMAT_VERSION, "number": number, **card})
+    if support_ids is not None:
+        write_json(
+            path.with_name(SUPPORT_FILE), {"format_version": FORMAT_VERSION, "ids": sorted(support_ids)}
+        )
+
+
+def read_support(project_dir: Path, number: int) -> list[str] | None:
+    """Read the ids of the images a model learned from.
+
+    Args:
+        project_dir: the project folder.
+        number: the model number.
+
+    Returns:
+        The ids, or None when the model has no list (made before it was kept) or the file cannot be read.
+    """
+    path = version_dir(project_dir, number) / SUPPORT_FILE
+    if not path.is_file():
+        return None
+    try:
+        return [str(item) for item in read_json(path, FORMAT_VERSION)["ids"]]
+    except (AppError, KeyError, TypeError):
+        return None
 
 
 def read_card(project_dir: Path, number: int) -> JsonObject:

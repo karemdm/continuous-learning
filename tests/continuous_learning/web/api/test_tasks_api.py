@@ -1,11 +1,19 @@
 import json
+import threading
 from datetime import UTC, datetime, timedelta
 
+import numpy as np
 import pytest
 
 from continuous_learning.data.images import collect
+from continuous_learning.ml.embeddings import EmbeddingStore
 
 WAIT = 20
+
+
+def unit_vectors(count, dim=8):
+    vectors = np.random.default_rng(0).standard_normal((count, dim)).astype(np.float32)
+    return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
 
 
 def wait_for(client, job_id):
@@ -347,3 +355,110 @@ def test_an_old_workspace_project_reads_as_task_1_through_the_api(client, pid, t
     (task,) = tasks_of(client, pid)
     assert (task["name"], task["images"], task["jobs"], task["job_size"]) == ("Task 1", 1, 1, None)
     assert client.get(f"/api/projects/{pid}/images").json()["items"][0]["task"] == 1
+
+
+def count_files(root):
+    return sum(1 for path in root.rglob("*") if path.is_file())
+
+
+def test_the_impact_counts_the_images_labels_references_and_suggestions_that_would_go(client, two):
+    first = client.get(f"/api/projects/{two}/images?task=1").json()["items"]
+    base = f"/api/projects/{two}/types/classification"
+    client.post(f"{base}/classes", json={"name": "Crack"})
+    client.put(f"{base}/labels/{first[0]['id']}", json={"class_id": "c001", "rev": 0})
+    client.put(f"{base}/labels/{first[1]['id']}", json={"class_id": "c001", "rev": 0})
+    task = client.get(f"/api/projects/{two}/tasks/1/impact")
+    assert task.json() == {"images": 5, "labels": 2, "references": 0, "suggestions": 0}
+    job = client.get(f"/api/projects/{two}/tasks/1/impact", params={"job": 3})
+    assert job.json() == {"images": 1, "labels": 0, "references": 0, "suggestions": 0}
+    first_job = client.get(f"/api/projects/{two}/tasks/1/impact", params={"job": 1}).json()
+    assert first_job["images"] == 2 and first_job["labels"] == 2
+    assert client.get(f"/api/projects/{two}/impact").json() == {
+        "images": 8,
+        "labels": 2,
+        "references": 0,
+        "suggestions": 0,
+    }
+    assert (
+        client.get(f"/api/projects/{two}/tasks/1/impact", params={"job": 4}).json()["code"]
+        == "task_job_not_found"
+    )
+    assert client.get(f"/api/projects/{two}/tasks/9/impact").json()["code"] == "task_not_found"
+    assert client.get("/api/projects/p9999/impact").json()["code"] == "project_not_found"
+
+
+def test_deleting_a_job_removes_its_images_and_the_later_jobs_move_up(client, two):
+    url = f"/api/projects/{two}/tasks/1/jobs/2"
+    for query in ({}, {"confirm": 1}, {"confirm": 3}):
+        refused = client.delete(url, params=query)
+        assert refused.status_code == 409 and refused.json()["code"] == "job_not_empty_confirm"
+        assert refused.json()["params"] == {"task": 1, "job": 2, "images": 2}
+    assert client.delete(f"/api/projects/{two}/tasks/1/jobs/4", params={"confirm": 1}).status_code == 404
+    done = client.delete(url, params={"confirm": 2})
+    assert done.status_code == 200 and done.json() == {"deleted": 2}
+    (task, _) = tasks_of(client, two)
+    assert (task["images"], task["jobs"]) == (3, 2)
+    jobs = client.get(f"/api/projects/{two}/tasks/1/jobs").json()["jobs"]
+    assert [item["images"] for item in jobs] == [2, 1]
+    assert client.get(f"/api/projects/{two}/images").json()["total"] == 6
+
+
+def test_deleting_the_last_job_of_a_task_removes_the_task(client, pid, tmp_path, dataset):
+    import_folder(client, pid, make_folder(tmp_path, dataset, "a", 2))
+    assert client.delete(f"/api/projects/{pid}/tasks/1/jobs/1", params={"confirm": 2}).json() == {
+        "deleted": 2
+    }
+    assert tasks_of(client, pid) == []
+
+
+def test_deleting_a_task_frees_the_files_and_the_embeddings_no_other_project_uses(
+    client, pid, tmp_path, dataset
+):
+    root = client.app.state.workspace.root
+    import_folder(client, pid, make_folder(tmp_path, dataset, "a", 3))
+    images = client.get(f"/api/projects/{pid}/images").json()["items"]
+    store = client.app.state.images
+    embeddings = EmbeddingStore(root, "fp1")
+    embeddings.add([item["id"] for item in images], unit_vectors(3))
+    assert count_files(root / "store") == 3 and count_files(root / "cache" / "thumbs") == 3
+    assert client.delete(f"/api/projects/{pid}/tasks/1", params={"confirm": 3}).json() == {"deleted": 3}
+    assert count_files(root / "store") == 0 and count_files(root / "cache" / "thumbs") == 0
+    assert embeddings.ids() == set() and store.find(images[0]["id"]) is None
+
+
+def test_the_files_of_an_image_another_project_lists_stay(client, pid, tmp_path, dataset):
+    root = client.app.state.workspace.root
+    folder = make_folder(tmp_path, dataset, "a", 2)
+    import_folder(client, pid, folder)
+    other = client.post("/api/projects", json={"name": "Other"}).json()["id"]
+    import_folder(client, other, folder)
+    ids = [item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]]
+    EmbeddingStore(root, "fp1").add(ids, unit_vectors(2))
+    assert client.delete(f"/api/projects/{pid}/tasks/1", params={"confirm": 2}).status_code == 200
+    assert count_files(root / "store") == 2 and EmbeddingStore(root, "fp1").ids() == set(ids)
+
+
+def test_a_delete_is_refused_while_a_job_of_the_queue_uses_the_project(client, two):
+    gate, started = threading.Event(), threading.Event()
+
+    def hold(context):
+        started.set()
+        gate.wait(WAIT)
+        return {}
+
+    job = client.app.state.scheduler.submit("ml_train", hold, two)
+    assert started.wait(WAIT)
+    try:
+        for url, query in (
+            (f"/api/projects/{two}/tasks/1", {"confirm": 5}),
+            (f"/api/projects/{two}/tasks/1/jobs/1", {"confirm": 2}),
+        ):
+            refused = client.delete(url, params=query)
+            assert refused.status_code == 409 and refused.json()["code"] == "project_busy"
+            assert refused.json()["params"]["reason"] == f"ml_train {job.id}"
+        assert client.delete(f"/api/projects/{two}").json()["code"] == "project_busy"
+        assert client.get(f"/api/projects/{two}/images").json()["total"] == 8
+    finally:
+        gate.set()
+    client.app.state.scheduler.wait(job.id, WAIT)
+    assert client.delete(f"/api/projects/{two}/tasks/2", params={"confirm": 3}).status_code == 200

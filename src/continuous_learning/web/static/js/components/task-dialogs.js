@@ -1,7 +1,7 @@
 /**
  * Dialogs of a task on the Data page: the one that asks the name and the images per job before files are
- * uploaded, Rename, and the confirmation to delete (which says how many images go and sends that number as
- * `confirm`, as the API requires).
+ * uploaded, Rename, and the confirmations to delete a task or a job (they say how many images, labels, references
+ * and suggestions go and send the number of images as `confirm`, as the API requires).
  *
  * The rules (names, sizes) live on the server: its refusal is written under the field that caused it and the
  * dialog stays open.
@@ -14,6 +14,7 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
+import { impactList, readImpact } from "./delete-impact.js";
 import { createTaskFields } from "./task-fields.js";
 
 const MASKS_KEY = "import_folder_masks";  // shared with the folder dialog: one remembered choice
@@ -127,45 +128,51 @@ export function renameTaskDialog({ projectId, task, onSaved }) {
 }
 
 /**
- * Open the confirmation to delete a task. It reads the task again first, so the number of images in the text (and
- * sent as `confirm`) is the real one.
- * @param {Object} options - what to show.
- * @param {string} options.projectId - the project.
- * @param {{id: number, name: string}} options.task - the task.
- * @param {Function} options.onDeleted - called with the number of images removed, after the dialog closed.
- * @returns {Promise<void>} resolves when the dialog is open (or the task could not be read).
+ * Read what a delete would take; a refusal is shown and the dialog is not opened.
+ * @param {string} path - the impact route.
+ * @param {Function} gone - called when the task or job no longer exists (the list reads everything again).
+ * @returns {Promise<Object|null>} the counts, or null when they could not be read.
  */
-export async function deleteTaskDialog({ projectId, task, onDeleted }) {
-  let images;
+async function impactOrNull(path, gone) {
   try {
-    ({ images } = await api(`/api/projects/${projectId}/tasks/${task.id}`, { quiet: true }));
+    return await readImpact(path);
   } catch (failure) {
     if (!(failure instanceof ApiError)) {
       throw failure;
     }
     showToast(errorText(failure), { kind: "error" });
-    onDeleted(0);  // a task that is gone: the list reads the tasks again
-    return;
+    gone(0);
+    return null;
   }
+}
+
+/**
+ * Open a confirmation that says what goes (the counts), sends the number of images as `confirm` and shows the
+ * refusal of the server (a job of the queue using the project, for example) inside the dialog.
+ * @param {Object} options - what to show.
+ * @param {string} options.title - the title.
+ * @param {Array<Node>} options.intro - the paragraphs before the counts.
+ * @param {Object} options.impact - the counts.
+ * @param {Array<Node>} options.notes - the paragraphs after the counts.
+ * @param {string} options.url - the DELETE route, without the query.
+ * @param {string} options.label - the text of the danger button.
+ * @param {Function} options.done - called with the number of images removed, after the dialog closed.
+ * @param {Function} options.toast - makes the text of the toast from the number removed.
+ */
+function openDeleteDialog({ title, intro, impact, notes, url, label, done, toast }) {
   const error = el("p", { class: "field-error", role: "alert" });
-  const body = el(
-    "div",
-    { class: "form" },
-    el("p", { text: t("ui.tasks.delete.body", { count: images, name: task.name }) }),
-    el("p", { class: "muted", text: t("ui.data.remove.keep") }),
-    error,
-  );
+  const body = el("div", { class: "form" }, ...intro, impactList(impact), ...notes, error);
 
   /**
-   * Delete the task with its images.
+   * Send the delete.
    * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the API refused.
    */
   async function remove() {
     error.textContent = "";
     try {
-      const answer = await api(`/api/projects/${projectId}/tasks/${task.id}?confirm=${images}`, { method: "DELETE", quiet: true });
-      showToast(t("ui.tasks.deleted", { name: task.name, count: answer.deleted }), { kind: "ok" });
-      window.setTimeout(() => onDeleted(answer.deleted), 0);
+      const answer = await api(`${url}?confirm=${impact.images}`, { method: "DELETE", quiet: true });
+      showToast(toast(answer.deleted), { kind: "ok" });
+      window.setTimeout(() => done(answer.deleted), 0);
       return undefined;
     } catch (failure) {
       if (!(failure instanceof ApiError)) {
@@ -176,9 +183,63 @@ export async function deleteTaskDialog({ projectId, task, onDeleted }) {
     }
   }
 
-  openDialog({
+  openDialog({ title, body, actions: [{ label, kind: "danger", onClick: remove }] });
+}
+
+/**
+ * Open the confirmation to delete a task. It reads what goes first, so the numbers in the text (and the image
+ * count sent as `confirm`) are the real ones.
+ * @param {Object} options - what to show.
+ * @param {string} options.projectId - the project.
+ * @param {{id: number, name: string}} options.task - the task.
+ * @param {Function} options.onDeleted - called with the number of images removed, after the dialog closed.
+ * @returns {Promise<void>} resolves when the dialog is open (or the task could not be read).
+ */
+export async function deleteTaskDialog({ projectId, task, onDeleted }) {
+  const url = `/api/projects/${projectId}/tasks/${task.id}`;
+  const impact = await impactOrNull(`${url}/impact`, onDeleted);
+  if (impact === null) {
+    return;
+  }
+  openDeleteDialog({
     title: t("ui.tasks.delete.title", { name: task.name }),
-    body,
-    actions: [{ label: t("ui.tasks.delete.confirm", { count: images }), kind: "danger", onClick: remove }],
+    intro: [el("p", { text: t("ui.tasks.delete.body", { count: impact.images, name: task.name }) })],
+    impact,
+    notes: [el("p", { class: "muted", text: t("ui.delete.shared") }), el("p", { class: "muted", text: t("ui.delete.models") })],
+    url,
+    label: t("ui.tasks.delete.confirm", { count: impact.images }),
+    done: onDeleted,
+    toast: (count) => t("ui.tasks.deleted", { name: task.name, count }),
+  });
+}
+
+/**
+ * Open the confirmation to delete a job: the images of that slice of the task leave the project.
+ * @param {Object} options - what to show.
+ * @param {string} options.projectId - the project.
+ * @param {{id: number, name: string}} options.task - the task of the job.
+ * @param {number} options.job - the job number, from 1.
+ * @param {Function} options.onDeleted - called with the number of images removed, after the dialog closed.
+ * @returns {Promise<void>} resolves when the dialog is open (or the job could not be read).
+ */
+export async function deleteJobDialog({ projectId, task, job, onDeleted }) {
+  const url = `/api/projects/${projectId}/tasks/${task.id}/jobs/${job}`;
+  const impact = await impactOrNull(`/api/projects/${projectId}/tasks/${task.id}/impact?job=${job}`, onDeleted);
+  if (impact === null) {
+    return;
+  }
+  openDeleteDialog({
+    title: t("ui.jobs.delete.title", { n: job, name: task.name }),
+    intro: [el("p", { text: t("ui.jobs.delete.body", { count: impact.images, n: job, name: task.name }) })],
+    impact,
+    notes: [
+      el("p", { class: "muted", text: t("ui.jobs.delete.renumber") }),
+      el("p", { class: "muted", text: t("ui.delete.shared") }),
+      el("p", { class: "muted", text: t("ui.delete.models") }),
+    ],
+    url,
+    label: t("ui.jobs.delete.confirm", { count: impact.images }),
+    done: onDeleted,
+    toast: (count) => t("ui.jobs.deleted", { n: job, name: task.name, count }),
   });
 }

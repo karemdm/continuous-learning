@@ -7,6 +7,7 @@ import pytest
 from continuous_learning.core.errors import (
     DamagedFile,
     InvalidName,
+    JobNotEmptyConfirm,
     JobSizeInvalid,
     ProjectBusy,
     ProjectNotFound,
@@ -535,3 +536,40 @@ def test_the_state_of_50000_images_is_read_and_listed_quickly(projects, tasks, p
     assert time.perf_counter() - start < 10
     assert len(only.images) == 50_000
     assert isinstance(ImportTarget(tasks).keep_open, bool)
+
+
+def test_deleting_a_job_removes_its_images_and_labels_and_the_later_jobs_move_up(
+    projects, images, labels, tasks, pid
+):
+    Classes(projects, labels.count_class).add(pid, "Rose")
+    task = import_into(projects, tasks, pid, 1, 5, job_size=2)
+    labels.set_class(pid, image_id(3), "c001", 0)
+    labels.set_class(pid, image_id(1), "c001", 0)
+    for wrong in (None, 0, 1, 3):
+        with pytest.raises(JobNotEmptyConfirm) as error:
+            tasks.delete_job(pid, task.id, 2, wrong)
+        assert error.value.params == {"task": task.id, "job": 2, "images": 2}
+    with pytest.raises(TaskJobNotFound):
+        tasks.delete_job(pid, task.id, 4, 1)
+    with pytest.raises(TaskNotFound):
+        tasks.delete_job(pid, 9, 1, 1)
+    assert len(images.load(pid)) == 5  # nothing was touched
+    assert tasks.delete_job(pid, task.id, 2, 2) == 2
+    assert list(images.load(pid)) == [image_id(1), image_id(2), image_id(5)]
+    assert tasks.get(pid, task.id).images == (image_id(1), image_id(2), image_id(5))
+    assert [len(job.images) for job in jobs_of(tasks.get(pid, task.id))] == [2, 1]
+    assert not labels.path_of(pid, image_id(3)).exists() and labels.path_of(pid, image_id(1)).exists()
+
+
+def test_deleting_the_only_job_removes_the_task(projects, images, tasks, pid):
+    task = import_into(projects, tasks, pid, 1, 2)
+    assert tasks.delete_job(pid, task.id, 1, 2) == 2
+    assert tasks.load(pid) == [] and images.load(pid) == {}
+
+
+def test_a_job_delete_is_refused_while_a_job_uses_the_project(projects, images, tasks, pid):
+    task = import_into(projects, tasks, pid, 1, 2)
+    projects.add_busy_source(lambda project_id: ["ml_train j3"])
+    with pytest.raises(ProjectBusy) as error:
+        tasks.delete_job(pid, task.id, 1, 2)
+    assert error.value.params["reason"] == "ml_train j3" and len(images.load(pid)) == 2

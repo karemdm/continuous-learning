@@ -584,6 +584,21 @@ class LabelSummary:
     damaged: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class LabelCounts:
+    """What the labels of some images hold, summed over the annotation types of the project.
+
+    Attributes:
+        labels: labels with a class or objects (a person's, or accepted from a suggestion).
+        references: reference labels kept to measure the model.
+        suggestions: suggestions a model made and nobody answered yet.
+    """
+
+    labels: int
+    references: int
+    suggestions: int
+
+
 def is_image_id(text: str) -> bool:
     """Tell whether a text has the shape of an image id (a label file is never opened for another text).
 
@@ -1352,6 +1367,33 @@ class Labels:
         with self.projects.lock(project_id):
             entries = self._index(project_id, annotation_type).entries
             return sum(1 for image_id, entry in entries.items() if entry.labeled and image_id in known)
+
+    def count_for(self, project_id: str, image_ids: Collection[str]) -> LabelCounts:
+        """Count the labels, references and suggestions of some images (what deleting them would delete).
+
+        Args:
+            project_id: the project id.
+            image_ids: the images; ids the project does not have are ignored.
+
+        Returns:
+            The counts over every annotation type of the project, from the index (no label file is read).
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        project = self.projects.get(project_id)
+        known = self.images.load(project_id)
+        wanted = {image_id for image_id in image_ids if image_id in known}
+        labels = references = suggestions = 0
+        with self.projects.lock(project_id):
+            for annotation_type in project.types:
+                entries = self._index(project_id, annotation_type).entries
+                found = [entries[image_id] for image_id in wanted if image_id in entries]
+                labels += sum(1 for entry in found if entry.labeled)
+                references += sum(1 for entry in found if entry.reference is not None)
+                suggestions += sum(1 for entry in found if entry.suggested is not None)
+        return LabelCounts(labels, references, suggestions)
 
     def clear_type(self, project_id: str, annotation_type: str) -> int:
         """Empty the label of an annotation type in every label file of a project (the type is being removed).
