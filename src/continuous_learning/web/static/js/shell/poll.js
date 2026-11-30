@@ -21,7 +21,7 @@ const SLOW_MS = 2000;
  * @param {AbortSignal} signal - stops the wait.
  * @returns {Promise<void>} resolves after `ms`, or at once when aborted.
  */
-function pause(ms, signal) {
+export function pause(ms, signal) {
   return new Promise((resolve) => {
     const timer = window.setTimeout(resolve, ms);
     signal.addEventListener(

@@ -44,7 +44,7 @@ TEXT_SURFACES = (
     "surface-3",
 )  # text also sits on the active nav item, the pressed segment, a selected row
 # the stylesheets of the interface, besides the tokens
-SHEETS = ("app.css", "shell.css", "projects.css", "data.css", "label.css")
+SHEETS = ("app.css", "shell.css", "projects.css", "data.css", "label.css", "models.css")
 
 
 def parse_tokens() -> dict[str, tuple[str, str]]:

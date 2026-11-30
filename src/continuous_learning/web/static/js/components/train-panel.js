@@ -1,0 +1,246 @@
+/**
+ * Models > Train: the picker on the left and, on the right, what this run will use (the examples per class, what it is
+ * measured on, the device) with the button that starts it; below, the run that is going on with its live charts.
+ *
+ * A family that learns from the examples (memory) starts the same "learn and suggest" job as Label and Data, with the
+ * choices made here. A fine-tuning family starts `POST .../train`; the first time the weights are not on this computer
+ * the server asks for consent, and the dialog says the size, the licence and where they are kept. Nothing is promoted
+ * here: a trained version waits in Versions until a person makes it current.
+ * @module components/train-panel
+ */
+
+import { ApiError, api, codeText, errorText } from "../shell/api.js";
+import { el } from "../shell/dom.js";
+import { FINETUNE, deviceKind } from "../shell/families.js";
+import { formatNumber } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+import { pollJob } from "../shell/poll.js";
+import { showToast } from "../shell/toast.js";
+import { classSwatch } from "./class-chip.js";
+import { askConsent, createLearnPanel } from "./learn-panel.js";
+import { createModelPicker } from "./model-picker.js";
+import { drawRunDetail } from "./run-detail.js";
+
+const MEMORY_FIELDS = ["head", "no_orientation", "symmetries"];
+
+/**
+ * Make the list of the examples per class, each with its swatch and name.
+ * @param {Array<{id: string, name: string, color: string}>} classes - the classes of the type.
+ * @param {Object<string, number>} perClass - examples by class id.
+ * @returns {HTMLElement} the list.
+ */
+export function examplesList(classes, perClass) {
+  const items = classes.filter((item) => (perClass[item.id] ?? 0) > 0).map((item) => el("li", { class: "class-chip" }, classSwatch(item), el("span", { class: "class-chip-name", text: item.name }), el("span", { class: "muted mono", text: formatNumber(perClass[item.id]) })));
+  return el("ul", { class: "class-chips" }, ...items);
+}
+
+/**
+ * Create the panel.
+ * @param {Object} ctx - what the page knows.
+ * @param {{id: string, type: string, classes: Array<Object>}} ctx.project - the project and its type.
+ * @param {string} ctx.base - the type path of the API.
+ * @param {Array<Object>} ctx.catalogue - the annotation types.
+ * @param {Array<Object>} ctx.families - the family catalogue.
+ * @param {Object} ctx.devices - the answer of `GET /api/devices`.
+ * @param {Function} ctx.info - gives the last `{models, state}` of the type.
+ * @param {Object|null} ctx.reference - the reference summary of the labels (`total`, `per_class`).
+ * @param {AbortSignal} ctx.signal - aborted when the page is left.
+ * @param {Object} ctx.feed - the runs feed.
+ * @param {Function} ctx.reload - read the versions and the runs again.
+ * @param {Function} ctx.openRuns - go to the Runs tab.
+ * @returns {{element: HTMLElement, repaint: Function}} the panel and a function that reads the examples again and draws it.
+ */
+export function createTrainPanel(ctx) {
+  const { project, base, signal, feed } = ctx;
+  const devices = ctx.devices;
+  const auto = devices.auto;
+  const usable = devices.ml_python.ok;
+  let device = "auto";
+  let watched = null;       // the job id of the training started here (its card stays after it ended)
+  let stopWatching = null;
+  let stopping = false;
+  let failure = "";
+  let queued = false;
+  const view = { open: false };
+
+  const picker = createModelPicker({ catalogue: ctx.catalogue, type: project.type, families: ctx.families, state: ctx.info().state, kind: deviceKind(device, auto), onChange: () => paint() });
+  const learn = createLearnPanel({
+    projectId: project.id,
+    type: project.type,
+    signal,
+    onLearned: () => ctx.reload(),
+    getOptions: () => {
+      const choice = picker.choice();
+      const values = Object.fromEntries(Object.entries({ ...choice.defaults, ...choice.params }).filter(([name]) => MEMORY_FIELDS.includes(name)));
+      return { variant: choice.variant, device, head: values.head ?? "auto", no_orientation: values.no_orientation ?? false, symmetries: values.symmetries ?? 4 };
+    },
+  });
+
+  const memoryHost = el("div", { class: "train-learn" }, learn.card);
+  const select = el("select", { class: "input", id: "train-device", onchange: () => {
+    device = select.value;
+    picker.setDevice(deviceKind(device, auto));
+    paint();
+  } });
+  select.append(el("option", { value: "auto", text: t("ui.models.train.device_auto", { name: devices.devices.find((item) => item.id === auto)?.name ?? auto }) }), ...devices.devices.map((item) => el("option", { value: item.id, text: `${item.name} (${item.id})` })));
+  const examples = el("div", { class: "side-block" });
+  const reference = el("p", { class: "muted" });
+  const consent = el("p", { class: "muted side-note" });
+  const reason = el("p", { class: "pick-reason", id: "train-reason" });
+  const start = el("button", { type: "button", class: "btn btn-primary", id: "train-start", "aria-describedby": "train-reason", onclick: () => train(false) }, icon("sparkle"), el("span"));
+  const error = el("p", { class: "field-error", role: "alert" });
+  const problem = el("div", { class: "notice notice-warn", hidden: true }, el("p", { role: "alert" }));
+  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, el("h3", { class: "side-label", text: t("ui.models.train.examples") }), examples, reference, el("div", { class: "field" }, el("label", { class: "field-label", for: "train-device", text: t("ui.models.train.device") }), select), consent, el("div", { class: "side-actions" }, start, learn.button, reason, error), memoryHost);
+  const run = el("section", { class: "train-run", "aria-live": "polite" });
+  const element = el("div", { class: "train" }, el("div", { class: "train-layout" }, picker.element, side), run);
+
+  /**
+   * Say whether the chosen family fine-tunes (and so has its own run card) or learns at once.
+   * @returns {boolean} true for a fine-tuning family.
+   */
+  function fine() {
+    return picker.family()?.approach === FINETUNE;
+  }
+
+  /**
+   * Find the run to show: the one started here, else the one running, else the newest started here.
+   * @returns {Object|null} a run of the feed.
+   */
+  function shownRun() {
+    const runs = feed.runs();
+    return runs.find((item) => item.job === watched) ?? runs.find((item) => item.state === "running") ?? null;
+  }
+
+  /**
+   * Draw the side column and the run card.
+   */
+  function paint() {
+    const info = ctx.info();
+    const family = picker.family();
+    const total = Object.values(info.state.per_class).reduce((sum, count) => sum + count, 0);
+    examples.replaceChildren(total > 0 ? examplesList(project.classes, info.state.per_class) : el("p", { class: "muted", text: t("ui.models.train.no_examples") }));
+    examples.prepend(el("p", { class: "side-count", text: t("ui.models.train.example_count", { count: total, shown: formatNumber(total) }) }));
+    const ref = ctx.reference;
+    reference.textContent = ref && ref.total > 0 ? t("ui.models.train.reference", { count: ref.total, shown: formatNumber(ref.total) }) : t("ui.models.train.no_reference");
+    problem.hidden = usable;
+    if (!usable) {
+      problem.firstElementChild.textContent = codeText(devices.ml_python.error_code ?? "ml_python_unavailable", devices.ml_python.error_params ?? {});
+    }
+    consent.textContent = family && family.variants.length > 0 ? t("ui.models.train.consent", { licence: family.licence?.weights ?? "", code: family.licence?.code ?? "" }) : "";
+    const blocked = !usable || family === null || queued || feed.runs().some((item) => item.state === "running");
+    const why = family === null ? t("ui.models.picker.none_usable") : "";
+    memoryHost.hidden = fine();
+    start.hidden = !fine();
+    learn.button.hidden = fine();
+    start.disabled = blocked;
+    start.querySelector("span").textContent = t("ui.models.train.start", { count: total, shown: formatNumber(total) });
+    reason.textContent = why;
+    reason.hidden = why === "";
+    error.textContent = failure;
+    paintRun();
+  }
+
+  /**
+   * Draw the card of the run that goes on (or the sentence that says there is none).
+   */
+  function paintRun() {
+    if (!fine() && shownRun() === null) {
+      run.replaceChildren();
+      return;
+    }
+    const found = shownRun();
+    if (found) {
+      const family = ctx.families.find((item) => item.id === found.family);
+      run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), drawRunDetail(found, { family, now: Date.now(), view, stopping, onCancel: () => cancel(found.job)}));
+    } else if (queued) {
+      run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), el("p", { class: "muted", role: "status", text: t("ui.models.train.queued") }));
+    } else {
+      run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), el("p", { class: "muted", text: t("ui.models.train.run_empty") }), el("button", { type: "button", class: "btn btn-link", text: t("ui.models.train.all_runs"), onclick: () => ctx.openRuns() }));
+    }
+  }
+
+  /**
+   * Ask a running training to stop (it keeps the epochs it finished).
+   * @param {string} job - the job id of the run.
+   */
+  async function cancel(job) {
+    stopping = true;
+    paintRun();
+    try {
+      await api(`/api/jobs/${job}/cancel`, { method: "POST", quiet: true });
+    } catch (cause) {
+      /* the job may have ended in the meantime: the feed shows how */
+    }
+  }
+
+  /**
+   * Follow the queued job until it ends, then tell what happened.
+   * @param {Object} job - the job the API answered.
+   * @returns {Promise<void>} resolves when the training ended or the page was left.
+   */
+  async function follow(job) {
+    watched = job.id;
+    queued = true;
+    stopping = false;
+    stopWatching = feed.watch();
+    paint();
+    const ended = await pollJob(job.id, () => undefined, signal);
+    stopWatching();
+    queued = false;
+    if (signal.aborted || ended === null) {
+      return;
+    }
+    await feed.refresh();
+    await ctx.reload();
+    if (ended.state === "failed") {
+      failure = codeText(ended.error_code ?? "unknown", ended.error_params ?? {});
+    } else if (ended.state === "cancelled") {
+      showToast(t("ui.models.train.cancelled"), { kind: "info" });
+    } else if (ended.state === "done") {
+      showToast(t("ui.models.train.done", { model: ended.result?.model ?? "" }), { kind: "ok" });
+    }
+    paint();
+  }
+
+  /**
+   * Start the training (asking for the consent first when the weights are not here yet).
+   * @param {boolean} agreed - the person already agreed to the download.
+   * @returns {Promise<void>} resolves when the job ended or was refused.
+   */
+  async function train(agreed) {
+    failure = "";
+    if (!picker.valid()) {
+      return;
+    }
+    const choice = picker.choice();
+    queued = true;
+    paint();
+    try {
+      const job = await api(`${base}/train`, { method: "POST", body: { family: choice.family, variant: choice.variant, device, params: choice.params, consent: agreed }, quiet: true });
+      await follow(job);
+    } catch (cause) {
+      queued = false;
+      if (cause instanceof ApiError && cause.code === "weights_consent_required") {
+        paint();
+        if (await askConsent(cause.params, "ui.models.train.consent_accept")) {
+          await train(true);
+        }
+        return;
+      }
+      failure = cause instanceof ApiError ? errorText(cause) : String(cause);
+      paint();
+    }
+  }
+
+  feed.subscribe(() => paintRun());
+  learn.refresh();
+  paint();
+  return {
+    element,
+    repaint: () => {
+      learn.refresh();
+      paint();
+    },
+  };
+}

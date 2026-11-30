@@ -1,0 +1,174 @@
+/**
+ * The Models page of a project (`#/p/<id>/models`): Train (the picker and the run that goes on) and Runs (the
+ * trainings with their charts). The markup is `<template id="view-models">` in `index.html`; this module reads what
+ * the screens need (the project and its type, the families, the devices, the examples, the runs) and mounts the tabs.
+ * Which tab was open is remembered per project, so Back and a new visit come to the same place.
+ * @module pages/models
+ */
+
+import { createRunList } from "../components/run-list.js";
+import { createRunsFeed } from "../components/runs-feed.js";
+import { createTrainPanel } from "../components/train-panel.js";
+import { api, errorText } from "../shell/api.js";
+import { currentProject, setCurrentProject } from "../shell/current-project.js";
+import { el } from "../shell/dom.js";
+import { t } from "../shell/i18n.js";
+import { readSetting, writeSetting } from "../shell/store.js";
+import { loadCatalogue, typePath, withTypes } from "../shell/types.js";
+
+const TAB_KEY = "models_tab_";
+const TABS = ["train", "runs"];
+const TAB_TEXT = { train: "ui.models.tab.train", runs: "ui.models.tab.runs" };
+
+/**
+ * Read everything the tabs need.
+ * @param {Object} project - the project with its types (`withTypes`).
+ * @returns {Promise<Object>} `{catalogue, families, devices, info, reference}`.
+ */
+async function loadModels(project) {
+  const base = typePath(project.id, project.type);
+  const quiet = { quiet: true };
+  const [catalogue, families, devices, info, summary] = await Promise.all([loadCatalogue(), api("/api/families", quiet), api("/api/devices", quiet), api(`${base}/models`, quiet), api(`${base}/labels/summary`, quiet).catch(() => null)]);
+  return { base, catalogue, families: families.families, devices, info, reference: summary?.reference ?? null };
+}
+
+/**
+ * Build the tab strip and its panels.
+ * @param {Object} project - the project.
+ * @param {Object<string, HTMLElement>} panels - the panel of each tab.
+ * @param {Function} onSelect - called with the name of the tab picked.
+ * @returns {{element: HTMLElement, select: Function}} the strip and a function that picks a tab.
+ */
+function createTabs(project, panels, onSelect) {
+  const names = Object.keys(panels);
+  const buttons = new Map();
+  const element = el("div", { class: "tabs models-tabs", role: "tablist", "aria-label": t("ui.models.tabs") });
+
+  /**
+   * Pick a tab: show its panel and remember it.
+   * @param {string} name - the tab.
+   * @param {boolean} [focus] - move the focus to the tab (an arrow key moved here).
+   */
+  function select(name, focus = false) {
+    for (const key of names) {
+      const on = key === name;
+      buttons.get(key).setAttribute("aria-selected", String(on));
+      buttons.get(key).tabIndex = on ? 0 : -1;
+      panels[key].hidden = !on;
+    }
+    writeSetting(TAB_KEY + project.id, name);
+    if (focus) {
+      buttons.get(name).focus();
+    }
+    onSelect(name);
+  }
+
+  for (const name of names) {
+    const button = el("button", { type: "button", class: "tab", role: "tab", id: `models-tab-${name}`, "aria-controls": `models-panel-${name}`, text: t(TAB_TEXT[name]), onclick: () => select(name) });
+    button.addEventListener("keydown", (event) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (step !== undefined) {
+        event.preventDefault();
+        select(names[(names.indexOf(name) + step + names.length) % names.length], true);
+      }
+    });
+    buttons.set(name, button);
+    panels[name].setAttribute("role", "tabpanel");
+    panels[name].id = `models-panel-${name}`;
+    panels[name].setAttribute("aria-labelledby", button.id);
+    element.append(button);
+  }
+  return { element, select };
+}
+
+/**
+ * Mount the tabs of a project that was read.
+ * @param {HTMLElement} root - the page.
+ * @param {Object} project - the project with its types.
+ * @param {Object} data - what `loadModels` read.
+ * @param {AbortSignal} signal - aborted when the page is left.
+ */
+function mountModels(root, project, data, signal) {
+  const { base } = data;
+  let info = data.info;
+  const feed = createRunsFeed({ base, signal });
+  const panels = { train: el("div"), runs: el("div") };
+  let tabs = null;
+  const ctx = {
+    project, base, signal, feed,
+    catalogue: data.catalogue,
+    families: data.families,
+    devices: data.devices,
+    reference: data.reference,
+    info: () => info,
+    reload: async () => {
+      try {
+        info = await api(`${base}/models`, { quiet: true });
+      } catch (error) {
+        /* what was shown stays */
+      }
+      await feed.refresh();
+      train.repaint();
+      runs.repaint();
+    },
+    openRuns: () => tabs.select("runs", true),
+    openTrain: () => tabs.select("train", true),
+  };
+  const train = createTrainPanel(ctx);
+  const runs = createRunList(ctx);
+  panels.train.append(train.element);
+  panels.runs.append(runs.element);
+  tabs = createTabs(project, panels, () => undefined);
+  root.querySelector("#models-body").replaceChildren(tabs.element, panels.train, panels.runs);
+  const saved = readSetting(TAB_KEY + project.id, "train");
+  tabs.select(TABS.includes(saved) ? saved : "train");
+  feed.refresh().then(() => {
+    train.repaint();
+    runs.repaint();
+  });
+}
+
+/**
+ * Show the Models page.
+ * @param {HTMLElement} root - the element that holds the cloned `view-models` template.
+ * @param {Function} restart - draws the page again (the type or the project changed).
+ * @returns {Function} stops what the page started (the polling).
+ */
+export function showModels(root, restart) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const shown = currentProject();
+  document.addEventListener("cl:project", () => {
+    if ((currentProject()?.id ?? null) !== (shown?.id ?? null)) {
+      restart();
+    }
+  }, { signal });
+  const loading = root.querySelector("#models-loading");
+  const failed = (error) => {
+    loading.hidden = true;
+    root.querySelector("#models-error-text").textContent = errorText(error);
+    root.querySelector("#models-error").hidden = false;
+  };
+  api(`/api/projects/${shown.id}`, { quiet: true })
+    .then(withTypes)
+    .then(async (project) => {
+      root.querySelector("#models-project").textContent = project.name;
+      const data = await loadModels(project);
+      if (signal.aborted) {
+        return;
+      }
+      loading.hidden = true;
+      mountModels(root, project, data, signal);
+    })
+    .catch((error) => {
+      if (signal.aborted) {
+        return;
+      }
+      if (error.status === 404 && error.code === "project_not_found") {
+        setCurrentProject(null);
+        return;
+      }
+      failed(error);
+    });
+  return () => controller.abort();
+}

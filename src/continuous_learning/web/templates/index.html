@@ -360,6 +360,22 @@
   </section>
 </template>
 
+<template id="view-models">
+  <header class="page-head">
+    <div>
+      <h1 class="area-title" tabindex="-1" data-i18n="area.models">{{ t["area.models"] }}</h1>
+      <p class="muted" id="models-project"></p>
+    </div>
+  </header>
+  <p class="muted" id="models-loading" role="status" data-i18n="ui.loading">{{ t["ui.loading"] }}</p>
+  <section class="notice notice-danger" id="models-error" hidden>
+    <p id="models-error-text" role="alert"></p>
+    <a class="btn btn-secondary" href="#/projects" data-i18n="ui.soon.go_projects">{{ t["ui.soon.go_projects"] }}</a>
+  </section>
+  {#- the tabs (Train, Runs) are drawn here by the script -#}
+  <div id="models-body"></div>
+</template>
+
 <template id="view-notfound">
   <header class="page-head">
     <h1 class="area-title" tabindex="-1" data-i18n="ui.notfound.title">{{ t["ui.notfound.title"] }}</h1>

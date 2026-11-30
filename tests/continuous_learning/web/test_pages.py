@@ -774,3 +774,140 @@ console.log(JSON.stringify({{ seen, listed: listHotkeys().map((item) => item.lab
     result = json.loads(done.stdout)
     assert result["seen"] == ["data", "x"]
     assert result["listed"] == ["g d", "x"]
+
+
+# ---------- Models: Train and Runs ----------
+
+
+def test_the_models_area_is_drawn_from_its_own_template_script_and_stylesheet(client):
+    page = client.get("/").text
+    assert '<template id="view-models">' in page and 'id="models-body"' in page
+    assert "/static/css/models.css" in page
+    router = (STATIC_DIR / "js" / "main.js").read_text(encoding="utf-8")
+    assert 'models: "view-models"' in router and "showModels(" in router
+
+
+def test_the_models_stylesheet_uses_only_tokens_and_no_raw_colours():
+    css = re.sub(
+        r"/\*.*?\*/", "", (STATIC_DIR / "css" / "models.css").read_text(encoding="utf-8"), flags=re.S
+    )  # noqa: E501 (JavaScript)
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(", css), "colours belong in tokens.css"
+    defined: set[str] = set()
+    for sheet in ("tokens.css", "app.css", "projects.css", "models.css"):
+        defined.update(
+            re.findall(r"(--[\w-]+)\s*:", (STATIC_DIR / "css" / sheet).read_text(encoding="utf-8"))
+        )  # noqa: E501 (JavaScript)
+    used = set(re.findall(r"var\((--[\w-]+)", css))
+    assert not used - defined, f"undefined custom properties: {sorted(used - defined)}"
+
+
+def test_the_models_scripts_call_the_routes_of_the_type_and_never_write_a_label():
+    code = "".join(
+        (STATIC_DIR / "js" / name).read_text(encoding="utf-8")
+        for name in ("components/train-panel.js", "components/runs-feed.js", "pages/models.js")
+    )
+    for route in ("/train", "/runs", "/models", "/api/families", "/api/devices", "/api/jobs/"):
+        assert route in code, route
+    assert "/labels" not in code.replace("/labels/summary", "")  # a training never writes a label
+    assert "weights_consent_required" in code  # the first download asks first
+
+
+@needs_node
+def test_a_training_is_started_with_only_the_parameters_the_person_changed():
+    names = "changedParams, defaultsFor"
+    expression = (
+        "[changedParams({epochs: 12, rotations: true, seed: 0}, {epochs: 12, rotations: false, seed: 0}),"
+        " defaultsFor({variants: [{id: 'a'}, {id: 'b'}], defaults: {cpu: {variant: 'a', params: {epochs: 12}},"  # noqa: E501 (JavaScript)
+        " cuda: {variant: 'b', params: {epochs: 30}}}}, 'cuda')]"
+    )
+    changed, defaults = node_json(("shell", "families.js"), names, expression)
+    assert changed == {"rotations": True}
+    assert defaults == {"variant": "b", "params": {"epochs": 30}}
+
+
+@needs_node
+def test_a_family_says_why_it_cannot_be_used_and_the_test_family_is_never_offered():
+    names = "unavailableReason, offered, classesWith"
+    base = (
+        "{id: 'x', functionality: 'classification', needs: {min_per_class: 4}, extra: 'ml',"
+        " missing: ['torch'], licence: {code: 'Apache-2.0'}}"
+    )
+    expression = (
+        f"[unavailableReason({{...{base}, status: 'needs_extra'}}, null),"
+        f" unavailableReason({{...{base}, status: 'not_available'}}, null),"
+        f" unavailableReason({{...{base}, status: 'licence_gate'}}, null),"
+        f" unavailableReason({{...{base}, status: 'installed'}}, {{per_class: {{a: 20, b: 3}}}}),"
+        f" unavailableReason({{...{base}, status: 'installed'}}, {{per_class: {{a: 20, b: 4}}}}),"
+        " offered([{id: 'fake-memory', functionality: 'classification'},"
+        " {id: 'cls-a', functionality: 'classification'}, {id: 'det-a', functionality: 'detection'}],"
+        " 'classification').map((item) => item.id),"
+        " classesWith({a: 5, b: 1, c: 5}, 5)]"
+    )
+    result = node_json(("shell", "families.js"), names, expression)
+    assert [item["key"] for item in result[:4]] == ["needs_extra", "no_device", "licence", "few_examples"]
+    assert result[0]["params"] == {"extra": "ml", "missing": "torch"}
+    assert result[3]["params"] == {"per_class": 4, "ready": 1}
+    assert result[4] is None
+    assert result[5] == ["cls-a"] and result[6] == 2
+
+
+@needs_node
+def test_parameters_are_checked_against_their_schema_before_a_request_is_sent():
+    spec = "{type: 'integer', minimum: 1, maximum: 200}"
+    expression = (
+        f"[paramProblem({spec}, '12'), paramProblem({spec}, '0'), paramProblem({spec}, '201'),"
+        f" paramProblem({spec}, '1.5'), paramProblem({spec}, ''),"
+        " paramProblem({type: 'integer', enum: [224, 448]}, '448'),"
+        " paramProblem({type: 'integer', enum: [224, 448]}, '300'), paramProblem({type: 'boolean'}, false),"
+        f" typedValue({spec}, '12'), typedValue({{type: 'boolean'}}, 1), typedValue({{type: 'string'}}, 'light')]"  # noqa: E501 (JavaScript)
+    )
+    result = node_json(("shell", "families.js"), "paramProblem, typedValue", expression)
+    codes = [item["code"] if item else None for item in result[:8]]
+    assert codes == [None, "min", "max", "whole", "required", None, "choice", None]
+    assert result[8:] == [12, True, "light"]
+
+
+@needs_node
+def test_the_time_left_comes_from_the_epochs_done_and_never_before_the_first():
+    names = "secondsLeft, bestEpoch"
+    started = "2026-01-01T10:00:00+00:00"
+    now = "Date.parse('2026-01-01T10:01:00+00:00')"
+    expression = (
+        f"[secondsLeft({{started: '{started}', history: [], params: {{epochs: 10}}}}, {now}),"
+        f" secondsLeft({{started: '{started}', history: [{{epoch: 1}}, {{epoch: 2}}], params: {{epochs: 10}}}}, {now}),"  # noqa: E501 (JavaScript)
+        f" secondsLeft({{started: '{started}', history: [{{epoch: 1}}], epochs: 1}}, {now}),"
+        " bestEpoch([{epoch: 1, val_macro_f1: 0.5}, {epoch: 2, val_macro_f1: 0.8},"
+        " {epoch: 3, val_macro_f1: 0.7}]), bestEpoch([])]"
+    )
+    first, second, last, best, none = node_json(("shell", "families.js"), names, expression)
+    assert first is None and last is None  # no epoch yet, or no epoch left
+    assert second == 240  # 30 s per epoch, 8 epochs left
+    assert best == 2 and none is None
+
+
+@needs_node
+def test_the_chart_puts_the_first_epoch_on_the_left_the_last_on_the_right_and_high_values_up():
+    box = "{width: 400, height: 150, left: 40, right: 10, top: 10, bottom: 20}"
+    expression = (
+        f"(() => {{ const layout = chartLayout([{{epoch: 1, value: 0}}, {{epoch: 5, value: 1}}], 5, [0, 1], {box});"  # noqa: E501 (JavaScript)
+        " return [layout.points, layout.xTicks.map((tick) => tick.epoch), layout.yTicks.length,"
+        " niceMax([0.34, 1.7]), niceMax([])]; })()"
+    )
+    points, ticks, y_ticks, top, floor = node_json(
+        ("components", "run-chart.js"), "chartLayout, niceMax", expression
+    )
+    assert points[0]["x"] == 40 and points[1]["x"] == 390  # the plot spans the width minus the margins
+    assert points[0]["y"] > points[1]["y"]  # y grows downwards: the higher value is higher on screen
+    assert ticks[0] == 1 and ticks[-1] == 5 and y_ticks == 3
+    assert top == 2 and floor == 0.1
+
+
+@needs_node
+def test_families_are_listed_with_the_ones_that_answer_at_once_first():
+    families = (
+        "[{id: 'b', approach: 'finetune'}, {id: 'a', approach: 'memory'}, {id: 'c', approach: 'memory'}]"  # noqa: E501 (JavaScript)
+    )
+    result = node_json(
+        ("components", "model-picker.js"), "sortFamilies", f"sortFamilies({families}).map((item) => item.id)"
+    )
+    assert result == ["a", "c", "b"]

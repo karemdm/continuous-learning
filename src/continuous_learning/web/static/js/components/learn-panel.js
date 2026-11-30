@@ -26,7 +26,7 @@ import { typePath } from "../shell/types.js";
 /** New examples since the newest model from which the hint to learn again shows. */
 export const LEARN_AGAIN_FROM = 5;
 const EMBED = "ml_embed";
-const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn" };
+const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn", finetune: "ui.learn.head.finetune" };
 
 /**
  * Write the sentence that tells what a model measured, always with the number of images behind it.
@@ -36,7 +36,7 @@ const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridg
  */
 export function resultLine(card) {
   const measure = card.measure ?? { status: "none", n: 0 };
-  const head = { model: card.number, examples: card.support.n, head: t(NAMES[card.head.head] ?? "ui.learn.head.prototype") };
+  const head = { model: card.number, examples: card.support.n, head: t(NAMES[card.approach === "finetune" ? "finetune" : card.head.head] ?? "ui.learn.head.prototype") };
   const start = t("ui.learn.result.start", head);
   if (measure.status === "measured") {
     const part = (key) => ({ value: formatDecimal(measure[key].value), low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) });
@@ -53,9 +53,10 @@ export function resultLine(card) {
 /**
  * Ask whether the weights may be downloaded (the first time the model has to read the images).
  * @param {Object} params - `{component, variant, mb, licence}` of the `weights_consent_required` error.
+ * @param {string} [accept] - the text key of the button that agrees ("Download and learn" by default).
  * @returns {Promise<boolean>} true when the person agreed.
  */
-function askConsent(params) {
+export function askConsent(params, accept = "ui.learn.consent.accept") {
   return new Promise((resolve) => {
     let answered = false;
     openDialog({
@@ -68,7 +69,7 @@ function askConsent(params) {
       ),
       actions: [
         {
-          label: t("ui.learn.consent.accept"),
+          label: t(accept),
           kind: "primary",
           onClick: () => {
             answered = true;
@@ -95,11 +96,13 @@ function askConsent(params) {
  *   reads the suggestions again).
  * @param {Function} [options.onState] - called with `{models, state}` whenever it is read (the screen shows the
  *   level filters from the first model on).
+ * @param {Function} [options.getOptions] - gives more fields for the body of `POST .../learn` (variant, device,
+ *   head...) when the person chose them in Models; Label and Data send none.
  * @returns {{button: HTMLElement, card: HTMLElement, refresh: Function, busy: Function, latest: Function}} the
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the newest card or null).
  */
-export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined }) {
+export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = () => ({}) }) {
   const base = typePath(projectId, type);
   let info = null;
   let running = null;
@@ -247,7 +250,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     paint();
     let ended = null;
     try {
-      const job = await api(`${base}/learn`, { method: "POST", body: { consent }, quiet: true });
+      const job = await api(`${base}/learn`, { method: "POST", body: { ...getOptions(), consent }, quiet: true });
       ended = await follow(job);
     } catch (error) {
       running = null;
@@ -288,6 +291,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     refresh,
     refreshTexts: paint,
     busy: () => running !== null,
+    start: () => start(false),
     latest: () => info?.models?.[0] ?? null,
   };
 }

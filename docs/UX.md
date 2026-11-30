@@ -66,7 +66,7 @@ home) and **App settings** (`#/settings`). Everything else belongs to a project 
 | **Overview** | `#/p/<id>/overview` | blue | "Where is this project and what is the next step?" | built: the next step, the counts and the tasks |
 | **Data** | `#/p/<id>/data` | teal | "Which images do I have?" | built |
 | **Label** | `#/p/<id>/label[/<task>[/<job>]]` | violet | "How do I teach the model?" | built; opens on a task or a job |
-| **Models** | `#/p/<id>/models` | amber | "Does the model know enough?" | **planned**: the page says so and points to **Learn and suggest** in Label |
+| **Models** | `#/p/<id>/models` | amber | "Does the model know enough?" | built: Train and Runs (4.2); the versions of the models are **planned** |
 | **Evaluate** | `#/p/<id>/evaluate` | magenta | "Is the model good enough?" | **planned**: the page says so |
 | **Settings** | `#/p/<id>/settings` | neutral | "How is this project set up?" | built: annotation types, classes, rename and delete |
 
@@ -506,41 +506,54 @@ Exchange with other annotation tools is by files, never a dependency: export of 
 say exactly what happens ("Export for CVAT (XML)", "Import from CVAT"). A person who annotates elsewhere imports the
 result as examples or as reference labels (see 4.5.1). The application never uploads images anywhere.
 
-### 4.2 Learn
+### 4.2 Learn (Models: Train and Runs)
 
-**Model picker** (planned): one panel with four steps, all always visible, each a list or a segmented control, with
-the selection summarised on top. Choosing upstream filters downstream and defaults are pre-selected, so the main path
-is one click. The taxonomy and the families are in [models/](models/README.md).
+Models (`#/p/<id>/models`) has the tabs **Train** and **Runs**. The tab that was open is remembered per project.
 
-```
- Learn - what should the model be?                 Summary: Classification > DINOv2 memory > ViT-B/14
- 1 Functionality  (x) Classification  ( ) Detection  ( ) Segmentation  ( ) Anomaly
- 2 Family         (x) DINOv2 memory   ( ) SigLIP 2 memory   ( ) ConvNeXt fine-tune (slow here)
- 3 Size           ( ) ViT-S/14  22 M  ~12 img/s here     (x) ViT-B/14  86 M  ~3 img/s here*
- 4 Parameters     [Advanced v]   resolution 224 | head auto                       [Reset]
-                  [ Learn from 43 examples and suggest ]
-```
+**Train** is a picker with four steps, all always visible, and a column "This run" beside it (under it on a phone,
+where the Start button stays above the bottom bar). The summary of the choice is on top ("Classification > Fine-tuning
+(timm) > EfficientNet-B0") with a **Reset** that goes back to the defaults of the device. Choosing upstream filters
+downstream and the defaults are pre-selected, so the main path is one click. The taxonomy and the families are in
+[models/](models/README.md).
 
-Speeds are shown only when measured on this computer (*never invented; otherwise "not measured"). Every option has a
-one-line "good for / needs" and a visible reason when it is disabled ("needs a GPU", "needs 10 images"). The device
-and the "one heavy process at a time" note sit under the button. A compact chip "Model: DINOv2 ViT-B/14 [Change]" in
-Review and Evolve keeps the family visible next to the results.
+1. **Functionality**: a segmented control with the kinds of annotation type; only the ones the project has and that
+   have a family can be chosen, and a line names the others ("Not available yet: Detection, ...").
+2. **Family**: one row per family of the catalogue (the test family is never offered) with its name, how it learns
+   (*Learns from examples* or *Fine-tuning*), how fast it is on the chosen device (*Fast here* or *Slow here*), its
+   maturity, a one-line summary and the licence of its code and weights. A family that cannot be used is disabled and
+   the reason is written in its row: not installed (the packages and the extra), no device that runs it, a licence
+   to accept first, too few examples ("Needs at least 2 classes with 4 examples each (so far 1)") or a kind of device it
+   does not run on. The families that answer at once come first; the first usable one is selected.
+3. **Size**: the variants of the family with their number of parameters, the recommended one on the chosen device marked.
+4. **Parameters**: a form drawn from the parameter schema of the family: a number field with its limits, a choice
+   list or a checkbox, with the label and the help in the language of the interface. The advanced parameters are
+   folded in **More options**. A field that differs from the default of the device says what that default is, and a
+   wrong value is written beside the field and nothing is sent. Only the values the person changed go in the request,
+   so the others keep following the device.
 
-```
-+--side--+-----------------------------------------------------------------------------+
-|        | Learn                                                         [Close panel] |
-|        +--------------------------------------+--------------------------------------+
-|        | Examples the model will use           | Result of the last round             |
-|        | (stain A 12) (stain B 8 few)          | Likely      301  -> [Show]           |
-|        | (normal 10)  Total 30 + 13 new = 43   | Uncertain    79  -> [Show uncertain] |
-|        | Check set: 6 images [Manage]          | Don't know   90  -> [Show]           |
-|        |                                       | Coverage: the model risks 78% of     |
-|        | Images to suggest: 412 unlabelled     | images (accuracy needs a check set)  |
-|        | Device: Auto (GPU) [Advanced v]       | Pipeline: * Reading images 120/412   |
-|        | [ Learn from 43 examples and suggest ]|   about 1 min  o Learning o Suggesting|
-|        | Classifies the whole image.           |   o Checking              [Cancel]   |
-+--------+--------------------------------------+--------------------------------------+
-```
+The column **This run** shows the examples per class (swatch, name and number), what the model is measured on ("Measured on
+1,224 reference images", or "No reference images: the model will not be measured"), the **device** (Automatic, with the
+one it means, or each device of the computer), a note that the first use downloads the weights (their licence, and that
+nothing is downloaded before the person agrees) and the button. A family that learns from the examples starts the same
+job as **Learn and suggest** in Label, with the size and parameters chosen here, and its progress card is under the
+button. A fine-tuning family starts **Train on 120 examples**; the first time the weights are not on the computer a dialog
+says their size, their licence, where they are kept (the workspace, `cache/weights`, shared by every project) and that the
+images never leave the computer, and the training starts when the person agrees. Only one heavy job runs at a time:
+the button is disabled while a training runs. A problem with the Python of the models is a banner above the column.
+
+**A run** is a card: the family and size, a state badge (icon and word: Running, Done, Cancelled, Failed), the time left
+("up to about 3 min left", counted from the epochs already done, shown only after the first epoch and worded as at most
+because the training may stop early) and **Cancel**. Four numbers follow: the epoch (x of y), the loss, the best
+validation macro-F1 with its epoch, and the examples with their split into training and validation. Two charts draw one
+point per epoch, the loss and the validation macro-F1, as inline SVG that follows the theme. The x axis runs to the
+planned number of epochs, so the lines grow from the left while the training goes on. Each chart has a text summary for
+screen readers, and **View as a table** shows the same numbers. The device, the start time, the version it made and
+the parameters used (folded) close the card. A cancelled training keeps the epochs it finished and makes no version; a
+finished one makes a version that writes no suggestion until a person makes it current.
+
+**Runs** lists the trainings of the type, newest first: run, family and size, device, state, epochs, best macro-F1, start
+and version. A row opens its card below the table, and the newest is open at first. With no training the tab says so and
+offers **Go to Train**. Narrow screens drop the device, start and version columns.
 
 - Memory is live (instant, no click). The button **Learn and suggest** is a job that materialises suggestions
   on every image. "Suggest next 20" proposes what to label next (k-means centroids on a cold start, then margin +
