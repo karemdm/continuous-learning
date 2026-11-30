@@ -39,11 +39,13 @@ export function applyTheme(choice) {
 }
 
 /**
- * Move to the next theme in the cycle system, light, dark.
+ * Switch between light and dark, using the theme in effect now (a "system" choice counts as the
+ * operating system's setting). Dark becomes light; anything else becomes dark.
  */
-export function cycleTheme() {
-  const next = THEMES[(THEMES.indexOf(currentTheme()) + 1) % THEMES.length];
-  applyTheme(next);
+export function toggleTheme() {
+  const current = currentTheme();
+  const dark = current === "dark" || (current === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  applyTheme(dark ? "light" : "dark");
 }
 
 /**

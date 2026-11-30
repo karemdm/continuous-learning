@@ -14,7 +14,7 @@ import { showProjects } from "./pages/projects.js";
 import { closeOpenDialog } from "./shell/dialog.js";
 import { hotkeysEnabled, initHotkeys, registerHotkey, setHotkeysEnabled } from "./shell/hotkeys.js";
 import { LANGUAGES, currentLanguage, initI18n, setLanguage, t, translateDom } from "./shell/i18n.js";
-import { THEMES, applyTheme, currentTheme, cycleTheme, initTheme } from "./shell/theme.js";
+import { THEMES, applyTheme, currentTheme, initTheme, toggleTheme } from "./shell/theme.js";
 import { renderCurrentProject, renderProjectNote, restoreCurrentProject } from "./shell/current-project.js";
 import { showShortcuts } from "./shell/shortcuts-dialog.js";
 import { showToast } from "./shell/toast.js";
@@ -80,13 +80,12 @@ function syncControls() {
 }
 
 /**
- * Change the language and say so in a toast.
+ * Change the language. The interface re-renders in the new language, so no notice is shown.
  * @param {string} code - "pt" or "en".
  */
 async function chooseLanguage(code) {
   try {
     await setLanguage(code);
-    showToast(t("ui.toast.language", { language: t(`ui.language.${code}`) }));
   } catch (error) {
     showToast(t("ui.error.network"), { kind: "error" });
   }
@@ -210,7 +209,7 @@ async function boot() {
   }
   registerShortcuts();
   initHotkeys();
-  document.getElementById("theme-toggle").addEventListener("click", cycleTheme);
+  document.getElementById("theme-toggle").addEventListener("click", toggleTheme);
   document.getElementById("lang-toggle").addEventListener("click", () => {
     chooseLanguage(LANGUAGES[(LANGUAGES.indexOf(currentLanguage()) + 1) % LANGUAGES.length]);
   });

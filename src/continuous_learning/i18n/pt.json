@@ -110,7 +110,6 @@
   "ui.language.pt": "Português",
   "ui.language.en": "English",
   "ui.language.button": "Idioma: {current}. Mudar para {next}.",
-  "ui.toast.language": "Idioma alterado para {language}.",
   "ui.toast.dismiss": "Dispensar notificação",
   "ui.error.network": "Não foi possível falar com o app. Confira se ele ainda está em execução e tente de novo.",
   "ui.projects.count.zero": "Nenhum projeto ainda.",
