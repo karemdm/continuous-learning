@@ -1,0 +1,323 @@
+"""Routes of the model versions of a type: train, follow, predict, make current, compare and export them.
+
+The routes are ``/api/projects/{id}/types/{annotation_type}/...``. A version is ``m<N>`` with its card
+(``GET .../models`` lists them, ``learn_api``); a training (``POST .../train``) makes a new one with a
+fine-tuning family; only the **current** version, chosen by a person (``POST .../models/{n}/current``), writes
+suggestions; ``GET .../models/compare?a=&b=`` judges two versions on the same reference images; a fine-tuned
+version is exported to ONNX with ``POST .../models/{n}/export``.
+"""
+
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Query, status
+from pydantic import BaseModel, Field
+
+from continuous_learning.core.system_folders import ensure_confirmed
+from continuous_learning.ml.compare import compare_versions
+from continuous_learning.ml.devices import AUTO
+from continuous_learning.ml.finetune import (
+    DEFAULT_FAMILY,
+    open_entries,
+    submit_predict,
+    submit_train,
+    version_card,
+)
+from continuous_learning.ml.groups import load_groups
+from continuous_learning.ml.model_export import submit_model_export
+from continuous_learning.ml.promote import make_current
+from continuous_learning.ml.versions import list_runs, read_current
+from continuous_learning.projects.projects import require_type
+from continuous_learning.web.api.embeddings_api import ComponentsDep
+from continuous_learning.web.api.images_api import ImagesDep
+from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
+from continuous_learning.web.api.labels_api import LabelsDep
+from continuous_learning.web.api.ml_api import DevicesDep, FamiliesDep
+from continuous_learning.web.api.projects_api import TYPE_PATH, Strict
+
+router = APIRouter(prefix="/api")
+
+
+class TrainIn(Strict):
+    """Body of ``POST .../train``; everything has a default (the family's defaults for the device).
+
+    ``consent`` must be true when the pretrained weights are not on this computer yet: the answer is then 409
+    ``weights_consent_required`` with the size and the licence to show first.
+    """
+
+    family: str = DEFAULT_FAMILY
+    variant: str | None = None
+    device: str = AUTO
+    params: dict[str, Any] = Field(default_factory=dict)
+    consent: bool = False
+
+
+class PredictIn(Strict):
+    """Body of ``POST .../predict``: the version (the current one; none takes it) and the device."""
+
+    model: int | None = Field(default=None, ge=1)
+    device: str = AUTO
+
+
+class ModelExportIn(Strict):
+    """Body of ``POST .../models/{n}/export``: a folder (new or empty, out of the workspace)."""
+
+    folder: str = Field(min_length=1)
+    confirmed: bool = False
+
+
+class RunsOut(BaseModel):
+    """Answer of ``GET .../runs``: the trainings, newest first, each with its history per epoch."""
+
+    runs: list[dict[str, Any]]
+
+
+class CurrentOut(BaseModel):
+    """The current version of a type and the job that writes its suggestions (None when there is nothing)."""
+
+    current: int | None
+    job: JobOut | None = None
+
+
+@router.post(TYPE_PATH + "/train", status_code=status.HTTP_202_ACCEPTED)
+def train(
+    project_id: str,
+    annotation_type: str,
+    body: TrainIn,
+    scheduler: SchedulerDep,
+    images: ImagesDep,
+    labels: LabelsDep,
+    families: FamiliesDep,
+    components: ComponentsDep,
+    devices: DevicesDep,
+) -> JobOut:
+    """Train a new version with a fine-tuning family on every example of the type.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        body: family, variant, device, parameters and the consent to download the pretrained weights.
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        families: the family catalogue.
+        components: the component catalogue.
+        devices: the device probe.
+
+    Returns:
+        202 with the queued ``ml_train`` job (its history per epoch is in ``GET .../runs``); 404
+        ``project_not_found``, ``type_not_found`` or ``family_not_found``; 409 ``not_enough_examples``,
+        ``weights_consent_required``, ``family_not_installed``, ``family_device_not_supported`` or
+        ``device_unavailable``; 422 ``family_not_trainable``, ``family_params_invalid`` or
+        ``type_not_available``; 503 ``ml_python_unavailable``.
+    """
+    job = submit_train(
+        scheduler,
+        images,
+        labels,
+        families,
+        components,
+        devices,
+        project_id,
+        annotation_type,
+        body.family,
+        body.variant,
+        body.device,
+        body.params,
+        body.consent,
+    )
+    return job_out(job)
+
+
+@router.get(TYPE_PATH + "/runs")
+def runs(project_id: str, annotation_type: str, images: ImagesDep) -> RunsOut:
+    """List the trainings of a type with their state and their history per epoch (updated while they run).
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        images: the image store.
+
+    Returns:
+        The trainings, newest first: family, variant, device, parameters, split, ``state`` (``running``,
+        ``done``, ``cancelled`` or ``failed``), ``history`` (loss and validation macro-F1 per epoch) and the
+        version made (``model``).
+    """
+    require_type(images.projects.get(project_id), annotation_type)
+    return RunsOut(runs=list_runs(images.projects.path_of(project_id), annotation_type))
+
+
+@router.get(TYPE_PATH + "/models/current")
+def get_current(project_id: str, annotation_type: str, images: ImagesDep) -> CurrentOut:
+    """Tell which version writes the suggestions of a type.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        images: the image store.
+
+    Returns:
+        The current version, None while no version was made current (the newest learning by examples writes
+        the suggestions then).
+    """
+    require_type(images.projects.get(project_id), annotation_type)
+    return CurrentOut(current=read_current(images.projects.path_of(project_id), annotation_type))
+
+
+@router.get(TYPE_PATH + "/models/compare")
+def compare(
+    project_id: str,
+    annotation_type: str,
+    images: ImagesDep,
+    labels: LabelsDep,
+    a: Annotated[int, Query(ge=1)],
+    b: Annotated[int, Query(ge=1)],
+) -> dict[str, Any]:
+    """Compare two versions on the reference images both answered: is B better than A?
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        images: the image store.
+        labels: the label store.
+        a: the version compared against.
+        b: the version judged.
+
+    Returns:
+        Both versions with their macro-F1 and accuracy on the common images, the difference of macro-F1
+        (B - A) with its paired group-bootstrap interval, the ``verdict`` (``better``,
+        ``no_clear_difference``, ``worse`` or ``not_enough_data``) and ``n``; 404 ``model_not_found``, 409
+        ``models_not_comparable``.
+    """
+    require_type(images.projects.get(project_id), annotation_type)
+    project_dir = images.projects.path_of(project_id)
+    found = load_groups(project_dir)
+    entries = open_entries(labels, project_id, annotation_type)
+    return compare_versions(
+        project_dir, annotation_type, a, b, entries, {} if found is None else found.by_image
+    )
+
+
+@router.get(TYPE_PATH + "/models/{number}")
+def get_model(project_id: str, annotation_type: str, number: int, images: ImagesDep) -> dict[str, Any]:
+    """Give the card of a version (with the history per epoch of a fine-tuned one).
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        number: the version.
+        images: the image store.
+
+    Returns:
+        The card; 404 ``model_not_found``.
+    """
+    require_type(images.projects.get(project_id), annotation_type)
+    return version_card(images.projects.path_of(project_id), annotation_type, number)
+
+
+@router.post(TYPE_PATH + "/models/{number}/current")
+def set_current(
+    project_id: str,
+    annotation_type: str,
+    number: int,
+    scheduler: SchedulerDep,
+    images: ImagesDep,
+    labels: LabelsDep,
+) -> CurrentOut:
+    """Make a version the current one: from now on only it writes the suggestions of the type.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        number: the version.
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+
+    Returns:
+        The current version and the queued ``ml_apply_model`` job that writes its answers as suggestions
+        (None for a version that kept no answers); 404 ``model_not_found``.
+    """
+    job = make_current(scheduler, images, labels, project_id, annotation_type, number)
+    return CurrentOut(current=number, job=None if job is None else job_out(job))
+
+
+@router.post(TYPE_PATH + "/predict", status_code=status.HTTP_202_ACCEPTED)
+def predict(
+    project_id: str,
+    annotation_type: str,
+    body: PredictIn,
+    scheduler: SchedulerDep,
+    images: ImagesDep,
+    labels: LabelsDep,
+    families: FamiliesDep,
+    components: ComponentsDep,
+    devices: DevicesDep,
+) -> JobOut:
+    """Run the current fine-tuned version on every image nobody labelled and write its suggestions.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        body: the version (the current one) and the device.
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        families: the family catalogue.
+        components: the component catalogue.
+        devices: the device probe.
+
+    Returns:
+        202 with the queued ``ml_predict`` job; 404 ``model_not_found``; 409 ``model_not_current`` or
+        ``model_not_predictable`` (a version of the memory family: learn again instead).
+    """
+    job = submit_predict(
+        scheduler,
+        images,
+        labels,
+        families,
+        components,
+        devices,
+        project_id,
+        annotation_type,
+        body.model,
+        body.device,
+    )
+    return job_out(job)
+
+
+@router.post(TYPE_PATH + "/models/{number}/export", status_code=status.HTTP_202_ACCEPTED)
+def export_model(
+    project_id: str,
+    annotation_type: str,
+    number: int,
+    body: ModelExportIn,
+    scheduler: SchedulerDep,
+    images: ImagesDep,
+    families: FamiliesDep,
+    components: ComponentsDep,
+    devices: DevicesDep,
+) -> JobOut:
+    """Export a fine-tuned version to ONNX (``model.onnx`` and ``model.json``) in a folder of this computer.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        number: the version.
+        body: the folder (new or empty, outside the workspace; nothing is overwritten) and ``confirmed`` (True
+            after the person was warned that it is a system folder or the root of a drive).
+        scheduler: the job queue.
+        images: the image store.
+        families: the family catalogue.
+        components: the component catalogue.
+        devices: the device probe.
+
+    Returns:
+        202 with the queued ``ml_export_model`` job (its result says whether ONNX Runtime checked the file);
+        404 ``model_not_found``; 409 ``model_not_predictable``, ``export_folder_not_empty`` or
+        ``export_not_installed``; 422 ``export_folder_inside_workspace`` or ``export_parent_not_found``.
+    """
+    ensure_confirmed(body.folder, body.confirmed)
+    job = submit_model_export(
+        scheduler, images, families, components, devices, project_id, annotation_type, number, body.folder
+    )
+    return job_out(job)

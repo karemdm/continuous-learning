@@ -14,6 +14,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import DeviceProbe
 from continuous_learning.ml.families import Families
+from continuous_learning.ml.model_export import MODULES as EXPORT_MODULES
 from continuous_learning.projects.annotation_types import AnnotationTypes
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
@@ -28,6 +29,7 @@ from continuous_learning.web.api import (
     labels_api,
     learn_api,
     ml_api,
+    models_api,
     projects_api,
     tasks_api,
     types_api,
@@ -74,7 +76,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.families = families
         components = Components()
         app.state.components = components
-        modules = [*families.requires(), *components.requires()]
+        modules = [*families.requires(), *components.requires(), *EXPORT_MODULES]
         app.state.devices = DeviceProbe(settings.ml_python_path(), modules)
         scheduler = Scheduler(workspace)
         app.state.scheduler = scheduler
@@ -119,6 +121,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(ml_api.router)
     app.include_router(embeddings_api.router)
     app.include_router(learn_api.router)
+    app.include_router(models_api.router)
     app.include_router(pages.router)
     app.mount("/static", pages.RevalidatedStaticFiles(directory=pages.STATIC_DIR), name="static")
     return app

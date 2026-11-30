@@ -40,7 +40,8 @@ dependencies = [
 # training and inference of the models (heavy: PyTorch)
 ml = ["torch>=2.2", "timm>=1.0"]
 # the "sam" extra (assisted segmentation) is planned
-onnx = ["onnxruntime>=1.17"]
+# export of fine-tuned models to ONNX (onnx) and its check (onnxruntime)
+onnx = ["onnx>=1.16", "onnxruntime>=1.17"]
 dev = [
     "pytest>=8",
     "pytest-cov>=5",
