@@ -215,7 +215,7 @@ def submit_model_export(
         raise MlPythonUnavailable(probe.python, str(probe.error_params.get("reason", "")))
     missing = probe.missing(REQUIRED)
     if missing:
-        raise ExportNotInstalled(EXTRA, missing)
+        raise ExportNotInstalled(EXTRA, missing, str(probe.python))
     component, variant = components.find(f"{card['component']['id']}:{card['component']['variant']}")
     assert variant is not None
     choice = Choice(family, {"id": card["variant"]}, component, variant, CPU, dict(card["params"]))

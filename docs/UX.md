@@ -589,7 +589,8 @@ long it took and the size of its weights, and the parameters used. The actions o
   shows "Suggesting: 400 of 1,224". A version that learns from examples says to learn again in Train instead.
 - **Export to ONNX** (fine-tuned versions) asks for a folder, new or empty and outside the workspace. A folder the
   server refuses is written under the field. Without the `onnx` package in the ML environment the dialog stays open and
-  says which package is missing and which extra installs it.
+  says which package is missing and gives the command that installs it into the ML Python
+  (`"<python>" -m pip install ".[onnx]"`, run in the folder of the application).
 - **Compare with...** fills the comparison below.
 
 **Compare** picks the version compared against (A) and the one judged (B) and shows the verdict of the paired group

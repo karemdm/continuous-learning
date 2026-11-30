@@ -82,7 +82,7 @@
   "error.model_not_current": "Model {model} is not the current one (the current one is {current}): make it current first.",
   "error.model_not_predictable": "Model {model} learns from examples: learn again to refresh its suggestions.",
   "error.models_not_comparable": "Models {a} and {b} cannot be compared: {reason}.",
-  "error.export_not_installed": "Exporting to ONNX needs packages that are not installed ({missing}). Install the extra {extra} in the ML environment.",
+  "error.export_not_installed": "Exporting to ONNX needs packages that are not installed ({missing}). In the folder of the application, run: \"{python}\" -m pip install \".[{extra}]\" (that is the Python used for machine learning). Nothing else is affected.",
   "error.weights_consent_required": "The weights of {component} {variant} ({mb} MB, licence {licence}) are not on this computer yet. Confirm the download to go on.",
   "error.weights_download_failed": "The weights of {component} could not be downloaded: {reason}. Nothing was kept; try again later.",
   "error.weights_checksum_mismatch": "The weights downloaded for {component} are not the expected file (expected {expected}, got {found}), so they were deleted.",

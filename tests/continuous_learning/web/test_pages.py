@@ -1075,8 +1075,13 @@ def test_the_charts_and_the_matrix_have_a_table_for_the_same_numbers():
 def test_a_model_export_without_the_onnx_package_shows_the_server_message_under_the_field():
     code = (STATIC_DIR / "js" / "components" / "version-actions.js").read_text(encoding="utf-8")
     assert "/export" in code and "errorText(failure)" in code and "quiet: true" in code
-    texts = json.loads((STATIC_DIR.parents[1] / "i18n" / "en.json").read_text(encoding="utf-8"))
-    assert "extra {extra}" in texts["error.export_not_installed"]
+    for lang in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        text = texts["error.export_not_installed"]
+        assert (
+            "-m pip install" in text and ".[{extra}]" in text
+        )  # the command, not only the name of the extra
+        assert "{python}" in text and "{missing}" in text
 
 
 @needs_node

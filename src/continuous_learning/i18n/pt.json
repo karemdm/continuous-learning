@@ -82,7 +82,7 @@
   "error.model_not_current": "O modelo {model} não é o atual (o atual é o {current}): torne-o atual primeiro.",
   "error.model_not_predictable": "O modelo {model} aprende por exemplos: aprenda de novo para atualizar as sugestões.",
   "error.models_not_comparable": "Os modelos {a} e {b} não podem ser comparados: {reason}.",
-  "error.export_not_installed": "Exportar para ONNX precisa de pacotes que não estão instalados ({missing}). Instale o extra {extra} no ambiente de ML.",
+  "error.export_not_installed": "Exportar para ONNX precisa de pacotes que não estão instalados ({missing}). Na pasta da aplicação, execute: \"{python}\" -m pip install \".[{extra}]\" (é o Python usado para machine learning). Nada mais é afetado.",
   "error.weights_consent_required": "Os pesos de {component} {variant} ({mb} MB, licença {licence}) ainda não estão neste computador. Confirme o download para continuar.",
   "error.weights_download_failed": "Não foi possível baixar os pesos de {component}: {reason}. Nada foi guardado; tente de novo mais tarde.",
   "error.weights_checksum_mismatch": "Os pesos baixados para {component} não são o arquivo esperado (esperado {expected}, recebido {found}), então foram apagados.",
