@@ -87,6 +87,12 @@ STATUS_BY_CODE: dict[str, int] = {
     "weights_consent_required": HTTPStatus.CONFLICT,
     "not_enough_examples": HTTPStatus.CONFLICT,
     "no_suggestion": HTTPStatus.CONFLICT,
+    "family_not_trainable": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "model_not_found": HTTPStatus.NOT_FOUND,
+    "model_not_current": HTTPStatus.CONFLICT,
+    "model_not_predictable": HTTPStatus.CONFLICT,
+    "models_not_comparable": HTTPStatus.CONFLICT,
+    "export_not_installed": HTTPStatus.CONFLICT,
     "weights_download_failed": HTTPStatus.BAD_GATEWAY,
     "weights_checksum_mismatch": HTTPStatus.BAD_GATEWAY,
 }

@@ -1,0 +1,73 @@
+import pytest
+
+from continuous_learning.core.errors import ModelNotFound
+from continuous_learning.ml.models import reserve_number, write_card
+from continuous_learning.ml.promote import APPLY, make_current, run_apply
+from continuous_learning.ml.versions import read_current, write_answers, write_current
+
+WAIT = 60
+
+
+class Context:
+    job_id = "j1"
+
+    def __init__(self, cancel_after=None):
+        self.calls = 0
+        self.cancel_after = cancel_after
+
+    def progress(self, done, total):
+        self.calls += 1
+
+    def cancelled(self):
+        return self.cancel_after is not None and self.calls >= self.cancel_after
+
+
+def version(kit, answers=None):
+    project = kit.images.projects.path_of(kit.pid)
+    number = reserve_number(project)
+    write_card(project, number, {"type": "classification", "family": "cls-memory-dinov2"})
+    if answers is not None:
+        write_answers(project, number, answers)
+    return number
+
+
+def answers_for(ids, truth, level="likely"):
+    return {
+        image: {"class": truth[image], "score": 0.9, "level": level, "model": 1, "run": "j0"} for image in ids
+    }
+
+
+def current(kit, number):
+    return make_current(kit.scheduler, kit.images, kit.labels, kit.pid, "classification", number)
+
+
+def test_making_a_version_current_writes_its_answers_as_suggestions(train_kit):
+    ids, truth = train_kit.populate(per_class=3, teach=1, references=0)
+    number = version(train_kit, answers_for(ids, truth))
+    job = current(train_kit, number)
+    assert job.kind == APPLY and job.lane == "light"
+    done = train_kit.scheduler.wait(job.id, WAIT)
+    assert (
+        done.state == "done" and done.result["suggested"] == 6
+    )  # the three labelled images keep their label
+    assert train_kit.labels.get(train_kit.pid, ids[0]).suggestions == ()
+    assert train_kit.labels.get(train_kit.pid, ids[1]).suggestions[0]["class"] == truth[ids[1]]
+    assert read_current(train_kit.images.projects.path_of(train_kit.pid), "classification") == number
+
+
+def test_a_version_without_answers_becomes_current_without_a_job_and_an_unknown_one_is_refused(train_kit):
+    assert current(train_kit, version(train_kit)) is None
+    with pytest.raises(ModelNotFound):
+        current(train_kit, 9)
+
+
+def test_the_answers_are_not_written_when_another_version_became_current_or_on_a_cancel(train_kit):
+    ids, truth = train_kit.populate(per_class=2, teach=0, references=0)
+    first, second = version(train_kit, answers_for(ids, truth)), version(train_kit, answers_for(ids, truth))
+    write_current(train_kit.images.projects.path_of(train_kit.pid), "classification", second)
+    stale = run_apply(train_kit.images, train_kit.labels, train_kit.pid, "classification", first, Context())
+    assert stale["suggested"] == 0
+    stopped = run_apply(
+        train_kit.images, train_kit.labels, train_kit.pid, "classification", second, Context(2)
+    )
+    assert stopped["cancelled"] is True and stopped["suggested"] < len(ids)

@@ -669,6 +669,48 @@ class NoSuggestion(AppError):
         super().__init__("no_suggestion", {"image": image_id})
 
 
+class FamilyNotTrainable(AppError):
+    """The family asked to train does not train (its approach is not ``finetune``)."""
+
+    def __init__(self, family: str) -> None:
+        super().__init__("family_not_trainable", {"family": family})
+
+
+class ModelNotFound(AppError):
+    """No model version has this number in the annotation type."""
+
+    def __init__(self, model: int) -> None:
+        super().__init__("model_not_found", {"model": model})
+
+
+class ModelNotCurrent(AppError):
+    """Only the current version writes suggestions, and this one is not it."""
+
+    def __init__(self, model: int, current: int | None) -> None:
+        super().__init__("model_not_current", {"model": model, "current": current})
+
+
+class ModelNotPredictable(AppError):
+    """A version of the memory family is not run again: learning again refreshes its suggestions."""
+
+    def __init__(self, model: int) -> None:
+        super().__init__("model_not_predictable", {"model": model})
+
+
+class ModelsNotComparable(AppError):
+    """Two versions cannot be compared (no answers kept, another type, no common reference image)."""
+
+    def __init__(self, a: int, b: int, reason: str) -> None:
+        super().__init__("models_not_comparable", {"a": a, "b": b, "reason": reason})
+
+
+class ExportNotInstalled(AppError):
+    """The ML Python lacks what an ONNX export needs."""
+
+    def __init__(self, extra: str, missing: Sequence[str]) -> None:
+        super().__init__("export_not_installed", {"extra": extra, "missing": ", ".join(missing)})
+
+
 class WeightsDownloadFailed(AppError):
     """The weights could not be downloaded (no network, server error); nothing was kept."""
 
@@ -719,6 +761,8 @@ ML_ERROR_CODES: frozenset[str] = frozenset(
         "weights_consent_required",
         "weights_download_failed",
         "weights_checksum_mismatch",
+        "family_not_trainable",
+        "export_not_installed",
     }
 )
 
@@ -786,6 +830,10 @@ ERROR_CODES: frozenset[str] = frozenset(
         "interrupted",
         "not_enough_examples",
         "no_suggestion",
+        "model_not_found",
+        "model_not_current",
+        "model_not_predictable",
+        "models_not_comparable",
         *ML_ERROR_CODES,
         *IMAGE_REFUSAL_CODES,
         "not_found",
