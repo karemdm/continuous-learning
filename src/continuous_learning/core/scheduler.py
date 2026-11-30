@@ -80,6 +80,8 @@ class Job:
         params: what the interface needs to describe it (for example the folder), never secrets.
         done: units of work done.
         total: units of work in all (0 while unknown).
+        unit: what the units count: ``items`` (images, files, rows), ``bytes`` (a download) or ``labels`` (the
+            classes set after an import). Not stored: a job read again after a restart counts items.
         started: UTC time it began to run, or None.
         finished: UTC time it ended, or None.
         result: what the job returned, or None.
@@ -99,6 +101,7 @@ class Job:
     params: Params = field(default_factory=dict)
     done: int = 0
     total: int = 0
+    unit: str = "items"
     started: str | None = None
     finished: str | None = None
     result: JsonObject | None = None
@@ -183,14 +186,16 @@ class JobContext:
         """
         return self._entry.job.id
 
-    def progress(self, done: int, total: int) -> None:
+    def progress(self, done: int, total: int, unit: str = "items") -> None:
         """Report the work done so far.
 
         Args:
             done: units of work done.
             total: units of work in all.
+            unit: what the units count (``items``, ``bytes`` or ``labels``); the interface words the progress
+                with it.
         """
-        self._scheduler.report_progress(self._entry, done, total)
+        self._scheduler.report_progress(self._entry, done, total, unit)
 
     def cancelled(self) -> bool:
         """Tell whether the job was asked to stop. Once it says True the job ends as ``cancelled``.
@@ -465,17 +470,19 @@ class Scheduler:
             self._cond.wait_for(lambda: entry.job.state in FINISHED_STATES, timeout)
             return self._view(entry)
 
-    def report_progress(self, entry: _Entry, done: int, total: int) -> None:
+    def report_progress(self, entry: _Entry, done: int, total: int, unit: str = "items") -> None:
         """Record the progress of a running job; the file is written at most once per interval.
 
         Args:
             entry: the job.
             done: units of work done.
             total: units of work in all.
+            unit: what the units count (``items``, ``bytes`` or ``labels``).
         """
         with self._cond:
             entry.job.done = done
             entry.job.total = total
+            entry.job.unit = unit
             if self._clock() - self._saved_at >= PERSIST_INTERVAL:
                 self._save()
 

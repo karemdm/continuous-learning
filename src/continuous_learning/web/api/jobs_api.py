@@ -11,10 +11,14 @@ router = APIRouter(prefix="/api")
 
 
 class ProgressOut(BaseModel):
-    """Work done and total (``total`` is 0 while it is not known)."""
+    """Work done and total (``total`` is 0 while it is not known), and what the units count.
+
+    ``unit`` is ``items``, ``bytes`` (a download, in bytes) or ``labels`` (the classes set after an import).
+    """
 
     done: int
     total: int
+    unit: str = "items"
 
 
 class JobOut(BaseModel):
@@ -77,7 +81,7 @@ def job_out(job: Job) -> JobOut:
         lane=job.lane,
         project=job.project,
         state=job.state,
-        progress=ProgressOut(done=job.done, total=job.total),
+        progress=ProgressOut(done=job.done, total=job.total, unit=job.unit),
         eta_seconds=job.eta_seconds,
         created=job.created,
         started=job.started,

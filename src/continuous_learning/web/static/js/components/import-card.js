@@ -29,6 +29,8 @@ function titleOf(state) {
       return t("ui.data.import.title.queued");
     case "scanning":
       return t("ui.data.import.title.scanning");
+    case "labeling":
+      return t("ui.data.import.title.labeling");
     default:
       return t("ui.data.import.title.importing");
   }

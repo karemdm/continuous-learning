@@ -268,7 +268,12 @@ def run_embed(
     }
     try:
         weights = ensure_weights(
-            root, extractor.component, extractor.variant, consent, context.progress, context.cancelled
+            root,
+            extractor.component,
+            extractor.variant,
+            consent,
+            lambda done, total: context.progress(done, total, "bytes"),
+            context.cancelled,
         )
     except DownloadCancelled:
         return {**result, "cancelled": True}

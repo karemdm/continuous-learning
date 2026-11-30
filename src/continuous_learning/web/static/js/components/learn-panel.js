@@ -18,7 +18,7 @@
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
-import { formatBytes, formatDecimal, formatNumber } from "../shell/format.js";
+import { formatBytes, formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { findActiveJob, pollJob } from "../shell/poll.js";
@@ -164,9 +164,14 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     const { job } = phase;
     const embed = job.kind === EMBED;
     const total = job.progress?.total ?? 0;
+    const download = job.state === "running" && job.progress?.unit === "bytes";
     let key = "ui.learn.phase.queued";
     if (job.state === "running") {
-      key = embed ? "ui.learn.phase.embed" : total > 0 ? "ui.learn.phase.suggest" : "ui.learn.phase.learn";
+      if (download) {
+        key = "ui.learn.phase.download";
+      } else {
+        key = embed ? "ui.learn.phase.embed" : total > 0 ? "ui.learn.phase.suggest" : "ui.learn.phase.learn";
+      }
     }
     const text = running.stopping ? t("ui.learn.phase.stopping") : t(key);
     title.textContent = text;
@@ -174,7 +179,15 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     if (!bar.hidden) {
       bar.value = Math.round((100 * job.progress.done) / total);
     }
-    numbers.textContent = job.state === "running" && total > 0 ? t("ui.learn.progress", { done: formatNumber(job.progress.done), total: formatNumber(total) }) : "";
+    if (download && total > 0) {
+      numbers.textContent = t("ui.learn.download.progress", {
+        done: formatBytes(job.progress.done),
+        total: formatBytes(total),
+        percent: formatPercent(job.progress.done / total),
+      });
+    } else {
+      numbers.textContent = job.state === "running" && total > 0 ? t("ui.learn.progress", { done: formatNumber(job.progress.done), total: formatNumber(total) }) : "";
+    }
     if (phase.spoken !== text) {
       live.textContent = text;
       phase.spoken = text;

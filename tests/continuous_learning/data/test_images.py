@@ -841,13 +841,15 @@ def test_a_mask_that_cannot_be_copied_is_imported_as_an_image(store, pid, src, m
     assert (report.masks, report.masks_unsure) == (0, 1)
 
 
-def test_progress_counts_the_masks_and_a_cancel_stops_between_images(store, pid, src, make_image):
+def test_progress_counts_the_images_not_the_masks(store, pid, src, make_image):
     for number in range(3):
         make_image(src / f"p{number}.jpg", seed=number)
         write_mask(src / f"p{number}.png")
     calls = []
-    import_files(store, pid, src, progress=lambda done, total: calls.append((done, total)))
-    assert calls[0] == (0, 6) and calls[-1] == (6, 6)
+    report = import_files(store, pid, src, progress=lambda done, total: calls.append((done, total)))
+    assert (report.masks, len(report.added)) == (3, 3)
+    assert calls[0] == (0, 3) and calls[-1] == (3, 3)
+    assert all(total == 3 for _, total in calls)
 
 
 def test_uploads_pair_a_mask_sent_in_the_same_call(store, pid, make_image, tmp_path):

@@ -78,6 +78,13 @@ def quick(context):
     return {}
 
 
+def with_bytes(started, gate, context):
+    started.set()
+    context.progress(5, 100, "bytes")
+    assert gate.wait(WAIT)
+    return {}
+
+
 @pytest.fixture
 def workspace(tmp_path):
     with Workspace.open(tmp_path / "ws") as opened:
@@ -117,6 +124,17 @@ def test_jobs_run_in_submission_order_one_at_a_time(queue):
     ]
     assert recorder.peak == 1
     assert queue.get(first.id).result == {"name": "a"}
+
+
+def test_progress_says_what_its_units_count(queue):
+    started, gate = threading.Event(), threading.Event()
+    job = queue.submit("demo", partial(with_bytes, started, gate), "p0001", {})
+    assert job.unit == "items"
+    assert started.wait(WAIT)
+    running = queue.get(job.id)
+    assert (running.done, running.total, running.unit) == (5, 100, "bytes")
+    gate.set()
+    assert queue.wait(job.id, WAIT).unit == "bytes"
 
 
 def test_job_record_has_the_timestamps_and_progress(queue):

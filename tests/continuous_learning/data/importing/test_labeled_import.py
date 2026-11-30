@@ -222,7 +222,7 @@ def test_the_import_creates_classes_and_labels_every_image_as_human_via_import(s
     assert {names[key]: value for key, value in counts.per_class.items()} == {"Trinca": 3, "Sem defeito": 4}
     sources = {(source, via) for _, source, via in label_names(stack, pid).values()}
     assert sources == {("human", "import")}
-    assert (ended.done, ended.total) == (14, 14)
+    assert (ended.done, ended.total) == (7, 7)
 
 
 def test_an_existing_different_class_is_kept_and_listed_unless_replace_is_chosen(
@@ -503,3 +503,26 @@ def test_near_duplicate_groups_spread_the_examples_of_a_class_folder(stack, pid,
     purpose_run(stack, pid, found.scan, "teach_some", 3, seed=11)
     taught = set(stack[2].support(pid))
     assert len(taught) == 3 and {near[image_id] for image_id in taught} == set(ids[::4])
+
+
+def test_the_classes_are_set_with_the_labels_unit_so_the_banner_does_not_stay_at_the_images(
+    stack, pid, tmp_path, dataset, monkeypatch
+):
+    projects, images, labels, classes, scheduler = stack
+    root = dataset.build(tmp_path / "ds", {"a": 2})
+    found = scan_folder(check_folder(str(root)), ROOT, 1)
+    seen: list[tuple[str, int, int]] = []
+    real = labels.import_class
+
+    def watch(project_id, image_id, class_id, replace_existing, annotation_type):
+        current = scheduler.get(job.id)
+        seen.append((current.unit, current.done, current.total))
+        return real(project_id, image_id, class_id, replace_existing, annotation_type=annotation_type)
+
+    monkeypatch.setattr(labels, "import_class", watch)
+    job = submit_import_labeled(
+        scheduler, images, labels, classes, pid, found.scan, [ClassChoice("a", NEW)], False, True, {}
+    )
+    assert scheduler.wait(job.id, WAIT).state == "done"
+    assert seen and {unit for unit, _, _ in seen} == {"labels"}
+    assert {total for _, _, total in seen} == {2}

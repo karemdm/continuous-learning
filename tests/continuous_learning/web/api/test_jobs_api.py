@@ -63,7 +63,7 @@ def test_a_job_has_the_shape_the_interface_polls(client, scheduler):
         "lane": "light",
         "project": "p0001",
         "state": "running",
-        "progress": {"done": 2, "total": 10},
+        "progress": {"done": 2, "total": 10, "unit": "items"},
         "eta_seconds": None,
         "created": body["created"],
         "started": body["started"],

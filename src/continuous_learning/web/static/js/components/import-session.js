@@ -137,11 +137,19 @@ function failedReport(error) {
 /**
  * Describe a job as the state of the progress card.
  * @param {Object} job - the job.
- * @returns {Object} `{stage, done, total, eta}` where stage is "queued", "scanning" (total not known yet) or "importing".
+ * @returns {Object} `{stage, done, total, eta}` where stage is "queued", "scanning" (total not known yet),
+ *   "importing" (the images) or "labeling" (the classes set on them after the images).
  */
 function stateFromJob(job) {
   const total = job.progress.total;
-  const stage = job.state === "queued" ? "queued" : total === 0 ? "scanning" : "importing";
+  let stage = "importing";
+  if (job.state === "queued") {
+    stage = "queued";
+  } else if (total === 0) {
+    stage = "scanning";
+  } else if (job.progress.unit === "labels") {
+    stage = "labeling";
+  }
   return { stage, done: job.progress.done, total, eta: job.eta_seconds };
 }
 

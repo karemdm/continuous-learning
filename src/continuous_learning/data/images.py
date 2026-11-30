@@ -908,7 +908,7 @@ class Images:
         pairs = find_pairs(places) if detect_masks else Pairs()
         masks_of = pairs.of_image()
         run.report.masks_unsure += len(pairs.ambiguous)
-        total = len(candidates)
+        total = len(candidates) - len(pairs.masks)  # the progress counts images; masks go with their image
         done = 0
         if progress:
             progress(0, total)
@@ -927,7 +927,6 @@ class Images:
                     as_image = self._ingest_mask(candidates[mask], image_id, run)
                     if as_image is not None:
                         run.report.resolved[mask] = as_image
-                    done += 1
                 if run.dirty >= batch_size(len(run.known)):
                     self._commit(project_id, run)
                 if progress:

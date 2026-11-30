@@ -646,9 +646,10 @@ def _label_all(
     via = REFERENCE_SOME if plan.purpose != MEASURE_ALL else REFERENCE_ALL
     names = {item.id: item.name for item in images.projects.get(project_id).classes_of(plan.annotation_type)}
     records = images.load(project_id)
-    for image_id, item in chosen.items():
+    for done, (image_id, item) in enumerate(chosen.items()):
         if context.cancelled():
             return tally, conflicts, True
+        context.progress(done, len(chosen), "labels")
         if image_id not in taught:
             tally["reference"] += 1
             labels.import_reference(
@@ -665,6 +666,7 @@ def _label_all(
             label = record.name if record is not None else image_id
             before, after = names.get(result.previous, ""), names.get(item.class_id, "")
             conflicts.append(_conflict(label, before, after, result.outcome == KEPT))
+    context.progress(len(chosen), len(chosen), "labels")
     return tally, conflicts, False
 
 
@@ -678,8 +680,8 @@ def run_import_labeled(
 ) -> JsonObject:
     """Import the files of a plan and set their classes.
 
-    The progress counts the files of the import (the labels are written in a moment afterwards). A cancel
-    stops either step; what was imported and labelled before it is kept.
+    The progress counts the images of the import, then the classes set on them (unit ``labels``, one per
+    image). A cancel stops either step; what was imported and labelled before it is kept.
 
     Args:
         images: the image store.

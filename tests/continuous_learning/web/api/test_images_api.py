@@ -54,7 +54,7 @@ def test_import_folder_queues_a_job_whose_result_has_the_counts(client, pid, fol
     assert queued["kind"] == "import_images" and queued["project"] == pid
     assert queued["state"] in ("queued", "running", "done")
     job = wait_for(client, queued["id"])
-    assert job["state"] == "done" and job["progress"] == {"done": 6, "total": 6}
+    assert job["state"] == "done" and job["progress"] == {"done": 6, "total": 6, "unit": "items"}
     result = job["result"]
     assert result["refused"] == [{"name": "broken.png", "code": "not_an_image", "params": {}}]
     assert result["counts"] == {

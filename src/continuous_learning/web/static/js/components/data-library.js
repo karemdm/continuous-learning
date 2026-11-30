@@ -173,8 +173,8 @@ export async function mountLibrary(root, project, signal) {
     q("#selection-remove-text").textContent = t("ui.data.selection.remove", { count: selected });
     const labeledTotal = tasks.reduce((sum, task) => sum + task.labeled, 0);
     q("#data-project").textContent = t("ui.data.context", {
-      images: formatNumber(projectImages),
-      tasks: formatNumber(tasks.length),
+      images: t("ui.data.count.images", { count: projectImages, number: formatNumber(projectImages) }),
+      tasks: t("ui.data.count.tasks", { count: tasks.length, number: formatNumber(tasks.length) }),
       labeled: formatNumber(labeledTotal),
       percent: formatPercent(projectImages ? labeledTotal / projectImages : 0),
     });
