@@ -8,6 +8,7 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+- ONNX export dialog (#255): it no longer repeats the dataset-export note about `labels.csv` and `manifest.json`, which do not apply to a model export, and its help line says the install command appears only when the onnx package is missing. New wording in pt and en.
 - Projects at 375 px (#209): the actions menu of a project row (Open, Rename, Edit description, Delete) opens fully visible on a phone; the list no longer clips it, in light and dark.
 - Progress counts only the images a person can label (#201): the Label header progress in the project scope and the per-job progress of Data > Tasks no longer count reference-only images as unlabeled, the same rule as Overview. The jobs route (`GET .../tasks/{tid}/jobs`) gives a `references` count per job.
 - Language switch without a reload (#164): the "Reference" badges on the Data grid and the import banner's screen-reader text follow the new language at once, instead of staying in the previous one until a reload.

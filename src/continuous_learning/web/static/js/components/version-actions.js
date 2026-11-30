@@ -121,7 +121,7 @@ export function openModelExport(ctx, number) {
   const folder = el("input", { class: "input", id: "model-export-folder", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(FOLDER_KEY, ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": "model-export-help model-export-error" });
   const error = el("p", { class: "field-error", id: "model-export-error", role: "alert" });
   const warning = createFolderWarning();
-  const body = el("div", { class: "form" }, el("p", { text: t("ui.models.export.intro", { model: number }) }), el("div", { class: "field" }, el("label", { class: "field-label", for: "model-export-folder", text: t("ui.export.folder.label") }), folder, error), el("p", { class: "muted", id: "model-export-help", text: t("ui.models.export.help") }), el("p", { class: "muted", text: t("ui.export.never") }));
+  const body = el("div", { class: "form" }, el("p", { text: t("ui.models.export.intro", { model: number }) }), el("div", { class: "field" }, el("label", { class: "field-label", for: "model-export-folder", text: t("ui.export.folder.label") }), folder, error), el("p", { class: "muted", id: "model-export-help", text: t("ui.models.export.help") }));
 
   /**
    * Ask the server to export; a refusal is written under the field and the dialog stays open.

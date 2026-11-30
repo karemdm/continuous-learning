@@ -937,7 +937,7 @@
   "ui.models.export.button": "Exportar para ONNX",
   "ui.models.export.title": "Exportar a m{model}",
   "ui.models.export.intro": "Grava model.onnx e model.json da m{model} em uma pasta deste computador.",
-  "ui.models.export.help": "A pasta deve ser nova ou vazia e ficar fora do workspace. Exportar precisa do pacote onnx no ambiente de ML; se faltar, esta janela diz como instalar.",
+  "ui.models.export.help": "A pasta deve ser nova ou vazia e ficar fora do workspace. Exportar precisa do pacote onnx no ambiente de ML. Se ele não estiver instalado, o comando de instalação aparece aqui.",
   "ui.models.export.start": "Exportar",
   "ui.models.export.done": "A m{model} foi exportada.",
   "ui.evaluate.accuracy": "Acurácia",

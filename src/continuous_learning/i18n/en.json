@@ -937,7 +937,7 @@
   "ui.models.export.button": "Export to ONNX",
   "ui.models.export.title": "Export m{model}",
   "ui.models.export.intro": "Writes model.onnx and model.json of m{model} in a folder of this computer.",
-  "ui.models.export.help": "The folder must be new or empty and outside the workspace. Exporting needs the onnx package in the ML environment; if it is missing, this window says how to install it.",
+  "ui.models.export.help": "The folder must be new or empty and outside the workspace. Exporting needs the onnx package in the ML environment. If it is not installed, the install command appears here.",
   "ui.models.export.start": "Export",
   "ui.models.export.done": "m{model} was exported.",
   "ui.evaluate.accuracy": "Accuracy",
