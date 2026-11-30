@@ -15,7 +15,7 @@ labels a person made, corrected or confirmed; never from reference labels).
   sampling, augmentation (crop, mirror, brightness; rotations by 90 degrees when the project says its images
   have no orientation), early stopping on the validation macro-F1; the best epoch is kept.
 - **Levels**: *Likely* from the margin of the softmax, calibrated on the validation images with the rule of
-  the memory family; there is no *Don't know*.
+  the memory family (no *Likely* while the validation has fewer than 30 images); there is no *Don't know*.
 - **Export**: ONNX (opset 17) with a JSON of the classes and the preprocessing; checked with ONNX Runtime
   when it is installed.
 - **Limits**: slow on CPU (minutes per version on a few hundred images); one heavy job per device.

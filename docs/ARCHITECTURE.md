@@ -114,7 +114,7 @@ The code under `src/continuous_learning/` is organised by functionality:
 | `data/` | `images`, `thumbnails`, `masks`, `dataset_export` |
 | `data/importing/` | `jobs` (the `import_images` job), `labeled_import`, `labeled_folder`, `labeled_csv`, `reference_split` |
 | `labeling/` | `labels`, `label_index` |
-| `ml/` | embeddings, heads, learning, device probe, families and components, and `workers/` (the only code that imports torch) |
+| `ml/` | embeddings, heads, learning, fine-tuning (`finetune`, `split`), model versions (`models`, `versions`, `promote`, `compare`, `model_export`), device probe, families and components, and `workers/` (the only code that imports torch) |
 | `web/` | `app`, `pages`, `guard`, `errors`, `api/` (one router per resource), `templates/`, `static/` |
 | `i18n/` | the pt and en texts |
 | top level | `cli.py` and `__main__.py` |
@@ -625,7 +625,13 @@ project (in `config_fp`) with derived seeds per purpose (projection, bootstrap, 
    - Random projection size **M starts at 1000**, fixed only after `bench` has measured it on the device.
    - Nothing is versioned per click.
 2. **Saved versions.** When a round closes or on request, `m<N>` is a candidate: `fit` + evaluation on the check
-   set. Fine-tuning (planned) uses the same versions. Replay is free: the whole support is always available.
+   set. Fine-tuning uses the same versions (`ml/finetune.py`): each training learns from the whole support
+   (full replay), so a new version never forgets the classes of the previous ones.
+
+Today a version is `models/m<N>/` with its card, the answers it gave to every image nobody labelled
+(`answers.json`) and, for a fine-tuned one, its weights; `models/current.json` names the current version of
+each type, chosen by a person (`POST .../models/{n}/current`); while none was chosen, the newest learning by
+examples writes the suggestions (`ml/versions.py`).
 
 Head selection (prototype for 1 to 3 examples per class, ridge from 3, logistic regression as comparison) and
 lambda are chosen by cross-validation **on the support**, never on the check set.
@@ -820,11 +826,12 @@ and `ml/protocol.py` validates each one on the server side:
 | `warning` | `code`, `message`, `params` | does not stop the job (`bad_image`) |
 | `progress` | `phase`, `done`, `total` | at most 2 per second (the last one always goes); doubles as heartbeat |
 | `segment` | `path`, `ids_path`, `count` | an embedding segment written and committed |
+| `epoch` | `epoch`, `epochs`, `metrics{}` (`loss`, `val_macro_f1`, `val_accuracy`, `seconds`) | end of a training epoch; the server keeps the history in the run log of the training |
 | `done` | `result{}` (with `cancelled`) | exactly one, last line |
 | `error` | `code`, `params`, `message`, `fatal` | `fatal: false` is kept as a warning; a fatal one fails the job with its code when the code is registered (`device_unavailable`, `family_not_found`...), else `worker_error` |
 
-Planned types: `setup` (weights download or load), `epoch` (fine-tuning), `prediction` (dense prediction) and
-`result` (large output file).
+Planned types: `setup` (weights download or load), `prediction` (dense prediction) and `result` (large output
+file).
 
 ```
 {"v":1,"type":"hello","job":"j17","protocol":1,"device":"cuda:0","threads":8,"torch":"2.9.0","pid":4120,"ts":"..."}
@@ -874,6 +881,12 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Tasks | `GET/POST /projects/{id}/tasks`, `GET/PATCH/DELETE /projects/{id}/tasks/{tid}`, `GET .../tasks/{tid}/jobs` | a task is `{id, name, created, job_size, open, incomplete, images, jobs, labeled}`, `labeled` in the annotation `?type=` (default `classification`, from the label index); `GET .../tasks` closes the open tasks that got no batch for 30 minutes and makes `Task 1` of an old project; POST is an upload that names the task (multipart `files`, `name`, `job_size`, `open`, `detect_masks`, `paths`) and answers 202 with the import job, whose `result.task` is the new task; PATCH `{name?, open?}` renames or closes (`open: true` on a closed task is 409 `task_closed`); DELETE needs `?confirm=<images>` and answers `{deleted}` (409 `task_not_empty_confirm` with `params.images`, 409 `project_busy`); `GET .../jobs` gives `{task, job_size, type, jobs: [{n, first, last, images, labeled}]}`; 404 `task_not_found`, `task_job_not_found`; 422 `job_size_invalid`; 409 `task_name_taken` |
 | Labelled import | `POST /projects/{id}/labeled-import/folder/preview`, `.../folder`, `.../csv/preview`, `.../csv` | class folders (any level) and CSV, into the annotation `type` of the body (default `classification`) and a new task (`task_name`, `job_size`); the apply takes `purpose` (`teach_some` by default, `measure_all`, `teach_all`), `per_class` (default 10) and `seed`; the preview is a dry run, the apply queues an `import_images` job with `labels` in its result (3.2.1) |
 | Export | `POST /projects/{id}/export` `{folder, scope, ids?, layout, masks, type?, task?}` | job `export_dataset` to a new or empty folder; class folders or CSV, with `labels.csv` and `manifest.json` (3.2.1); COCO, YOLO and mask PNG come later |
+| Train | `POST /projects/{id}/types/{type}/train` `{family?, variant?, device?, params?, consent?}` | queues `ml_train` on the lane of the device (a fine-tuning family, `cls-finetune-timm` by default) and answers **202**; 409 `not_enough_examples`, `weights_consent_required`, 422 `family_not_trainable`, `family_params_invalid` ([models/classification.md](models/classification.md#the-family-cls-finetune-timm-available)) |
+| Runs | `GET /projects/{id}/types/{type}/runs` | the trainings, newest first: family, variant, device, parameters, split, `state` (`running`, `done`, `cancelled`, `failed`), `history` (one row per epoch, updated while it runs) and the version made |
+| Versions | `GET .../types/{type}/models` (cards, newest first), `GET .../models/{n}`, `GET .../models/current`, `POST .../models/{n}/current` | make current is manual: it records the choice and queues `ml_apply_model`, which writes the answers the version kept as suggestions; 404 `model_not_found` |
+| Predict | `POST .../types/{type}/predict` `{model?, device?}` | the current fine-tuned version answers again for every image nobody labelled (`ml_predict`); 409 `model_not_current`, `model_not_predictable` |
+| Compare | `GET .../types/{type}/models/compare?a=&b=` | paired group bootstrap of the macro-F1 on the reference images both answered: `verdict` (`better`, `no_clear_difference`, `worse`, `not_enough_data`), the difference with its interval and `n` ([models/evaluation.md](models/evaluation.md#24-comparing-two-versions)); 409 `models_not_comparable` |
+| Model export | `POST .../types/{type}/models/{n}/export` `{folder, confirmed?}` | job `ml_export_model` (cpu lane): `model.onnx` and `model.json` to a new or empty folder; 409 `export_not_installed` without the `onnx` package in the ML Python |
 
 Planned routes (none of these exists yet):
 
@@ -883,7 +896,7 @@ Planned routes (none of these exists yet):
 | Memory | `GET /projects/{id}/memory`, `GET .../memory/suggest?ids=&top=` | counts per class, readiness, `support_fp`, live suggestions |
 | Check set | `PUT/GET /projects/{id}/check` (`dry_run`) | creates a `check` snapshot; preview and floor warnings |
 | Rounds | `POST /projects/{id}/rounds`, `GET .../rounds`, `POST .../rounds/{n}/close` | builds the review queue |
-| Models | `GET /projects/{id}/models`, `GET .../models/{n}`, `POST .../models`, `POST .../models/{n}/verdict`, `.../promote`, `.../rollback`, `.../export` | promote is always manual |
+| Models | `POST .../models/{n}/verdict` against the check set, `.../rollback` | the comparison on reference labels exists (Compare above) |
 | Summary | `GET /projects/{id}/summary`, `GET .../next-step` | counts and the deterministic next-step rule, from the in-memory index |
 | Families | `GET /families/{id}`, `GET/PUT /projects/{id}/models/config` | one family; active configuration per functionality ([models/](models/README.md#4-choosing-a-model-in-the-ui)) |
 | Cache | `GET/DELETE /cache` | size per kind, clear embeddings, weights, thumbs |
@@ -899,10 +912,10 @@ language of the settings) and an unexpected failure is `unknown` with no traceba
 | Status | Codes |
 |---|---|
 | 403 | `host_not_allowed`, `origin_not_allowed` |
-| 404 | `not_found`, `project_not_found`, `class_not_found`, `type_not_found`, `family_not_found` |
+| 404 | `not_found`, `project_not_found`, `class_not_found`, `type_not_found`, `family_not_found`, `model_not_found` |
 | 405 | `method_not_allowed` |
-| 409 | `project_busy`, `import_in_progress`, `folder_is_system`, `folder_is_drive_root` (a warning: the folder is the system's or the root of a drive; send `confirmed: true` to go on, which the interface does when the button is pressed again), `name_taken`, `class_in_use`, `type_exists`, `type_last`, `type_has_labels`, `label_conflict`, `label_protected`, `workspace_in_use`, `export_folder_not_empty`, `device_unavailable`, `family_not_installed`, `family_device_not_supported`, `family_licence_gate` |
-| 422 | `invalid_request` (body, query or path of the wrong shape; params `fields` names them, never the values), `name_empty`, `name_too_long`, `name_invalid`, `invalid_color`, `invalid_class_order`, `type_not_available`, `type_required`, `invalid_provenance`, `file_not_found`, `file_not_readable`, `table_not_readable`, `column_missing`, `csv_too_few_columns`, `export_folder_inside_workspace`, `export_folder_not_writable` (permission denied: choose another folder; checked before the job by creating and removing the folder, and again while writing), `export_parent_not_found` (the folder above a new export folder does not exist; the text names the folder typed and its parent), `nothing_to_export`, `family_params_invalid` |
+| 409 | `project_busy`, `import_in_progress`, `folder_is_system`, `folder_is_drive_root` (a warning: the folder is the system's or the root of a drive; send `confirmed: true` to go on, which the interface does when the button is pressed again), `name_taken`, `class_in_use`, `type_exists`, `type_last`, `type_has_labels`, `label_conflict`, `label_protected`, `workspace_in_use`, `export_folder_not_empty`, `device_unavailable`, `family_not_installed`, `family_device_not_supported`, `family_licence_gate`, `model_not_current`, `model_not_predictable`, `models_not_comparable`, `export_not_installed` |
+| 422 | `invalid_request` (body, query or path of the wrong shape; params `fields` names them, never the values), `name_empty`, `name_too_long`, `name_invalid`, `invalid_color`, `invalid_class_order`, `type_not_available`, `type_required`, `invalid_provenance`, `file_not_found`, `file_not_readable`, `table_not_readable`, `column_missing`, `csv_too_few_columns`, `export_folder_inside_workspace`, `export_folder_not_writable` (permission denied: choose another folder; checked before the job by creating and removing the folder, and again while writing), `export_parent_not_found` (the folder above a new export folder does not exist; the text names the folder typed and its parent), `nothing_to_export`, `family_params_invalid`, `family_not_trainable` |
 | 503 | `write_failed`, `ml_python_unavailable` |
 | 507 | `disk_full` |
 | 500 | `damaged_file`, `unsupported_format_version`, `unknown` and any other code |

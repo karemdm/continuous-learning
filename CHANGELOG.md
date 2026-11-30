@@ -8,6 +8,20 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+- Train, version, compare and export fine-tuned models (#153): `POST .../train` queues `ml_train` on the device
+  lane with the family `cls-finetune-timm` on every example of the type (full replay, never reference labels;
+  classes with fewer than 4 examples left out), split into training and validation by class and near-duplicate
+  group with a recorded seed; the history per epoch is in `GET .../runs` while it runs; a cancel makes no version.
+  The version `m<N>` keeps its weights, its answers and a card (family, variant, parameters, data fingerprint,
+  split, history, best epoch, validation metrics, the measure on the reference labels with intervals, timing).
+  Only the current version writes suggestions, chosen by a person (`POST .../models/{n}/current`, which writes
+  the answers the version kept; the learning by examples keeps its live loop until a version is made current);
+  `POST .../predict` runs the current fine-tuned version again; `GET .../models/compare?a=&b=` judges two
+  versions on the reference images both answered (paired group bootstrap of the macro-F1: Better, No clear
+  difference, Worse or Not enough data, with n); `POST .../models/{n}/export` writes `model.onnx` and `model.json`
+  to a new or empty folder (extra `onnx`, which now also installs the `onnx` package). New codes
+  `family_not_trainable`, `model_not_found`, `model_not_current`, `model_not_predictable`,
+  `models_not_comparable`, `export_not_installed` (pt and en).
 - Fine-tuning family for classification (#153), first part: the family `cls-finetune-timm` (manifest, parameters
   with defaults per device, licence Apache-2.0) and its worker, which fine-tunes the last blocks and a new head of
   EfficientNet-B0 (new component `efficientnet`, weights pinned by commit and SHA-256) or DINOv2 ViT-S/14, keeps

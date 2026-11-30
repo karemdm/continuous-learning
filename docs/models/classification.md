@@ -92,12 +92,79 @@ and never changed; learning again after new labels makes the next card and repla
 over a suggestion is `corrected` (`PUT .../labels/{image}` with `source: corrected`); both count as examples at the
 next learning.
 
+## The family `cls-finetune-timm` (available)
+
+Fine-tuning: a pretrained network gets a new linear head (one output per class) and its last blocks are trained
+on the examples. It is slower than learning from examples and needs more of them, but it adapts the features
+themselves, which pays off once every class has dozens of examples. The worker (`ml/workers/finetune.py`) runs in
+the ML Python on the lane of its device; the server prepares the data and keeps the results (`ml/finetune.py`).
+
+| Variant | Network | Weights | Licence | Default on |
+|---|---|---|---|---|
+| `efficientnet-b0` | EfficientNet-B0 (timm `efficientnet_b0.ra_in1k`), 5.3 M parameters, global average pool | component `efficientnet`: 21 MB, ImageNet-1k, pinned commit and SHA-256 | Apache-2.0, code and weights [Fact: model card of `timm/efficientnet_b0.ra_in1k`] | CPU |
+| `dinov2-s` | DINOv2 ViT-S/14 (timm `vit_small_patch14_dinov2.lvd142m`), class token | component `dinov2`, the same file the embeddings use | Apache-2.0 | CUDA, MPS |
+
+**Data.** The examples are every label a person made, corrected or confirmed, never a reference label. Each
+version trains on **all** of them (full replay): continual learning without forgetting, at the price of a
+training that grows with the project. A class with fewer than 4 examples is left out of the training and listed
+in the card. Training starts from the pretrained weights every time (no warm start from the previous version).
+
+**Split.** Training and validation are stratified by class and by near-duplicate group: a group goes whole to
+one side, every class with two groups or more sends about `validation_share` of its images to the validation,
+and keeps at least one for training (`ml/split.py`). The split is drawn from `seed` and written in the card.
+
+**Training.** AdamW (the head learns 10 times faster than the blocks), cosine schedule, label smoothing 0.1,
+class-balanced sampling, augmentation (random crop, mirror, brightness and contrast; with `rotations`, also
+rotations by 90 degrees and vertical mirrors, for images without orientation). After each epoch the macro-F1 on
+the validation is measured and sent as an `epoch` line; the weights of the best epoch are kept and the training
+stops after `patience` epochs without a better one. A cancel stops between two batches and makes no version.
+Batch norms of frozen layers stay in evaluation mode.
+
+**Levels.** *Likely* when the margin of the softmax (best minus second best) reaches a threshold calibrated on
+the validation answers with the rule of the memory family (a lower confidence bound of the precision; no
+*Likely* while the validation has fewer than 30 images); every other answer is *Uncertain*. A fine-tuned
+network has no *Don't know* and no examples to show next to a suggestion.
+
+**Parameters** (`GET /api/families?functionality=classification` gives the schema and, per device kind, the
+defaults a job gets):
+
+| Parameter | Default (GPU / CPU) | Meaning |
+|---|---|---|
+| `epochs` | 30 / 12 | the most epochs |
+| `batch_size` | 32 / 16 | images per step |
+| `learning_rate` | 0.0003 | of the trained blocks; the head uses 10 times more |
+| `unfrozen_blocks` | 2 | the last blocks trained (0: the head only; as many as the network has: everything) |
+| `image_size` | 224 | 448 only for tiny defects (about 4 times slower) |
+| `augmentation` | `light` | `none`, `light` (crop 85 to 100%), `strong` (crop 60 to 100%, stronger jitter) |
+| `rotations` | off | rotate and mirror the training images (textures, parts, cells) |
+| `balanced_sampling` | on | each class drawn equally often |
+| `patience` | 5 | early stopping on the validation macro-F1 (0: never) |
+| `validation_share` | 0.2 | share of each class for the validation |
+| `seed` | 0 | the split, the order and the augmentation |
+
+**The version.** `models/m<N>/` gets `weights/model.pt`, the answers for every image nobody labelled
+(`answers.json`) and the card: family, variant, component and its pinned weights, parameters, classes, support
+and its fingerprint, split, history per epoch, best epoch, validation metrics, level threshold, the measure on
+the reference labels with intervals (as for the memory family), timing and environment. The run log
+(`GET .../runs`) follows the training epoch by epoch.
+
+**Suggestions.** A training never writes suggestions: a person makes a version current
+(`POST .../models/{n}/current`), which writes its answers at once; `POST .../predict` runs the current
+fine-tuned version again, for images added since.
+
+**Export.** `POST .../models/{n}/export` writes `model.onnx` (opset 17; input `image`, float32
+`(N, 3, size, size)` normalised with the ImageNet mean and std after a squash resize; output `logits`) and
+`model.json` (the classes in the order of the outputs with their names, the preprocessing, the result of the
+check and the card) into a new or empty folder outside the workspace. The export needs the `onnx` package in the
+ML Python (extra `onnx`); when ONNX Runtime is installed too, the file is run once and compared with PyTorch
+(`check`: `passed` or `failed`), otherwise the check is `skipped` with the reason.
+
 ## Approaches
 
 | Approach | When | Cost |
 |---|---|---|
 | `memory` (default) | from 1 label per class; the live loop | embeddings once per image; head refit in milliseconds |
-| `finetune` | from about 50 to 100 images per class, when the memory stops improving | minutes on GPU; on CPU minutes to hours, warned |
+| `finetune` | from about 50 to 100 images per class, when the memory stops improving (it runs from 4) | minutes on GPU; on CPU minutes per version on a few hundred images, warned |
 
 ## Families
 
@@ -107,8 +174,8 @@ next learning.
 | `cls-memory-siglip2` | SigLIP 2 vision tower + automatic head | Apache-2.0 [Fact] | B/16 about 86 M [Fact]; weights size [Estimate: about 350 MB] | fair / good | 224 or 256 px per checkpoint [Verify] | yes [Verify] | practical | planned |
 | `cls-memory-timm` | ConvNeXt or EfficientNet (timm, ImageNet weights) + automatic head | timm code Apache-2.0; weights per checkpoint [Verify] | ConvNeXt-T about 28 M; EfficientNet-B0 about 5 M [Estimate] | good / good | 224 to 384 px | yes | practical | planned |
 | `cls-memory-dinov3` | DINOv3 + automatic head | DINOv3 License, gated [Fact] | ViT-S/16 21 M, S+/16 29 M, ConvNeXt-T 29 M [Fact] | good / good | multiples of 16 | yes [Verify] | proven (paper) | planned |
-| `cls-finetune-timm` | ConvNeXt or EfficientNet fine-tuned | as `cls-memory-timm` | same | slow / good | 224 to 384 px | yes | practical | planned |
-| `cls-finetune-dinov2` | DINOv2 last blocks or LoRA + linear head | Apache-2.0 | ViT-S/14, ViT-B/14 | slow (S only) / good | 224, 448 | yes | practical | planned |
+| `cls-finetune-timm` | EfficientNet-B0 or DINOv2 ViT-S/14, last blocks + linear head fine-tuned (section above) | Apache-2.0 code and weights [Fact] | EfficientNet-B0 5.3 M, 21 MB; ViT-S/14 22 M, 88 MB | slow / good | 224, 448 | yes (`model.onnx` + `model.json`) | practical | available |
+| `cls-finetune-dinov2` | DINOv2 ViT-B/14 or LoRA + linear head | Apache-2.0 | ViT-B/14 | slow / good | 224, 448 | yes | practical | planned |
 
 The automatic head (all `memory` families): ridge, and the best of prototype, ridge and k-NN by leave-one-out when
 every class has at least 10 examples (see the family above). It runs in the core (NumPy), so a memory family only needs a worker for `embed`. Novelty ("Don't know") is the k-NN
@@ -125,20 +192,22 @@ distance to the support in the same embedding space.
 | `no_orientation` | memory | off | on for images without an "up" (textures, parts): embeddings averaged over rotations |
 | `symmetries` | memory | 4 | 4 rotations, or 8 with the mirror images; only with `no_orientation`; changes `extractor_fp` |
 | `rp_dims` | memory | 1000 | fixed after `bench` |
-| `epochs`, `lr`, `unfrozen_blocks` / `lora_rank`, `batch` | finetune | 20, family default, 2 / 8, by memory | CPU defaults are smaller |
+| `epochs`, `learning_rate`, `unfrozen_blocks`, `batch_size`... | finetune | see the family above | CPU defaults are smaller |
 
 ## Recommended family
 
 | Device | Rule |
 |---|---|
 | GPU | `cls-memory-dinov2` ViT-B/14 at 224 px; recommend `cls-finetune-dinov2` (ViT-B, LoRA) once every class has about 50 support images and the last two memory versions showed "No clear difference" |
-| CPU | `cls-memory-dinov2` ViT-S/14 at 224 px; fine-tuning only offered with the time estimate |
+| CPU | `cls-memory-dinov2` ViT-S/14 at 224 px; fine-tuning (`cls-finetune-timm`, EfficientNet-B0 by default) offered as slow, with the time estimate |
 
 ## Continual learning
 
 Memory: each new label adds a row; a new class adds a column; the head is recomputed from scratch. Fine-tune:
-periodic, full replay of the support, warm start from the parent of the same family and variant; class added at any
-time.
+on request, full replay of the support, from the pretrained weights each time (warm start from the parent of
+the same family and variant is planned); a class can be added at any time. Only the current version, chosen
+by a person, writes suggestions; two versions are compared on the same reference images
+([evaluation.md](evaluation.md#24-comparing-two-versions)).
 
 ## Evaluation
 

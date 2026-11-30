@@ -31,7 +31,11 @@ that use the same component at the same preprocessing share one cache.
 ### 1.1 Overview of families
 
 Status: **available** means the family can be used in the application today; **planned** means it is designed
-but not built. One family is available, `cls-memory-dinov2` (classification by examples, [classification.md](classification.md#the-family-cls-memory-dinov2-available)); the others are what the next model features will use. What exists
+but not built. Two families are available, `cls-memory-dinov2` (classification by examples,
+[classification.md](classification.md#the-family-cls-memory-dinov2-available)) and `cls-finetune-timm`
+(classification by fine-tuning EfficientNet-B0 or DINOv2 ViT-S/14,
+[classification.md](classification.md#the-family-cls-finetune-timm-available)); the others are what the next
+model features will use. What exists
 is the plumbing they run on (section 2): manifests and their validator, the catalogue with a status per
 computer, the device probe, one queue lane per device, the worker protocol and runner, the test family
 `fake-memory`, which embeds with a hash of the bytes and needs no PyTorch, and the first shared network: the
@@ -47,8 +51,8 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Classification | memory | SigLIP 2 + automatic head | Apache-2.0 | fair | | planned |
 | Classification | memory | ConvNeXt / EfficientNet (timm) + automatic head | timm Apache-2.0; weights per checkpoint [Verify] | good | | planned |
 | Classification | memory | DINOv3 + automatic head | DINOv3 License, gated | good (S) | | planned |
-| Classification | finetune | timm ConvNeXt / EfficientNet | as above | slow, warned | | planned |
-| Classification | finetune | DINOv2 last blocks or LoRA | Apache-2.0 | slow, warned | | planned |
+| Classification | finetune | EfficientNet-B0 or DINOv2 ViT-S/14, last blocks + linear head (timm) | Apache-2.0 | slow, warned | GPU ViT-S/14, CPU EfficientNet-B0 | available |
+| Classification | finetune | DINOv2 ViT-B/14 or LoRA, ConvNeXt | Apache-2.0 | slow, warned | | planned |
 | Detection | derived | Boxes from regions or anomaly map | inherits | good | | planned |
 | Detection | matching | SAM 2.1 + DINOv2 (No-Time-to-Train style) | Apache-2.0 | batch only | GPU, few boxes | planned |
 | Detection | matching | OWLv2 image-conditioned | Apache-2.0 | batch only | | planned |
@@ -97,6 +101,7 @@ src/continuous_learning/ml/
   workers/fake.py            worker of the test family fake-memory (NumPy only)
   workers/_embedding.py      the embedding loop of the backbone workers (NumPy + Pillow): decode, batches, segments
   workers/backbone.py        worker of the backbone components (torch + timm): embed, self_check
+  workers/finetune.py        worker of cls-finetune-timm (torch + timm): fit, predict, export, embed
   components.py              component files, variants, extractor fingerprint
   components/<id>.json       a shared network (today dinov2): preprocessing, output, pinned weights per variant
   weights.py                 consented download, SHA-256 check, cache under the workspace
@@ -107,6 +112,12 @@ src/continuous_learning/ml/
   learn.py                   the learn_and_suggest job: support, head, measure, card, suggestions
   measure.py                 accuracy, macro-F1 and recall per class with a seeded group bootstrap
   models.py                  the immutable model cards, models/m<N>/card.json in the project
+  versions.py                current version per type, the answers of each version, the run logs
+  promote.py                 make a version current (manual) and write its answers as suggestions
+  compare.py                 two versions on the same reference images: paired bootstrap verdict
+  finetune.py                the ml_train and ml_predict jobs of the fine-tuning families
+  split.py                   training / validation split by class and near-duplicate group
+  model_export.py            the ml_export_model job: ONNX + model.json in a folder
   bench.py                   continuous-learning bench: images/s and peak RAM
   families/<family_id>/
     manifest.json            declaration (section 2.1)
@@ -243,7 +254,7 @@ created it. An unknown parameter or a value out of range is `family_params_inval
 
 Every heavy operation is one queued job running `<ml_python> ml/workers/run.py <workspace>/runs/<job>/spec.json`
 on the lane of its device. The protocol lines are those of ARCHITECTURE.md section 6 (today `hello`, `progress`,
-`log`, `warning`, `segment`, `done`, `error`; `setup`, `epoch`, `prediction` and `result` are planned); `hello`
+`log`, `warning`, `segment`, `epoch`, `done`, `error`; `setup`, `prediction` and `result` are planned); `hello`
 also reports `family`, `family_version` and the sha256 of the worker file. The spec the server writes today:
 
 ```json
@@ -275,7 +286,8 @@ package; none is fixed.
 one NumPy implementation per functionality, so all families are measured the same way (section 3).
 
 Today a worker module defines a class `Family`, built with `Family(spec)`, with one method per operation it
-declares; each method takes the protocol `Session` (`progress`, `log`, `warning`, `segment`, `cancelled`) and
+declares; each method takes the protocol `Session` (`progress`, `log`, `warning`, `segment`, `epoch`,
+`cancelled`) and
 returns the JSON result that goes into `done`. `run.py` writes `hello`, `done` and `error`. The planned base
 class `family_api.Family` gives typed operations:
 
@@ -468,8 +480,10 @@ Parameters      Resolution [224 v]   Head [Auto v]   Advanced v
   version records its own choice in the card.
 
 API: `GET /api/families?functionality=` (the catalogue with status, missing modules, usable devices,
-recommended device and parameters schema; damaged manifests apart) and `POST /api/projects/{id}/ml/self-check`
-(runs a family's `self_check` as a job). Planned: `GET /api/families/{id}` and `GET/PUT
+recommended device, parameters schema and, per device kind, the default variant and parameters; damaged
+manifests apart), `POST /api/projects/{id}/ml/self-check` (runs a family's `self_check` as a job) and, per
+type, `POST .../train`, `GET .../runs`, `GET .../models/{n}`, `POST .../models/{n}/current`, `POST .../predict`,
+`GET .../models/compare?a=&b=` and `POST .../models/{n}/export` ([ARCHITECTURE.md](../ARCHITECTURE.md)). Planned: `GET /api/families/{id}` and `GET/PUT
 /api/projects/{id}/models/config` (active configuration per functionality, validated against the parameters
 schema).
 

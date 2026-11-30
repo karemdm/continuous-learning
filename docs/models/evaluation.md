@@ -101,7 +101,7 @@ job (seconds to minutes). Fine-tuned families are simulated only on request, on 
 
 ### 2.3 What is measured now
 
-Each time `learn_and_suggest` finishes, the model is measured on the **reference images** (the ones with a reference
+Each time `learn_and_suggest` or a fine-tuning (`ml_train`) finishes, the model is measured on the **reference images** (the ones with a reference
 label that no person has labeled) and the numbers go into its card (`models/m<N>/card.json`, `measure`):
 
 - accuracy, macro-F1 (primary) and balanced accuracy, each with a 95% interval; the recall of each class with its n;
@@ -115,8 +115,27 @@ label that no person has labeled) and the numbers go into its card (`models/m<N>
   accuracy 0.93 (0.92-0.95), macro-F1 0.91 (0.89-0.93)".
 
 The reference never enters the support, and the images that a person labeled leave the reference (they become
-examples), so learning again measures on what is left. The check set, the verdict between versions and the learning
-curve (2.2) are still planned.
+examples), so learning again measures on what is left. The check set and the learning curve (2.2) are still
+planned. A fine-tuned version is measured in the same way; its validation images (part of the examples) only
+choose the best epoch and calibrate the levels, and their metrics are reported apart in the card, never as the
+measure.
+
+### 2.4 Comparing two versions
+
+Every version keeps what it answered for every image nobody labelled when it was made (`answers.json`), so any
+two versions of a type, whatever their families, can be compared on **the same images**:
+`GET .../models/compare?a=&b=` takes the reference images that are still in the evaluation and that both answered.
+
+- **Paired group bootstrap.** The near-duplicate groups are resampled with replacement (1,000 times, seed 0), the
+  same draw for both versions, and the macro-F1 of each is computed on every resample; the 95% interval of the
+  difference B - A gives the verdict: **Better** (the whole interval above 0), **Worse** (below 0), **No clear
+  difference** (it contains 0).
+- **Not enough data** when a class has fewer than 10 common reference images; the macro-F1 and accuracy of each
+  version on the common images are still given, with `n` and the number of groups.
+- A version made before the answers were kept cannot be compared (`models_not_comparable`).
+- The verdict never promotes anything: a person makes a version current.
+
+The exact McNemar test, the counter of candidates tested on one snapshot and the check set are planned.
 
 ## 3. What is shown, and where
 
