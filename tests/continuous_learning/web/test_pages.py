@@ -94,6 +94,17 @@ def test_the_projects_view_has_the_list_the_empty_state_and_the_new_project_butt
     assert 'id="damaged"' in page  # damaged folders are listed apart from the projects
 
 
+def test_the_projects_list_is_a_table_with_search_sort_and_a_remembered_view(client):
+    page = client.get("/").text
+    assert 'id="project-rows"' in page and 'id="projects-search"' in page and 'id="projects-sort"' in page
+    assert re.findall(r'data-view="(\w+)"', page) == ["list", "tiles"]
+    headers = re.findall(r'<th scope="col"[^>]*data-i18n="ui\.projects\.col\.(\w+)"', page)
+    assert headers == ["name", "type", "classes", "images", "labeled", "updated"]
+    script = read_static("js", "pages", "projects.js")
+    assert 'readSetting("projects_view"' in script and 'writeSetting("projects_view"' in script
+    assert all(f"{key}:" in script for key in ("updated", "name", "images"))
+
+
 def test_the_project_view_has_the_classes_panel(client):
     page = client.get("/").text
     assert 'id="view-project"' in page and 'id="class-panel"' in page

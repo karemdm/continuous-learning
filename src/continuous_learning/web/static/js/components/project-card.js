@@ -1,40 +1,53 @@
 /**
- * The card of a project in the Projects list: the name, the description,
- * the annotation types, the classes as coloured chips, the dates and the actions.
+ * The two ways to show a project in the Projects list: a table row (the default) and a tile. Both give the
+ * name as a link, the annotation types, the classes as plain swatches, the counts, the date and the actions menu.
  * @module components/project-card
  */
 
 import { el } from "../shell/dom.js";
-import { formatDate } from "../shell/format.js";
+import { formatDate, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { classChip } from "./class-chip.js";
-import { createMenu } from "./menu.js";
 import { projectHref } from "../shell/routes.js";
+import { classSwatch } from "./class-chip.js";
+import { createMenu } from "./menu.js";
 
-const MAX_CHIPS = 8;
+const MAX_SWATCHES = 6;
 
 /**
- * Build the card of a project.
- * @param {Object} project - the project as the API gave it, with its `typeList` and `classes` (see `withTypes`).
- * @param {Object} actions - what the buttons do; each takes the project.
+ * Count the images of a project that have a label in the type worked on.
+ * @param {Object} project - the project with its `typeList` and `type` (see `withTypes`).
+ * @returns {number} how many images are labeled.
+ */
+export function labeledCount(project) {
+  return project.typeList.find((item) => item.id === project.type)?.labeled ?? 0;
+}
+
+/**
+ * Tell how much of a project is labeled.
+ * @param {Object} project - the project, with `images` (null when the count could not be read).
+ * @returns {string} for example "16 · 50%", or "0" when there are no images, or "–" when it is unknown.
+ */
+export function labeledText(project) {
+  if (project.images === null || project.images === undefined) {
+    return "–";
+  }
+  const labeled = labeledCount(project);
+  return project.images === 0 ? formatNumber(0) : `${formatNumber(labeled)} · ${formatPercent(labeled / project.images)}`;
+}
+
+/**
+ * Build the actions menu of a project.
+ * @param {Object} project - the project.
+ * @param {Object} actions - what the items do; each takes the project.
  * @param {Function} actions.open - open the project page.
  * @param {Function} actions.rename - open the dialog to rename it.
  * @param {Function} actions.describe - open the dialog to edit the description.
  * @param {Function} actions.remove - open the confirmation to delete it.
- * @returns {HTMLElement} the card.
+ * @returns {HTMLElement} the menu.
  */
-export function projectCard(project, actions) {
-  const count = project.classes.length;
-  const chips = el("ul", { class: "class-chips", "aria-label": t("ui.project.classes.title") });
-  for (const item of project.classes.slice(0, MAX_CHIPS)) {
-    chips.append(el("li", {}, classChip(item)));
-  }
-  if (count > MAX_CHIPS) {
-    chips.append(el("li", {}, el("span", { class: "chip", text: t("ui.project.classes.more", { count: count - MAX_CHIPS }) })));
-  }
-
-  const menu = createMenu({
+function projectMenu(project, actions) {
+  return createMenu({
     label: t("ui.project.actions", { name: project.name }),
     items: [
       { label: t("ui.project.menu.open"), icon: "open", onSelect: () => actions.open(project) },
@@ -43,40 +56,96 @@ export function projectCard(project, actions) {
       { label: t("ui.project.menu.delete"), icon: "trash", danger: true, onSelect: () => actions.remove(project) },
     ],
   });
+}
 
+/**
+ * Build the swatches of the classes of a project: a row of small squares (the names are in the title of each
+ * one and read by assistive technology) followed by the number of classes.
+ * @param {Object} project - the project with its `classes`.
+ * @returns {HTMLElement} the group (a dash when there are no classes).
+ */
+function swatches(project) {
+  const count = project.classes.length;
+  if (count === 0) {
+    return el("span", { class: "muted", text: "–" });
+  }
+  const list = el("ul", { class: "class-swatches", "aria-label": t("ui.project.classes.title") });
+  for (const item of project.classes.slice(0, MAX_SWATCHES)) {
+    list.append(el("li", { title: item.name }, classSwatch(item), el("span", { class: "sr-only", text: item.name })));
+  }
+  return el("span", { class: "class-summary" }, list, el("span", { class: "class-total", text: formatNumber(count) }));
+}
+
+/**
+ * Build the badges of the annotation types of a project.
+ * @param {Object} project - the project with its `typeList`.
+ * @returns {HTMLElement[]} one badge per type.
+ */
+function typeBadges(project) {
+  return project.typeList.map((type) => el("span", { class: "badge badge-brand", text: t(`ui.type.${type.id}.chip`) }));
+}
+
+/**
+ * Build the row of a project in the table.
+ * @param {Object} project - the project as the API gave it, with its `typeList`, `classes` and `images`.
+ * @param {Object} actions - what the buttons do (see `projectMenu`).
+ * @returns {HTMLElement} the `<tr>`.
+ */
+export function projectRow(project, actions) {
+  const count = project.classes.length;
+  const summary = el(
+    "span",
+    { class: "project-row-summary" },
+    `${project.typeList.map((type) => t(`ui.type.${type.id}.chip`)).join(", ")} · ${t("ui.project.classes.count", { count })}`,
+    el("br"),
+    `${t("ui.projects.tile_meta", { images: project.images === null ? "–" : formatNumber(project.images), percent: project.images ? formatPercent(labeledCount(project) / project.images) : formatPercent(0) })} · ${formatDate(project.updated)}`,
+  );
+  return el(
+    "tr",
+    { class: "project-row", "data-project": project.id, tabindex: "-1" },
+    el(
+      "th",
+      { scope: "row", class: "project-row-name" },
+      el("a", { href: projectHref(project.id), text: project.name }),
+      project.description ? el("span", { class: "project-row-desc muted", text: project.description }) : null,
+      summary,
+    ),
+    el("td", { class: "cell-type" }, el("span", { class: "cell-badges" }, ...typeBadges(project))),
+    el("td", { class: "cell-classes" }, swatches(project)),
+    el("td", { class: "num cell-images", text: project.images === null ? "–" : formatNumber(project.images) }),
+    el("td", { class: "num cell-labeled", text: labeledText(project) }),
+    el("td", { class: "cell-updated", text: formatDate(project.updated) }),
+    el("td", { class: "col-actions" }, projectMenu(project, actions)),
+  );
+}
+
+/**
+ * Build the tile of a project: the whole tile opens it (the name is a link stretched over it).
+ * @param {Object} project - the project as the API gave it, with its `typeList`, `classes` and `images`.
+ * @param {Object} actions - what the buttons do (see `projectMenu`).
+ * @returns {HTMLElement} the tile.
+ */
+export function projectCard(project, actions) {
+  const count = project.classes.length;
   return el(
     "article",
     { class: "project-card", "data-project": project.id, tabindex: "-1" },
     el(
-      "div",
-      { class: "project-card-body" },
-      el(
-        "header",
-        { class: "project-card-head" },
-        el("span", { class: "project-icon", "aria-hidden": "true" }, icon("folder")),
-        el("h2", { class: "project-name" }, el("a", { href: projectHref(project.id), text: project.name })),
-        menu,
-      ),
-      project.description ? el("p", { class: "project-desc", text: project.description }) : null,
-      el(
-        "div",
-        { class: "chips" },
-        ...project.typeList.map((type) => el("span", { class: "chip chip-task", text: t(`ui.type.${type.id}.chip`) })),
-        el("span", { class: "chip", text: t("ui.project.classes.count", { count }) }),
-      ),
-      count ? chips : null,
-      el(
-        "p",
-        { class: "muted project-dates" },
-        t("ui.project.created", { date: formatDate(project.created) }),
-        el("br"),
-        t("ui.project.updated", { date: formatDate(project.updated) }),
-      ),
+      "header",
+      { class: "project-card-head" },
+      el("span", { class: "project-icon", "aria-hidden": "true" }, icon("folder")),
+      el("h2", { class: "project-name" }, el("a", { href: projectHref(project.id), text: project.name })),
+      projectMenu(project, actions),
     ),
+    project.description ? el("p", { class: "project-desc", text: project.description }) : null,
+    el("div", { class: "cell-badges" }, ...typeBadges(project)),
+    count ? swatches(project) : null,
     el(
-      "footer",
-      { class: "project-card-foot" },
-      el("a", { class: "btn btn-primary", href: projectHref(project.id) }, icon("open"), t("ui.project.open")),
+      "p",
+      { class: "muted project-dates" },
+      `${t("ui.projects.tile_meta", { images: project.images === null ? "–" : formatNumber(project.images), percent: project.images ? formatPercent(labeledCount(project) / project.images) : formatPercent(0) })}`,
+      el("br"),
+      t("ui.project.updated", { date: formatDate(project.updated) }),
     ),
   );
 }

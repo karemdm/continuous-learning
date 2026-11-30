@@ -346,6 +346,14 @@ span.chip, .badge {
 .table .num { text-align: end; font-variant-numeric: tabular-nums; }
 .table-frame { overflow: auto; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); }
 
+/* a toolbar over a list: search, selects and segmented controls on one row (they wrap on narrow screens) */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-block-end: var(--space-3); }
+.toolbar-search { flex: 1 1 16rem; max-inline-size: 28rem; }
+.toolbar-field { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-base); }
+.toolbar-field .input { inline-size: auto; }
+.toolbar .segmented { margin-inline-start: auto; }
+.toolbar .segmented > button { min-block-size: var(--control-md); }
+
 @media (forced-colors: active) {
   .nav-item[aria-current="page"], button.chip[aria-pressed="true"], .segmented > button[aria-pressed="true"] { outline: 2px solid Highlight; }
 }

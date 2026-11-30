@@ -52,7 +52,44 @@
     </ol>
   </section>
 
-  <div class="project-grid" id="project-grid"></div>
+  {#- the list: a search, a sort, the list / tiles switch (remembered), then the table or the tiles -#}
+  <div class="toolbar" id="projects-toolbar" hidden>
+    <div class="toolbar-search">
+      <label class="sr-only" for="projects-search" data-i18n="ui.projects.search">{{ t["ui.projects.search"] }}</label>
+      <input type="search" class="input" id="projects-search" autocomplete="off"
+             placeholder="{{ t['ui.projects.search_placeholder'] }}" data-i18n-placeholder="ui.projects.search_placeholder">
+    </div>
+    <label class="toolbar-field">
+      <span class="muted" data-i18n="ui.projects.sort">{{ t["ui.projects.sort"] }}</span>
+      <select class="input" id="projects-sort">
+        <option value="updated" data-i18n="ui.projects.sort.updated">{{ t["ui.projects.sort.updated"] }}</option>
+        <option value="name" data-i18n="ui.projects.sort.name">{{ t["ui.projects.sort.name"] }}</option>
+        <option value="images" data-i18n="ui.projects.sort.images">{{ t["ui.projects.sort.images"] }}</option>
+      </select>
+    </label>
+    <div class="segmented" role="group" id="projects-view" aria-label="{{ t['ui.projects.view'] }}" data-i18n-aria-label="ui.projects.view">
+      <button type="button" data-view="list" aria-pressed="true" data-i18n="ui.projects.view.list">{{ t["ui.projects.view.list"] }}</button>
+      <button type="button" data-view="tiles" aria-pressed="false" data-i18n="ui.projects.view.tiles">{{ t["ui.projects.view.tiles"] }}</button>
+    </div>
+  </div>
+  <div class="table-frame table-scroll" id="project-table-frame" hidden>
+    <table class="table projects-table">
+      <thead>
+        <tr>
+          <th scope="col" data-sort="name" data-i18n="ui.projects.col.name">{{ t["ui.projects.col.name"] }}</th>
+          <th scope="col" data-i18n="ui.projects.col.type">{{ t["ui.projects.col.type"] }}</th>
+          <th scope="col" data-i18n="ui.projects.col.classes">{{ t["ui.projects.col.classes"] }}</th>
+          <th scope="col" class="num" data-sort="images" data-i18n="ui.projects.col.images">{{ t["ui.projects.col.images"] }}</th>
+          <th scope="col" class="num" data-i18n="ui.projects.col.labeled">{{ t["ui.projects.col.labeled"] }}</th>
+          <th scope="col" data-sort="updated" data-i18n="ui.projects.col.updated">{{ t["ui.projects.col.updated"] }}</th>
+          <th scope="col" class="col-actions"><span class="sr-only" data-i18n="ui.projects.col.actions">{{ t["ui.projects.col.actions"] }}</span></th>
+        </tr>
+      </thead>
+      <tbody id="project-rows"></tbody>
+    </table>
+  </div>
+  <div class="project-grid" id="project-grid" hidden></div>
+  <p class="muted" id="projects-no-match" role="status" hidden></p>
 
   <section class="notice notice-warn" id="damaged" aria-labelledby="damaged-title" hidden>
     <h2 id="damaged-title">{{ icon("warning") }}<span data-i18n="ui.projects.damaged.title">{{ t["ui.projects.damaged.title"] }}</span></h2>

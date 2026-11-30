@@ -140,21 +140,23 @@ Empty state pattern: icon + one sentence + one primary button + one link.
 
 ### 3.2 Projects and the project page
 
-**Projects** (`#/projects`): a responsive grid of project cards (1 column on phones, up to 4 or 5 on wide screens,
-the whole width of the screen). Each card has the name (a link), the
-description, the annotation type badge, the number of classes with one class tag per class (swatch and name; the
-colour is decoration, the name is the meaning), the created and updated dates formatted by `Intl` in the language
-of the interface, an **Open project** button and an actions menu (open, rename, edit description, **Delete project
-(goes to the trash)**). A project that was just created or renamed is highlighted, scrolled into view and focused,
-so the result shows where the person looks (the toast only confirms). Folders of the workspace that are not
-readable projects are listed apart, in a small warning with the translated reason; they never break the list.
+**Projects** (`#/projects`): a table by default with the columns name (a link, with the description under it),
+type, classes (a row of small swatches, the names in their titles and in the text read by screen readers, and the
+number), images, labeled (count and percentage of the type worked on), updated and an actions menu (open, rename,
+edit description, **Delete project (goes to the trash)**). Above it, a search (name and description, all words),
+a sort (updated, name, images; remembered) and a **List | Tiles** switch (remembered in the browser). A tile is
+280 px wide: name, two lines of description, type badge, swatches, counts and the update date; the whole tile
+opens the project. 40 projects fit in two screens at 1440 x 900. On phones a row becomes three lines (name; type and
+classes; counts and date). A project that was just created or renamed is highlighted, scrolled into view and
+focused, so the result shows where the person looks (the toast only confirms). Folders of the workspace that are
+not readable projects are listed apart, in a small warning with the translated reason; they never break the list.
 
 **First run**: with no projects the page shows the three steps of the loop as cards side by side (stacked on
 phones): 1 **Create a project** (marked "Next step", with the large button
 **Create my first project**), 2 **Import images** and 3 **Label a few** (dashed, "Coming up"). "Open the sample
 project" waits for the downloadable sample.
 
-**New project** is one dialog: Name, Description (optional) and the annotation type (*Type*) as radio cards. Classification is the
+**New project** is one dialog: Name, Description (optional) and the annotation types (*Type*) as a compact list with a checkbox on each line. Classification is the
 only one that can be chosen; detection, segmentation and anomaly are shown disabled with "Arrives in a later
 version" (to be replaced by type checkboxes, see 3.4). Errors come from the API codes (`name_empty`, `name_taken`, `name_too_long`) and are written next to the
 field that caused them; Enter in the name field sends; the focus starts in the name field. There is no image
