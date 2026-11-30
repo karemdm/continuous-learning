@@ -1,5 +1,6 @@
 /**
- * Dialog to choose the colour of a class: the 12 palette colours, or any `#rrggbb`.
+ * Dialog to choose the colour of a class: the 12 palette colours (the quick choice), or any colour with the
+ * continuous picker behind "More colours" or by typing a `#rrggbb`.
  * The swatches are radio buttons (arrow keys move, the chosen one has a check mark), so it works by keyboard.
  * @module components/color-dialog
  */
@@ -9,8 +10,8 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { paletteColors } from "./class-chip.js";
-
-const HEX = /^#[0-9a-f]{6}$/i;
+import { isHex } from "./color-math.js";
+import { createColorPicker } from "./color-picker.js";
 
 /**
  * Open the colour dialog.
@@ -39,6 +40,31 @@ export function chooseColor({ title, confirm, current }) {
     });
     const preview = el("span", { class: "color-preview", "aria-hidden": "true" });
     const error = el("p", { id: "color-error", class: "field-error", role: "alert" });
+    const picker = createColorPicker({
+      color: chosen,
+      onChange: (color) => {
+        chosen = color;
+        hex.value = color;
+        hex.removeAttribute("aria-invalid");
+        error.textContent = "";
+        paint();
+      },
+    });
+    picker.element.id = "color-picker";
+    picker.element.hidden = true;
+    const more = el("button", {
+      type: "button",
+      class: "btn btn-secondary color-more",
+      "aria-expanded": "false",
+      "aria-controls": "color-picker",
+      text: t("ui.color.more"),
+      onclick: () => {
+        const open = picker.element.hidden;
+        picker.element.hidden = !open;
+        more.setAttribute("aria-expanded", String(open));
+        more.textContent = open ? t("ui.color.fewer") : t("ui.color.more");
+      },
+    });
 
     /** Show the chosen colour in the swatches (roving tab stop), the preview and the field. */
     function paint() {
@@ -66,6 +92,7 @@ export function chooseColor({ title, confirm, current }) {
           onclick: () => {
             chosen = color;
             hex.value = color;
+            picker.set(color);
             hex.removeAttribute("aria-invalid");
             error.textContent = "";
             paint();
@@ -89,8 +116,9 @@ export function chooseColor({ title, confirm, current }) {
     });
     hex.addEventListener("input", () => {
       const text = hex.value.trim();
-      if (HEX.test(text)) {
+      if (isHex(text)) {
         chosen = text.toLowerCase();
+        picker.set(chosen);
         hex.removeAttribute("aria-invalid");
         error.textContent = "";
       }
@@ -103,7 +131,7 @@ export function chooseColor({ title, confirm, current }) {
      */
     function confirmColor() {
       const text = hex.value.trim();
-      if (text !== "" && !HEX.test(text)) {
+      if (text !== "" && !isHex(text)) {
         error.textContent = t("error.invalid_color", { value: text });
         hex.setAttribute("aria-invalid", "true");
         hex.focus();
@@ -129,6 +157,8 @@ export function chooseColor({ title, confirm, current }) {
       { class: "color-dialog" },
       el("p", { class: "field-label", text: t("ui.color.palette") }),
       group,
+      more,
+      picker.element,
       el("label", { class: "field-label", for: "color-hex", text: t("ui.color.custom") }),
       el("div", { class: "color-custom" }, preview, hex),
       error,

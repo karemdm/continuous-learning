@@ -50,7 +50,7 @@ PALETTE: tuple[str, ...] = (
     "#6b7a1a",
     "#b06fe0",
 )
-COLOR_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
+COLOR_PATTERN = re.compile(r"#[0-9a-fA-F]{6}")
 
 # Number of labels of a class: (project id, class id, annotation type) -> count. The label store replaces the
 # default.
@@ -83,7 +83,7 @@ def clean_color(value: str) -> str:
     Raises:
         InvalidColor: if it is not ``#rrggbb``.
     """
-    if not COLOR_PATTERN.match(value):
+    if not COLOR_PATTERN.fullmatch(value):  # fullmatch: "$" would let a trailing newline through
         raise InvalidColor(value)
     return value.lower()
 

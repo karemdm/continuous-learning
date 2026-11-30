@@ -181,7 +181,7 @@ workspace, where it can be recovered by hand). Nothing on these pages is a card 
 
 **Classes panel**: a form on one line (name, colour, **Add class**), then a dense table with one 36 px row per class
 and no tinted rows: a grip, the colour swatch (click it to change the colour in a dialog with the 12 palette colours,
-radio buttons, arrow keys, or any `#rrggbb`; "automatic" takes the next palette colour), the name (click it to rename
+radio buttons, arrow keys; **More colours** opens a continuous picker, see below, or type any `#rrggbb`; "automatic" takes the next palette colour), the name (click it to rename
 in place: Enter saves, Esc cancels), the number of images that have the class, and the buttons **move up**, **move
 down** and **delete**. Reordering works by dragging the grip **and** with the up and down buttons (the keyboard and
 touch way), and each move is announced in an `aria-live` line. Deleting a class first reads how many images have it. A
@@ -190,6 +190,16 @@ to another class first" with **Label N images as...** (pick the class; the ids a
 pages and sent to `/labels/bulk`, so nothing is loaded into the grid, and the confirmation to delete opens when it is
 done) and **Show these images** (opens Data filtered by that class). `class_in_use` (a race) and `project_busy` are
 still shown with their translated text where the person was working.
+
+**Colour picker** (the same dialog in the new-class form and in Settings > classes): the 12 palette swatches stay the
+quick choice; **More colours** (a button with `aria-expanded`) opens a saturation and brightness area, a hue slider
+and keeps the hex field, all three in step. Each handle is a labelled `role="slider"` with a spoken value (for
+example "Saturation 40%, brightness 80%", "210 degrees"); drag with the mouse or a finger (the pointer is captured,
+so it keeps following outside the area), or use the arrow keys (1 step, Shift 10), Page Up and Page Down (10), Home
+and End. The handle is a 20 px disc (28 px on touch and phones; the hue strip is 44 px high there) in the chosen
+colour with the usual ring: a halo in the surface colour and a ring in the text colour (`--text` on `--surface`,
+at least 3:1 in light and dark, checked in `tests/rules/test_contrast.py`), so it shows on any colour. Any
+`#rrggbb` is valid; the server accepts exactly that and nothing else.
 
 ### 3.3 Data
 

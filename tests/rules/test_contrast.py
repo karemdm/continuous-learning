@@ -146,7 +146,14 @@ def test_a_semantic_border_at_40_percent_still_has_a_visible_edge_on_its_soft_fi
 def test_no_row_chip_or_tile_is_filled_or_framed_in_a_class_colour():
     # a class colour is a swatch next to the name: no tint, no coloured fill or border (only the overlays on
     # the image stage and the stacked progress bar of the Label header fill with it)
-    allowed = {".class-swatch", ".swatch", ".color-preview", ".progress-seg", ".canvas.has-suggestion"}
+    allowed = {
+        ".class-swatch",
+        ".swatch",
+        ".color-preview",
+        ".picker-handle",
+        ".progress-seg",
+        ".canvas.has-suggestion",
+    }
     for sheet in SHEETS:
         css = re.sub(r"/\*.*?\*/", "", (CSS_DIR / sheet).read_text(encoding="utf-8"), flags=re.S)
         assert "color-mix(in srgb, var(--c" not in css.replace("var(--c, var(--brand))", ""), sheet

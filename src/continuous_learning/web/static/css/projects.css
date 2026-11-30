@@ -241,6 +241,16 @@ textarea.input { resize: vertical; }
 .color-custom { display: flex; align-items: center; gap: var(--space-3); }
 .color-preview { flex: none; inline-size: var(--touch); block-size: var(--touch); border: 2px solid var(--control-border); border-radius: var(--radius-sm); background: var(--c, transparent); }
 .color-preview.is-empty { background: repeating-linear-gradient(45deg, var(--surface-2) 0 6px, var(--surface) 6px 12px); }
+.color-more { margin-block: var(--space-3) 0; }
+.color-picker { --handle: 20px; display: grid; gap: var(--space-4); margin-block: var(--space-3); padding-inline: calc(var(--handle) / 2); }
+.color-picker[hidden] { display: none; }
+.picker-area, .picker-hue { position: relative; touch-action: none; user-select: none; cursor: crosshair; border-radius: var(--radius-sm); box-shadow: 0 0 0 1px var(--control-border); }
+.picker-area { block-size: 10rem; background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(var(--hue) 100% 50%)); }
+.picker-hue { block-size: 1.5rem; background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+.picker-handle { position: absolute; inline-size: var(--handle); block-size: var(--handle); margin: calc(var(--handle) / -2) 0 0 calc(var(--handle) / -2); border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); pointer-events: none; }
+.picker-hue .picker-handle { inset-block-start: 50%; }
+.picker-area:focus-visible, .picker-hue:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+@media (pointer: coarse), (max-width: 767px) { .color-picker { --handle: 28px; } .picker-area { block-size: 12rem; } .picker-hue { block-size: var(--hit-min); } }
 
 /* ---------- types of the New project dialog: a compact list with rules, no boxes ---------- */
 

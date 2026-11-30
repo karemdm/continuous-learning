@@ -67,7 +67,17 @@ def test_same_name_is_allowed_in_another_project(classes, projects, project):
 
 def test_explicit_colour_is_validated_and_lowercased(classes, project):
     assert classes.add(project.id, "A", "#AABBCC").color == "#aabbcc"
-    for bad in ("red", "#abc", "#gggggg", "aabbcc", ""):
+    for bad in (
+        "red",
+        "#abc",
+        "#gggggg",
+        "aabbcc",
+        "",
+        "#aabbcc" + chr(10),
+        " #aabbcc",
+        "#aabbccdd",
+        "#aabbc",
+    ):
         with pytest.raises(InvalidColor):
             classes.add(project.id, "B", bad)
     assert clean_color("#00FF00") == "#00ff00"
