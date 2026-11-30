@@ -856,6 +856,50 @@ console.log(JSON.stringify({{ seen, listed: listHotkeys().map((item) => item.lab
     assert result["listed"] == ["g d", "x"]
 
 
+@needs_node
+def test_a_page_letter_shortcut_does_not_swallow_the_g_sequences():
+    url = STATIC_DIR.joinpath("js", "shell", "hotkeys.js").as_uri()
+    script = f"""
+let listener = null;
+globalThis.window = globalThis;
+globalThis.HTMLElement = class {{}};
+class Field extends HTMLElement {{
+  value = ""; closest() {{ return this; }} dispatchEvent() {{}}
+}}
+globalThis.HTMLInputElement = Field;
+const field = new Field();
+globalThis.Event = class {{}};
+globalThis.document = {{ activeElement: null, addEventListener: (name, fn) => {{ listener = fn; }}, querySelector: () => null }};
+const {{ initHotkeys, registerHotkey, registerScopedHotkeys }} = await import("{url}");
+const seen = [];
+registerHotkey({{ after: "KeyG", codes: ["KeyM"], label: "g m", description: () => "Models", handler: () => seen.push("models") }});
+const letter = (event) => event.key.length === 1;
+registerScopedHotkeys([{{ match: letter, label: "A-Z", description: () => "type", handler: (event) => {{ seen.push("search:" + event.key); document.activeElement = field; field.value = event.key; }} }}], new AbortController().signal);
+initHotkeys();
+const press = (key, code) => {{
+  const event = {{ code, key, target: null, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, defaultPrevented: false, preventDefault() {{ this.defaultPrevented = true; }} }};
+  listener(event);
+}};
+press("g", "KeyG"); press("m", "KeyM");   // the sequence wins over the letter
+press("a", "KeyA");                        // a letter that starts no sequence searches at once
+document.activeElement = null; field.value = "";
+press("g", "KeyG"); press("a", "KeyA");   // g was the start of a class name: search "g", then "a" typed after it
+const typed = field.value;
+document.activeElement = null; field.value = "";
+press("g", "KeyG");                        // alone: the search opens when the moment is over
+const early = [...seen];
+await new Promise((resolve) => setTimeout(resolve, 1700));
+console.log(JSON.stringify({{ seen, early, typed, late: field.value }}));
+"""  # noqa: E501 (JavaScript lines)
+    done = subprocess.run(
+        [NODE, "--input-type=module", "-e", script], capture_output=True, text=True, check=True, timeout=60
+    )
+    result = json.loads(done.stdout)
+    assert result["seen"] == ["models", "search:a", "search:g", "search:g"]
+    assert result["early"] == ["models", "search:a", "search:g"] and result["typed"] == "ga"
+    assert result["late"] == "g"
+
+
 # ---------- Models: Train and Runs ----------
 
 

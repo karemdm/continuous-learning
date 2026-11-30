@@ -7,7 +7,9 @@
  * The only exception to `event.code` is a binding with `byKey` (the help key, the search key): `?` and `/` are
  * also matched by their character, because the symbol itself is what people look for and it sits on different
  * keys per layout. A binding with `after` is a two-key sequence (`g` then `d`): the first key arms it for a
- * moment and the next one runs it; any other key disarms it. A page can add shortcuts of its own with `registerScopedHotkeys`; they are listed in the
+ * moment and the next one runs it; any other key disarms it. When a page shortcut also uses the first key (on Label
+ * every letter starts the class search), that shortcut waits for the next key: if it completes the sequence the
+ * sequence runs, else (or after a moment) the page shortcut runs with the first key and the second key is typed after it. A page can add shortcuts of its own with `registerScopedHotkeys`; they are listed in the
  * help and win over the global ones (on the Label screen the digits label instead of opening an area), and
  * they go away when the page is left.
  * @module shell/hotkeys
@@ -25,6 +27,8 @@ const bindings = [];
 let scoped = [];
 let enabled = readSetting(STORAGE_KEY, "on") !== "off";
 let armedUntil = 0;  // when a sequence was started by its first key, until when the second key counts
+/** @type {{item: Object, event: KeyboardEvent, timer: number}|null} a page shortcut held back because its key also starts a sequence */
+let pending = null;
 
 /**
  * Tell whether the event came from somewhere the user is typing.
@@ -137,6 +141,31 @@ function matches(item, event) {
 }
 
 /**
+ * Tell whether a key press could be the first key of a sequence.
+ * @param {KeyboardEvent} event - the key press.
+ * @returns {boolean} true for a plain key (no Shift, Ctrl or Meta) that some sequence starts with.
+ */
+function startsSequence(event) {
+  return !event.shiftKey && !event.ctrlKey && !event.metaKey && bindings.some((item) => item.after === event.code);
+}
+
+/**
+ * Finish a page shortcut that was held back: run it with its own key, and when it moved the cursor into a text field
+ * type the key that came after it there (that key never reached the field).
+ * @param {{item: Object, event: KeyboardEvent}} held - the held shortcut and the key press it was held for.
+ * @param {KeyboardEvent|null} next - the key press that came next, or null when time ran out.
+ */
+function releasePending(held, next) {
+  held.item.handler(held.event);
+  const field = document.activeElement;
+  if (next && next.key.length === 1 && !next.ctrlKey && !next.metaKey && field instanceof HTMLInputElement && isTypingTarget(field)) {
+    next.preventDefault();
+    field.value += next.key;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+}
+
+/**
  * Run the shortcut that matches a key press, if any (the page's own first).
  * @param {KeyboardEvent} event - the key press.
  */
@@ -147,11 +176,34 @@ function onKeydown(event) {
   if (isTypingTarget(event.target) || document.querySelector("dialog[open]")) {
     return;
   }
+  if (pending !== null) {
+    const held = pending;
+    pending = null;
+    window.clearTimeout(held.timer);
+    const second = bindings.find((item) => item.after === held.event.code && matches(item, event));
+    if (second) {
+      event.preventDefault();
+      second.handler(event);
+      return;
+    }
+    releasePending(held, event);
+    if (event.defaultPrevented) {
+      return;
+    }
+  }
   const sequence = Date.now() < armedUntil;
   armedUntil = 0;
   const all = [...scoped, ...bindings];
   const match = all.find((item) => (item.after === null || sequence) && matches(item, event));
-  if (match) {
+  if (match && !sequence && match.after === null && startsSequence(event)) {
+    event.preventDefault();
+    const held = { item: match, event, timer: 0 };
+    held.timer = window.setTimeout(() => {
+      pending = null;
+      releasePending(held, null);
+    }, CHORD_MS);
+    pending = held;
+  } else if (match) {
     event.preventDefault();
     match.handler(event);
   } else if (!event.shiftKey && !event.ctrlKey && !event.metaKey && all.some((item) => item.after === event.code && !sequence)) {
