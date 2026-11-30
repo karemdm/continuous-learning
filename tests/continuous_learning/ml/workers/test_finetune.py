@@ -1,0 +1,151 @@
+"""The fine-tuning worker end to end through ``run.py``: the fake trainer always, the real one
+(EfficientNet-B0 and DINOv2 ViT-S/14 through timm, random weights: nothing is downloaded) when the ML Python
+has torch and timm.
+
+The ML Python is ``CONTINUOUS_LEARNING_ML_PYTHON`` when set, else the Python running the tests; the real cases
+are marked ``ml``: a tiny training (2 epochs, 12 generated images, CPU), a prediction with the saved weights,
+and an export that either writes the ONNX file or fails with a clear message when ``onnx`` is missing.
+"""
+
+import json
+import os
+import subprocess
+import sys
+from functools import cache
+from pathlib import Path
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from continuous_learning.ml.runner import RUN_SCRIPT
+from continuous_learning.ml.workers import _protocol
+
+FINETUNE = Path(RUN_SCRIPT).parent / "finetune.py"
+FAKE = Path(__file__).resolve().parents[1] / "fake_trainer.py"
+
+
+def ml_python():
+    return os.environ.get("CONTINUOUS_LEARNING_ML_PYTHON") or sys.executable
+
+
+@cache
+def has(python, modules):
+    try:
+        found = subprocess.run(
+            [python, "-c", f"import {modules}"], capture_output=True, timeout=300, check=False
+        )
+    except OSError:
+        return False
+    return found.returncode == 0
+
+
+def images(folder, count=12):
+    items = []
+    for number in range(count):
+        label = "red" if number % 2 else "blue"
+        colour = (200, 40, 40) if label == "red" else (40, 40, 200)
+        pixels = np.asarray(colour, float) + np.random.default_rng(number).normal(0, 30, size=(40, 40, 3))
+        path = folder / f"{number}.png"
+        Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8)).save(path)
+        items.append({"id": f"i{number}", "path": str(path), "label": label})
+    return items
+
+
+def spec(worker, model, op, inputs, size):
+    return {
+        "protocol": _protocol.PROTOCOL_VERSION,
+        "job": "j1",
+        "op": op,
+        "family": "cls-finetune-timm",
+        "family_version": 1,
+        "worker": str(worker),
+        "variant": "v",
+        "device": "cpu",
+        "threads": 2,
+        "seed": 0,
+        "params": {
+            "epochs": 2,
+            "batch_size": 4,
+            "learning_rate": 0.001,
+            "unfrozen_blocks": 1,
+            "image_size": size,
+            "augmentation": "strong",
+            "rotations": True,
+            "balanced_sampling": True,
+            "patience": 1,
+            "validation_share": 0.2,
+            "seed": 0,
+        },
+        "component": {"model": model, "size": size, "mean": [0.5] * 3, "std": [0.25] * 3, "weights": None},
+        "inputs": inputs,
+        "out_dir": "out",
+        "test": {"random_weights": True},
+    }
+
+
+def run(python, folder, data):
+    path = folder / f"{data['op']}.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    done = subprocess.run(
+        [python, "-u", str(RUN_SCRIPT), str(path)], cwd=folder, capture_output=True, text=True, timeout=900
+    )
+    lines = [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
+    return done.returncode, lines
+
+
+@pytest.fixture(
+    params=[
+        pytest.param(("fake", FAKE, "fake", 32), id="fake"),
+        pytest.param(
+            ("real", FINETUNE, "efficientnet_b0", 64), id="efficientnet-random", marks=pytest.mark.ml
+        ),
+        pytest.param(
+            ("real", FINETUNE, "vit_small_patch14_dinov2", 56), id="dinov2-random", marks=pytest.mark.ml
+        ),
+    ]
+)
+def worker(request):
+    kind, path, model, size = request.param
+    if kind == "fake":
+        return sys.executable, path, model, size
+    python = ml_python()
+    if not has(python, "torch, timm"):
+        pytest.skip("the ML Python has no torch or timm")
+    return python, path, model, size
+
+
+def test_fit_reports_each_epoch_keeps_weights_and_scores_then_predict_and_export(worker, tmp_path):
+    python, path, model, size = worker
+    items = images(tmp_path)
+    inputs = {
+        "classes": ["blue", "red"],
+        "train": items[:8],
+        "validation": items[8:],
+        "predict": [{"id": item["id"], "path": item["path"]} for item in items],
+    }
+    code, lines = run(python, tmp_path, spec(path, model, "fit", inputs, size))
+    kinds = [line["type"] for line in lines]
+    assert code == 0, lines[-1]
+    assert kinds[0] == "hello" and kinds[-1] == "done" and 1 <= kinds.count("epoch") <= 2
+    epoch = next(line for line in lines if line["type"] == "epoch")
+    assert epoch["epochs"] == 2 and {"loss", "val_macro_f1"} <= set(epoch["metrics"])
+    result = lines[-1]["result"]
+    assert result["trained"] is True and result["best_epoch"] in (1, 2)
+    scores = np.load(tmp_path / "out" / "scores.npy")
+    assert scores.shape == (12, 2) and np.allclose(scores.sum(axis=1), 1.0, atol=1e-4)
+    assert json.loads((tmp_path / "out" / "validation.ids.json").read_text()) == ["i8", "i9", "i10", "i11"]
+    weights = tmp_path / "out" / "weights" / "model.pt"
+    assert weights.is_file()
+    again = {"classes": ["blue", "red"], "weights": str(weights), "predict": inputs["predict"][:3]}
+    (tmp_path / "out" / "scores.npy").unlink()
+    code, lines = run(python, tmp_path, spec(path, model, "predict", again, size))
+    assert code == 0 and np.load(tmp_path / "out" / "scores.npy").shape == (3, 2)
+    code, lines = run(python, tmp_path, spec(path, model, "export", again, size))
+    if code == 0:
+        assert (
+            lines[-1]["result"]["check"] in ("passed", "skipped")
+            and (tmp_path / "out" / "model.onnx").is_file()
+        )
+    else:  # the onnx package is missing from the ML Python: the error says so
+        assert lines[-1]["type"] == "error" and "onnx" in lines[-1]["message"].lower()

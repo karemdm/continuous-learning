@@ -1,0 +1,103 @@
+{
+  "manifest_version": 1,
+  "id": "cls-finetune-timm",
+  "family_version": 1,
+  "functionality": "classification",
+  "approach": "finetune",
+  "name": {"pt": "Ajuste fino (timm)", "en": "Fine-tuning (timm)"},
+  "summary": {
+    "pt": "Treina os últimos blocos de uma rede pré-treinada (EfficientNet-B0 ou DINOv2 ViT-S/14) e uma cabeça linear com todos os seus exemplos.",
+    "en": "Trains the last blocks of a pretrained network (EfficientNet-B0 or DINOv2 ViT-S/14) and a linear head on all your examples."
+  },
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "components": ["efficientnet", "dinov2"],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/huggingface/pytorch-image-models",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "good", "cpu": "slow"},
+  "needs": {"data": ["image_classes"], "min_per_class": 4, "uses_normal_class": false},
+  "produces": ["class_scores"],
+  "operations": {
+    "fit": {"where": "worker", "lane": "device"},
+    "predict": {"where": "worker", "lane": "device"},
+    "export": {"where": "worker", "lane": "cpu", "formats": ["onnx"]},
+    "self_check": {"where": "worker", "lane": "device"}
+  },
+  "artefact": "weights",
+  "variants": [
+    {"id": "efficientnet-b0", "component_variant": "efficientnet:b0", "label": "EfficientNet-B0", "params_m": 5.3,
+     "default_for": ["cpu"]},
+    {"id": "dinov2-s", "component_variant": "dinov2:vits14", "label": "DINOv2 ViT-S/14", "params_m": 22,
+     "default_for": ["cuda", "mps"]}
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "epochs": {
+        "type": "integer", "minimum": 1, "maximum": 200, "default": 30, "x-default-by-device": {"cpu": 12},
+        "x-label": {"pt": "Épocas", "en": "Epochs"},
+        "x-help": {"pt": "Quantas vezes no máximo o treino percorre os exemplos.", "en": "The most passes the training makes over the examples."}
+      },
+      "batch_size": {
+        "type": "integer", "minimum": 2, "maximum": 256, "default": 32, "x-default-by-device": {"cpu": 16},
+        "x-label": {"pt": "Tamanho do batch", "en": "Batch size"}, "x-advanced": true
+      },
+      "learning_rate": {
+        "type": "number", "minimum": 0.000001, "maximum": 0.1, "default": 0.0003,
+        "x-label": {"pt": "Taxa de aprendizado", "en": "Learning rate"},
+        "x-help": {"pt": "A dos blocos treinados; a cabeça nova usa 10 vezes mais.", "en": "Of the trained blocks; the new head uses 10 times more."},
+        "x-advanced": true
+      },
+      "unfrozen_blocks": {
+        "type": "integer", "minimum": 0, "maximum": 64, "default": 2,
+        "x-label": {"pt": "Blocos treinados", "en": "Trained blocks"},
+        "x-help": {"pt": "Os últimos blocos da rede que são ajustados (0: só a cabeça; o total da rede: tudo).", "en": "The last blocks of the network that are adjusted (0: the head only; as many as the network has: everything)."},
+        "x-advanced": true
+      },
+      "image_size": {
+        "type": "integer", "enum": [224, 448], "default": 224,
+        "x-label": {"pt": "Tamanho da imagem", "en": "Image size"},
+        "x-help": {"pt": "448 só para defeitos minúsculos: cerca de 4 vezes mais lento.", "en": "448 only for tiny defects: about 4 times slower."},
+        "x-advanced": true
+      },
+      "augmentation": {
+        "type": "string", "enum": ["none", "light", "strong"], "default": "light",
+        "x-label": {"pt": "Aumento de dados", "en": "Augmentation"},
+        "x-help": {"pt": "Recorte, espelho e brilho aleatórios; com imagens sem orientação, também rotações de 90 graus.", "en": "Random crop, mirror and brightness; with images without orientation, also rotations by 90 degrees."},
+        "x-advanced": true
+      },
+      "rotations": {
+        "type": "boolean", "default": false,
+        "x-label": {"pt": "Imagens sem orientação", "en": "Images without orientation"},
+        "x-help": {"pt": "Também gira em 90 graus e espelha as imagens de treino (texturas, peças, células).", "en": "Also rotates the training images by 90 degrees and mirrors them (textures, parts, cells)."}
+      },
+      "balanced_sampling": {
+        "type": "boolean", "default": true,
+        "x-label": {"pt": "Amostragem equilibrada por classe", "en": "Class-balanced sampling"}, "x-advanced": true
+      },
+      "patience": {
+        "type": "integer", "minimum": 0, "maximum": 100, "default": 5,
+        "x-label": {"pt": "Paciência", "en": "Patience"},
+        "x-help": {"pt": "Para depois de tantas épocas sem melhorar o macro-F1 da validação (0: nunca para antes).", "en": "Stops after this many epochs without a better validation macro-F1 (0: never stops early)."},
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number", "minimum": 0.1, "maximum": 0.5, "default": 0.2,
+        "x-label": {"pt": "Parte para validação", "en": "Validation share"}, "x-advanced": true
+      },
+      "seed": {
+        "type": "integer", "minimum": 0, "maximum": 2147483647, "default": 0,
+        "x-label": {"pt": "Semente", "en": "Seed"}, "x-advanced": true
+      }
+    }
+  },
+  "maturity": "practical",
+  "worker": "../../workers/finetune.py"
+}

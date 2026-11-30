@@ -40,7 +40,7 @@ DECODE_MODES = frozenset(
 )  # 8-bit RGB after the EXIF orientation (grey images repeat the channel)
 RESIZES = frozenset({"squash"})  # the whole image to size x size: nothing is cropped away
 INTERPOLATIONS = frozenset({"bicubic", "bilinear"})
-TOKENS = frozenset({"cls"})
+TOKENS = frozenset({"cls", "avg"})  # the class token of a ViT; the global average pool of a CNN
 NORMALISATIONS = frozenset({"l2"})
 DTYPES = frozenset({"float32"})
 HEX40 = 40

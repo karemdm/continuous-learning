@@ -141,15 +141,19 @@ def test_a_family_id_seen_twice_is_damaged():
     catalogue = Families(roots=(FAMILIES_DIR, FAMILIES_DIR))
     assert [item.reason for item in catalogue.damaged] == [
         "repeats another family"
-    ] * 2  # both in-tree families
+    ] * 3  # every in-tree family
 
 
 def test_list_get_and_requires():
     catalogue = Families()
     assert [family.id for family in catalogue.select("classification")] == [
+        "cls-finetune-timm",
         "cls-memory-dinov2",
         "fake-memory",
     ]
+    finetune = catalogue.get("cls-finetune-timm")
+    assert (finetune.approach, finetune.artefact, finetune.devices["cpu"]) == ("finetune", "weights", "slow")
+    assert [item["component_variant"] for item in finetune.variants] == ["efficientnet:b0", "dinov2:vits14"]
     assert catalogue.select("detection") == []
     assert catalogue.get("fake-memory").id == "fake-memory"
     with pytest.raises(FamilyNotFound):

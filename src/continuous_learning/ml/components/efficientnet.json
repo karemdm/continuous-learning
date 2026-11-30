@@ -1,0 +1,46 @@
+{
+  "component_version": 1,
+  "id": "efficientnet",
+  "kind": "backbone",
+  "name": {"pt": "EfficientNet", "en": "EfficientNet"},
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "worker": "../workers/finetune.py",
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "source": "https://huggingface.co/timm/efficientnet_b0.ra_in1k",
+    "verified": true
+  },
+  "preprocessing": {
+    "decode_mode": "rgb8_exif",
+    "resize": "squash",
+    "interpolation": "bicubic",
+    "size": 224,
+    "sizes": [224, 448],
+    "multiple_of": 32,
+    "mean": [0.485, 0.456, 0.406],
+    "std": [0.229, 0.224, 0.225]
+  },
+  "output": {"token": "avg", "normalise": "l2", "dtype": "float32"},
+  "variants": [
+    {
+      "id": "b0",
+      "alias": "efficientnet-b0",
+      "label": "EfficientNet-B0",
+      "model": "efficientnet_b0.ra_in1k",
+      "dim": 1280,
+      "params_m": 5.3,
+      "default_for": ["cpu", "mps", "cuda"],
+      "batch": {"cpu": 32, "mps": 64, "cuda": 128},
+      "weights": {
+        "file": "model.safetensors",
+        "repo": "timm/efficientnet_b0.ra_in1k",
+        "revision": "1b5383e5f79cc0f7fc067e372f8f26a5fa73f26a",
+        "sha256": "d569899762ea9b1384ee07f4af64805cf8caa1c55f9253ebb1080dc40e87a2cd",
+        "bytes": 21355344,
+        "licence": "Apache-2.0"
+      }
+    }
+  ]
+}

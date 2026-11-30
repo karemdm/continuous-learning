@@ -36,6 +36,17 @@ def test_families_lists_the_fake_family_with_its_schema(client):
     assert body["damaged"] == []
     assert client.get("/api/families?functionality=detection").json()["families"] == []
     assert len(client.get("/api/families").json()["families"]) >= 1
+    finetune = next(item for item in body["families"] if item["id"] == "cls-finetune-timm")
+    assert finetune["approach"] == "finetune" and finetune["devices"]["cpu"] == "slow"
+    assert finetune["defaults"]["cpu"]["variant"] == "efficientnet-b0"
+    assert finetune["defaults"]["cuda"]["variant"] == "dinov2-s"
+    assert (
+        finetune["defaults"]["cpu"]["params"]["epochs"],
+        finetune["defaults"]["cuda"]["params"]["epochs"],
+    ) == (
+        12,
+        30,
+    )
 
 
 def test_an_unknown_functionality_is_refused(client):

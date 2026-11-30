@@ -6,8 +6,8 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors import InvalidRequest
-from continuous_learning.ml.devices import AUTO, DeviceProbe, best_device
-from continuous_learning.ml.families import PREFIXES, Families, Family, availability
+from continuous_learning.ml.devices import AUTO, DEVICE_KINDS, DeviceProbe, best_device
+from continuous_learning.ml.families import PREFIXES, Families, Family, availability, resolve_params
 from continuous_learning.ml.self_check import DEFAULT_FAMILY, submit_self_check
 from continuous_learning.projects.projects import Projects
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
@@ -51,7 +51,8 @@ class FamilyOut(BaseModel):
     """A family of the catalogue with what it can do on this computer.
 
     ``status`` is ``installed``, ``needs_extra`` (install ``extra``; ``missing`` lists the modules),
-    ``not_available`` (no detected device it runs on) or ``licence_gate``.
+    ``not_available`` (no detected device it runs on) or ``licence_gate``. ``defaults`` gives, per device
+    kind (``cpu``, ``mps``, ``cuda``), the variant and the parameter values a job gets when it names none.
     """
 
     id: str
@@ -74,6 +75,7 @@ class FamilyOut(BaseModel):
     missing: list[str]
     usable_devices: list[str]
     recommended_device: str | None
+    defaults: dict[str, dict[str, Any]]
 
 
 class DamagedFamilyOut(BaseModel):
@@ -154,6 +156,16 @@ def family_out(family: Family, devices: DeviceProbe) -> FamilyOut:
         The response model.
     """
     found = availability(family, devices.get())
+    defaults = {
+        kind: {
+            "variant": next(
+                (item["id"] for item in family.variants if kind in item.get("default_for", [])),
+                family.variants[0]["id"],
+            ),
+            "params": resolve_params(family, {}, kind),
+        }
+        for kind in DEVICE_KINDS
+    }
     return FamilyOut(
         id=family.id,
         version=family.version,
@@ -175,6 +187,7 @@ def family_out(family: Family, devices: DeviceProbe) -> FamilyOut:
         missing=list(found.missing),
         usable_devices=list(found.devices),
         recommended_device=found.recommended_device,
+        defaults=defaults,
     )
 
 

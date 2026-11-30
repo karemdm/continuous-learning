@@ -1,12 +1,22 @@
 import json
 import shutil
+import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 from PIL import Image
 
+from continuous_learning.core.scheduler import Scheduler
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.images import Candidate, Images
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.components import Components
+from continuous_learning.ml.devices import DeviceProbe
+from continuous_learning.ml.families import Families
+from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.projects import Projects
 
 FORMAT_BY_EXTENSION = {
     ".jpg": "JPEG",
@@ -153,3 +163,107 @@ class ComponentKit:
 @pytest.fixture
 def component_kit():
     return ComponentKit
+
+
+FAKE_TRAINER = Path(__file__).parent / "continuous_learning" / "ml" / "fake_trainer.py"
+COLOURS = ((200, 40, 40), (40, 200, 40), (40, 40, 200), (200, 200, 40))
+
+
+def write_colour_image(path: Path, kind: int, seed: int) -> Path:
+    """A noisy picture in the colour of a class (``kind``), so the fake trainer and backbone see the class."""
+    rng = np.random.default_rng(seed)
+    pixels = np.asarray(COLOURS[kind], dtype=float) + rng.normal(0, 30, size=(24, 24, 3))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8)).save(path)
+    return path
+
+
+def finetune_families() -> Families:
+    """The in-tree catalogue where ``cls-finetune-timm`` runs the fake trainer on the fake component."""
+    families = Families()
+    real = families.families["cls-finetune-timm"]
+    properties = dict(real.params["properties"])
+    properties["image_size"] = {**properties["image_size"], "enum": [56, 112], "default": 56}
+    properties["delay_ms"] = {  # a knob of the fake trainer: a pause per epoch, to cancel
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 5000,
+        "default": 0,
+        "x-label": {"pt": "Pausa", "en": "Pause"},
+    }
+    families.families[real.id] = replace(
+        real,
+        params={**real.params, "properties": properties},
+        worker=FAKE_TRAINER,
+        requires=(),
+        variants=(
+            {"id": "tiny", "component_variant": "fakenet:tiny", "label": "Tiny", "default_for": ["cpu"]},
+            {"id": "other", "component_variant": "fakenet:tiny", "label": "Other", "default_for": []},
+        ),
+    )
+    return families
+
+
+class TrainKit:
+    """A workspace with a project of coloured images, the fake trainer as ``cls-finetune-timm`` and the fake
+    backbone as its component, so a training runs end to end without torch."""
+
+    def __init__(self, workspace, components, folder):
+        self.projects = Projects(workspace)
+        self.images = Images(self.projects)
+        self.labels = Labels(self.projects, self.images)
+        self.images.add_removal_listener(self.labels.discard)
+        self.classes = Classes(self.projects, self.labels.count_class)
+        self.scheduler = Scheduler(workspace)
+        self.scheduler.start()
+        self.components = components
+        self.devices = DeviceProbe(Path(sys.executable), [])
+        self.families = finetune_families()
+        self.folder = folder
+        self.pid = self.projects.create("Colours").id
+        self.class_ids = [self.classes.add(self.pid, name).id for name in ("Red", "Green", "Blue")]
+
+    def populate(self, per_class, teach, references, kinds=3):
+        """``per_class`` images per class: the first ``teach`` get a human label, the next ``references`` a
+        reference label, the rest nothing. Returns the ids and their classes."""
+        while len(self.class_ids) < kinds:
+            self.class_ids.append(self.classes.add(self.pid, f"Extra {len(self.class_ids)}").id)
+        paths, truth = [], []
+        for kind in range(kinds):
+            for number in range(per_class):
+                paths.append(
+                    write_colour_image(self.folder / f"{kind}-{number}.png", kind, kind * 1000 + number)
+                )
+                truth.append((kind, number))
+        self.images.ingest(
+            self.pid, [Candidate(path, path.name, "src") for path in paths], lambda *_: None, lambda: False
+        )
+        by_name = {record.name: image_id for image_id, record in self.images.load(self.pid).items()}
+        ids, classes = [], {}
+        for path, (kind, number) in zip(paths, truth, strict=True):
+            image_id = by_name[path.name]
+            ids.append(image_id)
+            classes[image_id] = self.class_ids[kind]
+            if number < teach:
+                self.labels.set_class(self.pid, image_id, self.class_ids[kind], 0)
+            elif number < teach + references:
+                self.labels.import_reference(self.pid, image_id, self.class_ids[kind], "measure_some")
+        return ids, classes
+
+
+@pytest.fixture
+def train_kit(tmp_path, fake_components):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        kit = TrainKit(workspace, fake_components, tmp_path / "src")
+        yield kit
+        kit.scheduler.shutdown()
+
+
+@pytest.fixture
+def fake_families():
+    return finetune_families()
+
+
+@pytest.fixture
+def colour_image():
+    return write_colour_image
