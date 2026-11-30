@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from continuous_learning.errors import ERROR_CODES, LANGUAGES
+from continuous_learning.core.errors import ERROR_CODES, LANGUAGES
 
 I18N = Path(__file__).resolve().parents[2] / "src" / "continuous_learning" / "i18n"
 PLACEHOLDER = re.compile(r"\{(\w+)\}")

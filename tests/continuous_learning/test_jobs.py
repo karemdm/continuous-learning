@@ -6,12 +6,12 @@ import pytest
 
 from continuous_learning import images as images_module
 from continuous_learning import jobs
-from continuous_learning.errors import ImportInProgress
+from continuous_learning.core.errors import ImportInProgress
+from continuous_learning.core.scheduler import Scheduler
+from continuous_learning.core.workspace import Workspace
 from continuous_learning.images import Added, Duplicate, Images, ImportReport, Refusal, check_folder
 from continuous_learning.projects import Projects
-from continuous_learning.scheduler import Scheduler
 from continuous_learning.tasks import Tasks
-from continuous_learning.workspace import Workspace
 
 WAIT = 10
 

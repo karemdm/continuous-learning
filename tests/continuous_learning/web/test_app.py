@@ -4,11 +4,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from continuous_learning.classes import Classes
-from continuous_learning.errors import WorkspaceInUse
+from continuous_learning.core.errors import WorkspaceInUse
+from continuous_learning.core.scheduler import Scheduler
+from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects import Projects
-from continuous_learning.scheduler import Scheduler
 from continuous_learning.web.app import create_app
-from continuous_learning.workspace import Workspace
 
 PORT = 8096  # same as conftest.py
 BASE_URL = f"http://127.0.0.1:{PORT}"

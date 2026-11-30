@@ -9,7 +9,7 @@ import pytest
 from PIL import Image
 
 from continuous_learning import images, thumbnails
-from continuous_learning.errors import (
+from continuous_learning.core.errors import (
     DamagedFile,
     DiskFull,
     FolderNotFound,
@@ -19,9 +19,9 @@ from continuous_learning.errors import (
     ProjectBusy,
     ProjectNotFound,
 )
+from continuous_learning.core.workspace import Workspace
 from continuous_learning.images import Candidate, Images, check_folder, collect, hash_file
 from continuous_learning.projects import Projects
-from continuous_learning.workspace import Workspace
 
 
 @pytest.fixture

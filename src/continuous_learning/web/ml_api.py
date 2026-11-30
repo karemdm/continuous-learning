@@ -5,7 +5,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
-from continuous_learning.errors import InvalidRequest
+from continuous_learning.core.errors import InvalidRequest
 from continuous_learning.ml.devices import AUTO, DeviceProbe, best_device
 from continuous_learning.ml.families import PREFIXES, Families, Family, availability
 from continuous_learning.ml.self_check import DEFAULT_FAMILY, submit_self_check

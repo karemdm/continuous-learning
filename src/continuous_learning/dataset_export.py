@@ -38,7 +38,7 @@ from functools import partial
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from continuous_learning import __version__
-from continuous_learning.errors import (
+from continuous_learning.core.errors import (
     DamagedFile,
     DiskFull,
     ExportFolderInsideWorkspace,
@@ -49,14 +49,14 @@ from continuous_learning.errors import (
     NothingToExport,
     WriteFailed,
 )
+from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.storage import JsonObject, write_json
+from continuous_learning.core.workspace import now_iso
 from continuous_learning.images import CHUNK, EXTENSIONS, ImageRecord, Images
 from continuous_learning.labeled_import import UNLABELED_NAME
 from continuous_learning.labels import Labels, LabelState, ensure_image_class_type
 from continuous_learning.projects import CLASSIFICATION, Project, require_type
-from continuous_learning.scheduler import Job, JobContext, Scheduler
-from continuous_learning.storage import JsonObject, write_json
 from continuous_learning.tasks import Tasks
-from continuous_learning.workspace import now_iso
 
 EXPORT_DATASET = "export_dataset"
 FORMAT_VERSION = 1

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.errors import FolderNotFound, WeightsConsentRequired
+from continuous_learning.core.errors import FolderNotFound, WeightsConsentRequired
 from continuous_learning.ml.bench import BENCH_FILE, BenchContext, PeakMemory, bench_images, record, run_bench
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import DeviceProbe

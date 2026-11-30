@@ -31,7 +31,7 @@ from typing import IO, Protocol
 
 import psutil
 
-from continuous_learning.errors import (
+from continuous_learning.core.errors import (
     ERROR_CODES,
     AppError,
     WorkerCrashed,
@@ -40,6 +40,7 @@ from continuous_learning.errors import (
     WorkerProtocolMismatch,
     WorkerTimeout,
 )
+from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.protocol import (
     CANCEL_FILE,
     DONE,
@@ -52,7 +53,6 @@ from continuous_learning.ml.protocol import (
     ProtocolError,
     parse_line,
 )
-from continuous_learning.storage import JsonObject
 
 LOGGER = logging.getLogger(__name__)
 

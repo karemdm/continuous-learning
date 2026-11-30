@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning import errors
-from continuous_learning.errors import AppError, DamagedFile, message, texts
+from continuous_learning.core import errors
+from continuous_learning.core.errors import AppError, DamagedFile, message, texts
 
 
 def test_texts_give_a_copy_of_all_the_texts_of_a_language():

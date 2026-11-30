@@ -27,9 +27,16 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
-from continuous_learning.errors import UNKNOWN_CODE, AppError, DamagedFile, JobFinished, JobNotFound, Params
-from continuous_learning.storage import JsonObject, read_json, replace_file, write_json
-from continuous_learning.workspace import Workspace, now_iso
+from continuous_learning.core.errors import (
+    UNKNOWN_CODE,
+    AppError,
+    DamagedFile,
+    JobFinished,
+    JobNotFound,
+    Params,
+)
+from continuous_learning.core.storage import JsonObject, read_json, replace_file, write_json
+from continuous_learning.core.workspace import Workspace, now_iso
 
 LOGGER = logging.getLogger(__name__)
 

@@ -72,7 +72,7 @@ from pathlib import Path
 from typing import Literal
 
 from continuous_learning.classes import find
-from continuous_learning.errors import (
+from continuous_learning.core.errors import (
     AppError,
     DamagedFile,
     ImageNotFound,
@@ -84,6 +84,8 @@ from continuous_learning.errors import (
     TypeNotAvailable,
     WriteFailed,
 )
+from continuous_learning.core.storage import JsonObject, Migration, read_json, write_json
+from continuous_learning.core.workspace import now_iso
 from continuous_learning.images import ID_PATTERN, ImageRecord, Images
 from continuous_learning.label_index import (
     LABEL_SUFFIX,
@@ -94,8 +96,6 @@ from continuous_learning.label_index import (
     scan,
 )
 from continuous_learning.projects import CLASSIFICATION, Projects, require_type
-from continuous_learning.storage import JsonObject, Migration, read_json, write_json
-from continuous_learning.workspace import now_iso
 
 LOGGER = logging.getLogger(__name__)
 

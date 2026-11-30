@@ -24,7 +24,9 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from continuous_learning.errors import WorkerProtocol
+from continuous_learning.core.errors import WorkerProtocol
+from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.storage import JsonObject
 from continuous_learning.images import Images
 from continuous_learning.ml.components import (
     Component,
@@ -41,8 +43,6 @@ from continuous_learning.ml.protocol import PROTOCOL_VERSION, SEGMENT, Message
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.weights import DownloadCancelled, ensure_weights, is_cached, require_consent
-from continuous_learning.scheduler import Job, JobContext, Scheduler
-from continuous_learning.storage import JsonObject
 
 EMBED = "ml_embed"
 OPERATION = "embed"

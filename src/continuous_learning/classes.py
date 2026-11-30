@@ -13,7 +13,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from functools import partial
 
-from continuous_learning.errors import (
+from continuous_learning.core.errors import (
     ClassInUse,
     ClassNotFound,
     InvalidClassOrder,

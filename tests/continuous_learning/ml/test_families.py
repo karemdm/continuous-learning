@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.errors import (
+from continuous_learning.core.errors import (
     FamilyDeviceNotSupported,
     FamilyLicenceGate,
     FamilyNotFound,

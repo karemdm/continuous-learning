@@ -18,8 +18,8 @@ from types import TracebackType
 
 import psutil
 
-from continuous_learning.errors import WorkspaceInUse
-from continuous_learning.storage import JsonObject, read_json, write_json
+from continuous_learning.core.errors import WorkspaceInUse
+from continuous_learning.core.storage import JsonObject, read_json, write_json
 
 WORKSPACE_FILE = "workspace.json"
 LOCK_FILE = "workspace.lock"

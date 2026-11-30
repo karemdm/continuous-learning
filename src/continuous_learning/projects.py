@@ -30,7 +30,7 @@ from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 
-from continuous_learning.errors import (
+from continuous_learning.core.errors import (
     AppError,
     DamagedFile,
     InvalidName,
@@ -46,8 +46,8 @@ from continuous_learning.errors import (
     TypeRequired,
     WriteFailed,
 )
-from continuous_learning.storage import JsonObject, Migration, read_json, write_json
-from continuous_learning.workspace import Workspace, now_iso
+from continuous_learning.core.storage import JsonObject, Migration, read_json, write_json
+from continuous_learning.core.workspace import Workspace, now_iso
 
 FORMAT_VERSION = 2
 LEGACY_VERSION = 1  # written while the project has only the classification type (readable by older versions)

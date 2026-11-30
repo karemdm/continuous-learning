@@ -37,7 +37,7 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
 
-from continuous_learning.errors import (
+from continuous_learning.core.errors import (
     DamagedFile,
     InvalidName,
     JobSizeInvalid,
@@ -49,9 +49,9 @@ from continuous_learning.errors import (
     TaskNotEmptyConfirm,
     TaskNotFound,
 )
+from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.images import Images
 from continuous_learning.projects import FORBIDDEN_CATEGORIES, Projects
-from continuous_learning.storage import JsonObject, read_json, write_json
 
 FORMAT_VERSION = 1
 TASKS_FILE = "tasks.json"

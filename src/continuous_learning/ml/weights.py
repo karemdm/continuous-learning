@@ -19,9 +19,13 @@ import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
-from continuous_learning.errors import WeightsChecksumMismatch, WeightsConsentRequired, WeightsDownloadFailed
+from continuous_learning.core.errors import (
+    WeightsChecksumMismatch,
+    WeightsConsentRequired,
+    WeightsDownloadFailed,
+)
+from continuous_learning.core.storage import replace_file
 from continuous_learning.ml.components import Component, Variant
-from continuous_learning.storage import replace_file
 
 WEIGHTS_FOLDER = Path("cache") / "weights"
 HUB = "https://huggingface.co"

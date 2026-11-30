@@ -75,7 +75,7 @@ def test_other_refusals(client, pid, tmp_path):
 def test_a_system_folder_is_warned_until_the_person_confirms(client, pid, tmp_path, monkeypatch):
     system = tmp_path / "sysroot"
     system.mkdir()
-    monkeypatch.setattr("continuous_learning.system_folders.system_roots", lambda: [system])
+    monkeypatch.setattr("continuous_learning.core.system_folders.system_roots", lambda: [system])
     warned = post(client, pid, system / "out")
     assert warned.status_code == 409 and warned.json()["code"] == "folder_is_system"
     assert not (system / "out").exists()

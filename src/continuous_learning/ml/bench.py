@@ -25,7 +25,9 @@ import numpy as np
 import psutil
 from PIL import Image
 
-from continuous_learning.errors import FolderNotFound
+from continuous_learning.core.errors import FolderNotFound
+from continuous_learning.core.storage import JsonObject, read_json, write_json
+from continuous_learning.core.workspace import now_iso
 from continuous_learning.images import collect
 from continuous_learning.masks import find_pairs
 from continuous_learning.ml.components import Components, check_installed
@@ -34,8 +36,6 @@ from continuous_learning.ml.embed import build_spec, choose_extractor
 from continuous_learning.ml.protocol import HELLO, SEGMENT, Message
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.weights import ensure_weights, require_consent
-from continuous_learning.storage import JsonObject, read_json, write_json
-from continuous_learning.workspace import now_iso
 
 FORMAT_VERSION = 1
 BENCH_FILE = "bench.json"

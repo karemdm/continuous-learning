@@ -8,7 +8,7 @@ import pytest
 from continuous_learning import labels as labels_module
 from continuous_learning import projects as projects_module
 from continuous_learning.classes import Classes
-from continuous_learning.errors import (
+from continuous_learning.core.errors import (
     ClassInUse,
     ClassNotFound,
     DamagedFile,
@@ -21,6 +21,8 @@ from continuous_learning.errors import (
     TypeNotFound,
     WriteFailed,
 )
+from continuous_learning.core.storage import write_json
+from continuous_learning.core.workspace import Workspace
 from continuous_learning.images import ImageRecord, Images
 from continuous_learning.label_index import SAVE_EVERY, LabelEntry, LabelIndex, save_cache
 from continuous_learning.labels import (
@@ -39,8 +41,6 @@ from continuous_learning.labels import (
     is_image_id,
 )
 from continuous_learning.projects import Projects
-from continuous_learning.storage import write_json
-from continuous_learning.workspace import Workspace
 
 
 def image_id(number):

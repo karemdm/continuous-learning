@@ -15,8 +15,8 @@ from collections.abc import Sequence
 
 import numpy as np
 
+from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.heads import DONT_KNOW, LIKELY
-from continuous_learning.storage import JsonObject
 
 MEASURED = "measured"
 NOT_ENOUGH_DATA = "not_enough_data"

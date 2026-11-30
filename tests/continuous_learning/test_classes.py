@@ -2,7 +2,7 @@ import pytest
 
 from continuous_learning import projects as projects_module
 from continuous_learning.classes import PALETTE, Classes, clean_color, find, next_color, no_labels
-from continuous_learning.errors import (
+from continuous_learning.core.errors import (
     ClassInUse,
     ClassNotFound,
     DamagedFile,
@@ -15,8 +15,8 @@ from continuous_learning.errors import (
     ProjectNotFound,
     TypeNotFound,
 )
+from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects import Projects
-from continuous_learning.workspace import Workspace
 
 
 @pytest.fixture

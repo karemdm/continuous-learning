@@ -8,14 +8,15 @@ from fastapi import FastAPI
 from continuous_learning import __version__
 from continuous_learning.annotation_types import AnnotationTypes
 from continuous_learning.classes import Classes
-from continuous_learning.config import Settings
+from continuous_learning.core.config import Settings
+from continuous_learning.core.scheduler import Scheduler
+from continuous_learning.core.workspace import Workspace
 from continuous_learning.images import Images
 from continuous_learning.labels import Labels
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import DeviceProbe
 from continuous_learning.ml.families import Families
 from continuous_learning.projects import Projects
-from continuous_learning.scheduler import Scheduler
 from continuous_learning.tasks import Tasks
 from continuous_learning.web import (
     embeddings_api,
@@ -33,7 +34,6 @@ from continuous_learning.web import (
     types_api,
 )
 from continuous_learning.web.guard import LocalOnly
-from continuous_learning.workspace import Workspace
 
 
 @asynccontextmanager

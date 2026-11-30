@@ -3,7 +3,7 @@ import json
 import pytest
 
 from continuous_learning import label_index
-from continuous_learning.errors import DamagedFile
+from continuous_learning.core.errors import DamagedFile
 from continuous_learning.label_index import (
     LabelEntry,
     LabelIndex,

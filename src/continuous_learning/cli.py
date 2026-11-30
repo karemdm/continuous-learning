@@ -11,13 +11,13 @@ from pathlib import Path
 import uvicorn
 
 from continuous_learning import __version__
-from continuous_learning.config import load_settings, parse_port
-from continuous_learning.errors import AppError
+from continuous_learning.core.config import load_settings, parse_port
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.bench import DEFAULT_COMPONENT, DEFAULT_N, run_bench
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import AUTO, DeviceProbe
 from continuous_learning.web.app import create_app
-from continuous_learning.workspace import Workspace
 
 OPEN_DELAY = 1.0  # seconds to let the server start before the browser is opened
 MAX_BENCH_IMAGES = 100_000

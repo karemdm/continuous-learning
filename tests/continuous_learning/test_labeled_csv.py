@@ -1,7 +1,7 @@
 import pytest
 
 from continuous_learning import labeled_csv
-from continuous_learning.errors import (
+from continuous_learning.core.errors import (
     ColumnMissing,
     FileNotFound,
     FileNotReadable,

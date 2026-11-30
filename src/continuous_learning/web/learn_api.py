@@ -10,7 +10,7 @@ from typing import Any, Literal
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from continuous_learning.errors import NoSuggestion
+from continuous_learning.core.errors import NoSuggestion
 from continuous_learning.images import Images
 from continuous_learning.labels import CONFIRMED, LabelRecord
 from continuous_learning.ml.devices import AUTO

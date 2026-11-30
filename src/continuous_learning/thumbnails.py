@@ -22,8 +22,8 @@ from typing import BinaryIO
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 
-from continuous_learning.errors import DiskFull, ImageRefused, WriteFailed
-from continuous_learning.storage import replace_file
+from continuous_learning.core.errors import DiskFull, ImageRefused, WriteFailed
+from continuous_learning.core.storage import replace_file
 
 THUMB_SIZE = 256  # pixels, long side
 THUMB_QUALITY = 80

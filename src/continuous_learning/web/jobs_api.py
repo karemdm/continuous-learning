@@ -5,7 +5,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 
-from continuous_learning.scheduler import Job, Scheduler
+from continuous_learning.core.scheduler import Job, Scheduler
 
 router = APIRouter(prefix="/api")
 

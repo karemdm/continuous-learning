@@ -13,12 +13,12 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.devices import CPU, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.families import Families, Family, check_ready, resolve_params
 from continuous_learning.ml.protocol import PROTOCOL_VERSION
 from continuous_learning.ml.runner import Limits, run_worker
-from continuous_learning.scheduler import Job, JobContext, Scheduler
-from continuous_learning.storage import JsonObject
 
 SELF_CHECK = "ml_self_check"
 OPERATION = "self_check"

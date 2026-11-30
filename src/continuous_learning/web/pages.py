@@ -18,7 +18,7 @@ from starlette.responses import Response
 from starlette.types import Scope
 
 from continuous_learning import __version__
-from continuous_learning.errors import texts
+from continuous_learning.core.errors import texts
 from continuous_learning.web.errors import request_language
 
 WEB_DIR = Path(__file__).resolve().parent

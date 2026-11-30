@@ -10,12 +10,12 @@ import json
 import pytest
 
 from continuous_learning.classes import Classes
-from continuous_learning.errors import InvalidProvenance, LabelProtected
+from continuous_learning.core.errors import InvalidProvenance, LabelProtected
+from continuous_learning.core.storage import write_json
+from continuous_learning.core.workspace import Workspace
 from continuous_learning.images import ImageRecord, Images
 from continuous_learning.labels import Labels
 from continuous_learning.projects import Projects
-from continuous_learning.storage import write_json
-from continuous_learning.workspace import Workspace
 
 IMAGE = "a" * 16
 

@@ -5,11 +5,11 @@ from functools import partial
 
 import pytest
 
-from continuous_learning import scheduler as scheduler_module
-from continuous_learning.errors import DiskFull, JobFinished, JobNotFound, UnsupportedFormatVersion
-from continuous_learning.scheduler import Scheduler
-from continuous_learning.storage import write_json
-from continuous_learning.workspace import Workspace
+from continuous_learning.core import scheduler as scheduler_module
+from continuous_learning.core.errors import DiskFull, JobFinished, JobNotFound, UnsupportedFormatVersion
+from continuous_learning.core.scheduler import Scheduler
+from continuous_learning.core.storage import write_json
+from continuous_learning.core.workspace import Workspace
 
 WAIT = 10  # seconds; only reached when a test is about to fail
 

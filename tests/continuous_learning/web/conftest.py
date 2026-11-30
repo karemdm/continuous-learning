@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from continuous_learning.config import Settings
+from continuous_learning.core.config import Settings
 from continuous_learning.web.app import create_app
 
 PORT = 8096  # the port of the tests; no real server is ever started

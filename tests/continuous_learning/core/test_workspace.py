@@ -7,9 +7,9 @@ import threading
 
 import pytest
 
-from continuous_learning import workspace as ws
-from continuous_learning.errors import DamagedFile, UnsupportedFormatVersion, WorkspaceInUse
-from continuous_learning.workspace import LockInfo, Workspace
+from continuous_learning.core import workspace as ws
+from continuous_learning.core.errors import DamagedFile, UnsupportedFormatVersion, WorkspaceInUse
+from continuous_learning.core.workspace import LockInfo, Workspace
 
 
 def write_lock(root, pid, host=None, started=0.0):

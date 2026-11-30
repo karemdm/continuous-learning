@@ -33,7 +33,7 @@ from pathlib import Path, PurePath
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 
-from continuous_learning.errors import ImageRefused
+from continuous_learning.core.errors import ImageRefused
 from continuous_learning.thumbnails import read_image
 
 MASK_EXTENSIONS = frozenset({".png", ".tif", ".tiff"})

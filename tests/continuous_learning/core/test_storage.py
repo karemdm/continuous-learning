@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning import storage
-from continuous_learning.errors import DamagedFile, DiskFull, UnsupportedFormatVersion, WriteFailed
+from continuous_learning.core import storage
+from continuous_learning.core.errors import DamagedFile, DiskFull, UnsupportedFormatVersion, WriteFailed
 
 
 def leftovers(folder: Path) -> list[str]:

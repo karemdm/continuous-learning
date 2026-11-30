@@ -17,7 +17,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
-from continuous_learning.errors import InvalidRequest
+from continuous_learning.core.errors import InvalidRequest
 from continuous_learning.labels import (
     CORRECTED,
     BulkReport,

@@ -254,7 +254,7 @@ def test_a_system_folder_is_warned_by_the_preview_and_the_apply_until_confirmed(
 ):
     pid = client.post("/api/projects", json={"name": "Tiles"}).json()["id"]
     root = dataset.build(tmp_path / "src", {"Crack": 2, "Free": 3})
-    monkeypatch.setattr("continuous_learning.system_folders.system_roots", lambda: [root])
+    monkeypatch.setattr("continuous_learning.core.system_folders.system_roots", lambda: [root])
     base = f"/api/projects/{pid}/labeled-import/folder"
     for url, body in ((f"{base}/preview", {"path": str(root)}), (base, {"path": str(root), "choices": []})):
         response = client.post(url, json=body)

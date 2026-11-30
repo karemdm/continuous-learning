@@ -6,7 +6,9 @@ from PIL import Image
 
 from continuous_learning import labeled_import as module
 from continuous_learning.classes import Classes
-from continuous_learning.errors import ClassNotFound, ImportInProgress, InvalidRequest, NameEmpty
+from continuous_learning.core.errors import ClassNotFound, ImportInProgress, InvalidRequest, NameEmpty
+from continuous_learning.core.scheduler import Scheduler
+from continuous_learning.core.workspace import Workspace
 from continuous_learning.images import Candidate, Images, check_folder, hash_file
 from continuous_learning.labeled_folder import FILE, ROOT, scan_folder
 from continuous_learning.labeled_import import (
@@ -27,9 +29,7 @@ from continuous_learning.labeled_import import (
 from continuous_learning.labels import Labels
 from continuous_learning.ml.groups import save_groups
 from continuous_learning.projects import Projects
-from continuous_learning.scheduler import Scheduler
 from continuous_learning.tasks import Tasks
-from continuous_learning.workspace import Workspace
 
 WAIT = 20
 

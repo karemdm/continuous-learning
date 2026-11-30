@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.exceptions import HTTPException
 
-from continuous_learning.errors import ERROR_CODES, AppError
+from continuous_learning.core.errors import ERROR_CODES, AppError
 from continuous_learning.web.app import create_app
 from continuous_learning.web.errors import STATUS_BY_CODE, pick_language, status_of
 

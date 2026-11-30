@@ -21,8 +21,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from continuous_learning.errors import AppError
-from continuous_learning.storage import JsonObject, read_json, write_json
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.storage import JsonObject, read_json, write_json
 
 LOGGER = logging.getLogger(__name__)
 

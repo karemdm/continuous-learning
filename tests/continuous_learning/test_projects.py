@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from continuous_learning import projects as projects_module
-from continuous_learning.errors import (
+from continuous_learning.core.errors import (
     DamagedFile,
     InvalidName,
     LastType,
@@ -20,6 +20,7 @@ from continuous_learning.errors import (
     TypeRequired,
     WriteFailed,
 )
+from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects import (
     AVAILABLE_TYPES,
     DESCRIPTION_MAX,
@@ -31,7 +32,6 @@ from continuous_learning.projects import (
     name_key,
     require_type,
 )
-from continuous_learning.workspace import Workspace
 
 
 @pytest.fixture

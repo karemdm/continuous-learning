@@ -33,8 +33,8 @@ from typing import Any
 
 import numpy as np
 
-from continuous_learning.errors import DamagedFile
-from continuous_learning.storage import JsonObject, read_json, replace_file, write_json
+from continuous_learning.core.errors import DamagedFile
+from continuous_learning.core.storage import JsonObject, read_json, replace_file, write_json
 
 LOGGER = logging.getLogger(__name__)
 

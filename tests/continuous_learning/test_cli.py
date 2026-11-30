@@ -5,7 +5,7 @@ import pytest
 
 from continuous_learning import __version__, cli
 from continuous_learning.cli import build_parser, main
-from continuous_learning.workspace import Workspace
+from continuous_learning.core.workspace import Workspace
 
 
 def test_version_flag_prints_the_version(capsys):

@@ -5,7 +5,11 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from continuous_learning.errors import WeightsChecksumMismatch, WeightsConsentRequired, WeightsDownloadFailed
+from continuous_learning.core.errors import (
+    WeightsChecksumMismatch,
+    WeightsConsentRequired,
+    WeightsDownloadFailed,
+)
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.weights import (
     DownloadCancelled,

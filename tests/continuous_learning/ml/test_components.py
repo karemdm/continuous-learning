@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from continuous_learning.errors import ComponentNotFound, ComponentNotInstalled, MlPythonUnavailable
+from continuous_learning.core.errors import ComponentNotFound, ComponentNotInstalled, MlPythonUnavailable
 from continuous_learning.ml.components import (
     COMPONENTS_DIR,
     ComponentError,

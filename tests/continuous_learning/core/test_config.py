@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning import config
-from continuous_learning.errors import InvalidLanguage, InvalidPort, InvalidWorkspace
+from continuous_learning.core import config
+from continuous_learning.core.errors import InvalidLanguage, InvalidPort, InvalidWorkspace
 
 
 def test_defaults_without_environment():

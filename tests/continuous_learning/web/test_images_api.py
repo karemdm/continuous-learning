@@ -420,7 +420,7 @@ def test_importing_a_system_folder_is_warned_until_confirmed(client, tmp_path, m
     pid = client.post("/api/projects", json={"name": "Flowers"}).json()["id"]
     folder = tmp_path / "sysroot"
     make_image(folder / "a.jpg", seed=1)
-    monkeypatch.setattr("continuous_learning.system_folders.system_roots", lambda: [folder])
+    monkeypatch.setattr("continuous_learning.core.system_folders.system_roots", lambda: [folder])
     warned = client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(folder)})
     assert warned.status_code == 409 and warned.json()["code"] == "folder_is_system"
     assert client.get("/api/jobs").json()["jobs"] == []

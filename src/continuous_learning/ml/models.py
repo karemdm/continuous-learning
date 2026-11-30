@@ -14,8 +14,8 @@ labels and the embedding cache in milliseconds.
 import re
 from pathlib import Path
 
-from continuous_learning.errors import DamagedFile
-from continuous_learning.storage import JsonObject, read_json, write_json
+from continuous_learning.core.errors import DamagedFile
+from continuous_learning.core.storage import JsonObject, read_json, write_json
 
 FORMAT_VERSION = 1
 MODELS_FOLDER = "models"

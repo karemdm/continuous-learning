@@ -11,7 +11,7 @@ the interface asks the person to press the button again.
 import os
 from pathlib import Path
 
-from continuous_learning.errors import FolderIsDriveRoot, FolderIsSystem
+from continuous_learning.core.errors import FolderIsDriveRoot, FolderIsSystem
 
 # Folders that belong to the operating system, with everything below them (Linux, macOS)
 POSIX_SYSTEM: tuple[str, ...] = (

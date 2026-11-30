@@ -37,7 +37,7 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import BinaryIO
 
-from continuous_learning.errors import (
+from continuous_learning.core.errors import (
     AppError,
     DamagedFile,
     DiskFull,
@@ -47,11 +47,11 @@ from continuous_learning.errors import (
     ImageRefused,
     ProjectBusy,
 )
+from continuous_learning.core.storage import JsonObject, read_json, replace_file, write_json
+from continuous_learning.core.workspace import now_iso
 from continuous_learning.masks import Pairs, find_pairs, read_mask
 from continuous_learning.projects import Projects
-from continuous_learning.storage import JsonObject, read_json, replace_file, write_json
 from continuous_learning.thumbnails import FORMATS, ImageInfo, read_image, thumb_name
-from continuous_learning.workspace import now_iso
 
 FORMAT_VERSION = 1
 IMAGES_FILE = "images.json"

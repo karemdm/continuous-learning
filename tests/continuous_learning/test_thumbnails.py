@@ -6,7 +6,7 @@ import pytest
 from PIL import Image
 
 from continuous_learning import thumbnails
-from continuous_learning.errors import DiskFull, ImageRefused, WriteFailed
+from continuous_learning.core.errors import DiskFull, ImageRefused, WriteFailed
 from continuous_learning.thumbnails import THUMB_SIZE, content_type_of, read_image, thumb_name
 
 

@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from continuous_learning.errors import AppError, DeviceUnavailable, MlPythonUnavailable
+from continuous_learning.core.errors import AppError, DeviceUnavailable, MlPythonUnavailable
 from continuous_learning.ml.runner import CREATION_FLAGS, WORKERS_DIR, mask_secrets
 
 PROBE_SCRIPT = WORKERS_DIR / "probe.py"

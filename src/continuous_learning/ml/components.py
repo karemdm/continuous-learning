@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from continuous_learning.errors import (
+from continuous_learning.core.errors import (
     LANGUAGES,
     ComponentNotFound,
     ComponentNotInstalled,

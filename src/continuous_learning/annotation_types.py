@@ -11,7 +11,7 @@ refuses the removal (``project_busy``).
 
 from dataclasses import dataclass
 
-from continuous_learning.errors import TypeHasLabels
+from continuous_learning.core.errors import TypeHasLabels
 from continuous_learning.labels import Labels
 from continuous_learning.projects import AVAILABLE_TYPES, KNOWN_TYPES, ProjectClass, Projects, require_type
 

@@ -48,7 +48,9 @@ from dataclasses import dataclass, field
 from functools import partial
 
 from continuous_learning.classes import Classes, find
-from continuous_learning.errors import InvalidRequest
+from continuous_learning.core.errors import InvalidRequest
+from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.storage import JsonObject
 from continuous_learning.images import Candidate, Images
 from continuous_learning.jobs import (
     ensure_no_import,
@@ -84,8 +86,6 @@ from continuous_learning.reference_split import (
     default_seed,
     group_of,
 )
-from continuous_learning.scheduler import Job, JobContext, Scheduler
-from continuous_learning.storage import JsonObject
 from continuous_learning.tasks import ImportTarget
 
 EXISTING = "existing"

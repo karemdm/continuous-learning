@@ -8,16 +8,7 @@ import pytest
 from continuous_learning import dataset_export as module
 from continuous_learning import jobs
 from continuous_learning.classes import Classes
-from continuous_learning.dataset_export import (
-    ExportOptions,
-    Namer,
-    check_export_folder,
-    image_file_name,
-    plan_export,
-    safe_name,
-    submit_export,
-)
-from continuous_learning.errors import (
+from continuous_learning.core.errors import (
     ExportFolderInsideWorkspace,
     ExportFolderNotEmpty,
     ExportFolderNotWritable,
@@ -26,6 +17,17 @@ from continuous_learning.errors import (
     NothingToExport,
     ProjectBusy,
     TaskNotFound,
+)
+from continuous_learning.core.scheduler import Scheduler
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.dataset_export import (
+    ExportOptions,
+    Namer,
+    check_export_folder,
+    image_file_name,
+    plan_export,
+    safe_name,
+    submit_export,
 )
 from continuous_learning.images import ImageRecord, Images, check_folder, hash_file
 from continuous_learning.labeled_csv import scan_csv
@@ -39,9 +41,7 @@ from continuous_learning.labeled_import import (
 )
 from continuous_learning.labels import Labels
 from continuous_learning.projects import Projects
-from continuous_learning.scheduler import Scheduler
 from continuous_learning.tasks import Tasks
-from continuous_learning.workspace import Workspace
 
 WAIT = 20
 
