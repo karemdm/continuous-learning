@@ -217,7 +217,7 @@ at least 3:1 in light and dark, checked in `tests/rules/test_contrast.py`), so i
 ### 3.3 Data
 
 **Data** (`#/p/<id>/data`) works on the project of the address; a project deleted elsewhere shows "Project not found".
-The page header has the title with one context line ("61 images · 3 tasks · 36 labeled (59%)") and, on the right,
+The page header has the title with one context line ("61 images · 3 tasks · 36 labeled (59%)"; while an import runs it says the numbers are counted when it ends, and the tab counters are empty) and, on the right,
 the **Import** menu (primary: *Choose files to import*, *Import a folder*, *Import a labeled dataset*), the **Export**
 menu and **Learn and suggest**; the three menus are drawn again when the language changes. Under the header come the
 inline banners (progress of an import, learn card, import report, export card) and two underline tabs, **Tasks** and

@@ -148,8 +148,9 @@ export async function mountLibrary(root, project, signal) {
       button.setAttribute("aria-selected", String(chosen));
       button.tabIndex = chosen ? 0 : -1;
     }
-    q("#data-tab-tasks-count").textContent = formatNumber(tasks.length);
-    q("#data-tab-images-count").textContent = formatNumber(projectImages);
+    const importing = session !== null;  // the task and the labels are registered when the import ends: no lagging numbers
+    q("#data-tab-tasks-count").textContent = importing ? "" : formatNumber(tasks.length);
+    q("#data-tab-images-count").textContent = importing ? "" : formatNumber(projectImages);
     q("#library-nomatch").hidden = !(total === 0 && narrowed && !loading);
     q("#library-count").textContent =
       total === 0 ? t("ui.data.count", { count: 0 }) : t("ui.data.showing", { shown: loaded, count: total });
@@ -172,7 +173,7 @@ export async function mountLibrary(root, project, signal) {
     q("#selection-promote-text").textContent = t("ui.reference.promote.button", { count: promotable, images: formatNumber(promotable) });
     q("#selection-remove-text").textContent = t("ui.data.selection.remove", { count: selected });
     const labeledTotal = tasks.reduce((sum, task) => sum + task.labeled, 0);
-    q("#data-project").textContent = t("ui.data.context", {
+    q("#data-project").textContent = importing ? t("ui.data.context.importing") : t("ui.data.context", {
       images: t("ui.data.count.images", { count: projectImages, number: formatNumber(projectImages) }),
       tasks: t("ui.data.count.tasks", { count: tasks.length, number: formatNumber(tasks.length) }),
       labeled: formatNumber(labeledTotal),

@@ -286,6 +286,7 @@
   "ui.data.tab_images": "Images",
   "ui.data.filters": "Filters",
   "ui.data.import": "Import",
+  "ui.data.context.importing": "Importing: the images, tasks and labels are counted when it ends.",
   "ui.data.context": "{images} · {tasks} · {labeled} labeled ({percent})",
   "ui.data.count.images.one": "{number} image",
   "ui.data.count.images.other": "{number} images",

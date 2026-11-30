@@ -1433,3 +1433,12 @@ def test_the_learn_result_line_describes_the_current_version_not_the_newest():
     panel = read_static("js", "components", "learn-panel.js")
     assert "card.number === info?.current" in panel and "resultLine(shown)" in panel
     assert "resultLine(newest)" not in panel
+
+
+def test_data_shows_no_lagging_counts_while_an_import_runs():
+    library = read_static("js", "components", "data-library.js")
+    assert "const importing = session !== null;" in library
+    assert (
+        't("ui.data.context.importing")' in library
+        and 'importing ? "" : formatNumber(tasks.length)' in library
+    )
