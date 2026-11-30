@@ -248,7 +248,6 @@ export function createTrainPanel(ctx) {
   }
 
   feed.subscribe(() => paintRun());
-  learn.refresh();
   paint();
   return {
     element,

@@ -493,7 +493,6 @@ export async function mountLibrary(root, project, signal) {
   });
   q("#data-learn").append(learn.button);
   q("#data-learn-card").append(learn.card);
-  learn.refresh();
   q("#selection-label").addEventListener("click", () => {
     if (classes.length === 0) {
       showToast(t("ui.data.selection.no_classes"), { kind: "error" });

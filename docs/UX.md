@@ -388,7 +388,8 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
 - **Header strip** (built, 40 px): title, project and the progress in **one line** ("22 of 1,009 labeled (2%)" with the
   segmented bar; the counts per class are in the class list) and the keyboard help. The type switcher is planned.
 - **Learn and suggest** (built, classification): the button sits in the header strip (and in Data). It is disabled
-  with the reason beside it until two classes have two examples. A click asks, the first time, whether the weights
+  with the reason beside it until two classes have two examples; the state is read when the page opens, so the button
+  is right at once. A click asks, the first time, whether the weights
   may be downloaded (size, licence, where they are kept), then a card follows the steps (Reading the images, Learning
   from your examples, Suggesting) with Cancel, and ends with one line that always shows n: "Model m3: learned from
   60 examples (k-NN); measured on 1,284 reference images: accuracy 0.93 (0.92-0.95), macro-F1 ...". After 5 new

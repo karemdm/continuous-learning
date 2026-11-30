@@ -9,7 +9,7 @@
  * queues (`next_job`), with the same polling the imports use, and ends with one line: the model, how many examples
  * it learned from and what it measured on the reference images, always with n. After new examples a gentle hint
  * offers to learn again. A job that is already waiting or running when the panel is drawn (the page was reloaded, or
- * the person came back from another screen) is followed again: the card, the progress and Cancel show it and the button
+ * the person came back from another screen) is followed again; the state of the type is read as soon as the panel is created, so the button is right on opening: the card, the progress and Cancel show it and the button
  * stays disabled; the server also answers a second click with that same job. Nothing here writes a label: the suggestions arrive in the label files and the screens
  * read them.
  * @module components/learn-panel
@@ -331,6 +331,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   }
 
   paint();
+  refresh();
   adopt();
   return {
     button: wrap,

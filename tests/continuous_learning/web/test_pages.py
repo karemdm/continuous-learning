@@ -712,6 +712,13 @@ def test_a_learning_that_was_queued_before_the_panel_was_drawn_is_followed_again
     assert "adopt();" in panel and "await finish(ended);" in panel
 
 
+def test_the_learn_panel_reads_the_models_state_when_it_is_created_so_the_button_is_right_on_opening():
+    panel = read_static("js", "components", "learn-panel.js")
+    assert "refresh();\n  adopt();\n  return {" in panel
+    label = read_static("js", "components", "label-screen.js")
+    assert "createLearnPanel(" in label  # Label relies on the panel's own first read
+
+
 def test_names_are_shown_and_read_out_instead_of_internal_ids():
     js = STATIC_DIR / "js"
     activity = (js / "shell" / "activity.js").read_text(encoding="utf-8")
