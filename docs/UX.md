@@ -187,8 +187,9 @@ already made stay as they are (each one says, in its card, how many of its train
 **job** delete adds that the later jobs move up by one number. A **project** delete (Projects row menu and Settings
 danger zone) keeps its button off until the person types the name of the project, and says the folder moves to the
 `trash` folder of the workspace, where it can be recovered by hand (its files stay in the store). While a job of the
-queue (an import, learning, a training, a prediction) uses the project, the button is refused with the reason
-written inside the dialog, and nothing is deleted. The button of a delete is disabled while it runs, so a double
+queue (an import, learning, a training, a prediction) uses the project, the dialog opens with the reason
+in words ("a training is running", never a job id) and the button off, before anything is asked or sent, and nothing
+is deleted; the same holds for a task or a job. The button of a delete is disabled while it runs, so a double
 click sends once; **Close**, the X, Esc and a click outside leave everything as it was.
 
 **Classes panel**: a form on one line (name, colour, **Add class**), then a dense table with one 36 px row per class

@@ -371,9 +371,9 @@ def test_the_impact_counts_the_images_labels_references_and_suggestions_that_wou
     client.put(f"{base}/labels/{first[0]['id']}", json={"class_id": "c001", "rev": 0})
     client.put(f"{base}/labels/{first[1]['id']}", json={"class_id": "c001", "rev": 0})
     task = client.get(f"/api/projects/{two}/tasks/1/impact")
-    assert task.json() == {"images": 5, "labels": 2, "references": 0, "suggestions": 0}
+    assert task.json() == {"images": 5, "labels": 2, "references": 0, "suggestions": 0, "busy": None}
     job = client.get(f"/api/projects/{two}/tasks/1/impact", params={"job": 3})
-    assert job.json() == {"images": 1, "labels": 0, "references": 0, "suggestions": 0}
+    assert job.json() == {"images": 1, "labels": 0, "references": 0, "suggestions": 0, "busy": None}
     first_job = client.get(f"/api/projects/{two}/tasks/1/impact", params={"job": 1}).json()
     assert first_job["images"] == 2 and first_job["labels"] == 2
     assert client.get(f"/api/projects/{two}/impact").json() == {
@@ -381,6 +381,7 @@ def test_the_impact_counts_the_images_labels_references_and_suggestions_that_wou
         "labels": 2,
         "references": 0,
         "suggestions": 0,
+        "busy": None,
     }
     assert (
         client.get(f"/api/projects/{two}/tasks/1/impact", params={"job": 4}).json()["code"]
@@ -452,13 +453,17 @@ def test_a_delete_is_refused_while_a_job_of_the_queue_uses_the_project(client, t
     job = client.app.state.scheduler.submit("ml_train", hold, two)
     assert started.wait(WAIT)
     try:
+        for impact in (f"/api/projects/{two}/impact", f"/api/projects/{two}/tasks/1/impact"):
+            assert (
+                client.get(impact).json()["busy"] == "ml_train"
+            )  # the dialog refuses before it asks to confirm
         for url, query in (
             (f"/api/projects/{two}/tasks/1", {"confirm": 5}),
             (f"/api/projects/{two}/tasks/1/jobs/1", {"confirm": 2}),
         ):
             refused = client.delete(url, params=query)
             assert refused.status_code == 409 and refused.json()["code"] == "project_busy"
-            assert refused.json()["params"]["reason"] == f"ml_train {job.id}"
+            assert refused.json()["params"]["reason"] == "ml_train"  # no job id in the text
         assert client.delete(f"/api/projects/{two}").json()["code"] == "project_busy"
         assert client.get(f"/api/projects/{two}/images").json()["total"] == 8
     finally:

@@ -16,7 +16,7 @@ import { descriptionProblem, nameProblem } from "../shell/field-rules.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 import { CLASSIFICATION, loadCatalogue } from "../shell/types.js";
-import { impactList, readImpact } from "./delete-impact.js";
+import { busyText, impactList, readImpact } from "./delete-impact.js";
 
 /** The annotation types the dialog knows how to describe, in the order to show them (used when the catalogue
  *  cannot be read; the server's catalogue says which ones can be chosen). */
@@ -311,7 +311,7 @@ export async function deleteProjectDialog(project, onDeleted) {
     onDeleted(project);  // a project that is gone: the page reads the projects again
     return;
   }
-  const general = el("p", { class: "field-error", role: "alert" });
+  const general = el("p", { class: "field-error", role: "alert", text: busyText(impact) });
   const typed = makeField({ id: "delete-project-name", label: t("ui.project.delete_type", { name: project.name }), value: "" });
   const body = el(
     "div",
@@ -366,7 +366,7 @@ export async function deleteProjectDialog(project, onDeleted) {
   button.disabled = true;
   typed.input.addEventListener("input", () => {
     setFieldError(typed, "");
-    general.textContent = "";
-    button.disabled = !matches();
+    general.textContent = busyText(impact);
+    button.disabled = Boolean(impact.busy) || !matches();
   });
 }

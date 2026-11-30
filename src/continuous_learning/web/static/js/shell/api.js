@@ -27,7 +27,19 @@ export class ApiError extends Error {
 }
 
 /**
- * Put in words the reason a project is busy (`import`, `export`), so no internal token reaches a text.
+ * Put in words why a project is busy (`import`, `ml_train`...), so no internal token reaches a text.
+ * @param {string} reason - the reasons joined by a comma, as the server gives them.
+ * @returns {string} each reason in words (`ui.reason.<name>`), joined by a comma; one without a text stays as it is.
+ */
+export function reasonText(reason) {
+  return reason
+    .split(", ")
+    .map((part) => (hasText(`ui.reason.${part}`) ? t(`ui.reason.${part}`) : part))
+    .join(", ");
+}
+
+/**
+ * Put the reason of an error in words.
  * @param {Object} params - the params of an error.
  * @returns {Object} the same params with `reason` translated when it has a text (`ui.reason.<name>`).
  */
@@ -35,11 +47,7 @@ function withReasonText(params) {
   if (typeof params?.reason !== "string") {
     return params;
   }
-  const reason = params.reason
-    .split(", ")
-    .map((part) => (hasText(`ui.reason.${part}`) ? t(`ui.reason.${part}`) : part))
-    .join(", ");
-  return { ...params, reason };
+  return { ...params, reason: reasonText(params.reason) };
 }
 
 /**

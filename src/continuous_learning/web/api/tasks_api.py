@@ -18,7 +18,7 @@ from fastapi import APIRouter, File, Form, Query, UploadFile, status
 from pydantic import BaseModel
 
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects.projects import CLASSIFICATION
+from continuous_learning.projects.projects import CLASSIFICATION, Projects
 from continuous_learning.projects.tasks import STALE_UPLOAD_SECONDS, Task, job_counts, jobs_of, parse_job_size
 from continuous_learning.web.api.images_api import ImagesDep, queue_upload
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep
@@ -92,25 +92,29 @@ class ImpactOut(BaseModel):
     """What deleting something takes with it, for the confirmation.
 
     ``images`` and, over every annotation type, the ``labels`` (a class or objects), ``references`` (kept to
-    measure) and ``suggestions`` of those images.
+    measure) and ``suggestions`` of those images. ``busy`` says why the project cannot lose images now (the
+    kinds of its running jobs, ``import``, ``export``, joined by a comma) or is None, so the interface can
+    refuse before asking for a confirmation.
     """
 
     images: int
     labels: int
     references: int
     suggestions: int
+    busy: str | None = None
 
 
-def impact_out(project_id: str, image_ids: Collection[str], labels: Labels) -> ImpactOut:
-    """Count what the removal of some images takes.
+def impact_out(project_id: str, image_ids: Collection[str], labels: Labels, projects: Projects) -> ImpactOut:
+    """Count what the removal of some images takes, and say whether the project is busy.
 
     Args:
         project_id: the project id.
         image_ids: the images.
         labels: the label store.
+        projects: the project store (it knows what keeps the project busy).
 
     Returns:
-        The counts.
+        The counts and the reason the project is busy, if any.
     """
     counts = labels.count_for(project_id, image_ids)
     return ImpactOut(
@@ -118,6 +122,7 @@ def impact_out(project_id: str, image_ids: Collection[str], labels: Labels) -> I
         labels=counts.labels,
         references=counts.references,
         suggestions=counts.suggestions,
+        busy=projects.busy_reason(project_id),
     )
 
 
@@ -304,18 +309,19 @@ def delete_task(
 
 
 @router.get("/projects/{project_id}/impact")
-def project_impact(project_id: str, images: ImagesDep, labels: LabelsDep) -> ImpactOut:
+def project_impact(project_id: str, images: ImagesDep, labels: LabelsDep, projects: ProjectsDep) -> ImpactOut:
     """Count what deleting the whole project would take (images, labels, references and suggestions).
 
     Args:
         project_id: the project id.
         images: the image store.
         labels: the label store.
+        projects: the project store.
 
     Returns:
         The counts; 404 ``project_not_found``.
     """
-    return impact_out(project_id, list(images.load(project_id)), labels)
+    return impact_out(project_id, list(images.load(project_id)), labels, projects)
 
 
 @router.get("/projects/{project_id}/tasks/{task_id}/impact")
@@ -324,6 +330,7 @@ def task_impact(
     task_id: int,
     tasks: TasksDep,
     labels: LabelsDep,
+    projects: ProjectsDep,
     job: Annotated[int | None, Query(ge=1)] = None,
 ) -> ImpactOut:
     """Count what deleting a task, or one of its jobs (``?job=``), would take.
@@ -333,12 +340,13 @@ def task_impact(
         task_id: the task id.
         tasks: the task store.
         labels: the label store.
+        projects: the project store.
         job: the job number from 1; the whole task when not given.
 
     Returns:
         The counts; 404 ``task_not_found`` or ``task_job_not_found``.
     """
-    return impact_out(project_id, tasks.image_ids(project_id, task_id, job), labels)
+    return impact_out(project_id, tasks.image_ids(project_id, task_id, job), labels, projects)
 
 
 @router.delete("/projects/{project_id}/tasks/{task_id}/jobs/{number}")

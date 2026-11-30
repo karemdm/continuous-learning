@@ -409,14 +409,17 @@ class Scheduler:
             project: the project id.
 
         Returns:
-            One text per active job, ``<kind> <id>`` (for example ``ml_train j0012``); empty when none.
+            The kind of each active job, once (for example ``ml_train``; the interface puts it in words, see
+            ``ui.reason.<kind>``); empty when none.
         """
         with self._cond:
-            return [
-                f"{entry.job.kind} {entry.job.id}"
-                for entry in self._entries.values()
-                if entry.job.project == project and entry.job.state in ACTIVE_STATES
-            ]
+            return sorted(
+                {
+                    entry.job.kind
+                    for entry in self._entries.values()
+                    if entry.job.project == project and entry.job.state in ACTIVE_STATES
+                }
+            )
 
     def cancel(self, job_id: str) -> Job:
         """Cancel a job: a queued one at once, a running one at its next check.

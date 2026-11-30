@@ -1371,7 +1371,7 @@ def test_the_learning_curve_draws_one_line_per_family_with_points_of_the_same_ex
 def test_deleting_a_project_shows_what_goes_and_asks_for_the_name():
     dialog = read_static("js", "components", "project-dialogs.js")
     assert "/impact`" in dialog and "impactList(impact)" in dialog
-    assert "ui.project.delete_type" in dialog and "button.disabled = !matches()" in dialog
+    assert "ui.project.delete_type" in dialog and "!matches()" in dialog
 
 
 @needs_node
@@ -1401,3 +1401,12 @@ def test_the_forms_disable_the_button_while_a_field_is_wrong_and_check_consent_b
     train = read_static("js", "components", "train-panel.js")
     assert "!agreed && weights && !weights.cached" in train
     assert 'askConsent(weights, "ui.models.train.consent_accept")' in train
+
+
+def test_a_delete_is_refused_up_front_with_the_reason_in_words_while_a_job_uses_the_project():
+    impact = read_static("js", "components", "delete-impact.js")
+    assert "export function busyText(impact)" in impact and "reasonText(impact.busy)" in impact
+    tasks = read_static("js", "components", "task-dialogs.js")
+    assert "text: busyText(impact)" in tasks and 'querySelector(".btn-danger").disabled = true' in tasks
+    project = read_static("js", "components", "project-dialogs.js")
+    assert "Boolean(impact.busy) || !matches()" in project

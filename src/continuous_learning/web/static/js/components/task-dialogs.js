@@ -14,7 +14,7 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
-import { impactList, readImpact } from "./delete-impact.js";
+import { busyText, impactList, readImpact } from "./delete-impact.js";
 import { createTaskFields } from "./task-fields.js";
 
 const MASKS_KEY = "import_folder_masks";  // shared with the folder dialog: one remembered choice
@@ -160,7 +160,7 @@ async function impactOrNull(path, gone) {
  * @param {Function} options.toast - makes the text of the toast from the number removed.
  */
 function openDeleteDialog({ title, intro, impact, notes, url, label, done, toast }) {
-  const error = el("p", { class: "field-error", role: "alert" });
+  const error = el("p", { class: "field-error", role: "alert", text: busyText(impact) });
   const body = el("div", { class: "form" }, ...intro, impactList(impact), ...notes, error);
 
   /**
@@ -183,7 +183,10 @@ function openDeleteDialog({ title, intro, impact, notes, url, label, done, toast
     }
   }
 
-  openDialog({ title, body, actions: [{ label, kind: "danger", onClick: remove }] });
+  const dialog = openDialog({ title, body, actions: [{ label, kind: "danger", onClick: remove }] });
+  if (impact.busy) {  // refused up front, with the reason in words: the person is not asked to confirm in vain
+    dialog.element.querySelector(".btn-danger").disabled = true;
+  }
 }
 
 /**

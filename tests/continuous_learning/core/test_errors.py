@@ -4,6 +4,14 @@ import pytest
 
 from continuous_learning.core import errors
 from continuous_learning.core.errors import AppError, DamagedFile, message, texts
+from continuous_learning.data.dataset_export import EXPORT_DATASET
+from continuous_learning.data.importing.jobs import IMPORT_IMAGES
+from continuous_learning.ml.embed import EMBED
+from continuous_learning.ml.finetune import PREDICT, TRAIN
+from continuous_learning.ml.learn import LEARN
+from continuous_learning.ml.model_export import EXPORT
+from continuous_learning.ml.promote import APPLY
+from continuous_learning.ml.self_check import SELF_CHECK
 
 
 def test_texts_give_a_copy_of_all_the_texts_of_a_language():
@@ -88,6 +96,21 @@ def test_the_reason_a_project_is_busy_is_put_in_words_and_no_id_is_shown():
     en = message("project_busy", {**params, "reason": "import, export"}, "en")
     assert "an import is running, an export is running" in en and "p0019" not in en
     assert "job j1" in message("project_busy", {**params, "reason": "job j1"}, "en")  # no text: kept
+
+
+def test_a_running_job_is_put_in_words_in_the_busy_message():
+    params = {"project": "Flores", "project_id": "p0019", "reason": "ml_train"}
+    en = message("project_busy", params, "en")
+    assert "a training is running" in en and "ml_train" not in en and "j0" not in en
+    assert "treinamento" in message("project_busy", params, "pt")
+
+
+def test_every_kind_of_job_has_a_text_for_the_reason_a_project_is_busy():
+    kinds = (IMPORT_IMAGES, EXPORT_DATASET, EMBED, TRAIN, PREDICT, LEARN, EXPORT, APPLY, SELF_CHECK)
+    for lang in ("pt", "en"):
+        words = texts(lang)
+        for kind in kinds:
+            assert f"ui.reason.{kind}" in words
 
 
 def test_errors_about_something_that_is_gone_do_not_show_internal_ids():

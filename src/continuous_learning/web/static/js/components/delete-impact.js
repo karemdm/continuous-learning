@@ -4,7 +4,7 @@
  * @module components/delete-impact
  */
 
-import { api } from "../shell/api.js";
+import { api, reasonText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
@@ -23,6 +23,16 @@ const LINES = [
  */
 export function readImpact(path) {
   return api(path, { quiet: true });
+}
+
+/**
+ * Say in a sentence why a delete cannot go on now, so it is refused before anything is confirmed.
+ * @param {{busy: string|null}} impact - the answer of the impact route.
+ * @returns {string} for example "It cannot be deleted now: a training is running. Wait for it to finish and try again.", or an empty
+ *   text when the project is free.
+ */
+export function busyText(impact) {
+  return impact.busy ? t("ui.delete.busy", { reason: reasonText(impact.busy) }) : "";
 }
 
 /**

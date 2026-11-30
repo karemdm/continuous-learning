@@ -595,11 +595,11 @@ def test_a_job_queued_on_a_device_before_start_gets_its_lane_at_start(workspace)
 
 def test_busy_reasons_name_the_queued_and_running_jobs_of_one_project(queue):
     gate, started = threading.Event(), threading.Event()
-    running = queue.submit("demo", partial(hold, started, gate), "p0001")
+    queue.submit("demo", partial(hold, started, gate), "p0001")
     assert started.wait(WAIT)
     waiting = queue.submit("demo", quick, "p0001")
     queue.submit("demo", quick, "p0002")
-    assert queue.busy_reasons("p0001") == [f"demo {running.id}", f"demo {waiting.id}"]
+    assert queue.busy_reasons("p0001") == ["demo"]  # the kind, once: no job id reaches a text
     gate.set()
     queue.wait(waiting.id, WAIT)
     assert queue.busy_reasons("p0001") == []
