@@ -64,6 +64,28 @@ jobs:
           name: coverage-xml
           path: coverage.xml
 
+  ml-workers:
+    # Optional: the real backbone worker (DINOv2 through timm, random weights) on CPU torch, for the tests marked
+    # `ml`. No model is ever downloaded. It installs PyTorch, so it is slow: it is not a required check for merge.
+    name: ml workers (Linux, CPU torch, optional)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install (CPU-only PyTorch first, then the ml extra)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e ".[dev,ml]"
+      - name: Tests marked ml
+        run: python -m pytest -q -m ml -rs
+
   package:
     # the jobs above use an editable install: only the built wheel shows a file the build leaves out
     name: package (wheel in a clean environment)
