@@ -162,6 +162,7 @@ class JobCount:
         last: the position (from 1) of its last image in the task.
         images: how many images it has.
         labeled: how many of them have a label.
+        references: how many of them keep a hidden reference label (they measure; they are not work).
     """
 
     n: int
@@ -169,6 +170,7 @@ class JobCount:
     last: int
     images: int
     labeled: int
+    references: int = 0
 
 
 @dataclass(frozen=True)
@@ -310,19 +312,25 @@ def job_of(task: Task, number: int) -> TaskJob:
     return TaskJob(number, start + 1, min(start + size, total), task.images[start : start + size])
 
 
-def job_counts(task: Task, labeled: Collection[str]) -> list[JobCount]:
-    """Count the labelled images of each job of a task (the set comes from the label index: no file is read).
+def job_counts(task: Task, labeled: Collection[str], references: Collection[str] = ()) -> list[JobCount]:
+    """Count the labelled and the reference images of each job of a task (the sets come from the label index).
 
     Args:
         task: the task.
         labeled: the ids of the images that have a label in the annotation type.
+        references: the ids of the images that keep a hidden reference label in the annotation type.
 
     Returns:
         One count per job, in order.
     """
     return [
         JobCount(
-            job.n, job.first, job.last, len(job.images), sum(1 for item in job.images if item in labeled)
+            job.n,
+            job.first,
+            job.last,
+            len(job.images),
+            sum(1 for item in job.images if item in labeled),
+            sum(1 for item in job.images if item in references),
         )
         for job in jobs_of(task)
     ]

@@ -63,6 +63,7 @@ class JobCountOut(BaseModel):
     last: int
     images: int
     labeled: int
+    references: int = 0
 
 
 class JobListOut(BaseModel):
@@ -393,13 +394,24 @@ def list_task_jobs(
     """
     projects.get(project_id)
     task = tasks.get(project_id, task_id)
-    counts = job_counts(task, labels.labeled_ids(project_id, annotation_type))
+    counts = job_counts(
+        task,
+        labels.labeled_ids(project_id, annotation_type),
+        labels.reference_ids(project_id, annotation_type),
+    )
     return JobListOut(
         task=task.id,
         job_size=task.job_size,
         type=annotation_type,
         jobs=[
-            JobCountOut(n=item.n, first=item.first, last=item.last, images=item.images, labeled=item.labeled)
+            JobCountOut(
+                n=item.n,
+                first=item.first,
+                last=item.last,
+                images=item.images,
+                labeled=item.labeled,
+                references=item.references,
+            )
             for item in counts
         ],
     )

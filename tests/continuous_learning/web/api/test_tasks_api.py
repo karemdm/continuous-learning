@@ -144,6 +144,9 @@ def test_the_list_counts_the_hidden_reference_images_of_each_task(client, two):
     assert (first["references"], second["references"], first["labeled"]) == (2, 0, 0)
     one = client.get(f"/api/projects/{two}/tasks/{first['id']}").json()
     assert one["references"] == 2
+    jobs = client.get(f"/api/projects/{two}/tasks/{first['id']}/jobs").json()["jobs"]
+    counts = [(job["images"], job["references"], job["labeled"]) for job in jobs]
+    assert counts == [(2, 2, 0), (2, 0, 0), (1, 0, 0)]
 
 
 def test_the_list_counts_labelled_images_per_type(client, two):
@@ -192,14 +195,14 @@ def test_the_jobs_of_a_task_come_with_their_progress(client, two):
         "job_size": 2,
         "type": "classification",
         "jobs": [
-            {"n": 1, "first": 1, "last": 2, "images": 2, "labeled": 2},
-            {"n": 2, "first": 3, "last": 4, "images": 2, "labeled": 0},
-            {"n": 3, "first": 5, "last": 5, "images": 1, "labeled": 1},
+            {"n": 1, "first": 1, "last": 2, "images": 2, "labeled": 2, "references": 0},
+            {"n": 2, "first": 3, "last": 4, "images": 2, "labeled": 0, "references": 0},
+            {"n": 3, "first": 5, "last": 5, "images": 1, "labeled": 1, "references": 0},
         ],
     }
     single = client.get(f"/api/projects/{two}/tasks/2/jobs").json()
     assert single["job_size"] is None and single["jobs"] == [
-        {"n": 1, "first": 1, "last": 3, "images": 3, "labeled": 0}
+        {"n": 1, "first": 1, "last": 3, "images": 3, "labeled": 0, "references": 0}
     ]
     assert client.get(f"/api/projects/{two}/tasks/9/jobs").json()["code"] == "task_not_found"
     assert client.get(f"/api/projects/{two}/tasks/1/jobs", params={"type": "x"}).status_code == 404

@@ -14,6 +14,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { labelableImages } from "./project-summary.js";
 import { scopeQuery } from "./scope-bar.js";
 
 const PAGE = 500;
@@ -81,6 +82,7 @@ export async function readScopeSummary(projectId, type, scope) {
   const perClass = {};
   let total = 0;
   let labeled = 0;
+  let references = 0;  // images that keep a hidden reference label: they measure, they are not work
   let offset = 0;
   while (offset === 0 || offset < Math.min(total, COUNT_LIMIT)) {
     const page = await api(`/api/projects/${projectId}/images?${query}&offset=${offset}&limit=${PAGE}`, { quiet: true });
@@ -89,6 +91,8 @@ export async function readScopeSummary(projectId, type, scope) {
       if (image.label) {
         labeled += 1;
         perClass[image.label.class_id] = (perClass[image.label.class_id] ?? 0) + 1;
+      } else if (image.reference && !image.reference.seen) {
+        references += 1;
       }
     }
     offset += page.items.length;
@@ -100,9 +104,12 @@ export async function readScopeSummary(projectId, type, scope) {
     const listing = await api(`/api/projects/${projectId}/tasks/${scope.task}/jobs?type=${encodeURIComponent(type)}`, { quiet: true });
     const wanted = scope.job === null ? listing.jobs : listing.jobs.filter((job) => job.n === scope.job);
     labeled = wanted.reduce((sum, job) => sum + job.labeled, 0);
-    return { total_images: total, labeled, unlabeled: total - labeled, per_class: {} };
+    references = wanted.reduce((sum, job) => sum + (job.references ?? 0), 0);
+    const work = labelableImages(total, references);
+    return { total_images: work, labeled, unlabeled: work - labeled, per_class: {} };
   }
-  return { total_images: total, labeled, unlabeled: total - labeled, per_class: perClass };
+  const work = labelableImages(total, references);
+  return { total_images: work, labeled, unlabeled: work - labeled, per_class: perClass };
 }
 
 /**

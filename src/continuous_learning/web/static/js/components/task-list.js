@@ -130,22 +130,23 @@ export function createTaskList({ project, signal, onShow, onExport, onChanged, o
   /**
    * Build the row of a job.
    * @param {Object} task - the task.
-   * @param {{n: number, first: number, last: number, images: number, labeled: number}} job - the job.
+   * @param {{n: number, first: number, last: number, images: number, labeled: number, references?: number}} job - the job.
    * @returns {HTMLElement} the `<tr>`.
    */
   function jobRow(task, job) {
-    const done = job.images > 0 && job.labeled === job.images;
+    const work = Math.max(0, job.images - (job.references ?? 0));  // the images a person can label (as in Overview)
+    const done = work > 0 && job.labeled === work;
     const viewingThis = viewing.task === task.id && viewing.job === job.n;
     const text = done
       ? el("span", { class: "job-done" }, icon("check"), t("ui.tasks.done"))
-      : t("ui.tasks.job.count", { labeled: formatNumber(job.labeled), total: formatNumber(job.images) });
+      : t("ui.tasks.job.count", { labeled: formatNumber(job.labeled), total: formatNumber(work) });
     return el(
       "tr",
       { class: `job-row${viewingThis ? " is-viewing" : ""}`, "data-job": String(job.n) },
       el("th", { scope: "row", class: "job-cell" }, el("span", { class: "job-name", text: t("ui.tasks.job.name", { n: job.n }) }), " ", el("span", { class: "muted job-range", text: t("ui.tasks.job.range", { first: formatNumber(job.first), last: formatNumber(job.last) }) })),
       el("td", { class: "num", text: formatNumber(job.images) }),
       el("td", {}),
-      progressCell(job.labeled, job.images, text),
+      progressCell(job.labeled, work, text),
       el("td", {}),
       el(
         "td",

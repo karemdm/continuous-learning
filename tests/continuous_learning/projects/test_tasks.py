@@ -182,6 +182,17 @@ def test_job_counts_count_the_labelled_images_of_each_job():
     ]
 
 
+def test_job_counts_count_the_reference_images_of_each_job_apart():
+    task = make(count=25, job_size=10)
+    references = {image_id(n) for n in (3, 4, 25, 99)}  # 99 is not in the task
+    counts = job_counts(task, {image_id(11)}, references)
+    assert [(c.n, c.images, c.labeled, c.references) for c in counts] == [
+        (1, 10, 0, 2),
+        (2, 10, 1, 0),
+        (3, 5, 0, 1),
+    ]
+
+
 def test_the_jobs_of_50000_images_are_counted_from_a_set_in_a_blink():
     task = make(count=50_000, job_size=100)
     labeled = {image_id(n) for n in range(1, 50_001, 3)}
