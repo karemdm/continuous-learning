@@ -44,7 +44,7 @@ TEXT_SURFACES = (
     "surface-3",
 )  # text also sits on the active nav item, the pressed segment, a selected row
 # the stylesheets of the interface, besides the tokens
-SHEETS = ("app.css", "projects.css", "data.css", "label.css")
+SHEETS = ("app.css", "shell.css", "projects.css", "data.css", "label.css")
 
 
 def parse_tokens() -> dict[str, tuple[str, str]]:
@@ -376,9 +376,12 @@ def test_the_two_tone_focus_ring_shows_on_any_background():
 
 
 def test_the_top_bar_is_neutral_and_the_window_has_no_area_bar():
-    css = (CSS_DIR / "app.css").read_text(encoding="utf-8")
-    assert "body::before" not in css
+    css = (CSS_DIR / "shell.css").read_text(encoding="utf-8")
+    assert "body::before" not in css and "body::before" not in (CSS_DIR / "app.css").read_text(
+        encoding="utf-8"
+    )
     assert re.search(r"\.topbar\s*\{[^}]*background: var\(--surface\);", css, re.S)
+    assert re.search(r"\.topbar\s*\{[^}]*block-size: 48px;", css, re.S)  # 48 px, the same in every section
     assert not re.search(r"--area-bar|--area-soft:\s*light-dark", TOKENS.read_text(encoding="utf-8"))
     nav = re.search(r'\.nav-item\[aria-current="page"\]\s*\{([^}]*)\}', css)
     assert (
@@ -386,6 +389,23 @@ def test_the_top_bar_is_neutral_and_the_window_has_no_area_bar():
         and "background: var(--surface-3)" in nav.group(1)
         and "border-inline-start-color: var(--area)" in nav.group(1)
     )
+
+
+def test_the_sidebar_and_the_bottom_bar_mark_the_active_section_with_a_two_pixel_accent():
+    css = re.sub(r"/\*.*?\*/", "", (CSS_DIR / "shell.css").read_text(encoding="utf-8"), flags=re.S)
+    assert re.search(r"\.nav-item\s*\{[^}]*border-inline-start: 2px solid transparent;", css, re.S)
+    assert re.search(r"\.nav-item \.icon\s*\{[^}]*color: var\(--area\);", css)  # the icon is tinted
+    # on a phone the marker moves to the top edge of the bottom bar item
+    assert re.search(
+        r'\.bottombar \.nav-item\[aria-current="page"\]\s*\{[^}]*border-block-start-color: var\(--area\)', css
+    )
+    # the accent never fills: no background, no text colour, nothing but the icon and the marker uses it
+    users = [
+        selector.strip()
+        for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+        if "var(--area)" in body
+    ]
+    assert users and all("nav-item" in selector for selector in users), users
 
 
 def test_one_brand_colour_paints_every_primary_action():

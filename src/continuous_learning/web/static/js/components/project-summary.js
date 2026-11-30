@@ -18,6 +18,7 @@ import { requestTask } from "../shell/image-filter.js";
 import { showToast } from "../shell/toast.js";
 import { loadCatalogue } from "../shell/types.js";
 import { labelJob, progressBar } from "./task-list.js";
+import { sectionHref } from "../shell/current-project.js";
 
 /**
  * Choose the next step of a project.
@@ -68,8 +69,8 @@ function drawNextStep(host, { counts, onAddClasses }) {
     left: formatNumber(left),
     percent: formatPercent(counts.images ? counts.labeled / counts.images : 0),
   });
-  const data = el("a", { class: step === "images" ? "btn btn-primary btn-lg" : "btn btn-secondary btn-lg", href: "#/data" }, icon("upload"), t("ui.next.open_data"));
-  const label = el("a", { class: ["label", "keep"].includes(step) ? "btn btn-primary btn-lg" : "btn btn-secondary btn-lg", href: "#/label" }, icon("tag"), t("ui.next.open_label"));
+  const data = el("a", { class: step === "images" ? "btn btn-primary btn-lg" : "btn btn-secondary btn-lg", href: sectionHref("data") }, icon("upload"), t("ui.next.open_data"));
+  const label = el("a", { class: ["label", "keep"].includes(step) ? "btn btn-primary btn-lg" : "btn btn-secondary btn-lg", href: sectionHref("label") }, icon("tag"), t("ui.next.open_label"));
   const classes = step === "classes" ? el("button", { type: "button", class: "btn btn-primary btn-lg", onclick: onAddClasses }, icon("plus"), t("ui.next.add_classes")) : null;
   host.hidden = false;
   host.replaceChildren(
@@ -157,7 +158,7 @@ function drawTasks(host, { tasks, projectId }) {
           text: t("ui.tasks.show"),
           onclick: () => {
             requestTask(projectId, task.id);
-            window.location.hash = "#/data";
+            window.location.hash = sectionHref("data");
           },
         }),
         el("button", { type: "button", class: "btn btn-primary btn-small", "aria-label": t("ui.project.tasks.label_named", { name: task.name }), text: t("ui.project.tasks.label"), onclick: () => labelJob(task.id, null) }),

@@ -14,7 +14,7 @@
  */
 
 import { ApiError, api, canRetry, errorText } from "../shell/api.js";
-import { setCurrentProject } from "../shell/current-project.js";
+import { sectionHref, setCurrentProject } from "../shell/current-project.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { classSwatch } from "./class-chip.js";
@@ -134,11 +134,11 @@ export async function mountLabel(root, project, signal, scope = null) {
     return;
   }
   if (classes.length === 0) {
-    showEmpty("ui.label.no_classes", "ui.label.go_project", `#/projects/${project.id}`);
+    showEmpty("ui.label.no_classes", "ui.label.go_project", sectionHref("settings"));
     return;
   }
   if (summary.total_images === 0) {
-    showEmpty("ui.label.no_images", "ui.label.go_data", "#/data");
+    showEmpty("ui.label.no_images", "ui.label.go_data", sectionHref("data"));
     return;
   }
 
@@ -550,10 +550,10 @@ export async function mountLabel(root, project, signal, scope = null) {
       const next = scopeInfo.jobs[scopeInfo.jobs.indexOf(scope.job) + 1];
       showNote(
         t("ui.label.end.job_done", { job: scope.job }),
-        next === undefined ? { label: t("ui.label.go_data"), onClick: () => { window.location.hash = "#/data"; } } : { label: t("ui.label.end.next_job", { job: next }), onClick: () => goToJob(next) },
+        next === undefined ? { label: t("ui.label.go_data"), onClick: () => { window.location.hash = sectionHref("data"); } } : { label: t("ui.label.end.next_job", { job: next }), onClick: () => goToJob(next) },
       );
     } else {
-      showNote(t("ui.label.end.done"), { label: t("ui.label.go_data"), onClick: () => { window.location.hash = "#/data"; } });
+      showNote(t("ui.label.end.done"), { label: t("ui.label.go_data"), onClick: () => { window.location.hash = sectionHref("data"); } });
     }
   }
 
@@ -562,7 +562,7 @@ export async function mountLabel(root, project, signal, scope = null) {
    * @param {number} job - the job number.
    */
   function goToJob(job) {
-    window.location.hash = `#/label/${scope.task}/${job}`;
+    window.location.hash = sectionHref("label", scope.task, job);
   }
 
   /**

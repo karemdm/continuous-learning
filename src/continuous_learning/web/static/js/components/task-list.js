@@ -19,6 +19,7 @@ import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { createMenu } from "./menu.js";
 import { deleteTaskDialog, renameTaskDialog } from "./task-dialogs.js";
+import { sectionHref } from "../shell/current-project.js";
 
 const PANEL_KEY = "tasks_panel";
 const JOBS_SHOWN = 30;
@@ -46,7 +47,7 @@ export function progressBar(done, total) {
  * @param {number|null} [job] - the job number, from 1 (null: every image of the task).
  */
 export function labelJob(task, job = null) {
-  window.location.hash = job === null ? `#/label/${task}` : `#/label/${task}/${job}`;
+  window.location.hash = sectionHref("label", task, job);
 }
 
 /**

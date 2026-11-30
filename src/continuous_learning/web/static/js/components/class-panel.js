@@ -13,7 +13,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { showToast } from "../shell/toast.js";
 import { requestFilter } from "../shell/image-filter.js";
-import { setCurrentProject } from "../shell/current-project.js";
+import { sectionHref, setCurrentProject } from "../shell/current-project.js";
 import { typePath } from "../shell/types.js";
 import { chooseClassToMoveTo } from "./class-move.js";
 import { classRow } from "./class-row.js";
@@ -228,7 +228,7 @@ export function mountClassPanel(root, project, onChange = () => {}) {
         onClick: () => {
           setCurrentProject(project);
           requestFilter(project.id, { kind: "class", classId: item.id });
-          window.location.hash = "#/data";
+          window.location.hash = sectionHref("data");
         },
       },
     ];

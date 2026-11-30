@@ -10,6 +10,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { classChip } from "./class-chip.js";
 import { createMenu } from "./menu.js";
+import { projectHref } from "../shell/routes.js";
 
 const MAX_CHIPS = 8;
 
@@ -53,7 +54,7 @@ export function projectCard(project, actions) {
         "header",
         { class: "project-card-head" },
         el("span", { class: "project-icon", "aria-hidden": "true" }, icon("folder")),
-        el("h2", { class: "project-name" }, el("a", { href: `#/projects/${project.id}`, text: project.name })),
+        el("h2", { class: "project-name" }, el("a", { href: projectHref(project.id), text: project.name })),
         menu,
       ),
       project.description ? el("p", { class: "project-desc", text: project.description }) : null,
@@ -75,7 +76,7 @@ export function projectCard(project, actions) {
     el(
       "footer",
       { class: "project-card-foot" },
-      el("a", { class: "btn btn-primary", href: `#/projects/${project.id}` }, icon("open"), t("ui.project.open")),
+      el("a", { class: "btn btn-primary", href: projectHref(project.id) }, icon("open"), t("ui.project.open")),
     ),
   );
 }

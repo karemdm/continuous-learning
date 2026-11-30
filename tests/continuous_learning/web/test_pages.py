@@ -9,7 +9,7 @@ import pytest
 from continuous_learning.core.errors import texts
 from continuous_learning.data import masks
 from continuous_learning.data.images import EXTENSIONS
-from continuous_learning.web.pages import ACTIVE_AREAS, STATIC_DIR
+from continuous_learning.web.pages import PROJECT_SECTIONS, STATIC_DIR
 
 ASSET = re.compile(r'(?:href|src)="(/static/[^"?]+)')
 NODE = shutil.which("node")
@@ -23,10 +23,9 @@ def test_the_shell_is_served_at_the_root(client):
     assert (
         '<main id="main"' in page and 'class="skip-link"' in page and 'aria-label="Main navigation"' in page
     )
-    for area in ACTIVE_AREAS:
-        assert f'href="#/{area}"' in page
-    # areas without a screen yet are not in the navigation
-    assert set(re.findall(r'data-nav="(\w+)"', page)) == set(ACTIVE_AREAS)
+    # the application items and the six sections of a project (their addresses are filled in by the script)
+    assert 'href="#/projects"' in page and 'href="#/settings"' in page
+    assert set(re.findall(r'data-nav="([\w-]+)"', page)) == {"projects", "app-settings", *PROJECT_SECTIONS}
 
 
 def test_the_page_is_written_in_the_language_of_the_request(client):
@@ -102,14 +101,63 @@ def test_the_project_view_has_the_classes_panel(client):
     # Delete is a quiet item of the "More actions" menu, not a button of its own; the next step, the types
     # and the tasks have their places
     assert 'id="project-more"' in page and 'id="project-delete"' not in page
-    for marker in ('id="next-step"', 'id="project-types"', 'id="project-tasks"', 'id="project-type"'):
+    for marker in ('id="next-step"', 'id="project-types"', 'id="project-tasks"'):
         assert marker in page, marker
 
 
-def test_the_rail_and_the_top_bar_have_a_place_for_the_current_project(client):
+def test_the_shell_has_a_sidebar_a_top_bar_and_a_bottom_bar(client):
     page = client.get("/").text
-    assert page.count("data-current-project") == 2  # the rail and the compact one of the phone top bar
-    assert 'id="project-note"' in page  # Data and Label say which project they will work on
+    for marker in (
+        'id="sidebar"',
+        'id="project-switcher"',  # the project switcher at the top of the project block
+        'id="sidebar-toggle"',  # the collapse button
+        'class="topbar"',
+        'id="breadcrumb"',
+        'id="topbar-type"',  # the annotation type switcher (empty with one type)
+        'id="activity-button"',
+        'id="app-menu"',
+        'id="bottombar"',
+        'id="more-button"',
+    ):
+        assert marker in page, marker
+    # the sections come in this order in the sidebar, and the first four in the bottom bar (then More)
+    sidebar = page[page.index('id="project-nav"') : page.index('class="sidebar-foot"')]
+    assert re.findall(r'data-section="(\w+)"', sidebar) == list(PROJECT_SECTIONS)
+    bottom = page[page.index('id="bottombar"') : page.index('id="toasts"')]
+    assert re.findall(r'<a class="nav-item"[^>]*data-section="(\w+)"', bottom)[:4] == list(
+        PROJECT_SECTIONS[:4]
+    )
+    # theme and language are two groups of one menu, not buttons of their own in the top bar
+    assert "theme-toggle" not in page and "lang-toggle" not in page
+    assert page.count('role="menuitemradio"') == 5
+    assert "data-current-project" not in page
+
+
+def test_the_views_of_the_routes_exist_and_the_pickers_of_the_old_pages_are_gone(client):
+    page = client.get("/").text
+    for view in (
+        "view-projects",
+        "view-project",
+        "view-data",
+        "view-label",
+        "view-soon",
+        "view-notfound",
+        "view-settings",
+    ):
+        assert f'<template id="{view}">' in page, view
+    assert 'id="notfound-text"' in page and 'href="#/projects"' in page
+    assert (
+        'id="data-picker"' not in page and 'id="label-picker"' not in page
+    )  # every project page has its project
+    # Overview and Settings share one template; each marks the panels that are its own
+    assert page.count("only-overview") == 2 and page.count("only-settings") == 3
+
+
+def test_the_scripts_build_every_address_with_the_route_helpers():
+    old_address = re.compile(r"""["'`]#/(data|label|overview|models|evaluate|projects/)""")
+    for path, text in scripts():
+        code = [line for line in text.splitlines() if not line.lstrip().startswith(("*", "//", "/*"))]
+        assert not [line for line in code if old_address.search(line)], path.name
 
 
 def test_the_projects_view_is_written_in_the_language_of_the_request(client):
@@ -132,14 +180,15 @@ def test_the_data_view_has_both_import_buttons_the_drop_zone_and_the_grid(client
     )
     for marker in markers:
         assert marker in page, marker
-    # the project picker and the progress and report slots
-    assert 'id="data-picker"' in page and 'id="data-progress"' in page and 'id="data-report"' in page
+    # the progress and report slots (the project is always the one of the address, so there is no picker)
+    assert 'id="data-picker"' not in page and 'id="data-progress"' in page and 'id="data-report"' in page
     # the filter chips are drawn by components/filter-bar.js into this slot; a selection can be labelled
     assert 'id="data-filters"' in page and 'id="selection-label"' in page
-    # the Tasks panel, the Task and Job selects and the type switcher have their slots; a phone gets one
-    # "Add images" menu in each place that has the three buttons
-    for marker in ('id="data-tasks"', 'id="data-scope"', 'id="data-type"'):
+    # the Tasks panel and the Task and Job selects have their slots (the type switcher is in the top bar); a
+    # phone gets one "Add images" menu in each place that has the three buttons
+    for marker in ('id="data-tasks"', 'id="data-scope"'):
         assert marker in page, marker
+    assert 'id="data-type"' not in page
     assert page.count("data-add-menu") == 2 and page.count('class="add-buttons"') == 2
 
 
@@ -241,7 +290,6 @@ def test_the_label_view_has_the_three_panels_the_progress_and_the_tools(client):
         'id="label-undo"',
         'id="label-clear"',
         'id="label-keys"',
-        'id="label-picker"',
     ):
         assert marker in page, marker
     # the three panels are landmarks with a name; the save state is announced
@@ -433,7 +481,7 @@ def test_task_and_job_are_the_words_in_both_languages_and_the_type_is_tipo():
 def test_the_tasks_panel_lists_tasks_with_jobs_and_deletes_with_the_confirmed_count():
     panel = read_static("js", "components", "task-list.js")
     assert "/tasks?type=" in panel and "/jobs?type=" in panel and "ui.tasks.incomplete" in panel
-    assert "labelJob(task.id, job.n)" in panel and "#/label/${task}/${job}" in panel
+    assert "labelJob(task.id, job.n)" in panel and 'sectionHref("label", task, job)' in panel
     dialogs = read_static("js", "components", "task-dialogs.js")
     assert (
         "?confirm=${images}" in dialogs
@@ -538,7 +586,8 @@ def test_the_scope_of_the_grid_is_a_task_and_a_job_and_never_a_job_alone():
 
 def test_label_opens_on_a_job_from_the_address_and_scopes_the_queue_and_the_progress():
     router = read_static("js", "main.js")
-    assert "#/label/<task>/<job>" in router and "showLabel(page, () => renderRoute(false), scope)" in router
+    assert "showLabel(page, () => renderRoute(false), route.scope)" in router
+    assert "#/p/<id>/<section>" in read_static("js", "shell", "routes.js")
     screen = read_static("js", "components", "label-screen.js")
     assert (
         "scope: queueScope" in screen and "readScopeSummary(" in screen and "ui.label.end.job_done" in screen
@@ -557,15 +606,16 @@ def test_every_page_that_shows_a_project_reads_its_types_from_the_type_route():
     types = read_static("js", "shell", "types.js")
     assert "/api/projects/${projectId}/types`" in types and "/types/${encodeURIComponent(type)}" in types
     assert "project.classes" not in types and ".tasks" not in types
-    # the type switcher is in the project bar of Data and in the project page (hidden below two types)
-    assert "createTypeSwitcher" in read_static("js", "components", "data-library.js")
-    assert "createTypeSwitcher" in read_static("js", "pages", "project.js")
+    # the type switcher is in the top bar, for every page of the project (hidden below two types)
+    assert "createTypeSwitcher" in read_static("js", "shell", "topbar.js")
+    for path in ("components/data-library.js", "pages/project.js"):
+        assert "createTypeSwitcher" not in read_static("js", *path.split("/")), path
 
 
 def test_the_project_page_picks_the_next_step_from_classes_images_and_labels():
     summary = read_static("js", "components", "project-summary.js")
     assert "pickNextStep" in summary and "ui.next.open_data" in summary and "ui.next.open_label" in summary
-    assert 'href: "#/data"' in summary and 'href: "#/label"' in summary
+    assert 'sectionHref("data")' in summary and 'sectionHref("label")' in summary
     assert "ui.type.soon" in summary and "requestTask(" in summary
 
 
@@ -619,3 +669,96 @@ def test_the_report_after_a_reload_adds_up_every_batch_of_the_task():
 })()"""
     result = node_json(("components", "import-session.js"), "reportOfLast", expression)
     assert result == [210, 210, "Upload test", "b", 10]
+
+
+@needs_node
+def test_addresses_are_read_and_old_ones_are_rewritten_to_the_project_routes():
+    names = "parseHash, legacyRedirect, projectHref"
+    expression = """(() => {
+  const read = (hash) => { const { kind, projectId, section, scope } = parseHash(hash); return [kind, projectId, section, scope]; };
+  return {
+    app: [read(""), read("#/projects"), read("#/settings"), read("#/whatever")],
+    project: [read("#/p/p0001/overview"), read("#/p/p0001/data"), read("#/p/p0002/models"), read("#/p/p0001/settings")],
+    label: [read("#/p/p0001/label"), read("#/p/p0001/label/3"), read("#/p/p0001/label/3/2"), read("#/p/p0001/label/x/2")],
+    unknown_section: read("#/p/p0001/nope"),
+    bad_id: [read("#/p/xyz/data"), read("#/p/")],
+    href: [projectHref("p0001"), projectHref("p0001", "data"), projectHref("p0001", "label", 3), projectHref("p0001", "label", 3, 2), projectHref("p0001", "data", 3, 2)],
+    old: ["#/data", "#/label", "#/label/3", "#/label/3/2", "#/models", "#/evaluate", "#/overview", "#/projects/p0007"].map((hash) => legacyRedirect(hash, "p0001")),
+    no_project: ["#/data", "#/label/3/2"].map((hash) => legacyRedirect(hash, null)),
+    keep: ["", "#/projects", "#/settings", "#/p/p0001/data", "#/p/p0001/label/3/2"].map((hash) => legacyRedirect(hash, "p0001")),
+    complete: ["#/p/p0001", "#/p/p0001/", "#/p/p0001/nope", "#/p/p0001/data/"].map((hash) => legacyRedirect(hash, null)),
+  };
+})()"""  # noqa: E501 (JavaScript lines)
+    result = node_json(("shell", "routes.js"), names, expression)
+    assert result["app"] == [
+        ["projects", None, None, None],
+        ["projects", None, None, None],
+        ["settings", None, None, None],
+        ["projects", None, None, None],
+    ]
+    assert [item[:3] for item in result["project"]] == [
+        ["project", "p0001", "overview"],
+        ["project", "p0001", "data"],
+        ["project", "p0002", "models"],
+        ["project", "p0001", "settings"],
+    ]
+    assert [item[3] for item in result["label"]] == [
+        None,
+        {"task": 3, "job": None},
+        {"task": 3, "job": 2},
+        None,
+    ]
+    assert result["unknown_section"][:3] == ["project", "p0001", "overview"]
+    assert [item[0] for item in result["bad_id"]] == ["not-found", "not-found"]
+    assert result["href"] == [
+        "#/p/p0001/overview",
+        "#/p/p0001/data",
+        "#/p/p0001/label/3",
+        "#/p/p0001/label/3/2",
+        "#/p/p0001/data",  # only Label takes a task and a job
+    ]
+    assert result["old"] == [
+        "#/p/p0001/data",
+        "#/p/p0001/label",
+        "#/p/p0001/label/3",
+        "#/p/p0001/label/3/2",
+        "#/p/p0001/models",
+        "#/p/p0001/evaluate",
+        "#/p/p0001/overview",
+        "#/p/p0007/overview",
+    ]
+    assert result["no_project"] == ["#/projects", "#/projects"]  # nothing to open: the list of projects
+    assert result["keep"] == [None] * 5
+    assert result["complete"] == [
+        "#/p/p0001/overview",
+        "#/p/p0001/overview",
+        "#/p/p0001/overview",
+        "#/p/p0001/data",
+    ]
+
+
+@needs_node
+def test_g_then_a_letter_goes_to_a_section_and_any_other_key_disarms_it():
+    url = STATIC_DIR.joinpath("js", "shell", "hotkeys.js").as_uri()
+    script = f"""
+let listener = null;
+globalThis.HTMLElement = class {{}};
+globalThis.document = {{ addEventListener: (name, fn) => {{ listener = fn; }}, querySelector: () => null }};
+const {{ initHotkeys, registerHotkey, listHotkeys }} = await import("{url}");
+const seen = [];
+registerHotkey({{ after: "KeyG", codes: ["KeyD"], label: "g d", description: () => "Go to Data", handler: () => seen.push("data") }});
+registerHotkey({{ codes: ["KeyX"], label: "x", description: () => "plain", handler: () => seen.push("x") }});
+initHotkeys();
+const press = (code, extra = {{}}) => listener({{ code, key: "", target: null, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, defaultPrevented: false, preventDefault() {{}}, ...extra }});
+press("KeyD");                       // d alone does nothing
+press("KeyG"); press("KeyD");        // g then d goes
+press("KeyG"); press("KeyX"); press("KeyD");  // g then another key: x runs, and d alone is idle again
+press("KeyG", {{ ctrlKey: true }}); press("KeyD");  // Ctrl+G is not the first key
+console.log(JSON.stringify({{ seen, listed: listHotkeys().map((item) => item.label) }}));
+"""  # noqa: E501 (JavaScript lines)
+    done = subprocess.run(
+        [NODE, "--input-type=module", "-e", script], capture_output=True, text=True, check=True, timeout=60
+    )
+    result = json.loads(done.stdout)
+    assert result["seen"] == ["data", "x"]
+    assert result["listed"] == ["g d", "x"]

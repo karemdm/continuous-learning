@@ -9,6 +9,7 @@
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/css/tokens.css?v={{ version }}">
   <link rel="stylesheet" href="/static/css/app.css?v={{ version }}">
+  <link rel="stylesheet" href="/static/css/shell.css?v={{ version }}">
   <link rel="stylesheet" href="/static/css/projects.css?v={{ version }}">
   <link rel="stylesheet" href="/static/css/data.css?v={{ version }}">
   <link rel="stylesheet" href="/static/css/label.css?v={{ version }}">
@@ -19,30 +20,115 @@
 </head>
 <body data-area="projects">
   <a class="skip-link" href="#main" data-i18n="ui.skip_to_content">{{ t["ui.skip_to_content"] }}</a>
-  <div class="shell">
-    <nav class="rail" aria-label="{{ t['ui.nav_main'] }}" data-i18n-aria-label="ui.nav_main">
-      <p class="brand">{{ t["ui.app_name"] }}</p>
-      <ul class="nav-list">
-        {%- for area in areas %}
-        <li>
-          <a class="nav-item" href="#/{{ area }}" data-area="{{ area }}" data-nav="{{ area }}">
-            {{ icon(area) }}<span data-i18n="area.{{ area }}">{{ t["area." ~ area] }}</span>
-          </a>
-        </li>
-        {%- endfor %}
-      </ul>
-      {#- the project the person opened last, on every area; main.js fills it (hidden while there is none) -#}
-      <div class="current-project" data-area="projects" data-current-project hidden></div>
-    </nav>
+  <div class="shell" id="shell" data-collapsed="false">
+    {#- The sidebar: the application on top (Projects), then the open project with its sections, then the settings of
+        the application. It collapses to icons; on a phone it is a drawer opened by the menu button. The scripts fill
+        the addresses of the project items (shell/sidebar.js). -#}
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-head">
+        <a class="brand" href="#/projects">
+          <span class="brand-mark" aria-hidden="true">CL</span>
+          <span class="brand-name nav-text">{{ t["ui.app_name"] }}</span>
+        </a>
+      </div>
+      <nav class="sidebar-nav" aria-label="{{ t['ui.nav_main'] }}" data-i18n-aria-label="ui.nav_main">
+        <ul class="nav-list">
+          <li>
+            <a class="nav-item" href="#/projects" data-nav="projects" data-area="projects">
+              {{ icon("projects") }}<span class="nav-text" data-i18n="area.projects">{{ t["area.projects"] }}</span>
+            </a>
+          </li>
+        </ul>
+        <div class="nav-project" id="nav-project" hidden>
+          <p class="nav-heading nav-text" data-i18n="ui.nav.project">{{ t["ui.nav.project"] }}</p>
+          <div class="project-switch" id="project-switch">
+            <button type="button" class="project-switcher" id="project-switcher" aria-haspopup="true"
+                    aria-controls="project-menu" aria-label="{{ t['ui.nav.switch_project'] }}"
+                    data-i18n-aria-label="ui.nav.switch_project">
+              <span class="project-dot" id="project-dot" aria-hidden="true"></span>
+              <span class="switcher-name nav-text" id="switcher-name"></span>
+              <span class="project-chevron nav-text">{{ icon("chevron") }}</span>
+            </button>
+            <div class="popover-panel project-menu" id="project-menu" hidden>
+              <input type="search" class="input popover-item" id="project-search" autocomplete="off"
+                     aria-label="{{ t['ui.nav.search_projects'] }}" data-i18n-aria-label="ui.nav.search_projects"
+                     placeholder="{{ t['ui.nav.search_projects'] }}" data-i18n-placeholder="ui.nav.search_projects">
+              <ul class="menu-items" id="project-menu-list"></ul>
+              <a class="menu-item popover-item" href="#/projects">{{ icon("projects") }}<span data-i18n="ui.nav.all_projects">{{ t["ui.nav.all_projects"] }}</span></a>
+            </div>
+          </div>
+          <ul class="nav-list" id="project-nav">
+            {%- for section in sections %}
+            <li>
+              <a class="nav-item" href="#/projects" data-nav="{{ section }}" data-area="{{ section }}" data-section="{{ section }}">
+                {{ icon(section) }}<span class="nav-text" data-i18n="area.{{ section }}">{{ t["area." ~ section] }}</span>
+              </a>
+            </li>
+            {%- endfor %}
+          </ul>
+        </div>
+      </nav>
+      <div class="sidebar-foot">
+        <ul class="nav-list">
+          <li>
+            <a class="nav-item" href="#/settings" data-nav="app-settings" data-area="settings">
+              {{ icon("settings") }}<span class="nav-text" data-i18n="ui.nav.app_settings">{{ t["ui.nav.app_settings"] }}</span>
+            </a>
+          </li>
+        </ul>
+        <button type="button" class="nav-item nav-toggle" id="sidebar-toggle" aria-controls="sidebar" aria-expanded="true">
+          {{ icon("panel") }}<span class="nav-text" id="sidebar-toggle-text" data-i18n="ui.nav.collapse">{{ t["ui.nav.collapse"] }}</span>
+        </button>
+      </div>
+    </aside>
+    <div class="scrim" id="scrim" hidden></div>
     <div class="content">
       <header class="topbar">
-        <p class="brand brand-compact">{{ t["ui.app_name"] }}</p>
-        <div class="current-project current-project-compact" data-area="projects" data-current-project hidden></div>
+        <button type="button" class="btn btn-icon btn-ghost topbar-menu" id="open-drawer" aria-controls="sidebar"
+                aria-label="{{ t['ui.nav.open_menu'] }}" data-i18n-aria-label="ui.nav.open_menu">{{ icon("menu") }}</button>
+        <nav class="breadcrumb" id="breadcrumb" aria-label="{{ t['ui.nav.breadcrumb'] }}" data-i18n-aria-label="ui.nav.breadcrumb">
+          <ol></ol>
+        </nav>
         <div class="topbar-actions">
-          <button type="button" class="btn btn-icon btn-secondary" id="theme-toggle"
-                  aria-label="{{ t['ui.theme.label'] }}">{{ icon("theme") }}</button>
-          <button type="button" class="btn btn-secondary" id="lang-toggle"
-                  aria-label="{{ t['ui.language.label'] }}"><span class="lang-code">{{ lang | upper }}</span></button>
+          {#- the annotation type switcher (only with two or more types) is drawn here -#}
+          <div class="topbar-type" id="topbar-type"></div>
+          <div class="popover" id="activity">
+            <button type="button" class="btn btn-icon btn-ghost activity-button" id="activity-button" aria-controls="activity-panel"
+                    aria-label="{{ t['ui.activity.label'] }}" data-i18n-aria-label="ui.activity.label" data-state="idle">
+              {{ icon("activity") }}<span class="activity-count" id="activity-count" hidden></span>
+            </button>
+            <div class="popover-panel activity-panel" id="activity-panel" hidden>
+              <p class="menu-group" data-i18n="ui.activity.label">{{ t["ui.activity.label"] }}</p>
+              <ul class="activity-list" id="activity-list" aria-live="polite"></ul>
+            </div>
+          </div>
+          <button type="button" class="btn btn-icon btn-ghost topbar-help" id="help-button"
+                  aria-label="{{ t['ui.hotkeys.title'] }}" data-i18n-aria-label="ui.hotkeys.title"
+                  title="{{ t['ui.hotkeys.title'] }}" data-i18n-title="ui.hotkeys.title">{{ icon("help") }}</button>
+          <div class="popover" id="app-menu">
+            <button type="button" class="btn btn-icon btn-ghost" id="app-menu-button" aria-haspopup="menu"
+                    aria-controls="app-menu-panel" aria-label="{{ t['ui.menu.label'] }}" data-i18n-aria-label="ui.menu.label"
+                    title="{{ t['ui.menu.label'] }}" data-i18n-title="ui.menu.label">{{ icon("more") }}</button>
+            <div class="popover-panel app-menu-panel" id="app-menu-panel" role="menu" aria-labelledby="app-menu-button" hidden>
+              <p class="menu-group" id="menu-theme-label" data-i18n="ui.theme.label">{{ t["ui.theme.label"] }}</p>
+              <div role="group" aria-labelledby="menu-theme-label">
+                {%- for choice in ("system", "light", "dark") %}
+                <button type="button" class="menu-item popover-item" role="menuitemradio" aria-checked="false"
+                        data-theme-choice="{{ choice }}"><span class="menu-check">{{ icon("check") }}</span><span data-i18n="ui.theme.{{ choice }}">{{ t["ui.theme." ~ choice] }}</span></button>
+                {%- endfor %}
+              </div>
+              <p class="menu-group" id="menu-lang-label" data-i18n="ui.language.label">{{ t["ui.language.label"] }}</p>
+              <div role="group" aria-labelledby="menu-lang-label">
+                {%- for choice in ("pt", "en") %}
+                <button type="button" class="menu-item popover-item" role="menuitemradio" aria-checked="false"
+                        data-lang-choice="{{ choice }}" lang="{{ choice }}"><span class="menu-check">{{ icon("check") }}</span><span>{{ t["ui.language." ~ choice] }}</span></button>
+                {%- endfor %}
+              </div>
+              <hr class="menu-rule">
+              <a class="menu-item popover-item" role="menuitem" href="#/settings">{{ icon("settings") }}<span data-i18n="ui.nav.app_settings">{{ t["ui.nav.app_settings"] }}</span></a>
+              <button type="button" class="menu-item popover-item" role="menuitem" id="menu-shortcuts">{{ icon("keyboard") }}<span data-i18n="ui.hotkeys.title">{{ t["ui.hotkeys.title"] }}</span></button>
+            </div>
+          </div>
         </div>
       </header>
       <main id="main" class="page" tabindex="-1">
@@ -50,6 +136,35 @@
         {% block content %}{% endblock %}
       </main>
     </div>
+    {#- phones: five places at the bottom; "More" opens the rest. Inside a project the bar shows the sections; outside
+        it shows Projects and the settings of the application. -#}
+    <nav class="bottombar" id="bottombar" aria-label="{{ t['ui.nav.bottom'] }}" data-i18n-aria-label="ui.nav.bottom">
+      <a class="nav-item" href="#/projects" data-nav="projects" data-area="projects" data-outside>
+        {{ icon("projects") }}<span data-i18n="area.projects">{{ t["area.projects"] }}</span>
+      </a>
+      {%- for section in ("overview", "data", "label", "models") %}
+      <a class="nav-item" href="#/projects" data-nav="{{ section }}" data-area="{{ section }}" data-section="{{ section }}" data-inside>
+        {{ icon(section) }}<span data-i18n="area.{{ section }}">{{ t["area." ~ section] }}</span>
+      </a>
+      {%- endfor %}
+      <a class="nav-item" href="#/settings" data-nav="app-settings" data-area="settings" data-outside>
+        {{ icon("settings") }}<span data-i18n="area.settings">{{ t["area.settings"] }}</span>
+      </a>
+      <div class="popover bottom-more" id="bottom-more" data-inside>
+        <button type="button" class="nav-item" id="more-button" aria-haspopup="true" aria-controls="more-panel">
+          {{ icon("more") }}<span data-i18n="ui.nav.more">{{ t["ui.nav.more"] }}</span>
+        </button>
+        <div class="popover-panel more-panel" id="more-panel" hidden>
+          {%- for section in ("evaluate", "settings") %}
+          <a class="menu-item popover-item" href="#/projects" data-nav="{{ section }}" data-section="{{ section }}">
+            {{ icon(section) }}<span data-i18n="area.{{ section }}">{{ t["area." ~ section] }}</span>
+          </a>
+          {%- endfor %}
+          <a class="menu-item popover-item" href="#/projects" data-nav="projects">{{ icon("projects") }}<span data-i18n="area.projects">{{ t["area.projects"] }}</span></a>
+          <a class="menu-item popover-item" href="#/settings" data-nav="app-settings">{{ icon("settings") }}<span data-i18n="ui.nav.app_settings">{{ t["ui.nav.app_settings"] }}</span></a>
+        </div>
+      </div>
+    </nav>
   </div>
   <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
 </body>

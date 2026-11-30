@@ -78,8 +78,8 @@ export function t(key, params = {}) {
 }
 
 /**
- * Write the texts into the page: `data-i18n` sets the text, `data-i18n-aria-label` and `data-i18n-title`
- * set those attributes.
+ * Write the texts into the page: `data-i18n` sets the text, `data-i18n-aria-label`, `data-i18n-title` and
+ * `data-i18n-placeholder` set those attributes.
  * @param {ParentNode} [root=document] - the part of the page to translate.
  */
 export function translateDom(root = document) {
@@ -91,6 +91,9 @@ export function translateDom(root = document) {
   }
   for (const element of root.querySelectorAll("[data-i18n-title]")) {
     element.setAttribute("title", t(element.dataset.i18nTitle));
+  }
+  for (const element of root.querySelectorAll("[data-i18n-placeholder]")) {
+    element.setAttribute("placeholder", t(element.dataset.i18nPlaceholder));
   }
 }
 

@@ -14,6 +14,7 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { scopeQuery } from "./scope-bar.js";
+import { sectionHref } from "../shell/current-project.js";
 
 const PAGE = 500;
 /** Most images of a scope read one by one to count the classes (a bigger job shows the totals without classes). */
@@ -93,6 +94,6 @@ export function createScopeStrip({ task, job, jobs, onJob }) {
     job === null ? null : step(-1, "ui.label.scope.previous", "back"),
     el("strong", { class: "label-scope-text", title: text, text }),
     job === null ? null : step(1, "ui.label.scope.next", "open"),
-    el("a", { class: "btn btn-tertiary", href: "#/label", text: t("ui.label.scope.whole") }),
+    el("a", { class: "btn btn-tertiary", href: sectionHref("label"), text: t("ui.label.scope.whole") }),
   );
 }

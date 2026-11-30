@@ -62,70 +62,7 @@ h1:focus-visible { outline-offset: 4px; box-shadow: 0 0 0 4px var(--focus-inner)
 }
 .skip-link:focus { transform: none; }
 
-/* ---------- shell: rail | content (rail becomes a bottom bar on phones) ---------- */
-
-.shell {
-  display: grid;
-  grid-template-columns: var(--rail-width, 13rem) minmax(0, 1fr);
-  min-block-size: 100vh;
-  min-block-size: 100dvh;
-}
-
-.rail {
-  position: sticky;
-  inset-block-start: 0;
-  block-size: 100vh;
-  block-size: 100dvh;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-2);
-  background: var(--surface);
-  border-inline-end: 1px solid var(--border);
-}
-
-.brand { font-weight: var(--weight-strong); font-size: var(--text-lg); line-height: 1.5; padding-inline: var(--space-2); }
-.brand-compact { display: none; padding-inline: 0; }
-
-.nav-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-0_5); }
-
-/* a nav item: 13 px, 36 px high; the active one has a grey fill and a 2 px marker in the colour of its area */
-.nav-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-block-size: var(--control-lg);
-  padding: var(--space-1_5) var(--space-3);
-  border-radius: var(--radius-sm);
-  border-inline-start: 2px solid transparent;
-  color: var(--text-2);
-  font-size: var(--text-base);
-  font-weight: var(--weight-medium);
-  text-decoration: none;
-}
-.nav-item .icon { color: var(--area); inline-size: 18px; block-size: 18px; }
-.nav-item:hover { background: var(--surface-2); color: var(--text); }
-.nav-item[aria-current="page"] {
-  background: var(--surface-3);
-  border-inline-start-color: var(--area);
-  color: var(--text);
-  font-weight: var(--weight-strong);
-}
-
-.content { min-inline-size: 0; display: flex; flex-direction: column; }
-
-/* the top bar: neutral, 48 px, the same in every area */
-.topbar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  min-block-size: 48px;
-  padding: var(--space-1_5) var(--gutter);
-  background: var(--surface);
-  border-block-end: 1px solid var(--border);
-}
-.topbar-actions { display: flex; gap: var(--space-2); }
+/* ---------- the page frame (the shell around it is in shell.css) ---------- */
 
 .page { flex: 1; padding: var(--space-5) var(--gutter) var(--space-8); }
 
@@ -134,53 +71,6 @@ h1:focus-visible { outline-offset: 4px; box-shadow: 0 0 0 4px var(--focus-inner)
 /* names typed by the person (project, class) have no spaces to break at: wrap them anywhere instead of widening the page */
 .page-head, .page-head > *, .empty p, .prose, .btn { overflow-wrap: anywhere; }
 .btn { max-inline-size: 100%; }
-
-/* ---------- breakpoints (docs/UX.md 5.3) ---------- */
-
-/* 768 to 1023: icon-only rail */
-@media (max-width: 1023px) {
-  .shell { --rail-width: 4rem; }
-  .rail { padding-inline: var(--space-2); align-items: center; }
-  .rail .brand { display: none; }
-  .nav-item { justify-content: center; padding-inline: var(--space-2); }
-  .nav-item span:not(.icon) {  /* visually hidden, still the accessible name */
-    position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-  }
-}
-
-/* under 768: bottom bar of tabs, one column */
-@media (max-width: 767px) {
-  .shell { display: block; padding-block-end: 4.5rem; }
-  .rail {
-    position: fixed;
-    inset-block-start: auto;
-    inset-block-end: 0;
-    inset-inline: 0;
-    z-index: 20;
-    block-size: auto;
-    padding: var(--space-1) var(--space-2) calc(var(--space-1) + env(safe-area-inset-bottom, 0px));
-    border-inline-end: 0;
-    border-block-start: 1px solid var(--border);
-  }
-  .rail .nav-list { flex-direction: row; justify-content: space-around; inline-size: 100%; }
-  .rail li { flex: 1; min-inline-size: 0; }
-  .nav-item {
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-    min-block-size: 3.5rem;
-    padding: var(--space-1);
-    border-inline-start: 0;
-    border-block-start: 2px solid transparent;
-    font-size: var(--text-sm);
-    text-align: center;
-  }
-  .nav-item[aria-current="page"] { border-block-start-color: var(--area); }
-  .nav-item span:not(.icon) { position: static; inline-size: auto; block-size: auto; overflow: visible; clip-path: none; white-space: normal; }
-  .brand-compact { display: block; }
-  .topbar { justify-content: space-between; padding-inline: var(--space-4); }
-  .toasts { inset-block-end: 5rem; }
-}
 
 /* ---------- buttons ---------- */
 
@@ -255,7 +145,6 @@ h1:focus-visible { outline-offset: 4px; box-shadow: 0 0 0 4px var(--focus-inner)
 .card h2 { font-size: var(--text-lg); margin-block-end: var(--space-3); }
 
 .field-label { margin-block: var(--space-4) var(--space-1); font-size: var(--text-base); font-weight: var(--weight-medium); }
-.project-picker { display: grid; gap: var(--space-3); inline-size: 100%; }
 
 /* ---------- chips, badges and counts: three different things ---------- */
 

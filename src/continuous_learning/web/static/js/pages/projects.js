@@ -15,6 +15,7 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 import { withTypes } from "../shell/types.js";
+import { projectHref } from "../shell/routes.js";
 
 /** Text of each reason a folder of the workspace is not a project (codes of the API). */
 const DAMAGED_REASONS = {
@@ -35,7 +36,7 @@ function reducedMotion() {
  * @param {string} id - the project id.
  */
 function openProject(id) {
-  window.location.hash = `#/projects/${id}`;
+  window.location.hash = projectHref(id);
 }
 
 /**

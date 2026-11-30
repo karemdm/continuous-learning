@@ -9,7 +9,6 @@
 .sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .area-title { overflow-wrap: anywhere; }
 .page-head-actions { align-items: center; justify-content: space-between; }
-.back { margin-block-end: var(--space-3); }
 
 /* ---------- inputs and field errors ---------- */
 
@@ -298,40 +297,9 @@ textarea.input { resize: vertical; }
 .type-text { display: grid; gap: 2px; justify-items: start; }
 .type-soon { margin-block-start: var(--space-1); min-block-size: 0; padding-block: 0; font-size: var(--text-base); }
 
-/* ---------- the current project: bottom of the rail; in the top bar on phones ---------- */
+/* ---------- project pages: Overview and Settings share one template; each shows its own panels ---------- */
 
-.current-project { margin-block-start: auto; }
-.current-project-compact { display: none; margin-inline-start: var(--space-3); min-inline-size: 0; }
-.current-project-link {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  color: var(--text);
-  text-decoration: none;
-}
-.current-project-link:hover { background: var(--surface-3); }
-.current-project-dot { display: grid; place-items: center; flex: none; inline-size: 1.5rem; block-size: 1.5rem; border-radius: var(--radius-sm); background: var(--surface-3); color: var(--text); font-size: var(--text-base); font-weight: var(--weight-strong); }
-.current-project-text { display: flex; flex-direction: column; min-inline-size: 0; line-height: 1.25; }
-.current-project-label { font-size: var(--text-sm); color: var(--muted); }
-.current-project-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.project-note { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
-.project-note p { margin: 0; }
-
-@media (max-width: 1023px) and (min-width: 768px) {
-  .current-project-text { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .current-project-link { padding: var(--space-1); }
-}
-@media (max-width: 767px) {
-  .rail .current-project { display: none; }
-  .current-project-compact { display: block; flex: 1; }
-  .current-project-compact .current-project-label { display: none; }
-  .topbar:has(.current-project-compact:not([hidden])) .brand-compact { display: none; }  /* the project names the place; the brand makes room */
-  .current-project-compact .current-project-link { padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1); max-inline-size: 14rem; }
-}
+.view-page[data-section="overview"] .only-settings, .view-page[data-section="settings"] .only-overview { display: none !important; }
 
 /* ---------- project page: the next step, the annotation types and the tasks ---------- */
 

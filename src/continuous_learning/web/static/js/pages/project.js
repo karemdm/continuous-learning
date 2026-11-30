@@ -1,10 +1,11 @@
 /**
- * The page of one project (`#/projects/<id>`): its name and description (editable), the annotation types, the next
- * step with the buttons to open Data and Label, the tasks with their progress, and the panel to manage the
- * classes of the type worked on. Opening it makes the project the current one in the rail. Delete is a quiet item
- * of a menu, not a button of its own.
+ * The pages of one project that are about the project itself. Overview (`#/p/<id>/overview`) shows the name and
+ * description, the next step with the buttons to open Data and Label, and the tasks with their progress. Settings
+ * (`#/p/<id>/settings`) shows the annotation types, the panel to manage the classes of the type worked on, and the
+ * edit and delete actions (Delete is a quiet item of a menu, not a button of its own).
  *
- * The markup is `<template id="view-project">` in `index.html`; this module fills it.
+ * The markup is `<template id="view-project">` in `index.html` (the `data-section` of the page picks the panels
+ * that show); this module fills it.
  * @module pages/project
  */
 
@@ -12,12 +13,12 @@ import { mountClassPanel } from "../components/class-panel.js";
 import { createMenu } from "../components/menu.js";
 import { deleteProjectDialog, editProjectDialog } from "../components/project-dialogs.js";
 import { mountProjectSummary } from "../components/project-summary.js";
-import { createTypeSwitcher } from "../components/type-switcher.js";
 import { api, errorText } from "../shell/api.js";
 import { setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
 import { formatDate } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
+import { projectHref } from "../shell/routes.js";
 import { withTypes } from "../shell/types.js";
 
 /**
@@ -26,8 +27,6 @@ import { withTypes } from "../shell/types.js";
  * @param {Object} project - the project with its types (see `withTypes`).
  */
 function fillHeader(root, project) {
-  root.dataset.title = project.name;
-  document.title = t("ui.page_title", { area: project.name });
   root.querySelector("#project-title").textContent = project.name;
   const description = root.querySelector("#project-description");
   description.textContent = project.description || t("ui.project.no_description");
@@ -39,12 +38,14 @@ function fillHeader(root, project) {
 }
 
 /**
- * Show the project named by the address.
+ * Show a page of the project named by the address.
  * @param {HTMLElement} root - the element that holds the cloned `view-project` template.
  * @param {string} id - the project id taken from the address.
+ * @param {string} section - "overview" or "settings".
  * @returns {Promise<void>} resolves when the page shows the project (or the reason it cannot).
  */
-export async function showProject(root, id) {
+export async function showProject(root, id, section) {
+  root.dataset.section = section;
   let project;
   try {
     project = await withTypes(await api(`/api/projects/${id}`, { quiet: true }));
@@ -71,6 +72,10 @@ export async function showProject(root, id) {
       project,
       {
         onAddClasses: () => {
+          if (section !== "settings") {
+            window.location.hash = projectHref(project.id, "settings");  // the classes are managed in Settings
+            return;
+          }
           const field = q("#class-name");
           field.scrollIntoView({ block: "center" });
           field.focus();
@@ -84,25 +89,16 @@ export async function showProject(root, id) {
   }
 
   /**
-   * Draw everything that depends on the annotation type in use: the type switcher, the classes
-   * panel, and (below) the next step with the types and the tasks.
+   * Draw everything that depends on the annotation type in use: the classes panel (Settings) and the next step,
+   * the types and the tasks.
    */
   function draw() {
     fillHeader(root, project);
-    q("#project-type").replaceChildren(
-      createTypeSwitcher({
-        projectId: project.id,
-        types: project.typeList,
-        current: project.type,
-        onChange: async () => {
-          project = await withTypes(project);
-          draw();
-        },
-      }),
-    );
-    const panel = q("#class-panel");
-    panel.hidden = false;
-    mountClassPanel(panel, project, () => showSummary());
+    if (section === "settings") {
+      const panel = q("#class-panel");
+      panel.hidden = false;
+      mountClassPanel(panel, project, () => showSummary());
+    }
     showSummary();
   }
 

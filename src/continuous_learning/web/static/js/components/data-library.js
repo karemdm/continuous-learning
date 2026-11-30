@@ -36,7 +36,6 @@ import { canPromote, startPromote } from "./reference-promote.js";
 import { WHOLE, createScopeBar, scopeQuery } from "./scope-bar.js";
 import { addFilesDialog } from "./task-dialogs.js";
 import { createTaskList } from "./task-list.js";
-import { createTypeSwitcher } from "./type-switcher.js";
 
 const SIZE_KEY = "thumb_size";
 const DISMISSED_KEY = "dismissed_import";
@@ -50,10 +49,9 @@ const SHOW_REFERENCE_KEY = "show_reference";  // off by default: seeing the answ
  * @param {{id: string, name: string, type: string, typeList: Object[], classes: Object[]}} project - the project, with the
  *   annotation type worked on and its classes (see `withTypes`).
  * @param {AbortSignal} signal - aborted when the person leaves the page.
- * @param {Function} restart - draws the page again (used when another annotation type is chosen).
  * @returns {Promise<void>} resolves when the first page of images (or the running import) is shown.
  */
-export async function mountLibrary(root, project, signal, restart) {
+export async function mountLibrary(root, project, signal) {
   const q = (selector) => root.querySelector(selector);
   const importButtons = [...root.querySelectorAll("[data-import]")];
   let classes = project.classes ?? [];
@@ -113,9 +111,6 @@ export async function mountLibrary(root, project, signal, restart) {
     },
   });
   q("#data-tasks").append(taskPanel.element);
-  q("#data-type").append(
-    createTypeSwitcher({ projectId: project.id, types: project.typeList, current: project.type, onChange: () => restart() }),
-  );
 
   /**
    * Give the query parameter that asks the server for the class of the reference labels, only when the person

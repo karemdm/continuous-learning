@@ -1,0 +1,140 @@
+/**
+ * The top bar (48 px): the breadcrumb, the annotation type switcher, the activity button, the help button and the
+ * menu of the application (theme, language, settings). Theme and language are not buttons of their own: they are
+ * two groups of the menu.
+ * @module shell/topbar
+ */
+
+import { createPopover } from "../components/popover.js";
+import { createTypeSwitcher, needsSwitcher } from "../components/type-switcher.js";
+import { el } from "./dom.js";
+import { currentLanguage, setLanguage, t } from "./i18n.js";
+import { projectHref } from "./routes.js";
+import { showShortcuts } from "./shortcuts-dialog.js";
+import { THEMES, applyTheme, currentTheme } from "./theme.js";
+import { showToast } from "./toast.js";
+import { chosenType, loadTypes } from "./types.js";
+
+/**
+ * Tell the crumbs of the breadcrumb.
+ * @param {{kind: string, projectId: string|null, section: string|null}} route - the route (see `parseHash`).
+ * @param {string} name - the name of the current project (empty outside a project).
+ * @returns {Array<{text: string, href: string|null}>} the crumbs, the last one without an address.
+ */
+export function crumbsFor(route, name) {
+  const projects = { text: t("area.projects"), href: "#/projects" };
+  if (route.kind === "settings") {
+    return [{ text: t("ui.nav.app_settings"), href: null }];
+  }
+  if (route.kind === "project") {
+    return [
+      projects,
+      { text: name, href: projectHref(route.projectId, "overview"), keep: true },
+      { text: t(`area.${route.section}`), href: null },
+    ];
+  }
+  if (route.kind === "not-found") {
+    return [projects, { text: t("ui.notfound.title"), href: null }];
+  }
+  return [{ text: t("area.projects"), href: null }];
+}
+
+/**
+ * Draw the breadcrumb: "Projects / <project> / <section>"; every crumb but the last is a link.
+ * @param {{kind: string, projectId: string|null, section: string|null}} route - the route.
+ * @param {string} name - the name of the current project.
+ */
+export function drawBreadcrumb(route, name) {
+  const crumbs = crumbsFor(route, name);
+  const list = document.querySelector("#breadcrumb ol");
+  list.replaceChildren(
+    ...crumbs.map((crumb, index) => {
+      const last = index === crumbs.length - 1;
+      return el(
+        "li",
+        { class: crumb.keep || (last && crumbs.length < 3) ? "crumb crumb-keep" : "crumb" },
+        crumb.href === null
+          ? el("span", { class: "crumb-text", "aria-current": "page", text: crumb.text })
+          : el("a", { class: "crumb-text", href: crumb.href, text: crumb.text }),
+      );
+    }),
+  );
+}
+
+/**
+ * Draw the annotation type switcher of the project (hidden with fewer than two types).
+ * @param {string|null} projectId - the current project, or null outside a project.
+ * @param {Function} onChange - called after the person chose another type, so the page is drawn again.
+ * @returns {Promise<void>} resolves when the switcher is drawn.
+ */
+export async function drawTypeSwitcher(projectId, onChange) {
+  const host = document.getElementById("topbar-type");
+  host.dataset.project = projectId ?? "";
+  if (projectId === null) {
+    host.replaceChildren();
+    return;
+  }
+  let types = [];
+  try {
+    types = await loadTypes(projectId);
+  } catch (error) {
+    /* no switcher: the pages show their own error */
+  }
+  if (host.dataset.project !== projectId) {
+    return;  // the person went to another project while the types were read
+  }
+  if (!needsSwitcher(types)) {
+    host.replaceChildren();
+    return;
+  }
+  host.replaceChildren(createTypeSwitcher({ projectId, types, current: chosenType(projectId, types), onChange }));
+}
+
+/**
+ * Mark the theme and the language now in use in the menu.
+ */
+export function syncMenu() {
+  const theme = currentTheme();
+  for (const item of document.querySelectorAll("[data-theme-choice]")) {
+    item.setAttribute("aria-checked", String(item.dataset.themeChoice === theme));
+  }
+  const language = currentLanguage();
+  for (const item of document.querySelectorAll("[data-lang-choice]")) {
+    item.setAttribute("aria-checked", String(item.dataset.langChoice === language));
+  }
+}
+
+/**
+ * Connect the help button and the menu of the application.
+ */
+export function initTopbar() {
+  const menu = createPopover({
+    wrapper: document.getElementById("app-menu"),
+    button: document.getElementById("app-menu-button"),
+    panel: document.getElementById("app-menu-panel"),
+    onOpen: syncMenu,
+  });
+  for (const item of document.querySelectorAll("#app-menu [data-theme-choice]")) {
+    item.addEventListener("click", () => {
+      applyTheme(THEMES.includes(item.dataset.themeChoice) ? item.dataset.themeChoice : "system");
+      menu.close(true);
+    });
+  }
+  for (const item of document.querySelectorAll("#app-menu [data-lang-choice]")) {
+    item.addEventListener("click", async () => {
+      menu.close(true);
+      try {
+        await setLanguage(item.dataset.langChoice);
+      } catch (error) {
+        showToast(t("ui.error.network"), { kind: "error" });
+      }
+    });
+  }
+  document.getElementById("menu-shortcuts").addEventListener("click", () => {
+    menu.close(false);
+    showShortcuts();
+  });
+  document.querySelector("#app-menu-panel a").addEventListener("click", () => menu.close(false));
+  document.getElementById("help-button").addEventListener("click", showShortcuts);
+  syncMenu();
+}

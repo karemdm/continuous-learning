@@ -25,9 +25,9 @@ WEB_DIR = Path(__file__).resolve().parent
 STATIC_DIR = WEB_DIR / "static"
 TEMPLATES = Jinja2Templates(directory=WEB_DIR / "templates")
 
-# Areas shown in the navigation of release 0.1, in order (each has an icon in templates/_icons.html).
-# Learn, Review and Evolve have colours in the tokens but no screen yet, so they are not listed.
-ACTIVE_AREAS: tuple[str, ...] = ("projects", "data", "label", "settings")
+# The sections of a project, in the order of the sidebar (each has an icon in templates/_icons.html and a name
+# ``area.<section>`` in the texts). The router in ``static/js/shell/routes.js`` lists the same names.
+PROJECT_SECTIONS: tuple[str, ...] = ("overview", "data", "label", "models", "evaluate", "settings")
 
 # Python reads the type of a file from the registry on Windows, where an editor can leave ``.js`` as
 # ``text/plain``; a browser refuses a module script with that type. These types are fixed here.
@@ -71,7 +71,7 @@ def index(request: Request) -> HTMLResponse:
         The HTML page; the script then applies the language and theme the user chose.
     """
     lang = request_language(request)
-    context = {"lang": lang, "t": texts(lang), "areas": ACTIVE_AREAS, "version": __version__}
+    context = {"lang": lang, "t": texts(lang), "sections": PROJECT_SECTIONS, "version": __version__}
     return TEMPLATES.TemplateResponse(request, "index.html", context)
 
 

@@ -1,9 +1,10 @@
 /**
- * Entry point of the interface: starts the theme, the texts, the shortcuts and the area router.
+ * Entry point of the interface: starts the theme, the texts, the shell (sidebar, top bar, shortcuts) and the router.
  *
- * The shell has four areas (Projects, Data, Label, Settings). The address (`#/projects`,
- * `#/data`, ...) picks the area; the area sets `data-area` on `<body>`, which switches the colours.
- * `#/projects/<id>` is the page of one project (still the Projects area).
+ * The address picks the page. Application pages: `#/projects` and `#/settings`. A project has its own pages under
+ * `#/p/<id>/<section>` (overview, data, label[/<task>/<job>], models, evaluate, settings); the old addresses
+ * (`#/data`, `#/label/<task>/<job>`, `#/projects/<id>`) are rewritten to these using the project opened last
+ * (see `shell/routes.js`). The section sets `data-area` on `<body>`, which only tints the navigation icon and marker.
  * @module main
  */
 
@@ -11,66 +12,49 @@ import { showData } from "./pages/data.js";
 import { showLabel } from "./pages/label.js";
 import { showProject } from "./pages/project.js";
 import { showProjects } from "./pages/projects.js";
+import { initActivity } from "./shell/activity.js";
+import { errorText } from "./shell/api.js";
+import { currentProject, lastProjectId, openProject } from "./shell/current-project.js";
 import { closeOpenDialog } from "./shell/dialog.js";
 import { hotkeysEnabled, initHotkeys, registerHotkey, setHotkeysEnabled } from "./shell/hotkeys.js";
-import { LANGUAGES, currentLanguage, initI18n, setLanguage, t, translateDom } from "./shell/i18n.js";
-import { THEMES, applyTheme, currentTheme, initTheme, toggleTheme } from "./shell/theme.js";
-import { renderCurrentProject, renderProjectNote, restoreCurrentProject } from "./shell/current-project.js";
+import { currentLanguage, initI18n, setLanguage, t, translateDom } from "./shell/i18n.js";
+import { legacyRedirect, parseHash, projectHref } from "./shell/routes.js";
+import { initSidebar, updateSidebar } from "./shell/sidebar.js";
 import { showShortcuts } from "./shell/shortcuts-dialog.js";
+import { applyTheme, currentTheme, initTheme } from "./shell/theme.js";
+import { drawBreadcrumb, drawTypeSwitcher, initTopbar, syncMenu } from "./shell/topbar.js";
 import { showToast } from "./shell/toast.js";
 
-const AREAS = ["projects", "data", "label", "settings"];
 const view = document.getElementById("view");
+/** The key to press after `g` for the sections that have one. */
+const GO_KEYS = { overview: "KeyO", data: "KeyD", label: "KeyL", models: "KeyM", evaluate: "KeyE" };
+/** The template of each section of a project. */
+const SECTION_VIEWS = { overview: "view-project", settings: "view-project", data: "view-data", label: "view-label", models: "view-soon", evaluate: "view-soon" };
 let leavePage = null;  // stops what the page on screen started (the Data page polls and listens)
+let renderCount = 0;   // numbers the renders, so an answer that arrives after the person left draws nothing
+let route = parseHash("");
 
 /**
- * Read the address.
- * @returns {{area: string, projectId: string|null, scope: {task: number, job: number|null}|null}} the area
- *   ("projects" when the address names none), for `#/projects/<id>` the project id and, for `#/label/<task>/<job>`
- *   (or `#/label/<task>`), the task and the job the Label screen is limited to.
+ * Rewrite an old or incomplete address to the new one, without adding a step to the history.
  */
-function parseRoute() {
-  const [name, id, job] = window.location.hash.replace(/^#\//, "").split("/");
-  const area = AREAS.includes(name) ? name : "projects";
-  const task = area === "label" && /^\d+$/.test(id ?? "") ? Number(id) : null;
-  return {
-    area,
-    projectId: area === "projects" && id ? id : null,
-    scope: task === null ? null : { task, job: /^\d+$/.test(job ?? "") ? Number(job) : null },
-  };
+function normalizeAddress() {
+  const target = legacyRedirect(window.location.hash, lastProjectId());
+  if (target !== null) {
+    window.history.replaceState(null, "", target);
+  }
 }
 
 /**
- * Give the area named by the address.
- * @returns {string} one of AREAS.
- */
-function areaFromHash() {
-  return parseRoute().area;
-}
-
-/**
- * Update the buttons that show the theme and the language (labels, pressed state).
+ * Update the controls that show the theme and the language (menu and Settings page) and the shortcuts checkbox.
  */
 function syncControls() {
+  syncMenu();
   const theme = currentTheme();
-  const themeName = t(`ui.theme.${theme}`);
-  const themeButton = document.getElementById("theme-toggle");
-  const themeLabel = t("ui.theme.button", { current: themeName });
-  themeButton.setAttribute("aria-label", themeLabel);
-  themeButton.setAttribute("title", themeLabel);
-
   const language = currentLanguage();
-  const next = LANGUAGES[(LANGUAGES.indexOf(language) + 1) % LANGUAGES.length];
-  const languageButton = document.getElementById("lang-toggle");
-  const languageLabel = t("ui.language.button", { current: t(`ui.language.${language}`), next: t(`ui.language.${next}`) });
-  languageButton.setAttribute("aria-label", languageLabel);
-  languageButton.setAttribute("title", languageLabel);
-  languageButton.querySelector(".lang-code").textContent = language.toUpperCase();
-
-  for (const chip of document.querySelectorAll("[data-theme-choice]")) {
+  for (const chip of view.querySelectorAll("[data-theme-choice]")) {
     chip.setAttribute("aria-pressed", String(chip.dataset.themeChoice === theme));
   }
-  for (const chip of document.querySelectorAll("[data-lang-choice]")) {
+  for (const chip of view.querySelectorAll("[data-lang-choice]")) {
     chip.setAttribute("aria-pressed", String(chip.dataset.langChoice === language));
   }
   const checkbox = document.getElementById("hotkeys-enabled");
@@ -92,91 +76,126 @@ async function chooseLanguage(code) {
 }
 
 /**
- * Connect the controls of the Settings view.
+ * Connect the controls of the application Settings page.
+ * @param {HTMLElement} page - the page.
  */
-function bindSettings() {
-  for (const chip of document.querySelectorAll("[data-theme-choice]")) {
+function bindSettings(page) {
+  for (const chip of page.querySelectorAll("[data-theme-choice]")) {
     chip.addEventListener("click", () => applyTheme(chip.dataset.themeChoice));
   }
-  for (const chip of document.querySelectorAll("[data-lang-choice]")) {
+  for (const chip of page.querySelectorAll("[data-lang-choice]")) {
     chip.addEventListener("click", () => chooseLanguage(chip.dataset.langChoice));
   }
-  document.getElementById("hotkeys-enabled").addEventListener("change", (event) => {
+  page.querySelector("#hotkeys-enabled").addEventListener("change", (event) => {
     setHotkeysEnabled(event.target.checked);
   });
-  document.getElementById("show-shortcuts").addEventListener("click", showShortcuts);
+  page.querySelector("#show-shortcuts").addEventListener("click", showShortcuts);
 }
 
 /**
- * Set the title of the browser tab from the area (or the project name on a project page).
+ * Set the title of the browser tab: "<section> · <project>" inside a project, else the name of the page.
  */
 function updateTitle() {
-  const name = view.firstElementChild?.dataset.title;
-  document.title = t("ui.page_title", { area: name ?? t(`area.${areaFromHash()}`) });
+  let name = t("area.projects");
+  if (route.kind === "settings") {
+    name = t("ui.nav.app_settings");
+  } else if (route.kind === "project") {
+    name = `${t(`area.${route.section}`)} · ${currentProject()?.name ?? ""}`;
+  } else if (route.kind === "not-found") {
+    name = t("ui.notfound.title");
+  }
+  document.title = t("ui.page_title", { area: name });
 }
 
 /**
- * Show the area named by the address.
- * @param {boolean} moveFocus - move the focus to the area title (after a click or a shortcut, not at start).
+ * Draw the parts of the shell that follow the route and the current project: navigation, breadcrumb, title.
  */
-function renderRoute(moveFocus) {
-  const { area, projectId, scope } = parseRoute();
+function drawChrome() {
+  const name = route.kind === "project" ? (currentProject()?.name ?? "") : "";
+  document.body.dataset.area = route.kind === "project" ? route.section : route.kind === "settings" ? "settings" : "projects";
+  updateSidebar({ kind: route.kind, projectId: route.projectId, section: route.section, name });
+  drawBreadcrumb(route, name);
+  updateTitle();
+}
+
+/**
+ * Fill the page of a section that has no screen yet: its name, one honest sentence, and where to work meanwhile.
+ * @param {HTMLElement} page - the page.
+ */
+function fillComingNext(page) {
+  const { section, projectId } = route;
+  page.querySelector("h1").dataset.i18n = `area.${section}`;
+  page.querySelector("[data-soon-text]").dataset.i18n = `ui.soon.${section}`;
+  page.querySelector(".empty-icon").append(document.querySelector(`#project-nav [data-nav="${section}"] svg`).cloneNode(true));
+  page.querySelector("[data-soon-link]").setAttribute("href", projectHref(projectId, "label"));
+}
+
+/**
+ * Show the page named by the address.
+ * @param {boolean} moveFocus - move the focus to the page title (after a click or a shortcut, not at start).
+ * @returns {Promise<void>} resolves when the page is drawn.
+ */
+async function renderRoute(moveFocus) {
+  const turn = ++renderCount;
   leavePage?.();
   leavePage = null;
-  document.body.dataset.area = area;
-  for (const link of document.querySelectorAll("[data-nav]")) {
-    if (link.dataset.nav === area) {
-      link.setAttribute("aria-current", "page");
-    } else {
-      link.removeAttribute("aria-current");
+  normalizeAddress();
+  route = parseHash(window.location.hash);
+  let failure = null;
+  if (route.kind === "project") {
+    const opened = await openProject(route.projectId);
+    if (turn !== renderCount) {
+      return;  // the person went elsewhere while the project was read
+    }
+    if (!opened.found) {
+      failure = opened.error;
+      route = { ...route, kind: "not-found" };
     }
   }
+  drawChrome();
+  drawTypeSwitcher(route.kind === "project" ? route.projectId : null, () => renderRoute(false));
 
-  const id = projectId
-    ? "view-project"
-    : { projects: "view-projects", settings: "view-settings", data: "view-data", label: "view-label" }[area] ?? "view-soon";
-  const content = document.getElementById(id).content.cloneNode(true);
-  if (id === "view-soon") {
-    content.querySelector("h1").dataset.i18n = `area.${area}`;
-    const icon = document.querySelector(`[data-nav="${area}"] svg`).cloneNode(true);
-    content.querySelector(".empty-icon").append(icon);
-  }
-  // every render gets its own wrapper, so an answer that arrives after the person left the page draws nowhere
+  const id = { projects: "view-projects", settings: "view-settings", "not-found": "view-notfound" }[route.kind] ?? SECTION_VIEWS[route.section];
   const page = document.createElement("div");
   page.className = "view-page";
-  page.append(content);
+  page.append(document.getElementById(id).content.cloneNode(true));
   view.replaceChildren(page);
+  if (id === "view-soon") {
+    fillComingNext(page);
+  } else if (id === "view-notfound") {
+    page.querySelector("#notfound-text").textContent = failure === null ? t("ui.notfound.body") : errorText(failure);
+  }
   translateDom(page);
   if (id === "view-projects") {
     showProjects(page).then(updateTitle);
   } else if (id === "view-project") {
-    showProject(page, projectId).then(updateTitle);
+    showProject(page, route.projectId, route.section);
   } else if (id === "view-data") {
     leavePage = showData(page, () => renderRoute(false));
   } else if (id === "view-label") {
-    leavePage = showLabel(page, () => renderRoute(false), scope);
+    leavePage = showLabel(page, () => renderRoute(false), route.scope);
   } else if (id === "view-settings") {
-    bindSettings();
-  } else {
-    renderProjectNote(page.querySelector("#project-note"));
+    bindSettings(page);
   }
-  updateTitle();
   syncControls();
   if (moveFocus) {
-    view.querySelector("h1").focus();
+    view.querySelector("h1")?.focus();
   }
 }
 
 /**
- * Go to an area (used by the shortcuts).
- * @param {string} area - one of AREAS.
+ * Go to a section of the current project (used by the shortcuts).
+ * @param {string} section - one of the sections.
  */
-function goTo(area) {
-  window.location.hash = `#/${area}`;
+function goTo(section) {
+  const id = currentProject()?.id ?? lastProjectId();
+  if (id !== null) {
+    window.location.hash = projectHref(id, section);
+  }
 }
 
 /**
- * Register the shortcuts: `?` lists them, `1` to `4` open the areas.
+ * Register the shortcuts: `?` lists them, `g` then `o`, `d`, `l`, `m` or `e` opens a section of the project.
  */
 function registerShortcuts() {
   registerHotkey({
@@ -187,14 +206,15 @@ function registerShortcuts() {
     description: () => t("ui.hotkeys.help"),
     handler: showShortcuts,
   });
-  AREAS.forEach((area, index) => {
+  for (const [section, code] of Object.entries(GO_KEYS)) {
     registerHotkey({
-      codes: [`Digit${index + 1}`, `Numpad${index + 1}`],
-      label: String(index + 1),
-      description: () => t("ui.hotkeys.goto", { area: t(`area.${area}`) }),
-      handler: () => goTo(area),
+      after: "KeyG",
+      codes: [code],
+      label: `g ${code.slice(-1).toLowerCase()}`,
+      description: () => t("ui.hotkeys.goto", { area: t(`area.${section}`) }),
+      handler: () => goTo(section),
     });
-  });
+  }
 }
 
 /**
@@ -207,37 +227,26 @@ async function boot() {
   } catch (error) {
     /* the texts of the server-written page stay; the keys show where a text is missing */
   }
+  initSidebar();
+  initTopbar();
+  initActivity();
   registerShortcuts();
   initHotkeys();
-  document.getElementById("theme-toggle").addEventListener("click", toggleTheme);
-  document.getElementById("lang-toggle").addEventListener("click", () => {
-    chooseLanguage(LANGUAGES[(LANGUAGES.indexOf(currentLanguage()) + 1) % LANGUAGES.length]);
-  });
   document.addEventListener("cl:theme", syncControls);
+  document.addEventListener("cl:project", drawChrome);
   document.addEventListener("cl:language", () => {
     syncControls();
-    renderCurrentProject();
-    if (areaFromHash() === "projects" || document.getElementById("project-note")) {
-      renderRoute(false);  // these views are drawn by scripts from the data, so they are drawn again
-    } else {
-      updateTitle();
+    drawChrome();
+    // these pages are drawn by scripts from the data, so they are drawn again; Data and Label follow the language themselves
+    if (["projects", "not-found"].includes(route.kind) || (route.kind === "project" && ["overview", "settings"].includes(route.section))) {
+      renderRoute(false);
     }
   });
   window.addEventListener("hashchange", () => {
     closeOpenDialog();  // Back or Forward must not leave a dialog of the old page over the new one
     renderRoute(true);
   });
-  const restoring = restoreCurrentProject();
-  if (["data", "label"].includes(areaFromHash())) {
-    await restoring;  // the Data and Label pages need to know the current project when it is drawn
-  }
   renderRoute(false);
-  restoring.then(() => {
-    const note = document.getElementById("project-note");
-    if (note) {
-      renderProjectNote(note);
-    }
-  });
 }
 
 boot();

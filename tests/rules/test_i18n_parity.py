@@ -53,7 +53,7 @@ TEMPLATE_KEY = re.compile(
     r"""t\[["']((?:ui|area)\.[a-z_.]+[a-z_])["']\]|data-i18n(?:-[a-z-]+)?="((?:ui|area)\.[a-z_.]+)\""""
 )
 PLURAL_FORMS = ("zero", "one", "other")
-AREAS = ("projects", "data", "label", "learn", "review", "evolve", "settings")
+AREAS = ("projects", "overview", "data", "label", "models", "evaluate", "settings")
 
 
 def test_every_area_has_a_name_in_both_languages():
@@ -102,7 +102,8 @@ def test_no_text_is_defined_that_the_pages_never_use():
     keys = used_keys()
     # keys built at run time: area.<name>, ui.theme.<choice>, ui.language.<code>, ui.toast.<kind>,
     # ui.type.<type>.title|hint|chip, ui.next.<step>.title|text, ui.label.save.<state>,
-    # ui.label.source.<source>, ui.reason.<why a project is busy>, ui.learn.level.<level of a suggestion>
+    # ui.label.source.<source>, ui.reason.<why a project is busy>, ui.learn.level.<level of a suggestion>,
+    # ui.activity.kind.<kind of a queue job>, ui.soon.<section without a screen yet>
     dynamic = (
         "area.",
         "ui.theme.",
@@ -114,6 +115,8 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.label.source.",
         "ui.reason.",
         "ui.learn.level.",
+        "ui.activity.kind.",
+        "ui.soon.",
     )
     unused = sorted(
         key

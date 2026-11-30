@@ -55,21 +55,62 @@ Parts that are not built yet are marked **planned**; everything else describes t
 
 ---
 
-## 3. Areas
+## 3. Navigation and shell
 
-| # | Area | Colour | Question it answers | Primary action |
+The application has two levels. **Application pages** are not about one project: **Projects** (`#/projects`, the
+home) and **App settings** (`#/settings`). Everything else belongs to a project and lives under
+`#/p/<id>/<section>`:
+
+| Section | Address | Accent | Question it answers | State |
 |---|---|---|---|---|
-| 0 | **Projects** | indigo | "What am I working on?" | **New project** |
-| 1 | **Data** | teal | "Which images do I have?" | **Add images** (empty) / **Label these** (with a selection) |
-| 2 | **Label** | violet | "How do I teach the model?" | **Save and next** (Enter) |
-| 3 | **Learn** | amber | "Does the model know enough?" | **Learn from 43 examples and suggest** |
-| 4 | **Review** | magenta | "Are the suggestions right?" | **Fix the next uncertain one** |
-| 5 | **Evolve** | green | "Did the model improve?" | **Make current** / **Show what got worse** |
-| - | **Queue** (Alt+Q) | neutral | "What is running?" | n/a |
-| - | **Settings** | neutral | "Preferences" | n/a |
+| **Overview** | `#/p/<id>/overview` | blue | "Where is this project and what is the next step?" | built: the next step, the counts and the tasks |
+| **Data** | `#/p/<id>/data` | teal | "Which images do I have?" | built |
+| **Label** | `#/p/<id>/label[/<task>[/<job>]]` | violet | "How do I teach the model?" | built; opens on a task or a job |
+| **Models** | `#/p/<id>/models` | amber | "Does the model know enough?" | **planned**: the page says so and points to **Learn and suggest** in Label |
+| **Evaluate** | `#/p/<id>/evaluate` | magenta | "Is the model good enough?" | **planned**: the page says so |
+| **Settings** | `#/p/<id>/settings` | neutral | "How is this project set up?" | built: annotation types, classes, rename and delete |
 
-Navigation: a left **rail** from 1024 px (icon + name, a grey fill and a 2 px marker in the area colour for the active item, collapsible); a **bottom bar of
-tabs** on phones. Projects sits above the five steps.
+Learn, Review and Evolve are not areas: learning belongs to Models, reviewing suggestions to Label, and the history and
+measurement of the model to Models and Evaluate (see 4.2, 4.3 and 4.5).
+
+**Addresses.** An address names one page, so reloading it, bookmarking it and sending it all work: opening
+`#/p/p0001/label/2/3` lands on job 3 of task 2 of that project. A project that does not exist shows "Project not
+found" with a link to Projects (the page is still the shell). The first addresses of the application (`#/data`,
+`#/label`, `#/label/<task>/<job>`, `#/overview`, `#/models`, `#/evaluate` and `#/projects/<id>`) are rewritten to the
+new ones with the project opened last, without adding a step to the history; with no project opened they lead to
+Projects. An incomplete address (`#/p/<id>`) opens Overview.
+
+**Sidebar** (232 px, 56 px collapsed): the application on top (**Projects**), then the **Project** block with the project
+switcher and the six sections, and **App settings** and the collapse button at the bottom. An item is 32 px, 13 px
+text; the active one has a grey fill, a 2 px marker and its icon tinted in the colour of its section (the colour is
+nothing else: the top bar is neutral and the page title and primary buttons are the same everywhere).
+
+- The **project switcher** shows the name of the open project; it opens a menu with a search box and the projects,
+  newest first, and **All projects** at the bottom. Choosing a project keeps the section.
+- **Collapsing**: the button keeps the choice in the browser. The sidebar collapses by itself on Label (the image needs the width)
+  and below 1280 px; there the button opens it over the page for a moment (Esc, a click outside or a choice closes it).
+  Collapsed items keep their names as tooltips and in the accessible name.
+- Below 768 px the sidebar is a **drawer** opened by the menu button of the top bar, with a scrim; Esc closes it.
+
+**Top bar** (48 px, neutral, one line): the **breadcrumb** (Projects / the project / the section; every crumb but the last is
+a link; on a phone only the project name), the **annotation type switcher** (only when the project has two or more
+types; it replaces the old switchers of the pages), the **activity** button, the **help** button (the shortcuts) and
+the **menu** (theme System, Light or Dark; language Português or English; App settings; shortcuts). Theme and language
+are not buttons of their own. The activity button shows a spinner and a count while the queue has running or waiting
+work and lists them (what, the project, how far); it reads the queue every few seconds while the page is visible.
+
+**Phones** (under 768 px): a **bottom bar** with Overview, Data, Label, Models and **More** (Evaluate, Settings, Projects
+and App settings); outside a project it shows Projects and App settings. Targets are 44 px and the page has no
+horizontal scroll at 375 px.
+
+**Shortcuts**: `g` then `o`, `d`, `l`, `m` or `e` go to Overview, Data, Label, Models or Evaluate of the open project;
+`?` lists the shortcuts. They never fire in a text field or dialog, are matched by the physical key and are switched off in
+App settings. On Label the letters search the classes, so the sequences do not work there: use the sidebar.
+
+**Current project**: the project of the address is the current one, and the last one opened is remembered in the browser
+(only its id; the name is read again from the API, so a rename is never stale). The old addresses use it.
+
+---
 
 ### 3.1 First run and empty states
 
@@ -119,9 +160,9 @@ version" (to be replaced by type checkboxes, see 3.4). Errors come from the API 
 field that caused them; Enter in the name field sends; the focus starts in the name field. There is no image
 folder field: images are imported in Data.
 
-**Project page** (`#/projects/<id>`, still the Projects area): the name as the title and a details card (description,
-annotation type, dates, **Edit name and description**, **Delete project (goes to the trash)**) beside the **Classes** panel
-(stacked on screens under 1024 px). Opening it makes the project the **current project**. Deleting a project asks for
+**Overview** (`#/p/<id>/overview`): the name as the title and a details card (description, annotation type, dates), the
+**next step** and the **tasks**. **Settings** (`#/p/<id>/settings`): the details card with **Edit name and description** and the
+quiet menu with **Delete project (goes to the trash)**, the annotation types and the **Classes** panel. Deleting a project asks for
 a confirmation that says the folder moves to the `trash` folder of the workspace, where it can be recovered by hand.
 
 **Classes panel**: a form (name, colour, **Add class**) at the top, then one row per class with a grip, the colour
@@ -135,15 +176,9 @@ are read from the list by class in pages and sent to `/labels/bulk`, so nothing 
 confirmation to delete opens when it is done) and **Show these images** (opens Data filtered by that class).
 `class_in_use` (a race) and `project_busy` are still shown with their translated text where the person was working.
 
-**Current project**: the last project opened is shown at the bottom of the rail (initial only on the icon rail, in
-the top bar on phones) and the Label placeholder says which project it will work on (Data works on it). Only the id is
-kept in the browser; the name is read again from the API. With no current project, Data and Label list **every**
-project, newest first; from 8 projects on a search box (accents and case ignored) narrows the list.
-
 ### 3.3 Data
 
-**Data** (`#/data`) works on the current project. With none it shows "Choose a project" with one button per project
-(the newest 12) and a link to Projects; a project deleted elsewhere is forgotten and the prompt appears.
+**Data** (`#/p/<id>/data`) works on the project of the address; a project deleted elsewhere shows "Project not found".
 
 **Adding images** has three ways, all ending in the same progress and report: **Choose files to import** (the system
 file chooser, many files), **drag and drop** anywhere on the page (a veil says "Drop images or a folder to import
@@ -250,7 +285,7 @@ that says how many jobs the files make). A name already in use or a size that is
 - A big upload is sent in batches into one task (first batch opens it, the others add to it, the last closes it); a
   cancelled or failed upload closes the task it opened, with the images that arrived.
 
-**Label by job** (`#/label/<task>/<job>`, or `#/label/<task>`): the queue and the progress cover only that job, and
+**Label by job** (`#/p/<id>/label/<task>/<job>`, or `#/p/<id>/label/<task>`): the queue and the progress cover only that job, and
 the header strip says **Task X - Job k (n of m)** with buttons for the previous and the next job and a link to all
 the images of the project. When the job is fully labeled the screen says so and offers the next job.
 
@@ -269,9 +304,9 @@ has none: it has "Normal images" and optional defect types for display), its own
 (and the API is per type, `/api/projects/{id}/types/{type}/...`);
 the interface offers one at a time today.
 
-- **Type switcher** in the project bar, under the page title and visible on Data, Label, Learn, Review and Evolve:
+- **Type switcher** in the top bar, visible on every page of the project:
   tabs `Classify | Boxes | Masks | Anomaly | + Add type`. The active type puts a small icon on every count and chip
-  ("Boxes: 120 on 31 images"). Switching keeps the area. The rail does not carry the type.
+  ("Boxes: 120 on 31 images"). Switching keeps the section. It is in the top bar, not in the sidebar.
 - **Project page**: a **Types** section above Classes with one card per type (icon, name, "43 examples", current
   model family and version, **Open in Label**, **Learn**) and an **Add a type** card. The Classes panel belongs to a
   type. The page also shows one **next step** (add classes, import images, label a few, keep labeling, every image
@@ -297,7 +332,7 @@ the interface offers one at a time today.
 **Workspace layout** (built; the type switcher and the boxes, polygons and brush wait for their tools): Label is a
 viewport-fit workspace (`100dvh` minus the header, from 768 px up). Panels scroll inside themselves and the canvas
 takes all the remaining space, so the image is as large as the screen allows and the page does not scroll: at least 60%
-of the window width at 1280 px (queue collapsed). While the workspace shows, the area rail keeps only its icons.
+of the window width at 1280 px (queue collapsed). While the workspace shows, the sidebar keeps only its icons.
 
 - **Header strip** (built): title, project and the progress in **one line** ("22 of 1,009 labeled (2%)" with the
   segmented bar; the counts per class are in the class list) and the keyboard help. The type switcher is planned.
@@ -359,7 +394,7 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
 
 ```
  Label, 1280x800, workspace layout (the right panel shows Classes and Info today; the rest is planned)
- +--rail--+---------------------------------------------------------------------------------+
+ +--side--+---------------------------------------------------------------------------------+
  | Proj.  | Magnetic tile  [Classify][Boxes][Masks]    15/40 [=====segments=====]  [? Keys]  |
  | Data   +--+-------+---------------------------------------------------+-------------------+
  |[Label] |Q |tools  |  Blowhole_exp1_265077.jpg   Image 1 of 25         | Classes|Shapes|Model|
@@ -377,7 +412,7 @@ Review reuses this workspace in **review mode** (suggestion layer on, the tool r
 Reject, the queue sorted by uncertainty): one editor, two modes.
 
 ```
-+--rail--+-----------------------------------------------------------------------------+
++--side--+-----------------------------------------------------------------------------+
 | Proj.  | Project "Fabric stains" - Label                  [? Keys] [Queue 0] [dark]   |
 | Data   | 1 Data 412 > 2 Label 43 > 3 Learn round 3 > 4 Review 12 > 5 Evolve           |
 |[Label] | "The model learned from 43 examples. 12 new since round 3."                  |
@@ -416,7 +451,7 @@ Reject, the queue sorted by uncertainty): one editor, two modes.
 - **Keys** (listed under `?`, never fire in a text field or dialog, off with the Settings switch): `1`-`9`,
   `Shift + 1-9`, letters and `/` (search), `<-` and `->` (previous and next without labelling), `Backspace` or `Delete`
   (remove the label), `Ctrl/Cmd + Z` (undo the last change; the image it touched opens), `+` `-` `0` (zoom, fit). On
-  this screen the digits label, so `1` to `4` do not open areas here.
+  this screen the digits label and the letters search the classes, so the `g` sequences do not work here.
 - **Concurrency**: every write sends the `rev` it saw. If another tab changed the image meanwhile, a dialog says in
   plain words what is there now ("While you were choosing Crack, another tab labeled this image as Fray") and offers
   **Keep Fray** or **Use mine: Crack**; closing keeps the current label. A failed save returns the screen to the
@@ -425,8 +460,8 @@ Reject, the queue sorted by uncertainty): one editor, two modes.
 - **Grid labelling** ("Label N selected" in Data): select many images (click, Shift, drag), click the button and pick
   a class with the same picker. Recorded as `human` with `via: batch`. A quiet note: "Labeling a selection is fast;
   check that the images really are the same class."
-- The `?` dialog lists only the shortcuts that work on the page on screen: on Label the digits label, so "1 Go to
-  Projects" and the other area shortcuts are not listed there (they still work on the other pages).
+- The `?` dialog lists only the shortcuts that work on the page on screen: on Label the letters search the classes, so
+  "g d Go to Data" and the other `g` sequences are not listed there (they work on the other pages).
 - Under the file name Label shows "Image 1 of 1,346 · 1,888 × 1,272 px": position and dimensions are separated by a
   middle dot, so "1.346 1.888" is never read as one number in pt.
 - After the model exists, the panel shows **"Looks like"**: the 3 nearest labelled examples.
@@ -480,7 +515,7 @@ and the "one heavy process at a time" note sit under the button. A compact chip 
 Review and Evolve keeps the family visible next to the results.
 
 ```
-+--rail--+-----------------------------------------------------------------------------+
++--side--+-----------------------------------------------------------------------------+
 |        | Learn                                                         [Close panel] |
 |        +--------------------------------------+--------------------------------------+
 |        | Examples the model will use           | Result of the last round             |
@@ -505,7 +540,7 @@ Review and Evolve keeps the family visible next to the results.
 ### 4.3 Review (suggestions)
 
 ```
-+--rail--+-----------------------------------------------------------------------------+
++--side--+-----------------------------------------------------------------------------+
 |        | Review - round 4   (Likely 301 | [Uncertain 79] | Don't know 90)  7 of 19 done|
 |        +--------------------+------------------------------------+-------------------+
 |        | Grid               |   [   IMAGE (dashed suggestion) ]  | Suggestion: ! Uncertain|
@@ -562,7 +597,7 @@ Three levels plus one state, each with icon, word and position:
 ### 4.5 Evolve
 
 ```
-+--rail--+-----------------------------------------------------------------------------+
++--side--+-----------------------------------------------------------------------------+
 |        | Evolve                                                                      |
 |        | ! v4 was right less often than v3 on "stain B".  [Show the 5] [Keep v3]     |
 |        | v1 ------ v2 ------ v3 [Current] ------ v4 (new)                            |
@@ -691,7 +726,7 @@ Firefox 120 or Safari 17.5 or newer; there is no fallback for older browsers.
 | Token | Light | Dark | Role |
 |---|---|---|---|
 | `--bg` | `#f6f7f9` | `#0e1014` | behind the panels |
-| `--surface` | `#ffffff` | `#15181d` | panels, tables, cards, rail, top bar |
+| `--surface` | `#ffffff` | `#15181d` | panels, tables, cards, sidebar, top bar |
 | `--surface-2` | `#f1f3f6` | `#1b1f25` | table header, toolbar band, hover, inputs (dark) |
 | `--surface-3` | `#e7eaef` | `#232830` | active nav item, pressed segment, selected row, progress track |
 | `--canvas` | `#1b1e23` | `#0b0c0e` | the image stage, thumbnails and the lightbox: dark in both themes |
@@ -781,10 +816,10 @@ All of them are in `app.css` (the class colour, the class tag, the picker and th
 - **Empty state** (`.empty`, the drop zone): a 40 px muted icon, a title, one sentence, one primary button and one link.
 - **Metric tile** (`.figure`): a label, a 24 px mono number and a hint, in a bordered tile.
 - **Keyboard badge** (`kbd`): 18 px, 11 px mono, radius 3, a 1 px border.
-- **Shell.** The rail has Projects, Data, Label and Settings (icon only from 768 to 1023 px, a bottom bar under 768 px);
-  an item is 36 px, 13 px text, the active one on `--surface-3` with the 2 px marker in the colour of its area. The top bar
-  is 48 px, neutral, with the theme and language buttons, also in Settings. Shortcuts: `?` (list) and `1` to `4`
-  (areas), by physical key, never inside a text field or dialog, and switchable off in Settings (WCAG 2.1.4).
+- **Shell.** The sidebar (232 px, 56 px collapsed), the 48 px top bar and the bottom bar of a phone are described in 3. An item is
+  32 px, 13 px text, the active one on `--surface-3` with the 2 px marker and the icon in the colour of its section.
+  Floating panels (the project list, the activity list, the menu, "More") are one pattern: a button with `aria-expanded`,
+  a `--float-bg` panel with a border and `--elev-2`, Esc closes and gives the focus back, Up and Down move.
 - **Also built:** progress with ETA; the image grid (state tag, provenance badge, selection check, size slider,
   paginated with `IntersectionObserver`); the shortcuts panel; the dismissible strips; the tool rail; the class
   picker.
@@ -793,10 +828,10 @@ All of them are in `app.css` (the class colour, the class tag, the picker and th
 
 | Width | Layout |
 |---|---|
-| under 480 | 1 column, bottom tabs, full-screen canvas, drawer for classes |
-| 480 to 767 | 1 to 2 columns, rail hidden |
-| 768 to 1023 | icon-only rail; on Label the right panel sits under the image (upright) or beside it (sideways) |
-| 1024 to 1439 | rail with text, 3 panels |
+| under 480 | 1 column, bottom bar, full-screen canvas, drawer for classes |
+| 480 to 767 | 1 to 2 columns, sidebar as a drawer, bottom bar |
+| 768 to 1279 | sidebar collapsed to icons (it opens over the page); on Label the right panel sits under the image (upright) or beside it (sideways) below 1100 |
+| 1280 to 1439 | sidebar with text, 3 panels |
 | 1440 to 1919 | 3 panels, more grid columns, curve and table side by side |
 | 1920 and up | uses the full width: auto-fill thumbnail grid, Evolve in 3 columns; **no page `max-width`** (paragraphs only) |
 

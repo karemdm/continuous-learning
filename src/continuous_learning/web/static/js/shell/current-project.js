@@ -1,13 +1,12 @@
 /**
- * The current project: the one the person opened last. The rail (and the top bar on phones) shows it on every
- * area, and the Data and Label placeholders say which project they will work on. Only the id is remembered in
- * the browser; the name is read again from the API, so a rename is never stale.
+ * The current project: the one the address names (`#/p/<id>/...`) and, after that, the one the person opened
+ * last. The sidebar and the top bar show it, and the old addresses (`#/data`, `#/label`) lead to it. Only the id is
+ * remembered in the browser; the name is read again from the API, so a rename is never stale.
  * @module shell/current-project
  */
 
 import { api } from "./api.js";
-import { el } from "./dom.js";
-import { t } from "./i18n.js";
+import { projectHref } from "./routes.js";
 import { readSetting, writeSetting } from "./store.js";
 
 const STORAGE_KEY = "project";
@@ -25,73 +24,57 @@ export function currentProject() {
 }
 
 /**
- * Fill every `[data-current-project]` element (rail and top bar) from the current project.
+ * Give the id of the project the person opened last, even before it is read again from the API.
+ * @returns {string|null} the id, or null when none is remembered.
  */
-export function renderCurrentProject() {
-  for (const holder of document.querySelectorAll("[data-current-project]")) {
-    holder.hidden = current === null;
-    if (current === null) {
-      holder.replaceChildren();
-      continue;
-    }
-    const link = el(
-      "a",
-      { class: "current-project-link", href: `#/projects/${current.id}`, title: current.name },
-      el("span", { class: "current-project-dot", "aria-hidden": "true", text: [...current.name][0].toUpperCase() }),
-      el(
-        "span",
-        { class: "current-project-text" },
-        el("span", { class: "current-project-label", text: t("ui.project.current") }),
-        el("strong", { class: "current-project-name", text: current.name }),
-      ),
-    );
-    holder.replaceChildren(link);
-  }
+export function lastProjectId() {
+  const id = current?.id ?? readSetting(STORAGE_KEY, "");
+  return ID_PATTERN.test(id ?? "") ? id : null;
 }
 
 /**
- * Choose the current project (or none) and show it. Sends `cl:project` on `document`.
+ * Give the address of a section of the current project (Projects when there is none).
+ * @param {string} section - one of the sections, for example "data".
+ * @param {number|null} [task] - for Label: limit it to this task.
+ * @param {number|null} [job] - for Label: limit it to this job.
+ * @returns {string} for example "#/p/p0001/data".
+ */
+export function sectionHref(section, task = null, job = null) {
+  const id = lastProjectId();
+  return id === null ? "#/projects" : projectHref(id, section, task, job);
+}
+
+/**
+ * Choose the current project (or none) and remember it. Sends `cl:project` on `document`.
  * @param {{id: string, name: string}|null} project - the project, or null to clear.
  */
 export function setCurrentProject(project) {
   current = project === null ? null : { id: project.id, name: project.name };
   writeSetting(STORAGE_KEY, current === null ? "" : current.id);
-  renderCurrentProject();
   document.dispatchEvent(new CustomEvent("cl:project"));
 }
 
 /**
- * At start, find again the project remembered by the browser; forget it if it no longer exists.
- * @returns {Promise<void>} resolves when the rail shows the project (or nothing).
+ * Make the project of the address the current one, reading it from the API when it is not yet.
+ * @param {string} id - the project id of the address.
+ * @returns {Promise<{found: boolean, error: Error|null}>} `found` is false when the project does not exist (and the
+ *   remembered one is forgotten if it was this id); `error` is set when the project could not be read for another
+ *   reason (the server is busy, the network blinked).
  */
-export async function restoreCurrentProject() {
-  const id = readSetting(STORAGE_KEY, "");
-  if (!ID_PATTERN.test(id ?? "")) {
-    return;
+export async function openProject(id) {
+  if (current?.id === id) {
+    return { found: true, error: null };
   }
   try {
     setCurrentProject(await api(`/api/projects/${id}`, { quiet: true }));
+    return { found: true, error: null };
   } catch (error) {
     if (error.status === 404) {
-      setCurrentProject(null);
+      if (lastProjectId() === id) {
+        setCurrentProject(null);
+      }
+      return { found: false, error: null };
     }
+    return { found: false, error };
   }
-}
-
-/**
- * Fill the note of a placeholder area: which project it works on, with a link to it, or where to choose one.
- * @param {HTMLElement} holder - the element to fill.
- */
-export function renderProjectNote(holder) {
-  if (current === null) {
-    holder.replaceChildren(
-      el("p", { class: "muted", text: t("ui.soon.no_project") }),
-      el("a", { class: "btn btn-secondary", href: "#/projects", text: t("ui.soon.go_projects") }),
-    );
-    return;
-  }
-  holder.replaceChildren(
-    el("p", { text: t("ui.soon.project", { name: current.name }) }),
-    el("a", { class: "btn btn-secondary", href: `#/projects/${current.id}`, text: t("ui.soon.open_project") }),
-  );
 }

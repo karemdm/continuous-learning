@@ -6,7 +6,8 @@
  * for example Undo). All of them can be turned off (WCAG 2.1.4).
  * The only exception to `event.code` is a binding with `byKey` (the help key, the search key): `?` and `/` are
  * also matched by their character, because the symbol itself is what people look for and it sits on different
- * keys per layout. A page can add shortcuts of its own with `registerScopedHotkeys`; they are listed in the
+ * keys per layout. A binding with `after` is a two-key sequence (`g` then `d`): the first key arms it for a
+ * moment and the next one runs it; any other key disarms it. A page can add shortcuts of its own with `registerScopedHotkeys`; they are listed in the
  * help and win over the global ones (on the Label screen the digits label instead of opening an area), and
  * they go away when the page is left.
  * @module shell/hotkeys
@@ -16,11 +17,14 @@ import { readSetting, writeSetting } from "./store.js";
 
 const STORAGE_KEY = "hotkeys";
 
-/** @type {Array<{codes: string[], shift: boolean, byKey: boolean, mod: boolean, match: Function|null, label: string, description: Function, handler: Function}>} */
+const CHORD_MS = 1500;
+
+/** @type {Array<{codes: string[], shift: boolean, byKey: boolean, mod: boolean, match: Function|null, after: string|null, label: string, description: Function, handler: Function}>} */
 const bindings = [];
 /** @type {Array<Object>} shortcuts of the page on screen (same shape as `bindings`) */
 let scoped = [];
 let enabled = readSetting(STORAGE_KEY, "on") !== "off";
+let armedUntil = 0;  // when a sequence was started by its first key, until when the second key counts
 
 /**
  * Tell whether the event came from somewhere the user is typing.
@@ -42,13 +46,15 @@ export function isTypingTarget(target) {
  * @param {boolean} [binding.byKey=false] - also match the typed character equal to `label`.
  * @param {boolean} [binding.mod=false] - require Ctrl or Command (and refuse the key without it).
  * @param {Function} [binding.match] - instead of `codes`: gets the event and says whether it is this shortcut.
+ * @param {string} [binding.after] - the `event.code` of the first key of a sequence (for example "KeyG"); `codes`
+ *   then name the second key.
  * @param {string} binding.label - what to show as the key, for example "1" or "?".
  * @param {Function} binding.description - returns the translated meaning (called each time it is listed).
  * @param {Function} binding.handler - what to do; gets the key event.
  * @returns {Object} the normalised binding.
  */
-function makeBinding({ codes = [], shift = false, byKey = false, mod = false, match = null, label, description, handler }) {
-  return { codes, shift, byKey, mod, match, label, description, handler };
+function makeBinding({ codes = [], shift = false, byKey = false, mod = false, match = null, after = null, label, description, handler }) {
+  return { codes, shift, byKey, mod, match, after, label, description, handler };
 }
 
 /**
@@ -141,10 +147,16 @@ function onKeydown(event) {
   if (isTypingTarget(event.target) || document.querySelector("dialog[open]")) {
     return;
   }
-  const match = [...scoped, ...bindings].find((item) => matches(item, event));
+  const sequence = Date.now() < armedUntil;
+  armedUntil = 0;
+  const all = [...scoped, ...bindings];
+  const match = all.find((item) => (item.after === null || sequence) && matches(item, event));
   if (match) {
     event.preventDefault();
     match.handler(event);
+  } else if (!event.shiftKey && !event.ctrlKey && !event.metaKey && all.some((item) => item.after === event.code && !sequence)) {
+    event.preventDefault();
+    armedUntil = Date.now() + CHORD_MS;
   }
 }
 

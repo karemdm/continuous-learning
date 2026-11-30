@@ -1,6 +1,6 @@
 {% from "_icons.html" import icon %}
 {% extends "base.html" %}
-{#- The views of the shell. main.js copies the one that matches the address (#/projects, #/data, ...) into
+{#- The views of the shell. main.js copies the one that matches the address (#/projects, #/p/<id>/data, ...) into
     #view. Texts are written in the language of the request and re-translated by i18n.js. -#}
 {% block content %}
 <div id="view"></div>
@@ -62,9 +62,6 @@
 </template>
 
 <template id="view-project">
-  <p class="back">
-    <a class="btn btn-tertiary" href="#/projects">{{ icon("back") }}<span data-i18n="ui.project.back">{{ t["ui.project.back"] }}</span></a>
-  </p>
   <header class="page-head">
     <h1 class="area-title" tabindex="-1" id="project-title"></h1>
   </header>
@@ -73,10 +70,8 @@
     <div class="hero-body">
       <p class="prose" id="project-description"></p>
       <div class="chips" id="project-chips"></div>
-      {#- the type switcher of the project bar: the script fills it and it stays hidden below two types -#}
-      <div id="project-type"></div>
       <p class="muted" id="project-dates"></p>
-      <div class="hero-actions">
+      <div class="hero-actions only-settings">
         <button type="button" class="btn btn-secondary" id="project-edit">
           {{ icon("edit") }}<span data-i18n="ui.project.edit">{{ t["ui.project.edit"] }}</span>
         </button>
@@ -86,10 +81,11 @@
     </div>
   </section>
   <div class="project-main" id="project-main">
-    <section class="panel next-step" id="next-step" hidden></section>
-    <section class="panel" id="project-types" hidden></section>
-    <section class="panel" id="project-tasks" hidden></section>
-    <section class="panel" id="class-panel" aria-label="{{ t['ui.project.classes.title'] }}" hidden></section>
+    {#- Overview shows the next step and the tasks; Settings shows the types and the classes (`data-section` on the page) -#}
+    <section class="panel next-step only-overview" id="next-step" hidden></section>
+    <section class="panel only-settings" id="project-types" hidden></section>
+    <section class="panel only-overview" id="project-tasks" hidden></section>
+    <section class="panel only-settings" id="class-panel" aria-label="{{ t['ui.project.classes.title'] }}" hidden></section>
   </div>
   <section class="notice notice-danger" id="project-error" hidden>
     <p id="project-error-text" role="alert"></p>
@@ -103,8 +99,6 @@
     <div>
       <h1 class="area-title" tabindex="-1" data-i18n="area.data">{{ t["area.data"] }}</h1>
       <p class="muted" id="data-project"></p>
-      {#- the type switcher of the project bar: the script fills it and it stays hidden below two types -#}
-      <div id="data-type"></div>
     </div>
     <div class="data-actions" id="data-actions" hidden>
       {#- three buttons from tablet width up; on a phone the script puts one "Add images" menu in `data-add-menu` -#}
@@ -135,14 +129,6 @@
   <section class="notice notice-danger" id="data-error" hidden>
     <p id="data-error-text" role="alert"></p>
     <a class="btn btn-secondary" href="#/projects" data-i18n="ui.soon.go_projects">{{ t["ui.soon.go_projects"] }}</a>
-  </section>
-
-  {#- no current project: say so and offer the projects to pick, or the way to create one -#}
-  <section class="panel" id="data-picker" aria-labelledby="data-picker-title" hidden>
-    <h2 class="panel-title" id="data-picker-title" data-i18n="ui.data.pick.title">{{ t["ui.data.pick.title"] }}</h2>
-    <p class="prose" id="data-picker-text"></p>
-    <div class="chips" id="data-picker-list"></div>
-    <p><a class="btn btn-secondary" id="data-picker-link" href="#/projects"></a></p>
   </section>
 
   {#- the progress card and the report card of an import are drawn here by scripts -#}
@@ -241,14 +227,6 @@
     <a class="btn btn-secondary" href="#/projects" data-i18n="ui.soon.go_projects">{{ t["ui.soon.go_projects"] }}</a>
   </section>
 
-  {#- no current project: say so and offer the projects to pick, or the way to create one -#}
-  <section class="panel" id="label-picker" aria-labelledby="label-picker-title" hidden>
-    <h2 class="panel-title" id="label-picker-title" data-i18n="ui.data.pick.title">{{ t["ui.data.pick.title"] }}</h2>
-    <p class="prose" id="label-picker-text"></p>
-    <div class="chips" id="label-picker-list"></div>
-    <p><a class="btn btn-secondary" id="label-picker-link" href="#/projects"></a></p>
-  </section>
-
   {#- the project has no classes or no images yet: one sentence and one link -#}
   <section class="empty" id="label-empty" hidden>
     <span class="empty-icon" aria-hidden="true">{{ icon("label") }}</span>
@@ -331,14 +309,25 @@
   </header>
   <section class="empty">
     <span class="empty-icon" aria-hidden="true"></span>
-    <p class="prose" data-i18n="ui.soon.body">{{ t["ui.soon.body"] }}</p>
-    <div class="project-note" id="project-note"></div>
+    <p class="prose" data-soon-text></p>
+    <a class="btn btn-secondary" data-soon-link href="#/projects">{{ icon("label") }}<span data-i18n="ui.soon.go_label">{{ t["ui.soon.go_label"] }}</span></a>
+  </section>
+</template>
+
+<template id="view-notfound">
+  <header class="page-head">
+    <h1 class="area-title" tabindex="-1" data-i18n="ui.notfound.title">{{ t["ui.notfound.title"] }}</h1>
+  </header>
+  <section class="empty">
+    <span class="empty-icon" aria-hidden="true">{{ icon("warning") }}</span>
+    <p class="prose" id="notfound-text" role="alert"></p>
+    <a class="btn btn-primary" href="#/projects">{{ icon("projects") }}<span data-i18n="ui.soon.go_projects">{{ t["ui.soon.go_projects"] }}</span></a>
   </section>
 </template>
 
 <template id="view-settings">
   <header class="page-head">
-    <h1 class="area-title" tabindex="-1" data-i18n="area.settings">{{ t["area.settings"] }}</h1>
+    <h1 class="area-title" tabindex="-1" data-i18n="ui.nav.app_settings">{{ t["ui.nav.app_settings"] }}</h1>
   </header>
   <div class="cards">
     <section class="card" aria-labelledby="set-appearance">
