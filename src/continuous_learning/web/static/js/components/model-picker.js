@@ -92,7 +92,7 @@ export function createModelPicker({ catalogue, type, families, state, kind: star
     const available = new Set(catalogue.filter((item) => item.available).map((item) => item.id));
     const buttons = FUNCTIONALITIES.map((id) => {
       const usable = available.has(id) && offered(families, id).length > 0;
-      const button = el("button", { type: "button", role: "radio", "aria-checked": String(id === type), "aria-disabled": usable ? null : "true", "aria-pressed": null, title: usable ? null : t("ui.models.picker.later"), text: t(`ui.type.${id}.chip`) });
+      const button = el("button", { type: "button", role: "radio", "aria-label": t(`ui.type.${id}.chip`), "aria-checked": String(id === type), "aria-disabled": usable ? null : "true", "aria-pressed": null, title: usable ? null : t("ui.models.picker.later"), text: t(`ui.type.${id}.chip`) });
       return button;
     });
     const later = FUNCTIONALITIES.filter((id) => id !== type).map((id) => t(`ui.type.${id}.chip`));
@@ -106,12 +106,12 @@ export function createModelPicker({ catalogue, type, families, state, kind: star
    */
   function familyRow(item) {
     const reason = familyReason(item, state, kind);
-    const input = el("input", { type: "radio", name: "pick-family", id: `pick-family-${item.id}`, value: item.id, disabled: reason !== null, "aria-describedby": `pick-family-${item.id}-text` });
+    const input = el("input", { type: "radio", name: "pick-family", id: `pick-family-${item.id}`, value: item.id, disabled: reason !== null, "aria-labelledby": `pick-family-${item.id}-name`, "aria-describedby": `pick-family-${item.id}-text` });
     input.checked = family?.id === item.id;
     input.addEventListener("change", () => choose(item.id, true));
     const speed = item.devices?.[kind];
     const badges = el("span", { class: "picker-badges" }, el("span", { class: "badge" }, t(APPROACH_TEXT[item.approach] ?? "ui.models.approach.memory")), speed in SPEED_TEXT ? el("span", { class: `badge ${speed === "good" ? "badge-ok" : "badge-warn"}`, text: t(SPEED_TEXT[speed]) }) : null, el("span", { class: "badge", text: t(MATURITY_TEXT[item.maturity] ?? "ui.models.maturity.practical") }));
-    return el("label", { class: "pick-row", for: input.id }, input, el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, el("span", { class: "pick-name", text: localized(item.name) }), badges, el("span", { class: "muted pick-text", text: localized(item.summary) }), el("span", { class: "muted pick-meta", text: t("ui.models.picker.licence", { code: item.licence?.code ?? "", weights: item.licence?.weights ?? "" }) }), reason ? el("span", { class: "pick-reason", text: reason }) : null));
+    return el("label", { class: "pick-row", for: input.id }, input, el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, el("span", { class: "pick-name", id: `pick-family-${item.id}-name`, text: localized(item.name) }), badges, el("span", { class: "muted pick-text", text: localized(item.summary) }), el("span", { class: "muted pick-meta", text: t("ui.models.picker.licence", { code: item.licence?.code ?? "", weights: item.licence?.weights ?? "" }) }), reason ? el("span", { class: "pick-reason", text: reason }) : null));
   }
 
   /**
@@ -120,7 +120,7 @@ export function createModelPicker({ catalogue, type, families, state, kind: star
    * @returns {HTMLElement} the row.
    */
   function sizeRow(item) {
-    const input = el("input", { type: "radio", name: "pick-size", id: `pick-size-${item.id}`, value: item.id });
+    const input = el("input", { type: "radio", name: "pick-size", id: `pick-size-${item.id}`, value: item.id, "aria-labelledby": `pick-size-${item.id}-name` });
     input.checked = variant === item.id;
     input.addEventListener("change", () => {
       variant = item.id;
@@ -128,7 +128,7 @@ export function createModelPicker({ catalogue, type, families, state, kind: star
       onChange();
     });
     const recommended = defaultsFor(family, kind).variant === item.id;
-    return el("label", { class: "pick-row pick-row-small", for: input.id }, input, el("span", { class: "pick-body" }, el("span", { class: "pick-name", text: item.label }), el("span", { class: "muted pick-meta", text: t("ui.models.picker.size_params", { millions: item.params_m }) }), recommended ? el("span", { class: "badge badge-brand", text: t("ui.models.picker.recommended") }) : null));
+    return el("label", { class: "pick-row pick-row-small", for: input.id }, input, el("span", { class: "pick-body" }, el("span", { class: "pick-name", id: `pick-size-${item.id}-name`, text: item.label }), el("span", { class: "muted pick-meta", text: t("ui.models.picker.size_params", { millions: item.params_m }) }), recommended ? el("span", { class: "badge badge-brand", text: t("ui.models.picker.recommended") }) : null));
   }
 
   /**

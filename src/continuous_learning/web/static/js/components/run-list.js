@@ -65,9 +65,10 @@ export function createRunList(ctx) {
     }
     const current = runs.find((run) => run.job === selected) ?? runs[0];
     selected = current.job;
-    const rows = runs.map((run) => {
+    const rows = runs.map((run, index) => {
+      const name = t("ui.models.runs.name", { number: runs.length - index });
       const family = ctx.families.find((item) => item.id === run.family);
-      const open = el("button", { type: "button", class: "btn btn-link", "aria-current": run.job === selected ? "true" : null, text: run.job, onclick: () => {
+      const open = el("button", { type: "button", class: "btn btn-link", "aria-current": run.job === selected ? "true" : null, title: run.job, text: name, onclick: () => {
         selected = run.job;
         paint();
       } });

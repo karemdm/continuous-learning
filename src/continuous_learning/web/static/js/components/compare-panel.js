@@ -51,7 +51,7 @@ export function drawVerdict(result, families, cards, classes) {
   const names = new Map(classes.map((item) => [item.id, item.name]));
   const below = new Set(classesBelowFloor(result.classes, result.floor));
   const rows = result.classes.map((item) => el("tr", {}, el("td", { text: names.get(item.class) ?? item.class }), el("td", { class: "num", text: formatNumber(item.n) }), el("td", { text: below.has(item.class) ? t("ui.models.compare.below", { floor: result.floor }) : "" })));
-  const table = el("details", { class: "run-params" }, el("summary", { text: t("ui.models.compare.classes") }), el("div", { class: "table-frame" }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.compare.class") }), el("th", { scope: "col", class: "num", text: t("ui.models.compare.images") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows))));
+  const table = el("details", { class: "run-params" }, el("summary", { text: t("ui.models.compare.classes") }), el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.classes") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.compare.class") }), el("th", { scope: "col", class: "num", text: t("ui.models.compare.images") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows))));
   return el("div", { class: "compare-result", role: "status" }, el("div", { class: "compare-verdict" }, badge), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
 }
 

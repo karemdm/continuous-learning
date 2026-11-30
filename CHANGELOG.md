@@ -8,6 +8,7 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+- Names instead of internal ids (#182): the Activity menu shows the project name, Runs names its rows "Run 1", "Run 2"... (the job id stays as a tooltip), the picker's family and size radios and the project type checkboxes are named by their visible title, the functionality segments by their label (not the "arrives later" tooltip), and the class table of Compare has a clear heading and caption.
 - The ONNX export error gives the command that installs the missing package into the ML Python (`"<python>" -m pip install ".[onnx]"`), in pt and en (#178).
 - Label: the `g` then letter shortcuts (`g m`, `g o`, ...) navigate instead of typing into the class search (#176). `g` waits a moment for the second key; if it is not a section letter the search opens with `g` and the key typed after it, so class names that start with g still work.
 - Learn and suggest is followed again after a reload or a visit to another screen (#173): the card shows the running (or waiting) learning with its progress and Cancel, and the button stays disabled. The server also answers a second request for the same learning (same type, component, variant, head and views) with the job that already waits or runs instead of queuing it twice.

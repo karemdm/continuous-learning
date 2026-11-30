@@ -695,6 +695,26 @@ def test_a_learning_that_was_queued_before_the_panel_was_drawn_is_followed_again
     assert "adopt();" in panel and "await finish(ended);" in panel
 
 
+def test_names_are_shown_and_read_out_instead_of_internal_ids():
+    js = STATIC_DIR / "js"
+    activity = (js / "shell" / "activity.js").read_text(encoding="utf-8")
+    assert (
+        "names.get(job.project)" in activity and '"/api/projects"' in activity
+    )  # the project name, not p0001
+    runs = (js / "components" / "run-list.js").read_text(encoding="utf-8")
+    assert "text: name," in runs and "ui.models.runs.name" in runs and "text: run.job" not in runs
+    picker = (js / "components" / "model-picker.js").read_text(encoding="utf-8")
+    assert (
+        "id: `pick-family-${item.id}-name`" in picker
+        and '"aria-labelledby": `pick-family-${item.id}-name`' in picker
+    )
+    assert '"aria-label": t(`ui.type.${id}.chip`)' in picker  # the title of a disabled one is not its name
+    dialogs = (js / "components" / "project-dialogs.js").read_text(encoding="utf-8")
+    assert '"aria-labelledby": `np-type-${item.id}-title`' in dialogs
+    compare = (js / "components" / "compare-panel.js").read_text(encoding="utf-8")
+    assert 'el("caption", { class: "sr-only", text: t("ui.models.compare.classes") })' in compare
+
+
 @needs_node
 def test_the_next_step_follows_the_classes_the_images_and_the_labels():
     expression = (

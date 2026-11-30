@@ -117,7 +117,7 @@ function typeCards(catalogue) {
   );
   for (const item of catalogue) {
     const first = item.available && !cards.querySelector("input:checked");
-    const checkbox = el("input", { type: "checkbox", name: "np-type", value: item.id, checked: first, disabled: !item.available });
+    const checkbox = el("input", { type: "checkbox", name: "np-type", value: item.id, checked: first, disabled: !item.available, "aria-labelledby": `np-type-${item.id}-title` });
     cards.append(
       el(
         "label",
@@ -126,7 +126,7 @@ function typeCards(catalogue) {
         el(
           "span",
           { class: "type-text" },
-          el("strong", { text: t(`ui.type.${item.id}.title`) }),
+          el("strong", { id: `np-type-${item.id}-title`, text: t(`ui.type.${item.id}.title`) }),
           el("span", { class: "muted", text: t(`ui.type.${item.id}.hint`) }),
           item.available ? null : el("span", { class: "chip chip-warn type-soon", text: t("ui.type.soon") }),
         ),

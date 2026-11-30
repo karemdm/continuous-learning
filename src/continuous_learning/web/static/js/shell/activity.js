@@ -16,6 +16,8 @@ const MAX_ROWS = 8;
 
 /** @type {Array<Object>} the running and waiting jobs, as the API gave them */
 let jobs = [];
+/** @type {Map<string, string>} the name of each project seen, so a row says the name and not the id */
+const names = new Map();
 
 /**
  * Pick the jobs that are not finished.
@@ -49,7 +51,7 @@ export function drawActivity() {
         "li",
         { class: "activity-row" },
         el("span", { class: "activity-kind", text: kind === `ui.activity.kind.${job.kind}` ? job.kind : kind }),
-        el("span", { class: "activity-project muted", text: job.project ?? "" }),
+        el("span", { class: "activity-project muted", text: names.get(job.project) ?? job.project ?? "" }),
         el("span", { class: "activity-state muted", text: job.state === "queued" ? t("ui.activity.waiting") : percent === null ? "" : `${percent}%` }),
       );
     }),
@@ -63,6 +65,11 @@ export function drawActivity() {
 export async function refreshActivity() {
   try {
     jobs = activeJobs((await api("/api/jobs", { quiet: true })).jobs);
+    if (jobs.some((job) => job.project && !names.has(job.project))) {
+      for (const project of (await api("/api/projects", { quiet: true })).projects) {
+        names.set(project.id, project.name);
+      }
+    }
   } catch (error) {
     return;
   }
