@@ -1152,7 +1152,7 @@ GitHub Actions jobs:
 
 | Job | Content |
 |---|---|
-| `checks` | ruff check + format, mypy strict, pytest with coverage over 80% (`-m "not ml and not integration"`); ubuntu, windows and macOS on Python 3.12, all blocking; checkout and temp directory in a path with accents and spaces |
+| `checks` | ruff check + format, mypy strict, pytest with coverage over 80% (`-m "not ml and not integration"`); ubuntu and windows on Python 3.12 on every pull request, plus macOS on every push to `main` (its runners often queue for long, so it does not hold pull requests); checkout and temp directory in a path with accents and spaces |
 | `package` | build the wheel, version from setuptools-scm, venv without extras, `continuous-learning --version`, start the server, fetch the pages, assert `sys.modules` has no torch |
 | `ui` | planned, not in the workflow yet: node:test + jsdom, Playwright with the runner's Chrome |
 | `ml-workers` | torch CPU, `-m ml`, no skip for missing packages, own coverage of at least 75% (planned with the workers); Windows weekly and non-blocking |
