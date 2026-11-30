@@ -3,12 +3,14 @@
 On disk, inside the project folder::
 
     models/m<N>/card.json
+    models/m<N>/answers.json      what the version answered for every image it saw (``ml/versions.py``)
+    models/m<N>/weights/          the fine-tuned weights (family ``cls-finetune-timm``)
 
-``N`` counts from 1 in the project. A card is written once, after the learning finished, and never changed:
-a new learning (after new labels) makes the next card, so the history of what the model was and how well it
-did stays as it was. The card holds numbers only (family, head, how many examples per class, the fingerprint
-of the support, what was measured), never the embeddings or the images: the head is fitted again from the
-labels and the embedding cache in milliseconds.
+``N`` counts from 1 in the project; ``reserve_number`` takes the next one atomically (creating the folder),
+so two jobs on different lanes never get the same number. A card is written once, after the learning
+finished, and never changed: a new learning (after new labels) makes the next card, so the history of what
+the model was and how well it did stays as it was. The card holds numbers only (family, head or network,
+examples per class, the fingerprint of the support, what was measured), never the embeddings or the images.
 """
 
 import re
@@ -77,19 +79,54 @@ def next_number(project_dir: Path) -> int:
     return found[-1] + 1 if found else 1
 
 
+def reserve_number(project_dir: Path) -> int:
+    """Take the number of the next model by creating its folder (safe when two jobs end at once).
+
+    Args:
+        project_dir: the project folder.
+
+    Returns:
+        The number; its folder ``models/m<N>`` exists and has no card yet.
+    """
+    models_dir(project_dir).mkdir(parents=True, exist_ok=True)
+    number = next_number(project_dir)
+    while True:
+        try:
+            (models_dir(project_dir) / f"m{number}").mkdir()
+        except FileExistsError:
+            number += 1
+            continue
+        return number
+
+
+def version_dir(project_dir: Path, number: int) -> Path:
+    """Give the folder of a model.
+
+    Args:
+        project_dir: the project folder.
+        number: the model number.
+
+    Returns:
+        ``<project>/models/m<number>``.
+    """
+    return models_dir(project_dir) / f"m{number}"
+
+
 def write_card(project_dir: Path, number: int, card: JsonObject) -> None:
     """Write the card of a model. A card is never replaced.
 
     Args:
         project_dir: the project folder.
-        number: the model number.
+        number: the model number (its folder may have been reserved already).
         card: the card (``number`` and ``format_version`` are filled in).
 
     Raises:
         FileExistsError: if the model already has a card.
     """
     path = card_path(project_dir, number)
-    path.parent.mkdir(parents=True, exist_ok=False)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        raise FileExistsError(path)
     write_json(path, {"format_version": FORMAT_VERSION, "number": number, **card})
 
 

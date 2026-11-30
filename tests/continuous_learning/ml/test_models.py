@@ -10,6 +10,8 @@ from continuous_learning.ml.models import (
     next_number,
     numbers,
     read_card,
+    reserve_number,
+    version_dir,
     write_card,
 )
 
@@ -54,3 +56,12 @@ def test_the_list_can_be_limited_to_one_type(tmp_path):
     write_card(tmp_path, 2, {"type": "detection"})
     assert [card["number"] for card in list_cards(tmp_path, "classification")] == [1]
     assert [card["number"] for card in list_cards(tmp_path)] == [1, 2]
+
+
+def test_a_reserved_number_is_never_given_twice_and_takes_its_card_later(tmp_path):
+    first = reserve_number(tmp_path)
+    second = reserve_number(tmp_path)
+    assert (first, second) == (1, 2) and version_dir(tmp_path, 1).is_dir()
+    assert list_cards(tmp_path) == []  # a reserved folder without a card is not a model yet
+    write_card(tmp_path, 2, {"type": "classification"})
+    assert [card["number"] for card in list_cards(tmp_path)] == [2]

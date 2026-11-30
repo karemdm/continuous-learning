@@ -27,6 +27,7 @@ from continuous_learning.ml.learn import (
 from continuous_learning.ml.measure import MEASURED, NOT_ENOUGH_DATA
 from continuous_learning.ml.models import card_path, list_cards
 from continuous_learning.ml.runner import Limits
+from continuous_learning.ml.versions import read_answers, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
@@ -393,3 +394,16 @@ def test_the_rotation_option_gets_its_own_embeddings_and_the_card_says_so(stack)
     assert card["extractor"]["views"] == 4 and card["extractor"]["fingerprint"] == turned.fingerprint
     assert store.missing(ids) == []  # the plain embeddings were kept
     assert card["head"]["likely"]["status"] == "too_few_examples"
+
+
+def test_the_answers_are_kept_and_only_the_current_version_writes_suggestions(stack):
+    ids, truth = stack.populate(per_class=12, teach=4, references=6)
+    project = stack.images.projects.path_of(stack.pid)
+    first = stack.learn().result
+    assert first["suggested"] == 24 and len(read_answers(project, 1)) == 24
+    write_current(project, "classification", 1)
+    second = stack.learn().result
+    assert second["model"] == 2 and second["suggested"] == 0  # version 1 is current: nothing replaced
+    open_image = next(image for image in ids if stack.labels.get(stack.pid, image).suggestions)
+    assert stack.labels.get(stack.pid, open_image).suggestions[0]["model"] == 1
+    assert len(read_answers(project, 2)) == 24

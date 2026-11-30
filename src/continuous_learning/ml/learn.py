@@ -13,9 +13,10 @@ whole image. The job runs on the **light lane** (NumPy only: the head is fitted 
    reference classes: accuracy, macro-F1 and recall per class with a seeded group-bootstrap interval, or
    "not enough data" below the floor (``ml/measure.py``).
 5. **Card.** ``models/m<N>/card.json`` (``ml/models.py``), written once.
-6. **Suggestions.** Every image nobody labelled gets a guess in the ``suggestions`` of its label file: the top
-   class, the level, the three best classes and the three nearest examples. Labels, provenance and ``rev``
-   are never touched.
+6. **Suggestions.** Every image nobody labelled gets a guess: the top class, the level, the three best classes
+   and the three nearest examples. The guesses are kept with the card (``ml/versions.py``) and written in the
+   ``suggestions`` of the label files while no version was made current, or when this one is; labels,
+   provenance and ``rev`` are never touched.
 
 A new learning (after new labels) is a new job and a new card; the suggestions of the last one replace the
 previous ones.
@@ -55,8 +56,9 @@ from continuous_learning.ml.heads import (
     fit,
 )
 from continuous_learning.ml.measure import measure
-from continuous_learning.ml.models import list_cards, next_number, write_card
+from continuous_learning.ml.models import list_cards, reserve_number, write_card
 from continuous_learning.ml.runner import Limits
+from continuous_learning.ml.versions import write_answers, writes_suggestions
 from continuous_learning.projects.projects import CLASSIFICATION, require_type
 
 LEARN = "learn_and_suggest"
@@ -303,7 +305,7 @@ def run_learn(
     if context.cancelled():
         return {"cancelled": True}
     levels = Counter(predictions.level)
-    number = next_number(project_dir)
+    number = reserve_number(project_dir)
     per_class = {name: int(counts.get(name, 0)) for name in sorted(counts)}
     card: JsonObject = {
         "type": annotation_type,
@@ -335,9 +337,12 @@ def run_learn(
         (image_id, guess_of(row, predictions, support_ids, support_classes, number, context.job_id))
         for row, image_id in enumerate(ids)
     ]
-    written = labels.suggest_many(
-        project_id, suggestions_of(guesses, context), annotation_type=annotation_type
-    )
+    write_answers(project_dir, number, dict(guesses))
+    written = 0
+    if writes_suggestions(project_dir, annotation_type, number):
+        written = labels.suggest_many(
+            project_id, suggestions_of(guesses, context), annotation_type=annotation_type
+        )
     return {
         "cancelled": False,
         "model": number,
