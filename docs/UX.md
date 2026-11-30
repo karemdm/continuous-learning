@@ -183,7 +183,7 @@ below). Nothing on these pages is a card inside a card.
 short list: the images (with their files, thumbnails and embeddings), the labels, the reference labels kept to
 measure the model and the suggestions of a model (lines with nothing are left out, except the images). A task or a
 job also says that a file another project uses stays on disk for that project, and that the model versions
-already made stay as they are (each one says, in its card, how many of its training images no longer exist). A
+already made stay as they are (each one that kept the list of its training images says, in its card, how many of them no longer exist; a version made before the list was kept says so). A
 **job** delete adds that the later jobs move up by one number. A **project** delete (Projects row menu and Settings
 danger zone) keeps its button off until the person types the name of the project, and says the folder moves to the
 `trash` folder of the workspace, where it can be recovered by hand (its files stay in the store). While a job of the

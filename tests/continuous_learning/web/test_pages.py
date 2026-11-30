@@ -1410,3 +1410,8 @@ def test_a_delete_is_refused_up_front_with_the_reason_in_words_while_a_job_uses_
     assert "text: busyText(impact)" in tasks and 'querySelector(".btn-danger").disabled = true' in tasks
     project = read_static("js", "components", "project-dialogs.js")
     assert "Boolean(impact.busy) || !matches()" in project
+
+
+def test_a_version_without_the_list_of_its_training_images_says_so_on_its_card():
+    card = read_static("js", "components", "version-card.js")
+    assert "card.support_missing === null" in card and "ui.models.card.examples_unknown" in card
