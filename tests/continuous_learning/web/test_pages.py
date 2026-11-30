@@ -1222,10 +1222,22 @@ def test_the_curve_layout_puts_more_examples_to_the_right_and_a_single_point_in_
         f"[curveLayout({points}, {box}), curveLayout([{{x: 5, value: 0.5, low: 0.4, high: 0.6}}], {box})]"  # noqa: E501
     )
     two, one = node_json(("components", "learning-curve.js"), "curveLayout", expression)
-    assert two["points"][0]["px"] == 40 and two["points"][1]["px"] == 544
+    # the axis runs from 19 to 61 examples (half a step of room each side): the points sit inside the plot
+    assert two["points"][0]["px"] == 52 and two["points"][1]["px"] == 532
     assert two["points"][0]["py"] > two["points"][1]["py"]  # a higher macro-F1 is higher on screen
     assert two["series"][0]["band"] != "" and one["series"][0]["band"] == ""  # a band needs two points
     assert one["points"][0]["px"] == 40 + (560 - 40 - 16) / 2
+
+
+def test_the_curve_of_two_close_versions_has_whole_examples_and_points_inside_the_plot():
+    points = (
+        "[{number: 1, family: 'dino', familyName: 'DINOv2', x: 10.8, value: 0.7, low: 0.6, high: 0.8},"  # noqa: E501 (JavaScript)
+        " {number: 2, family: 'ft', familyName: 'Fine-tune', x: 11.2, value: 0.75, low: 0.65, high: 0.85}]"  # noqa: E501 (JavaScript)
+    )
+    box = "{width: 560, height: 240, left: 40, right: 16, top: 16, bottom: 28}"
+    layout = node_json(("components", "learning-curve.js"), "curveLayout", f"curveLayout({points}, {box})")
+    assert [tick["value"] for tick in layout["xTicks"]] == [10, 11, 12]  # no 10.8 or 11.2 on the axis
+    assert all(40 < point["px"] < 544 for point in layout["points"])  # neither point sits on the edge
 
 
 # ---------- Class colour: the continuous picker ----------
@@ -1362,10 +1374,10 @@ def test_the_learning_curve_draws_one_line_per_family_with_points_of_the_same_ex
     assert lines == [["ft", [1, 4], True], ["mem", [2, 3], True]]
     by_number = dict((number, px) for number, px in placed)
     # the same examples: fine-tuning on the left, memory on the right
-    assert by_number[4] == 978 and by_number[3] == 990
-    assert by_number[2] == 40 and by_number[1] == 78.9
-    # one tick per number of examples, the last one at the right edge
-    assert ticks == [[10.3, 40], [10.7, 78.9], [20, 984]]
+    assert by_number[4] == 899.3 and by_number[3] == 911.3
+    assert by_number[2] == 142.3 and by_number[1] == 173.7
+    # whole numbers of examples on the axis (every 2), none past the right edge of the range
+    assert ticks == [[10, 118.7], [12, 276], [14, 433.3], [16, 590.7], [18, 748], [20, 905.3]]
 
 
 def test_deleting_a_project_shows_what_goes_and_asks_for_the_name():

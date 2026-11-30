@@ -21,6 +21,8 @@ const SIDE = 12;
 /** The families take the colours `curve-tone-0` to `curve-tone-3` (models.css) and then the marker shapes in turn. */
 const TONES = 4;
 const SHAPES = ["circle", "square", "diamond", "triangle"];
+/** About how many whole numbers of examples the x axis labels. */
+const X_TICKS = 6;
 
 /**
  * Group the points by model family: one series per family, in the order of the versions that started each one.
@@ -54,12 +56,14 @@ export function curveLayout(points, box = BOX) {
   const series = curveSeries(points);
   const order = new Map(series.map((item) => [item.family, item.index]));
   const xs = points.map((point) => point.x);
-  const low = Math.min(...xs, Infinity);
-  const high = Math.max(...xs, -Infinity);
-  const span = high - low || 1;
+  // whole examples per class on the axis, with half a step of room on each side so no point sits on the edge (and
+  // at least two steps, so a single number of examples is not drawn on a line of zero width)
+  const low = Math.max(0, Math.floor(Math.min(...xs, Infinity) - 0.5));
+  const high = Math.max(low + 2, Math.ceil(Math.max(...xs, -Infinity) + 0.5));
+  const span = high - low;
   const width = box.width - box.left - box.right;
   const height = box.height - box.top - box.bottom;
-  const x = (value) => (high === low ? box.left + width / 2 : box.left + (width * (value - low)) / span);
+  const x = (value) => box.left + (width * (value - low)) / span;
   const y = (value) => box.top + height - height * Math.min(1, Math.max(0, value));
   // the points with the same examples per class take one slot each, in the order of the families
   const same = new Map();
@@ -78,10 +82,16 @@ export function curveLayout(points, box = BOX) {
     const lower = [...own].reverse().map((point) => `${point.px.toFixed(1)},${point.pLow.toFixed(1)}`);
     return { ...item, points: own, line: own.map((point) => `${point.px.toFixed(1)},${point.py.toFixed(1)}`).join(" "), band: own.length > 1 ? [...upper, ...lower].join(" ") : "" };
   });
+  // whole numbers of examples, about six of them along the axis
+  const step = Math.max(1, Math.ceil(span / X_TICKS));
+  const xTicks = [];
+  for (let value = Math.ceil(low / step) * step; value <= high; value += step) {
+    xTicks.push({ x: x(value), value });
+  }
   return {
     points: placed,
     series: lines,
-    xTicks: [...same.keys()].sort((a, b) => a - b).map((value) => ({ x: x(value), value })),
+    xTicks,
     yTicks: [0, 0.5, 1].map((value) => ({ y: y(value), value })),
   };
 }
