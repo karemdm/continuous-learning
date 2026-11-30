@@ -18,7 +18,8 @@ Parts that are not built yet are marked **planned**; everything else describes t
 3. **The model never promotes itself.** A new version is born from a click whose button says what it creates;
    "Make current" is always manual.
 4. **Uncertainty = icon + word + position**, never colour alone, and no raw percentage for tiny n.
-5. **Colour changes by area** ("I am somewhere else"), while semantic colours (ok, warning, error) are fixed.
+5. **Colour is calm**: neutral greys, one blue for every primary action, fixed semantic colours (ok, warning, error,
+   info). The area colour is only a small accent on the navigation ("I am somewhere else").
 6. **Full width**: panels (list | tool | context); no narrow centred column. Prose is capped at 72ch; grids and
    forms use the whole screen.
 7. **Every dialog has a visible Close button** (X and a "Close" text button), Esc closes, focus returns to the trigger.
@@ -67,7 +68,7 @@ Parts that are not built yet are marked **planned**; everything else describes t
 | - | **Queue** (Alt+Q) | neutral | "What is running?" | n/a |
 | - | **Settings** | neutral | "Preferences" | n/a |
 
-Navigation: a left **rail** from 1024 px (icon + name, colour of the active area, collapsible); a **bottom bar of
+Navigation: a left **rail** from 1024 px (icon + name, a grey fill and a 2 px marker in the area colour for the active item, collapsible); a **bottom bar of
 tabs** on phones. Projects sits above the five steps.
 
 ### 3.1 First run and empty states
@@ -108,7 +109,7 @@ so the result shows where the person looks (the toast only confirms). Folders of
 readable projects are listed apart, in a small warning with the translated reason; they never break the list.
 
 **First run**: with no projects the page shows the three steps of the loop as cards side by side (stacked on
-phones), each in the colour of its area: 1 **Create a project** (marked "Next step", with the large button
+phones): 1 **Create a project** (marked "Next step", with the large button
 **Create my first project**), 2 **Import images** and 3 **Label a few** (dashed, "Coming up"). "Open the sample
 project" waits for the downloadable sample.
 
@@ -678,121 +679,73 @@ enough data" ring and no number.
 
 ## 5. Visual system
 
-### 5.1 Colour tokens
+### 5.1 Tokens
 
-Contrast computed with the WCAG 2.x formula for the area colour as text/icon on `--surface` and as a button
-background with `--on-accent` text. All pairs are at least 4.5:1. The "soft" fills are decoration only; text on
-them uses `--text` or the area colour, and `test_contrast` checks every pair including soft ones.
+All of them live in `web/static/css/tokens.css`; `app.css` and the other sheets use only these tokens. Colours are
+written `light-dark(#light, #dark)` (or a plain `#rrggbb`), so one value holds both themes; `tests/rules/test_contrast.py`
+parses the file and measures every pair that is drawn together, in both themes. `light-dark()` needs Chrome/Edge 123,
+Firefox 120 or Safari 17.5 or newer; there is no fallback for older browsers.
 
-| Area | Light | Dark | Light vs white / vs `--bg` | Dark vs `--surface` |
-|---|---|---|---|---|
-| Projects | `#2456d3` | `#86a8ff` | 6.27 / 5.80 | 7.54 |
-| Data | `#0a6f7a` | `#4fc8d1` | 5.89 / 5.44 | 8.75 |
-| Label | `#7438c2` | `#c3a2ff` | 6.80 / 6.29 | 8.27 |
-| Learn | `#9a4a00` | `#ffb067` | 6.26 / 5.79 | 9.70 |
-| Review | `#a1286f` | `#f592cc` | 6.89 / 6.37 | 8.21 |
-| Evolve | `#1b7a3d` | `#6fd391` | 5.39 / 4.98 | 9.49 |
+**Colour.** Neutral greys with a slight cool cast, one brand blue, fixed semantic colours.
 
-Semantic: ok `#1b7a3d`/`#6fd391`, warning `#8a5300`/`#f5c26b`, error `#b3261e`/`#ff8f86`, muted `#566070`/`#9aa3b2`.
-Notes: the Evolve green and "ok" share a family, so verdict badges always carry a check icon and the area uses a
-chart icon; focus colour is at least 3:1 against the background; state never relies on colour alone; user class
-colours cannot guarantee 3:1 on arbitrary images or on both themes, so a swatch has a ring, boxes get a double
-outline (light + dark halo) and a solid-fill label (5.4 and 5.6).
+| Token | Light | Dark | Role |
+|---|---|---|---|
+| `--bg` | `#f6f7f9` | `#0e1014` | behind the panels |
+| `--surface` | `#ffffff` | `#15181d` | panels, tables, cards, rail, top bar |
+| `--surface-2` | `#f1f3f6` | `#1b1f25` | table header, toolbar band, hover, inputs (dark) |
+| `--surface-3` | `#e7eaef` | `#232830` | active nav item, pressed segment, selected row, progress track |
+| `--canvas` | `#1b1e23` | `#0b0c0e` | the image stage, thumbnails and the lightbox: dark in both themes |
+| `--text`, `--text-2`, `--muted` | `#171a1f`, `#4a5260`, `#5d6673` | `#e7e9ed`, `#b4bac4`, `#959dab` | primary, secondary, meta and placeholders (4.5:1 on every surface) |
+| `--border`, `--border-strong` | `#e1e4e9`, `#c9ced6` | `#2a2f37`, `#3a414c` | decoration only: card frames, rules, table frames |
+| `--control-border` | `#7d8592` | `#6b7482` | the border that identifies a control (3:1) |
+| `--brand`, `--brand-hover`, `--brand-soft`, `--on-brand` | `#2457d6`, `#1c47b5`, `#eaf0fd`, `#ffffff` | `#7aa2ff`, `#9bb9ff`, `#18223a`, `#0b0f17` | primary button, links, selection, progress; the soft fill is the selected row, the pressed chip and the info strip |
+| `--ok`, `--warn`, `--danger`, `--info` (each with `-soft`) | `#1a7a3c`, `#8f5600`, `#c0322a`, `#0b62a0` | `#5fcf87`, `#eab45a`, `#ff8a80`, `#7cc0f5` | done and better, uncertain and attention, errors and delete, running and neutral notices |
+| `--focus` | `#2457d6` | `#9dc0ff` | borders of the skip link; the ring itself is two-tone (5.5) |
 
-```css
-:root {
-  color-scheme: light dark;
+Area accents are `--area-overview`, `--area-data`, `--area-label`, `--area-models`, `--area-evaluate` and
+`--area-neutral` (the last one for Settings), each measured at 3:1 or more on every surface. `[data-area]` on `<body>`
+points `--area` at the active one. An area colour is only the 2 px marker and the icon of a navigation item: never a fill,
+a button, a title or a card border (a test keeps it so). The first design's names (`--area-projects`, `--area-learn`,
+`--area-review`, `--area-evolve`, `--area-soft`, `--on-accent`, `--font-*`, `--touch`, `--shadow`) remain as aliases of
+the tokens above.
 
-  /* surfaces and text */
-  --bg:        light-dark(#f5f6f8, #0d1015);
-  --surface:   light-dark(#ffffff, #151a21);
-  --surface-2: light-dark(#eef1f5, #1d232c);
-  --text:      light-dark(#161a21, #e8ebf0);
-  --muted:     light-dark(#566070, #9aa3b2);
-  --border:    light-dark(#d8dde4, #2c3440);          /* decoration only (cards, dividers) */
-  --control-border: light-dark(#7a8494, #7d889a);     /* borders that identify a control: 3:1 */
-  --on-accent: light-dark(#ffffff, #0b0f14);
-  --focus:     light-dark(#0b57d0, #9dc0ff);
-  --focus-inner: #ffffff;  --focus-outer: #0b0f14;      /* the two-tone ring, 5.5 */
+**Type.** The system stack, base 14 px (`rem` stays 16 px, so browser zoom and 200% work). Weights 400, 500 and 600,
+letter-spacing 0, `tabular-nums` for numbers.
 
-  /* area colours and soft fills */
-  --area-projects: light-dark(#2456d3, #86a8ff);  --area-projects-soft: light-dark(#e7eefc, #1a2645);
-  --area-data:     light-dark(#0a6f7a, #4fc8d1);  --area-data-soft:     light-dark(#e2f3f4, #0e2c30);
-  --area-label:    light-dark(#7438c2, #c3a2ff);  --area-label-soft:    light-dark(#efe7fb, #261b42);
-  --area-learn:    light-dark(#9a4a00, #ffb067);  --area-learn-soft:    light-dark(#fdeedd, #3a2410);
-  --area-review:   light-dark(#a1286f, #f592cc);  --area-review-soft:   light-dark(#fbe6f1, #3a1a2d);
-  --area-evolve:   light-dark(#1b7a3d, #6fd391);  --area-evolve-soft:   light-dark(#e1f4e7, #173424);
-  --area-neutral:  light-dark(#3a4352, #c4cbd8);  --area-neutral-soft:  light-dark(#e9ecf1, #242b36);  /* Settings, Queue */
+| Token | Size / line | Use |
+|---|---|---|
+| `--text-xs` | 11 / 16 | keyboard badges, axis ticks |
+| `--text-sm` | 12 / 16 | captions, badges, helper text, table header |
+| `--text-base` | 13 / 20 | tables, dense lists, toolbars, the navigation, chips |
+| `--text-md` | 14 / 20 | body, labels, buttons, inputs |
+| `--text-lg` | 16 / 24 | section headings, dialog titles |
+| `--text-xl` | 20 / 28 | page title |
+| `--text-2xl` | 24 / 32 | a metric value |
 
-  /* active area, switched by [data-area] on <body> */
-  --area: var(--area-projects);
-  --area-soft: var(--area-projects-soft);
+**Space.** A 4 px scale: `--space-0_5` 2, `--space-1` 4, `--space-1_5` 6, `--space-2` 8, `--space-3` 12, `--space-4` 16,
+`--space-5` 20, `--space-6` 24, `--space-8` 32, `--space-12` 48 px; the page gutter is `--gutter`, `clamp(16px, 2vw, 32px)`.
+Inside a control 8 to 12 px, between related controls 8, between groups of a toolbar 16, between sections 24.
 
-  /* semantic, fixed */
-  --ok:     light-dark(#1b7a3d, #6fd391);  --ok-soft:     light-dark(#e1f4e7, #173424);
-  --warn:   light-dark(#8a5300, #f5c26b);  --warn-soft:   light-dark(#fdf0d9, #3a2d12);
-  --danger: light-dark(#b3261e, #ff8f86);  --danger-soft: light-dark(#fbe7e5, #3d1f1d);
+**Shape and elevation.** Radius `--radius-xs` 3 (badges, kbd), `--radius-sm` 4 (buttons, inputs, chips, thumbnails),
+`--radius-md` 6 (cards, panels, menus, toasts), `--radius-lg` 8 (dialogs, drawers); the pill is only for the track of a
+progress bar. Cards and panels are a 1 px border with no shadow; only what floats has one: `--elev-1` (sticky header),
+`--elev-2` (menus, popovers, toasts), `--elev-3` (dialogs, drawers). In the dark theme a floating surface also moves one
+step up (`--float-bg`).
 
-  /* uncertainty (always icon + word) */
-  --conf-likely:    var(--ok);
-  --conf-uncertain: var(--warn);
-  --conf-unknown:   var(--muted);
+**Control heights.** `--control-sm` 28, `--control-md` 32 and `--control-lg` 36 px with a mouse; 36, 40 and 44 px on a
+coarse pointer or under 768 px, where `--hit-min` is 44 px and a button or chip gets a 44 px hit area (an invisible
+`::after`) even when it is drawn at 40.
 
-  /* user classes: the 12 colours of classes.PALETTE (5.4), one value for both themes; drawn in a ring
-     (--class-ring) next to the class name; text on them is --on-class-dark or --on-class-light */
-  --class-1:  #1f5fbf;  --class-2:  #f2a900;  --class-3:  #00a37a;  --class-4:  #d9480f;
-  --class-5:  #e377c2;  --class-6:  #6fc3ff;  --class-7:  #f5e663;  --class-8:  #3b1f8f;
-  --class-9:  #8c1c4f;  --class-10: #8fd9c8;  --class-11: #6b7a1a;  --class-12: #b06fe0;
-  --class-ring: var(--text);  --on-class-dark: #000000;  --on-class-light: #ffffff;
+### 5.2 Components
 
-  /* type */
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
-  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
-  --font-xs: 0.8rem; --font-sm: 0.875rem; --font-md: 1rem;
-  --font-lg: 1.1rem; --font-xl: 1.3rem; --font-2xl: 1.75rem;
-  --leading: 1.5; --measure: 72ch;
-
-  /* space, shape, targets */
-  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
-  --space-5: 1.5rem;  --space-6: 2rem;   --space-7: 3rem;
-  --radius: 10px; --radius-sm: 8px; --radius-pill: 999px;
-  --touch: 36px;   /* 44px on coarse pointers and on windows under 768 px */
-  --shadow: 0 8px 28px light-dark(rgba(20,30,50,.14), rgba(0,0,0,.55)),
-            0 1px 3px light-dark(rgba(20,30,50,.08), transparent);
-  --area-fade: .24s ease;
-}
-:root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"]  { color-scheme: dark; }
-@media (pointer: coarse) { :root { --touch: 44px; } }
-@media (max-width: 767px) { :root { --touch: 44px; } }
-@media (prefers-reduced-motion: reduce) { :root { --area-fade: 0s; } }
-
-[data-area="projects"] { --area: var(--area-projects); --area-soft: var(--area-projects-soft); }
-[data-area="data"]     { --area: var(--area-data);     --area-soft: var(--area-data-soft); }
-[data-area="label"]    { --area: var(--area-label);    --area-soft: var(--area-label-soft); }
-[data-area="learn"]    { --area: var(--area-learn);    --area-soft: var(--area-learn-soft); }
-[data-area="review"]   { --area: var(--area-review);   --area-soft: var(--area-review-soft); }
-[data-area="evolve"]   { --area: var(--area-evolve);   --area-soft: var(--area-evolve-soft); }
-[data-area="settings"] { --area: var(--area-neutral);  --area-soft: var(--area-neutral-soft); }
-```
-
-The file is `web/static/css/tokens.css` (the block above plus `--backdrop` for the dialog backdrop); `app.css` holds
-the layout and components and uses only these tokens. `light-dark()` needs Chrome/Edge 123, Firefox 120 or
-Safari 17.5 (spring 2024) or newer; there is no fallback for older browsers.
-
-### 5.2 Type, space, components
-
-- `system-ui` stack (no download, offline, perfect pt/en accents); mono for ids and shortcuts. Scale 12.8 / 14 / 16
-  / 17.6 / 20.8 / 28 px; body 16 px, line 1.5; area title 28 px in the area colour; summary numbers in
-  `tabular-nums`. Prose at most 72ch; button labels at most 28 characters; no continuous caps; zoom to 200% without loss.
-- Spacing 4/8/12/16/24/32/48 px; radius 10 (cards), 8 (inputs), pill (chips); touch target 44 px on coarse
-  pointers (36 px with a mouse) with 8 px gaps; shadows only on dialogs and popovers; cards use borders.
+- Type, space, shape, elevation and control heights are the tokens of 5.1; mono for ids and shortcuts. Prose at most 72ch;
+  button labels at most 28 characters; no continuous caps; zoom to 200% without loss. Cards use a border and no shadow.
 - **Shell**: rail with Projects, Data, Label and Settings (Learn, Review and Evolve have colours but
   no screen yet, so they are not listed); icon-only rail from 768 px, a bottom bar of tabs under 768 px; theme
   button (system, light, dark) and language button (pt, en) in the top bar, both also in Settings; shortcuts
   `?` (list), `1` to `4` (areas), by physical key, never inside a text field or dialog, and switchable off in
   Settings (WCAG 2.1.4). The rail collapses and scrolls (planned).
-- **Components**: buttons (primary in the area colour, secondary outline, tertiary text, danger; size L for the main
+- **Components**: buttons (primary in the brand blue, secondary outline, tertiary text, danger; size L for the main
   action; loading state "Learning..."; disabled **with a visible reason**); chips (class with colour dot and name,
   count, status with icon, toggle filter with `aria-pressed`); cards (project, version, example, number); dialogs
   (title, body, primary button, X and "Close", Esc, focus trapped and returned, one modal at a time, bottom sheet
@@ -861,14 +814,14 @@ Semantic tokens above stay. These exist in `tokens.css`:
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--selected` (`--selected-soft`) | `#0b57d0` (`#e7eefc`) | `#9dc0ff` (`#1a2645`) | selected image or shape; outline 3:1 plus a check icon |
-| `--focus-inner` / `--focus-outer` | `#ffffff` / `#0b0f14` | same | two-tone focus ring: 2 px light inside, 3 px dark outside |
-| `--suggest` (= `--area-review`) | `#a1286f` | `#f592cc` | model suggestion outline and tag, always dashed |
-| `--human` (= `--text`) | `#161a21` | `#e8ebf0` | human label: solid stroke (solid versus dashed carries the meaning, not colour) |
+| `--selected` (`--selected-soft`) | `--brand` (`--brand-soft`) | same | selected image or shape; outline 3:1 plus a check icon |
+| `--focus-inner` / `--focus-outer` | `#ffffff` / `#0b0f14` | same | two-tone focus ring: 2 px light inside, 2 px dark outside |
+| `--suggest` (= `--area-evaluate`) | `#a1286f` | `#f592cc` | model suggestion outline and tag, always dashed |
+| `--human` (= `--text`) | `#171a1f` | `#e7e9ed` | human label: solid stroke (solid versus dashed carries the meaning, not colour) |
 | `--reference` | `#00695c` | `#5fd0bf` | reference badge; teal belongs to the Data family, so reference reads as "data", not "model" |
 
 `--focus` (blue, 3:1 on every surface) stays for borders of the skip link. The focus ring is the same on every
-element: `outline: 3px solid var(--focus-outer)` at 2 px offset with `box-shadow: 0 0 0 2px var(--focus-inner)`.
+element: `outline: 2px solid var(--focus-outer)` at 2 px offset with `box-shadow: 0 0 0 2px var(--focus-inner)`.
 Whatever the background, one of the two tones has at least 3:1 (4.4 at worst, on a mid-grey); the test sweeps all
 greys, the 12 class colours and the area colours. The ring replaced the single blue ring on buttons, thumbnails, the
 queue, the canvas and the picker.
@@ -877,10 +830,9 @@ Planned: `--conf-low-n`, a dashed ring for "Not enough data" (a dashed ring, no 
 channel on images: stroke dash density (solid = person, long dash = likely, short dash = uncertain, dotted = don't
 know).
 
-**Area identity**: a bar in the area colour across the full width of the window (4 px, 6 px on touch and phones,
-`body::before` with `--area-bar`, above the rail and the content) and the header band (`.topbar`) tinted with
-`--area-soft`. Both follow `[data-area]` and use the `--area-fade` transition. Text and borders on the tinted header
-are measured on all seven soft fills (muted 4.5:1, control border 3:1).
+**Area accent**: the colour of an area is the 2 px marker and the icon of its navigation item and nothing else; the
+top bar is neutral and the window has no coloured bar. The page title and every primary button are the same in every
+area.
 
 ### 5.6 Overlays on images
 

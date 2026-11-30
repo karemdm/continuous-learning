@@ -188,6 +188,37 @@ def test_the_data_stylesheet_uses_only_tokens_and_no_raw_colours():
     assert not used - defined, f"undefined custom properties: {sorted(used - defined)}"
 
 
+def test_the_scales_of_the_tokens_follow_the_design_system():
+    css = re.sub(
+        r"/\*.*?\*/", "", (STATIC_DIR / "css" / "tokens.css").read_text(encoding="utf-8"), flags=re.S
+    )
+    tokens: dict[str, str] = {}
+    for name, value in re.findall(r"(--[\w-]+):\s*([^;]+);", css):
+        tokens.setdefault(name, value)  # the first value is the desktop one; media queries override it later
+    # type: 11, 12, 13, 14, 16, 20 and 24 px on a 16 px rem; the body is 14 px
+    sizes = {
+        name: float(tokens[f"--text-{name}"].removesuffix("rem")) * 16
+        for name in ("xs", "sm", "base", "md", "lg", "xl", "2xl")
+    }
+    assert list(sizes.values()) == [11, 12, 13, 14, 16, 20, 24]
+    assert "font: var(--text-md)" in (STATIC_DIR / "css" / "app.css").read_text(encoding="utf-8")
+    # space: a 4 px scale
+    steps = {"0_5": 2, "1": 4, "1_5": 6, "2": 8, "3": 12, "4": 16, "5": 20, "6": 24, "8": 32, "12": 48}
+    assert {key: float(tokens[f"--space-{key}"].removesuffix("rem")) * 16 for key in steps} == steps
+    # radii: 3 badges, 4 controls, 6 cards, 8 dialogs
+    assert [tokens[f"--radius-{name}"] for name in ("xs", "sm", "md", "lg")] == ["3px", "4px", "6px", "8px"]
+    # control heights: 28, 32 and 36 px with a mouse
+    assert [tokens[f"--control-{name}"] for name in ("sm", "md", "lg")] == ["28px", "32px", "36px"]
+    assert re.search(r"--control-md:\s*40px[^}]*--hit-min:\s*44px", css), (
+        "touch: 40 px controls, 44 px hit area"
+    )
+    # only what floats has a shadow
+    assert tokens["--elev-0"] == "none" and all(f"--elev-{n}" in tokens for n in (1, 2, 3))
+    app = (STATIC_DIR / "css" / "app.css").read_text(encoding="utf-8")
+    assert re.search(r"\.card\s*\{[^}]*border: 1px solid var\(--border\)", app, re.S)
+    assert not re.search(r"\.card\s*\{[^}]*box-shadow", app, re.S)
+
+
 def test_the_data_view_is_written_in_the_language_of_the_request(client):
     page = client.get("/", headers={"Accept-Language": "pt-BR"}).text
     assert "Escolher arquivos para importar" in page and "Importar uma pasta" in page

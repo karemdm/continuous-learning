@@ -8,6 +8,8 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+- Design tokens for a dense, professional look (#149): a 14 px type scale (13 px in tables and toolbars), a 4 px space scale, radii of 3, 4, 6 and 8 px, shadows only on what floats, control heights of 28, 32 and 36 px (40 with a 44 px hit area on touch), neutral grey light and dark themes, one brand blue for every primary action, the area colour reduced to a navigation accent, the class swatch at 10 px with a ring and a dark neutral canvas for images. The contrast test measures every pair of the new palette in both themes.
+
 ## 0.2.0 - 2026-11-30
 
 Learn and suggest for classification: label a few examples per class, the app embeds the images with DINOv2 (on GPU or CPU, weights downloaded only with consent), learns from the examples, suggests a class for the other images with Likely / Uncertain / Don't know, and measures itself on the reference labels kept from an imported dataset. Labelled datasets can keep their labels as hidden reference labels. Under the hood: worker processes, one queue lane per device, the family plugin contract, an embedding cache and near-duplicate groups.

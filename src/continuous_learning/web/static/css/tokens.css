@@ -4,41 +4,63 @@
  * Colours use light-dark(light, dark) so one value holds both themes; color-scheme picks the side.
  * tests/rules/test_contrast.py parses this file and checks every text/background pair in both themes,
  * so a colour is changed here and nowhere else. Plain "#rrggbb" values and light-dark(#, #) only.
+ * Names of the first design (--font-*, --area-soft, --on-accent, --touch, --shadow, ...) stay as aliases of the
+ * new tokens, so a rule written with them keeps working.
  */
 :root {
   color-scheme: light dark;
 
-  /* surfaces and text */
-  --bg:        light-dark(#f5f6f8, #0d1015);
-  --surface:   light-dark(#ffffff, #151a21);
-  --surface-2: light-dark(#eef1f5, #1d232c);
-  --text:      light-dark(#161a21, #e8ebf0);
-  --muted:     light-dark(#566070, #9aa3b2);
-  --border:    light-dark(#d8dde4, #2c3440);          /* decoration only (cards, dividers) */
-  --control-border: light-dark(#7a8494, #7d889a);     /* borders that identify a control: 3:1 */
-  --on-accent: light-dark(#ffffff, #0b0f14);
-  --focus:     light-dark(#0b57d0, #9dc0ff);
+  /* surfaces: neutral greys with a slight cool cast */
+  --bg:        light-dark(#f6f7f9, #0e1014);   /* behind the panels */
+  --surface:   light-dark(#ffffff, #15181d);   /* panels, tables, cards, rail, top bar */
+  --surface-2: light-dark(#f1f3f6, #1b1f25);   /* table header, toolbar band, hover */
+  --surface-3: light-dark(#e7eaef, #232830);   /* active item, pressed segment, selected row, progress track */
+  --canvas:    light-dark(#1b1e23, #0b0c0e);   /* the image stage and the lightbox: dark in both themes */
+
+  /* text */
+  --text:      light-dark(#171a1f, #e7e9ed);
+  --text-2:    light-dark(#4a5260, #b4bac4);   /* secondary text */
+  --muted:     light-dark(#5d6673, #959dab);   /* meta, helper, placeholders */
+
+  /* lines */
+  --border:        light-dark(#e1e4e9, #2a2f37);   /* decoration only (cards, dividers, table rules) */
+  --border-strong: light-dark(#c9ced6, #3a414c);   /* table frame, splitters, kbd: decoration */
+  --control-border: light-dark(#7d8592, #6b7482);  /* borders that identify a control: 3:1 */
+
+  /* one brand blue for every primary action, link and selection */
+  --brand:       light-dark(#2457d6, #7aa2ff);
+  --brand-hover: light-dark(#1c47b5, #9bb9ff);
+  --brand-soft:  light-dark(#eaf0fd, #18223a);
+  --on-brand:    light-dark(#ffffff, #0b0f17);
+  --focus:       light-dark(#2457d6, #9dc0ff);
   /* two-tone focus ring: an inner light ring and an outer dark one, one of them shows on any background */
   --focus-inner: #ffffff;
   --focus-outer: #0b0f14;
 
-  /* area colours and soft fills */
-  --area-projects: light-dark(#2456d3, #86a8ff);  --area-projects-soft: light-dark(#e7eefc, #1a2645);
-  --area-data:     light-dark(#0a6f7a, #4fc8d1);  --area-data-soft:     light-dark(#e2f3f4, #0e2c30);
-  --area-label:    light-dark(#7438c2, #c3a2ff);  --area-label-soft:    light-dark(#efe7fb, #261b42);
-  --area-learn:    light-dark(#9a4a00, #ffb067);  --area-learn-soft:    light-dark(#fdeedd, #3a2410);
-  --area-review:   light-dark(#a1286f, #f592cc);  --area-review-soft:   light-dark(#fbe6f1, #3a1a2d);
-  --area-evolve:   light-dark(#1b7a3d, #6fd391);  --area-evolve-soft:   light-dark(#e1f4e7, #173424);
-  --area-neutral:  light-dark(#3a4352, #c4cbd8);  --area-neutral-soft:  light-dark(#e9ecf1, #242b36);
+  /* semantic, fixed */
+  --ok:     light-dark(#1a7a3c, #5fcf87);  --ok-soft:     light-dark(#e6f4ea, #14291c);
+  --warn:   light-dark(#8f5600, #eab45a);  --warn-soft:   light-dark(#fcf1de, #2e2412);
+  --danger: light-dark(#c0322a, #ff8a80);  --danger-soft: light-dark(#fdeceb, #33191a);
+  --info:   light-dark(#0b62a0, #7cc0f5);  --info-soft:   light-dark(#e5f0fa, #122434);
+
+  /* area accents: the 2 px nav indicator and the nav icon only, never a fill, a button or a title */
+  --area-overview:  light-dark(#2457d6, #7aa2ff);
+  --area-data:      light-dark(#0a6f7a, #4fc8d1);
+  --area-label:     light-dark(#7438c2, #c3a2ff);
+  --area-models:    light-dark(#9a4a00, #ffb067);
+  --area-evaluate:  light-dark(#a1286f, #f592cc);
+  --area-neutral:   light-dark(#5d6673, #959dab);
+  /* names of the first design */
+  --area-projects: var(--area-overview);
+  --area-learn:    var(--area-models);
+  --area-review:   var(--area-evaluate);
+  --area-evolve:   var(--area-evaluate);
 
   /* the active area, switched by [data-area] on <body> (and on any element that wants its own) */
-  --area: var(--area-projects);
-  --area-soft: var(--area-projects-soft);
-
-  /* semantic, fixed */
-  --ok:     light-dark(#1b7a3d, #6fd391);  --ok-soft:     light-dark(#e1f4e7, #173424);
-  --warn:   light-dark(#8a5300, #f5c26b);  --warn-soft:   light-dark(#fdf0d9, #3a2d12);
-  --danger: light-dark(#b3261e, #ff8f86);  --danger-soft: light-dark(#fbe7e5, #3d1f1d);
+  --area: var(--area-overview);
+  /* the soft fills of the first design are one neutral selection fill now */
+  --area-soft: var(--brand-soft);
+  --on-accent: var(--on-brand);
 
   /* uncertainty (always icon + word) */
   --conf-likely:    var(--ok);
@@ -65,12 +87,12 @@
   --fill-box: 0;
   --fill-polygon: 0.18;
   --fill-mask: 0.35;
-  --suggest: var(--area-review);       /* a model suggestion: dashed outline, no fill */
+  --suggest: var(--area-evaluate);     /* a model suggestion: dashed outline, no fill */
   --suggest-dash: 8 5;
   --human: var(--text);                /* a person's label: solid stroke */
   --reference: light-dark(#00695c, #5fd0bf);
-  --selected: light-dark(#0b57d0, #9dc0ff);
-  --selected-soft: light-dark(#e7eefc, #1a2645);
+  --selected: var(--brand);
+  --selected-soft: var(--brand-soft);
 
   /* heatmap ramp (viridis-like, colour-blind safe, dark to bright) and its opacity */
   --heat-1: #440154;  --heat-2: #443983;  --heat-3: #31688e;  --heat-4: #21918c;
@@ -78,24 +100,43 @@
   --heat-opacity: 0.55;
   --heat-ramp: linear-gradient(to right, var(--heat-1), var(--heat-2), var(--heat-3), var(--heat-4), var(--heat-5), var(--heat-6), var(--heat-7));
 
-  /* area identity: the coloured bar across the top of the window */
-  --area-bar: 4px;
-
-  /* type: the system stack only (no download, nothing OS-specific) */
+  /* type: the system stack only (no download, nothing OS-specific). Base 14 px; rem stays 16 px (browser zoom) */
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
   --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
-  --font-xs: 0.8rem;  --font-sm: 0.875rem; --font-md: 1rem;
-  --font-lg: 1.1rem;  --font-xl: 1.3rem;   --font-2xl: 1.75rem;
-  --leading: 1.5;     --measure: 72ch;
+  --text-xs:   0.6875rem;  /* 11 / 16: keyboard badges, axis ticks, tiny meta */
+  --text-sm:   0.75rem;    /* 12 / 16: captions, badges, helper text */
+  --text-base: 0.8125rem;  /* 13 / 20: tables, dense lists, toolbars */
+  --text-md:   0.875rem;   /* 14 / 20: body, labels, buttons, inputs */
+  --text-lg:   1rem;       /* 16 / 24: section headings, dialog titles */
+  --text-xl:   1.25rem;    /* 20 / 28: page title */
+  --text-2xl:  1.5rem;     /* 24 / 32: a metric value */
+  --leading: 1.4286;  --measure: 72ch;
+  --weight-regular: 400;  --weight-medium: 500;  --weight-strong: 600;
+  /* names of the first design */
+  --font-xs: var(--text-sm);  --font-sm: var(--text-base);  --font-md: var(--text-md);
+  --font-lg: var(--text-lg);  --font-xl: var(--text-lg);    --font-2xl: var(--text-xl);
 
-  /* space, shape, targets */
-  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
-  --space-5: 1.5rem;  --space-6: 2rem;   --space-7: 3rem;
-  --radius: 10px;     --radius-sm: 8px;  --radius-pill: 999px;
-  --touch: 36px;
-  --shadow: 0 8px 28px light-dark(rgba(20, 30, 50, 0.14), rgba(0, 0, 0, 0.55)),
-            0 1px 3px light-dark(rgba(20, 30, 50, 0.08), transparent);
-  --backdrop: light-dark(rgba(20, 30, 50, 0.4), rgba(0, 0, 0, 0.6));
+  /* space: a 4 px scale (--space-5 is 20 px and --space-6 is 24 px) */
+  --space-0_5: 0.125rem; --space-1: 0.25rem; --space-1_5: 0.375rem; --space-2: 0.5rem;  --space-3: 0.75rem;
+  --space-4: 1rem;       --space-5: 1.25rem; --space-6: 1.5rem;     --space-8: 2rem;    --space-12: 3rem;
+  --gutter: clamp(16px, 2vw, 32px);
+
+  /* radius: controls 4, cards 6, dialogs 8 */
+  --radius-xs: 3px;  --radius-sm: 4px;  --radius-md: 6px;  --radius-lg: 8px;  --radius-pill: 999px;
+  --radius: var(--radius-md);
+
+  /* elevation: only what floats has a shadow (dark mode also lifts floating surfaces one step) */
+  --elev-0: none;
+  --elev-1: 0 1px 2px light-dark(rgb(16 24 40 / 0.06), rgb(0 0 0 / 0.4));
+  --elev-2: 0 4px 12px light-dark(rgb(16 24 40 / 0.10), rgb(0 0 0 / 0.5)), 0 1px 3px light-dark(rgb(16 24 40 / 0.06), transparent);
+  --elev-3: 0 12px 32px light-dark(rgb(16 24 40 / 0.16), rgb(0 0 0 / 0.6));
+  --float-bg: light-dark(var(--surface), var(--surface-2));
+  --shadow: var(--elev-2);
+  --backdrop: light-dark(rgb(16 24 40 / 0.4), rgb(0 0 0 / 0.6));
+
+  /* control heights (28 / 32 / 36 with a mouse; 36 / 40 / 44 on touch and phones) and the minimum hit area */
+  --control-sm: 28px;  --control-md: 32px;  --control-lg: 36px;  --hit-min: 24px;
+  --touch: var(--control-md);
   --area-fade: 0.24s ease;
 }
 
@@ -103,16 +144,14 @@
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"]  { color-scheme: dark; }
 
-/* 44 px targets for fingers (also on every phone-sized window) */
-@media (pointer: coarse) { :root { --touch: 44px; } }
-@media (max-width: 767px) { :root { --touch: 44px; --area-bar: 6px; } }
-@media (pointer: coarse) { :root { --area-bar: 6px; } }
+/* fingers: 40 px controls with a 44 px hit area (also on every phone-sized window) */
+@media (pointer: coarse) { :root { --control-sm: 36px; --control-md: 40px; --control-lg: 44px; --hit-min: 44px; } }
+@media (max-width: 767px) { :root { --control-sm: 36px; --control-md: 40px; --control-lg: 44px; --hit-min: 44px; } }
 @media (prefers-reduced-motion: reduce) { :root { --area-fade: 0s; } }
 
-[data-area="projects"] { --area: var(--area-projects); --area-soft: var(--area-projects-soft); }
-[data-area="data"]     { --area: var(--area-data);     --area-soft: var(--area-data-soft); }
-[data-area="label"]    { --area: var(--area-label);    --area-soft: var(--area-label-soft); }
-[data-area="learn"]    { --area: var(--area-learn);    --area-soft: var(--area-learn-soft); }
-[data-area="review"]   { --area: var(--area-review);   --area-soft: var(--area-review-soft); }
-[data-area="evolve"]   { --area: var(--area-evolve);   --area-soft: var(--area-evolve-soft); }
-[data-area="settings"] { --area: var(--area-neutral);  --area-soft: var(--area-neutral-soft); }
+[data-area="projects"], [data-area="overview"] { --area: var(--area-overview); }
+[data-area="data"]     { --area: var(--area-data); }
+[data-area="label"]    { --area: var(--area-label); }
+[data-area="learn"], [data-area="models"] { --area: var(--area-models); }
+[data-area="review"], [data-area="evolve"], [data-area="evaluate"] { --area: var(--area-evaluate); }
+[data-area="settings"] { --area: var(--area-neutral); }

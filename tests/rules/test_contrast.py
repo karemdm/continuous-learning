@@ -36,9 +36,15 @@ CSS_DIR = TOKENS.parent
 CHIP_JS = TOKENS.parents[1] / "js" / "components" / "class-chip.js"
 RGBA = re.compile(r"--([\w-]+):\s*rgb\((\d+) (\d+) (\d+) / ([\d.]+)\)")
 PLAIN = re.compile(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})\s*;")
-AREAS = ("projects", "data", "label", "learn", "review", "evolve", "neutral")
-SEMANTIC = ("ok", "warn", "danger")
+AREAS = ("overview", "data", "label", "models", "evaluate", "neutral")
+SEMANTIC = ("ok", "warn", "danger", "info")
 SURFACES = ("bg", "surface", "surface-2")
+TEXT_SURFACES = (
+    *SURFACES,
+    "surface-3",
+)  # text also sits on the active nav item, the pressed segment, a selected row
+# the stylesheets of the interface, besides the tokens
+SHEETS = ("app.css", "projects.css", "data.css", "label.css")
 
 
 def parse_tokens() -> dict[str, tuple[str, str]]:
@@ -73,31 +79,36 @@ def pairs(spec: list[tuple[str, str]], theme: int) -> list[tuple[str, str, str, 
 
 # (foreground, background) drawn together as text: 4.5:1
 TEXT_PAIRS: list[tuple[str, str]] = (
-    [(fg, bg) for fg in ("text", "muted") for bg in SURFACES]
-    + [("text", f"area-{area}-soft") for area in AREAS]
-    + [("muted", f"area-{area}-soft") for area in AREAS]  # the header band is tinted with the area
-    + [("reference", bg) for bg in (*SURFACES, "selected-soft")]  # reference badge text
-    + [("selected", "selected-soft"), ("text", "selected-soft")]
+    [(fg, bg) for fg in ("text", "text-2", "muted") for bg in TEXT_SURFACES]
+    + [
+        (fg, "brand-soft") for fg in ("text", "text-2", "muted", "brand")
+    ]  # selected row, filter chip, info banner
+    + [("reference", bg) for bg in (*SURFACES, "brand-soft")]  # reference badge text
     + [("on-class-dark", "on-class-light")]  # placeholder pair so both text colours are measured, see below
     + [
-        (f"area-{area}", bg) for area in AREAS for bg in (*SURFACES, f"area-{area}-soft")
-    ]  # titles, links, icons
-    + [("on-accent", f"area-{area}") for area in AREAS]  # primary button
-    + [("on-accent", "danger")]
-    + [("danger", "area-projects-soft")]  # a field error inside the add-class form
-    + [(name, bg) for name in SEMANTIC for bg in (*SURFACES, f"{name}-soft")]  # status chips and text
+        (f"area-{area}", bg) for area in AREAS for bg in SURFACES
+    ]  # nav icons and markers (3:1 needed, 4.5 kept)
+    + [("brand", bg) for bg in TEXT_SURFACES]  # links, the pressed chip, the selected tab
+    + [
+        ("on-brand", "brand"),
+        ("on-brand", "brand-hover"),
+        ("on-brand", "danger"),
+    ]  # primary and danger buttons
+    + [(name, bg) for name in SEMANTIC for bg in (*SURFACES, f"{name}-soft")]  # badges, banners and text
     + [("text", f"{name}-soft") for name in SEMANTIC]
 )
 # drawn as UI parts, large text or non-text: 3:1
 UI_PAIRS: list[tuple[str, str]] = (
-    [("focus", bg) for bg in SURFACES]
-    + [("control-border", bg) for bg in (*SURFACES, *(f"area-{a}-soft" for a in AREAS))]
+    [("focus", bg) for bg in (*TEXT_SURFACES, "brand-soft")]
+    + [("control-border", bg) for bg in (*SURFACES, "brand-soft")]
     + [("text", bg) for bg in SURFACES]  # --class-ring is --text: the ring that shows a class swatch
-    + [("selected", bg) for bg in SURFACES]
+    + [("brand", bg) for bg in (*SURFACES, "brand-soft")]  # progress fill, selection, the underline of a tab
     + [("reference", bg) for bg in SURFACES]
-    + [("focus-inner", "focus-outer")]
-    + [(f"area-{area}", f"area-{area}-soft") for area in AREAS]  # nav marker next to a soft fill
-    + [(name, f"{name}-soft") for name in SEMANTIC]
+    + [
+        ("focus-inner", "focus-outer"),
+        ("focus-inner", "canvas"),
+    ]  # the white halo and focus ring on the image stage
+    + [(name, f"{name}-soft") for name in (*SEMANTIC, "brand")]  # an icon or a bar beside its soft fill
 )
 
 
@@ -152,14 +163,35 @@ def test_the_formula_matches_known_values():
     assert ratio("#777777", "#ffffff") == pytest.approx(4.48, abs=0.01)
 
 
-def test_every_area_selector_uses_its_own_tokens():
+def test_every_area_selector_uses_its_own_accent_token():
+    # the older names (learn, review, evolve, projects) still select an accent while the screens move
+    token_of = {
+        "projects": "overview",
+        "overview": "overview",
+        "data": "data",
+        "label": "label",
+        "learn": "models",
+        "models": "models",
+        "review": "evaluate",
+        "evaluate": "evaluate",
+        "evolve": "evaluate",
+        "settings": "neutral",
+    }
     css = TOKENS.read_text(encoding="utf-8")
-    for area in (*AREAS[:-1], "settings"):
-        token = "neutral" if area == "settings" else area
-        rule = re.search(rf'\[data-area="{area}"\]\s*\{{([^}}]*)\}}', css)
+    for area, token in token_of.items():
+        rule = re.search(rf'\[data-area="{area}"\][^{{]*\{{([^}}]*)\}}', css)
         assert rule, area
-        assert f"--area: var(--area-{token})" in rule.group(1)
-        assert f"--area-soft: var(--area-{token}-soft)" in rule.group(1)
+        assert f"--area: var(--area-{token})" in rule.group(1), area
+    assert not re.search(r"--area-[\w-]*soft\s*:\s*light-dark", css), "area soft fills are gone"
+
+
+def test_an_area_colour_is_only_an_accent_on_the_navigation():
+    # 2 px marker and icon of the nav item: never a fill, a button, a title or a border of a card
+    for sheet in SHEETS:
+        css = re.sub(r"/\*.*?\*/", "", (CSS_DIR / sheet).read_text(encoding="utf-8"), flags=re.S)
+        for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+            if "var(--area)" in body:
+                assert "nav-item" in selector, (sheet, selector.strip())
 
 
 # ---------------------------------------------------------------- class palette (docs/UX.md 5.4) and overlays
@@ -323,27 +355,43 @@ def test_the_two_tone_focus_ring_shows_on_any_background():
     assert COLOURS["focus-outer"][0] == COLOURS["focus-outer"][1]
     backgrounds = [grey(level) for level in range(0, 256, 5)] + list(PALETTE)
     backgrounds += [COLOURS[f"area-{a}"][t] for a in AREAS for t in (0, 1)]
+    backgrounds += [COLOURS[name][t] for name in ("brand", "brand-hover", "danger") for t in (0, 1)]
     best = {bg: max(ratio(inner, bg), ratio(outer, bg)) for bg in backgrounds}
     low = {bg: round(value, 2) for bg, value in best.items() if value < 3}
     assert not low, f"focus ring below 3:1: {low}"
     css = (CSS_DIR / "app.css").read_text(encoding="utf-8")
-    assert "outline: 3px solid var(--focus-outer)" in css
+    assert "outline: 2px solid var(--focus-outer)" in css
     assert "box-shadow: 0 0 0 2px var(--focus-inner)" in css
     every_css = "".join(p.read_text(encoding="utf-8") for p in CSS_DIR.glob("*.css"))
     assert "outline: 3px solid var(--focus);" not in every_css
 
 
-def test_the_area_identity_bar_and_tinted_header_are_in_the_stylesheet():
+def test_the_top_bar_is_neutral_and_the_window_has_no_area_bar():
     css = (CSS_DIR / "app.css").read_text(encoding="utf-8")
-    assert re.search(r"body::before\s*\{[^}]*inset: 0 0 auto 0;[^}]*background: var\(--area\);", css, re.S)
-    assert re.search(r"\.topbar\s*\{[^}]*background: var\(--area-soft\);", css, re.S)
-    assert re.search(r"--area-bar:\s*4px", TOKENS.read_text(encoding="utf-8"))
+    assert "body::before" not in css
+    assert re.search(r"\.topbar\s*\{[^}]*background: var\(--surface\);", css, re.S)
+    assert not re.search(r"--area-bar|--area-soft:\s*light-dark", TOKENS.read_text(encoding="utf-8"))
+    nav = re.search(r'\.nav-item\[aria-current="page"\]\s*\{([^}]*)\}', css)
+    assert (
+        nav
+        and "background: var(--surface-3)" in nav.group(1)
+        and "border-inline-start-color: var(--area)" in nav.group(1)
+    )
+
+
+def test_one_brand_colour_paints_every_primary_action():
+    css = (CSS_DIR / "app.css").read_text(encoding="utf-8")
+    assert re.search(
+        r"\.btn-primary\s*\{[^}]*background: var\(--brand\);[^}]*color: var\(--on-brand\)", css, re.S
+    )
+    assert "--brand-hover" in css
 
 
 def test_every_colour_token_is_measured():
     measured = {name for spec in (TEXT_PAIRS, UI_PAIRS) for pair in spec for name in pair}
     measured |= set(CLASSES) | set(HEAT) | {"on-class-dark", "on-class-light"}  # by the tests above
-    unmeasured = sorted(set(COLOURS) - measured - {"border"})  # --border is decoration only (cards, dividers)
+    # --border and --border-strong are decoration only (cards, dividers, table frames, kbd)
+    unmeasured = sorted(set(COLOURS) - measured - {"border", "border-strong"})
     assert not unmeasured, f"colour tokens without a contrast check: {unmeasured}"
 
 
@@ -361,4 +409,6 @@ def test_every_class_swatch_is_drawn_by_the_shared_component_next_to_a_name():
     ]
     assert raw == ["class-panel.js"], raw  # the colour button of the add-class form has no class yet
     css = (CSS_DIR / "projects.css").read_text(encoding="utf-8")
-    assert re.search(r"\.class-swatch\s*\{[^}]*box-shadow: 0 0 0 2px var\(--class-ring\)", css, re.S)
+    assert re.search(
+        r"\.class-swatch\s*\{[^}]*inline-size: 10px;[^}]*box-shadow: 0 0 0 1px var\(--class-ring\)", css, re.S
+    )

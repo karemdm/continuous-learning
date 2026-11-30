@@ -45,7 +45,7 @@
   color: var(--text);
   font-size: var(--font-sm);
 }
-.legend-title { font-weight: 700; }
+.legend-title { font-weight: 600; }
 .legend-ramp {
   block-size: 0.75rem;
   border-radius: var(--radius-pill);
