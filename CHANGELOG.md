@@ -8,6 +8,10 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+## 0.2.1 - 2026-11-30
+
+Delete a task, a job or a project, label a whole project, task or job, a continuous colour picker, fine-tuning with versions, comparison and ONNX export, the new dense design across every screen, and the fixes found by QA.
+
 - Data counters during an import (#258): while an import runs the header says the images, tasks and labels are counted when it ends, and the Tasks and Images tab counters are empty, instead of showing numbers that lag behind (for example "272 images · 0 tasks"). The "1 tasks" plural was already fixed in #180.
 - Delete dialogs and model versions agree (#256): every version made now, by examples or by fine-tuning, keeps the list of its training images (`support.json`), so its card says how many no longer exist after a delete. A version made before the list was kept now says on its card that the list was not kept, and the delete dialogs say that only a version that kept the list reports the missing images.
 - Learning curve with few points (#257): the x axis of Evaluate > Learning curve labels whole examples per class (no 10.8 or 11.2), and its range leaves half a step of room on each side, so the points of two versions with close example counts sit inside the plot instead of on its edges.
