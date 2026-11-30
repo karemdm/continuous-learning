@@ -316,6 +316,7 @@ def run_learn(
             "component": extractor.component.id,
             "variant": extractor.variant.id,
             "size": extractor.size,
+            "views": extractor.views,
         },
         "head": model.describe(),
         "support": {
@@ -387,6 +388,7 @@ def submit_learn(
     size: int | None = None,
     head: str = HEAD_AUTO,
     limits: Limits | None = None,
+    views: int = 1,
 ) -> Job:
     """Queue the learning of a project type; first the embedding when some images have none.
 
@@ -405,6 +407,8 @@ def submit_learn(
         size: the input size, or None for the default.
         head: ``auto``, ``prototype``, ``ridge`` or ``knn``.
         limits: the watchdog times of the embed job; None uses the defaults.
+        views: 1 for images with an orientation; 4 (the four rotations) or 8 (the eight symmetries) for
+            images without one: the embeddings of the support and of the queries are averaged over them.
 
     Returns:
         The queued job: ``ml_embed`` (its result has ``next_job``, the learning, when it finishes) or, when
@@ -420,13 +424,13 @@ def submit_learn(
         MlPythonUnavailable: if the ML Python does not answer.
         ComponentNotInstalled: if the ML Python lacks a module of the component.
         WeightsConsentRequired: if the weights must be downloaded and ``consent`` is false.
-        ValueError: if the size is not allowed.
+        ValueError: if the size or the views are not allowed.
     """
     state = learn_state(images, labels, project_id, annotation_type)
     if not state.can_learn:
         raise NotEnoughExamples(state.classes_ready, MIN_CLASSES, MIN_PER_CLASS)
     component = components.get(component_id)
-    extractor = choose_extractor(component, variant_id, resolve_device(device, devices.get()), size)
+    extractor = choose_extractor(component, variant_id, resolve_device(device, devices.get()), size, views)
     store = EmbeddingStore(scheduler.workspace.root, extractor.fingerprint)
     run = partial(run_learn, images, labels, project_id, annotation_type, extractor, head)
     params = {
@@ -434,6 +438,7 @@ def submit_learn(
         "component": component.id,
         "variant": extractor.variant.id,
         "extractor_fp": extractor.fingerprint,
+        "views": extractor.views,
         "head": head,
     }
     if not store.missing(images.load(project_id)):
@@ -452,4 +457,5 @@ def submit_learn(
         size,
         limits=limits,
         after=after,
+        views=views,
     )

@@ -14,6 +14,9 @@ applied to the class token, and the DINOv2 paper evaluates k-NN and linear class
 patch tokens favour texture and layout averages and belong to the dense heads, which will read the patches
 themselves. The position embeddings of the checkpoint (trained at 518 px) are resampled by timm to the
 input size.
+
+**Views.** ``params.views`` (1, 4 or 8) averages the embeddings of the rotations (and mirror images) of every
+image for pictures that have no orientation (``_embedding.encode_views``); 1 is the plain embedding.
 """
 
 import time
@@ -50,6 +53,7 @@ class Family:
         self.seed = int(spec.get("seed") or 0)
         self.batch_size = int(params.get("batch_size", 16))
         self.segment_size = int(params.get("segment_size", 64))
+        self.views = int(params.get("views", 1))
         self.random_weights = bool((spec.get("test") or {}).get("random_weights"))
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
         self.images: list[dict[str, str]] = list((spec.get("inputs") or {}).get("images") or [])
@@ -94,6 +98,18 @@ class Family:
         result: np.ndarray = np.ascontiguousarray(features.cpu().numpy(), dtype=np.float32)
         return result
 
+    def encode_batch(self, batch: np.ndarray) -> np.ndarray:
+        """Embed a batch as the mean of its views (one view unless the job asked for rotations).
+
+        Args:
+            batch: float32 ``(B, 3, size, size)``.
+
+        Returns:
+            float32 ``(B, dim)``, L2-normalised.
+        """
+        result: np.ndarray = _embedding.encode_views(self.encode, batch, self.views)
+        return result
+
     def prepare(self, path: str) -> np.ndarray:
         """Decode and preprocess one file.
 
@@ -119,7 +135,7 @@ class Family:
         session.log(f"{self.model_name} on {self.device} in {load_seconds:.1f} s")
         writer = _embedding.SegmentWriter(self.out_dir, session, self.segment_size)
         result = _embedding.embed_images(
-            self.images, self.encode, self.prepare, session, writer, self.batch_size
+            self.images, self.encode_batch, self.prepare, session, writer, self.batch_size
         )
         return {**result, "load_seconds": round(load_seconds, 3), "dim": self.dim, "device": self.device}
 

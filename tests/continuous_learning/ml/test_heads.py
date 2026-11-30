@@ -76,14 +76,42 @@ def test_knn_scores_are_the_weighted_share_of_the_votes():
     assert h.knn_scores(np.array([[-0.5, -0.2]]), np.array([0, 1]), 2, 2).tolist() == [[0.5, 0.5]]
 
 
-def test_the_margin_threshold_is_the_smallest_margin_that_was_right_enough():
-    margins = [0.9, 0.8, 0.5, 0.4, 0.1]
-    right = [True, True, True, False, False]
-    scores = np.array([[m, 0.0] if ok else [0.0, m] for m, ok in zip(margins, right, strict=True)])
-    y = np.zeros(5, dtype=int)
-    # from the top: 1, 1, 1, 0.75, 0.6 right; the last group that stays at 0.9 or more starts at 0.5
-    assert h.margin_threshold(scores, y) == pytest.approx(0.5)
-    assert h.margin_threshold(np.array([[0.0, 0.3], [0.0, 0.2]]), np.zeros(2, dtype=int)) == float("inf")
+def test_wilson_lower_bound_is_below_the_share_and_rises_with_the_count():
+    low = h.wilson_lower(np.array([10.0, 100.0, 10.0]), np.array([10.0, 100.0, 20.0]), 1.0)
+    assert low[0] < 1.0 and low[1] > low[0] and low[2] < 0.5
+    np.testing.assert_allclose(h.wilson_lower(np.array([5.0]), np.array([10.0]), 0.0), [0.5])
+
+
+def margin_scores(margins, right):
+    return np.array([[m, 0.0] if ok else [0.0, m] for m, ok in zip(margins, right, strict=True)])
+
+
+def test_the_margin_calibration_keeps_the_answers_from_the_threshold_up_right_enough():
+    # 40 answers: the 25 largest margins are all right, then right and wrong alternate
+    margins = np.linspace(1.0, 0.05, 40)
+    right = [True] * 25 + [number % 2 == 0 for number in range(15)]
+    threshold, found = h.margin_calibration(margin_scores(margins, right), np.zeros(40, dtype=int))
+    assert found["status"] == h.LIKELY_OK and found["loo_precision"] >= h.LIKELY_PRECISION
+    assert margins[0] >= threshold  # the clean run of 25 is always inside
+    assert threshold <= margins[24] + 1e-9
+    assert found["loo_answers"] >= h.LIKELY_MIN_ANSWERS
+    answered = int((margins >= threshold - 1e-12).sum())
+    assert answered == found["loo_answers"]
+
+
+def test_a_threshold_needs_enough_answers_behind_it():
+    # the first 9 are right, but fewer than LIKELY_MIN_ANSWERS and the rest is wrong
+    margins = np.linspace(1.0, 0.05, 40)
+    right = [True] * 9 + [False] * 31
+    threshold, found = h.margin_calibration(margin_scores(margins, right), np.zeros(40, dtype=int))
+    assert threshold == float("inf") and found["status"] == h.LIKELY_UNREACHABLE
+    assert found["loo_answers"] == 0 and found["loo_precision"] is None
+
+
+def test_a_small_support_has_no_likely_and_says_why():
+    scores = margin_scores(np.linspace(1.0, 0.5, 20), [True] * 20)
+    threshold, found = h.margin_calibration(scores, np.zeros(20, dtype=int))
+    assert threshold == float("inf") and found["status"] == h.LIKELY_TOO_FEW
 
 
 def test_the_leave_one_out_distance_is_the_mean_cosine_distance_to_the_nearest_others():
@@ -157,17 +185,31 @@ def test_the_automatic_head_is_the_one_with_the_best_leave_one_out():
 
 
 def test_a_tie_goes_to_the_simplest_head():
-    x, names = clusters(6, spread=0.05)
+    x, names = clusters(h.COMPARE_FROM, spread=0.05)
     model = h.fit(x, names)
     assert set(model.candidates.values()) == {1.0} and model.head == h.HEAD_PROTOTYPE
 
 
-def test_with_a_class_of_one_example_the_prototype_is_used_and_everything_is_uncertain():
+def test_below_ten_examples_in_a_class_the_automatic_head_is_always_ridge_without_a_comparison_winner():
+    x, names = clusters(h.COMPARE_FROM - 1, spread=0.05)
+    model = h.fit(x, names)
+    assert set(model.candidates) == set(h.HEADS)  # still measured, for the card
+    assert model.head == h.HEAD_RIDGE and model.lam is not None
+    # a class with 10 examples among smaller ones still keeps ridge: every class must reach the limit
+    mixed_x, mixed_names = clusters(h.COMPARE_FROM, spread=0.05)
+    keep = [i for i, name in enumerate(mixed_names) if name != "c2" or i % h.COMPARE_FROM < 5]
+    small = h.fit(mixed_x[keep], [mixed_names[i] for i in keep])
+    assert small.head == h.HEAD_RIDGE
+
+
+def test_with_a_class_of_one_example_ridge_is_used_and_everything_is_uncertain():
     x, names = clusters(4)
     x, names = x[:9], names[:9]  # c0 x4, c1 x4, c2 x1
     model = h.fit(x, names)
-    assert model.head == h.HEAD_PROTOTYPE and model.candidates == {} and model.loo_accuracy is None
+    assert model.head == h.HEAD_RIDGE and model.lam == h.DEFAULT_LAMBDA
+    assert model.candidates == {} and model.loo_accuracy is None
     assert model.margin_threshold == float("inf") and model.distance_threshold == float("inf")
+    assert model.describe()["likely"]["status"] == h.LIKELY_TOO_FEW
     assert set(model.predict(x).level) == {h.UNCERTAIN}
 
 
@@ -184,11 +226,14 @@ def test_dont_know_needs_five_examples_per_class_and_follows_the_distance():
     assert few.predict(stranger).level != [h.DONT_KNOW]
 
 
-def test_a_clear_answer_is_likely():
-    x, names = clusters(6, spread=0.05)
+def test_a_clear_answer_is_likely_when_the_support_is_big_enough():
+    x, names = clusters(12, spread=0.05)
     model = h.fit(x, names)
     assert np.isfinite(model.margin_threshold)
+    assert model.describe()["likely"]["status"] == h.LIKELY_OK
     assert model.predict(x[:1]).level == [h.LIKELY]
+    few, few_names = clusters(6, spread=0.05)  # 18 examples: the calibration is not trusted
+    assert h.fit(few, few_names).margin_threshold == float("inf")
 
 
 def test_the_result_is_deterministic():

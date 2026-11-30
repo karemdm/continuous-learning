@@ -464,19 +464,23 @@ def load_component(path: Path) -> Component:
     return validate_component(data, path)
 
 
-def extractor_description(component: Component, variant: Variant, size: int) -> dict[str, Any]:
+def extractor_description(
+    component: Component, variant: Variant, size: int, views: int = 1
+) -> dict[str, Any]:
     """Write down everything that decides an embedding.
 
     Args:
         component: the component.
         variant: the variant.
         size: the input size in pixels.
+        views: how many rotated views are averaged (1: none; 4 or 8 for images without orientation). It is
+            part of the description only above 1, so the embeddings cached before the option stay valid.
 
     Returns:
         The fields the fingerprint hashes (also kept next to the cached embeddings).
     """
     preprocessing = component.preprocessing
-    return {
+    description: dict[str, Any] = {
         "component": component.id,
         "component_version": component.version,
         "variant": variant.id,
@@ -493,6 +497,9 @@ def extractor_description(component: Component, variant: Variant, size: int) -> 
         "normalise": component.output["normalise"],
         "dtype": component.output["dtype"],
     }
+    if views > 1:
+        description["views"] = views
+    return description
 
 
 def extractor_fingerprint(description: dict[str, Any]) -> str:

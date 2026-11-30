@@ -46,17 +46,39 @@ examples each; any other class with one example is still used (prototype head).
 | `ridge` | ridge regression to the one-hot classes, closed form in float64 solved with a Cholesky factorisation (dual form when there are fewer examples than dimensions), unpenalised intercept; `lambda` from 1e-3 to 1e3 chosen by leave-one-out, which is exact in closed form (`e_i / (1 - H_ii)`) |
 | `knn` | the `k = min(5, smallest class - 1)` most similar examples vote with the weight `max(cosine, 0)` |
 
-**Automatic choice.** With at least two classes and every class with at least two examples, the head with the best
-leave-one-out accuracy on the support wins; a tie goes to the simpler (prototype, ridge, k-NN). Otherwise the
-prototype is used. Nothing is random: the same examples give the same head and the same answers.
+**Automatic choice.** Ridge, always, unless every class has at least 10 examples: only then the head with the best
+leave-one-out accuracy on the support wins (a tie goes to the simpler: prototype, ridge, k-NN). With fewer examples
+the comparison is noise and loses accuracy against plain ridge. `lambda` is chosen by leave-one-out when every class
+has two examples and is 1 below that. The leave-one-out accuracy of every head is still kept in the card.
+Nothing is random: the same examples give the same head and the same answers.
+
+**Images without orientation.** The option "Images have no orientation" (per type, off by default; learn body
+`no_orientation`, and `symmetries` 4 or 8) is for textures, parts and microscopy, not for natural scenes. The
+embedding of every image, examples and queries alike, is the normalised mean of the embeddings of its 4 rotations
+(0, 90, 180, 270 degrees) or of its 8 symmetries (also the mirror images). The size of the embedding does not
+change; the cost is 4 or 8 passes of the network per image, once, because the vectors are cached. The option is
+part of the extractor fingerprint, so the plain and the rotation-averaged embeddings of a project live side by side
+in the cache and switching never recomputes the other one. The card records it as `extractor.views` (1, 4 or 8).
 
 **Levels** (never a percentage). For each image: the best class, its score, the margin to the second best and a level.
 
 - *Don't know*: the mean cosine distance to its 3 nearest examples is above a threshold calibrated on the
   support: the same distance of each example to the *others* (leave one out), 95th percentile, times 1.1. It exists
   only when every class has at least 5 examples.
-- *Likely*: the margin is at least the smallest margin from which the leave-one-out answers on the support were right
-  at least 90% of the time, counted from the largest margins down; if no margin reaches that, nothing is Likely.
+- *Likely*: the margin is at least a threshold calibrated by leave-one-out on the support so that the Likely answers
+  are right about 90% of the time. The leave-one-out answers are ordered by margin and the threshold is the smallest
+  margin from which the lower confidence bound (Wilson, 0.75 standard errors) of the share of right answers, counted
+  from the largest margins down, is still at least 90%, with at least 10 answers above it. The bound is used, not
+  the raw share, because the point where a noisy curve last touches 90% is a lucky one that would deliver less on
+  new images. With fewer than 30 examples nothing is Likely and the card says why (`head.likely.status`:
+  `calibrated`, `too_few_examples` or `unreachable`; with `loo_answers` and `loo_precision`). The real share of
+  right answers among the Likely ones is measured on the reference images (`measure.likely.accuracy`) and is what to
+  trust, not the leave-one-out figure.
+  The 0.75 was chosen on a texture dataset (Magnetic Tile, 5 classes, 40 random supports at 10, 20 and 30 examples
+  per class, the rest of the images as the reference): the share of right answers among the Likely ones was 0.91,
+  0.92 and 0.90, against 0.88, 0.89 and 0.88 for the raw share of the leave-one-out answers. It is a target, not a
+  guarantee: a class that has no example yet is answered with confidence by the classes that exist, so the real
+  precision of Likely falls while a class is still missing.
 - *Uncertain*: everything else, and every answer while a class has a single example.
 
 **What the job writes.** The embeddings are read first (the job `ml_embed` queues the learning when it finishes, and
@@ -88,9 +110,8 @@ next learning.
 | `cls-finetune-timm` | ConvNeXt or EfficientNet fine-tuned | as `cls-memory-timm` | same | slow / good | 224 to 384 px | yes | practical | planned |
 | `cls-finetune-dinov2` | DINOv2 last blocks or LoRA + linear head | Apache-2.0 | ViT-S/14, ViT-B/14 | slow (S only) / good | 224, 448 | yes | practical | planned |
 
-The automatic head (all `memory` families): prototype (1 to 3 examples per class), ridge on random features (from 3
-per class, M = 1000 by default), logistic regression for comparison; chosen by group cross-validation on the support.
-It runs in the core (NumPy), so a memory family only needs a worker for `embed`. Novelty ("Don't know") is the k-NN
+The automatic head (all `memory` families): ridge, and the best of prototype, ridge and k-NN by leave-one-out when
+every class has at least 10 examples (see the family above). It runs in the core (NumPy), so a memory family only needs a worker for `embed`. Novelty ("Don't know") is the k-NN
 distance to the support in the same embedding space.
 
 ## Parameters
@@ -101,6 +122,8 @@ distance to the support in the same embedding space.
 | `resolution` | all | 224 | 448 or tiling for small defects that a resize erases; changes `extractor_fp` |
 | `tiling` | memory | off | 5 views, max-pooling of per-tile scores; 5x the embedding cost |
 | `head` | memory | `auto` | `prototype`, `ridge`, `knn` |
+| `no_orientation` | memory | off | on for images without an "up" (textures, parts): embeddings averaged over rotations |
+| `symmetries` | memory | 4 | 4 rotations, or 8 with the mirror images; only with `no_orientation`; changes `extractor_fp` |
 | `rp_dims` | memory | 1000 | fixed after `bench` |
 | `epochs`, `lr`, `unfrozen_blocks` / `lora_rank`, `batch` | finetune | 20, family default, 2 / 8, by memory | CPU defaults are smaller |
 

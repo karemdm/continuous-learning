@@ -15,9 +15,12 @@ Heads (every one gives a score per class; the largest is the answer):
 - **k-NN**: the k most similar examples vote, each with the weight ``max(cosine, 0)``; the score of a class is
   its share of the votes. ``k = min(5, smallest class - 1)``, at least 1.
 
-Automatic choice (``HEAD_AUTO``): when there are at least two classes and every class has at least two
-examples, the head with the best leave-one-out accuracy on the support wins (a tie goes to the simpler one:
-prototype, ridge, k-NN); otherwise the prototype is used.
+Automatic choice (``HEAD_AUTO``): **ridge, always**, unless every class has at least ``COMPARE_FROM`` (10)
+examples: only then the head with the best leave-one-out accuracy on the support wins (a tie goes to the
+simpler one: prototype, ridge, k-NN). With fewer examples the comparison is noise (on a texture dataset the
+automatic choice lost accuracy against plain ridge at 5 examples per class), and ridge was the best or tied
+head everywhere. The ridge ``lambda`` is still chosen by leave-one-out when every class has two examples;
+below that ``DEFAULT_LAMBDA`` is used.
 
 Levels of one answer (never a percentage):
 
@@ -26,9 +29,15 @@ Levels of one answer (never a percentage):
   example to the *other* examples (leave one out) has a 95th percentile, and the threshold is that value times
   ``DISTANCE_HEADROOM`` (1.1). It exists only when every class has at least ``DONT_KNOW_FROM`` (5) examples;
   below that the level does not exist.
-- ``likely``: the margin (best score minus second best) is at least the smallest margin from which the
-  leave-one-out answers on the support were right at least 90% of the time (``LIKELY_PRECISION``), counting
-  from the largest margins down. When no margin reaches that, nothing is Likely.
+- ``likely``: the margin (best score minus second best) is at least a threshold calibrated by leave-one-out
+  on the support, so that the answers the model calls Likely are right about 90% of the time
+  (``LIKELY_PRECISION``). The leave-one-out answers are ordered by margin, and the threshold is the smallest
+  margin from which the *lower confidence bound* (Wilson, ``LIKELY_Z``) of the share of right answers, counted
+  from the largest margins down, is still at least 90%, with at least ``LIKELY_MIN_ANSWERS`` answers above it.
+  The bound, not the raw share, is used because picking the point where a noisy curve last touches 90% would
+  pick a lucky one and deliver less than 90% on new images. With fewer than ``LIKELY_MIN_SUPPORT`` examples
+  the calibration is not trusted: nothing is Likely and the card says so (``likely.status``). The real share
+  of right answers among the Likely ones is always measured on the reference labels (``ml/measure.py``).
 - ``uncertain``: everything else. Without a leave-one-out (a class with a single example) every answer is
   uncertain.
 
@@ -59,6 +68,13 @@ DISTANCE_QUANTILE = 0.95
 DISTANCE_HEADROOM = 1.1
 DONT_KNOW_FROM = 5  # examples per class from which "Don't know" exists
 LIKELY_PRECISION = 0.9
+LIKELY_Z = 0.75  # standard errors of the Wilson lower bound of the precision of Likely (tuned, see docs)
+LIKELY_MIN_ANSWERS = 10  # leave-one-out answers a Likely threshold must be backed by
+LIKELY_MIN_SUPPORT = 30  # examples below which no Likely exists
+COMPARE_FROM = 10  # examples per class from which the automatic head compares prototype, ridge and k-NN
+LIKELY_OK = "calibrated"
+LIKELY_TOO_FEW = "too_few_examples"
+LIKELY_UNREACHABLE = "unreachable"
 NEAR = 3  # nearest examples kept per image
 TOP = 3  # classes ranked per image
 CHUNK = 1024  # query rows scored at once
@@ -85,6 +101,9 @@ class Model:
         distance_threshold: distance from which an answer is Don't know (infinity: never).
         loo_accuracy: leave-one-out accuracy of the chosen head on the support, None without a leave-one-out.
         candidates: leave-one-out accuracy of every head that was compared (empty without a comparison).
+        likely: how the threshold was calibrated: ``status`` (``calibrated``, ``too_few_examples`` or
+            ``unreachable``), ``loo_answers`` (leave-one-out answers from the threshold up) and
+            ``loo_precision`` (their share of right answers, None without any).
     """
 
     head: str
@@ -101,13 +120,14 @@ class Model:
     distance_threshold: float
     loo_accuracy: float | None
     candidates: dict[str, float] = field(default_factory=dict)
+    likely: dict[str, object] = field(default_factory=dict)
 
     def describe(self) -> dict[str, object]:
         """Summarise the model for its card (the numbers that define its behaviour, never the vectors).
 
         Returns:
             ``head``, ``lambda``, ``k``, the two thresholds (None for infinity), the leave-one-out accuracy
-            and the accuracy of every head compared.
+            the accuracy of every head compared and the calibration of Likely.
         """
         return {
             "head": self.head,
@@ -117,6 +137,7 @@ class Model:
             "distance_threshold": finite_or_none(self.distance_threshold),
             "loo_accuracy": self.loo_accuracy,
             "candidates": dict(self.candidates),
+            "likely": dict(self.likely),
         }
 
     def predict(self, vectors: np.ndarray) -> "Predictions":
@@ -512,24 +533,57 @@ def loo_distance(x: np.ndarray) -> np.ndarray:
     return np.asarray(1.0 - nearest.mean(axis=1))
 
 
-def margin_threshold(scores: np.ndarray, y: np.ndarray) -> float:
-    """Find the margin from which the answers of a leave-one-out were right often enough.
+def wilson_lower(right: np.ndarray, total: np.ndarray, z: float = LIKELY_Z) -> np.ndarray:
+    """Give the Wilson lower confidence bound of proportions.
+
+    Args:
+        right: how many were right.
+        total: how many there were (above 0).
+        z: standard errors below the estimate.
+
+    Returns:
+        The lower bound of each proportion.
+    """
+    share = right / total
+    square = z * z
+    centre = share + square / (2.0 * total)
+    spread = z * np.sqrt(share * (1.0 - share) / total + square / (4.0 * total * total))
+    return np.asarray((centre - spread) / (1.0 + square / total))
+
+
+def margin_calibration(scores: np.ndarray, y: np.ndarray) -> tuple[float, dict[str, object]]:
+    """Calibrate the margin from which an answer is Likely on the leave-one-out answers.
 
     Args:
         scores: the leave-one-out scores, ``(n, classes)``.
         y: the true class index of each example.
 
     Returns:
-        The smallest margin such that the answers with that margin or more were right at least
-        ``LIKELY_PRECISION`` of the time (counted from the largest margins down); infinity when none is.
+        The smallest margin such that the answers with that margin or more, counted from the largest margins
+        down, have a Wilson lower bound of their share of right answers of at least ``LIKELY_PRECISION`` and
+        are at least ``LIKELY_MIN_ANSWERS`` (infinity when there is none or the support has fewer than
+        ``LIKELY_MIN_SUPPORT`` examples), and what the calibration found (``status``, ``loo_answers``,
+        ``loo_precision``).
     """
+    if len(y) < LIKELY_MIN_SUPPORT:
+        return float("inf"), {"status": LIKELY_TOO_FEW, "loo_answers": 0, "loo_precision": None}
     top, margin = top_and_margin(scores)
     order = np.argsort(-margin, kind="stable")
     sorted_margin = margin[order]
-    right = np.cumsum(top[order] == y[order]) / np.arange(1, len(y) + 1)
+    count = np.arange(1, len(y) + 1)
+    right = np.cumsum(top[order] == y[order])
     group_end = np.append(sorted_margin[1:] < sorted_margin[:-1], True)
-    valid = np.flatnonzero(group_end & (right >= LIKELY_PRECISION))
-    return float(sorted_margin[valid[-1]]) if len(valid) else float("inf")
+    valid = np.flatnonzero(
+        group_end & (count >= LIKELY_MIN_ANSWERS) & (wilson_lower(right, count) >= LIKELY_PRECISION)
+    )
+    if not len(valid):
+        return float("inf"), {"status": LIKELY_UNREACHABLE, "loo_answers": 0, "loo_precision": None}
+    last = int(valid[-1])
+    return float(sorted_margin[last]), {
+        "status": LIKELY_OK,
+        "loo_answers": int(count[last]),
+        "loo_precision": round(float(right[last] / count[last]), 4),
+    }
 
 
 def loo_by_head(
@@ -573,7 +627,8 @@ def fit(x: np.ndarray, labels: Sequence[str], head: str = HEAD_AUTO) -> Model:
     Args:
         x: float32 ``(n, dim)`` L2-normalised embeddings of the examples.
         labels: the class id of each example.
-        head: ``auto`` (compare the heads by leave-one-out), ``prototype``, ``ridge`` or ``knn``.
+        head: ``auto`` (ridge, or the best head by leave-one-out when every class has ``COMPARE_FROM``
+            examples), ``prototype``, ``ridge`` or ``knn``.
 
     Returns:
         The model.
@@ -597,14 +652,16 @@ def fit(x: np.ndarray, labels: Sequence[str], head: str = HEAD_AUTO) -> Model:
     candidates = {name: accuracy_of(scores, y) for name, (scores, _) in loo.items()}
     chosen = head
     if head == HEAD_AUTO:
-        chosen = (
-            max(HEADS, key=lambda name: (candidates[name], -HEADS.index(name)))
-            if comparable
-            else HEAD_PROTOTYPE
-        )
+        chosen = HEAD_RIDGE
+        if min(counts) >= COMPARE_FROM:
+            chosen = max(HEADS, key=lambda name: (candidates[name], -HEADS.index(name)))
     lam = loo[HEAD_RIDGE][1] if comparable else DEFAULT_LAMBDA
     coef, intercept = ridge_fit(data, y, classes, lam if lam is not None else DEFAULT_LAMBDA)
-    margin_limit = margin_threshold(loo[chosen][0], y) if comparable else float("inf")
+    margin_limit, calibration = (
+        margin_calibration(loo[chosen][0], y)
+        if comparable
+        else (float("inf"), {"status": LIKELY_TOO_FEW, "loo_answers": 0, "loo_precision": None})
+    )
     distance_limit = float("inf")
     if comparable and min(counts) >= DONT_KNOW_FROM:
         distance_limit = float(np.quantile(loo_distance(data), DISTANCE_QUANTILE)) * DISTANCE_HEADROOM
@@ -623,4 +680,5 @@ def fit(x: np.ndarray, labels: Sequence[str], head: str = HEAD_AUTO) -> Model:
         distance_threshold=distance_limit,
         loo_accuracy=candidates.get(chosen),
         candidates=candidates,
+        likely=calibration,
     )

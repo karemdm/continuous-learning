@@ -27,6 +27,7 @@ class Family:
         self.dim = int(component["dim"])
         self.batch_size = int(params.get("batch_size", 2))
         self.segment_size = int(params.get("segment_size", 4))
+        self.views = int(params.get("views", 1))
         self.delay = SLOW_SECONDS if component.get("model") == "slow" else 0.0
         self.out_dir = Path(spec.get("out_dir") or "out")
         self.images = list((spec.get("inputs") or {}).get("images") or [])
@@ -39,13 +40,16 @@ class Family:
         pooled = batch.reshape(count, 3, GRID, cell, GRID, cell).mean(axis=(3, 5)).reshape(count, -1)
         return _embedding.normalise(pooled + 1e-3)
 
+    def encode_batch(self, batch):
+        return _embedding.encode_views(self.encode, batch, self.views)
+
     def prepare(self, path):
         return _embedding.prepare(path, self.size, self.mean, self.std, self.interpolation)
 
     def embed(self, session):
         writer = _embedding.SegmentWriter(self.out_dir, session, self.segment_size)
         result = _embedding.embed_images(
-            self.images, self.encode, self.prepare, session, writer, self.batch_size
+            self.images, self.encode_batch, self.prepare, session, writer, self.batch_size
         )
         return {**result, "load_seconds": 0.0, "dim": self.dim, "device": "cpu"}
 

@@ -49,6 +49,7 @@ OPERATION = "embed"
 DEFAULT_COMPONENT = "dinov2"
 # Called with the result of a finished embed job; returns the id of the job it queued, if any.
 After = Callable[[JsonObject], str | None]
+VIEWS: tuple[int, ...] = (1, 4, 8)  # plain, the 4 rotations, the 8 symmetries
 SEGMENT_BATCHES = 4  # a segment holds this many batches: progress and commits stay frequent
 
 
@@ -62,6 +63,7 @@ class Extractor:
         size: the input size in pixels.
         description: what the fingerprint stands for.
         fingerprint: the extractor fingerprint.
+        views: rotated views averaged per image (1: none; 4 or 8 for images without orientation).
     """
 
     component: Component
@@ -69,10 +71,11 @@ class Extractor:
     size: int
     description: dict[str, Any]
     fingerprint: str
+    views: int = 1
 
 
 def choose_extractor(
-    component: Component, variant_id: str | None, device: str, size: int | None = None
+    component: Component, variant_id: str | None, device: str, size: int | None = None, views: int = 1
 ) -> Extractor:
     """Choose the variant and the size of a job and fingerprint them.
 
@@ -81,18 +84,21 @@ def choose_extractor(
         variant_id: the variant asked for, or None for the default of the device kind.
         device: the device id.
         size: the input size, or None for the component's default.
+        views: 1 (the plain embedding), 4 (mean over the four rotations) or 8 (over the eight symmetries).
 
     Returns:
         The extractor.
 
     Raises:
         ComponentNotFound: if the variant does not exist.
-        ValueError: if the size is not allowed.
+        ValueError: if the size or the views are not allowed.
     """
+    if views not in VIEWS:
+        raise ValueError(f"views must be one of {VIEWS}, not {views}")
     variant = component.variant(variant_id) if variant_id else component.default_variant(device_kind(device))
     chosen = component.size_of(size)
-    description = extractor_description(component, variant, chosen)
-    return Extractor(component, variant, chosen, description, extractor_fingerprint(description))
+    description = extractor_description(component, variant, chosen, views)
+    return Extractor(component, variant, chosen, description, extractor_fingerprint(description), views)
 
 
 def build_spec(
@@ -127,7 +133,7 @@ def build_spec(
         "device": device,
         "threads": (os.cpu_count() or 1) if device == CPU else 0,
         "seed": 0,
-        "params": {"batch_size": batch, "segment_size": batch * SEGMENT_BATCHES},
+        "params": {"batch_size": batch, "segment_size": batch * SEGMENT_BATCHES, "views": extractor.views},
         "component": {
             "id": component.id,
             "model": variant.model,
@@ -307,6 +313,7 @@ def submit_embed(
     threshold: float = DEFAULT_THRESHOLD,
     limits: Limits | None = None,
     after: After | None = None,
+    views: int = 1,
 ) -> Job:
     """Queue the embedding of a project on the lane of its device.
 
@@ -324,6 +331,7 @@ def submit_embed(
         threshold: the cosine threshold of the near-duplicate groups.
         limits: the watchdog times; None uses the defaults.
         after: what to do when the embedding finished without a cancel (see ``run_embed``).
+        views: 1, 4 or 8 rotated views averaged per image (see ``choose_extractor``).
 
     Returns:
         The queued job; its ``device`` is the resolved device.
@@ -335,14 +343,14 @@ def submit_embed(
         MlPythonUnavailable: if the ML Python does not answer.
         ComponentNotInstalled: if the ML Python lacks a module of the component.
         WeightsConsentRequired: if the weights must be downloaded and ``consent`` is false.
-        ValueError: if the size is not allowed.
+        ValueError: if the size or the views are not allowed.
     """
     images.projects.get(project_id)
     component = components.get(component_id)
     probe = devices.get()
     resolved = resolve_device(device, probe)
     check_installed(component, probe)
-    extractor = choose_extractor(component, variant_id, resolved, size)
+    extractor = choose_extractor(component, variant_id, resolved, size, views)
     root = scheduler.workspace.root
     require_consent(root, component, extractor.variant, consent)
     run = partial(
@@ -353,6 +361,7 @@ def submit_embed(
         "variant": extractor.variant.id,
         "device": resolved,
         "extractor_fp": extractor.fingerprint,
+        "views": extractor.views,
         "download": not is_cached(root, component, extractor.variant),
     }
     return scheduler.submit(EMBED, run, project_id, params, lane=resolved)

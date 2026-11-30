@@ -55,6 +55,13 @@ def test_the_fingerprint_changes_with_every_choice_that_changes_an_embedding():
         extractor_fingerprint(extractor_description(component, component.variant("vitb14"), 224))
         != fingerprint
     )
+    assert "views" not in base and extractor_description(component, small, 224, 1) == base
+    for views in (4, 8):  # the rotation option has its own cache, each variant apart
+        turned = extractor_description(component, small, 224, views)
+        assert turned["views"] == views and extractor_fingerprint(turned) != fingerprint
+    assert extractor_fingerprint(extractor_description(component, small, 224, 4)) != extractor_fingerprint(
+        extractor_description(component, small, 224, 8)
+    )
     for key, value in (("interpolation", "bilinear"), ("decode_mode", "other"), ("mean", [0.5, 0.5, 0.5])):
         assert extractor_fingerprint({**base, key: value}) != fingerprint
 

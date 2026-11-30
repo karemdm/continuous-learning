@@ -106,3 +106,37 @@ def test_the_loop_stops_before_the_next_batch_and_keeps_what_was_done(tmp_path, 
     assert counting.calls == [2]
     assert result["embedded"] == 2
     assert [line["count"] for line in lines(out) if line["type"] == "segment"] == [2]
+
+
+def test_views_are_the_rotations_and_the_mirror_images_of_a_square_batch():
+    batch = np.arange(2 * 3 * 4 * 4, dtype=np.float32).reshape(2, 3, 4, 4)
+    assert len(_embedding.views_of(batch, 1)) == 1 and _embedding.views_of(batch, 1)[0] is batch
+    four = _embedding.views_of(batch, 4)
+    assert len(four) == 4 and all(view.shape == batch.shape and view.flags.c_contiguous for view in four)
+    np.testing.assert_array_equal(four[0], batch)
+    np.testing.assert_array_equal(four[1], np.rot90(batch, 1, axes=(2, 3)))
+    np.testing.assert_array_equal(four[0], np.rot90(four[3], 1, axes=(2, 3)))
+    eight = _embedding.views_of(batch, 8)
+    assert len(eight) == 8
+    assert len({view.tobytes() for view in eight}) == 8
+    with pytest.raises(ValueError):
+        _embedding.views_of(batch, 3)
+
+
+def test_the_mean_over_the_views_does_not_depend_on_the_orientation():
+    rng = np.random.default_rng(0)
+    batch = rng.normal(size=(3, 3, 8, 8)).astype(np.float32)
+
+    def corner_encoder(images):  # not rotation invariant: it only looks at the top left corner
+        return _embedding.normalise(images[:, :, :2, :2].reshape(len(images), -1))
+
+    plain = _embedding.encode_views(corner_encoder, batch, 1)
+    np.testing.assert_allclose(plain, corner_encoder(batch))
+    turned = np.ascontiguousarray(np.rot90(batch, 1, axes=(2, 3)))
+    assert not np.allclose(corner_encoder(batch), corner_encoder(turned), atol=1e-3)
+    for views in (4, 8):
+        first = _embedding.encode_views(corner_encoder, batch, views)
+        again = _embedding.encode_views(corner_encoder, turned, views)
+        np.testing.assert_allclose(first, again, atol=1e-5)
+        np.testing.assert_allclose(np.linalg.norm(first, axis=1), 1.0, atol=1e-5)
+        assert first.dtype == np.float32

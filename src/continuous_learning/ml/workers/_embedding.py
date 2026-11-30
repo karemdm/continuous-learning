@@ -9,6 +9,9 @@ real backbone (``backbone.py``, torch) and the fake backbone of the tests. A bac
 - **Resize** (``squash``): the whole image to ``size x size`` with the chosen interpolation (Pillow filters
   the image when it shrinks it). Nothing is cropped: a defect near the border stays in the input.
 - **Normalise**: ``(pixel / 255 - mean) / std`` per channel, channels first.
+- **Views** (``views`` 4 or 8, for images that have no orientation): the batch is turned by 0, 90, 180 and
+  270 degrees (8: also the mirror image of each) and the embeddings of the views are averaged and
+  normalised again, so a picture and its rotations give the same vector. 1 means no change.
 - **Batches and segments**: images go through ``encode`` ``batch_size`` at a time; every ``segment_size``
   vectors (and at the end, also after a cancel) a segment is written atomically in the output folder and
   announced with a ``segment`` line, so the server can commit it at once. The cancel file is checked before
@@ -30,6 +33,8 @@ SEGMENT_PREFIX = "seg-"
 FILTERS = {"bicubic": Image.Resampling.BICUBIC, "bilinear": Image.Resampling.BILINEAR}
 EIGHT_BITS = 255.0
 SIXTEEN_BITS = 65535.0
+QUARTER_TURNS = 4
+DIHEDRAL = 8  # the 4 rotations and the 4 rotations of the mirror image
 
 Encode = Callable[[np.ndarray], np.ndarray]
 Prepare = Callable[[str], np.ndarray]
@@ -110,6 +115,52 @@ def normalise(vectors: np.ndarray) -> np.ndarray:
     norms = np.linalg.norm(vectors, axis=1, keepdims=True)
     result: np.ndarray = (vectors / np.maximum(norms, 1e-12)).astype(np.float32)
     return result
+
+
+def views_of(batch: np.ndarray, views: int) -> list[np.ndarray]:
+    """Turn a batch into its views: the rotations (and mirror images) of the square pictures.
+
+    Args:
+        batch: float32 ``(B, 3, size, size)``.
+        views: 1 (the batch itself), 4 (rotations by 0, 90, 180 and 270 degrees) or 8 (those and the same
+            four of the mirror image).
+
+    Returns:
+        ``views`` batches of the same shape.
+
+    Raises:
+        ValueError: if ``views`` is not 1, 4 or 8.
+    """
+    if views not in (1, QUARTER_TURNS, DIHEDRAL):
+        raise ValueError(f"views must be 1, 4 or 8, not {views}")
+    if views == 1:
+        return [batch]
+    flips = [batch, batch[:, :, :, ::-1]] if views == DIHEDRAL else [batch]
+    return [
+        np.ascontiguousarray(np.rot90(flipped, turn, axes=(2, 3)))
+        for flipped in flips
+        for turn in range(QUARTER_TURNS)
+    ]
+
+
+def encode_views(encode: Encode, batch: np.ndarray, views: int) -> np.ndarray:
+    """Embed a batch as the normalised mean of the embeddings of its views.
+
+    Args:
+        encode: the backbone: float32 ``(B, 3, s, s)`` -> float32 L2-normalised ``(B, dim)``.
+        batch: float32 ``(B, 3, size, size)``.
+        views: 1, 4 or 8 (see ``views_of``).
+
+    Returns:
+        float32 ``(B, dim)``, L2-normalised.
+    """
+    parts = views_of(batch, views)
+    if len(parts) == 1:
+        return encode(parts[0])
+    total = np.zeros_like(encode(parts[0]), dtype=np.float64)
+    for part in parts:
+        total += encode(part)
+    return normalise(total)
 
 
 def write_atomic(path: Path, data: bytes) -> None:

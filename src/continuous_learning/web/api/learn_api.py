@@ -35,7 +35,11 @@ class LearnIn(Strict):
     """Body of ``POST .../learn``; everything has a default.
 
     ``consent`` must be true when the weights are not on this computer yet and some images must be embedded:
-    the answer is then 409 ``weights_consent_required`` with the size (``mb``) and the licence to show first.
+    the answer is then 409 ``weights_consent_required`` with the size (``mb``) and the licence to show
+    first.
+    ``no_orientation`` is for images that have no up (textures, parts, microscopy): the embedding of each
+    image is the mean over its ``symmetries`` (4 rotations, or 8 with the mirror images); the two variants
+    are cached side by side.
     """
 
     consent: bool = False
@@ -44,6 +48,8 @@ class LearnIn(Strict):
     device: str = AUTO
     size: int | None = None
     head: HeadName = "auto"
+    no_orientation: bool = False
+    symmetries: Literal[4, 8] = 4
 
 
 class LearnStateOut(BaseModel):
@@ -195,7 +201,7 @@ def learn(
     Args:
         project_id: the project.
         annotation_type: the annotation type.
-        body: consent to download the weights, component, variant, device, size and head.
+        body: consent to download the weights, component, variant, device, size, head and orientation.
         scheduler: the job queue.
         images: the image store.
         labels: the label store.
@@ -222,6 +228,7 @@ def learn(
         body.consent,
         body.size,
         body.head,
+        views=body.symmetries if body.no_orientation else 1,
     )
     return job_out(job)
 

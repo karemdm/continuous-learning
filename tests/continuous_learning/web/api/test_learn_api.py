@@ -219,3 +219,31 @@ def test_unknown_projects_types_and_bodies_are_refused(client, project):
     assert client.post(f"/api/projects/{project}/{TYPE}/learn", json={"head": "forest"}).status_code == 422
     assert client.post(f"/api/projects/{project}/{TYPE}/learn", json={"extra": 1}).status_code == 422
     assert client.get(f"/api/projects/{project}/types/nothing/models").status_code == 404
+
+
+def test_the_orientation_option_embeds_the_images_again_for_its_own_variant(client, project, ids):
+    teach(client, project, ids)
+    learn(client, project)
+    plain = client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"][0]
+    assert plain["extractor"]["views"] == 1
+    first = client.post(
+        f"/api/projects/{project}/{TYPE}/learn", json={"component": "fakenet", "no_orientation": True}
+    ).json()
+    assert (
+        first["kind"] == "ml_embed" and first["params"]["views"] == 4
+    )  # a variant of its own: not cached yet
+    follow = poll(client, poll(client, first["id"])["result"]["next_job"])
+    assert follow["state"] == "done"
+    card = client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"][0]
+    assert (
+        card["extractor"]["views"] == 4
+        and card["extractor"]["fingerprint"] != plain["extractor"]["fingerprint"]
+    )
+    eight = client.post(
+        f"/api/projects/{project}/{TYPE}/learn",
+        json={"component": "fakenet", "no_orientation": True, "symmetries": 8},
+    ).json()
+    assert eight["params"]["views"] == 8
+    poll(client, poll(client, eight["id"])["result"]["next_job"])
+    odd = client.post(f"/api/projects/{project}/{TYPE}/learn", json={"component": "fakenet", "symmetries": 5})
+    assert odd.status_code == 422

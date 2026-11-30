@@ -229,4 +229,5 @@ def test_the_memory_family_runs_its_head_in_the_core_and_its_backbone_in_a_worke
             {"head": "auto"} if operation == "fit" else {}
         )
     assert [item["id"] for item in family.variants] == ["vits14", "vitb14"]
-    assert resolve_params(family, {}, "cpu") == {"head": "auto"}
+    assert resolve_params(family, {}, "cpu") == {"head": "auto", "no_orientation": False, "symmetries": 4}
+    assert resolve_params(family, {"no_orientation": True, "symmetries": 8}, "cpu")["symmetries"] == 8

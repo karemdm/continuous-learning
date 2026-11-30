@@ -105,7 +105,8 @@ Each time `learn_and_suggest` finishes, the model is measured on the **reference
 label that no person has labeled) and the numbers go into its card (`models/m<N>/card.json`, `measure`):
 
 - accuracy, macro-F1 (primary) and balanced accuracy, each with a 95% interval; the recall of each class with its n;
-  the share of answers that are Likely with their accuracy, and how many are Don't know;
+  the share of answers that are Likely with their accuracy (the real precision of Likely, to compare with the 90% it
+  aims at; the leave-one-out figure it was calibrated on is in `head.likely`), and how many are Don't know;
 - the interval is a **group bootstrap**: the near-duplicate groups are resampled with replacement (1,000 times,
   seed 0), because copies of one picture are not independent evidence; the same predictions give the same interval;
 - the floor is 10 reference images per class: with fewer in any class the measure says **Not enough data** and keeps

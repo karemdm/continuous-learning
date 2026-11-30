@@ -321,3 +321,75 @@ def test_the_weights_consent_is_asked_only_when_images_need_embedding(stack, tmp
     )
     assert ready.kind == LEARN
     stack.scheduler.wait(ready.id, WAIT)
+
+
+def test_the_incremental_protocol_never_loses_what_was_learned(stack):
+    """One project grows 10 -> 20 -> 30 examples per class; a third class appears only in round 3."""
+    per_class, references, tolerance = 40, 10, 0.15
+    ids = stack.add_images(per_class * len(CLASS_NAMES))
+    kinds = np.repeat(np.arange(len(CLASS_NAMES)), per_class)
+    stack.embed_with_structure(ids, kinds, noise=2.5)
+    positions = np.tile(np.arange(per_class), len(CLASS_NAMES))
+    for image_id, kind, position in zip(ids, kinds, positions, strict=True):
+        if position >= per_class - references:  # the same reference images in every round
+            stack.labels.import_reference(stack.pid, image_id, stack.class_ids[int(kind)], "measure_some")
+    rounds = []
+    taught = set()
+    for number, per_round in enumerate((10, 20, 30), start=1):
+        active = range(len(CLASS_NAMES)) if number == 3 else range(len(CLASS_NAMES) - 1)
+        for image_id, kind, position in zip(ids, kinds, positions, strict=True):
+            limit = 10 if kind == len(CLASS_NAMES) - 1 else per_round  # the new class starts with 10
+            if kind in active and position < limit and image_id not in taught:
+                stack.labels.set_class(stack.pid, image_id, stack.class_ids[int(kind)], 0)
+                taught.add(image_id)  # every round keeps all the previous labels
+        done = stack.learn()
+        assert done.state == "done", (done.error_code, done.error_params)
+        assert done.result["support"] == len(taught)
+        measured = done.result["measure"]
+        assert measured["status"] == MEASURED and measured["n"] == references * len(CLASS_NAMES)
+        rounds.append(
+            (
+                measured["macro_f1"]["value"],
+                {row["class"]: row["recall"]["value"] for row in measured["classes"]},
+            )
+        )
+    new_class = stack.class_ids[-1]
+    for (before_f1, before_recall), (after_f1, after_recall) in zip(rounds, rounds[1:], strict=False):
+        assert after_f1 >= before_f1 - tolerance
+        for class_id, recall in before_recall.items():
+            if class_id != new_class:
+                assert after_recall[class_id] >= recall - tolerance, class_id
+    assert rounds[0][1][new_class] == 0.0 and rounds[1][1][new_class] == 0.0
+    assert rounds[2][1][new_class] > 0.8 and rounds[2][0] > rounds[1][0]
+
+
+def test_the_rotation_option_gets_its_own_embeddings_and_the_card_says_so(stack):
+    ids = stack.add_images(12)
+    for number, image_id in enumerate(ids[:6]):
+        stack.labels.set_class(stack.pid, image_id, stack.class_ids[number % 3], 0)
+    plain = choose_extractor(stack.components.get("fakenet"), None, "cpu")
+    turned = choose_extractor(stack.components.get("fakenet"), None, "cpu", views=4)
+    assert plain.fingerprint != turned.fingerprint and turned.views == 4
+    store = EmbeddingStore(stack.scheduler.workspace.root, plain.fingerprint)
+    stack.embed_with_structure(ids, np.arange(12) % 3)
+    assert store.missing(ids) == []
+    job = submit_learn(
+        stack.scheduler,
+        stack.images,
+        stack.labels,
+        stack.components,
+        stack.devices,
+        stack.pid,
+        component_id="fakenet",
+        limits=FAST,
+        views=4,
+    )
+    assert job.kind == "ml_embed" and job.params["views"] == 4  # the plain cache does not serve this variant
+    embedded = stack.scheduler.wait(job.id, WAIT)
+    assert embedded.state == "done" and embedded.result["embedded"] == 12
+    follow = stack.scheduler.wait(embedded.result["next_job"], WAIT)
+    assert follow.state == "done" and follow.result["extractor_fp"] == turned.fingerprint
+    card = list_cards(stack.images.projects.path_of(stack.pid))[-1]
+    assert card["extractor"]["views"] == 4 and card["extractor"]["fingerprint"] == turned.fingerprint
+    assert store.missing(ids) == []  # the plain embeddings were kept
+    assert card["head"]["likely"]["status"] == "too_few_examples"

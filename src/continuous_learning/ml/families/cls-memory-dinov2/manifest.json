@@ -41,8 +41,25 @@
         "type": "string", "enum": ["auto", "prototype", "ridge", "knn"], "default": "auto",
         "x-label": {"pt": "Cabeça", "en": "Head"},
         "x-help": {
-          "pt": "Automática: compara protótipo, ridge e k-NN por leave-one-out nos exemplos e fica com o melhor.",
-          "en": "Automatic: compares prototype, ridge and k-NN by leave-one-out on the examples and keeps the best."
+          "pt": "Automática: ridge; só com 10 exemplos ou mais em todas as classes compara protótipo, ridge e k-NN por leave-one-out e fica com o melhor.",
+          "en": "Automatic: ridge; only with 10 or more examples in every class it compares prototype, ridge and k-NN by leave-one-out and keeps the best."
+        },
+        "x-advanced": true
+      },
+      "no_orientation": {
+        "type": "boolean", "default": false,
+        "x-label": {"pt": "Imagens sem orientação", "en": "Images have no orientation"},
+        "x-help": {
+          "pt": "Para texturas, peças e imagens sem \"em cima\": o embedding de cada imagem é a média das rotações. Custa mais tempo uma vez por imagem; não serve para cenas naturais.",
+          "en": "For textures, parts and pictures with no \"up\": the embedding of each image is the mean over its rotations. Costs more time once per image; not for natural scenes."
+        }
+      },
+      "symmetries": {
+        "type": "integer", "enum": [4, 8], "default": 4,
+        "x-label": {"pt": "Simetrias médias", "en": "Symmetries averaged"},
+        "x-help": {
+          "pt": "4: rotações de 0, 90, 180 e 270 graus. 8: também as imagens espelhadas. Vale só com \"Imagens sem orientação\".",
+          "en": "4: rotations by 0, 90, 180 and 270 degrees. 8: also the mirror images. Only used with \"Images have no orientation\"."
         },
         "x-advanced": true
       }

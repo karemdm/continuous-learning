@@ -133,9 +133,14 @@ def test_the_spec_carries_the_component_and_the_batch_of_the_device(fake_compone
     spec = build_spec("j9", extractor, "cpu", None, [{"id": "a", "path": "p"}])
     assert spec["op"] == "embed" and spec["family"] == "fakenet"
     assert spec["component"]["size"] == 112 and spec["component"]["weights"] is None
-    assert spec["params"] == {"batch_size": 2, "segment_size": 8}
+    assert spec["params"] == {"batch_size": 2, "segment_size": 8, "views": 1}
     assert spec["threads"] >= 1
     assert choose_extractor(fake_components.get("fakenet"), None, "cpu").fingerprint != extractor.fingerprint
+    turned = choose_extractor(fake_components.get("fakenet"), None, "cpu", 112, views=8)
+    assert build_spec("j9", turned, "cpu", None, [])["params"]["views"] == 8
+    assert turned.fingerprint != extractor.fingerprint and turned.description["views"] == 8
+    with pytest.raises(ValueError):
+        choose_extractor(fake_components.get("fakenet"), None, "cpu", views=3)
 
 
 def test_the_sink_refuses_segments_outside_the_run_folder_or_damaged(tmp_path):
