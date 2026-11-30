@@ -128,6 +128,24 @@
 .param-field input.input, .param-field select.input { max-inline-size: 100%; }
 .picker-top .btn { white-space: nowrap; }
 
+/* while the data is read: grey bars in the shape of the tabs and of the Train layout (the same breakpoint) */
+.models-skeleton { display: grid; gap: var(--space-4); }
+.skeleton-tabs { display: flex; gap: var(--space-2); }
+.skeleton-tab { inline-size: 7rem; block-size: 2.25rem; }
+.skeleton-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+@media (min-width: 960px) { .skeleton-layout { grid-template-columns: minmax(0, 1fr) clamp(20rem, 28vw, 30rem); } }
+.skeleton-picker, .skeleton-side { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.skeleton-side { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); }
+.skeleton-card { block-size: 4.5rem; }
+.skeleton-line { block-size: 1rem; inline-size: 60%; }
+.skeleton-line:nth-child(even) { inline-size: 85%; }
+.skeleton-button { block-size: 2.5rem; inline-size: 9rem; }
+.skeleton { display: block; max-inline-size: 100%; border-radius: var(--radius-md); background: var(--surface-3); }
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton { animation: skeleton-pulse 1.4s ease-in-out infinite; }
+}
+@keyframes skeleton-pulse { 50% { opacity: 0.5; } }
+
 /* ---------- Versions, Compare and Evaluate ---------- */
 
 .card-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }

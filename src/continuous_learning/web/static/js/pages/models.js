@@ -17,7 +17,7 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { findActiveJob } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
-import { loadCatalogue, typePath, withTypes } from "../shell/types.js";
+import { chosenType, loadCatalogue, loadTypes, typePath } from "../shell/types.js";
 
 const TRAIN_JOB = "ml_train";
 const TAB_KEY = "models_tab_";
@@ -25,8 +25,41 @@ const TABS = ["train", "runs", "versions"];
 const TAB_TEXT = { train: "ui.models.tab.train", runs: "ui.models.tab.runs", versions: "ui.models.tab.versions" };
 
 /**
+ * Read the project and its types. The two requests go out together (the types need only the id), so one round trip
+ * is not waited for; a project whose types cannot be read is shown without its classes, as `withTypes` does.
+ * @param {string} projectId - the project id.
+ * @returns {Promise<Object>} the project with `typeList`, `type` and `classes`.
+ */
+async function readProject(projectId) {
+  const [project, typeList] = await Promise.all([api(`/api/projects/${projectId}`, { quiet: true }), loadTypes(projectId).catch(() => [])]);
+  const type = chosenType(projectId, typeList);
+  return { ...project, typeList, type, classes: typeList.find((item) => item.id === type)?.classes ?? [] };
+}
+
+/**
+ * The placeholder shown while the page reads its data: grey bars in the shape of the tabs, the picker and the side
+ * column, so the screen is drawn at once and the content takes their place when it arrives.
+ * @returns {HTMLElement} the placeholder; its status is read once as "Loading".
+ */
+function loadingSkeleton() {
+  const bar = (name) => el("span", { class: `skeleton ${name}`, "aria-hidden": "true" });
+  return el(
+    "div",
+    { class: "models-skeleton", role: "status" },
+    el("span", { class: "sr-only", text: t("ui.loading") }),
+    el("div", { class: "skeleton-tabs" }, bar("skeleton-tab"), bar("skeleton-tab"), bar("skeleton-tab")),
+    el(
+      "div",
+      { class: "skeleton-layout" },
+      el("div", { class: "skeleton-picker" }, bar("skeleton-line"), bar("skeleton-card"), bar("skeleton-card"), bar("skeleton-card")),
+      el("div", { class: "skeleton-side" }, bar("skeleton-line"), bar("skeleton-line"), bar("skeleton-line"), bar("skeleton-button")),
+    ),
+  );
+}
+
+/**
  * Read everything the tabs need.
- * @param {Object} project - the project with its types (`withTypes`).
+ * @param {Object} project - the project with its types (`readProject`).
  * @returns {Promise<Object>} `{catalogue, families, devices, info, current, reference}`.
  */
 async function loadModels(project) {
@@ -164,21 +197,25 @@ export function showModels(root, restart) {
       restart();
     }
   }, { signal });
-  const loading = root.querySelector("#models-loading");
+  const body = root.querySelector("#models-body");
   const failed = (error) => {
-    loading.hidden = true;
+    body.replaceChildren();
+    body.removeAttribute("aria-busy");
     root.querySelector("#models-error-text").textContent = errorText(error);
     root.querySelector("#models-error").hidden = false;
   };
-  api(`/api/projects/${shown.id}`, { quiet: true })
-    .then(withTypes)
+  // the page is drawn at once with its shape (skeleton rows); the tabs replace it when the data has arrived
+  root.querySelector("#models-loading").hidden = true;
+  body.setAttribute("aria-busy", "true");
+  body.replaceChildren(loadingSkeleton());
+  readProject(shown.id)
     .then(async (project) => {
       root.querySelector("#models-project").textContent = project.name;
       const data = await loadModels(project);
       if (signal.aborted) {
         return;
       }
-      loading.hidden = true;
+      body.removeAttribute("aria-busy");
       mountModels(root, project, data, signal);
     })
     .catch((error) => {

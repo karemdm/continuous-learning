@@ -690,6 +690,21 @@ def test_a_training_started_before_the_page_was_drawn_is_followed_again():
     assert "export async function findActiveJob" in poll and "FINISHED_STATES.includes(job.state)" in poll
 
 
+def test_models_is_drawn_at_once_with_a_skeleton_and_reads_the_project_and_its_types_together():
+    models = read_static("js", "pages", "models.js")
+    # the shape of the screen is on the page before any data arrives; the tabs replace it when they are ready
+    assert "body.replaceChildren(loadingSkeleton());" in models and 'role: "status"' in models
+    assert (
+        'body.setAttribute("aria-busy", "true")' in models and 'body.removeAttribute("aria-busy")' in models
+    )
+    assert 'root.querySelector("#models-loading").hidden = true;' in models
+    # the types need only the project id, so both requests go out at once (no chain of two round trips)
+    assert "loadTypes(projectId).catch(() => [])" in models and ".then(withTypes)" not in models
+    css = read_static("css", "models.css")
+    assert ".models-skeleton" in css and ".skeleton-layout" in css and "@keyframes skeleton-pulse" in css
+    assert "@media (prefers-reduced-motion: no-preference) {\n  .skeleton {" in css
+
+
 def test_a_learning_that_was_queued_before_the_panel_was_drawn_is_followed_again():
     panel = read_static("js", "components", "learn-panel.js")
     assert "async function adopt()" in panel and "findActiveJob(projectId" in panel
