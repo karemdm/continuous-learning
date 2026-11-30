@@ -561,3 +561,93 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-classes .picker[data-compact="true"] .picker-list { grid-template-columns: 1fr; }
   #label-keys { display: none; }  /* keyboard shortcuts mean little on a phone */
 }
+
+
+/* ---------- learn and suggest: the button, the card, the suggestion chip (a dashed outline is a guess, never a label) ---------- */
+
+.label-learn, .data-learn { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.learn-host { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-inline-size: 0; }
+.learn-button .icon { inline-size: 1.1rem; block-size: 1.1rem; }
+.learn-reason { margin: 0; max-inline-size: 24rem; font-size: var(--font-sm); }
+.learn-reason[hidden] { display: none; }
+.learn-card-host:empty { display: none; }
+.learn-card {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-inline-start: 6px solid var(--area);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.learn-card[hidden], .learn-working[hidden], .learn-line[hidden], .learn-hint[hidden] { display: none; }
+.learn-working { display: grid; gap: var(--space-2); }
+.learn-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.learn-title, .learn-line, .learn-hint { margin: 0; }
+.learn-title { font-weight: 700; }
+.learn-line.is-error { color: var(--danger); font-weight: 600; }
+.learn-hint { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.learn-consent-facts { margin: 0; padding-inline-start: 1.2rem; }
+
+.suggest-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: 1px var(--space-2) 1px 4px;
+  border: 2px dashed var(--c, var(--muted));
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--c, var(--muted)) 10%, var(--surface));
+  color: var(--text);
+  font-size: var(--font-sm);
+  font-weight: 700;
+}
+.suggest-chip.is-dont_know { border-style: dotted; }
+.suggest-chip .class-swatch { flex: none; inline-size: 0.8rem; block-size: 0.8rem; box-shadow: 0 0 0 1.5px var(--class-ring); }
+.suggest-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.suggest-level { flex: none; display: inline-flex; align-items: center; gap: 2px; font-weight: 600; }
+.suggest-icon { display: inline-grid; }
+.suggest-icon .icon { inline-size: 1rem; block-size: 1rem; stroke-width: 2.5; }
+.is-likely > .suggest-level .suggest-icon, .chip-level.is-likely .suggest-icon { color: var(--conf-likely); }
+.is-uncertain > .suggest-level .suggest-icon, .chip-level.is-uncertain .suggest-icon { color: var(--conf-uncertain); }
+.is-dont_know > .suggest-level .suggest-icon, .chip-level.is-dont_know .suggest-icon { color: var(--conf-unknown); }
+.suggest-chip.is-mini { padding: 0 var(--space-2) 0 3px; font-size: var(--font-xs); }
+.suggest-chip.is-mini .class-swatch { inline-size: 0.7rem; block-size: 0.7rem; }
+.suggest-chip.is-mini .suggest-icon .icon { inline-size: 0.85rem; block-size: 0.85rem; }
+.suggest-chip.is-overlay { background: var(--surface); font-size: var(--font-md); }
+
+/* over the image: a dashed outline around it and the chip in its corner; zooming does not change their size */
+.suggest-overlay { position: absolute; inset-block-start: var(--space-2); inset-inline-start: var(--space-2); z-index: 3; max-inline-size: calc(100% - 1rem); pointer-events: none; }
+.suggest-overlay[hidden] { display: none; }
+.canvas.has-suggestion { outline: 3px dashed var(--c); outline-offset: -3px; }
+.canvas.has-suggestion[data-level="dont_know"] { outline-style: dotted; }
+
+/* the queue strip and the Data grid: a dashed border and a small chip, never the solid mark of a label */
+.queue-item.is-suggested:not([aria-selected="true"]) { border-color: var(--c); border-style: dashed; }
+.queue-item.is-suggested .queue-mark { padding: 0; border-block-start-style: dashed; background: var(--surface); }
+.queue-mark .suggest-chip { border: 0; border-radius: 0; background: transparent; inline-size: 100%; }
+.queue-mark .suggest-word { display: none; }
+.thumb.has-suggestion:not([aria-selected="true"]) { border-color: var(--c); border-style: dashed; }
+.thumb-suggest { position: absolute; inset-inline-start: 4px; inset-block-end: 4px; z-index: 1; display: flex; max-inline-size: calc(100% - 8px); }
+.thumb-suggest .suggest-chip { background: var(--surface); }
+.thumb.has-suggestion .thumb-name { inset-block: 0 auto; transform: translateY(-100%); }
+.thumb.has-suggestion:hover .thumb-name, .thumb.has-suggestion:focus-visible .thumb-name { transform: none; }
+.thumb.has-suggestion .thumb-reference { inset-block-end: 28px; }
+
+/* the filter chips of the levels */
+.chip-group-label { padding-inline: var(--space-1); font-size: var(--font-sm); }
+.chip-level { display: inline-flex; align-items: center; gap: 4px; border-style: dashed; }
+
+/* the Info tab: the three labeled examples the image looks like */
+.looks-like { display: grid; gap: var(--space-2); margin-block-start: var(--space-3); }
+.looks-like[hidden] { display: none; }
+.looks-like-title { margin: 0; font-size: var(--font-md); }
+.looks-like-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.looks-like-item { display: grid; gap: 2px; min-inline-size: 0; }
+.looks-like-img { display: block; inline-size: 100%; aspect-ratio: 1; object-fit: cover; border: 3px solid var(--c); border-radius: var(--radius-sm); background: var(--surface-2); }
+.looks-like-class { display: flex; align-items: center; gap: 4px; min-inline-size: 0; font-size: var(--font-xs); font-weight: 700; }
+.looks-like-class .class-swatch { flex: none; inline-size: 0.7rem; block-size: 0.7rem; box-shadow: 0 0 0 1.5px var(--class-ring); }
+.looks-like-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.looks-like-note { margin: 0; font-size: var(--font-sm); }

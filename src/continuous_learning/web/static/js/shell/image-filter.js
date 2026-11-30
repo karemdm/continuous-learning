@@ -5,7 +5,12 @@
  * @module shell/image-filter
  */
 
-/** @typedef {{kind: "all"|"unlabeled"|"labeled"|"class"|"reference", classId: string|null}} ImageFilter */
+/**
+ * @typedef {Object} ImageFilter
+ * @property {"all"|"unlabeled"|"labeled"|"class"|"reference"|"level"} kind - what to show.
+ * @property {string|null} classId - the class of `class`.
+ * @property {"likely"|"uncertain"|"dont_know"} [level] - the level of the suggestion of `level` (images nobody labeled).
+ */
 
 /** @type {ImageFilter} */
 export const ALL = { kind: "all", classId: null };
@@ -13,9 +18,13 @@ export const ALL = { kind: "all", classId: null };
 /**
  * Build the query string of `GET /api/projects/{id}/images` for a filter.
  * @param {ImageFilter} filter - the filter.
- * @returns {string} for example "state=unlabeled", "state=all&class_id=c003" or "role=reference".
+ * @returns {string} for example "state=unlabeled", "state=all&class_id=c003", "role=reference" or
+ *   "state=all&level=likely".
  */
 export function filterQuery(filter) {
+  if (filter.kind === "level" && filter.level) {
+    return `state=all&level=${encodeURIComponent(filter.level)}`;
+  }
   if (filter.kind === "reference") {
     return "role=reference";
   }
@@ -30,13 +39,14 @@ export function filterQuery(filter) {
  * @param {ImageFilter} filter - the filter.
  * @param {string|null} classId - the class of the image, or null when it has none.
  * @param {boolean} [inEvaluation=false] - true when the image has a reference label that no person has seen.
- * @returns {boolean} true when the image matches.
+ * @returns {boolean} true when the image matches (for a level filter: it is still unlabeled; the level itself
+ *   is not known here).
  */
 export function matchesFilter(filter, classId, inEvaluation = false) {
   if (filter.kind === "reference") {
     return inEvaluation;
   }
-  if (filter.kind === "unlabeled") {
+  if (filter.kind === "unlabeled" || filter.kind === "level") {
     return classId === null;
   }
   if (filter.kind === "labeled") {
@@ -55,7 +65,7 @@ export function matchesFilter(filter, classId, inEvaluation = false) {
  * @returns {boolean} true when they select the same images.
  */
 export function sameFilter(first, second) {
-  return first.kind === second.kind && first.classId === second.classId;
+  return first.kind === second.kind && first.classId === second.classId && (first.level ?? null) === (second.level ?? null);
 }
 
 /** @type {{projectId: string, filter: ImageFilter}|null} */

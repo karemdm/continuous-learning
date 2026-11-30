@@ -25,6 +25,7 @@ import { cancelExport, createExportCard, findExports, followExport } from "./exp
 import { openExportDialog } from "./export-dialog.js";
 import { createImageGrid } from "./image-grid.js";
 import { createImportCard } from "./import-card.js";
+import { createLearnPanel } from "./learn-panel.js";
 import { createImportReport } from "./import-report.js";
 import { findImports, reportOfLast, trackJob, uploadFiles } from "./import-session.js";
 import { openLabeledImport } from "./labeled-dialog.js";
@@ -225,6 +226,7 @@ export async function mountLibrary(root, project, signal, restart) {
       await taskPanel.reload();
       await grid.reload(filter);
       referenceBar.reload();
+      learn.refresh();
       if (report.counts.added > 0 && info.total > report.counts.added) {  // all new = nothing to tell apart
         await grid.markNew(Math.max(0, info.total - report.counts.added), false);
       }
@@ -449,6 +451,16 @@ export async function mountLibrary(root, project, signal, restart) {
   });
   filters.set(filter);
   q("#data-filters").append(filters.element);
+  const learn = createLearnPanel({
+    projectId: project.id,
+    type: project.type,
+    signal,
+    onLearned: () => grid.reload(filter),
+    onState: (data) => filters.setLevels(data.models.length > 0),
+  });
+  q("#data-learn").append(learn.button);
+  q("#data-learn-card").append(learn.card);
+  learn.refresh();
   q("#selection-label").addEventListener("click", () => {
     if (classes.length === 0) {
       showToast(t("ui.data.selection.no_classes"), { kind: "error" });
@@ -465,6 +477,7 @@ export async function mountLibrary(root, project, signal, restart) {
           grid.removeIds(ids);  // they no longer match the filter on screen
         }
         referenceBar.reload();  // a labelled reference image leaves the evaluation
+        learn.refresh();
       },
     });
   });
@@ -476,6 +489,7 @@ export async function mountLibrary(root, project, signal, restart) {
         grid.reload(filter);
         referenceBar.reload();
         taskPanel.reload();
+        learn.refresh();
       },
     }),
   );
@@ -571,6 +585,7 @@ export async function mountLibrary(root, project, signal, restart) {
       taskPanel.refresh();
       scopeBar.refresh();
       filters.refresh();
+      learn.refreshTexts();
       referenceBar.refresh();
       progress.refresh();
       exportCard.refresh();

@@ -12,6 +12,8 @@ import { t } from "../shell/i18n.js";
 import { ALL } from "../shell/image-filter.js";
 import { CLASSIFICATION, typePath } from "../shell/types.js";
 import { openClassDialog } from "./class-dialog.js";
+import { LEVELS, LEVEL_ICONS, levelText } from "./suggestion-chip.js";
+import { icon } from "../shell/icons.js";
 
 const KINDS = {
   all: "ui.data.filter.all",
@@ -27,11 +29,14 @@ const KINDS = {
  * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes of the project.
  * @param {boolean} [options.reference=false] - add the "Reference" chip (the Data grid has it; the Label queue never
  *   does, so the person labels blind).
- * @param {Function} options.onChange - called with the new filter `{kind, classId}` when the person picks one.
- * @returns {Object} the bar: `element`, `set(filter)`, `setClasses(classes)` and `refresh()` (texts again).
+ * @param {boolean} [options.levels=false] - add the chips "Suggested: Likely / Uncertain / Don't know" (the images nobody
+ *   labeled whose suggestion has that level); they only make sense once a model has learned (see `setLevels`).
+ * @param {Function} options.onChange - called with the new filter `{kind, classId, level?}` when the person picks one.
+ * @returns {Object} the bar: `element`, `set(filter)`, `setClasses(classes)`, `setLevels(on)` and `refresh()` (texts again).
  */
-export function createFilterBar({ projectId, type = CLASSIFICATION, classes: initial, reference = false, onChange }) {
+export function createFilterBar({ projectId, type = CLASSIFICATION, classes: initial, reference = false, levels: initialLevels = false, onChange }) {
   let classes = initial;
+  let levels = initialLevels;
   let filter = ALL;
   const element = el("div", { class: "chips filter-bar", role: "group" });
 
@@ -114,7 +119,26 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
           }),
         ]
       : [];
-    element.replaceChildren(...chips, byClass, ...marked);
+    const suggested = levels
+      ? [
+          el("span", { class: "chip-group-label muted", text: t("ui.learn.filter.suggested") }),
+          ...LEVELS.map((level) =>
+            el(
+              "button",
+              {
+                type: "button",
+                class: `chip chip-level is-${level}`,
+                "data-filter": `level-${level}`,
+                "aria-pressed": String(filter.kind === "level" && filter.level === level),
+                onclick: () => change({ kind: "level", classId: null, level }),
+              },
+              el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])),
+              el("span", { text: levelText(level) }),
+            ),
+          ),
+        ]
+      : [];
+    element.replaceChildren(...chips, byClass, ...marked, ...suggested);
     if (chosen) {
       element.append(el("button", { type: "button", class: "btn btn-tertiary", text: t("ui.filter.clear"), onclick: () => change(ALL) }));
     }
@@ -137,6 +161,21 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
      */
     setClasses(next) {
       classes = next;
+      paint();
+    },
+    /**
+     * Show or hide the chips of the suggestion levels (a filter on a level is cleared when they go away).
+     * @param {boolean} on - true from the first model on.
+     */
+    setLevels(on) {
+      if (on === levels) {
+        return;
+      }
+      levels = on;
+      if (!on && filter.kind === "level") {
+        change(ALL);
+        return;
+      }
       paint();
     },
     refresh: paint,

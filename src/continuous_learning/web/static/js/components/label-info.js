@@ -5,8 +5,9 @@
  */
 
 import { el } from "../shell/dom.js";
-import { classSwatch } from "./class-chip.js";
+import { classChip, classSwatch } from "./class-chip.js";
 import { t } from "../shell/i18n.js";
+import { DONT_KNOW, suggestionChip } from "./suggestion-chip.js";
 
 /**
  * Create the Info panel.
@@ -16,7 +17,8 @@ export function createLabelInfo() {
   let facts = null;
   const list = el("dl", { class: "info-list" });
   const empty = el("p", { class: "muted", hidden: true });
-  const element = el("div", { class: "label-info" }, list, empty);
+  const near = el("section", { class: "looks-like", hidden: true });
+  const element = el("div", { class: "label-info" }, list, near, empty);
 
   /**
    * Add one row.
@@ -32,6 +34,8 @@ export function createLabelInfo() {
    */
   function paint() {
     list.replaceChildren();
+    near.replaceChildren();
+    near.hidden = true;
     empty.hidden = facts !== null;
     empty.textContent = t("ui.label.queue.empty");
     if (facts === null) {
@@ -47,9 +51,44 @@ export function createLabelInfo() {
     if (facts.how) {
       row("ui.label.info.how", facts.how);
     }
+    if (facts.suggestion) {
+      paintSuggestion(facts.suggestion);
+    }
     if (facts.hasReference) {
       row("ui.label.info.reference", t("ui.label.info.reference_hidden"));
     }
+  }
+
+  /**
+   * Add the suggestion of a model: the class and the level, the second option and the strip "Looks like these".
+   * @param {Object} suggestion - `{item, level, second, model, near: [{imageId, item}]}`.
+   */
+  function paintSuggestion(suggestion) {
+    row("ui.learn.info.suggestion", suggestionChip(suggestion.item, suggestion.level));
+    if (suggestion.second && suggestion.level !== DONT_KNOW) {
+      row("ui.learn.info.second", classChip(suggestion.second));
+    }
+    row("ui.learn.info.model", t("ui.learn.info.model_name", { model: suggestion.model }));
+    if (suggestion.near.length === 0) {
+      return;
+    }
+    near.hidden = false;
+    near.append(
+      el("h3", { class: "looks-like-title", text: t("ui.learn.looks_like") }),
+      el(
+        "ul",
+        { class: "looks-like-list" },
+        ...suggestion.near.map((example) =>
+          el(
+            "li",
+            { class: "looks-like-item", style: `--c: ${example.item.color}` },
+            el("img", { class: "looks-like-img", src: `/api/images/${example.imageId}/thumb`, alt: t("ui.learn.looks_like_alt", { name: example.item.name }), loading: "lazy", decoding: "async", draggable: "false" }),
+            el("span", { class: "looks-like-class" }, classSwatch(example.item), el("span", { class: "looks-like-name", text: example.item.name })),
+          ),
+        ),
+      ),
+      el("p", { class: "muted looks-like-note", text: t("ui.learn.looks_like_note") }),
+    );
   }
 
   paint();
@@ -58,8 +97,9 @@ export function createLabelInfo() {
     /**
      * Show the facts of an image.
      * @param {{name: string, size: string, position: string, item: {name: string, color: string}|null, how: string,
-     *   hasReference: boolean}|null} next - the facts, or null when no image is on screen. `hasReference` only says that
-     *   the dataset gave the image a label; the answer itself never reaches this screen.
+     *   hasReference: boolean, suggestion?: Object|null}|null} next - the facts, or null when no image is on screen.
+     *   `hasReference` only says that the dataset gave the image a label; the answer itself never reaches this screen.
+     *   `suggestion` is the guess of a model for an image nobody labeled (see `paintSuggestion`).
      */
     update(next) {
       facts = next;

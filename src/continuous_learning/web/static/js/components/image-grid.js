@@ -15,6 +15,7 @@ import { classSwatch } from "./class-chip.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { ALL, filterQuery } from "../shell/image-filter.js";
+import { suggestionChip, suggestionText } from "./suggestion-chip.js";
 
 const PAGE_SIZE = 120;
 const REVEAL_PAGE_SIZE = 500;
@@ -38,6 +39,9 @@ function paintClass(cell, image, classes) {
   const item = image.label ? classes.get(image.label.class_id) : undefined;
   cell.querySelector(".thumb-class")?.remove();
   cell.querySelector(".thumb-reference")?.remove();
+  cell.querySelector(".thumb-suggest")?.remove();
+  const guess = item === undefined && image.suggestion?.level ? image.suggestion : null;
+  cell.classList.toggle("has-suggestion", guess !== null);
   const reference = item === undefined && image.reference && !image.reference.seen ? image.reference : null;
   cell.classList.toggle("is-reference", reference !== null);
   cell.classList.toggle("is-labeled", item !== undefined);
@@ -47,6 +51,12 @@ function paintClass(cell, image, classes) {
     cell.append(
       el("span", { class: "thumb-class", title: item.name }, classSwatch(item), el("span", { class: "thumb-class-name", text: item.name })),
     );
+  }
+  if (guess) {
+    const guessed = guess.level !== "dont_know" ? (classes.get(guess.class_id) ?? null) : null;
+    cell.style.setProperty("--c", guessed ? guessed.color : "transparent");
+    cell.append(el("span", { class: "thumb-suggest" }, suggestionChip(guessed, guess.level, "is-mini")));
+    cell.querySelector(".thumb-img").alt = `${image.name}, ${suggestionText(guessed, guess.level)}`;
   }
   if (reference) {
     const shown = reference.class_id ? classes.get(reference.class_id) : undefined;

@@ -101,15 +101,21 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
    * @param {string} imageId - the image id.
    * @param {string|null} classId - the class, or null to clear.
    * @param {boolean} record - remember it so it can be undone.
+   * @param {"human"|"corrected"|"confirmed"} [source] - how the person decided: `confirmed` accepts the suggestion of a
+   *   model as it is, `corrected` changes the class it suggested, `human` is a label made without one.
    * @returns {Promise<Object>} `{status: "ok", label}`, `{status: "conflict", current}` or `{status: "error", error}`.
    */
-  async function run(imageId, classId, record) {
+  async function run(imageId, classId, record, source = "human") {
     try {
       const before = known.get(imageId) ?? (await load(imageId));
-      const answer =
-        classId === null
-          ? await api(`${base}/labels/${imageId}?rev=${before.rev}`, { method: "DELETE", quiet: true })
-          : await api(`${base}/labels/${imageId}`, { method: "PUT", body: { class_id: classId, rev: before.rev }, quiet: true });
+      let answer;
+      if (classId === null) {
+        answer = await api(`${base}/labels/${imageId}?rev=${before.rev}`, { method: "DELETE", quiet: true });
+      } else if (source === "confirmed") {
+        answer = await api(`${base}/suggestions/${imageId}/accept`, { method: "POST", body: { rev: before.rev }, quiet: true });
+      } else {
+        answer = await api(`${base}/labels/${imageId}`, { method: "PUT", body: { class_id: classId, rev: before.rev, source }, quiet: true });
+      }
       const label = fromApi(answer);
       known.set(imageId, label);
       if (record && before.classId !== classId) {
@@ -123,6 +129,9 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
         current.rev = error.params.current_rev ?? current.rev;
         known.set(imageId, current);
         return { status: "conflict", current };
+      }
+      if (source !== "human" && error instanceof ApiError && (error.code === "no_suggestion" || error.code === "invalid_request")) {
+        return run(imageId, classId, record, "human");  // the suggestion is gone: it is a plain label by the person
       }
       return { status: "error", error };
     }
@@ -143,9 +152,10 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
      * Set the class of an image, or clear it with `null`.
      * @param {string} imageId - the image id.
      * @param {string|null} classId - the class id, or null to clear the label.
+     * @param {"human"|"corrected"|"confirmed"} [source] - the provenance (see `run`).
      * @returns {Promise<Object>} the outcome (see `run`).
      */
-    write: (imageId, classId) => enqueue(() => run(imageId, classId, true)),
+    write: (imageId, classId, source = "human") => enqueue(() => run(imageId, classId, true, source)),
     /**
      * Undo the last change made here (waits for the writes before it).
      * @returns {Promise<Object|null>} the outcome plus `imageId` and `classId` restored, or null when there is nothing to undo.

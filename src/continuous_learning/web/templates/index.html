@@ -121,7 +121,8 @@
         </button>
       </div>
       <span class="add-menu" data-add-menu></span>
-      {#- the Export menu is added here by the script -#}
+      {#- "Learn and suggest" and the Export menu are added here by the script -#}
+      <div class="data-learn" id="data-learn"></div>
     </div>
   </header>
 
@@ -147,6 +148,7 @@
 
   {#- the progress card and the report card of an import are drawn here by scripts -#}
   <div id="data-progress"></div>
+  <div class="learn-card-host" id="data-learn-card"></div>
   <div id="data-report" aria-live="polite"></div>
   <div id="data-export"></div>
   <div id="data-tasks" hidden></div>
@@ -227,6 +229,8 @@
     {#- the task and job open on screen, with the previous and next job (only when Label was opened on a job) -#}
     <div class="label-scope-host" id="label-scope" hidden></div>
     <div class="label-progress" id="label-progress"></div>
+    {#- "Learn and suggest": the button is drawn here by the script, with its reason when it is disabled -#}
+    <div class="label-learn" id="label-learn"></div>
     <button type="button" class="btn btn-secondary" id="label-keys">
       {{ icon("keyboard") }}<span data-i18n="ui.label.keys.open">{{ t["ui.label.keys.open"] }}</span>
     </button>
@@ -254,6 +258,8 @@
   </section>
 
   <div class="label-app" id="label-app" hidden>
+    {#- the progress, the result of the last learning and the hint to learn again (hidden while there is nothing to say) -#}
+    <div class="learn-card-host" id="label-learn-card"></div>
     <div class="label-layout" id="label-layout" data-queue="closed">
       {#- left (collapsible): the queue of images, with the filters; a filmstrip under the image on narrow screens -#}
       <aside class="label-queue" id="label-queue-panel" aria-labelledby="label-queue-title" hidden>

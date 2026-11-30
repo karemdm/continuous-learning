@@ -29,6 +29,16 @@ export function formatNumber(value) {
 }
 
 /**
+ * Format a number with a fixed count of decimals (a measure such as 0.93).
+ * @param {number} value - the number.
+ * @param {number} [digits=2] - the decimals.
+ * @returns {string} for example "0.93" in en and "0,93" in pt.
+ */
+export function formatDecimal(value, digits = 2) {
+  return new Intl.NumberFormat(currentLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+}
+
+/**
  * Format a share as a whole percentage.
  * @param {number} fraction - a number from 0 to 1.
  * @returns {string} for example "30%" (the sign and spacing follow the language).

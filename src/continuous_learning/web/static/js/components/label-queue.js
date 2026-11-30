@@ -15,6 +15,7 @@ import { classSwatch } from "./class-chip.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { ALL, filterQuery } from "../shell/image-filter.js";
+import { suggestionChip, suggestionText } from "./suggestion-chip.js";
 
 const PAGE_SIZE = 200;
 const NEAR_END = 30;
@@ -59,12 +60,14 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
    */
   function describe(image, index) {
     const item = image.label ? classes.get(image.label.class_id) : null;
-    return t("ui.label.queue.item", {
-      index: index + 1,
-      total,
-      name: image.name,
-      state: item ? t("ui.label.queue.labeled_as", { name: item.name }) : t("ui.label.queue.unlabeled"),
-    });
+    const guess = item ? null : image.suggestion;
+    let state = t("ui.label.queue.unlabeled");
+    if (item) {
+      state = t("ui.label.queue.labeled_as", { name: item.name });
+    } else if (guess?.level) {
+      state = `${state}, ${suggestionText(classes.get(guess.class_id) ?? null, guess.level)}`;
+    }
+    return t("ui.label.queue.item", { index: index + 1, total, name: image.name, state });
   }
 
   /**
@@ -75,13 +78,18 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
    */
   function paintBox(box, image, index) {
     const item = image.label ? classes.get(image.label.class_id) : null;
+    const guess = item || !image.suggestion?.level ? null : image.suggestion;
+    const guessed = guess && guess.level !== "dont_know" ? (classes.get(guess.class_id) ?? null) : null;
     box.classList.toggle("is-labeled", item !== undefined && item !== null);
-    box.style.setProperty("--c", item ? item.color : "transparent");
+    box.classList.toggle("is-suggested", guess !== null);
+    box.style.setProperty("--c", item ? item.color : guessed ? guessed.color : "transparent");
     box.setAttribute("aria-label", describe(image, index));
     const mark = box.querySelector(".queue-mark");
     mark.replaceChildren();
     if (item) {
       mark.append(el("span", { class: "queue-check", "aria-hidden": "true" }, icon("check")), classSwatch(item), el("span", { class: "queue-class", title: item.name, text: item.name }));
+    } else if (guess) {
+      mark.append(suggestionChip(guessed, guess.level, "is-mini"));
     }
   }
 

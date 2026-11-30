@@ -1,0 +1,293 @@
+/**
+ * "Learn and suggest": the button, the progress card and the result line of learning a project type from its
+ * examples, shared by the Label screen and the Data page.
+ *
+ * The button is disabled, with the reason written beside it, until at least two classes have two examples. A click
+ * asks the API to learn (`POST .../learn`); when the images still have to be read by the model the first answer is
+ * the embedding job and the first time the person is asked, in a dialog, whether the weights may be downloaded
+ * (size, licence and where they are kept). The card then follows the embedding job and the learning job that it
+ * queues (`next_job`), with the same polling the imports use, and ends with one line: the model, how many examples
+ * it learned from and what it measured on the reference images, always with n. After new examples a gentle hint
+ * offers to learn again. Nothing here writes a label: the suggestions arrive in the label files and the screens
+ * read them.
+ * @module components/learn-panel
+ */
+
+import { ApiError, api, codeText, errorText } from "../shell/api.js";
+import { openDialog } from "../shell/dialog.js";
+import { el } from "../shell/dom.js";
+import { formatBytes, formatDecimal, formatNumber } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+import { pollJob } from "../shell/poll.js";
+import { showToast } from "../shell/toast.js";
+import { typePath } from "../shell/types.js";
+
+/** New examples since the newest model from which the hint to learn again shows. */
+export const LEARN_AGAIN_FROM = 5;
+const EMBED = "ml_embed";
+const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn" };
+
+/**
+ * Write the sentence that tells what a model measured, always with the number of images behind it.
+ * @param {Object} card - a model card (`number`, `support`, `head`, `measure`).
+ * @returns {string} for example "Model m3: learned from 60 examples (k-NN); measured on 1,284 reference images:
+ *   accuracy 0.93 (0.92–0.95), macro-F1 0.91 (0.89–0.93)."
+ */
+export function resultLine(card) {
+  const measure = card.measure ?? { status: "none", n: 0 };
+  const head = { model: card.number, examples: card.support.n, head: t(NAMES[card.head.head] ?? "ui.learn.head.prototype") };
+  const start = t("ui.learn.result.start", head);
+  if (measure.status === "measured") {
+    const part = (key) => ({ value: formatDecimal(measure[key].value), low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) });
+    const accuracy = part("accuracy");
+    const f1 = part("macro_f1");
+    return `${start}${t("ui.learn.result.measured", { n: measure.n, accuracy: accuracy.value, low: accuracy.low, high: accuracy.high, f1: f1.value, f1_low: f1.low, f1_high: f1.high })}`;
+  }
+  if (measure.status === "not_enough_data") {
+    return `${start}${t("ui.learn.result.not_enough", { n: measure.n, floor: measure.floor })}`;
+  }
+  return `${start}${t("ui.learn.result.none")}`;
+}
+
+/**
+ * Ask whether the weights may be downloaded (the first time the model has to read the images).
+ * @param {Object} params - `{component, variant, mb, licence}` of the `weights_consent_required` error.
+ * @returns {Promise<boolean>} true when the person agreed.
+ */
+function askConsent(params) {
+  return new Promise((resolve) => {
+    let answered = false;
+    openDialog({
+      title: t("ui.learn.consent.title"),
+      body: el(
+        "div",
+        { class: "form" },
+        el("p", { text: t("ui.learn.consent.body", { name: `${params.component} ${params.variant}`, size: formatBytes(params.bytes ?? params.mb * 1_000_000) }) }),
+        el("ul", { class: "learn-consent-facts" }, el("li", { text: t("ui.learn.consent.licence", { licence: params.licence }) }), el("li", { text: t("ui.learn.consent.where") }), el("li", { text: t("ui.learn.consent.private") })),
+      ),
+      actions: [
+        {
+          label: t("ui.learn.consent.accept"),
+          kind: "primary",
+          onClick: () => {
+            answered = true;
+            resolve(true);
+          },
+        },
+      ],
+      onClose: () => {
+        if (!answered) {
+          resolve(false);
+        }
+      },
+    });
+  });
+}
+
+/**
+ * Create the panel.
+ * @param {Object} options - how it works.
+ * @param {string} options.projectId - the project.
+ * @param {string} options.type - the annotation type.
+ * @param {AbortSignal} options.signal - aborted when the person leaves the page (stops the polling).
+ * @param {Function} options.onLearned - called with the result of the learning job when it is done (the screen
+ *   reads the suggestions again).
+ * @param {Function} [options.onState] - called with `{models, state}` whenever it is read (the screen shows the
+ *   level filters from the first model on).
+ * @returns {{button: HTMLElement, card: HTMLElement, refresh: Function, busy: Function, latest: Function}} the
+ *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
+ *   the state again; call it after labels change), `busy()` and `latest()` (the newest card or null).
+ */
+export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined }) {
+  const base = typePath(projectId, type);
+  let info = null;
+  let running = null;
+  let phase = null;
+  let failure = null;
+
+  const reason = el("span", { class: "learn-reason muted", id: `learn-reason-${projectId}` });
+  const button = el("button", { type: "button", class: "btn btn-primary learn-button", onclick: () => start(false) }, icon("sparkle"), el("span", { class: "learn-label" }));
+  const wrap = el("div", { class: "learn-host" }, button, reason);
+  const title = el("p", { class: "learn-title" });
+  const bar = el("progress", { class: "import-bar learn-bar", max: "100", hidden: true });
+  const numbers = el("span", { class: "learn-numbers" });
+  const cancel = el("button", { type: "button", class: "btn btn-secondary", onclick: () => stop() }, icon("stop"), el("span"));
+  const line = el("p", { class: "learn-line" });
+  const again = el("button", { type: "button", class: "btn btn-secondary", onclick: () => start(false) });
+  const hint = el("p", { class: "learn-hint", hidden: true }, el("span", { class: "learn-hint-text" }), again);
+  const live = el("p", { class: "sr-only", role: "status" });
+  const working = el("div", { class: "learn-working", hidden: true }, el("div", { class: "learn-head" }, title, cancel), bar, numbers);
+  const card = el("section", { class: "learn-card", "aria-label": t("ui.learn.card") }, working, line, hint, live);
+  card.hidden = true;
+  button.setAttribute("aria-describedby", reason.id);
+
+  /**
+   * Show what the panel knows: the button and its reason, the result line and the hint to learn again.
+   */
+  function paint() {
+    button.querySelector(".learn-label").textContent = t("ui.learn.button");
+    const state = info?.state;
+    const blocked = running !== null || !state || !state.can_learn;
+    button.disabled = blocked;
+    button.title = state && !state.can_learn ? t("ui.learn.reason.few", { ready: state.classes_ready }) : t("ui.learn.help");
+    reason.textContent = state && !state.can_learn ? t("ui.learn.reason.few", { ready: state.classes_ready }) : "";
+    reason.hidden = !reason.textContent;
+    working.hidden = running === null;
+    cancel.lastElementChild.textContent = t("ui.learn.cancel");
+    cancel.disabled = running?.stopping === true;
+    const newest = info?.models?.[0] ?? null;
+    line.textContent = failure ?? (newest ? resultLine(newest) : "");
+    line.hidden = running !== null || !line.textContent;
+    line.classList.toggle("is-error", failure !== null);
+    const fresh = state?.new_since_last ?? 0;
+    hint.hidden = running !== null || !newest || fresh < LEARN_AGAIN_FROM || !state.can_learn;
+    hint.querySelector(".learn-hint-text").textContent = t("ui.learn.again.text", { count: fresh, model: newest?.number ?? 0 });
+    again.textContent = t("ui.learn.again.button");
+    card.hidden = running === null && line.hidden && hint.hidden;
+    card.setAttribute("aria-label", t("ui.learn.card"));
+    if (running !== null && phase) {
+      paintPhase();
+    }
+  }
+
+  /**
+   * Draw the title and the numbers of the step that runs.
+   */
+  function paintPhase() {
+    const { job } = phase;
+    const embed = job.kind === EMBED;
+    const total = job.progress?.total ?? 0;
+    let key = "ui.learn.phase.queued";
+    if (job.state === "running") {
+      key = embed ? "ui.learn.phase.embed" : total > 0 ? "ui.learn.phase.suggest" : "ui.learn.phase.learn";
+    }
+    const text = running.stopping ? t("ui.learn.phase.stopping") : t(key);
+    title.textContent = text;
+    bar.hidden = !(job.state === "running" && total > 0);
+    if (!bar.hidden) {
+      bar.value = Math.round((100 * job.progress.done) / total);
+    }
+    numbers.textContent = job.state === "running" && total > 0 ? t("ui.learn.progress", { done: formatNumber(job.progress.done), total: formatNumber(total) }) : "";
+    if (phase.spoken !== text) {
+      live.textContent = text;
+      phase.spoken = text;
+    }
+  }
+
+  /**
+   * Read the models and the state of the type from the API.
+   * @returns {Promise<void>} resolves when the panel shows them (a failed read keeps what was shown).
+   */
+  async function refresh() {
+    try {
+      info = await api(`${base}/models`, { quiet: true });
+    } catch (error) {
+      return;
+    }
+    if (!signal.aborted) {
+      onState(info);
+      paint();
+    }
+  }
+
+  /**
+   * Ask a running job to stop (the job ends as cancelled and keeps what it already finished).
+   */
+  async function stop() {
+    if (running === null || running.stopping) {
+      return;
+    }
+    running.stopping = true;
+    paint();
+    try {
+      await api(`/api/jobs/${phase.job.id}/cancel`, { method: "POST", quiet: true });
+    } catch (error) {
+      /* the job may have ended in the meantime: the polling shows the outcome */
+    }
+  }
+
+  /**
+   * Follow a job and the one it queues after it (the embedding is followed by the learning).
+   * @param {Object} first - the job the API answered.
+   * @returns {Promise<Object|null>} the job that ended last, or null when the page was left.
+   */
+  async function follow(first) {
+    let job = first;
+    while (job) {
+      phase = { job, spoken: phase?.spoken ?? "" };
+      paint();
+      const ended = await pollJob(job.id, (next) => {
+        phase = { job: next, spoken: phase?.spoken ?? "" };
+        paintPhase();
+      }, signal);
+      if (ended === null) {
+        return null;
+      }
+      const next = ended.kind === EMBED && ended.state === "done" ? ended.result?.next_job : null;
+      if (!next) {
+        return ended;
+      }
+      job = { id: next, kind: "learn_and_suggest", state: "queued", progress: { done: 0, total: 0 } };
+    }
+    return null;
+  }
+
+  /**
+   * Start learning (asking first for the consent when the weights have to be downloaded).
+   * @param {boolean} consent - true when the person already agreed to the download.
+   * @returns {Promise<void>} resolves when the learning ended, was cancelled or was refused.
+   */
+  async function start(consent) {
+    if (running !== null || !info?.state?.can_learn) {
+      return;
+    }
+    running = { stopping: false };
+    failure = null;
+    paint();
+    let ended = null;
+    try {
+      const job = await api(`${base}/learn`, { method: "POST", body: { consent }, quiet: true });
+      ended = await follow(job);
+    } catch (error) {
+      running = null;
+      if (error instanceof ApiError && error.code === "weights_consent_required") {
+        paint();
+        if (await askConsent(error.params)) {
+          await start(true);
+        }
+        return;
+      }
+      failure = error instanceof ApiError ? errorText(error) : String(error);
+    }
+    running = null;
+    phase = null;
+    if (signal.aborted) {
+      return;
+    }
+    if (ended && ended.state === "failed") {
+      failure = codeText(ended.error_code ?? "unknown", ended.error_params ?? {});
+    }
+    await refresh();
+    paint();
+    if (ended && ended.state === "done" && ended.kind === "learn_and_suggest") {
+      showToast(t("ui.learn.done", { model: ended.result.model }), { kind: "ok" });
+      onLearned(ended.result);
+    } else if (ended && ended.state === "cancelled") {
+      showToast(t("ui.learn.cancelled"), { kind: "info" });
+    }
+    if (ended && ended.state === "done" && ended.kind === EMBED && ended.result?.cancelled) {
+      showToast(t("ui.learn.cancelled"), { kind: "info" });
+    }
+  }
+
+  paint();
+  return {
+    button: wrap,
+    card,
+    refresh,
+    refreshTexts: paint,
+    busy: () => running !== null,
+    latest: () => info?.models?.[0] ?? null,
+  };
+}

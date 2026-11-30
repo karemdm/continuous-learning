@@ -32,6 +32,9 @@ import { createFilterBar } from "./filter-bar.js";
 import { createImageTune } from "./image-tune.js";
 import { createLabelCanvas } from "./label-canvas.js";
 import { createLabelInfo } from "./label-info.js";
+import { createSuggestionOverlay, createSuggestions } from "./label-suggestion.js";
+import { createLearnPanel } from "./learn-panel.js";
+import { DONT_KNOW, suggestionChip } from "./suggestion-chip.js";
 import { createLabelProgress } from "./label-progress.js";
 import { createLabelQueue } from "./label-queue.js";
 import { createScopeStrip, readScopeSummary } from "./label-scope.js";
@@ -191,6 +194,22 @@ export async function mountLabel(root, project, signal, scope = null) {
   });
   q("#label-queue").append(queue.element);
   const info = createLabelInfo();
+  const suggestions = createSuggestions({ projectId: project.id, type: project.type });
+  const overlay = createSuggestionOverlay(canvas.element);
+  /** The suggestion of the image on screen while nobody has labeled it (null otherwise). */
+  let openSuggestion = null;
+  const learn = createLearnPanel({
+    projectId: project.id,
+    type: project.type,
+    signal,
+    onLearned: () => {
+      suggestions.clear();
+      queue.reload(filter);
+    },
+    onState: (data) => filters.setLevels(data.models.length > 0),
+  });
+  q("#label-learn").append(learn.button);
+  q("#label-learn-card").append(learn.card);
   const tabs = createLabelTabs({
     tabs: [
       { id: "classes", label: "ui.label.classes", panel: q("#label-panel-classes") },
@@ -281,6 +300,13 @@ export async function mountLabel(root, project, signal, scope = null) {
     holder.style.setProperty("--c", item ? item.color : "transparent");
     q("#label-clear").disabled = !item;
     q("#label-undo").disabled = !session.canUndo();
+    const guess = image && !item && openSuggestion?.image_id === image.id ? openSuggestion : null;
+    const guessed = guess && guess.level !== DONT_KNOW ? (byId.get(guess.class_id) ?? null) : null;
+    if (guess) {
+      overlay.show(guessed, guess.level);
+    } else {
+      overlay.hide();
+    }
     if (!image) {
       holder.replaceChildren();
       info.update(null);
@@ -299,9 +325,21 @@ export async function mountLabel(root, project, signal, scope = null) {
       item: item ?? null,
       how,
       hasReference: Boolean(image.reference),
+      suggestion: guess
+        ? {
+            item: guessed,
+            level: guess.level,
+            second: byId.get(guess.top[1]?.class_id) ?? null,
+            model: guess.model,
+            near: guess.near.filter((example) => byId.has(example.class_id)).map((example) => ({ imageId: example.image_id, item: byId.get(example.class_id) })),
+          }
+        : null,
     });
     if (!item) {
-      holder.replaceChildren(el("span", { class: "current-state", text: t("ui.label.current.none") }));
+      holder.replaceChildren(
+        el("span", { class: "current-state", text: t("ui.label.current.none") }),
+        ...(guess ? [suggestionChip(guessed, guess.level), el("span", { class: "muted current-how", text: t(guessed ? "ui.learn.keys_hint" : "ui.learn.keys_hint_none") })] : []),
+      );
       return;
     }
     holder.replaceChildren(
@@ -348,8 +386,9 @@ export async function mountLabel(root, project, signal, scope = null) {
    * Change the label shown for an image everywhere (strip, counts, current strip, picker), before the API answers.
    * @param {Object} image - the image of the queue.
    * @param {string|null} classId - the new class, or null for none.
+   * @param {string} [source] - how the person decided (`human`, `corrected` or `confirmed`).
    */
-  function apply(image, classId) {
+  function apply(image, classId, source = "human") {
     const before = image.label?.class_id ?? null;
     if (before === classId) {
       return;
@@ -363,7 +402,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     }
     const labeled = summary.labeled + (classId !== null ? 1 : 0) - (before !== null ? 1 : 0);
     summary = { ...summary, per_class: counts, labeled, unlabeled: summary.total_images - labeled };
-    queue.setLabel(image.id, classId === null ? null : { class_id: classId, source: "human", rev: session.cached(image.id)?.rev ?? 0 });
+    queue.setLabel(image.id, classId === null ? null : { class_id: classId, source, rev: session.cached(image.id)?.rev ?? 0 });
     progress.update(summary);
     picker.setCounts(counts);
     if (queue.current()?.id === image.id) {
@@ -389,6 +428,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       progress.update(summary);
       picker.setCounts(summary.per_class);
       paintCurrent();
+      learn.refresh();
     } catch (error) {
       /* the numbers on screen stay; the next write or focus asks again */
     }
@@ -418,7 +458,11 @@ export async function mountLabel(root, project, signal, scope = null) {
     q("#label-sep").hidden = !image;
     q("#label-dimensions").textContent = image ? t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }) : "";
     picker.setCurrent(image?.label?.class_id ?? null);
+    openSuggestion = null;
     paintCurrent();
+    if (image && !image.label) {
+      loadSuggestion(image);
+    }
     if (!image) {
       canvas.fit();
       q("#label-canvas").classList.add("is-empty");
@@ -448,6 +492,38 @@ export async function mountLabel(root, project, signal, scope = null) {
       },
       () => undefined,
     );
+  }
+
+  /**
+   * Read the suggestion of the image on screen and show it (over the image, in the strip and in the Info tab).
+   * @param {Object} image - the image of the queue (nobody has labeled it).
+   * @returns {Promise<void>} resolves when it is shown (or there is none).
+   */
+  async function loadSuggestion(image) {
+    const found = await suggestions.load(image.id);
+    if (signal.aborted || queue.current()?.id !== image.id || image.label || !found?.has_suggestion) {
+      return;
+    }
+    openSuggestion = found;
+    paintCurrent();
+  }
+
+  /**
+   * Tell whether Enter or A can accept the suggestion on screen: it names a class, and nobody labeled the image.
+   * @returns {boolean} true when there is a suggestion to accept.
+   */
+  function canAccept() {
+    const image = queue.current();
+    return Boolean(image && !image.label && openSuggestion?.image_id === image.id && openSuggestion.level !== DONT_KNOW && byId.has(openSuggestion.class_id));
+  }
+
+  /**
+   * Accept the suggestion on screen as it is: it becomes a label, `confirmed`, and the next image opens.
+   */
+  function accept() {
+    if (canAccept()) {
+      commit(queue.current(), openSuggestion.class_id, autoAdvance, "confirmed");
+    }
   }
 
   /**
@@ -531,15 +607,16 @@ export async function mountLabel(root, project, signal, scope = null) {
    * @param {Object} image - the image.
    * @param {string|null} classId - the class, or null to clear the label.
    * @param {boolean} [moveOn=false] - open the next image right away (auto-advance).
+   * @param {"human"|"corrected"|"confirmed"} [source] - how the person decided (see `assign`).
    * @returns {Promise<void>} resolves when the API has answered.
    */
-  async function commit(image, classId, moveOn = false) {
+  async function commit(image, classId, moveOn = false, source = "human") {
     const before = image.label?.class_id ?? null;
-    apply(image, classId);
+    apply(image, classId, source);
     if (moveOn) {
       advance();
     }
-    const outcome = await session.write(image.id, classId);
+    const outcome = await session.write(image.id, classId, source);
     if (signal.aborted) {
       return;
     }
@@ -559,7 +636,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     } else {
       apply(image, before);
       goTo(image.id);
-      retryLast = () => commit(image, classId, false);
+      retryLast = () => commit(image, classId, false, source);
     }
   }
 
@@ -580,7 +657,11 @@ export async function mountLabel(root, project, signal, scope = null) {
       }
       return;
     }
-    commit(image, item.id, autoAdvance);
+    let source = "human";
+    if (canAccept()) {
+      source = openSuggestion.class_id === item.id ? "confirmed" : "corrected";  // a class key over a suggestion
+    }
+    commit(image, item.id, autoAdvance, source);
   }
 
   /**
@@ -657,6 +738,8 @@ export async function mountLabel(root, project, signal, scope = null) {
       { match: (event) => event.key === "+" || event.key === "=", label: "+", description: () => t("ui.label.keys.zoom_in"), handler: () => canvas.zoomBy(1) },
       { match: (event) => event.key === "-" || event.key === "_", label: "−", description: () => t("ui.label.keys.zoom_out"), handler: () => canvas.zoomBy(-1) },
       { codes: ["Digit0", "Numpad0"], label: "0", description: () => t("ui.label.keys.fit"), handler: () => canvas.fit() },
+      { match: (event) => event.key === "Enter" && !event.shiftKey && canAccept() && !event.target.closest?.("button, a, summary"), label: "Enter", description: () => t("ui.label.keys.accept"), handler: accept },
+      { match: (event) => event.code === "KeyA" && !event.shiftKey && canAccept(), label: "A", description: () => t("ui.label.keys.accept"), handler: accept },
       { match: isLetter, label: "A–Z", description: () => t("ui.label.keys.type"), handler: (event) => openSearch(event.key) },
     ],
     signal,
@@ -692,6 +775,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       paintZoom(canvas.zoom());
       paintSave(q("#label-save").dataset.state ?? "saved");
       paintCurrent();
+      learn.refreshTexts();
     },
     { signal },
   );
