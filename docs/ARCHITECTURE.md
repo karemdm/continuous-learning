@@ -103,6 +103,26 @@ sequenceDiagram
   P->>UI: Make current
 ```
 
+### 2.2 Code layout
+
+The code under `src/continuous_learning/` is organised by functionality:
+
+| Package | What it holds |
+|---|---|
+| `core/` | `config`, `errors`, `storage` (atomic JSON), `workspace`, `system_folders`, `scheduler` (the job queue) |
+| `projects/` | `projects`, `classes`, `annotation_types`, `tasks` |
+| `data/` | `images`, `thumbnails`, `masks`, `dataset_export` |
+| `data/importing/` | `jobs` (the `import_images` job), `labeled_import`, `labeled_folder`, `labeled_csv`, `reference_split` |
+| `labeling/` | `labels`, `label_index` |
+| `ml/` | embeddings, heads, learning, device probe, families and components, and `workers/` (the only code that imports torch) |
+| `web/` | `app`, `pages`, `guard`, `errors`, `api/` (one router per resource), `templates/`, `static/` |
+| `i18n/` | the pt and en texts |
+| top level | `cli.py` and `__main__.py` |
+
+Dependencies point down the list: `web` uses the domain packages, the domain packages use `core`, and `core`
+uses nothing else of the application. Each package has one subject, and `tests/continuous_learning/` repeats
+the same folders.
+
 ---
 
 ## 3. Data model on disk
@@ -111,9 +131,9 @@ Root `~/.continuous-learning` (or `CONTINUOUS_LEARNING_HOME`). Every JSON file c
 atomic (tmp + `os.replace`, retries with growing delay for antivirus or sync clients on Windows); migrations only add fields. A backup to
 `format-backups/` before a migration is planned, not implemented yet.
 
-Settings come from the environment (`config.py`): `CONTINUOUS_LEARNING_HOME`, `CONTINUOUS_LEARNING_PORT` (1024 to 65535), `CONTINUOUS_LEARNING_LANGUAGE` (`pt` or `en`) and `CONTINUOUS_LEARNING_ML_PYTHON` (the Python that runs the ML workers; by default the Python of the server, see section 10); an invalid value raises an `AppError` with a code (`invalid_port`, `invalid_workspace`, `invalid_language`). `storage.read_json` applies the migrations (version N to N+1) in memory and never rewrites the file; the caller backs it up and writes it back. A write that stays locked raises `write_failed`, a full disk `disk_full`.
+Settings come from the environment (`core/config.py`): `CONTINUOUS_LEARNING_HOME`, `CONTINUOUS_LEARNING_PORT` (1024 to 65535), `CONTINUOUS_LEARNING_LANGUAGE` (`pt` or `en`) and `CONTINUOUS_LEARNING_ML_PYTHON` (the Python that runs the ML workers; by default the Python of the server, see section 10); an invalid value raises an `AppError` with a code (`invalid_port`, `invalid_workspace`, `invalid_language`). `storage.read_json` applies the migrations (version N to N+1) in memory and never rewrites the file; the caller backs it up and writes it back. A write that stays locked raises `write_failed`, a full disk `disk_full`.
 
-**Workspace, projects and classes** (`workspace.py`, `projects.py`, `classes.py`):
+**Workspace, projects and classes** (`core/workspace.py`, `projects/projects.py`, `projects/classes.py`):
 
 - `Workspace.open(root)` creates `workspace.json` (`counters` holds one number per kind of id, written before the id is used, so an id is never reused) and takes `workspace.lock` (`pid`, `host`, `started` = process start time). A lock of a missing process, of a PID that now has another start time, or an unreadable lock is an orphan and is taken over; a live owner (or a lock from another host, which cannot be checked) raises `workspace_in_use`. `close()` and the context manager release the lock.
 - Project ids are `p0001`, `p0002`, ... from the counter `project`; they do not depend on the name. Names (projects, and classes inside a project) are trimmed, 1 to 80 characters and unique ignoring case and Unicode form (saved and compared in NFC, so `Ação` typed composed or with combining marks is one name; `name_empty`, `name_too_long`, `name_taken`); control characters, text-direction and other invisible format characters, and names made only of dots are refused (`name_invalid`); the description has up to 500. A project has one or more annotation types (3.0); only `classification` can be chosen or added now, any other gives `type_not_available`.
@@ -157,7 +177,7 @@ A project is a dataset: its images are imported once and shared. What is annotat
 ### 3.0.1 Tasks and jobs (image packages)
 
 A project holds **tasks** (*Task* in every language) and each task is read in **jobs** (*Job*). They live in
-`tasks.json` (`tasks.py`), independent of the annotation types: a task holds images, a type says what is
+`tasks.json` (`projects/tasks.py`), independent of the annotation types: a task holds images, a type says what is
 annotated on them, and labels stay per image and per type. The jobs of the queue (section 5) are another thing.
 
 - **Task**: every import or upload makes a new one, and every image of the project is in exactly one task. A
@@ -278,7 +298,7 @@ different bytes (recompression) is another image: exact dedupe only; near-duplic
 (3.5). Windows is case-insensitive and Unicode normalisation differs (NFC/NFD): names are stored as given and
 files are addressed by id, so there is no collision.
 
-Ingestion (`images.py`, `thumbnails.py`) in the order it runs for each file:
+Ingestion (`data/images.py`, `data/thumbnails.py`) in the order it runs for each file:
 
 1. Only `jpg jpeg png bmp tif tiff webp` (any case) are imported. Walking a folder skips other files (they
    are counted as `ignored`), hidden folders and macOS `._` files; a file given by name with another
@@ -303,7 +323,7 @@ accepted and the thumbnail is made with JPEG `draft` (decoding at reduced scale)
 shrink) before the resize. The `group` of an image is the folder it came from (a browser upload gets
 `upload-<time>`); near-duplicate grouping (3.5) works inside groups.
 
-**Segmentation masks next to images** (`masks.py`, `detect_masks`, on by default). Datasets such as Magnetic Tile
+**Segmentation masks next to images** (`data/masks.py`, `detect_masks`, on by default). Datasets such as Magnetic Tile
 Defect keep the mask of `expX.jpg` in `expX.png` in the same folder; imported as images they would fill the grid, and
 the black ones would be duplicates of each other. The import therefore pairs, conservatively, in two steps:
 
@@ -415,7 +435,7 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
 - Only `human`, `corrected`, `confirmed` and `accepted_batch` can be stored in `image_classes`/`objects`
   (`invalid_provenance` otherwise: `model` and `rejected` live only in the suggestion lists). A bulk
   acceptance (`accepted_batch`) over a label a person made or reviewed is refused (`label_protected`).
-- **Label index** (`label_index.py`): counts, filters and the support never read the label files. Each
+- **Label index** (`labeling/label_index.py`): counts, filters and the support never read the label files. Each
   annotation type of a project has an in-memory index (revision, class, provenance, number of objects and
   reference per image) built on first use and updated by every write (a write updates every loaded index of the project,
   since the file stamp changed); it is saved to `labels.index.json` for classification and
@@ -444,8 +464,8 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
 ### 3.2.1 Labelled datasets: import with classes and export
 
 A dataset can come with its classes outside the images. Two readers turn their source into a `Scan` (the files and the
-class *name* found for each): `labeled_folder.py` (class folders, ImageFolder) and `labeled_csv.py` (a CSV). The rest is
-shared (`labeled_import.py`).
+class *name* found for each): `data/importing/labeled_folder.py` (class folders, ImageFolder) and `data/importing/labeled_csv.py` (a CSV). The rest is
+shared (`data/importing/labeled_import.py`).
 
 - **Folder level.** The class is the name of one folder above the image; the person picks which, counted from the
   chosen folder (`root`: 1 = the folder right under it) or from the image (`file`: 1 = its parent, 2 = the
@@ -484,7 +504,7 @@ shared (`labeled_import.py`).
   already has a different class keeps it unless `replace` was chosen; the same file found in two classes keeps the first.
   **What the labels are for** (`purpose`, see 3.2): `teach_some` (the default: `per_class` images of each class, 10
   unless the request says another number, become examples and every other labelled image is kept as a
-  reference label), `measure_all` (every label is a reference) or `teach_all`. The draw (`reference_split.py`) is
+  reference label), `measure_all` (every label is a reference) or `teach_all`. The draw (`data/importing/reference_split.py`) is
   random and stratified by class, spreads the examples of a class over the import folders (one image of each
   group in turn), ranks each image by a hash of the seed and its id (so the same dataset gives the same examples
   in any order and importing it again keeps the choice) and uses the seed of the project unless the request gives
@@ -494,7 +514,7 @@ shared (`labeled_import.py`).
   The job result is the usual `counts` plus `labels`: `set`, `replaced`, `kept`, `same`, `in_import`, `unlabeled`,
   `purpose`, `per_class`, `seed`, `taught`, `reference`, `skipped`, `classes_created`, `conflicts` (up to 200 of `{image, from, to, kept}`) and, for a CSV, `missing`. The
   progress is that of the import; a cancel keeps what was imported and labelled.
-- **Export** (`dataset_export.py`, `POST /projects/{id}/export`, job `export_dataset`): `type` (default
+- **Export** (`data/dataset_export.py`, `POST /projects/{id}/export`, job `export_dataset`): `type` (default
   `classification`: its classes and labels are exported; the manifest and the job `params` name it), `scope` (`all`, `labeled`,
   `selected` + `ids`), `layout` (`folders`: `images/<class>/<file>`, `_unlabeled` for no class; `csv`: every image in
   `images/`) and `masks` (a sibling `masks/` tree with the name of the image and the extension of the mask, so a
@@ -719,7 +739,7 @@ Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background`
 | `export_onnx` | backbone + head to ONNX | cpu | normal | yes |
 | `gc` | clean cache, merge segments | light | background | yes |
 
-State: `queued -> running -> done | failed | cancelled`. Implemented in `scheduler.py` (kinds in `jobs.py`
+State: `queued -> running -> done | failed | cancelled`. Implemented in `core/scheduler.py` (kinds in `data/importing/jobs.py`
 and `ml/self_check.py`): one worker thread per lane, FIFO, concurrency 1 per lane. The lanes that exist are
 `light` and the device lanes `cpu`, `mps` and `cuda:N`; a device lane gets its thread with its first job, and a
 job on a device lane records that lane as its `device` (`null` for a light job). `net` and the priorities are

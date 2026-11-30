@@ -29,6 +29,24 @@
 - No network and no model download in tests; real-model tests are marked and opt-in.
 - No secrets in code, logs or cards.
 
+## Code layout
+
+| Package | What it holds |
+|---|---|
+| `core/` | `config`, `errors`, `storage` (atomic JSON), `workspace`, `system_folders`, `scheduler` (the job queue) |
+| `projects/` | `projects`, `classes`, `annotation_types`, `tasks` |
+| `data/` | `images`, `thumbnails`, `masks`, `dataset_export` |
+| `data/importing/` | `jobs` (the `import_images` job), `labeled_import`, `labeled_folder`, `labeled_csv`, `reference_split` |
+| `labeling/` | `labels`, `label_index` |
+| `ml/` | embeddings, heads, learning, device probe, families and components, and `workers/` (the only code that imports torch) |
+| `web/` | `app`, `pages`, `guard`, `errors`, `api/` (one router per resource), `templates/`, `static/` |
+| `i18n/` | the pt and en texts |
+| top level | `cli.py` and `__main__.py` |
+
+Dependencies point down the list: `web` uses the domain packages, the domain packages use `core`, and `core`
+uses nothing else of the application. Each package has one subject, and `tests/continuous_learning/` repeats
+the same folders.
+
 ## Working rules
 
 - **Temporary files never go on the Desktop** (or in the repository); use a temp directory.
