@@ -54,6 +54,12 @@ def test_copies_of_one_picture_count_as_one_piece_of_evidence():
     )
 
 
+def test_the_confusion_matrix_has_the_truth_in_the_rows_and_the_answer_in_the_columns():
+    result = measure(TRUTH, ANSWERED, LEVELS, SINGLES)
+    assert result["confusion"] == {"classes": ["a", "b"], "counts": [[18, 2], [1, 14]]}
+    assert "confusion" not in measure(["a"] * 3, ["a"] * 3, ["likely"] * 3, ["1", "2", "3"])
+
+
 def test_likely_coverage_and_dont_know_are_counted():
     result = measure(TRUTH, ANSWERED, LEVELS, SINGLES)
     # the first 30 answers are Likely: 18 + 10 right of them (a: 18 right, then 2 wrong; b: 8 right so far)

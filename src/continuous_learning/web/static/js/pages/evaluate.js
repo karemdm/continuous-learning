@@ -1,0 +1,118 @@
+/**
+ * The Evaluate page of a project (`#/p/<id>/evaluate`): the reference set (how many images per class the models are
+ * measured on), what a version measured on it (accuracy, macro-F1 and balanced accuracy with intervals, the recall of
+ * each class, the confusion matrix) and the learning curve across the versions. The version shown is the current one,
+ * or the newest while none is current, and any other can be picked. It says "Not enough data" instead of a number
+ * when the reference is too small, and never promotes a version: that is done in Models.
+ * The markup is `<template id="view-evaluate">` in `index.html`.
+ * @module pages/evaluate
+ */
+
+import { drawLearningCurve } from "../components/learning-curve.js";
+import { drawMeasure, drawReferenceSet } from "../components/evaluate-measure.js";
+import { versionName } from "../components/version-card.js";
+import { api, errorText } from "../shell/api.js";
+import { currentProject, setCurrentProject } from "../shell/current-project.js";
+import { el } from "../shell/dom.js";
+import { t } from "../shell/i18n.js";
+import { curvePoints } from "../shell/measure.js";
+import { projectHref } from "../shell/routes.js";
+import { typePath, withTypes } from "../shell/types.js";
+
+/** The least reference images a class needs to be measured (the same floor as the server's). */
+const FLOOR = 10;
+
+/**
+ * Read what the page shows.
+ * @param {Object} project - the project with its types.
+ * @returns {Promise<Object>} `{base, families, info, current, reference}`.
+ */
+async function loadEvaluate(project) {
+  const base = typePath(project.id, project.type);
+  const quiet = { quiet: true };
+  const [families, info, current, summary] = await Promise.all([api("/api/families", quiet), api(`${base}/models`, quiet), api(`${base}/models/current`, quiet), api(`${base}/labels/summary`, quiet)]);
+  return { base, families: families.families, info, current: current.current, reference: summary.reference };
+}
+
+/**
+ * Mount the sections.
+ * @param {HTMLElement} root - the page.
+ * @param {Object} project - the project with its types.
+ * @param {Object} data - what `loadEvaluate` read.
+ */
+function mountEvaluate(root, project, data) {
+  const cards = data.info.models;
+  const view = { mode: "counts" };
+  let shown = cards.find((card) => card.number === data.current)?.number ?? cards[0]?.number ?? null;
+  const body = root.querySelector("#evaluate-body");
+  const select = el("select", { class: "input", id: "evaluate-model", onchange: () => {
+    shown = Number(select.value);
+    paintMeasure();
+  } }, ...cards.map((card) => el("option", { value: String(card.number), text: `m${card.number} · ${versionName(card, data.families)}${card.number === data.current ? ` · ${t("ui.models.versions.current")}` : ""}` })));
+  if (shown !== null) {
+    select.value = String(shown);
+  }
+  const measure = el("div", { class: "eval-body" });
+  const subtitle = el("p", { class: "muted" });
+
+  /**
+   * Draw the measure of the version picked.
+   */
+  function paintMeasure() {
+    const card = cards.find((item) => item.number === shown);
+    subtitle.textContent = card ? t("ui.evaluate.model_on", { model: card.number, n: card.measure?.n ?? 0 }) : "";
+    measure.replaceChildren(card ? drawMeasure(card, project.classes, view, paintMeasure) : el("p", { class: "muted", text: t("ui.evaluate.no_versions") }));
+  }
+
+  const referenceSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-reference-title" }, el("h2", { id: "evaluate-reference-title", text: t("ui.evaluate.reference.title") }), drawReferenceSet(data.reference, project.classes, FLOOR));
+  if (!data.reference || data.reference.total === 0) {
+    referenceSection.append(el("a", { class: "btn btn-secondary", href: projectHref(project.id, "data"), text: t("ui.evaluate.reference.go_data") }));
+  }
+  const modelSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-model-title" }, el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-model-title", text: t("ui.evaluate.measure.title") }), subtitle), cards.length > 0 ? el("div", { class: "field eval-pick" }, el("label", { class: "field-label", for: "evaluate-model", text: t("ui.evaluate.model") }), select) : null), measure);
+  const points = curvePoints(cards, data.current);
+  const curveSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-curve-title" }, el("h2", { id: "evaluate-curve-title", text: t("ui.evaluate.curve.heading") }), points.length > 0 ? drawLearningCurve(points) : el("p", { class: "muted", text: t("ui.evaluate.curve.none") }));
+  body.replaceChildren(referenceSection, modelSection, curveSection);
+  paintMeasure();
+}
+
+/**
+ * Show the Evaluate page.
+ * @param {HTMLElement} root - the element that holds the cloned `view-evaluate` template.
+ * @param {Function} restart - draws the page again (the type or the project changed).
+ * @returns {Function} stops what the page started.
+ */
+export function showEvaluate(root, restart) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const shown = currentProject();
+  document.addEventListener("cl:project", () => {
+    if ((currentProject()?.id ?? null) !== (shown?.id ?? null)) {
+      restart();
+    }
+  }, { signal });
+  const loading = root.querySelector("#evaluate-loading");
+  api(`/api/projects/${shown.id}`, { quiet: true })
+    .then(withTypes)
+    .then(async (project) => {
+      root.querySelector("#evaluate-project").textContent = project.name;
+      const data = await loadEvaluate(project);
+      if (signal.aborted) {
+        return;
+      }
+      loading.hidden = true;
+      mountEvaluate(root, project, data);
+    })
+    .catch((error) => {
+      if (signal.aborted) {
+        return;
+      }
+      if (error.status === 404 && error.code === "project_not_found") {
+        setCurrentProject(null);
+        return;
+      }
+      loading.hidden = true;
+      root.querySelector("#evaluate-error-text").textContent = errorText(error);
+      root.querySelector("#evaluate-error").hidden = false;
+    });
+  return () => controller.abort();
+}

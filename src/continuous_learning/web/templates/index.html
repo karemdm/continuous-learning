@@ -377,6 +377,22 @@
   <div id="models-body"></div>
 </template>
 
+<template id="view-evaluate">
+  <header class="page-head">
+    <div>
+      <h1 class="area-title" tabindex="-1" data-i18n="area.evaluate">{{ t["area.evaluate"] }}</h1>
+      <p class="muted" id="evaluate-project"></p>
+    </div>
+  </header>
+  <p class="muted" id="evaluate-loading" role="status" data-i18n="ui.loading">{{ t["ui.loading"] }}</p>
+  <section class="notice notice-danger" id="evaluate-error" hidden>
+    <p id="evaluate-error-text" role="alert"></p>
+    <a class="btn btn-secondary" href="#/projects" data-i18n="ui.soon.go_projects">{{ t["ui.soon.go_projects"] }}</a>
+  </section>
+  {#- the reference set, the measure and the learning curve are drawn here by the script -#}
+  <div id="evaluate-body" class="eval-body"></div>
+</template>
+
 <template id="view-notfound">
   <header class="page-head">
     <h1 class="area-title" tabindex="-1" data-i18n="ui.notfound.title">{{ t["ui.notfound.title"] }}</h1>

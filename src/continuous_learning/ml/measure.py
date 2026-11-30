@@ -118,7 +118,9 @@ def measure(
         ``not_enough_data`` when a class of the reference has fewer than ``FLOOR_PER_CLASS`` images (only the
         counts are then given) and ``measured`` otherwise, with ``accuracy``, ``macro_f1`` and
         ``balanced_accuracy`` (each ``{value, low, high}``), ``likely`` (how many answers are Likely, what
-        share of the images that is and the accuracy on them), ``dont_know`` (how many), ``groups``,
+        share of the images that is and the accuracy on them), ``dont_know`` (how many), ``confusion`` (the
+        ``classes`` of the matrix and its ``counts``: the truth in the rows, the answer in the columns),
+        ``groups``,
         ``resamples`` and ``seed``. ``classes`` lists every class of the reference with ``n``, ``enough``
         and, when measured, its ``recall`` with interval.
     """
@@ -163,6 +165,7 @@ def measure(
     }
     for key, (value, low, high) in bounds.items():
         result[key] = estimate(float(value), float(low), float(high))
+    result["confusion"] = {"classes": labels, "counts": point.astype(int).tolist()}
     recall_low, recall_high = interval(recall_b)
     for entry in rows:
         column = position.get(str(entry["class"]))

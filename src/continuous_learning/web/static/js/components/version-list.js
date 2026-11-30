@@ -1,0 +1,137 @@
+/**
+ * Models > Versions: the table of the versions of the type (family and size, examples, when it was made, the
+ * validation metric, the reference macro-F1 with its interval and n, and which one is current), the card of the one
+ * opened, and the comparison of two. Making a version current always asks first and is never done by itself.
+ * @module components/version-list
+ */
+
+import { el } from "../shell/dom.js";
+import { formatDate, formatDecimal, formatNumber } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+import { createComparePanel } from "./compare-panel.js";
+import { confirmMakeCurrent, makeCurrent, openModelExport, predictCurrent } from "./version-actions.js";
+import { drawVersionCard, isFinetuned, referenceCell, versionName } from "./version-card.js";
+
+/**
+ * Write the validation metric of a version: the macro-F1 on the validation images of a fine-tuned one, or the
+ * leave-one-out accuracy of one that learns from examples.
+ * @param {Object} card - a version card.
+ * @returns {string} the number with its name, or an en dash.
+ */
+export function validationCell(card) {
+  if (card.validation) {
+    return t("ui.models.versions.val_macro", { value: formatDecimal(card.validation.macro_f1) });
+  }
+  return typeof card.head?.loo_accuracy === "number" ? t("ui.models.versions.val_loo", { value: formatDecimal(card.head.loo_accuracy) }) : "–";
+}
+
+/**
+ * Create the Versions tab.
+ * @param {Object} ctx - what the page knows (`project`, `base`, `signal`, `families`, `info`, `current`, `reload`,
+ *   `openTrain`).
+ * @returns {{element: HTMLElement, repaint: Function}} the tab and a function that draws it again.
+ */
+export function createVersionList(ctx) {
+  let opened = null;
+  let predicting = null;
+  const view = { open: false };
+  const empty = el("section", { class: "empty" }, el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("queue")), el("h2", { text: t("ui.models.versions.empty_title") }), el("p", { text: t("ui.models.versions.empty_text") }), el("button", { type: "button", class: "btn btn-secondary", text: t("ui.models.runs.empty_button"), onclick: () => ctx.openTrain() }));
+  const banner = el("p", { class: "notice-inline", hidden: true });
+  const table = el("div", { class: "table-frame versions-table" });
+  const detail = el("div", { class: "runs-detail" });
+  const compare = createComparePanel(ctx);
+  const element = el("div", { class: "runs" }, empty, banner, table, detail, compare.element);
+
+  /**
+   * Ask, then make a version current.
+   * @param {number} number - the version.
+   * @returns {Promise<void>} resolves when it is done or was not confirmed.
+   */
+  async function ask(number) {
+    const card = ctx.info().models.find((item) => item.number === number);
+    const confirmed = await confirmMakeCurrent({ number, current: ctx.current(), answers: card?.suggested !== undefined });
+    if (confirmed) {
+      await makeCurrent(ctx, number);
+    }
+  }
+
+  /**
+   * Run the current fine-tuned version again.
+   * @param {number} number - the version.
+   * @returns {Promise<void>} resolves when the job ended.
+   */
+  async function predict(number) {
+    predicting = { busy: true, text: t("ui.models.predict.working") };
+    paint();
+    await predictCurrent(ctx, number, (job) => {
+      const total = job.progress?.total ?? 0;
+      predicting = { busy: true, text: total > 0 ? t("ui.models.predict.progress", { done: formatNumber(job.progress.done), total: formatNumber(total) }) : t("ui.models.predict.working") };
+      paint();
+    });
+    predicting = null;
+    paint();
+  }
+
+  const actions = {
+    makeCurrent: ask,
+    predict,
+    export: (number) => openModelExport(ctx, number),
+    compare: (number) => {
+      const cards = ctx.info().models;
+      const other = cards.find((card) => card.number === ctx.current() && card.number !== number) ?? cards.find((card) => card.number !== number);
+      if (other) {
+        compare.setPair(other.number, number);
+        compare.element.scrollIntoView({ block: "nearest" });
+      }
+    },
+  };
+
+  /**
+   * Draw the table, the card of the version opened and the line about the current version.
+   */
+  function paint() {
+    const cards = ctx.info().models;
+    const current = ctx.current();
+    empty.hidden = cards.length > 0;
+    table.hidden = cards.length === 0;
+    detail.hidden = cards.length === 0;
+    banner.hidden = cards.length === 0;
+    if (cards.length === 0) {
+      return;
+    }
+    banner.textContent = current === null ? t("ui.models.versions.none_current") : t("ui.models.versions.current_is", { model: current });
+    opened = cards.some((card) => card.number === opened) ? opened : (current ?? cards[0].number);
+    const rows = cards.map((card) => {
+      const open = el("button", { type: "button", class: "btn btn-link", "aria-current": card.number === opened ? "true" : null, text: `m${card.number}`, onclick: () => {
+        opened = card.number;
+        paint();
+      } });
+      const make = card.number === current ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.versions.make_current"), onclick: () => ask(card.number) });
+      return el("tr", { "aria-selected": card.number === opened ? "true" : "false" }, el("td", {}, open), el("td", { text: versionName(card, ctx.families) }), el("td", { class: "num", text: formatNumber(card.support?.n ?? 0) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { class: "hide-narrow", text: validationCell(card) }), el("td", { text: referenceCell(card) }), el("td", {}, make));
+    });
+    const head = ["ui.models.versions.col_version", "ui.models.versions.col_family", "ui.models.versions.col_examples", "ui.models.versions.col_created", "ui.models.versions.col_validation", "ui.models.versions.col_reference", "ui.models.versions.col_current"];
+    const narrow = new Set([3, 4]);
+    table.replaceChildren(el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.versions.caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: `${narrow.has(index) ? "hide-narrow" : ""}${index === 2 ? " num" : ""}`.trim(), text: t(key) })))), el("tbody", {}, ...rows)));
+    const card = cards.find((item) => item.number === opened);
+    detail.replaceChildren(drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, view, actions, predicting: isFinetuned(card) && card.number === current ? predicting : null }));
+  }
+
+  /**
+   * Draw everything again after the versions changed.
+   */
+  function repaint() {
+    paint();
+    compare.repaint();
+  }
+
+  paint();
+  return {
+    element,
+    repaint,
+    open: (number) => {
+      opened = number;
+      paint();
+    },
+  };
+}

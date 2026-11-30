@@ -556,7 +556,12 @@ def node_json(module: tuple[str, ...], names: str, expression: str):
     url = STATIC_DIR.joinpath("js", *module).as_uri()
     script = f'import {{ {names} }} from "{url}";\nconsole.log(JSON.stringify({expression}));'
     done = subprocess.run(
-        [NODE, "--input-type=module", "-e", script], capture_output=True, text=True, check=True, timeout=60
+        [NODE, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        timeout=60,
     )
     return json.loads(done.stdout)
 
@@ -807,13 +812,13 @@ def test_the_models_area_is_drawn_from_its_own_template_script_and_stylesheet(cl
 def test_the_models_stylesheet_uses_only_tokens_and_no_raw_colours():
     css = re.sub(
         r"/\*.*?\*/", "", (STATIC_DIR / "css" / "models.css").read_text(encoding="utf-8"), flags=re.S
-    )  # noqa: E501 (JavaScript)
+    )
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(", css), "colours belong in tokens.css"
     defined: set[str] = set()
     for sheet in ("tokens.css", "app.css", "projects.css", "models.css"):
         defined.update(
             re.findall(r"(--[\w-]+)\s*:", (STATIC_DIR / "css" / sheet).read_text(encoding="utf-8"))
-        )  # noqa: E501 (JavaScript)
+        )
     used = set(re.findall(r"var\((--[\w-]+)", css))
     assert not used - defined, f"undefined custom properties: {sorted(used - defined)}"
 
@@ -922,9 +927,102 @@ def test_the_chart_puts_the_first_epoch_on_the_left_the_last_on_the_right_and_hi
 @needs_node
 def test_families_are_listed_with_the_ones_that_answer_at_once_first():
     families = (
-        "[{id: 'b', approach: 'finetune'}, {id: 'a', approach: 'memory'}, {id: 'c', approach: 'memory'}]"  # noqa: E501 (JavaScript)
+        "[{id: 'b', approach: 'finetune'}, {id: 'a', approach: 'memory'}, {id: 'c', approach: 'memory'}]"
     )
     result = node_json(
         ("components", "model-picker.js"), "sortFamilies", f"sortFamilies({families}).map((item) => item.id)"
     )
     assert result == ["a", "c", "b"]
+
+
+# ---------- Models: Versions and Compare, and Evaluate ----------
+
+
+def test_the_evaluate_area_is_drawn_from_its_own_template_and_script(client):
+    page = client.get("/").text
+    assert '<template id="view-evaluate">' in page and 'id="evaluate-body"' in page
+    router = (STATIC_DIR / "js" / "main.js").read_text(encoding="utf-8")
+    assert 'evaluate: "view-evaluate"' in router and "showEvaluate(" in router
+
+
+def test_a_version_becomes_current_only_after_the_person_confirmed_and_nothing_else_does_it():
+    js = STATIC_DIR / "js"
+    writers = [
+        path.relative_to(js).as_posix()
+        for path, text in scripts()
+        if re.search(r"/models/\$\{[^}]+\}/current[`\"']\s*,\s*\{\s*method: \"POST\"", text)
+    ]
+    assert writers == ["components/version-actions.js"]  # the one place that makes a version current
+    lists = (js / "components" / "version-list.js").read_text(encoding="utf-8")
+    assert "confirmMakeCurrent(" in lists and lists.index("confirmMakeCurrent(") < lists.index(
+        "makeCurrent(ctx"
+    )
+    for name in ("compare-panel.js", "learning-curve.js", "evaluate-measure.js", "train-panel.js"):
+        assert "makeCurrent" not in (js / "components" / name).read_text(encoding="utf-8"), name
+    assert "makeCurrent" not in (js / "pages" / "evaluate.js").read_text(encoding="utf-8")
+
+
+def test_the_charts_and_the_matrix_have_a_table_for_the_same_numbers():
+    js = STATIC_DIR / "js" / "components"
+    assert "ui.models.chart.table" in (js / "learning-curve.js").read_text(encoding="utf-8")
+    matrix = (js / "evaluate-measure.js").read_text(encoding="utf-8")
+    assert 'el("table", { class: "table matrix" }' in matrix and 'scope: "row"' in matrix
+    assert "ui.evaluate.matrix.missing" in matrix  # an old version that kept no matrix says so
+
+
+def test_a_model_export_without_the_onnx_package_shows_the_server_message_under_the_field():
+    code = (STATIC_DIR / "js" / "components" / "version-actions.js").read_text(encoding="utf-8")
+    assert "/export" in code and "errorText(failure)" in code and "quiet: true" in code
+    texts = json.loads((STATIC_DIR.parents[1] / "i18n" / "en.json").read_text(encoding="utf-8"))
+    assert "extra {extra}" in texts["error.export_not_installed"]
+
+
+@needs_node
+def test_a_number_is_written_with_its_interval_and_a_missing_one_with_a_dash():
+    expression = (
+        "[rangeText({value: 0.9123, low: 0.8601, high: 0.9402}), rangeText(null), signedRange({value: 0.04, low: -0.01, high: 0.07}),"  # noqa: E501 (JavaScript)
+        " measureStatus({status: 'measured'}), measureStatus(undefined), classesBelowFloor([{class: 'a', n: 4}, {class: 'b', n: 12}], 10)]"  # noqa: E501 (JavaScript)
+    )
+    names = "rangeText, signedRange, measureStatus, classesBelowFloor"
+    ranged, dash, signed, status, none, below = node_json(("shell", "measure.js"), names, expression)
+    assert ranged == "0.91 (0.86–0.94)" and dash == "–"
+    assert signed == "+0.04 (−0.01 / +0.07)"
+    assert status == "measured" and none == "none" and below == ["a"]
+
+
+@needs_node
+def test_the_learning_curve_uses_only_measured_versions_ordered_by_examples_per_class():
+    cards = (
+        "[{number: 1, support: {n: 120, per_class: {a: 60, b: 60}}, measure: {status: 'measured', macro_f1: {value: 0.6, low: 0.5, high: 0.7}}},"  # noqa: E501 (JavaScript)
+        " {number: 2, support: {n: 40, per_class: {a: 20, b: 20}}, measure: {status: 'measured', macro_f1: {value: 0.4, low: 0.3, high: 0.5}}},"  # noqa: E501 (JavaScript)
+        " {number: 3, support: {n: 40, per_class: {a: 20, b: 20}}, measure: {status: 'not_enough_data'}},"
+        " {number: 4, support: {n: 10, per_class: {a: 5, b: 5}}}]"
+    )
+    expression = f"[curvePoints({cards}, 1).map((point) => [point.number, point.x, point.current]), examplesPerClass({{support: {{n: 0, per_class: {{}}}}}})]"  # noqa: E501 (JavaScript)
+    points, empty = node_json(("shell", "measure.js"), "curvePoints, examplesPerClass", expression)  # noqa: E501
+    assert points == [[2, 20, False], [1, 60, True]]
+    assert empty == 0
+
+
+@needs_node
+def test_the_confusion_matrix_rows_add_up_and_empty_rows_have_no_share():
+    confusion = "{classes: ['a', 'b', 'c'], counts: [[18, 2, 0], [1, 14, 0], [0, 0, 0]]}"
+    expression = f"confusionRows({confusion}).map((row) => [row.truth, row.total, row.cells.map((cell) => [cell.count, cell.share, cell.right])])"  # noqa: E501 (JavaScript)
+    rows = node_json(("shell", "measure.js"), "confusionRows", expression)  # noqa: E501
+    assert [row[1] for row in rows] == [20, 15, 0]
+    assert rows[0][2][0] == [18, 0.9, True] and rows[0][2][1] == [2, 0.1, False]
+    assert rows[2][2] == [[0, 0, False], [0, 0, False], [0, 0, True]]
+
+
+@needs_node
+def test_the_curve_layout_puts_more_examples_to_the_right_and_a_single_point_in_the_middle():
+    points = "[{x: 20, value: 0.4, low: 0.3, high: 0.5}, {x: 60, value: 0.6, low: 0.5, high: 0.7}]"
+    box = "{width: 560, height: 220, left: 40, right: 16, top: 12, bottom: 30}"
+    expression = (
+        f"[curveLayout({points}, {box}), curveLayout([{{x: 5, value: 0.5, low: 0.4, high: 0.6}}], {box})]"  # noqa: E501
+    )
+    two, one = node_json(("components", "learning-curve.js"), "curveLayout", expression)
+    assert two["points"][0]["px"] == 40 and two["points"][1]["px"] == 544
+    assert two["points"][0]["py"] > two["points"][1]["py"]  # a higher macro-F1 is higher on screen
+    assert two["band"] != "" and one["band"] == ""  # a band needs two points
+    assert one["points"][0]["px"] == 40 + (560 - 40 - 16) / 2

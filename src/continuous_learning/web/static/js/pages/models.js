@@ -1,6 +1,7 @@
 /**
- * The Models page of a project (`#/p/<id>/models`): Train (the picker and the run that goes on) and Runs (the
- * trainings with their charts). The markup is `<template id="view-models">` in `index.html`; this module reads what
+ * The Models page of a project (`#/p/<id>/models`): Train (the picker and the run that goes on), Runs (the
+ * trainings with their charts) and Versions (the table of versions, their cards, Make current, Compare, Predict
+ * and Export). The markup is `<template id="view-models">` in `index.html`; this module reads what
  * the screens need (the project and its type, the families, the devices, the examples, the runs) and mounts the tabs.
  * Which tab was open is remembered per project, so Back and a new visit come to the same place.
  * @module pages/models
@@ -9,6 +10,7 @@
 import { createRunList } from "../components/run-list.js";
 import { createRunsFeed } from "../components/runs-feed.js";
 import { createTrainPanel } from "../components/train-panel.js";
+import { createVersionList } from "../components/version-list.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
@@ -17,19 +19,19 @@ import { readSetting, writeSetting } from "../shell/store.js";
 import { loadCatalogue, typePath, withTypes } from "../shell/types.js";
 
 const TAB_KEY = "models_tab_";
-const TABS = ["train", "runs"];
-const TAB_TEXT = { train: "ui.models.tab.train", runs: "ui.models.tab.runs" };
+const TABS = ["train", "runs", "versions"];
+const TAB_TEXT = { train: "ui.models.tab.train", runs: "ui.models.tab.runs", versions: "ui.models.tab.versions" };
 
 /**
  * Read everything the tabs need.
  * @param {Object} project - the project with its types (`withTypes`).
- * @returns {Promise<Object>} `{catalogue, families, devices, info, reference}`.
+ * @returns {Promise<Object>} `{catalogue, families, devices, info, current, reference}`.
  */
 async function loadModels(project) {
   const base = typePath(project.id, project.type);
   const quiet = { quiet: true };
-  const [catalogue, families, devices, info, summary] = await Promise.all([loadCatalogue(), api("/api/families", quiet), api("/api/devices", quiet), api(`${base}/models`, quiet), api(`${base}/labels/summary`, quiet).catch(() => null)]);
-  return { base, catalogue, families: families.families, devices, info, reference: summary?.reference ?? null };
+  const [catalogue, families, devices, info, current, summary] = await Promise.all([loadCatalogue(), api("/api/families", quiet), api("/api/devices", quiet), api(`${base}/models`, quiet), api(`${base}/models/current`, quiet), api(`${base}/labels/summary`, quiet).catch(() => null)]);
+  return { base, catalogue, families: families.families, devices, info, current: current.current, reference: summary?.reference ?? null };
 }
 
 /**
@@ -91,8 +93,9 @@ function createTabs(project, panels, onSelect) {
 function mountModels(root, project, data, signal) {
   const { base } = data;
   let info = data.info;
+  let current = data.current;
   const feed = createRunsFeed({ base, signal });
-  const panels = { train: el("div"), runs: el("div") };
+  const panels = { train: el("div"), runs: el("div"), versions: el("div") };
   let tabs = null;
   const ctx = {
     project, base, signal, feed,
@@ -101,30 +104,39 @@ function mountModels(root, project, data, signal) {
     devices: data.devices,
     reference: data.reference,
     info: () => info,
+    current: () => current,
     reload: async () => {
       try {
-        info = await api(`${base}/models`, { quiet: true });
+        [info, current] = await Promise.all([api(`${base}/models`, { quiet: true }), api(`${base}/models/current`, { quiet: true }).then((answer) => answer.current)]);
       } catch (error) {
         /* what was shown stays */
       }
       await feed.refresh();
       train.repaint();
       runs.repaint();
+      versions.repaint();
+    },
+    openVersion: (number) => {
+      versions.open(number);
+      tabs.select("versions", true);
     },
     openRuns: () => tabs.select("runs", true),
     openTrain: () => tabs.select("train", true),
   };
   const train = createTrainPanel(ctx);
   const runs = createRunList(ctx);
+  const versions = createVersionList(ctx);
   panels.train.append(train.element);
   panels.runs.append(runs.element);
+  panels.versions.append(versions.element);
   tabs = createTabs(project, panels, () => undefined);
-  root.querySelector("#models-body").replaceChildren(tabs.element, panels.train, panels.runs);
+  root.querySelector("#models-body").replaceChildren(tabs.element, panels.train, panels.runs, panels.versions);
   const saved = readSetting(TAB_KEY + project.id, "train");
   tabs.select(TABS.includes(saved) ? saved : "train");
   feed.refresh().then(() => {
     train.repaint();
     runs.repaint();
+    versions.repaint();
   });
 }
 

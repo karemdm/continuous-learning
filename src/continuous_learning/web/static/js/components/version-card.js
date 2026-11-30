@@ -1,0 +1,126 @@
+/**
+ * The card of one version: what it is (family, size, device, when), what it learned from, what it measured on the
+ * reference images with its intervals and n, how its training went (for a fine-tuned one) and what a person can do
+ * with it: make it current, run it again on the images nobody labeled, export it, compare it. A number never shows
+ * without its n, and a version that was not measured says why.
+ * @module components/version-card
+ */
+
+import { el } from "../shell/dom.js";
+import { FINETUNE, localized } from "../shell/families.js";
+import { formatBytes, formatDate, formatDecimal, formatDuration, formatNumber } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+import { measureStatus, rangeText } from "../shell/measure.js";
+import { examplesList } from "./train-panel.js";
+import { drawCurves } from "./run-chart.js";
+import { paramRows, tile } from "./run-detail.js";
+
+/**
+ * Give the family and size of a card as one name.
+ * @param {Object} card - a version card.
+ * @param {Array<Object>} families - the family catalogue.
+ * @returns {string} for example "Fine-tuning (timm) · EfficientNet-B0".
+ */
+export function versionName(card, families) {
+  const family = families.find((item) => item.id === card.family);
+  const variant = card.variant ?? card.extractor?.variant ?? "";
+  const label = family?.variants.find((item) => item.id === variant)?.label ?? variant;
+  return [localized(family?.name) || card.family, label].filter(Boolean).join(" · ");
+}
+
+/**
+ * Tell whether a card is a fine-tuned version (it keeps weights and can predict and export).
+ * @param {Object} card - a version card.
+ * @returns {boolean} true for a fine-tuned one.
+ */
+export function isFinetuned(card) {
+  return card.approach === FINETUNE;
+}
+
+/**
+ * Make the tiles that say what the version measured on the reference images.
+ * @param {Object} card - a version card.
+ * @returns {HTMLElement} the tiles, or the sentence that says why there is no measure.
+ */
+export function measureTiles(card) {
+  const measure = card.measure ?? { status: "none", n: 0 };
+  const status = measureStatus(measure);
+  if (status === "none") {
+    return el("p", { class: "muted", text: t("ui.models.measure.none") });
+  }
+  if (status === "not_enough_data") {
+    return el("p", { class: "notice-inline", text: t("ui.models.measure.not_enough", { n: formatNumber(measure.n), floor: measure.floor }) });
+  }
+  const n = t("ui.models.measure.n", { n: formatNumber(measure.n) });
+  const part = (label, key) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), el("span", { class: "metric-note muted", text: n }));
+  return el("div", { class: "metrics" }, part(t("ui.evaluate.macro"), "macro_f1"), part(t("ui.evaluate.accuracy"), "accuracy"), part(t("ui.evaluate.balanced"), "balanced_accuracy"));
+}
+
+/**
+ * Draw the card of a version.
+ * @param {Object} card - the card (`GET .../models/{n}`).
+ * @param {Object} options - how to draw it.
+ * @param {Array<Object>} options.families - the family catalogue.
+ * @param {Array<Object>} options.classes - the classes of the type.
+ * @param {boolean} options.isCurrent - this version is the current one.
+ * @param {{open: boolean}} options.view - whether the table of the epochs is shown.
+ * @param {Object} options.actions - `{makeCurrent, predict, export, compare}` handlers.
+ * @param {{text: string, busy: boolean}|null} options.predicting - the state of a prediction that runs.
+ * @returns {HTMLElement} the card.
+ */
+export function drawVersionCard(card, { families, classes, isCurrent, view, actions, predicting }) {
+  const finetuned = isFinetuned(card);
+  const family = families.find((item) => item.id === card.family);
+  const title = `m${card.number} · ${versionName(card, families)}`;
+  const buttons = [];
+  if (!isCurrent) {
+    buttons.push(el("button", { type: "button", class: "btn btn-primary", onclick: () => actions.makeCurrent(card.number) }, icon("check"), el("span", { text: t("ui.models.versions.make_current") })));
+  }
+  if (isCurrent && finetuned) {
+    buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: predicting?.busy === true, onclick: () => actions.predict(card.number) }, icon("sparkle"), el("span", { text: t("ui.models.predict.button") })));
+  }
+  if (finetuned) {
+    buttons.push(el("button", { type: "button", class: "btn btn-secondary", onclick: () => actions.export(card.number) }, icon("download"), el("span", { text: t("ui.models.export.button") })));
+  }
+  buttons.push(el("button", { type: "button", class: "btn btn-secondary", onclick: () => actions.compare(card.number) }, icon("copy"), el("span", { text: t("ui.models.compare.with") })));
+  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: title }), isCurrent ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null), el("div", { class: "card-actions" }, ...buttons));
+  const note = isCurrent && !finetuned ? el("p", { class: "muted", text: t("ui.models.predict.memory") }) : null;
+  const status = predicting ? el("p", { class: "muted", role: "status", text: predicting.text }) : null;
+  const suggested = card.suggested ? t("ui.models.card.suggested", { likely: formatNumber(card.suggested.likely ?? 0), uncertain: formatNumber(card.suggested.uncertain ?? 0) }) : "";
+  const learned = el("div", { class: "metrics" }, tile(t("ui.models.card.examples"), formatNumber(card.support?.n ?? 0), finetuned && card.split ? t("ui.models.run.split", { train: card.split.train, validation: card.split.validation }) : ""), finetuned && card.validation ? tile(t("ui.models.card.validation"), formatDecimal(card.validation.macro_f1), t("ui.models.card.validation_note", { n: formatNumber(card.validation.n), epoch: card.best_epoch ?? "–" })) : null, tile(t("ui.models.card.suggestions"), formatNumber(card.suggested?.n ?? 0), suggested));
+  const perClass = el("div", { class: "side-block" }, el("h4", { class: "side-label", text: t("ui.models.train.examples") }), examplesList(classes, card.support?.per_class ?? {}));
+  const rows = [[t("ui.models.card.created"), formatDate(card.created)]];
+  const device = card.env?.device;
+  if (device) {
+    rows.push([t("ui.models.run.device"), device]);
+  }
+  const seconds = card.timing?.seconds ?? card.seconds;
+  if (seconds !== undefined && seconds !== null) {
+    rows.push([t("ui.models.card.took"), formatDuration(seconds)]);
+  }
+  if (card.artefact?.bytes) {
+    rows.push([t("ui.models.card.weights"), formatBytes(card.artefact.bytes)]);
+  }
+  if (!finetuned && card.head?.head) {
+    rows.push([t("ui.models.card.head"), card.head.head]);
+  }
+  const facts = el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]));
+  const params = finetuned && Object.keys(card.params ?? {}).length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...paramRows(card, family).flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
+  const curves = finetuned && (card.history?.length ?? 0) > 0 ? drawCurves({ history: card.history, epochs: card.history.length }, card.best_epoch ?? null, view) : null;
+  return el("section", { class: "run-card", "aria-label": title }, head, note, status, el("h4", { class: "side-label", text: t("ui.models.card.measure") }), measureTiles(card), el("h4", { class: "side-label", text: t("ui.models.card.learned") }), learned, perClass, curves, facts, params);
+}
+
+/**
+ * Write the reference macro-F1 of a version for a table cell.
+ * @param {Object} card - a version card.
+ * @returns {string} the value with its interval and n, "Not enough data (n)" or "No reference".
+ */
+export function referenceCell(card) {
+  const measure = card.measure ?? { status: "none" };
+  const status = measureStatus(measure);
+  if (status === "measured") {
+    return t("ui.models.versions.measured", { value: rangeText(measure.macro_f1), n: formatNumber(measure.n) });
+  }
+  return status === "not_enough_data" ? t("ui.models.versions.not_enough", { n: formatNumber(measure.n) }) : t("ui.models.versions.no_reference");
+}

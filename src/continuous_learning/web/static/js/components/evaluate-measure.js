@@ -1,0 +1,103 @@
+/**
+ * The parts of Evaluate that read the reference images: the summary of the reference set (how many images per
+ * class), and the measure of a version on them (accuracy, macro-F1 and balanced accuracy with their intervals, the
+ * recall of each class, the confusion matrix). Every number says its n. When the reference is too small the part says
+ * "Not enough data" and shows only the counts, never a number that looks like a measure.
+ * @module components/evaluate-measure
+ */
+
+import { el } from "../shell/dom.js";
+import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
+import { cellText, confusionRows, measureStatus, rangeText } from "../shell/measure.js";
+import { classChip, classSwatch } from "./class-chip.js";
+
+/**
+ * Find the name and colour of a class.
+ * @param {Array<{id: string, name: string, color: string}>} classes - the classes of the type.
+ * @param {string} id - the class id.
+ * @returns {{id: string, name: string, color: string}} the class, or a stand-in with the id as name.
+ */
+export function classOf(classes, id) {
+  return classes.find((item) => item.id === id) ?? { id, name: id, color: "#808080" };
+}
+
+/**
+ * Draw the summary of the reference set.
+ * @param {Object|null} reference - `reference` of the label summary (`total`, `per_class`, `seen`, `paired`, `agree`).
+ * @param {Array<Object>} classes - the classes of the type.
+ * @param {number} floor - the least reference images a class needs to be measured.
+ * @returns {HTMLElement} the section.
+ */
+export function drawReferenceSet(reference, classes, floor) {
+  if (!reference || reference.total === 0) {
+    return el("p", { class: "muted", text: t("ui.evaluate.reference.none") });
+  }
+  const biggest = Math.max(...Object.values(reference.per_class), 1);
+  const rows = classes.map((item) => {
+    const count = reference.per_class[item.id] ?? 0;
+    return el("tr", {}, el("td", {}, classChip(item)), el("td", { class: "num", text: formatNumber(count) }), el("td", { class: "bar-cell" }, el("progress", { class: "mini-bar", max: String(biggest), value: String(count), "aria-label": item.name })), el("td", { text: count < floor ? t("ui.evaluate.reference.below", { floor }) : "" }));
+  });
+  const table = el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.reference.caption") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.evaluate.class") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.images") }), el("th", { scope: "col", text: "" }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows)));
+  const agree = reference.paired > 0 ? el("p", { class: "muted", text: t("ui.evaluate.reference.agree", { percent: formatPercent(reference.agree / reference.paired), n: formatNumber(reference.paired) }) }) : null;
+  return el("div", { class: "eval-reference" }, el("p", { text: t("ui.evaluate.reference.total", { count: reference.total, shown: formatNumber(reference.total) }) }), table, agree);
+}
+
+/**
+ * Draw the recall of each class.
+ * @param {Object} measure - a measure with `classes` (`class`, `n`, `enough`, `recall`).
+ * @param {Array<Object>} classes - the classes of the type.
+ * @returns {HTMLElement} the table.
+ */
+export function drawPerClass(measure, classes) {
+  const rows = measure.classes.map((item) => el("tr", {}, el("td", {}, classChip(classOf(classes, item.class))), el("td", { class: "num", text: formatNumber(item.n) }), el("td", { class: "num", text: item.recall ? rangeText(item.recall) : "–" }), el("td", { text: item.enough ? "" : t("ui.evaluate.not_enough_class", { floor: measure.floor }) })));
+  return el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.perclass.caption") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.evaluate.class") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.images") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.recall") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows)));
+}
+
+/**
+ * Draw the confusion matrix as a table: the truth in the rows, the answer of the model in the columns.
+ * @param {Object|undefined} confusion - `confusion` of a measure (`classes`, `counts`), absent in an old card.
+ * @param {Array<Object>} classes - the classes of the type.
+ * @param {{mode: string}} view - `counts` or `rows` (the share of each row); kept across redraws.
+ * @param {Function} redraw - called after the mode changed.
+ * @returns {HTMLElement} the matrix with its toggle, or the sentence that says it was not kept.
+ */
+export function drawConfusion(confusion, classes, view, redraw) {
+  if (!confusion) {
+    return el("p", { class: "muted", text: t("ui.evaluate.matrix.missing") });
+  }
+  const rows = confusionRows(confusion);
+  const modes = [["counts", t("ui.evaluate.matrix.counts")], ["rows", t("ui.evaluate.matrix.rows")]];
+  const toggle = el("div", { class: "segmented", role: "group", "aria-label": t("ui.evaluate.matrix.mode") }, ...modes.map(([mode, label]) => el("button", { type: "button", "aria-pressed": String(view.mode === mode), text: label, onclick: () => {
+    view.mode = mode;
+    redraw();
+  } })));
+  const head = el("tr", {}, el("th", { scope: "col", class: "matrix-corner" }, el("span", { class: "sr-only", text: t("ui.evaluate.matrix.corner") })), ...confusion.classes.map((id) => el("th", { scope: "col", class: "matrix-head" }, el("span", { class: "class-chip" }, classSwatch(classOf(classes, id)), el("span", { class: "class-chip-name", text: classOf(classes, id).name })))), el("th", { scope: "col", class: "num", text: t("ui.evaluate.images") }));
+  const body = rows.map((row) => el("tr", {}, el("th", { scope: "row" }, el("span", { class: "class-chip" }, classSwatch(classOf(classes, row.truth)), el("span", { class: "class-chip-name", text: classOf(classes, row.truth).name }))), ...row.cells.map((cell) => el("td", { class: `matrix-cell ${cell.right ? "matrix-right" : "matrix-wrong"}`, style: `--share: ${(cell.count === 0 ? 0 : view.mode === "rows" ? cell.share : Math.max(cell.share, 0.05)).toFixed(2)}`, "aria-label": t("ui.evaluate.matrix.cell", { truth: classOf(classes, row.truth).name, answer: classOf(classes, cell.answer).name, n: formatNumber(cell.count), percent: formatPercent(cell.share) }) }, cellText(cell, view.mode))), el("td", { class: "num", text: formatNumber(row.total) })));
+  return el("div", { class: "eval-matrix" }, toggle, el("div", { class: "table-frame" }, el("table", { class: "table matrix" }, el("caption", { class: "sr-only", text: t("ui.evaluate.matrix.caption") }), el("thead", {}, head), el("tbody", {}, ...body))), el("p", { class: "muted", text: t("ui.evaluate.matrix.help") }));
+}
+
+/**
+ * Draw the measure of a version.
+ * @param {Object} card - the version card.
+ * @param {Array<Object>} classes - the classes of the type.
+ * @param {{mode: string}} view - the mode of the matrix.
+ * @param {Function} redraw - called after the mode of the matrix changed.
+ * @returns {HTMLElement} the tiles, the likely line, the per-class table and the matrix; or the honest sentence.
+ */
+export function drawMeasure(card, classes, view, redraw) {
+  const measure = card.measure ?? { status: "none", n: 0, classes: [] };
+  const status = measureStatus(measure);
+  if (status === "none") {
+    return el("p", { class: "muted", text: t("ui.evaluate.measure.none") });
+  }
+  if (status === "not_enough_data") {
+    const below = measure.classes.filter((item) => !item.enough);
+    return el("div", { class: "eval-measure" }, el("p", { class: "notice-inline", role: "status", text: t("ui.evaluate.measure.not_enough", { n: formatNumber(measure.n), floor: measure.floor, classes: below.map((item) => classOf(classes, item.class).name).join(", ") }) }), drawPerClass(measure, classes));
+  }
+  const n = t("ui.models.measure.n", { n: formatNumber(measure.n) });
+  const tile = (label, key) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), el("span", { class: "metric-note muted", text: n }));
+  const likely = measure.likely;
+  const levels = likely && likely.n === 0 ? el("p", { class: "muted", text: t("ui.evaluate.measure.no_likely", { dont: formatNumber(measure.dont_know?.n ?? 0) }) }) : likely ? el("p", { class: "muted", text: t("ui.evaluate.measure.likely", { n: formatNumber(likely.n), share: formatPercent(likely.share), accuracy: likely.accuracy === null ? "–" : formatDecimal(likely.accuracy), dont: formatNumber(measure.dont_know?.n ?? 0) }) }) : null;
+  return el("div", { class: "eval-measure" }, el("div", { class: "metrics" }, tile(t("ui.evaluate.macro"), "macro_f1"), tile(t("ui.evaluate.accuracy"), "accuracy"), tile(t("ui.evaluate.balanced"), "balanced_accuracy")), levels, el("p", { class: "muted", text: t("ui.evaluate.measure.how", { groups: formatNumber(measure.groups ?? 0), resamples: formatNumber(measure.resamples ?? 0) }) }), el("h3", { text: t("ui.evaluate.perclass.title") }), drawPerClass(measure, classes), el("h3", { text: t("ui.evaluate.matrix.title") }), drawConfusion(measure.confusion, classes, view, redraw));
+}

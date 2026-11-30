@@ -66,8 +66,8 @@ home) and **App settings** (`#/settings`). Everything else belongs to a project 
 | **Overview** | `#/p/<id>/overview` | blue | "Where is this project and what is the next step?" | built: the next step, the counts and the tasks |
 | **Data** | `#/p/<id>/data` | teal | "Which images do I have?" | built |
 | **Label** | `#/p/<id>/label[/<task>[/<job>]]` | violet | "How do I teach the model?" | built; opens on a task or a job |
-| **Models** | `#/p/<id>/models` | amber | "Does the model know enough?" | built: Train and Runs (4.2); the versions of the models are **planned** |
-| **Evaluate** | `#/p/<id>/evaluate` | magenta | "Is the model good enough?" | **planned**: the page says so |
+| **Models** | `#/p/<id>/models` | amber | "Does the model know enough?" | built: Train, Runs and Versions (4.2) |
+| **Evaluate** | `#/p/<id>/evaluate` | magenta | "Is the model good enough?" | built: the reference set, the measure of a version and the learning curve (4.2) |
 | **Settings** | `#/p/<id>/settings` | neutral | "How is this project set up?" | built: annotation types, classes, rename and delete |
 
 Learn, Review and Evolve are not areas: learning belongs to Models, reviewing suggestions to Label, and the history and
@@ -563,6 +563,31 @@ finished one makes a version that writes no suggestion until a person makes it c
 and version. A row opens its card below the table, and the newest is open at first. With no training the tab says so and
 offers **Go to Train**. Narrow screens drop the device, start and version columns.
 
+**Versions** lists the versions of the type, newest first: version, family and size, examples, when it was made, the
+validation metric (the macro-F1 on the validation images of a fine-tuned version, the leave-one-out accuracy of one
+that learns from examples), the reference macro-F1 with its interval and n (or "Not enough data (n 7)" or "No
+reference images") and which one is current. A line above the table says which version writes the suggestions, or that
+none was chosen and the newest learning by examples writes them. A row opens the **card** of the version: what it
+measured (macro-F1, accuracy and balanced accuracy, each with its interval and n), what it learned from (examples per
+class, the split, the best epoch and the suggestions it made as Likely and Uncertain), the charts of its training, how
+long it took and the size of its weights, and the parameters used. The actions of the card:
+
+- **Make current** never happens by itself: a dialog says that from then on only this version writes the suggestions,
+  that the answers it kept for the images nobody labeled are written as suggestions and that no label changes; the
+  button of the dialog confirms. The row of the current version shows a **Current** badge in place of the button.
+- **Suggest again with this version** (current fine-tuned version only) runs it again on the images nobody labeled and
+  shows "Suggesting: 400 of 1,224". A version that learns from examples says to learn again in Train instead.
+- **Export to ONNX** (fine-tuned versions) asks for a folder, new or empty and outside the workspace. A folder the
+  server refuses is written under the field. Without the `onnx` package in the ML environment the dialog stays open and
+  says which package is missing and which extra installs it.
+- **Compare with...** fills the comparison below.
+
+**Compare** picks the version compared against (A) and the one judged (B) and shows the verdict of the paired group
+bootstrap on the reference images both answered: *better*, *no clear difference*, *worse* or *not enough data*, each with
+its badge (icon and word), one sentence on what it means, the difference of the macro-F1 (B minus A) with its 95%
+interval, the macro-F1 and accuracy of both sides, the number of images and of near-duplicate groups, and the images per
+class behind it. A class below the floor is marked. The verdict never makes a version current.
+
 - Memory is live (instant, no click). The button **Learn and suggest** is a job that materialises suggestions
   on every image. "Suggest next 20" proposes what to label next (k-means centroids on a cold start, then margin +
   diversity with 20% random) with the reason "Looks like these".
@@ -673,6 +698,20 @@ Three levels plus one state, each with icon, word and position:
   images it offers cross-validation and explains it is less comparable between versions.
 - **Different batch alert**: "This batch looks different" from the fraction of "Don't know" per imported batch
   against the baseline.
+
+**Evaluate** (`#/p/<id>/evaluate`) has three sections, one under the other. **Reference set**: how many reference images
+the models are measured on and how many per class, with a bar for each class and a note for the classes below the floor
+of 10; where the person labeled reference images, how often the labels agree with the dataset's. With no reference
+image it says so and links to Data. **Measure**: the version shown (the current one, or the newest while none is current;
+a list picks any other) with macro-F1, accuracy and balanced accuracy, each with its interval and n, the share of
+answers that are Likely and how many of them are right, the recall of each class with its interval and n, and the
+confusion matrix (the reference class in the rows, the answer in the columns; **Images** or **Share of the row**). The
+matrix is a real table with a name for every cell, the right answers tinted in the brand colour and the mistakes in the
+danger colour, so the numbers carry the meaning. A version measured with too few reference images shows "Not enough
+data" with the counts and no metric; a version made before the matrix was kept says so. **Learning curve**: the
+macro-F1 of each measured version with its interval against the examples per class it learned from, with a table of the
+same numbers; versions that learned from the same number of examples sit side by side, and a note says that all
+versions share the reference images, so overlapping bands do not tell two of them apart (Compare does).
 
 ### 4.5.1 Reference labels and evaluation screens
 

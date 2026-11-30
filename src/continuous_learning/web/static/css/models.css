@@ -126,3 +126,35 @@
 .pick-body > * { min-inline-size: 0; }
 .param-field input.input, .param-field select.input { max-inline-size: 100%; }
 .picker-top .btn { white-space: nowrap; }
+
+/* ---------- Versions, Compare and Evaluate ---------- */
+
+.card-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.versions-table { max-block-size: 24rem; }
+.compare-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--space-3) var(--space-4); margin-block: var(--space-2) var(--space-4); }
+.compare-out, .compare-result { display: grid; gap: var(--space-3); justify-items: start; }
+.compare-result > * { max-inline-size: 100%; }
+.compare-result .metrics { inline-size: 100%; }
+.compare-difference { margin: 0; }
+.compare-help { margin: 0; max-inline-size: var(--measure); }
+.eval-body { display: grid; gap: var(--space-6); }
+.eval-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3) var(--space-5); margin-block-end: var(--space-3); }
+.eval-pick { min-inline-size: min(100%, 18rem); }
+.eval-measure { display: grid; gap: var(--space-3); }
+.eval-measure h3 { margin-block-start: var(--space-2); }
+.eval-reference { display: grid; gap: var(--space-3); max-inline-size: 48rem; }
+.bar-cell { inline-size: 40%; }
+.mini-bar { inline-size: 100%; block-size: 6px; border: 0; border-radius: 3px; background: var(--surface-3); accent-color: var(--brand); }
+.mini-bar::-webkit-progress-bar { background: var(--surface-3); border-radius: 3px; }
+.mini-bar::-webkit-progress-value { background: var(--brand); border-radius: 3px; }
+.mini-bar::-moz-progress-bar { background: var(--brand); border-radius: 3px; }
+.eval-matrix { display: grid; gap: var(--space-2); justify-items: start; }
+.eval-matrix .table-frame { max-inline-size: 100%; }
+.matrix { inline-size: auto; }
+.matrix th, .matrix td { white-space: nowrap; }
+.matrix-head { vertical-align: bottom; }
+.matrix-cell { --share: 0; text-align: end; font-variant-numeric: tabular-nums; min-inline-size: 3.5rem; }
+.matrix-right { background: color-mix(in srgb, var(--brand) calc(var(--share) * 40%), transparent); }
+.matrix-wrong { background: color-mix(in srgb, var(--danger) calc(var(--share) * 40%), transparent); }
+.table tbody tr:hover > .matrix-right, .table tbody tr:hover > .matrix-wrong { background: color-mix(in srgb, var(--brand) 12%, var(--surface-2)); }
+.curve-figure { inline-size: min(100%, 44rem); }

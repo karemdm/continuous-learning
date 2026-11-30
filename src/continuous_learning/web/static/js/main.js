@@ -9,6 +9,7 @@
  */
 
 import { showData } from "./pages/data.js";
+import { showEvaluate } from "./pages/evaluate.js";
 import { showLabel } from "./pages/label.js";
 import { showModels } from "./pages/models.js";
 import { showProject } from "./pages/project.js";
@@ -30,7 +31,7 @@ const view = document.getElementById("view");
 /** The key to press after `g` for the sections that have one. */
 const GO_KEYS = { overview: "KeyO", data: "KeyD", label: "KeyL", models: "KeyM", evaluate: "KeyE" };
 /** The template of each section of a project. */
-const SECTION_VIEWS = { overview: "view-project", settings: "view-project", data: "view-data", label: "view-label", models: "view-models", evaluate: "view-soon" };
+const SECTION_VIEWS = { overview: "view-project", settings: "view-project", data: "view-data", label: "view-label", models: "view-models", evaluate: "view-evaluate" };
 let leavePage = null;  // stops what the page on screen started (the Data page polls and listens)
 let renderCount = 0;   // numbers the renders, so an answer that arrives after the person left draws nothing
 let route = parseHash("");
@@ -177,6 +178,8 @@ async function renderRoute(moveFocus) {
     leavePage = showLabel(page, () => renderRoute(false), route.scope);
   } else if (id === "view-models") {
     leavePage = showModels(page, () => renderRoute(false));
+  } else if (id === "view-evaluate") {
+    leavePage = showEvaluate(page, () => renderRoute(false));
   } else if (id === "view-settings") {
     bindSettings(page);
   }
