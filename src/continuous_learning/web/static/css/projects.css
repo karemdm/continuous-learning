@@ -187,6 +187,8 @@ textarea.input { resize: vertical; }
 /* phone: a row of the table becomes three lines (name, type and classes, counts and date) */
 @media (max-width: 767px) {
   .projects-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* the frame does not scroll here (no wide columns), so the actions menu opens over the rows instead of being cut */
+  .projects-frame { overflow: visible; }
   .projects-table, .projects-table tbody { display: block; }
   .projects-table tr { display: grid; grid-template-columns: 1fr auto; align-items: center; }
   .projects-table td:not(.col-actions) { display: none; }
