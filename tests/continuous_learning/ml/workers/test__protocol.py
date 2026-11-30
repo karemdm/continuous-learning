@@ -22,9 +22,11 @@ def test_a_session_writes_one_line_per_message():
     session.log("hi")
     session.warning("bad_image", "cannot read", {"image": "a"})
     session.segment("s.npy", "s.json", 2)
+    session.epoch(1, 3, {"loss": 0.25, "val_macro_f1": 0.5})
     session.send(_protocol.DONE, result={})
     types = [line["type"] for line in lines(out)]
-    assert types == ["log", "warning", "segment", "done"]
+    assert types == ["log", "warning", "segment", "epoch", "done"]
+    assert lines(out)[3]["metrics"] == {"loss": 0.25, "val_macro_f1": 0.5} and lines(out)[3]["epochs"] == 3
     assert all(line["v"] == _protocol.PROTOCOL_VERSION and line["job"] == "j1" for line in lines(out))
 
 

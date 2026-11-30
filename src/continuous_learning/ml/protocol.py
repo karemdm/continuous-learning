@@ -11,6 +11,7 @@ and ``ts`` plus the fields of its type:
 | ``log`` | ``message`` str |
 | ``warning`` | ``code`` str, ``message`` str, ``params`` object |
 | ``segment`` | ``path`` str, ``ids_path`` str, ``count`` int |
+| ``epoch`` | ``epoch`` int, ``epochs`` int, ``metrics`` object (``loss``, ``val_macro_f1``...) |
 | ``done`` | ``result`` object |
 | ``error`` | ``code`` str, ``params`` object, ``message`` str, ``fatal`` bool |
 """
@@ -22,6 +23,7 @@ from typing import Any
 from continuous_learning.ml.workers._protocol import (
     CANCEL_FILE,
     DONE,
+    EPOCH,
     ERROR,
     HELLO,
     LOG,
@@ -35,6 +37,7 @@ from continuous_learning.ml.workers._protocol import (
 __all__ = [
     "CANCEL_FILE",
     "DONE",
+    "EPOCH",
     "ERROR",
     "HELLO",
     "LOG",
@@ -58,6 +61,7 @@ REQUIRED: dict[str, dict[str, type]] = {
     LOG: {"message": str},
     WARNING: {"code": str, "message": str, "params": dict},
     SEGMENT: {"path": str, "ids_path": str, "count": int},
+    EPOCH: {"epoch": int, "epochs": int, "metrics": dict},
     DONE: {"result": dict},
     ERROR: {"code": str, "params": dict, "message": str, "fatal": bool},
 }

@@ -22,9 +22,10 @@ PROGRESS = "progress"
 LOG = "log"
 WARNING = "warning"
 SEGMENT = "segment"
+EPOCH = "epoch"
 DONE = "done"
 ERROR = "error"
-MESSAGE_TYPES: tuple[str, ...] = (HELLO, PROGRESS, LOG, WARNING, SEGMENT, DONE, ERROR)
+MESSAGE_TYPES: tuple[str, ...] = (HELLO, PROGRESS, LOG, WARNING, SEGMENT, EPOCH, DONE, ERROR)
 
 CANCEL_FILE = "cancel"  # created in the run folder to ask the worker to stop
 
@@ -130,6 +131,16 @@ class Session:
             count: the number of vectors.
         """
         self.send(SEGMENT, path=path, ids_path=ids_path, count=count)
+
+    def epoch(self, epoch: int, epochs: int, metrics: dict[str, Any]) -> None:
+        """Report the end of a training epoch.
+
+        Args:
+            epoch: the epoch that ended, from 1.
+            epochs: the most epochs the training can run.
+            metrics: what was measured (``loss``, ``val_macro_f1``, ``val_accuracy``, ``seconds``...).
+        """
+        self.send(EPOCH, epoch=epoch, epochs=epochs, metrics=metrics)
 
     def cancelled(self) -> bool:
         """Tell whether the server asked the worker to stop.
