@@ -8,6 +8,7 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+- Label at 375 px (#177): the suggestion chip sits under the name line and to the right of the tool rail (no longer over them), the current-label bar wraps so the chip is not cut, and the Overview number tiles keep "64 / 1,344" on one line.
 - Names instead of internal ids (#182): the Activity menu shows the project name, Runs names its rows "Run 1", "Run 2"... (the job id stays as a tooltip), the picker's family and size radios and the project type checkboxes are named by their visible title, the functionality segments by their label (not the "arrives later" tooltip), and the class table of Compare has a clear heading and caption.
 - The ONNX export error gives the command that installs the missing package into the ML Python (`"<python>" -m pip install ".[onnx]"`), in pt and en (#178).
 - Label: the `g` then letter shortcuts (`g m`, `g o`, ...) navigate instead of typing into the class search (#176). `g` waits a moment for the second key; if it is not a section letter the search opens with `g` and the key typed after it, so class names that start with g still work.

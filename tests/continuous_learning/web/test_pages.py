@@ -715,6 +715,16 @@ def test_names_are_shown_and_read_out_instead_of_internal_ids():
     assert 'el("caption", { class: "sr-only", text: t("ui.models.compare.classes") })' in compare
 
 
+def test_on_a_phone_the_suggestion_chip_stays_clear_of_the_header_and_the_tool_rail():
+    css = (STATIC_DIR / "css" / "label.css").read_text(encoding="utf-8")
+    phone = css[css.index("@media (max-width: 767px)") :]
+    assert ".label-work .suggest-overlay { inset-block-start: 2.5rem;" in phone  # under the name line
+    assert "inset-inline-start: calc(var(--control-md)" in phone  # right of the rail
+    assert ".label-current { flex-wrap: wrap;" in phone and ".current-chip { flex: 0 1 auto;" in phone
+    projects = (STATIC_DIR / "css" / "projects.css").read_text(encoding="utf-8")
+    assert ".metrics .metric-value { font-size: var(--text-xl); white-space: nowrap; }" in projects
+
+
 @needs_node
 def test_the_next_step_follows_the_classes_the_images_and_the_labels():
     expression = (

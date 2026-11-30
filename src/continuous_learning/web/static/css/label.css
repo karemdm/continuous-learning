@@ -524,7 +524,10 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .current-how { display: none; }
   #label-zoom-out, #label-zoom-in, #label-zoom { display: none; }  /* a pinch zooms on a phone */
   .label-meta { flex: 0 1 auto; font-size: var(--text-base); }
-  .label-current { min-block-size: 2rem; padding-block: 0; }
+  .label-current { flex-wrap: wrap; min-block-size: 2rem; padding-block: 0; }
+  .current-chip { flex: 0 1 auto; max-inline-size: 100%; }
+  /* the suggestion chip sits under the name line and to the right of the tool rail, not over them */
+  .label-work .suggest-overlay { inset-block-start: 2.5rem; inset-inline-start: calc(var(--control-md) + var(--space-3)); max-inline-size: calc(100% - var(--control-md) - var(--space-5)); }
   .tab { min-block-size: 2.25rem; }
   body[data-workspace] .topbar { padding-block: var(--space-1); }
   .label-classes { padding-inline: var(--space-2); }

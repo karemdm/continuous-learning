@@ -280,6 +280,8 @@ textarea.input { resize: vertical; }
 .metric-label { font-size: var(--text-sm); color: var(--text-2); }
 .metric-value { margin: 0; font: var(--weight-strong) var(--text-2xl) / 2rem var(--mono); font-variant-numeric: tabular-nums; }
 .metric-value .mini-bar { display: block; margin-block-start: var(--space-1_5); }
+/* two tiles per row on a phone: "64 / 1,344" stays on one line */
+@media (max-width: 480px) { .metrics .metric { padding: var(--space-3); } .metrics .metric-value { font-size: var(--text-xl); white-space: nowrap; } }
 
 .overview-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: var(--space-6); align-items: start; }
 @media (min-width: 1100px) { .overview-columns { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
