@@ -123,6 +123,21 @@ def test_the_messages_come_in_both_languages(client, pid, tmp_path, dataset):
     assert "número inteiro" in client.post(url, json=body, headers={"Accept-Language": "pt"}).json()["detail"]
 
 
+def test_the_list_counts_the_hidden_reference_images_of_each_task(client, two):
+    first, second = tasks_of(client, two)
+    assert (first["references"], second["references"]) == (0, 0)
+    ids = [
+        item["id"] for item in client.get(f"/api/projects/{two}/images?task={first['id']}").json()["items"]
+    ]
+    client.post(f"/api/projects/{two}/types/classification/classes", json={"name": "Crack"})
+    for image_id in ids[:2]:
+        client.app.state.labels.import_reference(two, image_id, "c001", "measure_all")
+    first, second = tasks_of(client, two)
+    assert (first["references"], second["references"], first["labeled"]) == (2, 0, 0)
+    one = client.get(f"/api/projects/{two}/tasks/{first['id']}").json()
+    assert one["references"] == 2
+
+
 def test_the_list_counts_labelled_images_per_type(client, two):
     first, second = tasks_of(client, two)
     ids = [

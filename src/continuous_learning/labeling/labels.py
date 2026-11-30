@@ -1283,6 +1283,31 @@ class Labels:
             entries = self._index(project_id, annotation_type).entries
             return {image_id for image_id, entry in entries.items() if entry.labeled and image_id in known}
 
+    def reference_ids(self, project_id: str, annotation_type: str) -> set[str]:
+        """Give the ids of the images that keep a reference label no person has labelled (the evaluation set).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+
+        Returns:
+            The ids of the images of the project whose role is ``reference`` in the annotation type.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        known = self.images.load(project_id)
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+            return {
+                image_id
+                for image_id, entry in entries.items()
+                if role_of(entry) == ROLE_REFERENCE and image_id in known
+            }
+
     def count_class(self, project_id: str, class_id: str, annotation_type: str = CLASSIFICATION) -> int:
         """Count the images labelled with a class (the counter of ``Classes``, to refuse deleting a used one).
 

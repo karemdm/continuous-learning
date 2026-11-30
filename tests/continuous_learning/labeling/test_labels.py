@@ -258,6 +258,18 @@ def test_summary_and_filters_give_golden_numbers(labels, pid, ids):
     assert total == 3 and [item.id for item, _ in page] == [ids[4]]
 
 
+def test_reference_ids_are_the_images_with_a_reference_nobody_labelled(labels, pid, ids):
+    labels.import_reference(pid, ids[0], "c001", "measure_all")
+    labels.import_reference(pid, ids[1], "c002", "measure_all")
+    assert labels.reference_ids(pid, "classification") == {ids[0], ids[1]}
+    labels.set_class(pid, ids[1], "c001", 0)  # a person labels it: it leaves the evaluation
+    assert labels.reference_ids(pid, "classification") == {ids[0]}
+    labels.discard(pid, [ids[0]])
+    assert labels.reference_ids(pid, "classification") == set()
+    with pytest.raises(TypeNotFound):
+        labels.reference_ids(pid, "detection")
+
+
 def test_labeled_ids_come_from_the_index_and_only_images_of_the_project(labels, pid, ids):
     labels.set_class(pid, ids[0], "c001", 0)
     labels.set_class(pid, ids[2], "c002", 0)

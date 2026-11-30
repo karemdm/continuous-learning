@@ -168,7 +168,10 @@ then, from top to bottom, the **next step** (one flat band with a title, one sen
 classes, tasks; tiles are units, so they have a frame), and two columns: the **tasks** as a small table (name, images,
 jobs, progress bar and percentage, **Show images**, **Label**) and the **classes** with their images and a link to
 manage them. For a 4-class project the page fits one 1440 x 900 screen; on phones the columns stack and the tables
-scroll sideways. The next-step rule is unchanged.
+scroll sideways. Images that keep a hidden reference label (a labeled dataset imported with "Teach with some and keep
+the rest to measure") are not work to be done: the labeled tile, the bars and the "to go" count use the images a person
+can label, and when every one of those is labeled the step is **Ready to learn** with **Open Models** as the primary
+button (**Every image is kept to measure** when all of them are references).
 
 **Settings** (`#/p/<id>/settings`): the title "Settings" with the project name below it, then **General** (name,
 description, dates, and **Edit name and description**), **Annotation types** (a table with classes, labeled and a bar;

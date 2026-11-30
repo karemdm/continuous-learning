@@ -686,6 +686,22 @@ def test_the_next_step_follows_the_classes_the_images_and_the_labels():
     assert steps == ["classes", "images", "label", "keep", "done"]
 
 
+@needs_node
+def test_hidden_reference_labels_are_not_work_to_do_in_the_next_step():
+    cases = (
+        "[[2, 100, 10, 90], [2, 100, 4, 90], [2, 100, 0, 90], "
+        "[2, 100, 0, 100], [2, 100, 5, 0], [2, 100, 100, 0]]"
+    )
+    expression = (
+        f"{cases}.map(([classes, images, labeled, references]) => "
+        "pickNextStep({classes, images, labeled, references}))"
+    )
+    steps = node_json(("components", "project-summary.js"), "pickNextStep", expression)
+    assert steps == ["ready", "keep", "label", "measure", "keep", "done"]
+    sums = "[labelableImages(1344, 1284), labelableImages(5), labelableImages(3, 9)]"
+    assert node_json(("components", "project-summary.js"), "labelableImages", sums) == [60, 5, 0]
+
+
 def test_the_import_report_is_one_line_with_the_folder_name_and_the_details_on_demand():
     report = read_static("js", "components", "import-report.js")
     assert "report-compact" in report and "folderName(report.path)" in report and "aria-expanded" in report

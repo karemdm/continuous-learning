@@ -3,8 +3,10 @@
  * Label), four numbers, the tasks with how much of each is labeled and the classes with their images. Settings: the
  * annotation types of the project with their counts.
  *
- * The next step is a fixed rule over three numbers (classes, images, labeled images of the type worked on): no
- * classes, no images, nothing labeled, some labeled, all labeled. It never needs the server to decide, so the page
+ * The next step is a fixed rule over four numbers (classes, images, labeled images of the type worked on and the
+ * reference labels kept hidden to measure): no classes, no images, nothing to label but references, nothing labeled,
+ * some labeled, all labeled and ready to learn. The reference images are not work to be done, so they leave the
+ * count of what is left. It never needs the server to decide, so the page
  * answers at once. Only the types that exist can be added to a project; the ones that arrive later are not listed.
  * @module components/project-summary
  */
@@ -22,25 +24,42 @@ import { labelJob, progressBar } from "./task-list.js";
 import { sectionHref } from "../shell/current-project.js";
 
 /**
+ * Count the images a person can still label: the images of the project less the ones that keep a hidden reference
+ * label (those measure the model and are not work to be done).
+ * @param {number} images - images of the project.
+ * @param {number} references - images that have a reference label no person labeled.
+ * @returns {number} the images to label (never below 0).
+ */
+export function labelableImages(images, references = 0) {
+  return Math.max(0, images - references);
+}
+
+/**
  * Choose the next step of a project.
  * @param {Object} counts - the numbers the rule needs.
  * @param {number} counts.classes - classes of the type worked on.
  * @param {number} counts.images - images of the project.
  * @param {number} counts.labeled - images with a label in that type.
- * @returns {"classes"|"images"|"label"|"keep"|"done"} no classes yet, no images yet, nothing labeled yet, some
- *   labeled, or every image labeled.
+ * @param {number} [counts.references] - images that keep a hidden reference label (they measure; they are not work).
+ * @returns {"classes"|"images"|"measure"|"label"|"keep"|"ready"|"done"} no classes yet, no images yet, every image
+ *   is a reference, nothing labeled yet, some labeled, everything that can be labeled is (and references remain: ready
+ *   to learn), or every image labeled.
  */
-export function pickNextStep({ classes, images, labeled }) {
+export function pickNextStep({ classes, images, labeled, references = 0 }) {
   if (classes === 0) {
     return "classes";
   }
   if (images === 0) {
     return "images";
   }
+  const work = labelableImages(images, references);
   if (labeled === 0) {
-    return "label";
+    return work === 0 ? "measure" : "label";
   }
-  return labeled < images ? "keep" : "done";
+  if (labeled < work) {
+    return "keep";
+  }
+  return references > 0 ? "ready" : "done";
 }
 
 /**
@@ -63,16 +82,19 @@ function metric(label, value, bar = null) {
  */
 function drawNextStep(host, { counts, onAddClasses }) {
   const step = pickNextStep(counts);
-  const left = counts.images - counts.labeled;
+  const work = labelableImages(counts.images, counts.references);
   const text = t(`ui.next.${step}.text`, {
     count: counts.images,
     labeled: formatNumber(counts.labeled),
-    total: formatNumber(counts.images),
-    left: formatNumber(left),
-    percent: formatPercent(counts.images ? counts.labeled / counts.images : 0),
+    total: formatNumber(work),
+    all: formatNumber(counts.images),
+    references: formatNumber(counts.references),
+    left: formatNumber(Math.max(0, work - counts.labeled)),
+    percent: formatPercent(work ? counts.labeled / work : 0),
   });
   const data = el("a", { class: step === "images" ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("data") }, icon("upload"), t("ui.next.open_data"));
   const label = el("a", { class: ["label", "keep"].includes(step) ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("label") }, icon("tag"), t("ui.next.open_label"));
+  const models = el("a", { class: step === "ready" ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("models") }, icon("tag"), t("ui.next.open_models"));
   const classes = step === "classes" ? el("button", { type: "button", class: "btn btn-primary", onclick: onAddClasses }, icon("plus"), t("ui.next.add_classes")) : null;
   host.hidden = false;
   host.replaceChildren(
@@ -82,7 +104,7 @@ function drawNextStep(host, { counts, onAddClasses }) {
       el("h2", { class: "section-title", id: "next-step-title", text: `${t("ui.next.title")}: ${t(`ui.next.${step}.title`)}` }),
       el("p", { text }),
     ),
-    el("div", { class: "next-step-actions" }, classes, data, label),
+    el("div", { class: "next-step-actions" }, classes, data, label, ["ready", "measure"].includes(step) ? models : null),
   );
   host.setAttribute("aria-labelledby", "next-step-title");
 }
@@ -90,16 +112,18 @@ function drawNextStep(host, { counts, onAddClasses }) {
 /**
  * Draw the four numbers of the project.
  * @param {HTMLElement} host - the `dl` to fill.
- * @param {Object} counts - `images`, `labeled`, `classes` and `tasks`.
+ * @param {Object} counts - `images`, `labeled`, `references`, `classes` and `tasks`. The labeled tile counts against the
+ *   images a person can label, not the ones that keep a hidden reference label.
  */
 function drawMetrics(host, counts) {
+  const work = labelableImages(counts.images, counts.references);
   host.hidden = false;
   host.replaceChildren(
     metric(t("ui.next.stat.images"), formatNumber(counts.images)),
     metric(
       t("ui.next.stat.labeled"),
-      `${formatNumber(counts.labeled)} / ${formatNumber(counts.images)}`,
-      progressBar(counts.labeled, counts.images),
+      `${formatNumber(counts.labeled)} / ${formatNumber(work)}`,
+      progressBar(counts.labeled, work),
     ),
     metric(t("ui.next.stat.classes"), formatNumber(counts.classes)),
     metric(t("ui.next.stat.tasks"), formatNumber(counts.tasks)),
@@ -132,22 +156,24 @@ function tableHead(columns) {
  * @param {Object} data - what the section needs.
  * @param {Object} data.project - the project with its `typeList` and `type`.
  * @param {number} data.images - the images of the project.
+ * @param {number} data.references - the images of the type worked on that keep a hidden reference label.
  * @param {Array<{id: string, available: boolean}>} data.catalogue - every type the application knows.
  * @param {Function} data.onAdd - called with a type id to add it to the project.
  */
-function drawTypes(host, { project, images, catalogue, onAdd }) {
+function drawTypes(host, { project, images, references, catalogue, onAdd }) {
   const own = new Set(project.typeList.map((item) => item.id));
-  const rows = project.typeList.map((item) =>
-    el(
+  const rows = project.typeList.map((item) => {
+    const work = labelableImages(images, item.id === project.type ? references : 0);
+    return el(
       "tr",
       {},
       el("th", { scope: "row", text: t(`ui.type.${item.id}.chip`) }),
       el("td", { class: "num", text: formatNumber(item.classes.length) }),
-      el("td", { class: "num", text: `${formatNumber(item.labeled)} · ${formatPercent(images ? item.labeled / images : 0)}` }),
-      el("td", {}, progressBar(item.labeled, images)),
+      el("td", { class: "num", text: `${formatNumber(item.labeled)} · ${formatPercent(work ? item.labeled / work : 0)}` }),
+      el("td", {}, progressBar(item.labeled, work)),
       el("td", { class: "col-actions" }),
-    ),
-  );
+    );
+  });
   const addable = catalogue
     .filter((item) => item.available && !own.has(item.id))
     .map((item) =>
@@ -188,6 +214,7 @@ function drawTypes(host, { project, images, catalogue, onAdd }) {
  * @returns {HTMLElement} the `<tr>`.
  */
 function taskRow(task, projectId) {
+  const work = labelableImages(task.images, task.references);
   const show = () => {
     requestTask(projectId, task.id);
     window.location.hash = sectionHref("data");
@@ -201,8 +228,8 @@ function taskRow(task, projectId) {
     el(
       "td",
       { class: "cell-progress" },
-      progressBar(task.labeled, task.images),
-      el("span", { class: "progress-text", text: formatPercent(task.images ? task.labeled / task.images : 0) }),
+      progressBar(task.labeled, work),
+      el("span", { class: "progress-text", text: formatPercent(work ? task.labeled / work : 0) }),
     ),
     el(
       "td",
@@ -309,9 +336,9 @@ async function addType(projectId, type, onTypeAdded) {
 export async function mountProjectSummary({ nextStep, metrics, types, tasks, classes }, project, { onAddClasses, onTypeAdded }) {
   let list = [];
   let catalogue = [];
-  let counts = {};
+    let summary = { per_class: {}, reference: { total: 0 } };
   try {
-    [{ tasks: list }, catalogue, { per_class: counts }] = await Promise.all([
+    [{ tasks: list }, catalogue, summary] = await Promise.all([
       api(`/api/projects/${project.id}/tasks?type=${encodeURIComponent(project.type)}`, { quiet: true }),
       loadCatalogue().catch(() => []),
       api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true }),
@@ -322,12 +349,14 @@ export async function mountProjectSummary({ nextStep, metrics, types, tasks, cla
     }
     showToast(errorText(error), { kind: "error" });
   }
+  const counts = summary.per_class;
+  const references = summary.reference.total;
   const images = list.reduce((sum, task) => sum + task.images, 0);
   const current = project.typeList.find((item) => item.id === project.type);
-  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, tasks: list.length };
+  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length };
   drawNextStep(nextStep, { counts: numbers, onAddClasses });
   drawMetrics(metrics, numbers);
-  drawTypes(types, { project, images, catalogue, onAdd: (type) => addType(project.id, type, onTypeAdded) });
+  drawTypes(types, { project, images, references, catalogue, onAdd: (type) => addType(project.id, type, onTypeAdded) });
   drawTasks(tasks, { tasks: list, projectId: project.id });
   drawClasses(classes, { classes: project.classes, counts });
 }

@@ -26,7 +26,11 @@ TypeQuery = Annotated[str, Query(alias="type")]
 
 
 class TaskOut(BaseModel):
-    """A task with its counts: ``labeled`` is in the annotation type asked for."""
+    """A task with its counts: ``labeled`` and ``references`` are in the annotation type asked for.
+
+    ``references`` counts the images that keep a hidden reference label: they measure the model and are not
+    work to be done, so a progress bar counts ``labeled`` against ``images - references``.
+    """
 
     id: int
     name: str
@@ -37,6 +41,7 @@ class TaskOut(BaseModel):
     images: int
     jobs: int
     labeled: int
+    references: int = 0
 
 
 class TaskListOut(BaseModel):
@@ -77,12 +82,13 @@ class DeletedOut(BaseModel):
     deleted: int
 
 
-def task_out(task: Task, labeled: set[str]) -> TaskOut:
+def task_out(task: Task, labeled: set[str], references: set[str] | None = None) -> TaskOut:
     """Turn a task of the domain into its JSON shape.
 
     Args:
         task: the task.
         labeled: the ids of the images that have a label in the annotation type.
+        references: the ids of the images that keep a hidden reference label (none when not given).
 
     Returns:
         The response model.
@@ -97,6 +103,7 @@ def task_out(task: Task, labeled: set[str]) -> TaskOut:
         images=len(task.images),
         jobs=len(jobs_of(task)),
         labeled=sum(1 for item in task.images if item in labeled),
+        references=sum(1 for item in task.images if item in (references or ())),
     )
 
 
@@ -119,7 +126,8 @@ def list_tasks(
     """
     tasks.close_stale(project_id, STALE_UPLOAD_SECONDS)
     labeled = labels.labeled_ids(project_id, annotation_type)
-    return TaskListOut(tasks=[task_out(task, labeled) for task in tasks.load(project_id)])
+    references = labels.reference_ids(project_id, annotation_type)
+    return TaskListOut(tasks=[task_out(task, labeled, references) for task in tasks.load(project_id)])
 
 
 @router.post("/projects/{project_id}/tasks", status_code=status.HTTP_202_ACCEPTED)
@@ -182,7 +190,11 @@ def get_task(
         The task; 404 ``task_not_found``.
     """
     task = tasks.get(project_id, task_id)
-    return task_out(task, labels.labeled_ids(project_id, annotation_type))
+    return task_out(
+        task,
+        labels.labeled_ids(project_id, annotation_type),
+        labels.reference_ids(project_id, annotation_type),
+    )
 
 
 @router.patch("/projects/{project_id}/tasks/{task_id}")
@@ -219,7 +231,11 @@ def patch_task(
         tasks.rename(project_id, task_id, body.name)
     if body.open is False:
         tasks.close(project_id, task_id)
-    return task_out(tasks.get(project_id, task_id), labels.labeled_ids(project_id, annotation_type))
+    return task_out(
+        tasks.get(project_id, task_id),
+        labels.labeled_ids(project_id, annotation_type),
+        labels.reference_ids(project_id, annotation_type),
+    )
 
 
 @router.delete("/projects/{project_id}/tasks/{task_id}")
