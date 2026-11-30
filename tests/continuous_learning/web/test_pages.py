@@ -734,6 +734,37 @@ def test_the_label_queue_panel_scrolls_inside_itself_and_its_filters_fit():
 
 
 @needs_node
+def test_the_label_scope_is_kept_per_project_as_text_and_read_back():
+    names = "formatScope, parseScope"
+    expression = (
+        "[formatScope({task: null, job: null}), formatScope({task: 3, job: null}),"
+        " formatScope({task: 3, job: 2}), parseScope('project'), parseScope(null), parseScope('7'),"
+        " parseScope('7/12'), parseScope('7/x'), parseScope('')]"
+    )
+    seen = node_json(("components", "label-scope.js"), names, expression)
+    assert seen == [
+        "project",
+        "3",
+        "3/2",
+        None,
+        None,
+        {"task": 7, "job": None},
+        {"task": 7, "job": 12},
+        None,
+        None,
+    ]
+
+
+def test_label_has_the_task_and_job_selects_and_opens_where_the_person_left_it():
+    screen = read_static("js", "components", "label-screen.js")
+    assert "createScopeBar({ projectId: project.id" in screen and "function changeScope(next)" in screen
+    assert "label_scope_${project.id}" in screen and "window.location.replace(sectionHref(" in screen
+    assert "scopeExists(" in screen  # a task or job that is gone is not opened again
+    css = read_static("css", "label.css")
+    assert ".label-scope-host .scope-bar" in css and ".label-scope-host[hidden]" in css
+
+
+@needs_node
 def test_the_next_step_follows_the_classes_the_images_and_the_labels():
     expression = (
         "[[0, 0, 0], [2, 0, 0], [2, 5, 0], [2, 5, 2], [2, 5, 5]]"

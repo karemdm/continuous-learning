@@ -318,9 +318,14 @@ that says how many jobs the files make). A name already in use or a size that is
 - A big upload is sent in batches into one task (first batch opens it, the others add to it, the last closes it); a
   cancelled or failed upload closes the task it opened, with the images that arrived.
 
-**Label by job** (`#/p/<id>/label/<task>/<job>`, or `#/p/<id>/label/<task>`): the queue and the progress cover only that job, and
-the header strip says **Task X - Job k (n of m)** with buttons for the previous and the next job and a link to all
-the images of the project. When the job is fully labeled the screen says so and offers the next job.
+**Label scope** (`#/p/<id>/label` for the whole project, `#/p/<id>/label/<task>` for a task and
+`#/p/<id>/label/<task>/<job>` for a job): the header has the **Task** and **Job** selects (the same ones as the Data
+grid: "All tasks", then the tasks; "All jobs", then the jobs). The queue, the filters (All, Unlabeled, Labeled, By class)
+and the progress cover only the scope, and reference labels stay hidden in every scope. The choice is kept per project:
+opening Label from the menu goes back to the task or job the person left, unless "All tasks" was the last choice or the
+task or job no longer exists. On a job the header also says **Task X - Job k (n of m)** with buttons for the previous and
+the next job; when the job is fully labeled the screen says so and offers the next job. On phones the two selects share
+one line.
 
 **Import report**: one line when everything went well (images added and to which task, duplicates, the *name* of the
 folder, the time) with **Show the new images**, **Details** and **Hide report**; the figures and the refused files

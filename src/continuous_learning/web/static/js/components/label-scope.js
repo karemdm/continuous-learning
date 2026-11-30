@@ -1,9 +1,10 @@
 /**
- * Labeling a part of the project: the numbers of a task or of one of its jobs, and the header strip that says
- * which job is open with the buttons for the previous and the next job.
+ * Labeling a part of the project: the numbers of a task or of one of its jobs, the header strip that says
+ * which job is open with the buttons for the previous and the next job, and the scope that is kept for each project.
  *
- * The Label screen is opened on a job from the Data page (`#/label/<task>/<job>`) or on the whole project
- * (`#/label`). With a job, the queue lists only its images (the `task` and `job` parameters of the images list), and
+ * The Label screen is opened on the whole project (`#/p/<id>/label`), on a task (`#/p/<id>/label/<task>`) or on a job
+ * (`#/p/<id>/label/<task>/<job>`); the header has the Task and Job selects to change it, and the choice is kept per
+ * project so Label opens where the person left it. With a job, the queue lists only its images (the `task` and `job` parameters of the images list), and
  * the progress counts only its images, so the person sees the job reach "all labeled".
  * @module components/label-scope
  */
@@ -14,11 +15,57 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { scopeQuery } from "./scope-bar.js";
-import { sectionHref } from "../shell/current-project.js";
 
 const PAGE = 500;
+const PROJECT = "project";
 /** Most images of a scope read one by one to count the classes (a bigger job shows the totals without classes). */
 export const COUNT_LIMIT = 5000;
+
+/**
+ * Write a scope as the text kept in the browser.
+ * @param {{task: number|null, job: number|null}} scope - the scope (task null: the whole project).
+ * @returns {string} "project", "<task>" or "<task>/<job>".
+ */
+export function formatScope(scope) {
+  if (scope.task === null) {
+    return PROJECT;
+  }
+  return scope.job === null ? String(scope.task) : `${scope.task}/${scope.job}`;
+}
+
+/**
+ * Read the text kept by `formatScope`.
+ * @param {string|null} text - what was kept.
+ * @returns {{task: number, job: number|null}|null} the task or job to open again, or null (nothing kept, the whole
+ *   project, or a text that is not a scope).
+ */
+export function parseScope(text) {
+  const found = /^(\d+)(?:\/(\d+))?$/.exec(text ?? "");
+  return found ? { task: Number(found[1]), job: found[2] === undefined ? null : Number(found[2]) } : null;
+}
+
+/**
+ * Tell whether a task (and its job) still exists.
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type.
+ * @param {{task: number, job: number|null}} scope - the scope to check.
+ * @param {Array<{id: number}>} tasks - the tasks of the project.
+ * @returns {Promise<boolean>} true when the task is there and, for a job, the job too.
+ */
+export async function scopeExists(projectId, type, scope, tasks) {
+  if (!tasks.some((task) => task.id === scope.task)) {
+    return false;
+  }
+  if (scope.job === null) {
+    return true;
+  }
+  try {
+    const listing = await api(`/api/projects/${projectId}/tasks/${scope.task}/jobs?type=${encodeURIComponent(type)}`, { quiet: true });
+    return listing.jobs.some((job) => job.n === scope.job);
+  } catch (error) {
+    return false;
+  }
+}
 
 /**
  * Read the numbers of a task or of one of its jobs in the shape of the labels summary of a type.
@@ -59,20 +106,18 @@ export async function readScopeSummary(projectId, type, scope) {
 }
 
 /**
- * Build the strip of the header that names the task and the job open on screen.
+ * Build the strip of the header that names the job open on screen, with the buttons for the previous and the next
+ * job (the Task and Job selects next to it change the scope).
  * @param {Object} options - what to show.
  * @param {{name: string}} options.task - the task.
- * @param {number|null} options.job - the job number (null: the whole task).
+ * @param {number} options.job - the job number.
  * @param {number[]} options.jobs - the job numbers of the task, in order.
  * @param {Function} options.onJob - called with a job number when the person goes to the previous or the next job.
- * @returns {HTMLElement} the strip (a group with the two buttons, the text and the link to the whole project).
+ * @returns {HTMLElement} the strip (a group with the two buttons and the text).
  */
 export function createScopeStrip({ task, job, jobs, onJob }) {
-  const place = job === null ? -1 : jobs.indexOf(job);
-  const text =
-    job === null
-      ? t("ui.label.scope.task", { task: task.name })
-      : t("ui.label.scope.job", { task: task.name, job, position: formatNumber(place + 1), total: formatNumber(jobs.length) });
+  const place = jobs.indexOf(job);
+  const text = t("ui.label.scope.job", { task: task.name, job, position: formatNumber(place + 1), total: formatNumber(jobs.length) });
   const step = (offset, key, iconName) => {
     const target = jobs[place + offset];
     return el(
@@ -91,9 +136,8 @@ export function createScopeStrip({ task, job, jobs, onJob }) {
   return el(
     "div",
     { class: "label-scope", role: "group", "aria-label": t("ui.label.scope.label") },
-    job === null ? null : step(-1, "ui.label.scope.previous", "back"),
+    step(-1, "ui.label.scope.previous", "back"),
     el("strong", { class: "label-scope-text", title: text, text }),
-    job === null ? null : step(1, "ui.label.scope.next", "open"),
-    el("a", { class: "btn btn-tertiary", href: sectionHref("label"), text: t("ui.label.scope.whole") }),
+    step(1, "ui.label.scope.next", "open"),
   );
 }

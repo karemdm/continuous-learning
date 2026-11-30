@@ -37,10 +37,10 @@ import { createLearnPanel } from "./learn-panel.js";
 import { DONT_KNOW, suggestionChip } from "./suggestion-chip.js";
 import { createLabelProgress } from "./label-progress.js";
 import { createLabelQueue } from "./label-queue.js";
-import { createScopeStrip, readScopeSummary } from "./label-scope.js";
+import { createScopeStrip, formatScope, parseScope, readScopeSummary, scopeExists } from "./label-scope.js";
 import { createLabelSession } from "./label-session.js";
 import { createLabelTabs } from "./label-tabs.js";
-import { scopeQuery } from "./scope-bar.js";
+import { WHOLE, createScopeBar, scopeQuery } from "./scope-bar.js";
 import { TOOLS, createToolRail } from "./label-tools.js";
 
 const AUTO_KEY = "label_auto_advance";
@@ -94,7 +94,28 @@ export async function mountLabel(root, project, signal, scope = null) {
   const byId = new Map(classes.map((item) => [item.id, item]));
   const base = typePath(project.id, project.type);
   const queueScope = { type: project.type, ...(scope ? scopeQuery(scope) : {}) };
+  const scopeMemory = `label_scope_${project.id}`;  // "project", "<task>" or "<task>/<job>": where Label opens next time
   let scopeInfo = null;
+  let tasks = [];
+  try {
+    tasks = (await api(`/api/projects/${project.id}/tasks?type=${encodeURIComponent(project.type)}`, { quiet: true })).tasks;
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+  }
+  if (scope === null) {
+    const saved = parseScope(readSetting(scopeMemory));
+    if (saved !== null && (await scopeExists(project.id, project.type, saved, tasks))) {
+      window.location.replace(sectionHref("label", saved.task, saved.job));  // the router draws the page again on it
+      return;
+    }
+  } else {
+    writeSetting(scopeMemory, formatScope(scope));
+  }
+  if (signal.aborted) {
+    return;
+  }
   q("#label-loading").hidden = true;
   q("#label-project").textContent = t("ui.label.project", { name: project.name });
 
@@ -566,14 +587,27 @@ export async function mountLabel(root, project, signal, scope = null) {
   }
 
   /**
-   * Show which task and job are open in the header, with the buttons for the previous and the next job.
+   * Open the Label screen on another scope (the Task and Job selects of the header) and keep it for next time.
+   * @param {{task: number|null, job: number|null}} next - the scope chosen.
+   */
+  function changeScope(next) {
+    writeSetting(scopeMemory, formatScope(next));
+    window.location.hash = sectionHref("label", next.task, next.job);
+  }
+
+  const scopeBar = createScopeBar({ projectId: project.id, type: project.type, onChange: changeScope });
+  scopeBar.setTasks(tasks);
+  scopeBar.set(scope ?? WHOLE);
+
+  /**
+   * Show the scope in the header: the Task and Job selects and, on a job, the buttons for the previous and the next one.
    */
   function paintScope() {
     const holder = q("#label-scope");
-    holder.hidden = scopeInfo === null;
-    if (scopeInfo !== null) {
-      holder.replaceChildren(createScopeStrip({ task: scopeInfo.task, job: scope.job, jobs: scopeInfo.jobs, onJob: goToJob }));
-    }
+    holder.hidden = false;
+    scopeBar.refresh();
+    const strip = scope?.job != null && scopeInfo !== null ? createScopeStrip({ task: scopeInfo.task, job: scope.job, jobs: scopeInfo.jobs, onJob: goToJob }) : null;
+    holder.replaceChildren(scopeBar.element, ...(strip ? [strip] : []));
   }
 
   /**

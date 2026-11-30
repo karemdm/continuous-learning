@@ -41,7 +41,12 @@
 .label-head .area-title { flex: none; font-size: var(--text-lg); line-height: 1.5; }
 .label-project { flex: 0 1 auto; min-inline-size: 0; max-inline-size: 18rem; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
 /* the task and job open (Label opened from a job): the name, the previous and next job, and the way out */
-.label-scope-host { flex: 0 1 auto; min-inline-size: 0; }
+.label-scope-host[hidden] { display: none; }
+.label-scope-host { flex: 0 1 auto; min-inline-size: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* the Task and Job selects of the header: the names are for screen readers, the first option says what it is */
+.label-scope-host .scope-bar { flex-wrap: nowrap; gap: var(--space-2); }
+.label-scope-host .scope-field .field-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.label-scope-host .scope-field .input { min-block-size: var(--control-md); max-inline-size: 11rem; font-size: var(--text-base); }
 .label-scope { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .label-scope-text { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .label-head:has(.label-scope-host:not([hidden])) .label-project { max-inline-size: 9rem; }
@@ -508,8 +513,14 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-project { display: none; }
   .label-progress, .label-learn { flex: 1 1 100%; }
   .label-scope-host { flex-basis: 100%; }
+  .label-scope-host .scope-bar { inline-size: 100%; }  /* the two selects share the line */
+  .label-scope-host .scope-field { flex: 1 1 0; min-inline-size: 0; }
+  .label-scope-host .scope-field .input { inline-size: 100%; max-inline-size: none; }
+  .label-scope-host .label-scope { inline-size: 100%; flex-wrap: nowrap; }
+  .label-scope-host .label-scope-text { flex: 1; min-inline-size: 0; }
   .label-progress .progress { padding-block: 0; border: 0; background: none; padding-inline: 0; }
-  .label-progress .progress-text { font-size: var(--text-base); }
+  .label-progress .progress { flex-wrap: wrap; }  /* the sentence and the bar go on two lines when the sentence is long */
+  .label-progress .progress-text { flex: 1 1 100%; font-size: var(--text-base); white-space: normal; }
   /* the image is 46% of the screen height. The stage is a small grid: the name line (position and save state) and
      the current label float over the image, the rail floats over its top left corner, and the tools sit under it */
   .label-stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 46dvh auto; row-gap: 0; }
