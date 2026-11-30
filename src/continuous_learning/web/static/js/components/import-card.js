@@ -153,6 +153,8 @@ export function createImportCard({ onCancel }) {
     hide() {
       element.hidden = true;
       state = null;
+      live.textContent = "";  // a hidden card keeps no text, so a language change cannot leave an old one behind
+      lastTitle = "";
     },
   };
 }

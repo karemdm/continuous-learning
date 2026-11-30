@@ -536,8 +536,16 @@ export function createImageGrid({ projectId, scope: initialScope = {}, classes: 
       list.style.setProperty("--thumb", `${rem}rem`);
     },
     /**
-     * Write the texts again (after a language change).
+     * Write the texts again (after a language change): the foot, and the texts of every loaded box (its class
+     * chip, reference badge and suggestion), drawn from the images in the same order as the boxes.
      */
-    refresh: paintFoot,
+    refresh() {
+      paintFoot();
+      images.forEach((image, index) => {
+        if (cells()[index]) {
+          paintClass(cells()[index], image, classes);
+        }
+      });
+    },
   };
 }
