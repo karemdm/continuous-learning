@@ -56,18 +56,24 @@ class PeakMemory:
         self.peak = 0
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._root: psutil.Process | None = None
 
     def start(self, pid: int) -> None:
-        """Start sampling a process.
+        """Start sampling a process (it is read once right away, before the thread runs).
 
         Args:
             pid: the root process.
         """
-        self._thread = threading.Thread(target=self._sample, args=(pid,), name="bench-memory", daemon=True)
+        try:
+            self._root = psutil.Process(pid)
+        except psutil.Error:
+            return
+        self._read()
+        self._thread = threading.Thread(target=self._sample, name="bench-memory", daemon=True)
         self._thread.start()
 
     def stop(self) -> int:
-        """Stop sampling.
+        """Stop sampling (the process is read one last time when it is still alive).
 
         Returns:
             The peak resident memory in bytes (0 when nothing was sampled).
@@ -75,25 +81,28 @@ class PeakMemory:
         self._stop.set()
         if self._thread is not None:
             self._thread.join()
+        self._read()
         return self.peak
 
-    def _sample(self, pid: int) -> None:
-        """Sample until stopped or the process is gone.
+    def _read(self) -> bool:
+        """Read the resident memory of the process tree once and keep the largest value.
 
-        Args:
-            pid: the root process.
+        Returns:
+            False when the process is gone.
         """
+        if self._root is None:
+            return False
         try:
-            root = psutil.Process(pid)
+            processes = [self._root, *self._root.children(recursive=True)]
+            total = sum(process.memory_info().rss for process in processes)
         except psutil.Error:
-            return
-        while not self._stop.is_set():
-            try:
-                processes = [root, *root.children(recursive=True)]
-                total = sum(process.memory_info().rss for process in processes)
-            except psutil.Error:
-                return
-            self.peak = max(self.peak, total)
+            return False
+        self.peak = max(self.peak, total)
+        return True
+
+    def _sample(self) -> None:
+        """Sample until stopped or the process is gone."""
+        while not self._stop.is_set() and self._read():
             self._stop.wait(SAMPLE_SECONDS)
 
 
