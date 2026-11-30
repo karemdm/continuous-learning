@@ -1,0 +1,323 @@
+import sys
+import threading
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from continuous_learning.classes import Classes
+from continuous_learning.errors import NotEnoughExamples, TypeNotFound, WeightsConsentRequired
+from continuous_learning.images import Candidate, Images
+from continuous_learning.labels import CONFIRMED, Labels
+from continuous_learning.ml.components import Components
+from continuous_learning.ml.devices import DeviceProbe
+from continuous_learning.ml.embed import choose_extractor
+from continuous_learning.ml.embeddings import EmbeddingStore
+from continuous_learning.ml.heads import HEADS, LEVELS
+from continuous_learning.ml.learn import (
+    FAMILY_ID,
+    LEARN,
+    learn_state,
+    reference_rows,
+    submit_learn,
+    support_fingerprint,
+)
+from continuous_learning.ml.measure import MEASURED, NOT_ENOUGH_DATA
+from continuous_learning.ml.models import card_path, list_cards
+from continuous_learning.ml.runner import Limits
+from continuous_learning.projects import Projects
+from continuous_learning.scheduler import Scheduler
+from continuous_learning.workspace import Workspace
+
+WAIT = 60
+FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)
+DIM = 48
+CLASS_NAMES = ("Rose", "Tulip", "Daisy")
+
+
+class Stack:
+    """A workspace with a project of three classes whose images already have embeddings with structure."""
+
+    def __init__(self, workspace, components, folder, make_image):
+        self.projects = Projects(workspace)
+        self.images = Images(self.projects)
+        self.labels = Labels(self.projects, self.images)
+        self.images.add_removal_listener(self.labels.discard)
+        self.classes = Classes(self.projects, self.labels.count_class)
+        self.scheduler = Scheduler(workspace)
+        self.scheduler.start()
+        self.components = components
+        self.devices = DeviceProbe(Path(sys.executable), [])
+        self.folder = folder
+        self.make_image = make_image
+        self.pid = self.projects.create("Flowers").id
+        self.class_ids = [self.classes.add(self.pid, name).id for name in CLASS_NAMES]
+        self.next_seed = 0
+
+    def add_images(self, count):
+        paths = []
+        for _ in range(count):
+            self.next_seed += 1
+            paths.append(
+                self.make_image(self.folder / f"{self.next_seed}.jpg", seed=self.next_seed, size=(60, 40))
+            )
+        before = set(self.images.load(self.pid))
+        self.images.ingest(
+            self.pid, [Candidate(path, path.name, "src") for path in paths], lambda *_: None, lambda: False
+        )
+        return [image for image in self.images.load(self.pid) if image not in before]
+
+    @property
+    def extractor(self):
+        return choose_extractor(self.components.get("fakenet"), None, "cpu")
+
+    def embed_with_structure(self, ids, kinds, noise=0.12, seed=0):
+        """Give each image the embedding of its class (``kinds`` holds an index in ``CLASS_NAMES``)."""
+        rng = np.random.default_rng(seed)
+        centres = np.random.default_rng(99).normal(size=(len(CLASS_NAMES), DIM))
+        rows = centres[kinds] + noise * rng.normal(size=(len(ids), DIM))
+        rows = (rows / np.linalg.norm(rows, axis=1, keepdims=True)).astype(np.float32)
+        EmbeddingStore(self.scheduler.workspace.root, self.extractor.fingerprint).add(ids, rows)
+
+    def populate(self, per_class, teach, references):
+        """Make ``per_class`` images per class: ``teach`` get a human label, ``references`` a reference."""
+        ids = self.add_images(per_class * len(CLASS_NAMES))
+        kinds = np.repeat(np.arange(len(CLASS_NAMES)), per_class)
+        self.embed_with_structure(ids, kinds)
+        truth = {}
+        for number, image_id in enumerate(ids):
+            kind, position = int(kinds[number]), number % per_class
+            truth[image_id] = self.class_ids[kind]
+            if position < teach:
+                self.labels.set_class(self.pid, image_id, self.class_ids[kind], 0)
+            elif position < teach + references:
+                self.labels.import_reference(self.pid, image_id, self.class_ids[kind], "measure_some")
+        return ids, truth
+
+    def learn(self, **options):
+        job = submit_learn(
+            self.scheduler,
+            self.images,
+            self.labels,
+            self.components,
+            self.devices,
+            self.pid,
+            component_id="fakenet",
+            limits=FAST,
+            **options,
+        )
+        return self.scheduler.wait(job.id, WAIT)
+
+
+@pytest.fixture
+def stack(tmp_path, fake_components, make_image):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        opened = Stack(workspace, fake_components, tmp_path / "src", make_image)
+        yield opened
+        opened.scheduler.shutdown()
+
+
+def test_learn_and_suggest_end_to_end_on_the_light_lane(stack):
+    ids, truth = stack.populate(per_class=36, teach=4, references=32)
+    done = stack.learn()
+    assert done.state == "done", (done.error_code, done.error_params)
+    assert (done.kind, done.lane, done.device) == (LEARN, "light", None)
+    result = done.result
+    assert (result["model"], result["support"], result["suggested"]) == (1, 12, 96)
+    assert result["head"] in HEADS and set(result["levels"]) == set(LEVELS)
+    assert sum(result["levels"].values()) == 96
+    measure = result["measure"]
+    assert measure["status"] == MEASURED and measure["n"] == 96
+    assert measure["accuracy"]["value"] > 0.9 and measure["accuracy"]["low"] <= measure["accuracy"]["value"]
+    assert [item["n"] for item in measure["classes"]] == [32, 32, 32]
+    card = list_cards(stack.images.projects.path_of(stack.pid))[0]
+    assert card["family"] == FAMILY_ID and card["type"] == "classification" and card["measure"] == measure
+    assert card["support"]["per_class"] == {class_id: 4 for class_id in stack.class_ids}
+    assert card["head"]["head"] == result["head"] and card["extractor"]["component"] == "fakenet"
+
+
+def test_suggestions_never_touch_a_label_and_a_guess_is_never_support(stack):
+    ids, truth = stack.populate(per_class=12, teach=4, references=6)
+    before = {image_id: stack.labels.get(stack.pid, image_id) for image_id in ids}
+    stack.learn()
+    after = {image_id: stack.labels.get(stack.pid, image_id) for image_id in ids}
+    for image_id in ids:
+        if before[image_id].class_label is not None:  # a person's label: same class, source, rev, no guess
+            assert after[image_id] == before[image_id]
+            assert after[image_id].suggestions == ()
+            continue
+        assert (after[image_id].rev, after[image_id].image_classes) == (before[image_id].rev, ())
+        assert after[image_id].reference == before[image_id].reference
+        guess = after[image_id].suggestions[0]
+        assert guess["model"] == 1 and guess["level"] in LEVELS and len(guess["top"]) == 3
+        assert len(guess["near"]) == 3 and {item["class"] for item in guess["near"]} <= set(stack.class_ids)
+    assert set(stack.labels.support(stack.pid)) == {i for i in ids if before[i].class_label is not None}
+    assert Counter(stack.labels.support(stack.pid).values()) == {class_id: 4 for class_id in stack.class_ids}
+    assert reference_rows([ids[0]], {ids[0]: None}) == ([], [])
+
+
+def test_the_support_is_what_a_person_made_corrected_or_confirmed_never_a_reference(stack):
+    ids, truth = stack.populate(per_class=12, teach=3, references=9)
+    stack.learn()
+    guessed = next(i for i in ids if stack.labels.get(stack.pid, i).suggestions)
+    stack.labels.set_class(stack.pid, guessed, truth[guessed], 0, CONFIRMED)
+    state = learn_state(stack.images, stack.labels, stack.pid, "classification")
+    assert state.support == 10 and state.latest == 1 and state.new_since_last == 1
+    second = stack.learn()
+    assert second.result["model"] == 2 and second.result["support"] == 10
+    assert second.result["measure"]["n"] == 9 * 3 - 1  # the reference a person labelled left the evaluation
+
+
+def test_learning_again_makes_a_new_card_and_leaves_the_old_one_as_it_was(stack):
+    stack.populate(per_class=12, teach=4, references=6)
+    first = stack.learn()
+    project = stack.images.projects.path_of(stack.pid)
+    before = card_path(project, 1).read_bytes()
+    second = stack.learn()
+    assert (first.result["model"], second.result["model"]) == (1, 2)
+    assert card_path(project, 1).read_bytes() == before
+    assert [card["number"] for card in list_cards(project)] == [1, 2]
+    suggestion = stack.labels.get(
+        stack.pid, next(iter(stack.labels.list_images(stack.pid, "unlabeled", 0, 1)[1]))[0].id
+    )
+    assert suggestion.suggestions[0]["model"] == 2  # the new round replaced the guess
+
+
+def test_the_same_examples_give_the_same_model_and_the_same_numbers(stack):
+    stack.populate(per_class=14, teach=4, references=10)
+    first, second = stack.learn().result, stack.learn().result
+    for key in ("head", "support", "per_class", "levels", "suggested", "measure", "extractor_fp"):
+        assert first[key] == second[key]
+    cards = list_cards(stack.images.projects.path_of(stack.pid))
+    assert cards[0]["head"] == cards[1]["head"]
+    assert cards[0]["support"]["fingerprint"] == cards[1]["support"]["fingerprint"]
+    assert support_fingerprint("x", {"a": "c1"}) != support_fingerprint("x", {"a": "c2"})
+    assert support_fingerprint("x", {"a": "c1", "b": "c2"}) == support_fingerprint(
+        "x", {"b": "c2", "a": "c1"}
+    )
+
+
+def test_with_few_reference_images_per_class_the_measure_says_not_enough_data(stack):
+    stack.populate(per_class=12, teach=4, references=5)
+    measure = stack.learn().result["measure"]
+    assert measure["status"] == NOT_ENOUGH_DATA and measure["n"] == 15 and "accuracy" not in measure
+    assert all(item["enough"] is False for item in measure["classes"])
+
+
+def test_without_references_the_measure_is_empty_but_the_suggestions_are_written(stack):
+    stack.populate(per_class=10, teach=4, references=0)
+    result = stack.learn().result
+    assert result["measure"]["status"] == "none" and result["measure"]["n"] == 0 and result["suggested"] == 18
+
+
+def test_two_classes_with_two_examples_are_needed_before_queueing_anything(stack):
+    stack.populate(per_class=6, teach=0, references=0)
+    state = learn_state(stack.images, stack.labels, stack.pid, "classification")
+    assert (state.can_learn, state.classes_ready, state.support) == (False, 0, 0)
+    with pytest.raises(NotEnoughExamples):
+        submit_learn(stack.scheduler, stack.images, stack.labels, stack.components, stack.devices, stack.pid)
+    ids = list(stack.images.load(stack.pid))
+    stack.labels.set_class(stack.pid, ids[0], stack.class_ids[0], 0)
+    stack.labels.set_class(stack.pid, ids[1], stack.class_ids[0], 0)
+    stack.labels.set_class(stack.pid, ids[6], stack.class_ids[1], 0)  # one example in the second class
+    assert learn_state(stack.images, stack.labels, stack.pid, "classification").classes_ready == 1
+    with pytest.raises(NotEnoughExamples):
+        submit_learn(stack.scheduler, stack.images, stack.labels, stack.components, stack.devices, stack.pid)
+    assert stack.scheduler.list() == []
+
+
+def test_a_type_the_project_does_not_have_is_refused(stack):
+    with pytest.raises(TypeNotFound):
+        learn_state(stack.images, stack.labels, stack.pid, "detection")
+
+
+def test_images_without_an_embedding_are_embedded_first_and_the_learning_follows(stack):
+    ids = stack.add_images(12)
+    for number, image_id in enumerate(ids[:6]):
+        stack.labels.set_class(stack.pid, image_id, stack.class_ids[number % 3], 0)
+    job = submit_learn(
+        stack.scheduler,
+        stack.images,
+        stack.labels,
+        stack.components,
+        stack.devices,
+        stack.pid,
+        component_id="fakenet",
+        limits=FAST,
+    )
+    assert job.kind == "ml_embed" and job.lane == "cpu"
+    embedded = stack.scheduler.wait(job.id, WAIT)
+    assert embedded.state == "done" and embedded.result["embedded"] == 12
+    follow = stack.scheduler.wait(embedded.result["next_job"], WAIT)
+    assert (follow.kind, follow.state) == (LEARN, "done"), (follow.error_code, follow.error_params)
+    assert follow.result["support"] == 6 and follow.result["suggested"] == 6
+    assert follow.params["extractor_fp"] == embedded.result["extractor_fp"]
+    again = submit_learn(
+        stack.scheduler,
+        stack.images,
+        stack.labels,
+        stack.components,
+        stack.devices,
+        stack.pid,
+        component_id="fakenet",
+    )
+    assert again.kind == LEARN  # everything has an embedding now: no second embedding job
+    stack.scheduler.wait(again.id, WAIT)
+
+
+def test_a_cancelled_embedding_does_not_queue_the_learning(stack, tmp_path, component_kit):
+    slow = Components((component_kit.write(tmp_path / "slow", model="slow"),))
+    ids = stack.add_images(16)
+    for number, image_id in enumerate(ids[:6]):
+        stack.labels.set_class(stack.pid, image_id, stack.class_ids[number % 2], 0)
+    job = submit_learn(
+        stack.scheduler,
+        stack.images,
+        stack.labels,
+        slow,
+        stack.devices,
+        stack.pid,
+        component_id="fakenet",
+        limits=FAST,
+    )
+    while stack.scheduler.get(job.id).done < 4:
+        threading.Event().wait(0.02)
+    stack.scheduler.cancel(job.id)
+    done = stack.scheduler.wait(job.id, WAIT)
+    assert done.state == "cancelled" and "next_job" not in done.result
+    assert [item.kind for item in stack.scheduler.list()] == ["ml_embed"]
+
+
+def test_the_weights_consent_is_asked_only_when_images_need_embedding(stack, tmp_path, component_kit):
+    weights = {
+        "file": "m.bin",
+        "repo": "o/n",
+        "revision": "a" * 40,
+        "sha256": "b" * 64,
+        "bytes": 5,
+        "licence": "X",
+    }
+    heavy = Components((component_kit.write(tmp_path / "heavy", weights),))
+    stack.populate(per_class=6, teach=2, references=0)  # embedded with the (weightless) fake fingerprint
+    with pytest.raises(WeightsConsentRequired):
+        submit_learn(
+            stack.scheduler,
+            stack.images,
+            stack.labels,
+            heavy,
+            stack.devices,
+            stack.pid,
+            component_id="fakenet",
+        )
+    ready = submit_learn(
+        stack.scheduler,
+        stack.images,
+        stack.labels,
+        stack.components,
+        stack.devices,
+        stack.pid,
+        component_id="fakenet",
+    )
+    assert ready.kind == LEARN
+    stack.scheduler.wait(ready.id, WAIT)

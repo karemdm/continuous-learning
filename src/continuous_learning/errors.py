@@ -653,6 +653,22 @@ class WeightsConsentRequired(AppError):
         )
 
 
+class NotEnoughExamples(AppError):
+    """There are too few examples to learn from: at least two classes need two examples each."""
+
+    def __init__(self, classes: int, minimum: int, per_class: int) -> None:
+        super().__init__(
+            "not_enough_examples", {"classes": classes, "minimum": minimum, "per_class": per_class}
+        )
+
+
+class NoSuggestion(AppError):
+    """An image has no suggestion to accept (none, "Don't know", or a person already labelled it)."""
+
+    def __init__(self, image_id: str) -> None:
+        super().__init__("no_suggestion", {"image": image_id})
+
+
 class WeightsDownloadFailed(AppError):
     """The weights could not be downloaded (no network, server error); nothing was kept."""
 
@@ -768,6 +784,8 @@ ERROR_CODES: frozenset[str] = frozenset(
         "task_closed",
         "task_not_empty_confirm",
         "interrupted",
+        "not_enough_examples",
+        "no_suggestion",
         *ML_ERROR_CODES,
         *IMAGE_REFUSAL_CODES,
         "not_found",

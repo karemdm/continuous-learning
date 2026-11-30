@@ -1,0 +1,455 @@
+"""The ``learn_and_suggest`` job: learn from the examples of a project type and suggest for the rest.
+
+It is the family ``cls-memory-dinov2`` end to end, for the annotation types whose label is the class of the
+whole image. The job runs on the **light lane** (NumPy only: the head is fitted in the server) and does:
+
+1. **Embeddings.** ``submit_learn`` first looks for images without an embedding. If there are some, it queues
+   the ``ml_embed`` job (which asks for the consent to download the weights the first time) and that job
+   queues this one when it finishes; otherwise this job is queued at once.
+2. **Support.** The examples are the labels a person made, corrected or confirmed (``Labels.support``): never
+   a reference label, never a guess of a model.
+3. **Head.** ``heads.fit`` picks prototype, ridge or k-NN by leave-one-out and calibrates the levels.
+4. **Measure.** The answers for the reference images (the ones no person has labelled) are compared with the
+   reference classes: accuracy, macro-F1 and recall per class with a seeded group-bootstrap interval, or
+   "not enough data" below the floor (``ml/measure.py``).
+5. **Card.** ``models/m<N>/card.json`` (``ml/models.py``), written once.
+6. **Suggestions.** Every image nobody labelled gets a guess in the ``suggestions`` of its label file: the top
+   class, the level, the three best classes and the three nearest examples. Labels, provenance and ``rev``
+   are never touched.
+
+A new learning (after new labels) is a new job and a new card; the suggestions of the last one replace the
+previous ones.
+"""
+
+import hashlib
+import json
+import time
+from collections import Counter
+from collections.abc import Iterator
+from dataclasses import dataclass
+from functools import partial
+from typing import Any
+
+import numpy as np
+
+from continuous_learning.errors import NotEnoughExamples
+from continuous_learning.images import Images
+from continuous_learning.label_index import LabelEntry
+from continuous_learning.labels import Labels, ensure_image_class_type
+from continuous_learning.ml.components import Components
+from continuous_learning.ml.devices import AUTO, DeviceProbe, resolve_device
+from continuous_learning.ml.embed import DEFAULT_COMPONENT, Extractor, choose_extractor, submit_embed
+from continuous_learning.ml.embeddings import EmbeddingStore
+from continuous_learning.ml.groups import load_groups
+from continuous_learning.ml.heads import (
+    DONT_KNOW,
+    HEAD_AUTO,
+    LEVELS,
+    MIN_CLASSES,
+    MIN_PER_CLASS,
+    Model,
+    Predictions,
+    fit,
+)
+from continuous_learning.ml.measure import measure
+from continuous_learning.ml.models import list_cards, next_number, write_card
+from continuous_learning.ml.runner import Limits
+from continuous_learning.projects import CLASSIFICATION, require_type
+from continuous_learning.scheduler import LIGHT, Job, JobContext, Run, Scheduler
+from continuous_learning.storage import JsonObject
+from continuous_learning.workspace import now_iso
+
+LEARN = "learn_and_suggest"
+FAMILY_ID = "cls-memory-dinov2"
+FAMILY_VERSION = 1
+NEW_LABELS_HINT = 5  # new examples since the last model from which the screens offer to learn again
+EVERYTHING = 10**9
+
+
+@dataclass(frozen=True)
+class LearnState:
+    """What a project type can do now: whether it can learn and how far it is from its last model.
+
+    Attributes:
+        support: examples (labels a person made, corrected or confirmed).
+        per_class: examples per class (every class of the type is listed).
+        classes_ready: classes with at least ``MIN_PER_CLASS`` examples.
+        can_learn: True when at least ``MIN_CLASSES`` classes are ready.
+        latest: the number of the newest model, or None.
+        new_since_last: examples more than the newest model learned from (0 without a model).
+    """
+
+    support: int
+    per_class: dict[str, int]
+    classes_ready: int
+    can_learn: bool
+    latest: int | None
+    new_since_last: int
+
+
+def learn_state(images: Images, labels: Labels, project_id: str, annotation_type: str) -> LearnState:
+    """Say whether a project type can learn and how many examples came after its last model.
+
+    Args:
+        images: the image store (it knows the project folder).
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type.
+
+    Returns:
+        The state.
+
+    Raises:
+        ProjectNotFound: if the project does not exist.
+        TypeNotFound: if the project does not have the annotation type.
+        TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
+    """
+    project = images.projects.get(project_id)
+    require_type(project, annotation_type)
+    ensure_image_class_type(annotation_type)
+    support = labels.support(project_id, annotation_type=annotation_type)
+    counts = Counter(support.values())
+    per_class = {item.id: counts.get(item.id, 0) for item in project.classes_of(annotation_type)}
+    ready = sum(1 for count in per_class.values() if count >= MIN_PER_CLASS)
+    cards = list_cards(images.projects.path_of(project_id), annotation_type)
+    last = cards[-1] if cards else None
+    learned = 0 if last is None else int(last["support"]["n"])
+    return LearnState(
+        support=len(support),
+        per_class=per_class,
+        classes_ready=ready,
+        can_learn=ready >= MIN_CLASSES,
+        latest=None if last is None else int(last["number"]),
+        new_since_last=0 if last is None else max(0, len(support) - learned),
+    )
+
+
+def support_fingerprint(extractor_fp: str, support: dict[str, str]) -> str:
+    """Fingerprint a support: the same examples, classes and extractor always give the same text.
+
+    Args:
+        extractor_fp: the extractor fingerprint.
+        support: image id to class id.
+
+    Returns:
+        The first 16 hex digits of a SHA-256.
+    """
+    text = json.dumps([extractor_fp, sorted(support.items())], separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def guess_of(
+    row: int,
+    predictions: Predictions,
+    support_ids: list[str],
+    support_classes: list[str],
+    number: int,
+    run: str,
+) -> JsonObject:
+    """Write the suggestion of one image.
+
+    Args:
+        row: the row of the image in the predictions.
+        predictions: the answers.
+        support_ids: the image id of each support row.
+        support_classes: the class id of each support row.
+        number: the model number.
+        run: the id of the job.
+
+    Returns:
+        ``class``, ``score`` (0 to 1, never shown as a percentage), ``level``, ``margin``, ``top`` (the best
+        classes with their scores), ``near`` (the nearest examples: ``image``, ``class``, ``similarity``),
+        ``model`` and ``run``.
+    """
+    ranked = predictions.ranked(row)
+    return {
+        "class": predictions.classes[int(predictions.top[row])],
+        "score": round(min(max(ranked[0][1], 0.0), 1.0), 4),
+        "level": predictions.level[row],
+        "margin": round(float(predictions.margin[row]), 4),
+        "top": [{"class": name, "score": round(score, 4)} for name, score in ranked],
+        "near": [
+            {
+                "image": support_ids[int(index)],
+                "class": support_classes[int(index)],
+                "similarity": round(float(similarity), 4),
+            }
+            for index, similarity in zip(predictions.near[row], predictions.near_sim[row], strict=True)
+        ],
+        "model": number,
+        "run": run,
+    }
+
+
+def reference_rows(ids: list[str], entries: dict[str, LabelEntry | None]) -> tuple[list[int], list[str]]:
+    """Find the images that measure: they have a reference nobody has seen.
+
+    Args:
+        ids: the images with an embedding, in the order of the predictions.
+        entries: the label index entry of every image.
+
+    Returns:
+        Their rows in ``ids`` and their reference classes.
+    """
+    rows: list[int] = []
+    truth: list[str] = []
+    for row, image_id in enumerate(ids):
+        entry = entries.get(image_id)
+        if entry is not None and entry.in_evaluation and entry.reference is not None:
+            rows.append(row)
+            truth.append(entry.reference)
+    return rows, truth
+
+
+def measure_model(
+    model: Model,
+    predictions: Predictions,
+    ids: list[str],
+    entries: dict[str, LabelEntry | None],
+    groups: dict[str, str],
+    reference_total: int,
+) -> JsonObject:
+    """Measure a model on the reference images.
+
+    Args:
+        model: the model.
+        predictions: its answers for ``ids``.
+        ids: the images with an embedding that nobody labelled.
+        entries: the label index entry of every image.
+        groups: the near-duplicate group of each image (an image without one is its own group).
+        reference_total: how many images are in the reference (some may have no embedding).
+
+    Returns:
+        The measure (see ``ml/measure.py``) with ``without_embedding``, the reference images that could not
+        be measured for lack of an embedding.
+    """
+    rows, truth = reference_rows(ids, entries)
+    answered = [model.classes[int(predictions.top[row])] for row in rows]
+    levels = [predictions.level[row] for row in rows]
+    group_ids = [groups.get(ids[row], ids[row]) for row in rows]
+    result = measure(truth, answered, levels, group_ids)
+    result["without_embedding"] = reference_total - len(rows)
+    return result
+
+
+def suggestions_of(
+    guesses: list[tuple[str, JsonObject]], context: JobContext
+) -> Iterator[tuple[str, JsonObject]]:
+    """Hand the guesses to the label store one by one, reporting the progress.
+
+    Args:
+        guesses: ``(image id, guess)``.
+        context: the job context.
+
+    Yields:
+        The same pairs.
+    """
+    for done, pair in enumerate(guesses):
+        context.progress(done, len(guesses))
+        yield pair
+    context.progress(len(guesses), len(guesses))
+
+
+def run_learn(
+    images: Images,
+    labels: Labels,
+    project_id: str,
+    annotation_type: str,
+    extractor: Extractor,
+    head: str,
+    context: JobContext,
+) -> JsonObject:
+    """Run the job (the function the scheduler calls).
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type.
+        extractor: the extractor whose embeddings are used.
+        head: ``auto``, ``prototype``, ``ridge`` or ``knn``.
+        context: the job context.
+
+    Returns:
+        ``{model, type, head, support, per_class, suggested, levels, measure, extractor_fp, seconds,
+        cancelled}``; a cancel before the card was written gives only ``cancelled`` true.
+
+    Raises:
+        NotEnoughExamples: if fewer than two classes have two examples that are embedded.
+    """
+    started = time.monotonic()
+    project_dir = images.projects.path_of(project_id)
+    store = EmbeddingStore(images.projects.workspace.root, extractor.fingerprint)
+    support = labels.support(project_id, annotation_type=annotation_type)
+    support_ids, vectors = store.load(list(support))
+    support_classes = [support[image_id] for image_id in support_ids]
+    counts = Counter(support_classes)
+    ready = sum(1 for count in counts.values() if count >= MIN_PER_CLASS)
+    if ready < MIN_CLASSES:
+        raise NotEnoughExamples(ready, MIN_CLASSES, MIN_PER_CLASS)
+    model = fit(vectors, support_classes, head)
+    _, page = labels.list_images(project_id, "all", 0, EVERYTHING, annotation_type=annotation_type)
+    entries = {record.id: entry for record, entry in page}
+    todo = [image_id for image_id, entry in entries.items() if entry is None or entry.class_id is None]
+    ids, targets = store.load(todo)
+    predictions = (
+        model.predict(targets) if ids else model.predict(np.zeros((0, vectors.shape[1]), np.float32))
+    )
+    stored = load_groups(project_dir)
+    reference_total = sum(1 for entry in entries.values() if entry is not None and entry.in_evaluation)
+    measured = measure_model(
+        model, predictions, ids, entries, {} if stored is None else stored.by_image, reference_total
+    )
+    if context.cancelled():
+        return {"cancelled": True}
+    levels = Counter(predictions.level)
+    number = next_number(project_dir)
+    per_class = {name: int(counts.get(name, 0)) for name in sorted(counts)}
+    card: JsonObject = {
+        "type": annotation_type,
+        "family": FAMILY_ID,
+        "family_version": FAMILY_VERSION,
+        "created": now_iso(),
+        "job": context.job_id,
+        "extractor": {
+            "fingerprint": extractor.fingerprint,
+            "component": extractor.component.id,
+            "variant": extractor.variant.id,
+            "size": extractor.size,
+        },
+        "head": model.describe(),
+        "support": {
+            "n": len(support_ids),
+            "per_class": per_class,
+            "fingerprint": support_fingerprint(
+                extractor.fingerprint, dict(zip(support_ids, support_classes, strict=True))
+            ),
+        },
+        "suggested": {"n": len(ids), **{level: levels.get(level, 0) for level in LEVELS}},
+        "measure": measured,
+        "seconds": round(time.monotonic() - started, 2),
+    }
+    write_card(project_dir, number, card)
+    guesses = [
+        (image_id, guess_of(row, predictions, support_ids, support_classes, number, context.job_id))
+        for row, image_id in enumerate(ids)
+    ]
+    written = labels.suggest_many(
+        project_id, suggestions_of(guesses, context), annotation_type=annotation_type
+    )
+    return {
+        "cancelled": False,
+        "model": number,
+        "type": annotation_type,
+        "head": model.head,
+        "support": len(support_ids),
+        "per_class": per_class,
+        "suggested": written,
+        "levels": {level: levels.get(level, 0) for level in LEVELS},
+        "dont_know": levels.get(DONT_KNOW, 0),
+        "measure": measured,
+        "extractor_fp": extractor.fingerprint,
+        "seconds": round(time.monotonic() - started, 2),
+    }
+
+
+def chain_learn(
+    scheduler: Scheduler, project_id: str, params: dict[str, Any], run: Run, embedded: JsonObject
+) -> str:
+    """Queue the learning when the embedding that came first has finished.
+
+    Args:
+        scheduler: the job queue.
+        project_id: the project.
+        params: what the interface shows about the job.
+        run: the function of the learning job (the context goes last).
+        embedded: the result of the embed job (unused: the learning reads the cache).
+
+    Returns:
+        The id of the queued job.
+    """
+    del embedded
+    return scheduler.submit(LEARN, run, project_id, params, lane=LIGHT).id
+
+
+def submit_learn(
+    scheduler: Scheduler,
+    images: Images,
+    labels: Labels,
+    components: Components,
+    devices: DeviceProbe,
+    project_id: str,
+    annotation_type: str = CLASSIFICATION,
+    component_id: str = DEFAULT_COMPONENT,
+    variant_id: str | None = None,
+    device: str = AUTO,
+    consent: bool = False,
+    size: int | None = None,
+    head: str = HEAD_AUTO,
+    limits: Limits | None = None,
+) -> Job:
+    """Queue the learning of a project type; first the embedding when some images have none.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        components: the component catalogue.
+        devices: the device probe of the ML Python.
+        project_id: the project.
+        annotation_type: the annotation type (its label must be the class of the whole image).
+        component_id: the backbone component.
+        variant_id: the variant, or None for the default of the device.
+        device: ``auto`` or a device id (it only matters when images must be embedded).
+        consent: whether the person agreed to download the weights.
+        size: the input size, or None for the default.
+        head: ``auto``, ``prototype``, ``ridge`` or ``knn``.
+        limits: the watchdog times of the embed job; None uses the defaults.
+
+    Returns:
+        The queued job: ``ml_embed`` (its result has ``next_job``, the learning, when it finishes) or, when
+        every image is embedded, ``learn_and_suggest``.
+
+    Raises:
+        ProjectNotFound: if the project does not exist.
+        TypeNotFound: if the project does not have the annotation type.
+        TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
+        NotEnoughExamples: if fewer than two classes have two examples.
+        ComponentNotFound: if the component or the variant does not exist.
+        DeviceUnavailable: if the device was not detected.
+        MlPythonUnavailable: if the ML Python does not answer.
+        ComponentNotInstalled: if the ML Python lacks a module of the component.
+        WeightsConsentRequired: if the weights must be downloaded and ``consent`` is false.
+        ValueError: if the size is not allowed.
+    """
+    state = learn_state(images, labels, project_id, annotation_type)
+    if not state.can_learn:
+        raise NotEnoughExamples(state.classes_ready, MIN_CLASSES, MIN_PER_CLASS)
+    component = components.get(component_id)
+    extractor = choose_extractor(component, variant_id, resolve_device(device, devices.get()), size)
+    store = EmbeddingStore(scheduler.workspace.root, extractor.fingerprint)
+    run = partial(run_learn, images, labels, project_id, annotation_type, extractor, head)
+    params = {
+        "type": annotation_type,
+        "component": component.id,
+        "variant": extractor.variant.id,
+        "extractor_fp": extractor.fingerprint,
+        "head": head,
+    }
+    if not store.missing(images.load(project_id)):
+        return scheduler.submit(LEARN, run, project_id, params, lane=LIGHT)
+    after = partial(chain_learn, scheduler, project_id, params, run)
+    return submit_embed(
+        scheduler,
+        images,
+        components,
+        devices,
+        project_id,
+        component_id,
+        variant_id,
+        device,
+        consent,
+        size,
+        limits=limits,
+        after=after,
+    )

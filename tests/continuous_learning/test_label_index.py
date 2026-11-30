@@ -149,3 +149,14 @@ def test_an_entry_is_in_the_evaluation_while_nobody_labelled_its_image():
     assert LabelEntry(A, 0, None, None, 0, "c002", False).in_evaluation
     assert not LabelEntry(A, 1, "c001", "human", 0, "c002", True).in_evaluation
     assert not LabelEntry(A, 1, "c001", "human").in_evaluation
+
+
+def test_a_row_with_a_suggestion_has_two_more_cells_and_the_older_rows_still_read():
+    entry = LabelEntry(A, 0, None, None, 0, None, False, "c002", "likely")
+    text = encode_row(entry, (1, 2))
+    assert text == "1|2|0||||0|||c002|likely" and decode_row(A, text) == (entry, (1, 2))
+    both = LabelEntry(A, 0, None, None, 2, "c001", True, "c003", "dont_know")
+    assert decode_row(A, encode_row(both, (5, 6))) == (both, (5, 6))
+    legacy = LabelEntry(A, 1, "c001", "human", 0, None, False, "c002", None)  # a guess without a level
+    assert decode_row(A, encode_row(legacy, (7, 8))) == (legacy, (7, 8))
+    assert decode_row(A, "1|2|0||||0|c002|")[0].level is None  # the nine-cell row of a reference

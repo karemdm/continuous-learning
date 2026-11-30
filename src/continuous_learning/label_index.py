@@ -51,6 +51,8 @@ class LabelEntry:
         objects: the number of objects (boxes, polygons, masks) of the annotation type.
         reference: the class id of the reference label kept to measure, or None when the image has none.
         seen: True when a person labelled an image that has a reference (it left the evaluation).
+        suggested: the class a model suggests for the image, or None.
+        level: how sure the model is (``likely``, ``uncertain`` or ``dont_know``), or None.
     """
 
     image_id: str
@@ -60,6 +62,8 @@ class LabelEntry:
     objects: int = 0
     reference: str | None = None
     seen: bool = False
+    suggested: str | None = None
+    level: str | None = None
 
     @property
     def labeled(self) -> bool:
@@ -129,16 +133,20 @@ def encode_row(entry: LabelEntry | None, stamp: Stamp) -> str:
 
     Returns:
         ``mtime|size|rev|class|source|d``, with the class and source empty when absent and ``d`` for damaged,
-        plus ``|objects`` when the entry has objects and ``|reference|seen`` when it has a reference (so a
-        row without any is the row the released versions write and read).
+        plus ``|objects`` when the entry has objects, ``|reference|seen`` when it has a reference and
+        ``|suggested|level`` when a model suggested a class (so a row without any is the row the released
+        versions write and read).
     """
     if entry is None:
         return SEPARATOR.join((str(stamp[0]), str(stamp[1]), "0", "", "", DAMAGED_FLAG))
     cells = [str(stamp[0]), str(stamp[1]), str(entry.rev), entry.class_id or "", entry.source or "", ""]
-    if entry.objects or entry.reference is not None:
+    suggestion = entry.suggested is not None or entry.level is not None
+    if entry.objects or entry.reference is not None or suggestion:
         cells.append(str(entry.objects))
-    if entry.reference is not None:
-        cells.extend((entry.reference, "1" if entry.seen else ""))
+    if entry.reference is not None or suggestion:
+        cells.extend((entry.reference or "", "1" if entry.seen else ""))
+    if suggestion:
+        cells.extend((entry.suggested or "", entry.level or ""))
     return SEPARATOR.join(cells)
 
 
@@ -160,12 +168,22 @@ def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp]:
         cells.append("0")
     if len(cells) == len(ROW_CELLS) + 1:
         cells.extend(("", ""))
-    mtime, size, rev, class_id, source, flag, objects, reference, seen = cells
+    if len(cells) == len(ROW_CELLS) + 3:
+        cells.extend(("", ""))
+    mtime, size, rev, class_id, source, flag, objects, reference, seen, suggested, level = cells
     stamp = (int(mtime), int(size))
     if flag == DAMAGED_FLAG:
         return None, stamp
     entry = LabelEntry(
-        image_id, int(rev), class_id or None, source or None, int(objects), reference or None, seen == "1"
+        image_id,
+        int(rev),
+        class_id or None,
+        source or None,
+        int(objects),
+        reference or None,
+        seen == "1",
+        suggested or None,
+        level or None,
     )
     return entry, stamp
 

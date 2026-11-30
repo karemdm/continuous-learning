@@ -75,6 +75,8 @@
   "error.family_params_invalid": "O parâmetro {field} da família {family} é desconhecido ou está fora do intervalo.",
   "error.component_not_found": "Não existe a rede compartilhada {component}.",
   "error.component_not_installed": "A rede {component} precisa de pacotes que não estão instalados ({missing}). Instale o extra {extra} no ambiente de ML.",
+  "error.not_enough_examples": "Poucos exemplos para aprender: pelo menos {minimum} classes precisam de {per_class} exemplos cada ({classes} até agora).",
+  "error.no_suggestion": "Esta imagem não tem sugestão para aceitar.",
   "error.weights_consent_required": "Os pesos de {component} {variant} ({mb} MB, licença {licence}) ainda não estão neste computador. Confirme o download para continuar.",
   "error.weights_download_failed": "Não foi possível baixar os pesos de {component}: {reason}. Nada foi guardado; tente de novo mais tarde.",
   "error.weights_checksum_mismatch": "Os pesos baixados para {component} não são o arquivo esperado (esperado {expected}, recebido {found}), então foram apagados.",

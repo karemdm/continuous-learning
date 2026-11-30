@@ -85,6 +85,8 @@ STATUS_BY_CODE: dict[str, int] = {
     "component_not_found": HTTPStatus.NOT_FOUND,
     "component_not_installed": HTTPStatus.CONFLICT,
     "weights_consent_required": HTTPStatus.CONFLICT,
+    "not_enough_examples": HTTPStatus.CONFLICT,
+    "no_suggestion": HTTPStatus.CONFLICT,
     "weights_download_failed": HTTPStatus.BAD_GATEWAY,
     "weights_checksum_mismatch": HTTPStatus.BAD_GATEWAY,
 }

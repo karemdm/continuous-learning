@@ -65,3 +65,14 @@ def test_a_bulk_acceptance_is_refused_over_a_label_a_person_made_or_reviewed(set
     with pytest.raises(LabelProtected):
         labels.set_class(pid, IMAGE, "c002", 1, "accepted_batch")
     assert labels.get(pid, IMAGE).class_label.class_id == "c001"
+
+
+def test_a_batch_of_guesses_never_touches_a_label_a_person_made(setup):
+    labels, pid = setup
+    human = labels.set_class(pid, IMAGE, "c001", 0, "corrected")
+    guess = {"class": "c002", "score": 0.99, "level": "likely", "model": 1, "run": "j1"}
+    assert labels.suggest_many(pid, [(IMAGE, guess)]) == 0
+    after = labels.get(pid, IMAGE)
+    assert after == human and after.suggestions == ()
+    stored = json.loads(labels.path_of(pid, IMAGE).read_text(encoding="utf-8"))
+    assert [item["source"] for item in stored["image_classes"]] == ["corrected"]

@@ -139,17 +139,22 @@ def test_a_damaged_manifest_is_listed_not_offered(tmp_path):
 
 def test_a_family_id_seen_twice_is_damaged():
     catalogue = Families(roots=(FAMILIES_DIR, FAMILIES_DIR))
-    assert [item.reason for item in catalogue.damaged] == ["repeats another family"]
+    assert [item.reason for item in catalogue.damaged] == [
+        "repeats another family"
+    ] * 2  # both in-tree families
 
 
 def test_list_get_and_requires():
     catalogue = Families()
-    assert [family.id for family in catalogue.select("classification")] == ["fake-memory"]
+    assert [family.id for family in catalogue.select("classification")] == [
+        "cls-memory-dinov2",
+        "fake-memory",
+    ]
     assert catalogue.select("detection") == []
     assert catalogue.get("fake-memory").id == "fake-memory"
     with pytest.raises(FamilyNotFound):
         catalogue.get("cls-memory-nothing")
-    assert catalogue.requires() == ["numpy"]
+    assert catalogue.requires() == ["numpy", "timm", "torch"]
 
 
 def test_resolve_params_fills_defaults_per_device():
@@ -212,3 +217,16 @@ def test_check_ready():
 
 def test_the_families_folder_is_inside_the_package():
     assert families_module.ML_DIR == Path(families_module.__file__).resolve().parent
+
+
+def test_the_memory_family_runs_its_head_in_the_core_and_its_backbone_in_a_worker():
+    family = load_manifest(FAMILIES_DIR / "cls-memory-dinov2")
+    assert (family.functionality, family.approach, family.artefact) == ("classification", "memory", "head")
+    assert family.components == ("dinov2",) and family.requires == ("torch", "timm")
+    assert family.operations["embed"] == {"where": "worker", "lane": "device"}
+    for operation in ("fit", "predict"):
+        assert family.operations[operation] == {"where": "core", "lane": "light"} | (
+            {"head": "auto"} if operation == "fit" else {}
+        )
+    assert [item["id"] for item in family.variants] == ["vits14", "vitb14"]
+    assert resolve_params(family, {}, "cpu") == {"head": "auto"}

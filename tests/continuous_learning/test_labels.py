@@ -924,3 +924,48 @@ def test_the_index_keeps_the_reference_after_a_restart(tmp_path):
         store = Labels(projects, Images(projects))
         summary = store.summary(created.id).reference
         assert (summary.total, summary.per_class) == (1, {"c001": 1})
+
+
+def guess(class_id, level="likely", model=1):
+    return {"class": class_id, "score": 0.8, "level": level, "margin": 0.3, "model": model, "run": "j0001"}
+
+
+def test_many_guesses_are_stored_for_the_images_nobody_labelled(labels, pid, ids):
+    taught = labels.set_class(pid, ids[0], "c001", 0)
+    written = labels.suggest_many(
+        pid,
+        [(ids[0], guess("c002")), (ids[1], guess("c002", "uncertain")), (ids[2], guess("c001", "dont_know"))],
+    )
+    assert written == 2  # the labelled image keeps its file as it is
+    assert labels.get(pid, ids[0]) == taught and labels.get(pid, ids[0]).suggestions == ()
+    stored = labels.get(pid, ids[1])
+    assert (stored.rev, stored.state) == (0, "unlabeled")
+    assert stored.suggestions[0] == {"id": "s1", "kind": "class", **guess("c002", "uncertain")}
+    entry = labels.list_images(pid, "all", 0, 10)[1][1][1]
+    assert (entry.suggested, entry.level) == ("c002", "uncertain")
+    assert labels.suggest_many(pid, [(ids[1], guess("c001"))]) == 1  # a new round replaces the guess
+    assert labels.get(pid, ids[1]).suggestions[0]["class"] == "c001"
+
+
+def test_a_guess_is_never_a_label_and_leaves_the_support_alone(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0, CONFIRMED)
+    labels.suggest_many(pid, [(ids[i], guess("c001")) for i in range(1, 6)])
+    assert labels.support(pid) == {ids[0]: "c001"} and labels.summary(pid).labeled == 1
+
+
+def test_guesses_for_unknown_images_or_classes_are_refused_or_skipped(labels, pid, ids):
+    assert labels.suggest_many(pid, [(image_id(99), guess("c001"))]) == 0
+    with pytest.raises(ClassNotFound):
+        labels.suggest_many(pid, [(ids[0], guess("c099"))])
+    with pytest.raises(TypeNotFound):
+        labels.suggest_many(pid, [(ids[0], guess("c001"))], annotation_type="nothing")
+
+
+def test_the_list_filters_by_the_level_of_the_guess_among_the_unlabelled(labels, pid, ids):
+    levels = ["likely", "uncertain", "dont_know", "likely", "uncertain", "likely"]
+    labels.suggest_many(pid, [(ids[i], guess("c001", level)) for i, level in enumerate(levels)])
+    labels.set_class(pid, ids[0], "c002", 0)  # a person labelled a "likely" one: it leaves the filter
+    total, page = labels.list_images(pid, "all", 0, 10, level="likely")
+    assert total == 2 and [item.id for item, _ in page] == [ids[3], ids[5]]
+    assert labels.list_images(pid, "all", 0, 10, level="dont_know")[0] == 1
+    assert labels.list_images(pid, "all", 0, 10, level="uncertain")[0] == 2

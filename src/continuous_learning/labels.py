@@ -301,10 +301,12 @@ class LabelRecord:
 
         Returns:
             The entry: revision, class id and provenance of the class (None when the image has no class), the
-            number of objects and the class of the reference with whether a person has seen the image.
+            number of objects, the class of the reference with whether a person has seen the image, and the
+            class and level of the guess of a model (the first of ``suggestions``).
         """
         item = self.class_label
         reference = self.reference
+        guess = self.suggestions[0] if self.suggestions else {}
         return LabelEntry(
             self.image_id,
             self.rev,
@@ -313,6 +315,8 @@ class LabelRecord:
             len(self.objects),
             None if reference is None else reference.class_id,
             reference is not None and reference.seen_at is not None,
+            guess.get("class"),
+            guess.get("level"),
         )
 
     def block_json(self) -> JsonObject:
@@ -936,6 +940,57 @@ class Labels:
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
 
+    def suggest_many(
+        self,
+        project_id: str,
+        guesses: Iterable[tuple[str, JsonObject]],
+        *,
+        annotation_type: str = CLASSIFICATION,
+    ) -> int:
+        """Store the guesses of a model for many images, apart from the labels.
+
+        Like ``suggest`` for each image (``image_classes`` and ``rev`` never change), but an image that
+        already has a class keeps its file as it is: a guess is only for images nobody labelled. Each image
+        is one write under the lock of the project, so a person who labels meanwhile is never kept waiting
+        for the whole batch.
+
+        Args:
+            project_id: the project id.
+            guesses: ``(image id, guess)``; a guess has ``class`` (a class of the annotation type), ``score``,
+                ``level``, ``model``, ``run`` and may carry more keys (``margin``, ``top``, ``near``). Its
+                ``id`` and ``kind`` are filled in. Ids the project does not list are skipped.
+            annotation_type: the annotation type; its label must be the class of the whole image.
+
+        Returns:
+            How many images got the guess.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
+            ClassNotFound: if a guess names a class the annotation type does not have.
+            DamagedFile: if a label file cannot be read.
+            WriteFailed: if a file stays locked by another program.
+        """
+        known = self.images.load(project_id)
+        written = 0
+        for image_id, guess in guesses:
+            if image_id not in known:
+                continue
+            with self.projects.lock(project_id):
+                find(self.projects.get(project_id), str(guess["class"]), annotation_type)
+                ensure_image_class_type(annotation_type)
+                stored = self._read(project_id, image_id)
+                current = stored.record(annotation_type)
+                if current.class_label is not None:
+                    continue
+                changed = replace(
+                    current, suggestions=({"id": SUGGESTION_ID, "kind": SUGGESTION_KIND, **guess},)
+                )
+                self._store(project_id, stored.with_record(changed), annotation_type)
+                written += 1
+        return written
+
     def import_class(
         self,
         project_id: str,
@@ -1123,6 +1178,7 @@ class Labels:
         annotation_type: str = CLASSIFICATION,
         only: Sequence[str] | None = None,
         role: Role | None = None,
+        level: str | None = None,
     ) -> tuple[int, list[tuple[ImageRecord, LabelEntry | None]]]:
         """Give one page of the images of a project, filtered by label state or class in a type.
 
@@ -1137,6 +1193,8 @@ class Labels:
                 have are skipped.
             role: when given, only the images with this role (``reference``, ``support`` or ``unlabeled``, see
                 ``role_of``); ``state`` and ``class_id`` are then ignored.
+            level: when given, only the images nobody labelled whose suggestion has this level (``likely``,
+                ``uncertain`` or ``dont_know``); ``state`` and ``class_id`` are then ignored.
 
         Returns:
             The number of matching images and the page, in import order (the order of ``only`` when given),
@@ -1154,7 +1212,16 @@ class Labels:
         )
         entries = self._index(project_id, annotation_type).entries
         chosen: Sequence[ImageRecord] | Iterable[ImageRecord]
-        if role is not None:
+        if level is not None:
+            chosen = [
+                item
+                for item in records
+                if (entry := entries.get(item.id)) is not None
+                and entry.class_id is None
+                and entry.level == level
+            ]
+            total = len(chosen)
+        elif role is not None:
             chosen = [item for item in records if role_of(entries.get(item.id)) == role]
             total = len(chosen)
         elif class_id is not None:

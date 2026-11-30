@@ -18,6 +18,7 @@ after a failure for its ``worker.log``.
 
 import os
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -46,6 +47,8 @@ from continuous_learning.storage import JsonObject
 EMBED = "ml_embed"
 OPERATION = "embed"
 DEFAULT_COMPONENT = "dinov2"
+# Called with the result of a finished embed job; returns the id of the job it queued, if any.
+After = Callable[[JsonObject], str | None]
 SEGMENT_BATCHES = 4  # a segment holds this many batches: progress and commits stay frequent
 
 
@@ -222,6 +225,7 @@ def run_embed(
     consent: bool,
     threshold: float,
     limits: Limits | None,
+    after: After | None,
     context: JobContext,
 ) -> JsonObject:
     """Run the job (the function the scheduler calls).
@@ -235,11 +239,13 @@ def run_embed(
         consent: whether the person agreed to download the weights.
         threshold: the cosine threshold of the groups.
         limits: the watchdog times; None uses the defaults.
+        after: called with the result when the job was not cancelled; the job it queues (its id is returned)
+            is kept as ``next_job``, so a screen can follow the work that goes on after the embedding.
         context: the job context.
 
     Returns:
         ``{component, variant, extractor_fp, device, images, missing, embedded, skipped, cancelled, seconds,
-        images_per_second, groups}``.
+        images_per_second, groups}`` and ``next_job`` when ``after`` queued one.
     """
     root = images.projects.workspace.root
     store = EmbeddingStore(root, extractor.fingerprint)
@@ -282,6 +288,8 @@ def run_embed(
     else:
         result["cancelled"] = context.cancelled()
     result["groups"] = compute_groups(images, project_id, store, threshold).summary()
+    if after is not None and not result["cancelled"]:
+        result["next_job"] = after(result)
     return result
 
 
@@ -298,6 +306,7 @@ def submit_embed(
     size: int | None = None,
     threshold: float = DEFAULT_THRESHOLD,
     limits: Limits | None = None,
+    after: After | None = None,
 ) -> Job:
     """Queue the embedding of a project on the lane of its device.
 
@@ -314,6 +323,7 @@ def submit_embed(
         size: the input size, or None for the default.
         threshold: the cosine threshold of the near-duplicate groups.
         limits: the watchdog times; None uses the defaults.
+        after: what to do when the embedding finished without a cancel (see ``run_embed``).
 
     Returns:
         The queued job; its ``device`` is the resolved device.
@@ -336,7 +346,7 @@ def submit_embed(
     root = scheduler.workspace.root
     require_consent(root, component, extractor.variant, consent)
     run = partial(
-        run_embed, images, devices.python, project_id, extractor, resolved, consent, threshold, limits
+        run_embed, images, devices.python, project_id, extractor, resolved, consent, threshold, limits, after
     )
     params = {
         "component": component.id,

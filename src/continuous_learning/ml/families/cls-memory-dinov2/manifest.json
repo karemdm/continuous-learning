@@ -1,0 +1,53 @@
+{
+  "manifest_version": 1,
+  "id": "cls-memory-dinov2",
+  "family_version": 1,
+  "functionality": "classification",
+  "approach": "memory",
+  "name": {"pt": "DINOv2 com memória", "en": "DINOv2 memory"},
+  "summary": {
+    "pt": "Aprende pelos exemplos: embeddings DINOv2 congelados e uma cabeça leve (protótipo, ridge ou k-NN) escolhida pelos próprios exemplos.",
+    "en": "Learns from examples: frozen DINOv2 embeddings and a light head (prototype, ridge or k-NN) chosen from your own examples."
+  },
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "components": ["dinov2"],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/facebookresearch/dinov2",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "good", "cpu": "good"},
+  "needs": {"data": ["image_classes"], "min_per_class": 2, "uses_normal_class": false},
+  "produces": ["class_scores", "novelty"],
+  "operations": {
+    "embed": {"where": "worker", "lane": "device"},
+    "fit": {"where": "core", "lane": "light", "head": "auto"},
+    "predict": {"where": "core", "lane": "light"}
+  },
+  "artefact": "head",
+  "variants": [
+    {"id": "vits14", "label": "ViT-S/14", "params_m": 22, "default_for": ["cpu"]},
+    {"id": "vitb14", "label": "ViT-B/14", "params_m": 86, "default_for": ["cuda", "mps"]}
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "head": {
+        "type": "string", "enum": ["auto", "prototype", "ridge", "knn"], "default": "auto",
+        "x-label": {"pt": "Cabeça", "en": "Head"},
+        "x-help": {
+          "pt": "Automática: compara protótipo, ridge e k-NN por leave-one-out nos exemplos e fica com o melhor.",
+          "en": "Automatic: compares prototype, ridge and k-NN by leave-one-out on the examples and keeps the best."
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "proven",
+  "worker": "../../workers/backbone.py"
+}
