@@ -1,0 +1,64 @@
+{
+  "component_version": 1,
+  "id": "dinov2",
+  "kind": "backbone",
+  "name": {"pt": "DINOv2", "en": "DINOv2"},
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "worker": "../workers/backbone.py",
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "source": "https://github.com/facebookresearch/dinov2",
+    "verified": true
+  },
+  "preprocessing": {
+    "decode_mode": "rgb8_exif",
+    "resize": "squash",
+    "interpolation": "bicubic",
+    "size": 224,
+    "sizes": [224, 448, 672],
+    "multiple_of": 14,
+    "mean": [0.485, 0.456, 0.406],
+    "std": [0.229, 0.224, 0.225]
+  },
+  "output": {"token": "cls", "normalise": "l2", "dtype": "float32"},
+  "variants": [
+    {
+      "id": "vits14",
+      "alias": "dinov2-s",
+      "label": "ViT-S/14",
+      "model": "vit_small_patch14_dinov2.lvd142m",
+      "dim": 384,
+      "params_m": 22,
+      "default_for": ["cpu"],
+      "batch": {"cpu": 16, "mps": 32, "cuda": 64},
+      "weights": {
+        "file": "model.safetensors",
+        "repo": "timm/vit_small_patch14_dinov2.lvd142m",
+        "revision": "4610ca143709d58a633b6397a74412c2c3842454",
+        "sha256": "04d27f3400d059fc0cfd7d17dd1909a75bf3ea8fb3eeb48b97cb99e57ee20081",
+        "bytes": 88240510,
+        "licence": "Apache-2.0"
+      }
+    },
+    {
+      "id": "vitb14",
+      "alias": "dinov2-b",
+      "label": "ViT-B/14",
+      "model": "vit_base_patch14_dinov2.lvd142m",
+      "dim": 768,
+      "params_m": 86,
+      "default_for": ["cuda", "mps"],
+      "batch": {"cpu": 8, "mps": 16, "cuda": 32},
+      "weights": {
+        "file": "model.safetensors",
+        "repo": "timm/vit_base_patch14_dinov2.lvd142m",
+        "revision": "4685c99dabffe5affac90bd99dbffd25801ae58d",
+        "sha256": "55cbb5d887b336d430e649c277b85a1429e724871f9d02ac16203235886d8c7b",
+        "bytes": 346334872,
+        "licence": "Apache-2.0"
+      }
+    }
+  ]
+}

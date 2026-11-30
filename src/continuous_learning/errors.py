@@ -620,6 +620,55 @@ class FamilyParamsInvalid(AppError):
         super().__init__("family_params_invalid", {"family": family, "field": name})
 
 
+class ComponentNotFound(AppError):
+    """There is no shared network (component) with the id or the variant (or its file is damaged)."""
+
+    def __init__(self, component: str) -> None:
+        super().__init__("component_not_found", {"component": component})
+
+
+class ComponentNotInstalled(AppError):
+    """The ML Python lacks packages a component needs; ``extra`` is what to install."""
+
+    def __init__(self, component: str, extra: str, missing: Sequence[str]) -> None:
+        super().__init__(
+            "component_not_installed",
+            {"component": component, "extra": extra, "missing": ", ".join(missing)},
+        )
+
+
+class WeightsConsentRequired(AppError):
+    """The weights of a component are not on this computer and downloading them needs the person's consent."""
+
+    def __init__(self, component: str, variant: str, size: int, licence: str) -> None:
+        super().__init__(
+            "weights_consent_required",
+            {
+                "component": component,
+                "variant": variant,
+                "bytes": size,
+                "mb": round(size / 1_000_000),
+                "licence": licence,
+            },
+        )
+
+
+class WeightsDownloadFailed(AppError):
+    """The weights could not be downloaded (no network, server error); nothing was kept."""
+
+    def __init__(self, component: str, reason: str) -> None:
+        super().__init__("weights_download_failed", {"component": component, "reason": reason})
+
+
+class WeightsChecksumMismatch(AppError):
+    """The downloaded weights are not the pinned file (size or SHA-256 differ); they were deleted."""
+
+    def __init__(self, component: str, expected: str, found: str) -> None:
+        super().__init__(
+            "weights_checksum_mismatch", {"component": component, "expected": expected, "found": found}
+        )
+
+
 # Why a file of an import is refused (they appear in the import report, not as an HTTP failure).
 IMAGE_REFUSAL_CODES: frozenset[str] = frozenset(
     {
@@ -649,6 +698,11 @@ ML_ERROR_CODES: frozenset[str] = frozenset(
         "family_device_not_supported",
         "family_licence_gate",
         "family_params_invalid",
+        "component_not_found",
+        "component_not_installed",
+        "weights_consent_required",
+        "weights_download_failed",
+        "weights_checksum_mismatch",
     }
 )
 

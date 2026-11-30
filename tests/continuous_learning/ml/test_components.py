@@ -1,0 +1,152 @@
+import copy
+import json
+
+import pytest
+
+from continuous_learning.errors import ComponentNotFound, ComponentNotInstalled, MlPythonUnavailable
+from continuous_learning.ml.components import (
+    COMPONENTS_DIR,
+    ComponentError,
+    Components,
+    check_installed,
+    extractor_description,
+    extractor_fingerprint,
+    load_component,
+    validate_component,
+)
+from continuous_learning.ml.devices import Device, Probe
+
+DINOV2 = COMPONENTS_DIR / "dinov2.json"
+
+
+def probe(modules, ok=True):
+    return Probe(
+        "py", ok, devices=(Device("cpu", "cpu", "CPU"),), modules=modules, error_params={"reason": "x"}
+    )
+
+
+def test_the_in_tree_dinov2_has_pinned_weights_and_defaults_per_device():
+    component = load_component(DINOV2)
+    assert component.id == "dinov2"
+    assert component.default_variant("cpu").id == "vits14"
+    assert component.default_variant("cuda").id == "vitb14"
+    small = component.variant("vits14")
+    assert small.model == "vit_small_patch14_dinov2.lvd142m"
+    assert small.weights is not None and len(small.weights.revision) == 40 and len(small.weights.sha256) == 64
+    assert small.weights.url("https://hub/").startswith(
+        "https://hub/timm/vit_small_patch14_dinov2.lvd142m/resolve/"
+    )
+    assert component.size_of(None) == 224
+    assert component.size_of(448) == 448
+    with pytest.raises(ValueError):
+        component.size_of(225)
+    with pytest.raises(ComponentNotFound):
+        component.variant("vitg14")
+
+
+def test_the_fingerprint_changes_with_every_choice_that_changes_an_embedding():
+    component = load_component(DINOV2)
+    small = component.variant("vits14")
+    base = extractor_description(component, small, 224)
+    fingerprint = extractor_fingerprint(base)
+    assert len(fingerprint) == 16 and fingerprint == extractor_fingerprint(dict(base))
+    assert extractor_fingerprint(extractor_description(component, small, 448)) != fingerprint
+    assert (
+        extractor_fingerprint(extractor_description(component, component.variant("vitb14"), 224))
+        != fingerprint
+    )
+    for key, value in (("interpolation", "bilinear"), ("decode_mode", "other"), ("mean", [0.5, 0.5, 0.5])):
+        assert extractor_fingerprint({**base, key: value}) != fingerprint
+
+
+def test_the_catalogue_finds_by_id_variant_or_alias(fake_components):
+    catalogue = Components()
+    assert catalogue.damaged == {}
+    assert catalogue.find("dinov2-s")[1].id == "vits14"
+    assert catalogue.find("dinov2:vitb14")[1].id == "vitb14"
+    assert catalogue.find("dinov2")[1] is None
+    assert catalogue.requires() == ["timm", "torch"]
+    with pytest.raises(ComponentNotFound):
+        catalogue.find("nothing")
+    with pytest.raises(ComponentNotFound):
+        catalogue.get("nothing")
+    assert fake_components.get("fakenet").variant("tiny").weights is None
+
+
+def test_a_damaged_or_repeated_file_is_listed_not_offered(tmp_path, component_kit):
+    root = component_kit.write(tmp_path / "c")
+    (root / "broken.json").write_text("{", encoding="utf-8")
+    other = component_kit.write(tmp_path / "d")
+    catalogue = Components((root, other))
+    assert set(catalogue.components) == {"fakenet"}
+    assert set(catalogue.damaged) == {"broken", "fakenet"}
+
+
+def bad(kit, change):
+    data = kit.data(
+        {
+            "file": "m.bin",
+            "repo": "r/m",
+            "revision": "a" * 40,
+            "sha256": "b" * 64,
+            "bytes": 3,
+            "licence": "MIT",
+        }
+    )
+    change(data)
+    return data
+
+
+@pytest.mark.parametrize(
+    ("change", "field"),
+    [
+        (lambda d: d.update(id="other"), "id"),
+        (lambda d: d.update(component_version=0), "component_version"),
+        (lambda d: d.update(kind="segmenter"), "kind"),
+        (lambda d: d.update(name={"pt": "x"}), "name"),
+        (lambda d: d.update(requires=[""]), "requires"),
+        (lambda d: d["licence"].pop("source"), "licence.source"),
+        (lambda d: d["output"].update(token="mean"), "output.token"),
+        (lambda d: d["preprocessing"].update(resize="crop"), "preprocessing.resize"),
+        (lambda d: d["preprocessing"].update(sizes=[50]), "preprocessing.sizes"),
+        (lambda d: d["preprocessing"].update(mean=[1, 2]), "preprocessing.mean"),
+        (lambda d: d.update(variants=[]), "variants"),
+        (lambda d: d["variants"].append(copy.deepcopy(d["variants"][0])), "variants.id"),
+        (lambda d: d["variants"][0].update(batch={"cpu": 1}), "variants.0.batch"),
+        (lambda d: d["variants"][0].update(dim=0), "variants.0.dim"),
+        (lambda d: d["variants"][0].update(default_for=["tpu"]), "variants.0.default_for"),
+        (lambda d: d["variants"][0]["weights"].update(revision="main"), "variants.0.weights.revision"),
+        (lambda d: d["variants"][0]["weights"].update(sha256="xyz"), "variants.0.weights.sha256"),
+        (lambda d: d["variants"][0]["weights"].update(bytes=0), "variants.0.weights.bytes"),
+        (lambda d: d["variants"][0]["weights"].update(file="../m.bin"), "variants.0.weights.file"),
+        (lambda d: d["variants"][0].update(weights="x"), "variants.0.weights"),
+        (lambda d: d.update(worker="../../outside.py"), "worker"),
+        (lambda d: d["variants"].__setitem__(0, "x"), "variants.0"),
+    ],
+)
+def test_the_validator_names_the_field_at_fault(tmp_path, component_kit, change, field):
+    root = component_kit.write(tmp_path / "c")
+    with pytest.raises(ComponentError) as raised:
+        validate_component(bad(component_kit, change), root / "fakenet.json")
+    assert raised.value.field == field
+
+
+def test_a_file_that_is_not_an_object_or_not_json_is_refused(tmp_path):
+    with pytest.raises(ComponentError):
+        validate_component([], tmp_path / "x.json")
+    path = tmp_path / "x.json"
+    path.write_text(json.dumps("text"), encoding="utf-8")
+    with pytest.raises(ComponentError):
+        load_component(path)
+    with pytest.raises(ComponentError):
+        load_component(tmp_path / "missing.json")
+
+
+def test_check_installed_refuses_a_missing_module_or_a_silent_python():
+    component = load_component(DINOV2)
+    check_installed(component, probe({"torch": "2", "timm": "1"}))
+    with pytest.raises(ComponentNotInstalled) as raised:
+        check_installed(component, probe({"torch": "2", "timm": None}))
+    assert raised.value.params == {"component": "dinov2", "extra": "ml", "missing": "timm"}
+    with pytest.raises(MlPythonUnavailable):
+        check_installed(component, probe({}, ok=False))

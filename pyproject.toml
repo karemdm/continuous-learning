@@ -74,7 +74,7 @@ where = ["src"]
 
 # the pt and en texts and the web interface (templates, CSS, JavaScript, icons) ship inside the wheel
 [tool.setuptools.package-data]
-continuous_learning = ["i18n/*.json", "web/templates/*.html", "web/static/*.svg", "web/static/css/*.css", "web/static/js/*.js", "web/static/js/*/*.js", "ml/families/*/manifest.json"]
+continuous_learning = ["i18n/*.json", "web/templates/*.html", "web/static/*.svg", "web/static/css/*.css", "web/static/js/*.js", "web/static/js/*/*.js", "ml/families/*/manifest.json", "ml/components/*.json"]
 
 # ---------------------------------------------------------------------------
 [tool.ruff]
@@ -134,5 +134,6 @@ markers = [
     "integration: needs external services or the full stack",
     "gpu: needs a GPU",
     "slow: takes more than a few seconds",
+    "ml: runs a real worker in the ML Python (torch and timm, random weights); skipped without them",
 ]
 addopts = "-p no:cacheprovider --import-mode=importlib"

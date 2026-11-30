@@ -1,0 +1,154 @@
+"""One contract for every backbone worker, run end to end through ``run.py``: the fake one always, the real
+one (DINOv2 ViT-S/14 through timm, random weights: nothing is downloaded) when the ML Python has torch
+and timm.
+
+The ML Python is ``CONTINUOUS_LEARNING_ML_PYTHON`` when set, else the Python running the tests; the real case
+is marked ``ml`` and skipped when that Python lacks torch or timm.
+"""
+
+import json
+import os
+import subprocess
+import sys
+from functools import cache
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from continuous_learning.ml.components import Components
+from continuous_learning.ml.runner import RUN_SCRIPT
+
+
+def ml_python():
+    return os.environ.get("CONTINUOUS_LEARNING_ML_PYTHON") or sys.executable
+
+
+@cache
+def has_torch(python):
+    try:
+        found = subprocess.run(
+            [python, "-c", "import torch, timm"], capture_output=True, timeout=300, check=False
+        )
+    except OSError:
+        return False
+    return found.returncode == 0
+
+
+@pytest.fixture(
+    params=[
+        pytest.param("fake", id="fake"),
+        pytest.param("real", id="dinov2-random-weights", marks=pytest.mark.ml),
+    ]
+)
+def worker(request, fake_components):
+    if request.param == "fake":
+        return sys.executable, fake_components.get("fakenet"), {}
+    python = ml_python()
+    if not has_torch(python):
+        pytest.skip("the ML Python has no torch or timm")
+    return python, Components().get("dinov2"), {"random_weights": True}
+
+
+def worker_spec(component, images):
+    """The spec the embed job writes (``ml/embed.py``), built here from the component file alone."""
+    variant = component.default_variant("cpu")
+    preprocessing = component.preprocessing
+    return {
+        "protocol": 1,
+        "job": "j1",
+        "family": component.id,
+        "family_version": component.version,
+        "worker": str(component.worker),
+        "device": "cpu",
+        "threads": 2,
+        "seed": 0,
+        "params": {"batch_size": 2, "segment_size": 2},
+        "component": {
+            "id": component.id,
+            "model": variant.model,
+            "dim": variant.dim,
+            "size": preprocessing["size"],
+            "mean": preprocessing["mean"],
+            "std": preprocessing["std"],
+            "interpolation": preprocessing["interpolation"],
+            "weights": None,
+        },
+        "inputs": {"images": images},
+        "out_dir": "out",
+    }
+
+
+def run(worker, tmp_path, images, op="embed", cancel=False):
+    python, component, test = worker
+    folder = tmp_path / f"run-{len(list(tmp_path.glob('run-*')))}"
+    folder.mkdir()
+    spec = worker_spec(component, images)
+    spec.update(op=op, test=test, cancel_file=str(folder / "cancel"))
+    if cancel:
+        (folder / "cancel").touch()
+    (folder / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
+    completed = subprocess.run(
+        [python, "-u", str(RUN_SCRIPT), str(folder / "spec.json")],
+        capture_output=True,
+        text=True,
+        cwd=folder,
+        timeout=600,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr[-2000:]
+    return folder, [json.loads(line) for line in completed.stdout.splitlines()]
+
+
+def vectors(folder, lines):
+    ids, rows = [], []
+    for line in lines:
+        if line["type"] == "segment":
+            ids += json.loads((folder / line["ids_path"]).read_text(encoding="utf-8"))
+            rows.append(np.load(folder / line["path"]))
+    return ids, np.concatenate(rows) if rows else np.zeros((0, 0), dtype=np.float32)
+
+
+@pytest.fixture
+def four_images(tmp_path, make_image):
+    return [
+        {"id": f"i{n}", "path": str(make_image(tmp_path / "img" / f"{n}.jpg", seed=n, size=(90, 70)))}
+        for n in range(4)
+    ]
+
+
+def test_embed_gives_one_normalised_float32_row_per_image(worker, tmp_path, four_images):
+    folder, lines = run(worker, tmp_path, four_images)
+    assert lines[0]["type"] == "hello" and lines[-1]["type"] == "done"
+    ids, matrix = vectors(folder, lines)
+    dim = worker[1].default_variant("cpu").dim
+    assert ids == ["i0", "i1", "i2", "i3"]
+    assert matrix.shape == (4, dim) and matrix.dtype == np.float32
+    assert np.allclose(np.linalg.norm(matrix, axis=1), 1.0, atol=1e-4)
+    assert lines[-1]["result"]["embedded"] == 4 and lines[-1]["result"]["cancelled"] is False
+
+
+def test_embed_is_deterministic(worker, tmp_path, four_images):
+    first = vectors(*run(worker, tmp_path, four_images))[1]
+    again = vectors(*run(worker, tmp_path, four_images))[1]
+    assert np.allclose(first, again, atol=1e-5)
+
+
+def test_a_bad_image_is_a_warning_not_a_failure(worker, tmp_path, four_images):
+    bad = tmp_path / "bad.jpg"
+    bad.write_bytes(b"not an image")
+    folder, lines = run(worker, tmp_path, [*four_images[:2], {"id": "bad", "path": str(bad)}])
+    assert [line["code"] for line in lines if line["type"] == "warning"] == ["bad_image"]
+    assert lines[-1]["result"]["skipped"] == ["bad"]
+    assert vectors(folder, lines)[0] == ["i0", "i1"]
+
+
+def test_a_cancel_before_the_first_batch_embeds_nothing(worker, tmp_path, four_images):
+    folder, lines = run(worker, tmp_path, four_images, cancel=True)
+    assert lines[-1]["result"]["embedded"] == 0 and lines[-1]["result"]["cancelled"] is True
+    assert not list(Path(folder).glob("out/*.npy"))
+
+
+def test_self_check_passes(worker, tmp_path):
+    _, lines = run(worker, tmp_path, [], op="self_check")
+    assert lines[-1]["result"]["ok"] is True

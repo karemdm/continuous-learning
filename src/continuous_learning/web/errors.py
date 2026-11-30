@@ -82,6 +82,11 @@ STATUS_BY_CODE: dict[str, int] = {
     "family_licence_gate": HTTPStatus.CONFLICT,
     "family_params_invalid": HTTPStatus.UNPROCESSABLE_ENTITY,
     "ml_python_unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
+    "component_not_found": HTTPStatus.NOT_FOUND,
+    "component_not_installed": HTTPStatus.CONFLICT,
+    "weights_consent_required": HTTPStatus.CONFLICT,
+    "weights_download_failed": HTTPStatus.BAD_GATEWAY,
+    "weights_checksum_mismatch": HTTPStatus.BAD_GATEWAY,
 }
 DEFAULT_STATUS = HTTPStatus.INTERNAL_SERVER_ERROR
 # Status of a framework error (unknown route, wrong method) -> error code

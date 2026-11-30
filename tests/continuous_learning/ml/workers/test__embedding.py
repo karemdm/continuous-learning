@@ -1,0 +1,108 @@
+import io
+import json
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from continuous_learning.ml.workers import _embedding
+from continuous_learning.ml.workers._protocol import Session
+
+MEAN = [0.5, 0.5, 0.5]
+STD = [0.25, 0.25, 0.25]
+
+
+def lines(out):
+    return [json.loads(line) for line in out.getvalue().splitlines()]
+
+
+def encode(batch):
+    return _embedding.normalise(batch.reshape(batch.shape[0], -1)[:, :6] + 1.0)
+
+
+def prepare(path):
+    return _embedding.prepare(path, 14, MEAN, STD, "bilinear")
+
+
+def test_decode_applies_exif_and_gives_rgb_for_grey_and_sixteen_bits(tmp_path, make_image):
+    rotated = make_image(tmp_path / "r.jpg", size=(40, 20), orientation=6)
+    assert _embedding.decode(str(rotated)).size == (20, 40)
+    grey = make_image(tmp_path / "g.png", mode="L")
+    assert _embedding.decode(str(grey)).mode == "RGB"
+    deep = tmp_path / "d.png"
+    Image.fromarray(np.full((8, 8), 65535, dtype=np.uint16)).save(deep)
+    assert _embedding.decode(str(deep)).getpixel((0, 0)) == (255, 255, 255)
+    small = tmp_path / "i.tif"
+    Image.fromarray(np.full((8, 8), 100, dtype=np.int32)).save(small)
+    assert _embedding.decode(str(small)).getpixel((0, 0)) == (100, 100, 100)
+
+
+def test_preprocess_squashes_to_a_normalised_square(tmp_path, make_image):
+    path = make_image(tmp_path / "a.jpg", size=(80, 30))
+    data = prepare(str(path))
+    assert data.shape == (3, 14, 14) and data.dtype == np.float32
+    white = Image.new("RGB", (5, 9), (255, 255, 255))
+    assert np.allclose(_embedding.preprocess(white, 14, MEAN, STD, "bicubic"), 2.0)
+
+
+def test_normalise_keeps_zero_rows_at_zero():
+    result = _embedding.normalise(np.array([[3.0, 4.0], [0.0, 0.0]]))
+    assert np.allclose(result, [[0.6, 0.8], [0.0, 0.0]]) and result.dtype == np.float32
+
+
+def test_the_writer_cuts_segments_and_announces_them(tmp_path):
+    out = io.StringIO()
+    writer = _embedding.SegmentWriter(tmp_path / "out", Session("j", out), 3)
+    writer.add(["a", "b"], np.eye(2, 4, dtype=np.float32))
+    writer.add(["c", "d"], np.eye(2, 4, dtype=np.float32))
+    writer.flush()
+    writer.flush()
+    segments = [line for line in lines(out) if line["type"] == "segment"]
+    assert [line["count"] for line in segments] == [3, 1]
+    assert np.load(segments[0]["path"]).shape == (3, 4)
+    assert json.loads(open(segments[1]["ids_path"]).read()) == ["d"]
+    assert (writer.written, writer.segments) == (4, 2)
+    assert not list((tmp_path / "out").glob("*.tmp"))
+    with pytest.raises(ValueError):
+        writer.add(["x"], np.zeros((2, 4), dtype=np.float32))
+
+
+def test_the_loop_embeds_skips_bad_images_and_reports(tmp_path, make_image):
+    images = [{"id": f"i{n}", "path": str(make_image(tmp_path / f"{n}.jpg", seed=n))} for n in range(5)]
+    (tmp_path / "bad.jpg").write_bytes(b"not an image")
+    images.insert(2, {"id": "bad", "path": str(tmp_path / "bad.jpg")})
+    out = io.StringIO()
+    session = Session("j", out)
+    writer = _embedding.SegmentWriter(tmp_path / "out", session, 4)
+    result = _embedding.embed_images(images, encode, prepare, session, writer, 2)
+    assert result["embedded"] == 5 and result["skipped"] == ["bad"] and result["total"] == 6
+    assert result["images_per_second"] > 0
+    kinds = [line["type"] for line in lines(out)]
+    assert kinds.count("segment") == 2 and "warning" in kinds
+    last = [line for line in lines(out) if line["type"] == "progress"][-1]
+    assert (last["done"], last["total"]) == (6, 6)
+
+
+class CancelDuringFirstBatch:
+    """An encoder that creates the cancel file while it embeds."""
+
+    def __init__(self, cancel_file):
+        self.cancel_file = cancel_file
+        self.calls = []
+
+    def __call__(self, batch):
+        self.calls.append(len(batch))
+        self.cancel_file.touch()
+        return encode(batch)
+
+
+def test_the_loop_stops_before_the_next_batch_and_keeps_what_was_done(tmp_path, make_image):
+    images = [{"id": f"i{n}", "path": str(make_image(tmp_path / f"{n}.jpg", seed=n))} for n in range(6)]
+    out = io.StringIO()
+    session = Session("j", out, str(tmp_path / "cancel"))
+    writer = _embedding.SegmentWriter(tmp_path / "out", session, 100)
+    counting = CancelDuringFirstBatch(tmp_path / "cancel")
+    result = _embedding.embed_images(images, counting, prepare, session, writer, 2)
+    assert counting.calls == [2]
+    assert result["embedded"] == 2
+    assert [line["count"] for line in lines(out) if line["type"] == "segment"] == [2]

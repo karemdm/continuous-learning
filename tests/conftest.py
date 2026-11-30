@@ -1,9 +1,12 @@
+import json
 import shutil
 from pathlib import Path
 
 import numpy as np
 import pytest
 from PIL import Image
+
+from continuous_learning.ml.components import Components
 
 FORMAT_BY_EXTENSION = {
     ".jpg": "JPEG",
@@ -83,3 +86,70 @@ def released_workspace(tmp_path):
     target = tmp_path / "released"
     shutil.copytree(RELEASED, target)
     return target
+
+
+FAKE_BACKBONE = Path(__file__).parent / "continuous_learning" / "ml" / "fake_backbone.py"
+
+
+def fake_component_data(weights: dict | None = None, model: str = "fake") -> dict:
+    """The file of a fake backbone component: no torch, no download unless ``weights`` is given."""
+    return {
+        "component_version": 1,
+        "id": "fakenet",
+        "kind": "backbone",
+        "name": {"pt": "Rede falsa", "en": "Fake network"},
+        "extra": "",
+        "requires": [],
+        "worker": "fake_backbone.py",
+        "licence": {"code": "Apache-2.0", "weights": "none", "source": "tests", "verified": True},
+        "preprocessing": {
+            "decode_mode": "rgb8_exif",
+            "resize": "squash",
+            "interpolation": "bicubic",
+            "size": 56,
+            "sizes": [56, 112],
+            "multiple_of": 14,
+            "mean": [0.5, 0.5, 0.5],
+            "std": [0.25, 0.25, 0.25],
+        },
+        "output": {"token": "cls", "normalise": "l2", "dtype": "float32"},
+        "variants": [
+            {
+                "id": "tiny",
+                "alias": "fakenet-t",
+                "label": "Tiny",
+                "model": model,
+                "dim": 48,
+                "params_m": 0,
+                "default_for": ["cpu", "mps", "cuda"],
+                "batch": {"cpu": 2, "mps": 2, "cuda": 2},
+                "weights": weights,
+            }
+        ],
+    }
+
+
+def write_fake_component(folder: Path, weights: dict | None = None, model: str = "fake") -> Path:
+    """Write the fake component and its worker in a folder (a catalogue root) and give the folder."""
+    folder.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(FAKE_BACKBONE, folder / "fake_backbone.py")
+    (folder / "fakenet.json").write_text(json.dumps(fake_component_data(weights, model)), encoding="utf-8")
+    return folder
+
+
+@pytest.fixture
+def fake_components(tmp_path):
+    """A component catalogue holding only the fake backbone ``fakenet``."""
+    return Components((write_fake_component(tmp_path / "components"),))
+
+
+class ComponentKit:
+    """The helpers above, for tests that build their own fake component (conftest is not importable)."""
+
+    data = staticmethod(fake_component_data)
+    write = staticmethod(write_fake_component)
+
+
+@pytest.fixture
+def component_kit():
+    return ComponentKit

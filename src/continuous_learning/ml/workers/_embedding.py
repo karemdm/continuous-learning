@@ -1,0 +1,246 @@
+"""The embedding loop shared by the backbone workers: decode, preprocess, batch, write segments, cancel.
+
+It runs in the ML Python and uses only the standard library, NumPy and Pillow, so the same loop drives the
+real backbone (``backbone.py``, torch) and the fake backbone of the tests. A backbone gives one function,
+``encode``, that turns a float32 batch ``(B, 3, size, size)`` into float32 L2-normalised rows ``(B, dim)``.
+
+- **Decode** (``rgb8_exif``): Pillow, EXIF orientation applied, converted to 8-bit RGB (a grey image repeats
+  its channel; 16-bit and float images are scaled to 8 bits).
+- **Resize** (``squash``): the whole image to ``size x size`` with the chosen interpolation (Pillow filters
+  the image when it shrinks it). Nothing is cropped: a defect near the border stays in the input.
+- **Normalise**: ``(pixel / 255 - mean) / std`` per channel, channels first.
+- **Batches and segments**: images go through ``encode`` ``batch_size`` at a time; every ``segment_size``
+  vectors (and at the end, also after a cancel) a segment is written atomically in the output folder and
+  announced with a ``segment`` line, so the server can commit it at once. The cancel file is checked before
+  every batch. An unreadable image gives a ``bad_image`` warning and the job goes on.
+"""
+
+import json
+import os
+import time
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from PIL import Image, ImageOps
+
+PHASE = "embed"
+SEGMENT_PREFIX = "seg-"
+FILTERS = {"bicubic": Image.Resampling.BICUBIC, "bilinear": Image.Resampling.BILINEAR}
+EIGHT_BITS = 255.0
+SIXTEEN_BITS = 65535.0
+
+Encode = Callable[[np.ndarray], np.ndarray]
+Prepare = Callable[[str], np.ndarray]
+
+
+def decode(path: str) -> Image.Image:
+    """Read an image as 8-bit RGB with its EXIF orientation applied.
+
+    Args:
+        path: the file.
+
+    Returns:
+        The image in mode ``RGB``.
+
+    Raises:
+        OSError: if the file cannot be read or decoded (``PIL.UnidentifiedImageError`` is one).
+    """
+    with Image.open(path) as opened:
+        image = ImageOps.exif_transpose(opened)
+        image.load()
+    if image.mode.startswith("I;16") or image.mode in ("I", "F"):
+        data = np.asarray(image, dtype=np.float32)
+        if image.mode.startswith("I;16") or float(data.max(initial=0)) > EIGHT_BITS:
+            data = data / SIXTEEN_BITS * EIGHT_BITS
+        image = Image.fromarray(np.clip(data, 0, EIGHT_BITS).astype(np.uint8))
+    return image.convert("RGB")
+
+
+def preprocess(
+    image: Image.Image, size: int, mean: Sequence[float], std: Sequence[float], interpolation: str
+) -> np.ndarray:
+    """Turn an RGB image into the input of a backbone.
+
+    Args:
+        image: the decoded image.
+        size: the side of the square input, in pixels.
+        mean: the mean of each channel, on a 0 to 1 scale.
+        std: the standard deviation of each channel.
+        interpolation: ``bicubic`` or ``bilinear``.
+
+    Returns:
+        float32 ``(3, size, size)``.
+    """
+    resized = image.resize((size, size), FILTERS[interpolation])
+    pixels = np.asarray(resized, dtype=np.float32) / np.float32(EIGHT_BITS)
+    scaled = (pixels - np.asarray(mean, dtype=np.float32)) / np.asarray(std, dtype=np.float32)
+    result: np.ndarray = np.ascontiguousarray(scaled.transpose(2, 0, 1), dtype=np.float32)
+    return result
+
+
+def prepare(
+    path: str, size: int, mean: Sequence[float], std: Sequence[float], interpolation: str
+) -> np.ndarray:
+    """Decode and preprocess one file.
+
+    Args:
+        path: the file.
+        size: the side of the input.
+        mean: channel means.
+        std: channel standard deviations.
+        interpolation: the resize filter.
+
+    Returns:
+        float32 ``(3, size, size)``.
+    """
+    return preprocess(decode(path), size, mean, std, interpolation)
+
+
+def normalise(vectors: np.ndarray) -> np.ndarray:
+    """Scale every row to norm 1.
+
+    Args:
+        vectors: ``(n, dim)``.
+
+    Returns:
+        float32 rows of norm 1 (a zero row stays zero).
+    """
+    norms = np.linalg.norm(vectors, axis=1, keepdims=True)
+    result: np.ndarray = (vectors / np.maximum(norms, 1e-12)).astype(np.float32)
+    return result
+
+
+def write_atomic(path: Path, data: bytes) -> None:
+    """Write a file so a reader sees all of it or nothing.
+
+    Args:
+        path: the target.
+        data: the bytes.
+    """
+    temp = path.with_name(path.name + ".tmp")
+    with temp.open("wb") as handle:
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temp, path)
+
+
+class SegmentWriter:
+    """Collects vectors and writes them as segments (``seg-NNNNNN.npy`` + ``seg-NNNNNN.ids.json``).
+
+    Args:
+        out_dir: the output folder (created when the first segment is written).
+        session: the protocol session (``segment`` lines).
+        segment_size: vectors per segment.
+    """
+
+    def __init__(self, out_dir: Path, session: Any, segment_size: int) -> None:
+        self.out_dir = out_dir
+        self.session = session
+        self.segment_size = max(1, segment_size)
+        self.written = 0
+        self.segments = 0
+        self._ids: list[str] = []
+        self._rows: list[np.ndarray] = []
+
+    def add(self, ids: Sequence[str], vectors: np.ndarray) -> None:
+        """Add vectors, writing a segment each time enough are waiting.
+
+        Args:
+            ids: the image ids.
+            vectors: float32 ``(len(ids), dim)``.
+
+        Raises:
+            ValueError: if the number of rows differs from the number of ids.
+        """
+        if vectors.shape[0] != len(ids):
+            raise ValueError(f"{vectors.shape[0]} vectors for {len(ids)} images")
+        self._ids.extend(ids)
+        self._rows.extend(np.asarray(vectors, dtype=np.float32))
+        while len(self._ids) >= self.segment_size:
+            self._write(self.segment_size)
+
+    def flush(self) -> None:
+        """Write what is waiting as a last segment."""
+        if self._ids:
+            self._write(len(self._ids))
+
+    def _write(self, count: int) -> None:
+        """Write the first ``count`` waiting vectors as one segment and announce it.
+
+        Args:
+            count: how many.
+        """
+        ids, self._ids = self._ids[:count], self._ids[count:]
+        rows, self._rows = self._rows[:count], self._rows[count:]
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        name = f"{SEGMENT_PREFIX}{self.segments:06d}"
+        vectors_path = self.out_dir / f"{name}.npy"
+        ids_path = self.out_dir / f"{name}.ids.json"
+        temp = vectors_path.with_name(vectors_path.name + ".tmp")
+        with temp.open("wb") as handle:
+            np.save(handle, np.stack(rows).astype(np.float32))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp, vectors_path)
+        write_atomic(ids_path, json.dumps(ids).encode("utf-8"))
+        self.segments += 1
+        self.written += len(ids)
+        self.session.segment(str(vectors_path), str(ids_path), len(ids))
+
+
+def embed_images(
+    images: Sequence[dict[str, str]],
+    encode: Encode,
+    prepare_one: Prepare,
+    session: Any,
+    writer: SegmentWriter,
+    batch_size: int,
+) -> dict[str, Any]:
+    """Embed images batch by batch, writing segments as they fill.
+
+    Args:
+        images: ``[{id, path}]``.
+        encode: the backbone: float32 ``(B, 3, s, s)`` -> float32 L2-normalised ``(B, dim)``.
+        prepare_one: decodes and preprocesses one file.
+        session: the protocol session.
+        writer: where the vectors go.
+        batch_size: images per call of ``encode``.
+
+    Returns:
+        ``{embedded, skipped, total, seconds, images_per_second}``: ``seconds`` is the time of the loop
+        (decode, preprocess and encode), without loading the model.
+    """
+    total = len(images)
+    skipped: list[str] = []
+    done = 0
+    started = time.perf_counter()
+    session.progress(PHASE, 0, total)
+    for start in range(0, total, max(1, batch_size)):
+        if session.cancelled():
+            break
+        arrays: list[np.ndarray] = []
+        ids: list[str] = []
+        for image in images[start : start + batch_size]:
+            try:
+                arrays.append(prepare_one(image["path"]))
+                ids.append(image["id"])
+            except (OSError, ValueError, Image.DecompressionBombError) as error:
+                skipped.append(image["id"])
+                session.warning("bad_image", f"cannot read {image['id']}: {error}", {"image": image["id"]})
+        if arrays:
+            writer.add(ids, encode(np.stack(arrays)))
+        done = min(total, start + batch_size)
+        session.progress(PHASE, done, total)
+    writer.flush()
+    seconds = time.perf_counter() - started
+    embedded = writer.written
+    return {
+        "embedded": embedded,
+        "skipped": skipped,
+        "total": total,
+        "seconds": round(seconds, 3),
+        "images_per_second": round(embedded / seconds, 3) if seconds > 0 and embedded else 0.0,
+    }

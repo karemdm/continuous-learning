@@ -1,0 +1,112 @@
+import hashlib
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
+
+from continuous_learning.errors import WeightsChecksumMismatch, WeightsConsentRequired, WeightsDownloadFailed
+from continuous_learning.ml.components import Components
+from continuous_learning.ml.weights import (
+    DownloadCancelled,
+    ensure_weights,
+    is_cached,
+    require_consent,
+    weights_path,
+)
+
+PAYLOAD = b"weights" * 50_000
+REVISION = "a" * 40
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture
+def hub(tmp_path):
+    folder = tmp_path / "hub" / "org" / "net" / "resolve" / REVISION
+    folder.mkdir(parents=True)
+    (folder / "model.bin").write_bytes(PAYLOAD)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(tmp_path / "hub")))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+    server.server_close()
+
+
+def catalogue(tmp_path, kit, sha=None, size=None):
+    weights = {
+        "file": "model.bin",
+        "repo": "org/net",
+        "revision": REVISION,
+        "sha256": sha or hashlib.sha256(PAYLOAD).hexdigest(),
+        "bytes": size or len(PAYLOAD),
+        "licence": "Apache-2.0",
+    }
+    component = Components((kit.write(tmp_path / "c", weights),)).get("fakenet")
+    return component, component.variant("tiny")
+
+
+def test_without_consent_nothing_is_downloaded(tmp_path, component_kit, hub):
+    component, variant = catalogue(tmp_path, component_kit)
+    with pytest.raises(WeightsConsentRequired) as raised:
+        ensure_weights(tmp_path / "ws", component, variant, False, lambda *_: None, lambda: False, hub)
+    assert raised.value.params["bytes"] == len(PAYLOAD)
+    assert raised.value.params["licence"] == "Apache-2.0"
+    assert not (tmp_path / "ws").exists()
+
+
+def test_a_consented_download_is_verified_cached_and_not_repeated(tmp_path, component_kit, hub):
+    component, variant = catalogue(tmp_path, component_kit)
+    seen = []
+    path = ensure_weights(
+        tmp_path / "ws", component, variant, True, lambda d, t: seen.append((d, t)), lambda: False, hub
+    )
+    assert path == weights_path(tmp_path / "ws", component, variant)
+    assert path.name.startswith("fakenet-tiny-") and path.read_bytes() == PAYLOAD
+    assert seen[-1] == (len(PAYLOAD), len(PAYLOAD))
+    assert is_cached(tmp_path / "ws", component, variant)
+    require_consent(tmp_path / "ws", component, variant, False)  # cached: no consent needed any more
+    assert (
+        ensure_weights(tmp_path / "ws", component, variant, False, lambda *_: None, lambda: False, "http://x")
+        == path
+    )
+
+
+def test_a_file_that_is_not_the_pinned_one_is_deleted(tmp_path, component_kit, hub):
+    component, variant = catalogue(tmp_path, component_kit, sha="c" * 64)
+    with pytest.raises(WeightsChecksumMismatch):
+        ensure_weights(tmp_path / "ws", component, variant, True, lambda *_: None, lambda: False, hub)
+    assert list((tmp_path / "ws" / "cache" / "weights").iterdir()) == []
+    component, variant = catalogue(tmp_path / "2", component_kit, size=len(PAYLOAD) + 1)
+    with pytest.raises(WeightsChecksumMismatch) as raised:
+        ensure_weights(tmp_path / "ws2", component, variant, True, lambda *_: None, lambda: False, hub)
+    assert "bytes" in raised.value.params["found"]
+
+
+def test_a_network_failure_keeps_nothing(tmp_path, component_kit, hub):
+    component, variant = catalogue(tmp_path, component_kit)
+    with pytest.raises(WeightsDownloadFailed):
+        ensure_weights(
+            tmp_path / "ws", component, variant, True, lambda *_: None, lambda: False, hub + "/missing"
+        )
+    assert list((tmp_path / "ws" / "cache" / "weights").iterdir()) == []
+
+
+def test_a_cancel_stops_the_download_and_removes_the_partial_file(tmp_path, component_kit, hub):
+    component, variant = catalogue(tmp_path, component_kit)
+    with pytest.raises(DownloadCancelled):
+        ensure_weights(tmp_path / "ws", component, variant, True, lambda *_: None, lambda: True, hub)
+    assert list((tmp_path / "ws" / "cache" / "weights").iterdir()) == []
+
+
+def test_a_component_without_weights_needs_nothing(tmp_path, fake_components):
+    component = fake_components.get("fakenet")
+    variant = component.variant("tiny")
+    assert weights_path(tmp_path, component, variant) is None
+    assert is_cached(tmp_path, component, variant)
+    require_consent(tmp_path, component, variant, False)
+    assert ensure_weights(tmp_path, component, variant, False, lambda *_: None, lambda: False) is None
