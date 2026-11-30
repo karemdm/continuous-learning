@@ -99,36 +99,45 @@
 </template>
 
 <template id="view-project">
-  <header class="page-head">
-    <h1 class="area-title" tabindex="-1" id="project-title"></h1>
+  <header class="page-head page-head-actions">
+    <div>
+      <h1 class="area-title" tabindex="-1" id="project-title"></h1>
+      <p class="muted page-context" id="project-context"></p>
+    </div>
   </header>
-  <div class="project-layout">
-  <section class="project-hero" id="project-hero" hidden>
-    <div class="hero-body">
-      <p class="prose" id="project-description"></p>
-      <div class="chips" id="project-chips"></div>
-      <p class="muted" id="project-dates"></p>
-      <div class="hero-actions only-settings">
-        <button type="button" class="btn btn-secondary" id="project-edit">
+  {#- Overview and Settings share this template; `data-section` on the page shows the parts marked for it -#}
+  <div class="project-main" id="project-main">
+    <section class="next-step only-overview" id="next-step" hidden></section>
+    <dl class="metrics only-overview" id="project-metrics" hidden></dl>
+    <div class="overview-columns only-overview">
+      <section class="section" id="project-tasks" hidden></section>
+      <section class="section" id="project-classes" hidden></section>
+    </div>
+    <section class="section only-settings" id="project-general" aria-labelledby="project-general-title" hidden>
+      <div class="section-head">
+        <h2 class="section-title" id="project-general-title" data-i18n="ui.project.general">{{ t["ui.project.general"] }}</h2>
+        <button type="button" class="btn btn-secondary btn-sm" id="project-edit">
           {{ icon("edit") }}<span data-i18n="ui.project.edit">{{ t["ui.project.edit"] }}</span>
         </button>
-        {#- Delete is not a button of its own: it is the only item of this quiet menu -#}
-        <span id="project-more"></span>
       </div>
-    </div>
-  </section>
-  <div class="project-main" id="project-main">
-    {#- Overview shows the next step and the tasks; Settings shows the types and the classes (`data-section` on the page) -#}
-    <section class="panel next-step only-overview" id="next-step" hidden></section>
-    <section class="panel only-settings" id="project-types" hidden></section>
-    <section class="panel only-overview" id="project-tasks" hidden></section>
-    <section class="panel only-settings" id="class-panel" aria-label="{{ t['ui.project.classes.title'] }}" hidden></section>
+      <dl class="facts" id="project-facts"></dl>
+    </section>
+    <section class="section only-settings" id="project-types" hidden></section>
+    <section class="section only-settings" id="class-panel" aria-label="{{ t['ui.project.classes.title'] }}" hidden></section>
+    <section class="danger-zone only-settings" id="project-danger" aria-labelledby="project-danger-title" hidden>
+      <h2 class="section-title" id="project-danger-title" data-i18n="ui.project.danger.title">{{ t["ui.project.danger.title"] }}</h2>
+      <div class="danger-row">
+        <p data-i18n="ui.project.danger.body">{{ t["ui.project.danger.body"] }}</p>
+        <button type="button" class="btn btn-secondary btn-danger-outline" id="project-delete">
+          {{ icon("trash") }}<span data-i18n="ui.project.danger.button">{{ t["ui.project.danger.button"] }}</span>
+        </button>
+      </div>
+    </section>
   </div>
   <section class="notice notice-danger" id="project-error" hidden>
     <p id="project-error-text" role="alert"></p>
     <a class="btn btn-secondary" href="#/projects" data-i18n="ui.project.back">{{ t["ui.project.back"] }}</a>
   </section>
-  </div>
 </template>
 
 <template id="view-data">

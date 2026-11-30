@@ -109,11 +109,11 @@ def test_the_project_view_has_the_classes_panel(client):
     page = client.get("/").text
     assert 'id="view-project"' in page and 'id="class-panel"' in page
     assert 'id="project-edit"' in page
-    # Delete is a quiet item of the "More actions" menu, not a button of its own; the next step, the types
-    # and the tasks have their places
-    assert 'id="project-more"' in page and 'id="project-delete"' not in page
-    for marker in ('id="next-step"', 'id="project-types"', 'id="project-tasks"'):
-        assert marker in page, marker
+    # Delete sits alone in the danger zone at the end of Settings; the next step, the numbers, the tasks, the
+    # classes and the types have their places
+    assert 'id="project-danger"' in page and 'id="project-delete"' in page and 'id="project-more"' not in page
+    for part in ("next-step", "project-metrics", "project-types", "project-tasks", "project-classes"):
+        assert f'id="{part}"' in page, part
 
 
 def test_the_shell_has_a_sidebar_a_top_bar_and_a_bottom_bar(client):
@@ -161,7 +161,7 @@ def test_the_views_of_the_routes_exist_and_the_pickers_of_the_old_pages_are_gone
         'id="data-picker"' not in page and 'id="label-picker"' not in page
     )  # every project page has its project
     # Overview and Settings share one template; each marks the panels that are its own
-    assert page.count("only-overview") == 2 and page.count("only-settings") == 3
+    assert page.count("only-overview") == 3 and page.count("only-settings") == 4
 
 
 def test_the_scripts_build_every_address_with_the_route_helpers():
@@ -627,7 +627,8 @@ def test_the_project_page_picks_the_next_step_from_classes_images_and_labels():
     summary = read_static("js", "components", "project-summary.js")
     assert "pickNextStep" in summary and "ui.next.open_data" in summary and "ui.next.open_label" in summary
     assert 'sectionHref("data")' in summary and 'sectionHref("label")' in summary
-    assert "ui.type.soon" in summary and "requestTask(" in summary
+    assert "requestTask(" in summary and "drawMetrics" in summary
+    assert "ui.type.soon" not in summary  # types that arrive later are not advertised on the page
 
 
 @needs_node

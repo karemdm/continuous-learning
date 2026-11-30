@@ -9,6 +9,7 @@
 import { ApiError, api, errorText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { showToast } from "../shell/toast.js";
@@ -48,11 +49,12 @@ export function mountClassPanel(root, project, onChange = () => {}) {
   let highlight = null;
   let adding = Promise.resolve(); // the queue of classes being saved, one at a time
   let dragged = null;
+  let counts = null; // images per class id, read once the panel is shown (null while unknown)
 
   const live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
   const list = el("ul", { class: "class-list", "aria-label": t("ui.project.classes.title") });
   const empty = el("p", { class: "muted class-empty", text: t("ui.project.classes.none") });
-  const count = el("span", { class: "chip", "aria-live": "polite" });
+  const count = el("span", { class: "count", "aria-live": "polite" });
 
   const nameInput = el("input", {
     id: "class-name",
@@ -94,10 +96,11 @@ export function mountClassPanel(root, project, onChange = () => {}) {
    */
   function draw(keep = {}) {
     const handlers = { rename, recolor, move, remove };
-    list.replaceChildren(...classes.map((item, index) => classRow(item, index, classes.length, handlers)));
+    list.replaceChildren(...classes.map((item, index) => classRow(item, index, classes.length, counts === null ? null : (counts[item.id] ?? 0), handlers)));
     empty.hidden = classes.length > 0;
-    list.hidden = classes.length === 0;
-    count.textContent = t("ui.project.classes.count", { count: classes.length });
+    list.closest(".class-table").hidden = classes.length === 0;
+    count.textContent = formatNumber(classes.length);
+    count.title = t("ui.project.classes.count", { count: classes.length });
     if (highlight) {
       const row = list.querySelector(`[data-class="${highlight}"]`);
       row?.classList.add("is-new");
@@ -196,18 +199,18 @@ export function mountClassPanel(root, project, onChange = () => {}) {
    * @param {{id: string, name: string}} item - the class.
    */
   async function remove(item) {
-    let counts = {};
+    let used_by = {};
     try {
-      ({ per_class: counts } = await api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true }));
+      ({ per_class: used_by } = await api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true }));
     } catch (error) {
       if (!(error instanceof ApiError)) {
         throw error;
       }
       // not known: the confirmation below still works, and the server refuses a class in use
     }
-    const used = counts[item.id] ?? 0;
+    const used = used_by[item.id] ?? 0;
     if (used > 0) {
-      askToMove(item, used, counts);
+      askToMove(item, used, used_by);
     } else {
       confirmDelete(item);
     }
@@ -315,6 +318,7 @@ export function mountClassPanel(root, project, onChange = () => {}) {
     try {
       const created = await api(base, { method: "POST", quiet: true, body: { name, color } });
       classes = [...classes, created];
+      counts = counts === null ? null : { ...counts, [created.id]: 0 };
       highlight = created.id;
       draw();
       live.textContent = t("ui.class.added", { name: created.name });
@@ -399,13 +403,25 @@ export function mountClassPanel(root, project, onChange = () => {}) {
   );
 
   paintColorButton();
+  const listHead = el(
+    "div",
+    { class: "class-list-head", "aria-hidden": "true" },
+    el("span", { class: "class-list-head-name", text: t("ui.project.col.class") }),
+    el("span", { class: "class-images", text: t("ui.class.col.images") }),
+  );
   root.replaceChildren(
-    el("div", { class: "panel-head" }, el("h2", { class: "panel-title", text: t("ui.project.classes.title") }), count),
+    el("div", { class: "section-head" }, el("h2", { class: "section-title", text: t("ui.project.classes.title") }), count),
     el("p", { class: "muted prose", text: t("ui.project.classes.intro") }),
     form,
     empty,
-    list,
+    el("div", { class: "class-table" }, listHead, list),
     live,
   );
   draw();
+  api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true })
+    .then((summary) => {
+      counts = summary.per_class;
+      draw();
+    })
+    .catch(() => {});  // the counts are a help: without them the column shows a dash
 }

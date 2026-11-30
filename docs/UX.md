@@ -162,21 +162,31 @@ version" (to be replaced by type checkboxes, see 3.4). Errors come from the API 
 field that caused them; Enter in the name field sends; the focus starts in the name field. There is no image
 folder field: images are imported in Data.
 
-**Overview** (`#/p/<id>/overview`): the name as the title and a details card (description, annotation type, dates), the
-**next step** and the **tasks**. **Settings** (`#/p/<id>/settings`): the details card with **Edit name and description** and the
-quiet menu with **Delete project (goes to the trash)**, the annotation types and the **Classes** panel. Deleting a project asks for
-a confirmation that says the folder moves to the `trash` folder of the workspace, where it can be recovered by hand.
+**Overview** (`#/p/<id>/overview`): the name as the title with one context line (description and annotation types),
+then, from top to bottom, the **next step** (one flat band with a title, one sentence and the buttons **Open Data** and
+**Open Label**; the primary one follows the rule), four **numbers** (images, labeled as `36 / 60` with a thin bar,
+classes, tasks; tiles are units, so they have a frame), and two columns: the **tasks** as a small table (name, images,
+jobs, progress bar and percentage, **Show images**, **Label**) and the **classes** with their images and a link to
+manage them. For a 4-class project the page fits one 1440 x 900 screen; on phones the columns stack and the tables
+scroll sideways. The next-step rule is unchanged.
 
-**Classes panel**: a form (name, colour, **Add class**) at the top, then one row per class with a grip, the colour
-button, the name (click it, or the pencil, to rename in place: Enter saves, Esc cancels), **move up**, **move down**,
-rename and delete buttons. Colour is chosen in a dialog with the 12 palette colours (radio buttons, arrow keys) or
-any `#rrggbb`; "automatic" takes the next palette colour. Reordering works by dragging the grip **and** with the up
-and down buttons (the keyboard and touch way), and each move is announced in an `aria-live` line. Deleting a class
-first reads how many images have it. A class nobody uses gets the confirmation; a class in use gets a dialog that says
-"N images have the class X. Move them to another class first" with **Label N images as...** (pick the class; the ids
-are read from the list by class in pages and sent to `/labels/bulk`, so nothing is loaded into the grid, and the
-confirmation to delete opens when it is done) and **Show these images** (opens Data filtered by that class).
-`class_in_use` (a race) and `project_busy` are still shown with their translated text where the person was working.
+**Settings** (`#/p/<id>/settings`): the title "Settings" with the project name below it, then **General** (name,
+description, dates, and **Edit name and description**), **Annotation types** (a table with classes, labeled and a bar;
+only types that exist can be added, the ones that arrive later are not listed), **Classes** and, last, the
+**Danger zone** with **Delete project...** (a confirmation says the folder moves to the `trash` folder of the
+workspace, where it can be recovered by hand). Nothing on these pages is a card inside a card.
+
+**Classes panel**: a form on one line (name, colour, **Add class**), then a dense table with one 36 px row per class
+and no tinted rows: a grip, the colour swatch (click it to change the colour in a dialog with the 12 palette colours,
+radio buttons, arrow keys, or any `#rrggbb`; "automatic" takes the next palette colour), the name (click it to rename
+in place: Enter saves, Esc cancels), the number of images that have the class, and the buttons **move up**, **move
+down** and **delete**. Reordering works by dragging the grip **and** with the up and down buttons (the keyboard and
+touch way), and each move is announced in an `aria-live` line. Deleting a class first reads how many images have it. A
+class nobody uses gets the confirmation; a class in use gets a dialog that says "N images have the class X. Move them
+to another class first" with **Label N images as...** (pick the class; the ids are read from the list by class in
+pages and sent to `/labels/bulk`, so nothing is loaded into the grid, and the confirmation to delete opens when it is
+done) and **Show these images** (opens Data filtered by that class). `class_in_use` (a race) and `project_busy` are
+still shown with their translated text where the person was working.
 
 ### 3.3 Data
 

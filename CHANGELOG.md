@@ -8,6 +8,7 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+- Project Overview and Settings in the new design (#149): Overview has a flat next-step band, four number tiles (images, labeled with a bar, classes, tasks), the tasks as a table and the classes with their images; Settings has General, Annotation types as a table (types that arrive later are no longer advertised), a dense class table (36 px rows, no tinted rows, images per class, move up, move down and delete) and a Danger zone with Delete project.
 - Train, version, compare and export fine-tuned models (#153): `POST .../train` queues `ml_train` on the device
   lane with the family `cls-finetune-timm` on every example of the type (full replay, never reference labels;
   classes with fewer than 4 examples left out), split into training and validation by class and near-duplicate

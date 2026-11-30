@@ -1,10 +1,12 @@
 /**
- * One row of the class list: grip to drag, colour button, name (click to rename in place), and the buttons
- * move up, move down, rename and delete. Every action has a button, so nothing depends on dragging.
+ * One row of the class list, 36 px high: grip to drag, colour swatch (click to change it), name (click to rename in
+ * place), the number of images and the buttons move up, move down and delete. Every action has a button, so
+ * nothing depends on dragging.
  * @module components/class-row
  */
 
 import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { classSwatch } from "./class-chip.js";
@@ -17,10 +19,10 @@ import { classSwatch } from "./class-chip.js";
  * @param {string} [extra] - extra CSS classes.
  * @returns {HTMLButtonElement} the button.
  */
-function iconButton(name, label, onClick, extra = "btn-secondary") {
+function iconButton(name, label, onClick, extra = "btn-ghost") {
   return el(
     "button",
-    { type: "button", class: `btn btn-icon ${extra}`, "aria-label": label, title: label, onclick: onClick },
+    { type: "button", class: `btn btn-icon btn-sm ${extra}`, "aria-label": label, title: label, onclick: onClick },
     icon(name),
   );
 }
@@ -30,6 +32,7 @@ function iconButton(name, label, onClick, extra = "btn-secondary") {
  * @param {{id: string, name: string, color: string}} item - the class.
  * @param {number} index - its position, starting at 0.
  * @param {number} total - how many classes the project has.
+ * @param {number} images - how many images have the class.
  * @param {Object} handlers - what the controls do.
  * @param {Function} handlers.rename - `(item, name) => Promise<string|null>`: saves the name; resolves null when
  *   saved, or the translated error text when refused.
@@ -38,7 +41,7 @@ function iconButton(name, label, onClick, extra = "btn-secondary") {
  * @param {Function} handlers.remove - `(item) => void`: opens the confirmation to delete it.
  * @returns {HTMLLIElement} the row.
  */
-export function classRow(item, index, total, handlers) {
+export function classRow(item, index, total, images, handlers) {
   const nameWrap = el("div", { class: "class-name-wrap" });
   const renameLabel = t("ui.class.rename", { name: item.name });
   const nameButton = el("button", {
@@ -126,13 +129,13 @@ export function classRow(item, index, total, handlers) {
       classSwatch(item, "class-swatch-lg"),
     ),
     nameWrap,
+    el("span", { class: "class-images", text: images === null ? "–" : formatNumber(images) }),
     el(
       "div",
       { class: "class-actions" },
       up,
       down,
-      iconButton("edit", renameLabel, startEdit),
-      iconButton("trash", t("ui.class.delete", { name: item.name }), () => handlers.remove(item), "btn-secondary btn-danger-outline"),
+      iconButton("trash", t("ui.class.delete", { name: item.name }), () => handlers.remove(item), "btn-ghost btn-ghost-danger"),
     ),
   );
 }

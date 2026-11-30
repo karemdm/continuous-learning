@@ -1,8 +1,8 @@
 /**
  * The pages of one project that are about the project itself. Overview (`#/p/<id>/overview`) shows the name and
- * description, the next step with the buttons to open Data and Label, and the tasks with their progress. Settings
- * (`#/p/<id>/settings`) shows the annotation types, the panel to manage the classes of the type worked on, and the
- * edit and delete actions (Delete is a quiet item of a menu, not a button of its own).
+ * description, the next step with the buttons to open Data and Label, four numbers, the tasks and the classes. Settings
+ * (`#/p/<id>/settings`) shows the general facts with the edit action, the annotation types, the panel to manage
+ * the classes of the type worked on and, last, the danger zone with Delete.
  *
  * The markup is `<template id="view-project">` in `index.html` (the `data-section` of the page picks the panels
  * that show); this module fills it.
@@ -10,7 +10,6 @@
  */
 
 import { mountClassPanel } from "../components/class-panel.js";
-import { createMenu } from "../components/menu.js";
 import { deleteProjectDialog, editProjectDialog } from "../components/project-dialogs.js";
 import { mountProjectSummary } from "../components/project-summary.js";
 import { api, errorText } from "../shell/api.js";
@@ -22,19 +21,31 @@ import { projectHref } from "../shell/routes.js";
 import { withTypes } from "../shell/types.js";
 
 /**
- * Fill the page with a project.
+ * Fill the header of the page and the facts of Settings.
  * @param {HTMLElement} root - the page.
  * @param {Object} project - the project with its types (see `withTypes`).
+ * @param {string} section - "overview" or "settings".
  */
-function fillHeader(root, project) {
-  root.querySelector("#project-title").textContent = project.name;
-  const description = root.querySelector("#project-description");
-  description.textContent = project.description || t("ui.project.no_description");
-  description.classList.toggle("muted", !project.description);
-  root.querySelector("#project-chips").replaceChildren(
-    ...project.typeList.map((type) => el("span", { class: "chip chip-task", text: t(`ui.type.${type.id}.chip`) })),
+function fillHeader(root, project, section) {
+  const q = (selector) => root.querySelector(selector);
+  const types = project.typeList.map((type) => t(`ui.type.${type.id}.chip`)).join(", ");
+  const dates = `${t("ui.project.created", { date: formatDate(project.created) })} · ${t("ui.project.updated", { date: formatDate(project.updated) })}`;
+  if (section === "settings") {
+    q("#project-title").textContent = t("area.settings");
+    q("#project-context").textContent = project.name;
+  } else {
+    q("#project-title").textContent = project.name;
+    q("#project-context").textContent = [project.description || t("ui.project.no_description"), types].join(" · ");
+  }
+  q("#project-facts").replaceChildren(
+    ...[
+      [t("ui.project.facts.name"), project.name],
+      [t("ui.project.facts.description"), project.description || t("ui.project.no_description")],
+      [t("ui.project.facts.dates"), dates],
+    ].flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]),
   );
-  root.querySelector("#project-dates").textContent = `${t("ui.project.created", { date: formatDate(project.created) })} · ${t("ui.project.updated", { date: formatDate(project.updated) })}`;
+  q("#project-general").hidden = false;
+  q("#project-danger").hidden = false;
 }
 
 /**
@@ -59,7 +70,6 @@ export async function showProject(root, id, section) {
     return;
   }
   const q = (selector) => root.querySelector(selector);
-  q("#project-hero").hidden = false;
 
   /**
    * Read the counts again and draw the next step, the types and the tasks.
@@ -68,7 +78,7 @@ export async function showProject(root, id, section) {
   async function showSummary() {
     project = await withTypes(project);
     await mountProjectSummary(
-      { nextStep: q("#next-step"), types: q("#project-types"), tasks: q("#project-tasks") },
+      { nextStep: q("#next-step"), metrics: q("#project-metrics"), types: q("#project-types"), tasks: q("#project-tasks"), classes: q("#project-classes") },
       project,
       {
         onAddClasses: () => {
@@ -93,7 +103,7 @@ export async function showProject(root, id, section) {
    * the types and the tasks.
    */
   function draw() {
-    fillHeader(root, project);
+    fillHeader(root, project, section);
     if (section === "settings") {
       const panel = q("#class-panel");
       panel.hidden = false;
@@ -108,24 +118,13 @@ export async function showProject(root, id, section) {
     editProjectDialog(project, "name", async (saved) => {
       project = await withTypes(saved);
       setCurrentProject(saved);
-      fillHeader(root, project);
+      fillHeader(root, project, section);
     }),
   );
-  q("#project-more").append(
-    createMenu({
-      label: t("ui.project.more"),
-      items: [
-        {
-          label: t("ui.project.menu.delete"),
-          icon: "trash",
-          danger: true,
-          onSelect: () =>
-            deleteProjectDialog(project, () => {
-              setCurrentProject(null);
-              window.location.hash = "#/projects";
-            }),
-        },
-      ],
+  q("#project-delete").addEventListener("click", () =>
+    deleteProjectDialog(project, () => {
+      setCurrentProject(null);
+      window.location.hash = "#/projects";
     }),
   );
 }

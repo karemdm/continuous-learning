@@ -346,6 +346,11 @@ span.chip, .badge {
 .table .num { text-align: end; font-variant-numeric: tabular-nums; }
 .table-frame { overflow: auto; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); }
 
+/* a progress bar: 4 px, the fill is the brand blue (green when done); the numbers are written next to it */
+.mini-bar { display: block; block-size: 4px; min-inline-size: 3rem; overflow: hidden; border-radius: 2px; background: var(--surface-3); }
+.mini-bar-fill { display: block; block-size: 100%; border-radius: 2px; background: var(--brand); }
+.mini-bar.is-done .mini-bar-fill { background: var(--ok); }
+
 /* a toolbar over a list: search, selects and segmented controls on one row (they wrap on narrow screens) */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-block-end: var(--space-3); }
 .toolbar-search { flex: 1 1 16rem; max-inline-size: 28rem; }
