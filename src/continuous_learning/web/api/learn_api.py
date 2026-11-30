@@ -18,11 +18,10 @@ from continuous_learning.ml.embed import DEFAULT_COMPONENT
 from continuous_learning.ml.heads import DONT_KNOW
 from continuous_learning.ml.learn import LearnState, learn_state, submit_learn
 from continuous_learning.ml.models import list_cards, read_support
-from continuous_learning.web.api.embeddings_api import ComponentsDep
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.labels_api import LabelOut, LabelsDep, label_out
-from continuous_learning.web.api.ml_api import DevicesDep
+from continuous_learning.web.api.ml_api import ComponentsDep, DevicesDep
 from continuous_learning.web.api.projects_api import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")

@@ -27,11 +27,10 @@ from continuous_learning.ml.model_export import submit_model_export
 from continuous_learning.ml.promote import make_current
 from continuous_learning.ml.versions import list_runs, read_current
 from continuous_learning.projects.projects import require_type
-from continuous_learning.web.api.embeddings_api import ComponentsDep
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.labels_api import LabelsDep
-from continuous_learning.web.api.ml_api import DevicesDep, FamiliesDep
+from continuous_learning.web.api.ml_api import ComponentsDep, DevicesDep, FamiliesDep
 from continuous_learning.web.api.projects_api import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")

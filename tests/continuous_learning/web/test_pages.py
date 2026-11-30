@@ -1350,3 +1350,32 @@ def test_deleting_a_project_shows_what_goes_and_asks_for_the_name():
     dialog = read_static("js", "components", "project-dialogs.js")
     assert "/impact`" in dialog and "impactList(impact)" in dialog
     assert "ui.project.delete_type" in dialog and "button.disabled = !matches()" in dialog
+
+
+@needs_node
+def test_the_name_and_description_rules_are_the_servers_rules():
+    names = "nameProblem, descriptionProblem, isBlankPath"
+    expression = (
+        '[nameProblem(" \t "), nameProblem("a".repeat(80)), nameProblem("ç".repeat(81)),'
+        ' descriptionProblem("x".repeat(500)), descriptionProblem("x".repeat(501)),'
+        ' isBlankPath("  "), isBlankPath(" /tmp ")]'
+    )
+    empty, longest, too_long, description_ok, description_long, blank, typed = node_json(
+        ("shell", "field-rules.js"), names, expression
+    )
+    assert empty == {"code": "name_empty", "params": {}}
+    assert longest is None
+    assert too_long == {"code": "name_too_long", "params": {"length": 81, "max": 80}}
+    assert description_ok is None
+    assert description_long == {"code": "name_too_long", "params": {"length": 501, "max": 500}}
+    assert blank is True and typed is False
+
+
+def test_the_forms_disable_the_button_while_a_field_is_wrong_and_check_consent_before_training():
+    dialogs = read_static("js", "components", "project-dialogs.js")
+    assert "watchFields" in dialogs and "nameProblem" in dialogs and "descriptionProblem" in dialogs
+    export = read_static("js", "components", "export-dialog.js")
+    assert "isBlankPath(folder.value)" in export and '.dialog-foot .btn-primary").disabled = blank' in export
+    train = read_static("js", "components", "train-panel.js")
+    assert "!agreed && weights && !weights.cached" in train
+    assert 'askConsent(weights, "ui.models.train.consent_accept")' in train

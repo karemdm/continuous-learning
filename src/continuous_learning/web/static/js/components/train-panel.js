@@ -206,7 +206,9 @@ export function createTrainPanel(ctx) {
   }
 
   /**
-   * Start the training (asking for the consent first when the weights are not here yet).
+   * Start the training. When the pretrained weights of the variant are not on this computer yet, the consent
+   * dialog is shown first and the request is sent only after the person agreed (the server's answer
+   * `weights_consent_required` is still handled, for weights that went away meanwhile).
    * @param {boolean} agreed - the person already agreed to the download.
    * @returns {Promise<void>} resolves when the job ended or was refused.
    */
@@ -216,10 +218,20 @@ export function createTrainPanel(ctx) {
       return;
     }
     const choice = picker.choice();
+    const weights = picker.family()?.variants.find((item) => item.id === choice.variant)?.weights ?? null;
+    if (!agreed && weights && !weights.cached) {
+      if (!(await askConsent(weights, "ui.models.train.consent_accept"))) {
+        return;
+      }
+      agreed = true;
+    }
     queued = true;
     paint();
     try {
       const job = await api(`${base}/train`, { method: "POST", body: { family: choice.family, variant: choice.variant, device, params: choice.params, consent: agreed }, quiet: true });
+      if (weights && agreed) {
+        weights.cached = true;  // the download is queued with the job: the next run does not ask again
+      }
       await follow(job);
     } catch (cause) {
       queued = false;

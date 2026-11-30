@@ -2,13 +2,16 @@
  * The "Export" dialog: where to write (a folder of this computer, new or empty), what to export (all images,
  * only the labelled ones, or the selection of the grid) and in which layout (class folders, or one folder of
  * images with a CSV), with the masks as an option. The server refuses a folder that has anything in it, so
- * nothing is ever overwritten; that refusal is written under the field and the dialog stays open.
+ * nothing is ever overwritten; that refusal is written under the field and the dialog stays open. An empty path is
+ * written under the field as the person leaves it, and the button that starts the export stays disabled until
+ * something is typed (no request for it).
  * @module components/export-dialog
  */
 
 import { ApiError, api, errorText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
+import { isBlankPath } from "../shell/field-rules.js";
 import { createFolderWarning } from "../shell/folder-warning.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
@@ -123,6 +126,7 @@ export async function openExportDialog({ project, layout, selected = [], task = 
   paintLayout();
 
   const warning = createFolderWarning();
+  let touched = false;
 
   /**
    * Ask the server to export.
@@ -132,9 +136,9 @@ export async function openExportDialog({ project, layout, selected = [], task = 
     error.textContent = "";
     folder.removeAttribute("aria-invalid");
     const typed = folder.value.trim();
-    if (typed === "") {
-      error.textContent = t("ui.export.folder.empty");
-      folder.setAttribute("aria-invalid", "true");
+    if (isBlankPath(typed)) {
+      touched = true;
+      check();
       folder.focus();
       return false;
     }
@@ -167,5 +171,28 @@ export async function openExportDialog({ project, layout, selected = [], task = 
       document.querySelector("dialog[open] .dialog-foot .btn-primary")?.click();
     }
   });
-  openDialog({ title: task ? t("ui.export.title_task") : t("ui.export.title"), body, initialFocus: "#export-folder", actions: [{ label: t("ui.export.start"), kind: "primary", onClick: start }] });
+  const dialog = openDialog({ title: task ? t("ui.export.title_task") : t("ui.export.title"), body, initialFocus: "#export-folder", actions: [{ label: t("ui.export.start"), kind: "primary", onClick: start }] });
+
+  /**
+   * Show the empty-path message (once the field was touched) and disable the start button while the path is empty.
+   */
+  function check() {
+    const blank = isBlankPath(folder.value);
+    error.textContent = blank && touched ? t("ui.export.folder.empty") : "";
+    if (blank && touched) {
+      folder.setAttribute("aria-invalid", "true");
+    } else {
+      folder.removeAttribute("aria-invalid");
+    }
+    dialog.element.querySelector(".dialog-foot .btn-primary").disabled = blank;
+  }
+  folder.addEventListener("input", () => {
+    touched = true;
+    check();
+  });
+  folder.addEventListener("blur", () => {
+    touched = true;
+    check();
+  });
+  check();
 }

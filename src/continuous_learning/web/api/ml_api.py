@@ -1,14 +1,17 @@
 """Routes of the ML plumbing: the devices, the family catalogue and a self check that runs a worker."""
 
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.errors import InvalidRequest
+from continuous_learning.core.errors import ComponentNotFound, InvalidRequest
+from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import AUTO, DEVICE_KINDS, DeviceProbe, best_device
 from continuous_learning.ml.families import PREFIXES, Families, Family, availability, resolve_params
 from continuous_learning.ml.self_check import DEFAULT_FAMILY, submit_self_check
+from continuous_learning.ml.weights import is_cached
 from continuous_learning.projects.projects import Projects
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
 
@@ -145,12 +148,60 @@ FamiliesDep = Annotated[Families, Depends(get_families)]
 ProjectsDep = Annotated[Projects, Depends(get_projects)]
 
 
-def family_out(family: Family, devices: DeviceProbe) -> FamilyOut:
+def get_components(request: Request) -> Components:
+    """Give the component catalogue of the app.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``Components`` kept in the application state.
+    """
+    components: Components = request.app.state.components
+    return components
+
+
+ComponentsDep = Annotated[Components, Depends(get_components)]
+
+
+def variant_weights(root: Path, components: Components, variant: dict[str, Any]) -> dict[str, Any] | None:
+    """Tell whether the pretrained weights of a variant of a family are on this computer.
+
+    The page reads this before it sends a training, so that it asks for the consent itself instead of getting
+    the ``weights_consent_required`` answer.
+
+    Args:
+        root: the workspace.
+        components: the component catalogue.
+        variant: the variant of the family (its ``component_variant`` names the component variant).
+
+    Returns:
+        The component and variant ids, whether the weights are cached, their size and licence; None when the
+        variant has no weights or its component is unknown.
+    """
+    try:
+        component, component_variant = components.find(str(variant.get("component_variant", "")))
+    except ComponentNotFound:
+        return None
+    if component_variant is None or component_variant.weights is None:
+        return None
+    weights = component_variant.weights
+    return {
+        "component": component.id,
+        "variant": component_variant.id,
+        "cached": is_cached(root, component, component_variant),
+        "bytes": weights.bytes,
+        "licence": weights.licence,
+    }
+
+
+def family_out(family: Family, devices: DeviceProbe, variants: list[dict[str, Any]]) -> FamilyOut:
     """Describe a family with its availability.
 
     Args:
         family: the family.
         devices: the device probe.
+        variants: the variants, each with its weights state (see ``_variants``).
 
     Returns:
         The response model.
@@ -181,7 +232,7 @@ def family_out(family: Family, devices: DeviceProbe) -> FamilyOut:
         needs=family.needs,
         produces=list(family.produces),
         operations=family.operations,
-        variants=list(family.variants),
+        variants=variants,
         params=family.params,
         status=found.status,
         missing=list(found.missing),
@@ -223,15 +274,36 @@ def list_devices(devices: DevicesDep, scheduler: SchedulerDep, refresh: bool = F
     )
 
 
+def _variants(family: Family, projects: Projects, components: Components) -> list[dict[str, Any]]:
+    """Describe the variants of a family, each with the state of its weights (see ``variant_weights``).
+
+    Args:
+        family: the family.
+        projects: the projects (the workspace is their root).
+        components: the component catalogue.
+
+    Returns:
+        The variants as the manifest gives them, each with a ``weights`` entry (None when it has none).
+    """
+    root = projects.workspace.root
+    return [{**item, "weights": variant_weights(root, components, item)} for item in family.variants]
+
+
 @router.get("/families")
 def list_families(
-    families: FamiliesDep, devices: DevicesDep, functionality: Annotated[str | None, Query()] = None
+    families: FamiliesDep,
+    devices: DevicesDep,
+    projects: ProjectsDep,
+    components: ComponentsDep,
+    functionality: Annotated[str | None, Query()] = None,
 ) -> FamiliesOut:
     """List the model families with their status on this computer and their parameters schema.
 
     Args:
         families: the catalogue.
         devices: the device probe.
+        projects: the projects (for the workspace, where the weights are kept).
+        components: the component catalogue.
         functionality: only the families of this functionality (``classification``, ``detection``...).
 
     Returns:
@@ -244,7 +316,10 @@ def list_families(
     if functionality is not None and functionality not in PREFIXES:
         raise InvalidRequest("functionality")
     return FamiliesOut(
-        families=[family_out(family, devices) for family in families.select(functionality)],
+        families=[
+            family_out(family, devices, _variants(family, projects, components))
+            for family in families.select(functionality)
+        ],
         damaged=[DamagedFamilyOut(**vars(item)) for item in families.damaged],
     )
 

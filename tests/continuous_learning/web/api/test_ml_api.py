@@ -27,6 +27,19 @@ def test_devices_lists_the_ml_python_and_at_least_the_cpu(client):
     assert client.get("/api/devices?refresh=true").status_code == 200
 
 
+def test_families_say_for_each_variant_whether_its_weights_are_on_this_computer(client):
+    families = client.get("/api/families").json()["families"]
+    finetune = next(item for item in families if item["id"] == "cls-finetune-timm")
+    weights = [variant["weights"] for variant in finetune["variants"]]
+    assert any(item is not None for item in weights)
+    for item in weights:
+        if item is not None:
+            assert item["cached"] is False and item["bytes"] > 0 and item["licence"]
+            assert item["component"] and item["variant"]
+    fake = next(item for item in families if item["id"] == "fake-memory")
+    assert all(variant["weights"] is None for variant in fake["variants"])
+
+
 def test_families_lists_the_fake_family_with_its_schema(client):
     body = client.get("/api/families?functionality=classification").json()
     family = next(item for item in body["families"] if item["id"] == "fake-memory")

@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from continuous_learning.core.errors import InvalidRequest
@@ -15,7 +15,7 @@ from continuous_learning.ml.groups import DEFAULT_THRESHOLD, MAX_THRESHOLD, MIN_
 from continuous_learning.ml.weights import is_cached
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
-from continuous_learning.web.api.ml_api import DevicesDep
+from continuous_learning.web.api.ml_api import ComponentsDep, DevicesDep
 
 router = APIRouter(prefix="/api")
 ACCEPTED = 202
@@ -74,22 +74,6 @@ class GroupsOut(BaseModel):
     computed: bool
     summary: dict[str, Any]
     by_image: dict[str, str]
-
-
-def get_components(request: Request) -> Components:
-    """Give the component catalogue of the app.
-
-    Args:
-        request: the request.
-
-    Returns:
-        The ``Components`` kept in the application state.
-    """
-    components: Components = request.app.state.components
-    return components
-
-
-ComponentsDep = Annotated[Components, Depends(get_components)]
 
 
 def check_size(images: Images, project_id: str, size: int | None, components: Components, name: str) -> None:

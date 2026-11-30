@@ -1,15 +1,18 @@
 /**
  * Dialogs of a project: New project, Edit (name and description) and Delete.
  *
- * The forms check nothing themselves: the API answers with an error code (`name_empty`, `name_taken`,
- * `name_too_long`) and the dialog writes the translated text next to the field that caused it, so the
- * rules live only on the server. Enter in a text field presses the main button; the first field has the focus.
+ * The forms check the name and the description while the person types (the same rules as the server, see
+ * `shell/field-rules.js`): the message goes under the field and the main button stays disabled meanwhile, so
+ * no request is sent that the server would refuse. The server still answers the rules it alone knows
+ * (`name_taken`, ...), and the dialog writes that text next to the field that caused it.
+ * Enter in a text field presses the main button; the first field has the focus.
  * @module components/project-dialogs
  */
 
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
+import { descriptionProblem, nameProblem } from "../shell/field-rules.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 import { CLASSIFICATION, loadCatalogue } from "../shell/types.js";
@@ -37,7 +40,44 @@ function makeField({ id, label, value, multiline = false }) {
     : el("input", { ...props, type: "text" });
   input.value = value;
   const row = el("div", { class: "field" }, el("label", { class: "field-label", for: id, text: label }), input, error);
-  return { row, input, error };
+  return { row, input, error, touched: false };
+}
+
+/**
+ * Check the name and the description as the person types. A problem is written under its field once the field
+ * was touched (typed in or left), and the main button of the dialog is disabled while one of them is wrong.
+ * @param {Object} form - the fields and the dialog.
+ * @param {{input: HTMLElement, error: HTMLElement, touched: boolean}} form.name - the name field.
+ * @param {{input: HTMLElement, error: HTMLElement, touched: boolean}} [form.description] - the description field.
+ * @param {Function} form.submit - returns the main button of the dialog (it exists once the dialog is open).
+ * @returns {() => boolean} the check; it returns true when both fields can be sent.
+ */
+function watchFields({ name, description, submit }) {
+  const rules = [[name, nameProblem]];
+  if (description) {
+    rules.push([description, descriptionProblem]);
+  }
+  const check = () => {
+    let valid = true;
+    for (const [field, rule] of rules) {
+      const problem = rule(field.input.value);
+      valid = valid && problem === null;
+      setFieldError(field, problem && field.touched ? codeText(problem.code, problem.params) : "");
+    }
+    submit().disabled = !valid;
+    return valid;
+  };
+  for (const [field] of rules) {
+    field.input.addEventListener("input", () => {
+      field.touched = true;
+      check();
+    });
+    field.input.addEventListener("blur", () => {
+      field.touched = true;
+      check();
+    });
+  }
+  return check;
 }
 
 /**
@@ -150,15 +190,19 @@ export async function newProjectDialog(onCreated) {
 
   const body = el("div", { class: "form" }, name.row, description.row, typeCards(catalogue), general);
   submitOnEnter(body);
+  let check = () => true;
 
   /**
    * Send the form.
-   * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the API refused it.
+   * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the form or the API refused it.
    */
   async function create() {
-    setFieldError(name, "");
-    setFieldError(description, "");
     general.textContent = "";
+    name.touched = true;
+    description.touched = true;
+    if (!check()) {
+      return false;
+    }
     const types = [...body.querySelectorAll('input[name="np-type"]:checked')].map((input) => input.value);
     if (types.length === 0) {
       general.textContent = codeText("type_required");
@@ -181,12 +225,14 @@ export async function newProjectDialog(onCreated) {
     }
   }
 
-  openDialog({
+  const dialog = openDialog({
     title: t("ui.project.new_title"),
     body,
     initialFocus: "#np-name",
     actions: [{ label: t("ui.project.create"), kind: "primary", onClick: create }],
   });
+  check = watchFields({ name, description, submit: () => dialog.element.querySelector(".dialog-foot .btn-primary") });
+  check();
 }
 
 /**
@@ -206,15 +252,19 @@ export function editProjectDialog(project, focus, onSaved) {
   const general = el("p", { class: "field-error", role: "alert" });
   const body = el("div", { class: "form" }, name.row, description.row, general);
   submitOnEnter(body);
+  let check = () => true;
 
   /**
    * Send the changes.
-   * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the API refused them.
+   * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the form or the API refused them.
    */
   async function save() {
-    setFieldError(name, "");
-    setFieldError(description, "");
     general.textContent = "";
+    name.touched = true;
+    description.touched = true;
+    if (!check()) {
+      return false;
+    }
     try {
       const saved = await api(`/api/projects/${project.id}`, {
         method: "PATCH",
@@ -232,12 +282,14 @@ export function editProjectDialog(project, focus, onSaved) {
     }
   }
 
-  openDialog({
+  const dialog = openDialog({
     title: t("ui.project.edit_title"),
     body,
     initialFocus: focus === "description" ? "#ep-description" : "#ep-name",
     actions: [{ label: t("ui.project.save"), kind: "primary", onClick: save }],
   });
+  check = watchFields({ name, description, submit: () => dialog.element.querySelector(".dialog-foot .btn-primary") });
+  check();
 }
 
 /**
