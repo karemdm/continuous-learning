@@ -191,6 +191,12 @@ still shown with their translated text where the person was working.
 ### 3.3 Data
 
 **Data** (`#/p/<id>/data`) works on the project of the address; a project deleted elsewhere shows "Project not found".
+The page header has the title with one context line ("61 images · 3 tasks · 36 labeled (59%)") and, on the right,
+the **Import** menu (primary: *Choose files to import*, *Import a folder*, *Import a labeled dataset*), the **Export**
+menu and **Learn and suggest**; the three menus are drawn again when the language changes. Under the header come the
+inline banners (progress of an import, learn card, import report, export card) and two underline tabs, **Tasks** and
+**Images** (each with its count; the choice is remembered in the browser, and "Show images" of a task or a job, or a
+task chosen in Overview, opens Images). At 1440 x 900 the first row of images is visible without scrolling.
 
 **Adding images** has three ways, all ending in the same progress and report: **Choose files to import** (the system
 file chooser, many files), **drag and drop** anywhere on the page (a veil says "Drop images or a folder to import
@@ -200,24 +206,24 @@ computer where the app runs and nothing is uploaded; a path the server refuses i
 dialog stays open. Under the field a checkbox, **Detect segmentation masks** (on by default, remembered), keeps a PNG
 or TIFF that is the mask of a photo next to it (same name, `_mask` or `_gt` ending, or `masks` and `images`
 folders; same size and only a few pixel values) with the photo instead of importing it as an image; its help text says
-that when in doubt the file is imported as an image. With no images the page is one large dashed drop zone with both buttons; once there are images
-the two buttons sit at the top right (full width on phones).
+that when in doubt the file is imported as an image. With no images the page is one large dashed drop zone with the three buttons (one **Add images** menu on phones); once there are images
+the **Import** menu sits at the top right (full width on phones).
 
 **Browser uploads** are sent in batches of at most 200 files or 64 MB, one after the other (a project accepts one
 import at a time), and the progress and the report cover the whole selection ("Batch 2 of 3" is shown when there is
 more than one). Sending shows the bytes sent; importing shows "done of total images". A photo and its mask are
 never split between two batches (the files are grouped by the same naming rules first; a group bigger than the
 limits goes alone), and the relative path of each file in a chosen or dropped folder is sent along, so `masks/a.png`
-pairs with `images/a.jpg`. Under the buttons the same **Detect segmentation masks** checkbox (on by default, remembered,
-shared with the folder dialog) applies to chosen and dropped files and folders.
+pairs with `images/a.jpg`. The dialog that asks the task name and the images per job has the same **Detect segmentation
+masks** checkbox (on by default, remembered, shared with the folder dialog) for chosen and dropped files and folders.
 
 **Progress card**: title (sending, waiting, looking for images in the folder, importing, cancelling), the source, a bar
 (indeterminate while the total is not known), "done of total", the time left **only when the API gives one**, and
 **Cancel import** with the note "Cancelling is safe: the images already imported are kept". The card polls
 `/api/jobs/{id}` every 500 ms, stops when the person leaves the page and is drawn again (with the same job) after a
-reload. While it runs, both import buttons are disabled and a visible sentence says why.
+reload. While it runs, the import entries are disabled and a visible sentence says why.
 
-**Report card** (on the page, under the buttons; "Hide report" dismisses it): the numbers **added**, **duplicates**
+**Report** (a compact strip under the header with **Show the new images**, **Details** and **Hide report**): the numbers **added**, **duplicates**
 (same content as an image already there), **refused** and **ignored** (other file types, only counted), each with a
 one-line meaning. "Show the new images" loads the grid down to the first new image, scrolls to it and marks the new
 images with an outline and the word "New" (not marked when the project was empty). When masks were found the card
@@ -255,12 +261,12 @@ when it ends the folder (with **Copy path**) and the counts (images, with and wi
 failed export says nothing was left in the folder.
 
 **Grid**: boxes of a fixed square shape (`aspect-ratio`), `object-fit: contain`, `alt` = file name, the name appears on
-hover and focus, the minimum box width is a slider (kept in the browser; 2 to 3 per row on phones, about 8 on a
-1440 px screen, more on wider ones). Pages of 120 images load as the end comes near (`IntersectionObserver`) with a
-visible "Load more images" button as the fallback; "Showing 120 of 5,000 images" says how many are loaded. Filters are
-the toggle chips **All**, **Unlabeled**, **Labeled** and **By class...** (the last opens the class picker and then
-shows only that class, with a button to clear it). A labelled image shows its class colour as a border and a chip
-with the class name. A grid is a multi-select `listbox`:
+hover and focus, the thumbnail size is a small segmented control **S | M | L** (kept in the browser; 2 to 3 per row on phones, about 8 on a
+1440 px screen at M, more on wider ones). Pages of 120 images load as the end comes near (`IntersectionObserver`) with a
+visible "Load more images" button as the fallback; "Showing 120 of 5,000 images" says how many are loaded. One toolbar holds the Task and Job selects, the filters as a segmented control (**All | Unlabeled | Labeled | Reference**),
+**By class...** (opens the class picker and then shows only that class, with a button to clear it), a second segmented
+control for the suggestion levels once a model has learned, **Select all shown (N)** and the count; on phones the controls
+sit behind one **Filters** button. A labelled image shows a chip with the class swatch and name. A grid is a multi-select `listbox`:
 - **Click** selects only that image (a second click on the only selected image clears it); the **check circle** in the
   corner, **Ctrl or Command-click** add or remove one; **Shift-click** selects a range from the last click (with Ctrl
   it adds the range); **Select all shown (N)** selects everything loaded; the checks are always visible on touch screens.
@@ -269,6 +275,8 @@ with the class name. A grid is a multi-select `listbox`:
   also has **Open image** (when one is selected), **Label N selected** (opens the class picker, search included, and
   labels the selection as a person with `via: batch`; images that fail are listed with their reason; with the
   Unlabeled filter on, the labelled images leave the grid), **Clear selection** and **Remove N images from project**.
+  The selection bar is one 36 px strip that appears only while something is selected; the mouse instructions are the
+  tooltip of **Select all shown**.
 - **Remove from project** asks first: the images leave the project, the files stay in the workspace store (nothing is
   deleted from disk, other projects keep them); a project busy with an import says so in the dialog.
 - **Lightbox**: the original (the thumbnail shows first), name, "7 of 150", dimensions and size, previous and next
@@ -284,16 +292,16 @@ is filled in) and the **images per job** (empty is one job with every image; rem
 that says how many jobs the files make). A name already in use or a size that is not a whole number from 1 to
 100000 is written under its field.
 
-- **Tasks panel** (collapsible, under the progress and report cards): one box per task with its name, images, jobs,
-  images per job, creation date, a bar and "N of M labeled" for the type worked on, and a badge with an icon and
-  words for a task whose upload was cut off or is still receiving. Opening a task (a few open by themselves when
-  they are new) lists its jobs as cards in as many columns as the width allows: **Job k**, the images it covers, a
-  bar, "N of M labeled" or a check with **Done**, **Label this job** and **Show images**. After 30 jobs a button
-  shows more. A menu has **Rename task**, **Export this task** and **Delete task**; the delete dialog says how many
+- **Tasks tab**: one table with a row per task (name, images, jobs, a bar with the percentage of the type worked on,
+  creation date, **Show images** and a menu) and a badge with an icon and words for a task whose upload was cut off or
+  is still receiving. Opening a row (a few open by themselves when they are new) adds one row per job under it:
+  **Job k** and the images it covers, the images, a bar with "N of M labeled" or a check with **Done**, **Show images**
+  and **Label this job**. 40 jobs are one scrollable table with a sticky header; after 30 jobs of a task a button shows
+  more. A menu has **Rename task**, **Export this task** and **Delete task**; the delete dialog says how many
   images go with their labels, that it cannot be undone, and its button carries the number.
 - **Task and Job selects** above the grid show the images of the project, of one task or of one job; **Show images**
   in the panel sets them, and the selected box is outlined.
-- **Add images**: three buttons from 900 px up, one **Add images** menu below that (header and empty state).
+- **Import**: one menu in the header; the empty state has the three buttons from 900 px up and one **Add images** menu below that.
 - A big upload is sent in batches into one task (first batch opens it, the others add to it, the last closes it); a
   cancelled or failed upload closes the task it opened, with the images that arrived.
 

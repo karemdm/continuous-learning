@@ -12,8 +12,11 @@ import { ApiError, api, errorText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
+import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { createTaskFields } from "./task-fields.js";
+
+const MASKS_KEY = "import_folder_masks";  // shared with the folder dialog: one remembered choice
 
 /**
  * Ask the name of the task and the images per job for files the person chose or dropped.
@@ -21,11 +24,20 @@ import { createTaskFields } from "./task-fields.js";
  * @param {string} options.projectId - the project.
  * @param {Array<{name: string}>} options.tasks - its tasks.
  * @param {number} options.count - how many files will be sent.
- * @param {Function} options.onStart - called with `{task_name, job_size}` after the dialog closed.
+ * @param {Function} options.onStart - called with `{task_name, job_size, detect_masks}` after the dialog closed.
  */
 export function addFilesDialog({ projectId, tasks, count, onStart }) {
   const fields = createTaskFields({ projectId, tasks, images: count, idPrefix: "add-task" });
-  const body = el("div", { class: "form" }, el("p", { text: t("ui.tasks.add.intro", { count }) }), fields.element);
+  const masks = el("input", { type: "checkbox", id: "add-masks", "aria-describedby": "add-masks-help" });
+  masks.checked = readSetting(MASKS_KEY, "on") !== "off";
+  const body = el(
+    "div",
+    { class: "form" },
+    el("p", { text: t("ui.tasks.add.intro", { count }) }),
+    fields.element,
+    el("label", { class: "check", for: "add-masks" }, masks, el("span", { text: t("ui.data.folder.masks") })),
+    el("p", { class: "muted", id: "add-masks-help", text: t("ui.data.folder.masks_help") }),
+  );
   body.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
       event.preventDefault();
@@ -42,7 +54,8 @@ export function addFilesDialog({ projectId, tasks, count, onStart }) {
       return false;
     }
     fields.remember();
-    const values = fields.values();
+    writeSetting(MASKS_KEY, masks.checked ? "on" : "off");
+    const values = { ...fields.values(), detect_masks: masks.checked };
     window.setTimeout(() => onStart(values), 0);
     return undefined;
   }

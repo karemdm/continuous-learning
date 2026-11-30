@@ -346,6 +346,8 @@ span.chip, .badge {
 .table .num { text-align: end; font-variant-numeric: tabular-nums; }
 .table-frame { overflow: auto; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); }
 
+.btn[aria-pressed="true"] { background: var(--surface-3); font-weight: var(--weight-strong); }
+
 /* a progress bar: 4 px, the fill is the brand blue (green when done); the numbers are written next to it */
 .mini-bar { display: block; block-size: 4px; min-inline-size: 3rem; overflow: hidden; border-radius: 2px; background: var(--surface-3); }
 .mini-bar-fill { display: block; block-size: 100%; border-radius: 2px; background: var(--brand); }

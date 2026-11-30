@@ -1,5 +1,6 @@
 /**
- * The filter chips of an image list: All, Unlabeled, Labeled and "By class". Choosing "By class" opens the class
+ * The filters of an image list: one segmented control (All, Unlabeled, Labeled and, in Data, Reference), the button
+ * "By class" and, once a model has learned, a segmented control for the suggestion levels. Choosing "By class" opens the class
  * picker; the chip then shows the class with its colour and a button to clear it. Used by the Data grid and the
  * Label queue, so both filter the same way.
  * @module components/filter-bar
@@ -27,7 +28,7 @@ const KINDS = {
  * @param {string} options.projectId - the project (for the recent classes in the picker).
  * @param {string} [options.type] - the annotation type whose labels the filter is about.
  * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes of the project.
- * @param {boolean} [options.reference=false] - add the "Reference" chip (the Data grid has it; the Label queue never
+ * @param {boolean} [options.reference=false] - add the "Reference" segment (the Data grid has it; the Label queue never
  *   does, so the person labels blind).
  * @param {boolean} [options.levels=false] - add the chips "Suggested: Likely / Uncertain / Don't know" (the images nobody
  *   labeled whose suggestion has that level); they only make sense once a model has learned (see `setLevels`).
@@ -92,55 +93,58 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
         onclick: () => change({ kind, classId: null }),
       }),
     );
+    if (reference) {
+      kinds.push(
+        el("button", {
+          type: "button",
+          class: "chip-reference",
+          "data-filter": "reference",
+          "aria-pressed": String(filter.kind === "reference"),
+          text: t("ui.data.filter.reference"),
+          onclick: () => change({ kind: "reference", classId: null }),
+        }),
+      );
+    }
     const chips = el("div", { class: "segmented" }, ...kinds);
     const chosen = filter.kind === "class" ? classes.find((item) => item.id === filter.classId) : null;
     const byClass = el(
       "button",
       {
         type: "button",
-        class: "chip chip-class",
+        class: "btn btn-secondary btn-sm chip-class",
         "data-filter": "class",
         "aria-pressed": String(filter.kind === "class"),
-        style: chosen ? `--c: ${chosen.color}` : null,
         onclick: chooseClass,
       },
       chosen ? classSwatch(chosen) : null,
       el("span", { class: "chip-class-name", text: chosen ? t("ui.filter.class_chosen", { name: chosen.name }) : t("ui.data.filter.class") }),
     );
-    const marked = reference
-      ? [
-          el("button", {
-            type: "button",
-            class: "chip chip-reference",
-            "data-filter": "reference",
-            "aria-pressed": String(filter.kind === "reference"),
-            text: t("ui.data.filter.reference"),
-            onclick: () => change({ kind: "reference", classId: null }),
-          }),
-        ]
-      : [];
     const suggested = levels
       ? [
           el("span", { class: "chip-group-label muted", text: t("ui.learn.filter.suggested") }),
-          ...LEVELS.map((level) =>
-            el(
-              "button",
-              {
-                type: "button",
-                class: `chip chip-level is-${level}`,
-                "data-filter": `level-${level}`,
-                "aria-pressed": String(filter.kind === "level" && filter.level === level),
-                onclick: () => change({ kind: "level", classId: null, level }),
-              },
-              el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])),
-              el("span", { text: levelText(level) }),
+          el(
+            "div",
+            { class: "segmented segmented-levels" },
+            ...LEVELS.map((level) =>
+              el(
+                "button",
+                {
+                  type: "button",
+                  class: `chip-level is-${level}`,
+                  "data-filter": `level-${level}`,
+                  "aria-pressed": String(filter.kind === "level" && filter.level === level),
+                  onclick: () => change({ kind: "level", classId: null, level }),
+                },
+                el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])),
+                el("span", { text: levelText(level) }),
+              ),
             ),
           ),
         ]
       : [];
-    element.replaceChildren(chips, byClass, ...marked, ...suggested);
+    element.replaceChildren(chips, byClass, ...suggested);
     if (chosen) {
-      element.append(el("button", { type: "button", class: "btn btn-tertiary", text: t("ui.filter.clear"), onclick: () => change(ALL) }));
+      element.append(el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.filter.clear"), onclick: () => change(ALL) }));
     }
   }
 

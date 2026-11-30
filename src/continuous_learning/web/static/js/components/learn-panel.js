@@ -110,7 +110,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   let failure = null;
 
   const reason = el("span", { class: "learn-reason muted", id: `learn-reason-${projectId}` });
-  const button = el("button", { type: "button", class: "btn btn-primary learn-button", onclick: () => start(false) }, icon("sparkle"), el("span", { class: "learn-label" }));
+  const button = el("button", { type: "button", class: "btn btn-secondary learn-button", onclick: () => start(false) }, icon("sparkle"), el("span", { class: "learn-label" }));
   const wrap = el("div", { class: "learn-host" }, button, reason);
   const title = el("p", { class: "learn-title" });
   const bar = el("progress", { class: "import-bar learn-bar", max: "100", hidden: true });

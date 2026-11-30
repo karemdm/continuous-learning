@@ -1,6 +1,7 @@
 /**
- * The Data page of one project: the import buttons and drop zone, the progress card, the report, the export menu
- * and its card, the filters, the selection bar and the image grid, tied together.
+ * The Data page of one project: the Import and Export menus, the drop zone, the banners (progress, report, export),
+ * the two tabs (Tasks and Images) and, in Images, the toolbar with the filters, the selection bar and the grid, tied
+ * together.
  *
  * The markup comes from `<template id="view-data">`; this module fills and drives it. Only one import runs at
  * a time per project, so the import buttons are disabled with a visible reason while one runs. Everything
@@ -11,7 +12,7 @@
 import { ApiError, api, errorText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
+import { formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { ALL, takeRequestedFilter, takeRequestedTask } from "../shell/image-filter.js";
 import { readSetting, writeSetting } from "../shell/store.js";
@@ -38,8 +39,9 @@ import { addFilesDialog } from "./task-dialogs.js";
 import { createTaskList } from "./task-list.js";
 
 const SIZE_KEY = "thumb_size";
+const SIZES = [6, 8, 12];  // small, medium and large thumbnails (rem)
+const TAB_KEY = "data_tab";
 const DISMISSED_KEY = "dismissed_import";
-const MASKS_KEY = "import_folder_masks";  // shared with the folder dialog: one remembered choice
 const DISMISSED_EXPORT_KEY = "dismissed_export";
 const SHOW_REFERENCE_KEY = "show_reference";  // off by default: seeing the answers would bias the person
 
@@ -58,6 +60,8 @@ export async function mountLibrary(root, project, signal) {
   const asked = takeRequestedFilter(project.id);  // "Show these images" of the class panel
   let filter = asked !== null && classes.some((item) => item.id === asked.classId) ? asked : ALL;
   let scope = WHOLE;
+  let tab = readSetting(TAB_KEY, "images") === "tasks" ? "tasks" : "images";
+  let projectImages = 0;  // images of the project (kept while no filter or scope narrows the list)
   let showReference = readSetting(SHOW_REFERENCE_KEY, "off") === "on";
   let tasks = [];
   let session = null;
@@ -128,23 +132,34 @@ export async function mountLibrary(root, project, signal) {
     const { total, loaded, selected, loading, failed } = info;
     settled = settled || !loading;
     const narrowed = filter.kind !== "all" || scope.task !== null;
+    if (!narrowed && !loading) {
+      projectImages = total;
+    }
     const bare = total === 0 && !narrowed && !failed;  // nothing to list (yet): no library, no filters
     const empty = settled && bare && session === null && !loading;
     q("#data-loading").hidden = settled;
     q("#data-empty").hidden = !empty;
-    q("#data-library").hidden = !settled || bare;
-    q("#data-tasks").hidden = !settled || tasks.length === 0;
+    q("#data-tabs").hidden = !settled || bare;
+    q("#data-library").hidden = !settled || bare || tab !== "images";
+    q("#data-tasks").hidden = !settled || bare || tab !== "tasks";
     q("#data-actions").hidden = !settled || empty;
-    q("#upload-masks-row").hidden = !settled;
+    for (const button of root.querySelectorAll("[data-tab]")) {
+      const chosen = button.dataset.tab === tab;
+      button.setAttribute("aria-selected", String(chosen));
+      button.tabIndex = chosen ? 0 : -1;
+    }
+    q("#data-tab-tasks-count").textContent = formatNumber(tasks.length);
+    q("#data-tab-images-count").textContent = formatNumber(projectImages);
     q("#library-nomatch").hidden = !(total === 0 && narrowed && !loading);
     q("#library-count").textContent =
       total === 0 ? t("ui.data.count", { count: 0 }) : t("ui.data.showing", { shown: loaded, count: total });
     const allShown = loaded > 0 && selected === loaded;
     const selectAll = q("#select-all");
     selectAll.textContent = t("ui.data.selection.select_all", { count: formatNumber(loaded) });
+    selectAll.title = t("ui.data.select_hint");
     selectAll.disabled = loaded === 0 || allShown;
-    q("#selection-count").textContent = selected > 0 ? t("ui.data.selection.count", { count: selected }) : t("ui.data.selection.hint");
-    q("#selection-bar").classList.toggle("has-selection", selected > 0);
+    q("#selection-count").textContent = selected > 0 ? t("ui.data.selection.count", { count: selected }) : "";
+    q("#selection-bar").hidden = selected === 0;
     q("#selection-open").hidden = selected !== 1;
     q("#selection-clear").hidden = selected === 0;
     q("#selection-remove").hidden = selected === 0;
@@ -156,7 +171,13 @@ export async function mountLibrary(root, project, signal) {
     q("#selection-promote").hidden = promotable === 0;
     q("#selection-promote-text").textContent = t("ui.reference.promote.button", { count: promotable, images: formatNumber(promotable) });
     q("#selection-remove-text").textContent = t("ui.data.selection.remove", { count: selected });
-    q("#data-project").textContent = t("ui.data.project", { name: project.name });
+    const labeledTotal = tasks.reduce((sum, task) => sum + task.labeled, 0);
+    q("#data-project").textContent = t("ui.data.context", {
+      images: formatNumber(projectImages),
+      tasks: formatNumber(tasks.length),
+      labeled: formatNumber(labeledTotal),
+      percent: formatPercent(projectImages ? labeledTotal / projectImages : 0),
+    });
     q("#drop-project").textContent = t("ui.data.drop.project", { name: project.name });
   }
 
@@ -165,7 +186,7 @@ export async function mountLibrary(root, project, signal) {
    * @param {boolean} busy - true while an import runs.
    */
   function setBusy(busy) {
-    for (const button of [...importButtons, ...root.querySelectorAll(".add-menu .menu > button")]) {
+    for (const button of [...importButtons, ...root.querySelectorAll("[data-add-menu] .menu > button, [data-import-menu] .menu > button")]) {
       button.disabled = busy;
     }
     q("#data-busy").hidden = !busy;
@@ -265,6 +286,16 @@ export async function mountLibrary(root, project, signal) {
   }
 
   /**
+   * Choose the tab to show (Tasks or Images) and remember it.
+   * @param {string} next - "tasks" or "images".
+   */
+  function showTab(next) {
+    tab = next;
+    writeSetting(TAB_KEY, next);
+    paint();
+  }
+
+  /**
    * Show the images of the whole project, of a task or of one job in the grid, with the selects and the Tasks panel
    * agreeing.
    * @param {{task: number|null, job: number|null}} next - the scope.
@@ -280,8 +311,7 @@ export async function mountLibrary(root, project, signal) {
     }
     grid.setScope({ type: project.type, ...scopeQuery(next), ...referenceQuery() });
     if (reveal) {
-      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      q("#data-library").scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+      showTab("images");  // "Show images" of a task or job: the grid is in the Images tab
     }
   }
 
@@ -303,8 +333,8 @@ export async function mountLibrary(root, project, signal) {
       projectId: project.id,
       tasks,
       count: files.length,
-      onStart: ({ task_name: taskName, job_size: jobSize }) => {
-        const options = { onChange: progress.update, signal, detectMasks: masksBox.checked, taskName: taskName ?? null, jobSize };
+      onStart: ({ task_name: taskName, job_size: jobSize, detect_masks: detectMasks }) => {
+        const options = { onChange: progress.update, signal, detectMasks, taskName: taskName ?? null, jobSize };
         follow(uploadFiles(project.id, files, options), skipped);
       },
     });
@@ -384,37 +414,45 @@ export async function mountLibrary(root, project, signal) {
 
   // ---------- the buttons ----------
   const fileInput = q("#file-input");
-  const masksBox = q("#upload-masks");
-  masksBox.checked = readSetting(MASKS_KEY, "on") !== "off";
-  masksBox.addEventListener("change", () => writeSetting(MASKS_KEY, masksBox.checked ? "on" : "off"), { signal });
   for (const button of importButtons) {
     button.addEventListener("click", () => startImport(button.dataset.import));
   }
 
   /**
-   * Build the "Add images" menu of a phone (the three buttons are hidden there) in every place that has a slot.
+   * Build the menus again, in the current language: Import (files, folder, labeled dataset) in the page header,
+   * "Add images" in the empty state on a phone, and Export.
    */
-  function paintAddMenus() {
+  function paintMenus() {
+    const items = [
+      { label: t("ui.data.choose_files"), icon: "upload", onSelect: () => startImport("files") },
+      { label: t("ui.data.import_folder"), icon: "folder", onSelect: () => startImport("folder") },
+      { label: t("ui.labeled.entry"), icon: "tag", onSelect: () => startImport("labeled") },
+    ];
+    for (const holder of root.querySelectorAll("[data-import-menu]")) {
+      holder.replaceChildren(createMenu({ label: t("ui.data.import"), text: t("ui.data.import"), iconName: "upload", variant: "primary", size: "md", items }));
+    }
     for (const holder of root.querySelectorAll("[data-add-menu]")) {
+      holder.replaceChildren(createMenu({ label: t("ui.data.add"), text: t("ui.data.add"), iconName: "plus", variant: "primary", items }));
+    }
+    for (const holder of root.querySelectorAll("[data-export-menu]")) {
       holder.replaceChildren(
         createMenu({
-          label: t("ui.data.add"),
-          text: t("ui.data.add"),
-          iconName: "plus",
-          variant: "primary",
+          label: t("ui.export.menu"),
+          text: t("ui.export.menu"),
+          iconName: "download",
+          size: "md",
           items: [
-            { label: t("ui.data.choose_files"), icon: "upload", onSelect: () => startImport("files") },
-            { label: t("ui.data.import_folder"), icon: "folder", onSelect: () => startImport("folder") },
-            { label: t("ui.labeled.entry"), icon: "tag", onSelect: () => startImport("labeled") },
+            { label: t("ui.export.menu.folders"), icon: "folder", onSelect: () => openExport("folders") },
+            { label: t("ui.export.menu.csv"), icon: "tasks", onSelect: () => openExport("csv") },
           ],
         }),
       );
     }
-    for (const button of root.querySelectorAll(".add-menu .menu > button")) {
+    for (const button of root.querySelectorAll("[data-add-menu] .menu > button, [data-import-menu] .menu > button")) {
       button.disabled = session !== null;
     }
   }
-  paintAddMenus();
+  paintMenus();
   fileInput.addEventListener("change", () => {
     const files = [...fileInput.files];
     fileInput.value = "";
@@ -499,25 +537,54 @@ export async function mountLibrary(root, project, signal) {
   });
   q("#selection-remove").addEventListener("click", confirmRemove);
   q("#selection-export").addEventListener("click", () => openExport(undefined, grid.selectedIds()));
-  q("#data-actions").append(
-    createMenu({
-      label: t("ui.export.menu"),
-      text: t("ui.export.menu"),
-      iconName: "download",
-      items: [
-        { label: t("ui.export.menu.folders"), icon: "folder", onSelect: () => openExport("folders") },
-        { label: t("ui.export.menu.csv"), icon: "tasks", onSelect: () => openExport("csv") },
-      ],
-    }),
-  );
+  const sizeButtons = [...q("#thumb-size").querySelectorAll("button")];
 
-  const size = q("#thumb-size");
-  size.value = readSetting(SIZE_KEY, size.value);
-  grid.setSize(Number(size.value));
-  size.addEventListener("input", () => {
-    grid.setSize(Number(size.value));
-    writeSetting(SIZE_KEY, size.value);
-  });
+  /**
+   * Show which thumbnail size is chosen and give it to the grid.
+   * @param {number} value - one of `SIZES`.
+   */
+  function setSize(value) {
+    grid.setSize(value);
+    for (const button of sizeButtons) {
+      button.setAttribute("aria-pressed", String(Number(button.dataset.size) === value));
+    }
+  }
+  const saved = Number(readSetting(SIZE_KEY, "8"));
+  setSize(SIZES.reduce((best, value) => (Math.abs(value - saved) < Math.abs(best - saved) ? value : best)));
+  for (const button of sizeButtons) {
+    button.addEventListener("click", () => {
+      writeSetting(SIZE_KEY, button.dataset.size);
+      setSize(Number(button.dataset.size));
+    }, { signal });
+  }
+  for (const button of root.querySelectorAll("[data-tab]")) {
+    button.addEventListener("click", () => showTab(button.dataset.tab), { signal });
+  }
+  q("#filters-toggle").addEventListener(
+    "click",
+    (event) => {
+      const bar = q(".library-bar");
+      const open = !bar.hasAttribute("data-open");
+      bar.toggleAttribute("data-open", open);
+      event.currentTarget.setAttribute("aria-expanded", String(open));
+    },
+    { signal },
+  );
+  q("#data-tabs").addEventListener(
+    "keydown",
+    (event) => {
+      const order = [...root.querySelectorAll("[data-tab]")];
+      const at = order.findIndex((button) => button.dataset.tab === tab);
+      const move = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (move !== undefined) {
+        event.preventDefault();
+        const next = order[(at + move + order.length) % order.length];
+        showTab(next.dataset.tab);
+        next.focus();
+      }
+    },
+    { signal },
+  );
 
   // ---------- drag and drop over the whole page ----------
   const overlay = q("#drop-overlay");
@@ -576,7 +643,7 @@ export async function mountLibrary(root, project, signal) {
     "cl:language",
     () => {
       paint();
-      paintAddMenus();
+      paintMenus();
       taskPanel.refresh();
       scopeBar.refresh();
       filters.refresh();
@@ -595,6 +662,7 @@ export async function mountLibrary(root, project, signal) {
   const wanted = takeRequestedTask(project.id);
   if (wanted !== null) {
     scope = { task: wanted, job: null };
+    tab = "images";
     taskPanel.setViewing(scope);
     scopeBar.set(scope);
     grid.setScope({ type: project.type, ...scopeQuery(scope), ...referenceQuery() });

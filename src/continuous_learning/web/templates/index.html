@@ -144,31 +144,15 @@
   <header class="page-head page-head-actions">
     <div>
       <h1 class="area-title" tabindex="-1" data-i18n="area.data">{{ t["area.data"] }}</h1>
-      <p class="muted" id="data-project"></p>
+      <p class="muted page-context" id="data-project"></p>
     </div>
     <div class="data-actions" id="data-actions" hidden>
-      {#- three buttons from tablet width up; on a phone the script puts one "Add images" menu in `data-add-menu` -#}
-      <div class="add-buttons">
-        <button type="button" class="btn btn-primary btn-lg" data-import="files" aria-describedby="data-busy">
-          {{ icon("upload") }}<span data-i18n="ui.data.choose_files">{{ t["ui.data.choose_files"] }}</span>
-        </button>
-        <button type="button" class="btn btn-secondary btn-lg" data-import="folder" aria-describedby="data-busy">
-          {{ icon("folder") }}<span data-i18n="ui.data.import_folder">{{ t["ui.data.import_folder"] }}</span>
-        </button>
-        <button type="button" class="btn btn-secondary btn-lg" data-import="labeled" aria-describedby="data-busy">
-          {{ icon("tag") }}<span data-i18n="ui.labeled.entry">{{ t["ui.labeled.entry"] }}</span>
-        </button>
-      </div>
-      <span class="add-menu" data-add-menu></span>
-      {#- "Learn and suggest" and the Export menu are added here by the script -#}
+      {#- the Import menu (files, folder, labelled dataset) and the Export menu are drawn here by the script -#}
+      <span class="import-menu" data-import-menu></span>
+      <span class="export-menu" data-export-menu></span>
       <div class="data-learn" id="data-learn"></div>
     </div>
   </header>
-
-  <label class="check upload-masks" for="upload-masks" id="upload-masks-row" hidden>
-    <input type="checkbox" id="upload-masks">
-    <span data-i18n="ui.data.folder.masks">{{ t["ui.data.folder.masks"] }}</span>
-  </label>
 
   <p class="muted" id="data-loading" role="status" data-i18n="ui.loading">{{ t["ui.loading"] }}</p>
   <p class="notice-inline" id="data-busy" hidden data-i18n="ui.data.busy">{{ t["ui.data.busy"] }}</p>
@@ -177,12 +161,21 @@
     <a class="btn btn-secondary" href="#/projects" data-i18n="ui.soon.go_projects">{{ t["ui.soon.go_projects"] }}</a>
   </section>
 
-  {#- the progress card and the report card of an import are drawn here by scripts -#}
+  {#- inline banners: the progress and the report of an import, the learn card and the export card (scripts fill them) -#}
   <div id="data-progress"></div>
   <div class="learn-card-host" id="data-learn-card"></div>
   <div id="data-report" aria-live="polite"></div>
   <div id="data-export"></div>
-  <div id="data-tasks" hidden></div>
+
+  <div class="tabs data-tabs" id="data-tabs" role="tablist" aria-label="{{ t['ui.data.tabs'] }}" data-i18n-aria-label="ui.data.tabs" hidden>
+    <button type="button" class="tab" role="tab" id="data-tab-tasks" aria-controls="data-tasks" aria-selected="false" data-tab="tasks">
+      <span data-i18n="ui.tasks.title">{{ t["ui.tasks.title"] }}</span> <span class="count" id="data-tab-tasks-count"></span>
+    </button>
+    <button type="button" class="tab" role="tab" id="data-tab-images" aria-controls="data-library" aria-selected="true" data-tab="images">
+      <span data-i18n="ui.data.tab_images">{{ t["ui.data.tab_images"] }}</span> <span class="count" id="data-tab-images-count"></span>
+    </button>
+  </div>
+  <div id="data-tasks" role="tabpanel" aria-labelledby="data-tab-tasks" hidden></div>
 
   <section class="dropzone" id="data-empty" aria-labelledby="data-empty-title" hidden>
     <span class="dropzone-icon" aria-hidden="true">{{ icon("upload") }}</span>
@@ -204,39 +197,47 @@
     <p class="muted" data-i18n="ui.data.empty.formats">{{ t["ui.data.empty.formats"] }}</p>
   </section>
 
-  <section class="library" id="data-library" aria-labelledby="library-title" hidden>
+  <section class="library" id="data-library" role="tabpanel" aria-labelledby="data-tab-images" hidden>
     <h2 class="sr-only" id="library-title" data-i18n="ui.data.library">{{ t["ui.data.library"] }}</h2>
+    {#- one toolbar: the scope (task, job), the filters as one segmented control, the count and the size -#}
     <div class="library-bar">
-      <div id="data-scope"></div>
-      <div id="data-filters"></div>
+      {#- on a phone the controls sit behind one "Filters" button (a sheet of controls under the toolbar) -#}
+      <button type="button" class="btn btn-secondary btn-sm filters-toggle" id="filters-toggle" aria-expanded="false" aria-controls="library-controls">
+        {{ icon("settings") }}<span data-i18n="ui.data.filters">{{ t["ui.data.filters"] }}</span>
+      </button>
+      <div class="library-controls" id="library-controls">
+        <div id="data-scope"></div>
+        <div id="data-filters"></div>
+        <div class="segmented size-control" id="thumb-size" role="group" aria-label="{{ t['ui.data.size'] }}" data-i18n-aria-label="ui.data.size">
+          <button type="button" data-size="6" aria-pressed="false" title="{{ t['ui.data.size.small'] }}" data-i18n-title="ui.data.size.small">S</button>
+          <button type="button" data-size="8" aria-pressed="true" title="{{ t['ui.data.size.medium'] }}" data-i18n-title="ui.data.size.medium">M</button>
+          <button type="button" data-size="12" aria-pressed="false" title="{{ t['ui.data.size.large'] }}" data-i18n-title="ui.data.size.large">L</button>
+        </div>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" id="select-all"></button>
       <p class="library-count" id="library-count" role="status"></p>
-      <label class="size-control">
-        <span data-i18n="ui.data.size">{{ t["ui.data.size"] }}</span>
-        <input type="range" id="thumb-size" min="6" max="16" step="1" value="8">
-      </label>
     </div>
     <div id="data-reference"></div>
     <div class="selection-bar" id="selection-bar" role="region" aria-label="{{ t['ui.data.selection.label'] }}"
-         data-i18n-aria-label="ui.data.selection.label">
-      <button type="button" class="btn btn-secondary" id="select-all"></button>
-      <button type="button" class="btn btn-primary" id="selection-label" hidden>
+         data-i18n-aria-label="ui.data.selection.label" hidden>
+      <p class="selection-count" id="selection-count" role="status"></p>
+      <button type="button" class="btn btn-primary btn-sm" id="selection-label" hidden>
         {{ icon("label") }}<span id="selection-label-text"></span>
       </button>
-      <p class="selection-count" id="selection-count" role="status"></p>
-      <button type="button" class="btn btn-secondary" id="selection-open" hidden>
+      <button type="button" class="btn btn-secondary btn-sm" id="selection-open" hidden>
         {{ icon("zoom") }}<span data-i18n="ui.data.selection.open">{{ t["ui.data.selection.open"] }}</span>
       </button>
-      <button type="button" class="btn btn-secondary" id="selection-clear" hidden
-              data-i18n="ui.data.selection.clear">{{ t["ui.data.selection.clear"] }}</button>
-      <button type="button" class="btn btn-secondary" id="selection-promote" hidden>
+      <button type="button" class="btn btn-secondary btn-sm" id="selection-promote" hidden>
         {{ icon("tag") }}<span id="selection-promote-text"></span>
       </button>
-      <button type="button" class="btn btn-secondary" id="selection-export" hidden>
+      <button type="button" class="btn btn-secondary btn-sm" id="selection-export" hidden>
         {{ icon("download") }}<span id="selection-export-text"></span>
       </button>
-      <button type="button" class="btn btn-secondary btn-danger-outline" id="selection-remove" hidden>
+      <button type="button" class="btn btn-secondary btn-sm btn-danger-outline" id="selection-remove" hidden>
         {{ icon("trash") }}<span id="selection-remove-text"></span>
       </button>
+      <button type="button" class="btn btn-ghost btn-sm" id="selection-clear" hidden
+              data-i18n="ui.data.selection.clear">{{ t["ui.data.selection.clear"] }}</button>
     </div>
     <p class="muted" id="library-nomatch" hidden data-i18n="ui.data.filter.none">{{ t["ui.data.filter.none"] }}</p>
     <div id="data-grid"></div>

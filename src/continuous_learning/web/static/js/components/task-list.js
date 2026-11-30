@@ -1,8 +1,8 @@
 /**
- * The Tasks panel of the Data page: every task of the project (name, images, jobs, labeled of total for the
- * annotation type worked on, creation date and an "upload cut off" badge) and, when one is opened, its jobs
- * with a progress bar each. A task can be renamed, exported and deleted; a job can be labeled (it opens the Label
- * screen scoped to it) and both can narrow the image grid.
+ * The Tasks tab of the Data page: one table with a row per task (name, images, jobs, a progress bar, the creation
+ * date and an "upload cut off" badge) and, when a row is opened, one row per job under it (images, progress, Label
+ * and Show images). A task can be renamed, exported and deleted; a job can be labeled (it opens the Label screen
+ * scoped to it) and both can narrow the image grid.
  *
  * It follows the structure of tasks and jobs of CVAT: a project holds tasks, a task is read in jobs of a fixed
  * size. The jobs of a task are read when it is opened, so a project with thousands of jobs stays light, and only
@@ -15,13 +15,11 @@ import { el } from "../shell/dom.js";
 import { formatDate, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { createMenu } from "./menu.js";
 import { deleteTaskDialog, renameTaskDialog } from "./task-dialogs.js";
 import { sectionHref } from "../shell/current-project.js";
 
-const PANEL_KEY = "tasks_panel";
 const JOBS_SHOWN = 30;
 const AUTO_OPEN_UP_TO = 3;  // with up to this many tasks a new task shows its jobs at once
 
@@ -71,12 +69,20 @@ export function createTaskList({ project, signal, onShow, onExport, onChanged, o
   let loaded = false;
   let failure = null;
 
-  const list = el("ul", { class: "task-list" });
+  const body = el("tbody", {});
+  const head = el(
+    "tr",
+    {},
+    el("th", { scope: "col", "data-col": "task" }),
+    el("th", { scope: "col", class: "num", "data-col": "images" }),
+    el("th", { scope: "col", class: "num", "data-col": "jobs" }),
+    el("th", { scope: "col", "data-col": "progress" }),
+    el("th", { scope: "col", "data-col": "created" }),
+    el("th", { scope: "col", class: "col-actions", "data-col": "actions" }),
+  );
+  const table = el("table", { class: "table tasks-table" }, el("thead", {}, head), body);
   const note = el("p", { class: "muted", role: "status" });
-  const count = el("span", { class: "chip", "aria-live": "polite" });
-  const summary = el("summary", { class: "tasks-summary" }, icon("down"), el("h2", { class: "panel-title" }), count);
-  const element = el("details", { class: "panel tasks-panel", open: readSetting(PANEL_KEY, "open") !== "closed" }, summary, note, list);
-  element.addEventListener("toggle", () => writeSetting(PANEL_KEY, element.open ? "open" : "closed"), { signal });
+  const element = el("div", { class: "tasks-panel" }, note, el("div", { class: "table-frame tasks-frame" }, table));
 
   /**
    * Read the jobs of a task.
@@ -111,92 +117,98 @@ export function createTaskList({ project, signal, onShow, onExport, onChanged, o
   }
 
   /**
-   * Build the line of a job.
+   * Build the progress cell: a thin bar and the number written next to it.
+   * @param {number} done - the images with a label.
+   * @param {number} total - the images.
+   * @param {Node|string} text - what to write next to the bar.
+   * @returns {HTMLElement} the cell.
+   */
+  function progressCell(done, total, text) {
+    return el("td", { class: "cell-progress" }, progressBar(done, total), el("span", { class: "progress-text" }, text));
+  }
+
+  /**
+   * Build the row of a job.
    * @param {Object} task - the task.
    * @param {{n: number, first: number, last: number, images: number, labeled: number}} job - the job.
-   * @returns {HTMLElement} the list item.
+   * @returns {HTMLElement} the `<tr>`.
    */
   function jobRow(task, job) {
     const done = job.images > 0 && job.labeled === job.images;
     const viewingThis = viewing.task === task.id && viewing.job === job.n;
+    const text = done
+      ? el("span", { class: "job-done" }, icon("check"), t("ui.tasks.done"))
+      : t("ui.tasks.job.count", { labeled: formatNumber(job.labeled), total: formatNumber(job.images) });
     return el(
-      "li",
-      { class: `job${viewingThis ? " is-viewing" : ""}`, "data-job": String(job.n) },
-      el("span", { class: "job-name", text: t("ui.tasks.job.name", { n: job.n }) }),
-      el("span", { class: "muted job-range", text: t("ui.tasks.job.range", { first: formatNumber(job.first), last: formatNumber(job.last) }) }),
-      progressBar(job.labeled, job.images),
+      "tr",
+      { class: `job-row${viewingThis ? " is-viewing" : ""}`, "data-job": String(job.n) },
+      el("th", { scope: "row", class: "job-cell" }, el("span", { class: "job-name", text: t("ui.tasks.job.name", { n: job.n }) }), " ", el("span", { class: "muted job-range", text: t("ui.tasks.job.range", { first: formatNumber(job.first), last: formatNumber(job.last) }) })),
+      el("td", { class: "num", text: formatNumber(job.images) }),
+      el("td", {}),
+      progressCell(job.labeled, job.images, text),
+      el("td", {}),
       el(
-        "span",
-        { class: "job-count" },
-        done ? el("span", { class: "job-done" }, icon("check"), t("ui.tasks.done")) : t("ui.tasks.job.count", { labeled: formatNumber(job.labeled), total: formatNumber(job.images) }),
-      ),
-      el(
-        "span",
-        { class: "job-actions" },
+        "td",
+        { class: "col-actions" },
         el("button", {
           type: "button",
-          class: "btn btn-primary btn-small",
+          class: "btn btn-ghost btn-sm",
+          "aria-label": t("ui.tasks.job.show_named", { task: task.name, job: job.n }),
+          text: t("ui.tasks.job.show"),
+          onclick: () => onShow(task, job.n),
+        }),
+        el("button", {
+          type: "button",
+          class: "btn btn-primary btn-sm",
           "data-key": `label-${task.id}-${job.n}`,
           "aria-label": t("ui.tasks.job.label_named", { task: task.name, job: job.n }),
           text: t("ui.tasks.job.label"),
           onclick: () => labelJob(task.id, job.n),
-        }),
-        el("button", {
-          type: "button",
-          class: "btn btn-secondary btn-small",
-          "aria-label": t("ui.tasks.job.show_named", { task: task.name, job: job.n }),
-          text: t("ui.tasks.job.show"),
-          onclick: () => onShow(task, job.n),
         }),
       ),
     );
   }
 
   /**
-   * Build the jobs of an opened task.
+   * Build the rows under an opened task: a loading line, its jobs, and the button for more jobs.
    * @param {Object} task - the task.
-   * @returns {HTMLElement} the block (a loading line, the list of jobs, or the button for more).
+   * @returns {HTMLElement[]} the rows.
    */
-  function jobsOf(task) {
+  function jobRows(task) {
     const answer = jobs.get(task.id);
-    const holder = el("div", { class: "task-jobs", id: `task-jobs-${task.id}` });
+    const wide = (child) => el("tr", { class: "job-row" }, el("td", { colspan: "6", class: "job-note" }, child));
     if (!answer) {
-      holder.append(el("p", { class: "muted", text: t("ui.loading") }));
-      return holder;
+      return [wide(el("span", { class: "muted", text: t("ui.loading") }))];
     }
     const limit = shown.get(task.id) ?? JOBS_SHOWN;
-    holder.append(el("ol", { class: "job-list", "aria-label": t("ui.tasks.jobs_of", { name: task.name }) }, ...answer.jobs.slice(0, limit).map((job) => jobRow(task, job))));
+    const rows = answer.jobs.slice(0, limit).map((job) => jobRow(task, job));
     if (answer.jobs.length > limit) {
-      holder.append(
-        el("button", {
-          type: "button",
-          class: "btn btn-secondary",
-          "data-key": `more-${task.id}`,
-          text: t("ui.tasks.jobs_more", { count: answer.jobs.length - limit }),
-          onclick: () => {
-            shown.set(task.id, limit + JOBS_SHOWN);
-            paint();
-          },
-        }),
+      rows.push(
+        wide(
+          el("button", {
+            type: "button",
+            class: "btn btn-secondary btn-sm",
+            "data-key": `more-${task.id}`,
+            text: t("ui.tasks.jobs_more", { count: answer.jobs.length - limit }),
+            onclick: () => {
+              shown.set(task.id, limit + JOBS_SHOWN);
+              paint();
+            },
+          }),
+        ),
       );
     }
-    return holder;
+    return rows;
   }
 
   /**
-   * Build the box of one task.
+   * Build the row of one task.
    * @param {Object} task - the task as the API gave it.
-   * @returns {HTMLElement} the list item.
+   * @returns {HTMLElement} the `<tr>`.
    */
-  function taskBox(task) {
+  function taskRow(task) {
     const expanded = open.has(task.id);
     const viewingThis = viewing.task === task.id && viewing.job === null;
-    const meta = [
-      t("ui.tasks.images", { count: task.images }),
-      t("ui.tasks.jobs", { count: task.jobs }),
-      task.job_size ? t("ui.tasks.per_job", { size: task.job_size }) : null,
-      t("ui.tasks.created", { date: formatDate(task.created) }),
-    ].filter(Boolean);
     const toggle = el(
       "button",
       {
@@ -204,7 +216,6 @@ export function createTaskList({ project, signal, onShow, onExport, onChanged, o
         class: "task-toggle",
         "data-key": `toggle-${task.id}`,
         "aria-expanded": String(expanded),
-        "aria-controls": `task-jobs-${task.id}`,
         title: expanded ? t("ui.tasks.hide_jobs") : t("ui.tasks.show_jobs"),
         onclick: () => toggleTask(task),
       },
@@ -219,24 +230,21 @@ export function createTaskList({ project, signal, onShow, onExport, onChanged, o
         { label: t("ui.tasks.menu.delete"), icon: "trash", danger: true, onSelect: () => deleteTaskDialog({ projectId: project.id, task, onDeleted: changed }) },
       ],
     });
+    const size = task.job_size ? ` · ${t("ui.tasks.per_job", { size: task.job_size })}` : "";
     return el(
-      "li",
-      { class: `task${expanded ? " is-open" : ""}${viewingThis ? " is-viewing" : ""}`, "data-task": String(task.id) },
+      "tr",
+      { class: `task-row${expanded ? " is-open" : ""}${viewingThis ? " is-viewing" : ""}`, "data-task": String(task.id) },
+      el("th", { scope: "row", class: "task-cell" }, toggle, ...badgesOf(task)),
+      el("td", { class: "num", text: formatNumber(task.images) }),
+      el("td", { class: "num", title: size.slice(3) || null, text: formatNumber(task.jobs) }),
+      progressCell(task.labeled, task.images, formatPercent(task.images ? task.labeled / task.images : 0)),
+      el("td", { class: "muted", text: formatDate(task.created) }),
       el(
-        "div",
-        { class: "task-head" },
-        toggle,
-        ...badgesOf(task),
-        el(
-          "div",
-          { class: "task-actions" },
-          el("button", { type: "button", class: "btn btn-tertiary", "aria-label": t("ui.tasks.show_named", { name: task.name }), text: t("ui.tasks.show"), onclick: () => onShow(task, null) }),
-          menu,
-        ),
+        "td",
+        { class: "col-actions" },
+        el("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-label": t("ui.tasks.show_named", { name: task.name }), text: t("ui.tasks.show"), onclick: () => onShow(task, null) }),
+        menu,
       ),
-      el("p", { class: "muted task-meta", text: meta.join(" · ") }),
-      el("div", { class: "task-progress" }, progressBar(task.labeled, task.images), el("span", { class: "task-count", text: t("ui.tasks.progress", { labeled: formatNumber(task.labeled), total: formatNumber(task.images), percent: formatPercent(task.images ? task.labeled / task.images : 0) }) })),
-      expanded ? jobsOf(task) : null,
     );
   }
 
@@ -261,17 +269,22 @@ export function createTaskList({ project, signal, onShow, onExport, onChanged, o
   }
 
   /**
-   * Draw the panel from the state, keeping the keyboard focus on the same control.
+   * Draw the table from the state, keeping the keyboard focus on the same control.
    */
   function paint() {
     const key = document.activeElement?.closest?.(".tasks-panel") ? document.activeElement.dataset.key : undefined;
-    element.querySelector(".panel-title").textContent = t("ui.tasks.title");
-    count.textContent = formatNumber(tasks.length);
+    const names = { task: t("ui.data.col.task"), images: t("ui.data.col.images"), jobs: t("ui.data.col.jobs"), progress: t("ui.data.col.progress"), created: t("ui.data.col.created") };
+    for (const cell of head.children) {
+      const name = cell.dataset.col;
+      cell.replaceChildren(name === "actions" ? el("span", { class: "sr-only", text: t("ui.data.col.actions") }) : names[name]);
+    }
+    table.setAttribute("aria-label", t("ui.tasks.title"));
     note.textContent = failure ? errorText(failure) : loaded && tasks.length === 0 ? t("ui.tasks.none") : "";
     note.hidden = note.textContent === "";
-    list.replaceChildren(...tasks.map(taskBox));
+    table.hidden = tasks.length === 0;
+    body.replaceChildren(...tasks.flatMap((task) => [taskRow(task), ...(open.has(task.id) ? jobRows(task) : [])]));
     if (key) {
-      list.querySelector(`[data-key="${key}"]`)?.focus();
+      body.querySelector(`[data-key="${key}"]`)?.focus();
     }
   }
 

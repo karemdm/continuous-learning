@@ -177,11 +177,14 @@ def test_the_projects_view_is_written_in_the_language_of_the_request(client):
     assert "Create my first project" not in page
 
 
-def test_the_data_view_has_both_import_buttons_the_drop_zone_and_the_grid(client):
+def test_the_data_view_has_the_menus_the_tabs_the_drop_zone_and_the_grid(client):
     page = client.get("/").text
     assert 'id="view-data"' in page
-    # the header and the empty state each have "choose files" and "import a folder"
-    assert page.count('data-import="files"') == 2 and page.count('data-import="folder"') == 2
+    # the header has the Import and Export menus (drawn by the script); the empty state has the three buttons
+    assert "data-import-menu" in page and "data-export-menu" in page
+    assert page.count('data-import="files"') == 1 and page.count('data-import="folder"') == 1
+    # the two tabs, Tasks and Images, and the checkbox for masks is no longer on the page
+    assert re.findall(r'data-tab="(\w+)"', page) == ["tasks", "images"] and 'id="upload-masks"' not in page
     markers = (
         'id="data-empty"',
         'id="data-library"',
@@ -200,7 +203,21 @@ def test_the_data_view_has_both_import_buttons_the_drop_zone_and_the_grid(client
     for marker in ('id="data-tasks"', 'id="data-scope"'):
         assert marker in page, marker
     assert 'id="data-type"' not in page
-    assert page.count("data-add-menu") == 2 and page.count('class="add-buttons"') == 2
+    assert page.count("data-add-menu") == 1 and page.count('class="add-buttons"') == 1
+
+
+def test_the_data_page_remembers_its_tab_and_size_and_draws_its_menus_again_on_a_language_change():
+    library = read_static("js", "components", "data-library.js")
+    assert 'readSetting(TAB_KEY, "images")' in library and "writeSetting(TAB_KEY, next)" in library
+    assert "SIZES = [6, 8, 12]" in library and 'showTab("images")' in library
+    # one function builds the Import, Add images and Export menus; it also runs on a language change
+    language = library[library.index('"cl:language"') :]
+    assert "paintMenus();" in language
+    assert "[data-export-menu]" in library and "[data-import-menu]" in library
+    filters = read_static("js", "components", "filter-bar.js")
+    assert 'class: "segmented"' in filters and "segmented-levels" in filters  # filters are segmented controls
+    tasks = read_static("js", "components", "task-list.js")
+    assert 'class: "table tasks-table"' in tasks and "job-row" in tasks and "jobRows(task)" in tasks
 
 
 def test_the_file_chooser_accepts_exactly_what_the_server_imports(client):

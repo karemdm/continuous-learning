@@ -174,12 +174,12 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss }
 
   const showNew =
     counts.added > 0
-      ? el("button", { type: "button", class: "btn btn-tertiary", onclick: onShowNew, text: t("ui.data.report.show_new") })
+      ? el("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: onShowNew, text: t("ui.data.report.show_new") })
       : null;
   const seeRefused = refused
     ? el("button", {
         type: "button",
-        class: "btn btn-tertiary",
+        class: "btn btn-ghost btn-sm",
         text: t("ui.data.report.see_refused"),
         onclick: () => {
           refused.open = true;
@@ -218,14 +218,14 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss }
     skipped > 0 ? el("p", { class: "report-note muted", text: t("ui.data.report.skipped", { count: skipped }) }) : null,
     refused,
   );
-  const toggle = el("button", { type: "button", class: "btn btn-secondary", "aria-expanded": String(expanded), "aria-controls": "report-more" }, el("span", { text: t("ui.data.report.details") }));
+  const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-expanded": String(expanded), "aria-controls": "report-more" }, el("span", { text: t("ui.data.report.details") }));
   toggle.addEventListener("click", () => {
     more.hidden = !more.hidden;
     toggle.setAttribute("aria-expanded", String(!more.hidden));
   });
   const dismiss = el(
     "button",
-    { type: "button", class: "btn btn-secondary", "aria-label": t("ui.data.report.dismiss"), title: t("ui.data.report.dismiss"), onclick: onDismiss },
+    { type: "button", class: "btn btn-secondary btn-sm", "aria-label": t("ui.data.report.dismiss"), title: t("ui.data.report.dismiss"), onclick: onDismiss },
     icon("close"),
     el("span", { class: "report-dismiss-text", text: t("ui.data.report.dismiss") }),
   );
