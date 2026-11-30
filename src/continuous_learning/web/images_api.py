@@ -14,12 +14,16 @@ from pydantic import BaseModel, Field
 from continuous_learning.core.errors import InvalidRequest
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.system_folders import ensure_confirmed
-from continuous_learning.images import ImageRecord, Images, check_folder
-from continuous_learning.jobs import ensure_no_import, submit_import_folder, submit_import_uploads
-from continuous_learning.label_index import LabelEntry
-from continuous_learning.projects import CLASSIFICATION
-from continuous_learning.tasks import ImportTarget, Tasks, parse_job_size
-from continuous_learning.thumbnails import THUMB_SIZE, content_type_of
+from continuous_learning.data.images import ImageRecord, Images, check_folder
+from continuous_learning.data.importing.jobs import (
+    ensure_no_import,
+    submit_import_folder,
+    submit_import_uploads,
+)
+from continuous_learning.data.thumbnails import THUMB_SIZE, content_type_of
+from continuous_learning.labeling.label_index import LabelEntry
+from continuous_learning.projects.projects import CLASSIFICATION
+from continuous_learning.projects.tasks import ImportTarget, Tasks, parse_job_size
 from continuous_learning.web.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.labels_api import LabelsDep
 from continuous_learning.web.projects_api import ProjectsDep, Strict, TasksDep

@@ -6,9 +6,9 @@ import subprocess
 
 import pytest
 
-from continuous_learning import masks
 from continuous_learning.core.errors import texts
-from continuous_learning.images import EXTENSIONS
+from continuous_learning.data import masks
+from continuous_learning.data.images import EXTENSIONS
 from continuous_learning.web.pages import ACTIVE_AREAS, STATIC_DIR
 
 ASSET = re.compile(r'(?:href|src)="(/static/[^"?]+)')

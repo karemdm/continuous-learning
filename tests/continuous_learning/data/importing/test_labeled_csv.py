@@ -1,0 +1,177 @@
+import pytest
+
+from continuous_learning.core.errors import (
+    ColumnMissing,
+    FileNotFound,
+    FileNotReadable,
+    TableNotReadable,
+    TooFewColumns,
+)
+from continuous_learning.data.importing import labeled_csv
+from continuous_learning.data.importing.labeled_csv import (
+    check_csv,
+    column_key,
+    detect_delimiter,
+    guess_columns,
+    read_header,
+    resolve_path,
+    scan_csv,
+)
+
+
+def write_csv(path, text, encoding="utf-8"):
+    path.write_bytes(text.encode(encoding))
+    return path
+
+
+@pytest.fixture
+def photos(tmp_path, make_image):
+    for number in range(3):
+        make_image(tmp_path / "pics" / f"{number}.jpg", seed=number)
+    return tmp_path
+
+
+def test_detect_delimiter_picks_the_one_that_splits_the_header_most():
+    assert detect_delimiter("file,class,note\n") == ","
+    assert detect_delimiter("file;class\n") == ";"
+    assert detect_delimiter("file\tclass\n") == "\t"
+    assert detect_delimiter('"a;b",c\n') == ","  # quoted text does not count
+    assert detect_delimiter("single\n") == ","
+
+
+def test_guess_columns_uses_the_usual_names_and_prefers_the_class_name():
+    assert guess_columns(["image_id", "file", "class_id", "class_name", "source"]) == ("file", "class_name")
+    assert guess_columns(["Path", "Label"]) == ("Path", "Label")
+    assert guess_columns(["a", "b"]) == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("header", "expected"),
+    [
+        (["arquivo", "classe"], ("arquivo", "classe")),
+        (["nome_arquivo", "r\u00f3tulo"], ("nome_arquivo", "r\u00f3tulo")),
+        (["Nome do Arquivo", "R\u00d3TULO"], ("Nome do Arquivo", "R\u00d3TULO")),
+        (["caminho", "rotulo"], ("caminho", "rotulo")),
+        (["Imagem", "Categoria"], ("Imagem", "Categoria")),
+        (["file-name", "Class Label"], ("file-name", "Class Label")),
+        (["img", "y"], ("img", "y")),
+        (["filename", "classe"], ("filename", "classe")),
+    ],
+)
+def test_guess_columns_knows_the_usual_names_in_portuguese_and_english(header, expected):
+    assert guess_columns(header) == expected
+
+
+def test_column_key_ignores_case_accents_spaces_hyphens_and_dots():
+    assert column_key(" Nome do Arquivo ") == "nome_do_arquivo"
+    assert column_key("R\u00f3tulo") == "rotulo" and column_key("file.name") == "file_name"
+
+
+def test_resolve_path_is_relative_to_the_csv_folder_unless_absolute(tmp_path, monkeypatch):
+    assert resolve_path("pics/a.jpg", tmp_path) == tmp_path / "pics" / "a.jpg"
+    absolute = (tmp_path / "x.jpg").resolve()
+    assert resolve_path(str(absolute), tmp_path / "other") == absolute
+    monkeypatch.setattr(labeled_csv.os, "sep", "/")
+    assert resolve_path("pics\\a.jpg", tmp_path) == tmp_path / "pics" / "a.jpg"
+
+
+def test_check_csv_needs_a_readable_file(tmp_path, monkeypatch):
+    with pytest.raises(FileNotFound):
+        check_csv(str(tmp_path / "nope.csv"))
+    with pytest.raises(FileNotFound):
+        check_csv(str(tmp_path))
+    good = write_csv(tmp_path / "a.csv", "file,class\n")
+    assert check_csv(str(good)) == good.resolve()
+    monkeypatch.setattr(type(good), "open", lambda self, *a, **k: (_ for _ in ()).throw(PermissionError()))
+    with pytest.raises(FileNotReadable):
+        check_csv(str(good))
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig"])
+@pytest.mark.parametrize("delimiter", [",", ";", "\t"])
+def test_a_csv_is_read_with_or_without_bom_and_any_delimiter(photos, encoding, delimiter):
+    rows = (
+        ["file", "class"],
+        ["pics/0.jpg", "Sem defeito"],
+        ["pics/1.jpg", "Trinca"],
+        ["pics/2.jpg", "Trinca"],
+    )
+    text = "\n".join(delimiter.join(row) for row in rows) + "\n"
+    path = write_csv(photos / "labels.csv", text, encoding)
+    found = scan_csv(path, None, None)
+    assert found.header.delimiter == delimiter and found.rows == 3
+    assert (found.file_column, found.class_column) == ("file", "class")
+    assert found.scan.keys == ["Sem defeito", "Trinca", "Trinca"]
+    assert [item.name for item in found.scan.candidates] == ["0.jpg", "1.jpg", "2.jpg"]
+    assert found.scan.missing == []
+
+
+def test_the_columns_can_be_chosen_and_quoted_cells_and_crlf_work(photos):
+    text = 'id,"my file",kind\r\n1,"pics/0.jpg","a, b"\r\n2,pics/1.jpg,c\r\n'
+    path = write_csv(photos / "x.csv", text)
+    found = scan_csv(path, "my file", "kind", ",")
+    assert found.scan.keys == ["a, b", "c"]
+
+
+def test_missing_files_and_empty_cells_are_reported_not_imported(photos):
+    text = "file,class\npics/0.jpg,A\npics/gone.jpg,A\n,A\npics/1.jpg,\n\n   ,  \n"
+    found = scan_csv(write_csv(photos / "x.csv", text), None, None)
+    assert found.scan.missing == ["pics/gone.jpg"]
+    assert found.scan.keys == ["A", None] and found.rows == 4
+    assert [item.name for item in found.scan.candidates] == ["0.jpg", "1.jpg"]
+
+
+def test_a_short_row_has_no_class(photos):
+    found = scan_csv(write_csv(photos / "x.csv", "file,class\npics/0.jpg\n"), None, None)
+    assert found.scan.keys == [None]
+
+
+def test_an_absolute_path_is_used_as_it_is(photos, tmp_path):
+    target = (photos / "pics" / "0.jpg").resolve()
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    found = scan_csv(write_csv(elsewhere / "x.csv", f"file,class\n{target},A\n"), None, None)
+    assert found.scan.candidates[0].path == target
+
+
+def test_a_column_that_is_not_there_is_an_error(photos):
+    path = write_csv(photos / "x.csv", "file,class\n")
+    with pytest.raises(ColumnMissing) as caught:
+        scan_csv(path, "path", "class")
+    assert caught.value.params == {"column": "path", "columns": "file, class"}
+    with pytest.raises(ColumnMissing):
+        scan_csv(path, "file", "nope")
+
+
+def test_without_usual_names_the_first_two_columns_are_taken_and_said_so(photos):
+    unknown = write_csv(photos / "y.csv", "a,b\npics/0.jpg,X\npics/1.jpg,Y\n")
+    found = scan_csv(unknown, None, None)
+    assert (found.file_column, found.class_column, found.guessed) == ("a", "b", False)
+    assert found.scan.keys == ["X", "Y"]
+    half = scan_csv(unknown, None, "a")  # the class is named: the file is the first other column
+    assert (half.file_column, half.class_column, half.guessed) == ("b", "a", False)
+    named = scan_csv(unknown, "a", "b")
+    assert named.guessed is True  # chosen by the person
+    usual = scan_csv(write_csv(photos / "z.csv", "file,class\npics/0.jpg,X\n"), None, None)
+    assert usual.guessed is True
+
+
+def test_a_csv_with_one_column_cannot_be_read(photos):
+    with pytest.raises(TooFewColumns) as caught:
+        scan_csv(write_csv(photos / "one.csv", "pics\npics/0.jpg\n"), None, None)
+    assert caught.value.params == {"columns": "pics", "count": 1}
+
+
+def test_an_empty_or_non_utf8_file_is_not_a_table(photos):
+    with pytest.raises(TableNotReadable):
+        read_header(write_csv(photos / "empty.csv", ""))
+    with pytest.raises(TableNotReadable):
+        read_header(write_csv(photos / "blank.csv", "\n\n"))
+    latin = write_csv(photos / "latin.csv", "file,classe\nx,Irregulár\n", "cp1252")
+    with pytest.raises(TableNotReadable):
+        scan_csv(latin, "file", "classe")
+    late = write_csv(photos / "late.csv", "file,class\n" + "x,y\n" * 3 + "z,\xe9\n", "latin-1")
+    with pytest.raises(TableNotReadable):
+        scan_csv(late, None, None)
+    with pytest.raises(TableNotReadable):
+        read_header(latin.with_name("missing-file.csv"))

@@ -6,12 +6,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from continuous_learning.classes import Classes
 from continuous_learning.core.errors import NotEnoughExamples, TypeNotFound, WeightsConsentRequired
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.images import Candidate, Images
-from continuous_learning.labels import CONFIRMED, Labels
+from continuous_learning.data.images import Candidate, Images
+from continuous_learning.labeling.labels import CONFIRMED, Labels
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import DeviceProbe
 from continuous_learning.ml.embed import choose_extractor
@@ -28,7 +27,8 @@ from continuous_learning.ml.learn import (
 from continuous_learning.ml.measure import MEASURED, NOT_ENOUGH_DATA
 from continuous_learning.ml.models import card_path, list_cards
 from continuous_learning.ml.runner import Limits
-from continuous_learning.projects import Projects
+from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.projects import Projects
 
 WAIT = 60
 FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)

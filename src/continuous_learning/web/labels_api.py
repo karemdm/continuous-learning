@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors import InvalidRequest
-from continuous_learning.labels import (
+from continuous_learning.labeling.labels import (
     CORRECTED,
     BulkReport,
     ClassLabel,

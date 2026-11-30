@@ -4,7 +4,7 @@ import threading
 import pytest
 from PIL import Image
 
-from continuous_learning import images as images_module
+from continuous_learning.data import images as images_module
 
 WAIT = 10
 

@@ -13,8 +13,8 @@ SPEC.loader.exec_module(changed_tests)
 
 
 def test_a_module_runs_its_mirror_test_and_the_rules():
-    assert changed_tests.select(["src/continuous_learning/labels.py"]) == [
-        "tests/continuous_learning/test_labels.py",
+    assert changed_tests.select(["src/continuous_learning/labeling/labels.py"]) == [
+        "tests/continuous_learning/labeling/test_labels.py",
         "tests/rules",
     ]
 
@@ -30,8 +30,8 @@ def test_windows_separators_and_packages_are_understood():
 
 
 def test_a_test_file_runs_itself():
-    assert changed_tests.select(["tests/continuous_learning/test_images.py"])[0] == (
-        "tests/continuous_learning/test_images.py"
+    assert changed_tests.select(["tests/continuous_learning/data/test_images.py"])[0] == (
+        "tests/continuous_learning/data/test_images.py"
     )
 
 

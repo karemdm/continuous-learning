@@ -36,9 +36,9 @@ from continuous_learning.core.errors import NotEnoughExamples
 from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Run, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso
-from continuous_learning.images import Images
-from continuous_learning.label_index import LabelEntry
-from continuous_learning.labels import Labels, ensure_image_class_type
+from continuous_learning.data.images import Images
+from continuous_learning.labeling.label_index import LabelEntry
+from continuous_learning.labeling.labels import Labels, ensure_image_class_type
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.embed import DEFAULT_COMPONENT, Extractor, choose_extractor, submit_embed
@@ -57,7 +57,7 @@ from continuous_learning.ml.heads import (
 from continuous_learning.ml.measure import measure
 from continuous_learning.ml.models import list_cards, next_number, write_card
 from continuous_learning.ml.runner import Limits
-from continuous_learning.projects import CLASSIFICATION, require_type
+from continuous_learning.projects.projects import CLASSIFICATION, require_type
 
 LEARN = "learn_and_suggest"
 FAMILY_ID = "cls-memory-dinov2"

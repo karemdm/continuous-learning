@@ -7,13 +7,13 @@ into an example.
 
 import pytest
 
-from continuous_learning.classes import Classes
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.images import ImageRecord, Images
-from continuous_learning.label_index import LabelEntry
-from continuous_learning.labels import Labels, derive_support
-from continuous_learning.projects import Projects
+from continuous_learning.data.images import ImageRecord, Images
+from continuous_learning.labeling.label_index import LabelEntry
+from continuous_learning.labeling.labels import Labels, derive_support
+from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.projects import Projects
 
 IMAGES = ["a" * 16, "b" * 16, "c" * 16]
 

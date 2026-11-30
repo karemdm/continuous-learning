@@ -11,9 +11,15 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from pydantic import BaseModel, ConfigDict
 
 from continuous_learning import __version__
-from continuous_learning.classes import Classes
-from continuous_learning.projects import CLASSIFICATION, Project, ProjectClass, Projects, require_type
-from continuous_learning.tasks import Tasks
+from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.projects import (
+    CLASSIFICATION,
+    Project,
+    ProjectClass,
+    Projects,
+    require_type,
+)
+from continuous_learning.projects.tasks import Tasks
 
 router = APIRouter(prefix="/api")
 

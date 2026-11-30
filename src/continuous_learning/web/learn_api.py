@@ -11,8 +11,8 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from continuous_learning.core.errors import NoSuggestion
-from continuous_learning.images import Images
-from continuous_learning.labels import CONFIRMED, LabelRecord
+from continuous_learning.data.images import Images
+from continuous_learning.labeling.labels import CONFIRMED, LabelRecord
 from continuous_learning.ml.devices import AUTO
 from continuous_learning.ml.embed import DEFAULT_COMPONENT
 from continuous_learning.ml.heads import DONT_KNOW

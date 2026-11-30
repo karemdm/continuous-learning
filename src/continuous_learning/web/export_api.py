@@ -10,8 +10,8 @@ from fastapi import APIRouter, status
 from pydantic import Field
 
 from continuous_learning.core.system_folders import ensure_confirmed
-from continuous_learning.dataset_export import ExportOptions, check_export_folder, submit_export
-from continuous_learning.projects import CLASSIFICATION
+from continuous_learning.data.dataset_export import ExportOptions, check_export_folder, submit_export
+from continuous_learning.projects.projects import CLASSIFICATION
 from continuous_learning.web.images_api import ImagesDep
 from continuous_learning.web.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.labels_api import LabelsDep

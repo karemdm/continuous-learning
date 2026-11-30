@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.classes import PALETTE
+from continuous_learning.projects.classes import PALETTE
 
 TOKENS = (
     Path(__file__).resolve().parents[2]

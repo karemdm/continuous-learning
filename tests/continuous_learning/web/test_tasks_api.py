@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from continuous_learning.images import collect
+from continuous_learning.data.images import collect
 
 WAIT = 20
 

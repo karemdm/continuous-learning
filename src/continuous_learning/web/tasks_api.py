@@ -13,8 +13,8 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, Query, UploadFile, status
 from pydantic import BaseModel
 
-from continuous_learning.projects import CLASSIFICATION
-from continuous_learning.tasks import STALE_UPLOAD_SECONDS, Task, job_counts, jobs_of, parse_job_size
+from continuous_learning.projects.projects import CLASSIFICATION
+from continuous_learning.projects.tasks import STALE_UPLOAD_SECONDS, Task, job_counts, jobs_of, parse_job_size
 from continuous_learning.web.images_api import ImagesDep, queue_upload
 from continuous_learning.web.jobs_api import JobOut, SchedulerDep
 from continuous_learning.web.labels_api import LabelsDep
