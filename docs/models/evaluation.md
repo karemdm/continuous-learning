@@ -6,7 +6,8 @@ from the examples, what the product shows, and the rules that stop an evaluation
 
 **Status**: reference labels (2, 2.1) are built for the classification type: the labelled import keeps labels to
 measure, Data shows and filters them, Label hides them, and a person's label on a reference image feeds the
-agreement statistic. The check set, the evaluation snapshot, verdicts and the simulated learning curve (2.2 on) are
+agreement statistic. Near-duplicate groups by embedding (section 5) are computed by the embed job and used by the
+labelled import. The check set, the evaluation snapshot, verdicts and the simulated learning curve (2.2 on) are
 planned.
 
 ## 1. Three sources of evaluation, in order of preference
@@ -77,8 +78,10 @@ After the class mapping, one question: **"What are these labels for?"**
 The draw is reproducible and does not depend on the order of the files (an image is ranked by a hash of the seed and
 its id), so importing the same dataset again keeps the same examples and the same references. The seed, the number
 per class and the counts (taught, kept to measure) are in the result of the import. A class with fewer images than N
-teaches with all of them. The import folder is the group the examples are spread over; near-duplicate groups by
-embedding take its place once embeddings exist. Images without a class name are imported unlabelled. The choice
+teaches with all of them. The examples are spread over groups: an image's group is its near-duplicate group by
+embedding when the project has one for it (section 5), else its import folder. Embeddings come after an import, so
+the first import of a dataset spreads over folders; an image already embedded in the project (an import into a
+project whose images were embedded) is drawn by its near-duplicate group. Images without a class name are imported unlabelled. The choice
 concerns the classes of the classification type; masks found next to the images are kept as masks as before.
 
 ### 2.2 Simulated learning curve
@@ -124,7 +127,7 @@ expensive functionalities (detection and segmentation on CPU): a frozen, stratif
 |---|---|
 | One image has one role in an evaluation: **support**, **check** or **reference evaluation**. Precedence: a person's label (support) > check > reference | The same image cannot teach and grade |
 | **Groups, not images.** Support, check, reference evaluation and the simulation pools never share a near-duplicate group; a reference image in a group that has a support image is left out of the measure (and counted as "left out: similar to an example") | Near-duplicates inflate any metric |
-| Groups for evaluation are the **near-duplicate groups by embedding** (connected components of cosine at least 0.95, plus the same base name across folders as a hint), computed by the `embed` job. The import folder is **not** used as the group when the dataset's folders are its classes (class folders would put every image of a class in one group and exclude the whole reference) | Folder = class is the usual layout of labelled datasets (Magnetic Tile: `MT_Blowhole/Imgs`) |
+| Groups for evaluation are the **near-duplicate groups by embedding** (connected components of cosine at least 0.95, section 5), computed by the `embed` job. The import folder is **not** used as the group when the dataset's folders are its classes (class folders would put every image of a class in one group and exclude the whole reference). Using the same base name across folders as an extra hint is planned | Folder = class is the usual layout of labelled datasets (Magnetic Tile: `MT_Blowhole/Imgs`) |
 | Exact duplicates are one image already (same bytes, one id); the same file under two classes keeps the first class and is reported as a conflict | |
 | The evaluation snapshot is frozen when it is created. Active learning ("Suggest next 20", rounds) never proposes images of the reference evaluation or of the check set | Otherwise the loop would pull the hardest images out of the measure and inflate it |
 | A person can still label any image by hand; if it was in the reference evaluation it leaves it and the snapshot gets a new number, marked not comparable | Honest, without forbidding work |
@@ -132,3 +135,38 @@ expensive functionalities (detection and segmentation on CPU): a frozen, stratif
 | Every candidate measured on a snapshot increments its counter, across families and simulations; from 5, "Better" becomes "Better, but many candidates tested" | Comparing many families is peeking too |
 | The reference answer is never shown in Label or Review; looking at it in Data is recorded | Anchoring |
 | Public datasets may have been seen by a pretrained backbone during its pre-training; the app cannot check this and the help text says so | Numbers on public data can be optimistic [Estimate] |
+
+## 5. Near-duplicate groups in practice
+
+The `embed` job (see [classification.md](classification.md#backbone-and-embeddings)) ends by grouping the images of
+the project: two images are near-duplicates when the cosine of their DINOv2 embeddings is at least the threshold,
+and a group is a connected component of that relation. Every embedded image has a group (most groups have one
+image); the group id is the smallest image id of the group. `GET /api/projects/{id}/ml/groups` gives the group of
+each image and `GET .../ml/embeddings` the summary.
+
+**How the threshold (0.95) was chosen.** On the Magnetic Tile dataset (1,344 images in 6 class folders, DINOv2
+ViT-S/14 CLS at 224 px), with the classes read from the folders only for the analysis:
+
+| Cosine threshold | Groups | Largest group | Images alone | Groups mixing two classes |
+|---|---|---|---|---|
+| 0.92 | 260 | 461 | 135 | 11 |
+| 0.93 | 446 | 255 | 246 | 10 |
+| 0.94 | 629 | 73 | 399 | 6 |
+| **0.95** | **822** | **24** | **589** | **4** |
+| 0.96 | 1,023 | 12 | 839 | 3 |
+| 0.97 | 1,170 | 5 | 1,050 | 3 |
+
+- Below 0.94 the images of the plain, defect-free texture (`MT_Free`, 952 images) chain into one large group (461
+  images at 0.92), which would leave the draw nothing to spread over. At 0.95 the largest group has 24 images, all
+  of `MT_Free`, and 755 images share their group with at least one other.
+- The file names of the dataset (`exp1_num_338856`, `exp2_num_338872`...) suggest several exposures of the same
+  tile with numbers a few apart; the dataset's README does not say so [Estimate]. Treating pairs whose numbers are
+  at most 40 apart as the same tile, their cosine has a median of 0.92, so at 0.95 the groups catch about a quarter
+  of these pairs: the closest copies, not every exposure. A lower threshold would catch more of them only by
+  merging unrelated images first. The groups therefore reduce leakage; they do not remove it, and a measure on
+  this dataset stays somewhat optimistic.
+- The nearest neighbour of an image has the same class in 97.5% of the images, so the embedding separates the
+  classes well enough for the memory families.
+
+Another backbone, variant or size changes the distribution of cosines; the threshold is a parameter of the embed
+job (`threshold`, 0.5 to 1.0) and is recorded in `groups.json` with the extractor fingerprint.

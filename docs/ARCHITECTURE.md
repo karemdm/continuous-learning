@@ -9,7 +9,7 @@ Naming: product **Continuous Learning**, repository `continuous-learning`, Pytho
 `continuous_learning`, CLI `continuous-learning` (alias `cl`), environment variables `CONTINUOUS_LEARNING_*`,
 default port **8095** (tests use 8096), workspace `~/.continuous-learning`.
 
-**Tags**: [Fact] read at a source; [Estimate] order of magnitude, to be replaced by the planned `bench` command.
+**Tags**: [Fact] read at a source; [Estimate] order of magnitude, to be replaced by a `bench` measure.
 
 ---
 
@@ -214,16 +214,18 @@ and the number of exported images of each).
   tmp/upload-*/               browser uploads while they are imported (removed after)
   cache/
     thumbs/<id[:2]>/<image_id>.webp   256 px long side, EXIF-upright, rebuildable
-    models/                   backbone weights (HF_HOME, TORCH_HOME), opt-in, allow-list only
+    weights/<component>-<variant>-<sha256[:8]>.<ext>   pinned weights, downloaded only with consent (3.3.1)
     embeddings/<extractor_fp>/
-      meta.json               {backbone, revision, sha256, preprocess, dims, dtype, created}
-      seg-000001.npy          float32 (n, d), L2-normalised before writing
-      seg-000001.ids.json     [{image_id, tile}, ...]
+      extractor.json          what the fingerprint stands for (component, variant, weights sha256, preprocessing)
+      s<time><random>.npy     float32 (n, d), L2-normalised rows
+      s<time><random>.json    the commit of the segment: {format_version, ids, dim}
     patches/<extractor_fp>/<id>.npy      fp16, opt-in (anomaly, dense)
     sam/<id>.npy              SAM encoder embedding, on demand
   projects/<id>/
     project.json              {id, name, description, types, created, updated, classes[{id,name,color,type?,key}], next_class, seed,
                                support: {include_batch_accepted: false}, extractor}
+    groups.json               near-duplicate groups (3.5): {format_version, extractor_fp, threshold, at,
+                               groups: {image_id: group_id}}
     images.json               {format_version, images: {image_id: {name, aliases[], ext, source, bytes, w, h,
                                added, group, masks?: [{id, ext, source}]}}}; insertion order = import order
     tasks.json                {format_version, next_id, tasks: [{id, name, created, job_size, open, incomplete,
@@ -247,6 +249,7 @@ and the number of exported images of each).
     logs/<job_id>.log         worker stderr (ring buffer, planned)
   runs/<job_id>/              run folder of a worker job: spec.json, worker.log, cancel, out/; removed when the
                               job ends done or cancelled, kept after a failure (short path on purpose)
+  bench.json                  results of `continuous-learning bench` by <component>:<variant>:<device> (9.1)
   format-backups/             (planned, not created yet)
 ```
 
@@ -507,23 +510,46 @@ shared (`labeled_import.py`).
 
 ### 3.3 Embedding cache
 
-- Row key = `(image_id, tile)`; `tile` is `0` for the global view. Tiling is off by default (five views cost five times as much and turn labels into multiple-instance ones), but the layout
-  already allows `(image, tile)` rows so tiles can be added without a migration.
-- Cache key = `extractor_fp` = hash of `{backbone_id, revision, weights_sha256, preprocess, dtype}`, where
-  `preprocess = {size, resize, normalize, views, decode_mode, resample, exif_transpose, pillow_major_minor}`.
-  **Decode mode is part of the fingerprint**: `Image.draft()` (DCT-scale decode) gives different pixels than
-  full decode + resize, as do resample filter, Pillow version, EXIF orientation, colour profile (CMYK, 16-bit),
-  alpha and grey-to-RGB. Changing any of them creates another directory; nothing is "half old".
-- Vectors are **fp32, L2-normalised before writing**; k-NN distance uses that normalised vector. fp16 is for patch
-  grids only.
-- Workspace level, not project level: the same image in two projects is embedded once.
-- **Append-only segments** (`seg-N.npy` + `seg-N.ids.json`), written to tmp and renamed; one segment = 64 images
-  (cancel granularity). A segment without its `.ids.json` is ignored and removed on open. Optional `gc` merges
-  segments; reads use `mmap`.
-- `EmbeddingStore.missing(ids)` is O(n) over an in-memory set; the `embed` job computes only what is missing.
+Shared networks are **components** (`ml/components/<id>.json`, read by `ml/components.py` without torch): the
+preprocessing, the output, the worker module and, per variant, the timm model and the pinned weights. Today
+there is one, `dinov2` (ViT-S/14 by default on CPU, ViT-B/14 on CUDA and MPS, Apache-2.0).
+
+- Cache key = `extractor_fp` = the first 16 hex digits of the SHA-256 of the canonical JSON of `{component,
+  component_version, variant, model, weights_sha256, dim, size, decode_mode, resize, interpolation, mean, std,
+  token, normalise, dtype}` (`components.extractor_description`). **Decode mode and preprocessing are part of the
+  fingerprint**: changing the size, the resize policy, the filter or the normalisation creates another directory;
+  nothing is "half old".
+- Preprocessing of `dinov2`: decode `rgb8_exif` (Pillow, EXIF orientation applied, 8-bit RGB; 16-bit and float
+  images scaled to 8 bits, grey repeated), resize `squash` (the whole image to `size x size`, bicubic, nothing
+  cropped, so a defect near the border stays in the input), ImageNet mean and std. `size` is 224 by default, 448
+  or 672 on request (multiples of 14). `Image.draft()` is not used.
+- Vector = the **CLS token** after the last norm, fp32, **L2-normalised** by the worker and checked again before
+  it is committed. DINOv2's image-level objective is on the CLS token and the paper evaluates k-NN and linear
+  classifiers on it; mean-pooled patches are left to the dense heads, which will read patches themselves.
+- Workspace level, not project level: the key is `(image_id, extractor_fp)` and the image id is the hash of the
+  bytes, so the same image in two projects is embedded once.
+- **Atomic segments** (`EmbeddingStore`, `ml/embeddings.py`, NumPy only): vectors written to a temporary file and
+  moved into place, then the commit `.json` the same way; only a segment with its commit counts. Segment names
+  are random, so two device lanes can add to the same extractor at once. Files left by an unfinished write are
+  ignored and removed after an hour (`prune`). Reads use `mmap`.
+- The worker writes a segment every 4 batches (64 images on CPU for ViT-S) into its run folder and announces
+  it with a `segment` line; the server commits it to the cache at once (`embed.SegmentSink`), so a cancel or a
+  crash keeps every finished segment. `EmbeddingStore.missing(ids)` makes every `embed` job incremental.
 - Numerics: results depend on batch size and thread count (BLAS summation order), so embeddings compare with
   `allclose(atol ~1e-5)`, never bit for bit.
-- Cropped regions (boxes as exemplars): key `sha256(image_id|bbox|extractor_fp)`.
+- Planned: tiles as extra rows `(image, tile)`, cropped regions (boxes as exemplars), compaction of segments.
+
+#### 3.3.1 Weights
+
+Weights are downloaded only from the catalogues of the components (repository on the Hugging Face hub, pinned
+commit, SHA-256, size, licence) and only with consent: a job that needs a download is refused before it is
+queued with `weights_consent_required` (409), whose params carry `bytes`, `mb` and `licence`, so the interface
+can show the size before asking; the request then repeats with `consent: true`. The download streams to
+`<file>.part`, is hashed on the way, and is moved into `cache/weights/` only when size and SHA-256 match
+(`weights_checksum_mismatch` otherwise, `weights_download_failed` on a network failure; nothing is kept). A
+cancel stops between chunks and deletes the partial file. The worker never downloads: timm reads the cached file
+(`pretrained_cfg_overlay`). The timm checkpoint config still carries an older `cc-by-nc-4.0` tag; the DINOv2
+repository and the model card are Apache-2.0, which is what the catalogue records.
 
 ### 3.4 Support set, snapshots, check set
 
@@ -543,11 +569,17 @@ shared (`labeled_import.py`).
 
 ### 3.5 Groups and near-duplicates
 
-- A group starts as the import folder. Automatic grouping (planned) generates groups as connected components of
-  cosine similarity >= 0.95 on embeddings (with the parent folder or EXIF date as hints).
-- The check set and the support never share a group; labelling an image of a check group later warns and excludes
-  it from the support. Minimums count **groups**, not images ("N groups").
-- Cross-validation on the support is group k-fold, otherwise the learning curve leaks.
+- Near-duplicate groups by embedding (`ml/groups.py`): connected components of cosine >= `threshold` between the
+  cached vectors of a project's images (0.95 by default; how it was chosen is in
+  [evaluation.md](models/evaluation.md#5-near-duplicate-groups-in-practice)). The group id is the smallest image id
+  of the group. The `embed` job computes them after every run (also when nothing was missing) and writes
+  `projects/<id>/groups.json`; `GET /projects/{id}/ml/groups` gives the group of each image.
+- The labelled import draws its examples over groups: an image's group is its near-duplicate group when the
+  project has one for it, else its import folder (`reference_split.group_of`), so a project without embeddings
+  draws exactly as before.
+- Planned: the check set and the support never share a group; labelling an image of a check group later warns
+  and excludes it from the support. Minimums count **groups**, not images ("N groups"). Cross-validation on the
+  support is group k-fold, otherwise the learning curve leaks.
 
 ### 3.6 Active-learning rounds
 
@@ -814,6 +846,9 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Pages | `GET /api/i18n/{lang}` | texts of the UI in `pt` or `en`, served from `i18n/*.json` (the shell itself is `GET /`) |
 | Devices | `GET /devices?refresh=` | `{ml_python: {path, ok, python, torch, torch_error, error_code, error_params}, devices: [{id, kind, name, memory_mb, threads}], auto, lanes}`: devices best first (cuda > mps > cpu, the CPU always there), `auto` is what a job asking for `auto` gets, `lanes` the queue lanes running now; the probe of the ML Python runs on first use and is cached until `refresh=true`; a probe that fails still answers with the CPU and `ml_python_unavailable` |
 | Families | `GET /families?functionality=` | the catalogue `{families, damaged}`; each family has its manifest fields (texts in pt and en, licence, devices, needs, operations, variants, `params` schema) plus `status` (`installed`, `needs_extra`, `not_available`, `licence_gate`), `missing`, `usable_devices` and `recommended_device`; a damaged manifest is `{id, field, reason}`; an unknown functionality is 422 `invalid_request` ([models/](models/README.md#2-family-contract)) |
+| Embeddings | `POST /projects/{id}/ml/embed` `{component?, variant?, device?, size?, consent?, threshold?}` | queues `ml_embed` on the lane of the device (images not cached yet, then the groups) and answers **202**; 404 `component_not_found`, 409 `weights_consent_required` (with `bytes`, `mb`, `licence`), `component_not_installed`, `device_unavailable`, 422 `invalid_request` (size or threshold), 503 `ml_python_unavailable` |
+| Embedding status | `GET /projects/{id}/ml/embeddings?component=&variant=&device=&size=` | extractor (variant, size, `extractor_fp`), `images`, `embedded`, `missing`, `bytes_on_disk` of the cache, weights (`cached`, `bytes`, `licence`, `revision`, `sha256`) and the summary of the groups |
+| Groups | `GET /projects/{id}/ml/groups` | `computed`, the summary (`groups`, `largest`, `singletons`, `in_groups`, `threshold`, `extractor_fp`) and `by_image` (the group id of each image) |
 | ML self check | `POST /projects/{id}/ml/self-check` `{family?, device?, params?}` | queues `ml_self_check` (default family `fake-memory`, device `auto`) and answers **202** with the job; 404 `family_not_found`, 409 `device_unavailable`, `family_not_installed`, `family_device_not_supported`, `family_licence_gate`, 422 `family_params_invalid`, 503 `ml_python_unavailable` |
 | Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; a job has `device` (the device lane of a heavy job, null for a light one); the UI polls every 500 ms while a job runs and every 2 s after a network failure (`shell/poll.js`); other intervals are planned; cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` does not exist and may come later |
 | Tasks | `GET/POST /projects/{id}/tasks`, `GET/PATCH/DELETE /projects/{id}/tasks/{tid}`, `GET .../tasks/{tid}/jobs` | a task is `{id, name, created, job_size, open, incomplete, images, jobs, labeled}`, `labeled` in the annotation `?type=` (default `classification`, from the label index); `GET .../tasks` closes the open tasks that got no batch for 30 minutes and makes `Task 1` of an old project; POST is an upload that names the task (multipart `files`, `name`, `job_size`, `open`, `detect_masks`, `paths`) and answers 202 with the import job, whose `result.task` is the new task; PATCH `{name?, open?}` renames or closes (`open: true` on a closed task is 409 `task_closed`); DELETE needs `?confirm=<images>` and answers `{deleted}` (409 `task_not_empty_confirm` with `params.images`, 409 `project_busy`); `GET .../jobs` gives `{task, job_size, type, jobs: [{n, first, last, images, labeled}]}`; 404 `task_not_found`, `task_job_not_found`; 422 `job_size_invalid`; 409 `task_name_taken` |
@@ -826,7 +861,6 @@ Planned routes (none of these exists yet):
 |---|---|---|
 | Settings | `GET/PUT /settings` | language, theme, hotkeys, device, disk budget, weights-cache consent |
 | Memory | `GET /projects/{id}/memory`, `GET .../memory/suggest?ids=&top=` | counts per class, readiness, `support_fp`, live suggestions |
-| Embeddings | `POST /projects/{id}/embeddings`, `GET .../embeddings` | enqueue `embed`; coverage |
 | Check set | `PUT/GET /projects/{id}/check` (`dry_run`) | creates a `check` snapshot; preview and floor warnings |
 | Rounds | `POST /projects/{id}/rounds`, `GET .../rounds`, `POST .../rounds/{n}/close` | builds the review queue |
 | Models | `GET /projects/{id}/models`, `GET .../models/{n}`, `POST .../models`, `POST .../models/{n}/verdict`, `.../promote`, `.../rollback`, `.../export` | promote is always manual |
@@ -913,8 +947,13 @@ i18n/pt.json en.json   (in the package root, not under web/)
 
 ## 9. Performance and RAM budget
 
-Numbers marked [Estimate] are orders of magnitude to be replaced by `continuous-learning bench` (planned), which measures
-embed images per second, fit and predict latency, and SAM encoder/decoder on the machine in use.
+`continuous-learning bench [--device auto|cpu|cuda:0] [--n 200] [--component dinov2-s] [--images FOLDER]
+[--download]` runs the `embed` worker of a backbone on `n` images (the first images of a folder, masks next to
+them left out, or generated noise images) and prints images per second (the embedding loop: decode, preprocess,
+network; loading the network is reported apart) and the peak resident memory of the worker process tree
+(sampled every 0.1 s). The result goes to `<workspace>/bench.json`. Fit and predict latency and the SAM
+encoder/decoder will be measured the same way when they exist. Numbers marked [Estimate] are orders of
+magnitude still to be replaced by a measure.
 
 ### 9.1 Throughput [Estimate]
 

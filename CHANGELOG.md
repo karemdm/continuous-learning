@@ -32,6 +32,27 @@ Machine learning plumbing, before any real model: workers, devices and model fam
   `family_not_installed`, `family_device_not_supported`, `family_licence_gate`, `family_params_invalid` (pt and
   en).
 
+- Backbone component and bench (#31): shared networks are components (`ml/components/<id>.json`); the first is
+  `dinov2` (ViT-S/14 by default on CPU, ViT-B/14 on CUDA and MPS, Apache-2.0) with pinned weights (commit,
+  SHA-256, size) per variant. `continuous-learning bench [--device] [--n] [--component dinov2-s] [--images]
+  [--download]` measures images per second and the peak RAM of the worker on real or generated images and records
+  the result in `<workspace>/bench.json`. Optional CI job `ml workers` runs the real worker with CPU PyTorch and
+  random weights (no download; not a required check).
+- Embedding cache (#32): `EmbeddingStore`, one vector per (image hash, extractor fingerprint) for the whole
+  workspace, in atomic segments; the fingerprint covers the network, the weights and every preprocessing choice
+  (decode mode, resize, filter, size, normalisation), so changing one never mixes vectors. `missing(ids)` makes
+  every embed job incremental and a cancel or crash keeps every committed segment.
+- Embed worker and weights with consent (#33): job `ml_embed` on the lane of its device embeds the images of a
+  project not cached yet (CLS token, fp32, L2-normalised; whole image squashed to 224 px by default). Weights are
+  downloaded only with `consent` (else `weights_consent_required` with size and licence), checked against their
+  SHA-256 and cached under the workspace. Routes `POST /api/projects/{id}/ml/embed` and
+  `GET /api/projects/{id}/ml/embeddings`. New codes `component_not_found`, `component_not_installed`,
+  `weights_consent_required`, `weights_download_failed`, `weights_checksum_mismatch` (pt and en).
+- Near-duplicate groups (#126): the embed job groups the images of a project (connected components of cosine at
+  least 0.95, chosen on the Magnetic Tile dataset) into `groups.json`; `GET /api/projects/{id}/ml/groups` gives
+  the group of each image, and the labelled import spreads its examples over these groups instead of the import
+  folders when they exist.
+
 ## 0.1.6 - 2026-11-29
 
 Tasks and jobs as in CVAT: each import is a task split into jobs of N images, shown in Data with their progress;

@@ -34,8 +34,10 @@ Status: **available** means the family can be used in the application today; **p
 but not built. No model family is available yet: the application today covers projects, classes, image import,
 labelling and dataset import and export; the families below are what the model features will use. What exists
 is the plumbing they run on (section 2): manifests and their validator, the catalogue with a status per
-computer, the device probe, one queue lane per device, the worker protocol and runner, and the test family
-`fake-memory`, which embeds with a hash of the bytes and needs no PyTorch.
+computer, the device probe, one queue lane per device, the worker protocol and runner, the test family
+`fake-memory`, which embeds with a hash of the bytes and needs no PyTorch, and the first shared network: the
+component `dinov2` with its consented weights download, the embed job, the workspace embedding cache, the
+near-duplicate groups and `continuous-learning bench` ([classification.md](classification.md#backbone-and-embeddings)).
 
 Licence column: code / weights. "Research only" licences are accepted (the project is research, non-commercial) and
 recorded in every model card. Gated = needs a token kept in the OS keyring and an explicit licence acceptance.
@@ -94,15 +96,23 @@ src/continuous_learning/ml/
   workers/run.py             single entry: loads the family named in spec.json, calls the operation
   workers/probe.py           devices and installed modules, run in the ML Python
   workers/fake.py            worker of the test family fake-memory (NumPy only)
+  workers/_embedding.py      the embedding loop of the backbone workers (NumPy + Pillow): decode, batches, segments
+  workers/backbone.py        worker of the backbone components (torch + timm): embed, self_check
+  components.py              component files, variants, extractor fingerprint
+  components/<id>.json       a shared network (today dinov2): preprocessing, output, pinned weights per variant
+  weights.py                 consented download, SHA-256 check, cache under the workspace
+  embeddings.py              EmbeddingStore: the workspace cache keyed by (image hash, extractor_fp)
+  embed.py                   the ml_embed job: weights, missing images, worker, segments, groups
+  groups.py                  near-duplicate groups (connected components of cosine)
+  bench.py                   continuous-learning bench: images/s and peak RAM
   families/<family_id>/
     manifest.json            declaration (section 2.1)
     worker.py                implementation (section 2.3); imports torch and its own dependencies
     README.md                short card: method, sources, licence, limits
 ```
 
-Planned: `family_api.py` (base class and helpers for worker modules: RAM guard, seeding, writers),
-`components/<id>.json` (shared networks: DINOv2, SAM 2.1... with their weights catalogue and preprocessing) and
-the shared contract tests `tests/continuous_learning/ml/families/<family_id>/test_worker.py` (section 2.6).
+Planned: `family_api.py` (base class and helpers for worker modules: RAM guard, seeding, writers), more
+components (SAM 2.1...) and the shared contract tests of the families `tests/continuous_learning/ml/families/<family_id>/test_worker.py` (section 2.6).
 
 ### 2.1 Manifest
 
@@ -173,18 +183,22 @@ section 2.4; `produces` in section 2.3.2 plus `embeddings`; `operations` keys in
 `export`, `encode`, `decode`, `self_check`, each with `where` (`core` or `worker`) and `lane` (`light`, `device`
 or `cpu`); `artefact` also `none`; every variant has a unique `id`, a `label` and `default_for` device kinds.
 
-**Component file** (`components/dinov2.json`): `id`, `kind` (`backbone`, `segmenter`, `detector_base`),
-preprocessing (`mean`, `std`, `sizes`, `multiple_of`, `resize`, `decode_mode`), outputs (`global`, `patches`,
-`image_embedding`), and the **weights catalogue**:
+**Component file** (`ml/components/dinov2.json`, validated by `ml/components.py`): `component_version`, `id`
+(equal to the file name), `kind` (`backbone`; `segmenter` and `detector_base` are planned), `name` (pt and en),
+`extra`, `requires`, `worker` (inside `ml/`), `licence`, `preprocessing` (`decode_mode`, `resize`,
+`interpolation`, `size`, `sizes`, `multiple_of`, `mean`, `std`), `output` (`token`, `normalise`, `dtype`) and the
+variants, each with its timm `model`, `dim`, `batch` per device kind, `default_for` and the pinned **weights**:
 
 ```json
-{"variant": "vits14", "files": [{"name": "model.safetensors", "repo": "timm/vit_small_patch14_dinov2.lvd142m",
-  "revision": "<pinned commit>", "sha256": "<64 hex>", "bytes": 88000000, "licence": "Apache-2.0"}],
- "needs_token": false}
+{"id": "vits14", "alias": "dinov2-s", "label": "ViT-S/14", "model": "vit_small_patch14_dinov2.lvd142m",
+ "dim": 384, "params_m": 22, "default_for": ["cpu"], "batch": {"cpu": 16, "mps": 32, "cuda": 64},
+ "weights": {"file": "model.safetensors", "repo": "timm/vit_small_patch14_dinov2.lvd142m",
+             "revision": "<40 hex: pinned commit>", "sha256": "<64 hex>", "bytes": 88240510, "licence": "Apache-2.0"}}
 ```
 
-The weights allow-list is the union of all component and family catalogues. Anything outside it needs the person's
-explicit confirmation; a gated file needs the token and a recorded acceptance.
+The weights allow-list is the union of the component catalogues: nothing else is downloaded, and a file of the
+list only with the person's consent (`weights_consent_required`, with the size and the licence). A rule test keeps
+every in-tree component valid with pinned weights. Gated files (token and recorded acceptance) are planned.
 
 ### 2.2 Parameters schema
 
@@ -240,8 +254,10 @@ also reports `family`, `family_version` and the sha256 of the worker file. The s
 }
 ```
 
-`cache` (`<workspace>/cache/embeddings`, `<workspace>/cache/models`) joins the spec with the first family that
-caches embeddings or downloads weights. Every path is under the workspace or the package; none is fixed.
+The spec of an `embed` job adds `component` (timm model, embedding length, size, preprocessing and the path of
+the cached weights file) and `params.batch_size` / `segment_size`; the worker writes segments into `out/` and the
+server commits each one to `<workspace>/cache/embeddings/<extractor_fp>/`. Every path is under the workspace or the
+package; none is fixed.
 
 | Operation | Input | Output | Who runs it |
 |---|---|---|---|
@@ -443,7 +459,8 @@ Parameters      Resolution [224 v]   Head [Auto v]   Advanced v
 - "Not installed" families show the extra to install; installing needs the person's or IT's approval and is never
   done by the app.
 - Gated families show the licence summary and an acceptance step; the token is stored in the OS keyring.
-- Speed figures come from `bench` (planned) on this machine; before a measurement they read "not measured".
+- Speed figures come from `continuous-learning bench` on this machine (`<workspace>/bench.json`); before a
+  measurement they read "not measured".
 - The choice is saved per project and functionality as the **active configuration** for live suggestions; every
   version records its own choice in the card.
 
