@@ -60,6 +60,7 @@
   min-block-size: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--side-w);
+  grid-template-rows: minmax(0, 1fr);  /* the row is as tall as the window leaves, so the lists scroll inside their panels */
   gap: var(--space-2);
 }
 .label-layout[data-queue="open"] { grid-template-columns: 13rem minmax(0, 1fr) var(--side-w); }
@@ -81,6 +82,10 @@
 .label-queue .filter-bar { gap: var(--space-1); }
 .label-queue .chip, .label-queue .btn-tertiary { min-block-size: var(--control-md); padding-inline: var(--space-3); font-size: var(--text-base); }
 .label-queue .panel-title { font-size: var(--text-md); }
+#label-queue { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }  /* the list scrolls inside the panel, not past it */
+/* the filters always fit the panel: the segments share the width and wrap when it is narrow (pt and en) */
+.label-queue .segmented { flex-wrap: wrap; inline-size: 100%; }
+.label-queue .segmented > button { flex: 1 1 auto; padding-inline: var(--space-2); }
 
 /* ---------- the queue ---------- */
 
@@ -93,9 +98,12 @@
   padding: 2px;
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;  /* a thin bar that is always there: it says the list scrolls and where you are */
+  scrollbar-color: var(--border-strong) transparent;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
   align-content: start;
+  grid-auto-rows: max-content;  /* a row is as tall as its thumbnail (square), even in a list that has a fixed height */
   gap: var(--space-2);
 }
 .queue-item {

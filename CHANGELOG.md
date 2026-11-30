@@ -8,6 +8,7 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+- Label queue panel (#186): the list of images scrolls inside the panel with a thin scrollbar that is always visible (before, it grew past the window and could not be scrolled), the All, Unlabeled and Labeled filter shares the panel width and wraps instead of being cut, and two thumbnails fit beside the scrollbar. Checked in pt and en, light and dark, at 1440 px.
 - Label at 375 px (#177): the suggestion chip sits under the name line and to the right of the tool rail (no longer over them), the current-label bar wraps so the chip is not cut, and the Overview number tiles keep "64 / 1,344" on one line.
 - Names instead of internal ids (#182): the Activity menu shows the project name, Runs names its rows "Run 1", "Run 2"... (the job id stays as a tooltip), the picker's family and size radios and the project type checkboxes are named by their visible title, the functionality segments by their label (not the "arrives later" tooltip), and the class table of Compare has a clear heading and caption.
 - The ONNX export error gives the command that installs the missing package into the ML Python (`"<python>" -m pip install ".[onnx]"`), in pt and en (#178).

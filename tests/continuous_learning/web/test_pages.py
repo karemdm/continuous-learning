@@ -725,6 +725,14 @@ def test_on_a_phone_the_suggestion_chip_stays_clear_of_the_header_and_the_tool_r
     assert ".metrics .metric-value { font-size: var(--text-xl); white-space: nowrap; }" in projects
 
 
+def test_the_label_queue_panel_scrolls_inside_itself_and_its_filters_fit():
+    css = (STATIC_DIR / "css" / "label.css").read_text(encoding="utf-8")
+    assert "grid-template-rows: minmax(0, 1fr);" in css  # the workspace row is as tall as the window leaves
+    assert "#label-queue { flex: 1; min-block-size: 0;" in css  # the host of the list may shrink
+    assert "scrollbar-width: thin;" in css and "grid-auto-rows: max-content;" in css
+    assert ".label-queue .segmented { flex-wrap: wrap; inline-size: 100%; }" in css
+
+
 @needs_node
 def test_the_next_step_follows_the_classes_the_images_and_the_labels():
     expression = (
