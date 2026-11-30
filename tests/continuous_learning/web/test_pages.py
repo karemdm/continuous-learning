@@ -1427,3 +1427,9 @@ def test_a_delete_is_refused_up_front_with_the_reason_in_words_while_a_job_uses_
 def test_a_version_without_the_list_of_its_training_images_says_so_on_its_card():
     card = read_static("js", "components", "version-card.js")
     assert "card.support_missing === null" in card and "ui.models.card.examples_unknown" in card
+
+
+def test_the_learn_result_line_describes_the_current_version_not_the_newest():
+    panel = read_static("js", "components", "learn-panel.js")
+    assert "card.number === info?.current" in panel and "resultLine(shown)" in panel
+    assert "resultLine(newest)" not in panel

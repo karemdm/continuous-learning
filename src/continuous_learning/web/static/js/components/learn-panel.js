@@ -103,7 +103,7 @@ export function askConsent(params, accept = "ui.learn.consent.accept") {
  *   head...) when the person chose them in Models; Label and Data send none.
  * @returns {{button: HTMLElement, card: HTMLElement, refresh: Function, busy: Function, latest: Function}} the
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
- *   the state again; call it after labels change), `busy()` and `latest()` (the newest card or null).
+ *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
 export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = () => ({}) }) {
   const base = typePath(projectId, type);
@@ -129,6 +129,16 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   button.setAttribute("aria-describedby", reason.id);
 
   /**
+   * Choose the version the result line describes: the current one (the one that writes the suggestions), or the
+   * newest while no version was made current.
+   * @returns {Object|null} a model card, or null when there is none.
+   */
+  function shownModel() {
+    const models = info?.models ?? [];
+    return models.find((card) => card.number === info?.current) ?? models[0] ?? null;
+  }
+
+  /**
    * Show what the panel knows: the button and its reason, the result line and the hint to learn again.
    */
   function paint() {
@@ -143,7 +153,8 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     cancel.lastElementChild.textContent = t("ui.learn.cancel");
     cancel.disabled = running?.stopping === true;
     const newest = info?.models?.[0] ?? null;
-    line.textContent = failure ?? (newest ? resultLine(newest) : "");
+    const shown = shownModel();
+    line.textContent = failure ?? (shown ? resultLine(shown) : "");
     line.hidden = running !== null || !line.textContent;
     line.classList.toggle("is-error", failure !== null);
     const fresh = state?.new_since_last ?? 0;
@@ -340,6 +351,6 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     refreshTexts: paint,
     busy: () => running !== null,
     start: () => start(false),
-    latest: () => info?.models?.[0] ?? null,
+    latest: shownModel,
   };
 }

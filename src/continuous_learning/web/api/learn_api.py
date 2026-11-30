@@ -18,6 +18,7 @@ from continuous_learning.ml.embed import DEFAULT_COMPONENT
 from continuous_learning.ml.heads import DONT_KNOW
 from continuous_learning.ml.learn import LearnState, learn_state, submit_learn
 from continuous_learning.ml.models import list_cards, read_support
+from continuous_learning.ml.versions import read_current
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.labels_api import LabelOut, LabelsDep, label_out
@@ -63,10 +64,15 @@ class LearnStateOut(BaseModel):
 
 
 class ModelsOut(BaseModel):
-    """Answer of ``GET .../models``: the cards, newest first, and the state of the type."""
+    """Answer of ``GET .../models``: the cards, newest first, the state of the type and the current version.
+
+    ``current`` is the number of the version a person made current, or None while none was (then the newest
+    version is the one that writes the suggestions).
+    """
 
     models: list[dict[str, Any]]
     state: LearnStateOut
+    current: int | None = None
 
 
 class TopOut(BaseModel):
@@ -243,8 +249,8 @@ def models(project_id: str, annotation_type: str, images: ImagesDep, labels: Lab
         labels: the label store.
 
     Returns:
-        The cards, newest first, and the state: examples, per class, whether it can learn now and how many
-        came after the newest model.
+        The cards, newest first, the state (examples, per class, whether it can learn now and how many came
+        after the newest model) and the number of the current version, if one was chosen.
     """
     state = learn_state(images, labels, project_id, annotation_type)
     project_dir = images.projects.path_of(project_id)
@@ -255,7 +261,11 @@ def models(project_id: str, annotation_type: str, images: ImagesDep, labels: Lab
         # how many of the images it learned from the project no longer has (None: the list was not kept)
         gone = None if support is None else sum(1 for image_id in support if image_id not in known)
         cards.append({**card, "support_missing": gone})
-    return ModelsOut(models=list(reversed(cards)), state=state_out(state))
+    return ModelsOut(
+        models=list(reversed(cards)),
+        state=state_out(state),
+        current=read_current(project_dir, annotation_type),
+    )
 
 
 @router.get(TYPE_PATH + "/suggestions/{image_id}")

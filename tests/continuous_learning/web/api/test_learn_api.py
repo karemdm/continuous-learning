@@ -3,6 +3,7 @@ import time
 import pytest
 
 from continuous_learning.ml.components import Components
+from continuous_learning.ml.versions import write_current
 
 WAIT = 60
 TYPE = "types/classification"
@@ -268,3 +269,13 @@ def test_a_version_made_before_the_list_was_kept_gives_none(client, project, ids
     (tmp_path / "ws" / "projects" / project / "models" / "m1" / "support.json").unlink()
     (card,) = client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"]
     assert card["support_missing"] is None
+
+
+def test_the_models_answer_says_which_version_is_current(client, project, ids, tmp_path):
+    teach(client, project, ids)
+    learn(client, project)
+    learn(client, project)
+    answer = client.get(f"/api/projects/{project}/{TYPE}/models").json()
+    assert [card["number"] for card in answer["models"]] == [2, 1] and answer["current"] is None
+    write_current(tmp_path / "ws" / "projects" / project, "classification", 1)  # a person chose the older one
+    assert client.get(f"/api/projects/{project}/{TYPE}/models").json()["current"] == 1
