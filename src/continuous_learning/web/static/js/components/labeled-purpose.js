@@ -90,8 +90,8 @@ export function createPurposeChooser({ onChange }) {
   const total = el("p", { class: "purpose-total", role: "status" });
   const head = el("tr", {}, ...["class", "taught", "reference"].map((key) => el("th", { scope: "col", "data-col": key })));
   const rows = el("tbody");
-  const table = el("table", { class: "purpose-table" }, el("thead", {}, head), rows);
-  const element = el("fieldset", { class: "purpose" }, legend, el("div", { class: "purpose-cards" }, ...cards.map((card) => card.label)), numberField, note, total, el("div", { class: "purpose-scroll" }, table));
+  const table = el("table", { class: "table purpose-table" }, el("thead", {}, head), rows);
+  const element = el("fieldset", { class: "purpose" }, legend, el("div", { class: "purpose-cards" }, ...cards.map((card) => card.label)), numberField, note, total, el("div", { class: "table-frame purpose-scroll" }, table));
 
   /**
    * Write the texts and the counts for the current choice.

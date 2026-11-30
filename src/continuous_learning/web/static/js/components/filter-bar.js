@@ -83,16 +83,16 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
    */
   function paint() {
     element.setAttribute("aria-label", t("ui.data.filter.label"));
-    const chips = Object.entries(KINDS).map(([kind, key]) =>
+    const kinds = Object.entries(KINDS).map(([kind, key]) =>
       el("button", {
         type: "button",
-        class: "chip",
         "data-filter": kind,
         "aria-pressed": String(filter.kind === kind),
         text: t(key),
         onclick: () => change({ kind, classId: null }),
       }),
     );
+    const chips = el("div", { class: "segmented" }, ...kinds);
     const chosen = filter.kind === "class" ? classes.find((item) => item.id === filter.classId) : null;
     const byClass = el(
       "button",
@@ -138,7 +138,7 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
           ),
         ]
       : [];
-    element.replaceChildren(...chips, byClass, ...marked, ...suggested);
+    element.replaceChildren(chips, byClass, ...marked, ...suggested);
     if (chosen) {
       element.append(el("button", { type: "button", class: "btn btn-tertiary", text: t("ui.filter.clear"), onclick: () => change(ALL) }));
     }

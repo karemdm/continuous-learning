@@ -100,8 +100,8 @@ Empty state pattern: icon + one sentence + one primary button + one link.
 ### 3.2 Projects and the project page
 
 **Projects** (`#/projects`): a responsive grid of project cards (1 column on phones, up to 4 or 5 on wide screens,
-the whole width of the screen). Each card has a stripe made of the class colours, the name (a link), the
-description, the annotation type chip, the number of classes with one coloured chip per class (swatch, border and name; the
+the whole width of the screen). Each card has the name (a link), the
+description, the annotation type badge, the number of classes with one class tag per class (swatch and name; the
 colour is decoration, the name is the meaning), the created and updated dates formatted by `Intl` in the language
 of the interface, an **Open project** button and an actions menu (open, rename, edit description, **Delete project
 (goes to the trash)**). A project that was just created or renamed is highlighted, scrolled into view and focused,
@@ -738,22 +738,56 @@ coarse pointer or under 768 px, where `--hit-min` is 44 px and a button or chip 
 
 ### 5.2 Components
 
-- Type, space, shape, elevation and control heights are the tokens of 5.1; mono for ids and shortcuts. Prose at most 72ch;
-  button labels at most 28 characters; no continuous caps; zoom to 200% without loss. Cards use a border and no shadow.
-- **Shell**: rail with Projects, Data, Label and Settings (Learn, Review and Evolve have colours but
-  no screen yet, so they are not listed); icon-only rail from 768 px, a bottom bar of tabs under 768 px; theme
-  button (system, light, dark) and language button (pt, en) in the top bar, both also in Settings; shortcuts
-  `?` (list), `1` to `4` (areas), by physical key, never inside a text field or dialog, and switchable off in
-  Settings (WCAG 2.1.4). The rail collapses and scrolls (planned).
-- **Components**: buttons (primary in the brand blue, secondary outline, tertiary text, danger; size L for the main
-  action; loading state "Learning..."; disabled **with a visible reason**); chips (class with colour dot and name,
-  count, status with icon, toggle filter with `aria-pressed`); cards (project, version, example, number); dialogs
-  (title, body, primary button, X and "Close", Esc, focus trapped and returned, one modal at a time, bottom sheet
-  on phones); toasts (bottom corner, 5 s, "Undo" when reversible, `role=status`, pause on hover); progress with
-  ETA; tables (sticky header, `aria-sort`, focusable rows, cards on phones); image grid (state tag, provenance
-  badge, selection checkbox, size slider; paginated with `IntersectionObserver`, no full virtualisation under
-  about 20,000 images); LoopBar; verdict bar; curve with band; risk slider; shortcuts panel (`?`); dismissible
-  context banner; empty state; tool toolbar; minimap; tooltip (also on focus).
+All of them are in `app.css` (the class colour, the class tag, the picker and the library pieces are in
+`projects.css`, `label.css` and `data.css`). Every one has a visible focus (5.5), and nothing relies on colour alone.
+
+- **Button.** Primary (`.btn-primary`: the brand fill, one per region), secondary (`.btn-secondary`: surface with a 3:1
+  border), ghost (`.btn-tertiary`, `.btn-ghost`: transparent, for toolbars, row actions and icon buttons), danger
+  (`.btn-danger`, in a confirmation; elsewhere `.btn-danger-outline`) and link (`.btn-link`). Sizes: `.btn-small` 28,
+  default 32, `.btn-lg` 36 px. Weight 500, radius 4, a 16 px icon with a 6 px gap. Disabled is flat and grey and the
+  reason is written beside it (`aria-describedby`).
+- **Input, select, textarea** (`.input`): 32 px (40 on touch), radius 4, a 3:1 border, the surface fill (one step up
+  in the dark theme), 14 px text; a select has its own chevron and an invalid field has a red border, a warning
+  sign and the message under it (`.field-error`); the label is above it, 13 px and weight 500.
+- **Segmented control** (`.segmented`): a few buttons in one frame separated by rules; the pressed one (`aria-pressed`)
+  is grey, heavier and has a check mark. Used by the All, Unlabeled and Labeled filter of the grid and the queue.
+- **Tabs** (`.tabs`, `.tab`): underline tabs, 36 px, muted; the selected one is darker, heavier and has a 2 px blue
+  underline (`aria-selected`, arrow keys, Home and End).
+- **Table** (`.table` in a `.table-frame`): 13 px, a grey sticky header of 12 px text, 1 px rules between rows, no zebra,
+  numbers in `tabular-nums`, hover grey and a selected row in the soft blue. The class mapping and the
+  purpose tables of a labelled import use it.
+- **Badge, chip and count are three things.** A badge (`.badge`, and any `span.chip`): 20 px, 12 px text, radius 3, a soft
+  fill (`ok`, `warn`, `danger`, `info`, `brand` or neutral); a status always has a word. A filter chip
+  (`button.chip`): 28 px, radius 4, a 3:1 border; pressed (`aria-pressed`) it is the soft blue with a check mark. A
+  count (`.count`): a plain mono number in a small grey box. A class tag (`.class-chip`) is a swatch and a name with no
+  fill.
+- **Class swatch.** 10 px, radius 2, with a 1 px ring (`--class-ring`) next to the name. A class colour is never the
+  fill or the border of a row, a chip, a picker option, a tile or a card; the only fills are the swatch, the colour
+  preview of the colour dialog, the stacked class progress bar of the Label header and the overlays on the image (a
+  test checks it).
+- **Progress.** A 4 px grey track with a brand fill (`.import-bar`, `.mini-bar`, `.progress-bar`); green only when the
+  whole thing is done; an indeterminate bar moves, and stands still with `prefers-reduced-motion`.
+- **Dialog** (`.dialog`, `.dialog-sm`, `.dialog-lg`): 25, 35 (default) and 50 rem wide, a 48 px header with the title
+  and the X, a 20 px body, a footer with the primary button last; radius 8, `--elev-3`, a 40% (light) or 60% (dark)
+  backdrop. Under 768 px it is a bottom sheet with a grab handle, at most 90% of the height. Esc closes, focus is trapped
+  and returned, and there is always a visible Close.
+- **Drawer** (`.drawer`, `.drawer-head`, `.drawer-body`, `.drawer-foot`): a panel on the right edge, full height, for what
+  belongs beside the page: a 48 px header, a scrolling body and a sticky footer with the primary action; a full-screen
+  sheet on phones.
+- **Toast** (`.toast`): rare, bottom right, 360 px, a 3 px bar in the semantic colour, "Undo" when it can be undone,
+  5 s and pausing on hover or focus; errors of a form stay next to the field.
+- **Strip** (`.notice`, `.notice-inline`, `.notice-info`, the import and export cards): a soft fill, a 1 px border of
+  the semantic colour at 40%, an icon or a title and one sentence.
+- **Empty state** (`.empty`, the drop zone): a 40 px muted icon, a title, one sentence, one primary button and one link.
+- **Metric tile** (`.figure`): a label, a 24 px mono number and a hint, in a bordered tile.
+- **Keyboard badge** (`kbd`): 18 px, 11 px mono, radius 3, a 1 px border.
+- **Shell.** The rail has Projects, Data, Label and Settings (icon only from 768 to 1023 px, a bottom bar under 768 px);
+  an item is 36 px, 13 px text, the active one on `--surface-3` with the 2 px marker in the colour of its area. The top bar
+  is 48 px, neutral, with the theme and language buttons, also in Settings. Shortcuts: `?` (list) and `1` to `4`
+  (areas), by physical key, never inside a text field or dialog, and switchable off in Settings (WCAG 2.1.4).
+- **Also built:** progress with ETA; the image grid (state tag, provenance badge, selection check, size slider,
+  paginated with `IntersectionObserver`); the shortcuts panel; the dismissible strips; the tool rail; the class
+  picker.
 
 ### 5.3 Breakpoints
 

@@ -39,7 +39,7 @@ function reportError(error) {
  * @param {{id: string, type: string, classes: Array<{id: string, name: string, color: string}>}} project - the project, with
  *   the annotation type shown and its classes (see `withTypes`).
  * @param {Function} [onChange] - called with the list of classes after each change, for the page to redraw
- *   what depends on it (the colour stripe).
+ *   what depends on it.
  */
 export function mountClassPanel(root, project, onChange = () => {}) {
   const base = `${typePath(project.id, project.type)}/classes`;

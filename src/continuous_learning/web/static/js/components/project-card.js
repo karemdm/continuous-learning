@@ -1,5 +1,5 @@
 /**
- * The card of a project in the Projects list: a stripe with the class colours, the name, the description,
+ * The card of a project in the Projects list: the name, the description,
  * the annotation types, the classes as coloured chips, the dates and the actions.
  * @module components/project-card
  */
@@ -12,18 +12,6 @@ import { classChip } from "./class-chip.js";
 import { createMenu } from "./menu.js";
 
 const MAX_CHIPS = 8;
-
-/**
- * Build the colour stripe at the top of a card (one segment per class, in order).
- * @param {Array<{color: string}>} classes - the classes of the project.
- * @returns {HTMLElement} the stripe (decoration only).
- */
-function stripe(classes) {
-  const segments = classes.length
-    ? classes.map((item) => el("span", { class: "stripe-segment", style: `--c: ${item.color}` }))
-    : [el("span", { class: "stripe-segment is-empty" })];
-  return el("div", { class: "project-stripe", "aria-hidden": "true" }, ...segments);
-}
 
 /**
  * Build the card of a project.
@@ -58,7 +46,6 @@ export function projectCard(project, actions) {
   return el(
     "article",
     { class: "project-card", "data-project": project.id, tabindex: "-1" },
-    stripe(project.classes),
     el(
       "div",
       { class: "project-card-body" },

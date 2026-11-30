@@ -8,6 +8,7 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+- Base components restyled (#149): buttons (primary, secondary, ghost, danger, link; sizes 28, 32 and 36 px), inputs and selects, a segmented control for the label filter, underline tabs, dense tables, badges, chips and counts as three different things, 4 px progress bars, dialogs in three widths with a bottom sheet on phones, a drawer, toasts, strips and empty states. A class colour is only a 10 px swatch next to the name: class rows, tags, picker options, tiles and cards lose their coloured fills and borders, and the colour stripe of the project card is gone.
 - Design tokens for a dense, professional look (#149): a 14 px type scale (13 px in tables and toolbars), a 4 px space scale, radii of 3, 4, 6 and 8 px, shadows only on what floats, control heights of 28, 32 and 36 px (40 with a 44 px hit area on touch), neutral grey light and dark themes, one brand blue for every primary action, the area colour reduced to a navigation accent, the class swatch at 10 px with a ring and a dark neutral canvas for images. The contrast test measures every pair of the new palette in both themes.
 
 ## 0.2.0 - 2026-11-30

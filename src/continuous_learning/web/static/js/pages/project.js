@@ -21,18 +21,6 @@ import { t } from "../shell/i18n.js";
 import { withTypes } from "../shell/types.js";
 
 /**
- * Draw the colour stripe of the page header (one segment per class).
- * @param {HTMLElement} stripe - the stripe element.
- * @param {Array<{color: string}>} classes - the classes in order.
- */
-function paintStripe(stripe, classes) {
-  const segments = classes.length
-    ? classes.map((item) => el("span", { class: "stripe-segment", style: `--c: ${item.color}` }))
-    : [el("span", { class: "stripe-segment is-empty" })];
-  stripe.replaceChildren(...segments);
-}
-
-/**
  * Fill the page with a project.
  * @param {HTMLElement} root - the page.
  * @param {Object} project - the project with its types (see `withTypes`).
@@ -70,7 +58,6 @@ export async function showProject(root, id) {
     return;
   }
   const q = (selector) => root.querySelector(selector);
-  const stripe = q("#hero-stripe");
   q("#project-hero").hidden = false;
 
   /**
@@ -97,12 +84,11 @@ export async function showProject(root, id) {
   }
 
   /**
-   * Draw everything that depends on the annotation type in use: the stripe, the type switcher, the classes
+   * Draw everything that depends on the annotation type in use: the type switcher, the classes
    * panel, and (below) the next step with the types and the tasks.
    */
   function draw() {
     fillHeader(root, project);
-    paintStripe(stripe, project.classes);
     q("#project-type").replaceChildren(
       createTypeSwitcher({
         projectId: project.id,
@@ -116,10 +102,7 @@ export async function showProject(root, id) {
     );
     const panel = q("#class-panel");
     panel.hidden = false;
-    mountClassPanel(panel, project, (classes) => {
-      paintStripe(stripe, classes);
-      showSummary();
-    });
+    mountClassPanel(panel, project, () => showSummary());
     showSummary();
   }
 

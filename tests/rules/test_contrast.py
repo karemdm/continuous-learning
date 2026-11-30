@@ -134,16 +134,25 @@ def mix(foreground: str, background: str, share: float) -> str:
 
 
 @pytest.mark.parametrize("theme", [0, 1], ids=["light", "dark"])
-@pytest.mark.parametrize("share", [0.10, 0.14], ids=["class-row-10", "class-chip-14"])
-def test_text_stays_readable_on_a_tint_of_every_class_colour(theme, share):
-    # projects.css tints a class row (10%) and a class chip (14%) with the class colour; the text is --text
-    text, surface = COLOURS["text"][theme], COLOURS["surface"][theme]
-    low = [
-        (f"class-{n}", round(ratio(text, mix(COLOURS[f"class-{n}"][0], surface, share)), 2))
-        for n in range(1, len(PALETTE) + 1)
-        if ratio(text, mix(COLOURS[f"class-{n}"][0], surface, share)) < 4.5
-    ]
-    assert not low, f"below 4.5:1: {low}"
+def test_a_semantic_border_at_40_percent_still_has_a_visible_edge_on_its_soft_fill(theme):
+    # a strip has a 1 px border of the semantic colour at 40% over its soft fill (decoration; the icon and the
+    # title say it), so it is only checked to be a real step away from the fill
+    for name in (*SEMANTIC, "brand"):
+        fill = COLOURS[f"{name}-soft"][theme]
+        edge = mix(COLOURS[name][theme], fill, 0.4)
+        assert ratio(edge, fill) > 1.1, name
+
+
+def test_no_row_chip_or_tile_is_filled_or_framed_in_a_class_colour():
+    # a class colour is a swatch next to the name: no tint, no coloured fill or border (only the overlays on
+    # the image stage and the stacked progress bar of the Label header fill with it)
+    allowed = {".class-swatch", ".swatch", ".color-preview", ".progress-seg", ".canvas.has-suggestion"}
+    for sheet in SHEETS:
+        css = re.sub(r"/\*.*?\*/", "", (CSS_DIR / sheet).read_text(encoding="utf-8"), flags=re.S)
+        assert "color-mix(in srgb, var(--c" not in css.replace("var(--c, var(--brand))", ""), sheet
+        for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+            if "var(--c)" in body and not any(name in selector for name in allowed):
+                assert "background: var(--c)" not in body and "border" not in body, (sheet, selector.strip())
 
 
 def test_the_class_tokens_are_the_palette_of_the_classes():

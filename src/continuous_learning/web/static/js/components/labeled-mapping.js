@@ -158,8 +158,8 @@ export function createMappingTable({ classes, onChange }) {
   const head = el("tr", {}, ...["name", "images", "masks", "class"].map((key) => el("th", { scope: "col", "data-col": key })));
   const body = el("tbody");
   const empty = el("p", { class: "muted", hidden: true });
-  const table = el("table", { class: "map-table" }, el("thead", {}, head), body);
-  const element = el("div", { class: "map" }, el("div", { class: "map-tools" }, filter), el("div", { class: "map-scroll" }, table), empty);
+  const table = el("table", { class: "table map-table" }, el("thead", {}, head), body);
+  const element = el("div", { class: "map" }, el("div", { class: "map-tools" }, filter), el("div", { class: "table-frame map-scroll" }, table), empty);
 
   /**
    * Write the texts of the header and the filter.
