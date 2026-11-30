@@ -307,3 +307,16 @@ class DeviceProbe:
             if self._cached is None or refresh:
                 self._cached = run_probe(self.python, self.modules, self._timeout)
             return self._cached
+
+    def warm(self) -> threading.Thread:
+        """Run the probe in a background thread so the first request does not wait for it.
+
+        Importing torch in the ML Python takes 10 to 20 seconds on a cold disk. A request that comes while the
+        probe still runs waits for the same run (the lock), and later ones read the cache.
+
+        Returns:
+            The daemon thread, already started.
+        """
+        thread = threading.Thread(target=self.get, name="device-probe", daemon=True)
+        thread.start()
+        return thread

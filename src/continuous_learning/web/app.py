@@ -45,8 +45,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     The state of the app then holds ``workspace``, ``projects``, ``classes``, ``images``, ``labels``,
     ``tasks``, ``types``, ``families`` (the model family catalogue), ``components`` (the shared networks),
-    ``devices`` (the probe of the ML Python, run on first use) and ``scheduler``. On shutdown the running
-    job is asked to cancel, the queue stops, and the label index is saved before the lock is released.
+    ``devices`` (the probe of the ML Python, run on first use, or at start when the server is served) and
+    ``scheduler``. On shutdown the running job is asked to cancel, the queue stops, and the label
+    index is saved before the lock is released.
 
     Args:
         app: the application; ``app.state.settings`` tells which workspace to open.
@@ -80,7 +81,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         components = Components()
         app.state.components = components
         modules = [*families.requires(), *components.requires(), *EXPORT_MODULES]
-        app.state.devices = DeviceProbe(settings.ml_python_path(), modules)
+        probe = DeviceProbe(settings.ml_python_path(), modules)
+        app.state.devices = probe
+        if app.state.warm_probe:
+            probe.warm()  # the cold import of torch must not be paid by the first visit to Models
         scheduler = Scheduler(workspace)
         app.state.scheduler = scheduler
         projects.add_busy_source(
@@ -96,11 +100,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         workspace.close()
 
 
-def create_app(settings: Settings) -> FastAPI:
+def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     """Build the application.
 
     Args:
         settings: the process settings (workspace, port of the guard, default language of the errors).
+        warm_probe: run the probe of the ML Python as soon as the server starts (the command line does; tests
+            leave it off so no subprocess starts).
 
     Returns:
         The FastAPI application. Run it inside its lifespan (uvicorn does, or ``with TestClient(app)``).
@@ -114,6 +120,7 @@ def create_app(settings: Settings) -> FastAPI:
         openapi_url="/api/openapi.json",
     )
     app.state.settings = settings
+    app.state.warm_probe = warm_probe
     app.add_middleware(LocalOnly, port=settings.port, language=settings.language)
     errors.install(app)
     app.include_router(projects_api.router)

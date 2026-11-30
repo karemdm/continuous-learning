@@ -72,6 +72,7 @@ def test_serve_runs_uvicorn_on_loopback_with_the_default_port(served):
     (call,) = served
     assert (call["host"], call["port"]) == ("127.0.0.1", 8095)
     assert call["app"].state.settings.port == 8095
+    assert call["app"].state.warm_probe is True
 
 
 def test_serve_port_option_sets_the_port_of_the_server_and_the_guard(served):

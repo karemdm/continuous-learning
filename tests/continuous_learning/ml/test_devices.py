@@ -119,3 +119,17 @@ def test_the_cached_probe_runs_once_until_refresh(monkeypatch):
 
 def test_the_default_ml_python_is_the_server_python():
     assert devices.default_ml_python() == PYTHON
+
+
+def test_warm_runs_the_probe_in_a_thread_and_a_later_get_reads_the_cache(monkeypatch):
+    calls = []
+
+    def fake(python, modules, timeout):
+        calls.append(modules)
+        return Probe(python=str(python), ok=True, devices=(devices.core_cpu(),))
+
+    monkeypatch.setattr(devices, "run_probe", fake)
+    cached = DeviceProbe(PYTHON, ["numpy"])
+    cached.warm().join(timeout=10)
+    assert cached.get().ok is True
+    assert calls == [("numpy",)]

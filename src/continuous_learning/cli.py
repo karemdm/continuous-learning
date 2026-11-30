@@ -115,7 +115,9 @@ def serve(port: int | None, open_browser: bool) -> int:
         opener = threading.Timer(OPEN_DELAY, webbrowser.open, args=(url,))
         opener.daemon = True
         opener.start()
-    uvicorn.run(create_app(settings), host=settings.host, port=settings.port, log_level="info")
+    uvicorn.run(
+        create_app(settings, warm_probe=True), host=settings.host, port=settings.port, log_level="info"
+    )
     return 0
 
 
