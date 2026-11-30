@@ -54,6 +54,8 @@ passos 1 e 2 já funcionam.
 ## Como instalar e usar
 
 ```
+python -m venv .venv
+.venv\Scripts\activate          # Windows; no Linux e no macOS: source .venv/bin/activate
 pip install .
 continuous-learning serve --open
 ```

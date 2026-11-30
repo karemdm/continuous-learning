@@ -31,7 +31,16 @@ becomes current only when you decide; every label records who made it (a person 
 
 ## Install
 
-Python 3.12 or newer, any operating system.
+Python 3.12 or newer, any operating system. Install it in a virtual environment inside the checkout and
+activate that environment in every terminal where you run the app:
+
+```
+python -m venv .venv
+.venv\Scripts\activate          # Windows (cmd or PowerShell)
+source .venv/bin/activate        # Linux and macOS
+```
+
+Then, with the environment active:
 
 ```
 pip install .            # from a checkout
@@ -47,9 +56,14 @@ Apple MPS) by asking that Python, and works on the CPU when there is none.
 
 ## Run
 
+With the environment active:
+
 ```
 continuous-learning serve --open
 ```
+
+Without activating it, call the program inside the environment: `.venv\Scripts\continuous-learning serve --open`
+on Windows, `.venv/bin/continuous-learning serve --open` on Linux and macOS.
 
 `serve` listens on `127.0.0.1` only (port 8095 by default; `--port` or `CONTINUOUS_LEARNING_PORT` changes it) and
 keeps its data in `~/.continuous-learning` (or the folder in `CONTINUOUS_LEARNING_HOME`). Only one instance can
