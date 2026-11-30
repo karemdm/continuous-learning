@@ -148,3 +148,25 @@ def test_serve_without_open_does_not_touch_the_browser(served, monkeypatch):
 def test_main_without_a_command_prints_the_help(capsys):
     assert main([]) == 0
     assert "serve" in capsys.readouterr().out
+
+
+def test_bench_measures_with_the_fake_backbone(tmp_path, monkeypatch, capsys, fake_components):
+    monkeypatch.setenv("CONTINUOUS_LEARNING_HOME", str(tmp_path / "ws"))
+    monkeypatch.delenv("CONTINUOUS_LEARNING_ML_PYTHON", raising=False)
+    monkeypatch.setattr(cli, "Components", lambda: fake_components)
+    assert main(["bench", "--device", "cpu", "--n", "3", "--component", "fakenet-t"]) == 0
+    assert "images/s (3 images, generated" in capsys.readouterr().out
+    assert (tmp_path / "ws" / "bench.json").is_file()
+
+
+def test_bench_explains_why_it_cannot_run(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("CONTINUOUS_LEARNING_HOME", str(tmp_path / "ws"))
+    monkeypatch.setenv("CONTINUOUS_LEARNING_ML_PYTHON", sys.executable)
+    assert main(["bench", "--component", "nothing"]) == 1
+    assert "nothing" in capsys.readouterr().err
+
+
+def test_bench_refuses_a_bad_count(capsys):
+    with pytest.raises(SystemExit):
+        main(["bench", "--n", "0"])
+    assert "whole number" in capsys.readouterr().err

@@ -6,16 +6,21 @@ import threading
 import webbrowser
 from collections.abc import Sequence
 from dataclasses import replace
+from pathlib import Path
 
 import uvicorn
 
 from continuous_learning import __version__
 from continuous_learning.config import load_settings, parse_port
 from continuous_learning.errors import AppError
+from continuous_learning.ml.bench import DEFAULT_COMPONENT, DEFAULT_N, run_bench
+from continuous_learning.ml.components import Components
+from continuous_learning.ml.devices import AUTO, DeviceProbe
 from continuous_learning.web.app import create_app
 from continuous_learning.workspace import Workspace
 
 OPEN_DELAY = 1.0  # seconds to let the server start before the browser is opened
+MAX_BENCH_IMAGES = 100_000
 
 
 def port_argument(value: str) -> int:
@@ -53,7 +58,34 @@ def build_parser() -> argparse.ArgumentParser:
         "--port", type=port_argument, default=None, help="port to listen on (default: 8095 or the settings)"
     )
     serve.add_argument("--open", dest="open_browser", action="store_true", help="open the browser when ready")
+    bench = commands.add_parser("bench", help="measure images/s and peak RAM of a backbone on this computer")
+    bench.add_argument("--device", default=AUTO, help="auto, cpu, mps or cuda:N (default: auto)")
+    bench.add_argument("--n", type=count_argument, default=DEFAULT_N, help=f"images (default: {DEFAULT_N})")
+    bench.add_argument(
+        "--component", default=DEFAULT_COMPONENT, help=f"dinov2-s, dinov2-b... (default: {DEFAULT_COMPONENT})"
+    )
+    bench.add_argument("--images", type=Path, default=None, help="a folder of images (default: generated)")
+    bench.add_argument(
+        "--download", action="store_true", help="agree to download the weights when they are not cached"
+    )
     return parser
+
+
+def count_argument(value: str) -> int:
+    """Validate the ``--n`` option.
+
+    Args:
+        value: the text of the number.
+
+    Returns:
+        The number.
+
+    Raises:
+        argparse.ArgumentTypeError: if it is not a whole number from 1 to 100000.
+    """
+    if not value.isdigit() or not 1 <= int(value) <= MAX_BENCH_IMAGES:
+        raise argparse.ArgumentTypeError(f"a whole number from 1 to {MAX_BENCH_IMAGES}")
+    return int(value)
 
 
 def serve(port: int | None, open_browser: bool) -> int:
@@ -87,6 +119,41 @@ def serve(port: int | None, open_browser: bool) -> int:
     return 0
 
 
+def bench(args: argparse.Namespace) -> int:
+    """Measure a backbone on this computer and record the result in the workspace.
+
+    Args:
+        args: the parsed options (``device``, ``n``, ``component``, ``images``, ``download``).
+
+    Returns:
+        The exit code: 0 after a measure, 1 when it could not run (the reason is printed).
+    """
+    try:
+        settings = load_settings()
+        components = Components()
+        with Workspace.open(settings.workspace) as workspace:
+            devices = DeviceProbe(settings.ml_python_path(), components.requires())
+            result = run_bench(
+                workspace.root,
+                components,
+                devices,
+                args.component,
+                args.device,
+                args.n,
+                args.images,
+                args.download,
+            )
+    except AppError as error:
+        print(error.translate(), file=sys.stderr)
+        return 1
+    print(
+        f"{result['images_per_second']:.2f} images/s ({result['embedded']} images, {result['source']}, "
+        f"batch {result['batch_size']}, {result['size']} px), load {result['load_seconds']:.1f} s, "
+        f"peak RAM {result['peak_ram_mb']} MB"
+    )
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Entry point.
 
@@ -100,5 +167,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "serve":
         return serve(args.port, args.open_browser)
+    if args.command == "bench":
+        return bench(args)
     parser.print_help()
     return 0
