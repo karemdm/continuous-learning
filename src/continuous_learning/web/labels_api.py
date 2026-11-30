@@ -12,12 +12,14 @@ here: ``has_reference`` only says that there is one, so the screen where a perso
 count of references is in the summary and the class of each one in the list of images (see ``images_api``).
 """
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
+from continuous_learning.errors import InvalidRequest
 from continuous_learning.labels import (
+    CORRECTED,
     BulkReport,
     ClassLabel,
     LabelRecord,
@@ -58,10 +60,14 @@ class LabelOut(BaseModel):
 
 
 class LabelSet(Strict):
-    """Body of ``PUT /api/projects/{id}/types/{annotation_type}/labels/{image_id}``."""
+    """Body of ``PUT /api/projects/{id}/types/{annotation_type}/labels/{image_id}``.
+
+    ``source`` is ``human`` (default) or ``corrected``: the person changed the class a model suggested.
+    """
 
     class_id: str
     rev: int = Field(ge=0)
+    source: Literal["human", "corrected"] = "human"
 
 
 class BulkSet(Strict):
@@ -302,14 +308,26 @@ def put_type_label(
         project_id: the project id.
         annotation_type: the annotation type id.
         image_id: the image id.
-        body: the class and the ``rev`` the client saw.
+        body: the class, the ``rev`` the client saw and the provenance (``corrected`` only for an image that
+            has a suggestion of a model).
         labels: the label store.
 
     Returns:
-        The label with its new ``rev``; 409 ``label_conflict`` carries the current label when ``rev`` is old.
+        The label with its new ``rev``; 409 ``label_conflict`` carries the current label when ``rev`` is old;
+        422 ``invalid_request`` for ``corrected`` on an image without a suggestion.
+
+    Raises:
+        InvalidRequest: if the provenance is ``corrected`` and the image has no suggestion.
     """
+    if (
+        body.source == CORRECTED
+        and not labels.get(project_id, image_id, annotation_type=annotation_type).suggestions
+    ):
+        raise InvalidRequest("source")
     return label_out(
-        labels.set_class(project_id, image_id, body.class_id, body.rev, annotation_type=annotation_type)
+        labels.set_class(
+            project_id, image_id, body.class_id, body.rev, body.source, annotation_type=annotation_type
+        )
     )
 
 

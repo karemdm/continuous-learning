@@ -1,0 +1,221 @@
+import time
+
+import pytest
+
+from continuous_learning.ml.components import Components
+
+WAIT = 60
+TYPE = "types/classification"
+
+
+def poll(client, job_id):
+    deadline = time.monotonic() + WAIT
+    while time.monotonic() < deadline:
+        job = client.get(f"/api/jobs/{job_id}").json()
+        if job["state"] in ("done", "failed", "cancelled"):
+            return job
+        time.sleep(0.05)
+    raise AssertionError(f"job {job_id} did not end")
+
+
+@pytest.fixture
+def project(client, tmp_path, make_image, fake_components):
+    client.app.state.components = fake_components
+    pid = client.post("/api/projects", json={"name": "Flowers"}).json()["id"]
+    for name in ("Rose", "Tulip", "Daisy"):
+        client.post(f"/api/projects/{pid}/{TYPE}/classes", json={"name": name})
+    for number in range(12):
+        make_image(tmp_path / "src" / f"{number}.jpg", seed=number, size=(60, 40))
+    job = client.post(
+        f"/api/projects/{pid}/images/import-folder", json={"path": str(tmp_path / "src")}
+    ).json()
+    assert poll(client, job["id"])["state"] == "done"
+    return pid
+
+
+@pytest.fixture
+def ids(client, project):
+    return [item["id"] for item in client.get(f"/api/projects/{project}/images").json()["items"]]
+
+
+def label(client, project, ids_, class_id):
+    done = client.post(
+        f"/api/projects/{project}/{TYPE}/labels/bulk", json={"image_ids": ids_, "class_id": class_id}
+    )
+    assert done.status_code == 200 and done.json()["failed"] == []
+
+
+def teach(client, project, ids):
+    """Two examples of each class: the first six images."""
+    for number, class_id in enumerate(("c001", "c002", "c003")):
+        label(client, project, ids[number * 2 : number * 2 + 2], class_id)
+
+
+def learn(client, project, **body):
+    body = {"component": "fakenet", **body}
+    response = client.post(f"/api/projects/{project}/{TYPE}/learn", json=body)
+    assert response.status_code == 202, response.json()
+    job = poll(client, response.json()["id"])
+    assert job["state"] == "done", job
+    if job["kind"] == "ml_embed":
+        job = poll(client, job["result"]["next_job"])
+        assert job["kind"] == "learn_and_suggest" and job["state"] == "done", job
+    return job
+
+
+def test_it_is_refused_until_two_classes_have_two_examples(client, project, ids):
+    state = client.get(f"/api/projects/{project}/{TYPE}/models").json()
+    assert state["models"] == [] and state["state"]["can_learn"] is False and state["state"]["support"] == 0
+    refused = client.post(f"/api/projects/{project}/{TYPE}/learn", json={"component": "fakenet"})
+    assert refused.status_code == 409 and refused.json()["code"] == "not_enough_examples"
+    label(client, project, ids[:2], "c001")
+    label(client, project, ids[2:3], "c002")
+    state = client.get(f"/api/projects/{project}/{TYPE}/models").json()["state"]
+    assert (state["can_learn"], state["classes_ready"], state["support"]) == (False, 1, 3)
+    assert state["per_class"] == {"c001": 2, "c002": 1, "c003": 0}
+
+
+def test_learn_embeds_then_suggests_and_lists_the_card(client, project, ids):
+    teach(client, project, ids)
+    first = client.post(f"/api/projects/{project}/{TYPE}/learn", json={"component": "fakenet"}).json()
+    assert first["kind"] == "ml_embed"  # nothing has an embedding yet: it comes first
+    embedded = poll(client, first["id"])
+    follow = poll(client, embedded["result"]["next_job"])
+    assert follow["kind"] == "learn_and_suggest" and follow["state"] == "done"
+    assert follow["result"]["model"] == 1 and follow["result"]["suggested"] == 6
+    models = client.get(f"/api/projects/{project}/{TYPE}/models").json()
+    assert [card["number"] for card in models["models"]] == [1]
+    card = models["models"][0]
+    assert card["family"] == "cls-memory-dinov2" and card["support"]["n"] == 6
+    assert card["measure"]["status"] == "none"
+    assert models["state"] == {**models["state"], "latest": 1, "new_since_last": 0, "can_learn": True}
+    second = learn(client, project)  # every image embedded now: the learning is queued at once
+    assert second["result"]["model"] == 2
+    newest_first = client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"]
+    assert [card["number"] for card in newest_first] == [2, 1]
+
+
+def test_images_carry_the_suggestion_and_can_be_filtered_by_level(client, project, ids):
+    teach(client, project, ids)
+    learn(client, project)
+    page = client.get(f"/api/projects/{project}/images").json()["items"]
+    taught, others = page[:6], page[6:]
+    assert all(item["suggestion"] is None and item["label"] is not None for item in taught)
+    assert all(item["suggestion"]["level"] in ("likely", "uncertain", "dont_know") for item in others)
+    counted = 0
+    for level in ("likely", "uncertain", "dont_know"):
+        listed = client.get(f"/api/projects/{project}/images", params={"level": level}).json()
+        counted += listed["total"]
+        assert all(item["suggestion"]["level"] == level and item["label"] is None for item in listed["items"])
+    assert counted == 6
+    assert client.get(f"/api/projects/{project}/images", params={"level": "sure"}).status_code == 422
+
+
+def test_the_suggestion_of_an_image_has_the_best_classes_and_the_examples_it_looks_like(client, project, ids):
+    teach(client, project, ids)
+    learn(client, project)
+    body = client.get(f"/api/projects/{project}/{TYPE}/suggestions/{ids[8]}").json()
+    assert body["has_suggestion"] is True and body["model"] == 1 and body["rev"] == 0
+    assert (
+        body["level"] in ("likely", "uncertain", "dont_know")
+        and body["class_id"] == body["top"][0]["class_id"]
+    )
+    assert len(body["top"]) == 3 and {item["class_id"] for item in body["top"]} == {"c001", "c002", "c003"}
+    assert len(body["near"]) == 3 and {item["image_id"] for item in body["near"]} <= set(ids[:6])
+    assert all(item["class_id"] in ("c001", "c002", "c003") for item in body["near"])
+    taught = client.get(f"/api/projects/{project}/{TYPE}/suggestions/{ids[0]}").json()
+    assert taught["has_suggestion"] is False and taught["near"] == [] and taught["top"] == []
+
+
+def test_accepting_a_suggestion_makes_a_confirmed_label_that_joins_the_support(client, project, ids):
+    teach(client, project, ids)
+    learn(client, project)
+    open_ = [
+        item
+        for item in client.get(f"/api/projects/{project}/images").json()["items"]
+        if item["suggestion"] is not None and item["suggestion"]["level"] != "dont_know"
+    ]
+    target = open_[0]
+    url = f"/api/projects/{project}/{TYPE}/suggestions/{target['id']}/accept"
+    accepted = client.post(url, json={"rev": 0})
+    assert accepted.status_code == 200
+    body = accepted.json()
+    assert (body["source"], body["class_id"], body["rev"]) == (
+        "confirmed",
+        target["suggestion"]["class_id"],
+        1,
+    )
+    again = client.post(url, json={"rev": 1})
+    assert again.status_code == 409 and again.json()["code"] == "no_suggestion"  # it is a label now
+    state = client.get(f"/api/projects/{project}/{TYPE}/models").json()["state"]
+    assert state["support"] == 7 and state["new_since_last"] == 1
+
+
+def test_accepting_needs_a_suggestion_a_current_rev_and_not_dont_know(client, project, ids):
+    none = client.post(f"/api/projects/{project}/{TYPE}/suggestions/{ids[0]}/accept", json={"rev": 0})
+    assert none.status_code == 409 and none.json()["code"] == "no_suggestion"
+    teach(client, project, ids)
+    learn(client, project)
+    stale = client.post(f"/api/projects/{project}/{TYPE}/suggestions/{ids[9]}/accept", json={"rev": 5})
+    assert stale.status_code == 409 and stale.json()["code"] == "label_conflict"
+    unknown = client.post(f"/api/projects/{project}/{TYPE}/suggestions/{'0' * 16}/accept", json={"rev": 0})
+    assert unknown.status_code == 404
+
+
+def test_a_dont_know_answer_cannot_be_accepted(client, project, ids, monkeypatch):
+    teach(client, project, ids)
+    learn(client, project)
+    labels = client.app.state.labels
+    record = labels.get(project, ids[10])
+    labels.suggest_many(
+        project,
+        [(ids[10], {**record.suggestions[0], "level": "dont_know"})],
+        annotation_type="classification",
+    )
+    refused = client.post(f"/api/projects/{project}/{TYPE}/suggestions/{ids[10]}/accept", json={"rev": 0})
+    assert refused.status_code == 409 and refused.json()["code"] == "no_suggestion"
+    assert client.get(f"/api/projects/{project}/{TYPE}/labels/{ids[10]}").json()["state"] == "unlabeled"
+
+
+def test_a_correction_is_a_corrected_label_and_only_over_a_suggestion(client, project, ids):
+    teach(client, project, ids)
+    url = f"/api/projects/{project}/{TYPE}/labels/{ids[7]}"
+    blind = client.put(url, json={"class_id": "c001", "rev": 0, "source": "corrected"})
+    assert blind.status_code == 422 and blind.json()["code"] == "invalid_request"
+    learn(client, project)
+    corrected = client.put(url, json={"class_id": "c003", "rev": 0, "source": "corrected"})
+    assert corrected.status_code == 200 and corrected.json()["source"] == "corrected"
+    plain = client.put(f"/api/projects/{project}/{TYPE}/labels/{ids[8]}", json={"class_id": "c001", "rev": 0})
+    assert plain.json()["source"] == "human"
+    bad = client.put(url, json={"class_id": "c003", "rev": 1, "source": "model"})
+    assert bad.status_code == 422
+
+
+def test_the_weights_consent_comes_back_with_the_size_and_the_licence(
+    client, project, ids, tmp_path, component_kit
+):
+    weights = {
+        "file": "m.bin",
+        "repo": "o/n",
+        "revision": "a" * 40,
+        "sha256": "b" * 64,
+        "bytes": 2_000_000,
+        "licence": "Apache-2.0",
+    }
+    client.app.state.components = Components((component_kit.write(tmp_path / "heavy", weights),))
+    teach(client, project, ids)
+    refused = client.post(f"/api/projects/{project}/{TYPE}/learn", json={"component": "fakenet"})
+    body = refused.json()
+    assert refused.status_code == 409 and body["code"] == "weights_consent_required"
+    assert (body["params"]["mb"], body["params"]["licence"]) == (2, "Apache-2.0")
+    assert [job.kind for job in client.app.state.scheduler.list()] == ["import_images"]
+
+
+def test_unknown_projects_types_and_bodies_are_refused(client, project):
+    missing = client.post(f"/api/projects/p9999/{TYPE}/learn", json={})
+    assert missing.status_code == 404 and missing.json()["code"] == "project_not_found"
+    wrong_type = client.post(f"/api/projects/{project}/types/nothing/learn", json={})
+    assert wrong_type.status_code == 404 and wrong_type.json()["code"] == "type_not_found"
+    assert client.post(f"/api/projects/{project}/{TYPE}/learn", json={"head": "forest"}).status_code == 422
+    assert client.post(f"/api/projects/{project}/{TYPE}/learn", json={"extra": 1}).status_code == 422
+    assert client.get(f"/api/projects/{project}/types/nothing/models").status_code == 404

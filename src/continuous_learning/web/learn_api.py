@@ -1,0 +1,297 @@
+"""Routes of learning from examples: learn and suggest, model cards, the suggestions of an image, accept.
+
+The routes are ``/api/projects/{id}/types/{annotation_type}/...``. A suggestion is a guess of a model kept in
+the ``suggestions`` of the label of an image: it is never a label until a person accepts it (``confirmed``) or
+corrects it (``corrected``, see ``PUT .../labels/{image_id}``).
+"""
+
+from typing import Any, Literal
+
+from fastapi import APIRouter
+from pydantic import BaseModel
+
+from continuous_learning.errors import NoSuggestion
+from continuous_learning.images import Images
+from continuous_learning.labels import CONFIRMED, LabelRecord
+from continuous_learning.ml.devices import AUTO
+from continuous_learning.ml.embed import DEFAULT_COMPONENT
+from continuous_learning.ml.heads import DONT_KNOW
+from continuous_learning.ml.learn import LearnState, learn_state, submit_learn
+from continuous_learning.ml.models import list_cards
+from continuous_learning.web.embeddings_api import ComponentsDep
+from continuous_learning.web.images_api import ImagesDep
+from continuous_learning.web.jobs_api import JobOut, SchedulerDep, job_out
+from continuous_learning.web.labels_api import LabelOut, LabelsDep, label_out
+from continuous_learning.web.ml_api import DevicesDep
+from continuous_learning.web.projects_api import TYPE_PATH, Strict
+
+router = APIRouter(prefix="/api")
+ACCEPTED = 202
+
+HeadName = Literal["auto", "prototype", "ridge", "knn"]
+
+
+class LearnIn(Strict):
+    """Body of ``POST .../learn``; everything has a default.
+
+    ``consent`` must be true when the weights are not on this computer yet and some images must be embedded:
+    the answer is then 409 ``weights_consent_required`` with the size (``mb``) and the licence to show first.
+    """
+
+    consent: bool = False
+    component: str = DEFAULT_COMPONENT
+    variant: str | None = None
+    device: str = AUTO
+    size: int | None = None
+    head: HeadName = "auto"
+
+
+class LearnStateOut(BaseModel):
+    """What a type can do now: whether it can learn, and how many examples came after its last model."""
+
+    support: int
+    per_class: dict[str, int]
+    classes_ready: int
+    can_learn: bool
+    latest: int | None
+    new_since_last: int
+
+
+class ModelsOut(BaseModel):
+    """Answer of ``GET .../models``: the cards, newest first, and the state of the type."""
+
+    models: list[dict[str, Any]]
+    state: LearnStateOut
+
+
+class TopOut(BaseModel):
+    """One of the best classes of a suggestion."""
+
+    class_id: str
+    score: float
+
+
+class NearOut(BaseModel):
+    """A labelled example that looks like the image."""
+
+    image_id: str
+    class_id: str
+    similarity: float
+
+
+class SuggestionOut(BaseModel):
+    """Answer of ``GET .../suggestions/{image_id}``.
+
+    ``has_suggestion`` is false for an image with no guess or that a person already labelled. ``level`` is
+    ``likely``, ``uncertain`` or ``dont_know`` (for ``dont_know`` ``class_id`` is the closest class, which the
+    screen does not offer to accept).
+    """
+
+    image_id: str
+    has_suggestion: bool
+    model: int | None
+    class_id: str | None
+    level: str | None
+    top: list[TopOut]
+    near: list[NearOut]
+    rev: int
+
+
+class AcceptSet(Strict):
+    """Body of ``POST .../suggestions/{image_id}/accept``: the revision the client saw."""
+
+    rev: int
+
+
+def state_out(state: LearnState) -> LearnStateOut:
+    """Turn the state of a type into its JSON shape.
+
+    Args:
+        state: the state.
+
+    Returns:
+        The response model.
+    """
+    return LearnStateOut(
+        support=state.support,
+        per_class=state.per_class,
+        classes_ready=state.classes_ready,
+        can_learn=state.can_learn,
+        latest=state.latest,
+        new_since_last=state.new_since_last,
+    )
+
+
+def live_suggestion(record: LabelRecord) -> dict[str, Any] | None:
+    """Give the suggestion of an image that is still open: it has a guess and nobody labelled it.
+
+    Args:
+        record: the label of the image.
+
+    Returns:
+        The first suggestion, or None.
+    """
+    if record.class_label is not None or not record.suggestions:
+        return None
+    return dict(record.suggestions[0])
+
+
+def suggestion_out(record: LabelRecord, images: Images, project_id: str) -> SuggestionOut:
+    """Turn the suggestion of an image into its JSON shape (examples that left the project are dropped).
+
+    Args:
+        record: the label of the image.
+        images: the image store.
+        project_id: the project.
+
+    Returns:
+        The response model.
+    """
+    guess = live_suggestion(record)
+    if guess is None:
+        return SuggestionOut(
+            image_id=record.image_id,
+            has_suggestion=False,
+            model=None,
+            class_id=None,
+            level=None,
+            top=[],
+            near=[],
+            rev=record.rev,
+        )
+    known = images.load(project_id)
+    return SuggestionOut(
+        image_id=record.image_id,
+        has_suggestion=True,
+        model=guess.get("model"),
+        class_id=guess.get("class"),
+        level=guess.get("level"),
+        top=[TopOut(class_id=item["class"], score=item["score"]) for item in guess.get("top", [])],
+        near=[
+            NearOut(image_id=item["image"], class_id=item["class"], similarity=item["similarity"])
+            for item in guess.get("near", [])
+            if item["image"] in known
+        ],
+        rev=record.rev,
+    )
+
+
+@router.post(TYPE_PATH + "/learn", status_code=ACCEPTED)
+def learn(
+    project_id: str,
+    annotation_type: str,
+    body: LearnIn,
+    scheduler: SchedulerDep,
+    images: ImagesDep,
+    labels: LabelsDep,
+    components: ComponentsDep,
+    devices: DevicesDep,
+) -> JobOut:
+    """Learn from the examples of a type and suggest for the other images.
+
+    Images without an embedding are embedded first (the job ``ml_embed``; its result has ``next_job``, the
+    learning, when it finishes); when every image has one the job is ``learn_and_suggest`` at once.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        body: consent to download the weights, component, variant, device, size and head.
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        components: the component catalogue.
+        devices: the device probe.
+
+    Returns:
+        202 with the queued job (poll ``/api/jobs/{id}``); 404 ``project_not_found``, ``type_not_found`` or
+        ``component_not_found``, 409 ``not_enough_examples``, ``weights_consent_required``,
+        ``component_not_installed`` or ``device_unavailable``, 422 ``type_not_available`` or
+        ``invalid_request``, 503 ``ml_python_unavailable``.
+    """
+    job = submit_learn(
+        scheduler,
+        images,
+        labels,
+        components,
+        devices,
+        project_id,
+        annotation_type,
+        body.component,
+        body.variant,
+        body.device,
+        body.consent,
+        body.size,
+        body.head,
+    )
+    return job_out(job)
+
+
+@router.get(TYPE_PATH + "/models")
+def models(project_id: str, annotation_type: str, images: ImagesDep, labels: LabelsDep) -> ModelsOut:
+    """List the models learned for a type (their cards, with what was measured) and whether it can learn.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        images: the image store.
+        labels: the label store.
+
+    Returns:
+        The cards, newest first, and the state: examples, per class, whether it can learn now and how many
+        came after the newest model.
+    """
+    state = learn_state(images, labels, project_id, annotation_type)
+    cards = list_cards(images.projects.path_of(project_id), annotation_type)
+    return ModelsOut(models=list(reversed(cards)), state=state_out(state))
+
+
+@router.get(TYPE_PATH + "/suggestions/{image_id}")
+def get_suggestion(
+    project_id: str, annotation_type: str, image_id: str, images: ImagesDep, labels: LabelsDep
+) -> SuggestionOut:
+    """Give the suggestion of an image: its best classes with the level and the examples it looks like.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        image_id: the image.
+        images: the image store.
+        labels: the label store.
+
+    Returns:
+        The suggestion; ``has_suggestion`` is false when there is none or a person already labelled the image.
+    """
+    return suggestion_out(
+        labels.get(project_id, image_id, annotation_type=annotation_type), images, project_id
+    )
+
+
+@router.post(TYPE_PATH + "/suggestions/{image_id}/accept")
+def accept_suggestion(
+    project_id: str, annotation_type: str, image_id: str, body: AcceptSet, labels: LabelsDep
+) -> LabelOut:
+    """Accept the suggestion of an image: its class becomes the label, as ``confirmed``.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        image_id: the image.
+        body: the revision the client saw.
+        labels: the label store.
+
+    Returns:
+        The label with its new ``rev``; 409 ``no_suggestion`` when the image has no suggestion, the model said
+        "Don't know" or a person already labelled it, 409 ``label_conflict`` when ``rev`` is old.
+
+    Raises:
+        NoSuggestion: if there is nothing to accept.
+    """
+    record = labels.get(project_id, image_id, annotation_type=annotation_type)
+    guess = live_suggestion(record)
+    if guess is None or guess.get("level") == DONT_KNOW:
+        raise NoSuggestion(image_id)
+    return label_out(
+        labels.set_class(
+            project_id, image_id, str(guess["class"]), body.rev, CONFIRMED, annotation_type=annotation_type
+        )
+    )

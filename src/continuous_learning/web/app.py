@@ -25,6 +25,7 @@ from continuous_learning.web import (
     jobs_api,
     labeled_import_api,
     labels_api,
+    learn_api,
     ml_api,
     pages,
     projects_api,
@@ -118,6 +119,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(jobs_api.router)
     app.include_router(ml_api.router)
     app.include_router(embeddings_api.router)
+    app.include_router(learn_api.router)
     app.include_router(pages.router)
     app.mount("/static", pages.RevalidatedStaticFiles(directory=pages.STATIC_DIR), name="static")
     return app

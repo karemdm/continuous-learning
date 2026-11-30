@@ -49,10 +49,18 @@ class ImageReferenceOut(BaseModel):
     seen: bool
 
 
+class ImageSuggestionOut(BaseModel):
+    """What a model suggests for an image nobody labelled: the class and the level (never a percentage)."""
+
+    class_id: str | None
+    level: str | None
+
+
 class ImageOut(BaseModel):
     """An image of a project.
 
-    ``label`` is null while it has no class and ``reference`` while it has no reference label.
+    ``label`` is null while it has no class, ``reference`` while it has no reference label and ``suggestion``
+    while no model guessed for it or a person already labelled it.
     """
 
     id: str
@@ -66,6 +74,7 @@ class ImageOut(BaseModel):
     task: int | None = None
     label: ImageLabelOut | None = None
     reference: ImageReferenceOut | None = None
+    suggestion: ImageSuggestionOut | None = None
 
 
 class ImageListOut(BaseModel):
@@ -138,6 +147,9 @@ def image_out(
     reference = None
     if entry is not None and entry.reference is not None:
         reference = ImageReferenceOut(class_id=entry.reference if show_reference else None, seen=entry.seen)
+    suggestion = None
+    if entry is not None and entry.class_id is None and (entry.suggested or entry.level):
+        suggestion = ImageSuggestionOut(class_id=entry.suggested, level=entry.level)
     return ImageOut(
         id=record.id,
         name=record.name,
@@ -150,6 +162,7 @@ def image_out(
         task=task,
         reference=reference,
         label=label,
+        suggestion=suggestion,
     )
 
 
@@ -320,6 +333,7 @@ def list_images(
     task: Annotated[int | None, Query(ge=1)] = None,
     job: Annotated[int | None, Query(ge=1)] = None,
     role: Literal["reference", "support", "unlabeled"] | None = None,
+    level: Literal["likely", "uncertain", "dont_know"] | None = None,
     show_reference: bool = False,
 ) -> ImageListOut:
     """List the images of a project, a page at a time, in import order.
@@ -345,18 +359,29 @@ def list_images(
         role: only the images with this role: ``reference`` (has a reference label that no person has seen:
             it measures), ``support`` (has a class: it teaches) or ``unlabeled``; ``state`` and ``class_id``
             are then ignored.
+        level: only the images nobody labelled whose suggestion has this level (``likely``, ``uncertain`` or
+            ``dont_know``); ``state`` and ``class_id`` are then ignored.
         show_reference: True to give the class of each reference label; by default an image only says that it
             has one, so a screen that must stay blind never receives the answer.
 
     Returns:
         The page and the total of matching images, each with its task, its label in the annotation type
-        (class and provenance) when it has one and its reference (see ``show_reference``).
+        (class and provenance) when it has one, its suggestion when nobody labelled it and its reference (see
+        ``show_reference``).
     """
     if job is not None and task is None:
         raise InvalidRequest("job")
     only = None if task is None else tasks.image_ids(project_id, task, job)
     total, page = labels.list_images(
-        project_id, state, offset, limit, class_id, annotation_type=annotation_type, only=only, role=role
+        project_id,
+        state,
+        offset,
+        limit,
+        class_id,
+        annotation_type=annotation_type,
+        only=only,
+        role=role,
+        level=level,
     )
     member = tasks.membership(project_id)
     items = [image_out(record, entry, member.get(record.id), show_reference) for record, entry in page]
