@@ -6,6 +6,7 @@
  */
 
 import { mountLabel } from "../components/label-screen.js";
+import { mountSplitter } from "../components/label-splitter.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { withTypes } from "../shell/types.js";
@@ -34,6 +35,8 @@ export function showLabel(root, restart, scope = null) {
     { signal },
   );
   root.querySelector("#label-keys").addEventListener("click", showShortcuts);
+  const splitter = mountSplitter({ handle: root.querySelector("#label-splitter"), layout: root.querySelector("#label-layout"), signal });
+  document.addEventListener("cl:language", splitter.refresh, { signal });
 
   api(`/api/projects/${shown.id}`, { quiet: true }).then(withTypes).then(
     (project) => (signal.aborted ? undefined : mountLabel(root, project, signal, scope)),

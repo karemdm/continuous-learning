@@ -263,7 +263,7 @@
     <div class="label-progress" id="label-progress"></div>
     {#- "Learn and suggest": the button is drawn here by the script, with its reason when it is disabled -#}
     <div class="label-learn" id="label-learn"></div>
-    <button type="button" class="btn btn-secondary" id="label-keys">
+    <button type="button" class="btn btn-ghost btn-sm" id="label-keys">
       {{ icon("keyboard") }}<span data-i18n="ui.label.keys.open">{{ t["ui.label.keys.open"] }}</span>
     </button>
   </header>
@@ -311,17 +311,17 @@
           <div class="label-canvas" id="label-canvas"></div>
         </div>
         <div class="label-toolbar" role="toolbar" aria-label="{{ t['ui.label.nav'] }}" data-i18n-aria-label="ui.label.nav">
-          <button type="button" class="btn btn-secondary btn-icon" id="label-prev" data-i18n-aria-label="ui.label.previous"
+          <button type="button" class="btn btn-ghost btn-icon" id="label-prev" data-i18n-aria-label="ui.label.previous"
                   data-i18n-title="ui.label.previous" aria-label="{{ t['ui.label.previous'] }}">{{ icon("back") }}</button>
-          <button type="button" class="btn btn-secondary btn-icon" id="label-next" data-i18n-aria-label="ui.label.next"
+          <button type="button" class="btn btn-ghost btn-icon" id="label-next" data-i18n-aria-label="ui.label.next"
                   data-i18n-title="ui.label.next" aria-label="{{ t['ui.label.next'] }}">{{ icon("open") }}</button>
           <span class="toolbar-gap" aria-hidden="true"></span>
-          <button type="button" class="btn btn-secondary btn-icon" id="label-zoom-out" data-i18n-aria-label="ui.label.zoom_out"
+          <button type="button" class="btn btn-ghost btn-icon" id="label-zoom-out" data-i18n-aria-label="ui.label.zoom_out"
                   data-i18n-title="ui.label.zoom_out" aria-label="{{ t['ui.label.zoom_out'] }}">{{ icon("minus") }}</button>
           <span class="label-zoom" id="label-zoom" aria-live="off"></span>
-          <button type="button" class="btn btn-secondary btn-icon" id="label-zoom-in" data-i18n-aria-label="ui.label.zoom_in"
+          <button type="button" class="btn btn-ghost btn-icon" id="label-zoom-in" data-i18n-aria-label="ui.label.zoom_in"
                   data-i18n-title="ui.label.zoom_in" aria-label="{{ t['ui.label.zoom_in'] }}">{{ icon("plus") }}</button>
-          <button type="button" class="btn btn-secondary btn-icon" id="label-fit" data-i18n-aria-label="ui.label.fit"
+          <button type="button" class="btn btn-ghost btn-icon" id="label-fit" data-i18n-aria-label="ui.label.fit"
                   data-i18n-title="ui.label.fit" aria-label="{{ t['ui.label.fit'] }}">{{ icon("fit") }}</button>
           <span class="toolbar-gap" aria-hidden="true"></span>
           <button type="button" class="btn btn-secondary" id="label-undo" disabled>
@@ -335,6 +335,8 @@
 
       {#- right: tabs. Only the panels that exist today (Classes, Info); Shapes and Model join when they have content -#}
       <aside class="label-classes" aria-label="{{ t['ui.label.panel'] }}" data-i18n-aria-label="ui.label.panel">
+        {#- drag (or arrow keys) to make the panel wider or narrower; hidden when the panel is not beside the image -#}
+        <div class="label-splitter" id="label-splitter"></div>
         <div class="label-tabs-host" id="label-tabs">
           <div id="label-panel-classes">
             <div class="label-picker-host" id="label-picker-host"></div>

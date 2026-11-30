@@ -608,6 +608,7 @@
   "ui.label.queue.failed": "Não foi possível carregar as imagens.",
   "ui.label.position": "Imagem {index} de {total}",
   "ui.label.tools": "Ferramentas da imagem",
+  "ui.label.resize": "Redimensionar o painel lateral",
   "ui.label.previous": "Imagem anterior (seta para a esquerda)",
   "ui.label.next": "Próxima imagem (seta para a direita)",
   "ui.label.zoom_out": "Diminuir o zoom (tecla menos)",

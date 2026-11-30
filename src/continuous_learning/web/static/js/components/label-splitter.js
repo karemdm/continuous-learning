@@ -1,0 +1,106 @@
+/**
+ * The splitter between the image and the side panel of the Label workspace: drag it, or focus it and use the arrow
+ * keys, to make the panel wider or narrower. The width is kept in the browser. On narrower screens the panel is not
+ * beside the image, so the splitter is hidden there (by CSS).
+ * @module components/label-splitter
+ */
+
+import { t } from "../shell/i18n.js";
+import { readSetting, writeSetting } from "../shell/store.js";
+
+const KEY = "label_side";
+
+/** The narrowest, the default and the widest side panel, in pixels. */
+export const SIDE_WIDTH = { min: 240, default: 280, max: 520 };
+
+const STEP = 16;
+
+/**
+ * Keep a width inside the allowed range.
+ * @param {number} value - the wanted width in pixels.
+ * @returns {number} the width, whole pixels between the narrowest and the widest (the default for a non-number).
+ */
+export function clampWidth(value) {
+  if (!Number.isFinite(value)) {
+    return SIDE_WIDTH.default;
+  }
+  return Math.min(SIDE_WIDTH.max, Math.max(SIDE_WIDTH.min, Math.round(value)));
+}
+
+/**
+ * Make an element the splitter of the workspace.
+ * @param {Object} options - what it controls.
+ * @param {HTMLElement} options.handle - the separator element (it gets its role, its label and its values).
+ * @param {HTMLElement} options.layout - the element whose custom property `--side-w` is the width of the panel.
+ * @param {AbortSignal} options.signal - aborted when the person leaves the page.
+ * @returns {{refresh: Function}} `refresh()` writes the label again after a language change.
+ */
+export function mountSplitter({ handle, layout, signal }) {
+  let width = clampWidth(Number(readSetting(KEY, String(SIDE_WIDTH.default))));
+
+  /**
+   * Give the width to the layout and write it on the handle.
+   */
+  function apply() {
+    layout.style.setProperty("--side-w", `${width}px`);
+    handle.setAttribute("aria-valuenow", String(width));
+  }
+
+  /**
+   * Write the texts of the handle.
+   */
+  function refresh() {
+    handle.setAttribute("aria-label", t("ui.label.resize"));
+  }
+
+  /**
+   * Set a new width and keep it.
+   * @param {number} next - the wanted width in pixels.
+   */
+  function change(next) {
+    width = clampWidth(next);
+    apply();
+    writeSetting(KEY, String(width));
+  }
+
+  handle.setAttribute("role", "separator");
+  handle.setAttribute("aria-orientation", "vertical");
+  handle.setAttribute("aria-valuemin", String(SIDE_WIDTH.min));
+  handle.setAttribute("aria-valuemax", String(SIDE_WIDTH.max));
+  handle.tabIndex = 0;
+  handle.addEventListener(
+    "pointerdown",
+    (event) => {
+      handle.setPointerCapture(event.pointerId);
+      handle.dataset.dragging = "true";
+    },
+    { signal },
+  );
+  handle.addEventListener(
+    "pointermove",
+    (event) => {
+      if (handle.dataset.dragging) {
+        change(layout.getBoundingClientRect().right - event.clientX);
+      }
+    },
+    { signal },
+  );
+  const stop = () => delete handle.dataset.dragging;
+  handle.addEventListener("pointerup", stop, { signal });
+  handle.addEventListener("pointercancel", stop, { signal });
+  handle.addEventListener(
+    "keydown",
+    (event) => {
+      const next = { ArrowLeft: width + STEP, ArrowRight: width - STEP, Home: SIDE_WIDTH.min, End: SIDE_WIDTH.max }[event.key];
+      if (next !== undefined) {
+        event.preventDefault();
+        change(next);
+      }
+    },
+    { signal },
+  );
+  handle.addEventListener("dblclick", () => change(SIDE_WIDTH.default), { signal });
+  apply();
+  refresh();
+  return { refresh };
+}

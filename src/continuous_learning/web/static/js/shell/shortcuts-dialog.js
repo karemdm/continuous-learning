@@ -1,5 +1,6 @@
 /**
- * The dialog that lists every keyboard shortcut (the global ones and those of the page on screen).
+ * The dialog that lists every keyboard shortcut (the global ones and those of the page on screen). It is written
+ * again when the language changes while it is open, so no text stays in the old language.
  * @module shell/shortcuts-dialog
  */
 
@@ -8,9 +9,10 @@ import { hotkeysEnabled, listHotkeys } from "./hotkeys.js";
 import { t } from "./i18n.js";
 
 /**
- * Show the shortcuts in a dialog (with a note when they are turned off in Settings).
+ * Build the content of the dialog: the note when the shortcuts are off and the list of keys with their meaning.
+ * @returns {HTMLElement} the body.
  */
-export function showShortcuts() {
+function buildBody() {
   const body = document.createElement("div");
   if (!hotkeysEnabled()) {
     const note = document.createElement("p");
@@ -30,5 +32,23 @@ export function showShortcuts() {
     list.append(key, meaning);
   }
   body.append(list);
-  openDialog({ title: t("ui.hotkeys.title"), body });
+  return body;
+}
+
+/**
+ * Show the shortcuts in a dialog (with a note when they are turned off in Settings).
+ */
+export function showShortcuts() {
+  const { element } = openDialog({ title: t("ui.hotkeys.title"), body: buildBody() });
+  const redraw = () => {
+    if (!element.isConnected) {
+      document.removeEventListener("cl:language", redraw);
+      return;
+    }
+    element.querySelector(".dialog-title").textContent = t("ui.hotkeys.title");
+    element.querySelector(".dialog-body").replaceChildren(buildBody());
+    element.querySelector(".dialog-head .btn").setAttribute("aria-label", t("ui.close"));
+    element.querySelector(".dialog-foot .btn").textContent = t("ui.close");
+  };
+  document.addEventListener("cl:language", redraw);
 }

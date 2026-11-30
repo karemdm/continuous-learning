@@ -640,6 +640,29 @@ def test_every_page_that_shows_a_project_reads_its_types_from_the_type_route():
         assert "createTypeSwitcher" not in read_static("js", *path.split("/")), path
 
 
+def test_the_label_side_panel_has_a_splitter_and_the_rail_is_icon_only(client):
+    page = client.get("/").text
+    assert 'id="label-splitter"' in page
+    css = read_static("css", "label.css")
+    assert "--side-w: 280px" in css and ".label-splitter" in css
+    assert re.search(
+        r"\.tool-caption \{ display: none; \}", css
+    )  # the name is the tooltip and the accessible name
+    assert "mountSplitter(" in read_static("js", "pages", "label.js")
+
+
+def test_the_shortcuts_dialog_is_written_again_when_the_language_changes():
+    dialog = read_static("js", "shell", "shortcuts-dialog.js")
+    assert 'addEventListener("cl:language"' in dialog and "buildBody()" in dialog
+
+
+@needs_node
+def test_the_side_panel_width_stays_between_240_and_520_pixels():
+    expression = "[clampWidth(100), clampWidth(300.4), clampWidth(900), clampWidth(NaN), SIDE_WIDTH.default]"
+    widths = node_json(("components", "label-splitter.js"), "clampWidth, SIDE_WIDTH", expression)
+    assert widths == [240, 300, 520, 280, 280]
+
+
 def test_the_project_page_picks_the_next_step_from_classes_images_and_labels():
     summary = read_static("js", "components", "project-summary.js")
     assert "pickNextStep" in summary and "ui.next.open_data" in summary and "ui.next.open_label" in summary

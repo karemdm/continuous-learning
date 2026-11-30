@@ -608,6 +608,7 @@
   "ui.label.queue.failed": "The images could not be loaded.",
   "ui.label.position": "Image {index} of {total}",
   "ui.label.tools": "Image tools",
+  "ui.label.resize": "Resize the side panel",
   "ui.label.previous": "Previous image (left arrow)",
   "ui.label.next": "Next image (right arrow)",
   "ui.label.zoom_out": "Zoom out (minus key)",

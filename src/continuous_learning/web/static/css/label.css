@@ -37,8 +37,8 @@
 
 /* ---------- the header strip: title, project and the progress in one line ---------- */
 
-.label-head { flex-wrap: nowrap; align-items: center; gap: var(--space-2) var(--space-4); margin-block-end: var(--space-3); }
-.label-head .area-title { flex: none; font-size: var(--text-lg); }
+.label-head { flex-wrap: nowrap; align-items: center; gap: var(--space-2) var(--space-4); min-block-size: 40px; margin-block-end: var(--space-2); }
+.label-head .area-title { flex: none; font-size: var(--text-lg); line-height: 1.5; }
 .label-project { flex: 0 1 auto; min-inline-size: 0; max-inline-size: 18rem; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
 /* the task and job open (Label opened from a job): the name, the previous and next job, and the way out */
 .label-scope-host { flex: 0 1 auto; min-inline-size: 0; }
@@ -47,15 +47,15 @@
 .label-head:has(.label-scope-host:not([hidden])) .label-project { max-inline-size: 9rem; }
 @media (max-width: 1099px) { .label-head { flex-wrap: wrap; } .label-progress { flex-basis: 18rem; } }
 .label-progress { flex: 1 1 12rem; min-inline-size: 0; }
-.label-progress .progress { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-1) var(--space-3); }
-.label-progress .progress-text { flex: none; font-size: var(--text-base); white-space: nowrap; }
+.label-progress .progress { display: flex; align-items: center; gap: var(--space-3); padding: 0; border: 0; background: none; }
+.label-progress .progress-text { flex: none; display: inline-flex; align-items: center; font-size: var(--text-base); white-space: nowrap; }
 .label-progress .progress-done { margin-inline-end: var(--space-2); }
 .label-progress .progress-bar { flex: 1; min-inline-size: 4rem; }
 
 /* ---------- the workspace: queue | stage (rail + image) | tabs ---------- */
 
 .label-layout {
-  --side-w: clamp(17rem, 22vw, 26rem);
+  --side-w: 280px;  /* the splitter can change it (kept in the browser) */
   flex: 1;
   min-block-size: 0;
   display: grid;
@@ -215,37 +215,32 @@
 .canvas-failure { position: absolute; inset-inline: var(--space-3); inset-block-start: var(--space-3); margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--danger-soft); color: var(--danger); font-weight: var(--weight-medium); }
 .canvas-failure[hidden] { display: none; }
 
-.label-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.label-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-block-size: 40px; }
 .toolbar-gap { flex: 1 1 0; min-inline-size: 0; }
 .label-zoom { min-inline-size: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; font-weight: var(--weight-medium); }
 
 /* ---------- the tool rail ---------- */
 
-.tool-rail { flex: none; inline-size: 4.5rem; display: flex; flex-direction: column; gap: var(--space-2); overflow: auto; }
+.tool-rail { flex: none; inline-size: 44px; display: flex; flex-direction: column; gap: var(--space-1); overflow: auto; }
 .tool-button {
   position: relative;
   display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 2px;
-  inline-size: 100%;
-  min-block-size: 3.5rem;
-  padding: var(--space-1);
-  border: 1px solid var(--control-border);
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
+  background: transparent;
+  color: var(--text-2);
   font: inherit;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  line-height: 1.1;
   cursor: pointer;
 }
-.tool-button:hover { background: var(--surface-2); }
-.tool-button .icon { inline-size: 20px; block-size: 20px; color: var(--text-2); }
-.tool-button[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
+.tool-button:hover { background: var(--surface-2); color: var(--text); }
+.tool-button .icon { inline-size: 20px; block-size: 20px; color: currentColor; }
+.tool-button[aria-pressed="true"] { background: var(--brand-soft); color: var(--brand); box-shadow: inset 2px 0 0 var(--brand); }
 .tool-button[aria-pressed="true"] .icon { color: var(--brand); }
-.tool-caption { max-inline-size: 100%; overflow-wrap: normal; text-align: center; }
+.tool-caption { display: none; }  /* the name is the tooltip and the accessible name */
 .tool-dot { display: none; position: absolute; inset-block-start: 5px; inset-inline-end: 5px; inline-size: 0.6rem; block-size: 0.6rem; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 2px var(--surface); }
 .tool-button.is-marked .tool-dot { display: block; }
 
@@ -255,8 +250,8 @@
   position: absolute;
   z-index: 4;
   inset-block-start: 0;
-  inset-inline-start: calc(4.5rem + var(--space-2));
-  inline-size: min(19rem, calc(100% - 4.5rem));
+  inset-inline-start: calc(44px + var(--space-2));
+  inline-size: min(19rem, calc(100% - 44px));
   max-block-size: 100%;
   overflow: auto;
   display: grid;
@@ -303,7 +298,7 @@
 /* underline tabs: 36 px, muted; the selected one is darker and heavier with a 2 px blue underline */
 .tabs { display: flex; gap: var(--space-1); border-block-end: 1px solid var(--border); }
 .tab {
-  min-block-size: var(--control-lg);
+  min-block-size: var(--control-md);
   margin-block-end: -1px;
   padding: 0 var(--space-3);
   border: 0;
@@ -311,7 +306,7 @@
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   font-weight: var(--weight-medium);
   cursor: pointer;
 }
@@ -471,10 +466,6 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 /* 768 to 1099: a narrower tool rail (icons) and the queue as a filmstrip under the image */
 @media (max-width: 1099px) {
   #label-keys span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }  /* icon only: the progress keeps the room */
-  .tool-rail { inline-size: var(--control-md); }
-  .tool-button { min-block-size: var(--control-md); padding: 0; }
-  .tool-caption { display: none; }
-  .tune { inset-inline-start: calc(var(--control-md) + var(--space-2)); }
   .label-queue { grid-column: 1; grid-row: 2; }
   .queue-list { display: flex; overflow-x: auto; overflow-y: hidden; padding-block: 4px; }
   .queue-item { flex: none; inline-size: 5.5rem; }
@@ -507,7 +498,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-head { flex-wrap: wrap; margin-block-end: var(--space-2); }
   .label-head .area-title { font-size: var(--text-lg); }
   .label-project { display: none; }
-  .label-progress { flex-basis: 8rem; }
+  .label-progress, .label-learn { flex: 1 1 100%; }
   .label-scope-host { flex-basis: 100%; }
   .label-progress .progress { padding-block: 0; border: 0; background: none; padding-inline: 0; }
   .label-progress .progress-text { font-size: var(--text-base); }
@@ -635,3 +626,19 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .looks-like-class .class-swatch { flex: none; }
 .looks-like-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .looks-like-note { margin: 0; font-size: var(--text-base); }
+
+/* ---------- the side panel: the splitter and 28 px class rows without tints ---------- */
+
+.label-classes { position: relative; }
+.label-splitter { position: absolute; inset-block: 0; inset-inline-start: -7px; inline-size: 8px; z-index: 2; cursor: col-resize; touch-action: none; }
+.label-splitter::after { content: ""; position: absolute; inset-block: 0; inset-inline: 3px; border-radius: 2px; background: transparent; }
+.label-splitter:hover::after, .label-splitter[data-dragging]::after, .label-splitter:focus-visible::after { background: var(--brand); }
+@media (max-width: 1099px) { .label-splitter { display: none; } }
+
+.label-classes .picker-list { grid-template-columns: 1fr; gap: 2px; }
+.label-classes .picker-option { min-block-size: 28px; padding-block: 0; border-color: transparent; background: transparent; }
+.label-classes .picker-option:hover { background: var(--surface-2); }
+.label-classes .picker-option[aria-selected="true"] { background: var(--brand-soft); border-color: transparent; box-shadow: inset 2px 0 0 var(--brand); }
+.label-classes .picker-recent-item { min-block-size: 28px; padding-block: 0; }
+.label-classes .picker-input { min-block-size: var(--control-md); }
+.label-learn .btn, .label-head .btn { min-block-size: var(--control-sm); }

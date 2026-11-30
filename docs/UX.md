@@ -354,7 +354,7 @@ viewport-fit workspace (`100dvh` minus the header, from 768 px up). Panels scrol
 takes all the remaining space, so the image is as large as the screen allows and the page does not scroll: at least 60%
 of the window width at 1280 px (queue collapsed). While the workspace shows, the sidebar keeps only its icons.
 
-- **Header strip** (built): title, project and the progress in **one line** ("22 of 1,009 labeled (2%)" with the
+- **Header strip** (built, 40 px): title, project and the progress in **one line** ("22 of 1,009 labeled (2%)" with the
   segmented bar; the counts per class are in the class list) and the keyboard help. The type switcher is planned.
 - **Learn and suggest** (built, classification): the button sits in the header strip (and in Data). It is disabled
   with the reason beside it until two classes have two examples. A click asks, the first time, whether the weights
@@ -369,8 +369,9 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   the second option, the model and the strip **Looks like these**: the three nearest labeled examples with their
   class. The queue filters **Suggested: Likely / Uncertain / Don't know** and marks suggestions with a dashed border.
   In Data the grid chip is dashed in the class colour (a solid chip is a label) and the same filters exist.
-- **Tool rail** left of the canvas (built; vertical, 72 px with an icon and a one-word caption; 44 px targets on touch;
-  on phones a small strip floating over the top left of the image): the queue button, the tools of the active type and
+- **Tool rail** left of the canvas (built; vertical, 44 px icon buttons without captions: the name is the tooltip and the
+  accessible name, and the active tool has a soft fill with a 2 px bar; on phones a small strip floating over the top
+  left of the image): the queue button, the tools of the active type and
   the image adjustments. Tools belong to the type and the rail shows only the ones that exist (no ghosts): today
   `Classify` for classification; planned `Select/move (V) | Box (B) | Polygon (P) | Brush (R) | Click-to-segment (S) |
   Pan (Space) | Zoom (+/-/0)` come in as the type gains them (`TOOLS` in `label-tools.js`).
@@ -381,7 +382,11 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   **Layers** popover in the canvas corner (eye icon and opacity slider per layer) is planned for when there is more
   than one layer to show. Vector shapes and handles are an SVG overlay and masks a second canvas; labels are never
   painted into the image canvas.
-- **Right panel in contextual tabs** (built; under the image on a tablet held upright, 768 to 1099 px wide and at least
+- **Right panel in contextual tabs** (built; 280 px wide from 1100 px up, with a **splitter** on its left edge: drag it
+  or focus it and use the arrow keys (Home and End for the narrowest and the widest, a double click for 280 px) to
+  resize it between 240 and 520 px, the width is kept in the browser; 32 px tabs; class rows are 28 px with no tint
+  (a number key, the swatch, the name, the number of images and a check; the selected row has a soft fill and a 2 px
+  bar); under the image on a tablet held upright, 768 to 1099 px wide and at least
   760 px tall, so the image has the whole width; beside it, 15rem wide, when held sideways): `Classes | Info` today (the panel lists only the tabs that have content);
   `Shapes (this image)` and `Model (suggestion, "Looks like", why)` join when there are shapes and a model. Info shows
   file, size, position in the list, class and how it was set. Classification shows Classes; boxes will show the Shapes
@@ -393,6 +398,8 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   one job.
 - **Label header** (class chip, source icon person, model, confirmed or corrected, time, save state) is one reusable
   component: shapes reuse it (tooltip and list) instead of a new one.
+- **Bottom bar** (40 px): previous and next, zoom and fit as quiet icon buttons, then Undo and Remove label.
+- **Canvas**: the image sits on the neutral dark `--canvas` in both themes.
 - **Phones** (built for classify and review): the image takes 46% of the height (375 x 812: 373 px) with the name line
   (position and save state), the current label and the rail floating over it, the tools under it and the classes under
   those (four visible without scrolling). *Draw* mode is planned: a full-screen canvas with a bottom tool bar and classes
