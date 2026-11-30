@@ -27,7 +27,7 @@ from continuous_learning.labeling.labels import (
     LabelSummary,
     ReferenceSummary,
 )
-from continuous_learning.web.projects_api import TYPE_PATH, Strict
+from continuous_learning.web.api.projects_api import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
 

@@ -25,10 +25,10 @@ from continuous_learning.data.importing.labeled_import import (
 )
 from continuous_learning.data.importing.reference_split import DEFAULT_PER_CLASS
 from continuous_learning.projects.projects import CLASSIFICATION, require_type
-from continuous_learning.web.images_api import ImagesDep
-from continuous_learning.web.jobs_api import JobOut, SchedulerDep, job_out
-from continuous_learning.web.labels_api import LabelsDep
-from continuous_learning.web.projects_api import ClassesDep, ProjectsDep, Strict, TasksDep
+from continuous_learning.web.api.images_api import ImagesDep
+from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
+from continuous_learning.web.api.labels_api import LabelsDep
+from continuous_learning.web.api.projects_api import ClassesDep, ProjectsDep, Strict, TasksDep
 
 router = APIRouter(prefix="/api")
 

@@ -10,7 +10,7 @@ from continuous_learning.ml.devices import AUTO, DeviceProbe, best_device
 from continuous_learning.ml.families import PREFIXES, Families, Family, availability
 from continuous_learning.ml.self_check import DEFAULT_FAMILY, submit_self_check
 from continuous_learning.projects.projects import Projects
-from continuous_learning.web.jobs_api import JobOut, SchedulerDep, job_out
+from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
 
 router = APIRouter(prefix="/api")
 ACCEPTED = 202

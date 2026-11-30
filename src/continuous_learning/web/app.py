@@ -18,9 +18,9 @@ from continuous_learning.projects.annotation_types import AnnotationTypes
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
-from continuous_learning.web import (
+from continuous_learning.web import errors, pages
+from continuous_learning.web.api import (
     embeddings_api,
-    errors,
     export_api,
     images_api,
     jobs_api,
@@ -28,7 +28,6 @@ from continuous_learning.web import (
     labels_api,
     learn_api,
     ml_api,
-    pages,
     projects_api,
     tasks_api,
     types_api,

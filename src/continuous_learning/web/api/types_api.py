@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel
 
 from continuous_learning.projects.annotation_types import AnnotationTypes, TypeInfo, catalogue
-from continuous_learning.web.projects_api import ClassOut, Strict, class_out
+from continuous_learning.web.api.projects_api import ClassOut, Strict, class_out
 
 router = APIRouter(prefix="/api")
 

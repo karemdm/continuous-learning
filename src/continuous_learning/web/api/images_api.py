@@ -24,9 +24,9 @@ from continuous_learning.data.thumbnails import THUMB_SIZE, content_type_of
 from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.projects.projects import CLASSIFICATION
 from continuous_learning.projects.tasks import ImportTarget, Tasks, parse_job_size
-from continuous_learning.web.jobs_api import JobOut, SchedulerDep, job_out
-from continuous_learning.web.labels_api import LabelsDep
-from continuous_learning.web.projects_api import ProjectsDep, Strict, TasksDep
+from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
+from continuous_learning.web.api.labels_api import LabelsDep
+from continuous_learning.web.api.projects_api import ProjectsDep, Strict, TasksDep
 
 router = APIRouter(prefix="/api")
 

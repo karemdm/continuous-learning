@@ -13,9 +13,9 @@ from continuous_learning.ml.embed import DEFAULT_COMPONENT, choose_extractor, su
 from continuous_learning.ml.embeddings import EmbeddingStore
 from continuous_learning.ml.groups import DEFAULT_THRESHOLD, MAX_THRESHOLD, MIN_THRESHOLD, load_groups
 from continuous_learning.ml.weights import is_cached
-from continuous_learning.web.images_api import ImagesDep
-from continuous_learning.web.jobs_api import JobOut, SchedulerDep, job_out
-from continuous_learning.web.ml_api import DevicesDep
+from continuous_learning.web.api.images_api import ImagesDep
+from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
+from continuous_learning.web.api.ml_api import DevicesDep
 
 router = APIRouter(prefix="/api")
 ACCEPTED = 202

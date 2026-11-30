@@ -15,10 +15,10 @@ from pydantic import BaseModel
 
 from continuous_learning.projects.projects import CLASSIFICATION
 from continuous_learning.projects.tasks import STALE_UPLOAD_SECONDS, Task, job_counts, jobs_of, parse_job_size
-from continuous_learning.web.images_api import ImagesDep, queue_upload
-from continuous_learning.web.jobs_api import JobOut, SchedulerDep
-from continuous_learning.web.labels_api import LabelsDep
-from continuous_learning.web.projects_api import ProjectsDep, Strict, TasksDep
+from continuous_learning.web.api.images_api import ImagesDep, queue_upload
+from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep
+from continuous_learning.web.api.labels_api import LabelsDep
+from continuous_learning.web.api.projects_api import ProjectsDep, Strict, TasksDep
 
 router = APIRouter(prefix="/api")
 
