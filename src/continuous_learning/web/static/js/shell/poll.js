@@ -4,6 +4,8 @@
  * The loop is one timer at a time (a slow answer never piles requests up) and stops as soon as the signal is
  * aborted, which the pages do when the person leaves them. A failed request (the server is busy, or the
  * network blinked) is retried more slowly; only "this job does not exist" ends the loop with an error.
+ * `findActiveJob` finds a job that is still waiting or running, to follow it again after a reload or a visit to
+ * another screen.
  * @module shell/poll
  */
 
@@ -65,4 +67,20 @@ export async function pollJob(jobId, onUpdate, signal) {
     await pause(delay, signal);
   }
   return null;
+}
+
+/**
+ * Find a job of a project that has not ended yet (queued or running), the newest one that matches.
+ * @param {string} projectId - the project.
+ * @param {Function} matches - called with a job; true to take it.
+ * @returns {Promise<Object|null>} the job as the API gives it, or null when there is none (or the list could not be
+ *   read: the caller then simply does not reattach).
+ */
+export async function findActiveJob(projectId, matches) {
+  try {
+    const { jobs } = await api(`/api/jobs?project=${encodeURIComponent(projectId)}`, { quiet: true });
+    return jobs.find((job) => !FINISHED_STATES.includes(job.state) && matches(job)) ?? null;
+  } catch (error) {
+    return null;
+  }
 }

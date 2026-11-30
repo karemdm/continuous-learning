@@ -15,9 +15,11 @@ import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
+import { findActiveJob } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { loadCatalogue, typePath, withTypes } from "../shell/types.js";
 
+const TRAIN_JOB = "ml_train";
 const TAB_KEY = "models_tab_";
 const TABS = ["train", "runs", "versions"];
 const TAB_TEXT = { train: "ui.models.tab.train", runs: "ui.models.tab.runs", versions: "ui.models.tab.versions" };
@@ -137,6 +139,13 @@ function mountModels(root, project, data, signal) {
     train.repaint();
     runs.repaint();
     versions.repaint();
+  });
+  // a training that was started before this page was drawn (a reload, or a visit to another screen) keeps its card,
+  // keeps Train disabled and, when it ends, the versions are read again
+  findActiveJob(project.id, (job) => job.kind === TRAIN_JOB && job.params.type === project.type).then((job) => {
+    if (job && !signal.aborted) {
+      train.adopt(job);
+    }
   });
 }
 

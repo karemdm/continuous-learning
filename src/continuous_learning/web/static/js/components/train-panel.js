@@ -49,7 +49,9 @@ export function examplesList(classes, perClass) {
  * @param {Object} ctx.feed - the runs feed.
  * @param {Function} ctx.reload - read the versions and the runs again.
  * @param {Function} ctx.openRuns - go to the Runs tab.
- * @returns {{element: HTMLElement, repaint: Function}} the panel and a function that reads the examples again and draws it.
+ * @returns {{element: HTMLElement, repaint: Function, adopt: Function}} the panel, a function that reads the examples
+ *   again and draws it, and `adopt(job)`: follow a training job that was started before (the page was reloaded, or the
+ *   person left Models and came back) so the card, the button and the versions behave as if it started here.
  */
 export function createTrainPanel(ctx) {
   const { project, base, signal, feed } = ctx;
@@ -242,5 +244,6 @@ export function createTrainPanel(ctx) {
       learn.refresh();
       paint();
     },
+    adopt: (job) => (watched === null ? follow(job) : Promise.resolve()),
   };
 }

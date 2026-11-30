@@ -676,6 +676,18 @@ def test_the_project_page_picks_the_next_step_from_classes_images_and_labels():
     assert "ui.type.soon" not in summary  # types that arrive later are not advertised on the page
 
 
+def test_a_training_started_before_the_page_was_drawn_is_followed_again():
+    models = read_static("js", "pages", "models.js")
+    assert "findActiveJob(project.id" in models and "job.kind === TRAIN_JOB" in models
+    assert (
+        "train.adopt(job)" in models
+    )  # the card, the disabled button and the versions read again at its end
+    train = read_static("js", "components", "train-panel.js")
+    assert "adopt: (job)" in train and "await ctx.reload();" in train
+    poll = read_static("js", "shell", "poll.js")
+    assert "export async function findActiveJob" in poll and "FINISHED_STATES.includes(job.state)" in poll
+
+
 @needs_node
 def test_the_next_step_follows_the_classes_the_images_and_the_labels():
     expression = (
