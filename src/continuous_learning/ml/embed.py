@@ -1,0 +1,348 @@
+"""The ``ml_embed`` job: embed the images of a project that are not cached yet, then group near-duplicates.
+
+One job, on the lane of its device (one heavy job per device):
+
+1. **Weights.** The weights of the component variant are downloaded when they are not cached, only if the
+   request gave ``consent`` (otherwise the request is refused before queueing with
+   ``weights_consent_required``, which carries the size and the licence). See ``ml/weights.py``.
+2. **Missing images.** Only the images of the project without a vector for this extractor are sent to the
+   worker (``EmbeddingStore.missing``), so a second run after a cancel or a crash picks up where it stopped.
+3. **Worker.** ``<ml_python> run.py spec.json`` runs the component's worker (``embed``); each ``segment``
+   line is committed to the workspace cache at once, so half-done work survives a cancel or a crash.
+4. **Groups.** The near-duplicate groups of the project are computed from every cached vector of its images
+   (``ml/groups.py``) and written to ``<project>/groups.json``; this also runs when nothing was missing.
+
+The run folder is ``<workspace>/runs/<job id>/``; it is removed when the job succeeds or is cancelled and kept
+after a failure for its ``worker.log``.
+"""
+
+import os
+import shutil
+from dataclasses import dataclass
+from functools import partial
+from pathlib import Path
+from typing import Any
+
+from continuous_learning.errors import WorkerProtocol
+from continuous_learning.images import Images
+from continuous_learning.ml.components import (
+    Component,
+    Components,
+    Variant,
+    check_installed,
+    extractor_description,
+    extractor_fingerprint,
+)
+from continuous_learning.ml.devices import CPU, DeviceProbe, device_kind, resolve_device
+from continuous_learning.ml.embeddings import EmbeddingStore
+from continuous_learning.ml.groups import DEFAULT_THRESHOLD, Groups, near_duplicate_groups, save_groups
+from continuous_learning.ml.protocol import PROTOCOL_VERSION, SEGMENT, Message
+from continuous_learning.ml.runner import Limits, run_worker
+from continuous_learning.ml.self_check import run_dir
+from continuous_learning.ml.weights import DownloadCancelled, ensure_weights, is_cached, require_consent
+from continuous_learning.scheduler import Job, JobContext, Scheduler
+from continuous_learning.storage import JsonObject
+
+EMBED = "ml_embed"
+OPERATION = "embed"
+DEFAULT_COMPONENT = "dinov2"
+SEGMENT_BATCHES = 4  # a segment holds this many batches: progress and commits stay frequent
+
+
+@dataclass(frozen=True)
+class Extractor:
+    """What computes the embeddings of a job: the component, its variant, the input size and the fingerprint.
+
+    Attributes:
+        component: the component.
+        variant: the variant.
+        size: the input size in pixels.
+        description: what the fingerprint stands for.
+        fingerprint: the extractor fingerprint.
+    """
+
+    component: Component
+    variant: Variant
+    size: int
+    description: dict[str, Any]
+    fingerprint: str
+
+
+def choose_extractor(
+    component: Component, variant_id: str | None, device: str, size: int | None = None
+) -> Extractor:
+    """Choose the variant and the size of a job and fingerprint them.
+
+    Args:
+        component: the component.
+        variant_id: the variant asked for, or None for the default of the device kind.
+        device: the device id.
+        size: the input size, or None for the component's default.
+
+    Returns:
+        The extractor.
+
+    Raises:
+        ComponentNotFound: if the variant does not exist.
+        ValueError: if the size is not allowed.
+    """
+    variant = component.variant(variant_id) if variant_id else component.default_variant(device_kind(device))
+    chosen = component.size_of(size)
+    description = extractor_description(component, variant, chosen)
+    return Extractor(component, variant, chosen, description, extractor_fingerprint(description))
+
+
+def build_spec(
+    job_id: str,
+    extractor: Extractor,
+    device: str,
+    weights: Path | None,
+    images: list[dict[str, str]],
+) -> JsonObject:
+    """Write down everything the worker needs (no secrets, no project data besides the image paths).
+
+    Args:
+        job_id: the job id.
+        extractor: the extractor.
+        device: the device id.
+        weights: the cached weights file, or None.
+        images: ``[{id, path}]`` to embed.
+
+    Returns:
+        The spec.
+    """
+    component, variant = extractor.component, extractor.variant
+    batch = variant.batch[device_kind(device)]
+    return {
+        "protocol": PROTOCOL_VERSION,
+        "job": job_id,
+        "op": OPERATION,
+        "family": component.id,
+        "family_version": component.version,
+        "worker": str(component.worker),
+        "variant": variant.id,
+        "device": device,
+        "threads": (os.cpu_count() or 1) if device == CPU else 0,
+        "seed": 0,
+        "params": {"batch_size": batch, "segment_size": batch * SEGMENT_BATCHES},
+        "component": {
+            "id": component.id,
+            "model": variant.model,
+            "dim": variant.dim,
+            "size": extractor.size,
+            "mean": component.preprocessing["mean"],
+            "std": component.preprocessing["std"],
+            "interpolation": component.preprocessing["interpolation"],
+            "decode_mode": component.preprocessing["decode_mode"],
+            "resize": component.preprocessing["resize"],
+            "weights": None if weights is None else str(weights),
+        },
+        "inputs": {"images": images},
+        "out_dir": "out",
+    }
+
+
+class SegmentSink:
+    """Commits every segment a worker announces into the embedding cache.
+
+    Args:
+        store: the cache of the extractor.
+        folder: the run folder (segment paths are relative to it and must stay inside it).
+    """
+
+    def __init__(self, store: EmbeddingStore, folder: Path) -> None:
+        self.store = store
+        self.folder = folder.resolve()
+        self.committed = 0
+
+    def __call__(self, message: Message) -> None:
+        """Commit the segment of a ``segment`` line; other lines are ignored.
+
+        Args:
+            message: a protocol line.
+
+        Raises:
+            WorkerProtocol: if the files lie outside the run folder or are not a valid segment.
+        """
+        if message.type != SEGMENT:
+            return
+        vectors = (self.folder / str(message.fields["path"])).resolve()
+        ids = (self.folder / str(message.fields["ids_path"])).resolve()
+        if not vectors.is_relative_to(self.folder) or not ids.is_relative_to(self.folder):
+            raise WorkerProtocol("segment outside the run folder")
+        try:
+            self.committed += self.store.adopt(vectors, ids)
+        except ValueError as error:
+            raise WorkerProtocol(f"bad segment: {error}") from error
+        vectors.unlink(missing_ok=True)
+        ids.unlink(missing_ok=True)
+
+
+def project_inputs(images: Images, project_id: str) -> list[dict[str, str]]:
+    """List the images of a project with the paths of their originals.
+
+    Args:
+        images: the image store.
+        project_id: the project.
+
+    Returns:
+        ``[{id, path}]`` in import order.
+    """
+    return [
+        {"id": record.id, "path": str(images.original_path(record.id, record.extension))}
+        for record in images.load(project_id).values()
+    ]
+
+
+def compute_groups(
+    images: Images, project_id: str, store: EmbeddingStore, threshold: float = DEFAULT_THRESHOLD
+) -> Groups:
+    """Group the near-duplicates of a project from the cached vectors and save them.
+
+    Args:
+        images: the image store.
+        project_id: the project.
+        store: the cache of the extractor.
+        threshold: the cosine threshold.
+
+    Returns:
+        The groups written (images without a vector are left out).
+    """
+    ids, vectors = store.load(list(images.load(project_id)))
+    by_image = near_duplicate_groups(ids, vectors, threshold) if ids else {}
+    return save_groups(images.projects.path_of(project_id), store.extractor_fp, threshold, by_image)
+
+
+def run_embed(
+    images: Images,
+    python: Path,
+    project_id: str,
+    extractor: Extractor,
+    device: str,
+    consent: bool,
+    threshold: float,
+    limits: Limits | None,
+    context: JobContext,
+) -> JsonObject:
+    """Run the job (the function the scheduler calls).
+
+    Args:
+        images: the image store.
+        python: the ML Python.
+        project_id: the project.
+        extractor: the extractor.
+        device: the device id (also the lane).
+        consent: whether the person agreed to download the weights.
+        threshold: the cosine threshold of the groups.
+        limits: the watchdog times; None uses the defaults.
+        context: the job context.
+
+    Returns:
+        ``{component, variant, extractor_fp, device, images, missing, embedded, skipped, cancelled, seconds,
+        images_per_second, groups}``.
+    """
+    root = images.projects.workspace.root
+    store = EmbeddingStore(root, extractor.fingerprint)
+    store.describe(extractor.description)
+    store.prune()
+    result: JsonObject = {
+        "component": extractor.component.id,
+        "variant": extractor.variant.id,
+        "extractor_fp": extractor.fingerprint,
+        "device": device,
+        "embedded": 0,
+        "skipped": [],
+        "cancelled": False,
+    }
+    try:
+        weights = ensure_weights(
+            root, extractor.component, extractor.variant, consent, context.progress, context.cancelled
+        )
+    except DownloadCancelled:
+        return {**result, "cancelled": True}
+    inputs = project_inputs(images, project_id)
+    missing = set(store.missing(item["id"] for item in inputs))
+    todo = [item for item in inputs if item["id"] in missing]
+    result.update(images=len(inputs), missing=len(todo))
+    if todo and not context.cancelled():
+        folder = run_dir(root, context.job_id)
+        sink = SegmentSink(store, folder)
+        spec = build_spec(context.job_id, extractor, device, weights, todo)
+        outcome = run_worker(python, spec, folder, context, limits, sink)
+        shutil.rmtree(folder, ignore_errors=True)
+        worker = outcome.result
+        result.update(
+            embedded=sink.committed,
+            skipped=list(worker.get("skipped", [])),
+            cancelled=outcome.cancelled,
+            seconds=worker.get("seconds"),
+            load_seconds=worker.get("load_seconds"),
+            images_per_second=worker.get("images_per_second"),
+        )
+    else:
+        result["cancelled"] = context.cancelled()
+    result["groups"] = compute_groups(images, project_id, store, threshold).summary()
+    return result
+
+
+def submit_embed(
+    scheduler: Scheduler,
+    images: Images,
+    components: Components,
+    devices: DeviceProbe,
+    project_id: str,
+    component_id: str = DEFAULT_COMPONENT,
+    variant_id: str | None = None,
+    device: str = "auto",
+    consent: bool = False,
+    size: int | None = None,
+    threshold: float = DEFAULT_THRESHOLD,
+    limits: Limits | None = None,
+) -> Job:
+    """Queue the embedding of a project on the lane of its device.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        components: the component catalogue.
+        devices: the device probe of the ML Python.
+        project_id: the project.
+        component_id: the component.
+        variant_id: the variant, or None for the default of the device.
+        device: ``auto`` or a device id.
+        consent: whether the person agreed to download the weights.
+        size: the input size, or None for the default.
+        threshold: the cosine threshold of the near-duplicate groups.
+        limits: the watchdog times; None uses the defaults.
+
+    Returns:
+        The queued job; its ``device`` is the resolved device.
+
+    Raises:
+        ProjectNotFound: if the project does not exist.
+        ComponentNotFound: if the component or the variant does not exist.
+        DeviceUnavailable: if the device was not detected.
+        MlPythonUnavailable: if the ML Python does not answer.
+        ComponentNotInstalled: if the ML Python lacks a module of the component.
+        WeightsConsentRequired: if the weights must be downloaded and ``consent`` is false.
+        ValueError: if the size is not allowed.
+    """
+    images.projects.get(project_id)
+    component = components.get(component_id)
+    probe = devices.get()
+    resolved = resolve_device(device, probe)
+    check_installed(component, probe)
+    extractor = choose_extractor(component, variant_id, resolved, size)
+    root = scheduler.workspace.root
+    require_consent(root, component, extractor.variant, consent)
+    run = partial(
+        run_embed, images, devices.python, project_id, extractor, resolved, consent, threshold, limits
+    )
+    params = {
+        "component": component.id,
+        "variant": extractor.variant.id,
+        "device": resolved,
+        "extractor_fp": extractor.fingerprint,
+        "download": not is_cached(root, component, extractor.variant),
+    }
+    return scheduler.submit(EMBED, run, project_id, params, lane=resolved)

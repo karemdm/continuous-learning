@@ -1,0 +1,152 @@
+import sys
+import threading
+from pathlib import Path
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from continuous_learning.errors import (
+    ComponentNotFound,
+    DeviceUnavailable,
+    WeightsConsentRequired,
+    WorkerProtocol,
+)
+from continuous_learning.images import Candidate, Images
+from continuous_learning.ml.components import Components
+from continuous_learning.ml.devices import DeviceProbe
+from continuous_learning.ml.embed import SegmentSink, build_spec, choose_extractor, submit_embed
+from continuous_learning.ml.embeddings import EmbeddingStore
+from continuous_learning.ml.groups import load_groups
+from continuous_learning.ml.protocol import Message
+from continuous_learning.ml.runner import Limits
+from continuous_learning.ml.self_check import run_dir
+from continuous_learning.projects import Projects
+from continuous_learning.scheduler import Scheduler
+from continuous_learning.workspace import Workspace
+
+WAIT = 60
+FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)
+
+
+@pytest.fixture
+def stack(tmp_path, fake_components):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        projects = Projects(workspace)
+        images = Images(projects)
+        scheduler = Scheduler(workspace)
+        scheduler.start()
+        devices = DeviceProbe(Path(sys.executable), [])
+        yield scheduler, images, fake_components, devices, projects.create("Tiles").id
+        scheduler.shutdown()
+
+
+def add_images(images, project, folder, make_image, count, start=0):
+    paths = [make_image(folder / f"{n}.jpg", seed=n, size=(60, 40)) for n in range(start, start + count)]
+    candidates = [Candidate(path, path.name, str(folder)) for path in paths]
+    images.ingest(project, candidates, lambda *_: None, lambda: False)
+
+
+def embed(stack, **options):
+    scheduler, images, components, devices, project = stack
+    job = submit_embed(scheduler, images, components, devices, project, "fakenet", limits=FAST, **options)
+    return scheduler.wait(job.id, WAIT)
+
+
+def test_the_job_embeds_only_what_is_missing_and_groups_the_project(stack, tmp_path, make_image):
+    scheduler, images, components, devices, project = stack
+    add_images(images, project, tmp_path / "src", make_image, 5)
+    done = embed(stack)
+    assert done.state == "done", (done.error_code, done.error_params)
+    assert (done.kind, done.lane) == ("ml_embed", "cpu")
+    result = done.result
+    assert (result["images"], result["missing"], result["embedded"], result["cancelled"]) == (5, 5, 5, False)
+    assert result["groups"]["images"] == 5
+    store = EmbeddingStore(scheduler.workspace.root, result["extractor_fp"])
+    assert store.stats().vectors == 5 and store.description()["component"] == "fakenet"
+    assert load_groups(images.projects.path_of(project)).extractor_fp == result["extractor_fp"]
+    assert not run_dir(scheduler.workspace.root, done.id).exists()
+    add_images(images, project, tmp_path / "src", make_image, 2, start=5)
+    again = embed(stack).result
+    assert (again["missing"], again["embedded"]) == (2, 2)
+    nothing = embed(stack).result
+    assert (nothing["missing"], nothing["embedded"]) == (0, 0) and nothing["groups"]["images"] == 7
+
+
+def test_a_copy_with_tiny_changes_lands_in_the_group_of_its_original(stack, tmp_path, make_image):
+    scheduler, images, components, devices, project = stack
+    original = make_image(tmp_path / "a" / "x.png", seed=7, size=(60, 40))
+    pixels = np.array(Image.open(original))
+    pixels[0, 0] = 255 - pixels[0, 0]  # one pixel changed: other bytes, another id
+    Image.fromarray(pixels).save(tmp_path / "a" / "y.png")
+    images.ingest(
+        project,
+        [Candidate(tmp_path / "a" / name, name, "a") for name in ("x.png", "y.png")],
+        lambda *_: None,
+        lambda: False,
+    )
+    done = embed(stack, threshold=0.99)
+    by_image = load_groups(images.projects.path_of(project)).by_image
+    assert done.result["groups"]["groups"] == 1 and len(set(by_image.values())) == 1
+
+
+def test_a_cancel_keeps_the_segments_already_committed(stack, tmp_path, make_image, component_kit):
+    scheduler, images, components, devices, project = stack
+    slow = Components((component_kit.write(tmp_path / "slow", model="slow"),))
+    add_images(images, project, tmp_path / "src", make_image, 16)
+    job = submit_embed(scheduler, images, slow, devices, project, "fakenet", limits=FAST)
+    while scheduler.get(job.id).done < 8:
+        threading.Event().wait(0.02)
+    scheduler.cancel(job.id)
+    done = scheduler.wait(job.id, WAIT)
+    assert done.state == "cancelled" and done.result["cancelled"] is True
+    kept = EmbeddingStore(scheduler.workspace.root, done.result["extractor_fp"]).stats().vectors
+    assert kept == done.result["embedded"] and 8 <= kept < 16
+    assert done.result["groups"]["images"] == kept
+    again = submit_embed(scheduler, images, slow, devices, project, "fakenet", limits=FAST)
+    finished = scheduler.wait(again.id, WAIT).result  # the same extractor: only the rest is embedded
+    assert finished["missing"] == 16 - kept and finished["groups"]["images"] == 16
+
+
+def test_refusals_happen_before_queueing(stack, tmp_path, component_kit):
+    scheduler, images, components, devices, project = stack
+    with pytest.raises(ComponentNotFound):
+        submit_embed(scheduler, images, components, devices, project, "nothing")
+    with pytest.raises(DeviceUnavailable):
+        submit_embed(scheduler, images, components, devices, project, "fakenet", device="cuda:7")
+    weights = {
+        "file": "m.bin",
+        "repo": "o/n",
+        "revision": "a" * 40,
+        "sha256": "b" * 64,
+        "bytes": 5,
+        "licence": "X",
+    }
+    heavy = Components((component_kit.write(tmp_path / "heavy", weights),))
+    with pytest.raises(WeightsConsentRequired):
+        submit_embed(scheduler, images, heavy, devices, project, "fakenet")
+    assert scheduler.list() == []
+
+
+def test_the_spec_carries_the_component_and_the_batch_of_the_device(fake_components):
+    extractor = choose_extractor(fake_components.get("fakenet"), None, "cpu", 112)
+    spec = build_spec("j9", extractor, "cpu", None, [{"id": "a", "path": "p"}])
+    assert spec["op"] == "embed" and spec["family"] == "fakenet"
+    assert spec["component"]["size"] == 112 and spec["component"]["weights"] is None
+    assert spec["params"] == {"batch_size": 2, "segment_size": 8}
+    assert spec["threads"] >= 1
+    assert choose_extractor(fake_components.get("fakenet"), None, "cpu").fingerprint != extractor.fingerprint
+
+
+def test_the_sink_refuses_segments_outside_the_run_folder_or_damaged(tmp_path):
+    store = EmbeddingStore(tmp_path / "ws", "fp")
+    sink = SegmentSink(store, tmp_path / "run")
+    (tmp_path / "run").mkdir()
+    sink(Message("log", "j", "t", {"message": "x"}))
+    with pytest.raises(WorkerProtocol):
+        sink(Message("segment", "j", "t", {"path": "../x.npy", "ids_path": "x.json", "count": 1}))
+    np.save(tmp_path / "run" / "s.npy", np.ones((1, 3), dtype=np.float32))
+    (tmp_path / "run" / "s.json").write_text('["a"]', encoding="utf-8")
+    with pytest.raises(WorkerProtocol):
+        sink(Message("segment", "j", "t", {"path": "s.npy", "ids_path": "s.json", "count": 1}))
+    assert sink.committed == 0
