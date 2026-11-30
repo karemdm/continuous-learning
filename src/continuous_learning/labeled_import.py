@@ -18,8 +18,9 @@ in a column of a CSV. Both readers (``labeled_folder.py``, ``labeled_csv.py``) t
    wins, the same bytes found in two class folders).
 
 **What the labels are for.** The apply also says what the labels of the dataset are for (``purpose``):
-``teach_some`` (the default: ``per_class`` images of each class, drawn at random and spread over the import
-folders, become examples and every other labelled image is kept as a *reference label* to measure),
+``teach_some`` (the default: ``per_class`` images of each class, drawn at random and spread over the groups
+(near-duplicate groups by embedding when the project has them, import folders otherwise), become examples
+and every other labelled image is kept as a *reference label* to measure),
 ``measure_all`` (every label is kept to measure) or ``teach_all`` (every label is an example). The draw is
 ``reference_split.choose_taught``: reproducible from a seed (the one of the project unless the request
 gives one), which the result records, and independent of the order of the files, so importing the same
@@ -71,6 +72,7 @@ from continuous_learning.labels import (
     MEASURE_SOME as REFERENCE_SOME,
 )
 from continuous_learning.masks import Pairs, confirm_pairs, find_pairs
+from continuous_learning.ml.groups import load_groups
 from continuous_learning.projects import CLASSIFICATION, ProjectClass, clean_name, name_key, require_type
 from continuous_learning.reference_split import (
     DEFAULT_PER_CLASS,
@@ -80,6 +82,7 @@ from continuous_learning.reference_split import (
     Labelled,
     choose_taught,
     default_seed,
+    group_of,
 )
 from continuous_learning.scheduler import Job, JobContext, Scheduler
 from continuous_learning.storage import JsonObject
@@ -587,6 +590,8 @@ def _first_classes(
     """
     names = {item.id: item.name for item in images.projects.get(project_id).classes_of(plan.annotation_type)}
     records = images.load(project_id)
+    near = load_groups(images.projects.path_of(project_id))
+    by_image = near.by_image if near is not None else None
     chosen: dict[str, Labelled] = {}
     conflicts: list[JsonObject] = []
     for position in sorted(resolved):
@@ -594,7 +599,8 @@ def _first_classes(
         if class_id == NO_CLASS:
             tally["unlabeled"] += 1
         elif image_id not in chosen:
-            chosen[image_id] = Labelled(image_id, class_id, plan.candidates[position].group)
+            group = group_of(image_id, plan.candidates[position].group, by_image)
+            chosen[image_id] = Labelled(image_id, class_id, group)
         elif chosen[image_id].class_id != class_id:
             tally["in_import"] += 1
             record = records.get(image_id)

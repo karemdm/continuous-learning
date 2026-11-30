@@ -7,6 +7,7 @@ from continuous_learning.reference_split import (
     Labelled,
     choose_taught,
     default_seed,
+    group_of,
 )
 
 
@@ -54,3 +55,19 @@ def test_the_default_seed_is_stable_and_belongs_to_the_project(project):
     assert default_seed(project) == default_seed(project)
     assert 0 <= default_seed(project) < 2**32
     assert default_seed("p0001") != default_seed("p0002")
+
+
+def test_an_embedding_group_replaces_the_folder_and_the_folder_stays_without_one():
+    near = {"i1": "i0", "i0": "i0"}
+    assert group_of("i1", "MT_Crack/Imgs", near) == "near:i0"
+    assert group_of("i9", "MT_Crack/Imgs", near) == "MT_Crack/Imgs"
+    assert group_of("i1", "MT_Crack/Imgs", None) == "MT_Crack/Imgs"
+
+
+def test_with_embedding_groups_near_copies_are_not_all_drawn_from_one_folder():
+    # one class folder (the whole class, as in Magnetic Tile) with three near-duplicate groups of 4
+    near = {f"i{n}": f"g{n // 4}" for n in range(12)}
+    found = [Labelled(f"i{n}", "c1", group_of(f"i{n}", "c1/Imgs", near)) for n in range(12)]
+    taught = choose_taught(found, TEACH_SOME, 3, 5)
+    assert {near[image_id] for image_id in taught} == {"g0", "g1", "g2"}
+    assert choose_taught(list(reversed(found)), TEACH_SOME, 3, 5) == taught

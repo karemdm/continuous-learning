@@ -6,9 +6,11 @@ The draw is:
 
 - **Random, stratified by class**: each class gives the same number of examples (or all its images when it has
   fewer).
-- **Spread over groups**: inside a class the images of the same import folder form a group, and the draw takes
-  one image of each group in turn, so examples do not all come from one folder. Near-duplicate groups by
-  embedding replace the folder when embeddings exist.
+- **Spread over groups**: inside a class the draw takes one image of each group in turn, so examples do not
+  all come from one group. The group of an image is its **near-duplicate group by embedding** when the
+  project has one for it (``ml/groups.py``, written by the embed job), else its import folder (``group_of``).
+  Folders are a poor group when a dataset's folders are its classes; embedding groups keep near-copies of one
+  picture together whatever folder they sit in.
 - **Reproducible and independent of the order**: an image is ranked by a hash of the seed and its id, so the
   same dataset gives the same examples whatever the order of the files, and importing it again keeps the
   choice. The seed is recorded in the result of the import.
@@ -16,7 +18,7 @@ The draw is:
 
 import hashlib
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 TEACH_SOME = "teach_some"  # N per class teach, the rest is kept to measure (the default)
@@ -25,6 +27,7 @@ TEACH_ALL = "teach_all"  # every label teaches
 PURPOSES: tuple[str, ...] = (TEACH_SOME, MEASURE_ALL, TEACH_ALL)
 DEFAULT_PER_CLASS = 10
 SEED_BYTES = 4
+NEAR_PREFIX = "near:"  # a folder name never has a colon on Windows, and the ids are hex: no clash
 
 
 @dataclass(frozen=True)
@@ -34,12 +37,29 @@ class Labelled:
     Attributes:
         image_id: the image id.
         class_id: the class.
-        group: the import folder of the image.
+        group: the group of the image (``group_of``).
     """
 
     image_id: str
     class_id: str
     group: str
+
+
+def group_of(image_id: str, folder: str, near: Mapping[str, str] | None) -> str:
+    """Give the group an image is drawn in.
+
+    Args:
+        image_id: the image id.
+        folder: the import folder of the image.
+        near: the near-duplicate group of each image of the project, or None before the first embed job.
+
+    Returns:
+        ``near:<group id>`` when the image has a near-duplicate group, else the folder unchanged (so a project
+        without embeddings draws exactly as before).
+    """
+    if near is not None and image_id in near:
+        return NEAR_PREFIX + near[image_id]
+    return folder
 
 
 def default_seed(project_id: str) -> int:

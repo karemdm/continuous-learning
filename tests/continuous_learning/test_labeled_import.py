@@ -7,7 +7,7 @@ from PIL import Image
 from continuous_learning import labeled_import as module
 from continuous_learning.classes import Classes
 from continuous_learning.errors import ClassNotFound, ImportInProgress, InvalidRequest, NameEmpty
-from continuous_learning.images import Candidate, Images, check_folder
+from continuous_learning.images import Candidate, Images, check_folder, hash_file
 from continuous_learning.labeled_folder import FILE, ROOT, scan_folder
 from continuous_learning.labeled_import import (
     EXISTING,
@@ -25,6 +25,7 @@ from continuous_learning.labeled_import import (
     submit_import_labeled,
 )
 from continuous_learning.labels import Labels
+from continuous_learning.ml.groups import save_groups
 from continuous_learning.projects import Projects
 from continuous_learning.scheduler import Scheduler
 from continuous_learning.tasks import Tasks
@@ -490,3 +491,15 @@ def test_the_seed_of_the_request_changes_the_draw_and_a_bad_purpose_is_refused(s
         submit_import_labeled(
             scheduler, images, labels, classes, pid, found.scan, [], False, False, {}, per_class=0
         )
+
+
+def test_near_duplicate_groups_spread_the_examples_of_a_class_folder(stack, pid, tmp_path, dataset):
+    root = dataset.build(tmp_path / "src", {"Crack": 12})
+    files = sorted((root / "Crack").glob("*.jpg"), key=lambda path: int(path.stem))
+    ids = [hash_file(path) for path in files]
+    near = {image_id: ids[(n // 4) * 4] for n, image_id in enumerate(ids)}  # three groups of four
+    save_groups(stack[0].path_of(pid), "fp", 0.95, near)
+    found = scan_folder(check_folder(str(root)), ROOT, 1)
+    purpose_run(stack, pid, found.scan, "teach_some", 3, seed=11)
+    taught = set(stack[2].support(pid))
+    assert len(taught) == 3 and {near[image_id] for image_id in taught} == set(ids[::4])
