@@ -1628,16 +1628,27 @@ def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_m
     css = read_static("css", "label.css")
     # 768 to 1399 px: the secondary buttons show their icon only, Mark complete keeps its text
     assert "@media (min-width: 768px) and (max-width: 1399px) {" in css
-    assert ".label-toolbar .btn:not(.btn-icon):not(.label-complete) span" in css
-    # under 768 px the phone rule still hides every text of the bar, so the three widths stay covered
+    hidden_span = ".label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span"
+    assert hidden_span in css
+    # under 768 px the phone rule still hides the text of the secondary buttons, so the three widths stay covered
     assert "@media (max-width: 767px) {" in css
-    assert ".label-toolbar .btn:not(.btn-icon) span" in css
+    assert css.count(hidden_span) == 2
+    # one row from 768 px, and the short word on Mark complete when the bar is narrow
+    assert ".label-toolbar { flex-wrap: nowrap; }" in css
+    assert "@container (max-width: 760px)" in css and ".label-short" in css
     page = client.get("/").text
     # the icon-only buttons keep a title
     assert 'data-i18n-title="ui.label.undo"' in page and 'data-i18n-title="ui.label.clear"' in page
     box = read_static("js", "components", "box-screen.js")
     assert 'redo.title = t("ui.boxes.redo");' in box
     assert 'class: "btn btn-secondary label-complete"' in box
+    # the fill step stays visible next to the Layers icon
+    assert "`${formatNumber(fill)}%`" in box
+    # the toasts of the screen stay above the bar, and they are one sentence with no "Done" word in front
+    assert 'anchorToasts(q(".label-toolbar"), signal)' in box and "plain: true" in box
+    assert "inset-block-end: var(--toast-bottom" in read_static("css", "app.css")
+    # "Remove all boxes (N)" lives in the "more" menu, written out, and a toast undoes it
+    assert 'ui.boxes.delete_all", { count: 0 }' in box and "editor.deleteAll()" in box
 
 
 @needs_node
