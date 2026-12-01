@@ -1,6 +1,7 @@
 /**
- * The card of an export: progress while it runs (with a Cancel that says its consequence) and, when it ends,
- * the folder it wrote and the counts. A cancelled export says that nothing was left in the folder; a failed one
+ * The card of an export: progress while it runs (with a Cancel that says its consequence) and, when it ends, a
+ * strip of one line: the format, the counts inline and the folder it wrote, with Copy path and Hide. The figures
+ * and the layout open with Details. A cancelled export says that nothing was left in the folder; a failed one
  * says why (the server removes what it had written). The card is built once and updated in place.
  * @module components/export-card
  */
@@ -15,6 +16,7 @@ import { showToast } from "../shell/toast.js";
 
 /** The kind of job this card follows. */
 export const EXPORT_KIND = "export_dataset";
+const FORMAT_TEXT = { folders: "ui.export.card.format.folders", csv: "ui.export.card.format.csv", coco: "ui.export.card.format.coco", yolo: "ui.export.card.format.yolo", cvat: "ui.export.card.format.cvat" };
 const LAYOUT_TEXT = { folders: "ui.export.layout.folders", csv: "ui.export.layout.csv", coco: "ui.export.layout.coco", yolo: "ui.export.layout.yolo", cvat: "ui.export.layout.cvat" };
 
 /**
@@ -56,6 +58,36 @@ export async function cancelExport(jobId) {
 export function followExport(job, card, signal) {
   card.update(job);
   return pollJob(job.id, (current) => card.update(current), signal);
+}
+
+/**
+ * Pick the tone of a card of an export that ended.
+ * @param {Object} ended - the job.
+ * @returns {string} "danger" for a failed export, "warn" for a cancelled one or one that left images out, "ok"
+ *   otherwise.
+ */
+function toneOf(ended) {
+  if (ended.state === "failed") {
+    return "danger";
+  }
+  const left = (ended.result?.counts?.failed ?? 0) > 0;  // images that could not be copied need a look
+  return ended.state === "cancelled" || ended.result?.cancelled === true || left ? "warn" : "ok";
+}
+
+/**
+ * Write the counts of a finished export in one line.
+ * @param {Object} counts - the `counts` of the job result.
+ * @returns {string} for example "10 images, 52 boxes".
+ */
+function countsLine(counts) {
+  const parts = [t("ui.export.card.sum.images", { count: counts.images ?? 0 })];
+  if (counts.boxes !== undefined) {
+    parts.push(t("ui.export.card.sum.boxes", { count: counts.boxes }));
+  }
+  if (counts.masks > 0) {
+    parts.push(t("ui.export.card.sum.masks", { count: counts.masks }));
+  }
+  return parts.join(", ");
 }
 
 /**
@@ -101,7 +133,7 @@ export function createExportCard({ onCancel, onDismiss }) {
       return;
     }
     signature = shown;
-    element.className = `import-card export-card ${ended ? `export-${job.state}` : ""}`;
+    element.className = ended ? `report report-compact report-${toneOf(job)} export-card` : "import-card export-card";
     element.replaceChildren(...(ended ? paintEnded(job) : paintRunning(job)));
   }
 
@@ -150,28 +182,47 @@ export function createExportCard({ onCancel, onDismiss }) {
     const counts = result.counts ?? {};
     const cancelled = ended.state === "cancelled" || result.cancelled === true;
     const failed = ended.state === "failed";
-    const title = failed ? t("ui.export.card.failed") : cancelled ? t("ui.export.card.cancelled") : t("ui.export.card.done");
+    const layout = result.layout ?? ended.params.layout ?? "folders";
     const folder = result.folder ?? ended.params.folder ?? "";
-    const hide = el("button", { type: "button", class: "btn btn-secondary", onclick: () => onDismiss(ended.id) }, icon("close"), el("span", { text: t("ui.export.card.dismiss") }));
+    const text = failed
+      ? t("ui.export.card.failed")
+      : cancelled
+        ? t("ui.export.card.cancelled")
+        : t("ui.export.card.sum.done", { format: t(FORMAT_TEXT[layout] ?? FORMAT_TEXT.folders), parts: countsLine(counts) });
+    const hide = el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => onDismiss(ended.id) }, icon("close"), el("span", { class: "report-dismiss-text", text: t("ui.export.card.dismiss") }));
     const copy = el("button", {
       type: "button",
-      class: "btn btn-tertiary",
+      class: "btn btn-secondary btn-sm",
       text: t("ui.export.card.copy"),
       onclick: () => navigator.clipboard?.writeText(folder).then(() => showToast(t("ui.export.card.copied"), { kind: "ok" }), () => undefined),
     });
-    const lines = [
-      el("div", { class: "import-head" }, el("span", { class: "import-icon", "aria-hidden": "true" }, icon(failed || cancelled ? "warning" : "check")), el("div", { class: "import-text" }, el("h2", { class: "import-title", text: title }), el("p", { class: "muted import-source", text: ended.finished ? formatDate(ended.finished) : "" })), hide),
-      el("p", { class: "export-folder" }, el("span", { class: "muted", text: `${t("ui.export.card.folder")} ` }), el("code", { text: folder }), " ", copy),
-    ];
+    const more = el("div", { class: "report-more", id: "export-more", hidden: !(failed || cancelled) });
+    const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-expanded": String(!more.hidden), "aria-controls": "export-more" }, el("span", { text: t("ui.data.report.details") }));
+    toggle.addEventListener("click", () => {
+      more.hidden = !more.hidden;
+      toggle.setAttribute("aria-expanded", String(!more.hidden));
+    });
+    const head = el(
+      "div",
+      { class: "report-head" },
+      el("span", { class: "report-icon", "aria-hidden": "true" }, icon(failed || cancelled ? "warning" : "check")),
+      el(
+        "div",
+        { class: "report-text" },
+        el("h2", { class: "export-title", text: text }),
+        failed || cancelled ? null : el("p", { class: "export-folder", title: folder }, el("span", { class: "muted", text: `${t("ui.export.card.folder")} ` }), el("code", { text: folder })),
+      ),
+      el("div", { class: "report-actions" }, failed || cancelled ? null : copy, failed || cancelled ? null : toggle, hide),
+    );
     if (failed) {
-      lines.push(el("p", { class: "report-note", text: `${codeText(ended.error_code ?? "unknown", ended.error_params ?? {})} ${t("ui.export.card.nothing_left")}` }));
-      return lines;
+      more.append(el("p", { class: "report-note", text: `${codeText(ended.error_code ?? "unknown", ended.error_params ?? {})} ${t("ui.export.card.nothing_left")}` }));
+      return [head, more];
     }
     if (cancelled) {
-      lines.push(el("p", { class: "report-note", text: t("ui.export.card.nothing_left") }));
-      return lines;
+      more.append(el("p", { class: "report-note", text: t("ui.export.card.nothing_left") }));
+      return [head, more];
     }
-    lines.push(
+    more.append(
       el(
         "ul",
         { class: "figures" },
@@ -188,16 +239,16 @@ export function createExportCard({ onCancel, onDismiss }) {
             ]),
         ...(counts.masks > 0 ? [figure(counts.masks, t("ui.export.card.masks", { count: counts.masks }))] : []),
       ),
-      el("p", { class: "muted", text: t("ui.export.card.layout", { layout: t(LAYOUT_TEXT[result.layout ?? ended.params.layout ?? "folders"]) }) }),
+      el("p", { class: "report-note muted", text: t("ui.export.card.layout", { layout: t(LAYOUT_TEXT[layout]) }) }),
     );
     if ((counts.failed ?? 0) > 0) {
       const items = (result.failed ?? []).map((item) => el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: item.name }), el("span", { text: codeText(item.code, item.params ?? {}) })));
-      lines.push(
+      more.append(
         el("p", { class: "report-note", text: t("ui.export.card.failed_images", { count: counts.failed }) }),
         el("details", { class: "refused-details" }, el("summary", { class: "btn btn-secondary", text: t("ui.export.card.failed_open", { count: counts.failed }) }), el("ul", { class: "refused-list" }, ...items)),
       );
     }
-    return lines;
+    return [head, more];
   }
 
   return {

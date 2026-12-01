@@ -44,6 +44,8 @@ const SIZES = [6, 8, 12];  // small, medium and large thumbnails (rem)
 const TAB_KEY = "data_tab";
 const DISMISSED_KEY = "dismissed_import";
 const DISMISSED_EXPORT_KEY = "dismissed_export";
+/** How long after the page opens the counts of the header are read once more (a save of the page before may land late). */
+const COUNTS_RECHECK_MS = 1500;
 const SHOW_REFERENCE_KEY = "show_reference";  // off by default: seeing the answers would bias the person
 
 /**
@@ -198,9 +200,10 @@ export async function mountLibrary(root, project, signal) {
    * Show the report card (or remove it).
    * @param {Object|null} report - the report, or null to clear.
    * @param {number} [skipped=0] - files of a dropped folder that were not images.
+   * @param {boolean} [collapsed=false] - keep its details closed (a newer result is on screen).
    */
-  function showReport(report, skipped = 0) {
-    shownReport = report === null ? null : { report, skipped };
+  function showReport(report, skipped = 0, collapsed = false) {
+    shownReport = report === null ? null : { report, skipped, collapsed };
     const holder = q("#data-report");
     if (report === null) {
       holder.replaceChildren();
@@ -209,6 +212,7 @@ export async function mountLibrary(root, project, signal) {
     holder.replaceChildren(
       createImportReport(report, {
         skipped,
+        collapsed,
         onShowNew: () => grid.markNew(Math.max(0, info.total - report.counts.added), true),
         onDismiss: () => {
           if (report.jobId) {
@@ -666,7 +670,7 @@ export async function mountLibrary(root, project, signal) {
       exportCard.refresh();
       grid.refresh();
       if (shownReport) {
-        showReport(shownReport.report, shownReport.skipped);
+        showReport(shownReport.report, shownReport.skipped, shownReport.collapsed);
       }
     },
     dropOptions,
@@ -698,9 +702,14 @@ export async function mountLibrary(root, project, signal) {
       followExport(exports.running, exportCard, signal);
     } else if (exports.last && exports.last.id !== readSetting(DISMISSED_EXPORT_KEY, "")) {
       exportCard.update(exports.last);
+      if (shownReport && (exports.last.finished ?? "") > (shownReport.report.finished ?? "")) {  // only the newest result is open
+        showReport(shownReport.report, shownReport.skipped, true);
+      }
     }
   } catch (error) {
     /* without the job list the page still works; a running import is found at the next visit */
   }
   await firstPage;
+  // a page that was just left (the Label workspace) may still be saving: read the counts once more
+  setTimeout(() => (signal.aborted ? undefined : taskPanel.reload()), COUNTS_RECHECK_MS);
 }

@@ -250,8 +250,8 @@ masks** checkbox (on by default, remembered, shared with the folder dialog) for 
 reload. While it runs, the import entries are disabled and a visible sentence says why.
 
 **Report** (a compact strip under the header with **Show the new images**, **Details** and **Hide report**): the numbers **added**, **duplicates**
-(same content as an image already there), **refused** and **ignored** (other file types, only counted), each with a
-one-line meaning. "Show the new images" loads the grid down to the first new image, scrolls to it and marks the new
+(same content as an image already there), **refused** and **ignored** (other file types, only counted), each with a tooltip that
+explains it. "Show the new images" loads the grid down to the first new image, scrolls to it and marks the new
 images with an outline and the word "New" (not marked when the project was empty). When masks were found the card
 adds **segmentation masks found** (kept with their images for segmentation, not shown in the grid) and, only when
 some file looked like a mask but did not fit its image, **files that may be masks** (imported as images). "See refused files" opens the list
@@ -309,7 +309,7 @@ image)* and *CVAT XML (for images)* instead of the class layouts): the same dial
 **Format** group instead of the layout and no masks checkbox; each format says in one line which files it writes (an empty
 YOLO `.txt` is an image marked complete) and a note says that `manifest.json` is always written, that boxes kept to
 measure are not exported and that nothing is overwritten. The card shows the images, the boxes, the images with and
-without a label and the format. Importing the folder again gives the same boxes.
+without a label and the format (in the strip and under Details). Importing the folder again gives the same boxes.
 
 **Grid**: boxes of a fixed square shape (`aspect-ratio`), `object-fit: contain`, `alt` = file name, the name appears on
 hover and focus, the thumbnail size is a small segmented control **S | M | L** (kept in the browser; 2 to 3 per row on phones, about 8 on a
@@ -366,9 +366,14 @@ task or job no longer exists. On a job the header also says **Task X - Job k (n 
 the next job; when the job is fully labeled the screen says so and offers the next job. On phones the two selects share
 one line.
 
-**Import report**: one line when everything went well (images added and to which task, duplicates, the *name* of the
-folder, the time) with **Show the new images**, **Details** and **Hide report**; the figures and the refused files
-open under it, and a report with something to look at starts open.
+**Import report**: a strip of one line (40 px) with the counts inline ("Import finished: 0 added, 10 duplicates, 5 kept
+their boxes."), then **Show the new images**, **Details** and **Hide report**. The figures (tiles of a 12 px label and
+a 20 px number, two to four columns, zeros left out unless the zero is the reason, "0 added"), where the images came
+from, the task and the refused files open under **Details**; only a failed import starts open. Colour carries
+meaning: green for a clean finish, blue for information (duplicates, nothing new, boxes or classes kept), amber when
+a file was refused, a name was not found or the import was cancelled, red for a failed one. The export result is the
+same strip ("COCO exported: 10 images, 52 boxes. Folder ... [Copy path] [Details] [Hide]"); when an export result and
+an import report are both on screen, only the newest has its details open.
 
 ### 3.4 Annotation types in a project
 

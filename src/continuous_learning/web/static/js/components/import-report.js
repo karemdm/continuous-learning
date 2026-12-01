@@ -1,9 +1,9 @@
 /**
- * The report of an import, shown on the Data page after the job ends. When everything went well it is one line:
- * how many images were added and to which task, the duplicates, where they came from (the name of the folder,
- * not its whole path) and when. The figures, the refused files with their reasons and the other details open
- * with one button. When something went wrong (files refused, cancelled, failed, classes in conflict) the same
- * card starts open, so nothing is hidden that needs a look.
+ * The report of an import, shown on the Data page after the job ends. It is a strip of one line: what happened
+ * with the counts inline (added, duplicates, refused, boxes or classes kept). The figures, where the images came
+ * from, the refused files with their reasons and the other details open with one button. Colour carries meaning:
+ * green for a clean finish, blue for information (duplicates, boxes kept), amber when a file was refused or a
+ * name was not found, red for a failed import. Only a failed import starts open.
  *
  * Done, cancelled and failed imports have their own icon and words (never colour alone). Anything the job kept
  * before it stopped is said plainly: cancelling and an interrupted import both keep the images done so far.
@@ -20,7 +20,8 @@ import { labelDetails, labelFigures, needsAttention } from "./labeled-report.js"
 /**
  * Pick the look of a report: the tone (a CSS class) and the icon.
  * @param {Object} report - the report (see `import-session`).
- * @returns {{tone: string, iconName: string}} "ok" with a check, "warn" with a warning, "danger" with a warning.
+ * @returns {{tone: string, iconName: string}} "ok" with a check, "info" (nothing new or something kept) with a
+ *   check, "warn" with a warning (something refused, not found or cancelled), "danger" with a warning (failed).
  */
 function lookOf(report) {
   if (report.state === "failed") {
@@ -28,6 +29,9 @@ function lookOf(report) {
   }
   if (report.state === "cancelled" || report.counts.refused > 0 || needsAttention(report.labels)) {
     return { tone: "warn", iconName: "warning" };
+  }
+  if (report.counts.added === 0 || report.counts.duplicates > 0 || (report.labels?.kept ?? 0) > 0) {
+    return { tone: "info", iconName: "check" };
   }
   return { tone: "ok", iconName: "check" };
 }
@@ -64,39 +68,36 @@ function sourceOf(report) {
 }
 
 /**
- * Write the sentence of the one-line report: what was added and where, then the duplicates and the refused files.
- * A cancelled or failed import says so instead.
+ * Write the sentence of the one-line report: the counts inline, the ones that matter only when they are not zero
+ * (the number added is always there). A cancelled or failed import says so instead.
  * @param {Object} report - the report.
- * @returns {string} for example "57 images added to Task 1 · 2 duplicates".
+ * @returns {string} for example "Import finished: 0 added, 10 duplicates, 5 kept their boxes.".
  */
 function lineOf(report) {
   if (report.state !== "done") {
     return titleOf(report);
   }
-  const { counts, task } = report;
-  const parts = [
-    counts.added > 0 && task
-      ? t("ui.data.report.line.added", { count: counts.added, task: task.name })
-      : counts.added > 0
-        ? t("ui.data.report.added_plain", { count: counts.added })
-        : t("ui.data.report.line.none"),
-  ];
+  const { counts, labels } = report;
+  const parts = [t("ui.data.report.sum.added", { count: counts.added })];
   if (counts.duplicates > 0) {
-    parts.push(t("ui.data.report.line.duplicates", { count: counts.duplicates }));
+    parts.push(t("ui.data.report.sum.duplicates", { count: counts.duplicates }));
   }
   if (counts.refused > 0) {
-    parts.push(t("ui.data.report.line.refused", { count: counts.refused }));
+    parts.push(t("ui.data.report.sum.refused", { count: counts.refused }));
   }
-  return parts.join(" · ");
+  if (report.known && labels?.kept > 0) {
+    parts.push(t(labels.format ? "ui.data.report.sum.kept_boxes" : "ui.data.report.sum.kept_classes", { count: labels.kept }));
+  }
+  return t("ui.data.report.sum.done", { parts: parts.join(", ") });
 }
 
 /**
- * Tell whether the report has something the person should open and read (so its details start open).
+ * Tell whether the details start open: only when the import failed (the reason is in them).
  * @param {Object} report - the report.
- * @returns {boolean} true unless the import went through with nothing to look at.
+ * @returns {boolean} true for a failed import.
  */
 function needsLook(report) {
-  return lookOf(report).tone !== "ok" || report.counts.masks_unsure > 0;
+  return lookOf(report).tone === "danger";
 }
 
 /**
@@ -122,17 +123,16 @@ function noteOf(report) {
  * @param {string} options.kind - "ok", "dup", "refused" or "ignored" (a CSS class and the colour).
  * @param {number} options.value - the count.
  * @param {string} options.label - what it counts.
- * @param {string} options.hint - one sentence that explains it.
+ * @param {string} options.hint - one sentence that explains it (the tooltip of the tile).
  * @param {Node} [options.action] - a button that goes where the number leads.
- * @returns {HTMLElement} the list item.
+ * @returns {HTMLElement} the list item (a tile of a 12 px label and a 20 px number).
  */
 function figure({ kind, value, label, hint, action }) {
   return el(
     "li",
-    { class: `figure figure-${kind}` },
+    { class: `figure figure-${kind}`, title: hint },
     el("strong", { class: "figure-value", text: formatNumber(value) }),
     el("span", { class: "figure-label", text: label }),
-    el("span", { class: "muted figure-hint", text: hint }),
     action,
   );
 }
@@ -164,15 +164,17 @@ function refusedList(report) {
  * @param {number} [options.skipped=0] - files of a dropped folder that were not images and were not sent.
  * @param {Function} options.onShowNew - called when "Show the new images" is pressed.
  * @param {Function} options.onDismiss - called when "Hide report" is pressed.
+ * @param {boolean} [options.collapsed=false] - keep the details closed even for a failed import (an older result
+ *   while a newer one is on screen).
  * @returns {HTMLElement} the card: the line, and under it the details (hidden until asked for, unless the import
  *   needs a look).
  */
-export function createImportReport(report, { skipped = 0, onShowNew, onDismiss }) {
+export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, collapsed = false }) {
   const { tone, iconName } = lookOf(report);
   const { counts } = report;
   const note = noteOf(report);
   const refused = report.known && counts.refused > 0 ? refusedList(report) : null;
-  const expanded = needsLook(report);
+  const expanded = needsLook(report) && !collapsed;
 
   const showNew =
     counts.added > 0
@@ -191,11 +193,13 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss }
       })
     : null;
 
-  const figures = [
-    figure({ kind: "ok", value: counts.added, label: t("ui.data.report.added", { count: counts.added }), hint: t("ui.data.report.added_hint") }),
-    figure({ kind: "dup", value: counts.duplicates, label: t("ui.data.report.duplicates", { count: counts.duplicates }), hint: t("ui.data.report.duplicates_hint") }),
-    figure({ kind: "refused", value: counts.refused, label: t("ui.data.report.refused", { count: counts.refused }), hint: t("ui.data.report.refused_hint"), action: seeRefused }),
-  ];
+  const figures = [figure({ kind: "ok", value: counts.added, label: t("ui.data.report.added", { count: counts.added }), hint: t("ui.data.report.added_hint") })];
+  if (counts.duplicates > 0) {  // a zero is left out unless it is the reason for the state ("0 added")
+    figures.push(figure({ kind: "dup", value: counts.duplicates, label: t("ui.data.report.duplicates", { count: counts.duplicates }), hint: t("ui.data.report.duplicates_hint") }));
+  }
+  if (counts.refused > 0) {
+    figures.push(figure({ kind: "refused", value: counts.refused, label: t("ui.data.report.refused", { count: counts.refused }), hint: t("ui.data.report.refused_hint"), action: seeRefused }));
+  }
   if (counts.masks > 0) {
     figures.push(figure({ kind: "ok", value: counts.masks, label: t("ui.data.report.masks", { count: counts.masks }), hint: t("ui.data.report.masks_hint") }));
   }
@@ -214,6 +218,7 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss }
   const more = el(
     "div",
     { class: "report-more", id: "report-more", hidden: !expanded },
+    el("p", { class: "report-note muted", text: report.state === "done" && report.task ? `${sourceOf(report)} · ${report.task.name}` : sourceOf(report) }),
     report.known ? el("ul", { class: "figures" }, ...figures) : null,
     ...(report.known && report.labels ? labelDetails(report.labels) : []),
     note ? el("p", { class: "report-note", text: note }) : null,
@@ -231,7 +236,6 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss }
     icon("close"),
     el("span", { class: "report-dismiss-text", text: t("ui.data.report.dismiss") }),
   );
-  const source = sourceOf(report);
   return el(
     "section",
     { class: `report report-compact report-${tone}`, "aria-labelledby": "report-title", role: "region" },
@@ -243,7 +247,6 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss }
         "div",
         { class: "report-text", title: report.path ?? null },
         el("h2", { id: "report-title", tabindex: "-1", text: lineOf(report) }),
-        el("p", { class: "muted", text: source }),
       ),
       el("div", { class: "report-actions" }, showNew, toggle, dismiss),
     ),

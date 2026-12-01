@@ -29,11 +29,11 @@ function refusedTotal(labels) {
 /**
  * Tell whether a labelling report has something the person should look at.
  * @param {Object|null} labels - the `labels` of the job result, or null.
- * @returns {boolean} true when an image kept another class (or other boxes), was in two classes, a file was not
- *   found or a box was refused.
+ * @returns {boolean} true when an image was in two classes, a file was not found or a box was refused (an
+ *   image that kept its class or boxes is information, not a problem).
  */
 export function needsAttention(labels) {
-  return Boolean(labels) && (labels.kept > 0 || labels.in_import > 0 || labels.missing_count > 0 || refusedTotal(labels) > 0);
+  return Boolean(labels) && (labels.in_import > 0 || labels.missing_count > 0 || refusedTotal(labels) > 0);
 }
 
 /**

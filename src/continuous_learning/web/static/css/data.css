@@ -122,12 +122,14 @@
   --tone: var(--ok);
   --soft: var(--ok-soft);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   padding: var(--space-3) var(--space-4);
   border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent);
   border-radius: var(--radius-md);
   background: var(--soft);
 }
+.report-info { --tone: var(--info); --soft: var(--info-soft); }
 .report-warn { --tone: var(--warn); --soft: var(--warn-soft); }
 .report-danger { --tone: var(--danger); --soft: var(--danger-soft); }
 .report-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
@@ -137,8 +139,9 @@
 .report-text p { margin: 0; overflow-wrap: anywhere; }
 .report-note { margin: 0; max-inline-size: var(--measure); }
 
-/* the report is one line (icon, what was added and where, buttons); the figures open under it */
-.report-compact { gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+/* the report is a strip of one line (40 px: icon, the counts inline, buttons); the figures open under it */
+.report-compact { gap: var(--space-2); padding: var(--space-1) var(--space-3); min-block-size: 40px; align-content: center; }
+.report-compact .report-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); }
 .report-compact .report-text h2 { font-size: var(--text-base); line-height: 1.25rem; }
 .report-compact .report-text p { font-size: var(--text-sm); }
 .report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
@@ -146,24 +149,25 @@
 .report-more[hidden] { display: none; }
 @media (max-width: 479px) { .report-dismiss-text { display: none; } }
 
-.figures { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-3); }
+.figures { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
+@media (max-width: 767px) { .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .figure {
   display: grid;
   align-content: start;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
+  gap: 0;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
 }
-/* a metric tile: a label, a number in mono at 24 px, a hint */
-.figure-value { font: var(--weight-strong) var(--text-2xl) / 2rem var(--mono); font-variant-numeric: tabular-nums; }
-.figure-label { font-weight: var(--weight-medium); }
-.figure-hint { font-size: var(--text-sm); }
+/* a metric tile: a 12 px label and a number in mono at 20 px; the hint is the tooltip */
+.figure-value { font: var(--weight-strong) var(--text-xl) / 1.75rem var(--mono); font-variant-numeric: tabular-nums; }
+.figure-label { font-size: var(--text-sm); color: var(--text-2); }
 .figure .btn { justify-self: start; margin-inline-start: calc(-1 * var(--space-4)); }
 .figure-ok .figure-value { color: var(--ok); }
 .figure-refused .figure-value { color: var(--warn); }
 .figure-ignored .figure-value { color: var(--muted); }
+.figure-dup .figure-value { color: var(--info); }
 
 .refused-details summary { display: inline-flex; cursor: pointer; }
 .refused-list { list-style: none; margin: var(--space-3) 0 0; padding: var(--space-2); display: grid; gap: var(--space-1); max-block-size: 24rem; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
@@ -391,11 +395,12 @@
   .map-button { max-inline-size: none; }
 }
 
-.export-card.export-done { border-color: color-mix(in srgb, var(--ok) 40%, transparent); background: var(--ok-soft); }
-.export-card.export-cancelled { border-color: color-mix(in srgb, var(--warn) 40%, transparent); background: var(--warn-soft); }
-.export-card.export-failed { border-color: color-mix(in srgb, var(--danger) 40%, transparent); background: var(--danger-soft); }
-.export-folder { margin: 0; overflow-wrap: anywhere; }
-.export-folder code { font-family: var(--mono); font-size: var(--text-base); }
+.export-folder { margin: 0; min-inline-size: 0; }
+.export-folder code { font-family: var(--mono); font-size: var(--text-sm); }
+.export-title { margin: 0; flex: none; }
+.export-card .report-text { flex-wrap: nowrap; min-inline-size: min(12rem, 100%); }
+.export-folder { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 767px) { .export-card .report-text { flex-wrap: wrap; } .export-folder { flex-basis: 100%; } }
 #data-export:not(:empty) { margin-block-end: var(--space-6); }
 
 
