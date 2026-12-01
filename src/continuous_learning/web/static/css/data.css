@@ -335,6 +335,7 @@
 /* ---------- import with classes (preview and mapping) and export ---------- */
 
 .dialog-wide { inline-size: min(78rem, calc(100vw - 2 * var(--space-4))); }
+@media (max-width: 767px) { .dialog-wide { inline-size: 100%; max-inline-size: 100%; } }  /* the sheet of a phone spans the screen, as the other dialogs */
 .dialog-foot .dialog-foot-start { margin-inline-end: auto; }
 .advanced > summary { cursor: pointer; font-weight: var(--weight-medium); color: var(--text-2); }
 .advanced[open] > summary { margin-block-end: var(--space-3); }
