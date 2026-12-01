@@ -1,0 +1,393 @@
+"""Measure a detector on the reference boxes: mAP50 and mAP50-95 with a 95% interval (NumPy only).
+
+It is the detection counterpart of ``ml/measure.py`` and follows the same rules:
+
+- The interval is a **group bootstrap**: the near-duplicate groups of the project (``ml/groups.py``) are
+  resampled with replacement (an image without a group is its own group), because copies of one picture are
+  not independent evidence. The resampling is seeded, so the same predictions give the same interval. The
+  point value is computed on the images themselves.
+- The floor (``FLOOR_PER_CLASS``, 10 reference boxes per class) decides whether a number is shown: with fewer
+  boxes in any class of the reference the measure says ``not_enough_data`` and keeps only the counts, and the
+  per-class table marks the classes below the floor. ``n`` (images and instances) goes with every number.
+- A large reference is capped to a **frozen, stratified evaluation subset** of at most ``SUBSET_CAP`` images
+  (on CPU, so a measure never costs hours): the images are picked by a hash of their id, so the same images
+  give the same subset whatever their order, and each class keeps its share of the images (a rare class keeps
+  at least one image).
+
+The AP follows the COCO rules (``ml/box_matching.py``). The recall and the precision are given at one score
+threshold and at IoU 0.5, overall (all boxes together) and per class, each with its interval.
+``image_matches`` gives, for every image, the matches, the predictions without a reference box (false
+positives) and the reference boxes without a prediction (misses), for the view that shows them.
+"""
+
+import hashlib
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+import numpy as np
+
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.ml.box_matching import (
+    MAX_DETECTIONS,
+    ClassMatches,
+    ImageBoxes,
+    interpolated_ap,
+    iou_matrix,
+    match_dataset,
+    summarize,
+)
+from continuous_learning.ml.measure import (
+    CONFIDENCE,
+    FLOOR_PER_CLASS,
+    MEASURED,
+    NO_REFERENCE,
+    NOT_ENOUGH_DATA,
+    RESAMPLES,
+    SEED,
+    estimate,
+    interval,
+    number,
+)
+
+SUBSET_CAP = 300
+DEFAULT_SCORE_THRESHOLD = 0.25
+REFERENCE = "reference"
+CHECK_SET = "check_set"
+CROSS_VALIDATION = "cross_validation"
+SOURCES = (REFERENCE, CHECK_SET, CROSS_VALIDATION)
+
+__all__ = [
+    "CONFIDENCE",
+    "SUBSET_CAP",
+    "BoxMeasure",
+    "evaluation_subset",
+    "image_matches",
+    "measure_boxes",
+]
+
+
+@dataclass(frozen=True)
+class BoxMeasure:
+    """The measure of a detector and the data of the view of its errors.
+
+    Attributes:
+        summary: the numbers, for the model card (see ``measure_boxes``).
+        images: for every image of the evaluation, in order, its matches and misses (see ``image_matches``).
+    """
+
+    summary: JsonObject
+    images: list[JsonObject]
+
+
+def stratum_of(image: ImageBoxes, counts: Counter[str]) -> str:
+    """Give the stratum of an image: its rarest class (the empty string for an image without boxes).
+
+    Args:
+        image: the image.
+        counts: how many reference boxes each class has in the whole reference.
+
+    Returns:
+        The class with the fewest boxes among those of the image (alphabetical on a tie).
+    """
+    labels = {item.label for item in image.references}
+    return min(labels, key=lambda label: (counts[label], label)) if labels else ""
+
+
+def quotas(sizes: dict[str, int], cap: int) -> dict[str, int]:
+    """Share ``cap`` images between the strata in proportion to their size, at least one each when possible.
+
+    Args:
+        sizes: how many images each stratum has.
+        cap: the number of images to keep (smaller than the total).
+
+    Returns:
+        The number of images to keep from each stratum (the sum is ``cap``).
+    """
+    total = sum(sizes.values())
+    ideal = {name: size * cap / total for name, size in sizes.items()}
+    names = sorted(sizes, key=lambda name: (name == "", sizes[name], name))  # the rarest first, "" last
+    if len(names) > cap:
+        return {name: int(position < cap) for position, name in enumerate(names)}
+    share = {name: max(1, int(ideal[name])) for name in names}
+    while sum(share.values()) > cap:  # the "at least one" of small strata can overshoot
+        biggest = max((name for name in names if share[name] > 1), key=lambda name: (share[name], name))
+        share[biggest] -= 1
+    while sum(share.values()) < cap:  # give the rest by the largest remainder
+        room = [name for name in names if share[name] < sizes[name]]
+        share[max(room, key=lambda name: (ideal[name] - share[name], name))] += 1
+    return share
+
+
+def evaluation_subset(
+    images: Sequence[ImageBoxes], cap: int | None = SUBSET_CAP, seed: int = SEED
+) -> list[ImageBoxes]:
+    """Pick the frozen, stratified evaluation subset of a large reference.
+
+    The subset depends only on the ids of the images (and on the seed), never on their order, so measuring
+    the same reference again, or another model on it, uses the same images.
+
+    Args:
+        images: the reference images.
+        cap: the most images to keep (None keeps all of them, for a GPU).
+        seed: the seed of the pick.
+
+    Returns:
+        The images themselves when there are at most ``cap``; otherwise ``cap`` of them (each class keeps its
+        share), in the order they were given.
+    """
+    if cap is None or len(images) <= cap:
+        return list(images)
+    counts = Counter(item.label for image in images for item in image.references)
+    strata: dict[str, list[ImageBoxes]] = {}
+    for image in images:
+        strata.setdefault(stratum_of(image, counts), []).append(image)
+    share = quotas({name: len(items) for name, items in strata.items()}, cap)
+    chosen: set[str] = set()
+    for name, items in strata.items():
+        ranked = sorted(
+            items, key=lambda image: hashlib.sha256(f"{seed}:{image.image_id}".encode()).hexdigest()
+        )
+        chosen.update(image.image_id for image in ranked[: share[name]])
+    return [image for image in images if image.image_id in chosen]
+
+
+def bootstrap_weights(images: Sequence[ImageBoxes], resamples: int, seed: int) -> tuple[np.ndarray, int]:
+    """Draw how many times each image enters each resample, resampling whole groups.
+
+    Args:
+        images: the images (``group`` None makes an image its own group).
+        resamples: how many resamples.
+        seed: the seed.
+
+    Returns:
+        ``(resamples, images)`` counts and the number of groups.
+    """
+    keys = [image.group if image.group is not None else f"image:{image.image_id}" for image in images]
+    _, group_index = np.unique(np.asarray(keys), return_inverse=True)
+    group_count = int(group_index.max()) + 1
+    draws = np.random.default_rng(seed).multinomial(
+        group_count, np.full(group_count, 1.0 / group_count), size=resamples
+    )
+    return draws[:, group_index].astype(np.int64), group_count
+
+
+def counts_at(match: ClassMatches, score_threshold: float) -> tuple[np.ndarray, np.ndarray]:
+    """Count, per image, the true and false positives at IoU 0.5 among the predictions that pass the score.
+
+    Args:
+        match: the matched predictions of a class.
+        score_threshold: the predictions with a lower score are ignored.
+
+    Returns:
+        ``(images,)`` true positives and ``(images,)`` false positives.
+    """
+    kept = match.score >= score_threshold
+    hit = match.matched[0] & kept
+    miss = ~match.matched[0] & kept
+    size = len(match.references)
+    return (
+        np.bincount(match.image[hit], minlength=size).astype(np.float64),
+        np.bincount(match.image[miss], minlength=size).astype(np.float64),
+    )
+
+
+def rates(
+    true_positive: np.ndarray | float, false_positive: np.ndarray | float, reference: np.ndarray | float
+) -> tuple[np.ndarray, np.ndarray]:
+    """Compute recall and precision (NaN where there is nothing to divide by).
+
+    Args:
+        true_positive: true positives, any shape.
+        false_positive: false positives, the same shape.
+        reference: reference boxes, the same shape.
+
+    Returns:
+        The recall and the precision.
+    """
+    with np.errstate(divide="ignore", invalid="ignore"):
+        recall = np.where(reference > 0, true_positive / reference, np.nan)
+        precision = np.where(
+            true_positive + false_positive > 0, true_positive / (true_positive + false_positive), np.nan
+        )
+    return recall, precision
+
+
+def resampled_ap(match: ClassMatches, weights: np.ndarray) -> np.ndarray:
+    """Compute the AP of a class on every resample.
+
+    Args:
+        match: the matched predictions of the class (best score first).
+        weights: ``(resamples, images)`` how many times each image is drawn.
+
+    Returns:
+        ``(resamples, thresholds)`` AP (NaN when a resample has no reference box of the class). A prediction
+        is repeated as many times as its image is drawn, in place, so the score order is kept.
+    """
+    matched = match.matched
+    result = np.empty((len(weights), matched.shape[0]))
+    for number_, draw in enumerate(weights):
+        result[number_] = interpolated_ap(
+            np.repeat(matched, draw[match.image], axis=1), int(draw @ match.references)
+        )
+    return result
+
+
+def image_matches(
+    images: Sequence[ImageBoxes],
+    matches: Sequence[ClassMatches],
+    score_threshold: float = DEFAULT_SCORE_THRESHOLD,
+) -> list[JsonObject]:
+    """Give, for every image, the matches and the errors at IoU 0.5 among the predictions that pass the score.
+
+    Args:
+        images: the images given to ``match_dataset``.
+        matches: its result.
+        score_threshold: the predictions with a lower score are not shown.
+
+    Returns:
+        One entry per image, in order: ``{image_id, matches, unmatched_predictions, unmatched_references}``.
+        A match is ``{class, prediction, reference, score, iou}`` (positions in the predictions and in the
+        reference boxes of the image), an unmatched prediction (a false positive) ``{class, prediction,
+        score}`` and an unmatched reference box (a miss) ``{class, reference}``.
+    """
+    found: list[dict[str, list[JsonObject]]] = [
+        {"matches": [], "unmatched_predictions": [], "unmatched_references": []} for _ in images
+    ]
+    taken: list[set[int]] = [set() for _ in images]
+    for match in matches:
+        for position in range(len(match.score)):
+            if match.score[position] < score_threshold:
+                continue
+            index = int(match.image[position])
+            prediction = int(match.prediction[position])
+            partner = int(match.reference[0, position])
+            entry: JsonObject = {
+                "class": match.label,
+                "prediction": prediction,
+                "score": round(float(match.score[position]), 6),
+            }
+            if partner < 0:
+                found[index]["unmatched_predictions"].append(entry)
+                continue
+            box = np.array([images[index].predictions[prediction].bbox], dtype=np.float64)
+            truth = np.array([images[index].references[partner].bbox], dtype=np.float64)
+            taken[index].add(partner)
+            found[index]["matches"].append(
+                {**entry, "reference": partner, "iou": round(float(iou_matrix(box, truth)[0, 0]), 6)}
+            )
+    result: list[JsonObject] = []
+    for index, image in enumerate(images):
+        misses: list[JsonObject] = [
+            {"class": item.label, "reference": position}
+            for position, item in enumerate(image.references)
+            if position not in taken[index]
+        ]
+        result.append(
+            {
+                "image_id": image.image_id,
+                "matches": sorted(found[index]["matches"], key=lambda item: int(str(item["prediction"]))),
+                "unmatched_predictions": sorted(
+                    found[index]["unmatched_predictions"], key=lambda item: int(str(item["prediction"]))
+                ),
+                "unmatched_references": misses,
+            }
+        )
+    return result
+
+
+def measure_boxes(
+    images: Sequence[ImageBoxes],
+    source: str = REFERENCE,
+    score_threshold: float = DEFAULT_SCORE_THRESHOLD,
+    cap: int | None = SUBSET_CAP,
+    resamples: int = RESAMPLES,
+    seed: int = SEED,
+    max_detections: int = MAX_DETECTIONS,
+) -> BoxMeasure:
+    """Measure the predictions of a detector against the reference boxes.
+
+    Args:
+        images: the reference boxes and the predictions of each image of the evaluation.
+        source: where the reference comes from (``reference``, ``check_set`` or ``cross_validation``).
+        score_threshold: the score from which a prediction counts for recall and precision.
+        cap: the most images evaluated (``SUBSET_CAP`` on CPU, None for no cap).
+        resamples: bootstrap resamples.
+        seed: the seed of the subset and of the resampling.
+        max_detections: the most predictions kept per image and class.
+
+    Returns:
+        A ``BoxMeasure``. Its ``summary`` is ``{source, status, n, floor, classes, ...}``: ``n`` is
+        ``{images, instances}`` of the images evaluated, ``status`` is ``none`` without any reference box,
+        ``not_enough_data`` when a class has fewer than ``FLOOR_PER_CLASS`` reference boxes (only the counts
+        are then given) and ``measured`` otherwise, with ``map50`` and ``map50_95`` (each ``{value, low,
+        high}``), ``recall`` and ``precision`` (the same, at ``score_threshold`` and IoU 0.5, all boxes
+        together), ``subset`` (``{total, used, cap}``), ``groups``, ``resamples`` and ``seed``. ``classes``
+        lists every class of the reference with ``images``, ``instances``, ``enough`` and, when measured, its
+        ``ap50``, ``ap50_95``, ``recall`` and ``precision`` with interval. The ``images`` of the result
+        have the matches of each image.
+
+    Raises:
+        ValueError: if ``source`` is not one of ``SOURCES``.
+    """
+    if source not in SOURCES:
+        raise ValueError(f"unknown source {source!r}")
+    used = evaluation_subset(images, cap, seed)
+    matches = match_dataset(used, max_detections=max_detections)
+    summary = summarize(matches)
+    sizes = {row.label: (row.images, row.instances) for row in summary.classes}
+    rows: list[JsonObject] = [
+        {"class": label, "images": size[0], "instances": size[1], "enough": size[1] >= FLOOR_PER_CLASS}
+        for label, size in sizes.items()
+    ]
+    total = sum(size[1] for size in sizes.values())
+    result: JsonObject = {
+        "source": source,
+        "n": {"images": len(used), "instances": total},
+        "floor": FLOOR_PER_CLASS,
+        "status": NO_REFERENCE if not total else MEASURED,
+        "subset": {"total": len(images), "used": len(used), "cap": cap},
+        "classes": rows,
+    }
+    if not total:
+        return BoxMeasure(result, [])
+    if any(not row["enough"] for row in rows):
+        result["status"] = NOT_ENOUGH_DATA
+        return BoxMeasure(result, [])
+    weights, group_count = bootstrap_weights(used, resamples, seed)
+    by_label = {match.label: match for match in matches}
+    class_ap = np.stack([resampled_ap(by_label[row.label], weights) for row in summary.classes], axis=1)
+    map50_b = np.nanmean(class_ap[:, :, 0], axis=1)
+    map5095_b = np.nanmean(class_ap.mean(axis=2), axis=1)
+    result["map50"] = estimate(summary.map50, *(float(x) for x in interval(map50_b)))
+    result["map50_95"] = estimate(summary.map50_95, *(float(x) for x in interval(map5095_b)))
+    tp_all = np.zeros(len(used))
+    fp_all = np.zeros(len(used))
+    ref_all = np.zeros(len(used))
+    for position, row in enumerate(rows):
+        match = by_label[str(row["class"])]
+        tp, fp = counts_at(match, score_threshold)
+        tp_all, fp_all, ref_all = tp_all + tp, fp_all + fp, ref_all + match.references
+        recall, precision = rates(tp.sum(), fp.sum(), match.references.sum())
+        recall_b, precision_b = rates(weights @ tp, weights @ fp, weights @ match.references)
+        row["ap50"] = estimate(
+            summary.classes[position].ap50, *(float(x) for x in interval(class_ap[:, position, 0]))
+        )
+        row["ap50_95"] = estimate(
+            summary.classes[position].ap50_95,
+            *(float(x) for x in interval(class_ap[:, position].mean(axis=1))),
+        )
+        row["recall"] = estimate(float(recall), *(float(x) for x in interval(recall_b)))
+        row["precision"] = estimate(float(precision), *(float(x) for x in interval(precision_b)))
+    recall, precision = rates(tp_all.sum(), fp_all.sum(), ref_all.sum())
+    recall_b, precision_b = rates(weights @ tp_all, weights @ fp_all, weights @ ref_all)
+    result["recall"] = estimate(float(recall), *(float(x) for x in interval(recall_b)))
+    result["precision"] = estimate(float(precision), *(float(x) for x in interval(precision_b)))
+    result.update(
+        score_threshold=number(score_threshold),
+        iou=0.5,
+        groups=group_count,
+        resamples=resamples,
+        seed=seed,
+    )
+    return BoxMeasure(result, image_matches(used, matches, score_threshold))

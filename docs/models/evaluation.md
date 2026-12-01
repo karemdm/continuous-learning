@@ -122,6 +122,30 @@ planned. A fine-tuned version is measured in the same way; its validation images
 choose the best epoch and calibrate the levels, and their metrics are reported apart in the card, never as the
 measure.
 
+#### Detection
+
+A detector is measured on the reference boxes (`ml/measure_boxes.py`, NumPy only, the same rules as above):
+
+- **Matching and AP** follow the COCO evaluation (`ml/box_matching.py`): per image and class the predictions are taken
+  from the best score down and each takes the free reference box with the highest IoU if it reaches the threshold, so a
+  box is matched once and a crowd of duplicates gives one hit and false positives; AP is the mean precision at 101
+  recall points of the precision envelope. **mAP50** (primary) is the mean over classes at IoU 0.5; **mAP50-95** also
+  averages the thresholds 0.50, 0.55 ... 0.95. At most 100 predictions per image and class count.
+- **Recall and precision** are given at one score threshold (IoU 0.5), for all boxes together and per class, each with
+  its interval.
+- The interval is the same **group bootstrap** (1,000 resamples, seed 0). The AP of a small sample is a little high
+  (its precision envelope keeps the best precision it sees), so the interval shows how much the value moves from
+  sample to sample.
+- The floor is 10 reference **boxes** per class: with fewer in any class the measure says **Not enough data** and keeps
+  only n and the per-class counts.
+- A large reference is measured on the **frozen, stratified subset** of at most 300 images (on CPU): the images are
+  picked by a hash of their id, so the same reference gives the same subset in any order, and every class keeps its
+  share (a rare class keeps at least one image). The measure says how many images it was capped from.
+- n is always given as images and boxes, with the source (reference, check set or cross-validation).
+- For the "false positives and misses" view the measure also gives, for every image, its matches (with IoU),
+  the predictions without a reference box and the reference boxes without a prediction, at IoU 0.5 and the score
+  threshold.
+
 ### 2.4 Comparing two versions
 
 Every version keeps what it answered for every image nobody labelled when it was made (`answers.json`), so any
