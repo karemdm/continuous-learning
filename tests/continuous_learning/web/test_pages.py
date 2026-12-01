@@ -498,6 +498,18 @@ def test_an_empty_list_clears_the_image_and_offers_one_button_in_label_and_data(
     assert "library-nomatch-action" in read_static("js", "components", "data-library.js")
 
 
+def test_a_suggestion_chip_keeps_the_class_name_and_shows_the_level_word_only_in_a_wide_cell():
+    css = read_static("css", "label.css")
+    assert ".suggest-chip.is-mini .suggest-name { flex: 1 1 auto; }" in css
+    assert ".suggest-chip.is-mini .suggest-word { display: none; }" in css
+    assert "@container (min-width: 11rem) { .suggest-chip.is-mini .suggest-word { display: inline; } }" in css
+    assert "container-type: inline-size;" in read_static("css", "data.css")  # the cell is the container
+    chip = read_static("js", "components", "provenance-chip.js")
+    assert (
+        'role: "img", "aria-label": suggestionText(item, level)' in chip
+    )  # without the word the name is still said
+
+
 def test_the_label_calls_use_the_routes_of_the_classification_type():
     for name in ("label-screen.js", "label-session.js"):
         script = read_static("js", "components", name)

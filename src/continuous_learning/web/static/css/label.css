@@ -729,6 +729,12 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .is-dont_know > .suggest-level .suggest-icon, .chip-level.is-dont_know .suggest-icon { color: var(--conf-unknown); }
 .suggest-chip.is-mini { min-block-size: var(--chip-h-mini); padding: 0 var(--space-1_5); font-size: var(--text-sm); }
 .suggest-chip.is-mini .suggest-icon .icon { inline-size: 0.85rem; block-size: 0.85rem; }
+/* on a thumbnail the class name is what the reviewer checks, so it has the room: the name takes what is left, the level
+   is its icon (the whole sentence is the tooltip and the accessible name) and its word only shows in a cell wide enough
+   for both */
+.suggest-chip.is-mini .suggest-name { flex: 1 1 auto; }
+.suggest-chip.is-mini .suggest-word { display: none; }
+@container (min-width: 11rem) { .suggest-chip.is-mini .suggest-word { display: inline; } }
 .suggest-chip.is-overlay { background: var(--surface); font-size: var(--text-md); }
 
 /* over the image: a dashed outline around it and the chip in its corner; zooming does not change their size */

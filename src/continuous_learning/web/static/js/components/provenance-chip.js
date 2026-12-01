@@ -56,7 +56,7 @@ export function suggestionChip(item, level, extra = "") {
   const named = item && level !== DONT_KNOW ? item : null;
   return el(
     "span",
-    { class: `suggest-chip is-${level} ${extra}`.trim(), title: suggestionText(item, level) },
+    { class: `suggest-chip is-${level} ${extra}`.trim(), title: suggestionText(item, level), role: "img", "aria-label": suggestionText(item, level) },
     named ? classSwatch(named) : null,
     named ? el("span", { class: "suggest-name", text: named.name }) : null,
     el("span", { class: "suggest-level" }, el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])), el("span", { class: "suggest-word", text: levelText(level) })),

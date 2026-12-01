@@ -236,6 +236,7 @@
 .grid-sentinel { block-size: 1px; }
 
 .thumb {
+  container-type: inline-size;  /* the chip of a suggestion decides what to show by the width of its cell */
   position: relative;
   aspect-ratio: 1;
   overflow: hidden;
