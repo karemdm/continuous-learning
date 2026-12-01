@@ -82,7 +82,7 @@ export function openBoxesImport(project, onStarted, previous = null, tasks = [])
   const state = previous ?? { type: project.type, format: FORMATS.includes(stored) ? stored : "coco", path: "", imagesFolder: "", stripPrefix: false };
   const warning = createFolderWarning();
   const formats = FORMATS.map((format) => {
-    const input = el("input", { type: "radio", name: "boxes-format", id: `boxes-format-${format}`, value: format });
+    const input = el("input", { type: "radio", name: "boxes-format", id: `boxes-format-${format}`, value: format, "aria-label": t(FORMAT_TEXT[format]) });
     input.checked = state.format === format;
     return { format, input, label: el("label", { class: "check", for: input.id }, input, el("span", { text: t(FORMAT_TEXT[format]) })) };
   });

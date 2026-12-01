@@ -1,0 +1,1 @@
+- The New project dialog names its type checkboxes and the box import dialog its format radios with their visible text, the "choose at least one type" error clears when a type is chosen, and the footer of every dialog stays in view while the body scrolls.

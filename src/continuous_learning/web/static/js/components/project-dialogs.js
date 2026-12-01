@@ -158,7 +158,7 @@ function typeCards(catalogue) {
   );
   for (const item of catalogue) {
     const first = item.available && !cards.querySelector("input:checked");
-    const checkbox = el("input", { type: "checkbox", name: "np-type", value: item.id, checked: first, disabled: !item.available, "aria-labelledby": `np-type-${item.id}-title` });
+    const checkbox = el("input", { type: "checkbox", name: "np-type", value: item.id, checked: first, disabled: !item.available, "aria-label": t(`ui.type.${item.id}.title`), "aria-labelledby": `np-type-${item.id}-title` });
     cards.append(
       el(
         "label",
@@ -190,6 +190,12 @@ export async function newProjectDialog(onCreated) {
 
   const body = el("div", { class: "form" }, name.row, description.row, typeCards(catalogue), general);
   submitOnEnter(body);
+  // choosing a type answers the "choose at least one type" error
+  body.addEventListener("change", (event) => {
+    if (event.target.name === "np-type") {
+      general.textContent = "";
+    }
+  });
   let check = () => true;
 
   /**
