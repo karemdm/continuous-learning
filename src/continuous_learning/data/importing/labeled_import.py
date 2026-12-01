@@ -75,6 +75,7 @@ from continuous_learning.labeling.labels import (
     SAME,
     SET,
     Labels,
+    ensure_box_type,
     ensure_image_class_type,
 )
 from continuous_learning.labeling.labels import (
@@ -347,7 +348,7 @@ def match_class(classes: Sequence[ProjectClass], *names: str) -> ProjectClass | 
     return None
 
 
-def _suggest(classes: Sequence[ProjectClass], name: str, label: str) -> Suggestion:
+def suggest_class(classes: Sequence[ProjectClass], name: str, label: str) -> Suggestion:
     """Propose the mapping of one name.
 
     Args:
@@ -428,7 +429,7 @@ def build_preview(
                 entry.images,
                 entry.masks,
                 entry.example,
-                _suggest(classes, entry.name, label),
+                suggest_class(classes, entry.name, label),
             )
         )
     return Preview(
@@ -451,6 +452,7 @@ def resolve_choices(
     choices: Sequence[ClassChoice],
     found: Collection[str] | None = None,
     annotation_type: str = CLASSIFICATION,
+    boxes: bool = False,
 ) -> Resolved:
     """Turn the choices into classes: validate all of them, then create the new classes.
 
@@ -464,6 +466,8 @@ def resolve_choices(
         found: the normalized names the scan found; a choice for any other name is left out (its class is not
             created), None to keep every choice.
         annotation_type: the annotation type whose classes are matched and created.
+        boxes: True when the annotation type is one of boxes (``detection``), whose classes name the boxes
+            instead of the whole image.
 
     Returns:
         The class of each name (None for an ignored one) and the names of the classes created.
@@ -471,7 +475,8 @@ def resolve_choices(
     Raises:
         ProjectNotFound: if there is no such project.
         TypeNotFound: if the project does not have the annotation type.
-        TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
+        TypeNotAvailable: if the label of the annotation type is not the class of the whole image (or, with
+            ``boxes``, is not a set of boxes).
         ClassNotFound: if an ``existing`` choice names a class the annotation type does not have (or names
             none).
         NameEmpty: if a new class has an empty name.
@@ -479,7 +484,10 @@ def resolve_choices(
     """
     project = classes.projects.get(project_id)
     require_type(project, annotation_type)
-    ensure_image_class_type(annotation_type)
+    if boxes:
+        ensure_box_type(annotation_type)
+    else:
+        ensure_image_class_type(annotation_type)
     wanted: dict[str, str] = {}
     for choice in choices:
         if choice.action == EXISTING:

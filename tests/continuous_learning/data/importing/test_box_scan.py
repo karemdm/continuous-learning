@@ -1,0 +1,43 @@
+from continuous_learning.data.importing.box_scan import ImageIndex, image_size, relative_box
+
+
+def test_the_size_is_the_one_the_app_shows(tmp_path, make_image):
+    photo = make_image(tmp_path / "a.jpg", seed=1, size=(60, 40))
+    turned = make_image(tmp_path / "b.jpg", seed=2, size=(60, 40), orientation=6)
+    text = tmp_path / "c.jpg"
+    text.write_text("not an image", encoding="utf-8")
+    assert image_size(photo) == (60, 40)
+    assert image_size(turned) == (40, 60)  # EXIF orientation applied
+    assert image_size(text) is None
+    assert image_size(tmp_path / "gone.jpg") is None
+
+
+def test_a_box_in_pixels_becomes_relative():
+    assert relative_box(10, 5, 20, 10, (100, 50)) == (0.1, 0.1, 0.2, 0.2)
+
+
+def test_an_image_is_found_by_path_under_images_or_by_its_file_name(tmp_path, make_image):
+    make_image(tmp_path / "root.jpg", seed=1)
+    make_image(tmp_path / "images" / "one.jpg", seed=2)
+    make_image(tmp_path / "deep" / "er" / "two.jpg", seed=3)
+    make_image(tmp_path / "deep" / "er" / "same.jpg", seed=4)
+    make_image(tmp_path / "other" / "same.jpg", seed=5)
+    index = ImageIndex([tmp_path, tmp_path])
+    assert index.roots == [tmp_path]
+    assert index.find("root.jpg") == tmp_path / "root.jpg"
+    assert index.find("one.jpg") == tmp_path / "images" / "one.jpg"
+    assert index.find("deep\\er\\two.jpg") == tmp_path / "deep" / "er" / "two.jpg"
+    assert index.find("moved/two.jpg") == tmp_path / "deep" / "er" / "two.jpg"  # by file name alone
+    assert index.find("ROOT.JPG") == tmp_path / "root.jpg" or index.find("ROOT.JPG") is None
+    assert index.find("same.jpg") is None  # two images have the name: not guessed
+    assert index.find("") is None and index.find("./") is None
+    assert index.find("nothing.jpg") is None
+
+
+def test_an_image_is_never_looked_for_outside_the_roots(tmp_path, make_image):
+    outside = make_image(tmp_path / "outside" / "secret.jpg", seed=1)
+    root = tmp_path / "root"
+    root.mkdir()
+    index = ImageIndex([root])
+    assert index.find("../outside/secret.jpg") is None
+    assert index.find(str(outside)) is None

@@ -24,6 +24,13 @@ reference label holds them in the `reference` block of the detection label (`obj
 the boxes, so Label never shows them and the dataset view never reads them; a person who saves the boxes of the
 image takes it out of the evaluation.
 
+**Import** from COCO (`.json`), YOLO (a folder) and CVAT XML for images ([ARCHITECTURE 3.2.1](../ARCHITECTURE.md#boxes-import-from-coco-yolo-and-cvat-xml)):
+the names of the classes are mapped to classes of the project (existing, new or ignored), coordinates become relative
+and are clamped, and a box with no area or outside the image is refused and reported. The person chooses what the
+boxes are for: teach from N images per class and keep the rest as hidden reference, keep all as reference, or teach
+from all. `complete` is set only when the format says so, which only the empty label file of YOLO does; COCO and
+CVAT list an image with no annotation without saying whether it was annotated, so it stays unlabeled.
+
 Primary metric: mAP50 (mAP50-95 informative). Few-shot detection outside common-object domains is weak (CD-FSOD
 22.4 on average with large models; NEU-DET at most 23.7 [Fact, RESEARCH.md]), so detection is presented as a
 labelling accelerator: its boxes are suggestions to review.

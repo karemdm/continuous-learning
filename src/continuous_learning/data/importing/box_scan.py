@@ -1,0 +1,181 @@
+"""What a reader of boxes found: the images an annotation file lists, the boxes of each and what was left out.
+
+Three formats are read, each by its own module: COCO (``box_coco.py``), YOLO (``box_yolo.py``) and CVAT XML
+for images (``box_cvat.py``). All turn their source into a ``BoxScan``: for each image of the dataset that was
+found on this computer, the boxes with the *name* of their class and ``bbox`` already relative to the image
+(``[x, y, width, height]``, 0 to 1), as in the label store. The rest of the import is shared
+(``box_import.py``).
+
+The size an image has is the one the app shows (EXIF orientation applied), read from its header; the size an
+annotation file states is never trusted for the conversion. Coordinates are not clamped here: clamping and the
+refusal of a degenerate box are done when the import is applied, with the size the project stored.
+
+A box a reader cannot use is not an error of the import but a refused box, counted with its reason:
+``box_shape`` (a polygon, a mask or another shape), ``box_crowd`` (a COCO ``iscrowd`` region), ``box_invalid``
+(not four numbers, a class that is not a number). ``box_degenerate`` and ``box_outside`` come at apply time.
+
+``complete`` tells that the format says an image has no more objects than the ones listed, which is only
+known for an image with no box at all: an empty YOLO label file says "nothing here" (the file exists and is
+empty), while COCO and CVAT list an image with no annotations without saying whether nobody annotated it.
+"""
+
+import os
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from continuous_learning.core.errors import AppError
+from continuous_learning.data.images import EXTENSIONS, Candidate
+from continuous_learning.data.thumbnails import read_image
+
+COCO = "coco"
+YOLO = "yolo"
+CVAT = "cvat"
+FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT)
+SHAPE = "box_shape"
+CROWD = "box_crowd"
+INVALID = "box_invalid"
+
+Size = tuple[int, int]
+
+
+@dataclass(frozen=True)
+class RawBox:
+    """A box as an annotation file gave it.
+
+    Attributes:
+        name: the class name found (a COCO category name, a CVAT label, a YOLO class id or its name).
+        bbox: ``x, y, width, height`` relative to the image, not clamped.
+    """
+
+    name: str
+    bbox: tuple[float, float, float, float]
+
+
+@dataclass
+class ImageBoxes:
+    """One image the annotation file lists, with its boxes.
+
+    Attributes:
+        candidate: the image file.
+        boxes: the boxes found, in the order of the file.
+        complete: True when the format says the image has no other object (an empty YOLO label file).
+        refused: the reason of each box the reader could not use.
+    """
+
+    candidate: Candidate
+    boxes: list[RawBox] = field(default_factory=list)
+    complete: bool = False
+    refused: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class BoxScan:
+    """An annotation source read: the images found, their boxes and what was left out.
+
+    Attributes:
+        format: ``coco``, ``yolo`` or ``cvat``.
+        images: the images listed by the file that exist on this computer, in a stable order.
+        names: the class names the source declares (may include a class with no box).
+        missing: the images the file lists whose file was not found (or is not an image), by name.
+        unlisted: images found next to a YOLO label folder that have no label file (not imported).
+        names_file: the file the class names of a YOLO folder were read from, or None.
+    """
+
+    format: str
+    images: list[ImageBoxes]
+    names: list[str] = field(default_factory=list)
+    missing: list[str] = field(default_factory=list)
+    unlisted: int = 0
+    names_file: str | None = None
+
+
+def image_size(path: Path) -> Size | None:
+    """Read the size of an image as the app shows it (the header only).
+
+    Args:
+        path: the image file.
+
+    Returns:
+        ``(width, height)``, or None when the file is not an image the app supports.
+    """
+    try:
+        info = read_image(path)
+    except AppError:
+        return None
+    return info.width, info.height
+
+
+def relative_box(
+    x: float, y: float, width: float, height: float, size: Size
+) -> tuple[float, float, float, float]:
+    """Turn a box in pixels into a box relative to the image.
+
+    Args:
+        x: left edge in pixels.
+        y: top edge in pixels.
+        width: width in pixels.
+        height: height in pixels.
+        size: the size of the image in pixels.
+
+    Returns:
+        ``(x, y, width, height)`` as fractions of the image (not clamped).
+    """
+    return x / size[0], y / size[1], width / size[0], height / size[1]
+
+
+class ImageIndex:
+    """Finds the file of an image an annotation file names, under the folders it may be in.
+
+    A name is tried as a path under each root, then under ``images`` of each root, and last by its file name
+    alone when exactly one image under the roots has it (the folders of a dataset are often reorganised).
+
+    Attributes:
+        roots: the folders to look in, in order of preference.
+    """
+
+    def __init__(self, roots: Iterable[Path]) -> None:
+        self.roots = list(dict.fromkeys(roots))
+        self._by_name: dict[str, list[Path]] | None = None
+
+    def find(self, name: str) -> Path | None:
+        r"""Find the file of an image; it is never looked for outside the roots.
+
+        Args:
+            name: the name as the annotation file gives it (``a.jpg`` or ``sub/a.jpg``; ``\`` counts as
+                ``/``). An absolute path or one with ``..`` is only matched by its file name.
+
+        Returns:
+            The file, or None when none (or more than one, by file name alone) matches.
+        """
+        parts = [part for part in name.replace("\\", "/").split("/") if part not in ("", ".")]
+        if not parts:
+            return None
+        if not Path(name).is_absolute() and ".." not in parts:
+            for root in self.roots:
+                for base in (root, root / "images"):
+                    target = base.joinpath(*parts)
+                    if target.is_file():
+                        return target
+        return self._unique(parts[-1])
+
+    def _unique(self, file_name: str) -> Path | None:
+        """Find the one image under the roots with a file name.
+
+        Args:
+            file_name: the file name.
+
+        Returns:
+            The file when exactly one has the name (ignoring case), else None.
+        """
+        if self._by_name is None:
+            found: dict[str, list[Path]] = {}
+            for root in self.roots:
+                for folder, subfolders, files in os.walk(root):
+                    subfolders[:] = [name for name in subfolders if not name.startswith(".")]
+                    for name in files:
+                        if Path(name).suffix.lower() in EXTENSIONS and not name.startswith("._"):
+                            found.setdefault(name.lower(), []).append(Path(folder) / name)
+            self._by_name = found
+        matches = list(dict.fromkeys(self._by_name.get(file_name.lower(), [])))
+        return matches[0] if len(matches) == 1 else None

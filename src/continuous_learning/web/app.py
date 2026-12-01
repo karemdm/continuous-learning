@@ -23,6 +23,7 @@ from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
 from continuous_learning.web import errors, pages
 from continuous_learning.web.api import (
+    boxes_import_api,
     embeddings_api,
     export_api,
     images_api,
@@ -129,6 +130,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(tasks_api.router)
     app.include_router(labels_api.router)
     app.include_router(labeled_import_api.router)
+    app.include_router(boxes_import_api.router)
     app.include_router(export_api.router)
     app.include_router(jobs_api.router)
     app.include_router(ml_api.router)

@@ -1,0 +1,1 @@
+- Detection: import images with their boxes from COCO, YOLO and CVAT XML (API with a dry-run preview, mapping of names to classes, teach/measure choice and a report of refused boxes); the screen follows.

@@ -441,6 +441,34 @@ class TableNotReadable(AppError):
         super().__init__("table_not_readable", {"path": path})
 
 
+class BoxFileNotReadable(AppError):
+    """A file of boxes (COCO JSON, CVAT XML, a YOLO label) is too large, is not text or has not the format."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("box_file_not_readable", {"path": path})
+
+
+class BoxFileUnsafe(AppError):
+    """A CVAT XML declares a DOCTYPE or an entity, which is refused (entities could exhaust the memory)."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("box_file_unsafe", {"path": path})
+
+
+class BoxFileUnsupported(AppError):
+    """The file is not a kind of file of boxes this program reads (for example a CVAT video export)."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("box_file_unsupported", {"path": path})
+
+
+class BoxFormatUnknown(AppError):
+    """The format of a source of boxes was not named and cannot be told from its path."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("box_format_unknown", {"path": path})
+
+
 class ColumnMissing(AppError):
     """A column chosen for the import is not in the CSV header."""
 
@@ -851,6 +879,10 @@ ERROR_CODES: frozenset[str] = frozenset(
         "box_invalid",
         "box_degenerate",
         "box_outside",
+        "box_file_not_readable",
+        "box_file_unsafe",
+        "box_file_unsupported",
+        "box_format_unknown",
         "absent_has_boxes",
         "invalid_color",
         "invalid_class_order",
