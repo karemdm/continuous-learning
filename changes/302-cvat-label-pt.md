@@ -1,0 +1,1 @@
+- Export and box import: the CVAT XML option is translated in Portuguese ("CVAT XML (para imagens 1.1)" in the export dialog, "CVAT XML (para imagens)" in the menu and the import format); the English text stays as it was.
