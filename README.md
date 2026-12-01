@@ -20,7 +20,8 @@ the application: what it does, how it is built, the models it uses and how to wo
 | Review | Accept, correct or reject suggestions; learn from corrections | planned |
 | Evolve | Check set, model versions, verdict against the current version, rollback, learning curve | planned |
 | Evaluation with reference labels | Keep the labels that came with a dataset hidden and use them only to measure | planned |
-| Boxes, polygons, brush, click-to-segment | Own annotation editor; exchange with CVAT, COCO and YOLO files | planned |
+| Boxes | Draw, select, move, resize and delete boxes with the mouse or with the keyboard alone; undo and redo; autosave | available for detection |
+| Polygons, brush, click-to-segment | Own annotation editor; exchange with CVAT, COCO and YOLO files | planned |
 | Regions, detection by example, anomaly | Amorphous regions, objects from a few boxes, defects learned from normal images | planned |
 | Fine-tuning and ONNX export | Periodic fine-tuning with full replay; export a model to ONNX | planned |
 

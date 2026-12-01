@@ -156,6 +156,8 @@
 .queue-check { flex: none; display: grid; }
 .queue-check .icon { inline-size: 0.9rem; block-size: 0.9rem; stroke-width: 3; }
 .queue-class { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queue-boxes { display: inline-flex; align-items: center; gap: var(--space-1); font-variant-numeric: tabular-nums; }
+.queue-boxes .icon { inline-size: 0.9rem; block-size: 0.9rem; }
 .queue-sentinel { grid-column: 1 / -1; block-size: 1px; }
 .queue-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .queue-status { margin: 0; font-size: var(--text-base); }
@@ -331,6 +333,29 @@
 .info-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-3); margin: 0; }
 .info-list dt { font-weight: var(--weight-medium); color: var(--muted); }
 .info-list dd { margin: 0; overflow-wrap: anywhere; }
+
+/* the Shapes tab of a type with boxes (components/shape-list.js): 28 px rows, never tinted by the class colour */
+.shape-panel { flex: 1; min-block-size: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.shape-list-title { margin: 0; font-size: var(--text-base); font-weight: var(--weight-strong); }
+.shape-list-empty { margin: 0; }
+.shape-list { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; }
+.shape-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-sm);
+  padding-inline: var(--space-2) 0;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-base);
+  cursor: pointer;
+}
+.shape-row:hover, .shape-row.is-hovered { background: var(--surface-2); }
+.shape-row[aria-selected="true"] { background: var(--brand-soft); box-shadow: inset 2px 0 0 var(--brand); }
+.shape-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shape-source, .shape-size { font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.shape-delete { inline-size: var(--hit-min); min-block-size: var(--hit-min); }
+.canvas[data-tool="pan"] { cursor: grab; }
 
 .label-picker-host { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
 .label-auto { margin-block-start: var(--space-1); font-size: var(--text-base); }

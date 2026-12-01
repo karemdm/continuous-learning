@@ -405,25 +405,30 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
 - **Tool rail** left of the canvas (built; vertical, 44 px icon buttons without captions: the name is the tooltip and the
   accessible name, and the active tool has a soft fill with a 2 px bar; on phones a small strip floating over the top
   left of the image): the queue button, the tools of the active type and
-  the image adjustments. Tools belong to the type and the rail shows only the ones that exist (no ghosts): today
-  `Classify` for classification; planned `Select/move (V) | Box (B) | Polygon (P) | Brush (R) | Click-to-segment (S) |
-  Pan (Space) | Zoom (+/-/0)` come in as the type gains them (`TOOLS` in `label-tools.js`).
-- **Canvas layers**, bottom to top (the stack is built in `label-canvas.js`; only `image` is drawn today): `image` <
+  the image adjustments. Tools belong to the type and the rail shows only the ones that exist (no ghosts): `Classify`
+  for classification; `Select/move (V) | Box (B) | Pan (hold Space)` for detection; planned `Polygon (P) | Brush (R) |
+  Click-to-segment (S)` come in as the type gains them (`TOOLS` in `label-tools.js`). Zoom is the bottom bar, the
+  wheel, a pinch and `+ - 0 F`. `T` goes to the next annotation type of the project (the switcher of the top bar).
+- **Canvas layers**, bottom to top (the stack is built in `label-canvas.js`; `image` and the boxes in `labels` are drawn): `image` <
   `reference` (hidden; it never reaches this screen, planned as a layer for Review) < `human labels` < `suggestions` (dashed) < `heatmap` < `selection and
   handles` < `HUD` (planned). All layers share one frame, the rectangle the fitted image covers, in image
   coordinates, so zoom and pan move them together; `canvas.layer(name)` gives the container a tool draws into. A small
   **Layers** popover in the canvas corner (eye icon and opacity slider per layer) is planned for when there is more
-  than one layer to show. Vector shapes and handles are an SVG overlay and masks a second canvas; labels are never
-  painted into the image canvas.
+  than one layer to show; until then the fill of the boxes is the `Fill` button of the bottom bar and `O`. Boxes and
+  their handles are elements placed in percent of the frame (`box-editor.js`), masks will be a second canvas; labels
+  are never painted into the image canvas.
 - **Right panel in contextual tabs** (built; 280 px wide from 1100 px up, with a **splitter** on its left edge: drag it
   or focus it and use the arrow keys (Home and End for the narrowest and the widest, a double click for 280 px) to
   resize it between 240 and 520 px, the width is kept in the browser; 32 px tabs; class rows are 28 px with no tint
   (a number key, the swatch, the name, the number of images and a check; the selected row has a soft fill and a 2 px
   bar); under the image on a tablet held upright, 768 to 1099 px wide and at least
-  760 px tall, so the image has the whole width; beside it, 15rem wide, when held sideways): `Classes | Info` today (the panel lists only the tabs that have content);
-  `Shapes (this image)` and `Model (suggestion, "Looks like", why)` join when there are shapes and a model. Info shows
-  file, size, position in the list, class and how it was set. Classification shows Classes; boxes will show the Shapes
-  list with class chip and delete.
+  760 px tall, so the image has the whole width; beside it, 15rem wide, when held sideways): `Classes | Info` for
+  classification and `Classes | Shapes | Info` for boxes (the panel lists only the tabs that have content); `Model
+  (suggestion, "Looks like", why)` joins when there is a model. Info shows file, size, position in the list, and the
+  class and how it was set (classification) or the number of boxes. **Shapes** lists the boxes of the image: 28 px
+  rows with the class swatch and full name, the source (you, corrected, confirmed, batch), the size in pixels of the
+  image and a delete button; no tint, the selected row has a soft fill and a 2 px bar; hovering a row highlights its
+  box and dims the others, and the other way round; arrows, Enter and Delete work in the list.
 - **Queue** (built; left, collapsible with the rail button and its own Close, the choice is kept in the browser; open
   the first time only from 1600 px so a narrower window keeps the room for the image): follows the active type (an image
   is "done" per type); a horizontal filmstrip under the canvas from 768 to 1099 px and under the classes on phones.
@@ -527,13 +532,27 @@ Reject, the queue sorted by uncertainty): one editor, two modes.
 - After the model exists, the panel shows **"Looks like"**: the 3 nearest labelled examples.
 - Never fire a shortcut while a text field has focus (typing "3" in a class name must not label the image).
 
-**Boxes** (planned): `V` select/move, `B` box (drag or two clicks), `Del`, `Ctrl+D`; handles 12 px (24 px hit area on
-touch); the box takes the class colour plus the class name in the corner; zoom `+/-`/wheel, pan with `Space` + drag,
-`F` fit, minimap on large images; `N` = "no object of this class here" (explicit negative).
+**Boxes** (built for detection, `box-screen.js`, design of issue #202): `V` select/move, `B` box (drag, or two clicks
+one per corner; the tool stays on for the next box), `Delete`; a new box takes the **current class** (the
+highlighted row of Classes; keys 1 to 9 or the search set it, and also change the class of the selected box; a class
+typed in the search is created in place). A box is a 3 px class-colour outline between a 1 px black line inside and
+a 1.5 px white line outside, no fill by default, with a 20 px chip on its top edge (shortcut digit, full name, source
+icon; truncated from 95 px wide, hidden under 48 x 24 px and shown again on hover and selection; no first-letter
+badge); from 41 boxes on one image the outline takes the thin step (2 px and 1 px halo). The selected box has a ring
+of the same sandwich in `--selected-on-canvas` 3 px outside it and eight 12 px handles with a 24 px hit area (44 px on
+touch and phones). Dragging inside moves, a handle resizes, a drag shorter than 4 px is a click, the readout shows
+the size in pixels of the image while drawing or resizing. Keyboard only: Enter with the Box tool adds a box in the
+middle of the view, arrows move the selected box 1 px (Shift 10), Ctrl and arrows resize it from the bottom-right
+corner, Tab and Shift+Tab walk the boxes (on the image), Esc cancels a drawing, then deselects, then goes back to
+Select; Ctrl+Z, Ctrl+Shift+Z (or Ctrl+Y) undo and redo per image; hold `H` to hide the boxes (Peek), hold `Space` to
+pan. Every change is drawn at once and the whole image (boxes, `complete`, `absent`) is saved a moment later with
+its `rev`; another tab that saved first opens a dialog to keep its boxes or this tab's. Zoom `+/-`/wheel, `0` or `F`
+fit. Planned: context menu (duplicate, copy, paste, hide, lock), Layers popover, minimap; `N` = "no object of this
+class here" and "Mark complete" (explicit negatives).
 
 **Polygon and brush** (planned): `P` polygon (click adds a vertex, Enter or double-click closes, Backspace removes the
 last vertex, drag to edit, click an edge to add); `R` brush/eraser (`[` `]` size, `E` toggles eraser, `O` cycles
-opacity 40/70/100%); union, subtract, fill holes. The mask is the truth; the polygon is one way to edit it.
+the fill like every shape); union, subtract, fill holes. The mask is the truth; the polygon is one way to edit it.
 **Click-to-segment** (planned) `S`: left click positive, right click negative, `Enter` accepts, `Esc` discards; shows
 "Computing the image (first time about N s)" because the encoder runs once per image.
 
@@ -1031,11 +1050,16 @@ arrive.
   has at least 3:1 on each of mid-grey `#808080` (3.83, black line), near-black `#202020` (13.4, white halo) and
   near-white `#e0e0e0` (7.5, black line); each class colour has at least 3:1 against black or white, which are the
   colours next to it. `.overlay-shape` draws it with box shadows.
-- **Fill**: `--fill-box` 0, `--fill-polygon` 0.18, `--fill-mask` 0.35 in the class colour (`.overlay-polygon`,
-  `.overlay-mask`); planned: `O` cycles 0, 35, 70, 100%, and a "Show outline only" layer option. The outline is
-  always on, so a mask never disappears on a grey image.
-- **Peek** (planned): hold `H` to hide every overlay and look at the raw pixels.
-- **Label tag** (planned): solid fill in the class colour, text colour by luminance (`onColor`), at least 12 px, with
+- **Fill**: one rule for every kind of shape: defaults `--fill-box` 0, `--fill-polygon` 0.18, `--fill-mask` 0.35 in
+  the class colour (`.overlay-polygon`, `.overlay-mask`); `O` cycles 0, 20, 35, 70, 100% starting from the value
+  now (built for boxes, kept per project in the browser); a slider from 0 to 100 in steps of 5 and a "Show outline
+  only" option come with the Layers popover. The outline is always on, so a mask never disappears on a grey image.
+- **Lines on the image stage** use plain tokens, the same in both themes, because the stage is dark in both:
+  `--selected-on-canvas` `#7aa2ff`, `--suggest-on-canvas` `#f592cc`, `--reference-on-canvas` `#5fd0bf` (the theme
+  tokens give 2.4 to 2.7:1 on the light value of `--canvas`); chips and rows around the image keep the theme tokens.
+  Handles and chips use the black and white sandwich (`--handle-ring`, `--handle-fill`).
+- **Peek**: hold `H` to hide every overlay and look at the raw pixels (built for boxes).
+- **Label tag** (built for boxes): solid fill in the class colour, text colour by luminance (`onColor`), at least 12 px, with
   the class name; outside the box at the top left, inside when clipped.
 - **Suggestions**: dashed stroke in `--suggest` (`--suggest-dash` 8 5; `.overlay-suggest`), no fill (an optional 10%
   hatch), tag "Suggestion" with the uncertainty icon and word. Accepting makes it solid with a 150 ms transition (off

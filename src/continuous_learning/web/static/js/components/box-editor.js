@@ -1,0 +1,608 @@
+/**
+ * The box editor of the Label workspace (docs/UX.md 4.1, design of issue #202 sections 1 to 3): it draws the boxes
+ * of one image in the `labels` layer of the canvas and lets the person draw, select, move, resize and delete them.
+ *
+ * Boxes are HTML elements placed in percent of the frame (the rectangle the image covers), so zoom and pan move
+ * them with the image. Every line is a constant number of screen pixels at any zoom: the layer gets `--zoom` and
+ * the stylesheet divides the widths by it. A box is a 3 px class-colour outline between a 1 px black line inside
+ * and a 1.5 px white line outside; the selected box has a ring of the same sandwich 3 px outside it, eight 12 px
+ * handles (24 px hit area, 44 px on touch) and its chip on top. From 41 boxes on an image the outlines take the thin
+ * step (2 px between 1 px lines). Coordinates are relative `[x, y, w, h]`.
+ *
+ * Tools: `select` (click selects, drag moves, handles resize, empty space pans when zoomed), `box` (drag draws a
+ * box of the current class and keeps the tool; two clicks, one per corner, draw it without dragging) and `pan`
+ * (the canvas takes the pointer). A drag shorter than 4
+ * screen pixels is a click. Every finished change is handed to `onCommit` with the whole new list (the screen
+ * keeps the undo history and saves); while dragging only the moved element is restyled, so 100 boxes stay smooth.
+ * @module components/box-editor
+ */
+
+import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+import { onColor } from "./class-chip.js";
+
+/** The eight handles of a selected box: corners and sides. */
+export const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+/** The stops of the `O` key (fill opacity in percent), the same for every kind of shape. */
+export const OPACITY_STEPS = [0, 20, 35, 70, 100];
+const CLICK_PX = 4;
+const MIN_IMAGE_PX = 6;
+const CHIP_MIN_WIDTH = 48;
+const CHIP_MIN_HEIGHT = 24;
+const CHIP_ROOM = 22;
+const RING_ROOM = 13;  // the chip of the selected box sits above its ring
+const NEW_BOX_SHARE = 0.2;
+/** From this many boxes on one image the outlines take the thin step (2 px and a 1 px halo). */
+export const DENSE_FROM = 41;
+
+/**
+ * Give the next stop of the opacity cycle, starting from the value now.
+ * @param {number} value - the opacity now, 0 to 100.
+ * @returns {number} the first stop above it, or 0 after the last one.
+ */
+export function nextOpacity(value) {
+  return OPACITY_STEPS.find((step) => step > value) ?? OPACITY_STEPS[0];
+}
+
+/**
+ * Give an id no box of the image has used yet in this session.
+ * @param {Iterable<string>} taken - the ids seen on the image (now and in its history).
+ * @returns {string} `o<n>`, one more than the largest number taken.
+ */
+export function nextBoxId(taken) {
+  let top = 0;
+  for (const id of taken) {
+    const match = /^o(\d+)$/.exec(id);
+    if (match) {
+      top = Math.max(top, Number(match[1]));
+    }
+  }
+  return `o${top + 1}`;
+}
+
+/**
+ * Keep a box inside the image and at least the minimum size.
+ * @param {number[]} bbox - `[x, y, w, h]` relative.
+ * @param {number} minW - the smallest width, relative.
+ * @param {number} minH - the smallest height, relative.
+ * @returns {number[]} the box inside `[0, 1]`.
+ */
+export function clampBox([x, y, w, h], minW, minH) {
+  const width = Math.min(1, Math.max(minW, w));
+  const height = Math.min(1, Math.max(minH, h));
+  return [Math.min(1 - width, Math.max(0, x)), Math.min(1 - height, Math.max(0, y)), width, height];
+}
+
+/**
+ * Move one side or corner of a box.
+ * @param {number[]} bbox - `[x, y, w, h]` before the drag.
+ * @param {string} handle - one of `HANDLES`.
+ * @param {number} dx - horizontal move, relative.
+ * @param {number} dy - vertical move, relative.
+ * @param {number} minW - the smallest width, relative.
+ * @param {number} minH - the smallest height, relative.
+ * @returns {number[]} the new box; a side dragged past the other one stops at the minimum size.
+ */
+export function resizeBox([x, y, w, h], handle, dx, dy, minW, minH) {
+  let left = x;
+  let top = y;
+  let right = x + w;
+  let bottom = y + h;
+  if (handle.includes("w")) {
+    left = Math.min(right - minW, Math.max(0, x + dx));
+  }
+  if (handle.includes("e")) {
+    right = Math.max(left + minW, Math.min(1, x + w + dx));
+  }
+  if (handle.includes("n")) {
+    top = Math.min(bottom - minH, Math.max(0, y + dy));
+  }
+  if (handle.includes("s")) {
+    bottom = Math.max(top + minH, Math.min(1, y + h + dy));
+  }
+  return [left, top, right - left, bottom - top];
+}
+
+/**
+ * Create the editor.
+ * @param {Object} options - how it works.
+ * @param {HTMLElement} options.host - the `labels` layer of the canvas.
+ * @param {Function} options.onCommit - called with the whole new list of boxes and the kind of change
+ *   (`add`, `move`, `resize`, `delete`, `class`).
+ * @param {Function} options.onSelect - called with the id of the selected box, or null.
+ * @param {Function} options.onHover - called with the id of the box under the pointer, or null.
+ * @param {Function} options.currentClass - gives the class a new box takes (`{id, name, color}`), or null.
+ * @param {Function} options.classOf - gives the class of an id (`{id, name, color}`), or undefined.
+ * @param {Function} options.digitOf - gives the shortcut digit (1 to 9) of a class id, or null.
+ * @returns {Object} the editor: `setImage`, `setBoxes`, `boxes`, `select`, `selected`, `setHover`, `setTool`,
+ *   `tool`, `setZoom`, `setFill`, `setPeek`, `nudge`, `resizeBy`, `addAtCentre`, `deleteSelected`,
+ *   `deleteBox`, `setClassOfSelected`, `cancel`, `walk`, `describe`, `sizeText` and `render`.
+ */
+export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf }) {
+  let boxes = [];
+  let size = { width: 1, height: 1 };
+  let selectedId = null;
+  let hoverId = null;
+  let tool = "select";
+  let gesture = null;
+  /** The first corner of a box drawn with two clicks (the way to draw without dragging), or null. */
+  let corner = null;
+  let taken = new Set();
+  const shapes = el("div", { class: "box-shapes" });
+  const draft = el("div", { class: "box-draft", hidden: true });
+  const readout = el("div", { class: "box-readout", hidden: true, "aria-hidden": "true" });
+  const surface = el("div", { class: "box-surface", "data-tool": tool }, shapes, draft, readout);
+  host.append(surface);
+
+  const minW = () => Math.min(1, MIN_IMAGE_PX / size.width);
+  const minH = () => Math.min(1, MIN_IMAGE_PX / size.height);
+
+  /**
+   * Turn a pointer position into relative image coordinates.
+   * @param {PointerEvent} event - the event.
+   * @returns {{x: number, y: number, rect: DOMRect}} the point (may be outside 0..1) and the frame on screen.
+   */
+  function toImage(event) {
+    const rect = surface.getBoundingClientRect();
+    return { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height, rect };
+  }
+
+  /**
+   * Place an element over a relative box.
+   * @param {HTMLElement} node - the element.
+   * @param {number[]} bbox - `[x, y, w, h]`.
+   */
+  function place(node, [x, y, w, h]) {
+    node.style.left = `${x * 100}%`;
+    node.style.top = `${y * 100}%`;
+    node.style.width = `${w * 100}%`;
+    node.style.height = `${h * 100}%`;
+  }
+
+  /**
+   * Say what a box is, for a screen reader, a tooltip and the Shapes list.
+   * @param {{class_id: string, bbox: number[], source: string}} box - the box.
+   * @returns {string} for example "Box, class Scratch, set by you, 142 by 96 pixels".
+   */
+  function describe(box) {
+    const item = classOf(box.class_id);
+    return t("ui.boxes.describe", {
+      name: item ? item.name : box.class_id,
+      source: t(`ui.label.source.${box.source ?? "human"}`),
+      width: formatNumber(Math.round(box.bbox[2] * size.width)),
+      height: formatNumber(Math.round(box.bbox[3] * size.height)),
+    });
+  }
+
+  /**
+   * Give the size of a box in pixels of the image.
+   * @param {{bbox: number[]}} box - the box.
+   * @returns {string} for example "142 × 96 px".
+   */
+  function sizeText(box) {
+    return t("ui.boxes.size", { width: formatNumber(Math.round(box.bbox[2] * size.width)), height: formatNumber(Math.round(box.bbox[3] * size.height)) });
+  }
+
+  /**
+   * Build the chip of a box: shortcut digit, class name and source icon, in the class colour.
+   * @param {Object} box - the box.
+   * @param {{id: string, name: string, color: string}|undefined} item - its class.
+   * @returns {HTMLElement} the chip.
+   */
+  function chip(box, item) {
+    const digit = item ? digitOf(item.id) : null;
+    const color = item ? item.color : "#808080";
+    return el(
+      "span",
+      { class: "box-chip", style: `--c: ${color}; --on-c: ${onColor(color)}`, title: item ? item.name : box.class_id },
+      digit === null ? null : el("span", { class: "box-chip-digit", text: String(digit) }),
+      el("span", { class: "box-chip-name", text: item ? item.name : box.class_id }),
+      el("span", { class: "box-chip-source" }, icon(box.source === "human" ? "person" : box.source === "corrected" ? "edit" : "check")),
+    );
+  }
+
+  /**
+   * Draw every box again (after a change of the list, the selection, the hover or the zoom).
+   */
+  function render() {
+    const rect = surface.getBoundingClientRect();
+    const nodes = boxes.map((box) => {
+      const item = classOf(box.class_id);
+      const selected = box.id === selectedId;
+      const hovered = box.id === hoverId;
+      const node = el("div", {
+        class: "box-shape",
+        "data-box": box.id,
+        role: "img",
+        "aria-label": describe(box),
+        style: `--c: ${item ? item.color : "#808080"}`,
+      });
+      node.classList.toggle("is-selected", selected);
+      node.classList.toggle("is-hovered", hovered);
+      node.classList.toggle("is-dimmed", hoverId !== null && !hovered && !selected);
+      place(node, box.bbox);
+      const screenW = box.bbox[2] * rect.width;
+      const screenH = box.bbox[3] * rect.height;
+      const small = screenW < CHIP_MIN_WIDTH || screenH < CHIP_MIN_HEIGHT;
+      if (!small || selected || hovered) {
+        const label = chip(box, item);
+        label.classList.toggle("is-inside", box.bbox[1] * rect.height < CHIP_ROOM + (selected ? RING_ROOM : 0));
+        label.classList.toggle("is-short", !small && screenW < 2 * CHIP_MIN_WIDTH);
+        if (!small) {
+          label.style.maxWidth = `${Math.max(screenW, CHIP_MIN_WIDTH)}px`;
+        }
+        node.append(label);
+      }
+      if (selected && tool === "select") {
+        node.append(...HANDLES.map((handle) => el("span", { class: "box-handle", "data-handle": handle, "aria-hidden": "true" })));
+      }
+      return node;
+    });
+    shapes.replaceChildren(...nodes);
+    surface.classList.toggle("is-dense", boxes.length >= DENSE_FROM);
+  }
+
+  /**
+   * Hand a new list to the screen and draw it.
+   * @param {Object[]} next - the boxes.
+   * @param {string} kind - what changed.
+   */
+  function commit(next, kind) {
+    boxes = next;
+    for (const box of next) {
+      taken.add(box.id);
+    }
+    render();
+    onCommit(next.map((box) => ({ ...box, bbox: [...box.bbox] })), kind);
+  }
+
+  /**
+   * Select a box (or none) and tell the screen.
+   * @param {string|null} id - the box id.
+   */
+  function select(id) {
+    selectedId = boxes.some((box) => box.id === id) ? id : null;
+    render();
+    onSelect(selectedId);
+  }
+
+  /**
+   * Show the size of the box being drawn next to it, in image pixels.
+   * @param {number[]} bbox - the box.
+   */
+  function showReadout(bbox) {
+    readout.hidden = false;
+    readout.textContent = sizeText({ bbox });
+    readout.style.left = `${(bbox[0] + bbox[2]) * 100}%`;
+    readout.style.top = `${(bbox[1] + bbox[3]) * 100}%`;
+  }
+
+  /**
+   * Give the box between two points, inside the image.
+   * @param {{x: number, y: number}} a - a corner.
+   * @param {{x: number, y: number}} b - the opposite corner.
+   * @returns {number[]} `[x, y, w, h]`.
+   */
+  function spanned(a, b) {
+    const left = Math.max(0, Math.min(a.x, b.x));
+    const top = Math.max(0, Math.min(a.y, b.y));
+    const right = Math.min(1, Math.max(a.x, b.x));
+    const bottom = Math.min(1, Math.max(a.y, b.y));
+    return [left, top, Math.max(0, right - left), Math.max(0, bottom - top)];
+  }
+
+  /**
+   * Add a box of the current class and select it.
+   * @param {number[]} bbox - the box.
+   */
+  function add(bbox) {
+    const item = currentClass();
+    if (!item) {
+      return;
+    }
+    const box = { id: nextBoxId(taken), class_id: item.id, bbox: clampBox(bbox, minW(), minH()), source: "human" };
+    selectedId = box.id;
+    commit([...boxes, box], "add");
+    onSelect(selectedId);
+  }
+
+  surface.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || tool === "pan") {
+      return;
+    }
+    const at = toImage(event);
+    const handle = event.target.closest?.("[data-handle]");
+    const node = event.target.closest?.("[data-box]");
+    if (tool === "box") {
+      event.stopPropagation();
+      surface.setPointerCapture(event.pointerId);
+      gesture = { kind: "draw", start: corner ?? at, startX: event.clientX, startY: event.clientY, bbox: corner === null ? null : spanned(corner, at) };
+      return;
+    }
+    if (handle && selectedId !== null) {
+      event.stopPropagation();
+      surface.setPointerCapture(event.pointerId);
+      const box = boxes.find((item) => item.id === selectedId);
+      gesture = { kind: "resize", handle: handle.dataset.handle, start: at, startX: event.clientX, startY: event.clientY, origin: [...box.bbox], bbox: [...box.bbox], node: handle.parentElement };
+      return;
+    }
+    if (node) {
+      event.stopPropagation();
+      surface.setPointerCapture(event.pointerId);
+      if (node.dataset.box !== selectedId) {
+        select(node.dataset.box);
+      }
+      const box = boxes.find((item) => item.id === node.dataset.box);
+      gesture = { kind: "move", start: at, startX: event.clientX, startY: event.clientY, origin: [...box.bbox], bbox: [...box.bbox], node: shapes.querySelector(`[data-box="${CSS.escape(box.id)}"]`) };
+      return;
+    }
+    if (selectedId !== null) {
+      select(null);  // a click on empty space deselects; the canvas may still pan when zoomed
+    }
+  });
+  surface.addEventListener("pointermove", (event) => {
+    if (gesture === null && corner !== null) {
+      gesture = { kind: "draw", start: corner, startX: event.clientX, startY: event.clientY, bbox: null, rubber: true };
+    }
+    if (gesture === null) {
+      const node = event.target.closest?.("[data-box]");
+      const id = node ? node.dataset.box : null;
+      if (id !== hoverId && tool !== "box") {
+        hoverId = id;
+        render();
+        onHover(id);
+      }
+      return;
+    }
+    const at = toImage(event);
+    const dx = at.x - gesture.start.x;
+    const dy = at.y - gesture.start.y;
+    if (gesture.kind === "draw") {
+      gesture.bbox = spanned(gesture.start, at);
+      draft.hidden = false;
+      draft.style.setProperty("--c", currentClass()?.color ?? "#808080");
+      place(draft, gesture.bbox);
+      showReadout(gesture.bbox);
+    } else if (gesture.kind === "move") {
+      const [, , w, h] = gesture.origin;
+      gesture.bbox = [Math.min(1 - w, Math.max(0, gesture.origin[0] + dx)), Math.min(1 - h, Math.max(0, gesture.origin[1] + dy)), w, h];
+      place(gesture.node, gesture.bbox);
+    } else {
+      gesture.bbox = resizeBox(gesture.origin, gesture.handle, dx, dy, minW(), minH());
+      place(gesture.node, gesture.bbox);
+      showReadout(gesture.bbox);
+    }
+  });
+  const finish = (event) => {
+    if (gesture === null) {
+      return;
+    }
+    const done = gesture;
+    gesture = null;
+    draft.hidden = true;
+    readout.hidden = true;
+    const moved = Math.hypot(event.clientX - done.startX, event.clientY - done.startY) >= CLICK_PX;
+    if (done.kind === "draw" && event.type !== "pointercancel" && !moved) {
+      if (corner === null) {
+        corner = done.start;  // a click: the first corner of a box drawn with two clicks
+        return;
+      }
+      corner = null;  // the second click closes the box from the first corner
+      if (done.bbox !== null && done.bbox[2] * size.width >= 1 && done.bbox[3] * size.height >= 1) {
+        add(done.bbox);
+      }
+      return;
+    }
+    corner = null;
+    if (event.type === "pointercancel" || !moved || done.bbox === null) {
+      render();
+      return;
+    }
+    if (done.kind === "draw") {
+      if (done.bbox[2] * size.width >= 1 && done.bbox[3] * size.height >= 1) {
+        add(done.bbox);
+      }
+      return;
+    }
+    const kind = done.kind;
+    commit(boxes.map((box) => (box.id === selectedId ? { ...box, bbox: done.bbox } : box)), kind);
+  };
+  surface.addEventListener("pointerup", finish);
+  surface.addEventListener("pointercancel", finish);
+  surface.addEventListener("pointerleave", () => {
+    if (gesture === null && hoverId !== null) {
+      hoverId = null;
+      render();
+      onHover(null);
+    }
+  });
+  surface.addEventListener("dblclick", (event) => {
+    if (tool === "box") {
+      event.stopPropagation();  // a double click while drawing never zooms
+    }
+  });
+
+  return {
+    /**
+     * Give the editor the size of the image on screen (in pixels of the original).
+     * @param {number} width - the width.
+     * @param {number} height - the height.
+     */
+    setImage(width, height) {
+      size = { width: Math.max(1, width), height: Math.max(1, height) };
+    },
+    /**
+     * Show the boxes of an image (after loading it, an undo or a redo); the selection stays when its box does.
+     * @param {Object[]} next - the boxes `{id, class_id, bbox, source}`.
+     * @param {Iterable<string>} [seen] - ids used before on this image (new ids never take them again).
+     */
+    setBoxes(next, seen = []) {
+      boxes = next.map((box) => ({ ...box, bbox: [...box.bbox] }));
+      taken = new Set([...seen, ...boxes.map((box) => box.id)]);
+      if (!boxes.some((box) => box.id === selectedId)) {
+        selectedId = null;
+      }
+      gesture = null;
+      draft.hidden = true;
+      render();
+    },
+    boxes: () => boxes.map((box) => ({ ...box, bbox: [...box.bbox] })),
+    select,
+    selected: () => boxes.find((box) => box.id === selectedId) ?? null,
+    /**
+     * Highlight a box (the Shapes list hovers it) and dim the others.
+     * @param {string|null} id - the box id, or null.
+     */
+    setHover(id) {
+      hoverId = id;
+      render();
+    },
+    /**
+     * Change the tool.
+     * @param {"select"|"box"|"pan"} next - the tool.
+     */
+    setTool(next) {
+      tool = next;
+      corner = null;
+      gesture = null;
+      draft.hidden = true;
+      surface.dataset.tool = next;
+      render();
+    },
+    tool: () => tool,
+    /**
+     * Keep the lines a constant number of screen pixels.
+     * @param {number} zoom - the zoom of the canvas (1 is "fit").
+     */
+    setZoom(zoom) {
+      host.style.setProperty("--zoom", String(zoom));
+      render();
+    },
+    /**
+     * Set the fill of the boxes.
+     * @param {number} percent - 0 to 100.
+     */
+    setFill(percent) {
+      host.style.setProperty("--box-fill", String(percent));
+    },
+    /**
+     * Hide every overlay while H is held, to see the raw pixels.
+     * @param {boolean} on - true to hide.
+     */
+    setPeek(on) {
+      host.classList.toggle("is-peek", on);
+    },
+    /**
+     * Move the selected box by some pixels of the image (arrow keys).
+     * @param {number} dx - pixels to the right.
+     * @param {number} dy - pixels down.
+     * @returns {boolean} true when a box moved.
+     */
+    nudge(dx, dy) {
+      const box = boxes.find((item) => item.id === selectedId);
+      if (!box) {
+        return false;
+      }
+      const [x, y, w, h] = box.bbox;
+      const bbox = [Math.min(1 - w, Math.max(0, x + dx / size.width)), Math.min(1 - h, Math.max(0, y + dy / size.height)), w, h];
+      commit(boxes.map((item) => (item.id === box.id ? { ...item, bbox } : item)), "move");
+      return true;
+    },
+    /**
+     * Grow or shrink the selected box from its bottom-right corner (Ctrl and the arrow keys).
+     * @param {number} dw - pixels wider.
+     * @param {number} dh - pixels taller.
+     * @returns {boolean} true when a box changed.
+     */
+    resizeBy(dw, dh) {
+      const box = boxes.find((item) => item.id === selectedId);
+      if (!box) {
+        return false;
+      }
+      const bbox = resizeBox(box.bbox, "se", dw / size.width, dh / size.height, minW(), minH());
+      commit(boxes.map((item) => (item.id === box.id ? { ...item, bbox } : item)), "resize");
+      return true;
+    },
+    /**
+     * Add a box of the current class in the middle of what is on screen (the keyboard way to draw).
+     * @param {{x: number, y: number, w: number, h: number}} view - the visible part of the image, relative.
+     */
+    addAtCentre(view) {
+      const w = Math.max(minW(), view.w * NEW_BOX_SHARE);
+      const h = Math.max(minH(), view.h * NEW_BOX_SHARE);
+      add([view.x + (view.w - w) / 2, view.y + (view.h - h) / 2, w, h]);
+    },
+    /**
+     * Delete the selected box.
+     * @returns {boolean} true when a box was deleted.
+     */
+    deleteSelected() {
+      if (selectedId === null) {
+        return false;
+      }
+      const id = selectedId;
+      selectedId = null;
+      commit(boxes.filter((box) => box.id !== id), "delete");
+      onSelect(null);
+      return true;
+    },
+    /**
+     * Delete one box (the Shapes list).
+     * @param {string} id - the box id.
+     */
+    deleteBox(id) {
+      if (selectedId === id) {
+        selectedId = null;
+        onSelect(null);
+      }
+      commit(boxes.filter((box) => box.id !== id), "delete");
+    },
+    /**
+     * Give the selected box another class.
+     * @param {string} classId - the class id.
+     * @returns {boolean} true when a box changed.
+     */
+    setClassOfSelected(classId) {
+      const box = boxes.find((item) => item.id === selectedId);
+      if (!box || box.class_id === classId) {
+        return false;
+      }
+      commit(boxes.map((item) => (item.id === box.id ? { ...item, class_id: classId } : item)), "class");
+      return true;
+    },
+    /**
+     * Stop a drag that is running (Esc).
+     * @returns {boolean} true when there was one.
+     */
+    cancel() {
+      if (gesture === null && corner === null) {
+        return false;
+      }
+      gesture = null;
+      corner = null;
+      draft.hidden = true;
+      readout.hidden = true;
+      render();
+      return true;
+    },
+    /**
+     * Select the next or the previous box (Tab and Shift+Tab).
+     * @param {number} step - 1 or -1.
+     * @returns {Object|null} the box now selected.
+     */
+    walk(step) {
+      if (boxes.length === 0) {
+        return null;
+      }
+      const index = boxes.findIndex((box) => box.id === selectedId);
+      const next = index === -1 ? (step > 0 ? 0 : boxes.length - 1) : (index + step + boxes.length) % boxes.length;
+      select(boxes[next].id);
+      return boxes[next];
+    },
+    describe,
+    sizeText,
+    render,
+  };
+}

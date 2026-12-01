@@ -1,8 +1,9 @@
 /**
  * The tool rail of the Label workspace: a vertical strip of big buttons left of the image (a small floating strip
  * on a phone). It holds the tools of the annotation type being labelled and a few view buttons (the queue of
- * images, the image adjustments). Only what exists is listed: classification has one tool today, and boxes,
- * polygons and the brush add entries to `TOOLS` when they are built (docs/UX.md 4.1), with no ghost buttons.
+ * images, the image adjustments). Only what exists is listed: classification has one tool, detection has Select
+ * and move (V), Box (B) and Pan (hold Space), and polygons and the brush add entries to `TOOLS` when they are built
+ * (docs/UX.md 4.1), with no ghost buttons.
  * @module components/label-tools
  */
 
@@ -17,6 +18,11 @@ import { icon } from "../shell/icons.js";
  */
 export const TOOLS = {
   classification: [{ id: "classify", icon: "tag", label: "ui.label.tool.classify", caption: "ui.label.tool.classify_short" }],
+  detection: [
+    { id: "select", icon: "pointer", label: "ui.label.tool.select", caption: "ui.label.tool.select_short" },
+    { id: "box", icon: "box", label: "ui.label.tool.box", caption: "ui.label.tool.box_short" },
+    { id: "pan", icon: "hand", label: "ui.label.tool.pan", caption: "ui.label.tool.pan_short" },
+  ],
 };
 
 /**

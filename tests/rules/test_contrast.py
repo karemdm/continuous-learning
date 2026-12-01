@@ -109,6 +109,10 @@ UI_PAIRS: list[tuple[str, str]] = (
         ("focus-inner", "canvas"),
     ]  # the white halo and focus ring on the image stage
     + [(name, f"{name}-soft") for name in (*SEMANTIC, "brand")]  # an icon or a bar beside its soft fill
+    # lines on the image stage, in both values of --canvas (the review of #202 found the theme tokens at 2.4
+    # to 2.7:1 on the light value), and the black and white sandwich of handles and chips
+    + [(f"{name}-on-canvas", "canvas") for name in ("selected", "suggest", "reference")]
+    + [("handle-ring", "handle-fill")]
 )
 
 

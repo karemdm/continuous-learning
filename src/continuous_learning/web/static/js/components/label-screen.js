@@ -69,7 +69,7 @@ function isLetter(event) {
  * @returns {Promise<{task: Object, jobs: number[]}>} the task and the job numbers of it.
  * @throws {ApiError} when the task does not exist, or the job is not one of its jobs (`task_job_not_found`).
  */
-async function readScope(projectId, type, scope) {
+export async function readScope(projectId, type, scope) {
   const route = `/api/projects/${projectId}/tasks/${scope.task}`;
   const task = await api(`${route}?type=${encodeURIComponent(type)}`, { quiet: true });
   const listing = await api(`${route}/jobs?type=${encodeURIComponent(type)}`, { quiet: true });

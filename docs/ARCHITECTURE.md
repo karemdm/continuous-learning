@@ -1003,6 +1003,11 @@ i18n/pt.json en.json   (in the package root, not under web/)
   `Intl`, pt-BR and en pure, technical terms kept in English in pt (dataset, embedding, batch, epoch, frame, grid,
   checkpoint, few-shot, fine-tuning). Key and placeholder parity tested; one glossary tested.
 - **Scripts** (native ES modules, no build): `main.js` is only the router (it reads the address with `shell/routes.js`: `#/projects`, `#/settings` and `#/p/<id>/<section>`, and rewrites the first addresses of the application); `shell/` has the services (`api`, `i18n`, `dialog`, `toast`, `store`, `theme`, `hotkeys`, `dom`, `icons`, `format`, `current-project`) and the shell (`sidebar`, `topbar`, `activity`, `routes`), `components/` one module per component (menu, popover, class chip, colour dialog, project dialogs, project card, class row and panel) and `pages/` one per screen (`projects`, `project`). The markup of a screen is a `<template>` in `index.html`; scripts build the parts that depend on data with `shell/dom.js` (text is always set as text, never parsed as HTML). An API error code is translated as `error.<code>` and written next to the field that caused it.
+- **Label**: `pages/label.js` opens `components/label-screen.js` for a type whose label is the class of the image
+  and `components/box-screen.js` for a type of boxes. The box screen keeps the same workspace (queue, rail, canvas,
+  tabs) and adds `box-editor.js` (draws the boxes in the `labels` layer of the canvas and handles pointer and
+  keyboard editing), `box-session.js` (one state per image, undo and redo, a debounced `PUT .../boxes` with the
+  `rev`, one write at a time per image, 409 handed to the page) and `shape-list.js` (the Shapes tab).
 - **Hotkeys**: captured only in `shell/hotkeys.js`, by `event.code` (works on ABNT2 and other layouts), disabled
   while a text field has focus, one-key shortcuts can be turned off or remapped (`settings.hotkeys`).
 - **Responsive**: breakpoints below 480, 480 to 767, 768 to 1023, 1024 to 1439, 1440 to 1919, 1920 and up; touch

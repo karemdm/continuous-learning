@@ -93,6 +93,22 @@
   --reference: light-dark(#00695c, #5fd0bf);
   --selected: var(--brand);
   --selected-soft: var(--brand-soft);
+  /* lines drawn on the image stage (--canvas is dark in both themes), so one value for both themes; chips and
+     rows around the image keep the theme tokens above */
+  --selected-on-canvas:  #7aa2ff;
+  --suggest-on-canvas:   #f592cc;
+  --reference-on-canvas: #5fd0bf;
+  /* the editor of shapes (design of issue #202, section 8): handles in a black and white sandwich, the chip on a
+     shape, the fill of a shape being drawn and the opacity of a dimmed shape */
+  --handle-size: 12px;
+  --handle-fill: #ffffff;
+  --handle-ring: #000000;
+  --chip-h: 20px;
+  --overlay-draw-fill: 0.1;
+  /* the thin step of the outline for dense images (more than 40 shapes), as numbers of screen pixels */
+  --overlay-outline-width-thin-px: 2;
+  --overlay-halo-width-thin-px: 1;
+  --overlay-dim: 0.4;
 
   /* heatmap ramp (viridis-like, colour-blind safe, dark to bright) and its opacity */
   --heat-1: #440154;  --heat-2: #443983;  --heat-3: #31688e;  --heat-4: #21918c;

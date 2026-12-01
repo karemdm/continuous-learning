@@ -63,3 +63,147 @@
 }
 .legend-line.is-suggest::before   { border-block-start-style: dashed; border-color: var(--suggest); }
 .legend-line.is-reference::before { border-color: var(--reference); }
+
+/* ---------- the box editor (components/box-editor.js, design of issue #202 sections 1 and 2) ----------
+   Boxes live in the stage, which is scaled by the zoom: --zoom on the layer turns every width back into screen
+   pixels (--k is one screen pixel). The class colour of a box is data and arrives as --c. */
+
+.box-surface {
+  --k: calc(1px / var(--zoom, 1));
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+.box-surface[data-tool="pan"] { pointer-events: none; }
+.box-surface[data-tool="box"] { cursor: crosshair; }
+.box-surface[data-tool="box"] .box-shape { pointer-events: none; }
+.box-shapes { position: absolute; inset: 0; }
+.canvas-layer.is-peek .box-surface > * { visibility: hidden; }
+
+.box-shape {
+  position: absolute;
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--c) calc(var(--box-fill, 0) * 1%), transparent);
+  box-shadow:
+    inset 0 0 0 calc(var(--k) * 1) var(--halo-inner),
+    0 0 0 calc(var(--k) * 3) var(--c),
+    0 0 0 calc(var(--k) * 4.5) var(--halo-outer);
+  cursor: move;
+}
+.box-shape.is-hovered {
+  background: color-mix(in srgb, var(--c) calc(var(--box-fill, 0) * 1% + 10%), transparent);
+  box-shadow:
+    inset 0 0 0 calc(var(--k) * 1) var(--halo-inner),
+    0 0 0 calc(var(--k) * 3) var(--c),
+    0 0 0 calc(var(--k) * 6) var(--halo-outer);
+}
+.box-surface.is-dense .box-shape:not(.is-hovered) {
+  box-shadow:
+    inset 0 0 0 calc(var(--k) * 1) var(--halo-inner),
+    0 0 0 calc(var(--k) * var(--overlay-outline-width-thin-px)) var(--c),
+    0 0 0 calc(var(--k) * (var(--overlay-outline-width-thin-px) + var(--overlay-halo-width-thin-px))) var(--halo-outer);
+}
+.box-shape.is-dimmed { opacity: var(--overlay-dim); }
+.box-shape.is-dimmed .box-chip { display: none; }
+.box-shape.is-selected { z-index: 2; background: color-mix(in srgb, var(--c) calc(var(--box-fill, 0) * 1% + 10%), transparent); }
+/* the selected ring: 2 px --selected-on-canvas between a black line inside and a white line outside, 3 px out */
+.box-shape.is-selected::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--k) * -7.5);
+  border: calc(var(--k) * 1) solid var(--handle-ring);
+  box-shadow:
+    0 0 0 calc(var(--k) * 2) var(--selected-on-canvas),
+    0 0 0 calc(var(--k) * 3) var(--handle-fill);
+  pointer-events: none;
+}
+
+.box-handle {
+  position: absolute;
+  z-index: 1;
+  inline-size: calc(var(--k) * 12);
+  block-size: calc(var(--k) * 12);
+  box-sizing: border-box;
+  translate: -50% -50%;
+  border: calc(var(--k) * 1.5) solid var(--handle-ring);
+  background: var(--handle-fill);
+  box-shadow: 0 0 0 calc(var(--k) * 1) var(--handle-fill);
+}
+/* the hit area is bigger than the handle: 24 px with a mouse, 44 px on touch (--hit-min) */
+.box-handle::before {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  inline-size: calc(var(--k) * var(--handle-hit-px));
+  block-size: calc(var(--k) * var(--handle-hit-px));
+  translate: -50% -50%;
+}
+.box-handle[data-handle="nw"] { left: 0; top: 0; cursor: nwse-resize; }
+.box-handle[data-handle="n"]  { left: 50%; top: 0; cursor: ns-resize; }
+.box-handle[data-handle="ne"] { left: 100%; top: 0; cursor: nesw-resize; }
+.box-handle[data-handle="e"]  { left: 100%; top: 50%; cursor: ew-resize; }
+.box-handle[data-handle="se"] { left: 100%; top: 100%; cursor: nwse-resize; }
+.box-handle[data-handle="s"]  { left: 50%; top: 100%; cursor: ns-resize; }
+.box-handle[data-handle="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
+.box-handle[data-handle="w"]  { left: 0; top: 50%; cursor: ew-resize; }
+
+/* the chip of a box: outside on its top edge (inside when there is no room), class colour, black or white text */
+.box-chip {
+  position: absolute;
+  left: calc(var(--k) * -3);
+  bottom: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  block-size: var(--chip-h);
+  max-inline-size: 16rem;
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  background: var(--c);
+  color: var(--on-c);
+  box-shadow: 0 0 0 1px var(--handle-ring), 0 0 0 2px var(--handle-fill);
+  font: var(--weight-medium) var(--text-sm) / 1 var(--font);
+  white-space: nowrap;
+  transform: scale(calc(1 / var(--zoom, 1)));
+  transform-origin: 0 100%;
+  margin-block-end: calc(var(--k) * 5);
+  pointer-events: none;
+}
+.box-shape.is-selected > .box-chip:not(.is-inside) { margin-block-end: calc(var(--k) * 13); }  /* above the ring */
+.box-chip.is-inside { bottom: auto; top: 0; left: 0; margin: calc(var(--k) * 2); transform-origin: 0 0; }
+.box-chip.is-short .box-chip-source { display: none; }
+.box-chip-digit { font-family: var(--mono); font-weight: var(--weight-strong); }
+.box-chip-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+.box-chip-source { display: inline-flex; }
+.box-chip-source .icon { inline-size: 12px; block-size: 12px; }
+
+/* the box being drawn: 2 px class colour with the halo, 10% fill, no chip */
+.box-draft {
+  position: absolute;
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--c) calc(var(--overlay-draw-fill) * 100%), transparent);
+  box-shadow:
+    inset 0 0 0 calc(var(--k) * 1) var(--halo-inner),
+    0 0 0 calc(var(--k) * 2) var(--c),
+    0 0 0 calc(var(--k) * 3) var(--halo-outer);
+  pointer-events: none;
+}
+.box-draft[hidden], .box-readout[hidden] { display: none; }
+/* the size of the box being drawn or resized, in pixels of the image */
+.box-readout {
+  position: absolute;
+  z-index: 3;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--float-bg);
+  color: var(--text);
+  box-shadow: var(--elev-2);
+  font: var(--text-sm) / 24px var(--mono);
+  white-space: nowrap;
+  transform: translate(6px, 6px) scale(calc(1 / var(--zoom, 1)));
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.box-surface { --handle-hit-px: 24; }
+@media (pointer: coarse), (max-width: 767px) { .box-surface { --handle-hit-px: 44; } }

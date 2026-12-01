@@ -24,7 +24,8 @@ com CPU, em qualquer sistema operacional.
 | Aprender e sugerir | O modelo aprende na hora e sugere rótulos e as próximas 20 imagens para rotular | planejado |
 | Revisar | Aceitar, corrigir ou rejeitar sugestões | planejado |
 | Evoluir | Conferência às cegas, versões, veredito, voltar versão, curva de aprendizado | planejado |
-| Caixas, polígonos, pincel e clicar para segmentar | Editor próprio na tela de rotular | planejado |
+| Caixas | Desenhar, selecionar, mover, redimensionar e apagar caixas com o mouse ou só com o teclado; desfazer e refazer; salvamento automático | disponível para detecção |
+| Polígonos, pincel e clicar para segmentar | Editor próprio na tela de rotular | planejado |
 | Regiões, anomaly, detecção por exemplo, fine-tuning e exportação ONNX | Ver [models/](models/README.md) | planejado |
 
 ## O ciclo

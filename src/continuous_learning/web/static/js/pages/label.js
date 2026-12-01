@@ -1,16 +1,20 @@
 /**
  * The Label page (`#/p/<id>/label[/<task>/<job>]`): labelling the images of the project one by one. The router makes
  * the project of the address the current one before it draws the page; the real work is in
- * `components/label-screen.js`.
+ * `components/label-screen.js` (classes of the whole image) and `components/box-screen.js` (boxes).
  * @module pages/label
  */
 
+import { mountBoxes } from "../components/box-screen.js";
 import { mountLabel } from "../components/label-screen.js";
 import { mountSplitter } from "../components/label-splitter.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { withTypes } from "../shell/types.js";
 import { showShortcuts } from "../shell/shortcuts-dialog.js";
+
+/** The annotation types whose label is a set of boxes: they get the box editor. */
+const BOX_TYPES = new Set(["detection"]);
 
 /**
  * Show the Label page.
@@ -39,7 +43,12 @@ export function showLabel(root, restart, scope = null) {
   document.addEventListener("cl:language", splitter.refresh, { signal });
 
   api(`/api/projects/${shown.id}`, { quiet: true }).then(withTypes).then(
-    (project) => (signal.aborted ? undefined : mountLabel(root, project, signal, scope)),
+    (project) => {
+      if (signal.aborted) {
+        return undefined;
+      }
+      return BOX_TYPES.has(project.type) ? mountBoxes(root, project, signal, scope, restart) : mountLabel(root, project, signal, scope);
+    },
     (error) => {
       if (signal.aborted) {
         return;

@@ -1,6 +1,7 @@
 /**
  * The queue of the Label screen: a strip of thumbnails (a column on wide screens, a row on phones) with the
- * image being labelled highlighted and each labelled image marked with the colour and the name of its class.
+ * image being labelled highlighted and each labelled image marked with the colour and the name of its class (or,
+ * for boxes, the number of boxes).
  *
  * The list is loaded in pages as the person gets near the end, for the filter chosen (unlabelled first by
  * default) and for the `scope`: extra query parameters of the images list that narrow it to a part of the
@@ -30,7 +31,7 @@ const NEAR_END = 30;
  * @param {Function} options.onChange - called with `{total, loaded, loading, failed}` when the list changes.
  * @param {Object<string, string>} [options.scope] - extra query parameters for the images list (default none).
  * @returns {Object} the queue: `element`, `reload`, `select`, `move`, `current`, `index`, `itemAt`, `indexOfId`,
- *   `setLabel`, `setClasses`, `setScope`, `reveal`, `refresh`, `state` and `loadMore`.
+ *   `setLabel`, `setBoxes`, `setClasses`, `setScope`, `reveal`, `refresh`, `state` and `loadMore`.
  */
 export function createLabelQueue({ projectId, signal, classes: initial, onSelect, onChange, scope: initialScope = {} }) {
   let scope = initialScope;
@@ -64,6 +65,8 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
     let state = t("ui.label.queue.unlabeled");
     if (item) {
       state = t("ui.label.queue.labeled_as", { name: item.name });
+    } else if (image.boxes || image.complete) {
+      state = t("ui.boxes.count", { count: image.boxes ?? 0 });
     } else if (guess?.level) {
       state = `${state}, ${suggestionText(classes.get(guess.class_id) ?? null, guess.level)}`;
     }
@@ -80,7 +83,8 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
     const item = image.label ? classes.get(image.label.class_id) : null;
     const guess = item || !image.suggestion?.level ? null : image.suggestion;
     const guessed = guess && guess.level !== "dont_know" ? (classes.get(guess.class_id) ?? null) : null;
-    box.classList.toggle("is-labeled", item !== undefined && item !== null);
+    const boxes = !item && (image.boxes > 0 || image.complete) ? image.boxes ?? 0 : null;
+    box.classList.toggle("is-labeled", (item !== undefined && item !== null) || boxes !== null);
     box.classList.toggle("is-suggested", guess !== null);
     box.style.setProperty("--c", item ? item.color : guessed ? guessed.color : "transparent");
     box.setAttribute("aria-label", describe(image, index));
@@ -88,6 +92,8 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
     mark.replaceChildren();
     if (item) {
       mark.append(el("span", { class: "queue-check", "aria-hidden": "true" }, icon("check")), classSwatch(item), el("span", { class: "queue-class", title: item.name, text: item.name }));
+    } else if (boxes !== null) {
+      mark.append(el("span", { class: "queue-boxes", "aria-hidden": "true" }, icon("box"), el("span", { text: String(boxes) })));
     } else if (guess) {
       mark.append(suggestionChip(guessed, guess.level, "is-mini"));
     }
@@ -295,6 +301,19 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
       const index = items.findIndex((image) => image.id === imageId);
       if (index !== -1) {
         items[index].label = label;
+        paintBox(list.children[index], items[index], index);
+      }
+    },
+    /**
+     * Change the box count shown for an image of the strip (annotation types of boxes).
+     * @param {string} imageId - the image id.
+     * @param {{boxes: number, complete: boolean}} marks - how many boxes it has and whether it is complete.
+     */
+    setBoxes(imageId, marks) {
+      const index = items.findIndex((image) => image.id === imageId);
+      if (index !== -1 && (items[index].boxes !== marks.boxes || items[index].complete !== marks.complete)) {
+        items[index].boxes = marks.boxes;
+        items[index].complete = marks.complete;
         paintBox(list.children[index], items[index], index);
       }
     },

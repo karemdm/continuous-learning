@@ -415,8 +415,9 @@ def test_the_canvas_has_the_five_layers_in_order_and_the_filter_is_view_only():
 def test_the_tool_rail_lists_only_tools_that_exist_and_the_tabs_only_panels_that_exist():
     tools = read_static("js", "components", "label-tools.js")
     assert re.search(r"export const TOOLS = \{\s*classification: \[\{", tools)
-    # one tool today: boxes, polygons and the brush join when they are built
-    assert tools.count('{ id: "') == 1
+    # classification has one tool, detection Select, Box and Pan; polygons and the brush join later
+    assert tools.count('{ id: "') == 4
+    assert re.findall(r'\{ id: "([a-z]+)", icon', tools) == ["classify", "select", "box", "pan"]
     screen = read_static("js", "components", "label-screen.js")
     ids = re.findall(r'\{ id: "([a-z]+)", label: "ui\.label\.(?:classes|tab\.[a-z]+)"', screen)
     assert ids == ["classes", "info"]
@@ -1442,3 +1443,66 @@ def test_data_shows_no_lagging_counts_while_an_import_runs():
         't("ui.data.context.importing")' in library
         and 'importing ? "" : formatNumber(tasks.length)' in library
     )
+
+
+def test_a_type_of_boxes_opens_the_box_editor_with_its_three_tabs():
+    page = read_static("js", "pages", "label.js")
+    assert 'const BOX_TYPES = new Set(["detection"])' in page
+    assert "mountBoxes(root, project, signal, scope, restart)" in page
+    screen = read_static("js", "components", "box-screen.js")
+    ids = re.findall(
+        r'\{ id: "([a-z]+)", label: "ui\.(?:label\.classes|boxes\.shapes\.tab|label\.tab\.info)"', screen
+    )
+    assert ids == ["classes", "shapes", "info"]
+    assert 'canvas.layer("labels")' in screen  # boxes live in the labels layer, so zoom and pan move them
+
+
+def test_the_box_screen_registers_every_shortcut_of_the_design():
+    screen = read_static("js", "components", "box-screen.js")
+    described = set(re.findall(r't\("ui\.boxes\.keys\.([a-z_]+)"\)', screen))
+    assert described == {
+        "select",
+        "box",
+        "class",
+        "add",
+        "nudge",
+        "resize",
+        "walk",
+        "delete",
+        "redo",
+        "escape",
+        "fill",
+        "type",
+    }
+    for code in ("KeyV", "KeyB", "KeyO", "KeyT", "Delete", "KeyZ", "Escape"):
+        assert f'"{code}"' in screen, code
+    # held keys: Space pans and H hides the boxes while they are down
+    assert 'event.code === "Space"' in screen and 'event.code === "KeyH"' in screen
+    assert "registerScopedHotkeys(" in screen
+
+
+def test_the_box_editor_follows_the_measures_of_the_design():
+    editor = read_static("js", "components", "box-editor.js")
+    assert "export const OPACITY_STEPS = [0, 20, 35, 70, 100];" in editor
+    assert 'export const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];' in editor
+    assert "const CLICK_PX = 4;" in editor and "const MIN_IMAGE_PX = 6;" in editor
+    assert "const CHIP_MIN_WIDTH = 48;" in editor and "const CHIP_MIN_HEIGHT = 24;" in editor
+    css = read_static("css", "overlays.css")
+    # widths are screen pixels at any zoom: one screen pixel is --k
+    assert "--k: calc(1px / var(--zoom, 1));" in css
+    assert "var(--selected-on-canvas)" in css and "var(--handle-ring)" in css and "var(--handle-fill)" in css
+    assert "@media (pointer: coarse), (max-width: 767px) { .box-surface { --handle-hit-px: 44; } }" in css
+    tokens = read_static("css", "tokens.css")
+    for token in (
+        "--selected-on-canvas:  #7aa2ff;",
+        "--suggest-on-canvas:   #f592cc;",
+        "--reference-on-canvas: #5fd0bf;",
+    ):
+        assert token in tokens, token
+
+
+def test_the_box_session_saves_the_whole_image_with_its_revision():
+    session = read_static("js", "components", "box-session.js")
+    assert "`${base}/labels/${imageId}/boxes`" in session and 'method: "PUT"' in session
+    assert "rev: item.saved.rev" in session and 'error.code === "label_conflict"' in session
+    assert "const DIGITS = 1e6;" in session  # the server rounds to 1e-6: the screen keeps the same values

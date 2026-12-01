@@ -1,0 +1,258 @@
+/**
+ * The writes of the box editor: reading the boxes of an image, keeping its undo and redo history, and saving the
+ * whole state of the image (`PUT .../labels/{image}/boxes`) a moment after the last change.
+ *
+ * One image is one state `{rev, boxes, complete, absent}`. A change is drawn at once and saved in the background;
+ * quick changes are merged into one write, and a write never overlaps the previous one of the same image, so the
+ * `rev` it sends is always the last one the server gave. When another tab changed the image first the server
+ * answers 409 with what is there now and `onConflict` lets the page ask which one to keep. Undo and redo are new
+ * saves of an earlier state, so they follow the same rules.
+ * @module components/box-session
+ */
+
+import { ApiError, api } from "../shell/api.js";
+import { typePath } from "../shell/types.js";
+
+const SAVE_DELAY_MS = 300;
+const HISTORY_MAX = 100;
+const DIGITS = 1e6;  // the server rounds coordinates to 1e-6: the screen keeps the same values
+
+/**
+ * Round the coordinates of the boxes of a state the way the server stores them.
+ * @param {{boxes: Object[]}} state - a state.
+ * @returns {Object} the same state with each `bbox` rounded to 1e-6.
+ */
+export function rounded(state) {
+  return { ...state, boxes: state.boxes.map((box) => ({ ...box, bbox: box.bbox.map((value) => Math.round(value * DIGITS) / DIGITS) })) };
+}
+
+/**
+ * Turn the label the API gives into the state of an image.
+ * @param {Object} out - the label (`rev`, `objects`, `complete`, `absent`), from a read or a conflict.
+ * @returns {{rev: number, boxes: Object[], complete: boolean, absent: string[]}} the state.
+ */
+export function stateFrom(out) {
+  const boxes = (out.objects ?? [])
+    .filter((item) => item.kind === "box")
+    .map((item) => ({ id: item.id, class_id: item.class_id ?? item.class, bbox: [...item.bbox], source: item.source ?? "human" }));
+  return { rev: out.rev ?? 0, boxes, complete: Boolean(out.complete), absent: [...(out.absent ?? [])] };
+}
+
+/**
+ * Tell whether two states hold the same boxes and marks (the `rev` is not compared).
+ * @param {Object} a - a state.
+ * @param {Object} b - another state.
+ * @returns {boolean} true when nothing differs.
+ */
+export function sameState(a, b) {
+  return JSON.stringify([a.boxes, a.complete, a.absent]) === JSON.stringify([b.boxes, b.complete, b.absent]);
+}
+
+/**
+ * Create the session.
+ * @param {Object} options - how it works.
+ * @param {string} options.projectId - the project.
+ * @param {string} options.type - the annotation type (one whose label is a set of boxes).
+ * @param {Function} options.onSave - called with `"saving"`, `"saved"` or `"error"` (and the error).
+ * @param {Function} options.onSaved - called with `(imageId, state)` after a write the server accepted.
+ * @param {Function} options.onConflict - called with `(imageId, theirs, mine)` when another tab changed the image.
+ * @returns {Object} the session: `load`, `state`, `seen`, `change`, `undo`, `redo`, `canUndo`, `canRedo`,
+ *   `keepMine`, `keepTheirs`, `flush` and `pending`.
+ */
+export function createBoxSession({ projectId, type, onSave, onSaved, onConflict }) {
+  const base = typePath(projectId, type);
+  /** @type {Map<string, {saved: Object, current: Object, past: Object[], future: Object[], seen: Set<string>, timer: number|null, writing: Promise|null}>} */
+  const images = new Map();
+
+  /**
+   * Give the record of an image (created empty on first use).
+   * @param {string} imageId - the image.
+   * @param {Object} state - its state as read.
+   * @returns {Object} the record.
+   */
+  function record(imageId, state) {
+    let found = images.get(imageId);
+    if (!found) {
+      found = { saved: state, current: state, past: [], future: [], seen: new Set(state.boxes.map((box) => box.id)), timer: null, writing: null };
+      images.set(imageId, found);
+    }
+    return found;
+  }
+
+  /**
+   * Write the state of an image now (one write at a time per image; a newer state goes in the next one).
+   * @param {string} imageId - the image.
+   * @returns {Promise<void>} resolves when the image is saved or failed.
+   */
+  async function write(imageId) {
+    const item = images.get(imageId);
+    window.clearTimeout(item.timer);
+    item.timer = null;
+    if (item.writing) {
+      await item.writing;
+    }
+    if (sameState(item.current, item.saved)) {
+      onSave("saved");
+      return;
+    }
+    const sending = item.current;
+    onSave("saving");
+    const body = {
+      rev: item.saved.rev,
+      boxes: sending.boxes.map((box) => ({ id: box.id, class_id: box.class_id, bbox: box.bbox, source: box.source })),
+      complete: sending.complete,
+      absent: sending.absent,
+    };
+    item.writing = api(`${base}/labels/${imageId}/boxes`, { method: "PUT", body, quiet: true }).then(
+      (out) => {
+        const saved = stateFrom(out);
+        const untouched = item.current === sending;  // nothing changed while the write was on its way
+        item.saved = { ...sending, rev: saved.rev };
+        item.current = untouched ? item.saved : { ...item.current, rev: saved.rev };
+        item.writing = null;
+        onSaved(imageId, saved);
+        if (untouched) {
+          onSave("saved");
+        } else {
+          schedule(imageId);
+        }
+      },
+      (error) => {
+        item.writing = null;
+        if (error instanceof ApiError && error.code === "label_conflict") {
+          onSave("saved");
+          onConflict(imageId, stateFrom(error.params.current ?? {}), sending);
+          return;
+        }
+        onSave("error", error);
+      },
+    );
+    await item.writing;
+  }
+
+  /**
+   * Save an image a moment after its last change.
+   * @param {string} imageId - the image.
+   */
+  function schedule(imageId) {
+    const item = images.get(imageId);
+    window.clearTimeout(item.timer);
+    item.timer = window.setTimeout(() => write(imageId), SAVE_DELAY_MS);
+  }
+
+  /**
+   * Put a new state on screen and in the history, and save it.
+   * @param {string} imageId - the image.
+   * @param {Object} next - the new boxes and marks.
+   * @param {boolean} [keepFuture=false] - true for a redo (the redo list stays).
+   */
+  function move(imageId, next, keepFuture = false) {
+    const item = images.get(imageId);
+    item.current = { ...rounded(next), rev: item.current.rev };
+    for (const box of next.boxes) {
+      item.seen.add(box.id);
+    }
+    if (!keepFuture) {
+      item.future = [];
+    }
+    schedule(imageId);
+  }
+
+  return {
+    /**
+     * Read the boxes of an image (once; later calls give what is in memory).
+     * @param {string} imageId - the image.
+     * @returns {Promise<Object>} its state on screen.
+     */
+    async load(imageId) {
+      if (!images.has(imageId)) {
+        const out = await api(`${base}/labels/${imageId}`, { quiet: true });
+        record(imageId, stateFrom(out));
+      }
+      return images.get(imageId).current;
+    },
+    state: (imageId) => images.get(imageId)?.current ?? null,
+    seen: (imageId) => images.get(imageId)?.seen ?? new Set(),
+    /**
+     * Change the state of an image (a box drawn, moved, deleted, a mark set) and save it.
+     * @param {string} imageId - the image (already loaded).
+     * @param {{boxes: Object[], complete: boolean, absent: string[]}} next - the new state.
+     */
+    change(imageId, next) {
+      const item = images.get(imageId);
+      if (!item || sameState(item.current, next)) {
+        return;
+      }
+      item.past.push(item.current);
+      if (item.past.length > HISTORY_MAX) {
+        item.past.shift();
+      }
+      move(imageId, next);
+    },
+    /**
+     * Go back one change on an image.
+     * @param {string} imageId - the image.
+     * @returns {Object|null} the state now, or null when there was nothing to undo.
+     */
+    undo(imageId) {
+      const item = images.get(imageId);
+      if (!item || item.past.length === 0) {
+        return null;
+      }
+      item.future.push(item.current);
+      move(imageId, item.past.pop(), true);
+      return item.current;
+    },
+    /**
+     * Do again the change undone last on an image.
+     * @param {string} imageId - the image.
+     * @returns {Object|null} the state now, or null when there was nothing to redo.
+     */
+    redo(imageId) {
+      const item = images.get(imageId);
+      if (!item || item.future.length === 0) {
+        return null;
+      }
+      item.past.push(item.current);
+      move(imageId, item.future.pop(), true);
+      return item.current;
+    },
+    canUndo: (imageId) => (images.get(imageId)?.past.length ?? 0) > 0,
+    canRedo: (imageId) => (images.get(imageId)?.future.length ?? 0) > 0,
+    /**
+     * After a conflict: save this tab's state over the one of the other tab.
+     * @param {string} imageId - the image.
+     * @param {Object} theirs - the state the server has (its `rev` is the one to send).
+     * @param {Object} mine - the state of this tab.
+     */
+    keepMine(imageId, theirs, mine) {
+      const item = images.get(imageId);
+      item.saved = theirs;
+      item.current = { ...mine, rev: theirs.rev };
+      schedule(imageId);
+    },
+    /**
+     * After a conflict: take the state of the other tab and forget this tab's history of the image.
+     * @param {string} imageId - the image.
+     * @param {Object} theirs - the state the server has.
+     */
+    keepTheirs(imageId, theirs) {
+      const item = images.get(imageId);
+      item.saved = theirs;
+      item.current = theirs;
+      item.past = [];
+      item.future = [];
+      for (const box of theirs.boxes) {
+        item.seen.add(box.id);
+      }
+    },
+    /**
+     * Save every image that has a change waiting (the page is left or another image opens).
+     * @returns {Promise<void>} resolves when the writes ended.
+     */
+    async flush() {
+      await Promise.all([...images.keys()].filter((id) => images.get(id).timer !== null).map((id) => write(id)));
+    },
+    pending: () => [...images.values()].some((item) => item.timer !== null || item.writing !== null),
+  };
+}

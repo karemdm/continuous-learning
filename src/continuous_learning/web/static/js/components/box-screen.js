@@ -1,0 +1,697 @@
+/**
+ * The Label screen of an annotation type whose label is a set of boxes (detection), in the same workspace as
+ * classification (docs/UX.md 4.1, design of issue #202): header strip, collapsible queue, tool rail, the image with
+ * its boxes, the bottom bar and the right panel with the Classes, Shapes and Info tabs.
+ *
+ * The rail lists only the tools of the type: Select and move (V), Box (B) and Pan (hold Space), then the queue and
+ * the image adjustments. A new box takes the current class (the one highlighted in the Classes tab; keys 1 to 9 or
+ * the search set it, and also change the class of the selected box). Everything works with the keyboard alone:
+ * Enter with the Box tool adds a box in the middle of the view, the arrows move the selected box (Shift: 10 px),
+ * Ctrl and the arrows resize it, Tab walks the boxes, Delete removes, Ctrl+Z and Ctrl+Shift+Z undo and redo, Esc
+ * cancels. O cycles the fill (0, 20, 35, 70, 100 %), holding H hides the boxes and T goes to the next type.
+ * Changes are drawn at once and saved in the background (`box-session.js`).
+ * @module components/box-screen
+ */
+
+import { api, canRetry, errorText } from "../shell/api.js";
+import { sectionHref, setCurrentProject } from "../shell/current-project.js";
+import { openDialog } from "../shell/dialog.js";
+import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
+import { isTypingTarget, registerScopedHotkeys } from "../shell/hotkeys.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+import { ALL } from "../shell/image-filter.js";
+import { readSetting, writeSetting } from "../shell/store.js";
+import { showToast } from "../shell/toast.js";
+import { chooseType, typePath } from "../shell/types.js";
+import { createBoxEditor, nextOpacity } from "./box-editor.js";
+import { createBoxSession } from "./box-session.js";
+import { classSwatch } from "./class-chip.js";
+import { createClassPicker } from "./class-picker.js";
+import { createFilterBar } from "./filter-bar.js";
+import { createImageTune } from "./image-tune.js";
+import { createLabelCanvas } from "./label-canvas.js";
+import { createLabelInfo } from "./label-info.js";
+import { createLabelProgress } from "./label-progress.js";
+import { createLabelQueue } from "./label-queue.js";
+import { createScopeStrip, formatScope, parseScope, readScopeSummary, scopeExists } from "./label-scope.js";
+import { createLabelTabs } from "./label-tabs.js";
+import { TOOLS, createToolRail } from "./label-tools.js";
+import { WHOLE, createScopeBar, scopeQuery } from "./scope-bar.js";
+import { readScope } from "./label-screen.js";
+import { createShapeList } from "./shape-list.js";
+
+const QUEUE_KEY = "label_queue";
+const TAB_KEY = "label_box_tab";
+const QUEUE_OPEN_FROM = "(min-width: 1600px)";
+const SUMMARY_DELAY_MS = 600;
+const PRELOAD_AHEAD = 2;
+const DIGIT = /^(Digit|Numpad)([1-9])$/;
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+const BIG_STEP = 10;
+
+/**
+ * Mount the Label screen of a box type.
+ * @param {HTMLElement} root - the page (the cloned `view-label` template).
+ * @param {Object} project - the project with `type`, `typeList` and `classes` of that type (see `withTypes`).
+ * @param {AbortSignal} signal - aborted when the person leaves the page.
+ * @param {{task: number, job: number|null}|null} scope - label only the images of this task or job.
+ * @param {Function} restart - draws the page again (after the type changed).
+ * @returns {Promise<void>} resolves when the first image is shown (or the empty state).
+ */
+export async function mountBoxes(root, project, signal, scope, restart) {
+  const q = (selector) => root.querySelector(selector);
+  const classes = project.classes;
+  const byId = new Map(classes.map((item) => [item.id, item]));
+  const base = typePath(project.id, project.type);
+  const scopeMemory = `label_scope_${project.id}`;
+  let tasks = [];
+  try {
+    tasks = (await api(`/api/projects/${project.id}/tasks?type=${encodeURIComponent(project.type)}`, { quiet: true })).tasks;
+  } catch (error) {
+    /* no tasks: the screen works on the whole project */
+  }
+  if (scope === null) {
+    const saved = parseScope(readSetting(scopeMemory));
+    if (saved !== null && (await scopeExists(project.id, project.type, saved, tasks))) {
+      window.location.replace(sectionHref("label", saved.task, saved.job));
+      return;
+    }
+  } else {
+    writeSetting(scopeMemory, formatScope(scope));
+  }
+  if (signal.aborted) {
+    return;
+  }
+  q("#label-loading").hidden = true;
+  q("#label-project").textContent = t("ui.label.project", { name: project.name });
+
+  /**
+   * Show a sentence and a link instead of the screen.
+   * @param {string} textKey - the text.
+   * @param {string} linkKey - the text of the link.
+   * @param {string} href - where the link goes.
+   */
+  function showEmpty(textKey, linkKey, href) {
+    q("#label-empty-text").textContent = t(textKey);
+    q("#label-empty-link").textContent = t(linkKey);
+    q("#label-empty-link").setAttribute("href", href);
+    q("#label-empty").hidden = false;
+  }
+
+  /**
+   * Read the numbers of the scope (job or task) or of the whole project.
+   * @returns {Promise<Object>} the summary.
+   */
+  function readSummary() {
+    return scope ? readScopeSummary(project.id, project.type, scope) : api(`${base}/labels/summary`, { quiet: true });
+  }
+
+  let scopeInfo = null;
+  let summary;
+  try {
+    if (scope) {
+      scopeInfo = await readScope(project.id, project.type, scope);
+    }
+    summary = await readSummary();
+  } catch (error) {
+    q("#label-error-text").textContent = errorText(error);
+    q("#label-error").hidden = false;
+    return;
+  }
+  if (signal.aborted) {
+    return;
+  }
+  if (classes.length === 0) {
+    showEmpty("ui.label.no_classes", "ui.label.go_project", sectionHref("settings"));
+    return;
+  }
+  if (summary.total_images === 0) {
+    showEmpty("ui.label.no_images", "ui.label.go_data", sectionHref("data"));
+    return;
+  }
+
+  const fillKey = `box_fill_${project.id}`;
+  let filter = summary.unlabeled > 0 ? { kind: "unlabeled", classId: null } : ALL;
+  let currentId = classes[0].id;
+  let selectedId = null;
+  let fill = Number(readSetting(fillKey, "0")) || 0;
+  let retryLast = null;
+  let summaryTimer = null;
+  let toolBeforeSpace = null;
+
+  const progress = createLabelProgress({ classes, legend: false });
+  q("#label-progress").append(progress.element);
+  const filters = createFilterBar({ projectId: project.id, type: project.type, classes, onChange: (next) => { filter = next; queue.reload(filter); } });
+  filters.set(filter);
+  q("#label-filters").append(filters.element);
+
+  let editor = null;  // set right below; the canvas may report its zoom before
+  const canvas = createLabelCanvas({ onZoom: paintZoom, onSwipe: (step) => queue.move(step) });
+  canvas.element.tabIndex = 0;
+  canvas.element.setAttribute("aria-label", t("ui.boxes.canvas"));
+  q("#label-canvas").append(canvas.element);
+  const session = createBoxSession({ projectId: project.id, type: project.type, onSave: paintSave, onSaved: saved, onConflict: askConflict });
+  editor = createBoxEditor({
+    host: canvas.layer("labels"),
+    onCommit: (boxes, kind) => changed(boxes, kind),
+    onSelect: (id) => { selectedId = id; paintShapes(); paintCurrent(); },
+    onHover: (id) => shapes.setHover(id),
+    currentClass: () => byId.get(currentId) ?? null,
+    classOf: (id) => byId.get(id),
+    digitOf: (id) => { const place = classes.findIndex((item) => item.id === id); return place >= 0 && place < 9 ? place + 1 : null; },
+  });
+  editor.setFill(fill);
+
+  let queueOpen = (readSetting(QUEUE_KEY) ?? (window.matchMedia(QUEUE_OPEN_FROM).matches ? "open" : "closed")) === "open";
+  const rail = createToolRail({
+    items: [
+      { id: "queue", icon: "queue", label: "ui.label.queue.show", caption: "ui.label.queue.caption", pressed: queueOpen, onClick: () => setQueueOpen(!queueOpen) },
+      ...(TOOLS[project.type] ?? []).map((tool) => ({ ...tool, pressed: tool.id === "select", onClick: () => setTool(tool.id) })),
+      { id: "tune", icon: "sliders", label: "ui.label.tune.open", caption: "ui.label.tune.caption", onClick: () => tune.toggle() },
+    ],
+  });
+  q("#label-rail").append(rail.element);
+  const tune = createImageTune({
+    projectId: project.id,
+    onChange: (values) => { canvas.setTune(values); rail.setMarked("tune", values !== null); },
+    onToggle: (open) => rail.setPressed("tune", open),
+  });
+  q("#label-work").append(tune.element, tune.badge);
+  const queue = createLabelQueue({ projectId: project.id, signal, classes, scope: { type: project.type, ...(scope ? scopeQuery(scope) : {}) }, onSelect: showImage, onChange: paintQueue });
+  q("#label-queue").append(queue.element);
+  const info = createLabelInfo();
+  const shapes = createShapeList({
+    classOf: (id) => byId.get(id),
+    describe: (box) => editor.describe(box),
+    sizeOf: (box) => editor.sizeText(box),
+    onSelect: (id) => { editor.select(id); canvas.element.focus({ preventScroll: true }); },
+    onHover: (id) => editor.setHover(id),
+    onDelete: (id) => editor.deleteBox(id),
+  });
+  q("#label-auto").closest("label").hidden = true;  // "next after labeling" comes with "Mark complete"
+  const tabs = createLabelTabs({
+    tabs: [
+      { id: "classes", label: "ui.label.classes", panel: q("#label-panel-classes") },
+      { id: "shapes", label: "ui.boxes.shapes.tab", panel: shapes.element },
+      { id: "info", label: "ui.label.tab.info", panel: info.element },
+    ],
+    initial: readSetting(TAB_KEY, "classes"),
+    onChange: (id) => writeSetting(TAB_KEY, id),
+  });
+  q("#label-panel-info").remove();
+  q("#label-tabs").append(tabs.element);
+  const picker = createClassPicker({
+    classes,
+    counts: summary.per_class,
+    currentId,
+    describe: (item, count, place) => [t("ui.boxes.class.draw", { name: item.name }), t("ui.picker.images", { count }), place < 9 ? t("ui.label.class.key", { key: place + 1 }) : null].filter(Boolean).join(", "),
+    onPick: (item) => chooseClass(item),
+    onCreate: createClass,
+  });
+  q("#label-picker-host").append(picker.element);
+  progress.update(summary);
+
+  // the bottom bar: Redo after Undo, the fill of the boxes, and "Delete box" instead of "Remove label"
+  const redo = el("button", { type: "button", class: "btn btn-secondary", id: "label-redo", disabled: true }, icon("redo"), el("span", { "data-text": "ui.boxes.redo" }));
+  q("#label-undo").after(redo);
+  const fillButton = el("button", { type: "button", class: "btn btn-ghost", id: "label-fill" }, icon("layers"), el("span"));
+  q("#label-fit").after(fillButton);
+
+  /**
+   * Write the texts of the buttons this screen adds or renames.
+   */
+  function paintButtons() {
+    redo.querySelector("span").textContent = t("ui.boxes.redo");
+    q("#label-clear span").textContent = t("ui.boxes.delete");
+    fillButton.querySelector("span").textContent = t("ui.boxes.fill", { value: formatNumber(fill) });
+    fillButton.title = t("ui.boxes.fill_hint");
+  }
+
+  /**
+   * Write the saving / saved / error state.
+   * @param {"saving"|"saved"|"error"} state - what the writes are doing.
+   * @param {Error} [error] - the error, for "error".
+   */
+  function paintSave(state, error) {
+    const holder = q("#label-save");
+    holder.dataset.state = state;
+    if (state === "error") {
+      const text = error?.status === 0 ? t("ui.label.save.offline") : t("ui.label.save.failed", { reason: error ? errorText(error) : "" });
+      const gone = error?.code === "project_not_found";
+      const action = canRetry(error)
+        ? el("button", { type: "button", class: "btn btn-secondary", text: t("ui.retry"), onclick: () => retryLast?.() })
+        : gone
+          ? el("a", { class: "btn btn-secondary", href: "#/projects", text: t("ui.soon.go_projects"), onclick: () => setCurrentProject(null) })
+          : null;
+      retryLast = () => session.flush();
+      holder.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, icon("warning")), el("span", { text }), ...(action ? [action] : []));
+      return;
+    }
+    retryLast = null;
+    holder.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, state === "saved" ? icon("check") : null), el("span", { text: t(`ui.label.save.${state}`) }));
+  }
+
+  /**
+   * Show the queue count and enable the buttons that depend on the position.
+   */
+  function paintQueue() {
+    const { total } = queue.state();
+    const index = queue.index();
+    q("#label-position").textContent = index < 0 ? t("ui.label.queue.empty") : t("ui.label.position", { index: formatNumber(index + 1), total: formatNumber(total) });
+    q("#label-prev").disabled = index <= 0;
+    q("#label-next").disabled = index < 0 || index >= total - 1;
+    q("#label-queue-count").textContent = t("ui.data.count", { count: total });
+  }
+
+  /**
+   * Show the zoom, enable the zoom buttons and keep the lines of the boxes thin.
+   * @param {number} zoom - 1 is "fit".
+   */
+  function paintZoom(zoom) {
+    q("#label-zoom").textContent = `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(zoom)}×`;
+    q("#label-fit").disabled = zoom === 1;
+    q("#label-zoom-out").disabled = zoom === 1;
+    editor?.setZoom(zoom);
+  }
+
+  /**
+   * Draw the strip over the image (the selected box, or how many boxes there are) and the Info tab.
+   */
+  function paintCurrent() {
+    const image = queue.current();
+    const holder = q("#label-current");
+    const box = editor.selected();
+    const item = box ? byId.get(box.class_id) : null;
+    holder.classList.toggle("is-labeled", Boolean(item));
+    holder.style.setProperty("--c", item ? item.color : "transparent");
+    q("#label-clear").disabled = box === null;
+    q("#label-undo").disabled = !image || !session.canUndo(image.id);
+    redo.disabled = !image || !session.canRedo(image.id);
+    const count = shapes.count();
+    if (!image) {
+      holder.replaceChildren();
+      info.update(null);
+      return;
+    }
+    info.update({
+      name: image.name,
+      size: t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }),
+      position: t("ui.label.position", { index: formatNumber(queue.index() + 1), total: formatNumber(queue.state().total) }),
+      item: null,
+      boxes: t("ui.boxes.count", { count }),
+      how: "",
+      hasReference: Boolean(image.reference),
+    });
+    if (box) {
+      holder.replaceChildren(
+        el("span", { class: "current-state", text: t("ui.boxes.selected") }),
+        el("span", { class: "class-chip current-chip", style: `--c: ${item?.color ?? "transparent"}` }, item ? classSwatch(item) : null, el("span", { class: "class-chip-name", text: item?.name ?? box.class_id })),
+        el("span", { class: "muted current-how", text: editor.describe(box) }),
+      );
+      return;
+    }
+    const current = byId.get(currentId);
+    holder.replaceChildren(
+      el("span", { class: "current-state", text: t("ui.boxes.count", { count }) }),
+      el("span", { class: "muted current-how", text: t("ui.boxes.hint", { name: current?.name ?? "" }) }),
+    );
+  }
+
+  /**
+   * Draw the Shapes tab from the boxes of the editor.
+   */
+  function paintShapes() {
+    shapes.update(editor.boxes(), selectedId);
+    tabs.refresh();
+  }
+
+  /**
+   * Open or close the queue of images.
+   * @param {boolean} open - true to show it.
+   */
+  function setQueueOpen(open) {
+    queueOpen = open;
+    writeSetting(QUEUE_KEY, open ? "open" : "closed");
+    q("#label-layout").dataset.queue = open ? "open" : "closed";
+    q("#label-queue-panel").hidden = !open;
+    rail.setPressed("queue", open);
+    rail.setLabel("queue", open ? "ui.label.queue.hide" : "ui.label.queue.show");
+    if (open) {
+      queue.reveal();
+    }
+  }
+
+  /**
+   * Choose a tool of the rail.
+   * @param {"select"|"box"|"pan"} tool - the tool.
+   */
+  function setTool(tool) {
+    editor.setTool(tool);
+    for (const item of TOOLS[project.type] ?? []) {
+      rail.setPressed(item.id, item.id === tool);
+    }
+    canvas.element.dataset.tool = tool;
+  }
+
+  /**
+   * Make a class the current one (new boxes take it) and give it to the selected box.
+   * @param {{id: string}} item - the class.
+   */
+  function chooseClass(item) {
+    currentId = item.id;
+    picker.setCurrent(item.id);
+    if (!editor.setClassOfSelected(item.id)) {
+      paintCurrent();
+    }
+  }
+
+  /**
+   * Make a class from a name typed in the picker and make it the current one.
+   * @param {string} name - the name typed.
+   * @returns {Promise<void>} resolves when the class exists; rejects with the refusal of the API.
+   */
+  async function createClass(name) {
+    const made = await api(`${base}/classes`, { method: "POST", body: { name }, quiet: true });
+    classes.push(made);
+    byId.set(made.id, made);
+    picker.setClasses([...classes]);
+    queue.setClasses(classes);
+    filters.setClasses(classes);
+    progress.setClasses(classes);
+    showToast(t("ui.label.class_created", { name: made.name }), { kind: "ok" });
+    chooseClass(made);
+  }
+
+  /**
+   * Keep a change of the editor: history, save, Shapes tab and the strip.
+   * @param {Object[]} boxes - the boxes now.
+   * @param {string} kind - what changed (`add`, `move`, `resize`, `delete`, `class`).
+   */
+  function changed(boxes, kind) {
+    const image = queue.current();
+    const state = image ? session.state(image.id) : null;
+    if (!state) {
+      return;
+    }
+    session.change(image.id, { ...state, boxes });
+    queue.setBoxes(image.id, { boxes: boxes.length, complete: state.complete });
+    paintShapes();
+    paintCurrent();
+    announce(t(`ui.boxes.done.${kind}`));
+  }
+
+  /**
+   * Say something to a screen reader through the live strip.
+   * @param {string} text - the sentence.
+   */
+  function announce(text) {
+    q("#label-live").textContent = text;
+  }
+
+  /**
+   * Correct the queue and the counts after a write the server accepted.
+   * @param {string} imageId - the image.
+   * @param {Object} state - what the server keeps.
+   */
+  function saved(imageId, state) {
+    queue.setBoxes(imageId, { boxes: state.boxes.length, complete: state.complete });
+    window.clearTimeout(summaryTimer);
+    summaryTimer = window.setTimeout(refreshSummary, SUMMARY_DELAY_MS);
+  }
+
+  /**
+   * Read the summary again and redraw the progress and the counts of the classes.
+   */
+  async function refreshSummary() {
+    try {
+      summary = await readSummary();
+      progress.update(summary);
+      picker.setCounts(summary.per_class);
+    } catch (error) {
+      /* the numbers on screen stay */
+    }
+  }
+
+  /**
+   * Ask what to keep when another tab changed the boxes of an image first.
+   * @param {string} imageId - the image.
+   * @param {Object} theirs - the state the server has.
+   * @param {Object} mine - the state of this tab.
+   */
+  function askConflict(imageId, theirs, mine) {
+    const show = () => {
+      if (queue.current()?.id === imageId) {
+        editor.setBoxes(session.state(imageId).boxes, session.seen(imageId));
+        paintShapes();
+        paintCurrent();
+      }
+    };
+    let mineKept = false;
+    openDialog({
+      title: t("ui.boxes.conflict.title"),
+      body: el("div", { class: "form" }, el("p", { text: t("ui.boxes.conflict.body", { theirs: theirs.boxes.length, mine: mine.boxes.length }) }), el("p", { class: "muted", text: t("ui.label.conflict.hint") })),
+      actions: [
+        { label: t("ui.boxes.conflict.keep_theirs"), kind: "secondary" },
+        { label: t("ui.boxes.conflict.keep_mine"), kind: "primary", onClick: () => { mineKept = true; session.keepMine(imageId, theirs, mine); show(); } },
+      ],
+      // any other way out (the first button, Close, Esc) keeps what the other tab saved, as the hint says
+      onClose: () => {
+        if (!mineKept) {
+          session.keepTheirs(imageId, theirs);
+          show();
+        }
+      },
+    });
+  }
+
+  /**
+   * Open an image of the queue on screen with its boxes.
+   * @param {number} index - its position (-1 when the queue is empty).
+   * @param {Object|null} image - the image.
+   */
+  function showImage(index, image) {
+    paintQueue();
+    q("#label-note").hidden = true;
+    q("#label-name").textContent = image ? image.name : "";
+    q("#label-name").title = image ? image.name : "";
+    q("#label-sep").hidden = !image;
+    q("#label-dimensions").textContent = image ? t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }) : "";
+    selectedId = null;
+    editor.setBoxes([]);
+    paintShapes();
+    paintCurrent();
+    if (!image) {
+      canvas.fit();
+      q("#label-canvas").classList.add("is-empty");
+      return;
+    }
+    q("#label-canvas").classList.remove("is-empty");
+    editor.setImage(image.width, image.height);
+    canvas.show({ thumb: `/api/images/${image.id}/thumb`, src: `/api/images/${image.id}/file`, alt: image.name, width: image.width, height: image.height });
+    for (let step = 1; step <= PRELOAD_AHEAD; step += 1) {
+      const next = queue.itemAt(index + step);
+      if (next) {
+        canvas.preload(`/api/images/${next.id}/file`);
+        session.load(next.id).catch(() => undefined);
+      }
+    }
+    session.load(image.id).then(
+      (state) => {
+        if (signal.aborted || queue.current()?.id !== image.id) {
+          return;
+        }
+        editor.setBoxes(state.boxes, session.seen(image.id));
+        queue.setBoxes(image.id, { boxes: state.boxes.length, complete: state.complete });
+        paintShapes();
+        paintCurrent();
+      },
+      (error) => paintSave("error", error),
+    );
+  }
+
+  /**
+   * Undo or redo the last change of the image on screen.
+   * @param {boolean} back - true to undo, false to redo.
+   */
+  function travel(back) {
+    const image = queue.current();
+    const state = image ? (back ? session.undo(image.id) : session.redo(image.id)) : null;
+    if (state === null) {
+      showToast(t(back ? "ui.label.undo.nothing" : "ui.boxes.redo_nothing"));
+      return;
+    }
+    editor.setBoxes(state.boxes, session.seen(image.id));
+    queue.setBoxes(image.id, { boxes: state.boxes.length, complete: state.complete });
+    paintShapes();
+    paintCurrent();
+    announce(t(back ? "ui.label.undo.done" : "ui.boxes.redo_done"));
+  }
+
+  /**
+   * Give the part of the image that is visible in the panel, relative to the image.
+   * @returns {{x: number, y: number, w: number, h: number}} the visible rectangle.
+   */
+  function visible() {
+    const frame = canvas.layer("labels").getBoundingClientRect();
+    const view = canvas.element.getBoundingClientRect();
+    const x = Math.max(0, (view.left - frame.left) / frame.width);
+    const y = Math.max(0, (view.top - frame.top) / frame.height);
+    const right = Math.min(1, (view.right - frame.left) / frame.width);
+    const bottom = Math.min(1, (view.bottom - frame.top) / frame.height);
+    return { x, y, w: Math.max(0, right - x), h: Math.max(0, bottom - y) };
+  }
+
+  /**
+   * Cycle the fill of the boxes (O) and keep it for the project.
+   */
+  function cycleFill() {
+    fill = nextOpacity(fill);
+    writeSetting(fillKey, String(fill));
+    editor.setFill(fill);
+    paintButtons();
+    announce(t("ui.boxes.fill", { value: formatNumber(fill) }));
+  }
+
+  /**
+   * Go to the next annotation type of the project (T).
+   */
+  function nextType() {
+    const list = project.typeList ?? [];
+    if (list.length < 2) {
+      return;
+    }
+    const at = list.findIndex((item) => item.id === project.type);
+    chooseType(project.id, list[(at + 1) % list.length].id);
+    restart();
+  }
+
+  /**
+   * Tell whether the keyboard focus is on the image or nowhere in particular (Tab then walks the boxes).
+   * @param {EventTarget} target - where the key was pressed.
+   * @returns {boolean} true on the canvas or the page body.
+   */
+  function onImage(target) {
+    return target === document.body || canvas.element.contains(target);
+  }
+
+  // ---------- buttons ----------
+  q("#label-prev").addEventListener("click", () => queue.move(-1));
+  q("#label-next").addEventListener("click", () => queue.move(1));
+  q("#label-zoom-in").addEventListener("click", () => canvas.zoomBy(1));
+  q("#label-zoom-out").addEventListener("click", () => canvas.zoomBy(-1));
+  q("#label-fit").addEventListener("click", () => canvas.fit());
+  q("#label-undo").addEventListener("click", () => travel(true));
+  redo.addEventListener("click", () => travel(false));
+  q("#label-clear").addEventListener("click", () => editor.deleteSelected());
+  fillButton.addEventListener("click", cycleFill);
+  q("#label-queue-close").addEventListener("click", () => setQueueOpen(false));
+
+  // ---------- keys ----------
+  registerScopedHotkeys(
+    [
+      { codes: ["KeyV"], label: "V", description: () => t("ui.boxes.keys.select"), handler: () => setTool("select") },
+      { codes: ["KeyB"], label: "B", description: () => t("ui.boxes.keys.box"), handler: () => setTool("box") },
+      { match: (event) => DIGIT.test(event.code) && !event.shiftKey, label: "1–9", description: () => t("ui.boxes.keys.class"), handler: (event) => { const item = classes[Number(event.code.slice(-1)) - 1]; if (item) { chooseClass(item); } } },
+      { match: (event) => event.key === "/" && !event.shiftKey, label: "/", description: () => t("ui.label.keys.search"), handler: () => picker.focusSearch() },
+      { match: (event) => event.code === "Enter" && editor.tool() === "box" && !event.target.closest?.("button, a, summary"), label: "Enter", description: () => t("ui.boxes.keys.add"), handler: () => editor.addAtCentre(visible()) },
+      { match: (event) => event.code in ARROWS && !event.ctrlKey && editor.selected() !== null, label: "← ↑ → ↓", description: () => t("ui.boxes.keys.nudge"), handler: (event) => { const [dx, dy] = ARROWS[event.code]; const step = event.shiftKey ? BIG_STEP : 1; editor.nudge(dx * step, dy * step); } },
+      { match: (event) => event.code in ARROWS && editor.selected() !== null, mod: true, label: "Ctrl / ⌘ + ← ↑ → ↓", description: () => t("ui.boxes.keys.resize"), handler: (event) => { const [dx, dy] = ARROWS[event.code]; const step = event.shiftKey ? BIG_STEP : 1; editor.resizeBy(dx * step, dy * step); } },
+      { codes: ["ArrowLeft"], label: "←", description: () => t("ui.label.keys.previous"), handler: () => queue.move(-1) },
+      { codes: ["ArrowRight"], label: "→", description: () => t("ui.label.keys.next"), handler: () => queue.move(1) },
+      { match: (event) => event.code === "Tab" && onImage(event.target), label: "Tab", description: () => t("ui.boxes.keys.walk"), handler: (event) => { const box = editor.walk(event.shiftKey ? -1 : 1); if (box) { announce(editor.describe(box)); } } },
+      { codes: ["Delete", "Backspace"], label: "Delete", description: () => t("ui.boxes.keys.delete"), handler: () => editor.deleteSelected() },
+      { codes: ["KeyZ"], mod: true, label: "Ctrl / ⌘ + Z", description: () => t("ui.label.keys.undo"), handler: () => travel(true) },
+      { match: (event) => (event.code === "KeyZ" && event.shiftKey) || event.code === "KeyY", mod: true, label: "Ctrl / ⌘ + Shift + Z", description: () => t("ui.boxes.keys.redo"), handler: () => travel(false) },
+      { codes: ["Escape"], label: "Esc", description: () => t("ui.boxes.keys.escape"), handler: () => { if (!editor.cancel()) { if (editor.selected()) { editor.select(null); } else { setTool("select"); } } } },
+      { codes: ["KeyO"], label: "O", description: () => t("ui.boxes.keys.fill"), handler: cycleFill },
+      { codes: ["KeyT"], label: "T", description: () => t("ui.boxes.keys.type"), handler: nextType },
+      { match: (event) => event.key === "+" || event.key === "=", label: "+", description: () => t("ui.label.keys.zoom_in"), handler: () => canvas.zoomBy(1) },
+      { match: (event) => event.key === "-" || event.key === "_", label: "−", description: () => t("ui.label.keys.zoom_out"), handler: () => canvas.zoomBy(-1) },
+      { codes: ["Digit0", "Numpad0", "KeyF"], label: "0 / F", description: () => t("ui.label.keys.fit"), handler: () => canvas.fit() },
+    ],
+    signal,
+  );
+  // held keys: Space pans while it is down, H hides every box while it is down
+  document.addEventListener("keydown", (event) => {
+    if (isTypingTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey || document.querySelector("dialog[open]")) {
+      return;
+    }
+    if (event.code === "Space" && !event.target.closest?.("button, a, summary, [role='option']")) {
+      event.preventDefault();
+      if (toolBeforeSpace === null) {
+        toolBeforeSpace = editor.tool();
+        setTool("pan");
+      }
+    } else if (event.code === "KeyH" && !event.repeat) {
+      editor.setPeek(true);
+    }
+  }, { signal });
+  document.addEventListener("keyup", (event) => {
+    if (event.code === "Space" && toolBeforeSpace !== null) {
+      setTool(toolBeforeSpace);
+      toolBeforeSpace = null;
+    } else if (event.code === "KeyH") {
+      editor.setPeek(false);
+    }
+  }, { signal });
+  window.addEventListener("blur", () => editor.setPeek(false), { signal });
+  window.addEventListener("beforeunload", (event) => {
+    if (session.pending()) {
+      session.flush();
+      event.preventDefault();
+    }
+  }, { signal });
+  signal.addEventListener("abort", () => session.flush(), { once: true });
+
+  const scopeBar = createScopeBar({ projectId: project.id, type: project.type, onChange: (next) => { writeSetting(scopeMemory, formatScope(next)); window.location.hash = sectionHref("label", next.task, next.job); } });
+  scopeBar.setTasks(tasks);
+  scopeBar.set(scope ?? WHOLE);
+
+  /**
+   * Show the Task and Job selects in the header.
+   */
+  function paintScope() {
+    const holder = q("#label-scope");
+    holder.hidden = false;
+    scopeBar.refresh();
+    const strip = scope?.job != null && scopeInfo !== null ? createScopeStrip({ task: scopeInfo.task, job: scope.job, jobs: scopeInfo.jobs, onJob: (job) => { window.location.hash = sectionHref("label", scope.task, job); } }) : null;
+    holder.replaceChildren(scopeBar.element, ...(strip ? [strip] : []));
+  }
+
+  document.addEventListener(
+    "cl:language",
+    () => {
+      q("#label-project").textContent = t("ui.label.project", { name: project.name });
+      canvas.element.setAttribute("aria-label", t("ui.boxes.canvas"));
+      paintScope();
+      progress.refresh();
+      filters.refresh();
+      picker.refresh();
+      queue.refresh();
+      rail.refresh();
+      tabs.refresh();
+      tune.refresh();
+      shapes.refresh();
+      paintButtons();
+      paintQueue();
+      paintZoom(canvas.zoom());
+      paintSave(q("#label-save").dataset.state ?? "saved");
+      paintCurrent();
+    },
+    { signal },
+  );
+
+  q("#label-current").after(el("p", { class: "sr-only", id: "label-live", role: "status", "aria-live": "polite" }));
+  q("#label-app").hidden = false;
+  document.body.dataset.workspace = "label";
+  signal.addEventListener("abort", () => delete document.body.dataset.workspace, { once: true });
+  setQueueOpen(queueOpen);
+  setTool("select");
+  paintScope();
+  paintButtons();
+  paintZoom(1);
+  paintSave("saved");
+  await queue.reload(filter);
+}

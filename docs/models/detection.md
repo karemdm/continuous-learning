@@ -10,6 +10,8 @@ A box is `{id, kind: "box", class, bbox: [x, y, w, h], source, at}`, relative to
 degenerate or outside boxes are refused with a code. Next to the boxes the block keeps `complete` (every object
 is drawn, the rest is background) and `absent` (classes marked "not here"), the negatives of
 [the family contract 2.4](README.md#24-data-each-family-can-use); without them a missing box is unknown.
+Boxes are drawn in the Label screen with the box editor ([UX 4.1](../UX.md)): Select and move (V), Box (B), Pan,
+the current class from keys 1 to 9, undo and redo, and a keyboard-only flow.
 Primary metric: mAP50 (mAP50-95 informative). Few-shot detection outside common-object domains is weak (CD-FSOD
 22.4 on average with large models; NEU-DET at most 23.7 [Fact, RESEARCH.md]), so detection is presented as a
 labelling accelerator: its boxes are suggestions to review.
