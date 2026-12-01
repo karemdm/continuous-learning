@@ -43,9 +43,10 @@ function paintClass(cell, image, classes) {
   cell.querySelector(".thumb-reference")?.remove();
   cell.querySelector(".thumb-suggest")?.remove();
   cell.querySelector(".thumb-marks")?.remove();
-  const guess = item === undefined && image.suggestion?.level ? image.suggestion : null;
-  cell.classList.toggle("has-suggestion", guess !== null);
   const reference = item === undefined && image.reference && !image.reference.seen ? image.reference : null;
+  // an image kept to measure only has the Reference tag and the dashed frame: its class and level stay hidden
+  const guess = item === undefined && reference === null && image.suggestion?.level ? image.suggestion : null;
+  cell.classList.toggle("has-suggestion", guess !== null || (reference !== null && Boolean(image.suggestion)));
   cell.classList.toggle("is-reference", reference !== null);
   cell.classList.toggle("is-labeled", item !== undefined);
   cell.style.setProperty("--c", item ? item.color : "transparent");

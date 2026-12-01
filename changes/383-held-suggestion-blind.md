@@ -1,0 +1,1 @@
+- Images kept to measure no longer leak their suggestion: a list never gives the class or level of the guess (not even with Include images kept to measure), Data shows only the Reference tag and the dashed frame, the Label queue draws no level icon, and the suggestion is read only after Show suggestion.

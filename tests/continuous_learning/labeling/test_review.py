@@ -27,7 +27,7 @@ NO_LEVEL = LabelEntry("h", 0, None, None, suggested="c001")
 
 def test_a_labelled_image_never_has_a_suggestion_to_review():
     assert not has_suggestion(LABELED) and not is_pending(LABELED, include_reference=True)
-    assert not shows_suggestion(LABELED, include_reference=True)
+    assert not shows_suggestion(LABELED)
 
 
 def test_an_image_without_a_file_or_a_guess_is_not_pending():
@@ -41,7 +41,8 @@ def test_an_unlabelled_image_with_a_guess_is_pending(entry):
 
 def test_an_image_kept_to_measure_is_held_back_unless_asked():
     assert is_held_back(HELD) and not is_pending(HELD) and not shows_suggestion(HELD)
-    assert is_pending(HELD, include_reference=True) and shows_suggestion(HELD, include_reference=True)
+    assert is_pending(HELD, include_reference=True)
+    assert not shows_suggestion(HELD)  # even when included, a list never shows what the model guessed for it
     assert not is_held_back(SEEN)  # a person already labelled it once: it left the measure
 
 

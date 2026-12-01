@@ -135,17 +135,19 @@ def is_pending(
     return include_reference or not entry.in_evaluation
 
 
-def shows_suggestion(entry: LabelEntry | None, include_reference: bool = False) -> bool:
-    """Tell whether a list may show the suggestion of an image.
+def shows_suggestion(entry: LabelEntry | None) -> bool:
+    """Tell whether a list may show the class and the level of the suggestion of an image.
+
+    An image kept to measure never does, not even when the review includes it: its guess stays hidden until
+    the person asks for it on that one image (``GET .../suggestions/{image}``), so the label stays blind.
 
     Args:
         entry: the entry of the index, or None.
-        include_reference: True when the request asked for the images held back by the reference rule.
 
     Returns:
-        True when the image has a suggestion and is not held back (unless asked).
+        True when the image has a suggestion and is not held back.
     """
-    return has_suggestion(entry) and (include_reference or not is_held_back(entry))
+    return has_suggestion(entry) and not is_held_back(entry)
 
 
 def review_rank(entry: LabelEntry | None) -> int:

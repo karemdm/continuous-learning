@@ -516,7 +516,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       el("span", { class: "held-text", text: t("ui.review.held_strip") }),
       ...(revealed.has(image.id)
         ? []
-        : [el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.review.show_suggestion"), onclick: () => { revealed.add(image.id); paintCurrent(); } })]),
+        : [el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.review.show_suggestion"), onclick: () => { revealed.add(image.id); loadSuggestion(image); paintCurrent(); } })]),
     );
   }
 
@@ -706,6 +706,9 @@ export async function mountLabel(root, project, signal, scope = null) {
    * @returns {Promise<void>} resolves when it is shown (or there is none).
    */
   async function loadSuggestion(image) {
+    if (hiddenHeld(image)) {
+      return;  // kept to measure: nothing is even read until the person presses "Show suggestion"
+    }
     const found = await suggestions.load(image.id, includeHeld);
     if (signal.aborted || queue.current()?.id !== image.id || image.label || !found?.has_suggestion) {
       return;

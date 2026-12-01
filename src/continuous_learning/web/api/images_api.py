@@ -22,7 +22,7 @@ from continuous_learning.data.importing.jobs import (
 )
 from continuous_learning.data.thumbnails import THUMB_SIZE, content_type_of
 from continuous_learning.labeling.label_index import LabelEntry
-from continuous_learning.labeling.review import shows_suggestion
+from continuous_learning.labeling.review import has_suggestion, shows_suggestion
 from continuous_learning.projects.projects import CLASSIFICATION
 from continuous_learning.projects.tasks import ImportTarget, Tasks, parse_job_size
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
@@ -66,8 +66,9 @@ class ImageOut(BaseModel):
     """An image of a project.
 
     ``label`` is null while it has no class, ``reference`` while it has no reference label and ``suggestion``
-    while no model guessed for it, a person already labelled it, or it has a reference nobody has seen (unless
-    the list asked for those with ``include_reference``).
+    while no model guessed for it, a person already labelled it, or it has a reference nobody has seen. Of an
+    image whose reference nobody has seen a list never gives the class or the level of the suggestion: with
+    ``include_reference`` it gives an empty ``suggestion`` (no class, no level) to say that there is one.
     """
 
     id: str
@@ -147,8 +148,8 @@ def image_out(
         entry: its entry in the label index, or None.
         task: the id of its task, or None.
         show_reference: True to give the class of its reference label (else only that it has one).
-        include_reference: True to give the suggestion of an image whose reference no person has seen (by
-            default it is hidden, so the measure stays blind).
+        include_reference: True to say that an image whose reference no person has seen has a suggestion (an
+            empty ``suggestion``: no class and no level, so the measure stays blind); by default it has none.
 
     Returns:
         The response model.
@@ -160,8 +161,12 @@ def image_out(
     if entry is not None and entry.reference is not None:
         reference = ImageReferenceOut(class_id=entry.reference if show_reference else None, seen=entry.seen)
     suggestion = None
-    if entry is not None and shows_suggestion(entry, include_reference):
+    if entry is not None and shows_suggestion(entry):
         suggestion = ImageSuggestionOut(class_id=entry.suggested, level=entry.level)
+    elif entry is not None and include_reference and has_suggestion(entry):
+        suggestion = ImageSuggestionOut(
+            class_id=None, level=None
+        )  # kept to measure: it has one, the list does not say which
     return ImageOut(
         id=record.id,
         name=record.name,
