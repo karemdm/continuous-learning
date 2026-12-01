@@ -230,7 +230,7 @@ export function mountClassPanel(root, project, onChange = () => {}) {
         kind: "secondary",
         onClick: () => {
           setCurrentProject(project);
-          requestFilter(project.id, { kind: "class", classId: item.id });
+          requestFilter(project.id, { kind: "class", classIds: [item.id] });
           window.location.hash = sectionHref("data");
         },
       },

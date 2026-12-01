@@ -272,7 +272,7 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
     element,
     /**
      * Start again for a filter and show its first image.
-     * @param {{kind: string, classId: string|null}} next - the filter.
+     * @param {{kind: string, classIds: string[]}} next - the filter.
      * @returns {Promise<void>} resolves when the first page is shown (or failed).
      */
     async reload(next) {

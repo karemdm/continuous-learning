@@ -943,6 +943,117 @@ def test_the_report_after_a_reload_adds_up_every_batch_of_the_task():
 
 
 @needs_node
+def test_the_query_of_an_address_is_read_written_and_kept_by_the_redirect():
+    names = "parseHash, legacyRedirect, projectHref, readQuery, withQueryKey"
+    expression = """(() => ({
+  read: [readQuery("#/p/p0001/data?class=c001,c004"), readQuery("#/p/p0001/data"), readQuery("#/x?a=1&b=%20&a=2&=z&c")],
+  parsed: parseHash("#/p/p0001/data?class=c001").query,
+  href: [projectHref("p0001", "data", null, null, { class: "c001,c004" }), projectHref("p0001", "label", 3, 2, { class: "c002" }), projectHref("p0001", "data", null, null, { class: "" })],
+  set: [withQueryKey("#/p/p0001/data", "class", "c001"), withQueryKey("#/p/p0001/data?class=c001&x=1", "class", ""), withQueryKey("#/p/p0001/data?x=1", "class", "c002,c003")],
+  keep: [legacyRedirect("#/p/p0001/data?class=c001,c004", null), legacyRedirect("#/p/p0001/data/?class=c001", null)],
+  broken: readQuery("#/p/p0001/data?class=%E0%A4%A"),
+}))()"""  # noqa: E501 (JavaScript lines)
+    result = node_json(("shell", "routes.js"), names, expression)
+    assert result["read"] == [{"class": "c001,c004"}, {}, {"a": "2", "b": " ", "c": ""}]
+    assert result["parsed"] == {"class": "c001"}
+    assert result["href"] == [
+        "#/p/p0001/data?class=c001,c004",
+        "#/p/p0001/label/3/2?class=c002",
+        "#/p/p0001/data",
+    ]
+    assert result["set"] == [
+        "#/p/p0001/data?class=c001",
+        "#/p/p0001/data?x=1",
+        "#/p/p0001/data?x=1&class=c002,c003",
+    ]
+    assert result["keep"] == [
+        None,
+        "#/p/p0001/data?class=c001",
+    ]  # a good address stays; a short one keeps its query
+    assert result["broken"] == {}
+
+
+@needs_node
+def test_the_image_filter_takes_several_classes_and_composes_them_with_the_other_filters():
+    names = "ALL, filterQuery, matchesFilter, sameFilter"
+    expression = """(() => ({
+  query: [
+    filterQuery(ALL),
+    filterQuery({ kind: "class", classIds: ["c003"] }),
+    filterQuery({ kind: "class", classIds: ["c003", "c004"] }),
+    filterQuery({ kind: "labeled", classIds: ["c001"] }),
+    filterQuery({ kind: "review", classIds: ["c001", "c002"], level: "uncertain", includeReference: true }),
+    filterQuery({ kind: "to_label", classIds: [] }),
+    filterQuery({ kind: "level", classIds: ["c002"], level: "likely" }),
+    filterQuery({ kind: "reference", classIds: ["c001"] }),
+    filterQuery({ kind: "marks", classIds: ["c001"], marks: "boxes" }),
+    filterQuery({ kind: "unlabeled" }),
+  ],
+  match: [
+    matchesFilter({ kind: "class", classIds: ["c001", "c002"] }, "c002"),
+    matchesFilter({ kind: "class", classIds: ["c001", "c002"] }, "c003"),
+    matchesFilter({ kind: "class", classIds: ["c001"] }, null),
+    matchesFilter({ kind: "labeled", classIds: ["c001"] }, "c002"),
+    matchesFilter({ kind: "labeled", classIds: [] }, "c002"),
+    matchesFilter({ kind: "review", classIds: ["c001"] }, null),
+    matchesFilter({ kind: "all", classIds: ["c001"] }, null),
+    matchesFilter(ALL, null),
+    matchesFilter({ kind: "reference", classIds: [] }, null, true),
+  ],
+  same: [
+    sameFilter({ kind: "class", classIds: ["c001", "c002"] }, { kind: "class", classIds: ["c002", "c001"] }),
+    sameFilter({ kind: "class", classIds: ["c001"] }, { kind: "class", classIds: ["c001", "c002"] }),
+    sameFilter({ kind: "labeled", classIds: [] }, { kind: "labeled" }),
+    sameFilter({ kind: "labeled", classIds: ["c001"] }, { kind: "labeled", classIds: [] }),
+  ],
+}))()"""
+    result = node_json(("shell", "image-filter.js"), names, expression)
+    assert result["query"] == [
+        "state=all",
+        "state=all&class_id=c003",
+        "state=all&class_id=c003&class_id=c004",
+        "state=labeled&class_id=c001",
+        "suggested=true&sort=review&level=uncertain&include_reference=true&class_id=c001&class_id=c002",
+        "suggested=false",
+        "state=all&level=likely&class_id=c002",
+        "role=reference",
+        "state=all&marks=boxes",
+        "state=unlabeled",
+    ]
+    assert result["match"] == [True, False, False, False, True, True, False, True, True]
+    assert result["same"] == [True, False, True, False]
+
+
+@needs_node
+def test_the_classes_of_the_filter_live_in_the_route_and_unknown_ones_are_dropped():
+    names = "classIdsFromRoute, routeWithClasses, CLASS_FILTER_MAX"
+    expression = """(() => {
+  const classes = ["c001", "c002", "c003", "c004"].map((id) => ({ id }));
+  return {
+    read: [
+      classIdsFromRoute("#/p/p0001/data?class=c004,c001", classes),
+      classIdsFromRoute("#/p/p0001/data?class=c009,c002,c002", classes),
+      classIdsFromRoute("#/p/p0001/data?class=c009", classes),
+      classIdsFromRoute("#/p/p0001/data", classes),
+      classIdsFromRoute("#/p/p0001/data?class=", classes),
+    ],
+    write: [
+      routeWithClasses("#/p/p0001/data", ["c004", "c001"], classes),
+      routeWithClasses("#/p/p0001/data?class=c001&x=1", [], classes),
+      routeWithClasses("#/p/p0001/data", ["c009"], classes),
+    ],
+    round: classIdsFromRoute(routeWithClasses("#/p/p0001/data", ["c003", "c002"], classes), classes),
+    max: CLASS_FILTER_MAX,
+  };
+})()"""
+    result = node_json(("shell", "image-filter.js"), names, expression)
+    assert result["read"] == [["c001", "c004"], ["c002"], [], [], []]
+    assert result["write"] == ["#/p/p0001/data?class=c001,c004", "#/p/p0001/data?x=1", "#/p/p0001/data"]
+    assert result["round"] == ["c002", "c003"]
+    assert result["max"] == 50
+
+
+@needs_node
 def test_addresses_are_read_and_old_ones_are_rewritten_to_the_project_routes():
     names = "parseHash, legacyRedirect, projectHref"
     expression = """(() => {

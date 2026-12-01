@@ -41,7 +41,7 @@ const KINDS = {
  *   (`review-filter.js`) gives the segments and this bar only adds "By class".
  * @param {boolean} [options.levels=false] - add the chips "Suggested: Likely / Uncertain / Don't know" (the images nobody
  *   labeled whose suggestion has that level); they only make sense once a model has learned (see `setLevels`).
- * @param {Function} options.onChange - called with the new filter `{kind, classId, level?}` when the person picks one.
+ * @param {Function} options.onChange - called with the new filter `{kind, classIds, level?}` when the person picks one.
  * @returns {Object} the bar: `element`, `set(filter)`, `setClasses(classes)`, `setLevels(on)` and `refresh()` (texts again).
  */
 export function createFilterBar({ projectId, type = CLASSIFICATION, classes: initial, reference = false, levels: initialLevels = false, marks = false, compact = false, kinds: withKinds = true, onChange }) {
@@ -74,13 +74,13 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
       notes: [t("ui.filter.class_body")],
       classes,
       describe: (item) => t("ui.filter.show_class", { name: item.name }),
-      onPick: (item) => change({ kind: "class", classId: item.id }),
+      onPick: (item) => change({ kind: "class", classIds: [item.id] }),
     });
   }
 
   /**
    * Apply a filter chosen by the person.
-   * @param {{kind: string, classId: string|null}} next - the filter.
+   * @param {{kind: string, classIds: string[]}} next - the filter.
    */
   function change(next) {
     filter = next;
@@ -101,7 +101,7 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
     }
     select.addEventListener("change", () => {
       const [kind, value] = select.value.split("-");
-      change(kind === "marks" ? { kind, classId: null, marks: value } : { kind: select.value, classId: null });
+      change(kind === "marks" ? { kind, classIds: [], marks: value } : { kind: select.value, classIds: [] });
     });
     return select;
   }
@@ -117,7 +117,7 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
         "data-filter": kind,
         "aria-pressed": String(filter.kind === kind),
         text: t(key),
-        onclick: () => change({ kind, classId: null }),
+        onclick: () => change({ kind, classIds: [] }),
       }),
     );
     if (reference) {
@@ -128,12 +128,12 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
           "data-filter": "reference",
           "aria-pressed": String(filter.kind === "reference"),
           text: t("ui.data.filter.reference"),
-          onclick: () => change({ kind: "reference", classId: null }),
+          onclick: () => change({ kind: "reference", classIds: [] }),
         }),
       );
     }
     const chips = compact ? showSelect() : el("div", { class: "segmented" }, ...kinds);
-    const chosen = filter.kind === "class" ? classes.find((item) => item.id === filter.classId) : null;
+    const chosen = filter.kind === "class" ? classes.find((item) => item.id === filter.classIds[0]) : null;
     const byClass = el(
       "button",
       {
@@ -160,7 +160,7 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
                   class: `chip-level is-${level}`,
                   "data-filter": `level-${level}`,
                   "aria-pressed": String(filter.kind === "level" && filter.level === level),
-                  onclick: () => change({ kind: "level", classId: null, level }),
+                  onclick: () => change({ kind: "level", classIds: [], level }),
                 },
                 el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])),
                 el("span", { text: levelText(level) }),
@@ -182,7 +182,7 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
                 "data-filter": `marks-${value}`,
                 "aria-pressed": String(filter.kind === "marks" && filter.marks === value),
                 text: t(key),
-                onclick: () => change({ kind: "marks", classId: null, marks: value }),
+                onclick: () => change({ kind: "marks", classIds: [], marks: value }),
               }),
             ),
           ),
@@ -200,7 +200,7 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
     element,
     /**
      * Show a filter without calling `onChange`.
-     * @param {{kind: string, classId: string|null}} next - the filter.
+     * @param {{kind: string, classIds: string[]}} next - the filter.
      */
     set(next) {
       filter = next;

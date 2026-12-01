@@ -420,7 +420,7 @@ export function createImageGrid({ projectId, scope: initialScope = {}, classes: 
     state: () => ({ total, loaded: images.length, selected: selected.size, hasMore: hasMore(), loading, failed }),
     /**
      * Start again from the first page.
-     * @param {{kind: string, classId: string|null}} [state] - the filter (default: the current one).
+     * @param {{kind: string, classIds: string[]}} [state] - the filter (default: the current one).
      * @param {number} [fromIndex=Infinity] - images from this position on are marked as new.
      * @returns {Promise<void>} resolves when the first page is shown (or failed).
      */

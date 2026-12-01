@@ -21,27 +21,75 @@ const NUMBER = /^\d+$/;
  * @param {string} [section] - one of SECTIONS (default "overview").
  * @param {number|null} [task] - for Label: limit it to this task.
  * @param {number|null} [job] - for Label: limit it to this job (needs a task).
- * @returns {string} for example "#/p/p0001/label/2/3".
+ * @param {Object<string, string>} [query] - the query of the address (for example `{ class: "c001,c004" }`).
+ * @returns {string} for example "#/p/p0001/label/2/3" or "#/p/p0001/data?class=c001,c004".
  */
-export function projectHref(projectId, section = "overview", task = null, job = null) {
+export function projectHref(projectId, section = "overview", task = null, job = null, query = {}) {
   const base = `#/p/${projectId}/${section}`;
-  if (section !== "label" || task === null) {
-    return base;
+  const path = section !== "label" || task === null ? base : job === null ? `${base}/${task}` : `${base}/${task}/${job}`;
+  return path + queryString(query);
+}
+
+/**
+ * Write the query of an address: `?key=value&...`, the commas of a list kept as they are so it reads well.
+ * @param {Object<string, string>} query - the pairs; an empty value leaves the key out.
+ * @returns {string} "" when there is nothing to write, else the text with its "?".
+ */
+export function queryString(query) {
+  const pairs = Object.entries(query).filter(([, value]) => value !== "");
+  const text = pairs.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value).replace(/%2C/g, ",")}`).join("&");
+  return text === "" ? "" : `?${text}`;
+}
+
+/**
+ * Read the query of an address.
+ * @param {string} hash - `window.location.hash`, with or without a query.
+ * @returns {Object<string, string>} the pairs (the last of a repeated key wins); empty when there is no query.
+ */
+export function readQuery(hash) {
+  const at = hash.indexOf("?");
+  const found = {};
+  if (at === -1) {
+    return found;
   }
-  return job === null ? `${base}/${task}` : `${base}/${task}/${job}`;
+  for (const part of hash.slice(at + 1).split("&")) {
+    const [key, ...rest] = part.split("=");
+    if (key !== "") {
+      try {
+        found[decodeURIComponent(key)] = decodeURIComponent(rest.join("="));
+      } catch (error) {
+        // a broken escape is ignored: the address still opens
+      }
+    }
+  }
+  return found;
+}
+
+/**
+ * Give an address the same path with one query key set (or removed).
+ * @param {string} hash - `window.location.hash`.
+ * @param {string} key - the query key.
+ * @param {string} value - its value; an empty one removes the key.
+ * @returns {string} the new address.
+ */
+export function withQueryKey(hash, key, value) {
+  const at = hash.indexOf("?");
+  const path = at === -1 ? hash : hash.slice(0, at);
+  return path + queryString({ ...readQuery(hash), [key]: value });
 }
 
 /**
  * Read an address.
  * @param {string} hash - `window.location.hash`.
- * @returns {{kind: string, projectId: string|null, section: string|null, scope: {task: number, job: number|null}|null}}
+ * @returns {{kind: string, projectId: string|null, section: string|null, scope: {task: number, job: number|null}|null, query: Object<string, string>}}
  *   `kind` is "projects", "settings" (the settings of the application), "project" (a section of a project) or
  *   "not-found" (an address under `#/p/` that names no valid project); `scope` is the task and job of a Label
- *   address, or null.
+ *   address, or null; `query` is what follows the "?" of the address.
  */
 export function parseHash(hash) {
-  const parts = hash.replace(/^#\/?/, "").split("/");
-  const none = { projectId: null, section: null, scope: null };
+  const query = readQuery(hash);
+  const parts = hash.split("?")[0].replace(/^#\/?/, "").split("/");
+  const none = { projectId: null, section: null, scope: null, query };
   if (parts[0] === "settings") {
     return { kind: "settings", ...none };
   }
@@ -54,7 +102,7 @@ export function parseHash(hash) {
   }
   const section = SECTIONS.includes(name) ? name : "overview";
   const scope = section === "label" && NUMBER.test(task ?? "") ? { task: Number(task), job: NUMBER.test(job ?? "") ? Number(job) : null } : null;
-  return { kind: "project", projectId: id, section, scope };
+  return { kind: "project", projectId: id, section, scope, query };
 }
 
 /**
@@ -64,14 +112,14 @@ export function parseHash(hash) {
  * @returns {string|null} the address to go to, or null when this one is already right.
  */
 export function legacyRedirect(hash, currentId) {
-  const parts = hash.replace(/^#\/?/, "").split("/");
+  const parts = hash.split("?")[0].replace(/^#\/?/, "").split("/");
   const [first, second, third] = parts;
   if (first === "p") {
     const parsed = parseHash(hash);
     if (parsed.kind !== "project") {
       return null;
     }
-    const wanted = projectHref(parsed.projectId, parsed.section, parsed.scope?.task ?? null, parsed.scope?.job ?? null);
+    const wanted = projectHref(parsed.projectId, parsed.section, parsed.scope?.task ?? null, parsed.scope?.job ?? null, parsed.query);
     return wanted === hash ? null : wanted;
   }
   if (first === "projects" && PROJECT_ID.test(second ?? "")) {

@@ -6,10 +6,20 @@
  * @module shell/image-filter
  */
 
+import { readQuery, withQueryKey } from "./routes.js";
+
+/** The most classes one filter holds (the server refuses more with 422). */
+export const CLASS_FILTER_MAX = 50;
+
+/** The key of the route query that keeps the classes of the filter (`#/p/p0001/data?class=c001,c004`). */
+export const CLASS_KEY = "class";
+
 /**
  * @typedef {Object} ImageFilter
  * @property {"all"|"unlabeled"|"labeled"|"class"|"reference"|"level"|"to_label"|"review"} kind - what to show.
- * @property {string|null} classId - the class of `class`.
+ * @property {string[]} classIds - the classes to show (any of them); empty is no class filter. It combines with
+ *   the other filters of the list (state, review segment, level, task, job) instead of replacing them, except
+ *   `reference` and `marks`, which ignore it.
  * @property {"likely"|"uncertain"|"dont_know"|null} [level] - the level of the suggestion of `level` and, optionally,
  *   of `review` (images nobody labeled).
  * @property {boolean} [includeReference] - `to_label` and `review`: include the images held back because they are
@@ -17,24 +27,34 @@
  */
 
 /** @type {ImageFilter} */
-export const ALL = { kind: "all", classId: null };
+export const ALL = { kind: "all", classIds: [] };
+
+/**
+ * Write the classes of a filter as repeated `class_id` parameters.
+ * @param {ImageFilter} filter - the filter.
+ * @returns {string} "&class_id=c001&class_id=c004", or "" when the filter has no class.
+ */
+function classParams(filter) {
+  return (filter.classIds ?? []).map((id) => `&class_id=${encodeURIComponent(id)}`).join("");
+}
 
 /**
  * Build the query string of `GET /api/projects/{id}/images` for a filter.
  * @param {ImageFilter} filter - the filter.
- * @returns {string} for example "state=unlabeled", "state=all&class_id=c003", "role=reference" or
- *   "state=all&level=likely".
+ * @returns {string} for example "state=unlabeled", "state=all&class_id=c003&class_id=c004", "role=reference" or
+ *   "state=all&level=likely"; the classes are added to every kind but `reference` and `marks`.
  */
 export function filterQuery(filter) {
   const held = filter.includeReference ? "&include_reference=true" : "";
+  const classes = classParams(filter);
   if (filter.kind === "review") {
-    return `suggested=true&sort=review${filter.level ? `&level=${encodeURIComponent(filter.level)}` : ""}${held}`;
+    return `suggested=true&sort=review${filter.level ? `&level=${encodeURIComponent(filter.level)}` : ""}${held}${classes}`;
   }
   if (filter.kind === "to_label") {
-    return `suggested=false${held}`;
+    return `suggested=false${held}${classes}`;
   }
   if (filter.kind === "level" && filter.level) {
-    return `state=all&level=${encodeURIComponent(filter.level)}`;
+    return `state=all&level=${encodeURIComponent(filter.level)}${classes}`;
   }
   if (filter.kind === "reference") {
     return "role=reference";
@@ -42,10 +62,7 @@ export function filterQuery(filter) {
   if (filter.kind === "marks" && filter.marks) {
     return `state=all&marks=${encodeURIComponent(filter.marks)}`;
   }
-  if (filter.kind === "class" && filter.classId) {
-    return `state=all&class_id=${encodeURIComponent(filter.classId)}`;
-  }
-  return `state=${filter.kind === "class" ? "all" : filter.kind}`;
+  return `state=${filter.kind === "class" ? "all" : filter.kind}${classes}`;
 }
 
 /**
@@ -54,7 +71,8 @@ export function filterQuery(filter) {
  * @param {string|null} classId - the class of the image, or null when it has none.
  * @param {boolean} [inEvaluation=false] - true when the image has a reference label that no person has seen.
  * @returns {boolean} true when the image matches (for a level filter: it is still unlabeled; the level itself
- *   is not known here).
+ *   is not known here). With classes in the filter a labelled image must have one of them; an image nobody
+ *   labelled is in a review list by its suggestion, which is not known here, so it stays.
  */
 export function matchesFilter(filter, classId, inEvaluation = false) {
   if (filter.kind === "reference") {
@@ -63,13 +81,14 @@ export function matchesFilter(filter, classId, inEvaluation = false) {
   if (filter.kind === "unlabeled" || filter.kind === "level" || filter.kind === "to_label" || filter.kind === "review") {
     return classId === null;
   }
+  const classes = filter.classIds ?? [];
   if (filter.kind === "labeled") {
-    return classId !== null;
+    return classId !== null && (classes.length === 0 || classes.includes(classId));
   }
   if (filter.kind === "class") {
-    return classId === filter.classId;
+    return classId !== null && classes.includes(classId);
   }
-  return true;
+  return classes.length === 0 || (classId !== null && classes.includes(classId));
 }
 
 /**
@@ -90,6 +109,16 @@ export function matchesMarks(filter, boxes, complete) {
 }
 
 /**
+ * Compare two lists of classes as sets (the order does not matter).
+ * @param {string[]} first - some class ids.
+ * @param {string[]} second - some other class ids.
+ * @returns {boolean} true when both have the same ids.
+ */
+function sameClasses(first, second) {
+  return first.length === second.length && first.every((id) => second.includes(id));
+}
+
+/**
  * Compare two filters.
  * @param {ImageFilter} first - a filter.
  * @param {ImageFilter} second - another filter.
@@ -98,11 +127,49 @@ export function matchesMarks(filter, boxes, complete) {
 export function sameFilter(first, second) {
   return (
     first.kind === second.kind &&
-    first.classId === second.classId &&
+    sameClasses(first.classIds ?? [], second.classIds ?? []) &&
     (first.level ?? null) === (second.level ?? null) &&
     (first.marks ?? null) === (second.marks ?? null) &&
     Boolean(first.includeReference) === Boolean(second.includeReference)
   );
+}
+
+/**
+ * Read the classes of the filter from the route query (`?class=c001,c004`).
+ * @param {string} hash - `window.location.hash`.
+ * @param {Array<{id: string}>} classes - the classes of the project, in their order.
+ * @returns {string[]} the ids the project still has, in the order of its classes and without repeats; an id that
+ *   was removed or merged is dropped silently; empty when there is none (no class filter).
+ */
+export function classIdsFromRoute(hash, classes) {
+  const wanted = new Set((readQuery(hash)[CLASS_KEY] ?? "").split(",").filter((id) => id !== ""));
+  return classes.map((item) => item.id).filter((id) => wanted.has(id)).slice(0, CLASS_FILTER_MAX);
+}
+
+/**
+ * Give the address that keeps the classes of a filter.
+ * @param {string} hash - `window.location.hash`.
+ * @param {string[]} classIds - the classes of the filter.
+ * @param {Array<{id: string}>} classes - the classes of the project, in their order.
+ * @returns {string} the same address with `class=` set in the order of the classes of the project, or without
+ *   the key when there is no class.
+ */
+export function routeWithClasses(hash, classIds, classes) {
+  const ordered = classes.map((item) => item.id).filter((id) => classIds.includes(id));
+  return withQueryKey(hash, CLASS_KEY, ordered.join(","));
+}
+
+/**
+ * Keep the classes of a filter in the address of the page, without a new step in the history and without
+ * drawing the page again (Data and Label read the same key, so a view set in Data opens the same in Label).
+ * @param {ImageFilter} filter - the filter now on screen.
+ * @param {Array<{id: string}>} classes - the classes of the project, in their order.
+ */
+export function keepClassesInRoute(filter, classes) {
+  const next = routeWithClasses(window.location.hash, filter.classIds ?? [], classes);
+  if (next !== window.location.hash) {
+    window.history.replaceState(null, "", next);
+  }
 }
 
 /** @type {{projectId: string, filter: ImageFilter}|null} */

@@ -153,7 +153,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   const fillKey = `box_fill_${project.id}`;
-  let filter = summary.unlabeled > 0 ? { kind: "unlabeled", classId: null } : ALL;
+  let filter = summary.unlabeled > 0 ? { kind: "unlabeled", classIds: [] } : ALL;
   let currentId = classes[0].id;
   let selectedId = null;
   let fill = Number(readSetting(fillKey, "0")) || 0;

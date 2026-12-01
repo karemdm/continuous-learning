@@ -17,7 +17,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { sectionHref } from "../shell/current-project.js";
-import { ALL, requestReview, takeRequestedFilter, takeRequestedTask } from "../shell/image-filter.js";
+import { ALL, classIdsFromRoute, keepClassesInRoute, requestReview, takeRequestedFilter, takeRequestedTask } from "../shell/image-filter.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { BOX_TYPES, loadTypes, typePath } from "../shell/types.js";
@@ -68,7 +68,10 @@ export async function mountLibrary(root, project, signal) {
   let classes = project.classes ?? [];
   const asked = takeRequestedFilter(project.id);  // "Show these images" of the class panel
   const segments = new Set(["to_label", "review", "labeled"]);
-  let filter = asked !== null && (segments.has(asked.kind) || classes.some((item) => item.id === asked.classId)) ? asked : ALL;
+  const routed = classIdsFromRoute(window.location.hash, classes);  // `?class=c001,c004`: the view of a link or a reload
+  const fromRoute = routed.length > 0 ? { kind: "class", classIds: routed } : ALL;
+  let filter = asked !== null && (segments.has(asked.kind) || asked.classIds.some((id) => classes.some((item) => item.id === id))) ? asked : fromRoute;
+  keepClassesInRoute(filter, classes);
   let review = null;
   let currentModel = null;  // the number of the model the suggestions come from, null while there is none
   let scope = WHOLE;
@@ -526,6 +529,7 @@ export async function mountLibrary(root, project, signal) {
     marks: BOX_TYPES.has(project.type),
     onChange: (next) => {
       filter = next;
+      keepClassesInRoute(filter, classes);
       reviewFilter.set({ segment: null, level: null });
       paint();
       grid.reload(filter);
@@ -560,7 +564,8 @@ export async function mountLibrary(root, project, signal) {
    * @param {Object} state - the `ReviewState` (segment, level, includeReference).
    */
   function applyReview(state) {
-    filter = state.segment === null ? ALL : { kind: state.segment, classId: null, level: state.level, includeReference: state.includeReference };
+    filter = state.segment === null ? ALL : { kind: state.segment, classIds: [], level: state.level, includeReference: state.includeReference };
+    keepClassesInRoute(filter, classes);
     filters.set(filter);
     paint();
     grid.reload(filter);
@@ -629,7 +634,7 @@ export async function mountLibrary(root, project, signal) {
       grid,
       onLabeled: (ids, classId) => {
         taskPanel.reload();
-        const stays = filter.kind === "all" || filter.kind === "labeled" || (filter.kind === "class" && filter.classId === classId);
+        const stays = filter.kind === "all" || filter.kind === "labeled" || (filter.kind === "class" && filter.classIds.includes(classId));
         if (!stays) {
           grid.removeIds(ids);  // they no longer match the filter on screen: a validated image leaves at once
         }

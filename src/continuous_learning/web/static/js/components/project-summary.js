@@ -176,7 +176,7 @@ function drawLabels(host, review, projectId) {
     return;
   }
   const toData = (kind) => {
-    requestFilter(projectId, { kind, classId: null });
+    requestFilter(projectId, { kind, classIds: [] });
     window.location.hash = sectionHref("data");
   };
   const toReview = () => {

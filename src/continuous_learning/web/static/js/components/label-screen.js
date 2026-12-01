@@ -214,7 +214,7 @@ export async function mountLabel(root, project, signal, scope = null) {
    * @returns {Object} the filter of the queue.
    */
   function segmentFilter(segment, level = null) {
-    return { kind: segment, classId: null, level, includeReference: includeHeld };
+    return { kind: segment, classIds: [], level, includeReference: includeHeld };
   }
 
   let review = await readReview();
