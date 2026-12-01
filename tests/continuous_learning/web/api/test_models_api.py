@@ -196,6 +196,10 @@ def test_detection_learns_suggests_and_is_reviewed_box_by_box(client, tmp_path, 
     label = client.get(f"{base}/labels/{alone}").json()
     assert label["suggestions"] and {item["kind"] for item in label["suggestions"]} == {"box"}
     assert all(item["level"] in ("likely", "uncertain") for item in label["suggestions"])
+    held_image = client.get(f"{base}/labels/{ids[8]}").json()
+    assert held_image["has_reference"] and held_image["suggestions"] == []  # kept to measure: still blind
+    shown = client.get(f"{base}/suggestions/{ids[8]}", params={"include_reference": True}).json()
+    assert shown["has_suggestion"]  # "Show suggestion" is the way to see it
     first = label["suggestions"][0]
     review = {"rev": label["rev"], "ops": [{"id": first["id"], "action": "accept"}]}
     accepted = client.post(f"{base}/suggestions/{alone}/review", json=review).json()

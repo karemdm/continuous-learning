@@ -3,7 +3,8 @@
 The list item carries no level (see the rule of the suggestion), and neither does a filter, a sort or a
 count: the held image matches no ``level`` filter, goes after every level in the review order and is in no
 per-level count. So whatever level the model guessed for it, every query answers the same, and a person
-cannot infer the level before "Show suggestion" on that one image.
+cannot infer the level before "Show suggestion" on that one image. The one-image route of the label
+(``GET .../labels/{image_id}``) gives no suggestion for it either, for classification and for boxes.
 """
 
 import pytest
@@ -11,9 +12,11 @@ import pytest
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import ImageRecord, Images
+from continuous_learning.labeling.boxes import BoxInput
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
+from continuous_learning.web.api.labels_api import get_type_label
 
 LEVELS = ("likely", "uncertain", "dont_know")
 HELD = "a" * 16
@@ -112,3 +115,53 @@ def test_every_query_answers_the_same_whatever_level_the_model_guessed(tmp_path,
     labels, pid, workspace = build(tmp_path / "other", held_level)
     with workspace:
         assert queries(labels, pid) == expected
+
+
+def box_project(root):
+    """Make a box project with one image kept to measure and one plain image, both with a box suggestion.
+
+    Args:
+        root: an empty folder for the workspace.
+
+    Returns:
+        The label store, the project id and the workspace.
+    """
+    workspace = Workspace.open(root)
+    projects = Projects(workspace)
+    project = projects.create("P", annotation_type="detection")
+    Classes(projects).add(project.id, "A", annotation_type="detection")
+    records = {
+        item: ImageRecord(item, f"{item}.jpg", (), ".jpg", "x", 10, 10, 10, "2026-01-01", "g")
+        for item in (HELD, OTHERS["likely"])
+    }
+    write_json(
+        projects.path_of(project.id) / "images.json",
+        {"format_version": 1, "images": {key: record.to_json() for key, record in records.items()}},
+    )
+    labels = Labels(projects, Images(projects))
+    box = {"class": "c001", "bbox": [0.1, 0.1, 0.5, 0.5], "score": 0.9, "level": "likely"}
+    labels.import_box_reference(
+        project.id, HELD, [BoxInput(None, "c001", (0.2, 0.2, 0.4, 0.4))], False, "measure_some"
+    )
+    labels.suggest_boxes_many(
+        project.id, [(image, {"boxes": [box], "model": 1, "run": "r1"}) for image in (HELD, OTHERS["likely"])]
+    )
+    return labels, project.id, workspace
+
+
+def test_the_label_route_gives_no_classification_suggestion_for_an_image_kept_to_measure(tmp_path):
+    labels, pid, workspace = build(tmp_path / "ws", "likely")
+    with workspace:
+        held = get_type_label(pid, "classification", HELD, labels)
+        plain = get_type_label(pid, "classification", OTHERS["likely"], labels)
+        assert held.suggestions == [] and held.has_reference
+        assert [item["level"] for item in plain.suggestions] == ["likely"]
+
+
+def test_the_label_route_gives_no_box_suggestion_for_an_image_kept_to_measure(tmp_path):
+    labels, pid, workspace = box_project(tmp_path / "ws")
+    with workspace:
+        held = get_type_label(pid, "detection", HELD, labels)
+        plain = get_type_label(pid, "detection", OTHERS["likely"], labels)
+        assert held.suggestions == [] and held.has_reference
+        assert [item["kind"] for item in plain.suggestions] == ["box"]

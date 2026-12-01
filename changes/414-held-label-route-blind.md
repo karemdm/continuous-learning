@@ -1,0 +1,1 @@
+- Fix: the label of one image no longer gives the suggestion of an image kept to measure (classification and boxes) until the person uses "Show suggestion".

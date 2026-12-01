@@ -227,9 +227,12 @@ def label_out(record: LabelRecord) -> LabelOut:
         record: the label.
 
     Returns:
-        The response model.
+        The response model; ``suggestions`` is empty while the image is kept to measure (it has a reference no
+        person has seen), so this route never gives the guess before "Show suggestion"
+        (``GET .../suggestions/{image_id}?include_reference=true``).
     """
     item = record.class_label
+    held = record.reference is not None and record.reference.seen_at is None
     return LabelOut(
         image_id=record.image_id,
         type=record.annotation_type,
@@ -239,7 +242,7 @@ def label_out(record: LabelRecord) -> LabelOut:
         source=None if item is None else item.source,
         image_classes=[class_label_out(entry) for entry in record.image_classes],
         objects=list(record.objects),
-        suggestions=list(record.suggestions),
+        suggestions=[] if held else list(record.suggestions),
         updated=record.updated,
         has_reference=record.reference is not None,
         complete=record.complete,
