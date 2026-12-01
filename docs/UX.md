@@ -326,7 +326,7 @@ the import report. Importing the folder again gives the same boxes.
 hover and focus, the thumbnail size is a small segmented control **S | M | L** (kept in the browser; 2 to 3 per row on phones, about 8 on a
 1440 px screen at M, more on wider ones). Pages of 120 images load as the end comes near (`IntersectionObserver`) with a
 visible "Load more images" button as the fallback; "Showing 120 of 5,000 images" says how many are loaded. One toolbar holds the Task and Job selects, the filters as a segmented control (**All | Unlabeled | Labeled | Reference**),
-**By class...** (opens the class picker and then shows only that class, with a button to clear it), a second segmented
+the **class filter** (see below), a second segmented
 control for the suggestion levels once a model has learned, **Select all shown (N)** and the count; on phones the controls
 sit behind one **Filters** button (up to 1099 px wide, with the number of filters in use: "Filters (1)"); above that the filters of a type of
 boxes are one row of two groups, told apart by a divider and the caption **Status** (Complete / With boxes / Empty), and they combine.
@@ -374,7 +374,7 @@ that says how many jobs the files make). A name already in use or a size that is
 
 **Label scope** (`#/p/<id>/label` for the whole project, `#/p/<id>/label/<task>` for a task and
 `#/p/<id>/label/<task>/<job>` for a job): the header has the **Task** and **Job** selects (the same ones as the Data
-grid: "All tasks", then the tasks; "All jobs", then the jobs). The queue, the filters (All, Unlabeled, Labeled, By class)
+grid: "All tasks", then the tasks; "All jobs", then the jobs). The queue, the filters (All, Unlabeled, Labeled, the class filter)
 and the progress cover only the scope, and reference labels stay hidden in every scope. The choice is kept per project:
 opening Label from the menu goes back to the task or job the person left, unless "All tasks" was the last choice or the
 task or job no longer exists. On a job the header also says **Task X - Job k (n of m)** with buttons for the previous and
@@ -481,8 +481,8 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   only chip of the suggestion; with a touch screen the segments are 44 px and the chips 36 px. A change of the
   number to review is announced politely ("Suggestions to review: 133").
 - **Data and Overview** (built): Data shows the same review filter above the grid (segments with counts, level
-  chips, the held-back toggle and the model line), then "Reference", "By class", **Review these in Label** (opens
-  Label on the same segment, level and toggle, in the same task or job) and the legend behind a "?" button.
+  chips, the held-back toggle and the model line), then "Reference", the class filter, **Review these in Label** (opens
+  Label on the same segment, level, toggle and classes, in the same task or job) and the legend behind a "?" button.
   Labelling a selection takes the images out of a segment they no longer match at once, and the counts follow.
   The Overview card **Labels** keeps the two kinds apart, never added together: "Labeled by a person" (with "of
   which accepted in batch, not used to learn" when there are), "Model suggestions" with Likely, Uncertain and
@@ -603,12 +603,32 @@ Reject, the queue sorted by uncertainty): one editor, two modes.
 ```
 
 **Queue filters of boxes**: the 240 px queue has one row of filters, a **Show** select (All, Unlabeled, Labeled, Complete, With boxes,
-Empty) and the **By class...** chip. An image whose boxes change in the workspace so that it no longer matches the Complete, With
+Empty) and the class filter. An image whose boxes change in the workspace so that it no longer matches the Complete, With
 boxes or Empty filter stays where it is, faded to 45%, until the filter is touched again (nothing moves under the pointer).
+
+**Class filter** (Data and Label): shows one or more classes, **inside the segment that is selected** (To label, Suggestions
+to review or Labeled), so the counts of the segments and of the level chips are of the classes chosen. It is a view, never a
+label: it changes no count of Overview, no support and no export.
+- **Parts**: `+ Class` (first, so it does not move when chips are added), one chip per class (swatch, name cut at 18
+  characters with the full name in the tooltip, and an `x` with the label "Remove Hail from the filter"), `Clear` after the chips
+  (not drawn with no class) and, with more than 8 chips (2 on a phone), `+N`, which opens the picker. Chips wrap; there is no
+  horizontal scroll of the page. On a phone the row is one line (`+ Class`, the chips that scroll inside their own row, `+N`,
+  `Clear`), with 40 px targets.
+- **Picker**: "Show only these classes", a search box (focused on open), one row per class with a checkbox, swatch, name and image
+  count, `Show N classes` (disabled with none) and `Cancel`. Enter in the search toggles the first match, Space toggles the
+  focused row, Esc closes and the focus goes back to `+ Class`. Up to 50 classes.
+- **Keyboard**: each `x` is a tab stop; Left and Right move between the chips; Delete or Backspace removes the chip and moves the
+  focus to the next chip, else to `+ Class`; after `Clear` the focus goes to `+ Class`. A polite live region says "Showing Hail,
+  Snow. 57 images."
+- **Empty**: "No image of Hail or Snow in Suggestions to review." with **Show all classes** (clears only the classes).
+- **Address**: `?class=c001,c004` (ids in the order of the classes of the project). A reload or a link opens the same view; Data
+  and Label read the same key, and **Review these in Label** carries it. A class that was removed or merged is dropped silently;
+  none left means no class filter. The reference and the marks (Complete, With boxes, Empty) do not take classes: choosing a class
+  leaves them.
 
 **Class per image** (available; built for 5 classes and for 500)
 - **Layout**: progress on top ("43 of 120 labeled" and a bar split in one coloured segment per class, with the biggest
-  classes and their counts); then the queue (filter chips All / Unlabeled / Labeled / By class, thumbnails with the
+  classes and their counts); then the queue (filter chips All / Unlabeled / Labeled and the class filter, thumbnails with the
   class colour and name of each labelled image, the current one with a heavier border and an inverted number), the
   big image (fits the panel; wheel or pinch zoom towards the pointer, drag to pan, double click toggles, swipe sideways
   on a phone for next/previous; toolbar with previous, next, zoom, fit, **Undo** and **Remove label**) and the
@@ -620,7 +640,7 @@ boxes or Empty filter stays where it is, faded to 45%, until the filter is touch
   to `9`). After a class is chosen the next image opens (a checkbox turns this off).
 - **Search**: the box is sticky on top of the classes panel; it ignores accents and case, puts names that start with
   the text first, says how many match, moves with the arrows, applies with Enter and clears with Esc. The same picker
-  opens in dialogs (Label N selected, filter By class).
+  opens in dialogs (Label N selected); the class filter has its own picker with checkboxes.
 - **Many classes**: up to 30 the classes are wrapped chips; above 30 the panel becomes a compact list (one class per
   line, colour bar on the side, count on the right) under the search and the recent row, scrolling inside the panel;
   tested with 300 classes. On a phone the image stays on top while the classes scroll under it; that panel is
@@ -962,7 +982,7 @@ table of names, "What are these labels for?", with three radio cards that say th
 
 | Place | Hidden (default) | With "Show reference labels" |
 |---|---|---|
-| Data grid | **Teal "Reference" badge** (lock icon) on a **dashed teal** border, no class chip or colour; filter chips All, Unlabeled, Labeled, By class, **Reference** | The badge reads "Ref: Crack"; the border stays dashed (a solid border means the label teaches) |
+| Data grid | **Teal "Reference" badge** (lock icon) on a **dashed teal** border, no class chip or colour; filter chips All, Unlabeled, Labeled, the class filter, **Reference** | The badge reads "Ref: Crack"; the border stays dashed (a solid border means the label teaches) |
 | Data line above the grid | "1,282 images have a reference label: they are kept to measure and hidden while you label." plus, once the person labelled some, how many left the evaluation and "Your labels agree with the dataset on 50% of 2 images"; the "Show reference labels" switch (off) | The same line, switch on (kept in this browser) |
 | Label | Not in the canvas, the header, the class counts or the progress bar; the queue treats the image as **unlabeled** and asks the server without the answers; the Info tab says "This image has a reference label (hidden)." without the class | No switch: the person labels blind |
 | Review | Not shown while judging a suggestion (blind) | After accepting or correcting, "Reveal reference" per image (planned) |
@@ -1161,7 +1181,7 @@ palette (a class colour of `#808080` vanishes on a grey image). The palette is `
 - **The name is always next to the swatch**: classes carry no icon, shape or number (classes
   appear that nobody planned), so a swatch (`classSwatch`, `.class-swatch`) is a plain colour dot in a ring, and
   every place that shows one (project chips, class list, pickers and their recent row, the current-label chip, the
-  progress legend, queue marks, Data grid chips, the "By class" filter, the import mapping) also shows the class
+  progress legend, queue marks, Data grid chips, the class filter, the import mapping) also shows the class
   name (`aria-hidden` on the dot, the name is the accessible text). The only number is the keyboard shortcut badge
   (1 to 9) on the Label chips, which is a shortcut and not a class code.
 - Classes already created keep their stored colour (no migration); only new classes take the palette, in order.

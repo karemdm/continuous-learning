@@ -543,19 +543,24 @@
 }
 .class-chip-remove:hover { background: var(--surface-3); color: var(--text); }
 .class-chip-remove:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-.class-more, .class-clear { flex: none; }
+.class-tail { display: flex; align-items: center; gap: var(--space-1); }
+.class-more, .class-clear, .class-add { flex: none; white-space: nowrap; }
 .class-multi-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; max-block-size: min(22rem, 45dvh); overflow-y: auto; }
 .class-multi-row { display: flex; align-items: center; gap: var(--space-2); min-block-size: var(--control-md); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); cursor: pointer; }
 .class-multi-row:hover { background: var(--surface-2); }
 .class-multi-row:has(input:checked) { background: var(--brand-soft); }
 .class-multi-row .picker-name { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 .class-multi-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.filter-bar, .data-filter-row { min-inline-size: 0; max-inline-size: 100%; }
 @media (max-width: 767px) {
-  .class-filter { flex-wrap: nowrap; }
-  .class-chips { flex-wrap: nowrap; overflow-x: auto; }
+  /* one line: "+ Class" and the chips, which scroll inside their own row, never the page */
+  .class-filter { flex: 1 1 100%; flex-wrap: nowrap; max-inline-size: 100%; }
+  .class-chips { flex: 1 1 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .class-tail { flex: none; }
+  .class-chip-item { flex: none; }
   .class-chip-remove { inline-size: 40px; block-size: 40px; }
   .class-chip-item { min-block-size: 36px; }
-  .class-clear, .class-more { min-block-size: 40px; }
+  .class-clear, .class-more, .class-add { min-block-size: 40px; }
   .class-multi-row { min-block-size: 44px; }
 }
 

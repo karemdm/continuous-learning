@@ -49,8 +49,9 @@ export function createClassFilter({ projectId, type, classes: initial, onChange 
   let ids = [];
   const add = el("button", { type: "button", class: "btn btn-secondary btn-sm class-add", "data-class-add": "" });
   const chips = el("ul", { class: "class-chips" });
+  const tail = el("div", { class: "class-tail" });
   const live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
-  const element = el("div", { class: "class-filter" }, add, chips, live);
+  const element = el("div", { class: "class-filter" }, add, chips, tail, live);
 
   /**
    * Read the number of images of each class.
@@ -143,15 +144,16 @@ export function createClassFilter({ projectId, type, classes: initial, onChange 
     const items = ids.map((id) => classes.find((item) => item.id === id)).filter(Boolean);
     add.textContent = t("ui.filter.add_class");
     chips.setAttribute("aria-label", t("ui.filter.class_title"));
-    const nodes = items.slice(0, limit).map(chip);
+    const rest = [];
     if (items.length > limit) {
       const label = t("ui.filter.more_classes", { count: items.length - limit });
-      nodes.push(el("li", {}, el("button", { type: "button", class: "btn btn-ghost btn-sm class-more", text: `+${items.length - limit}`, title: label, "aria-label": label, onclick: choose })));
+      rest.push(el("button", { type: "button", class: "btn btn-ghost btn-sm class-more", text: `+${items.length - limit}`, title: label, "aria-label": label, onclick: choose }));
     }
     if (items.length > 0) {
-      nodes.push(el("li", {}, el("button", { type: "button", class: "btn btn-ghost btn-sm class-clear", text: t("ui.filter.clear"), onclick: clear })));
+      rest.push(el("button", { type: "button", class: "btn btn-ghost btn-sm class-clear", text: t("ui.filter.clear"), onclick: clear }));
     }
-    chips.replaceChildren(...nodes);
+    chips.replaceChildren(...items.slice(0, limit).map(chip));
+    tail.replaceChildren(...rest);
   }
 
   add.addEventListener("click", choose);

@@ -215,6 +215,7 @@
   .library-controls { display: none; inline-size: 100%; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
   .library-bar[data-open] .library-controls { display: flex; }
   .library-controls .filter-bar { flex-wrap: wrap; }
+  .library-controls > * { min-inline-size: 0; max-inline-size: 100%; }  /* a long row of class chips scrolls inside itself, never past the screen */
   .chip-group-divider { display: none; }
   .library-controls .chip-group-label { flex-basis: 100%; padding-inline: 0; }
 }
