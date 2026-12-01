@@ -11,6 +11,21 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.3.1 - 2026-12-01
+
+Import and export boxes in COCO, YOLO and CVAT XML (as examples or hidden reference), learning again is obvious in Models, Data and Label, and model versions can be deleted. Also: no white focus box after navigation, the CVAT option translated in pt, and image names matched by their exact case on disk.
+
+- Detection: an image named by an annotation file with other letter case (`ROOT.JPG` for `root.jpg`) is found under the name it has on disk, so the box import gives the same path on macOS, Windows and Linux.
+- Export and box import: the CVAT XML option is translated in Portuguese ("CVAT XML (para imagens 1.1)" in the export dialog, "CVAT XML (para imagens)" in the menu and the import format); the English text stays as it was.
+- Models and the other pages: the page title moved to by script no longer shows a white box in the dark theme; the keyboard focus ring on tabs and buttons stays.
+- Models > Versions: a version that is not current can be deleted from its card or the row menu, after a dialog that says what goes; the current version and one that a job uses are refused with the reason, and numbers are never reused (`DELETE .../models/{n}`).
+- Models, Data and Label: once a version exists the learn button reads "Learn again (m2)" and a line says how many examples are new, what the button creates, what happens to the suggestions and that labels are never changed; a toast links to the new version, and the Versions line says what Make current does.
+- Detection: export boxes to COCO, YOLO or CVAT XML (flat images folder plus the annotation files and the manifest); exporting and importing again gives the same boxes, and reference boxes are never exported. The screen follows.
+- Detection: the Export menu of Data offers COCO, YOLO and CVAT XML for boxes, with a format choice in the dialog and a card that counts images and boxes.
+- Detection: import images with their boxes from COCO, YOLO and CVAT XML (API with a dry-run preview, mapping of names to classes, teach/measure choice and a report of refused boxes); the screen follows.
+- Detection: Data has "Import images with boxes" (COCO, YOLO, CVAT XML): format and path, preview with the names found and refused boxes, mapping to classes, teach/measure choice and a report that lists refused boxes and why.
+- Detection: boxes that come with an imported dataset can be kept as hidden reference labels (their own `reference` block with the boxes), never shown in Label and never read by the training dataset view.
+
 ## 0.3.0 - 2026-12-01
 
 Detection starts: a detection annotation type with box labels in storage and API, the box editor in Label (draw, select, move, resize, keyboard, shapes list, undo) and complete images with "not here" per class. Also: the CI runs the ML tests for real again, and Learn and suggest says why it waits for a type with no learning family yet.

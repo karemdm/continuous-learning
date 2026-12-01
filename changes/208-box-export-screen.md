@@ -1,1 +1,0 @@
-- Detection: the Export menu of Data offers COCO, YOLO and CVAT XML for boxes, with a format choice in the dialog and a card that counts images and boxes.

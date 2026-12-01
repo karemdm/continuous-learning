@@ -1,1 +1,0 @@
-- Models and the other pages: the page title moved to by script no longer shows a white box in the dark theme; the keyboard focus ring on tabs and buttons stays.
