@@ -11,6 +11,27 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-01
+
+Detection starts: a detection annotation type with box labels in storage and API, the box editor in Label (draw, select, move, resize, keyboard, shapes list, undo) and complete images with "not here" per class. Also: the CI runs the ML tests for real again, and Learn and suggest says why it waits for a type with no learning family yet.
+
+- Learn and suggest in the Data and Label headers now gives its reason (title and accessible description) for an annotation type with no learning family yet, since the families answer is read through its list.
+- Learn and suggest on the Data and Label pages is disabled, with a short text, for an annotation type whose kind has no learning family yet (detection, for now): the models route is not called, so the 422 is gone.
+- The bottom bar of the Label workspace for detection fits one row at 1280 px: Undo, Redo, Delete and Fill show their icon only between 768 and 1399 px (the text stays for screen readers and in the tooltip), and Mark complete keeps its text.
+- The CI job "ml workers" runs the `ml` tests again (#278): it installed torch from the CPU index but torchvision
+  from PyPI, the two did not match and `import timm` failed, so every `ml` test was skipped. Both now come from
+  the CPU index, and a step fails the job when torch, torchvision or timm cannot be imported.
+- Detection images can be marked complete (Ctrl+Enter, or "Nothing to find here" on an image with no boxes) and a
+  class "not here" (N); only these are ever negatives. The state shows in the strip, the Shapes footer and the queue,
+  Label and Data filter Complete / With boxes / Empty, and the overview counts the complete images.
+- Label draws boxes for detection: Select and move (V), Box (B, drag or two clicks) and Pan (hold Space), handles to
+  resize, the Shapes tab, keys 1 to 9 for the class, a keyboard-only flow (Enter adds, arrows move, Ctrl and arrows
+  resize, Tab walks the boxes), undo and redo per image, the fill cycle (O), Peek (hold H) and autosave with the
+  revision of the image.
+- Detection is an annotation type: a project can have it next to classification, and the boxes of each image
+  (with "complete" and the classes marked "not here") are saved, counted and filtered through the API with their
+  own revision and provenance.
+
 ## 0.2.2 - 2026-12-01
 
 - SigLIP 2 backbone component (#272): `ml/components/siglip2.json` pins the SigLIP 2 ViT-B/16 image tower (timm `vit_base_patch16_siglip_224.v2_webli`, 372 MB, Apache-2.0) by commit and SHA-256; its alias `siglip2-b` works with `continuous-learning bench --component siglip2-b`. The backbone worker reads the pooling from the component (`cls` class token for DINOv2, `map` attention pooling for SigLIP 2) instead of always taking the class token, and the embedding spec carries it. The component is part of the extractor fingerprint, so DINOv2 and SigLIP 2 vectors never share a cache.

@@ -1,1 +1,0 @@
-- Learn and suggest on the Data and Label pages is disabled, with a short text, for an annotation type whose kind has no learning family yet (detection, for now): the models route is not called, so the 422 is gone.
