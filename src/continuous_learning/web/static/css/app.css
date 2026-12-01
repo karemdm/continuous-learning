@@ -44,8 +44,8 @@ kbd {
    coloured buttons */
 :focus-visible { outline: 2px solid var(--focus-outer); outline-offset: 2px; box-shadow: 0 0 0 2px var(--focus-inner); }
 :focus:not(:focus-visible) { outline: none; }  /* programmatic focus (a heading after navigation, the page): no ring */
-.page:focus, h1:focus { outline: none; }
-h1:focus-visible { outline-offset: 4px; box-shadow: 0 0 0 4px var(--focus-inner); }
+/* a heading or the page moved to by script (tabindex="-1"): no ring in either theme, the box-shadow included */
+h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus { outline: none; box-shadow: none; }
 
 .skip-link {
   position: absolute;

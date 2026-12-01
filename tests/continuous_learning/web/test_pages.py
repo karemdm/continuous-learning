@@ -1350,6 +1350,21 @@ def test_the_picker_styles_keep_a_ring_that_shows_on_any_colour_and_a_touch_size
     assert ".picker-area:focus-visible" in css
 
 
+def test_script_focused_headings_draw_no_ring_and_the_keyboard_ring_is_focus_visible_only():
+    sheets = {path.name: path.read_text(encoding="utf-8") for path in (STATIC_DIR / "css").glob("*.css")}
+    app = sheets["app.css"]
+    assert 'h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus' in app
+    assert ".page:focus { outline: none; box-shadow: none; }" in app
+    assert ":focus:not(:focus-visible) { outline: none; }" in app
+    assert ":focus-visible { outline: 2px solid var(--focus-outer)" in app
+    assert "h1:focus-visible" not in app
+    # no plain :focus rule may draw a ring (a mouse click or a script focus would then show a box)
+    for name, css in sheets.items():
+        for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+            if re.search(r":focus(?![-\w(])", selector) and ":focus-visible" not in selector:
+                assert not re.search(r"\b(outline|box-shadow)\s*:(?!\s*none)", body), (name, selector)
+
+
 @needs_node
 def test_the_learning_curve_draws_one_line_per_family_with_points_of_the_same_examples_side_by_side():
     points = (
