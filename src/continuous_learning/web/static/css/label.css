@@ -805,6 +805,26 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .answer-buttons .answer-pick { display: none; }
 }
 
+/* touch: the segments and the chips of the review get bigger targets */
+@media (pointer: coarse) {
+  .review-segment { min-block-size: 44px; }
+  .review-levels .chip-level { min-block-size: 36px; }
+  .answer-buttons .btn { min-block-size: 44px; }
+}
+/* phones: a level chip shows its icon and count (the word is in its name, and on the chosen chip); the answers are
+   one row of three equal buttons under the image, and the chip over the image is the only chip of the suggestion */
+@media (max-width: 767px) {
+  .review-segments { inline-size: 100%; }
+  .review-segment { flex: 1 1 0; justify-content: center; flex-wrap: wrap; text-align: center; min-block-size: 48px; }
+  .review-levels .chip-level:not([aria-pressed="true"]):not(.is-all) .chip-level-word { display: none; }
+  .label-current:has(.answer-buttons) { flex-wrap: wrap; }
+  .label-current:has(.answer-buttons) > .current-state, .label-current:has(.answer-buttons) > .suggest-chip { display: none; }
+  .answer-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); inline-size: 100%; margin: 0; }
+  .answer-buttons:not(:has(.btn-primary)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .answer-buttons .btn { min-block-size: 44px; white-space: normal; line-height: 1.2; }
+  .answer-buttons .answer-pick { display: inline-flex; }
+}
+
 /* the filter chips of the levels */
 .chip-group-label { padding-inline: var(--space-1); font-size: var(--text-base); }
 .chip-level { display: inline-flex; align-items: center; gap: 4px; border-style: dashed; }

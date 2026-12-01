@@ -475,7 +475,11 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   it out of the measure." and its suggestion only after **Show suggestion** (its thumbnail shows the level, never
   the class); its toast adds "It left the measure. Undo gives the label back, not the measure." Empty states:
   no model, all reviewed ("... Images left to label: 41." Show To label), a level with none (Show all levels),
-  only held back images left (Include images kept to measure).
+  only held back images left (Include images kept to measure). On a phone (under 768 px) the three segments
+  share the width (48 px high), a level chip shows its icon and count (the word is in its name and on the chosen
+  chip), and the answers are one row of three equal 44 px buttons under the image, whose corner chip is then the
+  only chip of the suggestion; with a touch screen the segments are 44 px and the chips 36 px. A change of the
+  number to review is announced politely ("Suggestions to review: 133").
 - **Data and Overview** (built): Data shows the same review filter above the grid (segments with counts, level
   chips, the held-back toggle and the model line), then "Reference", "By class", **Review these in Label** (opens
   Label on the same segment, level and toggle, in the same task or job) and the legend behind a "?" button.
