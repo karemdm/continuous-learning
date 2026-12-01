@@ -23,6 +23,9 @@ import { classSwatch } from "./class-chip.js";
 import { labelJob, progressBar } from "./task-list.js";
 import { sectionHref } from "../shell/current-project.js";
 
+/** The steps whose sentence has a version for the types of boxes (`ui.next.<step>.text_boxes`). */
+const BOX_STEP_TEXTS = new Set(["classes", "label", "ready", "done"]);
+
 /**
  * Count the images a person can still label: the images of the project less the ones that keep a hidden reference
  * label (those measure the model and are not work to be done).
@@ -78,12 +81,14 @@ function metric(label, value, bar = null) {
  * @param {HTMLElement} host - the element to fill.
  * @param {Object} data - what the band needs.
  * @param {Object} data.counts - the numbers (see `pickNextStep`).
+ * @param {boolean} data.boxes - true for a type of boxes, whose sentences speak of boxes and not of a class.
  * @param {Function} data.onAddClasses - called when "Add classes" is pressed.
  */
-function drawNextStep(host, { counts, onAddClasses }) {
+function drawNextStep(host, { counts, boxes, onAddClasses }) {
   const step = pickNextStep(counts);
   const work = labelableImages(counts.images, counts.references);
-  const text = t(`ui.next.${step}.text`, {
+  const boxed = boxes && BOX_STEP_TEXTS.has(step) ? "_boxes" : "";
+  const text = t(`ui.next.${step}.text${boxed}`, {
     count: counts.images,
     labeled: formatNumber(counts.labeled),
     total: formatNumber(work),
@@ -358,7 +363,7 @@ export async function mountProjectSummary({ nextStep, metrics, types, tasks, cla
   // a type of boxes also counts the images marked complete (they teach what is background)
   const complete = BOX_TYPES.has(project.type) ? (summary.complete ?? 0) : null;
   const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete };
-  drawNextStep(nextStep, { counts: numbers, onAddClasses });
+  drawNextStep(nextStep, { counts: numbers, boxes: BOX_TYPES.has(project.type), onAddClasses });
   drawMetrics(metrics, numbers);
   drawTypes(types, { project, images, references, catalogue, onAdd: (type) => addType(project.id, type, onTypeAdded) });
   drawTasks(tasks, { tasks: list, projectId: project.id });

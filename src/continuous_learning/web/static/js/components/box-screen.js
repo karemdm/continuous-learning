@@ -59,6 +59,16 @@ const AUTO_KEY = "label_auto_advance";
 const UNDO_TOAST_MS = 5000;
 
 /**
+ * Tell whether an image counts as labeled in a type of boxes: it has a box, the complete mark or a class marked
+ * absent (the rule of the server).
+ * @param {{boxes: Object[], complete: boolean, absent: string[]}} state - the state of the image.
+ * @returns {boolean} true when it is labeled.
+ */
+function isLabeled(state) {
+  return state.boxes.length > 0 || state.complete || state.absent.length > 0;
+}
+
+/**
  * Mount the Label screen of a box type.
  * @param {HTMLElement} root - the page (the cloned `view-label` template).
  * @param {Object} project - the project with `type`, `typeList` and `classes` of that type (see `withTypes`).
@@ -286,6 +296,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       return false;
     }
     const next = { ...state, boxes: editor.boxes(), ...change };
+    recount(state, next);
     session.change(image.id, next);
     queue.setBoxes(image.id, { boxes: next.boxes.length, complete: next.complete });
     paintShapes();
@@ -555,6 +566,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     }
     // a class gets a box: it is no longer "not here"
     const absent = state.absent.filter((classId) => !boxes.some((box) => box.class_id === classId));
+    recount(state, { ...state, boxes, absent });
     session.change(image.id, { ...state, boxes, absent });
     queue.setBoxes(image.id, { boxes: boxes.length, complete: state.complete });
     paintShapes();
@@ -582,9 +594,28 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
-   * Read the summary again and redraw the progress and the counts of the classes.
+   * Move the header counter at once when a change makes an image labeled or unlabeled; the summary read after the
+   * save confirms it, so the counter never trails the last action.
+   * @param {Object} before - the state of the image before the change.
+   * @param {Object} after - its state after the change.
+   */
+  function recount(before, after) {
+    const delta = Number(isLabeled(after)) - Number(isLabeled(before));
+    if (delta !== 0) {
+      summary = { ...summary, labeled: summary.labeled + delta, unlabeled: summary.unlabeled - delta };
+      progress.update(summary);
+    }
+  }
+
+  /**
+   * Read the summary again and redraw the progress and the counts of the classes (later while a change waits to
+   * be saved, since the server does not know it yet).
    */
   async function refreshSummary() {
+    if (session.pending()) {
+      summaryTimer = window.setTimeout(refreshSummary, SUMMARY_DELAY_MS);
+      return;
+    }
     try {
       summary = await readSummary();
       progress.update(summary);
@@ -677,7 +708,11 @@ export async function mountBoxes(root, project, signal, scope, restart) {
    */
   function travel(back) {
     const image = queue.current();
+    const before = image ? session.state(image.id) : null;
     const state = image ? (back ? session.undo(image.id) : session.redo(image.id)) : null;
+    if (state !== null && before) {
+      recount(before, state);
+    }
     if (state === null) {
       showToast(t(back ? "ui.label.undo.nothing" : "ui.boxes.redo_nothing"));
       return;
