@@ -117,3 +117,66 @@ def test_export_of_a_task_that_does_not_exist_is_404(client, pid, tmp_path):
     response = post(client, pid, tmp_path / "x", task=9)
     assert response.status_code == 404 and response.json()["code"] == "task_not_found"
     assert post(client, pid, tmp_path / "y", task=0).status_code == 422
+
+
+@pytest.fixture
+def boxes_pid(client, tmp_path, make_image):
+    project = client.post("/api/projects", json={"name": "Boxes", "types": ["detection"]}).json()["id"]
+    root = tmp_path / "coco"
+    for number, name in enumerate(("a.jpg", "b.jpg"), start=1):
+        make_image(root / name, seed=number, size=(100, 50))
+    data = {
+        "images": [{"id": 1, "file_name": "a.jpg"}, {"id": 2, "file_name": "b.jpg"}],
+        "categories": [{"id": 1, "name": "Crack"}],
+        "annotations": [
+            {"image_id": 1, "category_id": 1, "bbox": [10, 5, 20, 10]},
+            {"image_id": 1, "category_id": 1, "bbox": [50, 10, 30, 20]},
+        ],
+    }
+    (root / "annotations.json").write_text(json.dumps(data), encoding="utf-8")
+    queued = client.post(
+        f"/api/projects/{project}/labeled-import/boxes",
+        json={
+            "path": str(root / "annotations.json"),
+            "choices": [{"name": "Crack", "action": "new"}],
+            "purpose": "teach_all",
+        },
+    )
+    assert wait_for(client, queued.json()["id"])["state"] == "done"
+    return project
+
+
+@pytest.mark.parametrize(
+    ("annotation_format", "name"),
+    [("coco", "annotations.json"), ("yolo", "classes.txt"), ("cvat", "annotations.xml")],
+)
+def test_export_of_boxes_takes_a_format_and_writes_its_files(
+    client, boxes_pid, tmp_path, annotation_format, name
+):
+    out = tmp_path / f"out_{annotation_format}"
+    response = post(client, boxes_pid, out, type="detection", format=annotation_format)
+    assert response.status_code == 202, response.text
+    assert (
+        response.json()["params"]["format"] == annotation_format
+        and response.json()["params"]["type"] == "detection"
+    )
+    done = wait_for(client, response.json()["id"])
+    assert (
+        done["state"] == "done"
+        and done["result"]["counts"]["boxes"] == 2
+        and done["result"]["layout"] == annotation_format
+    )
+    assert (out / name).is_file() and (out / "images" / "a.jpg").is_file()
+
+
+def test_export_of_boxes_defaults_to_coco_and_refuses_what_it_cannot_do(client, boxes_pid, pid, tmp_path):
+    plain = post(client, boxes_pid, tmp_path / "plain", type="detection")
+    assert plain.status_code == 202 and plain.json()["params"]["format"] == "coco"
+    wait_for(client, plain.json()["id"])
+    assert post(client, boxes_pid, tmp_path / "x", type="detection", format="pascal").status_code == 422
+    assert (
+        post(client, boxes_pid, tmp_path / "y", type="detection", scope="labeled", ids=[]).status_code == 202
+    )
+    assert (
+        post(client, pid, tmp_path / "z", type="detection", format="coco").json()["code"] == "type_not_found"
+    )

@@ -11,6 +11,7 @@ from pydantic import Field
 
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.data.dataset_export import ExportOptions, check_export_folder, submit_export
+from continuous_learning.labeling.labels import BOX_TYPES
 from continuous_learning.projects.projects import CLASSIFICATION
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
@@ -20,6 +21,7 @@ from continuous_learning.web.api.projects_api import ProjectsDep, Strict, TasksD
 router = APIRouter(prefix="/api")
 
 IDS_MAX = 100_000
+DEFAULT_BOX_FORMAT = "coco"
 
 
 class ExportBody(Strict):
@@ -30,6 +32,7 @@ class ExportBody(Strict):
     ids: list[str] = Field(default_factory=list, max_length=IDS_MAX)
     layout: Literal["folders", "csv"] = "folders"
     masks: bool = False
+    format: Literal["coco", "yolo", "cvat"] | None = None
     confirmed: bool = False
     type: str = CLASSIFICATION
     task: int | None = Field(default=None, ge=1)
@@ -45,15 +48,17 @@ def export_project(
     scheduler: SchedulerDep,
     tasks: TasksDep,
 ) -> JobOut:
-    """Queue the export of a project as class folders or as a folder of images with a CSV.
+    """Queue the export of a project as class folders, a CSV with images, or boxes (COCO, YOLO, CVAT XML).
 
     Args:
         project_id: the project id.
         body: ``folder`` (new or empty, outside the workspace; nothing is ever overwritten), ``scope``
             (``all``, ``labeled`` or ``selected`` with the image ``ids``), ``layout`` (``folders`` or ``csv``)
-            ``masks`` (also copy the segmentation masks), ``confirmed`` (True after the person was
-            warned that the folder is a system folder or the root of a drive) and ``type`` (whose classes and
-            labels are exported, ``classification`` by default) and ``task`` (only the images of this task).
+            ``masks`` (also copy the segmentation masks), ``format`` (for a ``type`` of boxes: ``coco``,
+            ``yolo`` or ``cvat``, ``coco`` when none; ``layout`` and ``masks`` do not apply), ``confirmed``
+            (True after the person was warned that the folder is a system folder or the root of a drive) and
+            ``type`` (whose classes and labels are exported, ``classification`` by default) and ``task`` (only
+            the images of this task).
         projects: the project store.
         images: the image store.
         labels: the label store.
@@ -68,5 +73,13 @@ def export_project(
     projects.get(project_id)
     ensure_confirmed(body.folder, body.confirmed)
     folder = check_export_folder(body.folder, projects.workspace.root)
-    options = ExportOptions(body.scope, body.layout, body.masks, tuple(body.ids), body.type, body.task)
+    options = ExportOptions(
+        body.scope,
+        body.layout,
+        body.masks,
+        tuple(body.ids),
+        body.type,
+        body.task,
+        body.format or (DEFAULT_BOX_FORMAT if body.type in BOX_TYPES else ""),
+    )
     return job_out(submit_export(scheduler, images, labels, project_id, folder, options, tasks))

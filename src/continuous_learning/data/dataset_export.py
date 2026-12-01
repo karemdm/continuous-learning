@@ -21,8 +21,20 @@ name whose extension does not match the real format gets the real one); two file
 folder get ``_2``, ``_3``... The ``file`` column is the path of the image from the folder, with ``/``. The
 images exported are fixed when the export is queued (what the person saw when pressing Export). The classes
 and labels are those of one annotation type of the project (``classification`` by default), which must label
-the class of the whole image (boxes and masks go to COCO and YOLO, planned). An export can be limited to one
-task of the project (``ExportOptions.task``).
+the class of the whole image. An export can be limited to one task of the project (``ExportOptions.task``).
+
+**Boxes.** An annotation type of boxes (``detection``) is exported as COCO, YOLO or CVAT XML
+(``ExportOptions.format``, ``box_formats.py`` writes the files). The images go flat in ``images/`` (for YOLO
+their stems are unique, because the label file is named after the stem), the annotation files replace
+``labels.csv`` and ``manifest.json`` is written as always, with the format and the boxes per class::
+
+    <out>/images/<file>
+    <out>/annotations.json                coco
+    <out>/labels/<stem>.txt, classes.txt, data.yaml     yolo (an empty label file is an image marked complete)
+    <out>/annotations.xml                 cvat
+
+Only the boxes of the label are exported, never the reference boxes kept to measure. The formats read back by
+the import give the same boxes (tested for the three).
 """
 
 import csv
@@ -39,6 +51,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from continuous_learning import __version__
 from continuous_learning.core.errors import (
+    BoxFormatUnknown,
     DamagedFile,
     DiskFull,
     ExportFolderInsideWorkspace,
@@ -52,10 +65,17 @@ from continuous_learning.core.errors import (
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
 from continuous_learning.core.workspace import now_iso
+from continuous_learning.data import box_formats
 from continuous_learning.data.images import CHUNK, EXTENSIONS, ImageRecord, Images
 from continuous_learning.data.importing.labeled_import import UNLABELED_NAME
-from continuous_learning.labeling.labels import Labels, LabelState, ensure_image_class_type
-from continuous_learning.projects.projects import CLASSIFICATION, Project, require_type
+from continuous_learning.labeling.labels import (
+    BOX_TYPES,
+    Labels,
+    LabelState,
+    ensure_box_type,
+    ensure_image_class_type,
+)
+from continuous_learning.projects.projects import CLASSIFICATION, Project, ProjectClass, require_type
 from continuous_learning.projects.tasks import Tasks
 
 EXPORT_DATASET = "export_dataset"
@@ -72,6 +92,11 @@ MASKS_FOLDER = "masks"
 UNLABELED_FOLDER = UNLABELED_NAME
 CSV_FILE = "labels.csv"
 MANIFEST_FILE = "manifest.json"
+BOX_FILES: dict[str, str] = {
+    box_formats.COCO: box_formats.COCO_FILE,
+    box_formats.YOLO: box_formats.YOLO_LABELS,
+    box_formats.CVAT: box_formats.CVAT_FILE,
+}
 CSV_COLUMNS: tuple[str, ...] = ("image_id", "file", "class_id", "class_name", "source")
 FAILED_KEPT = 200  # images that could not be copied listed in the result; the count covers all
 NAME_LIMIT = 120  # characters of a class folder or of a file stem
@@ -100,6 +125,7 @@ class ExportOptions:
         ids: the image ids of ``selected`` (ignored for the other scopes; ids the project lacks are skipped).
         annotation_type: the annotation type whose classes and labels are exported.
         task: when given, only the images of this task (the scope applies inside it).
+        format: for a type of boxes, ``coco``, ``yolo`` or ``cvat`` (``box_formats.py``); empty for classes.
     """
 
     scope: str = ALL
@@ -108,6 +134,7 @@ class ExportOptions:
     ids: tuple[str, ...] = ()
     annotation_type: str = CLASSIFICATION
     task: int | None = None
+    format: str = ""
 
 
 @dataclass(frozen=True)
@@ -149,6 +176,9 @@ class ExportItem:
         image: where its original goes.
         masks: where its masks go.
         task: the id of its task, or None.
+        boxes: its boxes as ``(class number, bbox)`` (annotation types of boxes only).
+        labeled: True when an image of a type of boxes has a label (a box, ``complete`` or ``absent``).
+        complete: True when every object of the image is drawn (boxes only).
     """
 
     record: ImageRecord
@@ -157,6 +187,9 @@ class ExportItem:
     image: ExportFile
     masks: tuple[ExportFile, ...] = ()
     task: int | None = None
+    boxes: tuple[box_formats.Box, ...] = ()
+    labeled: bool = False
+    complete: bool = False
 
 
 @dataclass(frozen=True)
@@ -334,16 +367,27 @@ def plan_export(
         ProjectNotFound: if there is no such project.
         TaskNotFound: if ``options.task`` is not a task of the project.
         TypeNotFound: if the project does not have the annotation type.
-        TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
+        TypeNotAvailable: if the label of the annotation type is not the class of the whole image (or, for a
+            ``format``, is not a set of boxes).
+        BoxFormatUnknown: if an annotation type of boxes is exported with a format that is not one of
+            ``box_formats.FORMATS``.
         NothingToExport: if no image matches.
     """
     project = images.projects.get(project_id)
     require_type(project, options.annotation_type)
-    ensure_image_class_type(options.annotation_type)
+    boxes = options.annotation_type in BOX_TYPES
+    if boxes:
+        ensure_box_type(options.annotation_type)
+        if options.format not in box_formats.FORMATS:
+            raise BoxFormatUnknown(options.format)
+    else:
+        ensure_image_class_type(options.annotation_type)
     only = None if tasks is None or options.task is None else tasks.image_ids(project_id, options.task)
     chosen = _select(images, labels, project_id, options, only)
     if not chosen:
         raise NothingToExport
+    if boxes:
+        return _plan_boxes(images, labels, project, options, chosen, tasks)
     member = {} if tasks is None else tasks.membership(project_id)
     namer = Namer()
     folders: dict[str | None, str] = {}
@@ -365,6 +409,56 @@ def plan_export(
         items.append(ExportItem(record, class_id, source, image, tuple(masks), member.get(record.id)))
     used = {item.task for item in items}
     listed = () if tasks is None else tuple(t for t in tasks.load(project_id) if t.id in used)
+    return ExportPlan(project, options, items, tuple(ExportTask(t.id, t.name, t.job_size) for t in listed))
+
+
+def _plan_boxes(
+    images: Images,
+    labels: Labels,
+    project: Project,
+    options: ExportOptions,
+    chosen: Sequence[tuple[ImageRecord, str | None, str | None]],
+    tasks: Tasks | None,
+) -> ExportPlan:
+    """Decide which files go where for an export of boxes, reading the boxes of each labelled image.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        project: the project.
+        options: what to export (``annotation_type`` is a type of boxes and ``format`` a known one).
+        chosen: the images picked, in import order.
+        tasks: the task store, or None.
+
+    Returns:
+        The plan: the images are flat in ``images/`` (their stems are unique for YOLO) and carry their boxes.
+    """
+    numbers = {item.id: position for position, item in enumerate(project.classes_of(options.annotation_type))}
+    member = {} if tasks is None else tasks.membership(project.id)
+    namer = Namer()
+    items: list[ExportItem] = []
+    for record, _, _ in chosen:
+        label = labels.get(project.id, record.id, annotation_type=options.annotation_type)
+        found = tuple(
+            (numbers[str(box["class"])], (box["bbox"][0], box["bbox"][1], box["bbox"][2], box["bbox"][3]))
+            for box in label.objects
+            if box.get("kind") == "box" and str(box.get("class")) in numbers
+        )
+        name = image_file_name(record)
+        if options.format == box_formats.YOLO:  # the label file is named after the stem: keep stems apart
+            path = PurePosixPath(name)
+            name = f"{namer.unique(IMAGES_FOLDER, path.stem)}{path.suffix}"
+        else:
+            name = namer.unique(IMAGES_FOLDER, name)
+        image = ExportFile(
+            images.original_path(record.id, record.extension), PurePosixPath(IMAGES_FOLDER, name)
+        )
+        labeled = bool(found) or label.complete or bool(label.absent)
+        items.append(
+            ExportItem(record, None, None, image, (), member.get(record.id), found, labeled, label.complete)
+        )
+    used = {item.task for item in items}
+    listed = () if tasks is None else tuple(t for t in tasks.load(project.id) if t.id in used)
     return ExportPlan(project, options, items, tuple(ExportTask(t.id, t.name, t.job_size) for t in listed))
 
 
@@ -528,28 +622,28 @@ def _manifest(plan: ExportPlan, written: Sequence[ExportItem], masks: int) -> Js
         The JSON object (no path of this computer is in it).
     """
     per_class: dict[str, int] = {}
+    box_counts: dict[str, int] = {}
+    classes = plan.project.classes_of(plan.options.annotation_type)
     for item in written:
         if item.class_id is not None:
             per_class[item.class_id] = per_class.get(item.class_id, 0) + 1
-    labeled = sum(per_class.values())
+        for class_number, _ in item.boxes:
+            class_id = classes[class_number].id
+            box_counts[class_id] = box_counts.get(class_id, 0) + 1
+        for class_id in {classes[class_number].id for class_number, _ in item.boxes}:
+            per_class[class_id] = per_class.get(class_id, 0) + 1
+    labeled = sum(1 for item in written if item.labeled) if plan.options.format else sum(per_class.values())
     in_task = Counter(item.task for item in written)
     project = plan.project
     return {
         "format_version": FORMAT_VERSION,
         "project": {"id": project.id, "name": project.name, "description": project.description},
         "type": plan.options.annotation_type,
-        "classes": [
-            {"id": item.id, "name": item.name, "color": item.color, "images": per_class.get(item.id, 0)}
-            for item in project.classes_of(plan.options.annotation_type)
-        ],
-        "counts": {
-            "images": len(written),
-            "labeled": labeled,
-            "unlabeled": len(written) - labeled,
-            "masks": masks,
-        },
+        "classes": [_manifest_class(item, per_class, box_counts, plan) for item in classes],
+        "counts": _manifest_counts(plan, written, labeled, masks, box_counts),
         "scope": plan.options.scope,
-        "layout": plan.options.layout,
+        "layout": plan.options.format or plan.options.layout,
+        **({"format": plan.options.format} if plan.options.format else {}),
         "tasks": [
             {"id": task.id, "name": task.name, "job_size": task.job_size, "images": in_task[task.id]}
             for task in plan.tasks
@@ -559,9 +653,60 @@ def _manifest(plan: ExportPlan, written: Sequence[ExportItem], masks: int) -> Js
         "files": {
             "images": IMAGES_FOLDER,
             "masks": MASKS_FOLDER if plan.options.include_masks else None,
-            "labels": CSV_FILE,
+            "labels": BOX_FILES.get(plan.options.format, CSV_FILE),
         },
     }
+
+
+def _manifest_class(
+    item: ProjectClass, per_class: dict[str, int], box_counts: dict[str, int], plan: ExportPlan
+) -> JsonObject:
+    """Build the entry of a class in ``manifest.json``.
+
+    Args:
+        item: the class.
+        per_class: the images of each class (with a box of it, for boxes).
+        box_counts: the boxes of each class (boxes only).
+        plan: the plan.
+
+    Returns:
+        ``id``, ``name``, ``color``, ``images`` and, for an export of boxes, ``boxes``.
+    """
+    data: JsonObject = {
+        "id": item.id,
+        "name": item.name,
+        "color": item.color,
+        "images": per_class.get(item.id, 0),
+    }
+    if plan.options.format:
+        data["boxes"] = box_counts.get(item.id, 0)
+    return data
+
+
+def _manifest_counts(
+    plan: ExportPlan, written: Sequence[ExportItem], labeled: int, masks: int, box_counts: dict[str, int]
+) -> JsonObject:
+    """Build the ``counts`` of ``manifest.json``.
+
+    Args:
+        plan: the plan.
+        written: the items that were copied.
+        labeled: the images with a label.
+        masks: the masks copied.
+        box_counts: the boxes of each class (boxes only).
+
+    Returns:
+        ``images``, ``labeled``, ``unlabeled``, ``masks`` and, for an export of boxes, ``boxes``.
+    """
+    counts: JsonObject = {
+        "images": len(written),
+        "labeled": labeled,
+        "unlabeled": len(written) - labeled,
+        "masks": masks,
+    }
+    if plan.options.format:
+        counts["boxes"] = sum(box_counts.values())
+    return counts
 
 
 def _copy_all(
@@ -663,14 +808,83 @@ def _export(plan: ExportPlan, folder: Path, context: JobContext) -> JsonObject:
         if stopped:
             _rollback(written)
             return _result(plan, folder, [], 0, failed, True)
-        rows = [[item.record.id, item.image.target.as_posix(), *_label_cells(plan, item)] for item in copied]
-        _write_csv(folder / CSV_FILE, rows)
-        written.files.append(folder / CSV_FILE)
+        if plan.options.format:
+            _write_boxes(plan, copied, written)
+        else:
+            rows = [
+                [item.record.id, item.image.target.as_posix(), *_label_cells(plan, item)] for item in copied
+            ]
+            _write_csv(folder / CSV_FILE, rows)
+            written.files.append(folder / CSV_FILE)
         write_json(folder / MANIFEST_FILE, _manifest(plan, copied, masks))
     except BaseException:
         _rollback(written)
         raise
     return _result(plan, folder, copied, masks, failed, False)
+
+
+def _write_text(written: _Written, target: Path, content: str) -> None:
+    """Write a text file of the export (UTF-8, never over an existing file) and remember it.
+
+    Args:
+        written: what the job has created.
+        target: the file to create.
+        content: its text.
+
+    Raises:
+        DiskFull: if the disk has no space left.
+        ExportFolderNotWritable: if this program may not write there (permissions).
+        WriteFailed: if the target cannot be written.
+    """
+    try:
+        _make_folder(written, target.parent)
+        with target.open("x", encoding="utf-8", newline="\n") as handle:
+            written.files.append(target)
+            handle.write(content)
+    except OSError as error:
+        raise _write_error(target, error) from error
+
+
+def _write_boxes(plan: ExportPlan, copied: Sequence[ExportItem], written: _Written) -> None:
+    """Write the annotation files of an export of boxes.
+
+    Args:
+        plan: the plan (its options say the format).
+        copied: the items that were copied (the images left out are not listed).
+        written: what the job has created.
+
+    Raises:
+        DiskFull: if the disk has no space left.
+        ExportFolderNotWritable: if this program may not write there (permissions).
+        WriteFailed: if a file cannot be written.
+    """
+    classes = plan.project.classes_of(plan.options.annotation_type)
+    pictures = [
+        box_formats.BoxImage(
+            item.image.target.name,
+            item.record.width,
+            item.record.height,
+            item.boxes,
+            item.labeled,
+            item.complete,
+        )
+        for item in copied
+    ]
+    root = written.root
+    if plan.options.format == box_formats.COCO:
+        _write_text(
+            written, root / box_formats.COCO_FILE, box_formats.coco_text(pictures, classes, plan.project.name)
+        )
+    elif plan.options.format == box_formats.CVAT:
+        text = box_formats.cvat_text(pictures, classes, plan.project.name, now_iso())
+        _write_text(written, root / box_formats.CVAT_FILE, text)
+    else:
+        for picture in pictures:
+            label = box_formats.yolo_label(picture)
+            if label is not None:
+                _write_text(written, root / box_formats.label_path(picture), label)
+        _write_text(written, root / box_formats.YOLO_CLASSES, box_formats.yolo_classes(classes))
+        _write_text(written, root / box_formats.YOLO_YAML, box_formats.yolo_yaml(classes))
 
 
 def _label_cells(plan: ExportPlan, item: ExportItem) -> list[str]:
@@ -710,18 +924,24 @@ def _result(
     Returns:
         The JSON result (see ``run_export``).
     """
-    labeled = [item for item in copied if item.class_id is not None]
+    boxes = bool(plan.options.format)
+    labeled = [item for item in copied if (item.labeled if boxes else item.class_id is not None)]
+    counts: JsonObject = {
+        "images": len(copied),
+        "labeled": len(labeled),
+        "unlabeled": len(copied) - len(labeled),
+        "masks": masks,
+        "classes": len({class_number for item in copied for class_number, _ in item.boxes})
+        if boxes
+        else len({item.class_id for item in labeled}),
+        "failed": len(failed),
+    }
+    if boxes:
+        counts["boxes"] = sum(len(item.boxes) for item in copied)
     return {
         "folder": str(folder),
-        "layout": plan.options.layout,
-        "counts": {
-            "images": len(copied),
-            "labeled": len(labeled),
-            "unlabeled": len(copied) - len(labeled),
-            "masks": masks,
-            "classes": len({item.class_id for item in labeled}),
-            "failed": len(failed),
-        },
+        "layout": plan.options.format or plan.options.layout,
+        "counts": counts,
         "failed": list(failed[:FAILED_KEPT]),
         "failed_omitted": max(0, len(failed) - FAILED_KEPT),
         "cancelled": cancelled,
@@ -768,6 +988,8 @@ def submit_export(
         "type": options.annotation_type,
         "images": len(plan.items),
     }
+    if options.format:
+        params["format"] = options.format
     if options.task is not None:
         params["task"] = options.task
     return scheduler.submit(EXPORT_DATASET, run, project_id, params)

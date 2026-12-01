@@ -1,0 +1,1 @@
+- Detection: export boxes to COCO, YOLO or CVAT XML (flat images folder plus the annotation files and the manifest); exporting and importing again gives the same boxes, and reference boxes are never exported. The screen follows.

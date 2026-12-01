@@ -31,6 +31,12 @@ boxes are for: teach from N images per class and keep the rest as hidden referen
 from all. `complete` is set only when the format says so, which only the empty label file of YOLO does; COCO and
 CVAT list an image with no annotation without saying whether it was annotated, so it stays unlabeled.
 
+**Export** to COCO (`annotations.json`), YOLO (`labels/*.txt`, `classes.txt`, `data.yaml`) or CVAT XML for images
+([ARCHITECTURE 3.2.1](../ARCHITECTURE.md#321-labelled-datasets-import-with-classes-and-export)): the images are flat in
+`images/`, the coordinates are written in each format's own units and read back by the import to the same boxes. Only the
+boxes of the label are exported, never the reference boxes. The formats cannot all say that an image is complete: only an
+empty YOLO label file can, so COCO and CVAT lose that mark on a round trip.
+
 Primary metric: mAP50 (mAP50-95 informative). Few-shot detection outside common-object domains is weak (CD-FSOD
 22.4 on average with large models; NEU-DET at most 23.7 [Fact, RESEARCH.md]), so detection is presented as a
 labelling accelerator: its boxes are suggestions to review.

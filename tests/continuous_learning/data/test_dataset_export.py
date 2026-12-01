@@ -1,11 +1,13 @@
 import csv
 import json
+import random
 import threading
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 import pytest
 
 from continuous_learning.core.errors import (
+    BoxFormatUnknown,
     ExportFolderInsideWorkspace,
     ExportFolderNotEmpty,
     ExportFolderNotWritable,
@@ -27,8 +29,9 @@ from continuous_learning.data.dataset_export import (
     safe_name,
     submit_export,
 )
-from continuous_learning.data.images import ImageRecord, Images, check_folder, hash_file
+from continuous_learning.data.images import Candidate, ImageRecord, Images, check_folder, hash_file
 from continuous_learning.data.importing import jobs
+from continuous_learning.data.importing.box_import import scan_boxes, submit_import_boxes
 from continuous_learning.data.importing.labeled_csv import scan_csv
 from continuous_learning.data.importing.labeled_folder import FILE, ROOT, scan_folder
 from continuous_learning.data.importing.labeled_import import (
@@ -652,3 +655,228 @@ def test_an_export_without_the_task_store_has_no_tasks_in_the_manifest(stack, tm
     ended = export(stack, source, out)
     assert ended.state == "done"
     assert json.loads((out / "manifest.json").read_text(encoding="utf-8"))["tasks"] == []
+
+
+# ---------- boxes: COCO, YOLO and CVAT XML ----------
+
+BOX_SIZE = (97, 53)  # odd sizes, so the pixel coordinates are never round numbers
+NAMES = ["Crack", "Free", "Blow"]
+
+
+def relative_boxes(seed):
+    """Boxes with six decimals, as the label store keeps them (``[x, y, w, h]``)."""
+    rng = random.Random(seed)
+    return [
+        (
+            rng.randrange(3),
+            tuple(round(rng.uniform(0.0, 0.7), 6) for _ in range(2))
+            + tuple(round(rng.uniform(0.06, 0.25), 6) for _ in range(2)),
+        )
+        for _ in range(rng.randrange(1, 4))
+    ]
+
+
+def build_yolo(root, make_image, count=6):
+    """A YOLO folder: ``count`` images with random boxes, one with an empty label file, one with no label."""
+    expected = {}
+    for number in range(count):
+        name = f"img{number}"
+        make_image(root / "images" / f"{name}.jpg", seed=number + 1, size=BOX_SIZE)
+        boxes = [] if number == 1 else relative_boxes(number)
+        lines = [f"{c} {x + w / 2:.7f} {y + h / 2:.7f} {w:.6f} {h:.6f}" for c, (x, y, w, h) in boxes]
+        (root / "labels").mkdir(exist_ok=True)
+        (root / "labels" / f"{name}.txt").write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+        expected[f"{name}.jpg"] = sorted((NAMES[c], tuple(box)) for c, box in boxes)
+    make_image(root / "images" / "nolabel.jpg", seed=99, size=BOX_SIZE)  # no label file: not imported
+    (root / "classes.txt").write_text("".join(f"{name}\n" for name in NAMES), encoding="utf-8")
+    return expected
+
+
+def new_project(stack, name):
+    projects, _, _, classes, _ = stack
+    return projects.create(name, types=["detection"]).id
+
+
+def import_boxes(stack, pid, path, annotation_format, **options):
+    projects, images, labels, classes, scheduler = stack
+    files = {"coco": "annotations.json", "cvat": "annotations.xml"}
+    source = Path(path) / files[annotation_format] if annotation_format in files else Path(path)
+    scan = scan_boxes(source, annotation_format)
+    choices = [ClassChoice(name, NEW) for name in {box.name for item in scan.images for box in item.boxes}]
+    job = submit_import_boxes(
+        scheduler, images, labels, classes, pid, scan, choices, False, {}, purpose="teach_all", **options
+    )
+    assert scheduler.wait(job.id, WAIT).state == "done"
+
+
+def boxes_of(stack, pid):
+    """``{file name: sorted [(class name, bbox)]}`` of the labelled images, and the names marked complete."""
+    projects, images, labels, _, _ = stack
+    names = {item.id: item.name for item in projects.get(pid).classes_of("detection")}
+    found, complete = {}, set()
+    for image_id, record in images.load(pid).items():
+        label = labels.get(pid, image_id, annotation_type="detection")
+        if label.state == "unlabeled":
+            continue
+        found[record.name] = sorted((names[item["class"]], tuple(item["bbox"])) for item in label.objects)
+        if label.complete:
+            complete.add(record.name)
+    return found, complete
+
+
+@pytest.fixture
+def boxes_source(stack, tmp_path, make_image):
+    """A detection project made from a YOLO folder with three classes; the second image is complete."""
+    expected = build_yolo(tmp_path / "yolo", make_image)
+    pid = new_project(stack, "Boxes")
+    import_boxes(stack, pid, tmp_path / "yolo", "yolo")
+    return pid, expected
+
+
+@pytest.mark.parametrize("annotation_format", ["coco", "yolo", "cvat"])
+def test_exporting_boxes_and_importing_them_again_gives_the_same_boxes(
+    stack, tmp_path, boxes_source, annotation_format
+):
+    pid, expected = boxes_source
+    done = export(stack, pid, tmp_path / "out", annotation_type="detection", format=annotation_format)
+    assert done.state == "done"
+    assert done.result["counts"]["images"] == 6 and done.result["counts"]["boxes"] == sum(
+        map(len, expected.values())
+    )
+    assert done.result["layout"] == annotation_format
+    again = new_project(stack, "Again")
+    import_boxes(stack, again, tmp_path / "out", annotation_format)
+    before, before_complete = boxes_of(stack, pid)
+    after, after_complete = boxes_of(stack, again)
+    assert before == expected | {"img1.jpg": []}  # the empty file is a complete image with no box
+    assert before_complete == {"img1.jpg"}
+    if annotation_format == "yolo":  # an empty label file says "nothing here": still complete
+        assert (after, after_complete) == (before, before_complete)
+    else:  # COCO and CVAT do not say it: the image comes back with no label
+        assert after == {name: found for name, found in before.items() if found} and after_complete == set()
+    stored = json.loads((tmp_path / "out" / "manifest.json").read_text(encoding="utf-8"))
+    assert stored["format"] == annotation_format and stored["type"] == "detection"
+    assert stored["counts"]["boxes"] == sum(map(len, expected.values()))
+    assert [item["name"] for item in stored["classes"]] == [item.name for item in stack[0].get(pid).classes]
+    assert sum(item["boxes"] for item in stored["classes"]) == stored["counts"]["boxes"]
+
+
+def test_the_files_of_each_format_are_where_the_import_looks_for_them(stack, tmp_path, boxes_source):
+    pid, _ = boxes_source
+    listed = {}
+    for annotation_format in ("coco", "yolo", "cvat"):
+        folder = tmp_path / f"out_{annotation_format}"
+        export(stack, pid, folder, annotation_type="detection", format=annotation_format)
+        listed[annotation_format] = sorted(
+            item.relative_to(folder).as_posix() for item in folder.rglob("*") if item.is_file()
+        )
+    images = [f"images/img{number}.jpg" for number in range(6)]
+    assert listed["coco"] == ["annotations.json", *images, "manifest.json"]
+    assert listed["cvat"] == ["annotations.xml", *images, "manifest.json"]
+    assert listed["yolo"] == [
+        "classes.txt",
+        "data.yaml",
+        *images,
+        *(f"labels/img{number}.txt" for number in range(6)),
+        "manifest.json",
+    ]
+    assert (tmp_path / "out_yolo" / "labels" / "img1.txt").read_text(encoding="utf-8") == ""  # complete
+    names = "".join(f"{item.name}\n" for item in stack[0].get(pid).classes_of("detection"))
+    assert (tmp_path / "out_yolo" / "classes.txt").read_text(encoding="utf-8") == names
+
+
+def test_an_unlabeled_image_is_exported_but_has_no_label(stack, tmp_path, boxes_source, make_image):
+    pid, _ = boxes_source
+    extra = make_image(tmp_path / "extra" / "extra.jpg", seed=500, size=BOX_SIZE)
+    stack[1].ingest(pid, [Candidate(extra, "extra.jpg", str(extra.parent))])
+    export(stack, pid, tmp_path / "all", annotation_type="detection", format="yolo")
+    assert (tmp_path / "all" / "images" / "extra.jpg").is_file() and not (
+        tmp_path / "all" / "labels" / "extra.txt"
+    ).exists()
+    done = export(
+        stack, pid, tmp_path / "labeled", annotation_type="detection", format="coco", scope="labeled"
+    )
+    assert done.result["counts"]["images"] == 6 and done.result["counts"]["unlabeled"] == 0
+    data = json.loads((tmp_path / "labeled" / "annotations.json").read_text(encoding="utf-8"))
+    assert "extra.jpg" not in [item["file_name"] for item in data["images"]]
+    whole = export(stack, pid, tmp_path / "whole", annotation_type="detection", format="coco")
+    assert whole.result["counts"]["images"] == 7 and whole.result["counts"]["unlabeled"] == 1
+
+
+def test_images_that_share_a_stem_get_two_label_files(stack, tmp_path, make_image):
+    root = tmp_path / "src"
+    make_image(root / "a.jpg", seed=1, size=BOX_SIZE)
+    make_image(root / "a.png", seed=2, size=BOX_SIZE)
+    (root / "a.txt").write_text("0 0.5 0.5 0.4 0.4\n", encoding="utf-8")  # one label file for both names
+    scan = scan_boxes(root, "yolo")
+    assert [item.candidate.name for item in scan.images] == ["a.jpg", "a.png"]
+    pid = new_project(stack, "Stems")
+    import_boxes(stack, pid, root, "yolo")
+    export(stack, pid, tmp_path / "out", annotation_type="detection", format="yolo")
+    labels = sorted(item.name for item in (tmp_path / "out" / "labels").iterdir())
+    pictures = sorted(item.name for item in (tmp_path / "out" / "images").iterdir())
+    assert labels == ["a.txt", "a_2.txt"] and pictures == ["a.jpg", "a_2.png"]
+
+
+def test_reference_boxes_are_never_exported(stack, tmp_path, make_image):
+    root = tmp_path / "src"
+    build_yolo(root, make_image, 4)
+    pid = new_project(stack, "Reference")
+    projects, images, labels, classes, scheduler = stack
+    scan = scan_boxes(root, "yolo")
+    choices = [ClassChoice(name, NEW) for name in NAMES]
+    job = submit_import_boxes(
+        scheduler, images, labels, classes, pid, scan, choices, False, {}, purpose="measure_all"
+    )
+    assert scheduler.wait(job.id, WAIT).state == "done"
+    with pytest.raises(NothingToExport):
+        plan_export(
+            images, labels, pid, ExportOptions(scope="labeled", annotation_type="detection", format="coco")
+        )
+    done = export(stack, pid, tmp_path / "out", annotation_type="detection", format="coco")
+    assert done.result["counts"]["boxes"] == 0 and done.result["counts"]["labeled"] == 0
+    assert (
+        json.loads((tmp_path / "out" / "annotations.json").read_text(encoding="utf-8"))["annotations"] == []
+    )
+
+
+def test_an_export_of_boxes_needs_a_known_format_and_a_type_of_boxes(stack, tmp_path, boxes_source):
+    pid, _ = boxes_source
+    _, images, labels, _, _ = stack
+    with pytest.raises(BoxFormatUnknown):
+        plan_export(images, labels, pid, ExportOptions(annotation_type="detection", format="pascal"))
+    with pytest.raises(BoxFormatUnknown):
+        plan_export(images, labels, pid, ExportOptions(annotation_type="detection"))
+    assert not (tmp_path / "out").exists()
+
+
+def test_a_cancelled_export_of_boxes_leaves_nothing(stack, tmp_path, boxes_source, monkeypatch):
+    pid, _ = boxes_source
+    _, images, labels, _, scheduler = stack
+    started, gate = threading.Event(), threading.Event()
+    real = module._copy_file
+
+    def slow(written, source, target):
+        started.set()
+        assert gate.wait(WAIT)
+        real(written, source, target)
+
+    monkeypatch.setattr(module, "_copy_file", slow)
+    options = ExportOptions(annotation_type="detection", format="yolo")
+    job = submit_export(scheduler, images, labels, pid, tmp_path / "out", options)
+    assert started.wait(WAIT)
+    scheduler.cancel(job.id)
+    gate.set()
+    done = scheduler.wait(job.id, WAIT)
+    assert done.state == "cancelled" or done.result["cancelled"]
+    assert not (tmp_path / "out").exists()
+
+
+def test_a_failure_while_writing_the_annotations_removes_what_was_written(
+    stack, tmp_path, boxes_source, monkeypatch
+):
+    pid, _ = boxes_source
+    _, images, labels, _, scheduler = stack
+    monkeypatch.setattr(module.box_formats, "yolo_yaml", lambda classes: 1 / 0)
+    done = export(stack, pid, tmp_path / "out", annotation_type="detection", format="yolo")
+    assert done.state == "failed" and not (tmp_path / "out").exists()

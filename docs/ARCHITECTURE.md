@@ -111,7 +111,7 @@ The code under `src/continuous_learning/` is organised by functionality:
 |---|---|
 | `core/` | `config`, `errors`, `storage` (atomic JSON), `workspace`, `system_folders`, `scheduler` (the job queue) |
 | `projects/` | `projects`, `classes`, `annotation_types`, `tasks` |
-| `data/` | `images`, `thumbnails`, `masks`, `dataset_export` |
+| `data/` | `images`, `thumbnails`, `masks`, `dataset_export`, `box_formats` (the COCO, YOLO and CVAT XML files of an export) |
 | `data/importing/` | `jobs` (the `import_images` job), `labeled_import`, `labeled_folder`, `labeled_csv`, `reference_split`, and for boxes `box_import`, `box_scan`, `box_coco`, `box_yolo`, `box_cvat` |
 | `labeling/` | `labels`, `label_index` |
 | `ml/` | embeddings, heads, learning, fine-tuning (`finetune`, `split`), model versions (`models`, `versions`, `promote`, `compare`, `model_export`), device probe, families and components, and `workers/` (the only code that imports torch) |
@@ -566,6 +566,20 @@ shared (`data/importing/labeled_import.py`).
   the job created. An image whose original is missing from the store is left out whole and listed (`failed`).
 - Round trip (tested): exporting and importing the folders or the CSV into a new project gives the same images (by
   hash), the same class names and the same label per image.
+- **Export of boxes** (`type: detection`, `format`: `coco`, `yolo` or `cvat`; `coco` when none; `layout` and `masks`
+  do not apply). The same job, scopes, task limit, naming, busy mark and rollback as above; `data/box_formats.py` builds
+  the files. `images/<file>` flat, and: **COCO** `annotations.json` (`images` with the real size, `annotations` with
+  `bbox` in pixels, `area`, `iscrowd: 0`, `categories` with ids from 1 in the order of the classes; every image of the
+  export is listed); **YOLO** `labels/<stem>.txt` (`class cx cy w h`, relative, classes from 0), `classes.txt` and
+  `data.yaml` (the stems of the images are unique so a label never belongs to two images; an image nobody labelled has no
+  label file; an image marked `complete` with no box has an empty one); **CVAT** `annotations.xml` (CVAT for images 1.1:
+  the labels with the colours of the classes, one `<image>` per image and one `<box>` per box with the corners in
+  pixels). `manifest.json` adds `format` and the boxes per class (`classes[].boxes`, `counts.boxes`); `labels.csv` is not
+  written. Only the label's boxes are exported, never the reference boxes kept to measure. The coordinates are written
+  with enough digits to come back to the same `1e-6` of the image. What a format cannot say is lost on a round trip:
+  `complete` and `absent` survive only as an empty YOLO label file; COCO and CVAT list such an image with no annotation
+  and the import does not mark it complete. Round trip (tested for the three): export, import into a new project and
+  the boxes are the same (class name and every coordinate).
 
 #### Boxes: import from COCO, YOLO and CVAT XML
 
@@ -954,7 +968,7 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; a job has `device` (the device lane of a heavy job, null for a light one); the UI polls every 500 ms while a job runs and every 2 s after a network failure (`shell/poll.js`); other intervals are planned; cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` does not exist and may come later |
 | Tasks | `GET/POST /projects/{id}/tasks`, `GET/PATCH/DELETE /projects/{id}/tasks/{tid}`, `GET .../tasks/{tid}/jobs` | a task is `{id, name, created, job_size, open, incomplete, images, jobs, labeled}`, `labeled` in the annotation `?type=` (default `classification`, from the label index); `GET .../tasks` closes the open tasks that got no batch for 30 minutes and makes `Task 1` of an old project; POST is an upload that names the task (multipart `files`, `name`, `job_size`, `open`, `detect_masks`, `paths`) and answers 202 with the import job, whose `result.task` is the new task; PATCH `{name?, open?}` renames or closes (`open: true` on a closed task is 409 `task_closed`); DELETE needs `?confirm=<images>` and answers `{deleted}` (409 `task_not_empty_confirm` with `params.images`, 409 `project_busy`); `DELETE .../tasks/{tid}/jobs/{n}` does the same for the images of one job (409 `job_not_empty_confirm`); `GET .../tasks/{tid}/impact?job=` and `GET /projects/{id}/impact` answer `{images, labels, references, suggestions, busy}` for the confirmation (`busy` is the reason of a `project_busy`, or null, so the dialog refuses before asking); `GET .../jobs` gives `{task, job_size, type, jobs: [{n, first, last, images, labeled}]}`; 404 `task_not_found`, `task_job_not_found`; 422 `job_size_invalid`; 409 `task_name_taken` |
 | Labelled import | `POST /projects/{id}/labeled-import/folder/preview`, `.../folder`, `.../csv/preview`, `.../csv`, and for boxes `.../boxes/preview`, `.../boxes` | class folders (any level) and CSV, into the annotation `type` of the body (default `classification`) and a new task (`task_name`, `job_size`); the apply takes `purpose` (`teach_some` by default, `measure_all`, `teach_all`), `per_class` (default 10) and `seed`; the preview is a dry run, the apply queues an `import_images` job with `labels` in its result (3.2.1) |
-| Export | `POST /projects/{id}/export` `{folder, scope, ids?, layout, masks, type?, task?}` | job `export_dataset` to a new or empty folder; class folders or CSV, with `labels.csv` and `manifest.json` (3.2.1); COCO, YOLO and mask PNG come later |
+| Export | `POST /projects/{id}/export` `{folder, scope, ids?, layout, masks, format?, type?, task?}` | job `export_dataset` to a new or empty folder; class folders or CSV, with `labels.csv` and `manifest.json` (3.2.1); for a type of boxes `format` is `coco`, `yolo` or `cvat`; mask PNG comes later |
 | Train | `POST /projects/{id}/types/{type}/train` `{family?, variant?, device?, params?, consent?}` | queues `ml_train` on the lane of the device (a fine-tuning family, `cls-finetune-timm` by default) and answers **202**; 409 `not_enough_examples`, `weights_consent_required`, 422 `family_not_trainable`, `family_params_invalid` ([models/classification.md](models/classification.md#the-family-cls-finetune-timm-available)) |
 | Runs | `GET /projects/{id}/types/{type}/runs` | the trainings, newest first: family, variant, device, parameters, split, `state` (`running`, `done`, `cancelled`, `failed`), `history` (one row per epoch, updated while it runs) and the version made |
 | Versions | `GET .../types/{type}/models` (cards, newest first, and `current`, the version a person made current or null), `GET .../models/{n}`, `GET .../models/current`, `POST .../models/{n}/current` | make current is manual: it records the choice and queues `ml_apply_model`, which writes the answers the version kept as suggestions; 404 `model_not_found` |

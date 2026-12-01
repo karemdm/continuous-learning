@@ -1,0 +1,79 @@
+import json
+from xml.etree import ElementTree
+
+from continuous_learning.data.box_formats import (
+    BoxImage,
+    coco_text,
+    cvat_text,
+    label_path,
+    number,
+    pixels,
+    yaml_text,
+    yolo_classes,
+    yolo_label,
+    yolo_line,
+    yolo_yaml,
+)
+from continuous_learning.projects.projects import ProjectClass
+
+CLASSES = [
+    ProjectClass("c001", "Crack", "#ff0000", "detection"),
+    ProjectClass("c002", 'Say "hi"', "#00ff00", "detection"),
+]
+IMAGES = [
+    BoxImage("a.jpg", 100, 50, [(0, (0.1, 0.2, 0.3, 0.4)), (1, (0.5, 0.5, 0.25, 0.5))], True, False),
+    BoxImage("b.jpg", 100, 50, [], True, True),
+    BoxImage("c.jpg", 100, 50, [], False, False),
+]
+
+
+def test_numbers_have_no_trailing_zeros_or_exponents():
+    assert number(0.25, 6) == "0.25" and number(3.0, 6) == "3" and number(0.0000004, 6) == "0"
+    assert number(-0.0000001, 6) == "0" and number(12.3456789, 6) == "12.345679"
+    assert pixels(12.34567891) == 12.345679
+
+
+def test_coco_lists_every_image_with_pixel_boxes_and_the_classes_from_one():
+    data = json.loads(coco_text(IMAGES, CLASSES, "Tiles"))
+    assert [item["file_name"] for item in data["images"]] == ["a.jpg", "b.jpg", "c.jpg"]
+    assert data["categories"] == [{"id": 1, "name": "Crack"}, {"id": 2, "name": 'Say "hi"'}]
+    first, second = data["annotations"]
+    assert first["bbox"] == [10.0, 10.0, 30.0, 20.0] and first["category_id"] == 1 and first["area"] == 600.0
+    assert (
+        second["bbox"] == [50.0, 25.0, 25.0, 25.0] and second["category_id"] == 2 and second["iscrowd"] == 0
+    )
+    assert (first["id"], second["id"], first["image_id"]) == (1, 2, 1) and data["info"] == {
+        "description": "Tiles"
+    }
+
+
+def test_yolo_writes_relative_centres_and_an_empty_file_only_for_a_complete_image():
+    assert yolo_line(1, (0.1, 0.2, 0.3, 0.4)) == "1 0.25 0.4 0.3 0.4"
+    assert yolo_label(IMAGES[0]) == "0 0.25 0.4 0.3 0.4\n1 0.625 0.75 0.25 0.5\n"
+    assert yolo_label(IMAGES[1]) == ""  # complete: nothing here
+    assert yolo_label(IMAGES[2]) is None  # nobody labelled it
+    assert label_path(IMAGES[0]).as_posix() == "labels/a.txt"
+    assert yolo_classes(CLASSES) == 'Crack\nSay "hi"\n'
+    assert (
+        yolo_yaml(CLASSES)
+        == 'path: .\ntrain: images\nval: images\nnames:\n  0: "Crack"\n  1: "Say \\"hi\\""\n'
+    )
+    assert yaml_text("a\\b") == '"a\\\\b"'
+
+
+def test_cvat_writes_the_labels_and_the_boxes_in_pixels():
+    text = cvat_text(IMAGES, CLASSES, "Tiles", "2026-12-01T10:00:00+00:00")
+    assert text.startswith('<?xml version="1.0" encoding="utf-8"?>\n<annotations>')
+    root = ElementTree.fromstring(text)
+    assert [item.text for item in root.findall("./meta/task/labels/label/name")] == ["Crack", 'Say "hi"']
+    assert root.find("./meta/task/size").text == "3"
+    pictures = root.findall("image")
+    assert [item.attrib["name"] for item in pictures] == ["a.jpg", "b.jpg", "c.jpg"]
+    boxes = pictures[0].findall("box")
+    assert (
+        boxes[0].attrib["label"] == "Crack"
+        and boxes[0].attrib["xtl"] == "10"
+        and boxes[0].attrib["xbr"] == "40"
+    )
+    assert boxes[1].attrib["ytl"] == "25" and boxes[1].attrib["ybr"] == "50"
+    assert pictures[1].findall("box") == [] and pictures[2].attrib["width"] == "100"
