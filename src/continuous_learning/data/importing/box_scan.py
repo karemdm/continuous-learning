@@ -137,6 +137,7 @@ class ImageIndex:
     def __init__(self, roots: Iterable[Path]) -> None:
         self.roots = list(dict.fromkeys(roots))
         self._by_name: dict[str, list[Path]] | None = None
+        self._names: dict[Path, frozenset[str]] = {}
 
     def find(self, name: str) -> Path | None:
         r"""Find the file of an image; it is never looked for outside the roots.
@@ -155,9 +156,33 @@ class ImageIndex:
             for root in self.roots:
                 for base in (root, root / "images"):
                     target = base.joinpath(*parts)
-                    if target.is_file():
+                    if self._exact(target):
                         return target
         return self._unique(parts[-1])
+
+    def _exact(self, target: Path) -> bool:
+        """Tell whether a file exists under exactly the name it is given, case included.
+
+        On a case-insensitive disk ``ROOT.JPG`` is a file too, so the names of each folder are read once (and
+        kept) to compare the name with the one on disk.
+
+        Args:
+            target: the path of the file.
+
+        Returns:
+            True when the target is a file and its name is one of the names in its folder, else False.
+        """
+        if not target.is_file():
+            return False
+        parent = target.parent
+        names = self._names.get(parent)
+        if names is None:
+            try:
+                names = frozenset(entry.name for entry in parent.iterdir())
+            except OSError:
+                names = frozenset()
+            self._names[parent] = names
+        return target.name in names
 
     def _unique(self, file_name: str) -> Path | None:
         """Find the one image under the roots with a file name.

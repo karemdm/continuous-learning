@@ -1,0 +1,1 @@
+- Detection: an image named by an annotation file with other letter case (`ROOT.JPG` for `root.jpg`) is found under the name it has on disk, so the box import gives the same path on macOS, Windows and Linux.

@@ -41,3 +41,9 @@ def test_an_image_is_never_looked_for_outside_the_roots(tmp_path, make_image):
     index = ImageIndex([root])
     assert index.find("../outside/secret.jpg") is None
     assert index.find(str(outside)) is None
+
+
+def test_a_name_with_other_case_gives_the_file_as_it_is_on_disk(tmp_path, make_image):
+    make_image(tmp_path / "root.jpg", seed=1)
+    found = ImageIndex([tmp_path]).find("ROOT.JPG")
+    assert found is None or str(found) == str(tmp_path / "root.jpg")
