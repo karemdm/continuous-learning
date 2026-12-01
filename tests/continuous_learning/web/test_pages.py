@@ -1715,12 +1715,12 @@ def test_the_box_editor_keeps_a_finger_apart_from_a_pinch_and_sizes_touch_target
     assert "fingers.size > 1" in editor and "dropStroke();" in editor
     canvas = read_static("js", "components", "label-canvas.js")
     assert "}, true);" in canvas and 'gesture = { kind: "pinch"' in canvas
-    # a touch is a tap under 8 px, a touch box needs 8 px on both sides, the nearest handle wins
-    assert "export const TAP_TOUCH_PX = 8;" in editor and "export const MIN_TOUCH_BOX_PX = 8;" in editor
+    # a touch is a tap under 8 px (gesture detection, not a box size); no minimum box size
+    assert "export const TAP_TOUCH_PX = 8;" in editor and "MIN_TOUCH_BOX_PX" not in editor
     assert "export const TOUCH_HIT_PX = 44;" in editor and "export function pickHandle(" in editor
-    assert 'onReject("small")' in editor
+    assert "onReject" not in editor
     screen = read_static("js", "components", "box-screen.js")
-    assert 'onReject: () => showToast(t("ui.draw.too_small")' in screen
+    assert "onReject" not in screen and "too_small" not in screen
 
 
 def test_draw_mode_is_a_full_screen_state_for_a_finger_with_its_own_bars_and_way_out():

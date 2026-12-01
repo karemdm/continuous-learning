@@ -1448,7 +1448,6 @@
   "ui.draw.delete": "Apagar",
   "ui.draw.sheet": "Escolher uma classe",
   "ui.draw.sheet_grab": "Arraste para mudar a altura da lista",
-  "ui.draw.too_small": "Pequena demais, nenhuma caixa foi adicionada.",
   "ui.boxes.more": "Mais ações",
   "ui.boxes.hide_one": "Ocultar a caixa de {name}",
   "ui.boxes.hide_all": "Ocultar todas as formas (H)",

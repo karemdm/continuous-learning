@@ -1,0 +1,1 @@
+- A box drawn on a phone is kept however small, by dragging or by two taps; only a zero-area box is ignored, as on desktop.

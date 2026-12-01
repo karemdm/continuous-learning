@@ -32,8 +32,6 @@ export const OPACITY_STEPS = [0, 20, 35, 70, 100];
 const CLICK_PX = 4;
 /** A finger moves less than this before a touch stops being a tap (a fingertip is not a mouse pointer). */
 export const TAP_TOUCH_PX = 8;
-/** A box drawn with a finger needs this many screen pixels on both sides, or it is dropped. */
-export const MIN_TOUCH_BOX_PX = 8;
 /** A hit area of a handle on touch, and the size under which a box keeps only its corners. */
 export const TOUCH_HIT_PX = 44;
 const CORNERS = ["nw", "ne", "se", "sw"];
@@ -163,12 +161,11 @@ export function resizeBox([x, y, w, h], handle, dx, dy, minW, minH) {
  * @param {Function} options.currentClass - gives the class a new box takes (`{id, name, color}`), or null.
  * @param {Function} options.classOf - gives the class of an id (`{id, name, color}`), or undefined.
  * @param {Function} options.digitOf - gives the shortcut digit (1 to 9) of a class id, or null.
- * @param {Function} [options.onReject] - called with `"small"` when a box drawn with a finger is dropped.
  * @returns {Object} the editor: `setImage`, `setBoxes`, `boxes`, `select`, `selected`, `setHover`, `setTool`,
  *   `tool`, `setZoom`, `setFill`, `setPeek`, `nudge`, `resizeBy`, `addAtCentre`, `deleteSelected`, `deleteAll`, `setVisibility`, `duplicate`,
  *   `deleteBox`, `setClassOfSelected`, `cancel`, `walk`, `describe`, `sizeText` and `render`.
  */
-export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf, onReject = () => {} }) {
+export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf }) {
   let boxes = [];
   let hiddenIds = new Set();
   let isolatedClass = null;
@@ -526,10 +523,7 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
       return;
     }
     if (done.kind === "draw") {
-      const onScreen = surface.getBoundingClientRect();
-      if (done.touch && (done.bbox[2] * onScreen.width < MIN_TOUCH_BOX_PX || done.bbox[3] * onScreen.height < MIN_TOUCH_BOX_PX)) {
-        onReject("small");  // a fingertip cannot make a box this small: it was a slip
-      } else if (done.bbox[2] * size.width >= 1 && done.bbox[3] * size.height >= 1) {
+      if (done.bbox[2] * size.width >= 1 && done.bbox[3] * size.height >= 1) {
         add(done.bbox);
       }
       return;

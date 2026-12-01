@@ -1448,7 +1448,6 @@
   "ui.draw.delete": "Delete",
   "ui.draw.sheet": "Choose a class",
   "ui.draw.sheet_grab": "Drag to change the height of the list",
-  "ui.draw.too_small": "Too small, no box was added.",
   "ui.boxes.more": "More actions",
   "ui.boxes.hide_one": "Hide the box of {name}",
   "ui.boxes.hide_all": "Hide all shapes (H)",
