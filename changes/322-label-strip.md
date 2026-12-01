@@ -1,1 +1,0 @@
-- Label with boxes: the strip under the file name keeps one 36 px line (the button no longer wraps and the image no longer jumps when the first box is drawn), shows the key of "Nothing to find here", and the how-to line stops after the first drawn box.

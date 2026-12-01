@@ -1,1 +1,0 @@
-- pt wording of the detection screens: "caixa/caixas" everywhere a box is meant (import, export, labeling, reports), "Sem caixas" for the Empty filter, zero counts use the plural ("0 caixas exportadas"), and "Modelos > Versões" replaces the English "Models > Versions" in the Learn again hint.

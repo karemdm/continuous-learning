@@ -1,1 +1,0 @@
-- Models and Evaluate of a type with no models yet (boxes) show the standard empty state, centred, with a title, one plain sentence, an "Open Label" button and an "Open Data" link, instead of a 12 px notice without padding and the word "version" (#328).

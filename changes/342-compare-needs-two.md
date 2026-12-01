@@ -1,1 +1,0 @@
-- Models > Versions: "Compare with..." is disabled, with its reason as tooltip and description, while there are fewer than two versions; it works with numbers that are not contiguous after deletions (#342).

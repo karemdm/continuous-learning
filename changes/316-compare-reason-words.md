@@ -1,1 +1,0 @@
-- Compare says why two versions cannot be compared in words ("they were not measured on the same reference images") instead of the internal reason code (#316).

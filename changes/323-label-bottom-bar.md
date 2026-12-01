@@ -1,1 +1,0 @@
-- Label with boxes: the toast no longer covers Mark complete (it stays above the bottom bar), the fill step shows beside the Layers icon, the bar keeps one row at 768 px, and Remove all boxes moved to a "more" menu with Undo, so the Delete box button only deletes the selected box.

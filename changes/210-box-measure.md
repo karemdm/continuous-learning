@@ -1,1 +1,0 @@
-- Detection: a detector is measured on the reference boxes with mAP50 and mAP50-95 (group-bootstrap 95% interval), recall and precision at a score threshold, AP per class with n, "Not enough data" under 10 boxes per class, a frozen subset of at most 300 images, and per-image matches and misses for the errors view.

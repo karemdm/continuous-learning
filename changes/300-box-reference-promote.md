@@ -1,1 +1,0 @@
-- Imported reference boxes can be turned into examples from Data with "Use as examples": the boxes and the "all drawn" mark become the image's own boxes (import provenance), the image leaves the evaluation, and a confirmation says how many images change.

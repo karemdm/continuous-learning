@@ -1,1 +1,0 @@
-- The import report and the export result on Data are now one-line strips with the counts inline and the figures under Details (zeros left out, blue for information, amber only for something to act on), so the image grid stays on screen; the header counts are read once more after the page opens.

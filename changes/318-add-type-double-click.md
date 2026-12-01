@@ -1,1 +1,0 @@
-- Double-clicking "Add this type" in the project Overview adds the type once: the button is disabled while the request runs, and a second request for a type the project already has no longer shows an error toast.

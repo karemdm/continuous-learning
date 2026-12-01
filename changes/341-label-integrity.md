@@ -1,1 +1,0 @@
-- On Label, A pressed before the suggestion of the next image has loaded no longer starts a class search that the following Enter applied as a class nobody chose; a label keeps the classes it had before (who replaced each one and when, also in the label API); and Data clears its selection after a selection label, so earlier images never ride along into the next one (#341).

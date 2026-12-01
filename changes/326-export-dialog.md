@@ -1,1 +1,0 @@
-- Exporting boxes asks for the format once: the dialog is titled by the format chosen in the Export menu (with a link to change it), the written files are one quiet line plus a closed disclosure, the Start button stays enabled and answers an empty folder under the field, and the folder error names folders instead of full paths.

@@ -1,1 +1,0 @@
-- The Overview of a detection project speaks of boxes in its next-step band (it reused the wording of classification), and the Label header counter of a type of boxes moves with each change instead of trailing it by one action.

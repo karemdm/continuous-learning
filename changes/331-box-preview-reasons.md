@@ -1,1 +1,0 @@
-- The box import preview says why nothing would be imported (and what was looked for, including label files with no image) and disables Import then, and lists images whose name matches more than one file apart from the ones not found, pointing to the image folder field.

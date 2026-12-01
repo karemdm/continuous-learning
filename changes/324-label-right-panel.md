@@ -1,1 +1,0 @@
-- Label with boxes: the Classes list starts right under the search field, the Shapes tab reads "Shapes 45" and its rows follow the design (eye to hide a box, Shift+click to show only one class, a "more" menu with Duplicate and Delete box) with the actions visible only on hover, focus and the selected row instead of a trash icon on every row.

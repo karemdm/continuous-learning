@@ -1,1 +1,0 @@
-- Models and Evaluate of a project whose annotation type has no models yet (detection) show a calm notice with links to Label and Data instead of a red error that sends the person to Projects.
