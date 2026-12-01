@@ -21,6 +21,8 @@
   "ui.reason.ml_export_model": "há uma exportação de modelo em andamento",
   "ui.reason.ml_apply_model": "as sugestões de um modelo estão sendo gravadas",
   "ui.reason.ml_self_check": "há uma verificação do ambiente em andamento",
+  "ui.reason.no_common_reference": "eles não foram medidos nas mesmas imagens de referência",
+  "ui.reason.answers_not_kept": "um deles não guardou as respostas",
   "error.project_busy": "O projeto \"{project}\" está ocupado: {reason}. Aguarde terminar e tente de novo.",
   "error.type_not_available": "O tipo de anotação \"{type}\" ainda não está disponível; ele chega em uma versão futura. Disponível agora: {available}.",
   "error.type_not_found": "Este projeto não tem o tipo de anotação \"{type}\". Ele pode ter sido removido.",

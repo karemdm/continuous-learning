@@ -21,6 +21,8 @@
   "ui.reason.ml_export_model": "a model export is running",
   "ui.reason.ml_apply_model": "the suggestions of a model are being written",
   "ui.reason.ml_self_check": "a self check is running",
+  "ui.reason.no_common_reference": "they were not measured on the same reference images",
+  "ui.reason.answers_not_kept": "one of them did not keep its answers",
   "error.project_busy": "The project \"{project}\" is busy: {reason}. Wait for it to finish and try again.",
   "error.type_not_available": "The annotation type \"{type}\" is not available yet; it arrives in a later release. Available now: {available}.",
   "error.type_not_found": "This project does not have the annotation type \"{type}\". It may have been removed.",
