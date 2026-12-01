@@ -1568,7 +1568,23 @@ def test_a_kind_with_no_learning_family_yet_is_not_learnable_so_the_route_is_not
 
 def test_the_learn_panel_checks_the_kind_before_it_calls_the_models_route():
     panel = read_static("js", "components", "learn-panel.js")
-    check = panel.index('learnsKind(await api("/api/families"')
+    check = panel.index("learnsKind(answer.families, type)")
     assert check < panel.index("${base}/models"), "the models route must come after the family check"
     assert "learnable === false" in panel and "ui.learn.reason.later" in panel
     assert "button.disabled = blocked;" in panel
+
+
+@needs_node
+def test_the_families_answer_is_read_through_its_families_list_so_the_header_gets_the_reason():
+    answer = "{families: [{id: 'knn', functionality: 'classification'}], damaged: []}"
+    expression = (
+        f"[learnsKind({answer}.families, 'classification'), learnsKind({answer}.families, 'detection')]"
+    )
+    assert node_json(("shell", "families.js"), "learnsKind", expression) == [True, False]
+
+
+def test_the_header_learn_button_gives_the_reason_as_title_and_description():
+    panel = read_static("js", "components", "learn-panel.js")
+    assert 'button.setAttribute("aria-describedby", reason.id);' in panel
+    assert 'button.title = why || t("ui.learn.help");' in panel
+    assert 'const why = later ? t("ui.learn.reason.later")' in panel

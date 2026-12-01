@@ -1,0 +1,1 @@
+- Learn and suggest in the Data and Label headers now gives its reason (title and accessible description) for an annotation type with no learning family yet, since the families answer is read through its list.

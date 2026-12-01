@@ -216,7 +216,8 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   async function refresh() {
     try {
       if (learnable === null) {
-        learnable = learnsKind(await api("/api/families", { quiet: true }), type);
+        const answer = await api("/api/families", { quiet: true });
+        learnable = learnsKind(answer.families, type);
       }
       info = learnable ? await api(`${base}/models`, { quiet: true }) : { models: [], state: null };
     } catch (error) {
