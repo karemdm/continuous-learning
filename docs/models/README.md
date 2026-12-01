@@ -39,7 +39,9 @@ and [classification.md](classification.md#the-family-cls-memory-siglip2-availabl
 model features will use. What exists
 is the plumbing they run on (section 2): manifests and their validator, the catalogue with a status per
 computer, the device probe, one queue lane per device, the worker protocol and runner, the test family
-`fake-memory`, which embeds with a hash of the bytes and needs no PyTorch, and the shared networks: the
+`fake-memory`, which embeds with a hash of the bytes and needs no PyTorch, the test family `fake-detect`, which
+predicts boxes around the mean box of each class from a hash of the bytes (NumPy only, so the detection path runs
+without PyTorch), and the shared networks: the
 components `dinov2` and `siglip2` with their consented weights download, the embed job, the workspace embedding cache, the
 near-duplicate groups and `continuous-learning bench` ([classification.md](classification.md#backbone-and-embeddings)).
 
@@ -100,6 +102,7 @@ src/continuous_learning/ml/
   workers/run.py             single entry: loads the family named in spec.json, calls the operation
   workers/probe.py           devices and installed modules, run in the ML Python
   workers/fake.py            worker of the test family fake-memory (NumPy only)
+  workers/fake_detect.py     worker of the test family fake-detect (NumPy only): fit, predict, self_check
   workers/_embedding.py      the embedding loop of the backbone workers (NumPy + Pillow): decode, batches, segments
   workers/backbone.py        worker of the backbone components (torch + timm): embed, self_check
   workers/finetune.py        worker of cls-finetune-timm (torch + timm): fit, predict, export, embed
@@ -129,7 +132,7 @@ src/continuous_learning/ml/
 ```
 
 Planned: `family_api.py` (base class and helpers for worker modules: RAM guard, seeding, writers), more
-components (SAM 2.1...) and the shared contract tests of the families `tests/continuous_learning/ml/families/<family_id>/test_worker.py` (section 2.6).
+components (SAM 2.1...) and the shared contract tests of the other functionalities (section 2.6).
 
 ### 2.1 Manifest
 
@@ -399,7 +402,10 @@ heads and the levels are shared, and `POST .../learn` takes the family.
 - **Contract tests** shared by all families of a functionality, run against a tiny random-weight variant (no
   download): `self_check`, output shapes and types of 2.3.2, determinism with a fixed seed (`allclose`), cancel
   between batches, one bad image gives `warning{bad_image}` and does not kill the job, ONNX export round trip when
-  declared.
+  declared. Those of detection are in `tests/continuous_learning/ml/detection_contract.py` (the pytest fixture
+  `detection_contract`; a family's test calls `check_family("<family_id>", tmp_path, monkeypatch)`): the worker
+  module is loaded from the file its manifest names and driven in-process, and its `boxes.jsonl` files are read
+  with the core's own reader, so a file the core would refuse fails the test. `fake-detect` passes them.
 - Real-weight tests are marked `ml` and opt-in; the fake backbone stays in `tests/`.
 
 ## 3. Model versions across families

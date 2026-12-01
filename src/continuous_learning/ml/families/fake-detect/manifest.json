@@ -1,0 +1,73 @@
+{
+  "manifest_version": 1,
+  "id": "fake-detect",
+  "family_version": 1,
+  "functionality": "detection",
+  "approach": "finetune",
+  "name": {"pt": "Fake de detecção (teste, sem rede neural)", "en": "Fake detection (test, no neural network)"},
+  "summary": {
+    "pt": "Caixas determinísticas em torno da caixa média de cada classe, a partir de um hash dos bytes. Testa o caminho da detecção sem PyTorch.",
+    "en": "Deterministic boxes around the mean box of each class, from a hash of the bytes. Tests the detection path without PyTorch."
+  },
+  "extra": "",
+  "requires": ["numpy"],
+  "components": [],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "none",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/karemdm/continuous-learning",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "good", "cpu": "good"},
+  "needs": {"data": ["boxes"], "min_per_class": 1, "uses_normal_class": false},
+  "produces": ["boxes"],
+  "operations": {
+    "fit": {"where": "worker", "lane": "device"},
+    "predict": {"where": "worker", "lane": "device"},
+    "self_check": {"where": "worker", "lane": "device"}
+  },
+  "artefact": "weights",
+  "variants": [{"id": "mean", "label": "Mean box", "params_m": 0, "default_for": ["cuda", "mps", "cpu"]}],
+  "params": {
+    "type": "object",
+    "properties": {
+      "boxes_per_class": {
+        "type": "integer", "minimum": 1, "maximum": 10, "default": 2,
+        "x-label": {"pt": "Caixas por classe", "en": "Boxes per class"}
+      },
+      "score_threshold": {
+        "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.3,
+        "x-label": {"pt": "Limiar de score", "en": "Score threshold"},
+        "x-help": {"pt": "Caixas com score menor não viram sugestão.", "en": "Boxes with a lower score do not become suggestions."}
+      },
+      "nms_iou": {
+        "type": "number", "minimum": 0.1, "maximum": 0.95, "default": 0.5,
+        "x-label": {"pt": "IoU do NMS", "en": "NMS IoU"},
+        "x-help": {"pt": "Uma caixa que cobre outra melhor da mesma classe a partir deste IoU é removida.", "en": "A box that overlaps a better box of its class by this IoU or more is removed."},
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number", "minimum": 0.1, "maximum": 0.5, "default": 0.25,
+        "x-label": {"pt": "Parte para validação", "en": "Validation share"}, "x-advanced": true
+      },
+      "seed": {
+        "type": "integer", "minimum": 0, "maximum": 2147483647, "default": 0,
+        "x-label": {"pt": "Semente", "en": "Seed"}, "x-advanced": true
+      },
+      "delay_ms": {
+        "type": "integer", "minimum": 0, "maximum": 5000, "default": 0,
+        "x-label": {"pt": "Pausa por imagem (ms)", "en": "Pause per image (ms)"},
+        "x-help": {
+          "pt": "Deixa o worker lento de propósito, para ver o progresso e testar o cancelamento.",
+          "en": "Makes the worker slow on purpose, to watch the progress and try the cancel."
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "experimental",
+  "worker": "../../workers/fake_detect.py"
+}

@@ -64,6 +64,11 @@ labelling accelerator: its boxes are suggestions to review.
 | `det-finetune-dfine` | D-FINE or RT-DETR (second DETR family, no YOLO code) | Apache-2.0 [Verify] | S, M, L, X [Verify] | slow / good | 640 px | yes [Verify] | practical | planned |
 | `det-matching-sam3` | SAM 3 with exemplars | SAM License, gated [Fact] | 0.9 B | no / good | 1008 px | [Verify] | proven (paper) | planned |
 
+`fake-detect` is a test family (hidden in the interface): it keeps the mean box of each class and predicts, for
+every class, boxes around it moved and scored by a generator seeded with the SHA-256 of the image bytes, each with
+a near copy that the core's NMS removes. It needs only NumPy, so the whole detection path (dataset view,
+`boxes.jsonl`, suggestions, card and measure) runs without PyTorch.
+
 Ultralytics and YOLOE (AGPL-3.0) are not integrated. GroundingDINO fine-tuning (used by the CD-FSOD challenge
 winners) needs its licence read first [Verify].
 

@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import shutil
 import sys
@@ -166,6 +167,18 @@ def component_kit():
 
 
 FAKE_TRAINER = Path(__file__).parent / "continuous_learning" / "ml" / "fake_trainer.py"
+DETECTION_CONTRACT = Path(__file__).parent / "continuous_learning" / "ml" / "detection_contract.py"
+
+
+@pytest.fixture(scope="session")
+def detection_contract():
+    """The shared contract checks of the detection families (``tests/continuous_learning/ml``)."""
+    spec = importlib.util.spec_from_file_location("detection_contract", DETECTION_CONTRACT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 COLOURS = ((200, 40, 40), (40, 200, 40), (40, 40, 200), (200, 200, 40))
 
 
