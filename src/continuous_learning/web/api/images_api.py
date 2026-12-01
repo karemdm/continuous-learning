@@ -347,7 +347,7 @@ def list_images(
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=PAGE_MAX)] = PAGE_DEFAULT,
     state: Literal["all", "unlabeled", "labeled"] = "all",
-    class_id: str | None = None,
+    class_id: Annotated[list[str] | None, Query()] = None,
     annotation_type: Annotated[str, Query(alias="type")] = CLASSIFICATION,
     task: Annotated[int | None, Query(ge=1)] = None,
     job: Annotated[int | None, Query(ge=1)] = None,
@@ -371,7 +371,12 @@ def list_images(
         limit: the most images to return (up to 500).
         state: ``all``, ``labeled`` (has a label in the annotation type) or ``unlabeled``; the total counts
             the matching images.
-        class_id: when given, only the images labelled with this class (``state`` is then ignored).
+        class_id: only the images of this class: labelled with it or, for boxes, with a box of it (in a
+            ``suggested`` or ``level`` list: shown with a suggestion of it); repeat it for several classes
+            (``class_id=c001&class_id=c004``), which means any of them, so an image with boxes of both
+            counts once; up to 50 (422 ``invalid_request`` above), an unknown id matches nothing. It composes
+            (AND) with ``state``, ``suggested``, ``level``, ``task`` and ``job``; ``role`` and ``marks``
+            ignore it. An image kept to measure never matches by its hidden suggestion.
         annotation_type: the query parameter ``type``: the annotation type whose labels filter and go with
             the images (``classification`` when not given); 404 ``type_not_found`` when the project does not
             have it.
@@ -383,16 +388,16 @@ def list_images(
             it measures), ``support`` (has a class: it teaches) or ``unlabeled``; ``state`` and ``class_id``
             are then ignored.
         level: only the images nobody labelled whose suggestion has this level (``likely``, ``uncertain`` or
-            ``dont_know``); repeat it for several levels (``level=likely&level=uncertain``); ``state`` and
-            ``class_id`` are then ignored.
+            ``dont_know``); repeat it for several levels (``level=likely&level=uncertain``); ``state`` is then
+            ignored.
         marks: for an annotation type of boxes, only the images marked ``complete``, with ``boxes`` or
             ``empty`` (no box and not complete); ``state`` and ``class_id`` are then ignored.
         show_reference: True to give the class of each reference label; by default an image only says that it
             has one, so a screen that must stay blind never receives the answer.
         suggested: True for only the images pending review: no label in the annotation type and a suggestion
             (of ``level`` when given); False for only the images to label (no label and nothing to review: the
-            images held back by the reference rule count here unless ``include_reference``); ``state``,
-            ``role`` and ``class_id`` are then ignored.
+            images held back by the reference rule count here unless ``include_reference``); ``state`` and
+            ``role`` are then ignored.
         include_reference: True to include the images whose reference no person has seen in ``suggested``
             and to give an empty suggestion for them; by default they are held back (not listed by those
             filters and without ``suggestion`` in any list), so the measure stays blind. Such an image never

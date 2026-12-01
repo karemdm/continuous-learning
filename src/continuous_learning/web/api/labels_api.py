@@ -336,6 +336,7 @@ def type_labels_summary(
     task: Annotated[int | None, Query(ge=1)] = None,
     job: Annotated[int | None, Query(ge=1)] = None,
     include_reference: bool = False,
+    class_id: Annotated[list[str] | None, Query()] = None,
 ) -> SummaryOut:
     """Count the images of a project in an annotation type: total, labelled, unlabelled and per class.
 
@@ -348,6 +349,10 @@ def type_labels_summary(
         job: count ``suggestions`` in this job of the task only, from 1 (404 ``task_job_not_found``); it needs
             ``task`` (422 ``invalid_request``).
         include_reference: True to count the images held back by the reference rule as to review.
+        class_id: repeatable; ``suggestions`` then counts only the images labelled with one of these
+            classes or shown with a suggestion of one of them (the same scope as the list with ``class_id``);
+            the rest of the summary is of the whole project, so a class filter changes no count of Overview
+            or support; 422 ``invalid_request`` above 50 ids.
 
     Returns:
         The counts; ``damaged`` lists the images whose label file cannot be read; ``suggestions`` has the
@@ -360,7 +365,11 @@ def type_labels_summary(
         raise InvalidRequest("job")
     only = None if task is None else tasks.image_ids(project_id, task, job)
     review = labels.review_summary(
-        project_id, annotation_type=annotation_type, only=only, include_reference=include_reference
+        project_id,
+        annotation_type=annotation_type,
+        only=only,
+        include_reference=include_reference,
+        class_id=class_id,
     )
     return summary_out(labels.summary(project_id, annotation_type=annotation_type), review)
 

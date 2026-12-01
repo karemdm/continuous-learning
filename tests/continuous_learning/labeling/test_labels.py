@@ -361,7 +361,8 @@ def test_the_list_filters_by_class(labels, pid, ids):
     labels.set_class(pid, ids[3], "c001", 0)
     total, page = labels.list_images(pid, "all", 0, 10, class_id="c001")
     assert total == 2 and [item.id for item, _ in page] == [ids[0], ids[3]]
-    total, page = labels.list_images(pid, "unlabeled", 1, 10, "c001")  # the class wins over the state
+    assert labels.list_images(pid, "unlabeled", 0, 10, "c001") == (0, [])  # the class composes with the state
+    total, page = labels.list_images(pid, "labeled", 1, 10, "c001")
     assert total == 2 and [item.id for item, _ in page] == [ids[3]]
     assert labels.list_images(pid, "all", 0, 10, "c099") == (0, [])
 
@@ -1530,3 +1531,86 @@ def test_accepting_a_box_takes_the_image_out_of_the_measure_and_rejecting_does_n
     assert kept.reference is not None and kept.reference.seen_at is None
     seen = labels.review(pid, ids[1], 0, [ReviewOp("s1", "accept")], annotation_type="detection")
     assert seen.reference is not None and seen.reference.seen_at is not None
+
+
+def test_several_classes_are_a_union_and_an_unknown_one_matches_nothing(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.set_class(pid, ids[2], "c002", 0)
+    labels.set_class(pid, ids[3], "c001", 0)
+    total, page = labels.list_images(pid, "all", 0, 10, ["c001", "c002"])
+    assert total == 3 and [item.id for item, _ in page] == [ids[0], ids[2], ids[3]]
+    assert labels.list_images(pid, "all", 0, 10, ["c002", "c099"])[0] == 1
+    assert labels.list_images(pid, "all", 0, 10, ["c099"]) == (0, [])
+    assert labels.list_images(pid, "all", 0, 10, ["c001", "c001"])[0] == 2  # a repeated id counts once
+    assert labels.list_images(pid, "all", 0, 10, [])[0] == 6  # no id is no filter
+
+
+def test_an_image_with_boxes_of_two_classes_is_listed_once(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_boxes(
+        pid,
+        ids[0],
+        [
+            box("c002", [0.1, 0.1, 0.5, 0.5]),
+            box("c003", [0.5, 0.5, 0.9, 0.9]),
+            box("c002", [0.2, 0.2, 0.3, 0.3]),
+        ],
+        0,
+    )
+    labels.set_boxes(pid, ids[1], [box("c003", [0, 0, 0.5, 0.5])], 0)
+    total, page = labels.list_images(pid, "all", 0, 10, ["c002", "c003"], annotation_type="detection")
+    assert total == 2 and [item.id for item, _ in page] == [ids[0], ids[1]]
+    assert labels.list_images(pid, "all", 0, 10, "c002", annotation_type="detection")[0] == 1
+
+
+def test_the_class_filter_composes_with_suggested_level_and_scope(labels, pid, ids):
+    levels = [("c001", "likely"), ("c002", "uncertain"), ("c001", "uncertain"), ("c002", "likely")]
+    labels.suggest_many(pid, [(ids[i], guess(class_id, level)) for i, (class_id, level) in enumerate(levels)])
+    total, page = labels.list_images(pid, "all", 0, 10, "c001", suggested=True)
+    assert total == 2 and [item.id for item, _ in page] == [ids[0], ids[2]]
+    total, page = labels.list_images(pid, "all", 0, 10, "c001", level="uncertain")
+    assert total == 1 and page[0][0].id == ids[2]
+    total, page = labels.list_images(pid, "all", 0, 10, ["c001", "c002"], suggested=True, review_order=True)
+    assert [item.id for item, _ in page] == [ids[1], ids[2], ids[0], ids[3]]
+    assert labels.list_images(pid, "all", 0, 10, "c001", suggested=True, only=[ids[1], ids[2]])[0] == 1
+    labels.set_class(pid, ids[0], "c002", 0)  # labelled: it leaves the review and is of the class it got
+    assert labels.list_images(pid, "all", 0, 10, "c001", suggested=True)[0] == 1
+    assert labels.list_images(pid, "labeled", 0, 10, "c002")[0] == 1
+    assert labels.list_images(pid, "labeled", 0, 10, "c001")[0] == 0
+    assert (
+        labels.list_images(pid, "all", 0, 10, "c001", suggested=False)[0] == 0
+    )  # nothing to label has a class
+
+
+def test_the_class_filter_never_reveals_the_class_of_an_image_kept_to_measure(labels, pid, ids):
+    labels.import_reference(pid, ids[0], "c002", "measure_some")
+    labels.suggest_many(pid, [(ids[0], guess("c002", "likely")), (ids[1], guess("c002", "likely"))])
+    for include in (False, True):
+        total, page = labels.list_images(pid, "all", 0, 10, "c002", suggested=True, include_reference=include)
+        assert [item.id for item, _ in page] == [ids[1]]
+    assert labels.list_images(pid, "all", 0, 10, "c002", suggested=False, include_reference=True)[0] == 0
+    counts = labels.review_summary(pid, include_reference=True, class_id="c002")
+    assert (counts.total, counts.to_review, counts.held_back) == (1, 1, 0)
+
+
+def test_the_summary_of_a_class_filter_is_of_the_filtered_scope(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.set_class(pid, ids[1], "c002", 0)
+    labels.suggest_many(pid, [(ids[2], guess("c001", "likely")), (ids[3], guess("c002", "uncertain"))])
+    whole = labels.review_summary(pid)
+    assert (whole.total, whole.to_label, whole.to_review, whole.labeled) == (6, 2, 2, 2)
+    one = labels.review_summary(pid, class_id="c001")
+    assert (one.total, one.to_label, one.to_review, one.labeled, one.likely) == (2, 0, 1, 1, 1)
+    both = labels.review_summary(pid, class_id=["c001", "c002"])
+    assert both.total == 4 and both.labeled == labels.list_images(pid, "labeled", 0, 10, ["c001", "c002"])[0]
+    assert both.to_review == labels.list_images(pid, "all", 0, 10, ["c001", "c002"], suggested=True)[0]
+    assert labels.review_summary(pid, class_id="c099").total == 0
+
+
+def test_more_than_fifty_class_ids_are_refused(labels, pid, ids):
+    many = [f"c{number:03d}" for number in range(51)]
+    with pytest.raises(InvalidRequest):
+        labels.list_images(pid, "all", 0, 10, many)
+    with pytest.raises(InvalidRequest):
+        labels.review_summary(pid, class_id=many)
+    assert labels.list_images(pid, "all", 0, 10, many[:50]) == (0, [])

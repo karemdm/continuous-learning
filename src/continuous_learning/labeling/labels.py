@@ -139,6 +139,7 @@ from continuous_learning.labeling.review import (
     is_pending,
     review_counts,
     review_rank,
+    shows_suggestion,
 )
 from continuous_learning.projects.classes import find
 from continuous_learning.projects.projects import CLASSIFICATION, DETECTION, Project, Projects, require_type
@@ -147,6 +148,7 @@ LOGGER = logging.getLogger(__name__)
 
 FORMAT_VERSION = 2
 LEGACY_VERSION = 1  # a file with only the classification block (what the released versions write)
+CLASS_FILTER_MAX = 50  # the most class ids a list or a summary takes in one filter
 LABELS_FOLDER = "labels"
 # The saved index of classification; another annotation type saves to labels.<type>.index.json
 CACHE_FILE = "labels.index.json"
@@ -871,6 +873,70 @@ def has_class(entry: LabelEntry | None, class_id: str) -> bool:
         True when the class of the image is ``class_id`` or the image has a box of it.
     """
     return entry is not None and (entry.class_id == class_id or entry.boxes_of(class_id) > 0)
+
+
+def class_filter(class_id: str | Collection[str] | None) -> tuple[str, ...]:
+    """Turn the class filter of a request (one id, several or none) into a tuple of ids.
+
+    Args:
+        class_id: a class id, a collection of them or None.
+
+    Returns:
+        The ids, without repeats and in order; empty when there is no class filter.
+
+    Raises:
+        InvalidRequest: if there are more than ``CLASS_FILTER_MAX`` ids (an unknown id is not an error: it
+            matches no image).
+    """
+    if class_id is None:
+        return ()
+    ids = (class_id,) if isinstance(class_id, str) else tuple(dict.fromkeys(class_id))
+    if len(ids) > CLASS_FILTER_MAX:
+        raise InvalidRequest("class_id")
+    return ids
+
+
+def has_any_class(entry: LabelEntry | None, class_ids: Collection[str]) -> bool:
+    """Tell whether an image is labelled with one of some classes (its class, or a box of one of them).
+
+    Args:
+        entry: the entry of the index, or None for an image without a label file.
+        class_ids: the class ids; the filter is a union ("any of").
+
+    Returns:
+        True when ``has_class`` is true for at least one of them.
+    """
+    return any(has_class(entry, class_id) for class_id in class_ids)
+
+
+def suggests_any_class(entry: LabelEntry | None, class_ids: Collection[str]) -> bool:
+    """Tell whether an image nobody labelled shows a suggestion of one of some classes.
+
+    An image kept to measure never does (its suggestion is hidden, so the class filter cannot reveal it).
+
+    Args:
+        entry: the entry of the index, or None for an image without a label file.
+        class_ids: the class ids.
+
+    Returns:
+        True when the list may show the suggestion of the image and its class is one of ``class_ids``.
+    """
+    return entry is not None and shows_suggestion(entry) and entry.suggested in class_ids
+
+
+def in_class_scope(entry: LabelEntry | None, class_ids: Collection[str]) -> bool:
+    """Tell whether an image is in the scope of a class filter.
+
+    That is: labelled with one of the classes, or shown with a suggestion of one of them.
+
+    Args:
+        entry: the entry of the index, or None for an image without a label file.
+        class_ids: the class ids.
+
+    Returns:
+        True when the image is labelled with, or suggested as, one of the classes.
+    """
+    return has_any_class(entry, class_ids) or suggests_any_class(entry, class_ids)
 
 
 def has_marks(entry: LabelEntry | None, marks: str) -> bool:
@@ -2002,7 +2068,7 @@ class Labels:
         state: LabelState,
         offset: int,
         limit: int,
-        class_id: str | None = None,
+        class_id: str | Collection[str] | None = None,
         *,
         annotation_type: str = CLASSIFICATION,
         only: Sequence[str] | None = None,
@@ -2020,23 +2086,24 @@ class Labels:
             state: ``all``, ``labeled`` or ``unlabeled``.
             offset: how many matching images to skip.
             limit: the most images to return.
-            class_id: when given, only the images labelled with this class, or with a box of it (``state`` is
-                then ignored).
+            class_id: a class id, or several (any of them): only the images labelled with it, or with a box
+                of it (in a ``suggested`` or ``level`` list: the images whose suggestion shown by the list is
+                of that class; an image kept to measure never matches by its hidden suggestion). It composes
+                (AND) with ``state``, ``suggested``, ``level`` and ``only``; ``role`` and ``marks`` ignore it.
             annotation_type: the annotation type whose labels filter and go with each image.
             only: when given, only these image ids (a task or a job), in this order; ids the project does not
                 have are skipped.
             role: when given, only the images with this role (``reference``, ``support`` or ``unlabeled``, see
                 ``role_of``); ``state`` and ``class_id`` are then ignored.
             level: when given, only the images nobody labelled whose suggestion has this level, or one of
-                these levels (``likely``, ``uncertain`` or ``dont_know``); ``state`` and ``class_id`` are then
-                ignored.
+                these levels (``likely``, ``uncertain`` or ``dont_know``); ``state`` is then ignored.
             marks: when given, only the images of an annotation type of boxes that are ``complete``, have
                 ``boxes`` or are ``empty`` (no box and not complete); ``state`` and ``class_id`` are then
                 ignored.
             suggested: True for only the images pending review (no label and a suggestion, see
                 ``review.is_pending``), of ``level`` when given; False for only the images to label (no label
-                and not pending, the held back ones included unless ``include_reference``); ``state``,
-                ``role`` and ``class_id`` are then ignored.
+                and not pending, the held back ones included unless ``include_reference``); ``state`` and
+                ``role`` are then ignored.
             include_reference: True to keep the images whose reference no person has seen in a ``suggested``
                 filter (by default they are held back, so the measure stays blind); they never match ``level``
                 and go after every level in the review order, so their level is not revealed.
@@ -2060,9 +2127,11 @@ class Labels:
         entries = self._index(project_id, annotation_type).entries
         chosen: Sequence[ImageRecord] | Iterable[ImageRecord]
         levels = () if level is None else (level,) if isinstance(level, str) else tuple(level)
+        wanted_classes = class_filter(class_id)
         if marks is not None:
             chosen = [item for item in records if has_marks(entries.get(item.id), marks)]
-            total = len(chosen)
+        elif role is not None and suggested is None and not levels:
+            chosen = [item for item in records if role_of(entries.get(item.id)) == role]
         elif suggested is False:
             chosen = [
                 item
@@ -2070,28 +2139,28 @@ class Labels:
                 if not is_labeled(entries.get(item.id))
                 and not is_pending(entries.get(item.id), (), include_reference)
             ]
-            total = len(chosen)
+            if wanted_classes:
+                chosen = [item for item in chosen if has_any_class(entries.get(item.id), wanted_classes)]
         elif suggested or levels:
             pending = [
                 item for item in records if is_pending(entries.get(item.id), levels, include_reference)
             ]
+            if wanted_classes:
+                pending = [
+                    item for item in pending if suggests_any_class(entries.get(item.id), wanted_classes)
+                ]
             if suggested and review_order:
                 pending.sort(key=lambda item: review_rank(entries.get(item.id)))
             chosen = pending
-            total = len(chosen)
-        elif role is not None:
-            chosen = [item for item in records if role_of(entries.get(item.id)) == role]
-            total = len(chosen)
-        elif class_id is not None:
-            chosen = [item for item in records if has_class(entries.get(item.id), class_id)]
-            total = len(chosen)
-        elif state == "all":
-            chosen = records
-            total = len(records)
         else:
-            wanted = state == LABELED
-            chosen = [item for item in records if is_labeled(entries.get(item.id)) == wanted]
-            total = len(chosen)
+            chosen = [
+                item
+                for item in records
+                if state == "all" or is_labeled(entries.get(item.id)) == (state == LABELED)
+            ]
+            if wanted_classes:
+                chosen = [item for item in chosen if has_any_class(entries.get(item.id), wanted_classes)]
+        total = len(chosen)
         page = islice(chosen, offset, offset + limit)
         return total, [(item, entries.get(item.id)) for item in page]
 
@@ -2102,6 +2171,7 @@ class Labels:
         annotation_type: str = CLASSIFICATION,
         only: Sequence[str] | None = None,
         include_reference: bool = False,
+        class_id: str | Collection[str] | None = None,
     ) -> ReviewCounts:
         """Count the images of a scope to label, to review and labelled, and the suggestions per level.
 
@@ -2111,6 +2181,9 @@ class Labels:
             only: when given, only these image ids (a task or a job); ids the project does not have are
                 skipped.
             include_reference: True to count the images held back by the reference rule as to review.
+            class_id: a class id, or several (any of them): the scope is then only the images labelled with
+                one of them (or with a box of it) or shown with a suggestion of one of them, so every count is
+                of the filtered scope and the counts of a segment equal the total of its list.
 
         Returns:
             The counts, from the index (no label file is read); the three buckets add up to the images of the
@@ -2126,7 +2199,11 @@ class Labels:
         wanted: Iterable[str] = known if only is None else [item for item in only if item in known]
         with self.projects.lock(project_id):
             entries = self._index(project_id, annotation_type).entries
-            return review_counts((entries.get(image_id) for image_id in wanted), include_reference)
+            found: Iterable[LabelEntry | None] = (entries.get(image_id) for image_id in wanted)
+            classes = class_filter(class_id)
+            if classes:
+                found = (entry for entry in found if in_class_scope(entry, classes))
+            return review_counts(found, include_reference)
 
     def support(
         self, project_id: str, include_batch_accepted: bool = False, *, annotation_type: str = CLASSIFICATION

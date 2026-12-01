@@ -396,3 +396,43 @@ def test_the_images_list_filters_complete_boxes_and_empty(client, pid, ids, boxe
     assert counts == {"complete": 2, "boxes": 1, "empty": 2}
     wrong = client.get(url, params={"type": "detection", "marks": "other"})
     assert (wrong.status_code, wrong.json()["code"]) == (422, "invalid_request")
+
+
+def test_class_id_repeats_for_a_union_and_composes_with_the_other_filters(client, pid, ids):
+    labels = client.app.state.labels
+    put(client, pid, ids[0], "c001", 0)
+    put(client, pid, ids[1], "c002", 0)
+    labels.suggest_many(
+        pid,
+        [
+            (ids[2], {"class": "c001", "score": 0.5, "level": "uncertain", "model": 1, "run": "r1"}),
+            (ids[3], {"class": "c002", "score": 0.5, "level": "likely", "model": 1, "run": "r1"}),
+        ],
+    )
+    url = f"/api/projects/{pid}/images"
+
+    def listed(**params):
+        body = client.get(url, params=params).json()
+        return body["total"], [item["id"] for item in body["items"]]
+
+    assert listed(class_id="c001") == (1, [ids[0]])
+    assert listed(class_id=["c001", "c002"]) == (2, [ids[0], ids[1]])
+    assert listed(class_id=["c001", "c002"], state="unlabeled") == (0, [])
+    assert listed(class_id=["c001", "c002"], suggested=True, sort="review") == (2, [ids[2], ids[3]])
+    assert listed(class_id="c001", level="uncertain") == (1, [ids[2]])
+    assert listed(class_id="c002", level="uncertain") == (0, [])
+    assert listed(class_id="c099") == (0, [])
+    summary = f"/api/projects/{pid}/types/classification/labels/summary"
+    one = client.get(summary, params={"class_id": "c001"}).json()
+    assert one["suggestions"]["total"] == 2 and one["per_class"] == {"c001": 1, "c002": 1}
+    both = client.get(summary, params={"class_id": ["c001", "c002"]}).json()["suggestions"]
+    assert both["total"] == 4 and both["to_review"] == listed(class_id=["c001", "c002"], suggested=True)[0]
+    assert both["labeled"] == listed(class_id=["c001", "c002"], state="labeled")[0]
+
+
+def test_more_than_fifty_class_ids_are_a_422(client, pid, ids):
+    many = [f"c{number:03d}" for number in range(51)]
+    assert client.get(f"/api/projects/{pid}/images", params={"class_id": many}).status_code == 422
+    summary = f"/api/projects/{pid}/types/classification/labels/summary"
+    assert client.get(summary, params={"class_id": many}).status_code == 422
+    assert client.get(summary, params={"class_id": many[:50]}).status_code == 200

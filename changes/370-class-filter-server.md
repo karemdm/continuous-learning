@@ -1,0 +1,1 @@
+- The images list and the labels summary take several classes (repeat class_id, any of them, up to 50) and the class filter now combines with state, suggested, level, task and job instead of replacing them.
