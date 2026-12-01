@@ -1549,7 +1549,8 @@ def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_m
     assert "@media (max-width: 767px) {" in css
     assert ".label-toolbar .btn:not(.btn-icon) span" in css
     page = client.get("/").text
-    assert 'data-i18n-title="ui.label.undo"' in page and 'data-i18n-title="ui.label.clear"' in page  # icon-only buttons keep a title
+    # the icon-only buttons keep a title
+    assert 'data-i18n-title="ui.label.undo"' in page and 'data-i18n-title="ui.label.clear"' in page
     box = read_static("js", "components", "box-screen.js")
     assert 'redo.title = t("ui.boxes.redo");' in box
     assert 'class: "btn btn-secondary label-complete"' in box
