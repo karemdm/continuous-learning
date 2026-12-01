@@ -465,6 +465,20 @@ def test_below_1100_px_the_tabs_go_under_the_image_and_the_page_scrolls_so_the_c
     assert ".label-work { min-block-size: clamp(280px, 45vh, 520px); }" in block
 
 
+def test_label_folds_the_model_banner_and_keeps_the_answer_strip_above_the_bottom_bar_on_a_phone():
+    panel = read_static("js", "components", "learn-panel.js")
+    assert 'el("details", { class: "learn-fold"' in panel and "ui.learn.fold.details" in panel
+    assert "fold: true" in read_static("js", "components", "label-screen.js")
+    assert "ui.review.segment_short.review" in read_static("js", "components", "review-filter.js")
+    css = read_static("css", "label.css")
+    phone = css[
+        css.index("/* phones: a level chip shows its icon") : css.index(
+            "/* the filter chips of the levels */"
+        )
+    ]
+    assert "position: sticky; inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px)" in phone
+
+
 def test_the_label_calls_use_the_routes_of_the_classification_type():
     for name in ("label-screen.js", "label-session.js"):
         script = read_static("js", "components", name)

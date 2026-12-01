@@ -323,6 +323,7 @@ export async function mountLabel(root, project, signal, scope = null) {
   const learn = createLearnPanel({
     projectId: project.id,
     type: project.type,
+    fold: true,
     signal,
     onLearned: () => {
       suggestions.clear();

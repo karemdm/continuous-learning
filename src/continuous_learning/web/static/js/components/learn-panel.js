@@ -133,13 +133,16 @@ export function againText(newest, fresh, current) {
  * @param {boolean} [options.primary] - draw the button as the primary action (Models > Train, where it is the only one).
  * @param {boolean} [options.compact] - say in one summary what the last version learned from and what learning again
  *   does, instead of the measure line (Models, where Versions and Evaluate hold the measure).
+ * @param {boolean} [options.fold] - keep the result line and the hint behind one line with a "Details" disclosure
+ *   ("Model m1, 15 examples. Details"), open only while there is something to act on (new examples, a failure); Label
+ *   uses it so the image comes first, most of all on a phone.
  * @param {Function} [options.onOpenVersion] - called with the number of the version a learning made when the person
  *   follows the link of the toast (Models shows it in Versions; the other screens go to Models).
  * @returns {{button: HTMLElement, card: HTMLElement, refresh: Function, busy: Function, latest: Function}} the
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
-export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = () => ({}), getBlock = () => "", primary = false, compact = false, onOpenVersion = null }) {
+export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = () => ({}), getBlock = () => "", primary = false, compact = false, fold = false, onOpenVersion = null }) {
   const base = typePath(projectId, type);
   let info = null;
   let learnable = null;  // null until the families are read; false for a kind with no learning family yet
@@ -160,7 +163,10 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   const live = el("p", { class: "sr-only", role: "status" });
   const failed = el("div", { class: "notice notice-danger learn-failure", role: "alert", hidden: true });
   const working = el("div", { class: "learn-working", hidden: true }, el("div", { class: "learn-head" }, title, cancel), bar, numbers);
-  const card = el("section", { class: "learn-card", "aria-label": t("ui.learn.card") }, working, failed, line, hint, live);
+  const summary = el("summary", { class: "learn-summary" }, el("span", { class: "learn-summary-text" }), el("span", { class: "learn-summary-more" }));
+  const folded = el("details", { class: "learn-fold", hidden: true }, summary, line, hint);
+  const card = el("section", { class: `learn-card${fold ? " is-folded" : ""}`, "aria-label": t("ui.learn.card") }, working, failed, ...(fold ? [folded] : [line, hint]), live);
+  let acting = false;  // what the fold last opened for, so a choice of the person is kept until something new needs them
   card.hidden = true;
   button.setAttribute("aria-describedby", reason.id);
 
@@ -200,9 +206,27 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     hint.hidden = running !== null || !newest || !state.can_learn;
     hint.querySelector(".learn-hint-text").textContent = hint.hidden ? "" : `${compact ? learnedText(newest) : ""} ${againText(newest.number, fresh, info.current ?? null)}`.trim();
     card.hidden = running === null && line.hidden && hint.hidden && failed.hidden;
+    if (fold) {
+      paintFold(shown, fresh > 0);
+    }
     card.setAttribute("aria-label", t("ui.learn.card"));
     if (running !== null && phase) {
       paintPhase();
+    }
+  }
+
+  /**
+   * Draw the one line of the fold and open it only while there is something to act on.
+   * @param {Object|null} shown - the model card the line describes.
+   * @param {boolean} fresh - true when examples came after the newest version (learning again changes something).
+   */
+  function paintFold(shown, fresh) {
+    folded.hidden = !shown || (line.hidden && hint.hidden);
+    summary.querySelector(".learn-summary-text").textContent = shown ? t("ui.learn.fold", { model: shown.number, examples: shown.support?.n ?? 0 }) : "";
+    summary.querySelector(".learn-summary-more").textContent = t("ui.learn.fold.details");
+    if (fresh !== acting) {
+      folded.open = fresh;
+      acting = fresh;
     }
   }
 

@@ -97,7 +97,12 @@ export function createReviewFilter({ onChange, onEverything = null }) {
         "data-segment": segment,
         onclick: () => change({ segment, level: segment === "review" ? state.level : null }),
       },
-      el("span", { class: "review-segment-name", text: t(`ui.review.segment.${segment}`) }),
+      el(
+        "span",
+        { class: "review-segment-name" },
+        el("span", { class: "review-name-long", text: t(`ui.review.segment.${segment}`) }),
+        segment === "review" ? el("span", { class: "review-name-short", text: t("ui.review.segment_short.review"), "aria-hidden": "true" }) : null,
+      ),
       el("span", { class: "review-count", text: value === null ? "" : formatNumber(value) }),
     );
   }

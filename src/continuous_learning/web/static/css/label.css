@@ -604,8 +604,11 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-head { flex-wrap: wrap; margin-block-end: var(--space-2); }
   .label-head .area-title { font-size: var(--text-lg); }
   .label-project { display: none; }
-  .label-progress, .label-learn { flex: 1 1 100%; }
-  .label-scope-host { flex-basis: 100%; }
+  .label-head { align-items: center; }
+  .label-scope-host { flex: 1 1 calc(100% - 7rem); min-inline-size: 0; }  /* the title and the task share the first line */
+  .label-progress { flex: 1 1 6rem; min-inline-size: 6rem; }  /* the progress and Learn again share the second */
+  .label-learn { flex: none; }
+  .label-learn .btn { padding-inline: var(--space-2); font-size: var(--text-base); }
   .label-scope-host .scope-bar { inline-size: 100%; }  /* the two selects share the line */
   .label-scope-host .scope-field { flex: 1 1 0; min-inline-size: 0; }
   .label-scope-host .scope-field .input { inline-size: 100%; max-inline-size: none; }
@@ -681,6 +684,13 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .learn-title { font-weight: var(--weight-strong); }
 .learn-line.is-error { color: var(--danger); font-weight: var(--weight-medium); }
 .learn-hint { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+/* folded (Label): one line and a disclosure; the result and the hint are inside */
+.learn-card.is-folded { padding-block: 0; }
+.learn-fold { display: grid; gap: var(--space-2); }
+.learn-fold[hidden] { display: none; }
+.learn-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-block-size: var(--control-md); cursor: pointer; font-size: var(--text-base); }
+.learn-summary-more { color: var(--brand); text-decoration: underline; }
+.learn-fold[open] > .learn-line, .learn-fold[open] > .learn-hint { margin-block-end: var(--space-2); }
 .learn-consent-facts { margin: 0; padding-inline-start: 1.2rem; }
 
 .suggest-chip {
@@ -772,6 +782,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .review-segment { display: inline-flex; align-items: baseline; gap: var(--space-1_5); min-block-size: var(--control-md); }
 .review-segment[aria-checked="true"] { background: var(--brand-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--brand); }
 .review-segment:disabled { cursor: not-allowed; opacity: 0.6; }
+.review-name-short { display: none; }  /* phones: the short word, so the segment is one line */
 .review-count { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .review-levels { display: flex; flex-wrap: wrap; gap: var(--space-1_5); }
 .review-levels[hidden], .review-include[hidden], .review-source[hidden] { display: none; }
@@ -811,9 +822,13 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
    one row of three equal buttons under the image, and the chip over the image is the only chip of the suggestion */
 @media (max-width: 767px) {
   .review-segments { inline-size: 100%; }
-  .review-segment { flex: 1 1 0; justify-content: center; flex-wrap: wrap; text-align: center; min-block-size: 48px; }
+  .review-segment { flex: 1 1 0; justify-content: center; flex-wrap: nowrap; text-align: center; min-block-size: 44px; padding-inline: var(--space-1); }
+  .review-name-long { display: none; }
+  .review-name-short { display: inline; }
+  .review-segment .review-name-long:only-child { display: inline; }  /* the segments that have no short word */
   .review-levels .chip-level:not([aria-pressed="true"]):not(.is-all) .chip-level-word { display: none; }
-  .label-current:has(.answer-buttons) { flex-wrap: wrap; }
+  .label-current:has(.answer-buttons) { flex-wrap: wrap; position: sticky; inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px) + var(--space-1)); }  /* Accept stays in view, just above the bottom bar */
+  .review-source { display: none; }  /* the model is in the line above the filter */
   .label-current:has(.answer-buttons) > .current-state, .label-current:has(.answer-buttons) > .suggest-chip { display: none; }
   .answer-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); inline-size: 100%; margin: 0; }
   .answer-buttons:not(:has(.btn-primary)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
