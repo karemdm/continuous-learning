@@ -1520,6 +1520,20 @@ def test_models_and_evaluate_of_a_type_without_models_show_a_calm_notice_with_li
         assert {"ui.type_soon.text", "ui.type_soon.label", "ui.type_soon.data"} <= set(texts)
 
 
+def test_models_and_evaluate_check_the_families_before_they_call_the_models_route_of_a_type():
+    for page in ("models.js", "evaluate.js"):
+        source = read_static("js", "pages", page)
+        check = source.index("learnsKind(answer.families, project.type)")
+        assert check < source.index("${base}/models"), "the models route must come after the family check"
+        assert 'api("/api/families"' in source and "drawTypeSoon(shown.id)" in source
+
+
+def test_compare_does_not_send_the_same_pair_twice_in_a_row():
+    panel = read_static("js", "components", "compare-panel.js")
+    assert "if (key === asked)" in panel
+    assert panel.index("asked = key;") < panel.index("/models/compare?a=")
+
+
 def test_data_shows_no_lagging_counts_while_an_import_runs():
     library = read_static("js", "components", "data-library.js")
     assert "const importing = session !== null;" in library

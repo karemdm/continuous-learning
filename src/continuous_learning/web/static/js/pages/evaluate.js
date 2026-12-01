@@ -16,6 +16,7 @@ import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
+import { learnsKind } from "../shell/families.js";
 import { curvePoints } from "../shell/measure.js";
 import { projectHref } from "../shell/routes.js";
 import { typePath, withTypes } from "../shell/types.js";
@@ -26,13 +27,14 @@ const FLOOR = 10;
 /**
  * Read what the page shows.
  * @param {Object} project - the project with its types.
+ * @param {Array<Object>} families - the family catalogue, already read (it says whether the type can learn).
  * @returns {Promise<Object>} `{base, families, info, current, reference}`.
  */
-async function loadEvaluate(project) {
+async function loadEvaluate(project, families) {
   const base = typePath(project.id, project.type);
   const quiet = { quiet: true };
-  const [families, info, current, summary] = await Promise.all([api("/api/families", quiet), api(`${base}/models`, quiet), api(`${base}/models/current`, quiet), api(`${base}/labels/summary`, quiet)]);
-  return { base, families: families.families, info, current: current.current, reference: summary.reference };
+  const [info, current, summary] = await Promise.all([api(`${base}/models`, quiet), api(`${base}/models/current`, quiet), api(`${base}/labels/summary`, quiet)]);
+  return { base, families, info, current: current.current, reference: summary.reference };
 }
 
 /**
@@ -92,11 +94,17 @@ export function showEvaluate(root, restart) {
     }
   }, { signal });
   const loading = root.querySelector("#evaluate-loading");
-  api(`/api/projects/${shown.id}`, { quiet: true })
-    .then(withTypes)
-    .then(async (project) => {
+  Promise.all([api(`/api/projects/${shown.id}`, { quiet: true }).then(withTypes), api("/api/families", { quiet: true })])
+    .then(async ([project, answer]) => {
       root.querySelector("#evaluate-project").textContent = project.name;
-      const data = await loadEvaluate(project);
+      if (!learnsKind(answer.families, project.type)) {  // no learning family for the type: its models route is not called
+        if (!signal.aborted) {
+          loading.hidden = true;
+          root.querySelector("#evaluate-body").replaceChildren(drawTypeSoon(shown.id));
+        }
+        return;
+      }
+      const data = await loadEvaluate(project, answer.families);
       if (signal.aborted) {
         return;
       }

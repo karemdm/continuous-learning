@@ -16,6 +16,7 @@ import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
+import { learnsKind } from "../shell/families.js";
 import { findActiveJob } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { chosenType, loadCatalogue, loadTypes, typePath } from "../shell/types.js";
@@ -61,13 +62,14 @@ function loadingSkeleton() {
 /**
  * Read everything the tabs need.
  * @param {Object} project - the project with its types (`readProject`).
+ * @param {Array<Object>} families - the family catalogue, already read (it says whether the type can learn).
  * @returns {Promise<Object>} `{catalogue, families, devices, info, current, reference}`.
  */
-async function loadModels(project) {
+async function loadModels(project, families) {
   const base = typePath(project.id, project.type);
   const quiet = { quiet: true };
-  const [catalogue, families, devices, info, current, summary] = await Promise.all([loadCatalogue(), api("/api/families", quiet), api("/api/devices", quiet), api(`${base}/models`, quiet), api(`${base}/models/current`, quiet), api(`${base}/labels/summary`, quiet).catch(() => null)]);
-  return { base, catalogue, families: families.families, devices, info, current: current.current, reference: summary?.reference ?? null };
+  const [catalogue, devices, info, current, summary] = await Promise.all([loadCatalogue(), api("/api/devices", quiet), api(`${base}/models`, quiet), api(`${base}/models/current`, quiet), api(`${base}/labels/summary`, quiet).catch(() => null)]);
+  return { base, catalogue, families, devices, info, current: current.current, reference: summary?.reference ?? null };
 }
 
 /**
@@ -214,10 +216,17 @@ export function showModels(root, restart) {
   root.querySelector("#models-loading").hidden = true;
   body.setAttribute("aria-busy", "true");
   body.replaceChildren(loadingSkeleton());
-  readProject(shown.id)
-    .then(async (project) => {
+  Promise.all([readProject(shown.id), api("/api/families", { quiet: true })])
+    .then(async ([project, answer]) => {
       root.querySelector("#models-project").textContent = project.name;
-      const data = await loadModels(project);
+      if (!learnsKind(answer.families, project.type)) {  // no learning family for the type: its models route is not called
+        if (!signal.aborted) {
+          body.removeAttribute("aria-busy");
+          body.replaceChildren(drawTypeSoon(shown.id));
+        }
+        return;
+      }
+      const data = await loadModels(project, answer.families);
       if (signal.aborted) {
         return;
       }

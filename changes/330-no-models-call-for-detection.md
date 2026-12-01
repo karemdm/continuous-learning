@@ -1,0 +1,1 @@
+- Models and Evaluate of a type with no learning family (detection) read the family list first and no longer call the models route (the 422 in the console is gone), and Compare sends one request for a pair instead of repeating it (#330).

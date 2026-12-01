@@ -65,6 +65,7 @@ export function createComparePanel(ctx) {
   let a = null;
   let b = null;
   let token = 0;
+  let asked = "";  // the pair and the versions of the last request: the same one is not sent again
   const selectA = el("select", { class: "input", id: "compare-a", onchange: () => change() });
   const selectB = el("select", { class: "input", id: "compare-b", onchange: () => change() });
   const result = el("div", { class: "compare-out" });
@@ -88,6 +89,11 @@ export function createComparePanel(ctx) {
   async function change() {
     a = Number(selectA.value);
     b = Number(selectB.value);
+    const key = `${a}:${b}:${ctx.info().models.map((card) => `${card.number}.${card.measure?.n ?? 0}`).join(",")}`;
+    if (key === asked) {
+      return;
+    }
+    asked = key;
     const mine = ++token;
     if (a === b || Number.isNaN(a) || Number.isNaN(b)) {
       result.replaceChildren(el("p", { class: "muted", text: t("ui.models.compare.same") }));
