@@ -6,7 +6,8 @@
  * highlights its box on the image and the other way round; clicking a row selects the box. The arrow keys move
  * between rows, Enter selects the box and Delete deletes it. The class colour is only the swatch: rows are never
  * tinted. The footer says whether the image is marked complete and lists the classes marked "not here", each with a
- * remove button.
+ * remove button. The eye in the header of the tab hides or shows every shape at once (the H key does the same); that
+ * state is forgotten when the next image comes.
  * @module components/shape-list
  */
 
@@ -32,22 +33,52 @@ const MENU_GAP = 4;
  * @param {Function} options.onDuplicate - called with the id of the box to duplicate.
  * @param {Function} options.onVisibility - called with `(hidden, isolated)` when the eyes change: the ids of the
  *   hidden boxes (a Set) and the class shown alone (an id, or null).
+ * @param {Function} [options.onHideAll] - called with true when the eye of the header hides every shape, with false
+ *   when they are shown again.
  * @returns {Object} the list: `element`, `update(boxes, selectedId, marks)`, `setHover(id)`, `count()`,
- *   `refresh()` and `resetView()` (every box shown again, for the next image).
+ *   `refresh()`, `allHidden()`, `setAllHidden(on)` and `resetView()` (every box shown again, for the next image).
  */
-export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onVisibility }) {
+export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onVisibility, onHideAll = () => {} }) {
   let boxes = [];
   let selectedId = null;
   let hoverId = null;
   let hidden = new Set();
   let isolated = null;
+  let allHidden = false;
   /** @type {{complete: boolean, absent: string[]}|null} */
   let marks = null;
   const footer = el("div", { class: "shape-footer" });
-  const title = el("h3", { class: "sr-only shape-list-title", "aria-live": "polite" });
+  const title = el("h3", { class: "shape-list-title", "aria-live": "polite" });
+  const eyeAll = el("button", { type: "button", class: "btn btn-ghost btn-icon shape-eye-all", onclick: () => setAllHidden(!allHidden) });
+  const head = el("div", { class: "shape-head" }, title, eyeAll);
   const empty = el("p", { class: "muted shape-list-empty" });
   const list = el("ul", { class: "shape-list", role: "listbox" });
-  const element = el("div", { class: "shape-panel" }, title, empty, list, footer);
+  const element = el("div", { class: "shape-panel" }, head, empty, list, footer);
+
+  /**
+   * Draw the eye of the header: closed while every shape is hidden.
+   */
+  function paintEyeAll() {
+    const label = t(allHidden ? "ui.boxes.show_all" : "ui.boxes.hide_all");
+    eyeAll.setAttribute("aria-pressed", String(allHidden));
+    eyeAll.setAttribute("aria-label", label);
+    eyeAll.title = label;
+    eyeAll.disabled = boxes.length === 0 && !allHidden;
+    eyeAll.replaceChildren(icon(allHidden ? "eye_off" : "eye"));
+  }
+
+  /**
+   * Hide every shape of the image, or show them again.
+   * @param {boolean} on - true to hide them all.
+   */
+  function setAllHidden(on) {
+    if (on === allHidden) {
+      return;
+    }
+    allHidden = on;
+    onHideAll(on);
+    paintEyeAll();
+  }
 
   /**
    * Tell the screen which boxes are hidden and which class is shown alone.
@@ -162,6 +193,7 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
    */
   function paint() {
     title.textContent = t("ui.boxes.shapes.count", { count: boxes.length });
+    paintEyeAll();
     empty.hidden = boxes.length > 0;
     empty.textContent = t("ui.boxes.shapes.empty");
     list.setAttribute("aria-label", t("ui.boxes.shapes.title"));
@@ -271,8 +303,11 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
       }
     },
     count: () => boxes.length,
+    allHidden: () => allHidden,
+    setAllHidden,
     /** Show every box again (the next image has other boxes). */
     resetView() {
+      setAllHidden(false);
       if (hidden.size > 0 || isolated !== null) {
         hidden = new Set();
         isolated = null;

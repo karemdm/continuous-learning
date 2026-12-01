@@ -56,6 +56,7 @@ const PRELOAD_AHEAD = 2;
 const DIGIT = /^(Digit|Numpad)([1-9])$/;
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const BIG_STEP = 10;
+const HOLD_MS = 350;  // H held longer than this only peeks; a shorter tap toggles
 const AUTO_KEY = "label_auto_advance";
 const UNDO_TOAST_MS = 5000;
 
@@ -158,6 +159,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   let retryLast = null;
   let summaryTimer = null;
   let toolBeforeSpace = null;
+  let hideKey = null;  // the H key while it is down: `{was, at}` (whether the shapes were hidden, and when)
   let autoAdvance = readSetting(AUTO_KEY, "on") !== "off";
   const helpKey = `box_help_${project.id}`;
   const hintKey = `box_hint_${project.id}`;
@@ -213,6 +215,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     onPresent: (classId) => toggleAbsent(classId),
     onDuplicate: (id) => editor.duplicate(id),
     onVisibility: (hidden, isolated) => editor?.setVisibility(hidden, isolated),
+    onHideAll: (on) => editor?.setPeek(on),
   });
   const auto = q("#label-auto");
   auto.checked = autoAdvance;
@@ -607,6 +610,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
    * @param {string} kind - what changed (`add`, `move`, `resize`, `delete`, `class`).
    */
   function changed(boxes, kind) {
+    shapes.setAllHidden(false);  // a new or changed box is never drawn out of sight
     const image = queue.current();
     const state = image ? session.state(image.id) : null;
     if (!state) {
@@ -841,6 +845,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     [
       { codes: ["KeyV"], label: "V", description: () => t("ui.boxes.keys.select"), handler: () => setTool("select") },
       { codes: ["KeyB"], label: "B", description: () => t("ui.boxes.keys.box"), handler: () => setTool("box") },
+      // the behaviour of H (tap to hide or show every shape, hold to peek) is in the key listeners below; this row only lists it
+      { codes: ["KeyH"], label: "H", description: () => t("ui.boxes.keys.hide_all"), handler: () => {} },
       { match: (event) => DIGIT.test(event.code) && !event.shiftKey, label: "1–9", description: () => t("ui.boxes.keys.class"), handler: (event) => { const item = classes[Number(event.code.slice(-1)) - 1]; if (item) { chooseClass(item); } } },
       { match: (event) => event.key === "/" && !event.shiftKey, label: "/", description: () => t("ui.label.keys.search"), handler: () => picker.focusSearch() },
       { match: (event) => event.code === "Enter" && editor.tool() === "box" && !event.target.closest?.("button, a, summary"), label: "Enter", description: () => t("ui.boxes.keys.add"), handler: () => editor.addAtCentre(visible()) },
@@ -863,7 +869,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     ],
     signal,
   );
-  // held keys: Space pans while it is down, H hides every box while it is down
+  // held keys: Space pans while it is down; H taps to hide or show every shape and, held past HOLD_MS, only peeks
+  // (the shapes come back when it is released)
   document.addEventListener("keydown", (event) => {
     if (isTypingTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey || document.querySelector("dialog[open]")) {
       return;
@@ -875,18 +882,27 @@ export async function mountBoxes(root, project, signal, scope, restart) {
         setTool("pan");
       }
     } else if (event.code === "KeyH" && !event.repeat) {
-      editor.setPeek(true);
+      hideKey = { was: shapes.allHidden(), at: Date.now() };
+      shapes.setAllHidden(!hideKey.was);
     }
   }, { signal });
   document.addEventListener("keyup", (event) => {
     if (event.code === "Space" && toolBeforeSpace !== null) {
       setTool(toolBeforeSpace);
       toolBeforeSpace = null;
-    } else if (event.code === "KeyH") {
-      editor.setPeek(false);
+    } else if (event.code === "KeyH" && hideKey !== null) {
+      if (Date.now() - hideKey.at > HOLD_MS) {
+        shapes.setAllHidden(hideKey.was);
+      }
+      hideKey = null;
     }
   }, { signal });
-  window.addEventListener("blur", () => editor.setPeek(false), { signal });
+  window.addEventListener("blur", () => {
+    if (hideKey !== null) {
+      shapes.setAllHidden(hideKey.was);
+      hideKey = null;
+    }
+  }, { signal });
   window.addEventListener("beforeunload", (event) => {
     if (session.pending()) {
       session.flush();

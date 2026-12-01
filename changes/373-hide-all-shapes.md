@@ -1,0 +1,1 @@
+- The Shapes tab has an eye in its header that hides or shows every shape at once (shortcut H: tap to toggle, hold to peek), and the state resets on the next image.

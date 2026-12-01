@@ -372,7 +372,11 @@
 
 /* the Shapes tab of a type with boxes (components/shape-list.js): 28 px rows, never tinted by the class colour */
 .shape-panel { flex: 1; min-block-size: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.shape-list-title { margin: 0; }
+.shape-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.shape-list-title { margin: 0; font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--muted); }
+.shape-eye-all { flex: none; inline-size: var(--control-sm); min-inline-size: 0; block-size: var(--control-sm); min-block-size: 0; padding: 0; }
+.shape-eye-all[aria-pressed="true"] { color: var(--text); background: var(--surface-3); }
+@media (pointer: coarse) { .shape-eye-all { inline-size: var(--hit-min); block-size: var(--hit-min); } }
 .tab-count { font-family: var(--mono); font-size: var(--text-sm); font-variant-numeric: tabular-nums; color: var(--muted); }
 .shape-list-empty { margin: 0; }
 .shape-list { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; }

@@ -661,7 +661,7 @@ touch and phones). Dragging inside moves, a handle resizes, a drag shorter than 
 the size in pixels of the image while drawing or resizing. Keyboard only: Enter with the Box tool adds a box in the
 middle of the view, arrows move the selected box 1 px (Shift 10), Ctrl and arrows resize it from the bottom-right
 corner, Tab and Shift+Tab walk the boxes (on the image), Esc cancels a drawing, then deselects, then goes back to
-Select; Ctrl+Z, Ctrl+Shift+Z (or Ctrl+Y) undo and redo per image; hold `H` to hide the boxes (Peek), hold `Space` to
+Select; Ctrl+Z, Ctrl+Shift+Z (or Ctrl+Y) undo and redo per image; tap `H` to hide or show every shape (the eye in the header of the Shapes tab does the same; the state resets on the next image), hold `H` to only peek, hold `Space` to
 pan. Every change is drawn at once and the whole image (boxes, `complete`, `absent`) is saved a moment later with
 its `rev`; another tab that saved first opens a dialog to keep its boxes or this tab's. Zoom `+/-`/wheel, `0` or `F`
 fit. Planned: context menu (duplicate, copy, paste, hide, lock), Layers popover, minimap.
@@ -1213,7 +1213,7 @@ arrive.
   `--selected-on-canvas` `#7aa2ff`, `--suggest-on-canvas` `#f592cc`, `--reference-on-canvas` `#5fd0bf` (the theme
   tokens give 2.4 to 2.7:1 on the light value of `--canvas`); chips and rows around the image keep the theme tokens.
   Handles and chips use the black and white sandwich (`--handle-ring`, `--handle-fill`).
-- **Peek**: hold `H` to hide every overlay and look at the raw pixels (built for boxes).
+- **Peek**: tap `H` to hide or show every overlay, or hold it to look at the raw pixels and release to bring them back (built for boxes).
 - **Label tag** (built for boxes): solid fill in the class colour, text colour by luminance (`onColor`), at least 12 px, with
   the class name; outside the box at the top left, inside when clipped.
 - **Suggestions**: dashed stroke in `--suggest` (`--suggest-dash` 8 5; `.overlay-suggest`), no fill (an optional 10%
