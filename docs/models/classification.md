@@ -115,6 +115,11 @@ other.
 - **Cost.** A ViT-B on 224 x 224 inputs: on CPU it embeds several times slower than DINOv2 ViT-S/14 (the
   manifest says `slow` on CPU), once per image, because the vectors are cached; the head is as fast as for
   DINOv2.
+- **Near-duplicate groups.** The groups that keep the measure honest (examples and measured images in different
+  groups, bootstrap by group) stay those of the DINOv2 embeddings: SigLIP 2 vectors are so close to each other
+  that the threshold chosen on DINOv2 (0.95) joins almost every image (on Magnetic Tile, 1,313 of 1,344 images in
+  one group), so its component file says `"near_duplicates": false` and its embed job leaves the groups of the
+  project as they are. A project that was never embedded with DINOv2 has no groups: each image is its own group.
 - **Why a second backbone.** SigLIP 2 is trained to match images with text (sigmoid loss, WebLI), DINOv2 with
   self-supervision on images alone, so they see different things; which one suits a dataset is measured, not
   assumed: learn once with each and compare the two versions in Evaluate (same reference images, paired

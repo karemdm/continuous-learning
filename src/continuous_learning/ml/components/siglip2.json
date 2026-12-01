@@ -23,6 +23,7 @@
     "std": [0.5, 0.5, 0.5]
   },
   "output": {"token": "map", "normalise": "l2", "dtype": "float32"},
+  "near_duplicates": false,
   "variants": [
     {
       "id": "vitb16",

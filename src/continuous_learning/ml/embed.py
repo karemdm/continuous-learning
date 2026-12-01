@@ -10,7 +10,9 @@ One job, on the lane of its device (one heavy job per device):
 3. **Worker.** ``<ml_python> run.py spec.json`` runs the component's worker (``embed``); each ``segment``
    line is committed to the workspace cache at once, so half-done work survives a cancel or a crash.
 4. **Groups.** The near-duplicate groups of the project are computed from every cached vector of its images
-   (``ml/groups.py``) and written to ``<project>/groups.json``; this also runs when nothing was missing.
+   (``ml/groups.py``) and written to ``<project>/groups.json``; this also runs when nothing was missing. A
+   component whose file says ``"near_duplicates": false`` (SigLIP 2: its embeddings are so close to each other
+   that the threshold chosen on DINOv2 would join almost every image) leaves the groups as they are.
 
 The run folder is ``<workspace>/runs/<job id>/``; it is removed when the job succeeds or is cancelled and kept
 after a failure for its ``worker.log``.
@@ -38,7 +40,13 @@ from continuous_learning.ml.components import (
 )
 from continuous_learning.ml.devices import CPU, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.embeddings import EmbeddingStore
-from continuous_learning.ml.groups import DEFAULT_THRESHOLD, Groups, near_duplicate_groups, save_groups
+from continuous_learning.ml.groups import (
+    DEFAULT_THRESHOLD,
+    Groups,
+    load_groups,
+    near_duplicate_groups,
+    save_groups,
+)
 from continuous_learning.ml.protocol import PROTOCOL_VERSION, SEGMENT, Message
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.self_check import run_dir
@@ -252,7 +260,8 @@ def run_embed(
 
     Returns:
         ``{component, variant, extractor_fp, device, images, missing, embedded, skipped, cancelled, seconds,
-        images_per_second, groups}`` and ``next_job`` when ``after`` queued one.
+        images_per_second, groups}`` and ``next_job`` when ``after`` queued one; ``groups`` is the summary of
+        the groups of the project (None when a component that does not group found none).
     """
     root = images.projects.workspace.root
     store = EmbeddingStore(root, extractor.fingerprint)
@@ -299,7 +308,11 @@ def run_embed(
         )
     else:
         result["cancelled"] = context.cancelled()
-    result["groups"] = compute_groups(images, project_id, store, threshold).summary()
+    if extractor.component.near_duplicates:
+        result["groups"] = compute_groups(images, project_id, store, threshold).summary()
+    else:  # the threshold does not fit these embeddings: the groups of the project stay as they are
+        kept = load_groups(images.projects.path_of(project_id))
+        result["groups"] = None if kept is None else kept.summary()
     if after is not None and not result["cancelled"]:
         result["next_job"] = after(result)
     return result

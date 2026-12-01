@@ -14,6 +14,8 @@ They replace the import folder, which is useless as a group when the folders of 
 0.92 461, because images of a plain texture start to chain into one group. A lower threshold would catch more
 copies of the same scene under another lighting, but at the price of groups so large that the draw could no
 longer spread over them. Another backbone or size may need another value (``threshold`` of the embed job).
+A component whose embeddings do not suit this threshold does not group at all (``near_duplicates`` false in
+its file): SigLIP 2 vectors are so close to each other that 0.95 joins almost every image of that dataset.
 
 Stored per project in ``<project>/groups.json``::
 

@@ -139,6 +139,10 @@ class Component:
         preprocessing: decode mode, resize, interpolation, sizes, mean and std.
         output: token, normalisation and dtype of the embedding.
         variants: its variants.
+        near_duplicates: whether the embed job groups the near-duplicates of a project from its embeddings.
+            The threshold of the groups (``ml/groups.py``) was chosen on DINOv2 embeddings; a component whose
+            embeddings are much closer to each other (SigLIP 2) sets ``"near_duplicates": false`` in its file,
+            and its embed job leaves the groups of the project as they are.
     """
 
     id: str
@@ -152,6 +156,7 @@ class Component:
     preprocessing: dict[str, Any]
     output: dict[str, str]
     variants: tuple[Variant, ...] = field(default_factory=tuple)
+    near_duplicates: bool = True
 
     def variant(self, variant_id: str) -> Variant:
         """Find a variant.
@@ -432,6 +437,9 @@ def validate_component(data: Any, path: Path) -> Component:
     _one_of(output.get("token"), TOKENS, "output.token")
     _one_of(output.get("normalise"), NORMALISATIONS, "output.normalise")
     _one_of(output.get("dtype"), DTYPES, "output.dtype")
+    near_duplicates = data.get("near_duplicates", True)
+    if not isinstance(near_duplicates, bool):
+        raise ComponentError("near_duplicates", "must be true or false")
     return Component(
         id=component_id,
         version=version,
@@ -444,6 +452,7 @@ def validate_component(data: Any, path: Path) -> Component:
         preprocessing=_preprocessing(data),
         output={key: str(value) for key, value in output.items()},
         variants=_variants(data),
+        near_duplicates=near_duplicates,
     )
 
 

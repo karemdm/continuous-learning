@@ -1,3 +1,4 @@
+import json
 import sys
 import threading
 from pathlib import Path
@@ -71,6 +72,38 @@ def test_the_job_embeds_only_what_is_missing_and_groups_the_project(stack, tmp_p
     assert (again["missing"], again["embedded"]) == (2, 2)
     nothing = embed(stack).result
     assert (nothing["missing"], nothing["embedded"]) == (0, 0) and nothing["groups"]["images"] == 7
+
+
+def test_a_component_that_does_not_group_leaves_the_groups_of_the_project(
+    stack, tmp_path, make_image, component_kit
+):
+    scheduler, images, components, devices, project = stack
+    add_images(images, project, tmp_path / "src", make_image, 4)
+    grouped = embed(stack).result
+    folder = component_kit.write(tmp_path / "loose", model="other")
+    data = component_kit.data(None, "other")
+    (folder / "fakenet.json").write_text(json.dumps({**data, "near_duplicates": False}), encoding="utf-8")
+    loose = Components((folder,))
+    assert loose.get("fakenet").near_duplicates is False and components.get("fakenet").near_duplicates
+    job = submit_embed(scheduler, images, loose, devices, project, "fakenet", limits=FAST)
+    done = scheduler.wait(job.id, WAIT)
+    assert done.state == "done" and done.result["extractor_fp"] != grouped["extractor_fp"]
+    assert done.result["groups"] == grouped["groups"]  # the groups of the first extractor, untouched
+    assert load_groups(images.projects.path_of(project)).extractor_fp == grouped["extractor_fp"]
+
+
+def test_a_component_that_does_not_group_reports_no_groups_when_there_are_none(
+    stack, tmp_path, make_image, component_kit
+):
+    scheduler, images, _, devices, project = stack
+    add_images(images, project, tmp_path / "src", make_image, 2)
+    folder = component_kit.write(tmp_path / "loose")
+    data = component_kit.data(None, "fake")
+    (folder / "fakenet.json").write_text(json.dumps({**data, "near_duplicates": False}), encoding="utf-8")
+    job = submit_embed(scheduler, images, Components((folder,)), devices, project, "fakenet", limits=FAST)
+    done = scheduler.wait(job.id, WAIT)
+    assert done.state == "done" and done.result["groups"] is None
+    assert load_groups(images.projects.path_of(project)) is None
 
 
 def test_a_copy_with_tiny_changes_lands_in_the_group_of_its_original(stack, tmp_path, make_image):

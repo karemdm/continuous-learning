@@ -48,6 +48,7 @@ def test_the_in_tree_dinov2_has_pinned_weights_and_defaults_per_device():
 def test_the_in_tree_siglip2_is_one_pinned_base_tower_with_attention_pooling():
     component = load_component(SIGLIP2)
     assert component.id == "siglip2" and component.output["token"] == "map"
+    assert component.near_duplicates is False and load_component(DINOV2).near_duplicates is True
     base = component.variant("vitb16")
     assert all(component.default_variant(kind) is base for kind in ("cpu", "mps", "cuda"))
     assert base.model == "vit_base_patch16_siglip_224.v2_webli" and base.dim == 768
@@ -144,6 +145,7 @@ def bad(kit, change):
         (lambda d: d.update(requires=[""]), "requires"),
         (lambda d: d["licence"].pop("source"), "licence.source"),
         (lambda d: d["output"].update(token="mean"), "output.token"),
+        (lambda d: d.update(near_duplicates="no"), "near_duplicates"),
         (lambda d: d["preprocessing"].update(resize="crop"), "preprocessing.resize"),
         (lambda d: d["preprocessing"].update(sizes=[50]), "preprocessing.sizes"),
         (lambda d: d["preprocessing"].update(mean=[1, 2]), "preprocessing.mean"),
