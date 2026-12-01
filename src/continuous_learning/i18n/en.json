@@ -88,6 +88,7 @@
   "error.not_enough_examples": "Not enough examples to learn: at least {minimum} classes need {per_class} examples each ({classes} so far).",
   "error.no_suggestion": "This image has no suggestion to accept.",
   "error.family_not_trainable": "The family {family} does not train: choose a fine-tuning family.",
+  "error.family_not_memory": "The family {family} does not learn from examples: choose a memory family.",
   "error.model_not_found": "There is no model {model} for this type.",
   "error.model_not_current": "Model {model} is not the current one (the current one is {current}): make it current first.",
   "error.model_not_predictable": "Model {model} learns from examples: learn again to refresh its suggestions.",

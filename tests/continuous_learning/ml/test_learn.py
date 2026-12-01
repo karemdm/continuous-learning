@@ -6,7 +6,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import NotEnoughExamples, TypeNotFound, WeightsConsentRequired
+from continuous_learning.core.errors import (
+    FamilyNotFound,
+    FamilyNotMemory,
+    NotEnoughExamples,
+    TypeNotFound,
+    WeightsConsentRequired,
+)
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import Candidate, Images
@@ -15,11 +21,14 @@ from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import DeviceProbe
 from continuous_learning.ml.embed import choose_extractor
 from continuous_learning.ml.embeddings import EmbeddingStore
+from continuous_learning.ml.families import Families
 from continuous_learning.ml.heads import HEADS, LEVELS
 from continuous_learning.ml.learn import (
     FAMILY_ID,
     LEARN,
+    MemoryFamily,
     learn_state,
+    memory_family,
     reference_rows,
     submit_learn,
     support_fingerprint,
@@ -134,6 +143,7 @@ def test_learn_and_suggest_end_to_end_on_the_light_lane(stack):
     assert [item["n"] for item in measure["classes"]] == [32, 32, 32]
     card = list_cards(stack.images.projects.path_of(stack.pid))[0]
     assert card["family"] == FAMILY_ID and card["type"] == "classification" and card["measure"] == measure
+    assert result["family"] == FAMILY_ID
     assert card["support"]["per_class"] == {class_id: 4 for class_id in stack.class_ids}
     assert card["head"]["head"] == result["head"] and card["extractor"]["component"] == "fakenet"
 
@@ -426,3 +436,25 @@ def test_the_answers_are_kept_and_only_the_current_version_writes_suggestions(st
     open_image = next(image for image in ids if stack.labels.get(stack.pid, image).suggestions)
     assert stack.labels.get(stack.pid, open_image).suggestions[0]["model"] == 1
     assert len(read_answers(project, 2)) == 24
+
+
+def test_a_memory_family_names_its_backbone_and_refuses_what_does_not_learn_from_examples():
+    catalogue = Families()
+    assert memory_family(catalogue, "cls-memory-dinov2") == MemoryFamily("cls-memory-dinov2", 1, "dinov2")
+    assert memory_family(catalogue, "cls-memory-siglip2") == MemoryFamily("cls-memory-siglip2", 1, "siglip2")
+    assert memory_family(catalogue, "cls-memory-siglip2", "fakenet").component == "fakenet"
+    with pytest.raises(FamilyNotMemory):
+        memory_family(catalogue, "cls-finetune-timm")
+    with pytest.raises(FamilyNotFound):
+        memory_family(catalogue, "cls-memory-nothing")
+
+
+def test_the_card_names_the_family_that_learned_and_each_family_is_its_own_job(stack):
+    stack.populate(per_class=12, teach=4, references=8)
+    siglip = MemoryFamily("cls-memory-siglip2", 1, "fakenet")
+    done = stack.learn(family=siglip)
+    assert done.state == "done", (done.error_code, done.error_params)
+    assert done.params["family"] == "cls-memory-siglip2" and done.result["family"] == "cls-memory-siglip2"
+    card = list_cards(stack.images.projects.path_of(stack.pid))[0]
+    assert (card["family"], card["family_version"]) == ("cls-memory-siglip2", 1)
+    assert stack.learn().result["family"] == FAMILY_ID  # no family named: the DINOv2 memory family

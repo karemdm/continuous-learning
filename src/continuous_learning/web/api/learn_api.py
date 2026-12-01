@@ -14,15 +14,14 @@ from continuous_learning.core.errors import NoSuggestion
 from continuous_learning.data.images import Images
 from continuous_learning.labeling.labels import CONFIRMED, LabelRecord
 from continuous_learning.ml.devices import AUTO
-from continuous_learning.ml.embed import DEFAULT_COMPONENT
 from continuous_learning.ml.heads import DONT_KNOW
-from continuous_learning.ml.learn import LearnState, learn_state, submit_learn
+from continuous_learning.ml.learn import FAMILY_ID, LearnState, learn_state, memory_family, submit_learn
 from continuous_learning.ml.models import list_cards, read_support
 from continuous_learning.ml.versions import read_current
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.labels_api import LabelOut, LabelsDep, label_out
-from continuous_learning.web.api.ml_api import ComponentsDep, DevicesDep
+from continuous_learning.web.api.ml_api import ComponentsDep, DevicesDep, FamiliesDep
 from continuous_learning.web.api.projects_api import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
@@ -40,10 +39,14 @@ class LearnIn(Strict):
     ``no_orientation`` is for images that have no up (textures, parts, microscopy): the embedding of each
     image is the mean over its ``symmetries`` (4 rotations, or 8 with the mirror images); the two variants
     are cached side by side.
+    ``family`` is the ``memory`` classification family (``cls-memory-dinov2`` by default, or
+    ``cls-memory-siglip2``); its first component is the backbone unless ``component`` names another one, and
+    ``variant`` is a variant of that component.
     """
 
     consent: bool = False
-    component: str = DEFAULT_COMPONENT
+    family: str = FAMILY_ID
+    component: str | None = None
     variant: str | None = None
     device: str = AUTO
     size: int | None = None
@@ -197,6 +200,7 @@ def learn(
     labels: LabelsDep,
     components: ComponentsDep,
     devices: DevicesDep,
+    families: FamiliesDep,
 ) -> JobOut:
     """Learn from the examples of a type and suggest for the other images.
 
@@ -206,19 +210,21 @@ def learn(
     Args:
         project_id: the project.
         annotation_type: the annotation type.
-        body: consent to download the weights, component, variant, device, size, head and orientation.
+        body: consent to download the weights, family, component, variant, device, size, head and orientation.
         scheduler: the job queue.
         images: the image store.
         labels: the label store.
         components: the component catalogue.
         devices: the device probe.
+        families: the family catalogue.
 
     Returns:
-        202 with the queued job (poll ``/api/jobs/{id}``); 404 ``project_not_found``, ``type_not_found`` or
-        ``component_not_found``, 409 ``not_enough_examples``, ``weights_consent_required``,
-        ``component_not_installed`` or ``device_unavailable``, 422 ``type_not_available`` or
-        ``invalid_request``, 503 ``ml_python_unavailable``.
+        202 with the queued job (poll ``/api/jobs/{id}``); 404 ``project_not_found``, ``type_not_found``,
+        ``family_not_found`` or ``component_not_found``, 409 ``not_enough_examples``,
+        ``weights_consent_required``, ``component_not_installed`` or ``device_unavailable``, 422
+        ``family_not_memory``, ``type_not_available`` or ``invalid_request``, 503 ``ml_python_unavailable``.
     """
+    family = memory_family(families, body.family, body.component)
     job = submit_learn(
         scheduler,
         images,
@@ -227,13 +233,14 @@ def learn(
         devices,
         project_id,
         annotation_type,
-        body.component,
+        family.component,
         body.variant,
         body.device,
         body.consent,
         body.size,
         body.head,
         views=body.symmetries if body.no_orientation else 1,
+        family=family,
     )
     return job_out(job)
 

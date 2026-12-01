@@ -1,7 +1,9 @@
 """The ``learn_and_suggest`` job: learn from the examples of a project type and suggest for the rest.
 
-It is the family ``cls-memory-dinov2`` end to end, for the annotation types whose label is the class of the
-whole image. The job runs on the **light lane** (NumPy only: the head is fitted in the server) and does:
+It is the ``memory`` classification families end to end (``cls-memory-dinov2``, ``cls-memory-siglip2``): the
+same loop whatever the backbone, which is the first component of the family. It serves the annotation types
+whose label is the class of the whole image. The job runs on the **light lane** (NumPy only: the head is
+fitted in the server) and does:
 
 1. **Embeddings.** ``submit_learn`` first looks for images without an embedding. If there are some, it queues
    the ``ml_embed`` job (which asks for the consent to download the weights the first time) and that job
@@ -33,7 +35,7 @@ from typing import Any
 
 import numpy as np
 
-from continuous_learning.core.errors import NotEnoughExamples
+from continuous_learning.core.errors import FamilyNotMemory, NotEnoughExamples
 from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Run, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso
@@ -44,6 +46,7 @@ from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.embed import DEFAULT_COMPONENT, EMBED, Extractor, choose_extractor, submit_embed
 from continuous_learning.ml.embeddings import EmbeddingStore
+from continuous_learning.ml.families import Families, Family
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.heads import (
     DONT_KNOW,
@@ -62,8 +65,10 @@ from continuous_learning.ml.versions import write_answers, writes_suggestions
 from continuous_learning.projects.projects import CLASSIFICATION, require_type
 
 LEARN = "learn_and_suggest"
-FAMILY_ID = "cls-memory-dinov2"
+FAMILY_ID = "cls-memory-dinov2"  # the family of a learning that names none (Label, Data and older clients)
 FAMILY_VERSION = 1
+MEMORY = "memory"
+CLASSIFICATION_FUNCTIONALITY = "classification"
 NEW_LABELS_HINT = 5  # new examples since the last model from which the screens offer to learn again
 EVERYTHING = 10**9
 
@@ -252,6 +257,47 @@ def suggestions_of(
     context.progress(len(guesses), len(guesses))
 
 
+@dataclass(frozen=True)
+class MemoryFamily:
+    """The family a learning runs for and the backbone component it embeds with.
+
+    Attributes:
+        id: the family id (``cls-memory-siglip2``).
+        version: its ``family_version``.
+        component: the component id of its backbone.
+    """
+
+    id: str
+    version: int
+    component: str
+
+
+def memory_family(families: Families, family_id: str, component_id: str | None = None) -> MemoryFamily:
+    """Resolve the family of a learning and its backbone.
+
+    Args:
+        families: the family catalogue.
+        family_id: the family asked for.
+        component_id: a component that replaces the backbone of the family (tests and advanced use), or None
+            for the first component of the family.
+
+    Returns:
+        The family id, its version and the component to embed with.
+
+    Raises:
+        FamilyNotFound: if the family does not exist.
+        FamilyNotMemory: if it is not a ``memory`` classification family with a backbone.
+    """
+    family: Family = families.get(family_id)
+    if (
+        family.approach != MEMORY
+        or family.functionality != CLASSIFICATION_FUNCTIONALITY
+        or not family.components
+    ):
+        raise FamilyNotMemory(family.id)
+    return MemoryFamily(family.id, family.version, component_id or family.components[0])
+
+
 def run_learn(
     images: Images,
     labels: Labels,
@@ -259,6 +305,7 @@ def run_learn(
     annotation_type: str,
     extractor: Extractor,
     head: str,
+    family: MemoryFamily,
     context: JobContext,
 ) -> JsonObject:
     """Run the job (the function the scheduler calls).
@@ -270,10 +317,11 @@ def run_learn(
         annotation_type: the annotation type.
         extractor: the extractor whose embeddings are used.
         head: ``auto``, ``prototype``, ``ridge`` or ``knn``.
+        family: the family the card names.
         context: the job context.
 
     Returns:
-        ``{model, type, head, support, per_class, suggested, levels, measure, extractor_fp, seconds,
+        ``{model, type, family, head, support, per_class, suggested, levels, measure, extractor_fp, seconds,
         cancelled}``; a cancel before the card was written gives only ``cancelled`` true.
 
     Raises:
@@ -309,8 +357,8 @@ def run_learn(
     per_class = {name: int(counts.get(name, 0)) for name in sorted(counts)}
     card: JsonObject = {
         "type": annotation_type,
-        "family": FAMILY_ID,
-        "family_version": FAMILY_VERSION,
+        "family": family.id,
+        "family_version": family.version,
         "created": now_iso(),
         "job": context.job_id,
         "extractor": {
@@ -347,6 +395,7 @@ def run_learn(
         "cancelled": False,
         "model": number,
         "type": annotation_type,
+        "family": family.id,
         "head": model.head,
         "support": len(support_ids),
         "per_class": per_class,
@@ -394,6 +443,7 @@ def submit_learn(
     head: str = HEAD_AUTO,
     limits: Limits | None = None,
     views: int = 1,
+    family: MemoryFamily | None = None,
 ) -> Job:
     """Queue the learning of a project type; first the embedding when some images have none.
 
@@ -414,12 +464,13 @@ def submit_learn(
         limits: the watchdog times of the embed job; None uses the defaults.
         views: 1 for images with an orientation; 4 (the four rotations) or 8 (the eight symmetries) for
             images without one: the embeddings of the support and of the queries are averaged over them.
+        family: the family the card names (``memory_family``), or None for ``cls-memory-dinov2``.
 
     Returns:
         The queued job: ``ml_embed`` (its result has ``next_job``, the learning, when it finishes) or, when
-        every image is embedded, ``learn_and_suggest``. When the same learning (the same type, component,
-        variant, head and views) is already waiting or running, that job is returned and nothing is queued, so
-        a second click or a reloaded page follows the job that exists.
+        every image is embedded, ``learn_and_suggest``. When the same learning (the same type, family,
+        component, variant, head and views) is already waiting or running, that job is returned and nothing is
+        queued, so a second click or a reloaded page follows the job that exists.
 
     Raises:
         ProjectNotFound: if the project does not exist.
@@ -439,9 +490,11 @@ def submit_learn(
     component = components.get(component_id)
     extractor = choose_extractor(component, variant_id, resolve_device(device, devices.get()), size, views)
     store = EmbeddingStore(scheduler.workspace.root, extractor.fingerprint)
-    run = partial(run_learn, images, labels, project_id, annotation_type, extractor, head)
+    chosen = family or MemoryFamily(FAMILY_ID, FAMILY_VERSION, component.id)
+    run = partial(run_learn, images, labels, project_id, annotation_type, extractor, head, chosen)
     params: dict[str, str | int] = {
         "type": annotation_type,
+        "family": chosen.id,
         "component": component.id,
         "variant": extractor.variant.id,
         "extractor_fp": extractor.fingerprint,

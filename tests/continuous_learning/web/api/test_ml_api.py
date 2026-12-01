@@ -38,6 +38,11 @@ def test_families_say_for_each_variant_whether_its_weights_are_on_this_computer(
             assert item["component"] and item["variant"]
     fake = next(item for item in families if item["id"] == "fake-memory")
     assert all(variant["weights"] is None for variant in fake["variants"])
+    siglip = next(item for item in families if item["id"] == "cls-memory-siglip2")
+    assert siglip["approach"] == "memory" and siglip["functionality"] == "classification"
+    (variant,) = siglip["variants"]
+    assert (variant["weights"]["component"], variant["weights"]["variant"]) == ("siglip2", "vitb16")
+    assert variant["weights"]["licence"] == "Apache-2.0" and variant["weights"]["cached"] is False
 
 
 def test_families_lists_the_fake_family_with_its_schema(client):

@@ -683,6 +683,13 @@ class FamilyNotTrainable(AppError):
         super().__init__("family_not_trainable", {"family": family})
 
 
+class FamilyNotMemory(AppError):
+    """The family asked to learn from examples does not (it is not a ``memory`` classification family)."""
+
+    def __init__(self, family: str) -> None:
+        super().__init__("family_not_memory", {"family": family})
+
+
 class ModelNotFound(AppError):
     """No model version has this number in the annotation type."""
 
@@ -777,6 +784,7 @@ ML_ERROR_CODES: frozenset[str] = frozenset(
         "weights_download_failed",
         "weights_checksum_mismatch",
         "family_not_trainable",
+        "family_not_memory",
         "export_not_installed",
     }
 )

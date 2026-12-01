@@ -94,6 +94,11 @@ def test_learn_embeds_then_suggests_and_lists_the_card(client, project, ids):
     assert second["result"]["model"] == 2
     newest_first = client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"]
     assert [card["number"] for card in newest_first] == [2, 1]
+    third = learn(client, project, family="cls-memory-siglip2")  # the family the Models picker chose
+    assert third["result"]["family"] == "cls-memory-siglip2"
+    assert client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"][0]["family"] == (
+        "cls-memory-siglip2"
+    )
 
 
 def test_images_carry_the_suggestion_and_can_be_filtered_by_level(client, project, ids):
@@ -219,6 +224,10 @@ def test_unknown_projects_types_and_bodies_are_refused(client, project):
     assert wrong_type.status_code == 404 and wrong_type.json()["code"] == "type_not_found"
     assert client.post(f"/api/projects/{project}/{TYPE}/learn", json={"head": "forest"}).status_code == 422
     assert client.post(f"/api/projects/{project}/{TYPE}/learn", json={"extra": 1}).status_code == 422
+    finetune = client.post(f"/api/projects/{project}/{TYPE}/learn", json={"family": "cls-finetune-timm"})
+    assert finetune.status_code == 422 and finetune.json()["code"] == "family_not_memory"
+    unknown = client.post(f"/api/projects/{project}/{TYPE}/learn", json={"family": "cls-memory-nothing"})
+    assert unknown.status_code == 404 and unknown.json()["code"] == "family_not_found"
     assert client.get(f"/api/projects/{project}/types/nothing/models").status_code == 404
 
 

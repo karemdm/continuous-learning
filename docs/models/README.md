@@ -31,15 +31,16 @@ that use the same component at the same preprocessing share one cache.
 ### 1.1 Overview of families
 
 Status: **available** means the family can be used in the application today; **planned** means it is designed
-but not built. Two families are available, `cls-memory-dinov2` (classification by examples,
-[classification.md](classification.md#the-family-cls-memory-dinov2-available)) and `cls-finetune-timm`
+but not built. Three families are available, `cls-memory-dinov2` and `cls-memory-siglip2` (classification by
+examples on DINOv2 or SigLIP 2 embeddings, [classification.md](classification.md#the-family-cls-memory-dinov2-available)
+and [classification.md](classification.md#the-family-cls-memory-siglip2-available)) and `cls-finetune-timm`
 (classification by fine-tuning EfficientNet-B0 or DINOv2 ViT-S/14,
 [classification.md](classification.md#the-family-cls-finetune-timm-available)); the others are what the next
 model features will use. What exists
 is the plumbing they run on (section 2): manifests and their validator, the catalogue with a status per
 computer, the device probe, one queue lane per device, the worker protocol and runner, the test family
-`fake-memory`, which embeds with a hash of the bytes and needs no PyTorch, and the first shared network: the
-component `dinov2` with its consented weights download, the embed job, the workspace embedding cache, the
+`fake-memory`, which embeds with a hash of the bytes and needs no PyTorch, and the shared networks: the
+components `dinov2` and `siglip2` with their consented weights download, the embed job, the workspace embedding cache, the
 near-duplicate groups and `continuous-learning bench` ([classification.md](classification.md#backbone-and-embeddings)).
 
 Licence column: code / weights. "Research only" licences are accepted (the project is research, non-commercial) and
@@ -48,7 +49,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Functionality | Approach | Family | Licence | CPU | Default | Status |
 |---|---|---|---|---|---|---|
 | Classification | memory | DINOv2 + automatic head | Apache-2.0 | good | GPU ViT-B/14, CPU ViT-S/14 | available |
-| Classification | memory | SigLIP 2 + automatic head | Apache-2.0 | fair | | planned |
+| Classification | memory | SigLIP 2 ViT-B/16 + automatic head | Apache-2.0 | slow | ViT-B/16 on every device | available |
 | Classification | memory | ConvNeXt / EfficientNet (timm) + automatic head | timm Apache-2.0; weights per checkpoint [Verify] | good | | planned |
 | Classification | memory | DINOv3 + automatic head | DINOv3 License, gated | good (S) | | planned |
 | Classification | finetune | EfficientNet-B0 or DINOv2 ViT-S/14, last blocks + linear head (timm) | Apache-2.0 | slow, warned | GPU ViT-S/14, CPU EfficientNet-B0 | available |
@@ -375,6 +376,10 @@ are unknown, never negatives (open world, ARCHITECTURE.md 3.2).
 
 **Adding a family** = a new folder with `manifest.json`, `worker.py`, `README.md` and the contract tests, plus
 i18n keys and, if new, an extra in `pyproject.toml`. The registry, queue, verdict, review and UI need no change.
+A `memory` classification family on a new backbone is smaller still: a component file (`ml/components/<id>.json`,
+weights pinned by commit and SHA-256, the pooling in `output.token`) run by the shared backbone worker, and a
+manifest whose first component is that backbone (`cls-memory-siglip2` is one); the job `learn_and_suggest`, the
+heads and the levels are shared, and `POST .../learn` takes the family.
 
 ### 2.6 Validation and tests
 

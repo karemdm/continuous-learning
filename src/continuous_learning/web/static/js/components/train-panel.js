@@ -75,7 +75,7 @@ export function createTrainPanel(ctx) {
     getOptions: () => {
       const choice = picker.choice();
       const values = Object.fromEntries(Object.entries({ ...choice.defaults, ...choice.params }).filter(([name]) => MEMORY_FIELDS.includes(name)));
-      return { variant: choice.variant, device, head: values.head ?? "auto", no_orientation: values.no_orientation ?? false, symmetries: values.symmetries ?? 4 };
+      return { family: choice.family ?? undefined, variant: choice.variant, device, head: values.head ?? "auto", no_orientation: values.no_orientation ?? false, symmetries: values.symmetries ?? 4 };
     },
   });
 

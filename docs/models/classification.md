@@ -98,6 +98,28 @@ and never changed; learning again after new labels makes the next card and repla
 over a suggestion is `corrected` (`PUT .../labels/{image}` with `source: corrected`); both count as examples at the
 next learning.
 
+## The family `cls-memory-siglip2` (available)
+
+The same learning from examples as `cls-memory-dinov2`, with the component `siglip2` as the backbone: the SigLIP 2
+ViT-B/16 image tower, pooled by its attention head (see the backbone table above). Everything after the embedding
+is shared: the job `learn_and_suggest`, the examples, the automatic head (prototype, ridge or k-NN), the levels
+(*Likely*, *Uncertain*, *Don't know*) and their calibration, the option "Images have no orientation", the measure
+on the reference labels and the card. Only the embeddings differ, and they live in their own cache (the component
+is part of the extractor fingerprint), so learning with one family never reuses or replaces the vectors of the
+other.
+
+- **Choosing it.** Models > Train, family step: "SigLIP 2 memory", one size (ViT-B/16, 93 M parameters). The
+  first learning asks for the consent to download the weights (372 MB, Apache-2.0) and shows the size and the
+  licence first. The API takes the family in the body of `POST .../learn` (`{"family": "cls-memory-siglip2"}`);
+  without it the learning is `cls-memory-dinov2`, as from Label and Data.
+- **Cost.** A ViT-B on 224 x 224 inputs: on CPU it embeds several times slower than DINOv2 ViT-S/14 (the
+  manifest says `slow` on CPU), once per image, because the vectors are cached; the head is as fast as for
+  DINOv2.
+- **Why a second backbone.** SigLIP 2 is trained to match images with text (sigmoid loss, WebLI), DINOv2 with
+  self-supervision on images alone, so they see different things; which one suits a dataset is measured, not
+  assumed: learn once with each and compare the two versions in Evaluate (same reference images, paired
+  bootstrap).
+
 ## The family `cls-finetune-timm` (available)
 
 Fine-tuning: a pretrained network gets a new linear head (one output per class) and its last blocks are trained
@@ -177,7 +199,7 @@ ML Python (extra `onnx`); when ONNX Runtime is installed too, the file is run on
 | Family id | Network | Licence | Variants and weights | CPU / GPU | Input | ONNX | Maturity | Status |
 |---|---|---|---|---|---|---|---|---|
 | `cls-memory-dinov2` | DINOv2 + automatic head (prototype, ridge, k-NN) | Apache-2.0 code and weights [Fact] | ViT-S/14 22 M, 88 MB; ViT-B/14 86 M, 346 MB (the backbone above); ViT-L/14 about 1.2 GB; `reg4` variants | good / good | 224, 448, 672 px (multiples of 14); optional 2x2 tiling + global | yes (backbone + head fused) | proven | available |
-| `cls-memory-siglip2` | SigLIP 2 vision tower + automatic head | Apache-2.0 [Fact] | B/16 about 86 M [Fact]; weights size [Estimate: about 350 MB] | fair / good | 224 or 256 px per checkpoint [Verify] | yes [Verify] | practical | planned |
+| `cls-memory-siglip2` | SigLIP 2 ViT-B/16 image tower (attention pooling) + automatic head (section above) | Apache-2.0 code and weights [Fact: model card of `timm/vit_base_patch16_siglip_224.v2_webli`] | ViT-B/16 93 M, 372 MB | slow / good | 224 px (fixed by the checkpoint) | not yet | practical | available |
 | `cls-memory-timm` | ConvNeXt or EfficientNet (timm, ImageNet weights) + automatic head | timm code Apache-2.0; weights per checkpoint [Verify] | ConvNeXt-T about 28 M; EfficientNet-B0 about 5 M [Estimate] | good / good | 224 to 384 px | yes | practical | planned |
 | `cls-memory-dinov3` | DINOv3 + automatic head | DINOv3 License, gated [Fact] | ViT-S/16 21 M, S+/16 29 M, ConvNeXt-T 29 M [Fact] | good / good | multiples of 16 | yes [Verify] | proven (paper) | planned |
 | `cls-finetune-timm` | EfficientNet-B0 or DINOv2 ViT-S/14, last blocks + linear head fine-tuned (section above) | Apache-2.0 code and weights [Fact] | EfficientNet-B0 5.3 M, 21 MB; ViT-S/14 22 M, 88 MB | slow / good | 224, 448 | yes (`model.onnx` + `model.json`) | practical | available |
