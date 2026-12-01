@@ -1551,9 +1551,9 @@ def test_an_image_with_boxes_of_two_classes_is_listed_once(labels, boxes_project
         pid,
         ids[0],
         [
-            box("c002", [0.1, 0.1, 0.5, 0.5]),
-            box("c003", [0.5, 0.5, 0.9, 0.9]),
-            box("c002", [0.2, 0.2, 0.3, 0.3]),
+            box("c002", [0, 0, 0.5, 0.5]),
+            box("c003", [0.5, 0.5, 0.5, 0.5]),
+            box("c002", [0.25, 0.25, 0.5, 0.5]),
         ],
         0,
     )
