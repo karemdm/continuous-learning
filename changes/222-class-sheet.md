@@ -1,0 +1,1 @@
+- In Draw mode a bottom sheet with three heights shows the class picker (from the Class slot or from a selected box), and a selected box has Class, Duplicate and Delete in an action bar over the image.

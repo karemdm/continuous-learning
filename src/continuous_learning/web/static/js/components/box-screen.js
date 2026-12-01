@@ -227,6 +227,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     onUndo: () => travel(true),
     onComplete: () => toggleComplete(),
     onPeek: (on) => editor.setPeek(on),
+    onDuplicate: () => { const box = editor.selected(); if (box) { editor.duplicate(box.id); } },
+    onDelete: () => editor.deleteSelected(),
     moreItems: () => [
       { label: t("ui.draw.previous"), icon: "back", disabled: queue.index() <= 0, onSelect: () => queue.move(-1) },
       { label: t("ui.draw.next"), icon: "open", disabled: queue.index() < 0 || queue.index() >= queue.state().total - 1, onSelect: () => queue.move(1) },
@@ -276,6 +278,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     onCreate: createClass,
   });
   q("#label-picker-host").append(picker.element);
+  draw.setPicker(picker.element, q("#label-picker-host"));
   progress.update(summary);
 
   // the bottom bar: Redo after Undo, the fill of the boxes, and "Delete box" instead of "Remove label"
@@ -536,7 +539,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     q("#label-undo").disabled = !image || !session.canUndo(image.id);
     redo.disabled = !image || !session.canRedo(image.id);
     draw?.setClass(byId.get(currentId) ?? null);
-    draw?.update({ canUndo: !q("#label-undo").disabled, complete: Boolean(currentState()?.complete) });
+    draw?.update({ canUndo: !q("#label-undo").disabled, complete: Boolean(currentState()?.complete), selected: box !== null });
     const count = shapes.count();
     if (!image) {
       holder.replaceChildren();
@@ -623,6 +626,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   function chooseClass(item) {
     currentId = item.id;
     picker.setCurrent(item.id);
+    draw.closeSheet();
     if (!editor.setClassOfSelected(item.id)) {
       paintCurrent();
     }

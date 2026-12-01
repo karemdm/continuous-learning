@@ -137,3 +137,47 @@ body.is-drawing .toasts.toasts-anchored {
   inset-block-end: calc(56px + env(safe-area-inset-bottom, 0px) + var(--space-2));
   inset-inline: var(--space-2) auto;
 }
+
+/* the Class slot opens the class sheet */
+button.draw-class { background: transparent; color: inherit; font: inherit; font-size: var(--text-md); text-align: start; cursor: pointer; }
+button.draw-class:hover { background: var(--surface-2); }
+
+/* the action bar of the selected box, over the bottom of the image */
+.draw-actions { display: none; }
+.label-stage.is-draw .draw-actions:not([hidden]) {
+  display: flex;
+  position: absolute;
+  z-index: 4;
+  inset-inline: var(--space-2);
+  inset-block-end: var(--space-2);
+  gap: var(--space-2);
+}
+.draw-actions .draw-button { flex: 1 1 0; background: var(--float-bg); box-shadow: var(--elev-2); }
+
+/* the class bottom sheet: three detents (25, 60 and 90 % of the screen), a scrim, the picker inside */
+.label-stage.is-draw > .draw-scrim:not([hidden]) { display: block; position: absolute; inset: 0; z-index: 6; background: var(--backdrop); }
+.label-stage.is-draw > .draw-sheet:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 7;
+  padding-block-end: env(safe-area-inset-bottom, 0px);
+  padding-inline: calc(var(--space-3) + env(safe-area-inset-left, 0px)) calc(var(--space-3) + env(safe-area-inset-right, 0px));
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--float-bg);
+  box-shadow: var(--elev-3, var(--elev-2));
+  transition: block-size 0.18s ease;
+  outline: none;
+}
+.label-stage.is-draw > .draw-sheet.is-dragging:not([hidden]) { transition: none; }
+@media (prefers-reduced-motion: reduce) { .label-stage.is-draw > .draw-sheet:not([hidden]) { transition: none; } }
+.draw-grab { display: grid; place-items: center; flex: none; inline-size: 100%; min-block-size: 44px; padding: 0; border: 0; background: transparent; cursor: grab; touch-action: none; }
+.draw-grab-bar { inline-size: 36px; block-size: 4px; border-radius: var(--radius-pill); background: var(--border-strong); }
+.draw-sheet-title { flex: none; margin: 0 0 var(--space-2); font-size: var(--text-md); font-weight: var(--weight-medium); }
+.draw-sheet-body { flex: 1; min-block-size: 0; display: flex; flex-direction: column; overflow: hidden; }
+.draw-sheet .picker { flex: 1; min-block-size: 0; display: flex; flex-direction: column; align-content: start; }
+.draw-sheet .picker-search { position: static; background: transparent; }
+.draw-sheet .picker-list { grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); }
+.draw-sheet .picker-option, .draw-sheet .picker-recent-item { min-block-size: 44px; }

@@ -1743,6 +1743,21 @@ def test_draw_mode_is_a_full_screen_state_for_a_finger_with_its_own_bars_and_way
     assert "/static/css/draw.css" in base
 
 
+def test_the_class_sheet_of_draw_mode_has_three_detents_and_reuses_the_picker():
+    sheet = read_static("js", "components", "draw-sheet.js")
+    assert "export const DETENTS = [0.25, 0.6, 0.9];" in sheet and "export function nearestDetent(" in sheet
+    assert (
+        'role: "dialog"' in sheet and 'event.key === "Escape"' in sheet
+    )  # Esc closes the sheet, not Draw mode
+    mode = read_static("js", "components", "draw-mode.js")
+    assert "sheet.open(picker.element, picker.home)" in mode  # the picker of the Classes tab, moved in
+    for action in ("draw-action-class", "draw-action-duplicate", "draw-action-delete"):
+        assert action in mode, action
+    screen = read_static("js", "components", "box-screen.js")
+    assert "draw.setPicker(picker.element" in screen and "draw.closeSheet();" in screen
+    assert "selected: box !== null" in screen  # the action bar follows the selection
+
+
 def test_the_box_session_saves_the_whole_image_with_its_revision():
     session = read_static("js", "components", "box-session.js")
     assert "`${base}/labels/${imageId}/boxes`" in session and 'method: "PUT"' in session

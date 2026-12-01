@@ -12,6 +12,7 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { classSwatch } from "./class-chip.js";
+import { createDrawSheet } from "./draw-sheet.js";
 import { createPopover } from "./popover.js";
 
 /** Where Draw mode is offered: a phone, or a coarse pointer up to a tablet (a mouse at 768 px and up keeps the page). */
@@ -42,16 +43,20 @@ function barButton(iconName, className) {
  * @param {Function} options.onUndo - called by the Undo slot.
  * @param {Function} options.onComplete - called by the Complete slot.
  * @param {Function} options.onPeek - called with true while Peek is held, and false when it is let go.
+ * @param {Function} options.onDuplicate - called by Duplicate in the action bar of the selected box.
+ * @param {Function} options.onDelete - called by Delete in the action bar of the selected box.
  * @param {Function} options.moreItems - gives the items of the "more" menu, `{label, icon, onSelect, disabled?}`.
  * @returns {Object} the mode: `open`, `close`, `isOpen`, `enter` (the button), `save` (the holder of the save
- *   state), `setPosition`, `setTool`, `setClass`, `update` and `refresh`.
+ *   state), `setPosition`, `setTool`, `setClass`, `setPicker`, `openSheet`, `closeSheet`, `update` and `refresh`.
  */
-export function createDrawMode({ stage, work, signal, tools, onOpen, onClose, onTool, onUndo, onComplete, onPeek, moreItems }) {
+export function createDrawMode({ stage, work, signal, tools, onOpen, onClose, onTool, onUndo, onComplete, onPeek, onDuplicate, onDelete, moreItems }) {
   const query = window.matchMedia(DRAW_QUERY);
   let opened = false;
   let tool = "select";
   let current = null;
   let hinted = false;
+  let picker = null;  // `{element, home}`: the class picker and the place it lives in
+  let selected = false;
 
   const closeButton = barButton("close", "btn-ghost draw-close");
   const position = el("span", { class: "draw-position" });
@@ -67,16 +72,21 @@ export function createDrawMode({ stage, work, signal, tools, onOpen, onClose, on
   const toolButton = barButton("pointer", "btn-secondary draw-tool");
   toolButton.setAttribute("aria-haspopup", "menu");
   const toolWrap = el("div", { class: "draw-pop draw-pop-tool" }, toolButton, toolPanel);
-  const classPill = el("span", { class: "draw-class" });
+  const classPill = el("button", { type: "button", class: "draw-class", "aria-haspopup": "dialog" });
   const undoButton = barButton("undo", "btn-secondary draw-undo");
   const completeButton = barButton("check", "btn-secondary draw-complete");
   const doneButton = barButton("check", "btn-primary draw-done");
   const bar = el("div", { class: "draw-bar", role: "toolbar" }, toolWrap, classPill, undoButton, completeButton, doneButton);
   stage.prepend(top);
   stage.append(bar);
+  const sheet = createDrawSheet({ stage, onClose: () => classPill.focus({ preventScroll: true }) });
+  const classAction = barButton("tag", "btn-secondary draw-action-class");
+  const duplicateAction = barButton("copy", "btn-secondary draw-action-duplicate");
+  const deleteAction = barButton("trash", "btn-secondary btn-danger-outline draw-action-delete");
+  const actions = el("div", { class: "draw-actions", role: "toolbar", hidden: true }, classAction, duplicateAction, deleteAction);
 
   const enter = el("button", { type: "button", class: "btn btn-primary draw-enter" }, icon("box"), el("span", { class: "draw-enter-text" }));
-  work.append(enter);
+  work.append(enter, actions);
 
   const toolMenu = createPopover({
     wrapper: toolWrap,
@@ -112,6 +122,12 @@ export function createDrawMode({ stage, work, signal, tools, onOpen, onClose, on
       button.title = t(key);
       button.querySelector(".draw-button-text").textContent = t(key);
     }
+    for (const [button, key] of [[classAction, "ui.draw.class"], [duplicateAction, "ui.draw.duplicate"], [deleteAction, "ui.draw.delete"]]) {
+      button.setAttribute("aria-label", t(key));
+      button.querySelector(".draw-button-text").textContent = t(key);
+    }
+    actions.setAttribute("aria-label", t("ui.draw.actions"));
+    sheet.refresh();
     undoButton.setAttribute("aria-label", t("ui.label.undo"));
     toolButton.setAttribute("aria-label", `${t("ui.draw.tool")}: ${t(TOOL_CAPTIONS[tool])}`);
     toolButton.title = t("ui.draw.tool");
@@ -131,6 +147,7 @@ export function createDrawMode({ stage, work, signal, tools, onOpen, onClose, on
       return;
     }
     opened = false;
+    sheet.close();
     toolMenu.close(false);
     moreMenu.close(false);
     stage.classList.remove("is-draw");
@@ -159,7 +176,22 @@ export function createDrawMode({ stage, work, signal, tools, onOpen, onClose, on
     return true;
   }
 
+  /**
+   * Open the class sheet (the Class slot and the Class action of a selected box).
+   */
+  function openSheet() {
+    if (opened && picker !== null) {
+      toolMenu.close(false);
+      moreMenu.close(false);
+      sheet.open(picker.element, picker.home);
+    }
+  }
+
   enter.addEventListener("click", open);
+  classPill.addEventListener("click", openSheet);
+  classAction.addEventListener("click", openSheet);
+  duplicateAction.addEventListener("click", onDuplicate);
+  deleteAction.addEventListener("click", onDelete);
   closeButton.addEventListener("click", () => close());
   doneButton.addEventListener("click", () => close());
   undoButton.addEventListener("click", onUndo);
@@ -222,13 +254,25 @@ export function createDrawMode({ stage, work, signal, tools, onOpen, onClose, on
     },
     /**
      * Enable or mark the slots that follow the image.
-     * @param {{canUndo: boolean, complete: boolean}} state - what the image allows.
+     * @param {{canUndo: boolean, complete: boolean, selected: boolean}} state - what the image allows and whether a box is selected.
      */
-    update({ canUndo, complete }) {
+    update({ canUndo, complete, selected: hasSelection }) {
+      selected = hasSelection;
+      actions.hidden = !selected;
       undoButton.disabled = !canUndo;
       completeButton.setAttribute("aria-pressed", String(complete));
       completeButton.classList.toggle("is-on", complete);
     },
     refresh,
+    /**
+     * Give Draw mode the class picker of the screen, to show it in the sheet.
+     * @param {HTMLElement} element - the picker.
+     * @param {HTMLElement} home - where it lives when the sheet is closed.
+     */
+    setPicker(element, home) {
+      picker = { element, home };
+    },
+    openSheet,
+    closeSheet: () => sheet.close(),
   };
 }
