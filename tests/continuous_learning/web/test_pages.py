@@ -1630,7 +1630,7 @@ def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_m
     assert "@media (min-width: 768px) and (max-width: 1399px) {" in css
     hidden_span = ".label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span"
     assert hidden_span in css
-    # under 768 px the phone rule still hides the text of the secondary buttons, so the three widths stay covered
+    # under 768 px the phone rule still hides the text of the secondary buttons (three widths covered)
     assert "@media (max-width: 767px) {" in css
     assert css.count(hidden_span) == 2
     # one row from 768 px, and the short word on Mark complete when the bar is narrow
