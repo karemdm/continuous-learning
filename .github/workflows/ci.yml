@@ -83,8 +83,12 @@ jobs:
       - name: Install (CPU-only PyTorch first, then the ml extra)
         run: |
           python -m pip install --upgrade pip
-          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          # torch and torchvision from the same CPU index: a torchvision from PyPI does not match torch+cpu and
+          # makes `import timm` fail, which skipped every ml test
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
           python -m pip install -e ".[dev,ml]"
+      - name: Check that torch and timm import (the ml tests skip without them)
+        run: python -c "import torch, timm, torchvision; print(torch.__version__, torchvision.__version__, timm.__version__)"
       - name: Tests marked ml
         run: python -m pytest -q -m ml -rs
 
