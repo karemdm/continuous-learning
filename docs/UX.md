@@ -591,9 +591,13 @@ the Shapes footer: Unknown (nothing marked), Has boxes, Complete. **Mark complet
 to "Complete (undo)") says every object of every class is drawn, so the rest of the image teaches background; with
 "Go to the next image" on, the next image opens. `N` marks the current class **not here** on the image (refused with a
 message when the class has boxes there; drawing a box of an absent class removes the mark); the Shapes footer lists
-those classes as chips with a remove button. An image with no boxes shows "No boxes yet. Draw one (B). If there is
-nothing to find here: [Nothing to find here]": one click marks it complete with no boxes, with a toast "Marked
-complete. Undo" (5 s) that undoes it even after the next image opened. Every mark is part of the state of the
+those classes as chips with a remove button. The strip over the image is always 36 px high (state word, count, and
+for a selected box its chip), so the image never moves when the first box is drawn or the next image has boxes. An
+image with no boxes shows "Unknown", "No boxes" and the button [Nothing to find here `Ctrl+Enter`] on one line
+(never wrapped): one click marks it complete with no boxes, with a toast "Marked complete. Undo" (5 s) that undoes
+it even after the next image opened. "No boxes yet. Draw one (B)." is said once, in the empty Shapes tab. The how-to
+line ("Draw a box (B): it gets the class ... Keys 1 to 9 change the class.") shows in the strip only until the first
+box of the project is drawn and only when the canvas is at least 900 px wide. Every mark is part of the state of the
 image, so undo, redo and the `rev` rules apply. One line of help shows once per project: "Images you mark complete
 teach the model what is background. Unmarked images are never used as background." Queue thumbnails show a check
 for complete images and the number of boxes; the filters of a type of boxes add Complete, With boxes and Empty (no

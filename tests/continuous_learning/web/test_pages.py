@@ -1679,6 +1679,17 @@ def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_m
     assert 'ui.boxes.delete_all", { count: 0 }' in box and "editor.deleteAll()" in box
 
 
+def test_the_strip_over_the_image_keeps_one_height_and_one_line():
+    css = read_static("css", "label.css")
+    assert "block-size: 36px; min-block-size: 36px; flex-wrap: nowrap; container-type: inline-size;" in css
+    assert "@container (max-width: 900px) { .current-how { display: none; } }" in css
+    assert ".label-nothing { flex: none; white-space: nowrap;" in css
+    box = read_static("js", "components", "box-screen.js")
+    # the how-to stops once the first box of the project is drawn; "Nothing to find here" shows its key
+    assert "hintKey = `box_hint_${project.id}`" in box and "writeSetting(hintKey" in box
+    assert 'el("kbd", { text: "Ctrl+Enter" })' in box
+
+
 @needs_node
 def test_a_kind_with_no_learning_family_yet_is_not_learnable_so_the_route_is_not_called():
     families = "[{id: 'knn', functionality: 'classification'}, {id: 'fake-x', functionality: 'detection'}]"

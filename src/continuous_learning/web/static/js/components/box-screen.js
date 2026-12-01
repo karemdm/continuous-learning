@@ -160,6 +160,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   let toolBeforeSpace = null;
   let autoAdvance = readSetting(AUTO_KEY, "on") !== "off";
   const helpKey = `box_help_${project.id}`;
+  const hintKey = `box_hint_${project.id}`;
 
   const progress = createLabelProgress({ classes, legend: false });
   q("#label-progress").append(progress.element);
@@ -521,16 +522,14 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     if (state && count === 0 && !state.complete) {
       holder.replaceChildren(
         word,
-        el("span", { class: "muted current-how", text: t("ui.boxes.empty_strip") }),
-        el("button", { type: "button", class: "btn btn-secondary btn-sm", id: "label-nothing", text: t("ui.boxes.nothing"), onclick: () => toggleComplete(true) }),
+        el("span", { class: "current-state", text: t("ui.boxes.count", { count }) }),
+        el("button", { type: "button", class: "btn btn-secondary btn-sm label-nothing", id: "label-nothing", title: t("ui.boxes.nothing_hint"), onclick: () => toggleComplete(true) }, el("span", { text: t("ui.boxes.nothing") }), el("kbd", { text: "Ctrl+Enter" })),
       );
       return;
     }
-    holder.replaceChildren(
-      word,
-      el("span", { class: "current-state", text: t("ui.boxes.count", { count }) }),
-      el("span", { class: "muted current-how", text: t("ui.boxes.hint", { name: current?.name ?? "" }) }),
-    );
+    // the how-to is for the first boxes of a project; after the first drawn box it lives in the `?` dialog
+    const hint = readSetting(hintKey) === "seen" ? null : el("span", { class: "muted current-how", text: t("ui.boxes.hint", { name: current?.name ?? "" }) });
+    holder.replaceChildren(...[word, el("span", { class: "current-state", text: t("ui.boxes.count", { count }) }), hint].filter(Boolean));
   }
 
   /**
@@ -616,6 +615,9 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     recount(state, { ...state, boxes, absent });
     session.change(image.id, { ...state, boxes, absent });
     queue.setBoxes(image.id, { boxes: boxes.length, complete: state.complete });
+    if (kind === "add") {
+      writeSetting(hintKey, "seen");
+    }
     paintShapes();
     paintCurrent();
     announce(t(`ui.boxes.done.${kind}`));
