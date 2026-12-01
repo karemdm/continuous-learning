@@ -1,0 +1,1 @@
+- Fix: comparing two versions of a detection type answers a clear 409 (in pt and en) instead of a 500, until the detection comparison exists.

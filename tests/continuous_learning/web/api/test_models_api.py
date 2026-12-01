@@ -210,3 +210,18 @@ def test_detection_learns_suggests_and_is_reviewed_box_by_box(client, tmp_path, 
     assert held["held_back"] == 12  # the reference images stay blind
     predicted = client.post(f"{base}/predict", json={"device": "cpu"})
     assert predicted.status_code == 202 and poll(client, predicted.json()["id"])["state"] == "done"
+
+
+def test_comparing_detection_versions_is_refused_with_a_clear_409(client, tmp_path, make_image):
+    pid, _ = boxes_project(client, tmp_path, make_image)
+    base = f"/api/projects/{pid}{BOXES}"
+    for _ in range(2):
+        response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
+        assert poll(client, response.json()["id"])["state"] == "done"
+    refused = client.get(f"{base}/models/compare", params={"a": 1, "b": 2})
+    assert refused.status_code == 409
+    body = refused.json()
+    assert body["code"] == "compare_not_available" and body["params"] == {"type": "detection"}
+    assert "only classification" in body["detail"]
+    in_pt = client.get(f"{base}/models/compare", params={"a": 1, "b": 2}, headers={"Accept-Language": "pt"})
+    assert in_pt.status_code == 409 and "classificação" in in_pt.json()["detail"]

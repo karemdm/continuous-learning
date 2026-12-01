@@ -13,6 +13,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, Field
 
+from continuous_learning.core.errors import CompareNotAvailable
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.labeling.labels import BOX_TYPES
 from continuous_learning.ml import detect
@@ -208,8 +209,13 @@ def compare(
         (B - A) with its paired group-bootstrap interval, the ``verdict`` (``better``,
         ``no_clear_difference``, ``worse`` or ``not_enough_data``) and ``n``; 404 ``model_not_found``, 409
         ``models_not_comparable``.
+
+    Raises:
+        CompareNotAvailable: (409) for an annotation type of boxes, until the detection comparison exists.
     """
     require_type(images.projects.get(project_id), annotation_type)
+    if annotation_type in BOX_TYPES:
+        raise CompareNotAvailable(annotation_type)
     project_dir = images.projects.path_of(project_id)
     found = load_groups(project_dir)
     entries = open_entries(labels, project_id, annotation_type)

@@ -795,6 +795,13 @@ class ModelsNotComparable(AppError):
         super().__init__("models_not_comparable", {"a": a, "b": b, "reason": reason})
 
 
+class CompareNotAvailable(AppError):
+    """Two versions of an annotation type of boxes cannot be compared yet (only classification is)."""
+
+    def __init__(self, annotation_type: str) -> None:
+        super().__init__("compare_not_available", {"type": annotation_type})
+
+
 class ExportNotInstalled(AppError):
     """The ML Python lacks what an ONNX export needs.
 
@@ -946,6 +953,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "model_in_use",
         "model_not_predictable",
         "models_not_comparable",
+        "compare_not_available",
         *ML_ERROR_CODES,
         *IMAGE_REFUSAL_CODES,
         "not_found",

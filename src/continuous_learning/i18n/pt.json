@@ -105,6 +105,7 @@
   "error.model_is_current": "O modelo m{model} é o atual: torne outra versão atual antes de apagá-lo.",
   "error.model_in_use": "O modelo m{model} não pode ser apagado agora: {reason}. Espere terminar e tente de novo.",
   "error.model_not_predictable": "O modelo {model} aprende por exemplos: aprenda de novo para atualizar as sugestões.",
+  "error.compare_not_available": "Comparar versões ainda não está disponível para o tipo {type} (caixas): só versões de classificação podem ser comparadas.",
   "error.models_not_comparable": "Os modelos {a} e {b} não podem ser comparados: {reason}.",
   "error.export_not_installed": "Exportar para ONNX precisa de pacotes que não estão instalados ({missing}). Na pasta da aplicação, execute: \"{python}\" -m pip install \".[{extra}]\" (é o Python usado para machine learning). Nada mais é afetado.",
   "error.weights_consent_required": "Os pesos de {component} {variant} ({mb} MB, licença {licence}) ainda não estão neste computador. Confirme o download para continuar.",
