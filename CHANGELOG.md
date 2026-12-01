@@ -11,7 +11,28 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.2.2 - 2026-12-01
+
 - SigLIP 2 backbone component (#272): `ml/components/siglip2.json` pins the SigLIP 2 ViT-B/16 image tower (timm `vit_base_patch16_siglip_224.v2_webli`, 372 MB, Apache-2.0) by commit and SHA-256; its alias `siglip2-b` works with `continuous-learning bench --component siglip2-b`. The backbone worker reads the pooling from the component (`cls` class token for DINOv2, `map` attention pooling for SigLIP 2) instead of always taking the class token, and the embedding spec carries it. The component is part of the extractor fingerprint, so DINOv2 and SigLIP 2 vectors never share a cache.
+- SigLIP 2 memory family measured on Magnetic Tile (#272): with 20 examples per class and 1,224 reference
+  images, macro-F1 0.59 (0.53 to 0.65) for `cls-memory-siglip2` against 0.63 (0.57 to 0.68) for
+  `cls-memory-dinov2` ViT-S/14, Compare verdict No clear difference, at several times the embedding cost on CPU;
+  written in `docs/models/classification.md`, where DINOv2 stays the recommended family.
+- SigLIP 2 memory family (#272): `cls-memory-siglip2` learns from examples like `cls-memory-dinov2` (frozen
+  embeddings, prototype, ridge or k-NN head chosen as before, Likely / Uncertain / Don't know, measure on the
+  reference labels) with the SigLIP 2 ViT-B/16 image tower as the backbone. It is listed by `GET
+  /api/families` and in the family step of Models > Train, and the first learning asks for the consent to
+  download its weights. `POST .../learn` takes `family` (default `cls-memory-dinov2`, so Label and Data learn
+  as before) and the card records the family that learned; a family that does not learn from examples is
+  refused with `family_not_memory` (422, pt and en).
+- SigLIP 2 keeps the near-duplicate groups of DINOv2 (#272): embedding a project with the SigLIP 2 component no
+  longer replaces its near-duplicate groups. The 0.95 threshold was chosen on DINOv2 embeddings and joined almost
+  every image under SigLIP 2 (1,313 of 1,344 on Magnetic Tile), which made the measure of a SigLIP 2 version and
+  the Compare verdict bootstrap over a handful of groups. A component file can now say `"near_duplicates":
+  false`; its embed job then leaves `groups.json` as it is.
+- Changelog fragments: each pull request adds one file in `changes/` instead of editing `## Unreleased`, so pull
+  requests no longer conflict on CHANGELOG.md. `python tools/changelog.py` previews, checks and releases the
+  fragments, and a pre-commit hook validates the ones under `changes/`.
 
 ## 0.2.1 - 2026-11-30
 
