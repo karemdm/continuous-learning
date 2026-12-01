@@ -87,18 +87,21 @@
   background: color-mix(in srgb, var(--c) calc(var(--box-fill, 0) * 1%), transparent);
   box-shadow:
     inset 0 0 0 calc(var(--k) * 1) var(--halo-inner),
-    0 0 0 calc(var(--k) * 3) var(--c),
-    0 0 0 calc(var(--k) * 4.5) var(--halo-outer);
+    0 0 0 calc(var(--k) * var(--box-outline-px)) var(--c),
+    0 0 0 calc(var(--k) * (var(--box-outline-px) + var(--box-halo-px))) var(--halo-outer);
   cursor: move;
+}
+.box-shape.is-hovered,
+.box-shape.is-selected {
+  box-shadow:
+    inset 0 0 0 calc(var(--k) * 1) var(--halo-inner),
+    0 0 0 calc(var(--k) * var(--box-outline-strong-px)) var(--c),
+    0 0 0 calc(var(--k) * (var(--box-outline-strong-px) + var(--box-halo-strong-px))) var(--halo-outer);
 }
 .box-shape.is-hovered {
   background: color-mix(in srgb, var(--c) calc(var(--box-fill, 0) * 1% + 10%), transparent);
-  box-shadow:
-    inset 0 0 0 calc(var(--k) * 1) var(--halo-inner),
-    0 0 0 calc(var(--k) * 3) var(--c),
-    0 0 0 calc(var(--k) * 6) var(--halo-outer);
 }
-.box-surface.is-dense .box-shape:not(.is-hovered) {
+.box-surface.is-dense .box-shape:not(.is-hovered):not(.is-selected) {
   box-shadow:
     inset 0 0 0 calc(var(--k) * 1) var(--halo-inner),
     0 0 0 calc(var(--k) * var(--overlay-outline-width-thin-px)) var(--c),
@@ -171,6 +174,7 @@
   pointer-events: none;
 }
 .box-shape.is-selected > .box-chip:not(.is-inside) { margin-block-end: calc(var(--k) * 13); }  /* above the ring */
+.box-chip.is-covering { display: none; }  /* it would cover another box: only the selected or hovered box shows it */
 .box-chip.is-inside { bottom: auto; top: 0; left: 0; margin: calc(var(--k) * 2); transform-origin: 0 0; }
 .box-chip.is-short .box-chip-source { display: none; }
 .box-chip-digit { font-family: var(--mono); font-weight: var(--weight-strong); }

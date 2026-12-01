@@ -651,10 +651,11 @@ boxes or Empty filter stays where it is, faded to 45%, until the filter is touch
 **Boxes** (built for detection, `box-screen.js`, design of issue #202): `V` select/move, `B` box (drag, or two clicks
 one per corner; the tool stays on for the next box), `Delete`; a new box takes the **current class** (the
 highlighted row of Classes; keys 1 to 9 or the search set it, and also change the class of the selected box; a class
-typed in the search is created in place). A box is a 3 px class-colour outline between a 1 px black line inside and
-a 1.5 px white line outside, no fill by default, with a 20 px chip on its top edge (shortcut digit, full name, source
-icon; truncated from 95 px wide, hidden under 48 x 24 px and shown again on hover and selection; no first-letter
-badge); from 41 boxes on one image the outline takes the thin step (2 px and 1 px halo). The selected box has a ring
+typed in the search is created in place). A box is a 2 px class-colour outline between a 1 px black line inside and
+a 1 px white line outside (3 px and 1.5 px on the hovered or selected box), no fill by default, with a 20 px chip
+above its top edge (shortcut digit, full name, source icon; truncated from 95 px wide, hidden under 48 x 24 px or
+when it would cover another box, and shown in full on hover and selection; no first-letter badge; no minimum box
+size); from 41 boxes on one image the outline takes the thin step (1.5 px and 1 px halo). The selected box has a ring
 of the same sandwich in `--selected-on-canvas` 3 px outside it and eight 12 px handles with a 24 px hit area (44 px on
 touch and phones). Dragging inside moves, a handle resizes, a drag shorter than 4 px is a click, the readout shows
 the size in pixels of the image while drawing or resizing. Keyboard only: Enter with the Box tool adds a box in the

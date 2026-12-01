@@ -1,0 +1,1 @@
+- The box outline is thinner (2 px, thicker only on the selected or hovered box) and the class tag sits above the box and steps aside when it would cover another box.

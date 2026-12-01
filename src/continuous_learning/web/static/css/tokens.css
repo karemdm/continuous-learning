@@ -111,8 +111,13 @@
   --handle-ring: #000000;
   --chip-h: 20px;
   --overlay-draw-fill: 0.1;
-  /* the thin step of the outline for dense images (more than 40 shapes), as numbers of screen pixels */
-  --overlay-outline-width-thin-px: 2;
+  /* the outline of a box in the editor, as numbers of screen pixels: 2 px by default, 3 px on the selected or
+     hovered box, and a thin step of 1.5 px for dense images (more than 40 shapes) */
+  --box-outline-px: 2;
+  --box-halo-px: 1;
+  --box-outline-strong-px: 3;
+  --box-halo-strong-px: 1.5;
+  --overlay-outline-width-thin-px: 1.5;
   --overlay-halo-width-thin-px: 1;
   --overlay-dim: 0.4;
 

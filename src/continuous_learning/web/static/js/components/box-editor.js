@@ -4,10 +4,12 @@
  *
  * Boxes are HTML elements placed in percent of the frame (the rectangle the image covers), so zoom and pan move
  * them with the image. Every line is a constant number of screen pixels at any zoom: the layer gets `--zoom` and
- * the stylesheet divides the widths by it. A box is a 3 px class-colour outline between a 1 px black line inside
- * and a 1.5 px white line outside; the selected box has a ring of the same sandwich 3 px outside it, eight 12 px
- * handles (24 px hit area, 44 px on touch) and its chip on top. From 41 boxes on an image the outlines take the thin
- * step (2 px between 1 px lines). Coordinates are relative `[x, y, w, h]`.
+ * the stylesheet divides the widths by it. A box is a 2 px class-colour outline between a 1 px black line inside
+ * and a 1 px white line outside (3 px and 1.5 px on the selected or hovered box); the selected box also has a ring
+ * of the same sandwich 3 px outside it and eight 12 px handles (24 px hit area, 44 px on touch). The class tag sits
+ * outside, above the box, and steps aside when it would cover another box; the selected or hovered box shows it in
+ * full. There is no minimum box size. From 41 boxes on an image the outlines take the thin step (1.5 px). Coordinates
+ * are relative `[x, y, w, h]`.
  *
  * Tools: `select` (click selects, drag moves, handles resize, empty space pans when zoomed), `box` (drag draws a
  * box of the current class and keeps the tool; two clicks, one per corner, draw it without dragging) and `pan`
@@ -35,7 +37,7 @@ const CHIP_ROOM = 22;
 const RING_ROOM = 13;  // the chip of the selected box sits above its ring
 const NEW_BOX_SHARE = 0.2;
 const DUPLICATE_SHIFT = 0.02;  // a copy sits 2 % of the image right and down, so it does not hide the original
-/** From this many boxes on one image the outlines take the thin step (2 px and a 1 px halo). */
+/** From this many boxes on one image the outlines take the thin step (1.5 px and a 1 px halo). */
 export const DENSE_FROM = 41;
 
 /**
@@ -233,8 +235,8 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
       if (!small || selected || hovered) {
         const label = chip(box, item);
         label.classList.toggle("is-inside", box.bbox[1] * rect.height < CHIP_ROOM + (selected ? RING_ROOM : 0));
-        label.classList.toggle("is-short", !small && screenW < 2 * CHIP_MIN_WIDTH);
-        if (!small) {
+        label.classList.toggle("is-short", !small && !selected && !hovered && screenW < 2 * CHIP_MIN_WIDTH);
+        if (!small && !selected && !hovered) {
           label.style.maxWidth = `${Math.max(screenW, CHIP_MIN_WIDTH)}px`;
         }
         node.append(label);
@@ -246,6 +248,25 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
     });
     shapes.replaceChildren(...nodes);
     surface.classList.toggle("is-dense", boxes.length >= DENSE_FROM);
+    hideCoveringChips(nodes);
+  }
+
+  /**
+   * Hide the chip of every box that is neither selected nor hovered when the chip would cover another box. The
+   * boxes keep their size (small boxes are real objects); only the tag steps aside.
+   * @param {HTMLElement[]} nodes - the box elements just drawn.
+   */
+  function hideCoveringChips(nodes) {
+    const rects = nodes.map((node) => node.getBoundingClientRect());
+    nodes.forEach((node, index) => {
+      const label = node.querySelector(":scope > .box-chip");
+      if (!label || node.classList.contains("is-selected") || node.classList.contains("is-hovered")) {
+        return;
+      }
+      const c = label.getBoundingClientRect();
+      const covers = rects.some((r, other) => other !== index && c.left < r.right && c.right > r.left && c.top < r.bottom && c.bottom > r.top);
+      label.classList.toggle("is-covering", covers);
+    });
   }
 
   /**
