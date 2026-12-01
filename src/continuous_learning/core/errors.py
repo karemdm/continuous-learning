@@ -313,6 +313,34 @@ class InvalidProvenance(AppError):
         super().__init__("invalid_provenance", {"value": value, "allowed": allowed})
 
 
+class BoxInvalid(AppError):
+    """A box of a label does not have the expected shape (four finite numbers, a unique id)."""
+
+    def __init__(self, index: int) -> None:
+        super().__init__("box_invalid", {"index": index})
+
+
+class BoxDegenerate(AppError):
+    """A box of a label has no area (a side of zero, negative or under one pixel of the image)."""
+
+    def __init__(self, index: int) -> None:
+        super().__init__("box_degenerate", {"index": index})
+
+
+class BoxOutside(AppError):
+    """A box of a label lies entirely outside the image (clamping it to the image leaves nothing)."""
+
+    def __init__(self, index: int) -> None:
+        super().__init__("box_outside", {"index": index})
+
+
+class AbsentHasBoxes(AppError):
+    """A class marked "not here" on an image has boxes on that image."""
+
+    def __init__(self, class_id: str) -> None:
+        super().__init__("absent_has_boxes", {"class": class_id})
+
+
 class InvalidColor(AppError):
     """A colour is not a ``#rrggbb`` hex value."""
 
@@ -820,6 +848,10 @@ ERROR_CODES: frozenset[str] = frozenset(
         "label_protected",
         "no_reference",
         "invalid_provenance",
+        "box_invalid",
+        "box_degenerate",
+        "box_outside",
+        "absent_has_boxes",
         "invalid_color",
         "invalid_class_order",
         "host_not_allowed",

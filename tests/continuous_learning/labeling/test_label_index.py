@@ -160,3 +160,15 @@ def test_a_row_with_a_suggestion_has_two_more_cells_and_the_older_rows_still_rea
     legacy = LabelEntry(A, 1, "c001", "human", 0, None, False, "c002", None)  # a guess without a level
     assert decode_row(A, encode_row(legacy, (7, 8))) == (legacy, (7, 8))
     assert decode_row(A, "1|2|0||||0|c002|")[0].level is None  # the nine-cell row of a reference
+
+
+def test_a_row_with_boxes_complete_or_absent_has_three_more_cells():
+    entry = LabelEntry(A, 3, None, None, 3, boxes=(("c002", 2), ("c003", 1)), complete=True, absent=("c004",))
+    text = encode_row(entry, (1, 2))
+    assert text == "1|2|3||||3|||||c002:2;c003:1|1|c004" and decode_row(A, text) == (entry, (1, 2))
+    empty_complete = LabelEntry(A, 1, None, None, complete=True)
+    assert decode_row(A, encode_row(empty_complete, (5, 6))) == (empty_complete, (5, 6))
+    assert empty_complete.labeled and LabelEntry(A, 1, None, None, absent=("c001",)).labeled
+    assert entry.boxes_of("c002") == 2 and entry.boxes_of("c009") == 0
+    with pytest.raises(ValueError):
+        decode_row(A, "1|2|3||||3|||||c002|1|")

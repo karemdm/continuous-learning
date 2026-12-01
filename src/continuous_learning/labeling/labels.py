@@ -37,6 +37,15 @@ and every other annotation type has the same block under ``types.<type>``::
                              "objects": [{"id": "o1", ...}], "suggestions": [], "rejected_suggestions": [],
                              "updated": {...}}}}
 
+**Boxes** (``detection``). Its block holds the boxes in ``objects`` (``boxes.py`` checks them and keeps their
+provenance), and two negative signals of the family contract (docs/models/README.md 2.4): ``complete`` (every
+object of every class is drawn, so the rest of the image is background) and ``absent`` (class ids marked "not
+here"). Both are written only when set, so the other blocks keep their shape; without them a missing box is
+unknown, never a negative::
+
+    "types": {"detection": {"rev": 3, "state": "labeled", "objects": [{"id": "o1", "kind": "box", ...}],
+                            "complete": true, "absent": ["c004"], ...}}
+
 Each annotation type has its own ``rev``, so editing the boxes of an image never makes a class edit fail with
 a conflict. A file without ``types`` is written as format 1, exactly as the released versions write it (and
 read by them); a file with the block of another annotation type is written as format 2, which older versions
@@ -72,6 +81,7 @@ from pathlib import Path
 from typing import Literal
 
 from continuous_learning.core.errors import (
+    AbsentHasBoxes,
     AppError,
     DamagedFile,
     ImageNotFound,
@@ -86,6 +96,7 @@ from continuous_learning.core.errors import (
 from continuous_learning.core.storage import JsonObject, Migration, read_json, write_json
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import ID_PATTERN, ImageRecord, Images
+from continuous_learning.labeling.boxes import BOX, BoxInput, box_counts, merge_boxes
 from continuous_learning.labeling.label_index import (
     LABEL_SUFFIX,
     SAVE_EVERY,
@@ -95,7 +106,7 @@ from continuous_learning.labeling.label_index import (
     scan,
 )
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.projects import CLASSIFICATION, Projects, require_type
+from continuous_learning.projects.projects import CLASSIFICATION, DETECTION, Projects, require_type
 
 LOGGER = logging.getLogger(__name__)
 
@@ -108,6 +119,8 @@ TYPES_KEY = "types"  # the blocks of the annotation types other than classificat
 # Annotation types whose label is the class of the whole image: only they take a class (set, bulk, import,
 # suggestion).
 IMAGE_CLASS_TYPES: frozenset[str] = frozenset({CLASSIFICATION})
+# Annotation types whose label is a set of boxes: only they take boxes, ``complete`` and ``absent``.
+BOX_TYPES: frozenset[str] = frozenset({DETECTION})
 
 HUMAN = "human"
 CORRECTED = "corrected"
@@ -251,6 +264,8 @@ class LabelRecord:
         updated: ``{"by": provenance, "at": time}`` of the last change, None before the first.
         annotation_type: the annotation type the label belongs to.
         reference: the answer kept aside to measure (never part of the support), or None.
+        complete: True when a person marked every object of the image as drawn (annotation types of boxes).
+        absent: class ids a person marked "not here" on the image (annotation types of boxes).
     """
 
     image_id: str
@@ -262,15 +277,18 @@ class LabelRecord:
     updated: JsonObject | None = None
     annotation_type: str = CLASSIFICATION
     reference: ReferenceLabel | None = None
+    complete: bool = False
+    absent: tuple[str, ...] = ()
 
     @property
     def state(self) -> str:
         """Tell whether the image is labelled.
 
         Returns:
-            ``labeled`` when it has a class or an object, else ``unlabeled``.
+            ``labeled`` when it has a class, an object, the ``complete`` mark or a class marked absent, else
+            ``unlabeled``.
         """
-        return LABELED if self.image_classes or self.objects else UNLABELED
+        return LABELED if self.image_classes or self.objects or self.complete or self.absent else UNLABELED
 
     @property
     def class_label(self) -> ClassLabel | None:
@@ -294,6 +312,8 @@ class LabelRecord:
             or self.suggestions
             or self.rejected_suggestions
             or self.reference is not None
+            or self.complete
+            or bool(self.absent)
         )
 
     def entry(self) -> LabelEntry:
@@ -301,8 +321,9 @@ class LabelRecord:
 
         Returns:
             The entry: revision, class id and provenance of the class (None when the image has no class), the
-            number of objects, the class of the reference with whether a person has seen the image, and the
-            class and level of the guess of a model (the first of ``suggestions``).
+            number of objects, the class of the reference with whether a person has seen the image, the class
+            and level of the guess of a model (the first of ``suggestions``), the boxes per class, the
+            ``complete`` mark and the classes marked absent.
         """
         item = self.class_label
         reference = self.reference
@@ -317,6 +338,9 @@ class LabelRecord:
             reference is not None and reference.seen_at is not None,
             guess.get("class"),
             guess.get("level"),
+            box_counts(self.objects),
+            self.complete,
+            self.absent,
         )
 
     def block_json(self) -> JsonObject:
@@ -324,7 +348,7 @@ class LabelRecord:
 
         Returns:
             ``rev``, ``state``, ``image_classes``, ``objects``, ``suggestions``, ``rejected_suggestions`` and,
-            when there are, ``updated`` (after the first change) and ``reference``.
+            when there are, ``updated`` (after the first change), ``reference``, ``complete`` and ``absent``.
         """
         data: JsonObject = {
             "rev": self.rev,
@@ -338,6 +362,10 @@ class LabelRecord:
             data["updated"] = dict(self.updated)
         if self.reference is not None:
             data["reference"] = self.reference.to_json()
+        if self.complete:
+            data["complete"] = True
+        if self.absent:
+            data["absent"] = list(self.absent)
         return data
 
     def to_json(self) -> JsonObject:
@@ -377,6 +405,8 @@ class LabelRecord:
             updated=None if updated is None else dict(updated),
             annotation_type=annotation_type,
             reference=None if reference is None else ReferenceLabel.from_json(reference),
+            complete=bool(data.get("complete", False)),
+            absent=tuple(str(item) for item in data.get("absent", [])),
         )
         if any(item.source not in LABEL_SOURCES for item in record.image_classes):
             raise ValueError("a label has a source that cannot be a label")
@@ -570,9 +600,12 @@ class LabelSummary:
         total_images: images of the project.
         labeled: images with a label in the annotation type (a class, or objects).
         unlabeled: ``total_images - labeled`` (an image with a damaged label file counts here).
-        per_class: images per class id, every class of the annotation type included (0 when none).
+        per_class: images per class id, every class of the annotation type included (0 when none); for an
+            annotation type of boxes, the images with at least one box of the class.
         reference: the reference labels (the evaluation set and what left it).
         damaged: ids of images whose label file cannot be read.
+        boxes_per_class: boxes per class id, every class included (0 for an annotation type without boxes).
+        complete: images marked complete (every object drawn).
     """
 
     annotation_type: str
@@ -582,6 +615,8 @@ class LabelSummary:
     per_class: dict[str, int]
     reference: ReferenceSummary
     damaged: tuple[str, ...]
+    boxes_per_class: dict[str, int] = field(default_factory=dict)
+    complete: int = 0
 
 
 @dataclass(frozen=True)
@@ -674,6 +709,32 @@ def ensure_image_class_type(annotation_type: str) -> None:
     """
     if annotation_type not in IMAGE_CLASS_TYPES:
         raise TypeNotAvailable(annotation_type, ", ".join(sorted(IMAGE_CLASS_TYPES)))
+
+
+def ensure_box_type(annotation_type: str) -> None:
+    """Check that the label of an annotation type is a set of boxes.
+
+    Args:
+        annotation_type: the annotation type id.
+
+    Raises:
+        TypeNotAvailable: if the annotation type labels something else (the class of the image, masks, ...).
+    """
+    if annotation_type not in BOX_TYPES:
+        raise TypeNotAvailable(annotation_type, ", ".join(sorted(BOX_TYPES)))
+
+
+def has_class(entry: LabelEntry | None, class_id: str) -> bool:
+    """Tell whether an image is labelled with a class: as its class, or with a box of that class.
+
+    Args:
+        entry: the entry of the index, or None for an image without a label file.
+        class_id: the class id.
+
+    Returns:
+        True when the class of the image is ``class_id`` or the image has a box of it.
+    """
+    return entry is not None and (entry.class_id == class_id or entry.boxes_of(class_id) > 0)
 
 
 def cache_name(annotation_type: str) -> str:
@@ -824,7 +885,10 @@ class Labels:
     def clear(
         self, project_id: str, image_id: str, rev: int, *, annotation_type: str = CLASSIFICATION
     ) -> LabelRecord:
-        """Remove the class of an image in an annotation type (the file, its revision and suggestions stay).
+        """Remove the label of an image in an annotation type (the file, its revision and suggestions stay).
+
+        The class of the image is removed; for an annotation type of boxes, the boxes, ``complete`` and
+        ``absent`` too.
 
         Args:
             project_id: the project id.
@@ -851,11 +915,96 @@ class Labels:
             stored, current = self._checked(project_id, image_id, annotation_type, rev)
             if not stored.has(annotation_type):
                 return current
+            boxes = annotation_type in BOX_TYPES
             changed = replace(
                 current,
                 rev=current.rev + 1,
                 image_classes=(),
+                objects=tuple(item for item in current.objects if item.get("kind") != BOX)
+                if boxes
+                else current.objects,
+                complete=False if boxes else current.complete,
+                absent=() if boxes else current.absent,
                 updated={"by": HUMAN, "at": now_iso()},
+            )
+            self._store(project_id, stored.with_record(changed), annotation_type)
+            return changed
+
+    def set_boxes(
+        self,
+        project_id: str,
+        image_id: str,
+        boxes: Sequence[BoxInput],
+        rev: int,
+        *,
+        complete: bool = False,
+        absent: Sequence[str] = (),
+        annotation_type: str = DETECTION,
+    ) -> LabelRecord:
+        """Save the boxes of an image with its ``complete`` mark and the classes marked absent.
+
+        The request carries the whole state of the image after an edit (see ``boxes.merge_boxes`` for how
+        each box keeps its provenance). The classes of the image, its suggestions and its reference are not
+        touched.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            boxes: every box of the image, in display order.
+            rev: the revision of the label in the annotation type that the client saw (0 when it had none).
+            complete: True when every object of every class is drawn.
+            absent: class ids marked "not here"; none of them may have a box on the image.
+            annotation_type: the annotation type; its label must be a set of boxes.
+
+        Returns:
+            The label as written, with the next revision; when nothing changed it is returned as it is (no
+            write, same revision).
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a set of boxes.
+            ImageNotFound: if the project does not list the image.
+            ClassNotFound: if a box or an absent class is not a class of the annotation type.
+            InvalidProvenance: if a new box has a provenance that cannot be a label.
+            BoxInvalid: if a box is not four finite numbers or an id is used twice.
+            BoxDegenerate: if a box has no area.
+            BoxOutside: if a box lies outside the image.
+            AbsentHasBoxes: if a class marked absent has a box on the image.
+            LabelConflict: if ``rev`` is not the current revision; the error carries the current label.
+            DamagedFile: if the label file cannot be read.
+            WriteFailed: if the file stays locked by another program.
+            DiskFull: if the disk has no space left.
+        """
+        with self.projects.lock(project_id):
+            project = self.projects.get(project_id)
+            require_type(project, annotation_type)
+            ensure_box_type(annotation_type)
+            for item in boxes:
+                find(project, item.class_id, annotation_type)
+                clean_source(item.source)
+            wanted_absent = tuple(dict.fromkeys(absent))
+            for class_id in wanted_absent:
+                find(project, class_id, annotation_type)
+            record = self.images.load(project_id).get(image_id)
+            if record is None:
+                raise ImageNotFound(image_id)
+            stored, current = self._checked(project_id, image_id, annotation_type, rev)
+            stamp = now_iso()
+            objects = merge_boxes(current.objects, boxes, record.width, record.height, stamp)
+            drawn = {str(item.get("class")) for item in objects if item.get("kind") == BOX}
+            for class_id in wanted_absent:
+                if class_id in drawn:
+                    raise AbsentHasBoxes(class_id)
+            if (objects, complete, wanted_absent) == (current.objects, current.complete, current.absent):
+                return current  # nothing changed: no write
+            changed = replace(
+                current,
+                rev=current.rev + 1,
+                objects=objects,
+                complete=complete,
+                absent=wanted_absent,
+                updated={"by": HUMAN, "at": stamp},
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
@@ -1170,6 +1319,10 @@ class Labels:
             found = [entry for image_id, entry in index.entries.items() if image_id in known]
             damaged = tuple(sorted(image_id for image_id in index.damaged if image_id in known))
         counts = Counter(entry.class_id for entry in found if entry.class_id is not None)
+        boxes: Counter[str] = Counter()
+        for entry in found:
+            counts.update(class_id for class_id, _ in entry.boxes)
+            boxes.update(dict(entry.boxes))
         labeled = sum(1 for entry in found if entry.labeled)
         class_ids = [item.id for item in project.classes_of(annotation_type)]
         return LabelSummary(
@@ -1180,6 +1333,8 @@ class Labels:
             per_class={class_id: counts.get(class_id, 0) for class_id in class_ids},
             damaged=damaged,
             reference=reference_summary(found, class_ids),
+            boxes_per_class={class_id: boxes.get(class_id, 0) for class_id in class_ids},
+            complete=sum(1 for entry in found if entry.complete),
         )
 
     def list_images(
@@ -1202,7 +1357,8 @@ class Labels:
             state: ``all``, ``labeled`` or ``unlabeled``.
             offset: how many matching images to skip.
             limit: the most images to return.
-            class_id: when given, only the images labelled with this class (``state`` is then ignored).
+            class_id: when given, only the images labelled with this class, or with a box of it (``state`` is
+                then ignored).
             annotation_type: the annotation type whose labels filter and go with each image.
             only: when given, only these image ids (a task or a job), in this order; ids the project does not
                 have are skipped.
@@ -1240,7 +1396,7 @@ class Labels:
             chosen = [item for item in records if role_of(entries.get(item.id)) == role]
             total = len(chosen)
         elif class_id is not None:
-            chosen = [item for item in records if getattr(entries.get(item.id), "class_id", None) == class_id]
+            chosen = [item for item in records if has_class(entries.get(item.id), class_id)]
             total = len(chosen)
         elif state == "all":
             chosen = records
@@ -1324,7 +1480,7 @@ class Labels:
             }
 
     def count_class(self, project_id: str, class_id: str, annotation_type: str = CLASSIFICATION) -> int:
-        """Count the images labelled with a class (the counter of ``Classes``, to refuse deleting a used one).
+        """Count the images labelled with a class or with a box of it (to refuse deleting a used class).
 
         Args:
             project_id: the project id.
@@ -1332,7 +1488,8 @@ class Labels:
             annotation_type: the annotation type of the class.
 
         Returns:
-            The number of images of the project whose label in the annotation type has that class.
+            The number of images of the project whose label in the annotation type has that class (as the
+            class of the image or on a box).
 
         Raises:
             ProjectNotFound: if there is no such project.
@@ -1344,7 +1501,7 @@ class Labels:
         with self.projects.lock(project_id):
             entries = self._index(project_id, annotation_type).entries
             return sum(
-                1 for image_id, entry in entries.items() if entry.class_id == class_id and image_id in known
+                1 for image_id, entry in entries.items() if has_class(entry, class_id) and image_id in known
             )
 
     def count_labeled(self, project_id: str, annotation_type: str) -> int:

@@ -1,0 +1,189 @@
+"""Boxes of a label: checking the geometry and keeping the provenance of each box across edits.
+
+A box is an item of ``objects`` (see ``labels.py``)::
+
+    {"id": "o1", "kind": "box", "class": "c003", "bbox": [0.12, 0.30, 0.25, 0.18], "source": "human",
+     "at": "2026-12-01T10:00:00+00:00"}
+
+``bbox`` is ``[x, y, width, height]`` relative to the image (0 to 1, origin at the top left), so it does not
+depend on the size the image is shown at. ``class`` is the stable class id, never a name.
+
+The client sends the whole list of boxes of one image (what it shows after an edit); ``merge_boxes`` turns
+it into the stored list:
+
+- A box whose id the label already has keeps its provenance, its time and its ``from`` when nothing changed.
+  When its class or geometry changed, a box a person drew stays ``human`` (or ``corrected``), and a box that
+  came from a model (``confirmed`` or ``accepted_batch``) becomes ``corrected``.
+- A box with a new id (or no id, which gets the next ``o<n>``) is stored with the provenance the client sent
+  (``human`` by default); it must be one that can be a label.
+- Coordinates are clamped to the image and rounded to 1e-6. A box with a side of zero, negative or under one
+  pixel of the image is ``box_degenerate``; a box with nothing left inside the image is ``box_outside``;
+  anything that is not four finite numbers, or an id used twice, is ``box_invalid``.
+- Objects of another kind (polygons, masks) are kept as they are.
+"""
+
+import math
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from continuous_learning.core.errors import BoxDegenerate, BoxInvalid, BoxOutside
+from continuous_learning.core.storage import JsonObject
+
+BOX = "box"
+ID_PREFIX = "o"
+DIGITS = 6  # coordinates are rounded to 1e-6, as in the label hash
+# A model made these: an edit by a person turns them into ``corrected``.
+FROM_MODEL: frozenset[str] = frozenset({"confirmed", "accepted_batch"})
+CORRECTED = "corrected"
+
+BBox = tuple[float, float, float, float]
+
+
+@dataclass(frozen=True)
+class BoxInput:
+    """A box as the client sends it.
+
+    Attributes:
+        box_id: the id of the box in the label, or None for a new box.
+        class_id: the stable class id.
+        bbox: ``x, y, width, height`` relative to the image.
+        source: the provenance of a new box (ignored for a box the label already has).
+    """
+
+    box_id: str | None
+    class_id: str
+    bbox: Sequence[float]
+    source: str = "human"
+
+
+def clean_bbox(bbox: Sequence[float], index: int, width: int, height: int) -> BBox:
+    """Check a box and clamp it to the image.
+
+    Args:
+        bbox: ``x, y, width, height`` relative to the image.
+        index: the position of the box in the request (for the error).
+        width: the width of the image in pixels.
+        height: the height of the image in pixels.
+
+    Returns:
+        The box clamped to the image, rounded to 1e-6.
+
+    Raises:
+        BoxInvalid: if it is not four finite numbers.
+        BoxDegenerate: if a side is zero, negative or under one pixel of the image.
+        BoxOutside: if nothing of it is inside the image.
+    """
+    numbers = all(isinstance(value, int | float) and not isinstance(value, bool) for value in bbox)
+    if len(bbox) != 4 or not numbers or not all(math.isfinite(value) for value in bbox):
+        raise BoxInvalid(index)
+    x, y, w, h = (float(value) for value in bbox)
+    if w <= 0 or h <= 0:
+        raise BoxDegenerate(index)
+    left, top = max(0.0, x), max(0.0, y)
+    right, bottom = min(1.0, x + w), min(1.0, y + h)
+    if right <= left or bottom <= top:
+        raise BoxOutside(index)
+    if (right - left) * max(width, 1) < 1 or (bottom - top) * max(height, 1) < 1:
+        raise BoxDegenerate(index)
+    return (
+        round(left, DIGITS),
+        round(top, DIGITS),
+        round(right - left, DIGITS),
+        round(bottom - top, DIGITS),
+    )
+
+
+def next_id(taken: set[str]) -> str:
+    """Give the next free box id.
+
+    Args:
+        taken: the ids already used on the image.
+
+    Returns:
+        ``o<n>`` with ``n`` one more than the largest number taken.
+    """
+    numbers = [int(item[1:]) for item in taken if item.startswith(ID_PREFIX) and item[1:].isdigit()]
+    return f"{ID_PREFIX}{max(numbers, default=0) + 1}"
+
+
+def box_json(box_id: str, class_id: str, bbox: BBox, source: str, at: str) -> JsonObject:
+    """Build the stored shape of a box.
+
+    Args:
+        box_id: the id.
+        class_id: the class id.
+        bbox: the clamped box.
+        source: the provenance.
+        at: when it was drawn or last changed, ISO 8601 UTC.
+
+    Returns:
+        The JSON object.
+    """
+    return {"id": box_id, "kind": BOX, "class": class_id, "bbox": list(bbox), "source": source, "at": at}
+
+
+def merge_boxes(
+    stored: Sequence[JsonObject], incoming: Sequence[BoxInput], width: int, height: int, stamp: str
+) -> tuple[JsonObject, ...]:
+    """Turn the boxes a client sent into the stored objects of the image.
+
+    Args:
+        stored: the objects of the label now (boxes and other kinds).
+        incoming: every box of the image after the edit, in display order.
+        width: the width of the image in pixels.
+        height: the height of the image in pixels.
+        stamp: the time of the write.
+
+    Returns:
+        The objects of other kinds as they were, then the boxes in the order sent.
+
+    Raises:
+        BoxInvalid: if a box is not four finite numbers or an id is used twice.
+        BoxDegenerate: if a box has no area.
+        BoxOutside: if a box is outside the image.
+    """
+    before = {str(item["id"]): item for item in stored if item.get("kind") == BOX and "id" in item}
+    others = [item for item in stored if item.get("kind") != BOX]
+    seen: set[str] = set()
+    for index, item in enumerate(incoming):
+        if item.box_id is not None and (item.box_id in seen or not item.box_id):
+            raise BoxInvalid(index)
+        seen.add(item.box_id or "")
+    taken = set(before) | seen
+    boxes: list[JsonObject] = []
+    for index, item in enumerate(incoming):
+        bbox = clean_bbox(item.bbox, index, width, height)
+        old = before.get(item.box_id) if item.box_id is not None else None
+        if old is None:
+            box_id = item.box_id if item.box_id is not None else next_id(taken)
+            taken.add(box_id)
+            boxes.append(box_json(box_id, item.class_id, bbox, item.source, stamp))
+            continue
+        if old.get("class") == item.class_id and [float(v) for v in old.get("bbox", [])] == list(bbox):
+            boxes.append(dict(old))
+            continue
+        source = str(old.get("source"))
+        changed = box_json(
+            str(old["id"]), item.class_id, bbox, CORRECTED if source in FROM_MODEL else source, stamp
+        )
+        if "from" in old:
+            changed["from"] = old["from"]
+        boxes.append(changed)
+    return (*others, *boxes)
+
+
+def box_counts(objects: Sequence[JsonObject]) -> tuple[tuple[str, int], ...]:
+    """Count the boxes of each class.
+
+    Args:
+        objects: the objects of a label.
+
+    Returns:
+        ``(class id, number of boxes)`` in the order the classes first appear.
+    """
+    counts: dict[str, int] = {}
+    for item in objects:
+        if item.get("kind") == BOX:
+            class_id = str(item.get("class"))
+            counts[class_id] = counts.get(class_id, 0) + 1
+    return tuple(counts.items())

@@ -63,17 +63,18 @@ NAME_MAX = 80
 FORBIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
 DESCRIPTION_MAX = 500
 CLASSIFICATION = "classification"
+DETECTION = "detection"
 # Every annotation type kind the data model knows (the functionalities of docs/models), in display order. An
 # annotation type id is its kind: a project has at most one annotation type of each.
 KNOWN_TYPES: tuple[str, ...] = (
     CLASSIFICATION,
-    "detection",
+    DETECTION,
     "instance_segmentation",
     "semantic_segmentation",
     "anomaly",
 )
 # The annotation types that can be added to a project now; the others give ``type_not_available``.
-AVAILABLE_TYPES: tuple[str, ...] = (CLASSIFICATION,)
+AVAILABLE_TYPES: tuple[str, ...] = (CLASSIFICATION, DETECTION)
 
 
 @dataclass(frozen=True)

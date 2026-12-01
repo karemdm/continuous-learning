@@ -7,6 +7,12 @@ the current label in ``params.current``, so the interface can show it. A bulk la
 chose the class for the whole selection. Labels stay editable while an import runs; only a project that is
 being deleted refuses them.
 
+The boxes of an annotation type of boxes (``detection``) are saved together:
+``PUT .../labels/{image_id}/boxes`` sends every box of the image (an id for a box it already has, none for a
+new one), ``complete`` and ``absent`` with the ``rev``; coordinates are relative ``[x, y, width, height]``,
+clamped to the image, and a degenerate or outside box answers 422 (``box_degenerate``, ``box_outside``,
+``box_invalid``).
+
 A reference label (what an imported dataset says, kept to measure) is never part of the label of an image
 here: ``has_reference`` only says that there is one, so the screen where a person labels stays blind. The
 count of references is in the summary and the class of each one in the list of images (see ``images_api``).
@@ -18,6 +24,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors import InvalidRequest
+from continuous_learning.labeling.boxes import BoxInput
 from continuous_learning.labeling.labels import (
     CORRECTED,
     BulkReport,
@@ -32,6 +39,7 @@ from continuous_learning.web.api.projects_api import TYPE_PATH, Strict
 router = APIRouter(prefix="/api")
 
 BULK_MAX = 10_000
+BOXES_MAX = 2_000  # boxes of one image in one request
 
 
 class ClassLabelOut(BaseModel):
@@ -57,6 +65,8 @@ class LabelOut(BaseModel):
     suggestions: list[dict[str, Any]]
     updated: dict[str, Any] | None
     has_reference: bool = False
+    complete: bool = False
+    absent: list[str] = []
 
 
 class LabelSet(Strict):
@@ -68,6 +78,24 @@ class LabelSet(Strict):
     class_id: str
     rev: int = Field(ge=0)
     source: Literal["human", "corrected"] = "human"
+
+
+class BoxIn(Strict):
+    """A box of ``PUT .../labels/{image_id}/boxes``: no ``id`` for a new box."""
+
+    id: str | None = Field(default=None, min_length=1, max_length=32)
+    class_id: str
+    bbox: list[float] = Field(min_length=4, max_length=4)
+    source: Literal["human", "corrected", "confirmed", "accepted_batch"] = "human"
+
+
+class BoxesSet(Strict):
+    """Body of ``PUT /api/projects/{id}/types/{annotation_type}/labels/{image_id}/boxes``."""
+
+    rev: int = Field(ge=0)
+    boxes: list[BoxIn] = Field(max_length=BOXES_MAX)
+    complete: bool = False
+    absent: list[str] = Field(default_factory=list, max_length=BOXES_MAX)
 
 
 class BulkSet(Strict):
@@ -118,6 +146,8 @@ class SummaryOut(BaseModel):
     per_class: dict[str, int]
     reference: ReferenceOut
     damaged: list[str]
+    boxes_per_class: dict[str, int] = {}
+    complete: int = 0
 
 
 def get_labels(request: Request) -> Labels:
@@ -170,6 +200,8 @@ def label_out(record: LabelRecord) -> LabelOut:
         suggestions=list(record.suggestions),
         updated=record.updated,
         has_reference=record.reference is not None,
+        complete=record.complete,
+        absent=list(record.absent),
     )
 
 
@@ -223,6 +255,8 @@ def summary_out(summary: LabelSummary) -> SummaryOut:
         per_class=summary.per_class,
         reference=reference_out(summary.reference),
         damaged=list(summary.damaged),
+        boxes_per_class=summary.boxes_per_class,
+        complete=summary.complete,
     )
 
 
@@ -331,11 +365,43 @@ def put_type_label(
     )
 
 
+@router.put(TYPE_PATH + "/labels/{image_id}/boxes")
+def put_type_boxes(
+    project_id: str, annotation_type: str, image_id: str, body: BoxesSet, labels: LabelsDep
+) -> LabelOut:
+    """Save every box of an image in an annotation type of boxes, with ``complete`` and ``absent``.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id (its label must be a set of boxes).
+        image_id: the image id.
+        body: the boxes after the edit, ``complete``, ``absent`` and the ``rev`` the client saw.
+        labels: the label store.
+
+    Returns:
+        The label with its new ``rev`` (the same when nothing changed); 409 ``label_conflict`` carries the
+        current label of the annotation type when ``rev`` is old; 422 ``box_invalid``, ``box_degenerate``,
+        ``box_outside``, ``absent_has_boxes`` or ``type_not_available``.
+    """
+    boxes = [BoxInput(item.id, item.class_id, item.bbox, item.source) for item in body.boxes]
+    return label_out(
+        labels.set_boxes(
+            project_id,
+            image_id,
+            boxes,
+            body.rev,
+            complete=body.complete,
+            absent=body.absent,
+            annotation_type=annotation_type,
+        )
+    )
+
+
 @router.delete(TYPE_PATH + "/labels/{image_id}")
 def delete_type_label(
     project_id: str, annotation_type: str, image_id: str, labels: LabelsDep, rev: Annotated[int, Query(ge=0)]
 ) -> LabelOut:
-    """Remove the class of an image in an annotation type.
+    """Remove the label of an image in an annotation type (for boxes: every box, ``complete`` and ``absent``).
 
     Args:
         project_id: the project id.

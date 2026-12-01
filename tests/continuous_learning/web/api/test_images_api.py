@@ -182,6 +182,8 @@ def test_list_is_paginated_in_import_order(client, pid, folder):
         "added",
         "group",
         "task",
+        "boxes",
+        "complete",
         "label",
         "reference",
         "suggestion",

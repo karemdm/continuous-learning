@@ -76,6 +76,8 @@ class ImageOut(BaseModel):
     added: str
     group: str
     task: int | None = None
+    boxes: int = 0
+    complete: bool = False
     label: ImageLabelOut | None = None
     reference: ImageReferenceOut | None = None
     suggestion: ImageSuggestionOut | None = None
@@ -164,6 +166,8 @@ def image_out(
         added=record.added,
         group=record.group,
         task=task,
+        boxes=0 if entry is None else sum(count for _, count in entry.boxes),
+        complete=entry is not None and entry.complete,
         reference=reference,
         label=label,
         suggestion=suggestion,

@@ -127,6 +127,8 @@ def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
         "per_class": {"c001": 1, "c002": 2},
         "reference": {"total": 0, "per_class": {"c001": 0, "c002": 0}, "seen": 0, "paired": 0, "agree": 0},
         "damaged": [],
+        "boxes_per_class": {"c001": 0, "c002": 0},
+        "complete": 0,
     }
     labeled = client.get(f"/api/projects/{pid}/images", params={"state": "labeled"}).json()
     assert labeled["total"] == 3 and [item["id"] for item in labeled["items"]] == ids[:3]
@@ -233,3 +235,70 @@ def test_a_type_the_project_does_not_have_is_404_everywhere(client, pid, ids):
         client.get(f"/api/projects/{pid}/images", params={"type": "detection"}),
     ):
         assert (answer.status_code, answer.json()["code"]) == (404, "type_not_found")
+
+
+@pytest.fixture
+def boxes(client, pid):
+    """Add detection to the project with two classes; give the base URL of its labels."""
+    assert client.post(f"/api/projects/{pid}/types", json={"type": "detection"}).status_code == 201
+    for name in ("Scratch", "Void"):
+        url = f"/api/projects/{pid}/types/detection/classes"
+        assert client.post(url, json={"name": name}).status_code == 201
+    return f"/api/projects/{pid}/types/detection/labels"
+
+
+def test_boxes_are_saved_read_and_counted_apart_from_the_class(client, pid, ids, boxes):
+    assert put(client, pid, ids[0], "c001", 0).status_code == 200
+    body = {"rev": 0, "boxes": [{"class_id": "c003", "bbox": [-0.1, 0.2, 0.5, 0.5]}], "complete": True}
+    saved = client.put(f"{boxes}/{ids[0]}/boxes", json=body)
+    assert saved.status_code == 200
+    label = saved.json()
+    assert (label["type"], label["rev"], label["state"], label["complete"], label["absent"]) == (
+        "detection",
+        1,
+        "labeled",
+        True,
+        [],
+    )
+    assert label["objects"][0]["bbox"] == [0.0, 0.2, 0.4, 0.5] and label["objects"][0]["id"] == "o1"
+    assert client.get(f"{boxes}/{ids[0]}").json() == label
+    assert client.get(label_url(pid, ids[0])).json()["rev"] == 1  # the class keeps its own revision
+    late = client.put(f"{boxes}/{ids[0]}/boxes", json={"rev": 0, "boxes": []})
+    assert late.status_code == 409 and late.json()["params"]["current"]["type"] == "detection"
+    absent = client.put(f"{boxes}/{ids[1]}/boxes", json={"rev": 0, "boxes": [], "absent": ["c004"]})
+    assert absent.json()["absent"] == ["c004"]
+    summary = client.get(f"{boxes}/summary").json()
+    assert (summary["labeled"], summary["complete"]) == (2, 1)
+    assert summary["per_class"] == {"c003": 1, "c004": 0} and summary["boxes_per_class"] == {
+        "c003": 1,
+        "c004": 0,
+    }
+    listed = client.get(
+        f"/api/projects/{pid}/images", params={"type": "detection", "class_id": "c003"}
+    ).json()
+    assert listed["total"] == 1 and (listed["items"][0]["boxes"], listed["items"][0]["complete"]) == (1, True)
+    cleared = client.delete(f"{boxes}/{ids[0]}", params={"rev": 1}).json()
+    assert (cleared["rev"], cleared["objects"], cleared["complete"]) == (2, [], False)
+
+
+@pytest.mark.parametrize(
+    ("box", "code"),
+    [
+        ({"class_id": "c003", "bbox": [0.1, 0.1, 0.0, 0.2]}, "box_degenerate"),
+        ({"class_id": "c003", "bbox": [1.1, 0.1, 0.2, 0.2]}, "box_outside"),
+        ({"class_id": "c003", "bbox": [0.1, 0.1, 0.2]}, "invalid_request"),
+        ({"class_id": "c003", "bbox": [0.1, 0.1, 0.2, 0.2], "source": "model"}, "invalid_request"),
+    ],
+)
+def test_a_bad_box_is_refused_with_a_code(client, pid, ids, boxes, box, code):
+    refused = client.put(f"{boxes}/{ids[0]}/boxes", json={"rev": 0, "boxes": [box]})
+    assert (refused.status_code, refused.json()["code"]) == (422, code)
+
+
+def test_boxes_on_a_type_of_image_classes_or_absent_with_boxes_are_refused(client, pid, ids, boxes):
+    box = {"class_id": "c003", "bbox": [0.1, 0.1, 0.2, 0.2]}
+    wrong = client.put(f"{label_url(pid, ids[0])}/boxes", json={"rev": 0, "boxes": []})
+    assert (wrong.status_code, wrong.json()["code"]) == (422, "type_not_available")
+    both = client.put(f"{boxes}/{ids[0]}/boxes", json={"rev": 0, "boxes": [box], "absent": ["c003"]})
+    assert (both.status_code, both.json()["code"]) == (422, "absent_has_boxes")
+    assert "not here" in both.json()["detail"]

@@ -1,6 +1,15 @@
 # Detection
 
 Boxes around objects of each class. Data: `objects` with `kind: box`; images marked complete give negatives.
+
+## Labels
+
+A project with the `detection` type stores the boxes of each image in its own block of the label file, with its
+own `rev`, so boxes and the class of the image never conflict ([ARCHITECTURE 3.2](../ARCHITECTURE.md#32-labels-and-provenance)).
+A box is `{id, kind: "box", class, bbox: [x, y, w, h], source, at}`, relative to the image and clamped to it;
+degenerate or outside boxes are refused with a code. Next to the boxes the block keeps `complete` (every object
+is drawn, the rest is background) and `absent` (classes marked "not here"), the negatives of
+[the family contract 2.4](README.md#24-data-each-family-can-use); without them a missing box is unknown.
 Primary metric: mAP50 (mAP50-95 informative). Few-shot detection outside common-object domains is weak (CD-FSOD
 22.4 on average with large models; NEU-DET at most 23.7 [Fact, RESEARCH.md]), so detection is presented as a
 labelling accelerator: its boxes are suggestions to review.

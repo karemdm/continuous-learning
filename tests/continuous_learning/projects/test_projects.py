@@ -62,12 +62,12 @@ def test_create_writes_the_project_file(projects, workspace):
     assert projects.get("p0001") == project
 
 
-@pytest.mark.parametrize("annotation_type", ["detection", "segmentation", "", "anomaly"])
+@pytest.mark.parametrize("annotation_type", ["instance_segmentation", "segmentation", "", "anomaly"])
 def test_other_types_are_rejected_with_a_clear_code(projects, annotation_type):
     with pytest.raises(TypeNotAvailable) as caught:
         projects.create("A", annotation_type=annotation_type)
     assert caught.value.code == "type_not_available"
-    assert caught.value.params["available"] == "classification"
+    assert caught.value.params["available"] == "classification, detection"
     assert projects.list_projects() == []
 
 
@@ -371,7 +371,7 @@ def test_create_needs_a_type_and_only_available_ones(projects):
         projects.create("A", types=[])
     assert caught.value.code == "type_required"
     with pytest.raises(TypeNotAvailable):
-        projects.create("A", types=["classification", "detection"])
+        projects.create("A", types=["classification", "anomaly"])
     assert projects.list_projects() == []
     assert KNOWN_TYPES[0] == "classification" and set(AVAILABLE_TYPES) <= set(KNOWN_TYPES)
 

@@ -6,6 +6,9 @@ from pathlib import Path
 import pytest
 
 from continuous_learning.core.errors import (
+    AbsentHasBoxes,
+    BoxDegenerate,
+    BoxOutside,
     ClassInUse,
     ClassNotFound,
     DamagedFile,
@@ -22,6 +25,7 @@ from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import ImageRecord, Images
 from continuous_learning.labeling import labels as labels_module
+from continuous_learning.labeling.boxes import BoxInput
 from continuous_learning.labeling.label_index import SAVE_EVERY, LabelEntry, LabelIndex, save_cache
 from continuous_learning.labeling.labels import (
     ACCEPTED_BATCH,
@@ -995,3 +999,119 @@ def test_count_for_adds_labels_references_and_suggestions_of_the_images_asked(la
     assert labels.count_for(pid, []) == labels_module.LabelCounts(0, 0, 0)
     with pytest.raises(ProjectNotFound):
         labels.count_for("p9999", ids)
+
+
+@pytest.fixture
+def boxes_project(projects, classes):
+    """A project with classification (A) and detection (Scratch, Void) and four images of 4 x 3 px."""
+    project = projects.create("Boxes", types=["classification", "detection"])
+    classes.add(project.id, "A")
+    classes.add(project.id, "Scratch", annotation_type="detection")
+    classes.add(project.id, "Void", annotation_type="detection")
+    return project.id, fake_images(projects, project.id, 4)
+
+
+def box(class_id, bbox, box_id=None, source=HUMAN):
+    return BoxInput(box_id, class_id, bbox, source)
+
+
+def test_boxes_have_their_own_revision_and_never_touch_the_class(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_class(pid, ids[0], "c001", 0)
+    saved = labels.set_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5])], 0)
+    assert (saved.rev, saved.state, saved.annotation_type) == (1, "labeled", "detection")
+    assert saved.objects[0]["id"] == "o1" and saved.objects[0]["source"] == "human"
+    assert labels.set_class(pid, ids[0], "c001", 1).rev == 1  # same class: no write, no conflict
+    with pytest.raises(LabelConflict) as caught:
+        labels.set_boxes(pid, ids[0], [], 0)
+    assert caught.value.params["current"]["type"] == "detection"
+    assert caught.value.params["current"]["objects"][0]["class"] == "c002"
+    data = json.loads(labels.path_of(pid, ids[0]).read_text(encoding="utf-8"))
+    assert data["format_version"] == 2 and data["image_classes"][0]["class"] == "c001"
+    block = data["types"]["detection"]
+    assert block["rev"] == 1 and block["objects"][0]["bbox"] == [0.1, 0.1, 0.5, 0.5]
+    assert "complete" not in block and "absent" not in block
+    assert labels.get(pid, ids[0]).rev == 1  # the class keeps its revision
+
+
+def test_complete_and_absent_are_stored_in_the_block_and_counted(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5])], 0, complete=True)
+    labels.set_boxes(pid, ids[1], [], 0, complete=True)
+    absent = labels.set_boxes(pid, ids[2], [], 0, absent=["c003", "c003"])
+    assert absent.absent == ("c003",) and absent.state == "labeled"
+    block = json.loads(labels.path_of(pid, ids[1]).read_text(encoding="utf-8"))["types"]["detection"]
+    assert block["complete"] is True and block["objects"] == [] and block["state"] == "labeled"
+    summary = labels.summary(pid, annotation_type="detection")
+    assert (summary.labeled, summary.unlabeled, summary.complete) == (3, 1, 2)
+    assert labels.get(pid, ids[2], annotation_type="detection").absent == ("c003",)
+    with pytest.raises(AbsentHasBoxes) as caught:
+        labels.set_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5], "o1")], 1, absent=["c002"])
+    assert caught.value.params == {"class": "c002"}
+
+
+def test_counts_per_class_filters_and_class_use_read_the_boxes(labels, classes, boxes_project):
+    pid, ids = boxes_project
+    two = [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c002", [0.5, 0.5, 0.4, 0.4])]
+    labels.set_boxes(pid, ids[0], [*two, box("c003", [0.0, 0.0, 0.5, 0.5])], 0)
+    labels.set_boxes(pid, ids[1], [box("c002", [0.2, 0.2, 0.5, 0.5])], 0)
+    summary = labels.summary(pid, annotation_type="detection")
+    assert summary.per_class == {"c002": 2, "c003": 1}
+    assert summary.boxes_per_class == {"c002": 3, "c003": 1}
+    assert labels.summary(pid).boxes_per_class == {"c001": 0}
+    total, page = labels.list_images(pid, "all", 0, 10, "c003", annotation_type="detection")
+    assert total == 1 and page[0][0].id == ids[0] and page[0][1].boxes == (("c002", 2), ("c003", 1))
+    total, _ = labels.list_images(pid, "labeled", 0, 10, annotation_type="detection")
+    assert total == 2
+    assert labels.count_class(pid, "c002", "detection") == 2
+    with pytest.raises(ClassInUse):
+        classes.delete(pid, "c003", annotation_type="detection")
+    assert labels.support(pid, annotation_type="detection") == {}  # boxes never enter the class support
+
+
+def test_saving_the_same_boxes_writes_nothing_and_clear_removes_them(labels, boxes_project):
+    pid, ids = boxes_project
+    first = labels.set_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5])], 0, complete=True)
+    again = labels.set_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5], "o1")], 1, complete=True)
+    assert again == first
+    cleared = labels.clear(pid, ids[0], 1, annotation_type="detection")
+    assert (cleared.rev, cleared.objects, cleared.complete, cleared.state) == (2, (), False, "unlabeled")
+
+
+def test_set_boxes_checks_the_type_the_classes_and_the_image(labels, boxes_project, pid, ids):
+    bpid, bids = boxes_project
+    with pytest.raises(TypeNotAvailable):
+        labels.set_boxes(bpid, bids[0], [], 0, annotation_type="classification")
+    with pytest.raises(ClassNotFound):
+        labels.set_boxes(bpid, bids[0], [box("c001", [0.1, 0.1, 0.5, 0.5])], 0)  # a classification class
+    with pytest.raises(ClassNotFound):
+        labels.set_boxes(bpid, bids[0], [], 0, absent=["c099"])
+    with pytest.raises(InvalidProvenance):
+        labels.set_boxes(bpid, bids[0], [box("c002", [0.1, 0.1, 0.5, 0.5], source="model")], 0)
+    with pytest.raises(ImageNotFound):
+        labels.set_boxes(bpid, "f" * 16, [], 0)
+    with pytest.raises(BoxDegenerate):
+        labels.set_boxes(bpid, bids[0], [box("c002", [0.1, 0.1, 0.1, 0.5])], 0)  # under 1 px of 4 px
+    with pytest.raises(BoxOutside):
+        labels.set_boxes(bpid, bids[0], [box("c002", [1.5, 0.1, 0.5, 0.5])], 0)
+    with pytest.raises(TypeNotFound):
+        labels.set_boxes(pid, ids[0], [], 0)  # the project of the fixture has no detection
+    assert not labels.path_of(bpid, bids[0]).exists()
+
+
+def test_a_released_workspace_takes_boxes_and_keeps_its_class_labels(released_workspace):
+    folder = released_workspace / "projects" / "p0001"
+    path = folder / "labels" / f"{image_id(2)}.json"
+    before = json.loads(path.read_text(encoding="utf-8"))
+    with Workspace.open(released_workspace) as opened:
+        projects = Projects(opened)
+        labels = Labels(projects, Images(projects))
+        projects.add_type("p0001", "detection")
+        scratch = Classes(projects, labels.count_class).add("p0001", "Scratch", annotation_type="detection")
+        labels.set_boxes("p0001", image_id(2), [box(scratch.id, [0.0, 0.0, 0.5, 0.5])], 0)
+        assert labels.summary("p0001").per_class == {"c001": 1, "c002": 2}
+        assert labels.summary("p0001", annotation_type="detection").boxes_per_class == {scratch.id: 1}
+    after = json.loads(path.read_text(encoding="utf-8"))
+    assert after["format_version"] == 2
+    kept = [key for key in RELEASED_KEYS if key != "format_version"]
+    assert {key: after[key] for key in kept} == {key: before[key] for key in kept}

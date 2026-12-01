@@ -2,8 +2,8 @@
 
 The truth is one JSON file per image (``labels/<image_id>.json``, see ``labels.py``). Reading 50,000 small
 files for every request would be slow, so each annotation type of a project keeps an index in memory with one
-small ``LabelEntry`` per file (revision, class, provenance, number of objects and reference of that
-annotation type). The
+small ``LabelEntry`` per file (revision, class, provenance, number of objects, boxes per class, the
+``complete`` mark and the classes marked absent, and the reference of that annotation type). The
 index is built on first use by scanning the folder and is then kept up to date by every write, so a count or a
 filter never touches the files.
 
@@ -30,9 +30,13 @@ FORMAT_VERSION = 1
 LABEL_SUFFIX = ".json"
 SAVE_EVERY = 500  # writes between two saves of the cache file
 SEPARATOR = "|"
+LIST_SEPARATOR = ";"  # between the items of a list cell (boxes per class, absent classes)
+COUNT_SEPARATOR = ":"  # between a class id and its count in the boxes cell
 DAMAGED_FLAG = "d"
 # The cells of a row the released versions write; the number of objects, the class of the reference and
-# whether a person has seen the image are optional cells after them.
+# whether a person has seen the image are optional cells after them, then the suggestion (class and
+# level) and, for an annotation type of boxes, the boxes per class, the ``complete`` mark and the absent
+# classes.
 ROW_CELLS: tuple[str, ...] = ("mtime", "size", "rev", "class", "source", "flag")
 
 # (mtime_ns, size) of a file: if both are the same, the file is taken as unchanged
@@ -53,6 +57,9 @@ class LabelEntry:
         seen: True when a person labelled an image that has a reference (it left the evaluation).
         suggested: the class a model suggests for the image, or None.
         level: how sure the model is (``likely``, ``uncertain`` or ``dont_know``), or None.
+        boxes: the number of boxes per class id, in the order of the classes first seen (boxes only).
+        complete: True when a person marked every object of the image as drawn (boxes only).
+        absent: the class ids a person marked "not here" on the image (boxes only).
     """
 
     image_id: str
@@ -64,15 +71,29 @@ class LabelEntry:
     seen: bool = False
     suggested: str | None = None
     level: str | None = None
+    boxes: tuple[tuple[str, int], ...] = ()
+    complete: bool = False
+    absent: tuple[str, ...] = ()
 
     @property
     def labeled(self) -> bool:
         """Tell whether the image has a label in the annotation type.
 
         Returns:
-            True when it has a class or at least one object.
+            True when it has a class, at least one object, the ``complete`` mark or a class marked absent.
         """
-        return self.class_id is not None or self.objects > 0
+        return self.class_id is not None or self.objects > 0 or self.complete or bool(self.absent)
+
+    def boxes_of(self, class_id: str) -> int:
+        """Count the boxes of one class on the image.
+
+        Args:
+            class_id: the class id.
+
+        Returns:
+            The number of boxes of that class (0 when none).
+        """
+        return dict(self.boxes).get(class_id, 0)
 
     @property
     def in_evaluation(self) -> bool:
@@ -134,20 +155,44 @@ def encode_row(entry: LabelEntry | None, stamp: Stamp) -> str:
     Returns:
         ``mtime|size|rev|class|source|d``, with the class and source empty when absent and ``d`` for damaged,
         plus ``|objects`` when the entry has objects, ``|reference|seen`` when it has a reference and
-        ``|suggested|level`` when a model suggested a class (so a row without any is the row the released
-        versions write and read).
+        ``|suggested|level`` when a model suggested a class and ``|boxes|complete|absent`` when the entry
+        has boxes, the ``complete`` mark or absent classes (``c001:2;c003:1``, ``1``, ``c002;c004``), so a
+        row without any is the row the released versions write and read.
     """
     if entry is None:
         return SEPARATOR.join((str(stamp[0]), str(stamp[1]), "0", "", "", DAMAGED_FLAG))
     cells = [str(stamp[0]), str(stamp[1]), str(entry.rev), entry.class_id or "", entry.source or "", ""]
-    suggestion = entry.suggested is not None or entry.level is not None
+    boxes = bool(entry.boxes or entry.complete or entry.absent)
+    suggestion = entry.suggested is not None or entry.level is not None or boxes
     if entry.objects or entry.reference is not None or suggestion:
         cells.append(str(entry.objects))
     if entry.reference is not None or suggestion:
         cells.extend((entry.reference or "", "1" if entry.seen else ""))
     if suggestion:
         cells.extend((entry.suggested or "", entry.level or ""))
+    if boxes:
+        counts = LIST_SEPARATOR.join(f"{class_id}{COUNT_SEPARATOR}{count}" for class_id, count in entry.boxes)
+        cells.extend((counts, "1" if entry.complete else "", LIST_SEPARATOR.join(entry.absent)))
     return SEPARATOR.join(cells)
+
+
+def decode_boxes(text: str) -> tuple[tuple[str, int], ...]:
+    """Read the boxes cell of a cache row.
+
+    Args:
+        text: ``c001:2;c003:1``, or empty.
+
+    Returns:
+        The number of boxes per class id.
+
+    Raises:
+        ValueError: if an item has not the expected shape.
+    """
+    found: list[tuple[str, int]] = []
+    for item in text.split(LIST_SEPARATOR) if text else ():
+        class_id, count = item.split(COUNT_SEPARATOR)
+        found.append((class_id, int(count)))
+    return tuple(found)
 
 
 def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp]:
@@ -170,7 +215,10 @@ def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp]:
         cells.extend(("", ""))
     if len(cells) == len(ROW_CELLS) + 3:
         cells.extend(("", ""))
-    mtime, size, rev, class_id, source, flag, objects, reference, seen, suggested, level = cells
+    if len(cells) == len(ROW_CELLS) + 5:
+        cells.extend(("", "", ""))
+    mtime, size, rev, class_id, source, flag, objects, reference, seen, suggested, level, boxes = cells[:12]
+    complete, absent = cells[12:]
     stamp = (int(mtime), int(size))
     if flag == DAMAGED_FLAG:
         return None, stamp
@@ -184,6 +232,9 @@ def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp]:
         seen == "1",
         suggested or None,
         level or None,
+        decode_boxes(boxes),
+        complete == "1",
+        tuple(absent.split(LIST_SEPARATOR)) if absent else (),
     )
     return entry, stamp
 
