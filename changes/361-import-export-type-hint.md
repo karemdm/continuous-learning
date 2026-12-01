@@ -1,0 +1,1 @@
+- In a project with more than one annotation type, Data says that the import and export are for the type chosen at the top (boxes for Detection, classes for Classification) and where to switch it.

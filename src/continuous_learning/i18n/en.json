@@ -307,6 +307,7 @@
   "ui.data.import": "Import",
   "ui.data.context.importing": "Importing: the images, tasks and labels are counted when it ends.",
   "ui.data.context": "{images} · {tasks} · {labeled} labeled ({percent})",
+  "ui.data.type_hint": "Import and export here are for {type}. To import or export {others}, switch the annotation type at the top of the page.",
   "ui.data.count.images.one": "{number} image",
   "ui.data.count.images.other": "{number} images",
   "ui.data.count.tasks.one": "{number} task",

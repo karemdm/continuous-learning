@@ -197,6 +197,20 @@ export async function mountLibrary(root, project, signal) {
       percent: formatPercent(projectImages ? labeledTotal / projectImages : 0),
     });
     q("#drop-project").textContent = t("ui.data.drop.project", { name: project.name });
+    paintTypeHint();
+  }
+
+  /**
+   * Say which annotation type the import and export of this page are for, when the project has more than one:
+   * they follow the type chosen in the switcher at the top.
+   */
+  function paintTypeHint() {
+    const hint = q("#data-type-hint");
+    const others = (project.typeList ?? []).filter((item) => item.id !== project.type);
+    hint.hidden = others.length === 0;
+    if (others.length > 0) {
+      hint.textContent = t("ui.data.type_hint", { type: t(`ui.type.${project.type}.chip`), others: others.map((item) => t(`ui.type.${item.id}.chip`)).join(", ") });
+    }
   }
 
   /**

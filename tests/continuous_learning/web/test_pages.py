@@ -203,6 +203,11 @@ def test_the_data_view_has_the_menus_the_tabs_the_drop_zone_and_the_grid(client)
     for marker in ('id="data-tasks"', 'id="data-scope"'):
         assert marker in page, marker
     assert 'id="data-type"' not in page
+    # a project with two or more types says that the import and export follow the type chosen at the top
+    library = read_static("js", "components", "data-library.js")
+    assert (
+        'id="data-type-hint"' in page and 'q("#data-type-hint")' in library and "ui.data.type_hint" in library
+    )
     assert page.count("data-add-menu") == 1 and page.count('class="add-buttons"') == 1
 
 

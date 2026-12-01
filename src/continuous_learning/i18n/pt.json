@@ -307,6 +307,7 @@
   "ui.data.import": "Importar",
   "ui.data.context.importing": "Importando: as imagens, as tasks e os rótulos são contados quando terminar.",
   "ui.data.context": "{images} · {tasks} · {labeled} rotuladas ({percent})",
+  "ui.data.type_hint": "A importação e a exportação aqui são de {type}. Para importar ou exportar {others}, troque o tipo de anotação no topo da página.",
   "ui.data.count.images.one": "{number} imagem",
   "ui.data.count.images.other": "{number} imagens",
   "ui.data.count.tasks.one": "{number} task",
