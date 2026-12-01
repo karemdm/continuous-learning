@@ -1064,6 +1064,9 @@ def test_an_image_kept_to_measure_is_held_back_from_the_review_unless_asked(labe
     assert total == 2 and page[0][0].id == ids[0]
     counts = labels.review_summary(pid)
     assert (counts.to_review, counts.held_back, counts.to_label) == (1, 1, 5)
+    to_label = labels.list_images(pid, "all", 0, 10, suggested=False)
+    assert to_label[0] == 5 and ids[0] in [item.id for item, _ in to_label[1]]
+    assert labels.list_images(pid, "all", 0, 10, suggested=False, include_reference=True)[0] == 4
     assert labels.review_summary(pid, include_reference=True).to_review == 2
 
 

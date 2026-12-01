@@ -1,15 +1,19 @@
 /**
  * The filter of a list of images, shared by the Data grid and the Label queue: everything, unlabelled,
- * labelled, only the images of one class, or only the images with a reference label that measure (the Data
- * grid only). It is a small object so a page can keep and compare it.
+ * labelled, only the images of one class, only the images with a reference label that measure (the Data
+ * grid only), and the two buckets of the review: the images to label (nothing to review) and the suggestions
+ * to review (Uncertain first). It is a small object so a page can keep and compare it.
  * @module shell/image-filter
  */
 
 /**
  * @typedef {Object} ImageFilter
- * @property {"all"|"unlabeled"|"labeled"|"class"|"reference"|"level"} kind - what to show.
+ * @property {"all"|"unlabeled"|"labeled"|"class"|"reference"|"level"|"to_label"|"review"} kind - what to show.
  * @property {string|null} classId - the class of `class`.
- * @property {"likely"|"uncertain"|"dont_know"} [level] - the level of the suggestion of `level` (images nobody labeled).
+ * @property {"likely"|"uncertain"|"dont_know"|null} [level] - the level of the suggestion of `level` and, optionally,
+ *   of `review` (images nobody labeled).
+ * @property {boolean} [includeReference] - `to_label` and `review`: include the images held back because they are
+ *   kept to measure (by default they are not in the review and their suggestion is hidden).
  */
 
 /** @type {ImageFilter} */
@@ -22,6 +26,13 @@ export const ALL = { kind: "all", classId: null };
  *   "state=all&level=likely".
  */
 export function filterQuery(filter) {
+  const held = filter.includeReference ? "&include_reference=true" : "";
+  if (filter.kind === "review") {
+    return `suggested=true&sort=review${filter.level ? `&level=${encodeURIComponent(filter.level)}` : ""}${held}`;
+  }
+  if (filter.kind === "to_label") {
+    return `suggested=false${held}`;
+  }
   if (filter.kind === "level" && filter.level) {
     return `state=all&level=${encodeURIComponent(filter.level)}`;
   }
@@ -49,7 +60,7 @@ export function matchesFilter(filter, classId, inEvaluation = false) {
   if (filter.kind === "reference") {
     return inEvaluation;
   }
-  if (filter.kind === "unlabeled" || filter.kind === "level") {
+  if (filter.kind === "unlabeled" || filter.kind === "level" || filter.kind === "to_label" || filter.kind === "review") {
     return classId === null;
   }
   if (filter.kind === "labeled") {
@@ -85,7 +96,13 @@ export function matchesMarks(filter, boxes, complete) {
  * @returns {boolean} true when they select the same images.
  */
 export function sameFilter(first, second) {
-  return first.kind === second.kind && first.classId === second.classId && (first.level ?? null) === (second.level ?? null) && (first.marks ?? null) === (second.marks ?? null);
+  return (
+    first.kind === second.kind &&
+    first.classId === second.classId &&
+    (first.level ?? null) === (second.level ?? null) &&
+    (first.marks ?? null) === (second.marks ?? null) &&
+    Boolean(first.includeReference) === Boolean(second.includeReference)
+  );
 }
 
 /** @type {{projectId: string, filter: ImageFilter}|null} */

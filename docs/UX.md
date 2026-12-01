@@ -460,6 +460,22 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   digit); its tooltip says "Suggestion: Crack, Likely. Not a label yet". Thumbnails of the Label queue and the
   Data grid have a solid frame for a person's label, a dashed one for a suggestion and none for nothing yet; the
   selection ring always wins. The legend line (a sample of each chip and its meaning) sits under the queue.
+- **Suggestions to review** (built, Label): above the work area the review filter splits the images in scope
+  into three exclusive segments that add up to them, `[ To label 41 | Suggestions to review 134 | Labeled 83 ]`
+  (a radiogroup, arrow keys, Home and End; Shift+R opens the review), with "Show everything" at the end and "By
+  class" in the queue. "Suggestions to review" (disabled with "Learn first" until a model has learned) adds the
+  level chips `All 134 | Likely 70 | Uncertain 52 | Don't know 12` (icon, word and count), the toggle "Include
+  images kept to measure (12)" with "Reviewing them takes them out of the measure." when some are held back,
+  and the line "From model m3 (current)". The queue is ordered Uncertain, Don't know, Likely. The strip offers
+  **Accept** (Enter, A), **Pick another class** (a digit or the picker) and **Reject** (X); Don't know offers
+  **Pick a class** and Reject. An answer takes the image out of the list at once, opens the next one and moves
+  the counts; the toast says "Accepted: Crack.", "Corrected to Snow." or "Rejected the suggestion." with Undo
+  (6 s, U or Ctrl+Z), which puts the image back at its place; a failed write puts it back with "Not saved. Try
+  again". An image kept to measure shows the band "This image is kept to measure. Accepting or correcting takes
+  it out of the measure." and its suggestion only after **Show suggestion** (its thumbnail shows the level, never
+  the class); its toast adds "It left the measure. Undo gives the label back, not the measure." Empty states:
+  no model, all reviewed ("... Images left to label: 41." Show To label), a level with none (Show all levels),
+  only held back images left (Include images kept to measure).
 - **Suggestion on the image** (built): a dashed outline around the image (`--suggest-on-canvas`) and the
   suggestion chip in its corner. **Enter** or **A** accepts it (the label becomes `confirmed`), a class key
   corrects it (`corrected`); nothing becomes a label without an action. For Don't know the chip shows only the

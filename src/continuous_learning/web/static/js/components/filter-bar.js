@@ -37,12 +37,14 @@ const KINDS = {
  *   does, so the person labels blind).
  * @param {boolean} [options.marks=false] - add the chips "Complete / With boxes / Empty" (a type of boxes).
  * @param {boolean} [options.compact=false] - one "Show" select instead of the segmented controls (a narrow panel).
+ * @param {boolean} [options.kinds=true] - draw the kinds (All, Unlabeled, Labeled); false when the review filter
+ *   (`review-filter.js`) gives the segments and this bar only adds "By class".
  * @param {boolean} [options.levels=false] - add the chips "Suggested: Likely / Uncertain / Don't know" (the images nobody
  *   labeled whose suggestion has that level); they only make sense once a model has learned (see `setLevels`).
  * @param {Function} options.onChange - called with the new filter `{kind, classId, level?}` when the person picks one.
  * @returns {Object} the bar: `element`, `set(filter)`, `setClasses(classes)`, `setLevels(on)` and `refresh()` (texts again).
  */
-export function createFilterBar({ projectId, type = CLASSIFICATION, classes: initial, reference = false, levels: initialLevels = false, marks = false, compact = false, onChange }) {
+export function createFilterBar({ projectId, type = CLASSIFICATION, classes: initial, reference = false, levels: initialLevels = false, marks = false, compact = false, kinds: withKinds = true, onChange }) {
   let classes = initial;
   let levels = initialLevels;
   let filter = ALL;
@@ -186,7 +188,7 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
           ),
         ]
       : [];
-    element.replaceChildren(chips, byClass, ...boxed, ...suggested);
+    element.replaceChildren(...(withKinds ? [chips] : []), byClass, ...boxed, ...suggested);
     if (chosen) {
       element.append(el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.filter.clear"), onclick: () => change(ALL) }));
     }

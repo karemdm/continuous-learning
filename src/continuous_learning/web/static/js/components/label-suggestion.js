@@ -29,27 +29,32 @@ import { suggestionChip } from "./provenance-chip.js";
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project.
  * @param {string} options.type - the annotation type.
- * @returns {{load: Function, forget: Function, clear: Function}} `load(imageId)` gives the suggestion (null when it
- *   could not be read), `forget(imageId)` drops one (it was labeled), `clear()` drops all (a new model).
+ * @returns {{load: Function, forget: Function, clear: Function}} `load(imageId, includeReference)` gives the suggestion
+ *   (null when it could not be read; the suggestion of an image kept to measure only with `includeReference`),
+ *   `forget(imageId)` drops one (it was labeled), `clear()` drops all (a new model).
  */
 export function createSuggestions({ projectId, type }) {
   const base = typePath(projectId, type);
   /** @type {Map<string, Promise<Suggestion|null>>} */
   const known = new Map();
   return {
-    load(imageId) {
-      if (!known.has(imageId)) {
+    load(imageId, includeReference = false) {
+      const key = `${imageId}|${includeReference ? 1 : 0}`;
+      if (!known.has(key)) {
         known.set(
-          imageId,
-          api(`${base}/suggestions/${imageId}`, { quiet: true }).catch(() => {
-            known.delete(imageId);
+          key,
+          api(`${base}/suggestions/${imageId}${includeReference ? "?include_reference=true" : ""}`, { quiet: true }).catch(() => {
+            known.delete(key);
             return null;
           }),
         );
       }
-      return known.get(imageId);
+      return known.get(key);
     },
-    forget: (imageId) => known.delete(imageId),
+    forget(imageId) {
+      known.delete(`${imageId}|0`);
+      known.delete(`${imageId}|1`);
+    },
     clear: () => known.clear(),
   };
 }
@@ -69,14 +74,12 @@ export function createSuggestionOverlay(canvas) {
       holder.hidden = false;
       canvas.classList.add("has-suggestion");
       canvas.dataset.level = level;
-      canvas.style.setProperty("--c", item && level !== "dont_know" ? item.color : "var(--muted)");
     },
     hide() {
       holder.hidden = true;
       holder.replaceChildren();
       canvas.classList.remove("has-suggestion");
       delete canvas.dataset.level;
-      canvas.style.removeProperty("--c");
     },
   };
 }

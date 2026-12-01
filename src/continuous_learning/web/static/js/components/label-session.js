@@ -1,6 +1,8 @@
 /**
  * The writes of the Label screen: reading the label of an image (to know its `rev`), setting or clearing its class,
- * undoing, and saying whether everything is saved.
+ * answering its suggestion (accept, correct or reject, `POST .../suggestions/{id}/review`), undoing, and saying
+ * whether everything is saved. The undo of an answer is `POST .../suggestions/{id}/undo`: the image is pending
+ * review again.
  *
  * Every write goes through one queue, so quick key presses never overlap and an undo always sees what the
  * writes before it did. Each write sends the `rev` it saw; when someone else changed the label in the meantime
@@ -77,7 +79,7 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
   const base = typePath(projectId, type);
   /** @type {Map<string, LabelInfo>} */
   const known = new Map();
-  /** @type {Array<{imageId: string, before: string|null}>} */
+  /** @type {Array<{imageId: string, before: string|null, review?: boolean}>} */
   const undoStack = [];
   let tail = Promise.resolve();
   let pending = 0;
@@ -159,9 +161,71 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
     }
   }
 
+  /**
+   * Turn a refused write into an outcome.
+   * @param {string} imageId - the image id.
+   * @param {Error} error - what the API answered.
+   * @returns {Object} `{status: "conflict", current}` for an old `rev`, else `{status: "error", error}`.
+   */
+  function refused(imageId, error) {
+    if (error instanceof ApiError && error.status === 409 && error.params?.current) {
+      const current = fromStored(error.params.current);
+      current.rev = error.params.current_rev ?? current.rev;
+      known.set(imageId, current);
+      return { status: "conflict", current };
+    }
+    return { status: "error", error };
+  }
+
+  /**
+   * Answer the suggestion of an image with the `rev` known for it.
+   * @param {string} imageId - the image id.
+   * @param {"accept"|"correct"|"reject"} action - the answer.
+   * @param {string|null} classId - the class chosen instead, for `correct`.
+   * @returns {Promise<Object>} `{status: "ok", label, before}`, `{status: "conflict", current}` or `{status: "error", error}`.
+   */
+  async function answerRun(imageId, action, classId) {
+    try {
+      const before = known.get(imageId) ?? (await load(imageId));
+      const op = { id: "s1", action, ...(classId ? { class_id: classId } : {}) };
+      const answer = await api(`${base}/suggestions/${imageId}/review`, { method: "POST", body: { rev: before.rev, ops: [op] }, quiet: true });
+      const label = fromApi(answer);
+      known.set(imageId, label);
+      undoStack.push({ imageId, before: before.classId, review: true });
+      undoStack.splice(0, Math.max(0, undoStack.length - UNDO_MAX));
+      return { status: "ok", label, before: before.classId };
+    } catch (error) {
+      return refused(imageId, error);
+    }
+  }
+
+  /**
+   * Take back the answer to a suggestion: the image is pending review again.
+   * @param {string} imageId - the image id.
+   * @returns {Promise<Object>} the outcome, as `answerRun`.
+   */
+  async function undoAnswer(imageId) {
+    try {
+      const before = known.get(imageId) ?? (await load(imageId));
+      const label = fromApi(await api(`${base}/suggestions/${imageId}/undo`, { method: "POST", body: { rev: before.rev }, quiet: true }));
+      known.set(imageId, label);
+      return { status: "ok", label, before: before.classId };
+    } catch (error) {
+      return refused(imageId, error);
+    }
+  }
+
   return {
     load,
     cached: (imageId) => known.get(imageId),
+    /**
+     * Answer the suggestion of an image (accept, correct with another class, or reject).
+     * @param {string} imageId - the image id.
+     * @param {"accept"|"correct"|"reject"} action - the answer.
+     * @param {string|null} [classId] - the class chosen instead, for `correct`.
+     * @returns {Promise<Object>} the outcome (see `answerRun`).
+     */
+    answer: (imageId, action, classId = null) => enqueue(() => answerRun(imageId, action, classId)),
     /**
      * Keep a label the page learned another way (the list of images, a resolved conflict).
      * @param {string} imageId - the image id.
@@ -181,13 +245,17 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
     write: (imageId, classId, source = "human", how = null) => enqueue(() => run(imageId, classId, true, source, how)),
     /**
      * Undo the last change made here (waits for the writes before it).
-     * @returns {Promise<Object|null>} the outcome plus `imageId` and `classId` restored, or null when there is nothing to undo.
+     * @returns {Promise<Object|null>} the outcome plus `imageId`, `classId` restored and `review` (an answer to a suggestion
+     *   was taken back: the image is pending review again), or null when there is nothing to undo.
      */
     undo() {
       return enqueue(async () => {
         const last = undoStack.pop();
         if (!last) {
           return { status: "nothing" };
+        }
+        if (last.review) {
+          return { ...(await undoAnswer(last.imageId)), imageId: last.imageId, classId: null, review: true };
         }
         return { ...(await run(last.imageId, last.before, false)), imageId: last.imageId, classId: last.before };
       }).then((outcome) => (outcome.status === "nothing" ? null : outcome));

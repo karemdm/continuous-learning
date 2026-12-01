@@ -216,6 +216,8 @@ def test_the_review_list_and_counts_follow_suggestions_scope_and_the_reference_r
     shown = client.get(f"/api/projects/{pid}/images", params={"include_reference": True}).json()["items"]
     assert shown[3]["suggestion"] == {"class_id": "c002", "level": "likely"}
     assert client.get(f"/api/projects/{pid}/images", params={"sort": "best"}).status_code == 422
+    to_label = client.get(f"/api/projects/{pid}/images", params={"suggested": False}).json()
+    assert [item["id"] for item in to_label["items"]] == [ids[3]] and to_label["total"] == counts["to_label"]
 
 
 def test_a_class_with_labels_cannot_be_deleted_and_removed_images_lose_their_labels(client, pid, ids):

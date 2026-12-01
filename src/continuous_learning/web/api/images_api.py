@@ -350,7 +350,7 @@ def list_images(
     level: Annotated[list[LevelName] | None, Query()] = None,
     marks: Literal["complete", "boxes", "empty"] | None = None,
     show_reference: bool = False,
-    suggested: bool = False,
+    suggested: bool | None = None,
     include_reference: bool = False,
     sort: Literal["import", "review"] = "import",
 ) -> ImageListOut:
@@ -385,7 +385,9 @@ def list_images(
         show_reference: True to give the class of each reference label; by default an image only says that it
             has one, so a screen that must stay blind never receives the answer.
         suggested: True for only the images pending review: no label in the annotation type and a suggestion
-            (of ``level`` when given); ``state``, ``role`` and ``class_id`` are then ignored.
+            (of ``level`` when given); False for only the images to label (no label and nothing to review: the
+            images held back by the reference rule count here unless ``include_reference``); ``state``,
+            ``role`` and ``class_id`` are then ignored.
         include_reference: True to include the images whose reference no person has seen in ``suggested``
             and ``level`` and to give their suggestion; by default they are held back (not listed by those
             filters and without ``suggestion`` in any list), so the measure stays blind.

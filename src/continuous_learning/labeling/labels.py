@@ -1867,7 +1867,7 @@ class Labels:
         role: Role | None = None,
         level: str | Collection[str] | None = None,
         marks: BoxMarks | None = None,
-        suggested: bool = False,
+        suggested: bool | None = None,
         include_reference: bool = False,
         review_order: bool = False,
     ) -> tuple[int, list[tuple[ImageRecord, LabelEntry | None]]]:
@@ -1892,8 +1892,9 @@ class Labels:
                 ``boxes`` or are ``empty`` (no box and not complete); ``state`` and ``class_id`` are then
                 ignored.
             suggested: True for only the images pending review (no label and a suggestion, see
-                ``review.is_pending``), of ``level`` when given; ``state``, ``role`` and ``class_id`` are then
-                ignored.
+                ``review.is_pending``), of ``level`` when given; False for only the images to label (no label
+                and not pending, the held back ones included unless ``include_reference``); ``state``,
+                ``role`` and ``class_id`` are then ignored.
             include_reference: True to keep the images whose reference no person has seen in a ``level`` or
                 ``suggested`` filter (by default they are held back, so the measure stays blind).
             review_order: with ``suggested``, sort Uncertain, Don't know, then Likely (import order inside a
@@ -1918,6 +1919,14 @@ class Labels:
         levels = () if level is None else (level,) if isinstance(level, str) else tuple(level)
         if marks is not None:
             chosen = [item for item in records if has_marks(entries.get(item.id), marks)]
+            total = len(chosen)
+        elif suggested is False:
+            chosen = [
+                item
+                for item in records
+                if not is_labeled(entries.get(item.id))
+                and not is_pending(entries.get(item.id), (), include_reference)
+            ]
             total = len(chosen)
         elif suggested or levels:
             pending = [

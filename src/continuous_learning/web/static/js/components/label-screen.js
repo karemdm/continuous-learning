@@ -7,6 +7,11 @@
  *
  * One class per image. The person clicks a class, presses its number (1 to 9), types part of its name, or picks
  * one of the recent classes; the label is saved at once and the next image opens (unless auto-advance is off).
+ * Above the work area the review filter splits the images in scope into To label, Suggestions to review and
+ * Labeled; in "Suggestions to review" (Uncertain first) Accept (Enter, A), another class (a digit or the picker)
+ * and Reject (X) take the image out of the list at once and open the next one, with Undo on a toast (U, Ctrl+Z).
+ * Images kept to measure are left out unless the person includes them; their suggestion is then drawn only after
+ * "Show suggestion", so a blind label stays possible.
  * Everything the person does is drawn immediately and confirmed by the API in the background; an old `rev`
  * (another tab labelled the image first) opens a dialog that says what is there and offers "keep" or "use mine".
  * The markup comes from `<template id="view-label">`; this module fills and drives it.
@@ -34,8 +39,9 @@ import { createLabelCanvas } from "./label-canvas.js";
 import { createLabelInfo } from "./label-info.js";
 import { createSuggestionOverlay, createSuggestions } from "./label-suggestion.js";
 import { createLearnPanel } from "./learn-panel.js";
-import { DONT_KNOW, personChip, suggestionChip } from "./provenance-chip.js";
+import { DONT_KNOW, levelText, personChip, suggestionChip } from "./provenance-chip.js";
 import { createProvenanceLegend } from "./provenance-legend.js";
+import { createReviewFilter } from "./review-filter.js";
 import { createLabelProgress } from "./label-progress.js";
 import { createLabelQueue } from "./label-queue.js";
 import { createScopeStrip, formatScope, parseScope, readScopeSummary, scopeExists } from "./label-scope.js";
@@ -175,7 +181,45 @@ export async function mountLabel(root, project, signal, scope = null) {
     return;
   }
 
-  let filter = summary.unlabeled > 0 ? { kind: "unlabeled", classId: null } : ALL;
+  let includeHeld = false;
+  let currentModel = null;
+  let hasModel = true;
+  /** What the last answers took out of the review list, to put back on undo: image id -> {image, index, suggestion}. */
+  const answered = new Map();
+  /** Images kept to measure whose suggestion the person asked to see. */
+  const revealed = new Set();
+
+  /**
+   * Read the three buckets of the scope and the suggestions per level (`suggestions` of the summary).
+   * @returns {Promise<Object|null>} the counts, or null when they could not be read.
+   */
+  async function readReview() {
+    const query = new URLSearchParams(scope ? scopeQuery(scope) : {});
+    if (includeHeld) {
+      query.set("include_reference", "true");
+    }
+    try {
+      return (await api(`${base}/labels/summary?${query}`, { quiet: true })).suggestions ?? null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  /**
+   * Build the filter of a segment of the review.
+   * @param {"to_label"|"review"|"labeled"} segment - the segment.
+   * @param {string|null} [level] - the level of "Suggestions to review", or null for all.
+   * @returns {Object} the filter of the queue.
+   */
+  function segmentFilter(segment, level = null) {
+    return { kind: segment, classId: null, level, includeReference: includeHeld };
+  }
+
+  let review = await readReview();
+  if (signal.aborted) {
+    return;
+  }
+  let filter = segmentFilter(review && review.to_label === 0 ? (review.to_review > 0 ? "review" : "labeled") : "to_label");
   let retryLast = null;
   let recent = readRecent(project.id);
   let summaryTimer = null;
@@ -187,13 +231,53 @@ export async function mountLabel(root, project, signal, scope = null) {
     projectId: project.id,
     type: project.type,
     classes,
+    kinds: false,
     onChange: (next) => {
       filter = next;
+      reviewFilter.set({ segment: null, level: null });
       queue.reload(filter);
     },
   });
   filters.set(filter);
   q("#label-filters").append(filters.element);
+  const reviewFilter = createReviewFilter({
+    onChange: applyReview,
+    onEverything: () => {
+      filter = ALL;
+      reviewFilter.set({ segment: null, level: null });
+      filters.set(filter);
+      queue.reload(filter);
+    },
+  });
+  reviewFilter.set({ segment: filter.kind, level: null, includeReference: false });
+  reviewFilter.setCounts(review);
+  q("#label-layout").before(reviewFilter.element);
+  const heldStrip = el("div", { class: "held-strip", role: "note", hidden: true });
+  q("#label-current").before(heldStrip);
+
+  /**
+   * Show the images of a segment of the review (the person changed the segment, the level or the toggle).
+   * @param {{segment: string|null, level: string|null, includeReference: boolean}} state - the review filter.
+   */
+  function applyReview(state) {
+    const held = state.includeReference !== includeHeld;
+    includeHeld = state.includeReference;
+    filter = state.segment === null ? ALL : segmentFilter(state.segment, state.level);
+    filters.set(filter);
+    queue.reload(filter);
+    if (held) {
+      refreshSummary();
+    }
+  }
+
+  /**
+   * Change the review filter from the screen itself (an empty state, Shift+R) as if the person had.
+   * @param {Object} next - what changes.
+   */
+  function chooseReview(next) {
+    reviewFilter.set(next);
+    applyReview(reviewFilter.state());
+  }
 
   const session = createLabelSession({ projectId: project.id, type: project.type, onSave: paintSave, onSettled: scheduleSummary });
   const canvas = createLabelCanvas({ onZoom: paintZoom, onSwipe: (step) => queue.move(step) });
@@ -241,7 +325,12 @@ export async function mountLabel(root, project, signal, scope = null) {
       suggestions.clear();
       queue.reload(filter);
     },
-    onState: (data) => filters.setLevels(data.models.length > 0),
+    onState: (data) => {
+      hasModel = data.models.length > 0;
+      currentModel = data.current ?? data.models[0]?.number ?? null;
+      reviewFilter.setModel(hasModel);
+      reviewFilter.setCounts(review, currentModel);
+    },
   });
   q("#label-learn").append(learn.button);
   q("#label-learn-card").append(learn.card);
@@ -335,7 +424,8 @@ export async function mountLabel(root, project, signal, scope = null) {
     holder.style.setProperty("--c", item ? item.color : "transparent");
     q("#label-clear").disabled = !item;
     q("#label-undo").disabled = !session.canUndo();
-    const guess = image && !item && openSuggestion?.image_id === image.id ? openSuggestion : null;
+    const guess = image && !item && openSuggestion?.image_id === image.id && !hiddenHeld(image) ? openSuggestion : null;
+    paintHeld(image && !item ? image : null);
     const guessed = guess && guess.level !== DONT_KNOW ? (byId.get(guess.class_id) ?? null) : null;
     if (guess) {
       overlay.show(guessed, guess.level);
@@ -376,7 +466,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     if (!item) {
       holder.replaceChildren(
         el("span", { class: "current-state", text: t("ui.label.current.none") }),
-        ...(guess ? [suggestionChip(guessed, guess.level), el("span", { class: "muted current-how", text: t(guessed ? "ui.learn.keys_hint" : "ui.learn.keys_hint_none") })] : []),
+        ...(guess ? [suggestionChip(guessed, guess.level), answerButtons(guessed)] : []),
       );
       return;
     }
@@ -384,6 +474,59 @@ export async function mountLabel(root, project, signal, scope = null) {
       el("span", { class: "current-state", text: t("ui.label.current.is") }),
       personChip(item, { source, via: cached?.via ?? null, extra: "current-chip" }),
       el("span", { class: "muted current-how", text: how }),
+    );
+  }
+
+  /**
+   * Tell whether an image is kept to measure (a reference nobody has seen): its suggestion is held back.
+   * @param {Object|null} image - the image of the queue.
+   * @returns {boolean} true when it measures.
+   */
+  function isHeld(image) {
+    return Boolean(image?.reference && !image.reference.seen);
+  }
+
+  /**
+   * Tell whether the suggestion of an image kept to measure is still hidden (the person did not ask to see it).
+   * @param {Object} image - the image of the queue.
+   * @returns {boolean} true while it stays blind.
+   */
+  function hiddenHeld(image) {
+    return isHeld(image) && !revealed.has(image.id);
+  }
+
+  /**
+   * Draw the band above the image when it is kept to measure and the review includes it.
+   * @param {Object|null} image - the image on screen without a label, or null.
+   */
+  function paintHeld(image) {
+    const shown = Boolean(image && includeHeld && isHeld(image));
+    heldStrip.hidden = !shown;
+    if (!shown) {
+      heldStrip.replaceChildren();
+      return;
+    }
+    heldStrip.replaceChildren(
+      el("span", { class: "held-icon", "aria-hidden": "true" }, icon("warning")),
+      el("span", { class: "held-text", text: t("ui.review.held_strip") }),
+      ...(revealed.has(image.id)
+        ? []
+        : [el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.review.show_suggestion"), onclick: () => { revealed.add(image.id); paintCurrent(); } })]),
+    );
+  }
+
+  /**
+   * Build the buttons that answer the suggestion on screen.
+   * @param {Object|null} guessed - the suggested class, or null for Don't know.
+   * @returns {HTMLElement} the group of buttons.
+   */
+  function answerButtons(guessed) {
+    return el(
+      "span",
+      { class: "answer-buttons", role: "group", "aria-label": t("ui.review.answers") },
+      guessed ? el("button", { type: "button", class: "btn btn-primary btn-sm", text: t("ui.review.accept"), title: t("ui.review.accept_key"), onclick: accept }) : null,
+      el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t(guessed ? "ui.review.pick" : "ui.review.pick_class"), onclick: () => openSearch() }),
+      el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.review.reject"), title: t("ui.review.reject_key"), onclick: reject }),
     );
   }
 
@@ -465,6 +608,8 @@ export async function mountLabel(root, project, signal, scope = null) {
       summary = await readSummary();
       progress.update(summary);
       picker.setCounts(summary.per_class);
+      review = (await readReview()) ?? review;
+      reviewFilter.setCounts(review, currentModel);
       paintCurrent();
       learn.refresh();
     } catch (error) {
@@ -504,6 +649,9 @@ export async function mountLabel(root, project, signal, scope = null) {
     if (!image) {
       canvas.fit();
       q("#label-canvas").classList.add("is-empty");
+      if (filter.kind === "review") {
+        showReviewEmpty();
+      }
       return;
     }
     q("#label-canvas").classList.remove("is-empty");
@@ -537,7 +685,7 @@ export async function mountLabel(root, project, signal, scope = null) {
    * @returns {Promise<void>} resolves when it is shown (or there is none).
    */
   async function loadSuggestion(image) {
-    const found = await suggestions.load(image.id);
+    const found = await suggestions.load(image.id, includeHeld);
     if (signal.aborted || queue.current()?.id !== image.id || image.label || !found?.has_suggestion) {
       return;
     }
@@ -551,7 +699,16 @@ export async function mountLabel(root, project, signal, scope = null) {
    */
   function canAccept() {
     const image = queue.current();
-    return Boolean(image && !image.label && openSuggestion?.image_id === image.id && openSuggestion.level !== DONT_KNOW && byId.has(openSuggestion.class_id));
+    return canReject() && openSuggestion.level !== DONT_KNOW && byId.has(openSuggestion.class_id);
+  }
+
+  /**
+   * Tell whether X can reject the suggestion on screen: there is one, shown, and nobody labeled the image.
+   * @returns {boolean} true when there is a suggestion to reject.
+   */
+  function canReject() {
+    const image = queue.current();
+    return Boolean(image && !image.label && openSuggestion?.image_id === image.id && !hiddenHeld(image));
   }
 
   /**
@@ -559,7 +716,134 @@ export async function mountLabel(root, project, signal, scope = null) {
    */
   function accept() {
     if (canAccept()) {
-      commit(queue.current(), openSuggestion.class_id, autoAdvance, "confirmed");
+      answer(queue.current(), "accept", openSuggestion.class_id);
+    }
+  }
+
+  /**
+   * Reject the suggestion on screen: the image goes back to "To label" (a reject is never a negative example).
+   */
+  function reject() {
+    if (canReject()) {
+      answer(queue.current(), "reject", null);
+    }
+  }
+
+  /**
+   * Move the counts of the review at once (the summary corrects them after the write).
+   * @param {string|null} level - the level of the suggestion answered.
+   * @param {"to_label"|"labeled"} to - the bucket the image goes to.
+   * @param {number} step - -1 when it leaves the review, 1 when an undo brings it back.
+   */
+  function shiftReview(level, to, step) {
+    if (!review) {
+      return;
+    }
+    review = { ...review, to_review: Math.max(0, review.to_review + step), [to]: Math.max(0, review[to] - step) };
+    if (level && level in review) {
+      review[level] = Math.max(0, review[level] + step);
+    }
+    reviewFilter.setCounts(review, currentModel);
+  }
+
+  /**
+   * Open the image now at a place of the queue (after one left it), or say that the list is done.
+   * @param {number} index - the place.
+   */
+  async function openAt(index) {
+    if (!queue.itemAt(index)) {
+      await queue.loadMore();
+    }
+    if (queue.itemAt(index)) {
+      queue.select(index);
+    } else if (queue.itemAt(index - 1)) {
+      queue.select(index - 1);
+    } else {
+      showImage(-1, null);
+    }
+  }
+
+  /**
+   * Say what an answer did, with Undo (U or Ctrl+Z).
+   * @param {"accept"|"correct"|"reject"} action - the answer.
+   * @param {string|null} classId - the class it gave, or null for a reject.
+   * @param {boolean} held - true when the image was kept to measure (it left the measure).
+   */
+  function sayAnswered(action, classId, held) {
+    const name = classId ? (byId.get(classId)?.name ?? classId) : "";
+    const said = { accept: t("ui.review.accepted", { name }), correct: t("ui.review.corrected", { name }), reject: t("ui.review.rejected") }[action];
+    const text = held && action !== "reject" ? `${said} ${t("ui.review.left_measure")}` : said;
+    showToast(text, { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), onAction: undo, timeout: 6000 });
+  }
+
+  /**
+   * Answer the suggestion of an image: in "Suggestions to review" the image leaves the list at once and the next one
+   * opens; the write follows, and a failed one puts the image back at its place.
+   * @param {Object} image - the image of the queue.
+   * @param {"accept"|"correct"|"reject"} action - the answer.
+   * @param {string|null} classId - the class (the suggested one for accept, another for correct, null for reject).
+   * @returns {Promise<void>} resolves when the API has answered.
+   */
+  async function answer(image, action, classId) {
+    const level = openSuggestion?.level ?? image.suggestion?.level ?? null;
+    const held = isHeld(image);
+    const suggestion = image.suggestion ?? null;
+    const removed = filter.kind === "review" ? queue.remove(image.id) : null;
+    if (action !== "reject") {
+      apply(image, classId, action === "accept" ? "confirmed" : "corrected");
+    } else if (!removed) {
+      queue.update(image.id, { suggestion: null });
+    }
+    shiftReview(level, action === "reject" ? "to_label" : "labeled", -1);
+    suggestions.forget(image.id);
+    openSuggestion = null;
+    answered.set(image.id, { image, index: removed?.index ?? null, suggestion, action });
+    if (removed?.wasCurrent) {
+      openAt(removed.index);
+    } else if (!removed && autoAdvance) {
+      advance();
+    } else {
+      paintCurrent();
+    }
+    const outcome = await session.answer(image.id, action, classId);
+    if (signal.aborted) {
+      return;
+    }
+    if (outcome.status === "ok") {
+      if (!removed && outcome.label.classId !== null) {
+        queue.setLabel(image.id, { class_id: outcome.label.classId, source: outcome.label.source, rev: outcome.label.rev });
+      }
+      sayAnswered(action, classId, held);
+      scheduleSummary();
+      return;
+    }
+    answered.delete(image.id);
+    if (removed) {
+      queue.select(queue.restore({ ...image, label: null, suggestion }, removed.index));
+    } else {
+      queue.update(image.id, { label: null, suggestion });
+      goTo(image.id);
+    }
+    refreshSummary();
+    if (outcome.status === "conflict") {
+      showToast(t("ui.label.undo.conflict"), { kind: "error" });
+    } else {
+      showToast(t("ui.review.not_saved"), { kind: "error", plain: true, actionLabel: t("ui.retry"), onAction: () => answer(queue.current() ?? image, action, classId) });
+    }
+  }
+
+  /**
+   * Say why "Suggestions to review" is empty, with the one button that helps.
+   */
+  function showReviewEmpty() {
+    if (!hasModel) {
+      showNote(t("ui.review.empty.no_model"), { label: t("ui.review.empty.go_learn"), onClick: () => learn.button.querySelector("button")?.focus() });
+    } else if (filter.level && (review?.to_review ?? 0) > 0) {
+      showNote(t("ui.review.empty.level", { level: levelText(filter.level) }), { label: t("ui.review.empty.all_levels"), onClick: () => chooseReview({ level: null }) });
+    } else if (!includeHeld && (review?.held_back ?? 0) > 0) {
+      showNote(t("ui.review.empty.held", { count: formatNumber(review.held_back) }), { label: t("ui.review.empty.include"), onClick: () => chooseReview({ includeReference: true }) });
+    } else {
+      showNote(t("ui.review.empty.done", { count: formatNumber(review?.to_label ?? 0) }), { label: t("ui.review.empty.show_to_label"), onClick: () => chooseReview({ segment: "to_label", level: null }) });
     }
   }
 
@@ -579,6 +863,14 @@ export async function mountLabel(root, project, signal, scope = null) {
    */
   async function advance() {
     if (await queue.move(1)) {
+      return;
+    }
+    if (filter.kind === "review") {
+      if (queue.state().total === 0) {
+        showReviewEmpty();
+      } else {
+        showNote(t("ui.review.end", { count: formatNumber(queue.state().total) }), { label: t("ui.label.end.reload"), onClick: () => queue.reload(filter) });
+      }
       return;
     }
     if (summary.unlabeled > 0) {
@@ -712,11 +1004,28 @@ export async function mountLabel(root, project, signal, scope = null) {
       }
       return;
     }
-    let source = "human";
     if (canAccept()) {
-      source = openSuggestion.class_id === item.id ? "confirmed" : "corrected";  // a class key over a suggestion
+      answer(image, openSuggestion.class_id === item.id ? "accept" : "correct", item.id);  // a class over a suggestion
+      return;
     }
-    commit(image, item.id, autoAdvance, source, how);
+    if (filter.kind === "review" && !image.label) {
+      // Don't know, or a suggestion still hidden: a plain label by the person, and the image leaves the review
+      const removed = queue.remove(image.id);
+      answered.set(image.id, { image, index: removed?.index ?? null, suggestion: image.suggestion ?? null });
+      shiftReview(image.suggestion?.level ?? null, "labeled", -1);
+      apply(image, item.id, "human");
+      if (removed?.wasCurrent) {
+        openAt(removed.index);
+      }
+      session.write(image.id, item.id, "human", how).then((outcome) => {
+        if (outcome.status !== "ok" && removed && !signal.aborted) {
+          queue.select(queue.restore({ ...image, label: null }, removed.index));
+          refreshSummary();
+        }
+      });
+      return;
+    }
+    commit(image, item.id, autoAdvance, "human", how);
   }
 
   /**
@@ -794,7 +1103,29 @@ export async function mountLabel(root, project, signal, scope = null) {
       showToast(t("ui.label.undo.nothing"));
       return;
     }
-    if (outcome.status === "ok") {
+    if (outcome.status === "ok" && outcome.review) {
+      const back = answered.get(outcome.imageId);
+      answered.delete(outcome.imageId);
+      suggestions.forget(outcome.imageId);
+      if (back && filter.kind === "review" && queue.indexOfId(outcome.imageId) === -1) {
+        // a label took the image out of the measure, and undo cannot give that back
+        const reference = back.image.reference && back.action !== "reject" ? { ...back.image.reference, seen: true } : back.image.reference;
+        queue.select(queue.restore({ ...back.image, label: null, suggestion: back.suggestion, reference }, back.index ?? 0));
+      } else {
+        queue.update(outcome.imageId, { label: null, suggestion: back?.suggestion ?? null });
+        goTo(outcome.imageId);
+        if (queue.current()?.id === outcome.imageId) {
+          showImage(queue.index(), queue.current());
+        }
+      }
+      showToast(t("ui.label.undo.done"), { kind: "ok" });
+      refreshSummary();
+    } else if (outcome.status === "ok") {
+      const back = answered.get(outcome.imageId);
+      answered.delete(outcome.imageId);
+      if (back && filter.kind === "review" && outcome.classId === null && queue.indexOfId(outcome.imageId) === -1) {
+        queue.restore({ ...back.image, label: null, suggestion: back.suggestion }, back.index ?? 0);
+      }
       queue.setLabel(outcome.imageId, outcome.classId === null ? null : { class_id: outcome.classId, source: outcome.label.source ?? "human", rev: outcome.label.rev });
       goTo(outcome.imageId);
       showToast(t("ui.label.undo.done"), { kind: "ok" });
@@ -848,6 +1179,9 @@ export async function mountLabel(root, project, signal, scope = null) {
       { codes: ["Digit0", "Numpad0"], label: "0", description: () => t("ui.label.keys.fit"), handler: () => canvas.fit() },
       { match: (event) => event.key === "Enter" && !event.shiftKey && canAccept() && !event.target.closest?.("button, a, summary"), label: "Enter", description: () => t("ui.label.keys.accept"), handler: accept },
       { match: isAcceptKey, label: "A", description: () => t("ui.label.keys.accept"), handler: accept },
+      { match: (event) => event.code === "KeyX" && !event.shiftKey && filter.kind === "review", label: "X", description: () => t("ui.review.keys.reject"), handler: reject },
+      { match: (event) => event.code === "KeyU" && !event.shiftKey && filter.kind === "review", label: "U", description: () => t("ui.review.keys.undo"), handler: undo },
+      { match: (event) => event.code === "KeyR" && event.shiftKey, label: "Shift + R", description: () => t("ui.review.keys.open"), handler: () => { if (hasModel) { chooseReview({ segment: "review" }); } } },
       { match: isLetter, label: "A–Z", description: () => t("ui.label.keys.type"), handler: (event) => openSearch(event.key) },
     ],
     signal,
@@ -873,6 +1207,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       paintScope();
       progress.refresh();
       filters.refresh();
+      reviewFilter.refresh();
       picker.refresh();
       queue.refresh();
       legend.refresh();

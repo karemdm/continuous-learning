@@ -6,7 +6,10 @@
  * The list is loaded in pages as the person gets near the end, for the filter chosen (unlabelled first by
  * default) and for the `scope`: extra query parameters of the images list that narrow it to a part of the
  * project (for example the images of one job), so the screen scopes the queue without changing this module. Labelling an image keeps it in the strip with its new mark, so positions never jump under the
- * person's eyes and an undo can go back to it.
+ * person's eyes and an undo can go back to it; in the review of suggestions the screen takes a validated image out
+ * at once (`remove`) and puts it back at its place on undo or on a failed write (`restore`). Pages are asked from
+ * `offset = loaded`, so a list that shrinks on the server as it shrinks here never skips an image, and an image
+ * that a page repeats is dropped.
  * @module components/label-queue
  */
 
@@ -30,7 +33,8 @@ const NEAR_END = 30;
  * @param {Function} options.onChange - called with `{total, loaded, loading, failed}` when the list changes.
  * @param {Object<string, string>} [options.scope] - extra query parameters for the images list (default none).
  * @returns {Object} the queue: `element`, `reload`, `select`, `move`, `current`, `index`, `itemAt`, `indexOfId`,
- *   `setLabel`, `setBoxes`, `setClasses`, `setScope`, `reveal`, `refresh`, `state` and `loadMore`.
+ *   `setLabel`, `update`, `remove`, `restore`, `setBoxes`, `setClasses`, `setScope`, `reveal`, `refresh`, `state`,
+ *   `filter` and `loadMore`.
  */
 export function createLabelQueue({ projectId, signal, classes: initial, onSelect, onChange, scope: initialScope = {} }) {
   let scope = initialScope;
@@ -67,7 +71,8 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
     } else if (image.boxes || image.complete) {
       state = [t("ui.boxes.count", { count: image.boxes ?? 0 }), image.complete ? t("ui.boxes.state.complete") : null].filter(Boolean).join(", ");
     } else if (guess?.level) {
-      state = `${state}, ${suggestionText(classes.get(guess.class_id) ?? null, guess.level)}`;
+      const blind = Boolean(image.reference && !image.reference.seen);
+      state = `${state}, ${suggestionText(blind ? null : (classes.get(guess.class_id) ?? null), guess.level)}`;
     }
     return t("ui.label.queue.item", { index: index + 1, total, name: image.name, state });
   }
@@ -81,7 +86,8 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
   function paintBox(box, image, index) {
     const item = image.label ? classes.get(image.label.class_id) : null;
     const guess = item || !image.suggestion?.level ? null : image.suggestion;
-    const guessed = guess && guess.level !== "dont_know" ? (classes.get(guess.class_id) ?? null) : null;
+    const blind = Boolean(image.reference && !image.reference.seen);  // kept to measure: never the class of the guess
+    const guessed = guess && guess.level !== "dont_know" && !blind ? (classes.get(guess.class_id) ?? null) : null;
     const boxes = !item && (image.boxes > 0 || image.complete) ? image.boxes ?? 0 : null;
     box.classList.toggle("is-labeled", (item !== undefined && item !== null) || boxes !== null);
     box.classList.toggle("is-suggested", guess !== null);
@@ -153,7 +159,8 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
       total = data.items.length === 0 ? items.length : data.total;
       sentinel.remove();
       const fragment = document.createDocumentFragment();
-      for (const image of data.items) {
+      const known = new Set(items.map((image) => image.id));
+      for (const image of data.items.filter((item) => !known.has(item.id))) {
         fragment.append(buildBox(image, items.length));
         items.push(image);
       }
@@ -234,6 +241,19 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
     return true;
   }
 
+  /**
+   * Write the positions again from a box on (after a box was taken out or put back).
+   * @param {number} from - the first position that moved.
+   */
+  function renumber(from) {
+    for (let index = from; index < items.length; index += 1) {
+      const box = list.children[index];
+      box.dataset.index = String(index);
+      box.querySelector(".queue-number").textContent = String(index + 1);
+      paintBox(box, items[index], index);
+    }
+  }
+
   list.addEventListener("click", (event) => {
     const box = event.target.closest(".queue-item");
     if (box) {
@@ -308,6 +328,65 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
       }
     },
     /**
+     * Change what is known about an image of the strip (for example its suggestion after a reject) and draw it again.
+     * @param {string} imageId - the image id.
+     * @param {Object} patch - the fields to change.
+     */
+    update(imageId, patch) {
+      const index = items.findIndex((image) => image.id === imageId);
+      if (index !== -1) {
+        Object.assign(items[index], patch);
+        paintBox(list.children[index], items[index], index);
+      }
+    },
+    /**
+     * Take an image out of the strip at once (it was validated and left the list); the page then opens the next one.
+     * @param {string} imageId - the image id.
+     * @returns {{image: Object, index: number, wasCurrent: boolean}|null} what was taken out, or null when it is not here.
+     */
+    remove(imageId) {
+      const index = items.findIndex((image) => image.id === imageId);
+      if (index === -1) {
+        return null;
+      }
+      const wasCurrent = index === current;
+      const [image] = items.splice(index, 1);
+      list.children[index].remove();
+      total = Math.max(items.length, total - 1);
+      if (wasCurrent) {
+        current = -1;
+      } else if (current > index) {
+        current -= 1;
+      }
+      renumber(index);
+      notify();
+      if (items.length - index < NEAR_END) {
+        loadMore();
+      }
+      return { image, index, wasCurrent };
+    },
+    /**
+     * Put an image back at its place (an undo, or a write that failed).
+     * @param {Object} image - the image as it was in the list.
+     * @param {number} index - the place it had.
+     * @returns {number} the place it has now.
+     */
+    restore(image, index) {
+      if (items.some((item) => item.id === image.id)) {
+        return items.findIndex((item) => item.id === image.id);
+      }
+      const at = Math.max(0, Math.min(index, items.length));
+      items.splice(at, 0, image);
+      list.insertBefore(buildBox(image, at), list.children[at] ?? sentinel);
+      total += 1;
+      if (current >= at) {
+        current += 1;
+      }
+      renumber(at + 1);
+      notify();
+      return at;
+    },
+    /**
      * Change the box count shown for an image of the strip (annotation types of boxes).
      * @param {string} imageId - the image id.
      * @param {{boxes: number, complete: boolean}} marks - how many boxes it has and whether it is complete.
@@ -336,5 +415,6 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
       items.forEach((image, index) => paintBox(list.children[index], image, index));
     },
     state: () => ({ total, loaded: items.length, loading, failed }),
+    filter: () => filter,
   };
 }
