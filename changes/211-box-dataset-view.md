@@ -1,1 +1,0 @@
-- Detection: the dataset view a detection family learns from (`dataset.jsonl`), with the support boxes, the path, size and group of each image; classes with too few boxes are left out with their `complete` mark.

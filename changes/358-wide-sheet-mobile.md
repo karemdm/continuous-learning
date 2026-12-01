@@ -1,1 +1,0 @@
-- On a phone the wide dialogs (the preview of a labelled import and of an import with boxes) now span the whole screen as a bottom sheet, instead of leaving a gap on the right.

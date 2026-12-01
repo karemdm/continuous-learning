@@ -1,1 +1,0 @@
-- Label and Data: an empty list (no label yet, everything reviewed, a level with none) no longer keeps the previous image or the Saved mark; it shows one sentence and one button (for example Show To label), and the class list is off.

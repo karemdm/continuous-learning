@@ -1,1 +1,0 @@
-- The embeddings refusals test fakes the device probe, so it gives the same answer with or without torch installed (#156).

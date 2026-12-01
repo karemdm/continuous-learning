@@ -1,1 +1,0 @@
-- Label on a phone has a Draw mode for boxes: a full-screen state with a top bar, a bottom bar (Tool, Class, Undo, Complete, Done), a Peek button, the back gesture to leave, and a double tap on the image to enter.

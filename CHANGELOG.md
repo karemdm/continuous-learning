@@ -11,6 +11,49 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.3.2 - 2026-12-01
+
+- Images kept to measure no longer reveal their level: even with Include images kept to measure, they match no level filter, go last in the review order and are in no per-level count.
+- Images kept to measure no longer leak their suggestion: a list never gives the class or level of the guess (not even with Include images kept to measure), Data shows only the Reference tag and the dashed frame, the Label queue draws no level icon, and the suggestion is read only after Show suggestion.
+- The legend draws a model suggestion as a neutral dashed chip (swatch and short bar, no level icon, so a lone green check no longer reads as accepted), and the Data legend button is a help circle with the word Legend from 768 px up.
+- Suggestion chips in Data and the queue keep the class name first: it takes the room that is left, and the level word only shows in a cell wide enough for both (the icon and the accessible name stay).
+- Label and Data: an empty list (no label yet, everything reviewed, a level with none) no longer keeps the previous image or the Saved mark; it shows one sentence and one button (for example Show To label), and the class list is off.
+- Label on a phone: the model banner folds into one line with Details, the title and task share a line, the progress and Learn again share the next, the segments are one line (To review) and the answer strip stays above the bottom bar, so the image and Accept are in the first screen.
+- Label on a tablet or small laptop (768 to 1099 px): the image keeps a usable height and the page scrolls, instead of the image shrinking to a sliver or the list drawing over it.
+- The Shapes tab has an eye in its header that hides or shows every shape at once (shortcut H: tap to toggle, hold to peek), and the state resets on the next image.
+- The box outline is thinner (2 px, thicker only on the selected or hovered box) and the class tag sits above the box and steps aside when it would cover another box.
+- In a project with more than one annotation type, Data says that the import and export are for the type chosen at the top (boxes for Detection, classes for Classification) and where to switch it.
+- The box import preview now counts a box entirely outside its image as refused (as the import does) and no longer says more images teach than the import has.
+- On a phone the wide dialogs (the preview of a labelled import and of an import with boxes) now span the whole screen as a bottom sheet, instead of leaving a gap on the right.
+- Data has the same To label, Suggestions to review and Labeled filter with counts and a link to review them in
+  Label, and the Overview card Labels shows labelled by a person and model suggestions as two separate numbers.
+- Label has a "Suggestions to review" view: To label, Suggestions to review and Labeled with counts that add up,
+  level chips, Accept, another class or Reject that take the image out of the list at once with Undo, and images kept
+  to measure held back unless included (#315).
+- Every label write records how it was made (clicked, with a key, accepted, corrected, in a batch, imported,
+  undone); Label shows the history of a label in the Info tab and a toast with Undo when a class is replaced, or a
+  warning when a class changed that the screen did not edit.
+- On phones and touch screens the review keeps big targets: segments that share the width, level chips with icon
+  and count, and Accept, Pick another class and Reject as one row of three buttons under the image.
+- Label and Data tell a person's label from a model suggestion at a glance: a solid chip in the class colour with a
+  person glyph (and a mark when it came from a suggestion) against a neutral dashed chip with the level icon and
+  word, solid and dashed thumbnail frames, and a legend under the queue.
+- Data and Label can list only the images whose model suggestion is waiting for review (any level or several
+  levels, Uncertain first) and count the images to label, to review and labelled in a project, task or job;
+  images kept to measure are held back from the review and their suggestion is hidden unless asked (#315).
+- One review write for a suggestion: accept, correct with another class or reject, with the model, run and
+  level the person saw kept in the label, and an undo that makes the image pending again.
+- In Draw mode a bottom sheet with three heights shows the class picker (from the Class slot or from a selected box), and a selected box has Class, Duplicate and Delete in an action bar over the image.
+- Label on a phone has a Draw mode for boxes: a full-screen state with a top bar, a bottom bar (Tool, Class, Undo, Complete, Done), a Peek button, the back gesture to leave, and a double tap on the image to enter.
+- A box drawn on a phone is kept however small, by dragging or by two taps; only a zero-area box is ignored, as on desktop.
+- On a phone a second finger never draws or moves a box (two fingers pinch and pan), a touch needs 8 px to count as a drag, the nearest handle wins and a small box keeps only its corners.
+- Detection: the dataset view a detection family learns from (`dataset.jsonl`), with the support boxes, the path, size and group of each image; classes with too few boxes are left out with their `complete` mark.
+- Detection: suggested boxes (kind `box`) with a Likely or Uncertain level, reviewed one box at a time: accept, correct the class or reject, and undo; images kept to measure stay blind.
+- Detection: the core reads the boxes a detection family predicts (`boxes.jsonl`), refuses a file that breaks the format and applies the score threshold and non-maximum suppression per class.
+- Detection: a detection family trains a model version of a type of boxes, with Likely boxes from a score calibrated on the validation, a card with the counts, mAP50 and mAP50-95 on the reference boxes, timing and licences, and box suggestions once a person makes it current.
+- Detection: the test family `fake-detect` (NumPy only) and the shared contract tests every detection family passes without a download: `self_check`, the shape of `boxes.jsonl`, determinism, cancel and a bad image.
+- The embeddings refusals test fakes the device probe, so it gives the same answer with or without torch installed (#156).
+
 ## 0.3.1 - 2026-12-01
 
 Fixes from a QA and design review and a label-integrity fix (a person's label changes only on request; batch selection cleared; A only accepts), box references usable as examples, detection mAP metrics in the core, a Data page with compact result strips and clearer import and export dialogs, and a calmer Models page. Also: import and export boxes in COCO, YOLO and CVAT XML (as examples or hidden reference), learning again is obvious in Models, Data and Label, and model versions can be deleted. Also: no white focus box after navigation, the CVAT option translated in pt, and image names matched by their exact case on disk.

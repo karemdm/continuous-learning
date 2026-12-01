@@ -1,1 +1,0 @@
-- Detection: the test family `fake-detect` (NumPy only) and the shared contract tests every detection family passes without a download: `self_check`, the shape of `boxes.jsonl`, determinism, cancel and a bad image.

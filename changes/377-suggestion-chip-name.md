@@ -1,1 +1,0 @@
-- Suggestion chips in Data and the queue keep the class name first: it takes the room that is left, and the level word only shows in a cell wide enough for both (the icon and the accessible name stay).

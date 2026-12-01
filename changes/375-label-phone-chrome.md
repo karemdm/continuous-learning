@@ -1,1 +1,0 @@
-- Label on a phone: the model banner folds into one line with Details, the title and task share a line, the progress and Learn again share the next, the segments are one line (To review) and the answer strip stays above the bottom bar, so the image and Accept are in the first screen.

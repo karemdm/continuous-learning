@@ -1,1 +1,0 @@
-- The legend draws a model suggestion as a neutral dashed chip (swatch and short bar, no level icon, so a lone green check no longer reads as accepted), and the Data legend button is a help circle with the word Legend from 768 px up.

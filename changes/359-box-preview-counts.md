@@ -1,1 +1,0 @@
-- The box import preview now counts a box entirely outside its image as refused (as the import does) and no longer says more images teach than the import has.
