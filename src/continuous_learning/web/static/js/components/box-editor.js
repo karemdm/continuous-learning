@@ -117,7 +117,7 @@ export function resizeBox([x, y, w, h], handle, dx, dy, minW, minH) {
  * @param {Function} options.classOf - gives the class of an id (`{id, name, color}`), or undefined.
  * @param {Function} options.digitOf - gives the shortcut digit (1 to 9) of a class id, or null.
  * @returns {Object} the editor: `setImage`, `setBoxes`, `boxes`, `select`, `selected`, `setHover`, `setTool`,
- *   `tool`, `setZoom`, `setFill`, `setPeek`, `nudge`, `resizeBy`, `addAtCentre`, `deleteSelected`,
+ *   `tool`, `setZoom`, `setFill`, `setPeek`, `nudge`, `resizeBy`, `addAtCentre`, `deleteSelected`, `deleteAll`,
  *   `deleteBox`, `setClassOfSelected`, `cancel`, `walk`, `describe`, `sizeText` and `render`.
  */
 export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf }) {
@@ -546,6 +546,19 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
       selectedId = null;
       commit(boxes.filter((box) => box.id !== id), "delete");
       onSelect(null);
+      return true;
+    },
+    /**
+     * Delete every box of the image (one undoable change).
+     * @returns {boolean} true when there was a box to delete.
+     */
+    deleteAll() {
+      if (boxes.length === 0) {
+        return false;
+      }
+      selectedId = null;
+      onSelect(null);
+      commit([], "delete");
       return true;
     },
     /**

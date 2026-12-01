@@ -232,7 +232,22 @@
 
 .label-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-block-size: 40px; }
 .toolbar-gap { flex: 1 1 0; min-inline-size: 0; }
-.label-zoom { min-inline-size: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; font-weight: var(--weight-medium); }
+.label-fill { gap: var(--space-1); }
+.label-fill span { font-family: var(--mono); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }  /* the step of the fill (key O), always visible */
+.label-more .menu-list { inset-block: auto calc(100% + var(--space-1)); inset-inline: auto 0; inline-size: max-content; }
+.label-complete { min-block-size: var(--control-md); white-space: nowrap; flex: none; }
+.label-short { display: none; }
+.label-toolbar { container-type: inline-size; }
+@container (max-width: 760px) {  /* the bar is narrow (a tablet, a phone, the queue open): the short word */
+  .label-full { display: none; }
+  .label-short { display: inline; }
+}
+@media (min-width: 768px) {
+  .label-toolbar { flex-wrap: nowrap; }  /* one row: Mark complete stays at the right end, the gaps shrink first */
+  .label-toolbar > * { flex-shrink: 0; }
+  .label-toolbar > .toolbar-gap { flex-shrink: 1; }
+}
+.label-zoom { min-inline-size: 2.75rem; text-align: center; font-variant-numeric: tabular-nums; font-weight: var(--weight-medium); }
 
 /* ---------- the tool rail ---------- */
 
@@ -539,7 +554,8 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
    classes; the secondary buttons show their icon only (the text stays for screen readers and the title), and
    Mark complete keeps its text */
 @media (min-width: 768px) and (max-width: 1399px) {
-  .label-toolbar .btn:not(.btn-icon):not(.label-complete) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { padding-inline: 0; inline-size: var(--control-md); }  /* icon only: a square */
 }
 
 /* under 768: one column; the image (about half of the screen) stays on top while the classes scroll under it */
@@ -581,7 +597,8 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .tune-badge { inset-block-start: calc(var(--control-md) + var(--space-2)); }
   .label-save { font-size: var(--text-base); }
   .current-how { display: none; }
-  #label-zoom-out, #label-zoom-in, #label-zoom { display: none; }  /* a pinch zooms on a phone */
+  #label-zoom-out, #label-zoom-in, #label-zoom, #label-clear { display: none; }  /* a pinch zooms; Delete box is in the Shapes row and the menu, away from Mark complete */
+  .label-complete { margin-inline-start: auto; min-block-size: var(--control-lg); }  /* a pinch zooms on a phone */
   .label-meta { flex: 0 1 auto; font-size: var(--text-base); }
   .label-current { flex-wrap: wrap; min-block-size: 2rem; padding-block: 0; }
   .current-chip { flex: 0 1 auto; max-inline-size: 100%; }
@@ -591,7 +608,8 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   body[data-workspace] .topbar { padding-block: var(--space-1); }
   .label-classes { padding-inline: var(--space-2); }
   .label-classes .picker-search { position: static; }  /* a sticky search box would slide under the sticky image */
-  .label-toolbar .btn:not(.btn-icon) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { padding-inline: 0; inline-size: var(--control-md); }  /* icon only: a square */
   /* the list takes only the room its classes need, so the first ones sit right under the image */
   .label-classes .picker { block-size: auto; max-block-size: 50dvh; flex: none; }
   .label-classes .picker-list { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }

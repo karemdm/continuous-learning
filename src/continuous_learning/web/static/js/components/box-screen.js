@@ -28,7 +28,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { ALL } from "../shell/image-filter.js";
 import { readSetting, writeSetting } from "../shell/store.js";
-import { showToast } from "../shell/toast.js";
+import { anchorToasts, showToast } from "../shell/toast.js";
 import { chooseType, typePath } from "../shell/types.js";
 import { createBoxEditor, nextOpacity } from "./box-editor.js";
 import { createBoxSession } from "./box-session.js";
@@ -42,6 +42,7 @@ import { createLabelProgress } from "./label-progress.js";
 import { createLabelQueue } from "./label-queue.js";
 import { createScopeStrip, formatScope, parseScope, readScopeSummary, scopeExists } from "./label-scope.js";
 import { createLabelTabs } from "./label-tabs.js";
+import { createMenu } from "./menu.js";
 import { TOOLS, createToolRail } from "./label-tools.js";
 import { WHOLE, createScopeBar, scopeQuery } from "./scope-bar.js";
 import { readScope } from "./label-screen.js";
@@ -231,10 +232,25 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   // the bottom bar: Redo after Undo, the fill of the boxes, and "Delete box" instead of "Remove label"
   const redo = el("button", { type: "button", class: "btn btn-secondary", id: "label-redo", disabled: true }, icon("redo"), el("span", { "data-text": "ui.boxes.redo" }));
   q("#label-undo").after(redo);
-  const fillButton = el("button", { type: "button", class: "btn btn-ghost", id: "label-fill" }, icon("layers"), el("span"));
+  const fillButton = el("button", { type: "button", class: "btn btn-ghost label-fill", id: "label-fill" }, icon("layers"), el("span"));
   q("#label-fit").after(fillButton);
-  const completeButton = el("button", { type: "button", class: "btn btn-secondary label-complete", id: "label-complete", "aria-pressed": "false" }, icon("check"), el("span"));
-  q("#label-clear").after(completeButton);
+  // "Delete box" removes the selected box; removing every box of the image is a different blast radius, so it
+  // lives in the "more" menu, written out with its count and undoable from a toast
+  const moreMenu = createMenu({
+    label: t("ui.boxes.more"),
+    items: [{ label: t("ui.boxes.delete_all", { count: 0 }), icon: "trash", danger: true, onSelect: () => removeAllBoxes() }],
+  });
+  moreMenu.classList.add("label-more");
+  q("#label-clear").after(moreMenu);
+  const completeButton = el(
+    "button",
+    { type: "button", class: "btn btn-secondary label-complete", id: "label-complete", "aria-pressed": "false" },
+    icon("check"),
+    el("span", { class: "label-full" }),
+    el("span", { class: "label-short" }),
+  );
+  moreMenu.after(completeButton);
+  anchorToasts(q(".label-toolbar"), signal);
 
   /**
    * Write the texts of the buttons this screen adds or renames.
@@ -243,13 +259,26 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     redo.querySelector("span").textContent = t("ui.boxes.redo");
     redo.title = t("ui.boxes.redo");
     q("#label-clear span").textContent = t("ui.boxes.delete");
-    fillButton.querySelector("span").textContent = t("ui.boxes.fill", { value: formatNumber(fill) });
+    q("#label-clear").title = t("ui.boxes.delete_hint");
+    q("#label-clear").setAttribute("aria-label", t("ui.boxes.delete"));
+    fillButton.querySelector("span").textContent = `${formatNumber(fill)}%`;
+    fillButton.setAttribute("aria-label", t("ui.boxes.fill", { value: formatNumber(fill) }));
     fillButton.title = t("ui.boxes.fill_hint");
+    const count = editor.boxes().length;
+    const moreButton = moreMenu.querySelector("button");
+    moreButton.disabled = count === 0;
+    moreButton.title = t("ui.boxes.more");
+    moreButton.setAttribute("aria-label", t("ui.boxes.more"));
+    moreMenu.querySelector(".menu-list").setAttribute("aria-label", t("ui.boxes.more"));
+    moreMenu.querySelector(".menu-item span").textContent = t("ui.boxes.delete_all", { count: formatNumber(count) });
     const state = currentState();
     const complete = Boolean(state?.complete);
     completeButton.disabled = state === null;
     completeButton.setAttribute("aria-pressed", String(complete));
-    completeButton.querySelector("span").textContent = t(complete ? "ui.boxes.complete.undo" : "ui.boxes.complete.mark");
+    completeButton.classList.toggle("btn-primary", !complete);
+    completeButton.classList.toggle("btn-secondary", complete);
+    completeButton.querySelector(".label-full").textContent = t(complete ? "ui.boxes.complete.undo" : "ui.boxes.complete.mark");
+    completeButton.querySelector(".label-short").textContent = t("ui.boxes.complete.short");
     completeButton.title = t("ui.boxes.complete.hint");
   }
 
@@ -309,12 +338,30 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       showHelpOnce();
       if (empty) {
         const imageId = queue.current().id;
-        showToast(t("ui.boxes.complete.done"), { kind: "ok", actionLabel: t("ui.label.undo"), onAction: () => undoOn(imageId), timeout: UNDO_TOAST_MS });
+        showToast(t("ui.boxes.complete.done"), { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), onAction: () => undoOn(imageId), timeout: UNDO_TOAST_MS });
       }
       if (autoAdvance) {
         queue.move(1);
       }
     }
+  }
+
+  /**
+   * Delete every box of the image on screen (the "more" menu); a toast offers Undo.
+   */
+  function removeAllBoxes() {
+    const image = queue.current();
+    const count = editor.boxes().length;
+    if (!image || !editor.deleteAll()) {
+      return;
+    }
+    showToast(t("ui.boxes.delete_all.done", { count }), {
+      kind: "ok",
+      plain: true,
+      actionLabel: t("ui.label.undo"),
+      onAction: () => undoOn(image.id),
+      timeout: UNDO_TOAST_MS,
+    });
   }
 
   /**

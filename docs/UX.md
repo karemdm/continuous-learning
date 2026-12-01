@@ -467,6 +467,12 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
 - **Label header** (class chip, source icon person, model, confirmed or corrected, time, save state) is one reusable
   component: shapes reuse it (tooltip and list) instead of a new one.
 - **Bottom bar** (40 px): previous and next, zoom and fit as quiet icon buttons, then Undo and Remove label.
+  With boxes it is one row from 768 px (`flex-wrap: nowrap`, the gaps shrink first): previous and next, zoom, fit,
+  the **Layers** button with the fill step beside the icon (`20%`, mono 12 px, the name and key `O` in the tooltip),
+  Undo, Redo, **Delete box** (the selected box only, Delete key), a "more" menu with **Remove all boxes (N)** (danger
+  item, written out, undone from a toast) and the primary **Mark complete** at the right end, 32 px high (44 px and
+  the word "Complete" on a phone, where Delete box leaves the bar for the Shapes row). Toasts of this screen stay
+  above the bar (8 px), left aligned with it, one sentence with no "Done" prefix.
 - **Canvas**: the image sits on the neutral dark `--canvas` in both themes.
 - **Phones** (built for classify and review): the image takes 46% of the height (375 x 812: 373 px) with the name line
   (position and save state), the current label and the rail floating over it, the tools under it and the classes under
@@ -997,7 +1003,7 @@ All of them are in `app.css` (the class colour, the class tag, the picker and th
 - **Drawer** (`.drawer`, `.drawer-head`, `.drawer-body`, `.drawer-foot`): a panel on the right edge, full height, for what
   belongs beside the page: a 48 px header, a scrolling body and a sticky footer with the primary action; a full-screen
   sheet on phones.
-- **Toast** (`.toast`): rare, bottom right, 360 px, a 3 px bar in the semantic colour, "Undo" when it can be undone,
+- **Toast** (`.toast`): rare, bottom right (a workspace anchors them above its bottom bar so they never hide a control), 360 px, a 3 px bar in the semantic colour, "Undo" when it can be undone,
   5 s and pausing on hover or focus; errors of a form stay next to the field.
 - **Strip** (`.notice`, `.notice-inline`, `.notice-info`, the import and export cards): a soft fill, a 1 px border of
   the semantic colour at 40%, an icon or a title and one sentence.

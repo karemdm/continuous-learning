@@ -9,6 +9,7 @@ import { t } from "./i18n.js";
 
 const DEFAULT_MS = 5000;
 const MAX_VISIBLE = 4;
+const ANCHOR_GAP = 8;
 
 /**
  * Show a toast.
@@ -19,16 +20,18 @@ const MAX_VISIBLE = 4;
  * @param {string} [options.actionLabel] - text of an action button, for example the translation of "Undo".
  * @param {Function} [options.onAction] - called when the action button is pressed (the toast then closes).
  * @param {number} [options.timeout=5000] - milliseconds on screen.
+ * @param {boolean} [options.plain=false] - no "Done"/"Error" word in front (the message is one whole sentence;
+ *   the colour of the bar still says ok or error).
  * @returns {HTMLElement} the toast element.
  */
-export function showToast(message, { kind = "info", actionLabel, onAction, timeout = DEFAULT_MS } = {}) {
+export function showToast(message, { kind = "info", actionLabel, onAction, timeout = DEFAULT_MS, plain = false } = {}) {
   const region = document.getElementById("toasts");
   const toast = document.createElement("div");
   toast.className = `toast toast-${kind}`;
 
   const text = document.createElement("p");
   text.className = "toast-message";
-  if (kind === "ok" || kind === "error") {
+  if (!plain && (kind === "ok" || kind === "error")) {
     const word = document.createElement("span");
     word.className = "toast-kind";
     word.textContent = t(`ui.toast.${kind}`);
@@ -83,4 +86,35 @@ export function showToast(message, { kind = "info", actionLabel, onAction, timeo
   }
   start();
   return toast;
+}
+
+/**
+ * Keep the toasts above a part of the page (the bottom bar of a workspace) instead of in the corner, left aligned
+ * with it, so they never hide its controls.
+ * @param {HTMLElement} target - the element the toasts stay above.
+ * @param {AbortSignal} signal - aborted when the page goes away; the corner position comes back.
+ */
+export function anchorToasts(target, signal) {
+  const region = document.getElementById("toasts");
+  const place = () => {
+    const box = target.getBoundingClientRect();
+    region.style.setProperty("--toast-bottom", `${Math.round(window.innerHeight - box.top + ANCHOR_GAP)}px`);
+    region.style.setProperty("--toast-left", `${Math.round(Math.max(box.left, ANCHOR_GAP))}px`);
+  };
+  region.classList.add("toasts-anchored");
+  place();
+  window.addEventListener("resize", place);
+  const observer = new ResizeObserver(place);
+  observer.observe(target);
+  signal.addEventListener(
+    "abort",
+    () => {
+      window.removeEventListener("resize", place);
+      observer.disconnect();
+      region.classList.remove("toasts-anchored");
+      region.style.removeProperty("--toast-bottom");
+      region.style.removeProperty("--toast-left");
+    },
+    { once: true },
+  );
 }

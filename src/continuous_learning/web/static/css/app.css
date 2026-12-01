@@ -311,6 +311,10 @@ span.chip, .badge {
   inline-size: min(22.5rem, calc(100vw - 2 * var(--space-4)));
   pointer-events: none;
 }
+.toasts.toasts-anchored {  /* a workspace keeps them above its bottom bar (see anchorToasts) */
+  inset-block-end: var(--toast-bottom, var(--space-4));
+  inset-inline: var(--toast-left, var(--space-4)) auto;
+}
 .toast {
   pointer-events: auto;
   display: flex;
