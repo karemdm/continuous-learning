@@ -125,6 +125,22 @@ other.
   assumed: learn once with each and compare the two versions in Evaluate (same reference images, paired
   bootstrap).
 
+**Measured on Magnetic Tile** (Magnetic Tile Defect: 1,344 images, 6 classes, very unbalanced; a labelled import
+with 20 examples per class teaching, drawn by the import, and the other 1,224 images as reference labels; the
+same examples and the same reference for both families; default options, so no rotation averaging; macro-F1 with
+its 95% group-bootstrap interval over the 761 near-duplicate groups of the reference):
+
+| Family | Backbone | Head chosen | Macro-F1 | Accuracy | n |
+|---|---|---|---|---|---|
+| `cls-memory-dinov2` | DINOv2 ViT-S/14 (CPU default) | ridge | 0.63 (0.57 to 0.68) | 0.76 (0.73 to 0.79) | 1,224 |
+| `cls-memory-siglip2` | SigLIP 2 ViT-B/16 | ridge | 0.59 (0.53 to 0.65) | 0.76 (0.72 to 0.79) | 1,224 |
+
+Compare (B = SigLIP 2, A = DINOv2): difference of macro-F1 -0.04 (-0.08 to +0.00), verdict **No clear
+difference**. Both put about two thirds of the answers in *Likely*, right about 88% (DINOv2) and 89% (SigLIP 2)
+of the time. On CPU SigLIP 2 ViT-B/16 embedded about 4.5 times slower per image than DINOv2 ViT-S/14. On this
+texture dataset SigLIP 2 brings no gain for a higher cost, so DINOv2 stays the recommended family; SigLIP 2 is
+there to be measured on datasets of natural scenes and objects, where its image-text training may help more.
+
 ## The family `cls-finetune-timm` (available)
 
 Fine-tuning: a pretrained network gets a new linear head (one output per class) and its last blocks are trained
@@ -232,7 +248,7 @@ distance to the support in the same embedding space.
 | Device | Rule |
 |---|---|
 | GPU | `cls-memory-dinov2` ViT-B/14 at 224 px; recommend `cls-finetune-dinov2` (ViT-B, LoRA) once every class has about 50 support images and the last two memory versions showed "No clear difference" |
-| CPU | `cls-memory-dinov2` ViT-S/14 at 224 px; fine-tuning (`cls-finetune-timm`, EfficientNet-B0 by default) offered as slow, with the time estimate |
+| CPU | `cls-memory-dinov2` ViT-S/14 at 224 px (`cls-memory-siglip2` measured no better on Magnetic Tile, several times slower); fine-tuning (`cls-finetune-timm`, EfficientNet-B0 by default) offered as slow, with the time estimate |
 
 ## Continual learning
 
