@@ -1,0 +1,1 @@
+- Detection: a detection family trains a model version of a type of boxes, with Likely boxes from a score calibrated on the validation, a card with the counts, mAP50 and mAP50-95 on the reference boxes, timing and licences, and box suggestions once a person makes it current.

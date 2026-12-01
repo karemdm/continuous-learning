@@ -1,0 +1,278 @@
+import json
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+
+from continuous_learning.core.errors import (
+    FamilyNotTrainable,
+    FamilyParamsInvalid,
+    ModelNotCurrent,
+    ModelNotPredictable,
+    NotEnoughExamples,
+    TypeNotAvailable,
+    WorkerProtocol,
+)
+from continuous_learning.core.scheduler import Scheduler
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.images import Candidate, Images
+from continuous_learning.labeling.boxes import BoxInput
+from continuous_learning.labeling.labels import HUMAN, Labels
+from continuous_learning.ml import detect
+from continuous_learning.ml.box_predictions import PredictedBox
+from continuous_learning.ml.devices import DeviceProbe
+from continuous_learning.ml.families import Families
+from continuous_learning.ml.models import list_cards, version_dir, write_card
+from continuous_learning.ml.promote import make_current
+from continuous_learning.ml.runner import Limits
+from continuous_learning.ml.versions import list_runs, read_answers, write_current
+from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.projects import Projects
+
+WAIT = 60
+FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)
+SHAPES = {0: (0.1, 0.1, 0.3, 0.3), 1: (0.55, 0.5, 0.35, 0.4)}
+
+
+class DetectKit:
+    """A project of boxes, the scheduler and the in-tree catalogue (``fake-detect`` runs for real)."""
+
+    def __init__(self, workspace, folder: Path, make_image) -> None:
+        self.projects = Projects(workspace)
+        self.images = Images(self.projects)
+        self.labels = Labels(self.projects, self.images)
+        self.classes = Classes(self.projects, self.labels.count_class)
+        self.scheduler = Scheduler(workspace)
+        self.scheduler.start()
+        self.devices = DeviceProbe(Path(sys.executable), ["numpy"])
+        self.families = Families()
+        self.folder = folder
+        self.make_image = make_image
+        self.pid = self.projects.create("Parts", types=["classification", "detection"]).id
+        self.class_ids = [
+            self.classes.add(self.pid, name, annotation_type="detection").id for name in ("Scratch", "Dent")
+        ]
+        self.seed = 0
+
+    @property
+    def project_dir(self) -> Path:
+        return self.projects.path_of(self.pid)
+
+    def add_images(self, count: int) -> list[str]:
+        paths = []
+        for _ in range(count):
+            self.seed += 1
+            paths.append(self.make_image(self.folder / f"{self.seed}.jpg", seed=self.seed, size=(80, 60)))
+        self.images.ingest(
+            self.pid, [Candidate(path, path.name, "src") for path in paths], lambda *_: None, lambda: False
+        )
+        by_name = {record.name: image_id for image_id, record in self.images.load(self.pid).items()}
+        return [by_name[path.name] for path in paths]
+
+    def boxes(self, *kinds: int) -> list[BoxInput]:
+        return [BoxInput(None, self.class_ids[kind], SHAPES[kind], HUMAN) for kind in kinds]
+
+    def populate(self, teach: int, references: int, unlabelled: int) -> dict[str, list[str]]:
+        """``teach`` images with a box of each class (complete), ``references`` with reference boxes of both
+        classes and ``unlabelled`` with nothing."""
+        taught = self.add_images(teach)
+        for image_id in taught:
+            self.labels.set_boxes(self.pid, image_id, self.boxes(0, 1), 0, complete=True)
+        kept = self.add_images(references)
+        for image_id in kept:
+            self.labels.import_box_reference(self.pid, image_id, self.boxes(0, 1), True, "measure_all")
+        return {"taught": taught, "references": kept, "unlabelled": self.add_images(unlabelled)}
+
+    def train(self, **options):
+        return detect.submit_train(
+            self.scheduler,
+            self.images,
+            self.labels,
+            self.families,
+            self.devices,
+            self.pid,
+            family_id=options.pop("family_id", "fake-detect"),
+            device="cpu",
+            limits=FAST,
+            **options,
+        )
+
+
+@pytest.fixture
+def kit(tmp_path, make_image):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        made = DetectKit(workspace, tmp_path / "src", make_image)
+        yield made
+        made.scheduler.shutdown()
+
+
+def test_a_training_makes_a_version_with_answers_and_a_card_measured_on_the_reference(kit):
+    found = kit.populate(teach=12, references=12, unlabelled=3)
+    job = kit.train()
+    assert (job.kind, job.lane, job.params["family"]) == ("ml_train", "cpu", "fake-detect")
+    done = kit.scheduler.wait(job.id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    assert done.result["model"] == 1 and done.result["counts"] == {
+        "classes": 2,
+        "support_images": 12,
+        "instances": 24,
+    }
+    card = list_cards(kit.project_dir)[0]
+    assert (card["type"], card["family"], card["approach"], card["variant"]) == (
+        "detection",
+        "fake-detect",
+        "finetune",
+        "mean",
+    )
+    assert card["classes"] == kit.class_ids and card["support"]["left_out"] == {}
+    assert card["split"]["train"] + card["split"]["validation"] == 12
+    measure = card["measure"]
+    assert measure["status"] == "measured" and measure["source"] == "reference"
+    assert measure["n"] == {"images": 12, "instances": 24} and measure["without_answer"] == 0
+    assert 0.0 <= measure["map50"]["value"] <= 1.0 and "map50_95" in measure
+    assert card["levels"]["rule"].startswith("likely: box score")
+    assert card["licences"] == ["Apache-2.0"] and card["research_only"] is False
+    assert card["artefact"]["files"] == ["weights/fake.json"] and card["artefact"]["bytes"] > 0
+    assert card["timing"]["device"] == "cpu" and card["timing"]["fit_s"] is not None
+    answers = read_answers(kit.project_dir, 1)
+    assert set(answers) == set(found["references"]) | set(found["unlabelled"])
+    boxes = [item for answer in answers.values() for item in answer["boxes"]]
+    assert boxes and {item["level"] for item in boxes} <= {"likely", "uncertain"}
+    assert all(item["score"] >= 0.3 for item in boxes)
+    assert card["suggested"]["boxes"] == len(boxes)
+    image = found["unlabelled"][0]
+    assert kit.labels.get(kit.pid, image, annotation_type="detection").suggestions == ()  # not current yet
+    run = list_runs(kit.project_dir, "detection")[0]
+    assert (run["state"], run["model"]) == ("done", 1)
+    assert not (kit.scheduler.workspace.root / "runs" / job.id).exists()
+
+
+def test_making_the_version_current_writes_box_suggestions_and_predict_refreshes_them(kit):
+    found = kit.populate(teach=6, references=2, unlabelled=2)
+    kit.scheduler.wait(kit.train().id, WAIT)
+    with pytest.raises(ModelNotCurrent):
+        detect.submit_predict(kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid)
+    applied = make_current(kit.scheduler, kit.images, kit.labels, kit.pid, "detection", 1)
+    assert kit.scheduler.wait(applied.id, WAIT).result["suggested"] == 4
+    target = found["unlabelled"][0]
+    suggestions = kit.labels.get(kit.pid, target, annotation_type="detection").suggestions
+    assert suggestions and {item["kind"] for item in suggestions} == {"box"}
+    assert {item["model"] for item in suggestions} == {1}
+    kit.labels.set_boxes(kit.pid, found["unlabelled"][1], kit.boxes(0), 0)  # labelled since: left alone
+    job = detect.submit_predict(
+        kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, device="cpu", limits=FAST
+    )
+    done = kit.scheduler.wait(job.id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    assert done.result["predicted"] == 3 and done.result["current"] is True
+    after = kit.labels.get(kit.pid, target, annotation_type="detection").suggestions
+    assert {item["run"] for item in after} == {job.id}
+
+
+def test_a_prediction_after_another_version_became_current_writes_nothing(kit, monkeypatch):
+    kit.populate(teach=6, references=0, unlabelled=2)
+    kit.scheduler.wait(kit.train().id, WAIT)
+    write_current(kit.project_dir, "detection", 1)
+    monkeypatch.setattr(detect, "writes_suggestions", lambda *_: False)
+    job = detect.submit_predict(kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid)
+    done = kit.scheduler.wait(job.id, WAIT)
+    assert done.result["suggested"] == 0 and done.result["current"] is False
+
+
+def test_trainings_are_refused_before_queueing_when_they_cannot_run(kit):
+    with pytest.raises(NotEnoughExamples):
+        kit.train()
+    kit.populate(teach=2, references=0, unlabelled=0)
+    with pytest.raises(FamilyNotTrainable):
+        kit.train(family_id="cls-finetune-timm")
+    with pytest.raises(FamilyParamsInvalid):
+        kit.train(variant_id="huge")
+    with pytest.raises(FamilyParamsInvalid):
+        kit.train(params={"score_threshold": 2})
+    with pytest.raises(TypeNotAvailable):
+        kit.train(annotation_type="classification")
+    assert kit.scheduler.list() == []
+    assert kit.train(variant_id="mean").params["variant"] == "mean"
+
+
+def test_a_cancel_makes_no_version(kit):
+    kit.populate(teach=4, references=0, unlabelled=20)
+    job = kit.train(params={"delay_ms": 200})
+    while not list_runs(kit.project_dir):
+        threading.Event().wait(0.02)
+    threading.Event().wait(0.5)
+    kit.scheduler.cancel(job.id)
+    done = kit.scheduler.wait(job.id, WAIT)
+    assert done.state == "cancelled"
+    assert list_cards(kit.project_dir) == [] and list_runs(kit.project_dir)[0]["state"] == "cancelled"
+
+
+def test_a_worker_that_breaks_the_file_fails_the_job_and_is_logged(kit, monkeypatch):
+    kit.populate(teach=4, references=0, unlabelled=1)
+
+    monkeypatch.setattr(detect, "read_boxes", broken_reader)
+    done = kit.scheduler.wait(kit.train().id, WAIT)
+    assert done.state == "failed" and done.error_code == "worker_protocol"
+    assert list_runs(kit.project_dir)[0]["state"] == "failed"
+
+
+def broken_reader(*_):
+    raise WorkerProtocol("boxes.jsonl line 1: not JSON")
+
+
+def test_an_unreadable_image_is_a_warning_and_a_reference_without_answer_is_counted(kit):
+    found = kit.populate(teach=4, references=2, unlabelled=0)
+    record = kit.images.load(kit.pid)[found["references"][0]]
+    kit.images.original_path(found["references"][0], record.extension).write_bytes(b"")
+    done = kit.scheduler.wait(kit.train().id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    card = list_cards(kit.project_dir)[0]
+    assert card["warnings"] == 1 and card["measure"]["without_answer"] == 1
+    assert card["measure"]["status"] == "not_enough_data"  # a single reference image: below the floor
+
+
+def test_a_version_without_artefact_or_of_another_family_does_not_predict(kit):
+    kit.populate(teach=2, references=0, unlabelled=0)
+    (version_dir(kit.project_dir, 1)).mkdir(parents=True)
+    card = {"type": "detection", "family": "fake-detect", "variant": "mean", "params": {}, "artefact": {}}
+    write_card(kit.project_dir, 1, card)
+    write_current(kit.project_dir, "detection", 1)
+    with pytest.raises(ModelNotPredictable):
+        detect.submit_predict(kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid)
+
+
+def test_answers_keep_the_threshold_and_the_level():
+    choice = detect.DetectChoice(
+        Families().get("fake-detect"), {"id": "mean"}, "cpu", {"score_threshold": 0.5}
+    )
+    boxes = {
+        "a": [PredictedBox("c1", (0.1, 0.1, 0.2, 0.2), 0.9), PredictedBox("c1", (0.6, 0.6, 0.2, 0.2), 0.4)]
+    }
+    answers = detect.answers_from(boxes, choice, 0.8, 3, "j1")
+    assert answers == {
+        "a": {
+            "boxes": [{"class": "c1", "bbox": [0.1, 0.1, 0.2, 0.2], "score": 0.9, "level": "likely"}],
+            "model": 3,
+            "run": "j1",
+        }
+    }
+    assert choice.nms_iou == 0.5
+    assert detect.level_counts(answers) == {"likely": 1, "uncertain": 0}
+
+
+def test_licences_leave_out_none_and_keep_research_only():
+    family = Families().get("fake-detect")
+    assert detect.licences_of(family) == (["Apache-2.0"], False)
+    research = type(family)(
+        **{**vars(family), "licence": {"code": "MIT", "weights": "CC-BY-NC", "research_only": True}}
+    )
+    assert detect.licences_of(research) == (["MIT", "CC-BY-NC"], True)
+
+
+def test_only_detectors_that_train_in_a_worker_are_detectors():
+    families = Families()
+    assert detect.is_detector(families.get("fake-detect"))
+    assert not detect.is_detector(families.get("fake-memory"))
+    assert not detect.is_detector(families.get("cls-finetune-timm"))
+    assert json.dumps(detect.to_suggest({"a": None})) == '["a"]'

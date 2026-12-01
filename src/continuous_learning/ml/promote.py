@@ -2,7 +2,8 @@
 
 ``make_current`` records the choice (``ml/versions.py``) and, when the version kept its answers, queues the
 light job ``ml_apply_model`` that writes them as the suggestions of the images nobody labelled (an image
-labelled since keeps its label: ``Labels.suggest_many`` never touches one). Images added after the version
+labelled since keeps its label: ``Labels.suggest_many`` never touches one; for boxes
+``Labels.suggest_boxes_many`` writes suggestions of kind ``box``). Images added after the version
 was made get no answer from it; for a fine-tuned version the prediction job (``ml/finetune.py``) answers
 for them.
 """
@@ -13,7 +14,7 @@ from functools import partial
 from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.images import Images
-from continuous_learning.labeling.labels import Labels
+from continuous_learning.labeling.labels import BOX_TYPES, Labels
 from continuous_learning.ml.finetune import version_card
 from continuous_learning.ml.versions import read_answers, write_current, writes_suggestions
 from continuous_learning.projects.projects import require_type
@@ -59,7 +60,8 @@ def run_apply(
     answers = read_answers(project_dir, number) or {}
     if not writes_suggestions(project_dir, annotation_type, number):
         return {"model": number, "suggested": 0, "cancelled": False}
-    written = labels.suggest_many(project_id, answers_of(answers, context), annotation_type=annotation_type)
+    write = labels.suggest_boxes_many if annotation_type in BOX_TYPES else labels.suggest_many
+    written = write(project_id, answers_of(answers, context), annotation_type=annotation_type)
     return {"model": number, "suggested": written, "cancelled": context.cancelled()}
 
 

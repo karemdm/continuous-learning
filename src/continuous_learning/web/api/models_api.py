@@ -14,6 +14,8 @@ from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.system_folders import ensure_confirmed
+from continuous_learning.labeling.labels import BOX_TYPES
+from continuous_learning.ml import detect
 from continuous_learning.ml.compare import compare_versions
 from continuous_learning.ml.delete import delete_version, version_impact
 from continuous_learning.ml.devices import AUTO
@@ -93,6 +95,9 @@ def train(
 ) -> JobOut:
     """Train a new version with a fine-tuning family on every example of the type.
 
+    For a type of boxes the family is a detector (``produces: boxes``) and the job is the detection training
+    of ``ml/detect.py``: its version answers with boxes and is measured on the reference boxes.
+
     Args:
         project_id: the project.
         annotation_type: the annotation type.
@@ -111,6 +116,21 @@ def train(
         ``device_unavailable``; 422 ``family_not_trainable``, ``family_params_invalid`` or
         ``type_not_available``; 503 ``ml_python_unavailable``.
     """
+    if annotation_type in BOX_TYPES:
+        job = detect.submit_train(
+            scheduler,
+            images,
+            labels,
+            families,
+            devices,
+            project_id,
+            annotation_type,
+            body.family,
+            body.variant,
+            body.device,
+            body.params,
+        )
+        return job_out(job)
     job = submit_train(
         scheduler,
         images,
@@ -295,7 +315,7 @@ def predict(
     components: ComponentsDep,
     devices: DevicesDep,
 ) -> JobOut:
-    """Run the current fine-tuned version on every image nobody labelled and write its suggestions.
+    """Run the current fine-tuned or detection version on the images nobody labelled and write suggestions.
 
     Args:
         project_id: the project.
@@ -312,6 +332,11 @@ def predict(
         202 with the queued ``ml_predict`` job; 404 ``model_not_found``; 409 ``model_not_current`` or
         ``model_not_predictable`` (a version of the memory family: learn again instead).
     """
+    if annotation_type in BOX_TYPES:
+        job = detect.submit_predict(
+            scheduler, images, labels, families, devices, project_id, annotation_type, body.model, body.device
+        )
+        return job_out(job)
     job = submit_predict(
         scheduler,
         images,

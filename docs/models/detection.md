@@ -52,6 +52,41 @@ Primary metric: mAP50 (mAP50-95 informative). Few-shot detection outside common-
 22.4 on average with large models; NEU-DET at most 23.7 [Fact, RESEARCH.md]), so detection is presented as a
 labelling accelerator: its boxes are suggestions to review.
 
+## Training, versions and suggestions
+
+`POST .../types/detection/train` with a detection family (`produces: boxes`, `needs.data: boxes`, `fit` and
+`predict` in a worker) queues an `ml_train` job on the lane of the device (`ml/detect.py`):
+
+1. The examples are the dataset view above, every box of the support (full replay); a class with fewer boxes than
+   `needs.min_per_class` is left out and listed in the card. Without any class the request is refused
+   (`not_enough_examples`).
+2. Training and validation are split by the main class of each image and by near-duplicate group, with the seed
+   of the parameters. The worker gets the training images as `dataset.jsonl` and the validation images without
+   their boxes.
+3. The worker writes its artefact, the boxes of the validation images and the boxes of every image nobody
+   labelled in the type (the reference images among them), all as `boxes.jsonl`; the core checks them and applies
+   NMS per class and the score threshold (`score_threshold`, `nms_iou`).
+4. **Levels**: a box is *Likely* from a score calibrated on the validation boxes (`ml/box_levels.py`): going down
+   from the best score, the lowest score where the boxes kept are at least 10 and the Wilson lower bound of their
+   share of right boxes is at least 0.9; otherwise it is *Uncertain*. A validation box is right when it matches a
+   box of the person (same class, IoU 0.5); a box that matches nothing is wrong only on an image marked complete
+   or for a class marked absent there, otherwise it does not count (open world). The reference images are never
+   used for this.
+5. **Measure**: mAP50 and mAP50-95 on the reference boxes of the images still in the evaluation (section
+   Evaluation), from the boxes after NMS and before the score threshold; recall and precision at the threshold.
+   A reference image the worker could not read is counted in `without_answer`.
+6. **Version** `models/m<N>/`: the artefact (`weights/`), `answers.json` (the boxes of every image it answered,
+   each with its level) and the immutable card: family, variant, parameters, classes, `counts` (`classes`,
+   `support_images`, `instances`), the support per class and the classes left out, the split, `levels` (the
+   calibrated score and how it was found), `suggested` (images and boxes per level), `measure`, `artefact`,
+   `timing` (`fit_s`, `predict_ms_per_image`, `device`), the number of `warnings` (unreadable images),
+   `licences` and `research_only`.
+
+Nothing is promoted automatically: a person makes a version current (`POST .../models/{n}/current`, one current
+version per functionality), which writes its answers as suggestions of kind `box` on the images nobody labelled.
+`POST .../predict` runs the current version again on the images nobody labelled (new images included). Versions
+keep their `answers.json`, so two versions can be compared on the same reference images.
+
 ## Approaches
 
 | Approach | When | Cost |
