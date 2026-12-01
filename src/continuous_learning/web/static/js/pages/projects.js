@@ -51,14 +51,31 @@ function openProject(id) {
 /**
  * Read how many images a project has.
  * @param {string} id - the project id.
+ * @param {string} type - an annotation type the project has (the call fails for one it does not have).
  * @returns {Promise<number|null>} the total, or null when it cannot be read (the list still draws).
  */
-async function imageTotal(id) {
+async function imageTotal(id, type) {
   try {
-    return (await api(`/api/projects/${id}/images?limit=1`, { quiet: true })).total;
+    return (await api(`/api/projects/${id}/images?limit=1&type=${encodeURIComponent(type)}`, { quiet: true })).total;
   } catch (error) {
     return null;
   }
+}
+
+/**
+ * Read a project for the list: its types, the counts of its first (primary) type and how many images it has.
+ * The list always speaks of the first type, so the classes and the labeled count do not depend on the type last
+ * chosen in a project.
+ * @param {Object} project - the project as the API gave it.
+ * @returns {Promise<Object>} the project with `typeList`, `type`, `classes` and `images`.
+ */
+async function listedProject(project) {
+  const full = await withTypes(project);
+  const primary = full.typeList[0];
+  if (!primary) {
+    return { ...full, images: null };
+  }
+  return { ...full, type: primary.id, classes: primary.classes, images: await imageTotal(project.id, primary.id) };
 }
 
 /**
@@ -147,9 +164,7 @@ export async function showProjects(root) {
   async function refresh(highlight) {
     try {
       const listing = await api("/api/projects", { quiet: true });
-      const projects = await Promise.all(
-        listing.projects.map(async (project) => ({ ...(await withTypes(project)), images: await imageTotal(project.id) })),
-      );
+      const projects = await Promise.all(listing.projects.map(listedProject));
       loaded = { ...listing, projects };
       render(root, loaded, actions, highlight);
     } catch (error) {

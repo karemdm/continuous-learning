@@ -1,0 +1,1 @@
+- The Projects list shows the image and labeled counts of a detection-only project (it asked for the classification type and got a 404) and always counts the first annotation type of a project, the one its classes and labeled numbers belong to.
