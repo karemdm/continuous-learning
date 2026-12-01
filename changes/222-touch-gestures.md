@@ -1,0 +1,1 @@
+- On a phone a second finger never draws or moves a box (two fingers pinch and pan), a touch needs 8 px to count as a drag, a box under 8 px is dropped with a message, the nearest handle wins and a small box keeps only its corners.

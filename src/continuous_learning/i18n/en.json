@@ -1432,6 +1432,7 @@
   "ui.boxes.complete.done": "Marked complete.",
   "ui.boxes.complete.undone": "No longer marked complete.",
   "ui.boxes.delete_hint": "Delete the selected box (Delete)",
+  "ui.draw.too_small": "Too small, no box was added.",
   "ui.boxes.more": "More actions",
   "ui.boxes.hide_one": "Hide the box of {name}",
   "ui.boxes.hide_all": "Hide all shapes (H)",

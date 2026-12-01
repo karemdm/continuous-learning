@@ -211,3 +211,17 @@
 }
 .box-surface { --handle-hit-px: 24; }
 @media (pointer: coarse), (max-width: 767px) { .box-surface { --handle-hit-px: 44; } }
+/* the first corner of a box drawn with two taps: a handle-like mark until the second tap closes the box */
+.box-corner {
+  position: absolute;
+  z-index: 3;
+  inline-size: calc(var(--k) * 12);
+  block-size: calc(var(--k) * 12);
+  box-sizing: border-box;
+  translate: -50% -50%;
+  border: calc(var(--k) * 1.5) solid var(--handle-ring);
+  background: var(--handle-fill);
+  box-shadow: 0 0 0 calc(var(--k) * 1) var(--handle-fill);
+  pointer-events: none;
+}
+.box-corner[hidden] { display: none; }

@@ -181,6 +181,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     onCommit: (boxes, kind) => changed(boxes, kind),
     onSelect: (id) => { selectedId = id; paintShapes(); paintCurrent(); },
     onHover: (id) => shapes.setHover(id),
+    onReject: () => showToast(t("ui.draw.too_small"), { kind: "warn", plain: true }),
     currentClass: () => byId.get(currentId) ?? null,
     classOf: (id) => byId.get(id),
     digitOf: (id) => { const place = classes.findIndex((item) => item.id === id); return place >= 0 && place < 9 ? place + 1 : null; },

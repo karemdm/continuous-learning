@@ -30,6 +30,14 @@ export const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 /** The stops of the `O` key (fill opacity in percent), the same for every kind of shape. */
 export const OPACITY_STEPS = [0, 20, 35, 70, 100];
 const CLICK_PX = 4;
+/** A finger moves less than this before a touch stops being a tap (a fingertip is not a mouse pointer). */
+export const TAP_TOUCH_PX = 8;
+/** A box drawn with a finger needs this many screen pixels on both sides, or it is dropped. */
+export const MIN_TOUCH_BOX_PX = 8;
+/** A hit area of a handle on touch, and the size under which a box keeps only its corners. */
+export const TOUCH_HIT_PX = 44;
+const CORNERS = ["nw", "ne", "se", "sw"];
+const COARSE = "(pointer: coarse), (max-width: 767px)";
 const MIN_IMAGE_PX = 6;
 const CHIP_MIN_WIDTH = 48;
 const CHIP_MIN_HEIGHT = 24;
@@ -47,6 +55,42 @@ export const DENSE_FROM = 41;
  */
 export function nextOpacity(value) {
   return OPACITY_STEPS.find((step) => step > value) ?? OPACITY_STEPS[0];
+}
+
+/**
+ * Pick the handle a finger meant: the nearest one within reach, so overlapping hit areas never take a wrong one.
+ * A box under 44 px on a side keeps only its corners, and the reach is at most a third of its smaller side, so
+ * the middle of a small box still moves it.
+ * @param {{left: number, top: number, width: number, height: number}} rect - the box on screen.
+ * @param {number} x - the finger, screen pixels.
+ * @param {number} y - the finger, screen pixels.
+ * @returns {string|null} one of `HANDLES`, or null when the finger is not on a handle.
+ */
+export function pickHandle(rect, x, y) {
+  const reach = Math.min(TOUCH_HIT_PX / 2, Math.min(rect.width, rect.height) / 3);
+  let best = null;
+  let bestDistance = Infinity;
+  for (const handle of handlesFor(rect.width, rect.height, true)) {
+    const hx = rect.left + (handle.includes("w") ? 0 : handle.includes("e") ? rect.width : rect.width / 2);
+    const hy = rect.top + (handle.includes("n") ? 0 : handle.includes("s") ? rect.height : rect.height / 2);
+    const distance = Math.hypot(x - hx, y - hy);
+    if (distance <= reach && distance < bestDistance) {
+      best = handle;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+/**
+ * List the handles a selected box shows.
+ * @param {number} width - the box on screen, pixels.
+ * @param {number} height - the box on screen, pixels.
+ * @param {boolean} coarse - true for a finger (touch or a phone screen).
+ * @returns {string[]} all eight, or only the corners of a small box under a finger.
+ */
+export function handlesFor(width, height, coarse) {
+  return coarse && (width < TOUCH_HIT_PX || height < TOUCH_HIT_PX) ? CORNERS : HANDLES;
 }
 
 /**
@@ -119,11 +163,12 @@ export function resizeBox([x, y, w, h], handle, dx, dy, minW, minH) {
  * @param {Function} options.currentClass - gives the class a new box takes (`{id, name, color}`), or null.
  * @param {Function} options.classOf - gives the class of an id (`{id, name, color}`), or undefined.
  * @param {Function} options.digitOf - gives the shortcut digit (1 to 9) of a class id, or null.
+ * @param {Function} [options.onReject] - called with `"small"` when a box drawn with a finger is dropped.
  * @returns {Object} the editor: `setImage`, `setBoxes`, `boxes`, `select`, `selected`, `setHover`, `setTool`,
  *   `tool`, `setZoom`, `setFill`, `setPeek`, `nudge`, `resizeBy`, `addAtCentre`, `deleteSelected`, `deleteAll`, `setVisibility`, `duplicate`,
  *   `deleteBox`, `setClassOfSelected`, `cancel`, `walk`, `describe`, `sizeText` and `render`.
  */
-export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf }) {
+export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf, onReject = () => {} }) {
   let boxes = [];
   let hiddenIds = new Set();
   let isolatedClass = null;
@@ -134,11 +179,14 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
   let gesture = null;
   /** The first corner of a box drawn with two clicks (the way to draw without dragging), or null. */
   let corner = null;
+  /** The ids of the fingers on the screen: a second one is a pinch, never a stroke. */
+  const fingers = new Set();
   let taken = new Set();
   const shapes = el("div", { class: "box-shapes" });
   const draft = el("div", { class: "box-draft", hidden: true });
   const readout = el("div", { class: "box-readout", hidden: true, "aria-hidden": "true" });
-  const surface = el("div", { class: "box-surface", "data-tool": tool }, shapes, draft, readout);
+  const marker = el("div", { class: "box-corner", hidden: true, "aria-hidden": "true" });
+  const surface = el("div", { class: "box-surface", "data-tool": tool }, shapes, draft, marker, readout);
   host.append(surface);
 
   const minW = () => Math.min(1, MIN_IMAGE_PX / size.width);
@@ -209,6 +257,34 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
   }
 
   /**
+   * Show the first corner of a box drawn with two taps (or hide the mark).
+   * @param {{x: number, y: number}|null} at - the corner, relative, or null.
+   */
+  function showCorner(at) {
+    marker.hidden = at === null;
+    if (at !== null) {
+      marker.style.left = `${at.x * 100}%`;
+      marker.style.top = `${at.y * 100}%`;
+    }
+  }
+
+  /**
+   * Stop the stroke a finger started, because a second finger landed: nothing is committed.
+   */
+  function dropStroke() {
+    if (gesture === null) {
+      return;
+    }
+    const was = gesture;
+    gesture = null;
+    draft.hidden = true;
+    readout.hidden = true;
+    if (was.node) {
+      place(was.node, was.origin);
+    }
+  }
+
+  /**
    * Draw every box again (after a change of the list, the selection, the hover or the zoom).
    */
   function render() {
@@ -242,7 +318,7 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
         node.append(label);
       }
       if (selected && tool === "select") {
-        node.append(...HANDLES.map((handle) => el("span", { class: "box-handle", "data-handle": handle, "aria-hidden": "true" })));
+        node.append(...handlesFor(screenW, screenH, window.matchMedia(COARSE).matches).map((handle) => el("span", { class: "box-handle", "data-handle": handle, "aria-hidden": "true" })));
       }
       return node;
     });
@@ -337,20 +413,32 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
     if (event.button !== 0 || tool === "pan") {
       return;
     }
+    if (event.pointerType === "touch") {
+      if (event.isPrimary) {
+        fingers.clear();
+      }
+      fingers.add(event.pointerId);
+      if (fingers.size > 1) {
+        dropStroke();  // two fingers pinch and pan: the canvas takes both, the box stays as it was
+        return;
+      }
+    }
     const at = toImage(event);
-    const handle = event.target.closest?.("[data-handle]");
+    const touch = event.pointerType === "touch";
+    const frame = shapes.querySelector(".box-shape.is-selected")?.getBoundingClientRect();
+    const handle = touch ? (frame ? pickHandle(frame, event.clientX, event.clientY) : null) : event.target.closest?.("[data-handle]")?.dataset.handle;
     const node = event.target.closest?.("[data-box]");
     if (tool === "box") {
       event.stopPropagation();
       surface.setPointerCapture(event.pointerId);
-      gesture = { kind: "draw", start: corner ?? at, startX: event.clientX, startY: event.clientY, bbox: corner === null ? null : spanned(corner, at) };
+      gesture = { kind: "draw", start: corner ?? at, down: at, touch, startX: event.clientX, startY: event.clientY, bbox: corner === null ? null : spanned(corner, at) };
       return;
     }
     if (handle && selectedId !== null) {
       event.stopPropagation();
       surface.setPointerCapture(event.pointerId);
       const box = boxes.find((item) => item.id === selectedId);
-      gesture = { kind: "resize", handle: handle.dataset.handle, start: at, startX: event.clientX, startY: event.clientY, origin: [...box.bbox], bbox: [...box.bbox], node: handle.parentElement };
+      gesture = { kind: "resize", handle, touch, start: at, startX: event.clientX, startY: event.clientY, origin: [...box.bbox], bbox: [...box.bbox], node: shapes.querySelector(`[data-box="${CSS.escape(box.id)}"]`) };
       return;
     }
     if (node) {
@@ -360,7 +448,7 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
         select(node.dataset.box);
       }
       const box = boxes.find((item) => item.id === node.dataset.box);
-      gesture = { kind: "move", start: at, startX: event.clientX, startY: event.clientY, origin: [...box.bbox], bbox: [...box.bbox], node: shapes.querySelector(`[data-box="${CSS.escape(box.id)}"]`) };
+      gesture = { kind: "move", touch, start: at, startX: event.clientX, startY: event.clientY, origin: [...box.bbox], bbox: [...box.bbox], node: shapes.querySelector(`[data-box="${CSS.escape(box.id)}"]`) };
       return;
     }
     if (selectedId !== null) {
@@ -368,10 +456,13 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
     }
   });
   surface.addEventListener("pointermove", (event) => {
-    if (gesture === null && corner !== null) {
+    if (gesture === null && corner !== null && event.pointerType !== "touch") {
       gesture = { kind: "draw", start: corner, startX: event.clientX, startY: event.clientY, bbox: null, rubber: true };
     }
     if (gesture === null) {
+      if (event.pointerType === "touch") {
+        return;  // a finger does not hover
+      }
       const node = event.target.closest?.("[data-box]");
       const id = node ? node.dataset.box : null;
       if (id !== hoverId && tool !== "box") {
@@ -382,6 +473,11 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
       return;
     }
     const at = toImage(event);
+    if (gesture.touch && gesture.kind === "draw" && corner !== null && Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) >= TAP_TOUCH_PX) {
+      gesture.start = gesture.down;  // a drag after a stray tap draws from where the finger went down
+      corner = null;
+      showCorner(null);
+    }
     const dx = at.x - gesture.start.x;
     const dy = at.y - gesture.start.y;
     if (gesture.kind === "draw") {
@@ -401,6 +497,7 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
     }
   });
   const finish = (event) => {
+    fingers.delete(event.pointerId);
     if (gesture === null) {
       return;
     }
@@ -408,25 +505,31 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
     gesture = null;
     draft.hidden = true;
     readout.hidden = true;
-    const moved = Math.hypot(event.clientX - done.startX, event.clientY - done.startY) >= CLICK_PX;
+    const moved = Math.hypot(event.clientX - done.startX, event.clientY - done.startY) >= (done.touch ? TAP_TOUCH_PX : CLICK_PX);
     if (done.kind === "draw" && event.type !== "pointercancel" && !moved) {
       if (corner === null) {
         corner = done.start;  // a click: the first corner of a box drawn with two clicks
+        showCorner(corner);
         return;
       }
       corner = null;  // the second click closes the box from the first corner
+      showCorner(null);
       if (done.bbox !== null && done.bbox[2] * size.width >= 1 && done.bbox[3] * size.height >= 1) {
         add(done.bbox);
       }
       return;
     }
     corner = null;
+    showCorner(null);
     if (event.type === "pointercancel" || !moved || done.bbox === null) {
       render();
       return;
     }
     if (done.kind === "draw") {
-      if (done.bbox[2] * size.width >= 1 && done.bbox[3] * size.height >= 1) {
+      const onScreen = surface.getBoundingClientRect();
+      if (done.touch && (done.bbox[2] * onScreen.width < MIN_TOUCH_BOX_PX || done.bbox[3] * onScreen.height < MIN_TOUCH_BOX_PX)) {
+        onReject("small");  // a fingertip cannot make a box this small: it was a slip
+      } else if (done.bbox[2] * size.width >= 1 && done.bbox[3] * size.height >= 1) {
         add(done.bbox);
       }
       return;
@@ -491,6 +594,7 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
     setTool(next) {
       tool = next;
       corner = null;
+      showCorner(null);
       gesture = null;
       draft.hidden = true;
       surface.dataset.tool = next;
@@ -648,6 +752,7 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
       }
       gesture = null;
       corner = null;
+      showCorner(null);
       draft.hidden = true;
       readout.hidden = true;
       render();

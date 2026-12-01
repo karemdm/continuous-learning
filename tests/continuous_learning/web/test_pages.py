@@ -1709,6 +1709,20 @@ def test_the_box_editor_follows_the_measures_of_the_design():
         assert token in tokens, token
 
 
+def test_the_box_editor_keeps_a_finger_apart_from_a_pinch_and_sizes_touch_targets():
+    editor = read_static("js", "components", "box-editor.js")
+    # a second finger drops the stroke and is left to the canvas, which sees every finger in the capture phase
+    assert "fingers.size > 1" in editor and "dropStroke();" in editor
+    canvas = read_static("js", "components", "label-canvas.js")
+    assert "}, true);" in canvas and 'gesture = { kind: "pinch"' in canvas
+    # a touch is a tap under 8 px, a touch box needs 8 px on both sides, the nearest handle wins
+    assert "export const TAP_TOUCH_PX = 8;" in editor and "export const MIN_TOUCH_BOX_PX = 8;" in editor
+    assert "export const TOUCH_HIT_PX = 44;" in editor and "export function pickHandle(" in editor
+    assert 'onReject("small")' in editor
+    screen = read_static("js", "components", "box-screen.js")
+    assert 'onReject: () => showToast(t("ui.draw.too_small")' in screen
+
+
 def test_the_box_session_saves_the_whole_image_with_its_revision():
     session = read_static("js", "components", "box-session.js")
     assert "`${base}/labels/${imageId}/boxes`" in session and 'method: "PUT"' in session

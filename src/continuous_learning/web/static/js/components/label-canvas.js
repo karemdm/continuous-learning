@@ -161,12 +161,17 @@ export function createLabelCanvas({ onZoom, onSwipe }) {
     zoomAt(Math.exp(-event.deltaY * WHEEL_SPEED * (event.deltaMode === 1 ? 16 : 1)), at.x, at.y);
   }, { passive: false });
 
+  // the capture phase sees every finger, even when a tool above (the box editor) owns the first one and keeps the
+  // event from the bubble phase: two fingers always make a pinch
   element.addEventListener("pointerdown", (event) => {
-    element.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, local(event));
     if (pointers.size === 2) {
       gesture = { kind: "pinch", ...pinch(), zoom };
-    } else if (pointers.size === 1) {
+    }
+  }, true);
+  element.addEventListener("pointerdown", (event) => {
+    element.setPointerCapture(event.pointerId);
+    if (pointers.size === 1) {
       gesture = { kind: "drag", startX: event.clientX, startY: event.clientY, x, y };
     }
   });
@@ -194,7 +199,10 @@ export function createLabelCanvas({ onZoom, onSwipe }) {
       }
     }
     pointers.delete(event.pointerId);
-    gesture = pointers.size === 1 ? { kind: "drag", startX: event.clientX, startY: event.clientY, x, y } : null;
+    // the finger left on the screen carries on as a pan from where it is, not from where the other one lifted
+    const [left] = [...pointers.values()];
+    const box = element.getBoundingClientRect();
+    gesture = left && pointers.size === 1 ? { kind: "drag", startX: left.x + box.left, startY: left.y + box.top, x, y } : null;
   };
   element.addEventListener("pointerup", release);
   element.addEventListener("pointercancel", release);
