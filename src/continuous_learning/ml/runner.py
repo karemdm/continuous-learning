@@ -96,12 +96,14 @@ class Limits:
         cancel_grace: how long a worker has to end after ``cancel`` before its tree is stopped.
         exit_grace: how long a worker has to exit after its final line.
         poll: how often the loop checks the clock and the cancel flag.
+        clock: the monotonic clock of the watchdog in seconds; tests replace it to take real time out.
     """
 
     heartbeat: float = 120.0
     cancel_grace: float = 5.0
     exit_grace: float = 10.0
     poll: float = 0.1
+    clock: Callable[[], float] = time.monotonic
 
 
 @dataclass
@@ -276,7 +278,7 @@ class _Run:
             WorkerProtocol: on a malformed line.
             WorkerProtocolMismatch: when ``hello`` names another protocol version.
         """
-        last_line = time.monotonic()
+        last_line = self.limits.clock()
         while True:
             try:
                 raw = self.lines.get(timeout=self.limits.poll)
@@ -285,12 +287,12 @@ class _Run:
             else:
                 if raw is None:
                     return False
-                last_line = time.monotonic()
+                last_line = self.limits.clock()
             if raw.strip():
                 self.handle(raw)
                 if self.result is not None or self.fatal is not None:
                     return False
-            now = time.monotonic()
+            now = self.limits.clock()
             if self.cancel_sent_at is None and self.context.cancelled():
                 self.send_cancel()
                 self.cancel_sent_at = now

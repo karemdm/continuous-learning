@@ -1,0 +1,1 @@
+- The runner tests that watch time use a clock the test moves itself, so a busy CPU cannot make them fail (#165).

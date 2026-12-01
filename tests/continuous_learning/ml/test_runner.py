@@ -1,7 +1,7 @@
 import subprocess
 import sys
 import threading
-import time
+from functools import partial
 from pathlib import Path
 
 import psutil
@@ -20,7 +20,9 @@ from continuous_learning.ml.runner import Limits, kill_tree, log_tail, mask_secr
 
 PYTHON = Path(sys.executable)
 FAKE = runner.WORKERS_DIR / "fake.py"
-FAST = Limits(heartbeat=5.0, cancel_grace=1.0, exit_grace=5.0, poll=0.02)
+# the real-time limits are far beyond what a healthy worker needs, even on a busy CPU: only a fake clock
+# expires them
+FAST = Limits(heartbeat=120.0, cancel_grace=60.0, exit_grace=60.0, poll=0.02)
 
 
 class Context:
@@ -35,6 +37,52 @@ class Context:
 
     def cancelled(self):
         return self.cancel.is_set()
+
+
+class Clock:
+    """A watchdog clock that only moves when the test says so, so a busy CPU cannot change the outcome.
+
+    ``start`` makes it move ``step`` seconds on every reading instead (the watchdog reads it once per turn).
+    """
+
+    def __init__(self, step=0.0):
+        self.now = 0.0
+        self.step = step
+        self.running = False
+
+    def __call__(self):
+        if self.running:
+            self.now += self.step
+        return self.now
+
+    def advance(self, seconds):
+        self.now += seconds
+
+    def start(self):
+        self.running = True
+
+
+class Seen:
+    """Records the pids a worker tells about and calls ``ready`` at its first line of the type ``trigger``."""
+
+    def __init__(self, trigger, ready):
+        self.trigger = trigger
+        self.ready = ready
+        self.pids = []
+        self.fired = False
+
+    def __call__(self, message):
+        if message.type == "hello":
+            self.pids.append(message.fields["pid"])
+        if message.type == "log" and message.fields["message"].startswith("child "):
+            self.pids.append(int(message.fields["message"].split()[1]))
+        if message.type == self.trigger and not self.fired:
+            self.fired = True
+            self.ready()
+
+
+def gone(pid):
+    return not psutil.pid_exists(pid) or psutil.Process(pid).status() == psutil.STATUS_ZOMBIE
 
 
 def spec(op="self_check", params=None, test=None, **extra):
@@ -98,41 +146,30 @@ def test_cancel_asks_the_worker_which_stops_early(tmp_path):
 
 
 def test_cancel_stops_a_worker_that_does_not_listen(tmp_path):
+    clock = Clock(step=0.5)  # once the worker is up, the grace ends after a few turns, far from the heartbeat
+    limits = Limits(heartbeat=5.0, cancel_grace=1.0, exit_grace=60.0, poll=0.02, clock=clock)
     context = Context()
     context.cancel.set()
-    pids = []
-    begin = time.monotonic()
+    seen = Seen("hello", clock.start)
     outcome = run_worker(
-        PYTHON,
-        spec(test={"hang_at": 0, "ignore_cancel": True}),
-        tmp_path / "run",
-        context,
-        FAST,
-        lambda m: pids.append(m.fields.get("pid")),
+        PYTHON, spec(test={"hang_at": 0, "ignore_cancel": True}), tmp_path / "run", context, limits, seen
     )
     assert outcome.cancelled is True
     assert outcome.result == {}
-    assert time.monotonic() - begin < FAST.heartbeat
-    assert not psutil.pid_exists(pids[0]) or psutil.Process(pids[0]).status() == psutil.STATUS_ZOMBIE
+    assert all(gone(pid) for pid in seen.pids) and len(seen.pids) == 1
 
 
 def test_the_watchdog_stops_a_silent_worker_and_its_children(tmp_path):
-    seen = {}
-
-    def watch(message):
-        if message.type == "hello":
-            seen["pid"] = message.fields["pid"]
-        if message.type == "log" and message.fields["message"].startswith("child "):
-            seen["child"] = int(message.fields["message"].split()[1])
-
-    limits = Limits(heartbeat=1.0, cancel_grace=1.0, exit_grace=5.0, poll=0.02)
+    clock = Clock()
+    limits = Limits(heartbeat=1.0, cancel_grace=1.0, exit_grace=60.0, poll=0.02, clock=clock)
+    # the worker has said all it will say once the child is told: let the silence pass
+    seen = Seen("log", partial(clock.advance, limits.heartbeat + 1))
     with pytest.raises(WorkerTimeout) as caught:
         run_worker(
-            PYTHON, spec(test={"hang_at": 0, "spawn_child": True}), tmp_path / "run", Context(), limits, watch
+            PYTHON, spec(test={"hang_at": 0, "spawn_child": True}), tmp_path / "run", Context(), limits, seen
         )
     assert caught.value.code == "worker_timeout"
-    for pid in (seen["pid"], seen["child"]):
-        assert not psutil.pid_exists(pid) or psutil.Process(pid).status() == psutil.STATUS_ZOMBIE
+    assert len(seen.pids) == 2 and all(gone(pid) for pid in seen.pids)
 
 
 def test_a_crash_becomes_worker_crashed_with_the_log_masked(tmp_path):
