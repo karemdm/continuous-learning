@@ -14,8 +14,11 @@ from continuous_learning.core.errors import (
     DamagedFile,
     ImageNotFound,
     InvalidProvenance,
+    InvalidRequest,
     LabelConflict,
     LabelProtected,
+    NoSuggestion,
+    NothingToUndo,
     ProjectNotFound,
     TypeNotAvailable,
     TypeNotFound,
@@ -43,6 +46,7 @@ from continuous_learning.labeling.labels import (
     ensure_image_class_type,
     is_image_id,
 )
+from continuous_learning.labeling.review import ReviewOp
 from continuous_learning.projects import projects as projects_module
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
@@ -1354,3 +1358,90 @@ def test_imported_boxes_check_the_type_the_classes_and_the_image(labels, boxes_p
     with pytest.raises(TypeNotFound):
         labels.import_boxes(pid, ids[0], [], False, False)
     assert not labels.path_of(bpid, bids[0]).exists()
+
+
+def test_accepting_a_suggestion_copies_its_origin_and_leaves_the_review(labels, pid, ids):
+    labels.suggest_many(pid, [(ids[0], guess("c002", "uncertain", model=3))])
+    record = labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")])
+    item = record.class_label
+    assert (item.class_id, item.source, item.via) == ("c002", CONFIRMED, None)
+    assert item.origin == {"model": 3, "run": "j0001", "level": "uncertain", "class": "c002"}
+    assert record.updated["via"] == "accept" and record.rev == 1
+    assert labels.get(pid, ids[0]).class_label.origin == item.origin  # stored as "from"
+    assert labels.review_summary(pid).to_review == 0
+    batch = labels.suggest_many(pid, [(ids[1], guess("c001"))])
+    assert batch == 1
+    batched = labels.review(pid, ids[1], 0, [ReviewOp("s1", "accept")], batch=True)
+    assert (batched.class_label.source, batched.class_label.via) == (ACCEPTED_BATCH, "batch")
+
+
+def test_correcting_and_rejecting_a_suggestion(labels, pid, ids):
+    labels.suggest_many(pid, [(ids[0], guess("c002")), (ids[1], guess("c001", "dont_know"))])
+    corrected = labels.review(pid, ids[0], 0, [ReviewOp("s1", "correct", "c001")])
+    assert (corrected.class_label.class_id, corrected.class_label.source) == ("c001", CORRECTED)
+    assert corrected.class_label.origin["class"] == "c002"
+    rejected = labels.review(pid, ids[1], 0, [ReviewOp("s1", "reject")])
+    assert rejected.suggestions == () and rejected.rejected_suggestions[0]["class"] == "c001"
+    assert rejected.class_label is None and rejected.updated["via"] == "reject" and rejected.rev == 1
+    counts = labels.review_summary(pid)
+    assert (counts.to_review, counts.labeled, counts.to_label) == (0, 1, 5)  # a reject goes back to To label
+
+
+def test_a_review_needs_a_live_suggestion_and_a_valid_answer(labels, pid, ids):
+    with pytest.raises(NoSuggestion):
+        labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")])
+    labels.suggest_many(pid, [(ids[0], guess("c002")), (ids[1], guess("c001", "dont_know"))])
+    with pytest.raises(NoSuggestion):
+        labels.review(pid, ids[0], 0, [ReviewOp("s9", "accept")])
+    with pytest.raises(NoSuggestion):  # Don't know: no class to accept
+        labels.review(pid, ids[1], 0, [ReviewOp("s1", "accept")])
+    with pytest.raises(NoSuggestion):
+        labels.review(pid, ids[1], 0, [ReviewOp("s1", "correct", "c002")])
+    for ops, batch in (
+        ([], False),
+        ([ReviewOp("s1", "accept"), ReviewOp("s1", "reject")], False),
+        ([ReviewOp("s1", "maybe")], False),
+        ([ReviewOp("s1", "reject")], True),
+        ([ReviewOp("s1", "correct")], False),
+        ([ReviewOp("s1", "correct", "c002")], False),  # the suggested class is an accept
+    ):
+        with pytest.raises(InvalidRequest):
+            labels.review(pid, ids[0], 0, ops, batch=batch)
+    with pytest.raises(ClassNotFound):
+        labels.review(pid, ids[0], 0, [ReviewOp("s1", "correct", "c099")])
+    with pytest.raises(LabelConflict):
+        labels.review(pid, ids[0], 4, [ReviewOp("s1", "accept")])
+    labels.set_class(pid, ids[0], "c001", 0)
+    with pytest.raises(NoSuggestion):  # a person labelled it: the guess is not live any more
+        labels.review(pid, ids[0], 1, [ReviewOp("s1", "accept")])
+
+
+def test_undo_makes_the_image_pending_again(labels, pid, ids):
+    labels.suggest_many(pid, [(ids[0], guess("c002")), (ids[1], guess("c001", "uncertain"))])
+    accepted = labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")])
+    undone = labels.undo_review(pid, ids[0], accepted.rev)
+    assert undone.class_label is None and undone.rev == 2 and undone.updated["via"] == "undo"
+    assert undone.suggestions[0]["class"] == "c002"
+    assert undone.history[-1]["source"] == CONFIRMED and undone.history[-1]["replaced_via"] == "undo"
+    rejected = labels.review(pid, ids[1], 0, [ReviewOp("s1", "reject")])
+    back = labels.undo_review(pid, ids[1], rejected.rev)
+    assert back.rejected_suggestions == () and back.suggestions[0]["class"] == "c001"
+    assert "rejected_at" not in back.suggestions[0]
+    assert labels.review_summary(pid).to_review == 2
+    with pytest.raises(NothingToUndo):  # the last write is the undo itself
+        labels.undo_review(pid, ids[1], back.rev)
+    plain = labels.set_class(pid, ids[2], "c001", 0)
+    with pytest.raises(NothingToUndo):  # a plain label is not a review
+        labels.undo_review(pid, ids[2], plain.rev)
+    with pytest.raises(LabelConflict):
+        labels.undo_review(pid, ids[0], 0)
+
+
+def test_reviewing_an_image_kept_to_measure_takes_it_out_and_undo_keeps_it_out(labels, pid, ids):
+    labels.import_reference(pid, ids[0], "c001", "measure_some")
+    labels.suggest_many(pid, [(ids[0], guess("c001"))])
+    accepted = labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")])
+    assert accepted.reference.seen_at is not None
+    undone = labels.undo_review(pid, ids[0], accepted.rev)
+    assert undone.reference.seen_at is not None and undone.class_label is None
+    assert labels.review_summary(pid).held_back == 0

@@ -2,19 +2,20 @@
 
 The routes are ``/api/projects/{id}/types/{annotation_type}/...``. A suggestion is a guess of a model kept in
 the ``suggestions`` of the label of an image: it is never a label until a person accepts it (``confirmed``) or
-corrects it (``corrected``, see ``PUT .../labels/{image_id}``).
+corrects it (``corrected``). ``POST .../suggestions/{image_id}/review`` is the one write of a review for every
+annotation type (accept, correct or reject, with the provenance copied from the stored suggestion) and
+``POST .../suggestions/{image_id}/undo`` takes the last one back; ``.../accept`` is kept as an alias.
 """
 
 from typing import Any, Literal
 
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from continuous_learning.core.errors import NoSuggestion
 from continuous_learning.data.images import Images
-from continuous_learning.labeling.labels import CONFIRMED, LabelRecord
+from continuous_learning.labeling.labels import SUGGESTION_ID, LabelRecord
+from continuous_learning.labeling.review import ACCEPT, ReviewOp
 from continuous_learning.ml.devices import AUTO
-from continuous_learning.ml.heads import DONT_KNOW
 from continuous_learning.ml.learn import FAMILY_ID, LearnState, learn_state, memory_family, submit_learn
 from continuous_learning.ml.models import list_cards, read_support
 from continuous_learning.ml.versions import read_current
@@ -112,9 +113,28 @@ class SuggestionOut(BaseModel):
 
 
 class AcceptSet(Strict):
-    """Body of ``POST .../suggestions/{image_id}/accept``: the revision the client saw."""
+    """Body of ``POST .../suggestions/{image_id}/accept`` and ``.../undo``: the revision the client saw."""
 
     rev: int
+
+
+class ReviewOpIn(Strict):
+    """One answer of ``POST .../suggestions/{image_id}/review``: ``class_id`` only for ``correct``."""
+
+    id: str = Field(min_length=1, max_length=32)
+    action: Literal["accept", "correct", "reject"]
+    class_id: str | None = None
+
+
+class ReviewSet(Strict):
+    """Body of ``POST .../suggestions/{image_id}/review``.
+
+    ``batch`` is only for the batch action: ``accept`` then writes ``accepted_batch``.
+    """
+
+    rev: int = Field(ge=0)
+    ops: list[ReviewOpIn] = Field(min_length=1, max_length=1)
+    batch: bool = False
 
 
 def state_out(state: LearnState) -> LearnStateOut:
@@ -315,11 +335,60 @@ def get_suggestion(
     )
 
 
+@router.post(TYPE_PATH + "/suggestions/{image_id}/review")
+def review_suggestion(
+    project_id: str, annotation_type: str, image_id: str, body: ReviewSet, labels: LabelsDep
+) -> LabelOut:
+    """Answer the suggestion of an image: accept it, correct it with another class, or reject it.
+
+    The server copies the class, model, run and level of the stored suggestion into the label (``from``), so a
+    client cannot forge a ``confirmed`` label: accept is ``confirmed`` (``accepted_batch`` with ``batch``),
+    correct is ``corrected``, reject moves the guess to ``rejected_suggestions`` (never a negative example).
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        image_id: the image.
+        body: the revision the client saw, the answers (one for the class of an image) and ``batch``.
+        labels: the label store.
+
+    Returns:
+        The label with its new ``rev``; 409 ``no_suggestion`` when there is no such suggestion, or it is a
+        "Don't know" that is accepted or corrected (a class chosen there is a plain label), 409
+        ``label_conflict`` when ``rev`` is old, 422 ``invalid_request`` for a correction to the suggested
+        class or without a class, or ``batch`` with anything but accept.
+    """
+    ops = [ReviewOp(item.id, item.action, item.class_id) for item in body.ops]
+    return label_out(
+        labels.review(project_id, image_id, body.rev, ops, batch=body.batch, annotation_type=annotation_type)
+    )
+
+
+@router.post(TYPE_PATH + "/suggestions/{image_id}/undo")
+def undo_review(
+    project_id: str, annotation_type: str, image_id: str, body: AcceptSet, labels: LabelsDep
+) -> LabelOut:
+    """Take back the last review of an image: the label it made is removed, or the rejected guess comes back.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        image_id: the image.
+        body: the revision the client saw.
+        labels: the label store.
+
+    Returns:
+        The label with its new ``rev`` (the image is pending review again); 409 ``nothing_to_undo`` when the
+        last write of the image is not a review, 409 ``label_conflict`` when ``rev`` is old.
+    """
+    return label_out(labels.undo_review(project_id, image_id, body.rev, annotation_type=annotation_type))
+
+
 @router.post(TYPE_PATH + "/suggestions/{image_id}/accept")
 def accept_suggestion(
     project_id: str, annotation_type: str, image_id: str, body: AcceptSet, labels: LabelsDep
 ) -> LabelOut:
-    """Accept the suggestion of an image: its class becomes the label, as ``confirmed``.
+    """Accept the suggestion of an image as ``confirmed`` (an alias of ``review`` with one ``accept``).
 
     Args:
         project_id: the project.
@@ -331,16 +400,6 @@ def accept_suggestion(
     Returns:
         The label with its new ``rev``; 409 ``no_suggestion`` when the image has no suggestion, the model said
         "Don't know" or a person already labelled it, 409 ``label_conflict`` when ``rev`` is old.
-
-    Raises:
-        NoSuggestion: if there is nothing to accept.
     """
-    record = labels.get(project_id, image_id, annotation_type=annotation_type)
-    guess = live_suggestion(record)
-    if guess is None or guess.get("level") == DONT_KNOW:
-        raise NoSuggestion(image_id)
-    return label_out(
-        labels.set_class(
-            project_id, image_id, str(guess["class"]), body.rev, CONFIRMED, annotation_type=annotation_type
-        )
-    )
+    ops = [ReviewOp(SUGGESTION_ID, ACCEPT)]
+    return label_out(labels.review(project_id, image_id, body.rev, ops, annotation_type=annotation_type))

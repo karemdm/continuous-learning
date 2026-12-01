@@ -44,12 +44,17 @@ BOXES_MAX = 2_000  # boxes of one image in one request
 
 
 class ClassLabelOut(BaseModel):
-    """The class of a whole image, with its provenance."""
+    """The class of a whole image, with its provenance.
+
+    ``from`` (only for a label made from a suggestion) is the suggestion the person saw: model, run, level and
+    class.
+    """
 
     class_id: str
     source: str
     at: str
     via: str | None
+    origin: dict[str, Any] | None = Field(default=None, serialization_alias="from")
 
 
 class LabelOut(BaseModel):
@@ -206,7 +211,9 @@ def class_label_out(item: ClassLabel) -> ClassLabelOut:
     Returns:
         The response model.
     """
-    return ClassLabelOut(class_id=item.class_id, source=item.source, at=item.at, via=item.via)
+    return ClassLabelOut(
+        class_id=item.class_id, source=item.source, at=item.at, via=item.via, origin=item.origin
+    )
 
 
 def label_out(record: LabelRecord) -> LabelOut:

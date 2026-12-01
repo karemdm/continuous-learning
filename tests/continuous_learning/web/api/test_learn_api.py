@@ -206,6 +206,66 @@ def test_a_correction_is_a_corrected_label_and_only_over_a_suggestion(client, pr
     assert bad.status_code == 422
 
 
+def review(client, project, image, rev, action, class_id=None, **extra):
+    op = {"id": "s1", "action": action, **({"class_id": class_id} if class_id else {})}
+    return client.post(
+        f"/api/projects/{project}/{TYPE}/suggestions/{image}/review", json={"rev": rev, "ops": [op], **extra}
+    )
+
+
+def test_review_accepts_corrects_rejects_and_undo_brings_the_image_back(client, project, ids):
+    teach(client, project, ids)
+    learn(client, project)
+    labels = client.app.state.labels
+    for image in ids[6:9]:
+        record = labels.get(project, image)
+        labels.suggest_many(project, [(image, {**record.suggestions[0], "class": "c001", "level": "likely"})])
+    summary = f"/api/projects/{project}/{TYPE}/labels/summary"
+    before = client.get(summary).json()["suggestions"]["to_review"]
+    accepted = review(client, project, ids[6], 0, "accept")
+    assert accepted.status_code == 200, accepted.json()
+    body = accepted.json()
+    assert (body["source"], body["class_id"], body["updated"]["via"]) == ("confirmed", "c001", "accept")
+    assert body["image_classes"][0]["from"]["model"] == 1
+    corrected = review(client, project, ids[7], 0, "correct", "c002").json()
+    assert (corrected["source"], corrected["class_id"]) == ("corrected", "c002")
+    rejected = review(client, project, ids[8], 0, "reject").json()
+    assert rejected["class_id"] is None and rejected["suggestions"] == []
+    after = client.get(summary).json()["suggestions"]
+    assert after["to_review"] == before - 3 and after["labeled"] == 8
+    listed = client.get(f"/api/projects/{project}/images", params={"suggested": True}).json()["items"]
+    assert not {ids[6], ids[7], ids[8]} & {item["id"] for item in listed}
+    for image, rev in ((ids[6], 1), (ids[7], 1), (ids[8], 1)):
+        undone = client.post(f"/api/projects/{project}/{TYPE}/suggestions/{image}/undo", json={"rev": rev})
+        assert undone.status_code == 200 and undone.json()["class_id"] is None
+    assert client.get(summary).json()["suggestions"]["to_review"] == before
+    again = client.post(f"/api/projects/{project}/{TYPE}/suggestions/{ids[8]}/undo", json={"rev": 2})
+    assert again.status_code == 409 and again.json()["code"] == "nothing_to_undo"
+
+
+def test_review_is_validated_and_cannot_forge_a_confirmed_label(client, project, ids):
+    teach(client, project, ids)
+    learn(client, project)
+    suggested = client.app.state.labels.get(project, ids[9]).suggestions[0]["class"]
+    other = next(item for item in ("c001", "c002", "c003") if item != suggested)
+    same = review(client, project, ids[9], 0, "correct", suggested)
+    assert same.status_code == 422 and same.json()["code"] == "invalid_request"
+    assert review(client, project, ids[9], 0, "reject", batch=True).status_code == 422
+    assert review(client, project, ids[9], 0, "maybe").status_code == 422
+    stale = review(client, project, ids[9], 3, "accept")
+    assert stale.status_code == 409 and stale.json()["code"] == "label_conflict"
+    none = review(client, project, ids[0], 1, "accept")  # a person labelled it: nothing to review
+    assert none.status_code == 409 and none.json()["code"] == "no_suggestion"
+    # whatever the client says, accept writes the class the model suggested
+    forged = client.post(
+        f"/api/projects/{project}/{TYPE}/suggestions/{ids[9]}/review",
+        json={"rev": 0, "ops": [{"id": "s1", "action": "accept", "class_id": other}]},
+    ).json()
+    assert (forged["class_id"], forged["source"]) == (suggested, "confirmed")
+    batch = review(client, project, ids[10], 0, "accept", batch=True).json()
+    assert batch["source"] == "accepted_batch" and batch["image_classes"][0]["via"] == "batch"
+
+
 def test_the_weights_consent_comes_back_with_the_size_and_the_licence(
     client, project, ids, tmp_path, component_kit
 ):

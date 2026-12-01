@@ -11,6 +11,12 @@ guess would break the blind measure. So by default such an image is *held back*:
 suggestion is not shown, and it counts in "To label". A person can include it on purpose
 (``include_reference``); labelling it then takes it out of the measure.
 
+**Review writes.** A person answers one unit with ``accept`` (the label becomes the suggested class,
+``confirmed``; ``accepted_batch`` only for the batch action), ``correct`` (another class, ``corrected``) or
+``reject`` (the guess moves to ``rejected_suggestions``; it is never a negative example). The server copies
+class, model, run and level from the stored suggestion (``from``), so a client cannot forge a ``confirmed``
+label. ``undo`` takes back the last review write of an image: the image is pending again.
+
 **Buckets.** In a scope (a project, a task or a job) every image is in exactly one of three buckets, so the
 three counts always add up to the images of the scope: *to label* (no label, not pending), *to review* (no
 label, pending) and *labeled* (has a label). A suggestion is never a label: it never counts in "labeled".
@@ -28,6 +34,27 @@ LEVELS: tuple[str, ...] = (LIKELY, UNCERTAIN, DONT_KNOW)
 # The order of the review queue: where a person adds most first, the quickest to confirm last.
 REVIEW_ORDER: dict[str, int] = {UNCERTAIN: 0, DONT_KNOW: 1, LIKELY: 2}
 UNKNOWN_LEVEL = len(REVIEW_ORDER)  # a suggestion without a level goes after every level
+# What a person does with one review unit (and the ``via`` of the write it makes)
+ACCEPT = "accept"
+CORRECT = "correct"
+REJECT = "reject"
+UNDO = "undo"
+ACTIONS: tuple[str, ...] = (ACCEPT, CORRECT, REJECT)
+
+
+@dataclass(frozen=True)
+class ReviewOp:
+    """One answer of a person to one review unit.
+
+    Attributes:
+        suggestion_id: the id of the suggestion answered (``s1`` for the class of an image).
+        action: ``accept``, ``correct`` or ``reject``.
+        class_id: the class chosen instead, for ``correct`` (None otherwise).
+    """
+
+    suggestion_id: str
+    action: str
+    class_id: str | None = None
 
 
 @dataclass(frozen=True)

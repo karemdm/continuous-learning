@@ -94,9 +94,12 @@ from continuous_learning.core.errors import (
     DamagedFile,
     ImageNotFound,
     InvalidProvenance,
+    InvalidRequest,
     LabelConflict,
     LabelProtected,
     NoReference,
+    NoSuggestion,
+    NothingToUndo,
     Params,
     TypeNotAvailable,
     WriteFailed,
@@ -122,9 +125,20 @@ from continuous_learning.labeling.label_index import (
     save_cache,
     scan,
 )
-from continuous_learning.labeling.review import ReviewCounts, is_pending, review_counts, review_rank
+from continuous_learning.labeling.review import (
+    ACCEPT,
+    CORRECT,
+    DONT_KNOW,
+    REJECT,
+    UNDO,
+    ReviewCounts,
+    ReviewOp,
+    is_pending,
+    review_counts,
+    review_rank,
+)
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.projects import CLASSIFICATION, DETECTION, Projects, require_type
+from continuous_learning.projects.projects import CLASSIFICATION, DETECTION, Project, Projects, require_type
 
 LOGGER = logging.getLogger(__name__)
 
@@ -188,22 +202,27 @@ class ClassLabel:
         at: when it was set, ISO 8601 UTC.
         via: ``batch`` when set for a whole selection, ``import`` when it came with an imported dataset, else
             None.
+        origin: for a label made from a suggestion (``confirmed``, ``corrected``, ``accepted_batch`` through
+            the review), the suggestion the person saw: ``{model, run, level, class}``; stored as ``from``.
     """
 
     class_id: str
     source: str
     at: str
     via: str | None = None
+    origin: JsonObject | None = None
 
     def to_json(self) -> JsonObject:
         """Turn the item into its JSON shape.
 
         Returns:
-            The JSON object (``via`` only when set).
+            The JSON object (``via`` and ``from`` only when set).
         """
         data: JsonObject = {"class": self.class_id, "source": self.source, "at": self.at}
         if self.via is not None:
             data["via"] = self.via
+        if self.origin is not None:
+            data["from"] = dict(self.origin)
         return data
 
     @classmethod
@@ -217,8 +236,13 @@ class ClassLabel:
             The item.
         """
         via = data.get("via")
+        origin = data.get("from")
         return cls(
-            str(data["class"]), str(data["source"]), str(data["at"]), None if via is None else str(via)
+            str(data["class"]),
+            str(data["source"]),
+            str(data["at"]),
+            None if via is None else str(via),
+            None if origin is None else dict(origin),
         )
 
 
@@ -1313,6 +1337,195 @@ class Labels:
             else:
                 updated.append(image_id)
         return BulkReport(tuple(updated), tuple(failed))
+
+    def review(
+        self,
+        project_id: str,
+        image_id: str,
+        rev: int,
+        ops: Sequence[ReviewOp],
+        *,
+        batch: bool = False,
+        annotation_type: str = CLASSIFICATION,
+    ) -> LabelRecord:
+        """Answer the suggestion of an image: accept it, correct it or reject it (see ``review.py``).
+
+        The class, model, run and level come from the stored suggestion, never from the client, and the label
+        keeps them in ``from``. ``updated.via`` says which answer it was, so ``undo_review`` can take it back.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            rev: the revision of the label in the annotation type that the client saw.
+            ops: the answers; the class of an image has one unit, so exactly one.
+            batch: True for the batch action: ``accept`` writes ``accepted_batch`` (the only way to it).
+            annotation_type: the annotation type; its label must be the class of the whole image.
+
+        Returns:
+            The label as written, with the next revision.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
+            ImageNotFound: if the project does not list the image.
+            InvalidRequest: if there is not exactly one answer, the action is unknown, ``correct`` names no
+                class or the suggested one, or ``batch`` is used for anything but ``accept``.
+            NoSuggestion: if the image has no live suggestion with that id (a person labelled it, or none), or
+                the answer is ``accept`` or ``correct`` on a "Don't know" (the model offers no class: a class
+                chosen there is a plain label).
+            ClassNotFound: if ``correct`` names a class the annotation type does not have.
+            LabelConflict: if ``rev`` is not the current revision.
+            DamagedFile: if the label file cannot be read.
+            WriteFailed: if the file stays locked by another program.
+            DiskFull: if the disk has no space left.
+        """
+        ensure_image_class_type(annotation_type)
+        if len(ops) != 1:
+            raise InvalidRequest("ops")
+        (op,) = ops
+        if op.action not in (ACCEPT, CORRECT, REJECT) or (batch and op.action != ACCEPT):
+            raise InvalidRequest("action")
+        with self.projects.lock(project_id):
+            project = self.projects.get(project_id)
+            require_type(project, annotation_type)
+            self._ensure_image(project_id, image_id)
+            stored, current = self._checked(project_id, image_id, annotation_type, rev)
+            guess = current.suggestions[0] if current.class_label is None and current.suggestions else None
+            if guess is None or guess.get("id") != op.suggestion_id:
+                raise NoSuggestion(image_id)
+            stamp = now_iso()
+            if op.action == REJECT:
+                changed = replace(
+                    current,
+                    rev=current.rev + 1,
+                    suggestions=current.suggestions[1:],
+                    rejected_suggestions=(*current.rejected_suggestions, {**guess, "rejected_at": stamp})[
+                        -HISTORY_MAX:
+                    ],
+                    updated={"by": HUMAN, "at": stamp, "via": REJECT},
+                )
+            else:
+                changed = self._answered(project, annotation_type, current, guess, op, batch, stamp)
+            self._store(project_id, stored.with_record(changed), annotation_type)
+            return changed
+
+    def undo_review(
+        self, project_id: str, image_id: str, rev: int, *, annotation_type: str = CLASSIFICATION
+    ) -> LabelRecord:
+        """Take back the last review write of an image: it is pending review again.
+
+        An accepted or corrected label is removed (it goes to the history, as any replaced class); a rejected
+        suggestion comes back. The reference of an image that left the measure stays seen (the measure cannot
+        be given back).
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            rev: the revision of the label in the annotation type that the client saw.
+            annotation_type: the annotation type; its label must be the class of the whole image.
+
+        Returns:
+            The label as written, with the next revision.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
+            ImageNotFound: if the project does not list the image.
+            LabelConflict: if ``rev`` is not the current revision.
+            NothingToUndo: if the last write of the image is not a review.
+            DamagedFile: if the label file cannot be read.
+            WriteFailed: if the file stays locked by another program.
+            DiskFull: if the disk has no space left.
+        """
+        ensure_image_class_type(annotation_type)
+        with self.projects.lock(project_id):
+            require_type(self.projects.get(project_id), annotation_type)
+            self._ensure_image(project_id, image_id)
+            stored, current = self._checked(project_id, image_id, annotation_type, rev)
+            via = (current.updated or {}).get("via")
+            item = current.class_label
+            stamp = now_iso()
+            updated: JsonObject = {"by": HUMAN, "at": stamp, "via": UNDO}
+            if via in (ACCEPT, CORRECT) and item is not None and item.origin is not None:
+                changed = replace(
+                    current,
+                    rev=current.rev + 1,
+                    image_classes=(),
+                    updated=updated,
+                    history=with_history(current, HUMAN, UNDO, stamp),
+                )
+            elif via == REJECT and current.rejected_suggestions:
+                back = dict(current.rejected_suggestions[-1])
+                back.pop("rejected_at", None)
+                changed = replace(
+                    current,
+                    rev=current.rev + 1,
+                    suggestions=current.suggestions or (back,),
+                    rejected_suggestions=current.rejected_suggestions[:-1],
+                    updated=updated,
+                )
+            else:
+                raise NothingToUndo(image_id)
+            self._store(project_id, stored.with_record(changed), annotation_type)
+            return changed
+
+    def _answered(
+        self,
+        project: Project,
+        annotation_type: str,
+        current: LabelRecord,
+        guess: JsonObject,
+        op: ReviewOp,
+        batch: bool,
+        stamp: str,
+    ) -> LabelRecord:
+        """Build the label of an accepted or corrected suggestion (the caller holds the lock and stores it).
+
+        Args:
+            project: the project.
+            annotation_type: the annotation type.
+            current: the label before the answer (no class, a live suggestion).
+            guess: the live suggestion.
+            op: the answer (``accept`` or ``correct``).
+            batch: True for the batch action (``accepted_batch``).
+            stamp: the time of the write.
+
+        Returns:
+            The label with the class, its provenance and ``from``.
+
+        Raises:
+            NoSuggestion: if the suggestion is "Don't know" (no class to accept or correct).
+            InvalidRequest: if ``correct`` names no class or the suggested one.
+            ClassNotFound: if ``correct`` names a class the annotation type does not have.
+        """
+        level = guess.get("level")
+        suggested = str(guess.get("class") or "")
+        if level == DONT_KNOW or not suggested:
+            raise NoSuggestion(current.image_id)
+        origin: JsonObject = {
+            "model": guess.get("model"),
+            "run": guess.get("run"),
+            "level": level,
+            "class": suggested,
+        }
+        if op.action == ACCEPT:
+            class_id = suggested
+            source = ACCEPTED_BATCH if batch else CONFIRMED
+            via = BATCH if batch else None
+        else:
+            if op.class_id is None or op.class_id == suggested:
+                raise InvalidRequest("class_id")
+            find(project, op.class_id, annotation_type)
+            class_id, source, via = op.class_id, CORRECTED, None
+        return replace(
+            current,
+            rev=current.rev + 1,
+            image_classes=(ClassLabel(class_id, source, stamp, via, origin),),
+            updated={"by": source, "at": stamp, "via": op.action},
+            reference=self._after_label(current.reference, via, stamp),
+        )
 
     def suggest(
         self,

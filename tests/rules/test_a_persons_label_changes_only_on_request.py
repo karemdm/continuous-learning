@@ -13,6 +13,7 @@ from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import ImageRecord, Images
 from continuous_learning.labeling.labels import KEPT, Labels
+from continuous_learning.labeling.review import ReviewOp
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
@@ -77,3 +78,17 @@ def test_a_request_for_the_image_changes_it_and_the_history_says_what_it_was(set
     (item,) = labels.get(pid, MINE).history
     assert (item["class"], item["source"], item["at"]) == ("c001", "human", mine.class_label.at)
     assert item["replaced_by"] == "human" and item["replaced_at"] >= mine.class_label.at
+
+
+def test_a_review_of_the_image_is_a_request_and_its_undo_leaves_a_trace(setup):
+    labels, pid = setup
+    mine = labels.set_class(pid, MINE, "c001", 0)
+    guess = {"class": "c002", "score": 0.9, "level": "likely", "model": 2, "run": "r2"}
+    labels.suggest_many(pid, [(OTHER, guess)])
+    accepted = labels.review(pid, OTHER, 0, [ReviewOp("s1", "accept")])  # a review of another image
+    labels.undo_review(pid, OTHER, accepted.rev)
+    after = labels.get(pid, MINE)
+    assert (after.image_classes, after.rev, after.history) == (mine.image_classes, mine.rev, ())
+    (item,) = labels.get(pid, OTHER).history
+    assert (item["class"], item["source"], item["replaced_via"]) == ("c002", "confirmed", "undo")
+    assert item["from"] == {"model": 2, "run": "r2", "level": "likely", "class": "c002"}

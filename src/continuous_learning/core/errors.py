@@ -732,6 +732,13 @@ class NoSuggestion(AppError):
         super().__init__("no_suggestion", {"image": image_id})
 
 
+class NothingToUndo(AppError):
+    """The last write of an image is not a review of a suggestion, so there is no review to take back."""
+
+    def __init__(self, image_id: str) -> None:
+        super().__init__("nothing_to_undo", {"image": image_id})
+
+
 class FamilyNotTrainable(AppError):
     """The family asked to train does not train (its approach is not ``finetune``)."""
 
@@ -932,6 +939,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "interrupted",
         "not_enough_examples",
         "no_suggestion",
+        "nothing_to_undo",
         "model_not_found",
         "model_not_current",
         "model_is_current",

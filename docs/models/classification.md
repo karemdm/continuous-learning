@@ -94,9 +94,14 @@ examples; labels, provenance and `rev` are never touched. The card `models/m<N>/
 head and its thresholds, examples per class, the fingerprint of the support, the numbers measured) is written once
 and never changed; learning again after new labels makes the next card and replaces the suggestions.
 
-**Accepting.** `POST .../suggestions/{image}/accept` turns the suggestion into a `confirmed` label; a class chosen
-over a suggestion is `corrected` (`PUT .../labels/{image}` with `source: corrected`); both count as examples at the
-next learning.
+**Reviewing.** `POST .../suggestions/{image}/review` answers the suggestion of an image with one op: `accept`
+turns it into a `confirmed` label, `correct` with another class makes a `corrected` one, and `reject` moves the
+guess to `rejected_suggestions` (it is never a negative example; the image goes back to "To label"). The server
+copies the model, run, level and class of the stored suggestion into the label (`from`), so a client cannot
+forge a `confirmed` label; `accepted_batch` comes only from the batch action (`batch: true`). A "Don't know" has
+no class to accept or correct: a class chosen there is a plain `human` label. `POST .../suggestions/{image}/undo`
+takes the last review back and the image is pending again; `POST .../suggestions/{image}/accept` is an alias of
+one `accept`. `confirmed` and `corrected` count as examples at the next learning.
 
 ## The family `cls-memory-siglip2` (available)
 
