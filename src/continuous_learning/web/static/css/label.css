@@ -574,21 +574,17 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .queue-sentinel { flex: none; inline-size: 1px; block-size: auto; }
 }
 
-/* 768 to 1099 and tall enough (a tablet held upright): one column, the image gets the whole width and the tabs sit
-   under it in a box of their own that scrolls inside */
-@media (min-width: 768px) and (max-width: 1099px) and (min-height: 760px) {
-  .label-layout, .label-layout[data-queue="open"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; }
+/* 768 to 1099 (a tablet, a small laptop): one column. The image gets the whole width and the queue and the tabs
+   sit under it; the page grows and scrolls instead of fitting everything into the window, so the image keeps a
+   floor of height and is never a sliver, upright or sideways */
+@media (min-width: 768px) and (max-width: 1099px) {
+  body[data-workspace] .page { overflow-y: auto; }
+  body[data-workspace] .page > div:has(.label-app), body[data-workspace] .label-app, body[data-workspace] .label-layout { flex: none; }
+  .label-layout, .label-layout[data-queue="open"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; }
   .label-stage { grid-column: 1; grid-row: 1; }
+  .label-work { min-block-size: clamp(280px, 45vh, 520px); }
   .label-classes { grid-column: 1; grid-row: 3; block-size: clamp(11rem, 30dvh, 17rem); }
   .label-classes .picker-list { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
-}
-
-/* 768 to 1099 and short (a tablet held sideways): the tabs stay beside the image, narrower, because stacking them
-   would leave the image a strip */
-@media (min-width: 768px) and (max-width: 1099px) and (max-height: 759px) {
-  .label-layout, .label-layout[data-queue="open"] { --side-w: 15rem; grid-template-columns: minmax(0, 1fr) var(--side-w); grid-template-rows: minmax(0, 1fr) auto; }
-  .label-stage { grid-column: 1; grid-row: 1; }
-  .label-classes { grid-column: 2; grid-row: 1 / span 2; }
 }
 
 /* 768 to 1399: the bottom bar of boxes (Undo, Redo, Delete, Fill, Mark complete) does not fit one row beside the

@@ -1,0 +1,1 @@
+- Label on a tablet or small laptop (768 to 1099 px): the image keeps a usable height and the page scrolls, instead of the image shrinking to a sliver or the list drawing over it.
