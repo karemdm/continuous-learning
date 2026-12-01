@@ -1512,5 +1512,20 @@
   "ui.boximport.nothing_orphans.zero": "{count} label files have no image next to them: the images must be inside this folder too.",
   "ui.boximport.nothing_orphans.one": "{count} label file has no image next to it: the images must be inside this folder too.",
   "ui.boximport.nothing_orphans.other": "{count} label files have no image next to them: the images must be inside this folder too.",
-  "ui.data.filter.status": "Status"
+  "ui.data.filter.status": "Status",
+  "ui.toast.warn": "Warning",
+  "ui.label.history.title": "History",
+  "ui.label.history.item": "{from} to {to}, {when}, {how}",
+  "ui.label.history.none": "none",
+  "ui.label.via.click": "clicked",
+  "ui.label.via.key": "with a key",
+  "ui.label.via.accept": "suggestion accepted",
+  "ui.label.via.correct": "suggestion corrected",
+  "ui.label.via.reject": "suggestion rejected",
+  "ui.label.via.undo": "undone",
+  "ui.label.via.batch": "in a batch",
+  "ui.label.via.import": "imported",
+  "ui.label.via.unknown": "by a person",
+  "ui.label.changed": "Changed {from} to {to}.",
+  "ui.label.changed_elsewhere": "A label changed that you did not edit: {from} to {to}."
 }

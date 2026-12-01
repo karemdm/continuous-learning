@@ -56,6 +56,17 @@ def test_put_get_and_delete_walk_the_revisions(client, pid, ids):
     assert cleared.json()["class_id"] is None and cleared.json()["state"] == "unlabeled"
 
 
+def test_a_label_says_how_it_was_picked_and_keeps_what_it_replaced(client, pid, ids):
+    url = label_url(pid, ids[0])
+    first = client.put(url, json={"class_id": "c001", "rev": 0, "via": "key"}).json()
+    assert first["updated"]["via"] == "key"
+    second = client.put(url, json={"class_id": "c002", "rev": 1, "via": "click"}).json()
+    assert second["history"][0]["class"] == "c001" and second["history"][0]["replaced_via"] == "click"
+    cleared = client.delete(url, params={"rev": 2, "via": "key"}).json()
+    assert cleared["updated"]["via"] == "key" and cleared["history"][-1]["replaced_via"] == "key"
+    assert client.put(url, json={"class_id": "c001", "rev": 3, "via": "voice"}).status_code == 422
+
+
 def test_a_stale_rev_is_a_409_with_the_current_label_in_params(client, pid, ids):
     assert put(client, pid, ids[0], "c001", 0).status_code == 200
     late = put(client, pid, ids[0], "c002", 0)

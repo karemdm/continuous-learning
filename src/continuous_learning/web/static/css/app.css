@@ -332,6 +332,8 @@ span.chip, .badge {
 }
 .toast-error { border-inline-start-color: var(--danger); }
 .toast-ok { border-inline-start-color: var(--ok); }
+.toast-warn { border-inline-start-color: var(--warn); }
+.toast-warn .toast-kind { color: var(--warn); }
 .toast-message { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 .toast-kind { font-weight: var(--weight-strong); }
 .toast-error .toast-kind { color: var(--danger); }

@@ -80,11 +80,14 @@ class LabelSet(Strict):
     """Body of ``PUT /api/projects/{id}/types/{annotation_type}/labels/{image_id}``.
 
     ``source`` is ``human`` (default) or ``corrected``: the person changed the class a model suggested.
+    ``via`` says how the person picked it on the Label screen (``click`` or ``key``); it is kept in
+    ``updated.via`` so a change can be traced.
     """
 
     class_id: str
     rev: int = Field(ge=0)
     source: Literal["human", "corrected"] = "human"
+    via: Literal["click", "key"] | None = None
 
 
 class BoxIn(Strict):
@@ -447,7 +450,13 @@ def put_type_label(
         raise InvalidRequest("source")
     return label_out(
         labels.set_class(
-            project_id, image_id, body.class_id, body.rev, body.source, annotation_type=annotation_type
+            project_id,
+            image_id,
+            body.class_id,
+            body.rev,
+            body.source,
+            annotation_type=annotation_type,
+            how=body.via,
         )
     )
 
@@ -486,7 +495,12 @@ def put_type_boxes(
 
 @router.delete(TYPE_PATH + "/labels/{image_id}")
 def delete_type_label(
-    project_id: str, annotation_type: str, image_id: str, labels: LabelsDep, rev: Annotated[int, Query(ge=0)]
+    project_id: str,
+    annotation_type: str,
+    image_id: str,
+    labels: LabelsDep,
+    rev: Annotated[int, Query(ge=0)],
+    via: Literal["click", "key"] | None = None,
 ) -> LabelOut:
     """Remove the label of an image in an annotation type (for boxes: every box, ``complete`` and ``absent``).
 
@@ -496,8 +510,9 @@ def delete_type_label(
         image_id: the image id.
         labels: the label store.
         rev: the revision the client saw.
+        via: how the person cleared it on the Label screen (``click`` or ``key``), kept in ``updated.via``.
 
     Returns:
         The label, now unlabelled, with its new ``rev``; 409 ``label_conflict`` when ``rev`` is old.
     """
-    return label_out(labels.clear(project_id, image_id, rev, annotation_type=annotation_type))
+    return label_out(labels.clear(project_id, image_id, rev, annotation_type=annotation_type, how=via))

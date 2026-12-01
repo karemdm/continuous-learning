@@ -1512,5 +1512,20 @@
   "ui.boximport.nothing_orphans.zero": "{count} arquivos de rótulos não têm imagem ao lado: as imagens também precisam estar dentro desta pasta.",
   "ui.boximport.nothing_orphans.one": "{count} arquivo de rótulos não tem imagem ao lado: as imagens também precisam estar dentro desta pasta.",
   "ui.boximport.nothing_orphans.other": "{count} arquivos de rótulos não têm imagem ao lado: as imagens também precisam estar dentro desta pasta.",
-  "ui.data.filter.status": "Estado"
+  "ui.data.filter.status": "Estado",
+  "ui.toast.warn": "Aviso",
+  "ui.label.history.title": "Histórico",
+  "ui.label.history.item": "{from} para {to}, {when}, {how}",
+  "ui.label.history.none": "nenhum",
+  "ui.label.via.click": "com clique",
+  "ui.label.via.key": "com tecla",
+  "ui.label.via.accept": "sugestão aceita",
+  "ui.label.via.correct": "sugestão corrigida",
+  "ui.label.via.reject": "sugestão rejeitada",
+  "ui.label.via.undo": "desfeito",
+  "ui.label.via.batch": "em batch",
+  "ui.label.via.import": "importado",
+  "ui.label.via.unknown": "por uma pessoa",
+  "ui.label.changed": "{from} mudou para {to}.",
+  "ui.label.changed_elsewhere": "Um rótulo mudou sem você editar: {from} para {to}."
 }

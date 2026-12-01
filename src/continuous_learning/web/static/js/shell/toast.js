@@ -15,11 +15,11 @@ const ANCHOR_GAP = 8;
  * Show a toast.
  * @param {string} message - the (already translated) text.
  * @param {Object} [options] - how to show it.
- * @param {"info"|"ok"|"error"} [options.kind="info"] - "ok" and "error" also start with a word, so the
- *   meaning never depends on colour alone.
+ * @param {"info"|"ok"|"warn"|"error"} [options.kind="info"] - "ok", "warn" and "error" also start with a word,
+ *   so the meaning never depends on colour alone.
  * @param {string} [options.actionLabel] - text of an action button, for example the translation of "Undo".
  * @param {Function} [options.onAction] - called when the action button is pressed (the toast then closes).
- * @param {number} [options.timeout=5000] - milliseconds on screen.
+ * @param {number} [options.timeout=5000] - milliseconds on screen; 0 keeps it until it is closed.
  * @param {boolean} [options.plain=false] - no "Done"/"Error" word in front (the message is one whole sentence;
  *   the colour of the bar still says ok or error).
  * @returns {HTMLElement} the toast element.
@@ -31,7 +31,7 @@ export function showToast(message, { kind = "info", actionLabel, onAction, timeo
 
   const text = document.createElement("p");
   text.className = "toast-message";
-  if (!plain && (kind === "ok" || kind === "error")) {
+  if (!plain && (kind === "ok" || kind === "warn" || kind === "error")) {
     const word = document.createElement("span");
     word.className = "toast-kind";
     word.textContent = t(`ui.toast.${kind}`);
@@ -49,7 +49,9 @@ export function showToast(message, { kind = "info", actionLabel, onAction, timeo
   };
   const start = () => {
     startedAt = Date.now();
-    timer = window.setTimeout(dismiss, remaining);
+    if (timeout > 0) {
+      timer = window.setTimeout(dismiss, remaining);
+    }
   };
   const pause = () => {
     window.clearTimeout(timer);

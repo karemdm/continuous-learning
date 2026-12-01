@@ -22,7 +22,9 @@ polygons or masks needs no migration::
 - ``rev`` counts the changes to the labels (class or objects). Every write says which ``rev`` it saw; another
   value is a ``label_conflict`` that carries the current label. Writing a suggestion does not change ``rev``,
   so a model job never makes a person's edit fail. ``updated`` is the light history: who (the provenance) and
-  when of the last change.
+  when of the last change, and ``via`` how it was made when known (``click`` or ``key`` on the Label screen,
+  ``accept``, ``correct``, ``reject`` and ``undo`` of a review, ``batch`` for a selection, ``import`` for an
+  imported dataset).
 - ``history`` (only once a class was replaced or cleared): the classes the image had before, oldest first,
   each with who replaced it and when (``{"class", "source", "at", "via"?, "replaced_at", "replaced_by",
   "replaced_via"?}``), so a changed label can always be traced. It keeps the last ``HISTORY_MAX`` items. The
@@ -181,6 +183,9 @@ SAME = "same"  # it already had this class
 SUGGESTION_KIND = "class"
 SUGGESTION_ID = "s1"
 HISTORY_MAX = 50  # the most replaced classes the history of an image keeps (the oldest go first)
+CLICK = "click"  # ``via`` of a class picked with the pointer on the Label screen
+KEY = "key"  # ``via`` of a class picked with a key on the Label screen
+EDIT_VIAS: tuple[str, ...] = (CLICK, KEY)  # what a client may say about how a person set or cleared a class
 
 LabelState = Literal["all", "unlabeled", "labeled"]
 # What an image of an annotation type of boxes is: marked complete, with at least one box, or neither (empty)
@@ -506,6 +511,23 @@ def with_history(current: LabelRecord, by: str, via: str | None, at: str) -> tup
     if via is not None:
         item["replaced_via"] = via
     return (*current.history, item)[-HISTORY_MAX:]
+
+
+def stamp_of(by: str, at: str, via: str | None) -> JsonObject:
+    """Build the ``updated`` of a write: who, when and, when known, how.
+
+    Args:
+        by: the provenance of the change.
+        at: when it happens, ISO 8601 UTC.
+        via: how it was made (``click``, ``key``, ``accept``, ``batch``, ``import``, ...), or None.
+
+    Returns:
+        ``{"by", "at"}`` plus ``via`` when given.
+    """
+    data: JsonObject = {"by": by, "at": at}
+    if via is not None:
+        data["via"] = via
+    return data
 
 
 @dataclass(frozen=True)
@@ -982,6 +1004,7 @@ class Labels:
         source: str = HUMAN,
         *,
         annotation_type: str = CLASSIFICATION,
+        how: str | None = None,
     ) -> LabelRecord:
         """Set the class of an image.
 
@@ -993,6 +1016,8 @@ class Labels:
             source: the provenance; one of ``LABEL_SOURCES``. ``accepted_batch`` never replaces a label a
                 person made or reviewed.
             annotation_type: the annotation type; its label must be the class of the whole image.
+            how: how the person picked the class (``click`` or ``key``), kept in ``updated.via``; None when
+                not known.
 
         Returns:
             The label as written, with the next revision; when the image already has this class from the same
@@ -1012,11 +1037,17 @@ class Labels:
             DiskFull: if the disk has no space left.
         """
         return self._set_class(
-            project_id, annotation_type, image_id, class_id, rev, clean_source(source), None
+            project_id, annotation_type, image_id, class_id, rev, clean_source(source), None, how
         )
 
     def clear(
-        self, project_id: str, image_id: str, rev: int, *, annotation_type: str = CLASSIFICATION
+        self,
+        project_id: str,
+        image_id: str,
+        rev: int,
+        *,
+        annotation_type: str = CLASSIFICATION,
+        how: str | None = None,
     ) -> LabelRecord:
         """Remove the label of an image in an annotation type (the file, its revision and suggestions stay).
 
@@ -1028,6 +1059,8 @@ class Labels:
             image_id: the image id.
             rev: the revision of the label in the annotation type that the client saw.
             annotation_type: the annotation type.
+            how: how the person cleared it (``click`` or ``key``), kept in ``updated.via``; None when not
+                known.
 
         Returns:
             The label as written (``unlabeled``, next revision); an image without a label in the annotation
@@ -1059,8 +1092,8 @@ class Labels:
                 else current.objects,
                 complete=False if boxes else current.complete,
                 absent=() if boxes else current.absent,
-                updated={"by": HUMAN, "at": stamp},
-                history=with_history(current, HUMAN, None, stamp),
+                updated=stamp_of(HUMAN, stamp, how),
+                history=with_history(current, HUMAN, how, stamp),
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
@@ -1215,7 +1248,7 @@ class Labels:
                 objects=objects,
                 complete=complete,
                 absent=tuple(item for item in current.absent if item not in drawn),
-                updated={"by": HUMAN, "at": stamp},
+                updated=stamp_of(HUMAN, stamp, IMPORT),
                 reference=self._after_label(current.reference, IMPORT, stamp),
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
@@ -2213,6 +2246,7 @@ class Labels:
         rev: int | None,
         source: str,
         via: str | None,
+        how: str | None = None,
     ) -> LabelRecord:
         """Write the class of an image in an annotation type under the lock of the project.
 
@@ -2223,7 +2257,9 @@ class Labels:
             class_id: the class.
             rev: the revision to expect, or None to not check it (bulk).
             source: a valid provenance of a label.
-            via: ``batch`` for a selection, else None.
+            via: ``batch`` for a selection, ``import`` for an imported dataset, else None.
+            how: how a person picked the class (``click`` or ``key``), or None; ``updated.via`` is ``how`` or
+                ``via``.
 
         Returns:
             The label as written.
@@ -2250,9 +2286,9 @@ class Labels:
                 current,
                 rev=current.rev + 1,
                 image_classes=(ClassLabel(class_id, source, stamp, via),),
-                updated={"by": source, "at": stamp},
+                updated=stamp_of(source, stamp, how or via),
                 reference=self._after_label(current.reference, via, stamp),
-                history=with_history(current, source, via, stamp),
+                history=with_history(current, source, how or via, stamp),
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
@@ -2285,7 +2321,7 @@ class Labels:
                 current,
                 rev=current.rev + 1,
                 image_classes=(ClassLabel(reference.class_id, HUMAN, stamp, IMPORT),),
-                updated={"by": HUMAN, "at": stamp},
+                updated=stamp_of(HUMAN, stamp, IMPORT),
                 reference=None,
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
@@ -2323,7 +2359,7 @@ class Labels:
             rev=current.rev + 1,
             objects=merge_boxes((), incoming, record.width, record.height, stamp),
             complete=reference.complete,
-            updated={"by": HUMAN, "at": stamp},
+            updated=stamp_of(HUMAN, stamp, IMPORT),
             reference=None,
         )
         self._store(project_id, stored.with_record(changed), annotation_type)

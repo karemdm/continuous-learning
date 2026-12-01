@@ -19,6 +19,7 @@ import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { classSwatch } from "./class-chip.js";
 import { formatDate, formatNumber } from "../shell/format.js";
+import { historyLines } from "./label-history.js";
 import { registerScopedHotkeys } from "../shell/hotkeys.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -257,7 +258,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     counts: summary.per_class,
     recent,
     describe: describeClass,
-    onPick: (item) => assign(item),
+    onPick: (item, how) => assign(item, how),
     onCreate: createClass,
   });
   q("#label-picker-host").append(picker.element);
@@ -357,6 +358,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       item: item ?? null,
       how,
       hasReference: Boolean(image.reference),
+      history: historyLines(session.cached(image.id), byId),
       suggestion: guess
         ? {
             item: guessed,
@@ -411,7 +413,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     filters.setClasses(classes);
     progress.setClasses(classes);
     showToast(t("ui.label.class_created", { name: made.name }), { kind: "ok" });
-    assign(made);
+    assign(made, "key");
   }
 
   /**
@@ -515,8 +517,7 @@ export async function mountLabel(root, project, signal, scope = null) {
         if (signal.aborted || queue.current()?.id !== image.id) {
           return;
         }
-        if (info.classId !== (image.label?.class_id ?? null)) {  // another tab changed it since the list was loaded
-          queue.setLabel(image.id, info.classId === null ? null : { class_id: info.classId, source: info.source, rev: info.rev });
+        if (takeLabel(image, info)) {  // another tab changed it since the list was loaded
           picker.setCurrent(info.classId);
           scheduleSummary();
         }
@@ -653,15 +654,16 @@ export async function mountLabel(root, project, signal, scope = null) {
    * @param {string|null} classId - the class, or null to clear the label.
    * @param {boolean} [moveOn=false] - open the next image right away (auto-advance).
    * @param {"human"|"corrected"|"confirmed"} [source] - how the person decided (see `assign`).
+   * @param {"click"|"key"|null} [how] - how the person picked the class, kept with the label.
    * @returns {Promise<void>} resolves when the API has answered.
    */
-  async function commit(image, classId, moveOn = false, source = "human") {
+  async function commit(image, classId, moveOn = false, source = "human", how = null) {
     const before = image.label?.class_id ?? null;
     apply(image, classId, source);
     if (moveOn) {
       advance();
     }
-    const outcome = await session.write(image.id, classId, source);
+    const outcome = await session.write(image.id, classId, source, how);
     if (signal.aborted) {
       return;
     }
@@ -669,6 +671,9 @@ export async function mountLabel(root, project, signal, scope = null) {
       const item = image.label;
       if (item) {
         queue.setLabel(image.id, { ...item, rev: outcome.label.rev, source: outcome.label.source ?? item.source });
+      }
+      if (before !== null && classId !== null && outcome.before !== null && outcome.before !== classId) {
+        sayChanged(outcome.before, classId);  // a class a person had given was replaced: say it, with Undo
       }
       paintCurrent();
     } else if (outcome.status === "conflict") {
@@ -681,15 +686,16 @@ export async function mountLabel(root, project, signal, scope = null) {
     } else {
       apply(image, before);
       goTo(image.id);
-      retryLast = () => commit(image, classId, false, source);
+      retryLast = () => commit(image, classId, false, source, how);
     }
   }
 
   /**
    * Label the image on screen with a class (the picker, the number keys and the recent row all end here).
    * @param {{id: string}} item - the class.
+   * @param {"click"|"key"} [how] - with the pointer or with a key.
    */
-  function assign(item) {
+  function assign(item, how = "click") {
     const image = queue.current();
     if (!image) {
       return;
@@ -706,7 +712,60 @@ export async function mountLabel(root, project, signal, scope = null) {
     if (canAccept()) {
       source = openSuggestion.class_id === item.id ? "confirmed" : "corrected";  // a class key over a suggestion
     }
-    commit(image, item.id, autoAdvance, source);
+    commit(image, item.id, autoAdvance, source, how);
+  }
+
+  /**
+   * Give the name of a class for a sentence (its id when the class is gone).
+   * @param {string} classId - the class id.
+   * @returns {string} the name.
+   */
+  function nameOf(classId) {
+    return byId.get(classId)?.name ?? classId;
+  }
+
+  /**
+   * Say that this screen replaced a class a person had given, with Undo.
+   * @param {string} from - the class it had.
+   * @param {string} to - the class it has now.
+   */
+  function sayChanged(from, to) {
+    showToast(t("ui.label.changed", { from: nameOf(from), to: nameOf(to) }), { kind: "info", actionLabel: t("ui.label.undo"), onAction: undo, timeout: 6000 });
+  }
+
+  /**
+   * Warn that the label of an image changed while this screen did not touch it (another tab, a batch in Data), and
+   * offer to put the class back. The warning stays until it is closed.
+   * @param {Object} image - the image of the queue.
+   * @param {string} from - the class the screen knew.
+   * @param {string} to - the class it has now.
+   */
+  function warnChanged(image, from, to) {
+    showToast(t("ui.label.changed_elsewhere", { from: nameOf(from), to: nameOf(to) }), {
+      kind: "warn",
+      timeout: 0,
+      actionLabel: t("ui.label.undo"),
+      onAction: () => commit(image, from, false, "human", "click"),
+    });
+  }
+
+  /**
+   * Take a label read from the API for an image of the queue: when it is not what the queue shows, show it and,
+   * when a class a person had given was replaced, warn.
+   * @param {Object} image - the image of the queue.
+   * @param {{classId: string|null, source: string|null, rev: number}} info - the label read.
+   * @returns {boolean} true when it changed.
+   */
+  function takeLabel(image, info) {
+    const shown = image.label?.class_id ?? null;
+    if (info.classId === shown) {
+      return false;
+    }
+    queue.setLabel(image.id, info.classId === null ? null : { class_id: info.classId, source: info.source, rev: info.rev });
+    if (shown !== null && info.classId !== null) {
+      warnChanged(image, shown, info.classId);
+    }
+    return true;
   }
 
   /**
@@ -773,8 +832,8 @@ export async function mountLabel(root, project, signal, scope = null) {
   // ---------- keys (listed in the shortcuts dialog, switched off by the Settings choice) ----------
   registerScopedHotkeys(
     [
-      { match: (event) => DIGIT.test(event.code) && !event.shiftKey, label: "1–9", description: () => t("ui.label.keys.pick"), handler: (event) => { const item = classes[Number(event.code.slice(-1)) - 1]; if (item) { assign(item); } } },
-      { match: (event) => DIGIT.test(event.code) && event.shiftKey, label: "Shift + 1–9", description: () => t("ui.label.keys.recent"), handler: (event) => { const item = byId.get(recent[Number(event.code.slice(-1)) - 1]); if (item) { assign(item); } } },
+      { match: (event) => DIGIT.test(event.code) && !event.shiftKey, label: "1–9", description: () => t("ui.label.keys.pick"), handler: (event) => { const item = classes[Number(event.code.slice(-1)) - 1]; if (item) { assign(item, "key"); } } },
+      { match: (event) => DIGIT.test(event.code) && event.shiftKey, label: "Shift + 1–9", description: () => t("ui.label.keys.recent"), handler: (event) => { const item = byId.get(recent[Number(event.code.slice(-1)) - 1]); if (item) { assign(item, "key"); } } },
       { codes: ["ArrowLeft"], label: "←", description: () => t("ui.label.keys.previous"), handler: () => queue.move(-1) },
       { codes: ["ArrowRight"], label: "→", description: () => t("ui.label.keys.next"), handler: () => queue.move(1) },
       { codes: ["Backspace", "Delete"], label: "Backspace / Delete", description: () => t("ui.label.keys.clear"), handler: clearLabel },
@@ -796,8 +855,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     const image = queue.current();
     if (image) {
       session.load(image.id).then((info) => {
-        if (!signal.aborted && queue.current()?.id === image.id && info.classId !== (image.label?.class_id ?? null)) {
-          queue.setLabel(image.id, info.classId === null ? null : { class_id: info.classId, source: info.source, rev: info.rev });
+        if (!signal.aborted && queue.current()?.id === image.id && takeLabel(image, info)) {
           picker.setCurrent(info.classId);
           paintCurrent();
         }

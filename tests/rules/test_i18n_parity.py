@@ -104,7 +104,8 @@ def test_no_text_is_defined_that_the_pages_never_use():
     # ui.type.<type>.title|hint|chip, ui.next.<step>.title|text, ui.label.save.<state>,
     # ui.label.source.<source>, ui.reason.<why a project is busy>, ui.learn.level.<level of a suggestion>,
     # ui.activity.kind.<kind of a queue job>, ui.soon.<section without a screen yet>,
-    # ui.boxes.done.<kind of change of a box>, ui.boxes.source.<source of a box>
+    # ui.boxes.done.<kind of change of a box>, ui.boxes.source.<source of a box>,
+    # ui.label.via.<how a label was written>
     dynamic = (
         "area.",
         "ui.theme.",
@@ -120,6 +121,7 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.soon.",
         "ui.boxes.done.",
         "ui.boxes.source.",
+        "ui.label.via.",
     )
     unused = sorted(
         key

@@ -456,6 +456,12 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   the second option, the model and the strip **Looks like these**: the three nearest labeled examples with their
   class. The queue filters **Suggested: Likely / Uncertain / Don't know** and marks suggestions with a dashed border.
   In Data the grid chip is dashed in the class colour (a solid chip is a label) and the same filters exist.
+- **Trace of label changes** (built): every label write says how it was made (`via`: clicked, with a key, a
+  suggestion accepted or corrected, in a batch, imported, undone). When this screen replaces a class a person had
+  given, a toast says so with Undo ("Changed Hail to Snow. Undo", 6 s); when the screen finds that a class changed
+  while it did not edit it (another tab, a batch in Data), a warning toast stays until closed: "A label changed
+  that you did not edit: Hail to Snow. Undo". The Info tab lists the **History** of the label, newest first: each
+  class it had, what replaced it, when and how.
 - **Tool rail** left of the canvas (built; vertical, 44 px icon buttons without captions: the name is the tooltip and the
   accessible name, and the active tool has a soft fill with a 2 px bar; on phones a small strip floating over the top
   left of the image): the queue button, the tools of the active type and
@@ -1051,7 +1057,8 @@ All of them are in `app.css` (the class colour, the class tag, the picker and th
   belongs beside the page: a 48 px header, a scrolling body and a sticky footer with the primary action; a full-screen
   sheet on phones.
 - **Toast** (`.toast`): rare, bottom right (a workspace anchors them above its bottom bar so they never hide a control), 360 px, a 3 px bar in the semantic colour, "Undo" when it can be undone,
-  5 s and pausing on hover or focus; errors of a form stay next to the field.
+  5 s and pausing on hover or focus; a warning (the word "Warning" before the text) stays until it is closed;
+  errors of a form stay next to the field.
 - **Strip** (`.notice`, `.notice-inline`, `.notice-info`, the import and export cards): a soft fill, a 1 px border of
   the semantic colour at 40%, an icon or a title and one sentence.
 - **Empty state** (`.empty`, the drop zone): a 40 px muted icon, a title, one sentence, one primary button and one link.

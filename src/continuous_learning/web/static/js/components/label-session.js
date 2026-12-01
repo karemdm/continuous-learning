@@ -21,6 +21,9 @@ const UNDO_MAX = 50;
  * @property {string|null} source - how the class was set (`human`, ...), or null.
  * @property {string|null} at - when it was set (ISO 8601), or null.
  * @property {string|null} via - `batch` when it came from a selection, else null.
+ * @property {Object|null} [origin] - for a label made from a suggestion, the suggestion seen (`{model, level, class}`).
+ * @property {Object|null} [updated] - who, when and how (`via`) of the last change, or null.
+ * @property {Object[]} [history] - the classes the image had before, oldest first (`replaced_at`, `replaced_by`, ...).
  */
 
 /**
@@ -30,7 +33,16 @@ const UNDO_MAX = 50;
  */
 function fromApi(out) {
   const [first] = out.image_classes ?? [];
-  return { rev: out.rev, classId: out.class_id ?? null, source: out.source ?? null, at: first?.at ?? null, via: first?.via ?? null };
+  return {
+    rev: out.rev,
+    classId: out.class_id ?? null,
+    source: out.source ?? null,
+    at: first?.at ?? null,
+    via: first?.via ?? null,
+    origin: first?.from ?? null,
+    updated: out.updated ?? null,
+    history: out.history ?? [],
+  };
 }
 
 /**
@@ -40,7 +52,16 @@ function fromApi(out) {
  */
 function fromStored(raw) {
   const [first] = raw.image_classes ?? [];
-  return { rev: raw.rev ?? 0, classId: first?.class ?? null, source: first?.source ?? null, at: first?.at ?? null, via: first?.via ?? null };
+  return {
+    rev: raw.rev ?? 0,
+    classId: first?.class ?? null,
+    source: first?.source ?? null,
+    at: first?.at ?? null,
+    via: first?.via ?? null,
+    origin: first?.from ?? null,
+    updated: raw.updated ?? null,
+    history: raw.history ?? [],
+  };
 }
 
 /**
@@ -103,18 +124,19 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
    * @param {boolean} record - remember it so it can be undone.
    * @param {"human"|"corrected"|"confirmed"} [source] - how the person decided: `confirmed` accepts the suggestion of a
    *   model as it is, `corrected` changes the class it suggested, `human` is a label made without one.
+   * @param {"click"|"key"|null} [how] - how the person picked it, kept with the label so a change can be traced.
    * @returns {Promise<Object>} `{status: "ok", label}`, `{status: "conflict", current}` or `{status: "error", error}`.
    */
-  async function run(imageId, classId, record, source = "human") {
+  async function run(imageId, classId, record, source = "human", how = null) {
     try {
       const before = known.get(imageId) ?? (await load(imageId));
       let answer;
       if (classId === null) {
-        answer = await api(`${base}/labels/${imageId}?rev=${before.rev}`, { method: "DELETE", quiet: true });
+        answer = await api(`${base}/labels/${imageId}?rev=${before.rev}${how ? `&via=${how}` : ""}`, { method: "DELETE", quiet: true });
       } else if (source === "confirmed") {
         answer = await api(`${base}/suggestions/${imageId}/accept`, { method: "POST", body: { rev: before.rev }, quiet: true });
       } else {
-        answer = await api(`${base}/labels/${imageId}`, { method: "PUT", body: { class_id: classId, rev: before.rev, source }, quiet: true });
+        answer = await api(`${base}/labels/${imageId}`, { method: "PUT", body: { class_id: classId, rev: before.rev, source, ...(how ? { via: how } : {}) }, quiet: true });
       }
       const label = fromApi(answer);
       known.set(imageId, label);
@@ -131,7 +153,7 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
         return { status: "conflict", current };
       }
       if (source !== "human" && error instanceof ApiError && (error.code === "no_suggestion" || error.code === "invalid_request")) {
-        return run(imageId, classId, record, "human");  // the suggestion is gone: it is a plain label by the person
+        return run(imageId, classId, record, "human", how);  // the suggestion is gone: it is a plain label by the person
       }
       return { status: "error", error };
     }
@@ -153,9 +175,10 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
      * @param {string} imageId - the image id.
      * @param {string|null} classId - the class id, or null to clear the label.
      * @param {"human"|"corrected"|"confirmed"} [source] - the provenance (see `run`).
+     * @param {"click"|"key"|null} [how] - how the person picked it (see `run`).
      * @returns {Promise<Object>} the outcome (see `run`).
      */
-    write: (imageId, classId, source = "human") => enqueue(() => run(imageId, classId, true, source)),
+    write: (imageId, classId, source = "human", how = null) => enqueue(() => run(imageId, classId, true, source, how)),
     /**
      * Undo the last change made here (waits for the writes before it).
      * @returns {Promise<Object|null>} the outcome plus `imageId` and `classId` restored, or null when there is nothing to undo.

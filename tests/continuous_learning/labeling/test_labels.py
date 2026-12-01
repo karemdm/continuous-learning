@@ -1445,3 +1445,19 @@ def test_reviewing_an_image_kept_to_measure_takes_it_out_and_undo_keeps_it_out(l
     undone = labels.undo_review(pid, ids[0], accepted.rev)
     assert undone.reference.seen_at is not None and undone.class_label is None
     assert labels.review_summary(pid).held_back == 0
+
+
+def test_every_write_says_how_it_was_made(labels, pid, ids):
+    assert labels.set_class(pid, ids[0], "c001", 0, how="key").updated["via"] == "key"
+    assert labels.set_class(pid, ids[0], "c002", 1, how="click").updated["via"] == "click"
+    assert labels.clear(pid, ids[0], 2, how="key").updated["via"] == "key"
+    labels.bulk_set(pid, [ids[1]], "c001")
+    assert labels.get(pid, ids[1]).updated["via"] == "batch"
+    labels.import_class(pid, ids[2], "c002", replace_existing=False)
+    assert labels.get(pid, ids[2]).updated["via"] == "import"
+    labels.import_reference(pid, ids[3], "c001", "measure_some")
+    labels.promote_reference(pid, [ids[3]])
+    assert labels.get(pid, ids[3]).updated["via"] == "import"
+    history = labels.get(pid, ids[0]).history
+    assert [item["replaced_via"] for item in history] == ["click", "key"]
+    assert "via" not in labels.set_class(pid, ids[4], "c001", 0).updated  # not known: not invented

@@ -364,6 +364,10 @@
 .info-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-3); margin: 0; }
 .info-list dt { font-weight: var(--weight-medium); color: var(--muted); }
 .info-list dd { margin: 0; overflow-wrap: anywhere; }
+.label-history { margin-block-start: var(--space-4); }
+.label-history[hidden] { display: none; }
+.label-history-title { margin: 0 0 var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--muted); }
+.label-history-list { margin: 0; padding-inline-start: var(--space-4); display: grid; gap: var(--space-1); font-size: var(--text-sm); }
 
 /* the Shapes tab of a type with boxes (components/shape-list.js): 28 px rows, never tinted by the class colour */
 .shape-panel { flex: 1; min-block-size: 0; display: flex; flex-direction: column; gap: var(--space-2); }

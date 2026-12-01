@@ -1,6 +1,7 @@
 /**
  * The Info tab of the Label workspace: the facts about the image on screen (file, size, position in the list,
- * class and how it was set) as a definition list. The screen gives it texts already formatted, so it only draws.
+ * class and how it was set) as a definition list, and the history of its label (each class it had before, with
+ * who replaced it, when and how). The screen gives it texts already formatted, so it only draws.
  * @module components/label-info
  */
 
@@ -18,7 +19,8 @@ export function createLabelInfo() {
   const list = el("dl", { class: "info-list" });
   const empty = el("p", { class: "muted", hidden: true });
   const near = el("section", { class: "looks-like", hidden: true });
-  const element = el("div", { class: "label-info" }, list, near, empty);
+  const history = el("section", { class: "label-history", hidden: true });
+  const element = el("div", { class: "label-info" }, list, history, near, empty);
 
   /**
    * Add one row.
@@ -36,6 +38,8 @@ export function createLabelInfo() {
     list.replaceChildren();
     near.replaceChildren();
     near.hidden = true;
+    history.replaceChildren();
+    history.hidden = true;
     empty.hidden = facts !== null;
     empty.textContent = t("ui.label.queue.empty");
     if (facts === null) {
@@ -61,6 +65,21 @@ export function createLabelInfo() {
     if (facts.hasReference) {
       row("ui.label.info.reference", t("ui.label.info.reference_hidden"));
     }
+    if (facts.history?.length) {
+      paintHistory(facts.history);
+    }
+  }
+
+  /**
+   * Add the history of the label, newest first: each line already says what changed, who, when and how.
+   * @param {string[]} lines - the lines.
+   */
+  function paintHistory(lines) {
+    history.hidden = false;
+    history.append(
+      el("h3", { class: "label-history-title", text: t("ui.label.history.title") }),
+      el("ol", { class: "label-history-list" }, ...lines.map((line) => el("li", { text: line }))),
+    );
   }
 
   /**
@@ -105,6 +124,7 @@ export function createLabelInfo() {
      *   screen. `boxes` (the number of boxes, as text) replaces the class row on a screen of boxes.
      *   `hasReference` only says that the dataset gave the image a label; the answer itself never reaches this screen.
      *   `suggestion` is the guess of a model for an image nobody labeled (see `paintSuggestion`).
+     *   `history` is the lines of the history of the label, newest first (see `paintHistory`).
      */
     update(next) {
       facts = next;

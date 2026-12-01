@@ -39,7 +39,7 @@ let counter = 0;
  * @param {string[]} [options.recent] - class ids used last, newest first (shown when there are many classes).
  * @param {string|null} [options.currentId] - the class that is "current" (marked with a check).
  * @param {boolean} [options.numbered=true] - show the number key (1 to 9) on the first nine classes.
- * @param {Function} options.onPick - called with the class that was chosen.
+ * @param {Function} options.onPick - called with the class that was chosen and how (`click` or `key`).
  * @param {Function} [options.onEscape] - called when Esc is pressed with nothing typed.
  * @param {Function} [options.onCreate] - makes a class from the text typed, `(name) => Promise`; it rejects
  *   with the refusal (shown under the button). Without it the picker only chooses.
@@ -100,11 +100,12 @@ export function createClassPicker({
   /**
    * Choose a class: clear the text, take the focus off the box (so number keys work again) and tell the page.
    * @param {{id: string, name: string, color: string}} item - the class.
+   * @param {"click"|"key"} how - with the pointer or with the keyboard (Enter in the search).
    */
-  function pick(item) {
+  function pick(item, how) {
     clearSearch();
     input.blur();
-    onPick(item);
+    onPick(item, how);
   }
 
   /**
@@ -168,7 +169,7 @@ export function createClassPicker({
                 style: `--c: ${item.color}`,
                 title: item.name,
                 "aria-label": describe(item, counts[item.id] ?? 0, positions.get(item.id) ?? 0),
-                onclick: () => pick(item),
+                onclick: () => pick(item, "click"),
               },
               el("span", { class: "picker-key picker-key-shift", "aria-hidden": "true", text: `⇧${index + 1}` }),
               classSwatch(item),
@@ -282,7 +283,7 @@ export function createClassPicker({
       event.preventDefault();
       const chosen = shown.find((item) => item.id === active) ?? (query === "" ? null : shown[0]);
       if (chosen) {
-        pick(chosen);
+        pick(chosen, "key");
       } else if (shown.length === 0 && onCreate && query.trim() !== "") {
         if (armed) {
           create();
@@ -307,7 +308,7 @@ export function createClassPicker({
     const option = event.target.closest(".picker-option");
     const item = option && classes.find((candidate) => candidate.id === option.dataset.id);
     if (item) {
-      pick(item);
+      pick(item, "click");
     }
   });
   // a mouse press on a row must not take the focus away from the search box mid-typing
