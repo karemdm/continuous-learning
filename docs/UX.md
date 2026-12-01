@@ -305,11 +305,14 @@ when it ends the folder (with **Copy path**) and the counts (images, with and wi
 failed export says nothing was left in the folder.
 
 **Export of boxes** (in a project of the detection type the **Export** menu lists *COCO (JSON)*, *YOLO (one file per
-image)* and *CVAT XML (for images)* instead of the class layouts): the same dialog (folder, what to export), with a
-**Format** group instead of the layout and no masks checkbox; each format says in one line which files it writes (an empty
-YOLO `.txt` is an image marked complete) and a note says that `manifest.json` is always written, that boxes kept to
-measure are not exported and that nothing is overwritten. The card shows the images, the boxes, the images with and
-without a label and the format (in the strip and under Details). Importing the folder again gives the same boxes.
+image)* and *CVAT XML (for images)*, all with the same download glyph): the format is chosen once, in the menu. The dialog
+is titled by it ("Export as COCO", "Export for CVAT (XML)", "Export as YOLO") and has no format radios; the link **Choose
+another format** shows a segmented control COCO | YOLO | CVAT XML that changes the title. One quiet line says which files
+are written and **What is written** (closed) holds the rest (an empty YOLO `.txt` is an image marked complete, `manifest.json` is
+always written, boxes kept to measure are not exported, nothing is overwritten). The primary button is always enabled; an
+empty folder is answered under the field ("Choose a folder for the export."), and the refusal of a folder that does not
+exist names the two folders by their last part (the whole path is the tooltip). The result is the strip described under
+the import report. Importing the folder again gives the same boxes.
 
 **Grid**: boxes of a fixed square shape (`aspect-ratio`), `object-fit: contain`, `alt` = file name, the name appears on
 hover and focus, the thumbnail size is a small segmented control **S | M | L** (kept in the browser; 2 to 3 per row on phones, about 8 on a

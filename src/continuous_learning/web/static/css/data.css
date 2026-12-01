@@ -450,3 +450,7 @@
 .task-fields { margin-block-start: var(--space-3); padding-block-start: var(--space-3); border-block-start: 1px solid var(--border); }
 .task-job-size { max-inline-size: 10rem; }
 .task-plan:not(:empty) { margin-block-start: var(--space-2); }
+
+.export-written summary { cursor: pointer; font-size: var(--text-base); color: var(--text-2); }
+.export-written[open] summary { margin-block-end: var(--space-2); }
+.export-other { justify-self: start; }

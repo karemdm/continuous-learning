@@ -454,13 +454,13 @@ export async function mountLibrary(root, project, signal) {
           size: "md",
           items: BOX_TYPES.has(project.type)
             ? [
-                { label: t("ui.export.menu.coco"), icon: "tasks", onSelect: () => openExport("coco") },
-                { label: t("ui.export.menu.yolo"), icon: "folder", onSelect: () => openExport("yolo") },
-                { label: t("ui.export.menu.cvat"), icon: "tasks", onSelect: () => openExport("cvat") },
+                { label: t("ui.export.menu.coco"), icon: "download", onSelect: () => openExport("coco") },
+                { label: t("ui.export.menu.yolo"), icon: "download", onSelect: () => openExport("yolo") },
+                { label: t("ui.export.menu.cvat"), icon: "download", onSelect: () => openExport("cvat") },
               ]
             : [
-                { label: t("ui.export.menu.folders"), icon: "folder", onSelect: () => openExport("folders") },
-                { label: t("ui.export.menu.csv"), icon: "tasks", onSelect: () => openExport("csv") },
+                { label: t("ui.export.menu.folders"), icon: "download", onSelect: () => openExport("folders") },
+                { label: t("ui.export.menu.csv"), icon: "download", onSelect: () => openExport("csv") },
               ],
         }),
       );

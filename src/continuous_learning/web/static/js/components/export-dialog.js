@@ -1,19 +1,21 @@
 /**
  * The "Export" dialog: where to write (a folder of this computer, new or empty), what to export (all images,
  * only the labelled ones, or the selection of the grid) and in which layout (class folders, or one folder of
- * images with a CSV), with the masks as an option. The server refuses a folder that has anything in it, so
- * nothing is ever overwritten; that refusal is written under the field and the dialog stays open. An empty path is
- * written under the field as the person leaves it, and the button that starts the export stays disabled until
- * something is typed (no request for it).
+ * images with a CSV), with the masks as an option. For boxes the format is the one chosen in the Export menu: it
+ * is the title of the dialog ("Export as COCO") and only a link ("Choose another format") shows the three
+ * formats again; one quiet line says what is written and the rest is under "What is written". The server refuses a
+ * folder that has anything in it, so nothing is ever overwritten; that refusal is written under the field (with
+ * the names of the folders, the whole path is the tooltip) and the dialog stays open. The button that starts the
+ * export is always enabled: an empty path is answered under the field, with no request.
  * @module components/export-dialog
  */
 
-import { ApiError, api, errorText } from "../shell/api.js";
+import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { isBlankPath } from "../shell/field-rules.js";
 import { createFolderWarning } from "../shell/folder-warning.js";
-import { formatNumber } from "../shell/format.js";
+import { folderName, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { BOX_TYPES, CLASSIFICATION, typePath } from "../shell/types.js";
@@ -27,8 +29,10 @@ const LAYOUT_HELP = { folders: "ui.export.layout.folders_help", csv: "ui.export.
 /** The formats of an export of boxes, in the order of the buttons; the first is the default. */
 export const BOX_FORMATS = ["coco", "yolo", "cvat"];
 const FORMAT_KEY = "export_format";
-const FORMAT_TEXT = { coco: "ui.export.format.coco", yolo: "ui.export.format.yolo", cvat: "ui.export.format.cvat" };
 const FORMAT_HELP = { coco: "ui.export.format.coco_help", yolo: "ui.export.format.yolo_help", cvat: "ui.export.format.cvat_help" };
+const FORMAT_LINE = { coco: "ui.export.format.coco_line", yolo: "ui.export.format.yolo_line", cvat: "ui.export.format.cvat_line" };
+const FORMAT_TITLE = { coco: "ui.export.title.coco", yolo: "ui.export.title.yolo", cvat: "ui.export.title.cvat" };
+const FORMAT_SHORT = { coco: "ui.export.card.format.coco", yolo: "ui.export.card.format.yolo", cvat: "ui.export.card.format.cvat" };
 
 /**
  * Build the body of an export request.
@@ -85,7 +89,7 @@ export async function openExportDialog({ project, layout, selected = [], task = 
   if (boxes && !BOX_FORMATS.includes(chosen.layout)) {
     chosen.layout = BOX_FORMATS[0];
   }
-  const layoutText = boxes ? FORMAT_TEXT : LAYOUT_TEXT;
+  const layoutText = LAYOUT_TEXT;
   const layoutHelpText = boxes ? FORMAT_HELP : LAYOUT_HELP;
   const radios = (name, items, current, onChange) =>
     items.map(([value, text, hint, disabled]) => {
@@ -99,9 +103,52 @@ export async function openExportDialog({ project, layout, selected = [], task = 
   const masks = el("input", { type: "checkbox", id: "export-masks" });
   masks.checked = readSetting(MASKS_KEY, "off") === "on";
   const layoutHelp = el("p", { class: "muted" });
+  const layoutDetail = el("p", { class: "muted" });
+  const switcher = el("div", { class: "segmented", role: "group", "aria-label": t("ui.export.format.title"), hidden: true });
+  const otherFormat = el("button", { type: "button", class: "btn btn-ghost btn-sm export-other", text: t("ui.export.format.other"), onclick: () => {
+    switcher.hidden = false;
+    otherFormat.hidden = true;
+    switcher.querySelector("button").focus();
+  } });
   const paintLayout = () => {
-    layoutHelp.textContent = t(layoutHelpText[chosen.layout]);
+    layoutHelp.textContent = t(boxes ? FORMAT_LINE[chosen.layout] : layoutHelpText[chosen.layout]);
+    layoutDetail.textContent = boxes ? t(layoutHelpText[chosen.layout]) : "";
+    for (const button of switcher.children) {
+      button.setAttribute("aria-pressed", String(button.dataset.format === chosen.layout));
+    }
+    const heading = document.querySelector("dialog[open] .dialog-title");
+    if (boxes && heading) {
+      heading.textContent = t(FORMAT_TITLE[chosen.layout]);
+    }
   };
+  switcher.append(...BOX_FORMATS.map((value) => el("button", { type: "button", "data-format": value, text: t(FORMAT_SHORT[value]), onclick: () => {
+    chosen.layout = value;
+    paintLayout();
+  } })));
+  const layoutBlock = boxes
+    ? el(
+        "div",
+        { class: "form" },
+        layoutHelp,
+        otherFormat,
+        switcher,
+        el("details", { class: "export-written" }, el("summary", { text: t("ui.export.written") }), layoutDetail, el("p", { class: "muted", text: t("ui.export.never_boxes") })),
+      )
+    : el(
+        "fieldset",
+        { class: "labeled-conflicts" },
+        el("legend", { class: "field-label", text: t("ui.export.layout.title") }),
+        ...radios(
+          "layout",
+          Object.keys(layoutText).map((value) => [value, t(layoutText[value])]),
+          chosen.layout,
+          (value) => {
+            chosen.layout = value;
+            paintLayout();
+          },
+        ),
+        layoutHelp,
+      );
   const body = el(
     "div",
     { class: "form" },
@@ -121,23 +168,9 @@ export async function openExportDialog({ project, layout, selected = [], task = 
         },
       ),
     ),
-    el(
-      "fieldset",
-      { class: "labeled-conflicts" },
-      el("legend", { class: "field-label", text: t(boxes ? "ui.export.format.title" : "ui.export.layout.title") }),
-      ...radios(
-        "layout",
-        Object.keys(layoutText).map((value) => [value, t(layoutText[value])]),
-        chosen.layout,
-        (value) => {
-          chosen.layout = value;
-          paintLayout();
-        },
-      ),
-      layoutHelp,
-    ),
+    layoutBlock,
     el("label", { class: "check", for: "export-masks", hidden: boxes }, masks, el("span", { text: t("ui.export.masks") })),
-    el("p", { class: "muted", text: t(boxes ? "ui.export.never_boxes" : "ui.export.never") }),
+    boxes ? null : el("p", { class: "muted", text: t("ui.export.never") }),
   );
   paintLayout();
 
@@ -150,6 +183,7 @@ export async function openExportDialog({ project, layout, selected = [], task = 
    */
   async function start() {
     error.textContent = "";
+    error.removeAttribute("title");
     folder.removeAttribute("aria-invalid");
     const typed = folder.value.trim();
     if (isBlankPath(typed)) {
@@ -175,7 +209,8 @@ export async function openExportDialog({ project, layout, selected = [], task = 
       if (!(failure instanceof ApiError)) {
         throw failure;
       }
-      error.textContent = errorText(failure);
+      error.textContent = failure.code === "export_parent_not_found" ? codeText(failure.code, { ...failure.params, path: folderName(failure.params?.path), parent: folderName(failure.params?.parent) }) : errorText(failure);
+      error.title = errorText(failure);
       warning.note(failure, typed);
       folder.setAttribute("aria-invalid", "true");
       folder.focus();
@@ -189,10 +224,10 @@ export async function openExportDialog({ project, layout, selected = [], task = 
       document.querySelector("dialog[open] .dialog-foot .btn-primary")?.click();
     }
   });
-  const dialog = openDialog({ title: task ? t("ui.export.title_task") : t("ui.export.title"), body, initialFocus: "#export-folder", actions: [{ label: t("ui.export.start"), kind: "primary", onClick: start }] });
+  const dialog = openDialog({ title: boxes ? t(FORMAT_TITLE[chosen.layout]) : task ? t("ui.export.title_task") : t("ui.export.title"), body, initialFocus: "#export-folder", actions: [{ label: t("ui.export.start"), kind: "primary", onClick: start }] });
 
   /**
-   * Show the empty-path message (once the field was touched) and disable the start button while the path is empty.
+   * Show the empty-path message once the field was touched; the start button stays enabled.
    */
   function check() {
     const blank = isBlankPath(folder.value);
@@ -202,7 +237,6 @@ export async function openExportDialog({ project, layout, selected = [], task = 
     } else {
       folder.removeAttribute("aria-invalid");
     }
-    dialog.element.querySelector(".dialog-foot .btn-primary").disabled = blank;
   }
   folder.addEventListener("input", () => {
     touched = true;

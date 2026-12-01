@@ -1443,7 +1443,7 @@ def test_the_forms_disable_the_button_while_a_field_is_wrong_and_check_consent_b
     dialogs = read_static("js", "components", "project-dialogs.js")
     assert "watchFields" in dialogs and "nameProblem" in dialogs and "descriptionProblem" in dialogs
     export = read_static("js", "components", "export-dialog.js")
-    assert "isBlankPath(folder.value)" in export and '.dialog-foot .btn-primary").disabled = blank' in export
+    assert "isBlankPath(folder.value)" in export and "disabled = blank" not in export  # the Start button stays enabled
     train = read_static("js", "components", "train-panel.js")
     assert "!agreed && weights && !weights.cached" in train
     assert 'askConsent(weights, "ui.models.train.consent_accept")' in train
