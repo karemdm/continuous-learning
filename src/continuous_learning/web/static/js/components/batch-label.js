@@ -1,8 +1,8 @@
 /**
  * Label the images selected in the Data grid with one class, using the same class picker (search included) as
  * the Label screen. The class is asked in a dialog; the images are sent to `POST /labels/bulk` in chunks; the
- * grid shows the new class chips at once; and any image that could not be written is listed with its reason,
- * so nothing fails silently.
+ * grid shows the new class chips at once and clears the selection (so the next batch holds only what the person
+ * selects next); and any image that could not be written is listed with its reason, so nothing fails silently.
  * @module components/batch-label
  */
 
@@ -81,6 +81,7 @@ export async function startBatchLabel({ project, classes, grid, onLabeled }) {
     }
     if (updated.length > 0) {
       grid.setLabels(updated, { class_id: item.id, source: "human", rev: 0 });
+      grid.clearSelection();  // kept, it would ride along unseen into the next batch and replace those classes too
       showToast(t("ui.batch.done", { count: updated.length, name: item.name }), { kind: "ok" });
       onLabeled(updated, item.id);
     }

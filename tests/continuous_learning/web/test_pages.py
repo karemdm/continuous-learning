@@ -1772,3 +1772,25 @@ def test_the_header_learn_button_gives_the_reason_as_title_and_description():
     assert 'button.setAttribute("aria-describedby", reason.id);' in panel
     assert "button.title = why || (newest" in panel and "ui.learn.help" in panel
     assert 'const why = later ? t("ui.learn.reason.later")' in panel
+
+
+def test_a_batch_label_clears_the_selection_so_the_next_batch_holds_only_what_is_selected_next():
+    script = read_static("js", "components", "batch-label.js")
+    labelled = script[script.index("if (updated.length > 0) {") :]
+    labelled = labelled[: labelled.index("showToast(")]
+    # an image labelled in one batch must never ride along, unseen, into the next one
+    assert "grid.setLabels(updated" in labelled and "grid.clearSelection();" in labelled
+
+
+@needs_node
+def test_the_accept_key_never_starts_a_class_search_even_before_the_suggestion_is_there():
+    expression = (
+        '[isAcceptKey({code: "KeyA", key: "a", shiftKey: false}),'
+        ' isAcceptKey({code: "KeyA", key: "A", shiftKey: true}),'
+        ' isAcceptKey({code: "KeyS", key: "s", shiftKey: false})]'
+    )
+    assert node_json(("components", "label-screen.js"), "isAcceptKey", expression) == [True, False, False]
+    script = read_static("js", "components", "label-screen.js")
+    # A matches whatever the suggestion is doing and comes before the letters that open the search
+    assert '{ match: isAcceptKey, label: "A"' in script
+    assert script.index("match: isAcceptKey") < script.index("match: isLetter")

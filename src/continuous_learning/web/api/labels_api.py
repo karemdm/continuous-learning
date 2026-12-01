@@ -67,6 +67,7 @@ class LabelOut(BaseModel):
     has_reference: bool = False
     complete: bool = False
     absent: list[str] = []
+    history: list[dict[str, Any]] = []
 
 
 class LabelSet(Strict):
@@ -208,6 +209,7 @@ def label_out(record: LabelRecord) -> LabelOut:
         has_reference=record.reference is not None,
         complete=record.complete,
         absent=list(record.absent),
+        history=list(record.history),
     )
 
 

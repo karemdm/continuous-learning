@@ -112,6 +112,22 @@ def test_bulk_labels_a_selection_and_reports_failures(client, pid, ids):
     assert (missing.status_code, missing.json()["code"]) == (404, "class_not_found")
 
 
+def test_a_label_tells_which_class_a_batch_replaced(client, pid, ids):
+    assert put(client, pid, ids[0], "c001", 0).status_code == 200
+    assert client.get(label_url(pid, ids[0])).json()["history"] == []
+    client.post(
+        f"/api/projects/{pid}/types/classification/labels/bulk",
+        json={"image_ids": [ids[0]], "class_id": "c002"},
+    )
+    (item,) = client.get(label_url(pid, ids[0])).json()["history"]
+    assert (item["class"], item["source"], item["replaced_by"], item["replaced_via"]) == (
+        "c001",
+        "human",
+        "human",
+        "batch",
+    )
+
+
 def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
     put(client, pid, ids[0], "c001", 0)
     client.post(

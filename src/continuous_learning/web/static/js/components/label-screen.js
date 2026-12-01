@@ -62,6 +62,17 @@ function isLetter(event) {
 }
 
 /**
+ * Tell whether a key press is the accept key (A). It stays the accept key while the suggestion is still loading
+ * or when there is none: it then does nothing, instead of starting a class search that the next Enter would
+ * pick as a class the person never chose.
+ * @param {KeyboardEvent} event - the key press.
+ * @returns {boolean} true for A without Shift.
+ */
+export function isAcceptKey(event) {
+  return event.code === "KeyA" && !event.shiftKey;
+}
+
+/**
  * Read the task (and its jobs) the screen is scoped to.
  * @param {string} projectId - the project.
  * @param {string} type - the annotation type (the jobs come with the labeled count of it).
@@ -773,7 +784,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       { match: (event) => event.key === "-" || event.key === "_", label: "−", description: () => t("ui.label.keys.zoom_out"), handler: () => canvas.zoomBy(-1) },
       { codes: ["Digit0", "Numpad0"], label: "0", description: () => t("ui.label.keys.fit"), handler: () => canvas.fit() },
       { match: (event) => event.key === "Enter" && !event.shiftKey && canAccept() && !event.target.closest?.("button, a, summary"), label: "Enter", description: () => t("ui.label.keys.accept"), handler: accept },
-      { match: (event) => event.code === "KeyA" && !event.shiftKey && canAccept(), label: "A", description: () => t("ui.label.keys.accept"), handler: accept },
+      { match: isAcceptKey, label: "A", description: () => t("ui.label.keys.accept"), handler: accept },
       { match: isLetter, label: "A–Z", description: () => t("ui.label.keys.type"), handler: (event) => openSearch(event.key) },
     ],
     signal,

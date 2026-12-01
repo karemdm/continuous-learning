@@ -566,7 +566,9 @@ Reject, the queue sorted by uncertainty): one editor, two modes.
   classes show under it, and the search box scrolls with the list.
   Long names typed by the person (project, class) wrap anywhere instead of widening the page.
 - **Keys** (listed under `?`, never fire in a text field or dialog, off with the Settings switch): `1`-`9`,
-  `Shift + 1-9`, letters and `/` (search), `<-` and `->` (previous and next without labelling), `Backspace` or `Delete`
+  `Shift + 1-9`, letters and `/` (search; `A` only accepts the suggestion and does nothing while it is still loading,
+  so it never starts a search that the next Enter would apply), `<-` and `->` (previous and next without labelling),
+  `Backspace` or `Delete`
   (remove the label), `Ctrl/Cmd + Z` (undo the last change; the image it touched opens), `+` `-` `0` (zoom, fit). On
   this screen the digits label and the letters search the classes, so the `g` sequences do not work here.
 - **Concurrency**: every write sends the `rev` it saw. If another tab changed the image meanwhile, a dialog says in

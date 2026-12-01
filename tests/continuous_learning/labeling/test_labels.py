@@ -31,6 +31,7 @@ from continuous_learning.labeling.labels import (
     ACCEPTED_BATCH,
     CONFIRMED,
     CORRECTED,
+    HISTORY_MAX,
     HUMAN,
     LABEL_SOURCES,
     SOURCES,
@@ -208,6 +209,53 @@ def test_bulk_replaces_any_label_and_one_damaged_file_fails_alone(labels, pid, i
     assert report.updated == (ids[0], ids[2])
     assert [(item.image_id, item.code) for item in report.failed] == [(ids[1], "damaged_file")]
     assert labels.get(pid, ids[0]).class_label.class_id == "c002"
+
+
+def test_a_batch_that_replaces_a_persons_class_keeps_the_class_it_replaced(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.bulk_set(pid, [ids[0]], "c002")
+    after = labels.get(pid, ids[0])
+    assert after.class_label.class_id == "c002" and after.rev == 2
+    (item,) = after.history
+    assert (item["class"], item["source"], item["replaced_by"], item["replaced_via"]) == (
+        "c001",
+        "human",
+        "human",
+        "batch",
+    )
+    assert item["replaced_at"] == after.class_label.at and "via" not in item
+    stored = json.loads(labels.path_of(pid, ids[0]).read_text(encoding="utf-8"))
+    assert stored["history"] == [item]
+
+
+def test_the_history_follows_every_replace_and_clear_and_nothing_else(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    assert labels.get(pid, ids[0]).history == ()  # a first label replaces nothing
+    labels.set_class(pid, ids[0], "c002", 1, CORRECTED)
+    labels.suggest(pid, ids[0], "c001", 0.9, 1, "r1")
+    labels.set_class(pid, ids[0], "c002", 2, CORRECTED)  # the same class and source: no write, no history
+    cleared = labels.clear(pid, ids[0], 2)
+    assert [(item["class"], item["source"], item["replaced_by"]) for item in cleared.history] == [
+        ("c001", "human", "corrected"),
+        ("c002", "corrected", "human"),
+    ]
+    assert "replaced_via" not in cleared.history[0]
+    assert labels.get(pid, ids[0]).history == cleared.history
+
+
+def test_the_history_keeps_the_last_items_only(labels, pid, ids):
+    rev = 0
+    for turn in range(HISTORY_MAX + 3):
+        rev = labels.set_class(pid, ids[0], "c001" if turn % 2 == 0 else "c002", rev).rev
+    history = labels.get(pid, ids[0]).history
+    assert len(history) == HISTORY_MAX
+    assert history[-1]["class"] == "c002"  # the class the last write replaced
+
+
+def test_a_label_without_history_keeps_the_shape_of_the_released_files(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    data = json.loads(labels.path_of(pid, ids[0]).read_text(encoding="utf-8"))
+    assert "history" not in data and data["format_version"] == 1
 
 
 def test_bulk_needs_a_known_project_and_class(labels, pid, ids):
@@ -687,7 +735,9 @@ def test_a_write_keeps_the_released_shape_of_the_file(released_workspace):
         projects = Projects(opened)
         Labels(projects, Images(projects)).set_class("p0001", image_id(2), "c001", 1)
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert list(data) == RELEASED_KEYS and data["format_version"] == 1 and data["rev"] == 2
+    # the class it replaced goes to an added key: the released versions read only the keys they know
+    assert list(data) == [*RELEASED_KEYS, "history"] and data["format_version"] == 1 and data["rev"] == 2
+    assert [item["class"] for item in data["history"]] == ["c002"]
     assert data["suggestions"][0]["class"] == "c001"  # kept
 
 

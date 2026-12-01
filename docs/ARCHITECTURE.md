@@ -470,7 +470,11 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   `rev` of a file is never reused); an image that never had a change has no file and reads as `rev` 0.
 - `updated = {by, at}` is the light history: the provenance (`by`) and the time of the last change; `via: batch`
   on an item marks a selection labelled in the grid. A bulk write has no `rev` check (the person picked the
-  class for the whole selection), each image is its own write and the report lists the ones that failed.
+  class for the whole selection), each image is its own write and the report lists the ones that failed. The
+  Data grid clears its selection after a selection label, so an image never rides along into the next one.
+- `history` (written once a class is replaced or cleared) keeps the classes the image had before, oldest first,
+  each with `replaced_at`, `replaced_by` (the provenance of the change) and `replaced_via` (`batch`, `import`),
+  so a changed label can always be traced; the label API returns it. It keeps the last 50 items.
 - Only `human`, `corrected`, `confirmed` and `accepted_batch` can be stored in `image_classes`/`objects`
   (`invalid_provenance` otherwise: `model` and `rejected` live only in the suggestion lists). A bulk
   acceptance (`accepted_batch`) over a label a person made or reviewed is refused (`label_protected`).

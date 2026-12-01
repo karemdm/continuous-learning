@@ -23,6 +23,10 @@ polygons or masks needs no migration::
   value is a ``label_conflict`` that carries the current label. Writing a suggestion does not change ``rev``,
   so a model job never makes a person's edit fail. ``updated`` is the light history: who (the provenance) and
   when of the last change.
+- ``history`` (only once a class was replaced or cleared): the classes the image had before, oldest first,
+  each with who replaced it and when (``{"class", "source", "at", "via"?, "replaced_at", "replaced_by",
+  "replaced_via"?}``), so a changed label can always be traced. It keeps the last ``HISTORY_MAX`` items. The
+  released versions read only the keys they know, so a format 1 file with a history stays readable by them.
 - ``state``: ``labeled`` when there is a class or an object, else ``unlabeled`` (``reviewed`` and ``skipped``
   arrive with the review). A cleared label keeps its file (and its ``rev``), so a ``rev`` is never reused.
 
@@ -161,6 +165,7 @@ KEPT = "kept"  # it had another class and the import left it
 SAME = "same"  # it already had this class
 SUGGESTION_KIND = "class"
 SUGGESTION_ID = "s1"
+HISTORY_MAX = 50  # the most replaced classes the history of an image keeps (the oldest go first)
 
 LabelState = Literal["all", "unlabeled", "labeled"]
 # What an image of an annotation type of boxes is: marked complete, with at least one box, or neither (empty)
@@ -303,6 +308,7 @@ class LabelRecord:
         reference: the answer kept aside to measure (never part of the support), or None.
         complete: True when a person marked every object of the image as drawn (annotation types of boxes).
         absent: class ids a person marked "not here" on the image (annotation types of boxes).
+        history: the classes the image had before, oldest first, each with who replaced it and when.
     """
 
     image_id: str
@@ -316,6 +322,7 @@ class LabelRecord:
     reference: ReferenceLabel | None = None
     complete: bool = False
     absent: tuple[str, ...] = ()
+    history: tuple[JsonObject, ...] = ()
 
     @property
     def state(self) -> str:
@@ -385,7 +392,8 @@ class LabelRecord:
 
         Returns:
             ``rev``, ``state``, ``image_classes``, ``objects``, ``suggestions``, ``rejected_suggestions`` and,
-            when there are, ``updated`` (after the first change), ``reference``, ``complete`` and ``absent``.
+            when there are, ``updated`` (after the first change), ``reference``, ``complete``, ``absent`` and
+            ``history``.
         """
         data: JsonObject = {
             "rev": self.rev,
@@ -403,6 +411,8 @@ class LabelRecord:
             data["complete"] = True
         if self.absent:
             data["absent"] = list(self.absent)
+        if self.history:
+            data["history"] = list(self.history)
         return data
 
     def to_json(self) -> JsonObject:
@@ -444,10 +454,33 @@ class LabelRecord:
             reference=None if reference is None else ReferenceLabel.from_json(reference),
             complete=bool(data.get("complete", False)),
             absent=tuple(str(item) for item in data.get("absent", [])),
+            history=tuple(dict(item) for item in data.get("history", [])),
         )
         if any(item.source not in LABEL_SOURCES for item in record.image_classes):
             raise ValueError("a label has a source that cannot be a label")
         return record
+
+
+def with_history(current: LabelRecord, by: str, via: str | None, at: str) -> tuple[JsonObject, ...]:
+    """Add the class an image is about to lose to its history.
+
+    Args:
+        current: the label before the change.
+        by: the provenance of the change (who replaces or clears the class).
+        via: ``batch`` or ``import`` when the change came that way, else None.
+        at: when the change happens, ISO 8601 UTC.
+
+    Returns:
+        The history with the current class appended (the last ``HISTORY_MAX`` items), or the history as it is
+        when the image has no class.
+    """
+    before = current.class_label
+    if before is None:
+        return current.history
+    item: JsonObject = {**before.to_json(), "replaced_at": at, "replaced_by": by}
+    if via is not None:
+        item["replaced_via"] = via
+    return (*current.history, item)[-HISTORY_MAX:]
 
 
 @dataclass(frozen=True)
@@ -991,6 +1024,7 @@ class Labels:
             if not stored.has(annotation_type):
                 return current
             boxes = annotation_type in BOX_TYPES
+            stamp = now_iso()
             changed = replace(
                 current,
                 rev=current.rev + 1,
@@ -1000,7 +1034,8 @@ class Labels:
                 else current.objects,
                 complete=False if boxes else current.complete,
                 absent=() if boxes else current.absent,
-                updated={"by": HUMAN, "at": now_iso()},
+                updated={"by": HUMAN, "at": stamp},
+                history=with_history(current, HUMAN, None, stamp),
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
@@ -1959,6 +1994,7 @@ class Labels:
                 image_classes=(ClassLabel(class_id, source, stamp, via),),
                 updated={"by": source, "at": stamp},
                 reference=self._after_label(current.reference, via, stamp),
+                history=with_history(current, source, via, stamp),
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
