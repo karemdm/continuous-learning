@@ -8,7 +8,7 @@
 import { el } from "../shell/dom.js";
 import { classChip, classSwatch } from "./class-chip.js";
 import { t } from "../shell/i18n.js";
-import { DONT_KNOW, suggestionChip } from "./suggestion-chip.js";
+import { DONT_KNOW, personChip, suggestionChip } from "./provenance-chip.js";
 
 /**
  * Create the Info panel.
@@ -53,7 +53,7 @@ export function createLabelInfo() {
     } else {
       row(
         "ui.label.info.class",
-        facts.item ? el("span", { class: "class-chip", style: `--c: ${facts.item.color}` }, classSwatch(facts.item), el("span", { class: "class-chip-name", text: facts.item.name })) : t("ui.label.queue.unlabeled"),
+        facts.item ? personChip(facts.item, { source: facts.source, via: facts.via }) : t("ui.label.queue.unlabeled"),
       );
     }
     if (facts.how) {
@@ -120,6 +120,7 @@ export function createLabelInfo() {
     /**
      * Show the facts of an image.
      * @param {{name: string, size: string, position: string, item: {name: string, color: string}|null, how: string,
+     *   source?: string, via?: string|null,
      *   hasReference: boolean, suggestion?: Object|null, boxes?: string}|null} next - the facts, or null when no image is on
      *   screen. `boxes` (the number of boxes, as text) replaces the class row on a screen of boxes.
      *   `hasReference` only says that the dataset gave the image a label; the answer itself never reaches this screen.

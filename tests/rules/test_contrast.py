@@ -113,6 +113,8 @@ UI_PAIRS: list[tuple[str, str]] = (
     # to 2.7:1 on the light value), and the black and white sandwich of handles and chips
     + [(f"{name}-on-canvas", "canvas") for name in ("selected", "suggest", "reference")]
     + [("handle-ring", "handle-fill")]
+    # the level icons of a suggestion chip also sit on the pressed segment and the selected row (#344 1.4)
+    + [(name, "surface-3") for name in ("ok", "warn", "muted")]
 )
 
 
@@ -157,6 +159,8 @@ def test_no_row_chip_or_tile_is_filled_or_framed_in_a_class_colour():
         ".picker-handle",
         ".progress-seg",
         ".canvas.has-suggestion",
+        ".person-chip",  # a person's label is filled with the class colour (#344): solid = a person
+        ".person-mark",
     }
     for sheet in SHEETS:
         css = re.sub(r"/\*.*?\*/", "", (CSS_DIR / sheet).read_text(encoding="utf-8"), flags=re.S)
@@ -164,6 +168,14 @@ def test_no_row_chip_or_tile_is_filled_or_framed_in_a_class_colour():
         for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
             if "var(--c)" in body and not any(name in selector for name in allowed):
                 assert "background: var(--c)" not in body and "border" not in body, (sheet, selector.strip())
+
+
+def test_the_dashed_line_of_a_suggestion_is_the_control_border():
+    # --suggest-line is an alias, so its 3:1 is the one of --control-border measured above
+    css = TOKENS.read_text(encoding="utf-8")
+    assert re.search(r"--suggest-line:\s*var\(--control-border\)", css)
+    label = (CSS_DIR / "label.css").read_text(encoding="utf-8")
+    assert "dashed var(--suggest-line)" in label and "dashed var(--brand)" not in label
 
 
 def test_the_class_tokens_are_the_palette_of_the_classes():

@@ -17,7 +17,6 @@ import { ApiError, api, canRetry, errorText } from "../shell/api.js";
 import { sectionHref, setCurrentProject } from "../shell/current-project.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
-import { classSwatch } from "./class-chip.js";
 import { formatDate, formatNumber } from "../shell/format.js";
 import { historyLines } from "./label-history.js";
 import { registerScopedHotkeys } from "../shell/hotkeys.js";
@@ -35,7 +34,8 @@ import { createLabelCanvas } from "./label-canvas.js";
 import { createLabelInfo } from "./label-info.js";
 import { createSuggestionOverlay, createSuggestions } from "./label-suggestion.js";
 import { createLearnPanel } from "./learn-panel.js";
-import { DONT_KNOW, suggestionChip } from "./suggestion-chip.js";
+import { DONT_KNOW, personChip, suggestionChip } from "./provenance-chip.js";
+import { createProvenanceLegend } from "./provenance-legend.js";
 import { createLabelProgress } from "./label-progress.js";
 import { createLabelQueue } from "./label-queue.js";
 import { createScopeStrip, formatScope, parseScope, readScopeSummary, scopeExists } from "./label-scope.js";
@@ -226,6 +226,8 @@ export async function mountLabel(root, project, signal, scope = null) {
     onChange: paintQueue,
   });
   q("#label-queue").append(queue.element);
+  const legend = createProvenanceLegend();
+  q("#label-queue").append(legend.element);
   const info = createLabelInfo();
   const suggestions = createSuggestions({ projectId: project.id, type: project.type });
   const overlay = createSuggestionOverlay(canvas.element);
@@ -346,9 +348,9 @@ export async function mountLabel(root, project, signal, scope = null) {
       return;
     }
     let how = "";
+    const cached = item ? session.cached(image.id) : null;
+    const source = item ? (image.label.source ?? cached?.source ?? "human") : null;
     if (item) {
-      const cached = session.cached(image.id);
-      const source = image.label.source ?? cached?.source ?? "human";
       how = [t(`ui.label.source.${source}`), cached?.via === "batch" ? t("ui.label.source.batch") : null, cached?.at ? formatDate(cached.at) : null].filter(Boolean).join(" · ");
     }
     info.update({
@@ -356,6 +358,8 @@ export async function mountLabel(root, project, signal, scope = null) {
       size: t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }),
       position: t("ui.label.position", { index: formatNumber(queue.index() + 1), total: formatNumber(queue.state().total) }),
       item: item ?? null,
+      source,
+      via: cached?.via ?? null,
       how,
       hasReference: Boolean(image.reference),
       history: historyLines(session.cached(image.id), byId),
@@ -378,7 +382,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     }
     holder.replaceChildren(
       el("span", { class: "current-state", text: t("ui.label.current.is") }),
-      el("span", { class: "class-chip current-chip", style: `--c: ${item.color}` }, classSwatch(item), el("span", { class: "class-chip-name", text: item.name })),
+      personChip(item, { source, via: cached?.via ?? null, extra: "current-chip" }),
       el("span", { class: "muted current-how", text: how }),
     );
   }
@@ -871,6 +875,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       filters.refresh();
       picker.refresh();
       queue.refresh();
+      legend.refresh();
       rail.refresh();
       tabs.refresh();
       tune.refresh();

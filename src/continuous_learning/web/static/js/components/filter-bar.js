@@ -15,7 +15,7 @@ import { t } from "../shell/i18n.js";
 import { ALL } from "../shell/image-filter.js";
 import { CLASSIFICATION, typePath } from "../shell/types.js";
 import { openClassDialog } from "./class-dialog.js";
-import { LEVELS, LEVEL_ICONS, levelText } from "./suggestion-chip.js";
+import { LEVELS, LEVEL_ICONS, levelText } from "./provenance-chip.js";
 import { icon } from "../shell/icons.js";
 
 /** The filters of a type of boxes: marked complete, with at least one box, neither (docs/models/README.md 2.4). */

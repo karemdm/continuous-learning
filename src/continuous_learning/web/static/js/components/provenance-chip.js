@@ -1,0 +1,111 @@
+/**
+ * The two chips that tell a person's label from a model suggestion, the same in every place and for every
+ * annotation type: **solid with a person glyph = a person decided; outlined with a level icon and word = the model
+ * guessed and nobody has decided yet**.
+ *
+ * - The chip of a person's label is filled with the class colour, with the person glyph and the name in the black
+ *   or white that reads on it. A small mark says how the label came from a suggestion: a check (accepted), a
+ *   pencil (corrected); a label accepted in a batch has a muted glyph and the tag "Batch" (it does not teach).
+ * - The chip of a suggestion is neutral (never the class colour) with a dashed outline (dotted for Don't know), the
+ *   class swatch and name, and the level as an icon and a word. The level is never a percentage and never colour
+ *   alone: Likely has a check, Uncertain a triangle, Don't know a question mark; Don't know offers no class.
+ * @module components/provenance-chip
+ */
+
+import { el } from "../shell/dom.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+import { classSwatch, onColor } from "./class-chip.js";
+
+/** The levels of a suggestion, most sure first. */
+export const LEVELS = ["likely", "uncertain", "dont_know"];
+/** The icon of each level (outside the class colour, never inside it). */
+export const LEVEL_ICONS = { likely: "check", uncertain: "warning", dont_know: "question" };
+/** The level a suggestion has when the model is not sure which class it is. */
+export const DONT_KNOW = "dont_know";
+/** The mark of a person's label made from a suggestion, by provenance. */
+const SOURCE_MARKS = { confirmed: "check", corrected: "edit" };
+
+/**
+ * Give the word of a level.
+ * @param {string} level - `likely`, `uncertain` or `dont_know`.
+ * @returns {string} the translated word.
+ */
+export function levelText(level) {
+  return t(`ui.learn.level.${level}`);
+}
+
+/**
+ * Say in a sentence what a suggestion is, for a screen reader and for the tooltip.
+ * @param {{name: string}|null} item - the suggested class (null for Don't know).
+ * @param {string} level - the level.
+ * @returns {string} for example "Suggestion: Crack, Likely. Not a label yet" or "Suggestion: Don't know. Not a label yet".
+ */
+export function suggestionText(item, level) {
+  return item && level !== DONT_KNOW ? t("ui.learn.suggestion.is", { name: item.name, level: levelText(level) }) : t("ui.learn.suggestion.none", { level: levelText(level) });
+}
+
+/**
+ * Build the chip of a suggestion.
+ * @param {{name: string, color: string}|null} item - the suggested class (ignored for Don't know).
+ * @param {string} level - the level.
+ * @param {string} [extra] - extra CSS classes (`is-mini` for the small version on thumbnails).
+ * @returns {HTMLElement} the chip, a `<span>` with the whole sentence as its tooltip.
+ */
+export function suggestionChip(item, level, extra = "") {
+  const named = item && level !== DONT_KNOW ? item : null;
+  return el(
+    "span",
+    { class: `suggest-chip is-${level} ${extra}`.trim(), title: suggestionText(item, level) },
+    named ? classSwatch(named) : null,
+    named ? el("span", { class: "suggest-name", text: named.name }) : null,
+    el("span", { class: "suggest-level" }, el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])), el("span", { class: "suggest-word", text: levelText(level) })),
+  );
+}
+
+/**
+ * Say in a sentence what a person's label is, for a screen reader and for the tooltip.
+ * @param {{name: string}} item - the class.
+ * @param {string} [source] - the provenance (`human`, `confirmed`, `corrected`, `accepted_batch`).
+ * @param {string|null} [via] - `import` for a label that came with an imported dataset.
+ * @returns {string} for example "Labeled by a person: Crack. Accepted from a suggestion".
+ */
+export function personText(item, source = "human", via = null) {
+  const parts = [t("ui.provenance.person", { name: item.name })];
+  if (source === "confirmed") {
+    parts.push(t("ui.provenance.confirmed"));
+  } else if (source === "corrected") {
+    parts.push(t("ui.provenance.corrected"));
+  } else if (source === "accepted_batch") {
+    parts.push(t("ui.provenance.batch"));
+  } else if (via === "import") {
+    parts.push(t("ui.provenance.imported"));
+  }
+  return parts.join(". ");
+}
+
+/**
+ * Build the chip of a person's label: the class colour as the fill, the person glyph and the name.
+ * @param {{name: string, color: string}} item - the class.
+ * @param {Object} [options] - how to draw it.
+ * @param {string} [options.source] - the provenance; `confirmed` and `corrected` add a mark, `accepted_batch` mutes
+ *   the glyph and adds the tag "Batch".
+ * @param {string|null} [options.via] - `import` for an imported label (said in the tooltip).
+ * @param {string} [options.extra] - extra CSS classes (`is-mini` on thumbnails).
+ * @returns {HTMLElement} the chip, a `<span>` with the whole sentence as its tooltip.
+ */
+export function personChip(item, { source = "human", via = null, extra = "" } = {}) {
+  const mark = SOURCE_MARKS[source];
+  const batch = source === "accepted_batch";
+  return el(
+    "span",
+    {
+      class: `person-chip ${batch ? "is-batch" : ""} ${extra}`.replace(/\s+/g, " ").trim(),
+      style: `--c: ${item.color}; --on-c: ${onColor(item.color)}`,
+      title: personText(item, source, via),
+    },
+    el("span", { class: "person-glyph", "aria-hidden": "true" }, icon("person"), mark ? el("span", { class: "person-mark" }, icon(mark)) : null),
+    el("span", { class: "person-name", text: item.name }),
+    batch ? el("span", { class: "person-tag", text: t("ui.provenance.batch_tag") }) : null,
+  );
+}

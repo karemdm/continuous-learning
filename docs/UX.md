@@ -449,13 +449,22 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   the suggestions of the images nobody labeled. Your labels are never changed.") and, when no family can be used, the
   button is disabled with that reason beside it (tooltip and description) instead of starting a job that fails; a fine-tuning family shows the new-example
   count above its own button.
-- **Suggestion on the image** (built): a dashed outline around the image and a chip with the class colour, the class
-  name and the level in words (Likely, Uncertain, Don't know; never a percentage). **Enter** or **A** accepts it
-  (the label becomes `confirmed`), a class key corrects it (`corrected`); nothing becomes a label without an
-  action. For Don't know the chip shows only the level and Enter does nothing. The Info tab lists the suggestion,
-  the second option, the model and the strip **Looks like these**: the three nearest labeled examples with their
-  class. The queue filters **Suggested: Likely / Uncertain / Don't know** and marks suggestions with a dashed border.
-  In Data the grid chip is dashed in the class colour (a solid chip is a label) and the same filters exist.
+- **Person versus suggestion** (built, one visual language for every place and annotation type): **solid with a
+  person glyph = a person decided; outlined with a level icon and word = the model guessed and nobody has decided
+  yet**. The chip of a person's label is filled with the class colour, the person glyph and the name in the black
+  or white that reads on it (4.5:1), with a small mark for how it came from a suggestion (check: accepted,
+  pencil: corrected; a batch-accepted label has a muted glyph and the tag "Batch", it does not teach); the tooltip
+  says "Labeled by a person: Crack" and the mark. The chip of a suggestion is neutral (never the class colour),
+  1.5 px dashed in `--suggest-line` (dotted for Don't know), with the class swatch and name and the level as an
+  icon and a word (Likely check, Uncertain triangle, Don't know question mark; never a percentage, a score or a
+  digit); its tooltip says "Suggestion: Crack, Likely. Not a label yet". Thumbnails of the Label queue and the
+  Data grid have a solid frame for a person's label, a dashed one for a suggestion and none for nothing yet; the
+  selection ring always wins. The legend line (a sample of each chip and its meaning) sits under the queue.
+- **Suggestion on the image** (built): a dashed outline around the image (`--suggest-on-canvas`) and the
+  suggestion chip in its corner. **Enter** or **A** accepts it (the label becomes `confirmed`), a class key
+  corrects it (`corrected`); nothing becomes a label without an action. For Don't know the chip shows only the
+  level and Enter does nothing. The Info tab lists the suggestion, the second option, the model and the strip
+  **Looks like these**: the three nearest labeled examples with their class.
 - **Trace of label changes** (built): every label write says how it was made (`via`: clicked, with a key, a
   suggestion accepted or corrected, in a batch, imported, undone). When this screen replaces a class a person had
   given, a toast says so with Undo ("Changed Hail to Snow. Undo", 6 s); when the screen finds that a class changed

@@ -11,11 +11,10 @@
 
 import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { classSwatch } from "./class-chip.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { ALL, filterQuery } from "../shell/image-filter.js";
-import { suggestionChip, suggestionText } from "./suggestion-chip.js";
+import { personChip, personText, suggestionChip, suggestionText } from "./provenance-chip.js";
 
 const PAGE_SIZE = 120;
 const REVEAL_PAGE_SIZE = 500;
@@ -50,11 +49,9 @@ function paintClass(cell, image, classes) {
   cell.classList.toggle("is-reference", reference !== null);
   cell.classList.toggle("is-labeled", item !== undefined);
   cell.style.setProperty("--c", item ? item.color : "transparent");
-  cell.querySelector(".thumb-img").alt = item ? `${image.name}, ${item.name}` : image.name;
+  cell.querySelector(".thumb-img").alt = item ? `${image.name}, ${personText(item, image.label.source)}` : image.name;
   if (item) {
-    cell.append(
-      el("span", { class: "thumb-class", title: item.name }, classSwatch(item), el("span", { class: "thumb-class-name", text: item.name })),
-    );
+    cell.append(el("span", { class: "thumb-class" }, personChip(item, { source: image.label.source, extra: "is-mini" })));
   }
   const marked = image.boxes > 0 || image.complete;  // a type of boxes: the same two marks as the Label queue
   cell.classList.toggle("has-marks", Boolean(marked));
@@ -73,7 +70,6 @@ function paintClass(cell, image, classes) {
   }
   if (guess) {
     const guessed = guess.level !== "dont_know" ? (classes.get(guess.class_id) ?? null) : null;
-    cell.style.setProperty("--c", guessed ? guessed.color : "transparent");
     cell.append(el("span", { class: "thumb-suggest" }, suggestionChip(guessed, guess.level, "is-mini")));
     cell.querySelector(".thumb-img").alt = `${image.name}, ${suggestionText(guessed, guess.level)}`;
   }

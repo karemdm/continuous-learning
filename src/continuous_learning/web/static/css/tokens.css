@@ -89,6 +89,12 @@
   --fill-mask: 0.35;
   --suggest: var(--area-evaluate);     /* a model suggestion: dashed outline, no fill */
   --suggest-dash: 8 5;
+  /* person's label versus model suggestion (#344): a solid chip with the person glyph, a dashed neutral one */
+  --suggest-line: var(--control-border);  /* the dashed outline of a suggestion chip and frame: 3:1 */
+  --suggest-dash-w: 1.5px;
+  --person-glyph-size: 12px;
+  --chip-h: 20px;
+  --chip-h-mini: 18px;
   --human: var(--text);                /* a person's label: solid stroke */
   --reference: light-dark(#00695c, #5fd0bf);
   --selected: var(--brand);

@@ -12,11 +12,10 @@
 
 import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { classSwatch } from "./class-chip.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { ALL, filterQuery, matchesMarks } from "../shell/image-filter.js";
-import { suggestionChip, suggestionText } from "./suggestion-chip.js";
+import { personChip, personText, suggestionChip, suggestionText } from "./provenance-chip.js";
 
 const PAGE_SIZE = 200;
 const NEAR_END = 30;
@@ -64,7 +63,7 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
     const guess = item ? null : image.suggestion;
     let state = t("ui.label.queue.unlabeled");
     if (item) {
-      state = t("ui.label.queue.labeled_as", { name: item.name });
+      state = personText(item, image.label.source);
     } else if (image.boxes || image.complete) {
       state = [t("ui.boxes.count", { count: image.boxes ?? 0 }), image.complete ? t("ui.boxes.state.complete") : null].filter(Boolean).join(", ");
     } else if (guess?.level) {
@@ -92,7 +91,7 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
     const mark = box.querySelector(".queue-mark");
     mark.replaceChildren();
     if (item) {
-      mark.append(el("span", { class: "queue-check", "aria-hidden": "true" }, icon("check")), classSwatch(item), el("span", { class: "queue-class", title: item.name, text: item.name }));
+      mark.append(personChip(item, { source: image.label.source, extra: "is-mini" }));
     } else if (boxes !== null) {
       mark.append(
         ...(image.complete ? [el("span", { class: "queue-check", "aria-hidden": "true" }, icon("check"))] : []),

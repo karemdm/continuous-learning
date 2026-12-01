@@ -1,0 +1,69 @@
+/**
+ * The legend of the two chips, one sentence drawn the same everywhere (under the Label queue, in the Data toolbar,
+ * in the Overview card): a sample of the solid chip of a person's label and a sample of the dashed chip of a model
+ * suggestion, each with its meaning. On a narrow screen it can fold into a "?" button that opens it.
+ * @module components/provenance-legend
+ */
+
+import { el } from "../shell/dom.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+
+/** The neutral colour of the sample of a person's chip (the legend is about the shape, not about a class). */
+const SAMPLE = "var(--text-2)";
+
+/**
+ * Build the two samples and their texts.
+ * @returns {HTMLElement[]} the items of the legend.
+ */
+function items() {
+  return [
+    el(
+      "span",
+      { class: "legend-item" },
+      el("span", { class: "person-chip is-mini is-sample", style: `--c: ${SAMPLE}; --on-c: var(--surface)`, "aria-hidden": "true" }, el("span", { class: "person-glyph" }, icon("person"))),
+      el("span", { text: t("ui.provenance.legend.person") }),
+    ),
+    el(
+      "span",
+      { class: "legend-item" },
+      el("span", { class: "suggest-chip is-mini is-likely is-sample", "aria-hidden": "true" }, el("span", { class: "suggest-level" }, el("span", { class: "suggest-icon" }, icon("check")))),
+      el("span", { text: t("ui.provenance.legend.suggestion") }),
+    ),
+  ];
+}
+
+/**
+ * Create the legend.
+ * @param {Object} [options] - how to show it.
+ * @param {boolean} [options.folded=false] - a "?" button that opens the legend under it (the Data toolbar, phones).
+ * @returns {{element: HTMLElement, refresh: Function}} the legend and `refresh()` (texts again).
+ */
+export function createProvenanceLegend({ folded = false } = {}) {
+  const body = el("p", { class: "provenance-legend" });
+  const button = folded
+    ? el("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm legend-toggle", "aria-expanded": "false" }, icon("question"))
+    : null;
+  const element = folded ? el("div", { class: "legend-fold" }, button, body) : body;
+
+  /**
+   * Write the texts.
+   */
+  function paint() {
+    body.setAttribute("aria-label", t("ui.provenance.legend.title"));
+    body.replaceChildren(...items());
+    if (button) {
+      button.setAttribute("aria-label", t("ui.provenance.legend.title"));
+      button.title = t("ui.provenance.legend.title");
+      body.hidden = button.getAttribute("aria-expanded") !== "true";
+    }
+  }
+
+  button?.addEventListener("click", () => {
+    const open = button.getAttribute("aria-expanded") !== "true";
+    button.setAttribute("aria-expanded", String(open));
+    body.hidden = !open;
+  });
+  paint();
+  return { element, refresh: paint };
+}

@@ -11,7 +11,7 @@
 import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { typePath } from "../shell/types.js";
-import { suggestionChip } from "./suggestion-chip.js";
+import { suggestionChip } from "./provenance-chip.js";
 
 /**
  * @typedef {Object} Suggestion
