@@ -510,6 +510,19 @@ def test_a_suggestion_chip_keeps_the_class_name_and_shows_the_level_word_only_in
     )  # without the word the name is still said
 
 
+def test_the_legend_draws_the_suggestion_as_a_neutral_chip_and_the_data_button_is_a_help_control():
+    legend = read_static("js", "components", "provenance-legend.js")
+    assert "legend-swatch" in legend and "legend-bar" in legend
+    assert (
+        "is-likely" not in legend and 'icon("check")' not in legend
+    )  # no level icon: a lone check reads as accepted
+    assert (
+        'icon("help")' in legend and 'icon("question")' not in legend
+    )  # the diamond is the level Don't know
+    assert "help:" in read_static("js", "shell", "icons.js")
+    assert "@media (min-width: 768px)" in read_static("css", "label.css")
+
+
 def test_the_label_calls_use_the_routes_of_the_classification_type():
     for name in ("label-screen.js", "label-session.js"):
         script = read_static("js", "components", name)

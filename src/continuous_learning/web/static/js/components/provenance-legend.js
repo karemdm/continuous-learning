@@ -27,7 +27,8 @@ function items() {
     el(
       "span",
       { class: "legend-item" },
-      el("span", { class: "suggest-chip is-mini is-likely is-sample", "aria-hidden": "true" }, el("span", { class: "suggest-level" }, el("span", { class: "suggest-icon" }, icon("check")))),
+      // the neutral chip: a dashed outline, a swatch and a short bar for the name; the level colour only lives in real chips
+      el("span", { class: "suggest-chip is-mini is-sample", "aria-hidden": "true" }, el("span", { class: "legend-swatch" }), el("span", { class: "legend-bar" })),
       el("span", { text: t("ui.provenance.legend.suggestion") }),
     ),
   ];
@@ -42,7 +43,7 @@ function items() {
 export function createProvenanceLegend({ folded = false } = {}) {
   const body = el("p", { class: "provenance-legend" });
   const button = folded
-    ? el("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm legend-toggle", "aria-expanded": "false" }, icon("question"))
+    ? el("button", { type: "button", class: "btn btn-ghost btn-sm legend-toggle", "aria-expanded": "false" }, icon("help"), el("span", { class: "legend-toggle-label" }))
     : null;
   const element = folded ? el("div", { class: "legend-fold" }, button, body) : body;
 
@@ -53,7 +54,7 @@ export function createProvenanceLegend({ folded = false } = {}) {
     body.setAttribute("aria-label", t("ui.provenance.legend.title"));
     body.replaceChildren(...items());
     if (button) {
-      button.setAttribute("aria-label", t("ui.provenance.legend.title"));
+      button.querySelector(".legend-toggle-label").textContent = t("ui.provenance.legend.title");  // shown from 768 px up
       button.title = t("ui.provenance.legend.title");
       body.hidden = button.getAttribute("aria-expanded") !== "true";
     }
