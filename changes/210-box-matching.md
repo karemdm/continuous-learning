@@ -1,0 +1,1 @@
+- Detection: boxes are matched to the reference boxes and scored with COCO-style average precision (mAP50, mAP50-95, AP per class with n), the building block of the detection measure.
