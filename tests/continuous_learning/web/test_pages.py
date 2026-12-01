@@ -836,7 +836,7 @@ def test_hidden_reference_labels_are_not_work_to_do_in_the_next_step():
 def test_the_import_report_is_one_line_with_the_folder_name_and_the_details_on_demand():
     report = read_static("js", "components", "import-report.js")
     assert "report-compact" in report and "folderName(report.path)" in report and "aria-expanded" in report
-    assert "ui.data.report.line.added" in report and "hidden: !expanded" in report
+    assert "ui.data.report.sum.done" in report and "hidden: !expanded" in report
     css = read_static("css", "data.css")
     assert ".report-more[hidden] { display: none; }" in css
     assert "folderName(state.path)" in read_static("js", "components", "import-card.js")
