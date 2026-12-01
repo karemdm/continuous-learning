@@ -96,7 +96,7 @@ from continuous_learning.core.errors import (
 from continuous_learning.core.storage import JsonObject, Migration, read_json, write_json
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import ID_PATTERN, ImageRecord, Images
-from continuous_learning.labeling.boxes import BOX, BoxInput, box_counts, merge_boxes
+from continuous_learning.labeling.boxes import BOX, BoxInput, box_counts, dataset_item, merge_boxes
 from continuous_learning.labeling.label_index import (
     LABEL_SUFFIX,
     SAVE_EVERY,
@@ -150,6 +150,8 @@ SUGGESTION_KIND = "class"
 SUGGESTION_ID = "s1"
 
 LabelState = Literal["all", "unlabeled", "labeled"]
+# What an image of an annotation type of boxes is: marked complete, with at least one box, or neither (empty)
+BoxMarks = Literal["complete", "boxes", "empty"]
 # The role of an image in the evaluation of a project: what it is for
 ROLE_REFERENCE = "reference"  # has a reference label and no person labelled it: it measures
 ROLE_SUPPORT = "support"  # has a class: it teaches
@@ -735,6 +737,26 @@ def has_class(entry: LabelEntry | None, class_id: str) -> bool:
         True when the class of the image is ``class_id`` or the image has a box of it.
     """
     return entry is not None and (entry.class_id == class_id or entry.boxes_of(class_id) > 0)
+
+
+def has_marks(entry: LabelEntry | None, marks: str) -> bool:
+    """Tell whether an image of an annotation type of boxes is in a Data filter.
+
+    Args:
+        entry: the entry of the index, or None for an image without a label file.
+        marks: ``complete`` (marked complete), ``boxes`` (at least one box) or ``empty`` (no box and not
+            complete).
+
+    Returns:
+        True when the image is in the filter.
+    """
+    boxes = 0 if entry is None else sum(count for _, count in entry.boxes)
+    complete = entry is not None and entry.complete
+    if marks == "complete":
+        return complete
+    if marks == "boxes":
+        return boxes > 0
+    return boxes == 0 and not complete
 
 
 def cache_name(annotation_type: str) -> str:
@@ -1349,6 +1371,7 @@ class Labels:
         only: Sequence[str] | None = None,
         role: Role | None = None,
         level: str | None = None,
+        marks: BoxMarks | None = None,
     ) -> tuple[int, list[tuple[ImageRecord, LabelEntry | None]]]:
         """Give one page of the images of a project, filtered by label state or class in a type.
 
@@ -1366,6 +1389,9 @@ class Labels:
                 ``role_of``); ``state`` and ``class_id`` are then ignored.
             level: when given, only the images nobody labelled whose suggestion has this level (``likely``,
                 ``uncertain`` or ``dont_know``); ``state`` and ``class_id`` are then ignored.
+            marks: when given, only the images of an annotation type of boxes that are ``complete``, have
+                ``boxes`` or are ``empty`` (no box and not complete); ``state`` and ``class_id`` are then
+                ignored.
 
         Returns:
             The number of matching images and the page, in import order (the order of ``only`` when given),
@@ -1383,7 +1409,10 @@ class Labels:
         )
         entries = self._index(project_id, annotation_type).entries
         chosen: Sequence[ImageRecord] | Iterable[ImageRecord]
-        if level is not None:
+        if marks is not None:
+            chosen = [item for item in records if has_marks(entries.get(item.id), marks)]
+            total = len(chosen)
+        elif level is not None:
             chosen = [
                 item
                 for item in records
@@ -1432,6 +1461,46 @@ class Labels:
             entries = self._index(project_id, annotation_type).entries
             found = [entries[image_id] for image_id in known if image_id in entries]
         return derive_support(found, include_batch_accepted)
+
+    def box_dataset(
+        self, project_id: str, include_batch_accepted: bool = False, *, annotation_type: str = DETECTION
+    ) -> list[JsonObject]:
+        """Give the dataset view of an annotation type of boxes: what a family learns from (no paths yet).
+
+        Each line is ``dataset_item`` of one image: its support boxes, ``complete`` and ``absent``. Only
+        images with a label are read (the index tells which); an image without boxes, ``complete`` or
+        ``absent`` is unknown and is not listed, so it is never a negative. Reference labels are never read.
+
+        Args:
+            project_id: the project id.
+            include_batch_accepted: True when the project accepted bulk-accepted boxes as examples.
+            annotation_type: the annotation type; its label must be a set of boxes.
+
+        Returns:
+            One line per image, in import order.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a set of boxes.
+            DamagedFile: if ``images.json`` or a label file cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        ensure_box_type(annotation_type)
+        allowed = REVIEWED_SOURCES | ({ACCEPTED_BATCH} if include_batch_accepted else frozenset())
+        known = self.images.load(project_id)
+        lines: list[JsonObject] = []
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+            for image_id in known:
+                entry = entries.get(image_id)
+                if entry is None or not entry.labeled:
+                    continue
+                record = self._read(project_id, image_id).record(annotation_type)
+                line = dataset_item(image_id, record.objects, record.complete, record.absent, allowed)
+                if line is not None:
+                    lines.append(line)
+        return lines
 
     def labeled_ids(self, project_id: str, annotation_type: str) -> set[str]:
         """Give the ids of the images with a label in an annotation type (from the index: no file is read).

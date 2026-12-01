@@ -20,6 +20,10 @@ it into the stored list:
   pixel of the image is ``box_degenerate``; a box with nothing left inside the image is ``box_outside``;
   anything that is not four finite numbers, or an id used twice, is ``box_invalid``.
 - Objects of another kind (polygons, masks) are kept as they are.
+
+``dataset_item`` gives the line of the dataset view a family of boxes reads (family contract 2.3.1): the
+support boxes, ``complete`` and ``absent``. Missing boxes are unknown unless the image is complete or the
+class is absent.
 """
 
 import math
@@ -187,3 +191,42 @@ def box_counts(objects: Sequence[JsonObject]) -> tuple[tuple[str, int], ...]:
             class_id = str(item.get("class"))
             counts[class_id] = counts.get(class_id, 0) + 1
     return tuple(counts.items())
+
+
+def dataset_item(
+    image_id: str,
+    objects: Sequence[JsonObject],
+    complete: bool,
+    absent: Sequence[str],
+    allowed: frozenset[str],
+) -> JsonObject | None:
+    """Build the line of the dataset view of one image for a family of boxes (docs/models/README.md 2.3.1).
+
+    Only boxes whose provenance is part of the support go in. ``complete`` says that every object is drawn,
+    so it holds only when no box of the image was left out: an image with a bulk-accepted box that is not used
+    as an example loses ``complete`` (its object would become background). ``absent`` is kept as it is (an
+    absent class has no box). An image with no box, no ``complete`` and no ``absent`` is unknown: it is not in
+    the view, so it is never a negative.
+
+    Args:
+        image_id: the image id.
+        objects: the objects of its label.
+        complete: the ``complete`` mark of its label.
+        absent: the classes marked "not here".
+        allowed: the provenances that are part of the support.
+
+    Returns:
+        ``{"image_id", "objects": [{"kind", "class", "bbox"}], "absent", "complete"}``, or None for an
+        unknown image.
+    """
+    boxes = [item for item in objects if item.get("kind") == BOX]
+    kept = [item for item in boxes if item.get("source") in allowed]
+    whole = complete and len(kept) == len(boxes)
+    if not kept and not whole and not absent:
+        return None
+    return {
+        "image_id": image_id,
+        "objects": [{"kind": BOX, "class": str(item["class"]), "bbox": list(item["bbox"])} for item in kept],
+        "absent": list(absent),
+        "complete": whole,
+    }

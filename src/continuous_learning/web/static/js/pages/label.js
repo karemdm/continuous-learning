@@ -10,11 +10,8 @@ import { mountLabel } from "../components/label-screen.js";
 import { mountSplitter } from "../components/label-splitter.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
-import { withTypes } from "../shell/types.js";
+import { BOX_TYPES, withTypes } from "../shell/types.js";
 import { showShortcuts } from "../shell/shortcuts-dialog.js";
-
-/** The annotation types whose label is a set of boxes: they get the box editor. */
-const BOX_TYPES = new Set(["detection"]);
 
 /**
  * Show the Label page.

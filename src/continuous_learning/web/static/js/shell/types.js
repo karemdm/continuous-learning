@@ -12,8 +12,10 @@
 import { api } from "./api.js";
 import { readSetting, writeSetting } from "./store.js";
 
-/** The only annotation type that can be used now, and the one a project always has first. */
+/** The annotation type a project has first when nothing else is said. */
 export const CLASSIFICATION = "classification";
+/** The annotation types whose label is a set of boxes: they get the box editor and the filters of boxes. */
+export const BOX_TYPES = new Set(["detection"]);
 
 const STORAGE_PREFIX = "type_";
 

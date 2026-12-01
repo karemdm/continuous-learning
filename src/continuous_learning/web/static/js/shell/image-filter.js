@@ -28,6 +28,9 @@ export function filterQuery(filter) {
   if (filter.kind === "reference") {
     return "role=reference";
   }
+  if (filter.kind === "marks" && filter.marks) {
+    return `state=all&marks=${encodeURIComponent(filter.marks)}`;
+  }
   if (filter.kind === "class" && filter.classId) {
     return `state=all&class_id=${encodeURIComponent(filter.classId)}`;
   }
@@ -65,7 +68,7 @@ export function matchesFilter(filter, classId, inEvaluation = false) {
  * @returns {boolean} true when they select the same images.
  */
 export function sameFilter(first, second) {
-  return first.kind === second.kind && first.classId === second.classId && (first.level ?? null) === (second.level ?? null);
+  return first.kind === second.kind && first.classId === second.classId && (first.level ?? null) === (second.level ?? null) && (first.marks ?? null) === (second.marks ?? null);
 }
 
 /** @type {{projectId: string, filter: ImageFilter}|null} */

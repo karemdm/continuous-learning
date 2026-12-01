@@ -66,7 +66,7 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
     if (item) {
       state = t("ui.label.queue.labeled_as", { name: item.name });
     } else if (image.boxes || image.complete) {
-      state = t("ui.boxes.count", { count: image.boxes ?? 0 });
+      state = [t("ui.boxes.count", { count: image.boxes ?? 0 }), image.complete ? t("ui.boxes.state.complete") : null].filter(Boolean).join(", ");
     } else if (guess?.level) {
       state = `${state}, ${suggestionText(classes.get(guess.class_id) ?? null, guess.level)}`;
     }
@@ -93,7 +93,10 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
     if (item) {
       mark.append(el("span", { class: "queue-check", "aria-hidden": "true" }, icon("check")), classSwatch(item), el("span", { class: "queue-class", title: item.name, text: item.name }));
     } else if (boxes !== null) {
-      mark.append(el("span", { class: "queue-boxes", "aria-hidden": "true" }, icon("box"), el("span", { text: String(boxes) })));
+      mark.append(
+        ...(image.complete ? [el("span", { class: "queue-check", "aria-hidden": "true" }, icon("check"))] : []),
+        el("span", { class: "queue-boxes", "aria-hidden": "true" }, icon("box"), el("span", { text: String(boxes) })),
+      );
     } else if (guess) {
       mark.append(suggestionChip(guessed, guess.level, "is-mini"));
     }

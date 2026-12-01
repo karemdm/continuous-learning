@@ -1115,3 +1115,35 @@ def test_a_released_workspace_takes_boxes_and_keeps_its_class_labels(released_wo
     assert after["format_version"] == 2
     kept = [key for key in RELEASED_KEYS if key != "format_version"]
     assert {key: after[key] for key in kept} == {key: before[key] for key in kept}
+
+
+def test_marks_filter_complete_with_boxes_and_empty_images(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5])], 0, complete=True)
+    labels.set_boxes(pid, ids[1], [box("c002", [0.1, 0.1, 0.5, 0.5])], 0)
+    labels.set_boxes(pid, ids[2], [], 0, complete=True)
+    labels.set_boxes(pid, ids[3], [], 0, absent=["c003"])
+    found = {}
+    for marks in ("complete", "boxes", "empty"):
+        total, page = labels.list_images(pid, "all", 0, 10, annotation_type="detection", marks=marks)
+        found[marks] = (total, [item.id for item, _ in page])
+    assert found["complete"] == (2, [ids[0], ids[2]])
+    assert found["boxes"] == (2, [ids[0], ids[1]])
+    assert found["empty"] == (1, [ids[3]])  # absent is not complete
+
+
+def test_the_box_dataset_reads_the_support_and_refuses_a_type_of_classes(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c003", [0.5, 0.5, 0.4, 0.4])], 0)
+    labels.set_boxes(
+        pid, ids[1], [box("c002", [0.1, 0.1, 0.5, 0.5], source=ACCEPTED_BATCH)], 0, complete=True
+    )
+    view = labels.box_dataset(pid)
+    assert [line["image_id"] for line in view] == [
+        ids[0]
+    ]  # the bulk-accepted image teaches nothing by default
+    assert [item["class"] for item in view[0]["objects"]] == ["c002", "c003"]
+    opted = labels.box_dataset(pid, include_batch_accepted=True)
+    assert [line["complete"] for line in opted] == [False, True]
+    with pytest.raises(TypeNotAvailable):
+        labels.box_dataset(pid, annotation_type="classification")

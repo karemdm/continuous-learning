@@ -9,6 +9,11 @@
  * Enter with the Box tool adds a box in the middle of the view, the arrows move the selected box (Shift: 10 px),
  * Ctrl and the arrows resize it, Tab walks the boxes, Delete removes, Ctrl+Z and Ctrl+Shift+Z undo and redo, Esc
  * cancels. O cycles the fill (0, 20, 35, 70, 100 %), holding H hides the boxes and T goes to the next type.
+ *
+ * Negatives are explicit (family contract 2.4): "Mark complete" (Ctrl+Enter) says every object of the image is
+ * drawn, so the rest is background; N marks the current class "not here"; an image with no boxes offers "Nothing
+ * to find here" (complete with no boxes, one click, undoable). Without them a missing box is unknown. The image
+ * state is shown with an icon and a word: Unknown, Has boxes, Complete.
  * Changes are drawn at once and saved in the background (`box-session.js`).
  * @module components/box-screen
  */
@@ -50,6 +55,8 @@ const PRELOAD_AHEAD = 2;
 const DIGIT = /^(Digit|Numpad)([1-9])$/;
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const BIG_STEP = 10;
+const AUTO_KEY = "label_auto_advance";
+const UNDO_TOAST_MS = 5000;
 
 /**
  * Mount the Label screen of a box type.
@@ -140,10 +147,12 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   let retryLast = null;
   let summaryTimer = null;
   let toolBeforeSpace = null;
+  let autoAdvance = readSetting(AUTO_KEY, "on") !== "off";
+  const helpKey = `box_help_${project.id}`;
 
   const progress = createLabelProgress({ classes, legend: false });
   q("#label-progress").append(progress.element);
-  const filters = createFilterBar({ projectId: project.id, type: project.type, classes, onChange: (next) => { filter = next; queue.reload(filter); } });
+  const filters = createFilterBar({ projectId: project.id, type: project.type, classes, marks: true, onChange: (next) => { filter = next; queue.reload(filter); } });
   filters.set(filter);
   q("#label-filters").append(filters.element);
 
@@ -189,8 +198,14 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     onSelect: (id) => { editor.select(id); canvas.element.focus({ preventScroll: true }); },
     onHover: (id) => editor.setHover(id),
     onDelete: (id) => editor.deleteBox(id),
+    onPresent: (classId) => toggleAbsent(classId),
   });
-  q("#label-auto").closest("label").hidden = true;  // "next after labeling" comes with "Mark complete"
+  const auto = q("#label-auto");
+  auto.checked = autoAdvance;
+  auto.addEventListener("change", () => {
+    autoAdvance = auto.checked;
+    writeSetting(AUTO_KEY, autoAdvance ? "on" : "off");
+  });
   const tabs = createLabelTabs({
     tabs: [
       { id: "classes", label: "ui.label.classes", panel: q("#label-panel-classes") },
@@ -218,6 +233,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   q("#label-undo").after(redo);
   const fillButton = el("button", { type: "button", class: "btn btn-ghost", id: "label-fill" }, icon("layers"), el("span"));
   q("#label-fit").after(fillButton);
+  const completeButton = el("button", { type: "button", class: "btn btn-secondary label-complete", id: "label-complete", "aria-pressed": "false" }, icon("check"), el("span"));
+  q("#label-clear").after(completeButton);
 
   /**
    * Write the texts of the buttons this screen adds or renames.
@@ -227,6 +244,132 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     q("#label-clear span").textContent = t("ui.boxes.delete");
     fillButton.querySelector("span").textContent = t("ui.boxes.fill", { value: formatNumber(fill) });
     fillButton.title = t("ui.boxes.fill_hint");
+    const state = currentState();
+    const complete = Boolean(state?.complete);
+    completeButton.disabled = state === null;
+    completeButton.setAttribute("aria-pressed", String(complete));
+    completeButton.querySelector("span").textContent = t(complete ? "ui.boxes.complete.undo" : "ui.boxes.complete.mark");
+    completeButton.title = t("ui.boxes.complete.hint");
+  }
+
+  /**
+   * Give the state of the image on screen (null before it is read).
+   * @returns {Object|null} `{rev, boxes, complete, absent}`.
+   */
+  function currentState() {
+    const image = queue.current();
+    return image ? session.state(image.id) : null;
+  }
+
+  /**
+   * Say what is known about the image: Unknown (nothing marked), Has boxes, or Complete.
+   * @param {Object} state - the state of the image.
+   * @returns {{key: string, icon: string}} the text key and the icon.
+   */
+  function imageState(state) {
+    if (state.complete) {
+      return { key: "ui.boxes.state.complete", icon: "check" };
+    }
+    return state.boxes.length > 0 ? { key: "ui.boxes.state.boxes", icon: "box" } : { key: "ui.boxes.state.unknown", icon: "question" };
+  }
+
+  /**
+   * Change the marks of the image on screen (complete, absent) as one undoable change, and save it.
+   * @param {{complete?: boolean, absent?: string[]}} change - the marks to set.
+   * @returns {boolean} true when the image was changed.
+   */
+  function changeMarks(change) {
+    const image = queue.current();
+    const state = currentState();
+    if (!state) {
+      return false;
+    }
+    const next = { ...state, boxes: editor.boxes(), ...change };
+    session.change(image.id, next);
+    queue.setBoxes(image.id, { boxes: next.boxes.length, complete: next.complete });
+    paintShapes();
+    paintCurrent();
+    return true;
+  }
+
+  /**
+   * Mark the image on screen complete, or take the mark off (Ctrl+Enter, the button, "Nothing to find here").
+   * @param {boolean} [empty=false] - true when it comes from "Nothing to find here" (a toast offers Undo).
+   */
+  function toggleComplete(empty = false) {
+    const state = currentState();
+    if (!state) {
+      return;
+    }
+    const complete = !state.complete;
+    changeMarks({ complete });
+    announce(t(complete ? "ui.boxes.complete.done" : "ui.boxes.complete.undone"));
+    if (complete) {
+      showHelpOnce();
+      if (empty) {
+        const imageId = queue.current().id;
+        showToast(t("ui.boxes.complete.done"), { kind: "ok", actionLabel: t("ui.label.undo"), onAction: () => undoOn(imageId), timeout: UNDO_TOAST_MS });
+      }
+      if (autoAdvance) {
+        queue.move(1);
+      }
+    }
+  }
+
+  /**
+   * Undo the last change of an image that may no longer be on screen (the Undo of a toast), and show it.
+   * @param {string} imageId - the image.
+   */
+  function undoOn(imageId) {
+    if (queue.current()?.id === imageId) {
+      travel(true);
+      return;
+    }
+    const state = session.undo(imageId);
+    if (state === null) {
+      return;
+    }
+    queue.setBoxes(imageId, { boxes: state.boxes.length, complete: state.complete });
+    const index = queue.indexOfId(imageId);
+    if (index !== -1) {
+      queue.select(index);  // showImage draws the state kept in the session
+    }
+    announce(t("ui.label.undo.done"));
+  }
+
+  /**
+   * Mark a class "not here" on the image on screen, or take the mark off (N for the current class).
+   * @param {string} classId - the class.
+   */
+  function toggleAbsent(classId) {
+    const state = currentState();
+    const item = byId.get(classId);
+    if (!state || !item) {
+      return;
+    }
+    if (!state.absent.includes(classId) && editor.boxes().some((box) => box.class_id === classId)) {
+      showToast(t("ui.boxes.absent.has_boxes", { name: item.name }), { kind: "error" });
+      return;
+    }
+    const absent = state.absent.includes(classId) ? state.absent.filter((id) => id !== classId) : [...state.absent, classId];
+    changeMarks({ absent });
+    announce(t(absent.includes(classId) ? "ui.boxes.absent.done" : "ui.boxes.absent.undone", { name: item.name }));
+    if (absent.includes(classId)) {
+      showHelpOnce();
+    }
+  }
+
+  /**
+   * Say once per project, under the image, what complete images and "not here" are for.
+   */
+  function showHelpOnce() {
+    if (readSetting(helpKey) === "seen") {
+      return;
+    }
+    writeSetting(helpKey, "seen");
+    const note = q("#label-note");
+    note.hidden = false;
+    note.replaceChildren(el("span", { text: t("ui.boxes.help") }), el("button", { type: "button", class: "btn btn-secondary", text: t("ui.close"), onclick: () => { note.hidden = true; } }));
   }
 
   /**
@@ -313,7 +456,19 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       return;
     }
     const current = byId.get(currentId);
+    const state = currentState();
+    const known = state ? imageState(state) : null;
+    const word = known ? el("span", { class: "box-state" }, icon(known.icon), el("span", { text: t(known.key) })) : null;
+    if (state && count === 0 && !state.complete) {
+      holder.replaceChildren(
+        word,
+        el("span", { class: "muted current-how", text: t("ui.boxes.empty_strip") }),
+        el("button", { type: "button", class: "btn btn-secondary btn-sm", id: "label-nothing", text: t("ui.boxes.nothing"), onclick: () => toggleComplete(true) }),
+      );
+      return;
+    }
     holder.replaceChildren(
+      word,
       el("span", { class: "current-state", text: t("ui.boxes.count", { count }) }),
       el("span", { class: "muted current-how", text: t("ui.boxes.hint", { name: current?.name ?? "" }) }),
     );
@@ -323,8 +478,10 @@ export async function mountBoxes(root, project, signal, scope, restart) {
    * Draw the Shapes tab from the boxes of the editor.
    */
   function paintShapes() {
-    shapes.update(editor.boxes(), selectedId);
+    const state = currentState();
+    shapes.update(editor.boxes(), selectedId, state ? { complete: state.complete, absent: state.absent } : null);
     tabs.refresh();
+    paintButtons();
   }
 
   /**
@@ -395,7 +552,9 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     if (!state) {
       return;
     }
-    session.change(image.id, { ...state, boxes });
+    // a class gets a box: it is no longer "not here"
+    const absent = state.absent.filter((classId) => !boxes.some((box) => box.class_id === classId));
+    session.change(image.id, { ...state, boxes, absent });
     queue.setBoxes(image.id, { boxes: boxes.length, complete: state.complete });
     paintShapes();
     paintCurrent();
@@ -586,6 +745,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   redo.addEventListener("click", () => travel(false));
   q("#label-clear").addEventListener("click", () => editor.deleteSelected());
   fillButton.addEventListener("click", cycleFill);
+  completeButton.addEventListener("click", () => toggleComplete());
   q("#label-queue-close").addEventListener("click", () => setQueueOpen(false));
 
   // ---------- keys ----------
@@ -606,6 +766,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       { match: (event) => (event.code === "KeyZ" && event.shiftKey) || event.code === "KeyY", mod: true, label: "Ctrl / ⌘ + Shift + Z", description: () => t("ui.boxes.keys.redo"), handler: () => travel(false) },
       { codes: ["Escape"], label: "Esc", description: () => t("ui.boxes.keys.escape"), handler: () => { if (!editor.cancel()) { if (editor.selected()) { editor.select(null); } else { setTool("select"); } } } },
       { codes: ["KeyO"], label: "O", description: () => t("ui.boxes.keys.fill"), handler: cycleFill },
+      { codes: ["KeyN"], label: "N", description: () => t("ui.boxes.keys.not_here"), handler: () => toggleAbsent(currentId) },
+      { match: (event) => event.code === "Enter" || event.code === "NumpadEnter", mod: true, label: "Ctrl / ⌘ + Enter", description: () => t("ui.boxes.keys.complete"), handler: () => toggleComplete() },
       { codes: ["KeyT"], label: "T", description: () => t("ui.boxes.keys.type"), handler: nextType },
       { match: (event) => event.key === "+" || event.key === "=", label: "+", description: () => t("ui.label.keys.zoom_in"), handler: () => canvas.zoomBy(1) },
       { match: (event) => event.key === "-" || event.key === "_", label: "−", description: () => t("ui.label.keys.zoom_out"), handler: () => canvas.zoomBy(-1) },

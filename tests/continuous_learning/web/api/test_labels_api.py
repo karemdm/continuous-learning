@@ -302,3 +302,17 @@ def test_boxes_on_a_type_of_image_classes_or_absent_with_boxes_are_refused(clien
     both = client.put(f"{boxes}/{ids[0]}/boxes", json={"rev": 0, "boxes": [box], "absent": ["c003"]})
     assert (both.status_code, both.json()["code"]) == (422, "absent_has_boxes")
     assert "not here" in both.json()["detail"]
+
+
+def test_the_images_list_filters_complete_boxes_and_empty(client, pid, ids, boxes):
+    box = {"class_id": "c003", "bbox": [0.1, 0.1, 0.4, 0.4]}
+    client.put(f"{boxes}/{ids[0]}/boxes", json={"rev": 0, "boxes": [box], "complete": True})
+    client.put(f"{boxes}/{ids[1]}/boxes", json={"rev": 0, "boxes": [], "complete": True})
+    url = f"/api/projects/{pid}/images"
+    counts = {
+        marks: client.get(url, params={"type": "detection", "marks": marks}).json()["total"]
+        for marks in ("complete", "boxes", "empty")
+    }
+    assert counts == {"complete": 2, "boxes": 1, "empty": 2}
+    wrong = client.get(url, params={"type": "detection", "marks": "other"})
+    assert (wrong.status_code, wrong.json()["code"]) == (422, "invalid_request")

@@ -16,6 +16,9 @@ import { openClassDialog } from "./class-dialog.js";
 import { LEVELS, LEVEL_ICONS, levelText } from "./suggestion-chip.js";
 import { icon } from "../shell/icons.js";
 
+/** The filters of a type of boxes: marked complete, with at least one box, neither (docs/models/README.md 2.4). */
+export const MARKS = { complete: "ui.data.filter.complete", boxes: "ui.data.filter.boxes", empty: "ui.data.filter.empty" };
+
 const KINDS = {
   all: "ui.data.filter.all",
   unlabeled: "ui.data.filter.unlabeled",
@@ -30,12 +33,13 @@ const KINDS = {
  * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes of the project.
  * @param {boolean} [options.reference=false] - add the "Reference" segment (the Data grid has it; the Label queue never
  *   does, so the person labels blind).
+ * @param {boolean} [options.marks=false] - add the chips "Complete / With boxes / Empty" (a type of boxes).
  * @param {boolean} [options.levels=false] - add the chips "Suggested: Likely / Uncertain / Don't know" (the images nobody
  *   labeled whose suggestion has that level); they only make sense once a model has learned (see `setLevels`).
  * @param {Function} options.onChange - called with the new filter `{kind, classId, level?}` when the person picks one.
  * @returns {Object} the bar: `element`, `set(filter)`, `setClasses(classes)`, `setLevels(on)` and `refresh()` (texts again).
  */
-export function createFilterBar({ projectId, type = CLASSIFICATION, classes: initial, reference = false, levels: initialLevels = false, onChange }) {
+export function createFilterBar({ projectId, type = CLASSIFICATION, classes: initial, reference = false, levels: initialLevels = false, marks = false, onChange }) {
   let classes = initial;
   let levels = initialLevels;
   let filter = ALL;
@@ -142,7 +146,24 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
           ),
         ]
       : [];
-    element.replaceChildren(chips, byClass, ...suggested);
+    const boxed = marks
+      ? [
+          el(
+            "div",
+            { class: "segmented segmented-marks" },
+            ...Object.entries(MARKS).map(([value, key]) =>
+              el("button", {
+                type: "button",
+                "data-filter": `marks-${value}`,
+                "aria-pressed": String(filter.kind === "marks" && filter.marks === value),
+                text: t(key),
+                onclick: () => change({ kind: "marks", classId: null, marks: value }),
+              }),
+            ),
+          ),
+        ]
+      : [];
+    element.replaceChildren(chips, byClass, ...boxed, ...suggested);
     if (chosen) {
       element.append(el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.filter.clear"), onclick: () => change(ALL) }));
     }

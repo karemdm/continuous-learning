@@ -18,7 +18,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { requestTask } from "../shell/image-filter.js";
 import { showToast } from "../shell/toast.js";
-import { loadCatalogue, typePath } from "../shell/types.js";
+import { BOX_TYPES, loadCatalogue, typePath } from "../shell/types.js";
 import { classSwatch } from "./class-chip.js";
 import { labelJob, progressBar } from "./task-list.js";
 import { sectionHref } from "../shell/current-project.js";
@@ -110,10 +110,11 @@ function drawNextStep(host, { counts, onAddClasses }) {
 }
 
 /**
- * Draw the four numbers of the project.
+ * Draw the numbers of the project (four, and the complete images for a type of boxes).
  * @param {HTMLElement} host - the `dl` to fill.
- * @param {Object} counts - `images`, `labeled`, `references`, `classes` and `tasks`. The labeled tile counts against the
- *   images a person can label, not the ones that keep a hidden reference label.
+ * @param {Object} counts - `images`, `labeled`, `references`, `classes`, `tasks` and `complete` (null for a type
+ *   without boxes). The labeled tile counts against the images a person can label, not the ones that keep a hidden
+ *   reference label.
  */
 function drawMetrics(host, counts) {
   const work = labelableImages(counts.images, counts.references);
@@ -127,6 +128,7 @@ function drawMetrics(host, counts) {
     ),
     metric(t("ui.next.stat.classes"), formatNumber(counts.classes)),
     metric(t("ui.next.stat.tasks"), formatNumber(counts.tasks)),
+    ...(counts.complete === null ? [] : [metric(t("ui.next.stat.complete"), formatNumber(counts.complete))]),
   );
 }
 
@@ -353,7 +355,9 @@ export async function mountProjectSummary({ nextStep, metrics, types, tasks, cla
   const references = summary.reference.total;
   const images = list.reduce((sum, task) => sum + task.images, 0);
   const current = project.typeList.find((item) => item.id === project.type);
-  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length };
+  // a type of boxes also counts the images marked complete (they teach what is background)
+  const complete = BOX_TYPES.has(project.type) ? (summary.complete ?? 0) : null;
+  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete };
   drawNextStep(nextStep, { counts: numbers, onAddClasses });
   drawMetrics(metrics, numbers);
   drawTypes(types, { project, images, references, catalogue, onAdd: (type) => addType(project.id, type, onTypeAdded) });

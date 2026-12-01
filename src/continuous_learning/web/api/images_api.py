@@ -342,6 +342,7 @@ def list_images(
     job: Annotated[int | None, Query(ge=1)] = None,
     role: Literal["reference", "support", "unlabeled"] | None = None,
     level: Literal["likely", "uncertain", "dont_know"] | None = None,
+    marks: Literal["complete", "boxes", "empty"] | None = None,
     show_reference: bool = False,
 ) -> ImageListOut:
     """List the images of a project, a page at a time, in import order.
@@ -369,6 +370,8 @@ def list_images(
             are then ignored.
         level: only the images nobody labelled whose suggestion has this level (``likely``, ``uncertain`` or
             ``dont_know``); ``state`` and ``class_id`` are then ignored.
+        marks: for an annotation type of boxes, only the images marked ``complete``, with ``boxes`` or
+            ``empty`` (no box and not complete); ``state`` and ``class_id`` are then ignored.
         show_reference: True to give the class of each reference label; by default an image only says that it
             has one, so a screen that must stay blind never receives the answer.
 
@@ -390,6 +393,7 @@ def list_images(
         only=only,
         role=role,
         level=level,
+        marks=marks,
     )
     member = tasks.membership(project_id)
     items = [image_out(record, entry, member.get(record.id), show_reference) for record, entry in page]

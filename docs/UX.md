@@ -547,8 +547,21 @@ corner, Tab and Shift+Tab walk the boxes (on the image), Esc cancels a drawing, 
 Select; Ctrl+Z, Ctrl+Shift+Z (or Ctrl+Y) undo and redo per image; hold `H` to hide the boxes (Peek), hold `Space` to
 pan. Every change is drawn at once and the whole image (boxes, `complete`, `absent`) is saved a moment later with
 its `rev`; another tab that saved first opens a dialog to keep its boxes or this tab's. Zoom `+/-`/wheel, `0` or `F`
-fit. Planned: context menu (duplicate, copy, paste, hide, lock), Layers popover, minimap; `N` = "no object of this
-class here" and "Mark complete" (explicit negatives).
+fit. Planned: context menu (duplicate, copy, paste, hide, lock), Layers popover, minimap.
+
+**Complete and "not here"** (built for boxes; family contract 2.4): without a negative signal a missing box is
+unknown, never background. The image state is shown with an icon and a word in the strip over the image and in
+the Shapes footer: Unknown (nothing marked), Has boxes, Complete. **Mark complete** (bottom bar, `Ctrl+Enter`, toggles
+to "Complete (undo)") says every object of every class is drawn, so the rest of the image teaches background; with
+"Go to the next image" on, the next image opens. `N` marks the current class **not here** on the image (refused with a
+message when the class has boxes there; drawing a box of an absent class removes the mark); the Shapes footer lists
+those classes as chips with a remove button. An image with no boxes shows "No boxes yet. Draw one (B). If there is
+nothing to find here: [Nothing to find here]": one click marks it complete with no boxes, with a toast "Marked
+complete. Undo" (5 s) that undoes it even after the next image opened. Every mark is part of the state of the
+image, so undo, redo and the `rev` rules apply. One line of help shows once per project: "Images you mark complete
+teach the model what is background. Unmarked images are never used as background." Queue thumbnails show a check
+for complete images and the number of boxes; the filters of a type of boxes add Complete, With boxes and Empty (no
+box and not complete), in Label and in Data; the project overview counts the complete images.
 
 **Polygon and brush** (planned): `P` polygon (click adds a vertex, Enter or double-click closes, Backspace removes the
 last vertex, drag to edit, click an edge to add); `R` brush/eraser (`[` `]` size, `E` toggles eraser, `O` cycles

@@ -2,7 +2,8 @@
  * The Shapes tab of the Label workspace (design of issue #202, 3.4): one 28 px row per box of the image on screen,
  * with the class (swatch and full name), where it came from and a delete button. Hovering a row highlights its box
  * on the image and the other way round; clicking a row selects the box. The arrow keys move between rows, Enter
- * selects the box and Delete deletes it. The class colour is only the swatch: rows are never tinted.
+ * selects the box and Delete deletes it. The class colour is only the swatch: rows are never tinted. The footer
+ * says whether the image is marked complete and lists the classes marked "not here", each with a remove button.
  * @module components/shape-list
  */
 
@@ -20,16 +21,46 @@ import { classSwatch } from "./class-chip.js";
  * @param {Function} options.onSelect - called with the id of the box chosen in the list.
  * @param {Function} options.onHover - called with the id of the hovered row, or null.
  * @param {Function} options.onDelete - called with the id of the box to delete.
- * @returns {Object} the list: `element`, `update(boxes, selectedId)`, `setHover(id)`, `count()` and `refresh()`.
+ * @param {Function} options.onPresent - called with a class id whose "not here" mark is removed.
+ * @returns {Object} the list: `element`, `update(boxes, selectedId, marks)`, `setHover(id)`, `count()` and
+ *   `refresh()`.
  */
-export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, onDelete }) {
+export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, onDelete, onPresent }) {
   let boxes = [];
   let selectedId = null;
   let hoverId = null;
+  /** @type {{complete: boolean, absent: string[]}|null} */
+  let marks = null;
+  const footer = el("div", { class: "shape-footer" });
   const title = el("h3", { class: "shape-list-title" });
   const empty = el("p", { class: "muted shape-list-empty" });
   const list = el("ul", { class: "shape-list", role: "listbox" });
-  const element = el("div", { class: "shape-panel" }, title, empty, list);
+  const element = el("div", { class: "shape-panel" }, title, empty, list, footer);
+
+  /**
+   * Draw the footer: the state of the image and the classes marked "not here".
+   */
+  function paintFooter() {
+    footer.hidden = marks === null;
+    if (marks === null) {
+      return;
+    }
+    const absent = marks.absent.map((classId) => {
+      const item = classOf(classId);
+      const name = item ? item.name : classId;
+      return el(
+        "li",
+        { class: "chip shape-absent" },
+        item ? classSwatch(item) : null,
+        el("span", { text: t("ui.boxes.absent.chip", { name }) }),
+        el("button", { type: "button", class: "btn btn-ghost btn-icon", "aria-label": t("ui.boxes.absent.remove", { name }), title: t("ui.boxes.absent.remove", { name }), onclick: () => onPresent(classId) }, icon("close")),
+      );
+    });
+    footer.replaceChildren(
+      el("p", { class: "shape-state" }, icon(marks.complete ? "check" : "question"), el("span", { text: t(marks.complete ? "ui.boxes.footer.complete" : "ui.boxes.footer.not_complete") })),
+      ...(absent.length ? [el("ul", { class: "shape-absent-list", "aria-label": t("ui.boxes.absent.title") }, ...absent)] : []),
+    );
+  }
 
   /**
    * Draw the rows again.
@@ -114,11 +145,14 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
      * Show the boxes of the image on screen.
      * @param {Object[]} next - the boxes.
      * @param {string|null} selected - the id of the selected box.
+     * @param {{complete: boolean, absent: string[]}|null} [nextMarks] - the marks of the image, or null.
      */
-    update(next, selected) {
+    update(next, selected, nextMarks = null) {
       boxes = next;
       selectedId = selected;
+      marks = nextMarks;
       paint();
+      paintFooter();
       list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
     },
     /**
@@ -132,6 +166,9 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
       }
     },
     count: () => boxes.length,
-    refresh: paint,
+    refresh() {
+      paint();
+      paintFooter();
+    },
   };
 }

@@ -1447,7 +1447,7 @@ def test_data_shows_no_lagging_counts_while_an_import_runs():
 
 def test_a_type_of_boxes_opens_the_box_editor_with_its_three_tabs():
     page = read_static("js", "pages", "label.js")
-    assert 'const BOX_TYPES = new Set(["detection"])' in page
+    assert 'export const BOX_TYPES = new Set(["detection"]);' in read_static("js", "shell", "types.js")
     assert "mountBoxes(root, project, signal, scope, restart)" in page
     screen = read_static("js", "components", "box-screen.js")
     ids = re.findall(
@@ -1473,8 +1473,10 @@ def test_the_box_screen_registers_every_shortcut_of_the_design():
         "escape",
         "fill",
         "type",
+        "not_here",
+        "complete",
     }
-    for code in ("KeyV", "KeyB", "KeyO", "KeyT", "Delete", "KeyZ", "Escape"):
+    for code in ("KeyV", "KeyB", "KeyO", "KeyT", "KeyN", "Delete", "KeyZ", "Escape"):
         assert f'"{code}"' in screen, code
     # held keys: Space pans and H hides the boxes while they are down
     assert 'event.code === "Space"' in screen and 'event.code === "KeyH"' in screen
@@ -1506,3 +1508,33 @@ def test_the_box_session_saves_the_whole_image_with_its_revision():
     assert "`${base}/labels/${imageId}/boxes`" in session and 'method: "PUT"' in session
     assert "rev: item.saved.rev" in session and 'error.code === "label_conflict"' in session
     assert "const DIGITS = 1e6;" in session  # the server rounds to 1e-6: the screen keeps the same values
+
+
+def test_boxes_have_explicit_negatives_complete_and_not_here():
+    screen = read_static("js", "components", "box-screen.js")
+    # Ctrl+Enter marks complete, N marks the current class not here, "Nothing to find here" is one click
+    # that can be undone
+    assert 'event.code === "Enter" || event.code === "NumpadEnter", mod: true' in screen
+    assert "toggleAbsent(currentId)" in screen and "toggleComplete(true)" in screen
+    assert "onAction: () => undoOn(imageId)" in screen  # Undo, also after the next image opened
+    assert "helpKey = `box_help_${project.id}`" in screen  # the line of help shows once per project
+    # a box drawn for a class removes its "not here" mark, so the save is never refused
+    assert "state.absent.filter((classId) => !boxes.some((box) => box.class_id === classId))" in screen
+    shapes = read_static("js", "components", "shape-list.js")
+    assert "ui.boxes.footer.complete" in shapes and "ui.boxes.absent.chip" in shapes
+    queue = read_static("js", "components", "label-queue.js")
+    assert "image.complete ?" in queue  # the thumbnail of a complete image has a check
+
+
+def test_the_filters_of_a_type_of_boxes_are_complete_with_boxes_and_empty():
+    bar = read_static("js", "components", "filter-bar.js")
+    assert re.search(
+        r'MARKS = \{ complete: "ui\.data\.filter\.complete", boxes: "[^"]+", empty: "[^"]+" \}', bar
+    )
+    assert "`state=all&marks=${encodeURIComponent(filter.marks)}`" in read_static(
+        "js", "shell", "image-filter.js"
+    )
+    assert "marks: BOX_TYPES.has(project.type)" in read_static("js", "components", "data-library.js")
+    assert "marks: true" in read_static("js", "components", "box-screen.js")
+    summary = read_static("js", "components", "project-summary.js")
+    assert 't("ui.next.stat.complete")' in summary

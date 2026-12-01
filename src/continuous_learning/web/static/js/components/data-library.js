@@ -17,7 +17,7 @@ import { t } from "../shell/i18n.js";
 import { ALL, takeRequestedFilter, takeRequestedTask } from "../shell/image-filter.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
-import { loadTypes } from "../shell/types.js";
+import { BOX_TYPES, loadTypes } from "../shell/types.js";
 import { startBatchLabel } from "./batch-label.js";
 import { filesFromDrop, hasFiles } from "./dropped-files.js";
 import { createFilterBar } from "./filter-bar.js";
@@ -477,6 +477,7 @@ export async function mountLibrary(root, project, signal) {
     type: project.type,
     classes,
     reference: true,
+    marks: BOX_TYPES.has(project.type),
     onChange: (next) => {
       filter = next;
       paint();

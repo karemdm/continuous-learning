@@ -3,7 +3,14 @@ import math
 import pytest
 
 from continuous_learning.core.errors import BoxDegenerate, BoxInvalid, BoxOutside
-from continuous_learning.labeling.boxes import BoxInput, box_counts, clean_bbox, merge_boxes, next_id
+from continuous_learning.labeling.boxes import (
+    BoxInput,
+    box_counts,
+    clean_bbox,
+    dataset_item,
+    merge_boxes,
+    next_id,
+)
 
 STAMP = "2026-12-01T10:00:00+00:00"
 LATER = "2026-12-02T10:00:00+00:00"
@@ -131,3 +138,25 @@ def test_box_counts_are_per_class_in_order_of_appearance():
     )
     assert box_counts(objects) == (("c002", 2), ("c001", 1))
     assert box_counts(()) == ()
+
+
+def test_dataset_item_keeps_support_boxes_and_the_marks():
+    objects = (
+        {
+            "id": "o1",
+            "kind": "box",
+            "class": "c001",
+            "bbox": [0.1, 0.1, 0.2, 0.2],
+            "source": "human",
+            "at": STAMP,
+        },
+        {"id": "m1", "kind": "mask", "class": "c009", "png": "x.png", "source": "human"},
+    )
+    line = dataset_item("a" * 16, objects, True, ["c002"], frozenset({"human"}))
+    assert line == {
+        "image_id": "a" * 16,
+        "objects": [{"kind": "box", "class": "c001", "bbox": [0.1, 0.1, 0.2, 0.2]}],
+        "absent": ["c002"],
+        "complete": True,
+    }
+    assert dataset_item("a" * 16, (), False, [], frozenset({"human"})) is None
