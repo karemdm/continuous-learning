@@ -733,6 +733,7 @@
   "ui.learn.button": "Aprender e sugerir",
   "ui.learn.help": "Aprende com os seus exemplos e sugere uma classe para as imagens sem rótulo. Uma sugestão nunca vira rótulo até você aceitar.",
   "ui.learn.reason.few": "Precisa de pelo menos 2 classes com 2 exemplos cada (até agora {ready}).",
+  "ui.learn.reason.later": "O aprendizado deste tipo de anotação vem depois.",
   "ui.learn.card": "Aprender e sugerir",
   "ui.learn.cancel": "Cancelar",
   "ui.learn.phase.queued": "Esperando a vez",

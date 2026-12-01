@@ -21,6 +21,7 @@ import { el } from "../shell/dom.js";
 import { formatBytes, formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { learnsKind } from "../shell/families.js";
 import { findActiveJob, pollJob } from "../shell/poll.js";
 import { showToast } from "../shell/toast.js";
 import { typePath } from "../shell/types.js";
@@ -108,6 +109,7 @@ export function askConsent(params, accept = "ui.learn.consent.accept") {
 export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = () => ({}) }) {
   const base = typePath(projectId, type);
   let info = null;
+  let learnable = null;  // null until the families are read; false for a kind with no learning family yet
   let running = null;
   let phase = null;
   let failure = null;
@@ -144,10 +146,12 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   function paint() {
     button.querySelector(".learn-label").textContent = t("ui.learn.button");
     const state = info?.state;
-    const blocked = running !== null || !state || !state.can_learn;
+    const later = learnable === false;  // no family of this kind yet: the route is not called at all
+    const blocked = later || running !== null || !state || !state.can_learn;
     button.disabled = blocked;
-    button.title = state && !state.can_learn ? t("ui.learn.reason.few", { ready: state.classes_ready }) : t("ui.learn.help");
-    reason.textContent = state && !state.can_learn ? t("ui.learn.reason.few", { ready: state.classes_ready }) : "";
+    const why = later ? t("ui.learn.reason.later") : state && !state.can_learn ? t("ui.learn.reason.few", { ready: state.classes_ready }) : "";
+    button.title = why || t("ui.learn.help");
+    reason.textContent = why;
     reason.hidden = !reason.textContent;
     working.hidden = running === null;
     cancel.lastElementChild.textContent = t("ui.learn.cancel");
@@ -211,7 +215,10 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
    */
   async function refresh() {
     try {
-      info = await api(`${base}/models`, { quiet: true });
+      if (learnable === null) {
+        learnable = learnsKind(await api("/api/families", { quiet: true }), type);
+      }
+      info = learnable ? await api(`${base}/models`, { quiet: true }) : { models: [], state: null };
     } catch (error) {
       return;
     }

@@ -1554,3 +1554,21 @@ def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_m
     box = read_static("js", "components", "box-screen.js")
     assert 'redo.title = t("ui.boxes.redo");' in box
     assert 'class: "btn btn-secondary label-complete"' in box
+
+
+@needs_node
+def test_a_kind_with_no_learning_family_yet_is_not_learnable_so_the_route_is_not_called():
+    families = "[{id: 'knn', functionality: 'classification'}, {id: 'fake-x', functionality: 'detection'}]"
+    expression = (
+        f"[learnsKind({families}, 'classification'), learnsKind({families}, 'detection'),"
+        f" learnsKind({families}, 'anomaly')]"
+    )
+    assert node_json(("shell", "families.js"), "learnsKind", expression) == [True, False, False]
+
+
+def test_the_learn_panel_checks_the_kind_before_it_calls_the_models_route():
+    panel = read_static("js", "components", "learn-panel.js")
+    check = panel.index('learnsKind(await api("/api/families"')
+    assert check < panel.index("${base}/models"), "the models route must come after the family check"
+    assert "learnable === false" in panel and "ui.learn.reason.later" in panel
+    assert "button.disabled = blocked;" in panel

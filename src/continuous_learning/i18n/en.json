@@ -733,6 +733,7 @@
   "ui.learn.button": "Learn and suggest",
   "ui.learn.help": "Learn from your examples and suggest a class for the images nobody has labeled. A suggestion is never a label until you accept it.",
   "ui.learn.reason.few": "Needs at least 2 classes with 2 examples each (so far {ready}).",
+  "ui.learn.reason.later": "Learning for this annotation type comes later.",
   "ui.learn.card": "Learn and suggest",
   "ui.learn.cancel": "Cancel",
   "ui.learn.phase.queued": "Waiting for its turn",

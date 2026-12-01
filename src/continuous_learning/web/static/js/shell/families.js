@@ -34,6 +34,17 @@ export function offered(families, functionality) {
 }
 
 /**
+ * Tell whether learning exists yet for an annotation kind (a kind with no family cannot learn: the models route
+ * answers 422, so the Learn and suggest button must not call it).
+ * @param {Array<Object>} families - the answer of `GET /api/families`.
+ * @param {string} functionality - the functionality of the annotation type, for example "detection".
+ * @returns {boolean} true when at least one family of the kind can be offered.
+ */
+export function learnsKind(families, functionality) {
+  return offered(families, functionality).length > 0;
+}
+
+/**
  * Tell which kind of device an id is.
  * @param {string} device - "auto", "cpu", "mps" or "cuda:0".
  * @param {string} auto - the id that "auto" stands for (`GET /api/devices`).
