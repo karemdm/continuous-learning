@@ -1548,6 +1548,16 @@ def test_the_reasons_a_comparison_is_refused_have_a_sentence_in_both_languages()
         assert "_" not in texts["ui.reason.no_common_reference"]
 
 
+def test_compare_with_is_disabled_with_its_reason_until_there_are_two_versions():
+    card = read_static("js", "components", "version-card.js")
+    assert "disabled: !canCompare" in card and "ui.models.compare.needs_two" in card
+    assert '"aria-describedby": canCompare ? null : reasonId' in card
+    assert "canCompare: cards.length >= 2" in read_static("js", "components", "version-list.js")
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert "ui.models.compare.needs_two" in texts
+
+
 def test_data_shows_no_lagging_counts_while_an_import_runs():
     library = read_static("js", "components", "data-library.js")
     assert "const importing = session !== null;" in library

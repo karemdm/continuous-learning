@@ -64,12 +64,13 @@ export function measureTiles(card) {
  * @param {Array<Object>} options.families - the family catalogue.
  * @param {Array<Object>} options.classes - the classes of the type.
  * @param {boolean} options.isCurrent - this version is the current one.
+ * @param {boolean} options.canCompare - there are two or more versions, so one can be compared with another.
  * @param {{open: boolean}} options.view - whether the table of the epochs is shown.
  * @param {Object} options.actions - `{makeCurrent, predict, export, compare, remove}` handlers.
  * @param {{text: string, busy: boolean}|null} options.predicting - the state of a prediction that runs.
  * @returns {HTMLElement} the card.
  */
-export function drawVersionCard(card, { families, classes, isCurrent, view, actions, predicting }) {
+export function drawVersionCard(card, { families, classes, isCurrent, canCompare, view, actions, predicting }) {
   const finetuned = isFinetuned(card);
   const family = families.find((item) => item.id === card.family);
   const title = `m${card.number} · ${versionName(card, families)}`;
@@ -83,7 +84,11 @@ export function drawVersionCard(card, { families, classes, isCurrent, view, acti
   if (finetuned) {
     buttons.push(el("button", { type: "button", class: "btn btn-secondary", onclick: () => actions.export(card.number) }, icon("download"), el("span", { text: t("ui.models.export.button") })));
   }
-  buttons.push(el("button", { type: "button", class: "btn btn-secondary", onclick: () => actions.compare(card.number) }, icon("copy"), el("span", { text: t("ui.models.compare.with") })));
+  const reasonId = `compare-reason-${card.number}`;
+  buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: !canCompare, title: canCompare ? null : t("ui.models.compare.needs_two"), "aria-describedby": canCompare ? null : reasonId, onclick: () => actions.compare(card.number) }, icon("copy"), el("span", { text: t("ui.models.compare.with") })));
+  if (!canCompare) {
+    buttons.push(el("span", { id: reasonId, class: "sr-only", text: t("ui.models.compare.needs_two") }));
+  }
   buttons.push(el("button", { type: "button", class: "btn btn-secondary", onclick: () => actions.remove(card.number) }, icon("trash"), el("span", { text: t("ui.models.delete.button") })));
   const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: title }), isCurrent ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null), el("div", { class: "card-actions" }, ...buttons));
   const note = isCurrent && !finetuned ? el("p", { class: "muted", text: t("ui.models.predict.memory") }) : null;

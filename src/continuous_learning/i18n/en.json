@@ -1073,6 +1073,7 @@
   "ui.models.compare.against": "Compared against (A)",
   "ui.models.compare.judged": "Judged (B)",
   "ui.models.compare.with": "Compare with…",
+  "ui.models.compare.needs_two": "Compare needs two versions.",
   "ui.models.compare.working": "Comparing…",
   "ui.models.compare.same": "Pick two different versions.",
   "ui.models.compare.verdict.better": "{b} is better than {a}",

@@ -116,7 +116,7 @@ export function createVersionList(ctx) {
     const narrow = new Set([3, 4]);
     table.replaceChildren(el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.versions.caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: `${narrow.has(index) ? "hide-narrow" : ""}${index === 2 ? " num" : ""}`.trim() }, index === head.length - 1 ? el("span", { class: "sr-only", text: t(key) }) : t(key))))), el("tbody", {}, ...rows)));
     const card = cards.find((item) => item.number === opened);
-    detail.replaceChildren(drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, view, actions, predicting: isFinetuned(card) && card.number === current ? predicting : null }));
+    detail.replaceChildren(drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, canCompare: cards.length >= 2, view, actions, predicting: isFinetuned(card) && card.number === current ? predicting : null }));
   }
 
   /**
