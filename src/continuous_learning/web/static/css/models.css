@@ -213,3 +213,12 @@
 .type-soon-state { align-items: center; max-inline-size: 30rem; margin: var(--space-6) auto; text-align: center; }
 .type-soon-state h2 { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-strong); }
 .type-soon-state p { font-size: var(--text-md); color: var(--muted); }
+
+/* ---------- Versions: the line about the current version is information, not a warning ---------- */
+
+.notice-note { margin-block: var(--space-3); padding: var(--space-2) var(--space-4); border: 1px solid color-mix(in srgb, var(--info) 40%, transparent); border-radius: var(--radius-md); background: var(--info-soft); color: var(--text); }
+.run-title .menu { margin-inline-start: var(--space-2); }
+/* the three dots of the version menus must be seen: Delete version lives there */
+.run-title .menu .icon, .versions-table .menu .icon { inline-size: 20px; block-size: 20px; stroke-width: 3; }
+.learn-failure .card-actions { margin: 0; }
+.learn-failure-details summary { cursor: pointer; color: var(--text-2); }

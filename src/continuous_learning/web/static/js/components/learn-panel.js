@@ -91,6 +91,16 @@ export function askConsent(params, accept = "ui.learn.consent.accept") {
 }
 
 /**
+ * Write what a version learned from, short (Models).
+ * @param {Object} card - a model card (`number`, `support`, `head`).
+ * @returns {string} for example "m2 learned from 8 examples (k-NN)."
+ */
+export function learnedText(card) {
+  const head = t(NAMES[card.approach === "finetune" ? "finetune" : card.head?.head] ?? "ui.learn.head.prototype");
+  return t("ui.learn.summary.learned", { model: card.number, examples: card.support?.n ?? 0, head });
+}
+
+/**
  * Write what learning again means: how many examples are new, which version it creates and what it does to the
  * suggestions (labels are never touched).
  * @param {number} newest - the number of the newest version.
@@ -118,22 +128,28 @@ export function againText(newest, fresh, current) {
  *   level filters from the first model on).
  * @param {Function} [options.getOptions] - gives more fields for the body of `POST .../learn` (variant, device,
  *   head...) when the person chose them in Models; Label and Data send none.
+ * @param {Function} [options.getBlock] - gives the reason the choice made on the screen cannot learn (for example no
+ *   usable family in Models), or "" when it can; a reason disables the button and is written beside it.
+ * @param {boolean} [options.primary] - draw the button as the primary action (Models > Train, where it is the only one).
+ * @param {boolean} [options.compact] - say in one summary what the last version learned from and what learning again
+ *   does, instead of the measure line (Models, where Versions and Evaluate hold the measure).
  * @param {Function} [options.onOpenVersion] - called with the number of the version a learning made when the person
  *   follows the link of the toast (Models shows it in Versions; the other screens go to Models).
  * @returns {{button: HTMLElement, card: HTMLElement, refresh: Function, busy: Function, latest: Function}} the
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
-export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = () => ({}), onOpenVersion = null }) {
+export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = () => ({}), getBlock = () => "", primary = false, compact = false, onOpenVersion = null }) {
   const base = typePath(projectId, type);
   let info = null;
   let learnable = null;  // null until the families are read; false for a kind with no learning family yet
   let running = null;
   let phase = null;
   let failure = null;
+  let failureCode = "";
 
   const reason = el("span", { class: "learn-reason muted", id: `learn-reason-${projectId}` });
-  const button = el("button", { type: "button", class: "btn btn-secondary learn-button", onclick: () => start(false) }, icon("sparkle"), el("span", { class: "learn-label" }));
+  const button = el("button", { type: "button", class: `btn ${primary ? "btn-primary" : "btn-secondary"} learn-button`, onclick: () => start(false) }, icon("sparkle"), el("span", { class: "learn-label" }));
   const wrap = el("div", { class: "learn-host" }, button, reason);
   const title = el("p", { class: "learn-title" });
   const bar = el("progress", { class: "import-bar learn-bar", max: "100", hidden: true });
@@ -142,8 +158,9 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   const line = el("p", { class: "learn-line" });
   const hint = el("p", { class: "learn-hint", hidden: true }, el("span", { class: "learn-hint-text" }));
   const live = el("p", { class: "sr-only", role: "status" });
+  const failed = el("div", { class: "notice notice-danger learn-failure", role: "alert", hidden: true });
   const working = el("div", { class: "learn-working", hidden: true }, el("div", { class: "learn-head" }, title, cancel), bar, numbers);
-  const card = el("section", { class: "learn-card", "aria-label": t("ui.learn.card") }, working, line, hint, live);
+  const card = el("section", { class: "learn-card", "aria-label": t("ui.learn.card") }, working, failed, line, hint, live);
   card.hidden = true;
   button.setAttribute("aria-describedby", reason.id);
 
@@ -165,9 +182,10 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     const newest = info?.models?.[0] ?? null;
     button.querySelector(".learn-label").textContent = newest ? t("ui.learn.button_again", { model: newest.number + 1 }) : t("ui.learn.button");
     const later = learnable === false;  // no family of this kind yet: the route is not called at all
-    const blocked = later || running !== null || !state || !state.can_learn;
+    const choice = getBlock();
+    const blocked = later || running !== null || !state || !state.can_learn || choice !== "";
     button.disabled = blocked;
-    const why = later ? t("ui.learn.reason.later") : state && !state.can_learn ? t("ui.learn.reason.few", { ready: state.classes_ready }) : "";
+    const why = later ? t("ui.learn.reason.later") : state && !state.can_learn ? t("ui.learn.reason.few", { ready: state.classes_ready }) : choice;
     button.title = why || (newest ? t("ui.learn.help_again", { model: newest.number + 1 }) : t("ui.learn.help"));
     reason.textContent = why;
     reason.hidden = !reason.textContent;
@@ -175,17 +193,32 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     cancel.lastElementChild.textContent = t("ui.learn.cancel");
     cancel.disabled = running?.stopping === true;
     const shown = shownModel();
-    line.textContent = failure ?? (shown ? resultLine(shown) : "");
-    line.hidden = running !== null || !line.textContent;
-    line.classList.toggle("is-error", failure !== null);
+    line.textContent = shown && !compact ? resultLine(shown) : "";
+    line.hidden = running !== null || !line.textContent || failure !== null;
+    paintFailure();
     const fresh = state?.new_since_last ?? 0;
     hint.hidden = running !== null || !newest || !state.can_learn;
-    hint.querySelector(".learn-hint-text").textContent = hint.hidden ? "" : againText(newest.number, fresh, info.current ?? null);
-    card.hidden = running === null && line.hidden && hint.hidden;
+    hint.querySelector(".learn-hint-text").textContent = hint.hidden ? "" : `${compact ? learnedText(newest) : ""} ${againText(newest.number, fresh, info.current ?? null)}`.trim();
+    card.hidden = running === null && line.hidden && hint.hidden && failed.hidden;
     card.setAttribute("aria-label", t("ui.learn.card"));
     if (running !== null && phase) {
       paintPhase();
     }
+  }
+
+  /**
+   * Draw the failure of the last learning: one sentence with Try again and See details (the code and the reason),
+   * never the text of the error that was raised.
+   */
+  function paintFailure() {
+    failed.hidden = failure === null || running !== null;
+    if (failed.hidden) {
+      failed.replaceChildren();
+      return;
+    }
+    const again = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.learn.failure.again"), disabled: button.disabled, onclick: () => start(false) });
+    const details = el("details", { class: "learn-failure-details" }, el("summary", { text: t("ui.learn.failure.details") }), el("p", { class: "mono", text: failureCode }));
+    failed.replaceChildren(el("p", {}, icon("warning"), el("span", { text: ` ${failure}` })), el("div", { class: "card-actions" }, again), failureCode ? details : null);
   }
 
   /**
@@ -311,6 +344,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     }
     running = { stopping: false };
     failure = null;
+    failureCode = "";
     paint();
     let ended = null;
     try {
@@ -326,6 +360,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
         return;
       }
       failure = error instanceof ApiError ? errorText(error) : String(error);
+      failureCode = error instanceof ApiError ? error.code : "";
     }
     await finish(ended);
   }
@@ -343,6 +378,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     }
     if (ended && ended.state === "failed") {
       failure = codeText(ended.error_code ?? "unknown", ended.error_params ?? {});
+      failureCode = ended.error_code ?? "";
     }
     await refresh();
     paint();
@@ -368,12 +404,14 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     }
     running = { stopping: false };
     failure = null;
+    failureCode = "";
     let ended = null;
     try {
       paint();
       ended = await follow(job);
     } catch (error) {
       failure = error instanceof ApiError ? errorText(error) : String(error);
+      failureCode = error instanceof ApiError ? error.code : "";
     }
     await finish(ended);
   }

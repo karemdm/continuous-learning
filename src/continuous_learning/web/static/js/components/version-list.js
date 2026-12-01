@@ -38,7 +38,7 @@ export function createVersionList(ctx) {
   let predicting = null;
   const view = { open: false };
   const empty = el("section", { class: "empty" }, el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("queue")), el("h2", { text: t("ui.models.versions.empty_title") }), el("p", { text: t("ui.models.versions.empty_text") }), el("button", { type: "button", class: "btn btn-secondary", text: t("ui.models.runs.empty_button"), onclick: () => ctx.openTrain() }));
-  const banner = el("p", { class: "notice-inline", hidden: true });
+  const banner = el("p", { class: "notice-note", hidden: true });
   const table = el("div", { class: "table-frame versions-table" });
   const detail = el("div", { class: "runs-detail" });
   const compare = createComparePanel(ctx);
@@ -109,8 +109,12 @@ export function createVersionList(ctx) {
         opened = card.number;
         paint();
       } });
-      const make = card.number === current ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.versions.make_current"), onclick: () => ask(card.number) });
-      return el("tr", { "aria-selected": card.number === opened ? "true" : "false" }, el("td", {}, open), el("td", { text: versionName(card, ctx.families) }), el("td", { class: "num", text: formatNumber(card.support?.n ?? 0) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { class: "hide-narrow", text: validationCell(card) }), el("td", { text: referenceCell(card) }), el("td", {}, make), el("td", { class: "row-menu" }, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items: [{ label: t("ui.models.delete.button"), icon: "trash", danger: true, onSelect: () => actions.remove(card.number) }] })));
+      const make = card.number === current ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null;
+      const items = [{ label: t("ui.models.delete.button"), icon: "trash", danger: true, onSelect: () => actions.remove(card.number) }];
+      if (card.number !== current) {
+        items.unshift({ label: t("ui.models.versions.make_current"), icon: "check", onSelect: () => ask(card.number) });
+      }
+      return el("tr", { "aria-selected": card.number === opened ? "true" : "false" }, el("td", {}, open), el("td", { text: versionName(card, ctx.families) }), el("td", { class: "num", text: formatNumber(card.support?.n ?? 0) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { class: "hide-narrow", text: validationCell(card) }), el("td", { text: referenceCell(card) }), el("td", {}, make), el("td", { class: "row-menu" }, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items })));
     });
     const head = ["ui.models.versions.col_version", "ui.models.versions.col_family", "ui.models.versions.col_examples", "ui.models.versions.col_created", "ui.models.versions.col_validation", "ui.models.versions.col_reference", "ui.models.versions.col_current", "ui.models.versions.col_actions"];
     const narrow = new Set([3, 4]);

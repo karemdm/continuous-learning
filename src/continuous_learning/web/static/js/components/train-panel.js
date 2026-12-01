@@ -73,6 +73,9 @@ export function createTrainPanel(ctx) {
     signal,
     onLearned: () => ctx.reload(),
     onOpenVersion: (number) => ctx.openVersion(number),
+    getBlock: () => (picker.family() === null ? t("ui.models.picker.none_usable") : ""),
+    primary: true,
+    compact: true,
     getOptions: () => {
       const choice = picker.choice();
       const values = Object.fromEntries(Object.entries({ ...choice.defaults, ...choice.params }).filter(([name]) => MEMORY_FIELDS.includes(name)));
@@ -90,11 +93,10 @@ export function createTrainPanel(ctx) {
   const examples = el("div", { class: "side-block" });
   const reference = el("p", { class: "muted" });
   const consent = el("p", { class: "muted side-note" });
-  const reason = el("p", { class: "pick-reason", id: "train-reason" });
-  const start = el("button", { type: "button", class: "btn btn-primary", id: "train-start", "aria-describedby": "train-reason", onclick: () => train(false) }, icon("sparkle"), el("span"));
+  const start = el("button", { type: "button", class: "btn btn-primary", id: "train-start", onclick: () => train(false) }, icon("sparkle"), el("span"));
   const error = el("p", { class: "field-error", role: "alert" });
   const problem = el("div", { class: "notice notice-warn", hidden: true }, el("p", { role: "alert" }));
-  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, el("h3", { class: "side-label", text: t("ui.models.train.examples") }), examples, reference, el("div", { class: "field" }, el("label", { class: "field-label", for: "train-device", text: t("ui.models.train.device") }), select), consent, el("div", { class: "side-actions" }, start, learn.button, reason, error), memoryHost);
+  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, el("h3", { class: "side-label", text: t("ui.models.train.examples") }), examples, reference, el("div", { class: "field" }, el("label", { class: "field-label", for: "train-device", text: t("ui.models.train.device") }), select), consent, memoryHost, el("div", { class: "side-actions" }, start, learn.button, error));
   const run = el("section", { class: "train-run", "aria-live": "polite" });
   const element = el("div", { class: "train" }, el("div", { class: "train-layout" }, picker.element, side), run);
 
@@ -135,14 +137,12 @@ export function createTrainPanel(ctx) {
     }
     consent.textContent = family && family.variants.length > 0 ? t("ui.models.train.consent", { licence: family.licence?.weights ?? "", code: family.licence?.code ?? "" }) : "";
     const blocked = !usable || family === null || queued || feed.runs().some((item) => item.state === "running");
-    const why = family === null ? t("ui.models.picker.none_usable") : "";
     memoryHost.hidden = fine();
     start.hidden = !fine();
     learn.button.hidden = fine();
     start.disabled = blocked;
     start.querySelector("span").textContent = t("ui.models.train.start", { count: total, shown: formatNumber(total) });
-    reason.textContent = why;
-    reason.hidden = why === "";
+    learn.refreshTexts();
     error.textContent = failure;
     paintRun();
   }

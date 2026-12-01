@@ -12,6 +12,7 @@ import { formatBytes, formatDate, formatDecimal, formatDuration, formatNumber } 
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { measureStatus, rangeText } from "../shell/measure.js";
+import { createMenu } from "./menu.js";
 import { examplesList } from "./train-panel.js";
 import { drawCurves } from "./run-chart.js";
 import { paramRows, tile } from "./run-detail.js";
@@ -89,8 +90,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   if (!canCompare) {
     buttons.push(el("span", { id: reasonId, class: "sr-only", text: t("ui.models.compare.needs_two") }));
   }
-  buttons.push(el("button", { type: "button", class: "btn btn-secondary", onclick: () => actions.remove(card.number) }, icon("trash"), el("span", { text: t("ui.models.delete.button") })));
-  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: title }), isCurrent ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null), el("div", { class: "card-actions" }, ...buttons));
+  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: title }), isCurrent ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items: [{ label: t("ui.models.delete.button"), icon: "trash", danger: true, onSelect: () => actions.remove(card.number) }] })), el("div", { class: "card-actions" }, ...buttons));
   const note = isCurrent && !finetuned ? el("p", { class: "muted", text: t("ui.models.predict.memory") }) : null;
   const status = predicting ? el("p", { class: "muted", role: "status", text: predicting.text }) : null;
   const suggested = card.suggested ? t("ui.models.card.suggested", { likely: formatNumber(card.suggested.likely ?? 0), uncertain: formatNumber(card.suggested.uncertain ?? 0) }) : "";

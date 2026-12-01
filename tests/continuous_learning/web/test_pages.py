@@ -1558,6 +1558,25 @@ def test_compare_with_is_disabled_with_its_reason_until_there_are_two_versions()
         assert "ui.models.compare.needs_two" in texts
 
 
+def test_learn_again_in_train_is_primary_and_disabled_with_its_reason_when_no_family_can_be_used():
+    train = read_static("js", "components", "train-panel.js")
+    panel = read_static("js", "components", "learn-panel.js")
+    assert 'picker.family() === null ? t("ui.models.picker.none_usable") : ""' in train
+    assert "primary: true" in train and "compact: true" in train
+    assert train.index("memoryHost, el(") < train.index("start, learn.button")
+    assert 'primary ? "btn-primary" : "btn-secondary"' in panel and 'choice !== ""' in panel
+    assert "ui.learn.failure.again" in panel and "ui.learn.failure.details" in panel
+    assert "notice notice-danger" in panel
+
+
+def test_versions_have_one_make_current_per_card_and_delete_in_a_menu_next_to_the_title():
+    rows = read_static("js", "components", "version-list.js")
+    card = read_static("js", "components", "version-card.js")
+    assert 'class: "btn btn-secondary btn-sm", text: t("ui.models.versions.make_current")' not in rows
+    assert 'label: t("ui.models.versions.make_current")' in rows and 'class: "notice-note"' in rows
+    assert "createMenu(" in card and 'class: "btn btn-secondary", onclick: () => actions.remove' not in card
+
+
 def test_data_shows_no_lagging_counts_while_an_import_runs():
     library = read_static("js", "components", "data-library.js")
     assert "const importing = session !== null;" in library

@@ -423,7 +423,11 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   version ("35 new examples since m1"), that the button creates the next version, that the suggestions of the
   images nobody labeled are replaced (or, when another version is current, that they stay from it until the new one
   is made current) and that labels are never changed. When the learning ends a toast links to the new version in
-  Models > Versions. Models > Train shows the same button, line and toast; a fine-tuning family shows the new-example
+  Models > Versions. A failure is a red notice with one sentence, **Try again** and **See details** (the code), never
+  the text of the error. Models > Train shows the same button and toast, as the primary button of its card, with one
+  summary above it ("m2 learned from 8 examples (k-NN). No new examples since m2. Learning again creates m3 and replaces
+  the suggestions of the images nobody labeled. Your labels are never changed.") and, when no family can be used, the
+  button is disabled with that reason beside it (tooltip and description) instead of starting a job that fails; a fine-tuning family shows the new-example
   count above its own button.
 - **Suggestion on the image** (built): a dashed outline around the image and a chip with the class colour, the class
   name and the level in words (Likely, Uncertain, Don't know; never a percentage). **Enter** or **A** accepts it
@@ -681,16 +685,18 @@ The page reads the family list first and does not call the models route of such 
 validation metric (the macro-F1 on the validation images of a fine-tuned version, the leave-one-out accuracy of one
 that learns from examples), the reference macro-F1 with its interval and n (or "Not enough data (n 7)" or "No
 reference images") and which one is current. A line above the table says which version writes the suggestions, or that
-none was chosen and the newest learning by examples writes them; the line also says what Make current does (only that
-version writes the suggestions, and a later learning makes a new version without replacing them). A row opens the **card** of the version: what it
+none was chosen and the newest learning by examples writes them, in one line on the info colour (it is a normal state,
+not a warning); Make current pins one. A row opens the **card** of the version: what it
 measured (macro-F1, accuracy and balanced accuracy, each with its interval and n), what it learned from (examples per
 class, the split, the best epoch and the suggestions it made as Likely and Uncertain), the charts of its training, how
 long it took and the size of its weights, and the parameters used. The actions of the card:
 
 - **Make current** never happens by itself: a dialog says that from then on only this version writes the suggestions,
   that the answers it kept for the images nobody labeled are written as suggestions and that no label changes; the
-  button of the dialog confirms. The row of the current version shows a **Current** badge in place of the button.
-- **Delete version** (also in the menu of the row) opens a dialog that reads first what goes: the examples it learned
+  button of the dialog confirms. The row of the current version shows a **Current** badge; the other rows offer
+  **Make current** in their menu, and the one primary **Make current** button is in the card of the version opened.
+- **Delete version** (in the "more" menu next to the title of the card, and in the menu of the row; its three dots
+  are drawn large enough to be seen) opens a dialog that reads first what goes: the examples it learned
   from, the answers it kept, its weights and the space freed. It says that labels and the suggestions already on the
   images do not change and that the number is never used again. The current version and one that a job is using
   (a prediction, an export, the writing of its suggestions) are refused in words and the button stays disabled. A
