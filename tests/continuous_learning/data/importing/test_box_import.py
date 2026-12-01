@@ -19,6 +19,7 @@ from continuous_learning.data.importing.box_import import (
     build_box_preview,
     check_source,
     detect_format,
+    is_outside,
     scan_boxes,
     submit_import_boxes,
 )
@@ -103,9 +104,14 @@ def test_the_preview_counts_names_images_and_what_the_format_says(stack, pid, yo
     classes.add(pid, "free", annotation_type=DETECTION)
     preview = build_box_preview(scan_boxes(yolo, "yolo"), stack[0].get(pid).classes_of(DETECTION))
     assert (preview.format, preview.images, preview.with_boxes, preview.without_boxes) == ("yolo", 6, 5, 1)
-    assert (preview.complete, preview.boxes, preview.unlisted, preview.refused) == (1, 9, 0, {})
+    assert (preview.complete, preview.boxes, preview.unlisted, preview.refused) == (
+        1,
+        8,
+        0,
+        {"box_outside": 1},
+    )  # the box entirely outside is refused
     crack, free = preview.groups
-    assert (crack.name, crack.boxes, crack.images, crack.example) == ("Crack", 6, 4, "a.jpg")
+    assert (crack.name, crack.boxes, crack.images, crack.example) == ("Crack", 5, 4, "a.jpg")
     assert crack.suggestion.action == NEW and crack.suggestion.name == "Crack"
     assert free.suggestion.action == EXISTING and free.suggestion.class_id == "c001"  # matched ignoring case
     assert preview.names == ["Crack", "Free"] and preview.names_file is not None
@@ -123,6 +129,38 @@ def test_the_preview_counts_the_boxes_that_would_be_cut_to_the_image(stack, pid)
     scan = BoxScan("coco", [ImageBoxes(Candidate(Path("a.jpg"), "a.jpg", ""), boxes)])
     classes = stack[0].get(pid).classes_of(DETECTION)
     assert build_box_preview(scan, classes).clipped == 2
+
+
+def test_the_preview_refuses_a_box_entirely_outside_the_image_like_the_apply(stack, pid):
+    outside = Candidate(Path("a.jpg"), "a.jpg", "")
+    only = Candidate(Path("b.jpg"), "b.jpg", "")
+    scan = BoxScan(
+        "coco",
+        [
+            ImageBoxes(outside, [RawBox("a", (0.1, 0.1, 0.2, 0.2)), RawBox("a", (1.5, 0.1, 0.2, 0.2))]),
+            ImageBoxes(only, [RawBox("a", (-0.3, 0.1, 0.2, 0.2)), RawBox("b", (0.1, 1.0, 0.2, 0.2))]),
+        ],
+    )
+    preview = build_box_preview(scan, stack[0].get(pid).classes_of(DETECTION))
+    assert preview.refused == {"box_outside": 3}
+    assert preview.boxes == 1 and [(g.name, g.boxes, g.images) for g in preview.groups] == [("a", 1, 1)]
+    assert preview.images == 2 and preview.with_boxes == 1 and preview.without_boxes == 1
+
+
+@pytest.mark.parametrize(
+    ("bbox", "outside"),
+    [
+        ((0.1, 0.1, 0.2, 0.2), False),
+        ((-0.1, 0.1, 0.3, 0.2), False),
+        ((-0.3, 0.1, 0.2, 0.2), True),
+        ((0.1, 1.2, 0.2, 0.2), True),
+        ((0.1, 0.1, 0.0, 0.2), False),
+        ((0.1, 0.1, float("nan"), 0.2), False),
+        ((0.1, 0.1), False),
+    ],
+)
+def test_is_outside_only_for_a_box_with_an_area_and_nothing_inside(bbox, outside):
+    assert is_outside(bbox) is outside
 
 
 def test_the_preview_suggests_the_shared_prefix_only_when_asked(stack, pid):

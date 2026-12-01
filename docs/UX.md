@@ -285,7 +285,7 @@ the file came with), the classes created and, for a CSV, the files not found.
 CVAT, the folder of the images when they are not next to the file; **See the preview** reads it without copying anything.
 The second dialog (wide, sticky footer) says what was found ("13 images found (11 with boxes, 2 without) and 13 boxes of
 3 class names"), then the notes that apply: the boxes that cannot be used with their reasons (polygon, crowd region, not
-four numbers), the images that the format marks complete (an empty YOLO label file), the images without boxes that stay
+four numbers, entirely outside the image: they are not counted in the names), the images that the format marks complete (an empty YOLO label file), the images without boxes that stay
 unlabeled because COCO and CVAT do not say whether they were annotated, the images of a YOLO folder with no label file
 the boxes that start or end outside the image ("Boxes outside the image are clipped (1)": they are cut to it when the
 import runs), the images the file lists that were not found (a closed list) and, apart, the names that match more than one

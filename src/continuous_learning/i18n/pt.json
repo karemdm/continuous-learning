@@ -584,7 +584,7 @@
   "ui.boximport.reason.box_outside.zero": "{count} caixas fora da imagem",
   "ui.boximport.reason.box_outside.one": "{count} caixa fora da imagem",
   "ui.boximport.reason.box_outside.other": "{count} caixas fora da imagem",
-  "ui.boximport.refused": "Caixas que não podem ser usadas (ficam de fora): {reasons}. Uma caixa sem área ou fora da imagem é conferida na importação e listada no relatório.",
+  "ui.boximport.refused": "Caixas que não podem ser usadas (ficam de fora): {reasons}. Uma caixa sem área é conferida na importação e listada no relatório.",
   "ui.boximport.complete.zero": "{count} imagens têm um arquivo de rótulos vazio: elas entram como completas (não há mais nada nelas).",
   "ui.boximport.complete.one": "{count} imagem tem um arquivo de rótulos vazio: ela entra como completa (não há mais nada nela).",
   "ui.boximport.complete.other": "{count} imagens têm um arquivo de rótulos vazio: elas entram como completas (não há mais nada nelas).",

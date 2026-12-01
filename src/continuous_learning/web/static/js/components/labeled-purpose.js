@@ -38,32 +38,34 @@ const HELP = {
  * @param {Array<{key: string, name: string, images: number}>} totals - the labelled images of each class.
  * @param {string} purpose - `teach_some`, `measure_all` or `teach_all`.
  * @param {number} perClass - images per class that teach, for `teach_some`.
+ * @param {number} [limit] - the images the import labels, when an image can have several classes (boxes): the sum
+ *   of the images of each class counts an image once per class, so the totals are capped to it.
  * @returns {{rows: Array<{key: string, name: string, taught: number, reference: number}>, taught: number, reference: number}}
  *   the counts per class and in all; a class with fewer images than `perClass` teaches with all of them.
  */
-export function splitCounts(totals, purpose, perClass) {
+export function splitCounts(totals, purpose, perClass, limit = Infinity) {
   const rows = totals.map((item) => {
     const taught = purpose === "teach_all" ? item.images : purpose === "measure_all" ? 0 : Math.min(perClass, item.images);
     return { key: item.key, name: item.name, taught, reference: item.images - taught };
   });
-  return {
-    rows,
-    taught: rows.reduce((sum, row) => sum + row.taught, 0),
-    reference: rows.reduce((sum, row) => sum + row.reference, 0),
-  };
+  const taught = Math.min(limit, rows.reduce((sum, row) => sum + row.taught, 0));
+  const all = Math.min(limit, rows.reduce((sum, row) => sum + row.taught + row.reference, 0));
+  return { rows, taught, reference: all - taught };
 }
 
 /**
  * Create the question.
  * @param {Object} options - how it works.
  * @param {Function} options.onChange - called after the person changes the purpose or the number per class.
- * @returns {Object} the chooser: `element`, `values()` (`{purpose, per_class}` for the request), `paint(totals)` (show the
- *   counts of the classes of the import), `hide(hidden)` and `refresh()` (texts again).
+ * @returns {Object} the chooser: `element`, `values()` (`{purpose, per_class}` for the request), `paint(totals, limit)` (show
+ *   the counts of the classes of the import; `limit` caps the totals to the images labelled), `hide(hidden)` and `refresh()`
+ *   (texts again).
  */
 export function createPurposeChooser({ onChange }) {
   let purpose = PURPOSES[0];
   let perClass = DEFAULT_PER_CLASS;
   let totals = [];
+  let limit = Infinity;
   const legend = el("legend", { class: "field-label" });
   const cards = PURPOSES.map((value) => {
     const input = el("input", { type: "radio", name: "labeled-purpose", id: `labeled-purpose-${value}`, value });
@@ -106,7 +108,7 @@ export function createPurposeChooser({ onChange }) {
     numberLabel.textContent = t("ui.labeled.purpose.per_class");
     numberField.hidden = purpose !== "teach_some";
     note.textContent = purpose === "teach_all" ? t("ui.labeled.purpose.teach_all.warning") : t("ui.labeled.purpose.hidden_note");
-    const split = splitCounts(totals, purpose, perClass);
+    const split = splitCounts(totals, purpose, perClass, limit);
     total.textContent = t("ui.labeled.purpose.total", { taught: formatNumber(split.taught), reference: formatNumber(split.reference) });
     const labels = { class: t("ui.labeled.purpose.col.class"), taught: t("ui.labeled.purpose.col.taught"), reference: t("ui.labeled.purpose.col.reference") };
     for (const cell of head.children) {
@@ -134,9 +136,11 @@ export function createPurposeChooser({ onChange }) {
     /**
      * Show the counts of the classes of the import.
      * @param {Array<{key: string, name: string, images: number}>} next - the labelled images of each class.
+     * @param {number} [cap] - the images the import labels, to cap the totals (an image with boxes of two classes is one).
      */
-    paint(next) {
+    paint(next, cap = Infinity) {
       totals = next;
+      limit = cap;
       paint();
     },
     /**

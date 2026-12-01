@@ -96,6 +96,7 @@ from continuous_learning.projects.tasks import ImportTarget
 
 BOX_VALUES = 4  # numbers of a box: x, y, width, height
 REFUSED_KEPT = 200  # refused boxes listed with their image in the result; the counts always cover all
+BOX_OUTSIDE = "box_outside"  # the reason code of a box with nothing inside the image
 NO_BOX = ""  # the class of the draw for an image with no box
 SUFFIX_FORMATS: dict[str, str] = {".json": COCO, ".xml": CVAT}
 
@@ -129,11 +130,12 @@ class BoxPreview:
         format: ``coco``, ``yolo`` or ``cvat``.
         groups: the names found, in the order of first appearance.
         images: images the source lists that were found.
-        with_boxes: of those, the ones with at least one box.
+        with_boxes: of those, the ones with at least one box inside the image.
         without_boxes: the ones with none.
         complete: of those, the ones the format says have no object (they would be marked complete).
         boxes: boxes in all groups.
-        refused: boxes the reader could not use, by reason (the geometry is checked when applied).
+        refused: boxes that cannot be used, by reason: what the reader refused and the boxes entirely outside
+            the image (``box_outside``, not counted in the groups); a box with no area is checked on apply.
         prefix: the prefix shared by every name, or None; only a suggestion.
         strip_prefix: True when the suggestions were made with the prefix removed.
         missing: the images listed that were not found, up to ``MISSING_KEPT``.
@@ -355,6 +357,23 @@ def is_clipped(bbox: Sequence[float]) -> bool:
     return inside and (x < 0 or y < 0 or x + w > 1 or y + h > 1)
 
 
+def is_outside(bbox: Sequence[float]) -> bool:
+    """Tell whether a box has an area but none of it is inside the image (the apply refuses it).
+
+    Args:
+        bbox: ``x, y, width, height`` relative to the image, not clamped.
+
+    Returns:
+        True when the box is four finite numbers with a positive area and no part of it inside the image.
+    """
+    if len(bbox) != BOX_VALUES or not all(math.isfinite(value) for value in bbox):
+        return False
+    x, y, w, h = bbox
+    if w <= 0 or h <= 0:
+        return False
+    return max(0.0, x) >= min(1.0, x + w) or max(0.0, y) >= min(1.0, y + h)
+
+
 def build_box_preview(scan: BoxScan, classes: Sequence[ProjectClass], use_prefix: bool = False) -> BoxPreview:
     """Make the dry run of an import with boxes: nothing is copied or hashed.
 
@@ -372,11 +391,14 @@ def build_box_preview(scan: BoxScan, classes: Sequence[ProjectClass], use_prefix
     with_boxes = complete = clipped = 0
     for entry in scan.images:
         refused.update(entry.refused)
-        clipped += sum(1 for box in entry.boxes if is_clipped(box.bbox))
-        with_boxes += 1 if entry.boxes else 0
+        usable = [box for box in entry.boxes if not is_outside(box.bbox)]
+        if len(usable) < len(entry.boxes):
+            refused[BOX_OUTSIDE] += len(entry.boxes) - len(usable)
+        clipped += sum(1 for box in usable if is_clipped(box.bbox))
+        with_boxes += 1 if usable else 0
         complete += 1 if entry.complete and not entry.boxes else 0
         seen: set[str] = set()
-        for box in entry.boxes:
+        for box in usable:
             key = normalize_name(box.name)
             if key not in names:
                 names[key] = [box.name, 0, 0]

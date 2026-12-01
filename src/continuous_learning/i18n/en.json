@@ -584,7 +584,7 @@
   "ui.boximport.reason.box_outside.zero": "{count} boxes outside the image",
   "ui.boximport.reason.box_outside.one": "{count} box outside the image",
   "ui.boximport.reason.box_outside.other": "{count} boxes outside the image",
-  "ui.boximport.refused": "Boxes that cannot be used (they are left out): {reasons}. A box with no area or outside the image is checked when you import and listed in the report.",
+  "ui.boximport.refused": "Boxes that cannot be used (they are left out): {reasons}. A box with no area is checked when you import and listed in the report.",
   "ui.boximport.complete.zero": "{count} images have an empty label file: they are imported as complete (nothing else is in them).",
   "ui.boximport.complete.one": "{count} image has an empty label file: it is imported as complete (nothing else is in it).",
   "ui.boximport.complete.other": "{count} images have an empty label file: they are imported as complete (nothing else is in them).",

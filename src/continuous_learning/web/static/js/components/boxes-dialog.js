@@ -342,7 +342,7 @@ function openPreview(project, state, first, onStarted, tasks) {
     const sum = table.summary();
     summary.textContent = t("ui.boximport.summary", { labelled: formatNumber(sum.labelled), ignored: formatNumber(sum.ignored) });
     purpose.hide(sum.labelled === 0);
-    purpose.paint(table.classTotals());
+    purpose.paint(table.classTotals(), current.with_boxes);
     if (sum.created.length > 0) {
       summary.textContent += ` ${t("ui.labeled.summary_new", { count: sum.created.length, names: sum.created.slice(0, 6).join(", ") + (sum.created.length > 6 ? "…" : "") })}`;
     }
