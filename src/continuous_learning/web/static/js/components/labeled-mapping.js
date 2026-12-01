@@ -22,6 +22,8 @@ import { createClassPicker } from "./class-picker.js";
 
 /** The choices of a name, in the order of the buttons. */
 export const ACTIONS = ["existing", "new", "ignore", "unlabeled"];
+/** The choices of a name of an import with boxes: a box with no class makes no sense, so there is no "no label". */
+export const BOX_ACTIONS = ["existing", "new", "ignore"];
 /** Above this many names the filter box is shown. */
 export const FILTER_FROM = 20;
 const CHOICE = {
@@ -47,23 +49,25 @@ export function choiceFromSuggestion(suggestion, name) {
  * @param {Array<{name: string, images: number}>} groups - the names found.
  * @param {Map<string, {action: string, classId: string|null, newName: string}>} choices - the choice of each name.
  * @param {Array<{id: string, name: string}>} classes - the classes the project has now.
+ * @param {string} [unit="images"] - what to count for each name: `images`, or `boxes` for an import with boxes.
  * @returns {{images: number, labelled: number, unlabeled: number, ignored: number, created: string[]}} the images
- *   that get a class, the images imported without a label, the images ignored, and the names of the classes
+ *   (or boxes) that get a class, the ones imported without a label, the ones ignored, and the names of the classes
  *   that will be created (once each, ignoring case; a name an existing class has is not created).
  */
-export function summarize(groups, choices, classes) {
+export function summarize(groups, choices, classes, unit = "images") {
   const known = new Set(classes.map((item) => item.name.toLowerCase()));
   const created = new Map();
   const sum = { images: 0, labelled: 0, unlabeled: 0, ignored: 0 };
   for (const group of groups) {
     const choice = choices.get(group.name);
-    sum.images += group.images;
+    const amount = group[unit];
+    sum.images += amount;
     if (!choice || choice.action === "ignore") {
-      sum.ignored += group.images;
+      sum.ignored += amount;
     } else if (choice.action === "unlabeled") {
-      sum.unlabeled += group.images;
+      sum.unlabeled += amount;
     } else {
-      sum.labelled += group.images;
+      sum.labelled += amount;
       const name = choice.newName.trim();
       if (choice.action === "new" && name !== "" && !known.has(name.toLowerCase()) && !created.has(name.toLowerCase())) {
         created.set(name.toLowerCase(), name);
@@ -141,10 +145,13 @@ function describe(choice, byId) {
  * @param {Object} options - how it works.
  * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes of the project.
  * @param {Function} options.onChange - called after any choice changes.
+ * @param {boolean} [options.boxes=false] - the table of an import with boxes: a column with the number of boxes of each
+ *   name instead of the masks, no "no label" choice, and `summary()` counts boxes.
  * @returns {Object} the table: `element`, `setGroups(groups)`, `choices()`, `summary()`, `classTotals()`, `groups()` and
  *   `refresh()`.
  */
-export function createMappingTable({ classes, onChange }) {
+export function createMappingTable({ classes, onChange, boxes = false }) {
+  const actions = boxes ? BOX_ACTIONS : ACTIONS;
   let groups = [];
   /** @type {Map<string, {action: string, classId: string|null, newName: string}>} */
   let choices = new Map();
@@ -155,7 +162,7 @@ export function createMappingTable({ classes, onChange }) {
   const byId = new Map(classes.map((item) => [item.id, item]));
 
   const filter = el("input", { type: "search", class: "input map-filter", autocomplete: "off", spellcheck: "false" });
-  const head = el("tr", {}, ...["name", "images", "masks", "class"].map((key) => el("th", { scope: "col", "data-col": key })));
+  const head = el("tr", {}, ...["name", "images", boxes ? "boxes" : "masks", "class"].map((key) => el("th", { scope: "col", "data-col": key })));
   const body = el("tbody");
   const empty = el("p", { class: "muted", hidden: true });
   const table = el("table", { class: "table map-table" }, el("thead", {}, head), body);
@@ -169,6 +176,7 @@ export function createMappingTable({ classes, onChange }) {
       name: t("ui.labeled.col.name"),
       images: t("ui.labeled.col.images"),
       masks: t("ui.labeled.col.masks"),
+      boxes: t("ui.boximport.col.boxes"),
       class: t("ui.labeled.col.class"),
     };
     for (const cell of head.children) {
@@ -198,7 +206,7 @@ export function createMappingTable({ classes, onChange }) {
    */
   function buildEditor(group) {
     const choice = choices.get(group.name);
-    const buttons = ACTIONS.map((action) =>
+    const buttons = actions.map((action) =>
       el("button", {
         type: "button",
         class: "chip",
@@ -347,7 +355,11 @@ export function createMappingTable({ classes, onChange }) {
           { class: "map-row" },
           el("th", { scope: "row", class: "map-name", "data-label": t("ui.labeled.col.name") }, el("code", { text: group.name }), group.example ? el("span", { class: "muted map-example", text: t("ui.labeled.example", { file: group.example }) }) : null),
           el("td", { class: "map-num", "data-label": t("ui.labeled.col.images"), text: formatNumber(group.images) }),
-          group.masks > 0 || next.some((item) => item.masks > 0) ? el("td", { class: "map-num", "data-label": t("ui.labeled.col.masks"), text: formatNumber(group.masks) }) : null,
+          boxes
+            ? el("td", { class: "map-num", "data-label": t("ui.boximport.col.boxes"), text: formatNumber(group.boxes) })
+            : group.masks > 0 || next.some((item) => item.masks > 0)
+              ? el("td", { class: "map-num", "data-label": t("ui.labeled.col.masks"), text: formatNumber(group.masks) })
+              : null,
           cell,
         );
         rows.set(group.name, { row, editor, cell, button: null });
@@ -360,7 +372,7 @@ export function createMappingTable({ classes, onChange }) {
     },
     choices: () => choicesBody(groups, choices),
     groups: () => groups,
-    summary: () => summarize(groups, choices, classes),
+    summary: () => summarize(groups, choices, classes, boxes ? "boxes" : "images"),
     classTotals: () => classTotals(groups, choices, classes),
     /**
      * Write the texts again (after a language change).

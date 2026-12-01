@@ -1,0 +1,1 @@
+- Detection: Data has "Import images with boxes" (COCO, YOLO, CVAT XML): format and path, preview with the names found and refused boxes, mapping to classes, teach/measure choice and a report that lists refused boxes and why.

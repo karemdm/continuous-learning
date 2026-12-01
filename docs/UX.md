@@ -279,6 +279,24 @@ checkbox to import them without a label. **Import with these classes** runs the 
 the labelled images, the ones that kept another class (each conflict is listed with the class it had and the one
 the file came with), the classes created and, for a CSV, the files not found.
 
+**Import images with boxes** (in a project of the detection type the same button, also in the empty state, is called
+*Import images with boxes*): images that come with their bounding boxes, from **COCO** (a JSON), **YOLO** (a folder) or
+**CVAT XML** (for images). A first dialog asks for the format (radio buttons), the path on this computer and, for COCO and
+CVAT, the folder of the images when they are not next to the file; **See the preview** reads it without copying anything.
+The second dialog (wide, sticky footer) says what was found ("13 images found (11 with boxes, 2 without) and 13 boxes of
+3 class names"), then the notes that apply: the boxes that cannot be used with their reasons (polygon, crowd region, not
+four numbers), the images that the format marks complete (an empty YOLO label file), the images without boxes that stay
+unlabeled because COCO and CVAT do not say whether they were annotated, the images of a YOLO folder with no label file
+and the images the file lists that were not found (a closed list). The table is the one of the import with classes: one
+row per class name (name and an example file, images, boxes) with a button that says in words what happens (**Existing
+class**, **New class** or **Ignore**; there is no "without a label" for a box). Then the same question, **What are these
+labels for?** (teach from a few images per class and keep the rest as hidden reference, keep all to measure, teach from
+all), the choice for an image that already has boxes (**keep** is the default) and the task. The report adds the images
+and boxes that teach, the ones kept to measure, the images marked complete, the refused boxes (each listed with its image
+and why: no area, outside the image, polygon...), the ones that kept their boxes and the images not found. Nothing is
+checked in the dialog beyond what the preview shows; a box with no area or outside the image is clamped or refused when
+the import runs and is listed in the report.
+
 **Export** (a menu next to the imports: *Class folders (ImageFolder)* or *CSV with the images*; and **Export N selected**
 in the selection bar). One dialog: the destination folder (new or empty; a refusal is written under the field), what to
 export (all, only the labelled, the current selection, each with its count), the layout, the masks checkbox and a note

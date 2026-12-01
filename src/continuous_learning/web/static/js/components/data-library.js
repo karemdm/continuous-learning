@@ -29,6 +29,7 @@ import { createImportCard } from "./import-card.js";
 import { createLearnPanel } from "./learn-panel.js";
 import { createImportReport } from "./import-report.js";
 import { findImports, reportOfLast, trackJob, uploadFiles } from "./import-session.js";
+import { openBoxesImport } from "./boxes-dialog.js";
 import { openLabeledImport } from "./labeled-dialog.js";
 import { openLightbox } from "./lightbox.js";
 import { createMenu } from "./menu.js";
@@ -350,7 +351,7 @@ export async function mountLibrary(root, project, signal) {
     if (kind === "folder") {
       folderDialog(project.id, tasks, started);
     } else if (kind === "labeled") {
-      openLabeledImport(project, started, null, tasks);
+      (BOX_TYPES.has(project.type) ? openBoxesImport : openLabeledImport)(project, started, null, tasks);
     } else {
       fileInput.click();
     }
@@ -417,6 +418,11 @@ export async function mountLibrary(root, project, signal) {
   const fileInput = q("#file-input");
   for (const button of importButtons) {
     button.addEventListener("click", () => startImport(button.dataset.import));
+    const caption = button.dataset.import === "labeled" && BOX_TYPES.has(project.type) ? button.querySelector("[data-i18n]") : null;
+    if (caption) {
+      caption.dataset.i18n = "ui.boximport.entry"; // a project of boxes imports images with boxes
+      caption.textContent = t("ui.boximport.entry");
+    }
   }
 
   /**
@@ -427,7 +433,7 @@ export async function mountLibrary(root, project, signal) {
     const items = [
       { label: t("ui.data.choose_files"), icon: "upload", onSelect: () => startImport("files") },
       { label: t("ui.data.import_folder"), icon: "folder", onSelect: () => startImport("folder") },
-      { label: t("ui.labeled.entry"), icon: "tag", onSelect: () => startImport("labeled") },
+      { label: t(BOX_TYPES.has(project.type) ? "ui.boximport.entry" : "ui.labeled.entry"), icon: "tag", onSelect: () => startImport("labeled") },
     ];
     for (const holder of root.querySelectorAll("[data-import-menu]")) {
       holder.replaceChildren(createMenu({ label: t("ui.data.import"), text: t("ui.data.import"), iconName: "upload", variant: "primary", size: "md", items }));

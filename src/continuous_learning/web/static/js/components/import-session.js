@@ -70,7 +70,8 @@ function sumCounts(list) {
  * @param {Object} job - the job as the API gave it.
  * @returns {Object} `{jobId, state, errorCode, errorParams, counts, known, refused, refusedOmitted, labels, task, source,
  *   path, finished}`; `task` is the task that got the images (`{id, name, images, open}`, null when none was added); `known` is false when the job has no result (it failed before its end), so the counts are not real
- *   zeros; `labels` is the labelling report of an import with classes, else null.
+ *   zeros; `labels` is the labelling report of an import with classes or boxes, else null; `format` is the
+ *   format of an import with boxes (`coco`, `yolo` or `cvat`), else null.
  */
 export function reportFromJob(job) {
   const result = job.result ?? {};
@@ -86,6 +87,7 @@ export function reportFromJob(job) {
     labels: result.labels ?? null,
     task: result.task ?? null,
     source: job.params?.source ?? "folder",
+    format: job.params?.format ?? null,
     path: job.params?.path ?? null,
     finished: job.finished ?? null,
   };
@@ -176,7 +178,7 @@ async function cancelJob(jobId) {
  *   the signal stopped it); `cancel()` asks the job to stop (the images done so far are kept).
  */
 export function trackJob(job, { onChange, signal }) {
-  const detail = { source: job.params?.source ?? "folder", path: job.params?.path ?? null, files: job.params?.files ?? 0 };
+  const detail = { source: job.params?.source ?? "folder", format: job.params?.format ?? null, path: job.params?.path ?? null, files: job.params?.files ?? 0 };
   let cancelling = false;
   let last = job;
   const emit = (current) => onChange({ ...detail, ...stateFromJob(current), cancelling });

@@ -15,6 +15,7 @@ the application: what it does, how it is built, the models it uses and how to wo
 | Import images | Choose files, drop a folder, or type a folder path; duplicates and refused files in a report; masks next to the images recognised | available |
 | Label | One class per image with the keyboard (`1` to `9`), by search (also with hundreds of classes) or in batch; undo; autosave | available |
 | Labelled datasets | Import folders named after the class or a CSV; export class folders or a CSV with the images and masks | available |
+| Boxes from other tools | Import images with their boxes from COCO, YOLO or CVAT XML: preview, map the names to classes, teach from a few and keep the rest hidden to measure, report with the refused boxes | available for detection |
 | Learn and suggest | Learn from your examples (prototype, ridge or k-NN on DINOv2 embeddings, chosen by leave-one-out) and suggest a class for each unlabeled image (Likely, Uncertain, Don't know) with the three nearest examples; measured on the reference labels with n and an interval | available for classification |
 | Next images to label | The model proposes which images to label next | planned |
 | Review | Accept, correct or reject suggestions; learn from corrections | planned |
@@ -84,7 +85,9 @@ open a workspace at a time. `--open` opens the browser on **Projects**. The inte
    **Import a labelled dataset**: pick the folder level that is the class, check the preview and map each name to a
    class. The import asks what the labels are for: teach from a few images of each class (10 by default) and keep the
    rest as hidden **reference labels** that only measure the model, keep all to measure, or teach from all. **Export**
-   writes the project back as class folders or as a CSV with the images.
+   writes the project back as class folders or as a CSV with the images. In a detection project the same button
+   imports images with their boxes from COCO, YOLO or CVAT XML (the same preview, mapping and choice of what the boxes
+   are for; a box with no area or outside the image is refused and listed).
 4. **Label** the images in **Label**: click a class or press its number (`1` to `9`), or just start typing to search the
    class by name; the next image opens at once, `Ctrl+Z` undoes, and everything is saved as you go. To label many at
    once, select images in **Data** and use **Label N selected**.
