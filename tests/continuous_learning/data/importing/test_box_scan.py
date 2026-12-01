@@ -30,6 +30,12 @@ def test_an_image_is_found_by_path_under_images_or_by_its_file_name(tmp_path, ma
     assert index.find("moved/two.jpg") == tmp_path / "deep" / "er" / "two.jpg"  # by file name alone
     assert index.find("ROOT.JPG") == tmp_path / "root.jpg" or index.find("ROOT.JPG") is None
     assert index.find("same.jpg") is None  # two images have the name: not guessed
+    assert index.is_ambiguous("same.jpg") and index.is_ambiguous("x/same.jpg")
+    assert (
+        not index.is_ambiguous("nothing.jpg")
+        and not index.is_ambiguous("root.jpg")
+        and not index.is_ambiguous("")
+    )
     assert index.find("") is None and index.find("./") is None
     assert index.find("nothing.jpg") is None
 

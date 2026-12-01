@@ -288,7 +288,10 @@ The second dialog (wide, sticky footer) says what was found ("13 images found (1
 four numbers), the images that the format marks complete (an empty YOLO label file), the images without boxes that stay
 unlabeled because COCO and CVAT do not say whether they were annotated, the images of a YOLO folder with no label file
 the boxes that start or end outside the image ("Boxes outside the image are clipped (1)": they are cut to it when the
-import runs) and the images the file lists that were not found (a closed list). The table is the one of the import with classes: one
+import runs), the images the file lists that were not found (a closed list) and, apart, the names that match more than one
+file ("found in more than one folder": a closed list and the hint to type the folder of the images). When no image is found at
+all the dialog says why and what was looked for (for YOLO: `images/` and `labels/` side by side, or both in the same folder;
+label files with no image are counted), hides the mapping and disables the import button. The table is the one of the import with classes: one
 row per class name (name and an example file, images, boxes) with a button that says in words what happens (**Existing
 class**, **New class** or **Ignore**; there is no "without a label" for a box). Then the same question, **What are these
 labels for?** (teach from a few images per class and keep the rest as hidden reference, keep all to measure, teach from

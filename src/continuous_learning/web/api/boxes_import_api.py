@@ -71,6 +71,9 @@ class BoxPreviewOut(BaseModel):
     names: list[str]
     names_file: str | None
     clipped: int = 0
+    ambiguous: list[str] = Field(default_factory=list)
+    ambiguous_count: int = 0
+    orphans: int = 0
 
 
 class BoxTarget(Strict):
@@ -141,6 +144,9 @@ def preview_out(preview: BoxPreview) -> BoxPreviewOut:
         names=preview.names,
         names_file=preview.names_file,
         clipped=preview.clipped,
+        ambiguous=preview.ambiguous,
+        ambiguous_count=preview.ambiguous_count,
+        orphans=preview.orphans,
     )
 
 

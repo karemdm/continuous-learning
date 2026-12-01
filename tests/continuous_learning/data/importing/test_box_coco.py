@@ -128,3 +128,13 @@ def test_a_category_without_a_name_is_named_by_its_id(folder):
         [{"id": 5}, {"name": "no id"}],
     )
     assert scan_coco(file).images[0].boxes[0].name == "5"
+
+
+def test_a_name_that_matches_two_files_is_ambiguous_not_missing(tmp_path, make_image):
+    make_image(tmp_path / "one" / "same.jpg", seed=1, size=SIZE)
+    make_image(tmp_path / "two" / "same.jpg", seed=2, size=SIZE)
+    images = [{"id": 1, "file_name": "same.jpg"}, {"id": 2, "file_name": "gone.jpg"}]
+    scan = scan_coco(write_coco(tmp_path / "a.json", images, []))
+    assert (scan.ambiguous, scan.missing, scan.images) == (["same.jpg"], ["gone.jpg"], [])
+    pinned = scan_coco(write_coco(tmp_path / "b.json", images[:1], []), tmp_path / "one")
+    assert pinned.ambiguous == [] and len(pinned.images) == 1  # the image folder picks the one

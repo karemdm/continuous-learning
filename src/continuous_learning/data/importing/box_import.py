@@ -142,6 +142,9 @@ class BoxPreview:
         names: the class names the source declares.
         names_file: the file a YOLO folder took its names from, or None.
         clipped: boxes that start or end outside the image and would be cut to it when applied.
+        ambiguous: the images listed whose name matches more than one file, up to ``MISSING_KEPT``.
+        ambiguous_count: how many.
+        orphans: label files of a YOLO folder with no image next to them.
     """
 
     format: str
@@ -160,6 +163,9 @@ class BoxPreview:
     names: list[str]
     names_file: str | None
     clipped: int = 0
+    ambiguous: list[str] = field(default_factory=list)
+    ambiguous_count: int = 0
+    orphans: int = 0
 
 
 @dataclass(frozen=True)
@@ -410,6 +416,9 @@ def build_box_preview(scan: BoxScan, classes: Sequence[ProjectClass], use_prefix
         names=scan.names,
         names_file=scan.names_file,
         clipped=clipped,
+        ambiguous=scan.ambiguous[:MISSING_KEPT],
+        ambiguous_count=len(scan.ambiguous),
+        orphans=scan.orphans,
     )
 
 
@@ -451,7 +460,7 @@ def build_box_plan(
     return BoxPlan(
         planned,
         skipped,
-        scan.missing,
+        [*scan.missing, *scan.ambiguous],  # a name that matches several files is not found either
         scan.unlisted,
         replace_existing,
         created,

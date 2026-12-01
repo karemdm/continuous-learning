@@ -80,6 +80,9 @@ class BoxScan:
         missing: the images the file lists whose file was not found (or is not an image), by name.
         unlisted: images found next to a YOLO label folder that have no label file (not imported).
         names_file: the file the class names of a YOLO folder were read from, or None.
+        ambiguous: the images the file lists whose name matches more than one file under the folders searched
+            (so none was taken); the person picks the folder in the "image folder" field.
+        orphans: label files of a YOLO folder that have no image next to them (the images are elsewhere).
     """
 
     format: str
@@ -88,6 +91,8 @@ class BoxScan:
     missing: list[str] = field(default_factory=list)
     unlisted: int = 0
     names_file: str | None = None
+    ambiguous: list[str] = field(default_factory=list)
+    orphans: int = 0
 
 
 def image_size(path: Path) -> Size | None:
@@ -160,6 +165,20 @@ class ImageIndex:
                         return target
         return self._unique(parts[-1])
 
+    def is_ambiguous(self, name: str) -> bool:
+        """Tell whether a name found no file only because more than one file has its file name.
+
+        Args:
+            name: the name as the annotation file gives it.
+
+        Returns:
+            True when ``find`` gave None because several files under the roots share the file name.
+        """
+        parts = [part for part in name.replace("\\", "/").split("/") if part not in ("", ".")]
+        if not parts or self.find(name) is not None:
+            return False
+        return len(self._matches(parts[-1])) > 1
+
     def _exact(self, target: Path) -> bool:
         """Tell whether a file exists under exactly the name it is given, case included.
 
@@ -193,6 +212,18 @@ class ImageIndex:
         Returns:
             The file when exactly one has the name (ignoring case), else None.
         """
+        matches = self._matches(file_name)
+        return matches[0] if len(matches) == 1 else None
+
+    def _matches(self, file_name: str) -> list[Path]:
+        """List the images under the roots that have a file name.
+
+        Args:
+            file_name: the file name.
+
+        Returns:
+            The files (each once, ignoring case in the name).
+        """
         if self._by_name is None:
             found: dict[str, list[Path]] = {}
             for root in self.roots:
@@ -202,5 +233,4 @@ class ImageIndex:
                         if Path(name).suffix.lower() in EXTENSIONS and not name.startswith("._"):
                             found.setdefault(name.lower(), []).append(Path(folder) / name)
             self._by_name = found
-        matches = list(dict.fromkeys(self._by_name.get(file_name.lower(), [])))
-        return matches[0] if len(matches) == 1 else None
+        return list(dict.fromkeys(self._by_name.get(file_name.lower(), [])))

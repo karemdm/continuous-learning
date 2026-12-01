@@ -197,11 +197,13 @@ def scan_yolo(root: Path) -> BoxScan:
     """
     names, names_file = read_names([root, root / LABELS, root.parent])
     items: list[ImageBoxes] = []
-    unlisted = 0
+    unlisted = labels_seen = 0
     for folder, subfolders, files in os.walk(root):
         subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
         for file_name in sorted(files):
             image = Path(folder) / file_name
+            if image.suffix.lower() == ".txt" and image.name != (names_file and Path(names_file).name):
+                labels_seen += 1
             if file_name.startswith("._") or image.suffix.lower() not in EXTENSIONS:
                 continue
             label = next((item for item in label_path(image, root) if item.is_file()), None)
@@ -217,4 +219,4 @@ def scan_yolo(root: Path) -> BoxScan:
                 else:
                     entry.boxes.append(made)
             items.append(entry)
-    return BoxScan(YOLO, items, names, [], unlisted, names_file)
+    return BoxScan(YOLO, items, names, [], unlisted, names_file, orphans=max(0, labels_seen - len(items)))

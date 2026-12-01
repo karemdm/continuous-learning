@@ -121,7 +121,8 @@ def scan_cvat(path: Path, images_folder: Path | None = None) -> BoxScan:
         images_folder: the folder of the images when they are not next to the file, or None.
 
     Returns:
-        The scan; images listed but not found (or not images) are in ``missing``.
+        The scan; images listed but not found (or not images) are in ``missing`` (the ones whose name matches
+        several files, in ``ambiguous``).
 
     Raises:
         BoxFileNotReadable: if the file is too large or is not XML.
@@ -141,12 +142,13 @@ def scan_cvat(path: Path, images_folder: Path | None = None) -> BoxScan:
     index = ImageIndex([*([images_folder] if images_folder is not None else []), path.parent])
     by_file: dict[Path, ImageBoxes] = {}
     missing: list[str] = []
+    ambiguous: list[str] = []
     for element in root.findall("image"):
         name = element.attrib.get("name", "")
         file = index.find(name) if name else None
         size = image_size(file) if file is not None and file.suffix.lower() in EXTENSIONS else None
         if file is None or size is None:
-            missing.append(name)
+            (ambiguous if file is None and name and index.is_ambiguous(name) else missing).append(name)
             continue
         entry = by_file.setdefault(file, ImageBoxes(Candidate(file, file.name, str(file.parent))))
         for shape in element:
@@ -161,4 +163,4 @@ def scan_cvat(path: Path, images_folder: Path | None = None) -> BoxScan:
                 else:
                     entry.boxes.append(made)
     ordered = sorted(by_file.values(), key=lambda entry: str(entry.candidate.path))
-    return BoxScan(CVAT, ordered, _declared(root), missing)
+    return BoxScan(CVAT, ordered, _declared(root), missing, ambiguous=ambiguous)

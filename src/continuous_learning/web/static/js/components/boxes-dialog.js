@@ -5,7 +5,8 @@
  * 1. *Source*: the format, the file or folder on the computer where the app runs and, for COCO and CVAT, the
  *    folder of the images when they are not next to the file. "Preview" reads it (nothing is copied).
  * 2. *Preview and mapping*: what was found (images, boxes, the ones that would be marked complete), the boxes
- *    that cannot be used and why, the images that were not found, and the table of class names with what to do
+ *    that cannot be used and why, the images that were not found (and, apart, the ones whose name matches several
+ *    files), why nothing would be imported when no image was found (the button is then disabled), and the table of class names with what to do
  *    with each (see `labeled-mapping.js`, the same table as the import with classes). Below, what the boxes are
  *    for (teach from a few and keep the rest as a hidden reference, keep all to measure, or teach from all),
  *    and, under "Advanced" (closed, its summary shows the values), what to do when an image already has boxes and
@@ -36,6 +37,7 @@ const PATH_TEXT = { coco: "ui.boximport.path.coco", yolo: "ui.boximport.path.yol
 const PLACEHOLDER_TEXT = { coco: "ui.boximport.placeholder.coco", yolo: "ui.boximport.placeholder.yolo", cvat: "ui.boximport.placeholder.cvat" };
 const SOURCE_HELP = { coco: "ui.boximport.source_help.coco", yolo: "ui.boximport.source_help.yolo", cvat: "ui.boximport.source_help.cvat" };
 const EMPTY_TEXT = { coco: "ui.boximport.empty.coco", yolo: "ui.boximport.empty.yolo", cvat: "ui.boximport.empty.cvat" };
+const NOTHING_TEXT = { coco: "ui.boximport.nothing_why.coco", yolo: "ui.boximport.nothing_why.yolo", cvat: "ui.boximport.nothing_why.cvat" };
 const CONFLICT_TEXT = { keep: "ui.boximport.conflicts.keep", replace: "ui.boximport.conflicts.replace" };
 const REASON_TEXT = {
   box_shape: "ui.boximport.reason.box_shape",
@@ -204,6 +206,41 @@ function missingList(data) {
 }
 
 /**
+ * List the images the file names that match more than one file.
+ * @param {Object} data - the preview.
+ * @returns {HTMLElement[]} nothing, or a note and a closed `<details>` with the names.
+ */
+function ambiguousList(data) {
+  if (!data.ambiguous_count) {
+    return [];
+  }
+  const items = data.ambiguous.map((name) => el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: name || "?" })));
+  if (data.ambiguous_count > data.ambiguous.length) {
+    items.push(el("li", { class: "muted", text: t("ui.labeled.missing_more", { count: data.ambiguous_count - data.ambiguous.length }) }));
+  }
+  return [
+    el("p", { class: "report-note", role: "status", text: t("ui.boximport.ambiguous_note", { count: data.ambiguous_count }) }),
+    details(t("ui.boximport.ambiguous_open", { count: data.ambiguous_count }), items),
+  ];
+}
+
+/**
+ * Say why nothing would be imported, with what was looked for (so the person knows what to change).
+ * @param {Object} data - the preview.
+ * @returns {HTMLElement[]} nothing when at least one image was found, else the reason (and the label files that have no image).
+ */
+function nothingFound(data) {
+  if (data.images > 0) {
+    return [];
+  }
+  const found = [el("p", { class: "field-error", role: "status", text: t(NOTHING_TEXT[data.format] ?? NOTHING_TEXT.coco) })];
+  if (data.orphans > 0) {
+    found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.nothing_orphans", { count: data.orphans }) }));
+  }
+  return found;
+}
+
+/**
  * Write what the preview found about the boxes that cannot be used and the images the format does not say about.
  * @param {Object} data - the preview.
  * @returns {HTMLElement[]} the notes (each only when it applies).
@@ -338,7 +375,11 @@ function openPreview(project, state, first, onStarted, tasks) {
   function paint() {
     const data = current;
     facts.textContent = t("ui.boximport.facts", { images: formatNumber(data.images), withBoxes: formatNumber(data.with_boxes), withoutBoxes: formatNumber(data.without_boxes), boxes: formatNumber(data.boxes), count: data.groups.length });
-    extra.replaceChildren(...notes(data));
+    extra.replaceChildren(...nothingFound(data), ...notes(data));
+    handle.element.querySelector(".dialog-foot .btn-primary").disabled = data.images === 0;  // nothing would be imported
+    for (const part of [table.element, summary, advanced]) {
+      part.hidden = data.images === 0;  // nothing to map or to set
+    }
     prefix.hidden = data.prefix === null;
     if (data.prefix !== null) {
       prefix.replaceChildren(
@@ -354,7 +395,7 @@ function openPreview(project, state, first, onStarted, tasks) {
         }),
       );
     }
-    missing.replaceChildren(...missingList(data));
+    missing.replaceChildren(...ambiguousList(data), ...missingList(data));
     table.setGroups(data.groups);
   }
 

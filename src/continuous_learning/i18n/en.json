@@ -1466,5 +1466,14 @@
   "ui.boximport.advanced.one_job": "one job",
   "ui.boximport.advanced.job_size": "{size} images per job",
   "ui.boximport.advanced.keep": "keep existing boxes",
-  "ui.boximport.advanced.replace": "replace existing boxes"
+  "ui.boximport.advanced.replace": "replace existing boxes",
+  "ui.boximport.ambiguous_note.one": "{count} image listed in the file was found in more than one folder, so none was taken. Type the folder to use in “Folder of the images”.",
+  "ui.boximport.ambiguous_note.other": "{count} images listed in the file were found in more than one folder, so none was taken. Type the folder to use in “Folder of the images”.",
+  "ui.boximport.ambiguous_open.one": "Image found in more than one folder ({count})",
+  "ui.boximport.ambiguous_open.other": "Images found in more than one folder ({count})",
+  "ui.boximport.nothing_why.coco": "None of the images the file lists was found. Check the “Folder of the images” of the first step.",
+  "ui.boximport.nothing_why.cvat": "None of the images the file lists was found. Check the “Folder of the images” of the first step.",
+  "ui.boximport.nothing_why.yolo": "No image with a label file was found under this folder. A YOLO folder needs the images and their .txt files inside it: images/ and labels/ side by side, or both in the same folder. “Folder of the images” is not used for YOLO.",
+  "ui.boximport.nothing_orphans.one": "{count} label file has no image next to it: the images must be inside this folder too.",
+  "ui.boximport.nothing_orphans.other": "{count} label files have no image next to them: the images must be inside this folder too."
 }

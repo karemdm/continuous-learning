@@ -123,8 +123,8 @@ def scan_coco(path: Path, images_folder: Path | None = None) -> BoxScan:
         images_folder: the folder of the images when they are not next to the file, or None.
 
     Returns:
-        The scan; images listed but not found (or not images) are in ``missing`` and an annotation of an image
-        the file does not list is left out.
+        The scan; images listed but not found (or not images) are in ``missing`` (the ones whose name matches
+        several files, in ``ambiguous``) and an annotation of an image the file does not list is left out.
 
     Raises:
         BoxFileNotReadable: if the file is not a COCO file.
@@ -135,6 +135,7 @@ def scan_coco(path: Path, images_folder: Path | None = None) -> BoxScan:
     found: dict[Any, ImageBoxes] = {}
     sizes: dict[Any, tuple[int, int]] = {}
     missing: list[str] = []
+    ambiguous: list[str] = []
     by_file: dict[Path, ImageBoxes] = {}
     for item in data["images"]:
         if not isinstance(item, dict) or not isinstance(item.get("id"), int | str):
@@ -144,7 +145,9 @@ def scan_coco(path: Path, images_folder: Path | None = None) -> BoxScan:
         file = index.find(item["file_name"])
         size = image_size(file) if file is not None and file.suffix.lower() in EXTENSIONS else None
         if file is None or size is None:
-            missing.append(item["file_name"])
+            (ambiguous if file is None and index.is_ambiguous(item["file_name"]) else missing).append(
+                item["file_name"]
+            )
             continue
         entry = by_file.setdefault(file, ImageBoxes(Candidate(file, file.name, str(file.parent))))
         found[item["id"]] = entry
@@ -162,4 +165,4 @@ def scan_coco(path: Path, images_folder: Path | None = None) -> BoxScan:
         else:
             found[key].boxes.append(made)
     ordered = sorted(by_file.values(), key=lambda entry: str(entry.candidate.path))
-    return BoxScan(COCO, ordered, list(names.values()), missing)
+    return BoxScan(COCO, ordered, list(names.values()), missing, ambiguous=ambiguous)
