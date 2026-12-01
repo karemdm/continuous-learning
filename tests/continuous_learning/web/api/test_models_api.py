@@ -2,6 +2,7 @@ import threading
 import time
 
 from continuous_learning.data.images import Candidate
+from continuous_learning.labeling.boxes import BoxInput
 
 WAIT = 60
 TYPE = "/types/classification"
@@ -150,3 +151,58 @@ def test_a_version_that_a_job_uses_is_refused_with_the_reason(
         release.set()
         poll(client, job.id)
     assert client.delete(f"{base}/models/2").status_code == 200
+
+
+BOXES = "/types/detection"
+SHAPES = ([0.1, 0.1, 0.3, 0.3], [0.55, 0.5, 0.35, 0.4])
+
+
+def boxes_project(client, tmp_path, make_image):
+    """A detection project: 8 images with a box of each class (complete), 12 with reference boxes, 2 alone."""
+    state = client.app.state
+    pid = client.post("/api/projects", json={"name": "Boxes", "types": ["detection"]}).json()["id"]
+    classes = [state.classes.add(pid, name, annotation_type="detection").id for name in ("Scratch", "Dent")]
+    paths = [make_image(tmp_path / "src" / f"{n}.jpg", seed=n, size=(80, 60)) for n in range(22)]
+    state.images.ingest(
+        pid, [Candidate(path, path.name, "src") for path in paths], lambda *_: None, lambda: False
+    )
+    names = {record.name: image_id for image_id, record in state.images.load(pid).items()}
+    ids = [names[f"{n}.jpg"] for n in range(22)]
+    boxes = [{"class_id": class_id, "bbox": bbox} for class_id, bbox in zip(classes, SHAPES, strict=True)]
+    for image_id in ids[:8]:
+        body = {"rev": 0, "boxes": boxes, "complete": True}
+        assert client.put(f"/api/projects/{pid}{BOXES}/labels/{image_id}/boxes", json=body).status_code == 200
+    for image_id in ids[8:20]:
+        inputs = [BoxInput(None, item["class_id"], item["bbox"]) for item in boxes]
+        state.labels.import_box_reference(pid, image_id, inputs, True, "measure_all")
+    return pid, ids
+
+
+def test_detection_learns_suggests_and_is_reviewed_box_by_box(client, tmp_path, make_image):
+    pid, ids = boxes_project(client, tmp_path, make_image)
+    base = f"/api/projects/{pid}{BOXES}"
+    refused = client.post(f"{base}/train", json={"device": "cpu"})
+    assert refused.status_code == 422 and refused.json()["code"] == "family_not_trainable"
+    response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
+    assert response.status_code == 202, response.json()
+    job = poll(client, response.json()["id"])
+    assert job["state"] == "done", job
+    card = client.get(f"{base}/models/1").json()
+    assert card["type"] == "detection" and card["counts"]["instances"] == 16
+    assert card["measure"]["status"] == "measured" and card["measure"]["n"]["instances"] == 24
+    made = client.post(f"{base}/models/1/current").json()
+    assert poll(client, made["job"]["id"])["result"]["suggested"] == 14
+    alone = ids[20]
+    label = client.get(f"{base}/labels/{alone}").json()
+    assert label["suggestions"] and {item["kind"] for item in label["suggestions"]} == {"box"}
+    assert all(item["level"] in ("likely", "uncertain") for item in label["suggestions"])
+    first = label["suggestions"][0]
+    review = {"rev": label["rev"], "ops": [{"id": first["id"], "action": "accept"}]}
+    accepted = client.post(f"{base}/suggestions/{alone}/review", json=review).json()
+    assert accepted["objects"][0]["source"] == "confirmed" and accepted["objects"][0]["from"]["model"] == 1
+    undone = client.post(f"{base}/suggestions/{alone}/undo", json={"rev": accepted["rev"]}).json()
+    assert undone["objects"] == [] and undone["suggestions"][0]["id"] == first["id"]
+    held = client.get(f"{base}/labels/summary").json()["suggestions"]
+    assert held["held_back"] == 12  # the reference images stay blind
+    predicted = client.post(f"{base}/predict", json={"device": "cpu"})
+    assert predicted.status_code == 202 and poll(client, predicted.json()["id"])["state"] == "done"
