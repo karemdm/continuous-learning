@@ -793,6 +793,8 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .held-icon { display: grid; color: var(--warn); }
 .held-icon .icon { inline-size: 1rem; block-size: 1rem; }
 .held-text { flex: 1 1 16rem; }
+.data-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.legend-fold .provenance-legend { position: absolute; inset-block-start: calc(100% + var(--space-1)); inset-inline-end: 0; z-index: 5; min-inline-size: 16rem; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--elev-2, none); }
 .answer-buttons { display: inline-flex; flex-wrap: wrap; gap: var(--space-1_5); margin-inline-start: var(--space-2); }
 /* a narrow stage keeps the strip on one line: the state sentence and "Pick another class" (the picker is beside it)
    give way first */

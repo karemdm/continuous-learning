@@ -1572,5 +1572,15 @@
   "ui.review.empty.show_to_label": "Show To label",
   "ui.review.keys.reject": "Reject the suggestion (Suggestions to review)",
   "ui.review.keys.undo": "Undo the last answer (Suggestions to review)",
-  "ui.review.keys.open": "Open Suggestions to review"
+  "ui.review.keys.open": "Open Suggestions to review",
+  "ui.review.in_label": "Review these in Label",
+  "ui.project.labels.title": "Labels",
+  "ui.project.labels.person": "Labeled by a person",
+  "ui.project.labels.batch": "of which accepted in batch, not used to learn",
+  "ui.project.labels.suggestions": "Model suggestions",
+  "ui.project.labels.to_label": "To label",
+  "ui.project.labels.show_labeled": "Show labeled",
+  "ui.project.labels.review": "Review them",
+  "ui.project.labels.show_to_label": "Show to label",
+  "ui.project.labels.held": "Images kept to measure, not counted as suggestions: {count}"
 }

@@ -1572,5 +1572,15 @@
   "ui.review.empty.show_to_label": "Ver Para rotular",
   "ui.review.keys.reject": "Rejeitar a sugestão (Sugestões para revisar)",
   "ui.review.keys.undo": "Desfazer a última resposta (Sugestões para revisar)",
-  "ui.review.keys.open": "Abrir Sugestões para revisar"
+  "ui.review.keys.open": "Abrir Sugestões para revisar",
+  "ui.review.in_label": "Revisar em Rotular",
+  "ui.project.labels.title": "Rótulos",
+  "ui.project.labels.person": "Rotuladas por uma pessoa",
+  "ui.project.labels.batch": "das quais aceitas em batch, não usadas para aprender",
+  "ui.project.labels.suggestions": "Sugestões do modelo",
+  "ui.project.labels.to_label": "Para rotular",
+  "ui.project.labels.show_labeled": "Ver rotuladas",
+  "ui.project.labels.review": "Revisar",
+  "ui.project.labels.show_to_label": "Ver para rotular",
+  "ui.project.labels.held": "Imagens reservadas para medir, fora das sugestões: {count}"
 }

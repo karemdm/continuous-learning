@@ -27,7 +27,7 @@ import { historyLines } from "./label-history.js";
 import { registerScopedHotkeys } from "../shell/hotkeys.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { ALL } from "../shell/image-filter.js";
+import { ALL, takeRequestedReview } from "../shell/image-filter.js";
 import { pushRecent, readRecent } from "../shell/recent-classes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
@@ -181,7 +181,8 @@ export async function mountLabel(root, project, signal, scope = null) {
     return;
   }
 
-  let includeHeld = false;
+  const asked = takeRequestedReview(project.id);  // "Review these in Label" of Data, or an Overview count
+  let includeHeld = Boolean(asked?.includeReference);
   let currentModel = null;
   let hasModel = true;
   /** What the last answers took out of the review list, to put back on undo: image id -> {image, index, suggestion}. */
@@ -219,7 +220,9 @@ export async function mountLabel(root, project, signal, scope = null) {
   if (signal.aborted) {
     return;
   }
-  let filter = segmentFilter(review && review.to_label === 0 ? (review.to_review > 0 ? "review" : "labeled") : "to_label");
+  let filter = asked
+    ? segmentFilter(asked.segment, asked.level ?? null)
+    : segmentFilter(review && review.to_label === 0 ? (review.to_review > 0 ? "review" : "labeled") : "to_label");
   let retryLast = null;
   let recent = readRecent(project.id);
   let summaryTimer = null;
@@ -249,7 +252,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       queue.reload(filter);
     },
   });
-  reviewFilter.set({ segment: filter.kind, level: null, includeReference: false });
+  reviewFilter.set({ segment: filter.kind, level: filter.level ?? null, includeReference: includeHeld });
   reviewFilter.setCounts(review);
   q("#label-layout").before(reviewFilter.element);
   const heldStrip = el("div", { class: "held-strip", role: "note", hidden: true });

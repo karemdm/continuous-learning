@@ -1,7 +1,9 @@
 /**
  * What the project pages say about the work. Overview: the next step (one band with the buttons to open Data and
- * Label), four numbers, the tasks with how much of each is labeled and the classes with their images. Settings: the
- * annotation types of the project with their counts.
+ * Label), four numbers, the card "Labels" (labeled by a person, model suggestions per level and to label, as two
+ * separate numbers that are never added, each a link to the same view in Data or Label), the tasks with how much
+ * of each is labeled and the classes with their images. Settings: the annotation types of the project with their
+ * counts.
  *
  * The next step is a fixed rule over four numbers (classes, images, labeled images of the type worked on and the
  * reference labels kept hidden to measure): no classes, no images, nothing to label but references, nothing labeled,
@@ -16,10 +18,12 @@ import { el } from "../shell/dom.js";
 import { formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { requestTask } from "../shell/image-filter.js";
+import { requestFilter, requestReview, requestTask } from "../shell/image-filter.js";
 import { showToast } from "../shell/toast.js";
 import { BOX_TYPES, loadCatalogue, typePath } from "../shell/types.js";
 import { classSwatch } from "./class-chip.js";
+import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
+import { createProvenanceLegend } from "./provenance-legend.js";
 import { labelJob, progressBar } from "./task-list.js";
 import { sectionHref } from "../shell/current-project.js";
 
@@ -134,6 +138,67 @@ function drawMetrics(host, counts) {
     metric(t("ui.next.stat.classes"), formatNumber(counts.classes)),
     metric(t("ui.next.stat.tasks"), formatNumber(counts.tasks)),
     ...(counts.complete === null ? [] : [metric(t("ui.next.stat.complete"), formatNumber(counts.complete))]),
+  );
+}
+
+/**
+ * Build one row of the card "Labels": a sample of the chip, the name, the count and a link.
+ * @param {string} kind - `person`, `suggestion` or `none` (the sample drawn before the name).
+ * @param {string} name - the name of the count.
+ * @param {number} count - the count of images.
+ * @param {{text: string, onClick: Function}} link - the link to the view of these images.
+ * @returns {HTMLElement} the row.
+ */
+function labelsRow(kind, name, count, link) {
+  const sample = {
+    person: el("span", { class: "person-chip is-mini is-sample", style: "--c: var(--text-2); --on-c: var(--surface)", "aria-hidden": "true" }, el("span", { class: "person-glyph" }, icon("person"))),
+    suggestion: el("span", { class: "suggest-chip is-mini is-likely is-sample", "aria-hidden": "true" }, el("span", { class: "suggest-level" }, el("span", { class: "suggest-icon" }, icon("check")))),
+    none: el("span", { class: "labels-sample-none", "aria-hidden": "true" }),
+  }[kind];
+  return el(
+    "div",
+    { class: "labels-row" },
+    el("dt", { class: "labels-name" }, sample, el("span", { text: name })),
+    el("dd", { class: "labels-count num", text: formatNumber(count) }),
+    el("dd", { class: "labels-link" }, el("button", { type: "button", class: "btn btn-link btn-sm", text: link.text, onclick: link.onClick })),
+  );
+}
+
+/**
+ * Draw the card "Labels": what a person labeled and what the model suggests, never added together.
+ * @param {HTMLElement} host - the element to fill.
+ * @param {Object|null} review - the `suggestions` block of the summary (null hides the card).
+ * @param {string} projectId - the project (for the links).
+ */
+function drawLabels(host, review, projectId) {
+  host.hidden = !review;
+  if (!review) {
+    return;
+  }
+  const toData = (kind) => {
+    requestFilter(projectId, { kind, classId: null });
+    window.location.hash = sectionHref("data");
+  };
+  const toReview = () => {
+    requestReview(projectId, { segment: "review", level: null, includeReference: false });
+    window.location.hash = sectionHref("label");
+  };
+  const levels = ["likely", "uncertain", "dont_know"].map((level) =>
+    el("span", { class: `labels-level is-${level}` }, el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])), el("span", { text: `${levelText(level)} ${formatNumber(review[level] ?? 0)}` })),
+  );
+  host.replaceChildren(
+    el("h2", { class: "section-title", text: t("ui.project.labels.title") }),
+    el(
+      "dl",
+      { class: "labels-list" },
+      labelsRow("person", t("ui.project.labels.person"), review.labeled, { text: t("ui.project.labels.show_labeled"), onClick: () => toData("labeled") }),
+      ...(review.batch_accepted > 0 ? [el("div", { class: "labels-sub" }, el("dt", { text: t("ui.project.labels.batch") }), el("dd", { class: "num", text: formatNumber(review.batch_accepted) }))] : []),
+      labelsRow("suggestion", t("ui.project.labels.suggestions"), review.to_review, { text: t("ui.project.labels.review"), onClick: toReview }),
+      el("div", { class: "labels-sub" }, el("dt", { class: "sr-only", text: t("ui.review.levels") }), el("dd", { class: "labels-levels" }, ...levels)),
+      labelsRow("none", t("ui.project.labels.to_label"), review.to_label, { text: t("ui.project.labels.show_to_label"), onClick: () => toData("to_label") }),
+    ),
+    ...(review.held_back > 0 ? [el("p", { class: "muted labels-held", text: t("ui.project.labels.held", { count: formatNumber(review.held_back) }) })] : []),
+    createProvenanceLegend().element,
   );
 }
 
@@ -353,13 +418,14 @@ async function addType(projectId, type, onTypeAdded) {
  * @param {HTMLElement} places.types - the types section.
  * @param {HTMLElement} places.tasks - the tasks section.
  * @param {HTMLElement} places.classes - the classes summary.
+ * @param {HTMLElement} [places.labels] - the card "Labels" (person versus suggestion).
  * @param {Object} project - the project with `typeList`, `type` and `classes` (see `withTypes`).
  * @param {Object} hooks - what the page does for the buttons.
  * @param {Function} hooks.onAddClasses - focus the field to add a class.
  * @param {Function} hooks.onTypeAdded - called after a type was added to the project (the page reads it again).
  * @returns {Promise<void>} resolves when the parts are drawn (a failure to read is shown as a toast).
  */
-export async function mountProjectSummary({ nextStep, metrics, types, tasks, classes }, project, { onAddClasses, onTypeAdded }) {
+export async function mountProjectSummary({ nextStep, metrics, labels, types, tasks, classes }, project, { onAddClasses, onTypeAdded }) {
   let list = [];
   let catalogue = [];
     let summary = { per_class: {}, reference: { total: 0 } };
@@ -384,6 +450,9 @@ export async function mountProjectSummary({ nextStep, metrics, types, tasks, cla
   const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete };
   drawNextStep(nextStep, { counts: numbers, boxes: BOX_TYPES.has(project.type), onAddClasses });
   drawMetrics(metrics, numbers);
+  if (labels) {
+    drawLabels(labels, BOX_TYPES.has(project.type) ? null : (summary.suggestions ?? null), project.id);
+  }
   drawTypes(types, { project, images, references, catalogue, onAdd: (type) => addType(project.id, type, onTypeAdded) });
   drawTasks(tasks, { tasks: list, projectId: project.id });
   drawClasses(classes, { classes: project.classes, counts });

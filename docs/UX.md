@@ -476,6 +476,14 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   the class); its toast adds "It left the measure. Undo gives the label back, not the measure." Empty states:
   no model, all reviewed ("... Images left to label: 41." Show To label), a level with none (Show all levels),
   only held back images left (Include images kept to measure).
+- **Data and Overview** (built): Data shows the same review filter above the grid (segments with counts, level
+  chips, the held-back toggle and the model line), then "Reference", "By class", **Review these in Label** (opens
+  Label on the same segment, level and toggle, in the same task or job) and the legend behind a "?" button.
+  Labelling a selection takes the images out of a segment they no longer match at once, and the counts follow.
+  The Overview card **Labels** keeps the two kinds apart, never added together: "Labeled by a person" (with "of
+  which accepted in batch, not used to learn" when there are), "Model suggestions" with Likely, Uncertain and
+  Don't know, and "To label", each with a link to the same view ("Show labeled", "Review them", "Show to
+  label"), the line of the images kept to measure and the legend.
 - **Suggestion on the image** (built): a dashed outline around the image (`--suggest-on-canvas`) and the
   suggestion chip in its corner. **Enter** or **A** accepts it (the label becomes `confirmed`), a class key
   corrects it (`corrected`); nothing becomes a label without an action. For Don't know the chip shows only the

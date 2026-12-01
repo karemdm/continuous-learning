@@ -40,6 +40,7 @@ CORRECT = "correct"
 REJECT = "reject"
 UNDO = "undo"
 ACTIONS: tuple[str, ...] = (ACCEPT, CORRECT, REJECT)
+BATCH_SOURCE = "accepted_batch"  # a label accepted in bulk: a person's, but it does not teach unless opted in
 
 
 @dataclass(frozen=True)
@@ -72,6 +73,8 @@ class ReviewCounts:
         dont_know: images to review whose suggestion is Don't know.
         held_back: images without a label that have a suggestion and a reference nobody has seen (always
             counted, so the screen can offer to include them).
+        batch_accepted: labelled images whose label was accepted in a batch (counted in ``labeled``; they do
+            not teach unless the project opts in).
     """
 
     total: int = 0
@@ -82,6 +85,7 @@ class ReviewCounts:
     uncertain: int = 0
     dont_know: int = 0
     held_back: int = 0
+    batch_accepted: int = 0
 
 
 def has_suggestion(entry: LabelEntry | None) -> bool:
@@ -168,12 +172,13 @@ def review_counts(entries: Iterable[LabelEntry | None], include_reference: bool 
     Returns:
         The counts; ``to_label + to_review + labeled == total``.
     """
-    total = labeled = held = pending = 0
+    total = labeled = held = pending = batch = 0
     per_level = dict.fromkeys(LEVELS, 0)
     for entry in entries:
         total += 1
         if entry is not None and entry.labeled:
             labeled += 1
+            batch += int(entry.source == BATCH_SOURCE)
             continue
         if is_held_back(entry):
             held += 1
@@ -190,4 +195,5 @@ def review_counts(entries: Iterable[LabelEntry | None], include_reference: bool 
         uncertain=per_level[UNCERTAIN],
         dont_know=per_level[DONT_KNOW],
         held_back=held,
+        batch_accepted=batch,
     )

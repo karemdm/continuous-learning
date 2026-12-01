@@ -188,7 +188,8 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
           ),
         ]
       : [];
-    element.replaceChildren(...(withKinds ? [chips] : []), byClass, ...boxed, ...suggested);
+    const shown = withKinds ? [chips] : kinds.filter((button) => button.dataset.filter === "reference");  // the segments are elsewhere
+    element.replaceChildren(...shown, byClass, ...boxed, ...suggested);
     if (chosen) {
       element.append(el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.filter.clear"), onclick: () => change(ALL) }));
     }

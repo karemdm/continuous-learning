@@ -152,3 +152,29 @@ export function takeRequestedTask(projectId) {
   requestedTask = null;
   return found !== null && found.projectId === projectId ? found.task : null;
 }
+
+/** @type {{projectId: string, review: {segment: string, level: string|null, includeReference: boolean}}|null} */
+let requestedReview = null;
+
+/**
+ * Ask the Label screen to open on a segment of the review (used by "Review these in Label" in Data and by the
+ * Overview counts). The next Label screen of that project takes it, once.
+ * @param {string} projectId - the project.
+ * @param {{segment: string, level: string|null, includeReference: boolean}} review - the segment, the level and
+ *   whether the images kept to measure are included.
+ */
+export function requestReview(projectId, review) {
+  requestedReview = { projectId, review };
+}
+
+/**
+ * Take the segment of the review another page asked for, if it is for this project.
+ * @param {string} projectId - the project the Label screen shows.
+ * @returns {{segment: string, level: string|null, includeReference: boolean}|null} the review state, or null when none
+ *   was asked for (it is forgotten either way).
+ */
+export function takeRequestedReview(projectId) {
+  const found = requestedReview;
+  requestedReview = null;
+  return found !== null && found.projectId === projectId ? found.review : null;
+}

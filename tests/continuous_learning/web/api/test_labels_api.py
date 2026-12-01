@@ -165,6 +165,7 @@ def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
             "uncertain": 0,
             "dont_know": 0,
             "held_back": 0,
+            "batch_accepted": 0,
         },
     }
     labeled = client.get(f"/api/projects/{pid}/images", params={"state": "labeled"}).json()

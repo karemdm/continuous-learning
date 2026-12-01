@@ -15,6 +15,7 @@ from continuous_learning.labeling.review import (
 )
 
 LABELED = LabelEntry("a", 1, "c001", "human", suggested="c002", level="likely")
+BATCH = LabelEntry("i", 1, "c002", "accepted_batch")
 LIKELY = LabelEntry("b", 0, None, None, suggested="c001", level="likely")
 UNCERTAIN = LabelEntry("c", 0, None, None, suggested="c002", level="uncertain")
 DONT_KNOW = LabelEntry("d", 0, None, None, suggested=None, level="dont_know")
@@ -55,10 +56,18 @@ def test_the_review_order_is_uncertain_dont_know_then_likely():
 
 
 def test_the_three_buckets_add_up_and_a_suggestion_is_never_a_label():
-    entries = [LABELED, LIKELY, UNCERTAIN, DONT_KNOW, HELD, SEEN, NOTHING, NO_LEVEL, None]
+    entries = [LABELED, LIKELY, UNCERTAIN, DONT_KNOW, HELD, SEEN, NOTHING, NO_LEVEL, None, BATCH]
     counts = review_counts(entries)
     assert counts == ReviewCounts(
-        total=9, to_label=3, to_review=5, labeled=1, likely=1, uncertain=2, dont_know=1, held_back=1
+        total=10,
+        to_label=3,
+        to_review=5,
+        labeled=2,
+        likely=1,
+        uncertain=2,
+        dont_know=1,
+        held_back=1,
+        batch_accepted=1,
     )
     assert counts.to_label + counts.to_review + counts.labeled == counts.total
     included = review_counts(entries, include_reference=True)

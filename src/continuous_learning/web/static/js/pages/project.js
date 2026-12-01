@@ -78,7 +78,7 @@ export async function showProject(root, id, section) {
   async function showSummary() {
     project = await withTypes(project);
     await mountProjectSummary(
-      { nextStep: q("#next-step"), metrics: q("#project-metrics"), types: q("#project-types"), tasks: q("#project-tasks"), classes: q("#project-classes") },
+      { nextStep: q("#next-step"), metrics: q("#project-metrics"), labels: q("#project-labels"), types: q("#project-types"), tasks: q("#project-tasks"), classes: q("#project-classes") },
       project,
       {
         onAddClasses: () => {

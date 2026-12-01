@@ -157,7 +157,7 @@ class ReviewOut(BaseModel):
 
     Counts are of images; a suggestion is never counted as a label. ``held_back`` is the number of images with
     a suggestion that the reference rule keeps out of the review (always counted, so the screen can offer to
-    include them).
+    include them); ``batch_accepted`` the labelled images accepted in a batch (they do not teach).
     """
 
     total: int
@@ -168,6 +168,7 @@ class ReviewOut(BaseModel):
     uncertain: int
     dont_know: int
     held_back: int
+    batch_accepted: int = 0
 
 
 class SummaryOut(BaseModel):
@@ -298,6 +299,7 @@ def review_out(counts: ReviewCounts) -> ReviewOut:
         uncertain=counts.uncertain,
         dont_know=counts.dont_know,
         held_back=counts.held_back,
+        batch_accepted=counts.batch_accepted,
     )
 
 

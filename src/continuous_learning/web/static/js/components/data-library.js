@@ -1,7 +1,9 @@
 /**
  * The Data page of one project: the Import and Export menus, the drop zone, the banners (progress, report, export),
  * the two tabs (Tasks and Images) and, in Images, the toolbar with the filters, the selection bar and the grid, tied
- * together.
+ * together. The filters start with the review filter of Label (To label | Suggestions to review | Labeled, with
+ * counts, level chips and the held-back toggle), then "By class", "Reference" and the legend of the chips; "Review
+ * these in Label" opens the same view in Label.
  *
  * The markup comes from `<template id="view-data">`; this module fills and drives it. Only one import runs at
  * a time per project, so the import buttons are disabled with a visible reason while one runs. Everything
@@ -14,10 +16,11 @@ import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { ALL, takeRequestedFilter, takeRequestedTask } from "../shell/image-filter.js";
+import { sectionHref } from "../shell/current-project.js";
+import { ALL, requestReview, takeRequestedFilter, takeRequestedTask } from "../shell/image-filter.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
-import { BOX_TYPES, loadTypes } from "../shell/types.js";
+import { BOX_TYPES, loadTypes, typePath } from "../shell/types.js";
 import { startBatchLabel } from "./batch-label.js";
 import { filesFromDrop, hasFiles } from "./dropped-files.js";
 import { createFilterBar } from "./filter-bar.js";
@@ -33,6 +36,8 @@ import { openBoxesImport } from "./boxes-dialog.js";
 import { openLabeledImport } from "./labeled-dialog.js";
 import { openLightbox } from "./lightbox.js";
 import { createMenu } from "./menu.js";
+import { createProvenanceLegend } from "./provenance-legend.js";
+import { createReviewFilter } from "./review-filter.js";
 import { createReferenceBar } from "./reference-bar.js";
 import { canPromote, startPromote } from "./reference-promote.js";
 import { WHOLE, createScopeBar, scopeQuery } from "./scope-bar.js";
@@ -61,7 +66,9 @@ export async function mountLibrary(root, project, signal) {
   const importButtons = [...root.querySelectorAll("[data-import]")];
   let classes = project.classes ?? [];
   const asked = takeRequestedFilter(project.id);  // "Show these images" of the class panel
-  let filter = asked !== null && classes.some((item) => item.id === asked.classId) ? asked : ALL;
+  const segments = new Set(["to_label", "review", "labeled"]);
+  let filter = asked !== null && (segments.has(asked.kind) || classes.some((item) => item.id === asked.classId)) ? asked : ALL;
+  let review = null;
   let scope = WHOLE;
   let tab = readSetting(TAB_KEY, "images") === "tasks" ? "tasks" : "images";
   let projectImages = 0;  // images of the project (kept while no filter or scope narrows the list)
@@ -318,6 +325,7 @@ export async function mountLibrary(root, project, signal) {
       scopeBar.set(next);
     }
     grid.setScope({ type: project.type, ...scopeQuery(next), ...referenceQuery() });
+    readReview();
     if (reveal) {
       showTab("images");  // "Show images" of a task or job: the grid is in the Images tab
     }
@@ -495,21 +503,76 @@ export async function mountLibrary(root, project, signal) {
     type: project.type,
     classes,
     reference: true,
+    kinds: false,
     marks: BOX_TYPES.has(project.type),
     onChange: (next) => {
       filter = next;
+      reviewFilter.set({ segment: null, level: null });
       paint();
       grid.reload(filter);
     },
   });
   filters.set(filter);
-  q("#data-filters").append(filters.element);
+  const reviewFilter = createReviewFilter({
+    onChange: (state) => {
+      filter = state.segment === null ? ALL : { kind: state.segment, classId: null, level: state.level, includeReference: state.includeReference };
+      filters.set(filter);
+      paint();
+      grid.reload(filter);
+      readReview();
+    },
+    onEverything: () => {
+      filter = ALL;
+      reviewFilter.set({ segment: null, level: null });
+      filters.set(filter);
+      paint();
+      grid.reload(filter);
+    },
+  });
+  reviewFilter.set({ segment: segments.has(filter.kind) ? filter.kind : null, level: filter.level ?? null, includeReference: Boolean(filter.includeReference) });
+  const legend = createProvenanceLegend({ folded: true });
+  const inLabel = el("button", {
+    type: "button",
+    class: "btn btn-secondary btn-sm review-in-label",
+    onclick: () => {
+      const state = reviewFilter.state();
+      requestReview(project.id, { segment: state.segment ?? "review", level: state.level, includeReference: state.includeReference });
+      window.location.hash = sectionHref("label", scope.task, scope.job);
+    },
+  });
+  q("#data-filters").append(reviewFilter.element, el("div", { class: "data-filter-row" }, filters.element, inLabel, legend.element));
+
+  /**
+   * Read the three buckets of the scope and the suggestions per level, and show them on the review filter.
+   * @returns {Promise<void>} resolves when they are shown (the numbers stay when they cannot be read).
+   */
+  async function readReview() {
+    const query = new URLSearchParams(scopeQuery(scope));
+    if (reviewFilter.state().includeReference) {
+      query.set("include_reference", "true");
+    }
+    try {
+      review = (await api(`${typePath(project.id, project.type)}/labels/summary?${query}`, { quiet: true })).suggestions ?? null;
+      reviewFilter.setCounts(review, currentModel);
+    } catch (error) {
+      /* the numbers on screen stay */
+    }
+  }
+
+  let currentModel = null;
   const learn = createLearnPanel({
     projectId: project.id,
     type: project.type,
     signal,
-    onLearned: () => grid.reload(filter),
-    onState: (data) => filters.setLevels(data.models.length > 0),
+    onLearned: () => {
+      grid.reload(filter);
+      readReview();
+    },
+    onState: (data) => {
+      currentModel = data.current ?? data.models[0]?.number ?? null;
+      reviewFilter.setModel(data.models.length > 0);
+      reviewFilter.setCounts(review, currentModel);
+    },
   });
   q("#data-learn").append(learn.button);
   q("#data-learn-card").append(learn.card);
@@ -526,8 +589,9 @@ export async function mountLibrary(root, project, signal) {
         taskPanel.reload();
         const stays = filter.kind === "all" || filter.kind === "labeled" || (filter.kind === "class" && filter.classId === classId);
         if (!stays) {
-          grid.removeIds(ids);  // they no longer match the filter on screen
+          grid.removeIds(ids);  // they no longer match the filter on screen: a validated image leaves at once
         }
+        readReview();
         referenceBar.reload();  // a labelled reference image leaves the evaluation
         learn.refresh();
       },
@@ -666,6 +730,9 @@ export async function mountLibrary(root, project, signal) {
       taskPanel.refresh();
       scopeBar.refresh();
       filters.refresh();
+      reviewFilter.refresh();
+      legend.refresh();
+      inLabel.textContent = t("ui.review.in_label");
       learn.refreshTexts();
       referenceBar.refresh();
       progress.refresh();
@@ -686,6 +753,9 @@ export async function mountLibrary(root, project, signal) {
     scopeBar.set(scope);
     grid.setScope({ type: project.type, ...scopeQuery(scope), ...referenceQuery() });
   }
+  inLabel.textContent = t("ui.review.in_label");
+  window.addEventListener("focus", () => readReview(), dropOptions);  // another tab may have reviewed
+  readReview();
   paint();
   const firstPage = scope.task === null ? grid.reload(filter) : Promise.resolve();
   taskPanel.reload();
