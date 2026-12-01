@@ -535,6 +535,13 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-classes { grid-column: 2; grid-row: 1 / span 2; }
 }
 
+/* 768 to 1399: the bottom bar of boxes (Undo, Redo, Delete, Fill, Mark complete) does not fit one row beside the
+   classes; the secondary buttons show their icon only (the text stays for screen readers and the title), and
+   Mark complete keeps its text */
+@media (min-width: 768px) and (max-width: 1399px) {
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
 /* under 768: one column; the image (about half of the screen) stays on top while the classes scroll under it */
 @media (max-width: 767px) {
   .label-layout, .label-layout[data-queue="open"] { display: flex; flex-direction: column; }

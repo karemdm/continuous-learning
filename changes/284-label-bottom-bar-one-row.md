@@ -1,0 +1,1 @@
+- The bottom bar of the Label workspace for detection fits one row at 1280 px: Undo, Redo, Delete and Fill show their icon only between 768 and 1399 px (the text stays for screen readers and in the tooltip), and Mark complete keeps its text.

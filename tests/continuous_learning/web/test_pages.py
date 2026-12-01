@@ -1538,3 +1538,18 @@ def test_the_filters_of_a_type_of_boxes_are_complete_with_boxes_and_empty():
     assert "marks: true" in read_static("js", "components", "box-screen.js")
     summary = read_static("js", "components", "project-summary.js")
     assert 't("ui.next.stat.complete")' in summary
+
+
+def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_mark_complete(client):
+    css = read_static("css", "label.css")
+    # 768 to 1399 px: the secondary buttons show their icon only, Mark complete keeps its text
+    assert "@media (min-width: 768px) and (max-width: 1399px) {" in css
+    assert ".label-toolbar .btn:not(.btn-icon):not(.label-complete) span" in css
+    # under 768 px the phone rule still hides every text of the bar, so the three widths stay covered
+    assert "@media (max-width: 767px) {" in css
+    assert ".label-toolbar .btn:not(.btn-icon) span" in css
+    page = client.get("/").text
+    assert 'data-i18n-title="ui.label.undo"' in page and 'data-i18n-title="ui.label.clear"' in page  # icon-only buttons keep a title
+    box = read_static("js", "components", "box-screen.js")
+    assert 'redo.title = t("ui.boxes.redo");' in box
+    assert 'class: "btn btn-secondary label-complete"' in box

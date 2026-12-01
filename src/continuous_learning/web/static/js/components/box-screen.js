@@ -241,6 +241,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
    */
   function paintButtons() {
     redo.querySelector("span").textContent = t("ui.boxes.redo");
+    redo.title = t("ui.boxes.redo");
     q("#label-clear span").textContent = t("ui.boxes.delete");
     fillButton.querySelector("span").textContent = t("ui.boxes.fill", { value: formatNumber(fill) });
     fillButton.title = t("ui.boxes.fill_hint");
