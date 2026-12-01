@@ -1037,6 +1037,44 @@ def test_the_list_filters_by_the_level_of_the_guess_among_the_unlabelled(labels,
     assert labels.list_images(pid, "all", 0, 10, level="uncertain")[0] == 2
 
 
+def test_the_review_list_holds_only_pending_images_in_review_order(labels, pid, ids):
+    levels = ["likely", "uncertain", "dont_know", "likely", "uncertain"]
+    labels.suggest_many(pid, [(ids[i], guess("c001", level)) for i, level in enumerate(levels)])
+    labels.set_class(pid, ids[1], "c002", 0)  # validated: it leaves the list at once
+    total, page = labels.list_images(pid, "all", 0, 10, suggested=True, review_order=True)
+    assert total == 4 and [item.id for item, _ in page] == [ids[4], ids[2], ids[0], ids[3]]
+    total, page = labels.list_images(pid, "all", 0, 10, suggested=True, level=["likely", "dont_know"])
+    assert total == 3 and [item.id for item, _ in page] == [ids[0], ids[2], ids[3]]
+    # pages never repeat an image
+    first = labels.list_images(pid, "all", 0, 2, suggested=True, review_order=True)[1]
+    second = labels.list_images(pid, "all", 2, 2, suggested=True, review_order=True)[1]
+    assert [item.id for item, _ in first + second] == [ids[4], ids[2], ids[0], ids[3]]
+
+
+def test_an_image_kept_to_measure_is_held_back_from_the_review_unless_asked(labels, pid, ids):
+    labels.import_reference(pid, ids[0], "c001", "measure_some")
+    labels.suggest_many(pid, [(ids[0], guess("c001")), (ids[1], guess("c002"))])
+    assert labels.list_images(pid, "all", 0, 10, suggested=True)[0] == 1
+    assert labels.list_images(pid, "all", 0, 10, level="likely")[0] == 1
+    total, page = labels.list_images(pid, "all", 0, 10, suggested=True, include_reference=True)
+    assert total == 2 and page[0][0].id == ids[0]
+    counts = labels.review_summary(pid)
+    assert (counts.to_review, counts.held_back, counts.to_label) == (1, 1, 5)
+    assert labels.review_summary(pid, include_reference=True).to_review == 2
+
+
+def test_the_review_summary_counts_a_scope_and_its_buckets_add_up(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.suggest_many(pid, [(ids[1], guess("c001", "uncertain")), (ids[2], guess("c002", "dont_know"))])
+    whole = labels.review_summary(pid)
+    assert (whole.total, whole.labeled, whole.to_review, whole.to_label) == (6, 1, 2, 3)
+    assert (whole.uncertain, whole.dont_know, whole.likely) == (1, 1, 0)
+    scoped = labels.review_summary(pid, only=[ids[0], ids[1], image_id(99)])
+    assert (scoped.total, scoped.labeled, scoped.to_review, scoped.to_label) == (2, 1, 1, 0)
+    with pytest.raises(TypeNotFound):
+        labels.review_summary(pid, annotation_type="nothing")
+
+
 def test_count_for_adds_labels_references_and_suggestions_of_the_images_asked(labels, pid, ids):
     labels.set_class(pid, ids[0], "c001", 0)
     labels.set_class(pid, ids[1], "c002", 0)

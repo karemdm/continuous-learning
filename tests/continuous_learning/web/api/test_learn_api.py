@@ -133,6 +133,15 @@ def test_the_suggestion_of_an_image_has_the_best_classes_and_the_examples_it_loo
     assert taught["has_suggestion"] is False and taught["near"] == [] and taught["top"] == []
 
 
+def test_the_suggestion_of_an_image_kept_to_measure_is_held_back_unless_asked(client, project, ids):
+    teach(client, project, ids)
+    client.app.state.labels.import_reference(project, ids[8], "c001", "measure_some")
+    learn(client, project)
+    url = f"/api/projects/{project}/{TYPE}/suggestions/{ids[8]}"
+    assert client.get(url).json()["has_suggestion"] is False
+    assert client.get(url, params={"include_reference": True}).json()["has_suggestion"] is True
+
+
 def test_accepting_a_suggestion_makes_a_confirmed_label_that_joins_the_support(client, project, ids):
     teach(client, project, ids)
     learn(client, project)

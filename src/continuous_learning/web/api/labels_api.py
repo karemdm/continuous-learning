@@ -34,7 +34,8 @@ from continuous_learning.labeling.labels import (
     LabelSummary,
     ReferenceSummary,
 )
-from continuous_learning.web.api.projects_api import TYPE_PATH, Strict
+from continuous_learning.labeling.review import ReviewCounts
+from continuous_learning.web.api.projects_api import TYPE_PATH, Strict, TasksDep
 
 router = APIRouter(prefix="/api")
 
@@ -143,8 +144,30 @@ class ReferenceOut(BaseModel):
     agree: int
 
 
+class ReviewOut(BaseModel):
+    """The images of a scope to label, to review and labelled (they add up to ``total``), per level.
+
+    Counts are of images; a suggestion is never counted as a label. ``held_back`` is the number of images with
+    a suggestion that the reference rule keeps out of the review (always counted, so the screen can offer to
+    include them).
+    """
+
+    total: int
+    to_label: int
+    to_review: int
+    labeled: int
+    likely: int
+    uncertain: int
+    dont_know: int
+    held_back: int
+
+
 class SummaryOut(BaseModel):
-    """Answer of ``GET /api/projects/{id}/types/{annotation_type}/labels/summary``."""
+    """Answer of ``GET /api/projects/{id}/types/{annotation_type}/labels/summary``.
+
+    ``suggestions`` is counted in the scope of the request (the project, a task or a job); the other counts
+    are of the whole project.
+    """
 
     type: str
     total_images: int
@@ -155,6 +178,7 @@ class SummaryOut(BaseModel):
     damaged: list[str]
     boxes_per_class: dict[str, int] = {}
     complete: int = 0
+    suggestions: ReviewOut | None = None
 
 
 def get_labels(request: Request) -> Labels:
@@ -246,11 +270,33 @@ def reference_out(summary: ReferenceSummary) -> ReferenceOut:
     )
 
 
-def summary_out(summary: LabelSummary) -> SummaryOut:
+def review_out(counts: ReviewCounts) -> ReviewOut:
+    """Turn the counts of the review into their JSON shape.
+
+    Args:
+        counts: the counts.
+
+    Returns:
+        The response model.
+    """
+    return ReviewOut(
+        total=counts.total,
+        to_label=counts.to_label,
+        to_review=counts.to_review,
+        labeled=counts.labeled,
+        likely=counts.likely,
+        uncertain=counts.uncertain,
+        dont_know=counts.dont_know,
+        held_back=counts.held_back,
+    )
+
+
+def summary_out(summary: LabelSummary, review: ReviewCounts | None = None) -> SummaryOut:
     """Turn the counts into their JSON shape.
 
     Args:
         summary: the counts.
+        review: the counts of the review in the scope asked, or None.
 
     Returns:
         The response model.
@@ -265,22 +311,46 @@ def summary_out(summary: LabelSummary) -> SummaryOut:
         damaged=list(summary.damaged),
         boxes_per_class=summary.boxes_per_class,
         complete=summary.complete,
+        suggestions=None if review is None else review_out(review),
     )
 
 
 @router.get(TYPE_PATH + "/labels/summary")
-def type_labels_summary(project_id: str, annotation_type: str, labels: LabelsDep) -> SummaryOut:
+def type_labels_summary(
+    project_id: str,
+    annotation_type: str,
+    labels: LabelsDep,
+    tasks: TasksDep,
+    task: Annotated[int | None, Query(ge=1)] = None,
+    job: Annotated[int | None, Query(ge=1)] = None,
+    include_reference: bool = False,
+) -> SummaryOut:
     """Count the images of a project in an annotation type: total, labelled, unlabelled and per class.
 
     Args:
         project_id: the project id.
         annotation_type: the annotation type id.
         labels: the label store.
+        tasks: the task store.
+        task: count ``suggestions`` in this task only (404 ``task_not_found``).
+        job: count ``suggestions`` in this job of the task only, from 1 (404 ``task_job_not_found``); it needs
+            ``task`` (422 ``invalid_request``).
+        include_reference: True to count the images held back by the reference rule as to review.
 
     Returns:
-        The counts; ``damaged`` lists the images whose label file cannot be read.
+        The counts; ``damaged`` lists the images whose label file cannot be read; ``suggestions`` has the
+        three buckets of the scope (to label, to review, labelled) and the suggestions per level.
+
+    Raises:
+        InvalidRequest: if ``job`` is given without ``task``.
     """
-    return summary_out(labels.summary(project_id, annotation_type=annotation_type))
+    if job is not None and task is None:
+        raise InvalidRequest("job")
+    only = None if task is None else tasks.image_ids(project_id, task, job)
+    review = labels.review_summary(
+        project_id, annotation_type=annotation_type, only=only, include_reference=include_reference
+    )
+    return summary_out(labels.summary(project_id, annotation_type=annotation_type), review)
 
 
 @router.post(TYPE_PATH + "/labels/bulk")

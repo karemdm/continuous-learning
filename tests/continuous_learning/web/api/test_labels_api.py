@@ -145,6 +145,16 @@ def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
         "damaged": [],
         "boxes_per_class": {"c001": 0, "c002": 0},
         "complete": 0,
+        "suggestions": {
+            "total": 4,
+            "to_label": 1,
+            "to_review": 0,
+            "labeled": 3,
+            "likely": 0,
+            "uncertain": 0,
+            "dont_know": 0,
+            "held_back": 0,
+        },
     }
     labeled = client.get(f"/api/projects/{pid}/images", params={"state": "labeled"}).json()
     assert labeled["total"] == 3 and [item["id"] for item in labeled["items"]] == ids[:3]
@@ -158,6 +168,43 @@ def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
     page = client.get(f"/api/projects/{pid}/images", params=paged).json()
     assert page["total"] == 3 and [item["id"] for item in page["items"]] == [ids[2]]
     assert client.get(f"/api/projects/{pid}/images", params={"state": "weird"}).status_code == 422
+
+
+def test_the_review_list_and_counts_follow_suggestions_scope_and_the_reference_rule(client, pid, ids):
+    labels = client.app.state.labels
+    guesses = [("likely", "c001"), ("uncertain", "c002"), ("dont_know", "c001"), ("likely", "c002")]
+    labels.suggest_many(
+        pid,
+        [
+            (image, {"class": class_id, "score": 0.5, "level": level, "model": 1, "run": "r1"})
+            for image, (level, class_id) in zip(ids, guesses, strict=True)
+        ],
+    )
+    labels.import_reference(pid, ids[3], "c002", "measure_some")
+    put(client, pid, ids[0], "c001", 0)  # validated
+    base = f"/api/projects/{pid}/types/classification/labels/summary"
+    counts = client.get(base).json()["suggestions"]
+    assert (counts["to_label"], counts["to_review"], counts["labeled"], counts["held_back"]) == (1, 2, 1, 1)
+    assert counts["to_label"] + counts["to_review"] + counts["labeled"] == counts["total"] == 4
+    assert client.get(base, params={"include_reference": True}).json()["suggestions"]["to_review"] == 3
+    assert client.get(base, params={"job": 1}).status_code == 422
+    assert client.get(base, params={"task": 1, "job": 1}).json()["suggestions"]["total"] == 4
+    listed = client.get(f"/api/projects/{pid}/images", params={"suggested": True, "sort": "review"}).json()
+    assert [item["id"] for item in listed["items"]] == [ids[1], ids[2]]
+    assert [item["suggestion"]["level"] for item in listed["items"]] == ["uncertain", "dont_know"]
+    both = client.get(
+        f"/api/projects/{pid}/images",
+        params={"level": ["likely", "dont_know"], "include_reference": True},
+    ).json()
+    assert [item["id"] for item in both["items"]] == [ids[2], ids[3]]
+    everything = client.get(f"/api/projects/{pid}/images").json()["items"]
+    assert everything[3]["suggestion"] is None and everything[3]["reference"] == {
+        "class_id": None,
+        "seen": False,
+    }
+    shown = client.get(f"/api/projects/{pid}/images", params={"include_reference": True}).json()["items"]
+    assert shown[3]["suggestion"] == {"class_id": "c002", "level": "likely"}
+    assert client.get(f"/api/projects/{pid}/images", params={"sort": "best"}).status_code == 422
 
 
 def test_a_class_with_labels_cannot_be_deleted_and_removed_images_lose_their_labels(client, pid, ids):

@@ -136,32 +136,40 @@ def state_out(state: LearnState) -> LearnStateOut:
     )
 
 
-def live_suggestion(record: LabelRecord) -> dict[str, Any] | None:
+def live_suggestion(record: LabelRecord, include_reference: bool = True) -> dict[str, Any] | None:
     """Give the suggestion of an image that is still open: it has a guess and nobody labelled it.
 
     Args:
         record: the label of the image.
+        include_reference: False to hide the guess of an image whose reference no person has seen (it is
+            held back, so the measure stays blind).
 
     Returns:
         The first suggestion, or None.
     """
     if record.class_label is not None or not record.suggestions:
         return None
+    reference = record.reference
+    if not include_reference and reference is not None and reference.seen_at is None:
+        return None
     return dict(record.suggestions[0])
 
 
-def suggestion_out(record: LabelRecord, images: Images, project_id: str) -> SuggestionOut:
+def suggestion_out(
+    record: LabelRecord, images: Images, project_id: str, include_reference: bool = False
+) -> SuggestionOut:
     """Turn the suggestion of an image into its JSON shape (examples that left the project are dropped).
 
     Args:
         record: the label of the image.
         images: the image store.
         project_id: the project.
+        include_reference: True to give the guess of an image whose reference no person has seen.
 
     Returns:
         The response model.
     """
-    guess = live_suggestion(record)
+    guess = live_suggestion(record, include_reference)
     if guess is None:
         return SuggestionOut(
             image_id=record.image_id,
@@ -277,7 +285,12 @@ def models(project_id: str, annotation_type: str, images: ImagesDep, labels: Lab
 
 @router.get(TYPE_PATH + "/suggestions/{image_id}")
 def get_suggestion(
-    project_id: str, annotation_type: str, image_id: str, images: ImagesDep, labels: LabelsDep
+    project_id: str,
+    annotation_type: str,
+    image_id: str,
+    images: ImagesDep,
+    labels: LabelsDep,
+    include_reference: bool = False,
 ) -> SuggestionOut:
     """Give the suggestion of an image: its best classes with the level and the examples it looks like.
 
@@ -287,12 +300,18 @@ def get_suggestion(
         image_id: the image.
         images: the image store.
         labels: the label store.
+        include_reference: True to give the suggestion of an image whose reference no person has seen (by
+            default it is held back, so the measure stays blind).
 
     Returns:
-        The suggestion; ``has_suggestion`` is false when there is none or a person already labelled the image.
+        The suggestion; ``has_suggestion`` is false when there is none, a person already labelled the image
+        or it is held back.
     """
     return suggestion_out(
-        labels.get(project_id, image_id, annotation_type=annotation_type), images, project_id
+        labels.get(project_id, image_id, annotation_type=annotation_type),
+        images,
+        project_id,
+        include_reference,
     )
 
 

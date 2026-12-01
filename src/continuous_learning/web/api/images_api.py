@@ -22,6 +22,7 @@ from continuous_learning.data.importing.jobs import (
 )
 from continuous_learning.data.thumbnails import THUMB_SIZE, content_type_of
 from continuous_learning.labeling.label_index import LabelEntry
+from continuous_learning.labeling.review import shows_suggestion
 from continuous_learning.projects.projects import CLASSIFICATION
 from continuous_learning.projects.tasks import ImportTarget, Tasks, parse_job_size
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
@@ -30,6 +31,7 @@ from continuous_learning.web.api.projects_api import ProjectsDep, Strict, TasksD
 
 router = APIRouter(prefix="/api")
 
+LevelName = Literal["likely", "uncertain", "dont_know"]
 PAGE_DEFAULT = 200
 PAGE_MAX = 500
 REMOVE_MAX = 10_000
@@ -64,7 +66,8 @@ class ImageOut(BaseModel):
     """An image of a project.
 
     ``label`` is null while it has no class, ``reference`` while it has no reference label and ``suggestion``
-    while no model guessed for it or a person already labelled it.
+    while no model guessed for it, a person already labelled it, or it has a reference nobody has seen (unless
+    the list asked for those with ``include_reference``).
     """
 
     id: str
@@ -135,6 +138,7 @@ def image_out(
     entry: LabelEntry | None = None,
     task: int | None = None,
     show_reference: bool = False,
+    include_reference: bool = False,
 ) -> ImageOut:
     """Turn an image of the domain into its JSON shape.
 
@@ -143,6 +147,8 @@ def image_out(
         entry: its entry in the label index, or None.
         task: the id of its task, or None.
         show_reference: True to give the class of its reference label (else only that it has one).
+        include_reference: True to give the suggestion of an image whose reference no person has seen (by
+            default it is hidden, so the measure stays blind).
 
     Returns:
         The response model.
@@ -154,7 +160,7 @@ def image_out(
     if entry is not None and entry.reference is not None:
         reference = ImageReferenceOut(class_id=entry.reference if show_reference else None, seen=entry.seen)
     suggestion = None
-    if entry is not None and entry.class_id is None and (entry.suggested or entry.level):
+    if entry is not None and shows_suggestion(entry, include_reference):
         suggestion = ImageSuggestionOut(class_id=entry.suggested, level=entry.level)
     return ImageOut(
         id=record.id,
@@ -341,11 +347,14 @@ def list_images(
     task: Annotated[int | None, Query(ge=1)] = None,
     job: Annotated[int | None, Query(ge=1)] = None,
     role: Literal["reference", "support", "unlabeled"] | None = None,
-    level: Literal["likely", "uncertain", "dont_know"] | None = None,
+    level: Annotated[list[LevelName] | None, Query()] = None,
     marks: Literal["complete", "boxes", "empty"] | None = None,
     show_reference: bool = False,
+    suggested: bool = False,
+    include_reference: bool = False,
+    sort: Literal["import", "review"] = "import",
 ) -> ImageListOut:
-    """List the images of a project, a page at a time, in import order.
+    """List the images of a project, a page at a time, in import order (or the review order).
 
     The images are shared by the annotation types of the project; the filter and the label of each image are
     those of one annotation type.
@@ -369,11 +378,19 @@ def list_images(
             it measures), ``support`` (has a class: it teaches) or ``unlabeled``; ``state`` and ``class_id``
             are then ignored.
         level: only the images nobody labelled whose suggestion has this level (``likely``, ``uncertain`` or
-            ``dont_know``); ``state`` and ``class_id`` are then ignored.
+            ``dont_know``); repeat it for several levels (``level=likely&level=uncertain``); ``state`` and
+            ``class_id`` are then ignored.
         marks: for an annotation type of boxes, only the images marked ``complete``, with ``boxes`` or
             ``empty`` (no box and not complete); ``state`` and ``class_id`` are then ignored.
         show_reference: True to give the class of each reference label; by default an image only says that it
             has one, so a screen that must stay blind never receives the answer.
+        suggested: True for only the images pending review: no label in the annotation type and a suggestion
+            (of ``level`` when given); ``state``, ``role`` and ``class_id`` are then ignored.
+        include_reference: True to include the images whose reference no person has seen in ``suggested``
+            and ``level`` and to give their suggestion; by default they are held back (not listed by those
+            filters and without ``suggestion`` in any list), so the measure stays blind.
+        sort: ``import`` (default) or ``review`` (only with ``suggested``): Uncertain, Don't know, then
+            Likely, import order inside a level.
 
     Returns:
         The page and the total of matching images, each with its task, its label in the annotation type
@@ -394,9 +411,15 @@ def list_images(
         role=role,
         level=level,
         marks=marks,
+        suggested=suggested,
+        include_reference=include_reference,
+        review_order=sort == "review",
     )
     member = tasks.membership(project_id)
-    items = [image_out(record, entry, member.get(record.id), show_reference) for record, entry in page]
+    items = [
+        image_out(record, entry, member.get(record.id), show_reference, include_reference)
+        for record, entry in page
+    ]
     return ImageListOut(total=total, offset=offset, limit=limit, items=items)
 
 

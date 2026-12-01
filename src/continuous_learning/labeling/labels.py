@@ -122,6 +122,7 @@ from continuous_learning.labeling.label_index import (
     save_cache,
     scan,
 )
+from continuous_learning.labeling.review import ReviewCounts, is_pending, review_counts, review_rank
 from continuous_learning.projects.classes import find
 from continuous_learning.projects.projects import CLASSIFICATION, DETECTION, Projects, require_type
 
@@ -1618,8 +1619,11 @@ class Labels:
         annotation_type: str = CLASSIFICATION,
         only: Sequence[str] | None = None,
         role: Role | None = None,
-        level: str | None = None,
+        level: str | Collection[str] | None = None,
         marks: BoxMarks | None = None,
+        suggested: bool = False,
+        include_reference: bool = False,
+        review_order: bool = False,
     ) -> tuple[int, list[tuple[ImageRecord, LabelEntry | None]]]:
         """Give one page of the images of a project, filtered by label state or class in a type.
 
@@ -1635,15 +1639,23 @@ class Labels:
                 have are skipped.
             role: when given, only the images with this role (``reference``, ``support`` or ``unlabeled``, see
                 ``role_of``); ``state`` and ``class_id`` are then ignored.
-            level: when given, only the images nobody labelled whose suggestion has this level (``likely``,
-                ``uncertain`` or ``dont_know``); ``state`` and ``class_id`` are then ignored.
+            level: when given, only the images nobody labelled whose suggestion has this level, or one of
+                these levels (``likely``, ``uncertain`` or ``dont_know``); ``state`` and ``class_id`` are then
+                ignored.
             marks: when given, only the images of an annotation type of boxes that are ``complete``, have
                 ``boxes`` or are ``empty`` (no box and not complete); ``state`` and ``class_id`` are then
                 ignored.
+            suggested: True for only the images pending review (no label and a suggestion, see
+                ``review.is_pending``), of ``level`` when given; ``state``, ``role`` and ``class_id`` are then
+                ignored.
+            include_reference: True to keep the images whose reference no person has seen in a ``level`` or
+                ``suggested`` filter (by default they are held back, so the measure stays blind).
+            review_order: with ``suggested``, sort Uncertain, Don't know, then Likely (import order inside a
+                level); the order is stable, so a page boundary never repeats an image.
 
         Returns:
-            The number of matching images and the page, in import order (the order of ``only`` when given),
-            each image with its entry in the annotation type.
+            The number of matching images and the page, in import order (the order of ``only`` when given,
+            the review order when asked), each image with its entry in the annotation type.
 
         Raises:
             ProjectNotFound: if there is no such project.
@@ -1657,17 +1669,17 @@ class Labels:
         )
         entries = self._index(project_id, annotation_type).entries
         chosen: Sequence[ImageRecord] | Iterable[ImageRecord]
+        levels = () if level is None else (level,) if isinstance(level, str) else tuple(level)
         if marks is not None:
             chosen = [item for item in records if has_marks(entries.get(item.id), marks)]
             total = len(chosen)
-        elif level is not None:
-            chosen = [
-                item
-                for item in records
-                if (entry := entries.get(item.id)) is not None
-                and entry.class_id is None
-                and entry.level == level
+        elif suggested or levels:
+            pending = [
+                item for item in records if is_pending(entries.get(item.id), levels, include_reference)
             ]
+            if suggested and review_order:
+                pending.sort(key=lambda item: review_rank(entries.get(item.id)))
+            chosen = pending
             total = len(chosen)
         elif role is not None:
             chosen = [item for item in records if role_of(entries.get(item.id)) == role]
@@ -1684,6 +1696,39 @@ class Labels:
             total = len(chosen)
         page = islice(chosen, offset, offset + limit)
         return total, [(item, entries.get(item.id)) for item in page]
+
+    def review_summary(
+        self,
+        project_id: str,
+        *,
+        annotation_type: str = CLASSIFICATION,
+        only: Sequence[str] | None = None,
+        include_reference: bool = False,
+    ) -> ReviewCounts:
+        """Count the images of a scope to label, to review and labelled, and the suggestions per level.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            only: when given, only these image ids (a task or a job); ids the project does not have are
+                skipped.
+            include_reference: True to count the images held back by the reference rule as to review.
+
+        Returns:
+            The counts, from the index (no label file is read); the three buckets add up to the images of the
+            scope.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        known = self.images.load(project_id)
+        wanted: Iterable[str] = known if only is None else [item for item in only if item in known]
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+            return review_counts((entries.get(image_id) for image_id in wanted), include_reference)
 
     def support(
         self, project_id: str, include_batch_accepted: bool = False, *, annotation_type: str = CLASSIFICATION
