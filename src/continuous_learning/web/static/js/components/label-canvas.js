@@ -21,6 +21,10 @@ const WHEEL_SPEED = 0.0018;
 const BUTTON_STEP = 1.4;
 const DOUBLE_CLICK_ZOOM = 2.5;
 const SWIPE_PX = 70;
+const TAP_PX = 10;  // a finger that moves less than this and lifts within TAP_MS made a tap
+const TAP_MS = 350;
+const DOUBLE_TAP_MS = 400;
+const DOUBLE_TAP_PX = 40;
 const SVG_NS = "http://www.w3.org/2000/svg";
 /** The layers of the stack, bottom to top. */
 export const LAYERS = ["image", "labels", "suggestions", "heatmap", "handles"];
@@ -32,10 +36,12 @@ let counter = 0;
  * @param {Object} options - how it works.
  * @param {Function} options.onZoom - called with the zoom (1 is "fit") whenever it changes.
  * @param {Function} options.onSwipe - called with -1 (previous) or 1 (next) after a swipe on a fitted image.
+ * @param {Function} [options.onDoubleTap] - called after two quick taps of a finger; it gives true when it used them
+ *   (then the image does not zoom).
  * @returns {Object} the canvas: `element`, `show`, `zoomBy`, `fit`, `zoom`, `preload`, `layer(name)` and
  *   `setTune(tune)`.
  */
-export function createLabelCanvas({ onZoom, onSwipe }) {
+export function createLabelCanvas({ onZoom, onSwipe, onDoubleTap = () => false }) {
   counter += 1;
   const filterId = `canvas-gamma-${counter}`;
   let size = null;
@@ -45,6 +51,9 @@ export function createLabelCanvas({ onZoom, onSwipe }) {
   let token = 0;
   const pointers = new Map();
   let gesture = null;
+  let lastTap = null;  // where and when the last tap of a finger ended
+  let tapUsedAt = 0;
+  let tapStart = null;
 
   const picture = el("img", { class: "canvas-img", alt: "", decoding: "async", draggable: "false" });
   const layers = new Map(LAYERS.map((name) => [name, el("div", { class: "canvas-layer", "data-layer": name })]));
@@ -155,6 +164,23 @@ export function createLabelCanvas({ onZoom, onSwipe }) {
     return { distance: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   }
 
+  /**
+   * Count a lifted finger as a tap when it barely moved, and tell the screen when two taps follow each other.
+   * @param {PointerEvent} event - the pointerup.
+   */
+  function countTap(event) {
+    const still = Math.hypot(event.clientX - tapStart.x, event.clientY - tapStart.y) < TAP_PX && event.timeStamp - tapStart.at < TAP_MS;
+    if (!still) {
+      lastTap = null;
+      return;
+    }
+    const near = lastTap !== null && event.timeStamp - lastTap.at < DOUBLE_TAP_MS && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < DOUBLE_TAP_PX;
+    lastTap = near ? null : { x: event.clientX, y: event.clientY, at: event.timeStamp };
+    if (near && onDoubleTap()) {
+      tapUsedAt = event.timeStamp;
+    }
+  }
+
   element.addEventListener("wheel", (event) => {
     event.preventDefault();
     const at = local(event);
@@ -165,8 +191,10 @@ export function createLabelCanvas({ onZoom, onSwipe }) {
   // event from the bubble phase: two fingers always make a pinch
   element.addEventListener("pointerdown", (event) => {
     pointers.set(event.pointerId, local(event));
+    tapStart = { x: event.clientX, y: event.clientY, at: event.timeStamp };
     if (pointers.size === 2) {
       gesture = { kind: "pinch", ...pinch(), zoom };
+      lastTap = null;
     }
   }, true);
   element.addEventListener("pointerdown", (event) => {
@@ -198,6 +226,9 @@ export function createLabelCanvas({ onZoom, onSwipe }) {
         onSwipe(dx < 0 ? 1 : -1);
       }
     }
+    if (event.pointerType === "touch" && event.type === "pointerup" && pointers.size === 1 && tapStart !== null) {
+      countTap(event);
+    }
     pointers.delete(event.pointerId);
     // the finger left on the screen carries on as a pan from where it is, not from where the other one lifted
     const [left] = [...pointers.values()];
@@ -207,6 +238,9 @@ export function createLabelCanvas({ onZoom, onSwipe }) {
   element.addEventListener("pointerup", release);
   element.addEventListener("pointercancel", release);
   element.addEventListener("dblclick", (event) => {
+    if (event.timeStamp - tapUsedAt < DOUBLE_TAP_MS) {
+      return;  // the two taps were already used (they opened Draw mode)
+    }
     if (zoom > 1) {
       zoom = 1;
       apply();

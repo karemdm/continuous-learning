@@ -34,6 +34,7 @@ import { createBoxEditor, nextOpacity } from "./box-editor.js";
 import { createBoxSession } from "./box-session.js";
 import { classSwatch } from "./class-chip.js";
 import { createClassPicker } from "./class-picker.js";
+import { createDrawMode } from "./draw-mode.js";
 import { createFilterBar } from "./filter-bar.js";
 import { createImageTune } from "./image-tune.js";
 import { createLabelCanvas } from "./label-canvas.js";
@@ -171,7 +172,12 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   q("#label-filters").append(filters.element);
 
   let editor = null;  // set right below; the canvas may report its zoom before
-  const canvas = createLabelCanvas({ onZoom: paintZoom, onSwipe: (step) => queue.move(step) });
+  let draw = null;  // Draw mode, made once the stage has its parts
+  const canvas = createLabelCanvas({
+    onZoom: paintZoom,
+    onSwipe: (step) => { if (!draw.isOpen()) { queue.move(step); } },  // a slip of the finger never changes the image while drawing
+    onDoubleTap: () => !draw.isOpen() && draw.open(),
+  });
   canvas.element.tabIndex = 0;
   canvas.element.setAttribute("aria-label", t("ui.boxes.canvas"));
   q("#label-canvas").append(canvas.element);
@@ -203,6 +209,31 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     onToggle: (open) => rail.setPressed("tune", open),
   });
   q("#label-work").append(tune.element, tune.badge);
+  let toolBeforeDraw = "select";
+  draw = createDrawMode({
+    stage: q(".label-stage"),
+    work: q("#label-work"),
+    signal,
+    tools: (TOOLS[project.type] ?? []).map((tool) => tool.id),
+    onOpen: () => {
+      toolBeforeDraw = editor.tool();
+      setTool("box");
+      if (draw.hint()) {
+        showToast(t("ui.draw.two_taps"), { timeout: UNDO_TOAST_MS });
+      }
+    },
+    onClose: () => { setTool(toolBeforeDraw); editor.setPeek(false); },
+    onTool: (tool) => setTool(tool),
+    onUndo: () => travel(true),
+    onComplete: () => toggleComplete(),
+    onPeek: (on) => editor.setPeek(on),
+    moreItems: () => [
+      { label: t("ui.draw.previous"), icon: "back", disabled: queue.index() <= 0, onSelect: () => queue.move(-1) },
+      { label: t("ui.draw.next"), icon: "open", disabled: queue.index() < 0 || queue.index() >= queue.state().total - 1, onSelect: () => queue.move(1) },
+      { label: t("ui.boxes.redo"), icon: "redo", disabled: redo.disabled, onSelect: () => travel(false) },
+      { label: t("ui.boxes.delete_all", { count: formatNumber(editor.boxes().length) }), icon: "trash", disabled: editor.boxes().length === 0, onSelect: () => removeAllBoxes() },
+    ],
+  });
   const queue = createLabelQueue({ projectId: project.id, signal, classes, scope: { type: project.type, ...(scope ? scopeQuery(scope) : {}) }, onSelect: showImage, onChange: paintQueue });
   q("#label-queue").append(queue.element);
   const info = createLabelInfo();
@@ -218,6 +249,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     onVisibility: (hidden, isolated) => editor?.setVisibility(hidden, isolated),
     onHideAll: (on) => editor?.setPeek(on),
   });
+  draw.save.addEventListener("click", () => retryLast?.());  // the sign of a failed save retries it
   const auto = q("#label-auto");
   auto.checked = autoAdvance;
   auto.addEventListener("change", () => {
@@ -456,10 +488,14 @@ export async function mountBoxes(root, project, signal, scope, restart) {
           : null;
       retryLast = () => session.flush();
       holder.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, icon("warning")), el("span", { text }), ...(action ? [action] : []));
+      draw?.save.replaceChildren(icon("warning"));  // Draw mode has room for the sign only; its top bar is not hidden from the live strip
+      draw?.save.setAttribute("data-state", "error");
       return;
     }
     retryLast = null;
     holder.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, state === "saved" ? icon("check") : null), el("span", { text: t(`ui.label.save.${state}`) }));
+    draw?.save.replaceChildren(state === "saved" ? icon("check") : el("span", { class: "draw-saving" }));
+    draw?.save.setAttribute("data-state", state);
   }
 
   /**
@@ -469,6 +505,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     const { total } = queue.state();
     const index = queue.index();
     q("#label-position").textContent = index < 0 ? t("ui.label.queue.empty") : t("ui.label.position", { index: formatNumber(index + 1), total: formatNumber(total) });
+    draw?.setPosition(q("#label-position").textContent);
     q("#label-prev").disabled = index <= 0;
     q("#label-next").disabled = index < 0 || index >= total - 1;
     q("#label-queue-count").textContent = t("ui.data.count", { count: total });
@@ -498,6 +535,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     q("#label-clear").disabled = box === null;
     q("#label-undo").disabled = !image || !session.canUndo(image.id);
     redo.disabled = !image || !session.canRedo(image.id);
+    draw?.setClass(byId.get(currentId) ?? null);
+    draw?.update({ canUndo: !q("#label-undo").disabled, complete: Boolean(currentState()?.complete) });
     const count = shapes.count();
     if (!image) {
       holder.replaceChildren();
@@ -570,6 +609,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
    */
   function setTool(tool) {
     editor.setTool(tool);
+    draw?.setTool(tool);
     for (const item of TOOLS[project.type] ?? []) {
       rail.setPressed(item.id, item.id === tool);
     }
@@ -859,7 +899,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       { codes: ["Delete", "Backspace"], label: "Delete", description: () => t("ui.boxes.keys.delete"), handler: () => editor.deleteSelected() },
       { codes: ["KeyZ"], mod: true, label: "Ctrl / ⌘ + Z", description: () => t("ui.label.keys.undo"), handler: () => travel(true) },
       { match: (event) => (event.code === "KeyZ" && event.shiftKey) || event.code === "KeyY", mod: true, label: "Ctrl / ⌘ + Shift + Z", description: () => t("ui.boxes.keys.redo"), handler: () => travel(false) },
-      { codes: ["Escape"], label: "Esc", description: () => t("ui.boxes.keys.escape"), handler: () => { if (!editor.cancel()) { if (editor.selected()) { editor.select(null); } else { setTool("select"); } } } },
+      { codes: ["Escape"], label: "Esc", description: () => t("ui.boxes.keys.escape"), handler: () => { if (!editor.cancel()) { if (editor.selected()) { editor.select(null); } else if (draw.isOpen()) { draw.close(); } else { setTool("select"); } } } },
       { codes: ["KeyO"], label: "O", description: () => t("ui.boxes.keys.fill"), handler: cycleFill },
       { codes: ["KeyN"], label: "N", description: () => t("ui.boxes.keys.not_here"), handler: () => toggleAbsent(currentId) },
       { match: (event) => event.code === "Enter" || event.code === "NumpadEnter", mod: true, label: "Ctrl / ⌘ + Enter", description: () => t("ui.boxes.keys.complete"), handler: () => toggleComplete() },
@@ -938,6 +978,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       picker.refresh();
       queue.refresh();
       rail.refresh();
+      draw.refresh();
       tabs.refresh();
       tune.refresh();
       shapes.refresh();
