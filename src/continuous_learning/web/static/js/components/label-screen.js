@@ -525,7 +525,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       "span",
       { class: "answer-buttons", role: "group", "aria-label": t("ui.review.answers") },
       guessed ? el("button", { type: "button", class: "btn btn-primary btn-sm", text: t("ui.review.accept"), title: t("ui.review.accept_key"), onclick: accept }) : null,
-      el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t(guessed ? "ui.review.pick" : "ui.review.pick_class"), onclick: () => openSearch() }),
+      el("button", { type: "button", class: "btn btn-secondary btn-sm answer-pick", text: t(guessed ? "ui.review.pick" : "ui.review.pick_class"), onclick: () => openSearch() }),
       el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.review.reject"), title: t("ui.review.reject_key"), onclick: reject }),
     );
   }

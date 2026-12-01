@@ -794,6 +794,14 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .held-icon .icon { inline-size: 1rem; block-size: 1rem; }
 .held-text { flex: 1 1 16rem; }
 .answer-buttons { display: inline-flex; flex-wrap: wrap; gap: var(--space-1_5); margin-inline-start: var(--space-2); }
+/* a narrow stage keeps the strip on one line: the state sentence and "Pick another class" (the picker is beside it)
+   give way first */
+@container (max-width: 760px) {
+  .label-current:has(.answer-buttons) > .current-state { display: none; }
+}
+@container (max-width: 560px) {
+  .answer-buttons .answer-pick { display: none; }
+}
 
 /* the filter chips of the levels */
 .chip-group-label { padding-inline: var(--space-1); font-size: var(--text-base); }
