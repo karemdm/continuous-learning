@@ -10,6 +10,7 @@
 
 import { drawLearningCurve } from "../components/learning-curve.js";
 import { drawMeasure, drawReferenceSet } from "../components/evaluate-measure.js";
+import { drawTypeSoon, isTypeSoon } from "../components/type-soon.js";
 import { versionName } from "../components/version-card.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
@@ -111,6 +112,10 @@ export function showEvaluate(root, restart) {
         return;
       }
       loading.hidden = true;
+      if (isTypeSoon(error)) {  // models of this type come later: a notice with links, not an error
+        root.querySelector("#evaluate-body").replaceChildren(drawTypeSoon(shown.id));
+        return;
+      }
       root.querySelector("#evaluate-error-text").textContent = errorText(error);
       root.querySelector("#evaluate-error").hidden = false;
     });

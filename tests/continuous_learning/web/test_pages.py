@@ -1489,6 +1489,19 @@ def test_a_run_log_names_a_deleted_version_instead_of_linking_it():
     assert "hasVersion: (number) => info.models.some" in read_static("js", "pages", "models.js")
 
 
+def test_models_and_evaluate_of_a_type_without_models_show_a_calm_notice_with_links_not_an_error():
+    notice = read_static("js", "components", "type-soon.js")
+    assert 'TYPE_NOT_AVAILABLE = "type_not_available"' in notice
+    assert 'projectHref(projectId, "label")' in notice and 'projectHref(projectId, "data")' in notice
+    assert "notice-danger" not in notice and "go_projects" not in notice
+    for page in ("models.js", "evaluate.js"):
+        source = read_static("js", "pages", page)
+        assert "if (isTypeSoon(error))" in source and "drawTypeSoon(shown.id)" in source
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert {"ui.type_soon.text", "ui.type_soon.label", "ui.type_soon.data"} <= set(texts)
+
+
 def test_data_shows_no_lagging_counts_while_an_import_runs():
     library = read_static("js", "components", "data-library.js")
     assert "const importing = session !== null;" in library

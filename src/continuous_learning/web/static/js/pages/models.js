@@ -10,6 +10,7 @@
 import { createRunList } from "../components/run-list.js";
 import { createRunsFeed } from "../components/runs-feed.js";
 import { createTrainPanel } from "../components/train-panel.js";
+import { drawTypeSoon, isTypeSoon } from "../components/type-soon.js";
 import { createVersionList } from "../components/version-list.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
@@ -202,6 +203,10 @@ export function showModels(root, restart) {
   const failed = (error) => {
     body.replaceChildren();
     body.removeAttribute("aria-busy");
+    if (isTypeSoon(error)) {  // models of this type come later: a notice with links, not an error
+      body.append(drawTypeSoon(shown.id));
+      return;
+    }
     root.querySelector("#models-error-text").textContent = errorText(error);
     root.querySelector("#models-error").hidden = false;
   };

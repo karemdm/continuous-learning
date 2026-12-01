@@ -665,6 +665,10 @@ finished one makes a version that writes no suggestion until a person makes it c
 and version. A row opens its card below the table, and the newest is open at first. With no training the tab says so and
 offers **Go to Train**. Narrow screens drop the device, start and version columns.
 
+For an annotation type that has no models yet (detection), Models and Evaluate show a calm notice, with no error
+colour: models for the type come later, labeling, importing and exporting its annotations work now, with links to
+Label and Data.
+
 **Versions** lists the versions of the type, newest first: version, family and size, examples, when it was made, the
 validation metric (the macro-F1 on the validation images of a fine-tuned version, the leave-one-out accuracy of one
 that learns from examples), the reference macro-F1 with its interval and n (or "Not enough data (n 7)" or "No
