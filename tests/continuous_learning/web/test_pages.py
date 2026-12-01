@@ -454,12 +454,14 @@ def test_the_first_enter_on_create_only_highlights_it_and_the_second_creates():
 
 def test_below_1100_px_the_tabs_go_under_the_image_and_the_page_scrolls_so_the_canvas_keeps_a_floor():
     css = read_static("css", "label.css")
-    block = css[css.index("/* 768 to 1099 (a tablet"):css.index("/* 768 to 1399")]
+    block = css[css.index("/* 768 to 1099 (a tablet") : css.index("/* 768 to 1399")]
     assert "(min-width: 768px) and (max-width: 1099px)" in block
     assert "(min-height: 760px)" not in block  # upright or sideways, the same stacked layout
     assert "grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto;" in block
     assert ".label-classes { grid-column: 1; grid-row: 3;" in block
-    assert "body[data-workspace] .page { overflow-y: auto; }" in block  # the page scrolls, the image is not squeezed
+    assert (
+        "body[data-workspace] .page { overflow-y: auto; }" in block
+    )  # the page scrolls, the image is not squeezed
     assert ".label-work { min-block-size: clamp(280px, 45vh, 520px); }" in block
 
 
