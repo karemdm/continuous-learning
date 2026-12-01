@@ -208,7 +208,7 @@ def test_the_review_list_and_counts_follow_suggestions_scope_and_the_reference_r
         f"/api/projects/{pid}/images",
         params={"level": ["likely", "dont_know"], "include_reference": True},
     ).json()
-    assert [item["id"] for item in both["items"]] == [ids[2], ids[3]]
+    assert [item["id"] for item in both["items"]] == [ids[2]]  # the held image has no level to match
     everything = client.get(f"/api/projects/{pid}/images").json()["items"]
     assert everything[3]["suggestion"] is None and everything[3]["reference"] == {
         "class_id": None,

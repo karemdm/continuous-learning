@@ -1,0 +1,114 @@
+"""An image kept to measure never reveals its level through any query, even with ``include_reference``.
+
+The list item carries no level (see the rule of the suggestion), and neither does a filter, a sort or a
+count: the held image matches no ``level`` filter, goes after every level in the review order and is in no
+per-level count. So whatever level the model guessed for it, every query answers the same, and a person
+cannot infer the level before "Show suggestion" on that one image.
+"""
+
+import pytest
+
+from continuous_learning.core.storage import write_json
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.images import ImageRecord, Images
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.projects import Projects
+
+LEVELS = ("likely", "uncertain", "dont_know")
+HELD = "a" * 16
+OTHERS = {"likely": "b" * 16, "uncertain": "c" * 16, "dont_know": "d" * 16}
+
+
+def build(root, held_level):
+    """Make a project whose image kept to measure got a guess of ``held_level``, and the other images theirs.
+
+    Args:
+        root: an empty folder for the workspace.
+        held_level: the level the model guessed for the image kept to measure.
+
+    Returns:
+        The label store and the project id.
+    """
+    workspace = Workspace.open(root)
+    projects = Projects(workspace)
+    project = projects.create("P")
+    Classes(projects).add(project.id, "A")
+    Classes(projects).add(project.id, "B")
+    ids = [HELD, *OTHERS.values()]
+    records = {
+        item: ImageRecord(item, f"{item}.jpg", (), ".jpg", "x", 1, 1, 1, "2026-01-01", "g") for item in ids
+    }
+    write_json(
+        projects.path_of(project.id) / "images.json",
+        {"format_version": 1, "images": {key: record.to_json() for key, record in records.items()}},
+    )
+    labels = Labels(projects, Images(projects))
+    labels.import_reference(project.id, HELD, "c001", "measure_some")
+    guesses = [(HELD, held_level), *((image, level) for level, image in OTHERS.items())]
+    labels.suggest_many(
+        project.id,
+        [
+            (image, {"class": "c002", "score": 0.9, "level": level, "model": 1, "run": "r1"})
+            for image, level in guesses
+        ],
+    )
+    return labels, project.id, workspace
+
+
+def queries(labels, pid):
+    """Run every query path with ``include_reference`` and give its answer.
+
+    Args:
+        labels: the label store.
+        pid: the project id.
+
+    Returns:
+        A dict of the query name to what it answered: ids for a list, the counts for a summary.
+    """
+    answers = {}
+    for level in LEVELS:
+        _, page = labels.list_images(pid, "all", 0, 50, level=level, include_reference=True)
+        answers[f"level={level}"] = [record.id for record, _ in page]
+    _, page = labels.list_images(pid, "all", 0, 50, level=LEVELS, include_reference=True)
+    answers["level=all"] = [record.id for record, _ in page]
+    _, page = labels.list_images(pid, "all", 0, 50, suggested=True, review_order=True, include_reference=True)
+    answers["sort=review"] = [record.id for record, _ in page]
+    _, page = labels.list_images(pid, "all", 0, 50, suggested=True, include_reference=True)
+    answers["suggested"] = [record.id for record, _ in page]
+    counts = labels.review_summary(pid, include_reference=True)
+    answers["summary"] = (counts.likely, counts.uncertain, counts.dont_know)
+    return answers
+
+
+def test_no_level_filter_matches_an_image_kept_to_measure(tmp_path):
+    labels, pid, workspace = build(tmp_path / "ws", "likely")
+    with workspace:
+        answers = queries(labels, pid)
+    for level in LEVELS:
+        assert answers[f"level={level}"] == [OTHERS[level]]
+    assert answers["level=all"] == list(OTHERS.values())
+    assert HELD in answers["suggested"]  # it is listed for review, with no level to tell
+
+
+def test_the_review_order_puts_it_after_every_level(tmp_path):
+    labels, pid, workspace = build(tmp_path / "ws", "dont_know")
+    with workspace:
+        order = queries(labels, pid)["sort=review"]
+    assert order == [OTHERS["uncertain"], OTHERS["dont_know"], OTHERS["likely"], HELD]
+
+
+def test_the_level_counts_never_include_it(tmp_path):
+    labels, pid, workspace = build(tmp_path / "ws", "uncertain")
+    with workspace:
+        assert queries(labels, pid)["summary"] == (1, 1, 1)
+
+
+@pytest.mark.parametrize("held_level", LEVELS)
+def test_every_query_answers_the_same_whatever_level_the_model_guessed(tmp_path, held_level):
+    reference_labels, reference_pid, reference_workspace = build(tmp_path / "base", "likely")
+    with reference_workspace:
+        expected = queries(reference_labels, reference_pid)
+    labels, pid, workspace = build(tmp_path / "other", held_level)
+    with workspace:
+        assert queries(labels, pid) == expected

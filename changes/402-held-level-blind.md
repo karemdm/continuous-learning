@@ -1,0 +1,1 @@
+- Images kept to measure no longer reveal their level: even with Include images kept to measure, they match no level filter, go last in the review order and are in no per-level count.

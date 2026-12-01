@@ -50,6 +50,15 @@ def test_levels_filter_the_pending_images():
     assert is_pending(LIKELY, ("likely", "uncertain")) and not is_pending(DONT_KNOW, ("likely",))
 
 
+def test_an_image_kept_to_measure_matches_no_level_even_when_included():
+    assert not is_pending(HELD, ("likely",), include_reference=True)
+    assert is_pending(SEEN, ("uncertain",), include_reference=True)  # it left the measure: a plain image
+
+
+def test_an_image_kept_to_measure_has_no_place_by_level():
+    assert review_rank(HELD) == UNKNOWN_LEVEL and review_rank(SEEN) != UNKNOWN_LEVEL
+
+
 def test_the_review_order_is_uncertain_dont_know_then_likely():
     ranked = sorted([LIKELY, NO_LEVEL, DONT_KNOW, UNCERTAIN], key=review_rank)
     assert ranked == [UNCERTAIN, DONT_KNOW, LIKELY, NO_LEVEL]
@@ -72,7 +81,7 @@ def test_the_three_buckets_add_up_and_a_suggestion_is_never_a_label():
     )
     assert counts.to_label + counts.to_review + counts.labeled == counts.total
     included = review_counts(entries, include_reference=True)
-    assert (included.to_label, included.to_review, included.likely, included.held_back) == (2, 6, 2, 1)
+    assert (included.to_label, included.to_review, included.likely, included.held_back) == (2, 6, 1, 1)
 
 
 def test_ten_thousand_images_are_counted_and_filtered_in_a_blink():

@@ -9,7 +9,9 @@ pass over the entries.
 **Reference rule.** An image with a reference label that no person has seen measures the model; showing it a
 guess would break the blind measure. So by default such an image is *held back*: it is not pending, its
 suggestion is not shown, and it counts in "To label". A person can include it on purpose
-(``include_reference``); labelling it then takes it out of the measure.
+(``include_reference``); labelling it then takes it out of the measure. Even then its *level* stays hidden: a
+held image matches no ``level`` filter, goes after every level in the review order and is in no per-level
+count, so no query (filter, sort or count) lets a person infer the level before "Show suggestion" on it.
 
 **Review writes.** A person answers one unit with ``accept`` (the label becomes the suggested class,
 ``confirmed``; ``accepted_batch`` only for the batch action), ``correct`` (another class, ``corrected``) or
@@ -68,7 +70,7 @@ class ReviewCounts:
             they are not asked for).
         to_review: images without a label that have a suggestion to review.
         labeled: images with a label in the annotation type.
-        likely: images to review whose suggestion is Likely.
+        likely: images to review whose suggestion is Likely (never one kept to measure).
         uncertain: images to review whose suggestion is Uncertain.
         dont_know: images to review whose suggestion is Don't know.
         held_back: images without a label that have a suggestion and a reference nobody has seen (always
@@ -121,8 +123,10 @@ def is_pending(
 
     Args:
         entry: the entry of the index, or None.
-        levels: when not empty, only suggestions with one of these levels.
-        include_reference: True to include the images held back by the reference rule.
+        levels: when not empty, only suggestions with one of these levels; an image kept to measure never
+            matches one, whatever ``include_reference`` says, because that would reveal its level.
+        include_reference: True to include the images held back by the reference rule (without a level
+            filter).
 
     Returns:
         True when the image has no label, a suggestion (of one of ``levels``) and is not held back (unless
@@ -130,7 +134,7 @@ def is_pending(
     """
     if entry is None or not has_suggestion(entry):
         return False
-    if levels and entry.level not in levels:
+    if levels and (entry.in_evaluation or entry.level not in levels):
         return False
     return include_reference or not entry.in_evaluation
 
@@ -157,9 +161,10 @@ def review_rank(entry: LabelEntry | None) -> int:
         entry: the entry of the index, or None.
 
     Returns:
-        The rank of its level; ``UNKNOWN_LEVEL`` when it has no level.
+        The rank of its level; ``UNKNOWN_LEVEL`` when it has no level or is kept to measure (its level must
+        not decide its place).
     """
-    if entry is None or entry.level is None:
+    if entry is None or entry.level is None or is_held_back(entry):
         return UNKNOWN_LEVEL
     return REVIEW_ORDER.get(entry.level, UNKNOWN_LEVEL)
 
@@ -186,7 +191,7 @@ def review_counts(entries: Iterable[LabelEntry | None], include_reference: bool 
             held += 1
         if entry is not None and is_pending(entry, (), include_reference):
             pending += 1
-            if entry.level in per_level:
+            if entry.level in per_level and not is_held_back(entry):
                 per_level[entry.level] += 1
     return ReviewCounts(
         total=total,

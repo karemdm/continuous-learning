@@ -394,8 +394,9 @@ def list_images(
             images held back by the reference rule count here unless ``include_reference``); ``state``,
             ``role`` and ``class_id`` are then ignored.
         include_reference: True to include the images whose reference no person has seen in ``suggested``
-            and ``level`` and to give their suggestion; by default they are held back (not listed by those
-            filters and without ``suggestion`` in any list), so the measure stays blind.
+            and to give an empty suggestion for them; by default they are held back (not listed by those
+            filters and without ``suggestion`` in any list), so the measure stays blind. Such an image never
+            matches ``level`` and goes last with ``sort=review``, so its level cannot be inferred.
         sort: ``import`` (default) or ``review`` (only with ``suggested``): Uncertain, Don't know, then
             Likely, import order inside a level.
 

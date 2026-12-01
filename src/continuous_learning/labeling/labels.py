@@ -1895,8 +1895,9 @@ class Labels:
                 ``review.is_pending``), of ``level`` when given; False for only the images to label (no label
                 and not pending, the held back ones included unless ``include_reference``); ``state``,
                 ``role`` and ``class_id`` are then ignored.
-            include_reference: True to keep the images whose reference no person has seen in a ``level`` or
-                ``suggested`` filter (by default they are held back, so the measure stays blind).
+            include_reference: True to keep the images whose reference no person has seen in a ``suggested``
+                filter (by default they are held back, so the measure stays blind); they never match ``level``
+                and go after every level in the review order, so their level is not revealed.
             review_order: with ``suggested``, sort Uncertain, Don't know, then Likely (import order inside a
                 level); the order is stable, so a page boundary never repeats an image.
 
