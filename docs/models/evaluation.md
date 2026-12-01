@@ -60,6 +60,8 @@ classification type writes it.
   had already labelled when its reference arrived counts as seen from the start.
 - "Use as examples" in the Data area (`POST .../labels/promote`) moves the reference of the selected images into
   `image_classes` as `human` with `via: import` and removes the block. It never replaces a label a person made. A
+  reference of boxes moves the same way: its boxes become `human` boxes with `via: import`, `complete` comes along and
+  the block is removed, so the dataset view reads them and the reference no longer measures the image. A
   label that an import sets from the dataset's own class (teaching) also moves the reference into the label, and an
   image already taught by an earlier import is not made a reference by a later one, so an image is never both.
 - Editing a reference ("This reference is wrong") and keeping examples back as reference are planned; an

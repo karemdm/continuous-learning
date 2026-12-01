@@ -589,10 +589,12 @@ class BulkReport:
     Attributes:
         updated: the ids that were labelled, in the order asked.
         failed: the ids that were not, with the reason.
+        boxes: the boxes that moved into labels (promoting the reference of boxes; 0 otherwise).
     """
 
     updated: tuple[str, ...]
     failed: tuple[BulkFailure, ...]
+    boxes: int = 0
 
 
 @dataclass(frozen=True)
@@ -1493,34 +1495,41 @@ class Labels:
     ) -> BulkReport:
         """Turn the reference labels of some images into examples (``human``, ``via: import``), by request.
 
-        The reference moves into the label: the image is no longer part of the evaluation. An image without
-        a reference, or that a person already labelled, is not changed. Each image is its own write.
+        The reference moves into the label: the image is no longer part of the evaluation. For the class of
+        the image that is its class; for boxes they are the boxes (each ``human`` with ``via: import``) and
+        the ``complete`` mark of the reference. An image without a reference, or that a person already
+        labelled, is not changed. Each image is its own write.
 
         Args:
             project_id: the project id.
             image_ids: the images; repeated ids count once.
-            annotation_type: the annotation type; its label must be the class of the whole image.
+            annotation_type: the annotation type; its label must be the class of the whole image or boxes.
 
         Returns:
-            The ids that were promoted and the ones that failed with the reason (``no_reference``).
+            The ids that were promoted, the ones that failed with the reason (``no_reference``) and the number
+            of boxes that became examples.
 
         Raises:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have the annotation type.
-            TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
+            TypeNotAvailable: if the label of the annotation type is neither a class of the whole image nor
+                boxes.
         """
         require_type(self.projects.get(project_id), annotation_type)
-        ensure_image_class_type(annotation_type)
+        if annotation_type not in BOX_TYPES:
+            ensure_image_class_type(annotation_type)
         updated: list[str] = []
         failed: list[BulkFailure] = []
+        boxes = 0
         for image_id in dict.fromkeys(image_ids):
             try:
-                self._promote(project_id, annotation_type, image_id)
+                changed = self._promote(project_id, annotation_type, image_id)
             except AppError as error:
                 failed.append(BulkFailure(image_id, error.code, dict(error.params)))
             else:
                 updated.append(image_id)
-        return BulkReport(tuple(updated), tuple(failed))
+                boxes += len(changed.objects)
+        return BulkReport(tuple(updated), tuple(failed), boxes)
 
     def summary(self, project_id: str, *, annotation_type: str = CLASSIFICATION) -> LabelSummary:
         """Count the labels of an annotation type from the index (no label file is read).
@@ -1973,6 +1982,8 @@ class Labels:
             self._ensure_image(project_id, image_id)
             stored, current = self._checked(project_id, image_id, annotation_type, None)
             reference = current.reference
+            if annotation_type in BOX_TYPES:
+                return self._promote_boxes(project_id, stored, current, annotation_type)
             if reference is None or current.class_label is not None:
                 raise NoReference(image_id)
             stamp = now_iso()
@@ -1985,6 +1996,44 @@ class Labels:
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
+
+    def _promote_boxes(
+        self, project_id: str, stored: LabelFile, current: LabelRecord, annotation_type: str
+    ) -> LabelRecord:
+        """Move the reference boxes of an image into its label (the caller holds the lock of the project).
+
+        Args:
+            project_id: the project id.
+            stored: the label file of the image.
+            current: the label of the annotation type.
+            annotation_type: the annotation type (boxes).
+
+        Returns:
+            The label as written.
+
+        Raises:
+            NoReference: if the image has no reference, or a person already labelled it.
+        """
+        reference = current.reference
+        if reference is None or current.state == LABELED:
+            raise NoReference(stored.image_id)
+        record = self.images.load(project_id)[stored.image_id]
+        stamp = now_iso()
+        incoming = [
+            BoxInput(None, str(item["class"]), item["bbox"], HUMAN, IMPORT)
+            for item in reference.objects
+            if item.get("kind") == BOX
+        ]
+        changed = replace(
+            current,
+            rev=current.rev + 1,
+            objects=merge_boxes((), incoming, record.width, record.height, stamp),
+            complete=reference.complete,
+            updated={"by": HUMAN, "at": stamp},
+            reference=None,
+        )
+        self._store(project_id, stored.with_record(changed), annotation_type)
+        return changed
 
     @staticmethod
     def _after_label(reference: ReferenceLabel | None, via: str | None, stamp: str) -> ReferenceLabel | None:

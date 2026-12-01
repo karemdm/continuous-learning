@@ -102,3 +102,13 @@ def test_reference_boxes_are_never_part_of_the_dataset_view_or_the_label(boxes):
         record = labels.get(pid, image, annotation_type="detection")
         assert (record.state, record.objects, record.complete, record.rev) == ("unlabeled", (), False, 0)
     assert labels.labeled_ids(pid, "detection") == set()
+
+
+def test_promoted_reference_boxes_are_examples_only_after_the_explicit_action(boxes):
+    labels, pid = boxes
+    sample = [BoxInput(None, "c001", [0.1, 0.1, 0.5, 0.5])]
+    labels.import_box_reference(pid, IMAGES[0], sample, True, "measure_all")
+    assert labels.box_dataset(pid) == []
+    labels.promote_reference(pid, [IMAGES[0]], annotation_type="detection")
+    assert [item["image_id"] for item in labels.box_dataset(pid)] == [IMAGES[0]]
+    assert labels.summary(pid, annotation_type="detection").reference.total == 0

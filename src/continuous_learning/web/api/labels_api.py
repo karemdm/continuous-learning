@@ -120,6 +120,12 @@ class BulkOut(BaseModel):
     failed: list[BulkFailureOut]
 
 
+class PromoteOut(BulkOut):
+    """Answer of the promotion of references: what moved, what failed and how many boxes became examples."""
+
+    boxes: int
+
+
 class PromoteSet(Strict):
     """Body of ``POST /api/projects/{id}/types/{annotation_type}/labels/promote``."""
 
@@ -297,12 +303,13 @@ def type_bulk_labels(project_id: str, annotation_type: str, body: BulkSet, label
 @router.post(TYPE_PATH + "/labels/promote")
 def type_promote_references(
     project_id: str, annotation_type: str, body: PromoteSet, labels: LabelsDep
-) -> BulkOut:
+) -> PromoteOut:
     """Turn the reference labels of some images into examples (``human``, ``via: import``), on request.
 
-    The reference moves into the label of the image, which then leaves the evaluation. Nothing else is
-    changed: an image without a reference, or that a person already labelled, is listed in ``failed`` with
-    ``no_reference``.
+    The reference moves into the label of the image, which then leaves the evaluation. For boxes the
+    reference boxes (and ``complete``) become the boxes of the label. Nothing else is changed:
+    an image without a reference, or that a person already labelled, is listed in
+    ``failed`` with ``no_reference``.
 
     Args:
         project_id: the project id.
@@ -311,9 +318,10 @@ def type_promote_references(
         labels: the label store.
 
     Returns:
-        The ids that were promoted and the ones that failed with the reason.
+        The ids that were promoted, the ones that failed with the reason and the number of boxes promoted.
     """
-    return bulk_out(labels.promote_reference(project_id, body.image_ids, annotation_type=annotation_type))
+    report = labels.promote_reference(project_id, body.image_ids, annotation_type=annotation_type)
+    return PromoteOut(**bulk_out(report).model_dump(), boxes=report.boxes)
 
 
 @router.get(TYPE_PATH + "/labels/{image_id}")

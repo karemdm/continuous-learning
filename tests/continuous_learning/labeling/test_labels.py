@@ -1217,6 +1217,37 @@ def test_a_box_reference_is_not_kept_for_an_image_taught_the_same_boxes(labels, 
     assert labels.get(pid, ids[1], annotation_type="detection").reference is None
 
 
+def test_promoting_box_references_makes_them_examples_with_the_import_provenance(labels, boxes_project):
+    pid, ids = boxes_project
+    mine = [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c003", [0.5, 0.5, 0.4, 0.4])]
+    labels.import_box_reference(pid, ids[0], mine, True, "measure_all")
+    labels.import_box_reference(pid, ids[1], mine, False, "measure_all")
+    labels.set_boxes(pid, ids[1], [box("c002", [0.0, 0.0, 0.5, 0.5])], 0)  # a person drew this one
+    report = labels.promote_reference(pid, [ids[0], ids[0], ids[1], ids[2]], annotation_type="detection")
+    assert report.updated == (ids[0],) and report.boxes == 2
+    assert [(item.image_id, item.code) for item in report.failed] == [
+        (ids[1], "no_reference"),
+        (ids[2], "no_reference"),
+    ]
+    record = labels.get(pid, ids[0], annotation_type="detection")
+    assert record.reference is None and record.complete and record.rev == 1
+    assert [(item["class"], item["source"], item["via"]) for item in record.objects] == [
+        ("c002", "human", "import"),
+        ("c003", "human", "import"),
+    ]
+    assert labels.reference_ids(pid, "detection") == set()
+    assert [item["image_id"] for item in labels.box_dataset(pid)] == [ids[0], ids[1]]
+    assert (
+        labels.promote_reference(pid, [ids[0]], annotation_type="detection").failed[0].code == "no_reference"
+    )
+
+
+def test_promoting_references_checks_the_type(labels, boxes_project):
+    pid, ids = boxes_project
+    with pytest.raises(TypeNotFound):
+        labels.promote_reference(pid, ids, annotation_type="anomaly")
+
+
 def test_imported_boxes_check_the_type_the_classes_and_the_image(labels, boxes_project, pid, ids):
     bpid, bids = boxes_project
     far = [box("c001", [0.1, 0.1, 0.5, 0.5])]

@@ -113,6 +113,30 @@ def test_the_apply_keeps_a_part_as_reference_that_the_label_answer_never_shows(c
     assert summary["labeled"] == 0 and summary["reference"]["total"] == 2
 
 
+def test_promoting_box_references_from_the_api_shows_them_in_label_and_empties_the_reference(
+    client, pid, coco
+):
+    choices = [{"name": "Crack", "action": "new"}, {"name": "Free", "action": "new"}]
+    response = client.post(
+        f"/api/projects/{pid}/labeled-import/boxes",
+        json={"path": str(coco), "choices": choices, "purpose": "measure_all", "conflicts": "replace"},
+    )
+    wait_for(client, response.json()["id"])
+    base = f"/api/projects/{pid}/types/detection"
+    images = client.get(f"/api/projects/{pid}/images?type=detection").json()["items"]
+    ids = [item["id"] for item in images]
+    answer = client.post(f"{base}/labels/promote", json={"image_ids": ids})
+    assert answer.status_code == 200, answer.text
+    data = answer.json()
+    assert len(data["updated"]) == 2 and data["boxes"] == 3 and data["failed"][0]["code"] == "no_reference"
+    label = client.get(f"{base}/labels/{data['updated'][0]}").json()
+    assert label["has_reference"] is False and label["objects"]
+    assert {item["source"] for item in label["objects"]} == {"human"}
+    summary = client.get(f"{base}/labels/summary").json()
+    assert summary["reference"]["total"] == 0 and summary["labeled"] == 2
+    assert client.post(f"{base}/labels/promote", json={"image_ids": ids}).json()["updated"] == []
+
+
 def test_a_second_import_while_one_is_queued_is_refused_and_a_bad_body_changes_nothing(client, pid, coco):
     bad = client.post(
         f"/api/projects/{pid}/labeled-import/boxes",

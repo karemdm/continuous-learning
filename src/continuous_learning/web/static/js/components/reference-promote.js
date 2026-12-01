@@ -1,7 +1,8 @@
 /**
  * "Use as examples": turn the reference labels of the images selected in the Data grid into the person's own
  * labels. It is an explicit action with a confirmation that says what changes: the images start to teach and
- * leave the evaluation, so the measure no longer uses them. Images that have no reference, or that the person
+ * leave the evaluation, so the measure no longer uses them. For boxes it is the reference boxes (and the
+ * "all drawn" mark) that become the person's boxes. Images that have no reference, or that the person
  * already labelled, are not changed and are counted in the answer.
  * @module components/reference-promote
  */
@@ -12,15 +13,31 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
-import { typePath } from "../shell/types.js";
+import { BOX_TYPES, typePath } from "../shell/types.js";
+
+/** The texts of the dialog and of the toast for the class of the image. */
+const LABEL_TEXTS = {
+  title: "ui.reference.promote.title",
+  body: "ui.reference.promote.body",
+  effect: "ui.reference.promote.effect",
+  done: "ui.reference.promote.done",
+};
+
+/** The same for the boxes of the image. */
+const BOX_TEXTS = {
+  title: "ui.reference.promote.title_boxes",
+  body: "ui.reference.promote.body_boxes",
+  effect: "ui.reference.promote.effect_boxes",
+  done: "ui.reference.promote.done_boxes",
+};
 
 /**
  * Tell whether an image of the grid has a reference label that is still part of the evaluation.
- * @param {{label: Object|null, reference: {seen: boolean}|null}} image - the image as the API gave it.
+ * @param {{label: Object|null, boxes: number, reference: {seen: boolean}|null}} image - the image as the API gave it.
  * @returns {boolean} true when it can be promoted.
  */
 export function canPromote(image) {
-  return Boolean(image.reference) && !image.reference.seen && !image.label;
+  return Boolean(image.reference) && !image.reference.seen && !image.label && !image.boxes;
 }
 
 /**
@@ -36,12 +53,13 @@ export function startPromote({ project, images, onDone }) {
     showToast(t("ui.reference.promote.none"), { kind: "error" });
     return;
   }
+  const texts = BOX_TYPES.has(project.type) ? BOX_TEXTS : LABEL_TEXTS;
   const failure = el("p", { class: "field-error", role: "alert" });
   const body = el(
     "div",
     { class: "form" },
-    el("p", { text: t("ui.reference.promote.body", { count: ids.length, images: formatNumber(ids.length) }) }),
-    el("p", { class: "muted", text: t("ui.reference.promote.effect") }),
+    el("p", { text: t(texts.body, { count: ids.length, images: formatNumber(ids.length) }) }),
+    el("p", { class: "muted", text: t(texts.effect) }),
     failure,
   );
 
@@ -53,7 +71,8 @@ export function startPromote({ project, images, onDone }) {
     failure.textContent = "";
     try {
       const answer = await api(`${typePath(project.id, project.type)}/labels/promote`, { method: "POST", body: { image_ids: ids }, quiet: true });
-      showToast(t("ui.reference.promote.done", { count: answer.updated.length, images: formatNumber(answer.updated.length) }), { kind: "ok" });
+      const done = { count: answer.updated.length, images: formatNumber(answer.updated.length), boxes: formatNumber(answer.boxes) };
+      showToast(t(texts.done, done), { kind: "ok" });
       onDone(answer.updated);
       return undefined;
     } catch (error) {
@@ -66,7 +85,7 @@ export function startPromote({ project, images, onDone }) {
   }
 
   openDialog({
-    title: t("ui.reference.promote.title", { count: ids.length }),
+    title: t(texts.title, { count: ids.length }),
     body,
     actions: [{ label: t("ui.reference.promote.confirm"), kind: "primary", onClick: promote }],
   });

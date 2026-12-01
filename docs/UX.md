@@ -875,7 +875,9 @@ table of names, "What are these labels for?", with three radio cards that say th
 
 A reference label is **promoted** to an example by one explicit action: select the images in the Data grid and press
 "Use N as examples". The dialog says that they will teach and leave the evaluation, and that images without a
-reference label, or that the person already labelled, are not changed. Nothing else turns a reference into an
+reference label, or that the person already labelled, are not changed. For boxes the dialog says that the
+reference boxes and the "all objects are drawn" mark become the person's boxes (shown in Label, used by the dataset),
+and the confirmation toast counts the images and the boxes. Nothing else turns a reference into an
 example, and nothing turns an example back into a reference.
 
 **Where evaluation is shown.** Learn, after a round: one line under the result ("Measured on 1,194 reference images:
