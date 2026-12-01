@@ -15,7 +15,7 @@ import { el } from "../shell/dom.js";
 import { classSwatch } from "./class-chip.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { ALL, filterQuery } from "../shell/image-filter.js";
+import { ALL, filterQuery, matchesMarks } from "../shell/image-filter.js";
 import { suggestionChip, suggestionText } from "./suggestion-chip.js";
 
 const PAGE_SIZE = 200;
@@ -86,6 +86,7 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
     const boxes = !item && (image.boxes > 0 || image.complete) ? image.boxes ?? 0 : null;
     box.classList.toggle("is-labeled", (item !== undefined && item !== null) || boxes !== null);
     box.classList.toggle("is-suggested", guess !== null);
+    box.classList.toggle("is-stale", !matchesMarks(filter, image.boxes ?? 0, Boolean(image.complete)));  // no longer in this list: faded, not moved
     box.style.setProperty("--c", item ? item.color : guessed ? guessed.color : "transparent");
     box.setAttribute("aria-label", describe(image, index));
     const mark = box.querySelector(".queue-mark");

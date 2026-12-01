@@ -21,6 +21,9 @@ const PAGE_SIZE = 120;
 const REVEAL_PAGE_SIZE = 500;
 const PREFETCH_PX = 900;
 
+/** The size of a box (rem) up to which a thumbnail is small: it shows no marks of boxes. */
+const SMALL_REM = 6;
+
 /**
  * Tell whether the person asked the system for less motion.
  * @returns {boolean} true when animations should be skipped.
@@ -40,6 +43,7 @@ function paintClass(cell, image, classes) {
   cell.querySelector(".thumb-class")?.remove();
   cell.querySelector(".thumb-reference")?.remove();
   cell.querySelector(".thumb-suggest")?.remove();
+  cell.querySelector(".thumb-marks")?.remove();
   const guess = item === undefined && image.suggestion?.level ? image.suggestion : null;
   cell.classList.toggle("has-suggestion", guess !== null);
   const reference = item === undefined && image.reference && !image.reference.seen ? image.reference : null;
@@ -50,6 +54,21 @@ function paintClass(cell, image, classes) {
   if (item) {
     cell.append(
       el("span", { class: "thumb-class", title: item.name }, classSwatch(item), el("span", { class: "thumb-class-name", text: item.name })),
+    );
+  }
+  const marked = image.boxes > 0 || image.complete;  // a type of boxes: the same two marks as the Label queue
+  cell.classList.toggle("has-marks", Boolean(marked));
+  if (marked) {
+    const boxes = image.boxes ?? 0;
+    const said = [t("ui.boxes.count", { count: boxes }), image.complete ? t("ui.boxes.state.complete") : null].filter(Boolean).join(", ");
+    cell.append(
+      el(
+        "span",
+        { class: "thumb-marks", title: said },
+        ...(image.complete ? [el("span", { class: "thumb-marks-check", "aria-hidden": "true" }, icon("check"))] : []),
+        el("span", { class: "thumb-marks-boxes", "aria-hidden": "true" }, icon("box"), el("span", { text: String(boxes) })),
+        el("span", { class: "sr-only", text: said }),
+      ),
     );
   }
   if (guess) {
@@ -534,6 +553,7 @@ export function createImageGrid({ projectId, scope: initialScope = {}, classes: 
      */
     setSize(rem) {
       list.style.setProperty("--thumb", `${rem}rem`);
+      list.classList.toggle("is-small", rem <= SMALL_REM);  // the small size carries no marks
     },
     /**
      * Write the texts again (after a language change): the foot, and the texts of every loaded box (its class

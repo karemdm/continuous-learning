@@ -62,6 +62,23 @@ export function matchesFilter(filter, classId, inEvaluation = false) {
 }
 
 /**
+ * Tell whether an image of a type of boxes belongs in a list narrowed by "Complete", "With boxes" or "Empty".
+ * @param {ImageFilter} filter - the filter.
+ * @param {number} boxes - how many boxes the image has.
+ * @param {boolean} complete - whether the image is marked complete.
+ * @returns {boolean} true unless the filter is a mark the image no longer has.
+ */
+export function matchesMarks(filter, boxes, complete) {
+  if (filter.kind !== "marks") {
+    return true;
+  }
+  if (filter.marks === "complete") {
+    return complete;
+  }
+  return filter.marks === "boxes" ? boxes > 0 : boxes === 0 && !complete;
+}
+
+/**
  * Compare two filters.
  * @param {ImageFilter} first - a filter.
  * @param {ImageFilter} second - another filter.

@@ -180,7 +180,7 @@
 
 /* ---------- library: filters, selection bar, grid ---------- */
 
-.library-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-block-end: var(--space-2); }
+.library-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-block-end: var(--space-2); }
 .library-bar .segmented > button { min-block-size: calc(var(--control-sm) - 2px); padding-inline: 10px; }
 .library-bar .scope-field .input { min-block-size: var(--control-sm); font-size: var(--text-base); }
 .library-controls { display: contents; }
@@ -208,10 +208,15 @@
 @media (max-width: 767px) {
   .selection-count { flex-basis: 100%; }
   .library-count { margin-inline-start: 0; }
+}
+/* up to a tablet the filters sit behind one button; above it they are one row of two groups */
+@media (max-width: 1099px) {
   .filters-toggle { display: inline-flex; }
   .library-controls { display: none; inline-size: 100%; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
   .library-bar[data-open] .library-controls { display: flex; }
   .library-controls .filter-bar { flex-wrap: wrap; }
+  .chip-group-divider { display: none; }
+  .library-controls .chip-group-label { flex-basis: 100%; padding-inline: 0; }
 }
 
 .grid {

@@ -84,7 +84,10 @@
 .label-queue-head { display: flex; align-items: center; gap: var(--space-2); }
 .label-queue-head .btn { margin-inline-start: auto; }
 .label-queue-count { margin: 0; font-size: var(--text-base); font-variant-numeric: tabular-nums; }
-.label-queue .filter-bar { gap: var(--space-1); }
+.label-queue .filter-bar { gap: var(--space-1); flex-wrap: nowrap; }
+.label-queue .show-select { flex: 1 1 0; min-inline-size: 0; padding-inline: var(--space-2); font-size: var(--text-base); }
+.label-queue .chip-class { flex: 0 0 auto; padding-inline: var(--space-2); }
+.queue-item.is-stale { opacity: 0.45; }
 .label-queue .chip, .label-queue .btn-tertiary { min-block-size: var(--control-md); padding-inline: var(--space-3); font-size: var(--text-base); }
 .label-queue .panel-title { font-size: var(--text-md); }
 #label-queue { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }  /* the list scrolls inside the panel, not past it */
@@ -487,6 +490,7 @@
 /* ---------- filter chips (Label queue and Data grid) ---------- */
 
 .filter-bar { align-items: center; }
+.chip-group-divider { align-self: stretch; inline-size: 1px; margin-inline: var(--space-1); background: var(--border); }
 .chip-class { max-inline-size: 100%; }
 .chip-class-name { overflow-wrap: anywhere; text-align: start; }
 
@@ -753,3 +757,13 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .label-classes .picker-recent-item { min-block-size: 28px; padding-block: 0; }
 .label-classes .picker-input { min-block-size: var(--control-md); }
 .label-learn .btn, .label-head .btn { min-block-size: var(--control-sm); }
+
+/* ---------- the marks of a thumbnail of a type of boxes (as in the queue): complete, and how many boxes ---------- */
+
+.thumb-marks { position: absolute; inset-inline-start: 4px; inset-block-end: 4px; z-index: 1; display: inline-flex; align-items: center; gap: var(--space-1); block-size: 20px; padding-inline: 6px; border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: var(--weight-medium) var(--text-sm) / 20px var(--mono); font-variant-numeric: tabular-nums; }
+.thumb-marks-check, .thumb-marks-boxes { display: inline-flex; align-items: center; gap: var(--space-1); }
+.thumb-marks .icon { inline-size: 12px; block-size: 12px; }
+.grid.is-small .thumb-marks { display: none; }
+.thumb.has-marks .thumb-reference { inset-block-end: 28px; }
+.thumb.has-marks .thumb-name { inset-block: 0 auto; transform: translateY(-100%); }
+.thumb.has-marks:hover .thumb-name, .thumb.has-marks:focus-visible .thumb-name { transform: none; }

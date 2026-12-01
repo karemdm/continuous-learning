@@ -1475,5 +1475,6 @@
   "ui.boximport.nothing_why.cvat": "Nenhuma das imagens listadas no arquivo foi encontrada. Confira a “Pasta das imagens” do primeiro passo.",
   "ui.boximport.nothing_why.yolo": "Nenhuma imagem com arquivo de rótulos foi encontrada nesta pasta. Uma pasta YOLO precisa das imagens e dos .txt dentro dela: images/ e labels/ lado a lado, ou os dois na mesma pasta. A “Pasta das imagens” não vale para YOLO.",
   "ui.boximport.nothing_orphans.one": "{count} arquivo de rótulos não tem imagem ao lado: as imagens também precisam estar dentro desta pasta.",
-  "ui.boximport.nothing_orphans.other": "{count} arquivos de rótulos não têm imagem ao lado: as imagens também precisam estar dentro desta pasta."
+  "ui.boximport.nothing_orphans.other": "{count} arquivos de rótulos não têm imagem ao lado: as imagens também precisam estar dentro desta pasta.",
+  "ui.data.filter.status": "Estado"
 }

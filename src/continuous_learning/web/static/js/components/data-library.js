@@ -135,6 +135,8 @@ export async function mountLibrary(root, project, signal) {
     const { total, loaded, selected, loading, failed } = info;
     settled = settled || !loading;
     const narrowed = filter.kind !== "all" || scope.task !== null;
+    const active = (filter.kind !== "all" ? 1 : 0) + (scope.task !== null ? 1 : 0);
+    q("#filters-count").textContent = active > 0 ? ` (${active})` : "";  // how many filters narrow the list, on the button that hides them
     if (!narrowed && !loading) {
       projectImages = total;
     }

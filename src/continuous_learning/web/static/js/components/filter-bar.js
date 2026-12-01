@@ -2,7 +2,9 @@
  * The filters of an image list: one segmented control (All, Unlabeled, Labeled and, in Data, Reference), the button
  * "By class" and, once a model has learned, a segmented control for the suggestion levels. Choosing "By class" opens the class
  * picker; the chip then shows the class with its colour and a button to clear it. Used by the Data grid and the
- * Label queue, so both filter the same way.
+ * Label queue, so both filter the same way. The two groups of a type of boxes (what is shown, and the status of the
+ * boxes) are told apart by a divider and a caption, and filter together. In a narrow panel (`compact`, the Label
+ * queue) the groups are one "Show" select with every choice, so the filters cost one row.
  * @module components/filter-bar
  */
 
@@ -34,12 +36,13 @@ const KINDS = {
  * @param {boolean} [options.reference=false] - add the "Reference" segment (the Data grid has it; the Label queue never
  *   does, so the person labels blind).
  * @param {boolean} [options.marks=false] - add the chips "Complete / With boxes / Empty" (a type of boxes).
+ * @param {boolean} [options.compact=false] - one "Show" select instead of the segmented controls (a narrow panel).
  * @param {boolean} [options.levels=false] - add the chips "Suggested: Likely / Uncertain / Don't know" (the images nobody
  *   labeled whose suggestion has that level); they only make sense once a model has learned (see `setLevels`).
  * @param {Function} options.onChange - called with the new filter `{kind, classId, level?}` when the person picks one.
  * @returns {Object} the bar: `element`, `set(filter)`, `setClasses(classes)`, `setLevels(on)` and `refresh()` (texts again).
  */
-export function createFilterBar({ projectId, type = CLASSIFICATION, classes: initial, reference = false, levels: initialLevels = false, marks = false, onChange }) {
+export function createFilterBar({ projectId, type = CLASSIFICATION, classes: initial, reference = false, levels: initialLevels = false, marks = false, compact = false, onChange }) {
   let classes = initial;
   let levels = initialLevels;
   let filter = ALL;
@@ -84,6 +87,24 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
   }
 
   /**
+   * Build the "Show" select of a compact bar: every kind and every mark in one list.
+   * @returns {HTMLElement} the select.
+   */
+  function showSelect() {
+    const choices = [...Object.entries(KINDS).map(([kind, key]) => [kind, t(key)]), ...(marks ? Object.entries(MARKS).map(([value, key]) => [`marks-${value}`, t(key)]) : [])];
+    const select = el("select", { class: "input input-sm show-select", "aria-label": t("ui.data.filter.label") }, ...choices.map(([value, text]) => el("option", { value, text })));
+    select.value = filter.kind === "marks" ? `marks-${filter.marks}` : filter.kind;
+    if (!choices.some(([value]) => value === select.value)) {
+      select.selectedIndex = -1;  // a class (or a level) is chosen: the chip says which
+    }
+    select.addEventListener("change", () => {
+      const [kind, value] = select.value.split("-");
+      change(kind === "marks" ? { kind, classId: null, marks: value } : { kind: select.value, classId: null });
+    });
+    return select;
+  }
+
+  /**
    * Draw the chips for the current filter.
    */
   function paint() {
@@ -109,7 +130,7 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
         }),
       );
     }
-    const chips = el("div", { class: "segmented" }, ...kinds);
+    const chips = compact ? showSelect() : el("div", { class: "segmented" }, ...kinds);
     const chosen = filter.kind === "class" ? classes.find((item) => item.id === filter.classId) : null;
     const byClass = el(
       "button",
@@ -146,8 +167,10 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
           ),
         ]
       : [];
-    const boxed = marks
+    const boxed = marks && !compact
       ? [
+          el("span", { class: "chip-group-divider", "aria-hidden": "true" }),
+          el("span", { class: "chip-group-label muted", text: t("ui.data.filter.status") }),
           el(
             "div",
             { class: "segmented segmented-marks" },

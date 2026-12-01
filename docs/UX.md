@@ -328,7 +328,11 @@ hover and focus, the thumbnail size is a small segmented control **S | M | L** (
 visible "Load more images" button as the fallback; "Showing 120 of 5,000 images" says how many are loaded. One toolbar holds the Task and Job selects, the filters as a segmented control (**All | Unlabeled | Labeled | Reference**),
 **By class...** (opens the class picker and then shows only that class, with a button to clear it), a second segmented
 control for the suggestion levels once a model has learned, **Select all shown (N)** and the count; on phones the controls
-sit behind one **Filters** button. A labelled image shows a chip with the class swatch and name. A grid is a multi-select `listbox`:
+sit behind one **Filters** button (up to 1099 px wide, with the number of filters in use: "Filters (1)"); above that the filters of a type of
+boxes are one row of two groups, told apart by a divider and the caption **Status** (Complete / With boxes / Empty), and they combine.
+In a type of boxes a thumbnail at M and L carries the two marks of the Label queue at its bottom left (20 px high, 12 px mono):
+a check when the image is complete and the box count, with the text "Complete, 2 boxes" as tooltip and for screen readers; S shows none.
+A labelled image shows a chip with the class swatch and name. A grid is a multi-select `listbox`:
 - **Click** selects only that image (a second click on the only selected image clears it); the **check circle** in the
   corner, **Ctrl or Command-click** add or remove one; **Shift-click** selects a range from the last click (with Ctrl
   it adds the range); **Select all shown (N)** selects everything loaded; the checks are always visible on touch screens.
@@ -554,6 +558,10 @@ Reject, the queue sorted by uncertainty): one editor, two modes.
 |        | 18/60   | [<-]  Z undo            [Save and next  Enter]  | Looks like:     |
 +--------+---------+-------------------------------------------------+ [3 thumbs]      |
 ```
+
+**Queue filters of boxes**: the 240 px queue has one row of filters, a **Show** select (All, Unlabeled, Labeled, Complete, With boxes,
+Empty) and the **By class...** chip. An image whose boxes change in the workspace so that it no longer matches the Complete, With
+boxes or Empty filter stays where it is, faded to 45%, until the filter is touched again (nothing moves under the pointer).
 
 **Class per image** (available; built for 5 classes and for 500)
 - **Layout**: progress on top ("43 of 120 labeled" and a bar split in one coloured segment per class, with the biggest
