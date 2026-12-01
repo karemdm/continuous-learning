@@ -67,9 +67,11 @@ export function closeOpenDialog() {
  * @param {string} [options.initialFocus] - CSS selector of the element that gets the focus (default: the
  *   first control of the body, else the first button).
  * @param {Function} [options.onClose] - called once when the dialog has closed, by any means.
+ * @param {boolean} [options.closeButton=true] - show the "Close" text button; a dialog with a Back button leaves it
+ *   out (the "X" and Esc still close it).
  * @returns {{element: HTMLDialogElement, close: Function}} the dialog and a function that closes it.
  */
-export function openDialog({ title, body, actions = [], initialFocus, onClose }) {
+export function openDialog({ title, body, actions = [], initialFocus, onClose, closeButton = true }) {
   if (active) {
     active.close();
   }
@@ -114,7 +116,9 @@ export function openDialog({ title, body, actions = [], initialFocus, onClose })
     foot.append(button);
   }
   const closeText = makeButton(t("ui.close"), "secondary");
-  foot.append(closeText);
+  if (closeButton) {
+    foot.append(closeText);
+  }
 
   closeX.addEventListener("click", close);
   closeText.addEventListener("click", close);

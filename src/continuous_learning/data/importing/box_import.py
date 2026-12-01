@@ -40,6 +40,7 @@ with box counts), ``missing``, ``missing_count``, ``unlisted`` and the split: ``
 ``seed``.
 """
 
+import math
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -93,6 +94,7 @@ from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import DETECTION, ProjectClass
 from continuous_learning.projects.tasks import ImportTarget
 
+BOX_VALUES = 4  # numbers of a box: x, y, width, height
 REFUSED_KEPT = 200  # refused boxes listed with their image in the result; the counts always cover all
 NO_BOX = ""  # the class of the draw for an image with no box
 SUFFIX_FORMATS: dict[str, str] = {".json": COCO, ".xml": CVAT}
@@ -139,6 +141,7 @@ class BoxPreview:
         unlisted: images of a YOLO folder with no label file (not imported).
         names: the class names the source declares.
         names_file: the file a YOLO folder took its names from, or None.
+        clipped: boxes that start or end outside the image and would be cut to it when applied.
     """
 
     format: str
@@ -156,6 +159,7 @@ class BoxPreview:
     unlisted: int
     names: list[str]
     names_file: str | None
+    clipped: int = 0
 
 
 @dataclass(frozen=True)
@@ -326,6 +330,25 @@ def scan_boxes(path: Path, annotation_format: str, images_folder: Path | None = 
     return scan_cvat(path, images_folder)
 
 
+def is_clipped(bbox: Sequence[float]) -> bool:
+    """Tell whether a box lies partly outside the image (so it would be cut to it) but not entirely.
+
+    Args:
+        bbox: ``x, y, width, height`` relative to the image, not clamped.
+
+    Returns:
+        True when the box has an area inside the image and also a part outside; False for a box inside, a box
+        with no area, one entirely outside or one that is not four finite numbers.
+    """
+    if len(bbox) != BOX_VALUES or not all(math.isfinite(value) for value in bbox):
+        return False
+    x, y, w, h = bbox
+    if w <= 0 or h <= 0:
+        return False
+    inside = max(0.0, x) < min(1.0, x + w) and max(0.0, y) < min(1.0, y + h)
+    return inside and (x < 0 or y < 0 or x + w > 1 or y + h > 1)
+
+
 def build_box_preview(scan: BoxScan, classes: Sequence[ProjectClass], use_prefix: bool = False) -> BoxPreview:
     """Make the dry run of an import with boxes: nothing is copied or hashed.
 
@@ -340,9 +363,10 @@ def build_box_preview(scan: BoxScan, classes: Sequence[ProjectClass], use_prefix
     names: dict[str, list[str | int]] = {}
     first: dict[str, str] = {}
     refused: Counter[str] = Counter()
-    with_boxes = complete = 0
+    with_boxes = complete = clipped = 0
     for entry in scan.images:
         refused.update(entry.refused)
+        clipped += sum(1 for box in entry.boxes if is_clipped(box.bbox))
         with_boxes += 1 if entry.boxes else 0
         complete += 1 if entry.complete and not entry.boxes else 0
         seen: set[str] = set()
@@ -385,6 +409,7 @@ def build_box_preview(scan: BoxScan, classes: Sequence[ProjectClass], use_prefix
         unlisted=scan.unlisted,
         names=scan.names,
         names_file=scan.names_file,
+        clipped=clipped,
     )
 
 

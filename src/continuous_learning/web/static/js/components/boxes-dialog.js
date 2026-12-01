@@ -8,7 +8,8 @@
  *    that cannot be used and why, the images that were not found, and the table of class names with what to do
  *    with each (see `labeled-mapping.js`, the same table as the import with classes). Below, what the boxes are
  *    for (teach from a few and keep the rest as a hidden reference, keep all to measure, or teach from all),
- *    what to do when an image already has boxes, and the task. "Import" sends the choices; the new classes are
+ *    and, under "Advanced" (closed, its summary shows the values), what to do when an image already has boxes and
+ *    the task. The footer has Back on the left and the import on the right (the X and Esc close). "Import" sends the choices; the new classes are
  *    created by the server and the import runs as any other (progress card, cancel, report).
  * @module components/boxes-dialog
  */
@@ -221,6 +222,9 @@ function notes(data) {
   if (data.unlisted > 0) {
     found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.unlisted", { count: data.unlisted }) }));
   }
+  if (data.clipped > 0) {
+    found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.clipped", { count: data.clipped }) }));
+  }
   if (data.format === "yolo" && data.names_file === null) {
     found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.no_names") }));
   }
@@ -257,6 +261,14 @@ function openPreview(project, state, first, onStarted, tasks) {
     });
     return el("label", { class: "check", for: input.id }, input, el("span", { text: t(CONFLICT_TEXT[value]) }));
   });
+  const advancedSummary = el("summary", {});
+  const advanced = el(
+    "details",
+    { class: "advanced" },
+    advancedSummary,
+    el("fieldset", { class: "labeled-conflicts" }, el("legend", { class: "field-label", text: t("ui.boximport.conflicts.title") }), ...conflicts),
+    taskFields.element,
+  );
   const body = el(
     "div",
     { class: "form labeled" },
@@ -266,11 +278,25 @@ function openPreview(project, state, first, onStarted, tasks) {
     table.element,
     summary,
     purpose.element,
-    el("fieldset", { class: "labeled-conflicts" }, el("legend", { class: "field-label", text: t("ui.boximport.conflicts.title") }), ...conflicts),
     missing,
-    taskFields.element,
+    advanced,
     failure,
   );
+  paintAdvanced();
+
+  /**
+   * Write the summary line of the closed "Advanced" options with the values they have now.
+   */
+  function paintAdvanced() {
+    const { task_name: name, job_size: size } = taskFields.values();
+    advancedSummary.textContent = t("ui.boximport.advanced", {
+      task: name ?? t("ui.boximport.advanced.task_new"),
+      jobs: size === null ? t("ui.boximport.advanced.one_job") : t("ui.boximport.advanced.job_size", { size }),
+      conflicts: t(options.conflicts === "keep" ? "ui.boximport.advanced.keep" : "ui.boximport.advanced.replace"),
+    });
+  }
+  advanced.addEventListener("input", paintAdvanced);
+  advanced.addEventListener("change", paintAdvanced);
 
   /**
    * Write the live summary of what the choices will do.
@@ -343,6 +369,7 @@ function openPreview(project, state, first, onStarted, tasks) {
       return false;
     }
     if (!taskFields.validate()) {
+      advanced.open = true;  // the wrong field is inside
       return false;
     }
     try {
@@ -360,6 +387,8 @@ function openPreview(project, state, first, onStarted, tasks) {
       }
       if (!taskFields.showError(error, errorText(error))) {
         failure.textContent = errorText(error);
+      } else {
+        advanced.open = true;
       }
       return false;
     }
@@ -368,12 +397,14 @@ function openPreview(project, state, first, onStarted, tasks) {
   const handle = openDialog({
     title: t("ui.boximport.preview_title"),
     body,
+    closeButton: false,
     actions: [
       { label: t("ui.labeled.back"), kind: "secondary", onClick: () => window.setTimeout(() => openBoxesImport(project, onStarted, { ...state, stripPrefix: false }, tasks), 0) },
       { label: t("ui.labeled.apply"), kind: "primary", onClick: apply },
     ],
   });
   handle.element.classList.add("dialog-wide");
+  handle.element.querySelector(".dialog-foot .btn-secondary")?.classList.add("dialog-foot-start");
   paint();
   document.addEventListener("cl:language", () => handle.element.isConnected && (table.refresh(), purpose.refresh()), { once: true });
 }

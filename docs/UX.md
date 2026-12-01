@@ -287,11 +287,16 @@ The second dialog (wide, sticky footer) says what was found ("13 images found (1
 3 class names"), then the notes that apply: the boxes that cannot be used with their reasons (polygon, crowd region, not
 four numbers), the images that the format marks complete (an empty YOLO label file), the images without boxes that stay
 unlabeled because COCO and CVAT do not say whether they were annotated, the images of a YOLO folder with no label file
-and the images the file lists that were not found (a closed list). The table is the one of the import with classes: one
+the boxes that start or end outside the image ("Boxes outside the image are clipped (1)": they are cut to it when the
+import runs) and the images the file lists that were not found (a closed list). The table is the one of the import with classes: one
 row per class name (name and an example file, images, boxes) with a button that says in words what happens (**Existing
 class**, **New class** or **Ignore**; there is no "without a label" for a box). Then the same question, **What are these
 labels for?** (teach from a few images per class and keep the rest as hidden reference, keep all to measure, teach from
-all), the choice for an image that already has boxes (**keep** is the default) and the task. The report adds the images
+all; the number of examples per class and the table that splits them appear only under the first card, and the count
+says its unit: "9 images teach, 0 are kept to measure"). The choice for an image that already has boxes (**keep** is
+the default), the task name and the images per job are under **Advanced**, closed, whose line shows the values ("Advanced:
+Task 2, one job, keep existing boxes"); a wrong field opens it. The footer has **Back** on the left and the import on the
+right; there is no Close button (the X and Esc close). Number columns are right aligned, 72 px wide, in tabular figures. The report adds the images
 and boxes that teach, the ones kept to measure, the images marked complete, the refused boxes (each listed with its image
 and why: no area, outside the image, polygon...), the ones that kept their boxes and the images not found. Nothing is
 checked in the dialog beyond what the preview shows; a box with no area or outside the image is clamped or refused when

@@ -329,6 +329,10 @@
 /* ---------- import with classes (preview and mapping) and export ---------- */
 
 .dialog-wide { inline-size: min(78rem, calc(100vw - 2 * var(--space-4))); }
+.dialog-foot .dialog-foot-start { margin-inline-end: auto; }
+.advanced > summary { cursor: pointer; font-weight: var(--weight-medium); color: var(--text-2); }
+.advanced[open] > summary { margin-block-end: var(--space-3); }
+.advanced { display: grid; gap: var(--space-3); }
 .dialog-wide .dialog-foot { position: sticky; inset-block-end: 0; z-index: 3; background: var(--float-bg); }
 .labeled { gap: var(--space-4); }
 .labeled-facts, .labeled-summary { margin: 0; }
@@ -372,7 +376,8 @@
 .map-name { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
 .map-name code { font-family: var(--mono); font-size: var(--text-base); }
 .map-example { display: block; font-size: var(--text-sm); font-weight: var(--weight-regular); overflow-wrap: anywhere; }
-.map-num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table .map-num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; inline-size: 72px; }
+.map-table th[data-col="images"], .map-table th[data-col="boxes"], .map-table th[data-col="masks"], .purpose-table th[data-col="taught"], .purpose-table th[data-col="reference"] { text-align: end; inline-size: 72px; }
 .map-class { inline-size: 45%; }
 .map-button { justify-content: flex-start; inline-size: 100%; max-inline-size: 30rem; gap: var(--space-2); text-align: start; }
 .map-button .icon:last-child { margin-inline-start: auto; flex: none; }

@@ -111,6 +111,20 @@ def test_the_preview_counts_names_images_and_what_the_format_says(stack, pid, yo
     assert preview.names == ["Crack", "Free"] and preview.names_file is not None
 
 
+def test_the_preview_counts_the_boxes_that_would_be_cut_to_the_image(stack, pid):
+    boxes = [
+        RawBox("a", (0.1, 0.1, 0.2, 0.2)),  # inside
+        RawBox("a", (-0.05, 0.1, 0.2, 0.2)),  # starts outside: clipped
+        RawBox("a", (0.9, 0.9, 0.3, 0.3)),  # ends outside: clipped
+        RawBox("a", (1.5, 0.1, 0.2, 0.2)),  # entirely outside: refused at apply, not clipped
+        RawBox("a", (0.1, 0.1, 0.0, 0.2)),  # no area: refused at apply, not clipped
+        RawBox("a", (0.1, 0.1, float("nan"), 0.2)),
+    ]
+    scan = BoxScan("coco", [ImageBoxes(Candidate(Path("a.jpg"), "a.jpg", ""), boxes)])
+    classes = stack[0].get(pid).classes_of(DETECTION)
+    assert build_box_preview(scan, classes).clipped == 2
+
+
 def test_the_preview_suggests_the_shared_prefix_only_when_asked(stack, pid):
     scan = BoxScan(
         "coco",

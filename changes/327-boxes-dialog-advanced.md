@@ -1,0 +1,1 @@
+- The box import preview keeps the class table and the purpose cards in view: the examples-per-class table shows only under "teach from a few", the task name, images per job and existing-boxes choice sit in a closed Advanced section, counts say their unit, numbers are right aligned, the footer has only Back and Import, and boxes that will be clipped to the image are counted.

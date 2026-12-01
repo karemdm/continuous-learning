@@ -6,8 +6,8 @@
  * - keep all to measure: the person labels from zero and the model is measured against the dataset;
  * - teach from all: every label is an example (evaluation then needs a check set).
  *
- * Below the cards a table says, for each class, how many images will teach and how many will be kept to measure,
- * live as the choice and N change. The numbers come from the names found and their mapping, so they are what the
+ * Under "teach from a few" a table says, for each class, how many images will teach and how many will be kept to
+ * measure, live as the choice and N change; the other two cards have nothing to split. The numbers come from the names found and their mapping, so they are what the
  * server will draw (the server draws the exact images; the counts per class do not depend on which).
  * @module components/labeled-purpose
  */
@@ -91,7 +91,8 @@ export function createPurposeChooser({ onChange }) {
   const head = el("tr", {}, ...["class", "taught", "reference"].map((key) => el("th", { scope: "col", "data-col": key })));
   const rows = el("tbody");
   const table = el("table", { class: "table purpose-table" }, el("thead", {}, head), rows);
-  const element = el("fieldset", { class: "purpose" }, legend, el("div", { class: "purpose-cards" }, ...cards.map((card) => card.label)), numberField, note, total, el("div", { class: "table-frame purpose-scroll" }, table));
+  const scroll = el("div", { class: "table-frame purpose-scroll" }, table);
+  const element = el("fieldset", { class: "purpose" }, legend, el("div", { class: "purpose-cards" }, ...cards.map((card) => card.label)), numberField, note, total, scroll);
 
   /**
    * Write the texts and the counts for the current choice.
@@ -123,6 +124,7 @@ export function createPurposeChooser({ onChange }) {
       ),
     );
     table.hidden = split.rows.length === 0;
+    scroll.hidden = purpose !== "teach_some";  // the split per class only says something when a few teach
   }
 
   paint();

@@ -70,6 +70,7 @@ class BoxPreviewOut(BaseModel):
     unlisted: int
     names: list[str]
     names_file: str | None
+    clipped: int = 0
 
 
 class BoxTarget(Strict):
@@ -139,6 +140,7 @@ def preview_out(preview: BoxPreview) -> BoxPreviewOut:
         unlisted=preview.unlisted,
         names=preview.names,
         names_file=preview.names_file,
+        clipped=preview.clipped,
     )
 
 
