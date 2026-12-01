@@ -448,10 +448,16 @@ export async function mountLibrary(root, project, signal) {
           text: t("ui.export.menu"),
           iconName: "download",
           size: "md",
-          items: [
-            { label: t("ui.export.menu.folders"), icon: "folder", onSelect: () => openExport("folders") },
-            { label: t("ui.export.menu.csv"), icon: "tasks", onSelect: () => openExport("csv") },
-          ],
+          items: BOX_TYPES.has(project.type)
+            ? [
+                { label: t("ui.export.menu.coco"), icon: "tasks", onSelect: () => openExport("coco") },
+                { label: t("ui.export.menu.yolo"), icon: "folder", onSelect: () => openExport("yolo") },
+                { label: t("ui.export.menu.cvat"), icon: "tasks", onSelect: () => openExport("cvat") },
+              ]
+            : [
+                { label: t("ui.export.menu.folders"), icon: "folder", onSelect: () => openExport("folders") },
+                { label: t("ui.export.menu.csv"), icon: "tasks", onSelect: () => openExport("csv") },
+              ],
         }),
       );
     }

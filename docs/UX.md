@@ -304,6 +304,13 @@ that nothing is ever overwritten. A card shows the progress with a Cancel that s
 when it ends the folder (with **Copy path**) and the counts (images, with and without a class, masks); a cancelled or
 failed export says nothing was left in the folder.
 
+**Export of boxes** (in a project of the detection type the **Export** menu lists *COCO (JSON)*, *YOLO (one file per
+image)* and *CVAT XML (for images)* instead of the class layouts): the same dialog (folder, what to export), with a
+**Format** group instead of the layout and no masks checkbox; each format says in one line which files it writes (an empty
+YOLO `.txt` is an image marked complete) and a note says that `manifest.json` is always written, that boxes kept to
+measure are not exported and that nothing is overwritten. The card shows the images, the boxes, the images with and
+without a label and the format. Importing the folder again gives the same boxes.
+
 **Grid**: boxes of a fixed square shape (`aspect-ratio`), `object-fit: contain`, `alt` = file name, the name appears on
 hover and focus, the thumbnail size is a small segmented control **S | M | L** (kept in the browser; 2 to 3 per row on phones, about 8 on a
 1440 px screen at M, more on wider ones). Pages of 120 images load as the end comes near (`IntersectionObserver`) with a

@@ -15,7 +15,7 @@ import { showToast } from "../shell/toast.js";
 
 /** The kind of job this card follows. */
 export const EXPORT_KIND = "export_dataset";
-const LAYOUT_TEXT = { folders: "ui.export.layout.folders", csv: "ui.export.layout.csv" };
+const LAYOUT_TEXT = { folders: "ui.export.layout.folders", csv: "ui.export.layout.csv", coco: "ui.export.layout.coco", yolo: "ui.export.layout.yolo", cvat: "ui.export.layout.cvat" };
 
 /**
  * Find the export of a project that should be on screen: one still running, else the newest that ended.
@@ -176,8 +176,16 @@ export function createExportCard({ onCancel, onDismiss }) {
         "ul",
         { class: "figures" },
         figure(counts.images ?? 0, t("ui.export.card.images", { count: counts.images ?? 0 })),
-        figure(counts.labeled ?? 0, t("ui.export.card.labeled", { count: counts.labeled ?? 0 })),
-        figure(counts.unlabeled ?? 0, t("ui.export.card.unlabeled", { count: counts.unlabeled ?? 0 })),
+        ...(counts.boxes === undefined
+          ? [
+              figure(counts.labeled ?? 0, t("ui.export.card.labeled", { count: counts.labeled ?? 0 })),
+              figure(counts.unlabeled ?? 0, t("ui.export.card.unlabeled", { count: counts.unlabeled ?? 0 })),
+            ]
+          : [
+              figure(counts.boxes, t("ui.export.card.boxes", { count: counts.boxes })),
+              figure(counts.labeled ?? 0, t("ui.export.card.labeled_boxes", { count: counts.labeled ?? 0 })),
+              figure(counts.unlabeled ?? 0, t("ui.export.card.unlabeled_boxes", { count: counts.unlabeled ?? 0 })),
+            ]),
         ...(counts.masks > 0 ? [figure(counts.masks, t("ui.export.card.masks", { count: counts.masks }))] : []),
       ),
       el("p", { class: "muted", text: t("ui.export.card.layout", { layout: t(LAYOUT_TEXT[result.layout ?? ended.params.layout ?? "folders"]) }) }),

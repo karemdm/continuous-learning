@@ -21,7 +21,7 @@ com CPU, em qualquer sistema operacional.
 | Importar imagens | Escolher arquivos, soltar uma pasta ou digitar o caminho; duplicados e arquivos recusados aparecem em um relatório; máscaras ao lado das imagens são reconhecidas | disponível |
 | Rotular | Uma classe por imagem, pelo teclado (`1` a `9`), por busca ou em lote | disponível |
 | Importar e exportar dataset rotulado | Pastas com o nome da classe ou CSV; exporta em pastas de classe ou CSV | disponível |
-| Importar imagens com boxes | Bounding boxes de COCO, YOLO ou CVAT XML: prévia, mapear os nomes para classes, ensinar com algumas e guardar o resto escondido para medir, relatório com as boxes recusadas | disponível para detecção |
+| Importar e exportar imagens com boxes | Bounding boxes de COCO, YOLO ou CVAT XML: prévia, mapear os nomes para classes, ensinar com algumas e guardar o resto escondido para medir, relatório com as boxes recusadas; exporta nos mesmos três formatos | disponível para detecção |
 | Aprender e sugerir | O modelo aprende na hora e sugere rótulos e as próximas 20 imagens para rotular | planejado |
 | Revisar | Aceitar, corrigir ou rejeitar sugestões | planejado |
 | Evoluir | Conferência às cegas, versões, veredito, voltar versão, curva de aprendizado | planejado |
