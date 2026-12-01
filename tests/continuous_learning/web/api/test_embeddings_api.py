@@ -1,6 +1,9 @@
+import sys
 import time
+from pathlib import Path
 
 from continuous_learning.ml.components import Components
+from continuous_learning.ml.devices import Probe, core_cpu
 
 WAIT = 60
 
@@ -75,7 +78,10 @@ def test_without_consent_the_size_and_licence_come_back(client, tmp_path, compon
     assert body["code"] == "weights_consent_required" and body["params"]["mb"] == 2
 
 
-def test_refusals(client):
+def test_refusals(client, monkeypatch):
+    # an ML Python without the modules of the backbone, whatever is installed where the tests run
+    bare = Probe(python=str(Path(sys.executable)), ok=True, devices=(core_cpu(),), modules={})
+    monkeypatch.setattr(client.app.state.devices, "get", lambda refresh=False: bare)
     project = client.post("/api/projects", json={"name": "P"}).json()["id"]
     assert client.post("/api/projects/p9999/ml/embed", json={}).status_code == 404
     assert client.post(f"/api/projects/{project}/ml/embed", json={"component": "x"}).json()["code"] == (
@@ -88,7 +94,7 @@ def test_refusals(client):
     assert client.post(f"/api/projects/{project}/ml/embed", json={"threshold": 0.1}).json()["code"] == (
         "invalid_request"
     )
-    # the test environment has no torch: the real backbone is refused before anything is queued
+    # the real backbone is refused before anything is queued
     refused = client.post(f"/api/projects/{project}/ml/embed", json={"consent": True})
     assert refused.status_code == 409 and refused.json()["code"] == "component_not_installed"
     assert client.get("/api/projects/p9999/ml/groups").status_code == 404
