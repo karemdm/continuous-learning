@@ -158,6 +158,21 @@ function tableHead(columns) {
 }
 
 /**
+ * Run a one-shot action with its button disabled, so a double click does not send it twice.
+ * @param {HTMLButtonElement} button - the button that was pressed.
+ * @param {Function} action - what to do; it may return a promise.
+ * @returns {Promise<void>} resolves when the action ended and the button works again.
+ */
+async function addOnce(button, action) {
+  button.disabled = true;
+  try {
+    await action();
+  } finally {
+    button.disabled = false;
+  }
+}
+
+/**
  * Draw the annotation types of the project and the ones that can be added.
  * @param {HTMLElement} host - the element to fill.
  * @param {Object} data - what the section needs.
@@ -189,7 +204,7 @@ function drawTypes(host, { project, images, references, catalogue, onAdd }) {
         {},
         el("th", { scope: "row", text: t(`ui.type.${item.id}.chip`) }),
         el("td", { colspan: "3", class: "muted", text: t(`ui.type.${item.id}.hint`) }),
-        el("td", { class: "col-actions" }, el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => onAdd(item.id) }, icon("plus"), t("ui.project.types.add"))),
+        el("td", { class: "col-actions" }, el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: (event) => addOnce(event.currentTarget, () => onAdd(item.id)) }, icon("plus"), t("ui.project.types.add"))),
       ),
     );
   host.hidden = false;
@@ -321,6 +336,10 @@ async function addType(projectId, type, onTypeAdded) {
   } catch (error) {
     if (!(error instanceof ApiError)) {
       throw error;
+    }
+    if (error.code === "type_exists") {
+      onTypeAdded();  // another click or tab already added it: the page only has to show it
+      return;
     }
     showToast(errorText(error), { kind: "error" });
   }
