@@ -151,6 +151,7 @@ function mountModels(root, project, data, signal) {
       runs.repaint();
       versions.repaint();
     },
+    hasVersion: (number) => info.models.some((card) => card.number === number),
     openVersion: (number) => {
       versions.open(number);
       tabs.select("versions", true);

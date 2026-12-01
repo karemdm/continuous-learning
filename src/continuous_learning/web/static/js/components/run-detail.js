@@ -70,9 +70,10 @@ export function tile(label, value, note = "") {
  * @param {boolean} options.stopping - a cancel was asked and the run has not stopped yet.
  * @param {Function|null} options.onCancel - called when Cancel is pressed (null: no button).
  * @param {Function|null} [options.onOpenModel] - called with the version number when "Open the version" is pressed.
+ * @param {Function} [options.hasModel] - tells whether a version still exists (a deleted one is named, not linked).
  * @returns {HTMLElement} the card.
  */
-export function drawRunDetail(run, { family, now, view, stopping, onCancel, onOpenModel = null }) {
+export function drawRunDetail(run, { family, now, view, stopping, onCancel, onOpenModel = null, hasModel = () => true }) {
   const history = run.history ?? [];
   const total = Number(run.epochs ?? run.params?.epochs ?? 0);
   const best = bestEpoch(history);
@@ -86,7 +87,7 @@ export function drawRunDetail(run, { family, now, view, stopping, onCancel, onOp
   const split = run.split ?? {};
   const tiles = el("div", { class: "metrics" }, tile(t("ui.models.run.epoch"), total > 0 ? t("ui.models.run.epoch_of", { done: history.length, total }) : String(history.length), run.state === "running" ? t("ui.models.run.at_most") : ""), tile(t("ui.models.chart.loss"), last ? formatDecimal(last.loss, 3) : "–"), tile(t("ui.models.run.best_macro"), bestRow ? formatDecimal(bestRow.val_macro_f1, 3) : "–", bestRow ? t("ui.models.run.at_epoch", { epoch: best }) : ""), tile(t("ui.models.run.examples"), split.train !== undefined ? String(split.train + split.validation) : "–", split.train !== undefined ? t("ui.models.run.split", { train: split.train, validation: split.validation }) : ""));
   const rows = paramRows(run, family);
-  const facts = el("dl", { class: "facts" }, el("dt", { text: t("ui.models.run.device") }), el("dd", { text: run.device }), el("dt", { text: t("ui.models.run.started") }), el("dd", { text: formatDate(run.started) }), ...(run.model ? [el("dt", { text: t("ui.models.run.version") }), el("dd", {}, onOpenModel ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.run.open_version", { model: run.model }), onclick: () => onOpenModel(run.model) }) : el("span", { text: `m${run.model}` }))] : []));
+  const facts = el("dl", { class: "facts" }, el("dt", { text: t("ui.models.run.device") }), el("dd", { text: run.device }), el("dt", { text: t("ui.models.run.started") }), el("dd", { text: formatDate(run.started) }), ...(run.model ? [el("dt", { text: t("ui.models.run.version") }), el("dd", {}, onOpenModel && hasModel(run.model) ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.run.open_version", { model: run.model }), onclick: () => onOpenModel(run.model) }) : el("span", { text: hasModel(run.model) ? `m${run.model}` : t("ui.models.run.version_deleted", { model: run.model }) }))] : []));
   const params = rows.length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
   return el("section", { class: "run-card", "aria-label": name }, head, tiles, drawCurves(run, best, view), facts, params);
 }

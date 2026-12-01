@@ -678,6 +678,11 @@ long it took and the size of its weights, and the parameters used. The actions o
 - **Make current** never happens by itself: a dialog says that from then on only this version writes the suggestions,
   that the answers it kept for the images nobody labeled are written as suggestions and that no label changes; the
   button of the dialog confirms. The row of the current version shows a **Current** badge in place of the button.
+- **Delete version** (also in the menu of the row) opens a dialog that reads first what goes: the examples it learned
+  from, the answers it kept, its weights and the space freed. It says that labels and the suggestions already on the
+  images do not change and that the number is never used again. The current version and one that a job is using
+  (a prediction, an export, the writing of its suggestions) are refused in words and the button stays disabled. A
+  deleted version leaves Versions, Compare and the learning curve; a training log names it "(deleted)".
 - **Suggest again with this version** (current fine-tuned version only) runs it again on the images nobody labeled and
   shows "Suggesting: 400 of 1,224". A version that learns from examples says to learn again in Train instead.
 - **Export to ONNX** (fine-tuned versions) asks for a folder, new or empty and outside the workspace. A folder the

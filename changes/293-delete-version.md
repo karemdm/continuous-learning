@@ -1,0 +1,1 @@
+- Models > Versions: a version that is not current can be deleted from its card or the row menu, after a dialog that says what goes; the current version and one that a job uses are refused with the reason, and numbers are never reused (`DELETE .../models/{n}`).

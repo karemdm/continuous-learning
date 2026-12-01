@@ -721,6 +721,15 @@ Today a version is `models/m<N>/` with its card, the answers it gave to every im
 each type, chosen by a person (`POST .../models/{n}/current`); while none was chosen, the newest learning by
 examples writes the suggestions (`ml/versions.py`).
 
+A version that is not the current one can be deleted (`DELETE .../models/{n}`, `ml/delete.py`): its folder goes (card,
+ids of its examples, answers, weights) under the lock of the project, and labels, suggestions already written and
+the logs of the trainings stay. `GET .../models/{n}/impact` says first what goes (examples, answers, bytes), whether
+it is the current version (409 `model_is_current`) and whether a queued or running prediction, export or apply job
+uses it (409 `model_in_use`, the kinds of the jobs as `reason`). Numbers are never reused: before the folder is
+removed the largest number ever used is written to `models/retired.json`, and `next_number` counts from it. The
+Compare, Evaluate and Versions lists read the cards, so a deleted version simply leaves them; a run log keeps the
+number of the version it made and the interface names it as deleted.
+
 Head selection (prototype for 1 to 3 examples per class, ridge from 3, logistic regression as comparison) and
 lambda are chosen by cross-validation **on the support**, never on the check set.
 
@@ -971,7 +980,7 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Export | `POST /projects/{id}/export` `{folder, scope, ids?, layout, masks, format?, type?, task?}` | job `export_dataset` to a new or empty folder; class folders or CSV, with `labels.csv` and `manifest.json` (3.2.1); for a type of boxes `format` is `coco`, `yolo` or `cvat`; mask PNG comes later |
 | Train | `POST /projects/{id}/types/{type}/train` `{family?, variant?, device?, params?, consent?}` | queues `ml_train` on the lane of the device (a fine-tuning family, `cls-finetune-timm` by default) and answers **202**; 409 `not_enough_examples`, `weights_consent_required`, 422 `family_not_trainable`, `family_params_invalid` ([models/classification.md](models/classification.md#the-family-cls-finetune-timm-available)) |
 | Runs | `GET /projects/{id}/types/{type}/runs` | the trainings, newest first: family, variant, device, parameters, split, `state` (`running`, `done`, `cancelled`, `failed`), `history` (one row per epoch, updated while it runs) and the version made |
-| Versions | `GET .../types/{type}/models` (cards, newest first, and `current`, the version a person made current or null), `GET .../models/{n}`, `GET .../models/current`, `POST .../models/{n}/current` | make current is manual: it records the choice and queues `ml_apply_model`, which writes the answers the version kept as suggestions; 404 `model_not_found` |
+| Versions | `GET .../types/{type}/models` (cards, newest first, and `current`, the version a person made current or null), `GET .../models/{n}`, `GET .../models/current`, `POST .../models/{n}/current` | make current is manual: it records the choice and queues `ml_apply_model`, which writes the answers the version kept as suggestions; 404 `model_not_found`. `GET .../models/{n}/impact` and `DELETE .../models/{n}` delete a version that is not current (409 `model_is_current`, `model_in_use`) |
 | Predict | `POST .../types/{type}/predict` `{model?, device?}` | the current fine-tuned version answers again for every image nobody labelled (`ml_predict`); 409 `model_not_current`, `model_not_predictable` |
 | Compare | `GET .../types/{type}/models/compare?a=&b=` | paired group bootstrap of the macro-F1 on the reference images both answered: `verdict` (`better`, `no_clear_difference`, `worse`, `not_enough_data`), the difference with its interval and `n` ([models/evaluation.md](models/evaluation.md#24-comparing-two-versions)); 409 `models_not_comparable` |
 | Model export | `POST .../types/{type}/models/{n}/export` `{folder, confirmed?}` | job `ml_export_model` (cpu lane): `model.onnx` and `model.json` to a new or empty folder; 409 `export_not_installed` without the `onnx` package in the ML Python |

@@ -1,5 +1,6 @@
 /**
- * What a person can do with a version: make it current (always asked first, never automatic), run the current
+ * What a person can do with a version: make it current (always asked first, never automatic), delete it (the
+ * confirmation says what goes; the current one and one that a job uses are refused with the reason), run the current
  * fine-tuned version again on the images nobody labeled, and export it to ONNX in a folder of this computer. Each
  * action talks to the API and reports in words; the dialogs have a visible Close and keep the errors beside the field
  * they are about.
@@ -10,10 +11,12 @@ import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { createFolderWarning } from "../shell/folder-warning.js";
+import { formatBytes, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { pollJob } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
+import { busyText } from "./delete-impact.js";
 
 const FOLDER_KEY = "model_export_folder";
 
@@ -82,6 +85,60 @@ export async function makeCurrent(ctx, number) {
     showToast(t("ui.models.current.done", { model: number }), { kind: "ok" });
   } else {
     showToast(ended.state === "cancelled" ? t("ui.models.train.cancelled") : codeText(ended.error_code ?? "unknown", ended.error_params ?? {}), { kind: "error" });
+  }
+}
+
+/**
+ * Open the confirmation to delete a version. It reads what goes first, so the numbers are the real ones; the current
+ * version and one that a job of the queue is using are refused up front, with the reason in words, and the button
+ * stays disabled.
+ * @param {Object} ctx - what the page knows (`base`, `reload`).
+ * @param {number} number - the version.
+ * @returns {Promise<void>} resolves when the dialog is open (or the version could not be read).
+ */
+export async function deleteVersionDialog(ctx, number) {
+  let impact;
+  try {
+    impact = await api(`${ctx.base}/models/${number}/impact`, { quiet: true });
+  } catch (failure) {
+    if (!(failure instanceof ApiError)) {
+      throw failure;
+    }
+    showToast(errorText(failure), { kind: "error" });
+    await ctx.reload();  // the version is gone already: the lists read the versions again
+    return;
+  }
+  const facts = [t("ui.models.delete.examples", { count: impact.examples, n: formatNumber(impact.examples) }), t("ui.models.delete.answers", { count: impact.answers, n: formatNumber(impact.answers) })];
+  if (impact.weights_bytes > 0) {
+    facts.push(t("ui.models.delete.weights", { size: formatBytes(impact.weights_bytes) }));
+  }
+  const refusal = impact.current ? t("error.model_is_current", { model: number }) : busyText(impact);
+  const error = el("p", { class: "field-error", role: "alert", text: refusal });
+  const body = el("div", { class: "form" }, el("p", { text: t("ui.models.delete.body", { model: number, size: formatBytes(impact.bytes) }) }), el("ul", { class: "impact-list" }, ...facts.map((text) => el("li", { text }))), el("p", { class: "muted", text: t("ui.models.delete.stays", { model: number }) }), error);
+
+  /**
+   * Send the delete.
+   * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the API refused.
+   */
+  async function remove() {
+    error.textContent = "";
+    try {
+      await api(`${ctx.base}/models/${number}`, { method: "DELETE", quiet: true });
+    } catch (failure) {
+      if (!(failure instanceof ApiError)) {
+        throw failure;
+      }
+      error.textContent = errorText(failure);
+      return false;
+    }
+    showToast(t("ui.models.delete.done", { model: number }), { kind: "ok" });
+    window.setTimeout(() => ctx.reload(), 0);
+    return undefined;
+  }
+
+  const dialog = openDialog({ title: t("ui.models.delete.title", { model: number }), body, actions: [{ label: t("ui.models.delete.confirm", { model: number }), kind: "danger", onClick: remove }] });
+  if (refusal) {
+    dialog.element.querySelector(".btn-danger").disabled = true;
   }
 }
 

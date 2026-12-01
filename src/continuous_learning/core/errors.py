@@ -760,6 +760,20 @@ class ModelNotCurrent(AppError):
         super().__init__("model_not_current", {"model": model, "current": current})
 
 
+class ModelIsCurrent(AppError):
+    """The current version cannot be deleted: another one must be made current first."""
+
+    def __init__(self, model: int) -> None:
+        super().__init__("model_is_current", {"model": model})
+
+
+class ModelInUse(AppError):
+    """A job of the queue uses the version (a prediction, an export or the writing of its suggestions)."""
+
+    def __init__(self, model: int, reason: str) -> None:
+        super().__init__("model_in_use", {"model": model, "reason": reason})
+
+
 class ModelNotPredictable(AppError):
     """A version of the memory family is not run again: learning again refreshes its suggestions."""
 
@@ -920,6 +934,8 @@ ERROR_CODES: frozenset[str] = frozenset(
         "no_suggestion",
         "model_not_found",
         "model_not_current",
+        "model_is_current",
+        "model_in_use",
         "model_not_predictable",
         "models_not_comparable",
         *ML_ERROR_CODES,

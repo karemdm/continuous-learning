@@ -10,7 +10,8 @@ import { formatDate, formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { createComparePanel } from "./compare-panel.js";
-import { confirmMakeCurrent, makeCurrent, openModelExport, predictCurrent } from "./version-actions.js";
+import { createMenu } from "./menu.js";
+import { confirmMakeCurrent, deleteVersionDialog, makeCurrent, openModelExport, predictCurrent } from "./version-actions.js";
 import { drawVersionCard, isFinetuned, referenceCell, versionName } from "./version-card.js";
 
 /**
@@ -77,6 +78,7 @@ export function createVersionList(ctx) {
     makeCurrent: ask,
     predict,
     export: (number) => openModelExport(ctx, number),
+    remove: (number) => deleteVersionDialog(ctx, number),
     compare: (number) => {
       const cards = ctx.info().models;
       const other = cards.find((card) => card.number === ctx.current() && card.number !== number) ?? cards.find((card) => card.number !== number);
@@ -108,11 +110,11 @@ export function createVersionList(ctx) {
         paint();
       } });
       const make = card.number === current ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.versions.make_current"), onclick: () => ask(card.number) });
-      return el("tr", { "aria-selected": card.number === opened ? "true" : "false" }, el("td", {}, open), el("td", { text: versionName(card, ctx.families) }), el("td", { class: "num", text: formatNumber(card.support?.n ?? 0) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { class: "hide-narrow", text: validationCell(card) }), el("td", { text: referenceCell(card) }), el("td", {}, make));
+      return el("tr", { "aria-selected": card.number === opened ? "true" : "false" }, el("td", {}, open), el("td", { text: versionName(card, ctx.families) }), el("td", { class: "num", text: formatNumber(card.support?.n ?? 0) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { class: "hide-narrow", text: validationCell(card) }), el("td", { text: referenceCell(card) }), el("td", {}, make), el("td", { class: "row-menu" }, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items: [{ label: t("ui.models.delete.button"), icon: "trash", danger: true, onSelect: () => actions.remove(card.number) }] })));
     });
-    const head = ["ui.models.versions.col_version", "ui.models.versions.col_family", "ui.models.versions.col_examples", "ui.models.versions.col_created", "ui.models.versions.col_validation", "ui.models.versions.col_reference", "ui.models.versions.col_current"];
+    const head = ["ui.models.versions.col_version", "ui.models.versions.col_family", "ui.models.versions.col_examples", "ui.models.versions.col_created", "ui.models.versions.col_validation", "ui.models.versions.col_reference", "ui.models.versions.col_current", "ui.models.versions.col_actions"];
     const narrow = new Set([3, 4]);
-    table.replaceChildren(el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.versions.caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: `${narrow.has(index) ? "hide-narrow" : ""}${index === 2 ? " num" : ""}`.trim(), text: t(key) })))), el("tbody", {}, ...rows)));
+    table.replaceChildren(el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.versions.caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: `${narrow.has(index) ? "hide-narrow" : ""}${index === 2 ? " num" : ""}`.trim() }, index === head.length - 1 ? el("span", { class: "sr-only", text: t(key) }) : t(key))))), el("tbody", {}, ...rows)));
     const card = cards.find((item) => item.number === opened);
     detail.replaceChildren(drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, view, actions, predicting: isFinetuned(card) && card.number === current ? predicting : null }));
   }

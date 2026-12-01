@@ -1,3 +1,4 @@
+import threading
 import time
 
 from continuous_learning.data.images import Candidate
@@ -95,3 +96,57 @@ def test_refusals(client, tmp_path, fake_families, fake_components, colour_image
     assert client.post(f"{base}/models/3/export", json={"folder": str(tmp_path / "x")}).status_code == 404
     assert client.get(f"/api/projects/{pid}/types/detection/runs").status_code == 404
     assert client.get(f"{base}/runs").json() == {"runs": []}
+
+
+def test_a_version_that_is_not_current_can_be_deleted_and_its_number_is_never_used_again(
+    client, tmp_path, fake_families, fake_components, colour_image
+):
+    pid = project(client, tmp_path, fake_families, fake_components, colour_image)
+    base = f"/api/projects/{pid}{TYPE}"
+    for seed in range(3):
+        assert train(client, pid, params={"epochs": 1, "seed": seed})["result"]["model"] == seed + 1
+    made = client.post(f"{base}/models/1/current").json()
+    poll(client, made["job"]["id"])
+    impact = client.get(f"{base}/models/2/impact").json()
+    assert impact["number"] == 2 and impact["current"] is False and impact["busy"] is None
+    assert impact["examples"] == 12 and impact["answers"] == 24 and impact["bytes"] > 0
+    assert client.get(f"{base}/models/1/impact").json()["current"] is True
+    refused = client.delete(f"{base}/models/1")
+    assert refused.status_code == 409 and refused.json()["code"] == "model_is_current"
+    assert client.delete(f"{base}/models/2").json()["deleted"] == 2
+    assert [card["number"] for card in client.get(f"{base}/models").json()["models"]] == [3, 1]
+    assert client.get(f"{base}/models/2").json()["code"] == "model_not_found"
+    assert client.delete(f"{base}/models/2").status_code == 404
+    assert client.get(f"{base}/models/compare?a=1&b=2").status_code == 404
+    assert client.get(f"{base}/models/compare?a=1&b=3").status_code == 200
+    # the newest version goes too, and the next learning still gets a new number
+    assert client.delete(f"{base}/models/3").status_code == 200
+    assert train(client, pid, params={"epochs": 1})["result"]["model"] == 4
+    assert [run["model"] for run in client.get(f"{base}/runs").json()["runs"]] == [4, 3, 2, 1]
+    assert client.get(f"{base}/models/current").json()["current"] == 1
+
+
+def test_a_version_that_a_job_uses_is_refused_with_the_reason(
+    client, tmp_path, fake_families, fake_components, colour_image
+):
+    pid = project(client, tmp_path, fake_families, fake_components, colour_image)
+    base = f"/api/projects/{pid}{TYPE}"
+    train(client, pid, params={"epochs": 1})
+    train(client, pid, params={"epochs": 1})
+    release = threading.Event()
+    job = client.app.state.scheduler.submit(
+        "ml_predict",
+        lambda _context: release.wait(WAIT) and {},
+        pid,
+        {"type": "classification", "model": 2},
+    )
+    try:
+        assert client.get(f"{base}/models/2/impact").json()["busy"] == "ml_predict"
+        refused = client.delete(f"{base}/models/2")
+        assert refused.status_code == 409 and refused.json()["code"] == "model_in_use"
+        assert refused.json()["params"]["reason"] == "ml_predict"
+        assert client.get(f"{base}/models/1/impact").json()["busy"] is None
+    finally:
+        release.set()
+        poll(client, job.id)
+    assert client.delete(f"{base}/models/2").status_code == 200

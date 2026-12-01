@@ -65,7 +65,7 @@ export function measureTiles(card) {
  * @param {Array<Object>} options.classes - the classes of the type.
  * @param {boolean} options.isCurrent - this version is the current one.
  * @param {{open: boolean}} options.view - whether the table of the epochs is shown.
- * @param {Object} options.actions - `{makeCurrent, predict, export, compare}` handlers.
+ * @param {Object} options.actions - `{makeCurrent, predict, export, compare, remove}` handlers.
  * @param {{text: string, busy: boolean}|null} options.predicting - the state of a prediction that runs.
  * @returns {HTMLElement} the card.
  */
@@ -84,6 +84,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, view, acti
     buttons.push(el("button", { type: "button", class: "btn btn-secondary", onclick: () => actions.export(card.number) }, icon("download"), el("span", { text: t("ui.models.export.button") })));
   }
   buttons.push(el("button", { type: "button", class: "btn btn-secondary", onclick: () => actions.compare(card.number) }, icon("copy"), el("span", { text: t("ui.models.compare.with") })));
+  buttons.push(el("button", { type: "button", class: "btn btn-secondary", onclick: () => actions.remove(card.number) }, icon("trash"), el("span", { text: t("ui.models.delete.button") })));
   const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: title }), isCurrent ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null), el("div", { class: "card-actions" }, ...buttons));
   const note = isCurrent && !finetuned ? el("p", { class: "muted", text: t("ui.models.predict.memory") }) : null;
   const status = predicting ? el("p", { class: "muted", role: "status", text: predicting.text }) : null;

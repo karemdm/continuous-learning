@@ -6,12 +6,15 @@ On disk, inside the project folder::
     models/m<N>/answers.json      what the version answered for every image it saw (``ml/versions.py``)
     models/m<N>/support.json      the ids of the images it learned from (``{"format_version", "ids"}``)
     models/m<N>/weights/          the fine-tuned weights (family ``cls-finetune-timm``)
+    models/retired.json           {"format_version": 1, "highest": 3}: the largest number a deleted one had
 
 ``N`` counts from 1 in the project; ``reserve_number`` takes the next one atomically (creating the folder),
-so two jobs on different lanes never get the same number. A card is written once, after the learning
-finished, and never changed: a new learning (after new labels) makes the next card, so the history of what
-the model was and how well it did stays as it was. The card holds numbers only (family, head or network,
-examples per class, the fingerprint of the support, what was measured), never the embeddings or the images.
+so two jobs on different lanes never get the same number. A deleted version leaves its number behind in
+``retired.json``: the numbers are never reused, so "m2" always means the same learning.
+A card is written once, after the learning finished, and never changed: a new learning (after new labels)
+makes the next card, so the history of what the model was and how well it did stays as it was. The card holds
+numbers only (family, head or network, examples per class, the fingerprint of the support, what was
+measured), never the embeddings or the images.
 """
 
 import re
@@ -25,6 +28,7 @@ FORMAT_VERSION = 1
 MODELS_FOLDER = "models"
 CARD_FILE = "card.json"
 SUPPORT_FILE = "support.json"
+RETIRED_FILE = "retired.json"
 FOLDER_PATTERN = re.compile(r"^m(\d+)$")
 
 
@@ -69,6 +73,37 @@ def numbers(project_dir: Path) -> list[int]:
     return sorted(int(match.group(1)) for match in found if match is not None)
 
 
+def retired_highest(project_dir: Path) -> int:
+    """Give the largest number a deleted version had.
+
+    Args:
+        project_dir: the project folder.
+
+    Returns:
+        The number, 0 when no version was ever deleted (or the file cannot be read).
+    """
+    path = models_dir(project_dir) / RETIRED_FILE
+    if not path.is_file():
+        return 0
+    try:
+        return int(read_json(path, FORMAT_VERSION)["highest"])
+    except (AppError, KeyError, TypeError, ValueError):
+        return 0
+
+
+def retire_number(project_dir: Path, number: int) -> None:
+    """Remember that a version was deleted, so its number is never given again.
+
+    Args:
+        project_dir: the project folder.
+        number: the number of the version about to be deleted.
+    """
+    write_json(
+        models_dir(project_dir) / RETIRED_FILE,
+        {"format_version": FORMAT_VERSION, "highest": max(number, retired_highest(project_dir))},
+    )
+
+
 def next_number(project_dir: Path) -> int:
     """Give the number the next model gets.
 
@@ -76,10 +111,10 @@ def next_number(project_dir: Path) -> int:
         project_dir: the project folder.
 
     Returns:
-        One more than the largest number, 1 for the first.
+        One more than the largest number a version has or had, 1 for the first.
     """
     found = numbers(project_dir)
-    return found[-1] + 1 if found else 1
+    return max(found[-1] if found else 0, retired_highest(project_dir)) + 1
 
 
 def reserve_number(project_dir: Path) -> int:

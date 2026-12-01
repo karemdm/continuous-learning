@@ -158,7 +158,7 @@ export function createTrainPanel(ctx) {
     const found = shownRun();
     if (found) {
       const family = ctx.families.find((item) => item.id === found.family);
-      run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), drawRunDetail(found, { family, now: Date.now(), view, stopping, onCancel: () => cancel(found.job), onOpenModel: ctx.openVersion }));
+      run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), drawRunDetail(found, { family, now: Date.now(), view, stopping, onCancel: () => cancel(found.job), onOpenModel: ctx.openVersion, hasModel: ctx.hasVersion }));
     } else if (queued) {
       run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), el("p", { class: "muted", role: "status", text: t("ui.models.train.queued") }));
     } else {

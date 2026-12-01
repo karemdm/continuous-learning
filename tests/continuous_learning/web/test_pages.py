@@ -1473,6 +1473,22 @@ def test_a_finished_learning_links_to_its_version_and_models_opens_it_in_version
     )
 
 
+def test_a_version_is_deleted_from_its_card_and_its_row_menu_after_reading_what_goes():
+    actions = read_static("js", "components", "version-actions.js")
+    assert "/models/${number}/impact" in actions and 'method: "DELETE"' in actions
+    assert "impact.current" in actions and "busyText(impact)" in actions  # refused up front, in words
+    assert '.btn-danger").disabled = true' in actions
+    assert "actions.remove(card.number)" in read_static("js", "components", "version-card.js")
+    listing = read_static("js", "components", "version-list.js")
+    assert "createMenu" in listing and "remove: (number) => deleteVersionDialog(ctx, number)" in listing
+
+
+def test_a_run_log_names_a_deleted_version_instead_of_linking_it():
+    detail = read_static("js", "components", "run-detail.js")
+    assert "onOpenModel && hasModel(run.model)" in detail and "ui.models.run.version_deleted" in detail
+    assert "hasVersion: (number) => info.models.some" in read_static("js", "pages", "models.js")
+
+
 def test_data_shows_no_lagging_counts_while_an_import_runs():
     library = read_static("js", "components", "data-library.js")
     assert "const importing = session !== null;" in library
