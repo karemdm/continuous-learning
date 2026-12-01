@@ -1025,6 +1025,37 @@ def test_the_image_filter_takes_several_classes_and_composes_them_with_the_other
 
 
 @needs_node
+def test_choosing_classes_alone_shows_the_labelled_images_and_inside_a_segment_keeps_the_segment():
+    expression = """(() => ({
+  alone: [withClassIds(ALL, ["c001"]), withClassIds({ kind: "class", classIds: ["c001"] }, []), withClassIds({ kind: "reference", classIds: [] }, ["c002"])],
+  segment: [withClassIds({ kind: "review", classIds: [], level: "uncertain", includeReference: true }, ["c001", "c002"]), withClassIds({ kind: "to_label", classIds: ["c001"] }, [])],
+}))()"""  # noqa: E501 (JavaScript lines)
+    result = node_json(("shell", "image-filter.js"), "ALL, withClassIds", expression)
+    assert result["alone"] == [
+        {"kind": "class", "classIds": ["c001"]},
+        {"kind": "all", "classIds": []},
+        {"kind": "class", "classIds": ["c002"]},
+    ]
+    assert result["segment"] == [
+        {"kind": "review", "classIds": ["c001", "c002"], "level": "uncertain", "includeReference": True},
+        {"kind": "to_label", "classIds": []},
+    ]
+
+
+@needs_node
+def test_a_class_name_is_cut_at_eighteen_characters_and_an_empty_list_names_its_classes():
+    expression = """(() => ({
+  cut: [shortName("Hail"), shortName("a".repeat(18)), shortName("b".repeat(19))],
+}))()"""
+    result = node_json(("components", "class-filter.js"), "shortName", expression)
+    assert result["cut"] == ["Hail", "a" * 18, "b" * 18 + "…"]
+    empty = read_static("js", "components", "review-empty.js")
+    assert "classNames.length > 0" in empty and "ui.filter.show_all_classes" in empty
+    bar = read_static("js", "components", "filter-bar.js")
+    assert "createClassFilter" in bar and "chip-class" not in bar
+
+
+@needs_node
 def test_the_classes_of_the_filter_live_in_the_route_and_unknown_ones_are_dropped():
     names = "classIdsFromRoute, routeWithClasses, CLASS_FILTER_MAX"
     expression = """(() => {

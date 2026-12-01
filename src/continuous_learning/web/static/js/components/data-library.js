@@ -17,7 +17,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { sectionHref } from "../shell/current-project.js";
-import { ALL, classIdsFromRoute, keepClassesInRoute, requestReview, takeRequestedFilter, takeRequestedTask } from "../shell/image-filter.js";
+import { ALL, classIdsFromRoute, keepClassesInRoute, requestReview, routeWithClasses, takeRequestedFilter, takeRequestedTask, withClassIds } from "../shell/image-filter.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { BOX_TYPES, loadTypes, typePath } from "../shell/types.js";
@@ -73,6 +73,7 @@ export async function mountLibrary(root, project, signal) {
   let filter = asked !== null && (segments.has(asked.kind) || asked.classIds.some((id) => classes.some((item) => item.id === id))) ? asked : fromRoute;
   keepClassesInRoute(filter, classes);
   let review = null;
+  let filterBar = null;  // the filter bar, once it is made (the grid can report before)
   let currentModel = null;  // the number of the model the suggestions come from, null while there is none
   let scope = WHOLE;
   let tab = readSetting(TAB_KEY, "images") === "tasks" ? "tasks" : "images";
@@ -174,6 +175,9 @@ export async function mountLibrary(root, project, signal) {
     }
     q("#library-count").textContent =
       total === 0 ? t("ui.data.count", { count: 0 }) : t("ui.data.showing", { shown: loaded, count: total });
+    if (!loading) {
+      filterBar?.announce(total);
+    }
     const allShown = loaded > 0 && selected === loaded;
     const selectAll = q("#select-all");
     selectAll.textContent = t("ui.data.selection.select_all", { count: formatNumber(loaded) });
@@ -530,12 +534,16 @@ export async function mountLibrary(root, project, signal) {
     onChange: (next) => {
       filter = next;
       keepClassesInRoute(filter, classes);
-      reviewFilter.set({ segment: null, level: null });
+      if (!segments.has(filter.kind)) {
+        reviewFilter.set({ segment: null, level: null });
+      }
       paint();
       grid.reload(filter);
+      readReview();  // the counts of the segments are of the classes chosen
     },
   });
   filters.set(filter);
+  filterBar = filters;
   const reviewFilter = createReviewFilter({
     onChange: applyReview,
     onEverything: () => {
@@ -554,7 +562,7 @@ export async function mountLibrary(root, project, signal) {
     onclick: () => {
       const state = reviewFilter.state();
       requestReview(project.id, { segment: state.segment ?? "review", level: state.level, includeReference: state.includeReference });
-      window.location.hash = sectionHref("label", scope.task, scope.job);
+      window.location.hash = routeWithClasses(sectionHref("label", scope.task, scope.job), filter.classIds ?? [], classes);  // the classes go with the link
     },
   });
   q("#data-filters").append(reviewFilter.element, el("div", { class: "data-filter-row" }, filters.element, inLabel, legend.element));
@@ -564,7 +572,20 @@ export async function mountLibrary(root, project, signal) {
    * @param {Object} state - the `ReviewState` (segment, level, includeReference).
    */
   function applyReview(state) {
-    filter = state.segment === null ? ALL : { kind: state.segment, classIds: [], level: state.level, includeReference: state.includeReference };
+    const classIds = filter.classIds ?? [];  // the classes stay: they work inside the segment
+    filter = state.segment === null ? withClassIds(ALL, classIds) : { kind: state.segment, classIds, level: state.level, includeReference: state.includeReference };
+    keepClassesInRoute(filter, classes);
+    filters.set(filter);
+    paint();
+    grid.reload(filter);
+    readReview();
+  }
+
+  /**
+   * Take the classes out of the filter ("Show all classes" of an empty list); the segment stays.
+   */
+  function showAllClasses() {
+    filter = withClassIds(filter, []);
     keepClassesInRoute(filter, classes);
     filters.set(filter);
     paint();
@@ -576,13 +597,18 @@ export async function mountLibrary(root, project, signal) {
    * Say why the grid is empty, with the one button that helps (the sentence and the button come from `emptyList`).
    */
   function paintNoMatch() {
-    const empty = emptyList({ kind: filter.kind, hasModel: currentModel !== null, level: filter.level ?? null, includeHeld: Boolean(filter.includeReference), review, waiting: (review?.to_label ?? 0) + (review?.to_review ?? 0) });
+    const classNames = (filter.classIds ?? []).map((id) => classes.find((item) => item.id === id)?.name).filter(Boolean);
+    const empty = emptyList({ kind: filter.kind, hasModel: currentModel !== null, level: filter.level ?? null, includeHeld: Boolean(filter.includeReference), review, waiting: (review?.to_label ?? 0) + (review?.to_review ?? 0), classNames });
     q("#library-nomatch-text").textContent = empty.text;
     const button = q("#library-nomatch-action");
     button.textContent = empty.label;
     button.onclick = () => {
       if (empty.next === null) {
         learn.button.querySelector("button")?.focus();
+        return;
+      }
+      if (empty.next.classes) {
+        showAllClasses();
         return;
       }
       reviewFilter.set(empty.next);
@@ -598,6 +624,9 @@ export async function mountLibrary(root, project, signal) {
     const query = new URLSearchParams(scopeQuery(scope));
     if (reviewFilter.state().includeReference) {
       query.set("include_reference", "true");
+    }
+    for (const id of filter.classIds ?? []) {
+      query.append("class_id", id);
     }
     try {
       review = (await api(`${typePath(project.id, project.type)}/labels/summary?${query}`, { quiet: true })).suggestions ?? null;
@@ -634,7 +663,8 @@ export async function mountLibrary(root, project, signal) {
       grid,
       onLabeled: (ids, classId) => {
         taskPanel.reload();
-        const stays = filter.kind === "all" || filter.kind === "labeled" || (filter.kind === "class" && filter.classIds.includes(classId));
+        const inClasses = (filter.classIds ?? []).length === 0 || filter.classIds.includes(classId);
+        const stays = inClasses && (filter.kind === "all" || filter.kind === "labeled" || filter.kind === "class");
         if (!stays) {
           grid.removeIds(ids);  // they no longer match the filter on screen: a validated image leaves at once
         }

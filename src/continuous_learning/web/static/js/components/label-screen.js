@@ -27,7 +27,7 @@ import { historyLines } from "./label-history.js";
 import { registerScopedHotkeys } from "../shell/hotkeys.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { ALL, takeRequestedReview } from "../shell/image-filter.js";
+import { ALL, classIdsFromRoute, keepClassesInRoute, takeRequestedReview, withClassIds } from "../shell/image-filter.js";
 import { pushRecent, readRecent } from "../shell/recent-classes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
@@ -41,7 +41,7 @@ import { createSuggestionOverlay, createSuggestions } from "./label-suggestion.j
 import { createLearnPanel } from "./learn-panel.js";
 import { DONT_KNOW, levelText, personChip, suggestionChip } from "./provenance-chip.js";
 import { createProvenanceLegend } from "./provenance-legend.js";
-import { createReviewFilter } from "./review-filter.js";
+import { SEGMENTS, createReviewFilter } from "./review-filter.js";
 import { createLabelProgress } from "./label-progress.js";
 import { createLabelQueue } from "./label-queue.js";
 import { emptyList } from "./review-empty.js";
@@ -184,6 +184,7 @@ export async function mountLabel(root, project, signal, scope = null) {
 
   const asked = takeRequestedReview(project.id);  // "Review these in Label" of Data, or an Overview count
   let includeHeld = Boolean(asked?.includeReference);
+  let classIds = classIdsFromRoute(window.location.hash, classes);  // `?class=c001,c004`: the same view as in Data
   let currentModel = null;
   let hasModel = true;
   /** What the last answers took out of the review list, to put back on undo: image id -> {image, index, suggestion}. */
@@ -200,6 +201,9 @@ export async function mountLabel(root, project, signal, scope = null) {
     if (includeHeld) {
       query.set("include_reference", "true");
     }
+    for (const id of classIds) {
+      query.append("class_id", id);
+    }
     try {
       return (await api(`${base}/labels/summary?${query}`, { quiet: true })).suggestions ?? null;
     } catch (error) {
@@ -214,7 +218,7 @@ export async function mountLabel(root, project, signal, scope = null) {
    * @returns {Object} the filter of the queue.
    */
   function segmentFilter(segment, level = null) {
-    return { kind: segment, classIds: [], level, includeReference: includeHeld };
+    return { kind: segment, classIds, level, includeReference: includeHeld };
   }
 
   let review = await readReview();
@@ -224,6 +228,7 @@ export async function mountLabel(root, project, signal, scope = null) {
   let filter = asked
     ? segmentFilter(asked.segment, asked.level ?? null)
     : segmentFilter(review && review.to_label === 0 ? (review.to_review > 0 ? "review" : "labeled") : "to_label");
+  keepClassesInRoute(filter, classes);
   let retryLast = null;
   let recent = readRecent(project.id);
   let summaryTimer = null;
@@ -238,8 +243,13 @@ export async function mountLabel(root, project, signal, scope = null) {
     kinds: false,
     onChange: (next) => {
       filter = next;
-      reviewFilter.set({ segment: null, level: null });
+      classIds = next.classIds ?? [];
+      keepClassesInRoute(filter, classes);
+      if (!SEGMENTS.includes(filter.kind)) {
+        reviewFilter.set({ segment: null, level: null });
+      }
       queue.reload(filter);
+      refreshSummary();  // the counts of the segments are of the classes chosen
     },
   });
   filters.set(filter);
@@ -247,7 +257,7 @@ export async function mountLabel(root, project, signal, scope = null) {
   const reviewFilter = createReviewFilter({
     onChange: applyReview,
     onEverything: () => {
-      filter = ALL;
+      filter = withClassIds(ALL, classIds);
       reviewFilter.set({ segment: null, level: null });
       filters.set(filter);
       queue.reload(filter);
@@ -266,7 +276,7 @@ export async function mountLabel(root, project, signal, scope = null) {
   function applyReview(state) {
     const held = state.includeReference !== includeHeld;
     includeHeld = state.includeReference;
-    filter = state.segment === null ? ALL : segmentFilter(state.segment, state.level);
+    filter = state.segment === null ? withClassIds(ALL, classIds) : segmentFilter(state.segment, state.level);
     filters.set(filter);
     queue.reload(filter);
     if (held) {
@@ -406,6 +416,9 @@ export async function mountLabel(root, project, signal, scope = null) {
     q("#label-prev").disabled = index <= 0;
     q("#label-next").disabled = index < 0 || index >= total - 1;
     q("#label-queue-count").textContent = t("ui.data.count", { count: total });
+    if (!queue.state().loading) {
+      filters.announce(total);
+    }
   }
 
   /**
@@ -857,11 +870,24 @@ export async function mountLabel(root, project, signal, scope = null) {
   }
 
   /**
+   * Take the classes out of the filter ("Show all classes" of an empty list); the segment stays.
+   */
+  function showAllClasses() {
+    classIds = [];
+    filter = withClassIds(filter, []);
+    keepClassesInRoute(filter, classes);
+    filters.set(filter);
+    queue.reload(filter);
+    refreshSummary();
+  }
+
+  /**
    * Say why the list is empty, with the one button that helps (the sentence and the button come from `emptyList`).
    */
   function showListEmpty() {
-    const empty = emptyList({ kind: filter.kind, hasModel, level: filter.level ?? null, includeHeld, review, waiting: summary?.unlabeled ?? 0 });
-    showEmptyState(empty.text, { label: empty.label, onClick: () => (empty.next === null ? learn.button.querySelector("button")?.focus() : chooseReview(empty.next)) });
+    const classNames = classIds.map((id) => byId.get(id)?.name).filter(Boolean);
+    const empty = emptyList({ kind: filter.kind, hasModel, level: filter.level ?? null, includeHeld, review, waiting: summary?.unlabeled ?? 0, classNames });
+    showEmptyState(empty.text, { label: empty.label, onClick: () => (empty.next === null ? learn.button.querySelector("button")?.focus() : empty.next.classes ? showAllClasses() : chooseReview(empty.next)) });
   }
 
   /**
@@ -891,7 +917,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       return;
     }
     if (summary.unlabeled > 0) {
-      showNote(t("ui.label.end.more", { count: summary.unlabeled }), filter.kind === "unlabeled" ? { label: t("ui.label.end.reload"), onClick: () => queue.reload(filter) } : { label: t("ui.label.end.show_unlabeled"), onClick: () => { filter = { kind: "unlabeled", classId: null }; filters.set(filter); queue.reload(filter); } });
+      showNote(t("ui.label.end.more", { count: summary.unlabeled }), filter.kind === "unlabeled" ? { label: t("ui.label.end.reload"), onClick: () => queue.reload(filter) } : { label: t("ui.label.end.show_unlabeled"), onClick: () => { filter = withClassIds({ kind: "unlabeled", classIds: [] }, classIds); filters.set(filter); queue.reload(filter); } });
     } else if (scope?.job != null) {
       const next = scopeInfo.jobs[scopeInfo.jobs.indexOf(scope.job) + 1];
       showNote(

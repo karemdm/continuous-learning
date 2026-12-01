@@ -1,0 +1,1 @@
+- The class filter of Data and Label takes several classes: + Class opens a picker with checkboxes, each class is a chip with its x, Clear removes them all, and the counts of the segments follow the classes chosen.

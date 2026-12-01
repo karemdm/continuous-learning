@@ -84,9 +84,9 @@
 .label-queue-head { display: flex; align-items: center; gap: var(--space-2); }
 .label-queue-head .btn { margin-inline-start: auto; }
 .label-queue-count { margin: 0; font-size: var(--text-base); font-variant-numeric: tabular-nums; }
-.label-queue .filter-bar { gap: var(--space-1); flex-wrap: nowrap; }
+.label-queue .filter-bar { gap: var(--space-1); flex-wrap: wrap; }
 .label-queue .show-select { flex: 1 1 0; min-inline-size: 0; padding-inline: var(--space-2); font-size: var(--text-base); }
-.label-queue .chip-class { flex: 0 0 auto; padding-inline: var(--space-2); }
+.label-queue .class-filter { flex: 1 1 100%; }
 .queue-item.is-stale { opacity: 0.45; }
 .label-queue .chip, .label-queue .btn-tertiary { min-block-size: var(--control-md); padding-inline: var(--space-3); font-size: var(--text-base); }
 .label-queue .panel-title { font-size: var(--text-md); }
@@ -506,8 +506,58 @@
 
 .filter-bar { align-items: center; }
 .chip-group-divider { align-self: stretch; inline-size: 1px; margin-inline: var(--space-1); background: var(--border); }
-.chip-class { max-inline-size: 100%; }
-.chip-class-name { overflow-wrap: anywhere; text-align: start; }
+
+/* ---------- the class filter: "+ Class", a chip per class with its "x", "+N" and "Clear" ---------- */
+
+.class-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.class-add { flex: none; }
+.class-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; padding: 0; list-style: none; min-inline-size: 0; }
+.class-chip-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: 28px;
+  max-inline-size: 100%;
+  padding-inline: var(--space-2) 2px;
+  border: 1px solid var(--control-border);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+}
+.class-chip-item:hover { background: var(--surface-3); }
+.class-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.class-chip-remove {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.class-chip-remove:hover { background: var(--surface-3); color: var(--text); }
+.class-chip-remove:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.class-more, .class-clear { flex: none; }
+.class-multi-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; max-block-size: min(22rem, 45dvh); overflow-y: auto; }
+.class-multi-row { display: flex; align-items: center; gap: var(--space-2); min-block-size: var(--control-md); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); cursor: pointer; }
+.class-multi-row:hover { background: var(--surface-2); }
+.class-multi-row:has(input:checked) { background: var(--brand-soft); }
+.class-multi-row .picker-name { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.class-multi-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+@media (max-width: 767px) {
+  .class-filter { flex-wrap: nowrap; }
+  .class-chips { flex-wrap: nowrap; overflow-x: auto; }
+  .class-chip-remove { inline-size: 40px; block-size: 40px; }
+  .class-chip-item { min-block-size: 36px; }
+  .class-clear, .class-more { min-block-size: 40px; }
+  .class-multi-row { min-block-size: 44px; }
+}
 
 /* ---------- reference labels: kept to measure, never solid (solid means it teaches) ---------- */
 

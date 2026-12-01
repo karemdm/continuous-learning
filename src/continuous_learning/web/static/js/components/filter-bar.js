@@ -1,20 +1,18 @@
 /**
- * The filters of an image list: one segmented control (All, Unlabeled, Labeled and, in Data, Reference), the button
- * "By class" and, once a model has learned, a segmented control for the suggestion levels. Choosing "By class" opens the class
- * picker; the chip then shows the class with its colour and a button to clear it. Used by the Data grid and the
+ * The filters of an image list: one segmented control (All, Unlabeled, Labeled and, in Data, Reference), the class
+ * filter (`class-filter.js`: "+ Class", a chip per class, "Clear") and, once a model has learned, a segmented control
+ * for the suggestion levels. The classes combine with the segment of the review that the page shows. Used by the Data grid and the
  * Label queue, so both filter the same way. The two groups of a type of boxes (what is shown, and the status of the
  * boxes) are told apart by a divider and a caption, and filter together. In a narrow panel (`compact`, the Label
  * queue) the groups are one "Show" select with every choice, so the filters cost one row.
  * @module components/filter-bar
  */
 
-import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { classSwatch } from "./class-chip.js";
 import { t } from "../shell/i18n.js";
-import { ALL } from "../shell/image-filter.js";
-import { CLASSIFICATION, typePath } from "../shell/types.js";
-import { openClassDialog } from "./class-dialog.js";
+import { ALL, withClassIds } from "../shell/image-filter.js";
+import { CLASSIFICATION } from "../shell/types.js";
+import { createClassFilter } from "./class-filter.js";
 import { LEVELS, LEVEL_ICONS, levelText } from "./provenance-chip.js";
 import { icon } from "../shell/icons.js";
 
@@ -50,33 +48,7 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
   let filter = ALL;
   const element = el("div", { class: "chips filter-bar", role: "group" });
 
-  /**
-   * Read the number of images of each class (the same counts as the Label screen).
-   * @returns {Promise<Object<string, number>>} images per class id; empty when they could not be read.
-   */
-  async function readCounts() {
-    try {
-      return (await api(`${typePath(projectId, type)}/labels/summary`, { quiet: true })).per_class;
-    } catch (error) {
-      return {};  // the classes show without counts
-    }
-  }
-
-  /**
-   * Open the picker to choose the class to show.
-   */
-  async function chooseClass() {
-    const counts = await readCounts();
-    openClassDialog({
-      projectId,
-      counts,
-      title: t("ui.filter.class_title"),
-      notes: [t("ui.filter.class_body")],
-      classes,
-      describe: (item) => t("ui.filter.show_class", { name: item.name }),
-      onPick: (item) => change({ kind: "class", classIds: [item.id] }),
-    });
-  }
+  const classFilter = createClassFilter({ projectId, type, classes, onChange: (ids) => change(withClassIds(filter, ids)) });
 
   /**
    * Apply a filter chosen by the person.
@@ -101,7 +73,7 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
     }
     select.addEventListener("change", () => {
       const [kind, value] = select.value.split("-");
-      change(kind === "marks" ? { kind, classIds: [], marks: value } : { kind: select.value, classIds: [] });
+      change(kind === "marks" ? { kind, classIds: [], marks: value } : withClassIds({ kind: select.value }, filter.classIds ?? []));
     });
     return select;
   }
@@ -117,7 +89,7 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
         "data-filter": kind,
         "aria-pressed": String(filter.kind === kind),
         text: t(key),
-        onclick: () => change({ kind, classIds: [] }),
+        onclick: () => change(withClassIds({ kind }, filter.classIds ?? [])),
       }),
     );
     if (reference) {
@@ -133,19 +105,6 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
       );
     }
     const chips = compact ? showSelect() : el("div", { class: "segmented" }, ...kinds);
-    const chosen = filter.kind === "class" ? classes.find((item) => item.id === filter.classIds[0]) : null;
-    const byClass = el(
-      "button",
-      {
-        type: "button",
-        class: "btn btn-secondary btn-sm chip-class",
-        "data-filter": "class",
-        "aria-pressed": String(filter.kind === "class"),
-        onclick: chooseClass,
-      },
-      chosen ? classSwatch(chosen) : null,
-      el("span", { class: "chip-class-name", text: chosen ? t("ui.filter.class_chosen", { name: chosen.name }) : t("ui.data.filter.class") }),
-    );
     const suggested = levels
       ? [
           el("span", { class: "chip-group-label muted", text: t("ui.learn.filter.suggested") }),
@@ -160,7 +119,7 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
                   class: `chip-level is-${level}`,
                   "data-filter": `level-${level}`,
                   "aria-pressed": String(filter.kind === "level" && filter.level === level),
-                  onclick: () => change({ kind: "level", classIds: [], level }),
+                  onclick: () => change({ kind: "level", classIds: filter.classIds ?? [], level }),
                 },
                 el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])),
                 el("span", { text: levelText(level) }),
@@ -189,10 +148,8 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
         ]
       : [];
     const shown = withKinds ? [chips] : kinds.filter((button) => button.dataset.filter === "reference");  // the segments are elsewhere
-    element.replaceChildren(...shown, byClass, ...boxed, ...suggested);
-    if (chosen) {
-      element.append(el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.filter.clear"), onclick: () => change(ALL) }));
-    }
+    classFilter.set(filter.classIds ?? []);
+    element.replaceChildren(...shown, classFilter.element, ...boxed, ...suggested);
   }
 
   paint();
@@ -207,11 +164,17 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
       paint();
     },
     /**
+     * Say what the list shows (the classes of the filter and how many images), for a screen reader.
+     * @param {number} count - the images in the list now.
+     */
+    announce: (count) => classFilter.announce(count),
+    /**
      * Give the bar other classes.
      * @param {Array<{id: string, name: string, color: string}>} next - the classes.
      */
     setClasses(next) {
       classes = next;
+      classFilter.setClasses(next);
       paint();
     },
     /**

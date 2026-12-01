@@ -30,6 +30,22 @@ export const CLASS_KEY = "class";
 export const ALL = { kind: "all", classIds: [] };
 
 /**
+ * Give a filter the classes the person chose. Classes alone show the labelled images of those classes, so a
+ * filter with no segment becomes `class` (and goes back to `all` when the last class is removed); the reference
+ * and the marks do not take classes, so choosing a class leaves them; any other filter keeps its kind and level.
+ * @param {ImageFilter} filter - the filter now on screen.
+ * @param {string[]} ids - the class ids.
+ * @returns {ImageFilter} the new filter.
+ */
+export function withClassIds(filter, ids) {
+  const alone = filter.kind === "all" || filter.kind === "class" || filter.kind === "reference" || filter.kind === "marks";
+  if (!alone) {
+    return { ...filter, classIds: ids };
+  }
+  return ids.length === 0 ? ALL : { kind: "class", classIds: ids };
+}
+
+/**
  * Write the classes of a filter as repeated `class_id` parameters.
  * @param {ImageFilter} filter - the filter.
  * @returns {string} "&class_id=c001&class_id=c004", or "" when the filter has no class.
