@@ -5,12 +5,14 @@
 1. Start from an updated `main`: `git checkout main && git pull --rebase`, then branch (`feat/...`, `fix/...`,
    `docs/...`).
 2. Make **small, single-subject PRs**. One subject per PR, with its tests, docs and i18n.
-3. Before merging, `git rebase origin/main`.
-4. Merge only with **all CI checks green**, using **rebase merge**.
-5. Releases follow [RELEASING.md](RELEASING.md). Planning (milestones, issues and their order) lives in GitHub
+3. Each PR adds **one changelog fragment**, `changes/<issue>-<short-slug>.md`, instead of editing CHANGELOG.md
+   (see [changes/README.md](changes/README.md)).
+4. Before merging, `git rebase origin/main`.
+5. Merge only with **all CI checks green**, using **rebase merge**.
+6. Releases follow [RELEASING.md](RELEASING.md). Planning (milestones, issues and their order) lives in GitHub
    milestones and issues, not in the repository documents.
-6. Commit messages and PR descriptions carry **no AI attribution** of any kind.
-7. Check every UI change in the real app (desktop and phone widths, light and dark, pt and en) and attach real
+7. Commit messages and PR descriptions carry **no AI attribution** of any kind.
+8. Check every UI change in the real app (desktop and phone widths, light and dark, pt and en) and attach real
    screenshots to the PR.
 
 ## Code rules

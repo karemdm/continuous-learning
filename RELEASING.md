@@ -5,8 +5,10 @@ The version is never typed in the code: it is read from the git tag (setuptools-
 The team may tag a release.
 
 1. **Check `main`.** The last CI run of `main` is green.
-2. **Update CHANGELOG.md** in a pull request: rename `## Unreleased` to `## X.Y.Z - YYYY-MM-DD` and add an
-   empty `## Unreleased` above it. Merge it.
+2. **Update CHANGELOG.md** in a pull request: run `python tools/changelog.py release X.Y.Z` (optionally
+   `--date YYYY-MM-DD`; `python tools/changelog.py preview` shows the entries first). It adds
+   `## X.Y.Z - date` below `## Unreleased`, moves the entries of `changes/` there, newest issue first, and
+   deletes the fragments. Merge it.
 3. **Tag the merge commit of `main`** with an annotated tag:
 
    ```bash
