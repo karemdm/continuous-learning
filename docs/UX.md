@@ -418,8 +418,13 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   is right at once. A click asks, the first time, whether the weights
   may be downloaded (size, licence, where they are kept), then a card follows the steps (Reading the images, Learning
   from your examples, Suggesting) with Cancel, and ends with one line, about the current version (the newest while none was chosen), that always shows n: "Model m3: learned from
-  60 examples (k-NN); measured on 1,284 reference images: accuracy 0.93 (0.92-0.95), macro-F1 ...". After 5 new
-  examples a gentle hint offers "Learn again".
+  60 examples (k-NN); measured on 1,284 reference images: accuracy 0.93 (0.92-0.95), macro-F1 ...". Once a model
+  exists the button reads **Learn again (m2)** and a line under it says how many examples are new since the newest
+  version ("35 new examples since m1"), that the button creates the next version, that the suggestions of the
+  images nobody labeled are replaced (or, when another version is current, that they stay from it until the new one
+  is made current) and that labels are never changed. When the learning ends a toast links to the new version in
+  Models > Versions. Models > Train shows the same button, line and toast; a fine-tuning family shows the new-example
+  count above its own button.
 - **Suggestion on the image** (built): a dashed outline around the image and a chip with the class colour, the class
   name and the level in words (Likely, Uncertain, Don't know; never a percentage). **Enter** or **A** accepts it
   (the label becomes `confirmed`), a class key corrects it (`corrected`); nothing becomes a label without an
@@ -664,7 +669,8 @@ offers **Go to Train**. Narrow screens drop the device, start and version column
 validation metric (the macro-F1 on the validation images of a fine-tuned version, the leave-one-out accuracy of one
 that learns from examples), the reference macro-F1 with its interval and n (or "Not enough data (n 7)" or "No
 reference images") and which one is current. A line above the table says which version writes the suggestions, or that
-none was chosen and the newest learning by examples writes them. A row opens the **card** of the version: what it
+none was chosen and the newest learning by examples writes them; the line also says what Make current does (only that
+version writes the suggestions, and a later learning makes a new version without replacing them). A row opens the **card** of the version: what it
 measured (macro-F1, accuracy and balanced accuracy, each with its interval and n), what it learned from (examples per
 class, the split, the best epoch and the suggestions it made as Likely and Uncertain), the charts of its training, how
 long it took and the size of its weights, and the parameters used. The actions of the card:

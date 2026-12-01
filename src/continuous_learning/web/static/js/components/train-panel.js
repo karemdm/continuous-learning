@@ -72,6 +72,7 @@ export function createTrainPanel(ctx) {
     type: project.type,
     signal,
     onLearned: () => ctx.reload(),
+    onOpenVersion: (number) => ctx.openVersion(number),
     getOptions: () => {
       const choice = picker.choice();
       const values = Object.fromEntries(Object.entries({ ...choice.defaults, ...choice.params }).filter(([name]) => MEMORY_FIELDS.includes(name)));
@@ -123,6 +124,9 @@ export function createTrainPanel(ctx) {
     const total = Object.values(info.state.per_class).reduce((sum, count) => sum + count, 0);
     examples.replaceChildren(total > 0 ? examplesList(project.classes, info.state.per_class) : el("p", { class: "muted", text: t("ui.models.train.no_examples") }));
     examples.prepend(el("p", { class: "side-count", text: t("ui.models.train.example_count", { count: total, shown: formatNumber(total) }) }));
+    if (fine() && info.state.latest !== null) {
+      examples.children[0].after(el("p", { class: "muted", text: info.state.new_since_last > 0 ? t("ui.learn.again.text", { count: info.state.new_since_last, model: info.state.latest }) : t("ui.learn.again.none", { model: info.state.latest }) }));
+    }
     const ref = ctx.reference;
     reference.textContent = ref && ref.total > 0 ? t("ui.models.train.reference", { count: ref.total, shown: formatNumber(ref.total) }) : t("ui.models.train.no_reference");
     problem.hidden = usable;

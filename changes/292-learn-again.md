@@ -1,0 +1,1 @@
+- Models, Data and Label: once a version exists the learn button reads "Learn again (m2)" and a line says how many examples are new, what the button creates, what happens to the suggestions and that labels are never changed; a toast links to the new version, and the Versions line says what Make current does.

@@ -1451,6 +1451,28 @@ def test_the_learn_result_line_describes_the_current_version_not_the_newest():
     assert "resultLine(newest)" not in panel
 
 
+def test_once_a_model_exists_the_learn_button_says_it_learns_again_and_which_version_it_makes():
+    panel = read_static("js", "components", "learn-panel.js")
+    assert 't("ui.learn.button_again", { model: newest.number + 1 })' in panel
+    assert (
+        "LEARN_AGAIN_FROM" not in panel
+    )  # the line shows after the first version, not only after five examples
+    texts_en = json.loads((STATIC_DIR.parents[1] / "i18n" / "en.json").read_text(encoding="utf-8"))
+    assert texts_en["ui.learn.button_again"] == "Learn again (m{model})"
+    assert "replaces the suggestions of the images nobody labeled" in texts_en["ui.learn.again.replaces"]
+    assert "labels are never changed" in texts_en["ui.learn.again.replaces"].lower()
+    assert "make m{next} current" in texts_en["ui.learn.again.keeps"]
+
+
+def test_a_finished_learning_links_to_its_version_and_models_opens_it_in_versions():
+    panel = read_static("js", "components", "learn-panel.js")
+    assert 'actionLabel: t("ui.learn.see_version"' in panel and "onOpenVersion(number)" in panel
+    assert 'writeSetting(`models_tab_${projectId}`, "versions")' in panel
+    assert "onOpenVersion: (number) => ctx.openVersion(number)" in read_static(
+        "js", "components", "train-panel.js"
+    )
+
+
 def test_data_shows_no_lagging_counts_while_an_import_runs():
     library = read_static("js", "components", "data-library.js")
     assert "const importing = session !== null;" in library
@@ -1601,5 +1623,5 @@ def test_the_families_answer_is_read_through_its_families_list_so_the_header_get
 def test_the_header_learn_button_gives_the_reason_as_title_and_description():
     panel = read_static("js", "components", "learn-panel.js")
     assert 'button.setAttribute("aria-describedby", reason.id);' in panel
-    assert 'button.title = why || t("ui.learn.help");' in panel
+    assert "button.title = why || (newest" in panel and "ui.learn.help" in panel
     assert 'const why = later ? t("ui.learn.reason.later")' in panel

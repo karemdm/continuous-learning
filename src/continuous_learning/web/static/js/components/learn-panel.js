@@ -7,8 +7,9 @@
  * the embedding job and the first time the person is asked, in a dialog, whether the weights may be downloaded
  * (size, licence and where they are kept). The card then follows the embedding job and the learning job that it
  * queues (`next_job`), with the same polling the imports use, and ends with one line: the model, how many examples
- * it learned from and what it measured on the reference images, always with n. After new examples a gentle hint
- * offers to learn again. A job that is already waiting or running when the panel is drawn (the page was reloaded, or
+ * it learned from and what it measured on the reference images, always with n. Once a model exists the button reads
+ * "Learn again (m2)" and a line says how many examples are new, what the button creates and what happens to the
+ * suggestions. A job that is already waiting or running when the panel is drawn (the page was reloaded, or
  * the person came back from another screen) is followed again; the state of the type is read as soon as the panel is created, so the button is right on opening: the card, the progress and Cancel show it and the button
  * stays disabled; the server also answers a second click with that same job. Nothing here writes a label: the suggestions arrive in the label files and the screens
  * read them.
@@ -23,11 +24,10 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { learnsKind } from "../shell/families.js";
 import { findActiveJob, pollJob } from "../shell/poll.js";
+import { writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { typePath } from "../shell/types.js";
 
-/** New examples since the newest model from which the hint to learn again shows. */
-export const LEARN_AGAIN_FROM = 5;
 const EMBED = "ml_embed";
 const LEARN = "learn_and_suggest";
 const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn", finetune: "ui.learn.head.finetune" };
@@ -91,6 +91,22 @@ export function askConsent(params, accept = "ui.learn.consent.accept") {
 }
 
 /**
+ * Write what learning again means: how many examples are new, which version it creates and what it does to the
+ * suggestions (labels are never touched).
+ * @param {number} newest - the number of the newest version.
+ * @param {number} fresh - examples more than the newest version learned from.
+ * @param {number|null} current - the current version, or null while none was chosen.
+ * @returns {string} for example "5 new examples since m1. Learning again creates m2 and replaces the suggestions
+ *   of the images nobody labeled; your labels are never changed."
+ */
+export function againText(newest, fresh, current) {
+  const next = newest + 1;
+  const count = fresh > 0 ? t("ui.learn.again.text", { count: fresh, model: newest }) : t("ui.learn.again.none", { model: newest });
+  const effect = current === null || current === newest ? t("ui.learn.again.replaces", { next }) : t("ui.learn.again.keeps", { next, current });
+  return `${count} ${effect}`;
+}
+
+/**
  * Create the panel.
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project.
@@ -102,11 +118,13 @@ export function askConsent(params, accept = "ui.learn.consent.accept") {
  *   level filters from the first model on).
  * @param {Function} [options.getOptions] - gives more fields for the body of `POST .../learn` (variant, device,
  *   head...) when the person chose them in Models; Label and Data send none.
+ * @param {Function} [options.onOpenVersion] - called with the number of the version a learning made when the person
+ *   follows the link of the toast (Models shows it in Versions; the other screens go to Models).
  * @returns {{button: HTMLElement, card: HTMLElement, refresh: Function, busy: Function, latest: Function}} the
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
-export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = () => ({}) }) {
+export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = () => ({}), onOpenVersion = null }) {
   const base = typePath(projectId, type);
   let info = null;
   let learnable = null;  // null until the families are read; false for a kind with no learning family yet
@@ -122,8 +140,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   const numbers = el("span", { class: "learn-numbers" });
   const cancel = el("button", { type: "button", class: "btn btn-secondary", onclick: () => stop() }, icon("stop"), el("span"));
   const line = el("p", { class: "learn-line" });
-  const again = el("button", { type: "button", class: "btn btn-secondary", onclick: () => start(false) });
-  const hint = el("p", { class: "learn-hint", hidden: true }, el("span", { class: "learn-hint-text" }), again);
+  const hint = el("p", { class: "learn-hint", hidden: true }, el("span", { class: "learn-hint-text" }));
   const live = el("p", { class: "sr-only", role: "status" });
   const working = el("div", { class: "learn-working", hidden: true }, el("div", { class: "learn-head" }, title, cancel), bar, numbers);
   const card = el("section", { class: "learn-card", "aria-label": t("ui.learn.card") }, working, line, hint, live);
@@ -144,27 +161,26 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
    * Show what the panel knows: the button and its reason, the result line and the hint to learn again.
    */
   function paint() {
-    button.querySelector(".learn-label").textContent = t("ui.learn.button");
     const state = info?.state;
+    const newest = info?.models?.[0] ?? null;
+    button.querySelector(".learn-label").textContent = newest ? t("ui.learn.button_again", { model: newest.number + 1 }) : t("ui.learn.button");
     const later = learnable === false;  // no family of this kind yet: the route is not called at all
     const blocked = later || running !== null || !state || !state.can_learn;
     button.disabled = blocked;
     const why = later ? t("ui.learn.reason.later") : state && !state.can_learn ? t("ui.learn.reason.few", { ready: state.classes_ready }) : "";
-    button.title = why || t("ui.learn.help");
+    button.title = why || (newest ? t("ui.learn.help_again", { model: newest.number + 1 }) : t("ui.learn.help"));
     reason.textContent = why;
     reason.hidden = !reason.textContent;
     working.hidden = running === null;
     cancel.lastElementChild.textContent = t("ui.learn.cancel");
     cancel.disabled = running?.stopping === true;
-    const newest = info?.models?.[0] ?? null;
     const shown = shownModel();
     line.textContent = failure ?? (shown ? resultLine(shown) : "");
     line.hidden = running !== null || !line.textContent;
     line.classList.toggle("is-error", failure !== null);
     const fresh = state?.new_since_last ?? 0;
-    hint.hidden = running !== null || !newest || fresh < LEARN_AGAIN_FROM || !state.can_learn;
-    hint.querySelector(".learn-hint-text").textContent = t("ui.learn.again.text", { count: fresh, model: newest?.number ?? 0 });
-    again.textContent = t("ui.learn.again.button");
+    hint.hidden = running !== null || !newest || !state.can_learn;
+    hint.querySelector(".learn-hint-text").textContent = hint.hidden ? "" : againText(newest.number, fresh, info.current ?? null);
     card.hidden = running === null && line.hidden && hint.hidden;
     card.setAttribute("aria-label", t("ui.learn.card"));
     if (running !== null && phase) {
@@ -246,6 +262,19 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   }
 
   /**
+   * Show the new version: the page the panel is on opens it when it can, else Models opens on Versions.
+   * @param {number} number - the version.
+   */
+  function openVersion(number) {
+    if (onOpenVersion) {
+      onOpenVersion(number);
+      return;
+    }
+    writeSetting(`models_tab_${projectId}`, "versions");
+    window.location.hash = `#/p/${projectId}/models`;
+  }
+
+  /**
    * Follow a job and the one it queues after it (the embedding is followed by the learning).
    * @param {Object} first - the job the API answered.
    * @returns {Promise<Object|null>} the job that ended last, or null when the page was left.
@@ -318,7 +347,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     await refresh();
     paint();
     if (ended && ended.state === "done" && ended.kind === LEARN) {
-      showToast(t("ui.learn.done", { model: ended.result.model }), { kind: "ok" });
+      showToast(t("ui.learn.done", { model: ended.result.model }), { kind: "ok", actionLabel: t("ui.learn.see_version", { model: ended.result.model }), onAction: () => openVersion(ended.result.model) });
       onLearned(ended.result);
     } else if (ended && ended.state === "cancelled") {
       showToast(t("ui.learn.cancelled"), { kind: "info" });
