@@ -1512,12 +1512,17 @@ def test_models_and_evaluate_of_a_type_without_models_show_a_calm_notice_with_li
     assert 'TYPE_NOT_AVAILABLE = "type_not_available"' in notice
     assert 'projectHref(projectId, "label")' in notice and 'projectHref(projectId, "data")' in notice
     assert "notice-danger" not in notice and "go_projects" not in notice
+    assert 'class: "empty type-soon-state"' in notice and 'class: "btn btn-primary"' in notice
+    assert "t(TITLE[page])" in notice
     for page in ("models.js", "evaluate.js"):
         source = read_static("js", "pages", page)
-        assert "if (isTypeSoon(error))" in source and "drawTypeSoon(shown.id)" in source
+        assert "if (isTypeSoon(error))" in source and 'drawTypeSoon(shown.id, "' in source
     for language in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert {"ui.type_soon.text", "ui.type_soon.label", "ui.type_soon.data"} <= set(texts)
+        assert {"ui.type_soon.title.models", "ui.type_soon.title.evaluate"} <= set(texts)
+        said = " ".join(value for key, value in texts.items() if key.startswith("ui.type_soon.")).lower()
+        assert not {"future", "release", "versão", "futura"} & set(said.replace(".", " ").split())
 
 
 def test_models_and_evaluate_check_the_families_before_they_call_the_models_route_of_a_type():
@@ -1526,7 +1531,7 @@ def test_models_and_evaluate_check_the_families_before_they_call_the_models_rout
         check = source.index("learnsKind(answer.families, project.type)")
         load = source.index("(project, answer.families)")
         assert check < load, "the models route is read only after the family check"
-        assert 'api("/api/families"' in source and "drawTypeSoon(shown.id)" in source
+        assert 'api("/api/families"' in source and 'drawTypeSoon(shown.id, "' in source
 
 
 def test_compare_does_not_send_the_same_pair_twice_in_a_row():

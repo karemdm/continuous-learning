@@ -207,3 +207,9 @@
 .curve-legend li { display: flex; align-items: center; gap: var(--space-2); }
 .curve-key { inline-size: 24px; block-size: 12px; flex: none; overflow: visible; }
 .curve-key .chart-dot { stroke: none; }
+
+/* ---------- Models and Evaluate of a type with no models yet: the standard empty state, centred ---------- */
+
+.type-soon-state { align-items: center; max-inline-size: 30rem; margin: var(--space-6) auto; text-align: center; }
+.type-soon-state h2 { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-strong); }
+.type-soon-state p { font-size: var(--text-md); color: var(--muted); }

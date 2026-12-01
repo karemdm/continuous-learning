@@ -206,7 +206,7 @@ export function showModels(root, restart) {
     body.replaceChildren();
     body.removeAttribute("aria-busy");
     if (isTypeSoon(error)) {  // models of this type come later: a notice with links, not an error
-      body.append(drawTypeSoon(shown.id));
+      body.append(drawTypeSoon(shown.id, "models"));
       return;
     }
     root.querySelector("#models-error-text").textContent = errorText(error);
@@ -222,7 +222,7 @@ export function showModels(root, restart) {
       if (!learnsKind(answer.families, project.type)) {  // no learning family for the type: its models route is not called
         if (!signal.aborted) {
           body.removeAttribute("aria-busy");
-          body.replaceChildren(drawTypeSoon(shown.id));
+          body.replaceChildren(drawTypeSoon(shown.id, "models"));
         }
         return;
       }

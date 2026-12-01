@@ -100,7 +100,7 @@ export function showEvaluate(root, restart) {
       if (!learnsKind(answer.families, project.type)) {  // no learning family for the type: its models route is not called
         if (!signal.aborted) {
           loading.hidden = true;
-          root.querySelector("#evaluate-body").replaceChildren(drawTypeSoon(shown.id));
+          root.querySelector("#evaluate-body").replaceChildren(drawTypeSoon(shown.id, "evaluate"));
         }
         return;
       }
@@ -121,7 +121,7 @@ export function showEvaluate(root, restart) {
       }
       loading.hidden = true;
       if (isTypeSoon(error)) {  // models of this type come later: a notice with links, not an error
-        root.querySelector("#evaluate-body").replaceChildren(drawTypeSoon(shown.id));
+        root.querySelector("#evaluate-body").replaceChildren(drawTypeSoon(shown.id, "evaluate"));
         return;
       }
       root.querySelector("#evaluate-error-text").textContent = errorText(error);

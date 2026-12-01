@@ -665,9 +665,11 @@ finished one makes a version that writes no suggestion until a person makes it c
 and version. A row opens its card below the table, and the newest is open at first. With no training the tab says so and
 offers **Go to Train**. Narrow screens drop the device, start and version columns.
 
-For an annotation type that has no models yet (detection), Models and Evaluate show a calm notice, with no error
-colour: models for the type come later, labeling, importing and exporting its annotations work now, with links to
-Label and Data.
+For an annotation type that has no learning family yet (detection), Models and Evaluate show the standard empty state,
+centred (40 px muted icon, a 16 px title, one 14 px sentence, a primary **Open Label** button and an **Open Data**
+link), with no error colour: "No models for boxes yet" on Models and "Nothing to evaluate yet" on Evaluate, and the
+sentence says that labeling, importing and exporting boxes work now and that learning from them is not available yet.
+The page reads the family list first and does not call the models route of such a type.
 
 **Versions** lists the versions of the type, newest first: version, family and size, examples, when it was made, the
 validation metric (the macro-F1 on the validation images of a fine-tuned version, the leave-one-out accuracy of one
