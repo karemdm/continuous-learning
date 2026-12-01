@@ -1533,6 +1533,8 @@ def test_compare_does_not_send_the_same_pair_twice_in_a_row():
     panel = read_static("js", "components", "compare-panel.js")
     assert "if (key === asked)" in panel
     assert panel.index("asked = key;") < panel.index("/models/compare?a=")
+
+
 def test_the_reasons_a_comparison_is_refused_have_a_sentence_in_both_languages():
     reasons = {"ui.reason.no_common_reference", "ui.reason.answers_not_kept"}
     for language in ("en", "pt"):
