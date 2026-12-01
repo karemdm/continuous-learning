@@ -144,6 +144,7 @@ def build_spec(
             "interpolation": component.preprocessing["interpolation"],
             "decode_mode": component.preprocessing["decode_mode"],
             "resize": component.preprocessing["resize"],
+            "token": component.output["token"],
             "weights": None if weights is None else str(weights),
         },
         "inputs": {"images": images},

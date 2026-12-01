@@ -7,6 +7,7 @@ silicon, and the CPU with its logical threads) and, for each module named on the
 install) is reported in ``torch_error`` and the probe still answers with the CPU.
 """
 
+import importlib
 import importlib.metadata
 import importlib.util
 import json
@@ -19,8 +20,9 @@ PROBE_VERSION = 1
 MIB = 1024 * 1024
 
 TORCH_ERROR = ""
+torch: Any  # the module, or None: typed loosely so the check reads the same with or without torch installed
 try:
-    import torch
+    torch = importlib.import_module("torch")
 except Exception as error:  # not installed, or a DLL that does not load: the CPU still works
     torch = None
     TORCH_ERROR = "" if isinstance(error, ModuleNotFoundError) else f"{type(error).__name__}: {error}"

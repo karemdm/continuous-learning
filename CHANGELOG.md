@@ -8,6 +8,8 @@ number to edit in the code. How a release is made is in [RELEASING.md](RELEASING
 
 ## Unreleased
 
+- SigLIP 2 backbone component (#272): `ml/components/siglip2.json` pins the SigLIP 2 ViT-B/16 image tower (timm `vit_base_patch16_siglip_224.v2_webli`, 372 MB, Apache-2.0) by commit and SHA-256; its alias `siglip2-b` works with `continuous-learning bench --component siglip2-b`. The backbone worker reads the pooling from the component (`cls` class token for DINOv2, `map` attention pooling for SigLIP 2) instead of always taking the class token, and the embedding spec carries it. The component is part of the extractor fingerprint, so DINOv2 and SigLIP 2 vectors never share a cache.
+
 ## 0.2.1 - 2026-11-30
 
 Delete a task, a job or a project, label a whole project, task or job, a continuous colour picker, fine-tuning with versions, comparison and ONNX export, the new dense design across every screen, and the fixes found by QA.

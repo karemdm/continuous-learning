@@ -1,19 +1,23 @@
-"""The worker of the backbone components (DINOv2 through timm): ``embed`` and ``self_check``.
+"""The worker of the backbone components (DINOv2 and SigLIP 2 through timm): ``embed`` and ``self_check``.
 
 ``run.py`` loads this module by path and builds ``Family(spec)`` (the name the worker contract uses for every
 worker module, family or component). Everything it needs is in the spec the server wrote: ``component`` (timm
-model name, embedding length, input size, preprocessing and the path of the cached weights file),
-``inputs.images`` (``[{id, path}]``), ``params`` (``batch_size``, ``segment_size``), ``device``,
+model name, embedding length, input size, preprocessing, the pooling and the path of the cached weights
+file), ``inputs.images`` (``[{id, path}]``), ``params`` (``batch_size``, ``segment_size``), ``device``,
 ``threads`` and ``out_dir``. It never downloads anything: the server downloaded and verified the weights
 before (with the person's consent) and timm reads them from that file. ``spec["test"]["random_weights"]``
 (tests only) builds the network with random weights.
 
-**Embedding: the CLS token.** The output is the class token after the last norm (timm
-``global_pool="token"``, ``num_classes=0``), in float32, L2-normalised. DINOv2's image-level objective is
-applied to the class token, and the DINOv2 paper evaluates k-NN and linear classifiers on it; mean-pooled
-patch tokens favour texture and layout averages and belong to the dense heads, which will read the patches
-themselves. The position embeddings of the checkpoint (trained at 518 px) are resampled by timm to the
-input size.
+**Embedding: the pooled token of the component.** ``component.token`` names the pooling (timm
+``global_pool``, ``num_classes=0``); the output is in float32, L2-normalised.
+
+- ``cls`` (DINOv2): the class token after the last norm. DINOv2's image-level objective is applied to the
+  class token, and the DINOv2 paper evaluates k-NN and linear classifiers on it; mean-pooled patch tokens
+  favour texture and layout averages and belong to the dense heads, which will read the patches themselves.
+  The position embeddings of the checkpoint (trained at 518 px) are resampled by timm to the input size.
+- ``map`` (SigLIP 2): the attention-pooling head of the image tower (one learned query over the patch
+  tokens), the vector SigLIP aligns with the text during its training.
+- ``avg``: the global average of the last features (a CNN).
 
 **Views.** ``params.views`` (1, 4 or 8) averages the embeddings of the rotations (and mirror images) of every
 image for pictures that have no orientation (``_embedding.encode_views``); 1 is the plain embedding.
@@ -29,6 +33,9 @@ import timm
 import torch
 
 SELF_CHECK_IMAGES = 2
+# the token of the component file -> the ``global_pool`` of timm
+POOLS = {"cls": "token", "map": "map", "avg": "avg"}
+DEFAULT_TOKEN = "cls"  # a spec written before the token was passed
 
 
 class Family:
@@ -48,6 +55,7 @@ class Family:
         self.mean = [float(value) for value in component["mean"]]
         self.std = [float(value) for value in component["std"]]
         self.interpolation = str(component.get("interpolation", "bicubic"))
+        self.pool = POOLS[str(component.get("token", DEFAULT_TOKEN))]
         self.device = str(spec.get("device") or "cpu")
         self.threads = int(spec.get("threads") or 0)
         self.seed = int(spec.get("seed") or 0)
@@ -72,7 +80,7 @@ class Family:
         if self.device == "cpu" and self.threads > 0:
             torch.set_num_threads(self.threads)
         torch.manual_seed(self.seed)  # random weights (tests) are then the same on every run
-        options: dict[str, Any] = {"num_classes": 0, "global_pool": "token", "img_size": self.size}
+        options: dict[str, Any] = {"num_classes": 0, "global_pool": self.pool, "img_size": self.size}
         if self.random_weights:
             options["pretrained"] = False
         else:

@@ -1,10 +1,11 @@
 """Shared networks (components): read their files, choose a variant and fingerprint the embeddings they give.
 
 A **component** is a network several families share (DINOv2 as the backbone of a classifier, of an anomaly
-family and of a dense head). Its file ``ml/components/<id>.json`` is static JSON the core reads without torch:
-the preprocessing, the output, the worker module that runs it and, per variant, the model name and the
-**weights catalogue** (repository, pinned revision, SHA-256, size, licence). The weights allow-list is the
-union of these catalogues: nothing else is ever downloaded.
+family and of a dense head; SigLIP 2 as the backbone of another classifier). Its file
+``ml/components/<id>.json`` is static JSON the core reads without torch: the preprocessing, the output, the
+worker module that runs it and, per variant, the model name and the **weights catalogue** (repository, pinned
+revision, SHA-256, size, licence). The weights allow-list is the union of these catalogues: nothing else is
+ever downloaded.
 
 The **extractor fingerprint** (``extractor_fp``) names what produced an embedding: the component, its
 version, the variant, the model, the SHA-256 of the weights, the input size and every preprocessing and output
@@ -40,7 +41,8 @@ DECODE_MODES = frozenset(
 )  # 8-bit RGB after the EXIF orientation (grey images repeat the channel)
 RESIZES = frozenset({"squash"})  # the whole image to size x size: nothing is cropped away
 INTERPOLATIONS = frozenset({"bicubic", "bilinear"})
-TOKENS = frozenset({"cls", "avg"})  # the class token of a ViT; the global average pool of a CNN
+# the class token of a ViT; the attention pooling head of a SigLIP tower; the global average pool of a CNN
+TOKENS = frozenset({"cls", "map", "avg"})
 NORMALISATIONS = frozenset({"l2"})
 DTYPES = frozenset({"float32"})
 HEX40 = 40

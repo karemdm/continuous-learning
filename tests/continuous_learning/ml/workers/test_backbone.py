@@ -1,6 +1,6 @@
 """One contract for every backbone worker, run end to end through ``run.py``: the fake one always, the real
-one (DINOv2 ViT-S/14 through timm, random weights: nothing is downloaded) when the ML Python has torch
-and timm.
+ones (DINOv2 ViT-S/14 with its class token and SigLIP 2 ViT-B/16 with its attention pooling, through timm,
+random weights: nothing is downloaded) when the ML Python has torch and timm.
 
 The ML Python is ``CONTINUOUS_LEARNING_ML_PYTHON`` when set, else the Python running the tests; the real case
 is marked ``ml`` and skipped when that Python lacks torch or timm.
@@ -38,7 +38,8 @@ def has_torch(python):
 @pytest.fixture(
     params=[
         pytest.param("fake", id="fake"),
-        pytest.param("real", id="dinov2-random-weights", marks=pytest.mark.ml),
+        pytest.param("dinov2", id="dinov2-random-weights", marks=pytest.mark.ml),
+        pytest.param("siglip2", id="siglip2-random-weights", marks=pytest.mark.ml),
     ]
 )
 def worker(request, fake_components):
@@ -47,7 +48,7 @@ def worker(request, fake_components):
     python = ml_python()
     if not has_torch(python):
         pytest.skip("the ML Python has no torch or timm")
-    return python, Components().get("dinov2"), {"random_weights": True}
+    return python, Components().get(request.param), {"random_weights": True}
 
 
 def worker_spec(component, images):
@@ -72,6 +73,7 @@ def worker_spec(component, images):
             "mean": preprocessing["mean"],
             "std": preprocessing["std"],
             "interpolation": preprocessing["interpolation"],
+            "token": component.output["token"],
             "weights": None,
         },
         "inputs": {"images": images},

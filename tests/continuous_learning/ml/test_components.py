@@ -17,6 +17,7 @@ from continuous_learning.ml.components import (
 from continuous_learning.ml.devices import Device, Probe
 
 DINOV2 = COMPONENTS_DIR / "dinov2.json"
+SIGLIP2 = COMPONENTS_DIR / "siglip2.json"
 
 
 def probe(modules, ok=True):
@@ -42,6 +43,31 @@ def test_the_in_tree_dinov2_has_pinned_weights_and_defaults_per_device():
         component.size_of(225)
     with pytest.raises(ComponentNotFound):
         component.variant("vitg14")
+
+
+def test_the_in_tree_siglip2_is_one_pinned_base_tower_with_attention_pooling():
+    component = load_component(SIGLIP2)
+    assert component.id == "siglip2" and component.output["token"] == "map"
+    base = component.variant("vitb16")
+    assert all(component.default_variant(kind) is base for kind in ("cpu", "mps", "cuda"))
+    assert base.model == "vit_base_patch16_siglip_224.v2_webli" and base.dim == 768
+    assert base.weights is not None and base.weights.licence == "Apache-2.0"
+    assert base.weights.url("https://hub").startswith(
+        "https://hub/timm/vit_base_patch16_siglip_224.v2_webli/resolve/"
+    )
+    assert component.preprocessing["mean"] == [0.5, 0.5, 0.5] and component.size_of(None) == 224
+    with pytest.raises(ValueError):  # the checkpoint has a fixed input size
+        component.size_of(448)
+
+
+def test_dinov2_and_siglip2_embeddings_never_share_a_cache():
+    dinov2, siglip2 = load_component(DINOV2), load_component(SIGLIP2)
+    dino = extractor_description(dinov2, dinov2.variant("vitb14"), 224)
+    sig = extractor_description(siglip2, siglip2.variant("vitb16"), 224)
+    assert dino["component"] == "dinov2" and sig["component"] == "siglip2"
+    assert extractor_fingerprint(dino) != extractor_fingerprint(sig)
+    # the component alone already splits the cache, whatever else matches
+    assert extractor_fingerprint({**sig, "component": "dinov2"}) != extractor_fingerprint(sig)
 
 
 def test_the_fingerprint_changes_with_every_choice_that_changes_an_embedding():
@@ -72,6 +98,10 @@ def test_the_catalogue_finds_by_id_variant_or_alias(fake_components):
     assert catalogue.find("dinov2-s")[1].id == "vits14"
     assert catalogue.find("dinov2:vitb14")[1].id == "vitb14"
     assert catalogue.find("dinov2")[1] is None
+    assert catalogue.find("siglip2-b") == (
+        catalogue.get("siglip2"),
+        catalogue.get("siglip2").variant("vitb16"),
+    )
     assert catalogue.requires() == ["timm", "torch"]
     with pytest.raises(ComponentNotFound):
         catalogue.find("nothing")

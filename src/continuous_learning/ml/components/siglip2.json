@@ -1,0 +1,46 @@
+{
+  "component_version": 1,
+  "id": "siglip2",
+  "kind": "backbone",
+  "name": {"pt": "SigLIP 2", "en": "SigLIP 2"},
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "worker": "../workers/backbone.py",
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "source": "https://huggingface.co/timm/vit_base_patch16_siglip_224.v2_webli",
+    "verified": true
+  },
+  "preprocessing": {
+    "decode_mode": "rgb8_exif",
+    "resize": "squash",
+    "interpolation": "bicubic",
+    "size": 224,
+    "sizes": [224],
+    "multiple_of": 16,
+    "mean": [0.5, 0.5, 0.5],
+    "std": [0.5, 0.5, 0.5]
+  },
+  "output": {"token": "map", "normalise": "l2", "dtype": "float32"},
+  "variants": [
+    {
+      "id": "vitb16",
+      "alias": "siglip2-b",
+      "label": "ViT-B/16",
+      "model": "vit_base_patch16_siglip_224.v2_webli",
+      "dim": 768,
+      "params_m": 93,
+      "default_for": ["cpu", "mps", "cuda"],
+      "batch": {"cpu": 8, "mps": 16, "cuda": 32},
+      "weights": {
+        "file": "model.safetensors",
+        "repo": "timm/vit_base_patch16_siglip_224.v2_webli",
+        "revision": "4c3661e5ac879a276ddc5ddc6d3f0ecc78fd5d82",
+        "sha256": "9106b0d8d9d02ea90fc3571fffd1557cf444736f695ee40b1e57c856bc3d9494",
+        "bytes": 371551936,
+        "licence": "Apache-2.0"
+      }
+    }
+  ]
+}

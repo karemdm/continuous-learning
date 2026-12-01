@@ -133,6 +133,7 @@ def test_the_spec_carries_the_component_and_the_batch_of_the_device(fake_compone
     spec = build_spec("j9", extractor, "cpu", None, [{"id": "a", "path": "p"}])
     assert spec["op"] == "embed" and spec["family"] == "fakenet"
     assert spec["component"]["size"] == 112 and spec["component"]["weights"] is None
+    assert spec["component"]["token"] == "cls"  # the worker pools as the component file says
     assert spec["params"] == {"batch_size": 2, "segment_size": 8, "views": 1}
     assert spec["threads"] >= 1
     assert choose_extractor(fake_components.get("fakenet"), None, "cpu").fingerprint != extractor.fingerprint

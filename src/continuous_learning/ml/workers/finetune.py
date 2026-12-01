@@ -562,7 +562,7 @@ class Family:
         rng = np.random.default_rng(self.seed)
         views = rng.random((2, self.size, self.size, 3), dtype=np.float32)
         self.train_mode(model)
-        loss = torch.nn.functional.cross_entropy(
+        loss: Any = torch.nn.functional.cross_entropy(  # Any: some torch releases leave backward untyped
             model(self.tensor(views)), torch.tensor([0, 1]).to(self.device)
         )
         loss.backward()

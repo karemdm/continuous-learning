@@ -5,20 +5,26 @@ The class of the whole image (one or several classes per image). Data: `image_cl
 
 ## Backbone and embeddings
 
-The shared part every `memory` family uses: the **component** `dinov2` (`ml/components/dinov2.json`) and the
-**embed job**. The family `cls-memory-dinov2` (next section) is built on it.
+The shared part every `memory` family uses: a backbone **component** (`ml/components/<id>.json`) and the
+**embed job**. The family `cls-memory-dinov2` (next section) is built on the component `dinov2`; the component
+`siglip2` is a second backbone with the same contract.
 
-| Variant | timm model | Size of the embedding | Weights (pinned) | Default on |
-|---|---|---|---|---|
-| ViT-S/14 (`vits14`, `dinov2-s`) | `vit_small_patch14_dinov2.lvd142m` | 384 | 88 MB, `model.safetensors`, Apache-2.0 | CPU |
-| ViT-B/14 (`vitb14`, `dinov2-b`) | `vit_base_patch14_dinov2.lvd142m` | 768 | 346 MB, `model.safetensors`, Apache-2.0 | CUDA, MPS |
+| Component | Variant | timm model | Size of the embedding | Weights (pinned) | Default on |
+|---|---|---|---|---|---|
+| `dinov2` | ViT-S/14 (`vits14`, `dinov2-s`) | `vit_small_patch14_dinov2.lvd142m` | 384 | 88 MB, `model.safetensors`, Apache-2.0 | CPU |
+| `dinov2` | ViT-B/14 (`vitb14`, `dinov2-b`) | `vit_base_patch14_dinov2.lvd142m` | 768 | 346 MB, `model.safetensors`, Apache-2.0 | CUDA, MPS |
+| `siglip2` | ViT-B/16 (`vitb16`, `siglip2-b`) | `vit_base_patch16_siglip_224.v2_webli` (SigLIP 2 image tower) | 768 | 372 MB, `model.safetensors`, Apache-2.0 [Fact: model card of `timm/vit_base_patch16_siglip_224.v2_webli`] | CPU, CUDA, MPS |
 
-- **Input**: the whole image resized to 224 x 224 px by default (448 or 672 on request, multiples of 14), bicubic,
-  nothing cropped, so a defect near the border is not cut away; 8-bit RGB after the EXIF orientation; ImageNet mean
-  and std. All of it is in the extractor fingerprint, so changing it gives a new cache.
-- **Embedding**: the CLS token after the last norm, fp32, L2-normalised. DINOv2 trains its image-level objective
-  on the CLS token and its paper measures k-NN and linear classifiers on it; mean-pooled patches favour average
-  texture and layout and are left to the dense heads.
+- **Input**: the whole image resized to 224 x 224 px by default, bicubic, nothing cropped, so a defect near the
+  border is not cut away; 8-bit RGB after the EXIF orientation. DINOv2: 448 or 672 on request (multiples of 14),
+  ImageNet mean and std. SigLIP 2: 224 only (the checkpoint has a fixed input size), mean and std 0.5. All of it,
+  the component included, is in the extractor fingerprint, so changing it gives a new cache and the vectors of
+  two backbones never mix.
+- **Embedding**: fp32, L2-normalised, pooled as the component file says (`output.token`). DINOv2 (`cls`): the
+  CLS token after the last norm; DINOv2 trains its image-level objective on the CLS token and its paper measures
+  k-NN and linear classifiers on it; mean-pooled patches favour average texture and layout and are left to the
+  dense heads. SigLIP 2 (`map`): the attention-pooling head of the image tower, the vector SigLIP aligns with
+  the text in its training.
 - **Weights**: downloaded once into the workspace (`cache/weights/`) from a pinned commit, checked against their
   SHA-256, and only with consent (`weights_consent_required` carries the size and licence to show first).
 - **Embed job** (`POST /api/projects/{id}/ml/embed`): runs on the lane of its device, embeds only the images of the
