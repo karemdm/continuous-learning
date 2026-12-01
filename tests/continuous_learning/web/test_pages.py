@@ -1524,7 +1524,8 @@ def test_models_and_evaluate_check_the_families_before_they_call_the_models_rout
     for page in ("models.js", "evaluate.js"):
         source = read_static("js", "pages", page)
         check = source.index("learnsKind(answer.families, project.type)")
-        assert check < source.index("${base}/models"), "the models route must come after the family check"
+        load = source.index("(project, answer.families)")
+        assert check < load, "the models route is read only after the family check"
         assert 'api("/api/families"' in source and "drawTypeSoon(shown.id)" in source
 
 
