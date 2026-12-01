@@ -456,7 +456,13 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   reference is dropped); "use as examples" (`POST .../labels/promote`) does the same on request and never
   replaces a label a person made. `Labels.import_reference` writes a reference and gives no reference to an
   image already taught by an import with the same class, so a re-import with a different choice never makes an
-  image both.
+  image both. The reference of a type of boxes has no `class`: it holds the boxes of the dataset in `objects`
+  (`{id: "r1", kind: "box", class, bbox}`, no provenance) and `complete` when the dataset says every object is
+  drawn. The Label screen never shows it, the dataset view of the boxes (`box_dataset`) and the counts never read
+  it (a rule test keeps it so), and a person who saves the boxes of the image sets `seen_at`.
+  `Labels.import_box_reference` writes it (and gives none to an image already taught the same boxes by an
+  import); `Labels.import_boxes` sets the boxes of an import as examples (`human`, `via: import`), keeps or
+  replaces a different label and moves a reference into the label, as `import_class` does for a class.
 - `rev` counts changes to the labels (`image_classes`, `objects`). A **suggestion write does not bump `rev`**, so
   a model job never makes a person's edit fail with 409. A cleared label keeps its file and its `rev` (the
   `rev` of a file is never reused); an image that never had a change has no file and reads as `rev` 0.

@@ -10,6 +10,7 @@ import pytest
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import ImageRecord, Images
+from continuous_learning.labeling.boxes import BoxInput
 from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels, derive_support
 from continuous_learning.projects.classes import Classes
@@ -69,3 +70,35 @@ def test_only_an_explicit_promotion_makes_a_reference_teach(setup):
     labels.promote_reference(pid, [IMAGES[0]])
     assert labels.support(pid) == {IMAGES[0]: "c001"}
     assert labels.get(pid, IMAGES[0]).reference is None
+
+
+@pytest.fixture
+def boxes(tmp_path):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        projects = Projects(workspace)
+        project = projects.create("P", types=["detection"])
+        Classes(projects).add(project.id, "Crack", annotation_type="detection")
+        records = {
+            item: ImageRecord(item, f"{item}.jpg", (), ".jpg", "x", 1, 100, 100, "2026-01-01", "g")
+            for item in IMAGES
+        }
+        write_json(
+            projects.path_of(project.id) / "images.json",
+            {"format_version": 1, "images": {key: record.to_json() for key, record in records.items()}},
+        )
+        yield Labels(projects, Images(projects)), project.id
+
+
+def test_reference_boxes_are_never_part_of_the_dataset_view_or_the_label(boxes):
+    labels, pid = boxes
+    sample = [BoxInput(None, "c001", [0.1, 0.1, 0.5, 0.5])]
+    for image in IMAGES:
+        labels.import_box_reference(pid, image, sample, True, "measure_all")
+    assert labels.box_dataset(pid) == [] and labels.box_dataset(pid, include_batch_accepted=True) == []
+    summary = labels.summary(pid, annotation_type="detection")
+    assert summary.labeled == 0 and summary.boxes_per_class == {"c001": 0} and summary.complete == 0
+    assert summary.reference.total == len(IMAGES)
+    for image in IMAGES:
+        record = labels.get(pid, image, annotation_type="detection")
+        assert (record.state, record.objects, record.complete, record.rev) == ("unlabeled", (), False, 0)
+    assert labels.labeled_ids(pid, "detection") == set()

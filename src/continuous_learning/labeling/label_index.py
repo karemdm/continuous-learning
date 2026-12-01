@@ -30,6 +30,7 @@ FORMAT_VERSION = 1
 LABEL_SUFFIX = ".json"
 SAVE_EVERY = 500  # writes between two saves of the cache file
 SEPARATOR = "|"
+BOX_REFERENCE = "boxes"  # the ``reference`` of an entry whose reference holds boxes (no class id)
 LIST_SEPARATOR = ";"  # between the items of a list cell (boxes per class, absent classes)
 COUNT_SEPARATOR = ":"  # between a class id and its count in the boxes cell
 DAMAGED_FLAG = "d"
@@ -53,7 +54,8 @@ class LabelEntry:
         class_id: the class of the image, or None when it has no class (also after a clear).
         source: the provenance of that class (``human``, ...), or None when there is no class.
         objects: the number of objects (boxes, polygons, masks) of the annotation type.
-        reference: the class id of the reference label kept to measure, or None when the image has none.
+        reference: the class id of the reference label kept to measure (``BOX_REFERENCE`` for boxes), or None
+            when the image has none.
         seen: True when a person labelled an image that has a reference (it left the evaluation).
         suggested: the class a model suggests for the image, or None.
         level: how sure the model is (``likely``, ``uncertain`` or ``dont_know``), or None.

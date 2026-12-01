@@ -61,7 +61,11 @@ It lives in its own optional ``reference`` block of the annotation type (a role,
 ``via`` is the choice of the import that kept it (``measure_some`` or ``measure_all``); ``seen_at``
 appears when a person labels the image: it then leaves the evaluation and the pair (the person's class and the
 reference's) feeds the agreement statistic. The support never reads the block, the image stays ``unlabeled``
-for the person, and a reference does not change ``rev``. A file with a reference is written as format 2 (an
+for the person, and a reference does not change ``rev``. The reference of an annotation type of boxes has no
+``class``: it holds the boxes the dataset gave the image in ``objects`` (``{id, kind, class, bbox}``, see
+``boxes.reference_objects``) and ``complete`` when the dataset says that all of them are drawn; the Label
+screen never shows them, the dataset view of the boxes never reads them and a person who saves the boxes of
+the image sets ``seen_at``. A file with a reference is written as format 2 (an
 older version refuses it instead of dropping the block); a file without any is byte for byte what the
 released versions write.
 
@@ -96,8 +100,17 @@ from continuous_learning.core.errors import (
 from continuous_learning.core.storage import JsonObject, Migration, read_json, write_json
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import ID_PATTERN, ImageRecord, Images
-from continuous_learning.labeling.boxes import BOX, BoxInput, box_counts, dataset_item, merge_boxes
+from continuous_learning.labeling.boxes import (
+    BOX,
+    BoxInput,
+    box_counts,
+    dataset_item,
+    merge_boxes,
+    object_signature,
+    reference_objects,
+)
 from continuous_learning.labeling.label_index import (
+    BOX_REFERENCE,
     LABEL_SUFFIX,
     SAVE_EVERY,
     LabelEntry,
@@ -208,11 +221,13 @@ class ReferenceLabel:
     """The class an imported dataset gave to an image, kept to measure and never to teach.
 
     Attributes:
-        class_id: the stable class id.
+        class_id: the stable class id; empty for the reference of an annotation type of boxes.
         at: when it was kept, ISO 8601 UTC.
         via: the choice of the import that kept it (``measure_some`` or ``measure_all``).
         seen_at: when a person labelled the image (it then left the evaluation), else None.
         source: where it came from; always ``import`` for now.
+        objects: the boxes the dataset gave the image (annotation types of boxes only).
+        complete: True when the dataset says that every object of the image is among them (boxes only).
     """
 
     class_id: str
@@ -220,14 +235,32 @@ class ReferenceLabel:
     via: str
     seen_at: str | None = None
     source: str = REFERENCE_SOURCE
+    objects: tuple[JsonObject, ...] = ()
+    complete: bool = False
+
+    @property
+    def marker(self) -> str:
+        """Give what the index keeps of the reference.
+
+        Returns:
+            The class id, or ``BOX_REFERENCE`` for the reference of boxes.
+        """
+        return self.class_id or BOX_REFERENCE
 
     def to_json(self) -> JsonObject:
         """Turn the reference into its JSON shape.
 
         Returns:
-            The JSON object (``seen_at`` only when set).
+            The JSON object (``class`` only for a class, ``objects`` and ``complete`` only for boxes,
+            ``seen_at`` only when set).
         """
-        data: JsonObject = {"class": self.class_id, "source": self.source, "at": self.at, "via": self.via}
+        data: JsonObject = {"source": self.source, "at": self.at, "via": self.via}
+        if self.class_id:
+            data["class"] = self.class_id
+        if self.objects or self.complete:
+            data["objects"] = list(self.objects)
+        if self.complete:
+            data["complete"] = True
         if self.seen_at is not None:
             data["seen_at"] = self.seen_at
         return data
@@ -244,11 +277,13 @@ class ReferenceLabel:
         """
         seen = data.get("seen_at")
         return cls(
-            str(data["class"]),
+            str(data.get("class", "")),
             str(data["at"]),
             str(data["via"]),
             None if seen is None else str(seen),
             str(data["source"]),
+            tuple(dict(item) for item in data.get("objects", [])),
+            bool(data.get("complete", False)),
         )
 
 
@@ -336,7 +371,7 @@ class LabelRecord:
             None if item is None else item.class_id,
             None if item is None else item.source,
             len(self.objects),
-            None if reference is None else reference.class_id,
+            None if reference is None else reference.marker,
             reference is not None and reference.seen_at is not None,
             guess.get("class"),
             guess.get("level"),
@@ -572,6 +607,22 @@ class ImportedLabel:
 
     outcome: str
     previous: str | None = None
+
+
+@dataclass(frozen=True)
+class ImportedBoxes:
+    """What imported boxes did to the label (or the reference) of one image.
+
+    Attributes:
+        outcome: ``set`` (the image had no label), ``replaced`` (its boxes were replaced), ``kept`` (it had
+            other boxes and they stay) or ``same`` (it already had these boxes).
+        previous: how many boxes the image had before.
+        boxes: how many boxes the import brought.
+    """
+
+    outcome: str
+    previous: int
+    boxes: int
 
 
 @dataclass(frozen=True)
@@ -1027,9 +1078,162 @@ class Labels:
                 complete=complete,
                 absent=wanted_absent,
                 updated={"by": HUMAN, "at": stamp},
+                reference=self._after_label(current.reference, None, stamp),
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
+
+    def import_boxes(
+        self,
+        project_id: str,
+        image_id: str,
+        boxes: Sequence[BoxInput],
+        complete: bool,
+        replace_existing: bool,
+        *,
+        annotation_type: str = DETECTION,
+    ) -> ImportedBoxes:
+        """Set the boxes that came with an imported dataset: ``human``, ``via: import``.
+
+        An image that already has a label (boxes, ``complete`` or ``absent``) different from this one keeps
+        it unless ``replace_existing`` is True; the answer says which of the two happened so the import report
+        can list the conflicts. Nothing is written when the image already has these boxes. Objects of another
+        kind are kept; a class marked absent that now has a box is unmarked; a reference of the image moves
+        into the label (it is dropped).
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            boxes: the boxes, ``bbox`` relative to the image; they are clamped here and must be good (see
+                ``boxes.clean_import``).
+            complete: True when the dataset says every object of the image is drawn (``complete``).
+            replace_existing: True to replace a different label, False to keep it.
+            annotation_type: the annotation type; its label must be a set of boxes.
+
+        Returns:
+            What was done, how many boxes the image had and how many came.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a set of boxes.
+            ImageNotFound: if the project does not list the image.
+            ClassNotFound: if a box is not of a class of the annotation type.
+            BoxInvalid: if a box is not four finite numbers.
+            BoxDegenerate: if a box has no area.
+            BoxOutside: if a box lies outside the image.
+            DamagedFile: if the label file cannot be read.
+            WriteFailed: if the file stays locked by another program.
+            DiskFull: if the disk has no space left.
+        """
+        with self.projects.lock(project_id):
+            project = self.projects.get(project_id)
+            require_type(project, annotation_type)
+            ensure_box_type(annotation_type)
+            for class_id in dict.fromkeys(item.class_id for item in boxes):
+                find(project, class_id, annotation_type)
+            record = self.images.load(project_id).get(image_id)
+            if record is None:
+                raise ImageNotFound(image_id)
+            stored, current = self._checked(project_id, image_id, annotation_type, None)
+            stamp = now_iso()
+            others = tuple(item for item in current.objects if item.get("kind") != BOX)
+            incoming = [replace(item, box_id=None, source=HUMAN, via=IMPORT) for item in boxes]
+            objects = merge_boxes(others, incoming, record.width, record.height, stamp)
+            before = object_signature(current.objects)
+            now = object_signature(objects)
+            if before == now and current.complete == complete:
+                return ImportedBoxes(SAME, len(before), len(now))
+            if current.state == LABELED and not replace_existing:
+                return ImportedBoxes(KEPT, len(before), len(now))
+            drawn = {str(item["class"]) for item in objects if item.get("kind") == BOX}
+            changed = replace(
+                current,
+                rev=current.rev + 1,
+                objects=objects,
+                complete=complete,
+                absent=tuple(item for item in current.absent if item not in drawn),
+                updated={"by": HUMAN, "at": stamp},
+                reference=self._after_label(current.reference, IMPORT, stamp),
+            )
+            self._store(project_id, stored.with_record(changed), annotation_type)
+            return ImportedBoxes(SET if current.state != LABELED else REPLACED, len(before), len(now))
+
+    def import_box_reference(
+        self,
+        project_id: str,
+        image_id: str,
+        boxes: Sequence[BoxInput],
+        complete: bool,
+        via: str,
+        *,
+        annotation_type: str = DETECTION,
+    ) -> ImportedBoxes:
+        """Keep the boxes that came with an imported dataset to measure, not to teach.
+
+        The label of the image (its boxes, ``complete``, ``absent``) and its revision are not touched, and
+        the reference is never shown in Label nor read by the dataset view of the boxes. An image that already
+        holds the same boxes from an earlier import as examples gets no reference (it is not both). A
+        reference with other boxes is replaced and its ``seen_at`` is kept; an image a person already labelled
+        counts as seen from the start.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            boxes: the boxes, ``bbox`` relative to the image (see ``boxes.clean_import``).
+            complete: True when the dataset says every object of the image is drawn.
+            via: the choice of the import, ``measure_some`` or ``measure_all``.
+            annotation_type: the annotation type; its label must be a set of boxes.
+
+        Returns:
+            ``set`` (a reference was written), ``replaced`` (it replaced another one) or ``same`` (nothing was
+            written), with the number of boxes the reference held before and now.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a set of boxes.
+            ImageNotFound: if the project does not list the image.
+            ClassNotFound: if a box is not of a class of the annotation type.
+            BoxInvalid: if a box is not four finite numbers.
+            BoxDegenerate: if a box has no area.
+            BoxOutside: if a box lies outside the image.
+            DamagedFile: if the label file cannot be read.
+            WriteFailed: if the file stays locked by another program.
+            DiskFull: if the disk has no space left.
+        """
+        with self.projects.lock(project_id):
+            project = self.projects.get(project_id)
+            require_type(project, annotation_type)
+            ensure_box_type(annotation_type)
+            for class_id in dict.fromkeys(item.class_id for item in boxes):
+                find(project, class_id, annotation_type)
+            record = self.images.load(project_id).get(image_id)
+            if record is None:
+                raise ImageNotFound(image_id)
+            stored = self._read(project_id, image_id)
+            current = stored.record(annotation_type)
+            objects = reference_objects(boxes, record.width, record.height)
+            wanted = object_signature(objects)
+            before = current.reference
+            old = 0 if before is None else len(before.objects)
+            taught = tuple(item for item in current.objects if item.get("via") == IMPORT)
+            if taught and object_signature(taught) == wanted and current.complete == complete:
+                return ImportedBoxes(SAME, old, len(wanted))
+            if (
+                before is not None
+                and object_signature(before.objects) == wanted
+                and before.complete == complete
+            ):
+                return ImportedBoxes(SAME, old, len(wanted))
+            seen = None if before is None else before.seen_at
+            if before is None and (current.objects or current.complete or current.absent):
+                seen = now_iso()  # a person labelled it already: the pair counts from the start
+            reference = ReferenceLabel("", now_iso(), via, seen, objects=objects, complete=complete)
+            self._store(
+                project_id, stored.with_record(replace(current, reference=reference)), annotation_type
+            )
+            return ImportedBoxes(SET if before is None else REPLACED, old, len(wanted))
 
     def bulk_set(
         self,

@@ -1147,3 +1147,91 @@ def test_the_box_dataset_reads_the_support_and_refuses_a_type_of_classes(labels,
     assert [line["complete"] for line in opted] == [False, True]
     with pytest.raises(TypeNotAvailable):
         labels.box_dataset(pid, annotation_type="classification")
+
+
+def test_imported_boxes_are_human_via_import_and_leave_the_class_alone(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_class(pid, ids[0], "c001", 0)
+    done = labels.import_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5])], True, False)
+    assert (done.outcome, done.previous, done.boxes) == ("set", 0, 1)
+    saved = labels.get(pid, ids[0], annotation_type="detection")
+    assert saved.rev == 1 and saved.complete and saved.objects[0]["source"] == "human"
+    assert saved.objects[0]["via"] == "import" and saved.objects[0]["id"] == "o1"
+    assert labels.get(pid, ids[0]).rev == 1  # the class keeps its revision
+    again = labels.import_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5])], True, False)
+    assert again.outcome == "same" and labels.get(pid, ids[0], annotation_type="detection").rev == 1
+
+
+def test_imported_boxes_keep_or_replace_what_the_image_has(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_boxes(pid, ids[0], [box("c002", [0.0, 0.0, 0.5, 0.5])], 0, absent=["c003"])
+    other = [box("c003", [0.2, 0.2, 0.5, 0.5])]
+    kept = labels.import_boxes(pid, ids[0], other, False, False)
+    assert (kept.outcome, kept.previous, kept.boxes) == ("kept", 1, 1)
+    assert labels.get(pid, ids[0], annotation_type="detection").objects[0]["class"] == "c002"
+    replaced = labels.import_boxes(pid, ids[0], other, False, True)
+    assert replaced.outcome == "replaced"
+    now = labels.get(pid, ids[0], annotation_type="detection")
+    assert [item["class"] for item in now.objects] == ["c003"] and now.absent == () and now.rev == 2
+    empty = labels.import_boxes(pid, ids[1], [], True, False)  # explicitly empty: complete, no boxes
+    assert empty.outcome == "set" and labels.get(pid, ids[1], annotation_type="detection").complete
+
+
+def test_a_box_reference_is_kept_apart_and_a_person_who_saves_boxes_sees_it(labels, boxes_project):
+    pid, ids = boxes_project
+    mine = [box("c002", [0.1, 0.1, 0.5, 0.5])]
+    first = labels.import_box_reference(pid, ids[0], mine, False, "measure_all")
+    assert (first.outcome, first.previous, first.boxes) == ("set", 0, 1)
+    record = labels.get(pid, ids[0], annotation_type="detection")
+    assert record.rev == 0 and record.objects == () and record.state == "unlabeled"
+    assert record.reference is not None and record.reference.class_id == ""
+    assert record.reference.seen_at is None
+    block = json.loads(labels.path_of(pid, ids[0]).read_text(encoding="utf-8"))["types"]["detection"]
+    assert "class" not in block["reference"] and block["reference"]["objects"][0]["id"] == "r1"
+    assert labels.reference_ids(pid, "detection") == {ids[0]}
+    assert labels.box_dataset(pid) == []
+    assert labels.import_box_reference(pid, ids[0], mine, False, "measure_all").outcome == "same"
+    other = [box("c003", [0.1, 0.1, 0.5, 0.5])]
+    changed = labels.import_box_reference(pid, ids[0], other, True, "measure_all")
+    assert (changed.outcome, changed.previous) == ("replaced", 1)
+    labels.set_boxes(pid, ids[0], [box("c002", [0.0, 0.0, 0.5, 0.5])], 0)
+    seen = labels.get(pid, ids[0], annotation_type="detection").reference
+    assert seen is not None and seen.seen_at is not None
+    assert labels.reference_ids(pid, "detection") == set()
+
+
+def test_a_box_reference_is_not_kept_for_an_image_taught_the_same_boxes(labels, boxes_project):
+    pid, ids = boxes_project
+    sample = [box("c002", [0.1, 0.1, 0.5, 0.5])]
+    labels.import_boxes(pid, ids[0], sample, False, False)
+    assert labels.import_box_reference(pid, ids[0], sample, False, "measure_some").outcome == "same"
+    assert labels.get(pid, ids[0], annotation_type="detection").reference is None
+    labels.set_boxes(pid, ids[1], [box("c002", [0.0, 0.0, 0.5, 0.5])], 0)  # a person drew this one
+    labels.import_box_reference(pid, ids[1], sample, False, "measure_some")
+    pair = labels.get(pid, ids[1], annotation_type="detection").reference
+    assert pair is not None and pair.seen_at is not None
+    taught = labels.import_boxes(
+        pid, ids[1], sample, False, True
+    )  # importing as examples drops the reference
+    assert taught.outcome == "replaced"
+    assert labels.get(pid, ids[1], annotation_type="detection").reference is None
+
+
+def test_imported_boxes_check_the_type_the_classes_and_the_image(labels, boxes_project, pid, ids):
+    bpid, bids = boxes_project
+    far = [box("c001", [0.1, 0.1, 0.5, 0.5])]
+    with pytest.raises(TypeNotAvailable):
+        labels.import_boxes(bpid, bids[0], [], False, False, annotation_type="classification")
+    with pytest.raises(ClassNotFound):
+        labels.import_boxes(bpid, bids[0], far, False, False)  # a classification class
+    with pytest.raises(ClassNotFound):
+        labels.import_box_reference(bpid, bids[0], [box("c099", [0.1, 0.1, 0.5, 0.5])], False, "measure_all")
+    with pytest.raises(ImageNotFound):
+        labels.import_boxes(bpid, "f" * 16, [], False, False)
+    with pytest.raises(ImageNotFound):
+        labels.import_box_reference(bpid, "f" * 16, [], False, "measure_all")
+    with pytest.raises(BoxOutside):
+        labels.import_boxes(bpid, bids[0], [box("c002", [1.5, 0.1, 0.5, 0.5])], False, False)
+    with pytest.raises(TypeNotFound):
+        labels.import_boxes(pid, ids[0], [], False, False)
+    assert not labels.path_of(bpid, bids[0]).exists()

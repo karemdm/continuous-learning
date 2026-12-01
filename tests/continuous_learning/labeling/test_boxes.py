@@ -7,9 +7,12 @@ from continuous_learning.labeling.boxes import (
     BoxInput,
     box_counts,
     clean_bbox,
+    clean_import,
     dataset_item,
     merge_boxes,
     next_id,
+    object_signature,
+    reference_objects,
 )
 
 STAMP = "2026-12-01T10:00:00+00:00"
@@ -160,3 +163,46 @@ def test_dataset_item_keeps_support_boxes_and_the_marks():
         "complete": True,
     }
     assert dataset_item("a" * 16, (), False, [], frozenset({"human"})) is None
+
+
+def test_an_import_keeps_the_good_boxes_and_says_why_the_others_went():
+    items = [
+        BoxInput(None, "c1", [0.1, 0.1, 0.5, 0.5]),
+        BoxInput(None, "c1", [0.1, 0.1, 0.0, 0.5]),
+        BoxInput(None, "c1", [1.5, 0.1, 0.5, 0.5]),
+        BoxInput(None, "c1", [0.1, 0.1, math.nan, 0.5]),
+        BoxInput(None, "c2", [-0.2, 0.5, 0.4, 0.8]),
+    ]
+    kept, refused = clean_import(items, 100, 100)
+    assert [item.class_id for item in kept] == ["c1", "c2"]
+    assert kept[1].bbox == (0.0, 0.5, pytest.approx(0.2), 0.5)
+    assert refused == [(1, "box_degenerate"), (2, "box_outside"), (3, "box_invalid")]
+
+
+def test_the_signature_does_not_depend_on_order_ids_or_rounding():
+    one = [{"id": "o1", "kind": "box", "class": "c1", "bbox": [0.1, 0.2, 0.3, 0.4]}]
+    two = [
+        {"id": "o9", "kind": "box", "class": "c2", "bbox": [0.5, 0.5, 0.1, 0.1]},
+        {"id": "r1", "kind": "box", "class": "c1", "bbox": [0.1, 0.2, 0.3, 0.4000000001]},
+        {"id": "p1", "kind": "polygon", "class": "c1", "bbox": [0, 0, 1, 1]},
+    ]
+    assert object_signature(one) == object_signature(two[1:2])
+    assert object_signature(two) == object_signature(reversed(two))
+    assert len(object_signature(two)) == 2
+
+
+def test_the_boxes_of_a_reference_have_ids_and_no_provenance():
+    items = [BoxInput(None, "c1", [0.1, 0.1, 0.5, 0.5]), BoxInput(None, "c2", [0.0, 0.0, 1.0, 1.0])]
+    objects = reference_objects(items, 10, 10)
+    assert objects == (
+        {"id": "r1", "kind": "box", "class": "c1", "bbox": [0.1, 0.1, 0.5, 0.5]},
+        {"id": "r2", "kind": "box", "class": "c2", "bbox": [0.0, 0.0, 1.0, 1.0]},
+    )
+    with pytest.raises(BoxOutside):
+        reference_objects([BoxInput(None, "c1", [2.0, 0.0, 0.5, 0.5])], 10, 10)
+
+
+def test_a_new_box_keeps_where_it_came_from():
+    drawn = merge_boxes((), [BoxInput(None, "c1", [0.1, 0.1, 0.5, 0.5])], 100, 100, STAMP)
+    made = merge_boxes((), [BoxInput(None, "c1", [0.1, 0.1, 0.5, 0.5], via="import")], 100, 100, STAMP)
+    assert made[0]["via"] == "import" and "via" not in drawn[0]

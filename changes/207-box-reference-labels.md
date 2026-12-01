@@ -1,0 +1,1 @@
+- Detection: boxes that come with an imported dataset can be kept as hidden reference labels (their own `reference` block with the boxes), never shown in Label and never read by the training dataset view.

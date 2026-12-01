@@ -19,6 +19,11 @@ The dataset view a detection family reads (`Labels.box_dataset`, one line per im
 `confirmed`; `accepted_batch` only when the project opts in), `absent` and `complete`. An image without a box,
 `complete` or `absent` is not listed, so it is never a negative; `complete` is dropped for an image that has a box
 left out of the support, because its object would otherwise become background.
+Boxes that come with an imported dataset are either examples (`human`, `via: import`) or kept to measure: a
+reference label holds them in the `reference` block of the detection label (`objects` plus `complete`), apart from
+the boxes, so Label never shows them and the dataset view never reads them; a person who saves the boxes of the
+image takes it out of the evaluation.
+
 Primary metric: mAP50 (mAP50-95 informative). Few-shot detection outside common-object domains is weak (CD-FSOD
 22.4 on average with large models; NEU-DET at most 23.7 [Fact, RESEARCH.md]), so detection is presented as a
 labelling accelerator: its boxes are suggestions to review.

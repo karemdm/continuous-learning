@@ -21,20 +21,27 @@ it into the stored list:
   anything that is not four finite numbers, or an id used twice, is ``box_invalid``.
 - Objects of another kind (polygons, masks) are kept as they are.
 
+Boxes that came with an imported dataset are ``human`` with ``via: import`` (a person chose the mapping of the
+names to classes), or are kept to measure in the ``reference`` block of the label (``reference_objects``:
+``{id, kind, class, bbox}`` with ids ``r1``, ``r2``...). ``clean_import`` checks what an import found and says
+why a box went (the import is never refused for one bad box); ``object_signature`` compares two sets of boxes
+whatever their order and ids.
+
 ``dataset_item`` gives the line of the dataset view a family of boxes reads (family contract 2.3.1): the
 support boxes, ``complete`` and ``absent``. Missing boxes are unknown unless the image is complete or the
 class is absent.
 """
 
 import math
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, replace
 
 from continuous_learning.core.errors import BoxDegenerate, BoxInvalid, BoxOutside
 from continuous_learning.core.storage import JsonObject
 
 BOX = "box"
 ID_PREFIX = "o"
+REFERENCE_PREFIX = "r"  # ids of the boxes of a reference label
 DIGITS = 6  # coordinates are rounded to 1e-6, as in the label hash
 # A model made these: an edit by a person turns them into ``corrected``.
 FROM_MODEL: frozenset[str] = frozenset({"confirmed", "accepted_batch"})
@@ -52,12 +59,14 @@ class BoxInput:
         class_id: the stable class id.
         bbox: ``x, y, width, height`` relative to the image.
         source: the provenance of a new box (ignored for a box the label already has).
+        via: where a new box came from when it is not drawn (``import``), else None.
     """
 
     box_id: str | None
     class_id: str
     bbox: Sequence[float]
     source: str = "human"
+    via: str | None = None
 
 
 def clean_bbox(bbox: Sequence[float], index: int, width: int, height: int) -> BBox:
@@ -110,7 +119,9 @@ def next_id(taken: set[str]) -> str:
     return f"{ID_PREFIX}{max(numbers, default=0) + 1}"
 
 
-def box_json(box_id: str, class_id: str, bbox: BBox, source: str, at: str) -> JsonObject:
+def box_json(
+    box_id: str, class_id: str, bbox: BBox, source: str, at: str, via: str | None = None
+) -> JsonObject:
     """Build the stored shape of a box.
 
     Args:
@@ -119,11 +130,22 @@ def box_json(box_id: str, class_id: str, bbox: BBox, source: str, at: str) -> Js
         bbox: the clamped box.
         source: the provenance.
         at: when it was drawn or last changed, ISO 8601 UTC.
+        via: ``import`` for a box that came with an imported dataset, else None (nothing is stored).
 
     Returns:
-        The JSON object.
+        The JSON object (``via`` only when set).
     """
-    return {"id": box_id, "kind": BOX, "class": class_id, "bbox": list(bbox), "source": source, "at": at}
+    data: JsonObject = {
+        "id": box_id,
+        "kind": BOX,
+        "class": class_id,
+        "bbox": list(bbox),
+        "source": source,
+        "at": at,
+    }
+    if via is not None:
+        data["via"] = via
+    return data
 
 
 def merge_boxes(
@@ -161,7 +183,7 @@ def merge_boxes(
         if old is None:
             box_id = item.box_id if item.box_id is not None else next_id(taken)
             taken.add(box_id)
-            boxes.append(box_json(box_id, item.class_id, bbox, item.source, stamp))
+            boxes.append(box_json(box_id, item.class_id, bbox, item.source, stamp, item.via))
             continue
         if old.get("class") == item.class_id and [float(v) for v in old.get("bbox", [])] == list(bbox):
             boxes.append(dict(old))
@@ -174,6 +196,88 @@ def merge_boxes(
             changed["from"] = old["from"]
         boxes.append(changed)
     return (*others, *boxes)
+
+
+def clean_import(
+    items: Sequence[BoxInput], width: int, height: int
+) -> tuple[list[BoxInput], list[tuple[int, str]]]:
+    """Check the boxes an imported dataset gave an image: keep the good ones and say why the others went.
+
+    A box is clamped to the image as ``clean_bbox`` does; one that cannot be kept is not an error of the
+    import but a refused box, reported with its code.
+
+    Args:
+        items: the boxes found, ``bbox`` relative to the image.
+        width: the width of the image in pixels.
+        height: the height of the image in pixels.
+
+    Returns:
+        The boxes that stay (clamped, in the order found) and ``(position, code)`` of each refused one, the
+        code being ``box_invalid``, ``box_degenerate`` or ``box_outside``.
+    """
+    kept: list[BoxInput] = []
+    refused: list[tuple[int, str]] = []
+    for index, item in enumerate(items):
+        try:
+            bbox = clean_bbox(item.bbox, index, width, height)
+        except (BoxInvalid, BoxDegenerate, BoxOutside) as error:
+            refused.append((index, error.code))
+            continue
+        kept.append(replace(item, bbox=bbox))
+    return kept, refused
+
+
+def signature(boxes: Iterable[tuple[str, Sequence[float]]]) -> tuple[tuple[str, tuple[float, ...]], ...]:
+    """Make the boxes of an image comparable whatever their order and ids.
+
+    Args:
+        boxes: ``(class id, bbox)`` of each box.
+
+    Returns:
+        The boxes sorted, with the coordinates as stored (rounded to 1e-6).
+    """
+    return tuple(sorted((class_id, tuple(round(float(v), DIGITS) for v in bbox)) for class_id, bbox in boxes))
+
+
+def object_signature(objects: Iterable[JsonObject]) -> tuple[tuple[str, tuple[float, ...]], ...]:
+    """Make the boxes among the objects of a label comparable (see ``signature``).
+
+    Args:
+        objects: the objects of a label (or of a reference).
+
+    Returns:
+        The signature of the boxes; other kinds of object are left out.
+    """
+    return signature((str(item["class"]), item["bbox"]) for item in objects if item.get("kind") == BOX)
+
+
+def reference_objects(items: Sequence[BoxInput], width: int, height: int) -> tuple[JsonObject, ...]:
+    """Build the boxes of a reference label: ``{id, kind, class, bbox}`` with ids ``r1``, ``r2``...
+
+    A reference box has no provenance and no time: it is what the dataset says, kept to measure.
+
+    Args:
+        items: the boxes, ``bbox`` relative to the image.
+        width: the width of the image in pixels.
+        height: the height of the image in pixels.
+
+    Returns:
+        The boxes in the order given, clamped to the image.
+
+    Raises:
+        BoxInvalid: if a box is not four finite numbers.
+        BoxDegenerate: if a box has no area.
+        BoxOutside: if a box is outside the image.
+    """
+    return tuple(
+        {
+            "id": f"{REFERENCE_PREFIX}{index + 1}",
+            "kind": BOX,
+            "class": item.class_id,
+            "bbox": list(clean_bbox(item.bbox, index, width, height)),
+        }
+        for index, item in enumerate(items)
+    )
 
 
 def box_counts(objects: Sequence[JsonObject]) -> tuple[tuple[str, int], ...]:
