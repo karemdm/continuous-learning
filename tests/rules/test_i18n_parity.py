@@ -143,3 +143,12 @@ def test_en_spells_labeled_the_american_way():
     word = re.compile(r"(?<![{\w])labell", re.IGNORECASE)
     found = sorted(key for key, text in load("en").items() if word.search(text))
     assert not found, f"en texts with labelled/labelling (use labeled/labeling): {found}"
+
+
+def test_pt_detection_texts_say_caixa_never_box():
+    # "bounding box" is the technical term that stays in English; every other pt text says caixa
+    word = re.compile(r"(?<!bounding )\bbox(es)?\b", re.IGNORECASE)
+    found = sorted(
+        key for key, text in load("pt").items() if "box" in key and word.search(PLACEHOLDER.sub("", text))
+    )
+    assert not found, f"pt detection texts with the word box (use caixa): {found}"
