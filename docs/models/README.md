@@ -119,6 +119,7 @@ src/continuous_learning/ml/
   finetune.py                the ml_train and ml_predict jobs of the fine-tuning families
   split.py                   training / validation split by class and near-duplicate group
   box_data.py                the dataset view of a detection training (dataset.jsonl): support boxes, paths, groups
+  box_predictions.py         reads and checks boxes.jsonl; score threshold, NMS per class, at most 100 boxes per image
   model_export.py            the ml_export_model job: ONNX + model.json in a folder
   bench.py                   continuous-learning bench: images/s and peak RAM
   families/<family_id>/
@@ -327,12 +328,17 @@ polygons and also rasterised when the manifest asks for `masks`.
 |---|---|---|
 | `class_scores` | `scores.npy` + `ids.json` + `classes.json` | float32 (n, C), one row per image, columns in `classes.json` order |
 | `novelty` | `novelty.npy` | float32 (n,), k-NN distance to the support ("Don't know") |
-| `boxes` | `boxes.jsonl` | one line per image: `[{bbox, class, score}]`, bbox relative `x, y, w, h` |
+| `boxes` | `boxes.jsonl` | one line per image it could read: `{"image_id", "boxes": [{bbox, class, score}]}`, bbox relative `x, y, w, h`, score 0 to 1 |
 | `instance_masks` | `instances/<image_id>.npz` | RLE masks + class + score per instance |
 | `region_probs` | `regions/<image_id>.npz` | float16 (C, h, w) at patch or model resolution; the core upsamples |
 | `anomaly_maps` | `anomaly/<image_id>.npy` + `image_scores.npy` | float16 heat map; float32 image score |
 
-The core turns these into `suggestions` in the label files (kinds `class`, `box`, `mask`, `region`, `anomaly`), the
+The core checks every file before using it: a line of `boxes.jsonl` that names an image it did not ask for, a
+class of another job, a score out of 0 to 1 or a box that is not four finite numbers stops the job with
+`worker_protocol`; a box is clamped to the image and dropped when nothing of it is left. It then applies the
+score threshold and the non-maximum suppression per class of the parameters (`score_threshold`, `nms_iou`),
+whether or not the family did (both change nothing on boxes that already pass them), and keeps at most 100
+boxes per image. The core turns these into `suggestions` in the label files (kinds `class`, `box`, `mask`, `region`, `anomaly`), the
 review queue and the uncertainty levels.
 
 ### 2.4 Data each family can use

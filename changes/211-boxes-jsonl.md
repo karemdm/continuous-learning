@@ -1,0 +1,1 @@
+- Detection: the core reads the boxes a detection family predicts (`boxes.jsonl`), refuses a file that breaks the format and applies the score threshold and non-maximum suppression per class.
