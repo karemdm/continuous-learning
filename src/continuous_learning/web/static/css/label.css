@@ -364,16 +364,17 @@
 
 /* the Shapes tab of a type with boxes (components/shape-list.js): 28 px rows, never tinted by the class colour */
 .shape-panel { flex: 1; min-block-size: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.shape-list-title { margin: 0; font-size: var(--text-base); font-weight: var(--weight-strong); }
+.shape-list-title { margin: 0; }
+.tab-count { font-family: var(--mono); font-size: var(--text-sm); font-variant-numeric: tabular-nums; color: var(--muted); }
 .shape-list-empty { margin: 0; }
 .shape-list { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; }
 .shape-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  grid-template-columns: 24px auto minmax(0, 1fr) 14px 24px;  /* eye | swatch | name | source | more */
   align-items: center;
   gap: var(--space-2);
   min-block-size: var(--control-sm);
-  padding-inline: var(--space-2) 0;
+  padding-inline: 0 var(--space-1);
   border-radius: var(--radius-sm);
   font-size: var(--text-base);
   cursor: pointer;
@@ -381,8 +382,24 @@
 .shape-row:hover, .shape-row.is-hovered { background: var(--surface-2); }
 .shape-row[aria-selected="true"] { background: var(--brand-soft); box-shadow: inset 2px 0 0 var(--brand); }
 .shape-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.shape-source, .shape-size { font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
-.shape-delete { inline-size: var(--hit-min); min-block-size: var(--hit-min); }
+.shape-source { display: grid; place-items: center; }
+.shape-source .icon { inline-size: 14px; block-size: 14px; }
+/* the eye and the "more" button show on hover, on focus and on the selected row, not as a column of icons; an eye
+   that hides its box stays visible, so the box can be shown again. A touch screen has no hover: always visible */
+.shape-eye, .shape-more > .btn { inline-size: 24px; min-inline-size: 24px; block-size: var(--control-sm); min-block-size: 0; padding: 0; }
+.shape-eye, .shape-more { opacity: 0; }
+.shape-more > .btn { background: transparent; border-color: transparent; }
+.shape-more > .btn:hover, .shape-more > .btn[aria-expanded="true"] { background: var(--surface-3); }
+.shape-row:hover .shape-eye, .shape-row:hover .shape-more, .shape-row.is-hovered .shape-eye, .shape-row.is-hovered .shape-more,
+.shape-row:focus-within .shape-eye, .shape-row:focus-within .shape-more,
+.shape-row[aria-selected="true"] .shape-eye, .shape-row[aria-selected="true"] .shape-more,
+.shape-row.is-hidden .shape-eye, .shape-more:has([aria-expanded="true"]) { opacity: 1; }
+.shape-row.is-hidden .shape-name, .shape-row.is-hidden .class-swatch, .shape-row.is-hidden .shape-source { opacity: 0.5; }
+@media (pointer: coarse) {
+  .shape-row { grid-template-columns: var(--hit-min) auto minmax(0, 1fr) 14px var(--hit-min); }
+  .shape-eye, .shape-more { opacity: 1; }
+  .shape-eye, .shape-more > .btn { inline-size: var(--hit-min); min-inline-size: var(--hit-min); }
+}
 .canvas[data-tool="pan"] { cursor: grab; }
 .shape-footer { display: grid; gap: var(--space-2); padding-block-start: var(--space-2); border-block-start: 1px solid var(--border); }
 .shape-footer[hidden] { display: none; }
@@ -399,6 +416,7 @@
 /* ---------- the class picker (Label screen and dialogs) ---------- */
 
 .picker { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
+.label-classes .picker { display: flex; align-content: start; }  /* the list sits right under the search field (models.css makes a .picker a grid that stretches its first row) */
 .picker-search { position: sticky; inset-block-start: 0; z-index: 2; padding-block: var(--space-1) var(--space-2); background: var(--surface); }
 .picker-input { inline-size: 100%; }
 .picker-scroll { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; padding: 2px; }

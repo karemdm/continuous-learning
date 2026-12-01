@@ -14,7 +14,8 @@ let counter = 0;
 /**
  * Create the tabs.
  * @param {Object} options - how it works.
- * @param {Array<{id: string, label: string, panel: HTMLElement}>} options.tabs - the tabs: `label` is a text key.
+ * @param {Array<{id: string, label: string, panel: HTMLElement, count?: Function}>} options.tabs - the tabs: `label`
+ *   is a text key; `count`, when given, gives the number shown after the name (mono, muted), or null for none.
  * @param {string} options.initial - the id of the tab to show first.
  * @param {Function} [options.onChange] - called with the id when the person chooses a tab.
  * @returns {Object} the tabs: `element` (tab list and panels), `show(id)`, `current()` and `refresh()`.
@@ -54,7 +55,8 @@ export function createLabelTabs({ tabs, initial, onChange = () => {} }) {
       const button = buttons.get(tab.id);
       button.setAttribute("aria-selected", String(chosen));
       button.tabIndex = chosen ? 0 : -1;
-      button.textContent = t(tab.label);
+      const count = tab.count ? tab.count() : null;
+      button.replaceChildren(t(tab.label), ...(count === null ? [] : [" ", el("span", { class: "tab-count", text: String(count) })]));
       tab.panel.hidden = !chosen;
     }
     list.setAttribute("aria-label", t("ui.label.panel"));

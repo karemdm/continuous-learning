@@ -1,9 +1,12 @@
 /**
  * The Shapes tab of the Label workspace (design of issue #202, 3.4): one 28 px row per box of the image on screen,
- * with the class (swatch and full name), where it came from and a delete button. Hovering a row highlights its box
- * on the image and the other way round; clicking a row selects the box. The arrow keys move between rows, Enter
- * selects the box and Delete deletes it. The class colour is only the swatch: rows are never tinted. The footer
- * says whether the image is marked complete and lists the classes marked "not here", each with a remove button.
+ * with the eye (hide or show the box; Shift+click shows only the class of the row), the class (swatch and full
+ * name), where it came from and the "more" menu (duplicate, delete). The eye and the menu show on hover, on focus
+ * and on the selected row (always on a touch screen), so the list is not a column of buttons. Hovering a row
+ * highlights its box on the image and the other way round; clicking a row selects the box. The arrow keys move
+ * between rows, Enter selects the box and Delete deletes it. The class colour is only the swatch: rows are never
+ * tinted. The footer says whether the image is marked complete and lists the classes marked "not here", each with a
+ * remove button.
  * @module components/shape-list
  */
 
@@ -11,6 +14,10 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { classSwatch } from "./class-chip.js";
+import { createMenu } from "./menu.js";
+
+const SOURCE_ICON = { human: "person", corrected: "edit" };
+const MENU_GAP = 4;
 
 /**
  * Create the list.
@@ -22,20 +29,108 @@ import { classSwatch } from "./class-chip.js";
  * @param {Function} options.onHover - called with the id of the hovered row, or null.
  * @param {Function} options.onDelete - called with the id of the box to delete.
  * @param {Function} options.onPresent - called with a class id whose "not here" mark is removed.
- * @returns {Object} the list: `element`, `update(boxes, selectedId, marks)`, `setHover(id)`, `count()` and
- *   `refresh()`.
+ * @param {Function} options.onDuplicate - called with the id of the box to duplicate.
+ * @param {Function} options.onVisibility - called with `(hidden, isolated)` when the eyes change: the ids of the
+ *   hidden boxes (a Set) and the class shown alone (an id, or null).
+ * @returns {Object} the list: `element`, `update(boxes, selectedId, marks)`, `setHover(id)`, `count()`,
+ *   `refresh()` and `resetView()` (every box shown again, for the next image).
  */
-export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, onDelete, onPresent }) {
+export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onVisibility }) {
   let boxes = [];
   let selectedId = null;
   let hoverId = null;
+  let hidden = new Set();
+  let isolated = null;
   /** @type {{complete: boolean, absent: string[]}|null} */
   let marks = null;
   const footer = el("div", { class: "shape-footer" });
-  const title = el("h3", { class: "shape-list-title" });
+  const title = el("h3", { class: "sr-only shape-list-title", "aria-live": "polite" });
   const empty = el("p", { class: "muted shape-list-empty" });
   const list = el("ul", { class: "shape-list", role: "listbox" });
   const element = el("div", { class: "shape-panel" }, title, empty, list, footer);
+
+  /**
+   * Tell the screen which boxes are hidden and which class is shown alone.
+   */
+  function showView() {
+    onVisibility(new Set(hidden), isolated);
+  }
+
+  /**
+   * Hide a box or show it again; with Shift, show only the class of the box (again: every class).
+   * @param {Object} box - the box of the row.
+   * @param {boolean} alone - true when the eye was pressed with Shift.
+   */
+  function toggleEye(box, alone) {
+    if (alone) {
+      isolated = isolated === box.class_id ? null : box.class_id;
+      hidden = new Set();
+    } else if (hidden.has(box.id)) {
+      hidden.delete(box.id);
+    } else {
+      hidden.add(box.id);
+    }
+    showView();
+    paint();
+  }
+
+  /**
+   * Open the menu of a row where the button is, outside the scrolling list so that no row clips it.
+   * @param {HTMLElement} wrapper - the menu of the row.
+   */
+  function placeMenu(wrapper) {
+    const menuList = wrapper.querySelector(".menu-list");
+    const anchor = wrapper.getBoundingClientRect();
+    menuList.style.position = "fixed";
+    menuList.style.insetInlineStart = "auto";
+    menuList.style.insetInlineEnd = `${Math.round(window.innerWidth - anchor.right)}px`;
+    const room = window.innerHeight - anchor.bottom;
+    const above = room < menuList.offsetHeight + MENU_GAP && anchor.top > room;
+    menuList.style.insetBlockStart = above ? "auto" : `${Math.round(anchor.bottom + MENU_GAP)}px`;
+    menuList.style.insetBlockEnd = above ? `${Math.round(window.innerHeight - anchor.top + MENU_GAP)}px` : "auto";
+  }
+
+  /**
+   * Build the eye and the "more" button of a row.
+   * @param {Object} box - the box.
+   * @param {string} name - the class name.
+   * @param {string} tab - the tabindex of the buttons ("0" on the row that takes the focus).
+   * @returns {HTMLElement[]} the eye button and the menu.
+   */
+  function actionsOf(box, name, tab) {
+    const off = hidden.has(box.id);
+    const eye = el(
+      "button",
+      {
+        type: "button",
+        class: "btn btn-ghost btn-icon shape-eye",
+        tabindex: tab,
+        "aria-pressed": String(off),
+        "aria-label": t("ui.boxes.hide_one", { name }),
+        title: t("ui.boxes.hide_hint"),
+        onclick: (event) => {
+          event.stopPropagation();
+          toggleEye(box, event.shiftKey);
+        },
+      },
+      icon(off ? "eye_off" : "eye"),
+    );
+    const more = createMenu({
+      label: t("ui.boxes.more_one", { name }),
+      items: [
+        { label: t("ui.boxes.duplicate"), icon: "copy", onSelect: () => onDuplicate(box.id) },
+        { label: t("ui.boxes.delete"), icon: "trash", danger: true, onSelect: () => onDelete(box.id) },
+      ],
+    });
+    more.classList.add("shape-more");
+    const button = more.querySelector("button");
+    button.tabIndex = Number(tab);
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      placeMenu(more);
+    });
+    return [eye, more];
+  }
 
   /**
    * Draw the footer: the state of the image and the classes marked "not here".
@@ -74,27 +169,27 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
     list.replaceChildren(
       ...boxes.map((box, index) => {
         const item = classOf(box.class_id);
+        const name = item ? item.name : box.class_id;
+        const tab = box.id === selectedId || (selectedId === null && index === 0) ? "0" : "-1";
+        const [eye, more] = actionsOf(box, name, tab);
         const row = el(
           "li",
           {
             class: "shape-row",
             role: "option",
-            tabindex: box.id === selectedId || (selectedId === null && index === 0) ? "0" : "-1",
+            tabindex: tab,
             "aria-selected": String(box.id === selectedId),
             "aria-label": describe(box),
             "data-box": box.id,
           },
-          item ? classSwatch(item) : null,
-          el("span", { class: "shape-name", text: item ? item.name : box.class_id, title: item ? item.name : box.class_id }),
-          el("span", { class: "shape-source muted", text: t(`ui.boxes.source.${box.source ?? "human"}`) }),
-          el("span", { class: "shape-size muted", text: sizeOf(box) }),
-          el(
-            "button",
-            { type: "button", class: "btn btn-ghost btn-icon shape-delete", tabindex: "-1", "aria-label": t("ui.boxes.delete_one", { name: item ? item.name : box.class_id }), title: t("ui.boxes.delete"), onclick: (event) => { event.stopPropagation(); onDelete(box.id); } },
-            icon("trash"),
-          ),
+          eye,
+          classSwatch(item ?? { color: "transparent" }),
+          el("span", { class: "shape-name", text: name, title: `${name}, ${sizeOf(box)}` }),
+          el("span", { class: "shape-source muted", title: t(`ui.boxes.source.${box.source ?? "human"}`) }, icon(SOURCE_ICON[box.source ?? "human"] ?? "check")),
+          more,
         );
         row.classList.toggle("is-hovered", box.id === hoverId);
+        row.classList.toggle("is-hidden", hidden.has(box.id));
         row.addEventListener("click", () => onSelect(box.id));
         row.addEventListener("pointerenter", () => onHover(box.id));
         row.addEventListener("pointerleave", () => onHover(null));
@@ -132,7 +227,12 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
     if (next !== null) {
       event.preventDefault();
       event.stopPropagation();
-      rows.forEach((row, index) => row.setAttribute("tabindex", index === next ? "0" : "-1"));
+      rows.forEach((row, index) => {
+        row.setAttribute("tabindex", index === next ? "0" : "-1");
+        for (const button of row.querySelectorAll(".shape-eye, .shape-more > button")) {
+          button.tabIndex = index === next ? 0 : -1;
+        }
+      });
       rows[next].focus();
       onHover(rows[next].dataset.box);
     }
@@ -149,6 +249,11 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
      */
     update(next, selected, nextMarks = null) {
       boxes = next;
+      const shown = new Set([...hidden].filter((id) => next.some((box) => box.id === id)));
+      if (shown.size !== hidden.size) {
+        hidden = shown;
+        showView();
+      }
       selectedId = selected;
       marks = nextMarks;
       paint();
@@ -166,6 +271,14 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
       }
     },
     count: () => boxes.length,
+    /** Show every box again (the next image has other boxes). */
+    resetView() {
+      if (hidden.size > 0 || isolated !== null) {
+        hidden = new Set();
+        isolated = null;
+        showView();
+      }
+    },
     refresh() {
       paint();
       paintFooter();

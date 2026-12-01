@@ -34,6 +34,7 @@ const CHIP_MIN_HEIGHT = 24;
 const CHIP_ROOM = 22;
 const RING_ROOM = 13;  // the chip of the selected box sits above its ring
 const NEW_BOX_SHARE = 0.2;
+const DUPLICATE_SHIFT = 0.02;  // a copy sits 2 % of the image right and down, so it does not hide the original
 /** From this many boxes on one image the outlines take the thin step (2 px and a 1 px halo). */
 export const DENSE_FROM = 41;
 
@@ -117,11 +118,13 @@ export function resizeBox([x, y, w, h], handle, dx, dy, minW, minH) {
  * @param {Function} options.classOf - gives the class of an id (`{id, name, color}`), or undefined.
  * @param {Function} options.digitOf - gives the shortcut digit (1 to 9) of a class id, or null.
  * @returns {Object} the editor: `setImage`, `setBoxes`, `boxes`, `select`, `selected`, `setHover`, `setTool`,
- *   `tool`, `setZoom`, `setFill`, `setPeek`, `nudge`, `resizeBy`, `addAtCentre`, `deleteSelected`, `deleteAll`,
+ *   `tool`, `setZoom`, `setFill`, `setPeek`, `nudge`, `resizeBy`, `addAtCentre`, `deleteSelected`, `deleteAll`, `setVisibility`, `duplicate`,
  *   `deleteBox`, `setClassOfSelected`, `cancel`, `walk`, `describe`, `sizeText` and `render`.
  */
 export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf }) {
   let boxes = [];
+  let hiddenIds = new Set();
+  let isolatedClass = null;
   let size = { width: 1, height: 1 };
   let selectedId = null;
   let hoverId = null;
@@ -208,7 +211,7 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
    */
   function render() {
     const rect = surface.getBoundingClientRect();
-    const nodes = boxes.map((box) => {
+    const nodes = boxes.filter((box) => !hiddenIds.has(box.id)).map((box) => {
       const item = classOf(box.class_id);
       const selected = box.id === selectedId;
       const hovered = box.id === hoverId;
@@ -221,7 +224,8 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
       });
       node.classList.toggle("is-selected", selected);
       node.classList.toggle("is-hovered", hovered);
-      node.classList.toggle("is-dimmed", hoverId !== null && !hovered && !selected);
+      const apart = isolatedClass !== null && box.class_id !== isolatedClass;
+      node.classList.toggle("is-dimmed", (hoverId !== null && !hovered && !selected) || (apart && !selected && !hovered));
       place(node, box.bbox);
       const screenW = box.bbox[2] * rect.width;
       const screenH = box.bbox[3] * rect.height;
@@ -546,6 +550,34 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
       selectedId = null;
       commit(boxes.filter((box) => box.id !== id), "delete");
       onSelect(null);
+      return true;
+    },
+    /**
+     * Hide boxes (the eye of the Shapes list: not drawn, not hit-tested) and dim the boxes of the other classes.
+     * @param {Set<string>} ids - the ids of the boxes to hide.
+     * @param {string|null} classId - the class shown alone (the others are dimmed), or null.
+     */
+    setVisibility(ids, classId) {
+      hiddenIds = ids;
+      isolatedClass = classId;
+      render();
+    },
+    /**
+     * Add a copy of a box, a little to the right and down, and select it.
+     * @param {string} id - the id of the box to copy.
+     * @returns {boolean} true when the box was copied.
+     */
+    duplicate(id) {
+      const box = boxes.find((item) => item.id === id);
+      if (!box) {
+        return false;
+      }
+      const [x, y, w, h] = box.bbox;
+      const bbox = clampBox([Math.min(x + DUPLICATE_SHIFT, 1 - w), Math.min(y + DUPLICATE_SHIFT, 1 - h), w, h], minW(), minH());
+      const copy = { ...box, id: nextBoxId(taken), bbox, source: "human" };
+      selectedId = copy.id;
+      commit([...boxes, copy], "add");
+      onSelect(copy.id);
       return true;
     },
     /**

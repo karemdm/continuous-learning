@@ -456,9 +456,16 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   classification and `Classes | Shapes | Info` for boxes (the panel lists only the tabs that have content); `Model
   (suggestion, "Looks like", why)` joins when there is a model. Info shows file, size, position in the list, and the
   class and how it was set (classification) or the number of boxes. **Shapes** lists the boxes of the image: 28 px
-  rows with the class swatch and full name, the source (you, corrected, confirmed, batch), the size in pixels of the
-  image and a delete button; no tint, the selected row has a soft fill and a 2 px bar; hovering a row highlights its
-  box and dims the others, and the other way round; arrows, Enter and Delete work in the list.
+  rows (36 on a touch screen, 44 px hit) laid out as eye 24 | swatch 10 | class name | source icon 14 (you,
+  corrected, confirmed; the size is in the tooltip) | "more" 24; no tint, the selected row has a soft fill and a 2 px
+  bar; hovering a row highlights its box and dims the others, and the other way round; arrows, Enter and Delete work
+  in the list. The eye hides a box (not drawn, not hit-tested; the row stays, muted, with the eye-off icon) and
+  `Shift`+click shows only the class of the row (the other boxes dim to `--overlay-dim`; again to show all); the "more"
+  menu has Duplicate and Delete box. The eye and the menu show on hover, on focus and on the selected row, not as a
+  column of icons (always visible on a touch screen). The tab reads "Shapes 45" (count in mono, muted); the sentence
+  "45 boxes in this image" is only the live text for screen readers. Lock, Change class and the All | Yours |
+  Suggestions chips with the sort are not built yet (the chips arrive with the suggestion review). The Classes tab
+  starts right under its search field; only the footer ("Go to the next image after labeling") sits at the bottom.
 - **Queue** (built; left, collapsible with the rail button and its own Close, the choice is kept in the browser; open
   the first time only from 1600 px so a narrower window keeps the room for the image): follows the active type (an image
   is "done" per type); a horizontal filmstrip under the canvas from 768 to 1099 px and under the classes on phones.
@@ -1067,6 +1074,10 @@ palette (a class colour of `#808080` vanishes on a grey image). The palette is `
   no room, and a wide lightness spread is the better trade. So on a surface a class colour is always inside a ring in
   `--class-ring` (`--text`, at least 3:1 on every surface in both themes) next to the class name; on images the
   outline has its halo (5.6). The colour is decoration; the name carries the meaning.
+- **Open for the palette review**: class 1 (`#1f5fbf`) and the brand blue (`--brand` `#2457d6`) are 1.01:1 apart in the
+  light theme, so a class 1 chip on the canvas, a queue badge and a primary button look alike, and the selected ring
+  (`--selected-on-canvas`, 2.45:1 against a class 1 outline) is told apart from class 1 only by its black and white
+  sandwich. Decide whether class 1 should leave the brand hue; nothing was changed yet.
 - **Text on a class colour** is black (`--on-class-dark`) or white (`--on-class-light`), whichever has the higher
   contrast (`onColor` in `class-chip.js`, the same rule in the test): 4.75 to 16.4 over the 12 colours, at least
   4.5:1 each. Black is on 2, 3, 4, 5, 6, 7, 10 and 12; white on 1, 8, 9 and 11.

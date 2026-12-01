@@ -211,6 +211,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     onHover: (id) => editor.setHover(id),
     onDelete: (id) => editor.deleteBox(id),
     onPresent: (classId) => toggleAbsent(classId),
+    onDuplicate: (id) => editor.duplicate(id),
+    onVisibility: (hidden, isolated) => editor?.setVisibility(hidden, isolated),
   });
   const auto = q("#label-auto");
   auto.checked = autoAdvance;
@@ -221,7 +223,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   const tabs = createLabelTabs({
     tabs: [
       { id: "classes", label: "ui.label.classes", panel: q("#label-panel-classes") },
-      { id: "shapes", label: "ui.boxes.shapes.tab", panel: shapes.element },
+      { id: "shapes", label: "ui.boxes.shapes.tab", panel: shapes.element, count: () => shapes.count() },
       { id: "info", label: "ui.label.tab.info", panel: info.element },
     ],
     initial: readSetting(TAB_KEY, "classes"),
@@ -720,6 +722,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     q("#label-dimensions").textContent = image ? t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }) : "";
     selectedId = null;
     editor.setBoxes([]);
+    shapes.resetView();
     paintShapes();
     paintCurrent();
     if (!image) {

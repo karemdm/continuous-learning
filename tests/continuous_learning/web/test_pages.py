@@ -1700,6 +1700,27 @@ def test_the_strip_over_the_image_keeps_one_height_and_one_line():
     assert 'el("kbd", { text: "Ctrl+Enter" })' in box
 
 
+def test_the_right_panel_of_boxes_starts_at_the_top_and_keeps_its_row_actions_quiet():
+    css = read_static("css", "label.css")
+    # the Classes list sits under the search field (models.css makes a .picker a grid that stretches row one)
+    assert ".label-classes .picker { display: flex; align-content: start; }" in css
+    # the eye and the "more" button show on hover, focus and the selected row; always on a touch screen
+    assert ".shape-eye, .shape-more { opacity: 0; }" in css
+    assert ".shape-row:focus-within .shape-eye" in css and "@media (pointer: coarse)" in css
+    assert "grid-template-columns: 24px auto minmax(0, 1fr) 14px 24px;" in css
+    shapes = read_static("js", "components", "shape-list.js")
+    assert 'class: "btn btn-ghost btn-icon shape-eye"' in shapes and "createMenu" in shapes
+    assert "toggleEye(box, event.shiftKey)" in shapes and "onVisibility" in shapes
+    assert "shape-delete" not in shapes  # no permanent delete icon on every row
+    screen = read_static("js", "components", "box-screen.js")
+    assert "count: () => shapes.count()" in screen  # "Shapes 45" in the tab
+    assert "shapes.resetView()" in screen  # the next image shows every box
+    tabs = read_static("js", "components", "label-tabs.js")
+    assert 'class: "tab-count"' in tabs
+    editor = read_static("js", "components", "box-editor.js")
+    assert "hiddenIds.has(box.id)" in editor and "isolatedClass" in editor
+
+
 @needs_node
 def test_a_kind_with_no_learning_family_yet_is_not_learnable_so_the_route_is_not_called():
     families = "[{id: 'knn', functionality: 'classification'}, {id: 'fake-x', functionality: 'detection'}]"
