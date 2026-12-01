@@ -44,6 +44,7 @@ import { createProvenanceLegend } from "./provenance-legend.js";
 import { createReviewFilter } from "./review-filter.js";
 import { createLabelProgress } from "./label-progress.js";
 import { createLabelQueue } from "./label-queue.js";
+import { emptyList } from "./review-empty.js";
 import { createScopeStrip, formatScope, parseScope, readScopeSummary, scopeExists } from "./label-scope.js";
 import { createLabelSession } from "./label-session.js";
 import { createLabelTabs } from "./label-tabs.js";
@@ -633,12 +634,30 @@ export async function mountLabel(root, project, signal, scope = null) {
   }
 
   /**
+   * Show the empty state of the list where the image was (one sentence and the one button that helps), or hide it.
+   * @param {string|null} text - the sentence, or null to hide the empty state.
+   * @param {{label: string, onClick: Function}} [action] - the button.
+   */
+  function showEmptyState(text, action) {
+    q("#label-empty-state").hidden = text === null;
+    if (text !== null) {
+      q("#label-empty-state-text").textContent = text;
+      const button = q("#label-empty-state-action");
+      button.textContent = action.label;
+      button.onclick = action.onClick;
+    }
+  }
+
+  /**
    * Open an image of the queue on screen.
    * @param {number} index - its position (-1 when the queue is empty).
    * @param {Object|null} image - the image.
    */
   function showImage(index, image) {
     showNote(null);
+    showEmptyState(null);
+    q("#label-save").hidden = !image;
+    q("#label-picker-host").inert = !image;  // no class can be given to an image that is not in the list
     paintQueue();
     q("#label-name").textContent = image ? image.name : "";
     q("#label-name").title = image ? image.name : "";  // the full name when a phone shortens it
@@ -651,11 +670,9 @@ export async function mountLabel(root, project, signal, scope = null) {
       loadSuggestion(image);
     }
     if (!image) {
-      canvas.fit();
+      canvas.clear();
       q("#label-canvas").classList.add("is-empty");
-      if (filter.kind === "review") {
-        showReviewEmpty();
-      }
+      showListEmpty();
       return;
     }
     q("#label-canvas").classList.remove("is-empty");
@@ -837,18 +854,11 @@ export async function mountLabel(root, project, signal, scope = null) {
   }
 
   /**
-   * Say why "Suggestions to review" is empty, with the one button that helps.
+   * Say why the list is empty, with the one button that helps (the sentence and the button come from `emptyList`).
    */
-  function showReviewEmpty() {
-    if (!hasModel) {
-      showNote(t("ui.review.empty.no_model"), { label: t("ui.review.empty.go_learn"), onClick: () => learn.button.querySelector("button")?.focus() });
-    } else if (filter.level && (review?.to_review ?? 0) > 0) {
-      showNote(t("ui.review.empty.level", { level: levelText(filter.level) }), { label: t("ui.review.empty.all_levels"), onClick: () => chooseReview({ level: null }) });
-    } else if (!includeHeld && (review?.held_back ?? 0) > 0) {
-      showNote(t("ui.review.empty.held", { count: formatNumber(review.held_back) }), { label: t("ui.review.empty.include"), onClick: () => chooseReview({ includeReference: true }) });
-    } else {
-      showNote(t("ui.review.empty.done", { count: formatNumber(review?.to_label ?? 0) }), { label: t("ui.review.empty.show_to_label"), onClick: () => chooseReview({ segment: "to_label", level: null }) });
-    }
+  function showListEmpty() {
+    const empty = emptyList({ kind: filter.kind, hasModel, level: filter.level ?? null, includeHeld, review, waiting: summary?.unlabeled ?? 0 });
+    showEmptyState(empty.text, { label: empty.label, onClick: () => (empty.next === null ? learn.button.querySelector("button")?.focus() : chooseReview(empty.next)) });
   }
 
   /**

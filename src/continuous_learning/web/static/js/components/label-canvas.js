@@ -247,6 +247,18 @@ export function createLabelCanvas({ onZoom, onSwipe }) {
       original.src = src;
     },
     /**
+     * Take the image away (the list is empty): nothing is left on screen that could be mistaken for the current one.
+     */
+    clear() {
+      token += 1;
+      size = null;
+      zoom = 1;
+      apply();
+      failure.hidden = true;
+      picture.removeAttribute("src");
+      picture.alt = "";
+    },
+    /**
      * Preload an original so the next image shows at once.
      * @param {string} src - address of the original.
      */

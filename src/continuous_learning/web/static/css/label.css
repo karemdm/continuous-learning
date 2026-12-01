@@ -222,7 +222,13 @@
 .label-work { position: relative; flex: 1; min-block-size: 0; display: flex; gap: var(--space-2); }
 .label-rail { flex: none; display: flex; }
 .label-canvas { flex: 1; min-inline-size: 0; min-block-size: 0; display: flex; }
-.label-canvas.is-empty { opacity: 0.4; }
+.label-canvas.is-empty { display: none; }
+.label-save[hidden] { display: none; }
+.label-picker-host[inert] { opacity: 0.5; }  /* no class can be given while the list is empty */
+/* an empty list: icon, one sentence and one button where the image was (spec 2.3) */
+.label-empty-state { flex: 1; min-inline-size: 0; display: grid; place-content: center; justify-items: center; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-sm); background: var(--surface-2); text-align: center; }
+.label-empty-state[hidden] { display: none; }
+.label-empty-state p { margin: 0; max-inline-size: 28rem; color: var(--text-2); }
 .canvas {
   position: relative;
   flex: 1;

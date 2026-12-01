@@ -240,7 +240,11 @@
       <button type="button" class="btn btn-ghost btn-sm" id="selection-clear" hidden
               data-i18n="ui.data.selection.clear">{{ t["ui.data.selection.clear"] }}</button>
     </div>
-    <p class="muted" id="library-nomatch" hidden data-i18n="ui.data.filter.none">{{ t["ui.data.filter.none"] }}</p>
+    {#- an empty list: one sentence and the one button that helps -#}
+    <div class="library-nomatch" id="library-nomatch" hidden>
+      <p class="muted" id="library-nomatch-text" role="status"></p>
+      <button type="button" class="btn btn-primary" id="library-nomatch-action"></button>
+    </div>
     <div id="data-grid"></div>
   </section>
 
@@ -310,6 +314,12 @@
         <div class="label-work" id="label-work">
           <div class="label-rail" id="label-rail"></div>
           <div class="label-canvas" id="label-canvas"></div>
+          {#- an empty list: the image is cleared and one sentence with the one button that helps takes its place -#}
+          <div class="label-empty-state" id="label-empty-state" hidden>
+            <span class="empty-icon" aria-hidden="true">{{ icon("label") }}</span>
+            <p class="prose" id="label-empty-state-text" role="status"></p>
+            <button type="button" class="btn btn-primary" id="label-empty-state-action"></button>
+          </div>
         </div>
         <div class="label-toolbar" role="toolbar" aria-label="{{ t['ui.label.nav'] }}" data-i18n-aria-label="ui.label.nav">
           <button type="button" class="btn btn-ghost btn-icon" id="label-prev" data-i18n-aria-label="ui.label.previous"

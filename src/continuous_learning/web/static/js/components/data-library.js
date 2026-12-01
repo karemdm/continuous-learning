@@ -37,6 +37,7 @@ import { openLabeledImport } from "./labeled-dialog.js";
 import { openLightbox } from "./lightbox.js";
 import { createMenu } from "./menu.js";
 import { createProvenanceLegend } from "./provenance-legend.js";
+import { emptyList } from "./review-empty.js";
 import { createReviewFilter } from "./review-filter.js";
 import { createReferenceBar } from "./reference-bar.js";
 import { canPromote, startPromote } from "./reference-promote.js";
@@ -69,6 +70,7 @@ export async function mountLibrary(root, project, signal) {
   const segments = new Set(["to_label", "review", "labeled"]);
   let filter = asked !== null && (segments.has(asked.kind) || classes.some((item) => item.id === asked.classId)) ? asked : ALL;
   let review = null;
+  let currentModel = null;  // the number of the model the suggestions come from, null while there is none
   let scope = WHOLE;
   let tab = readSetting(TAB_KEY, "images") === "tasks" ? "tasks" : "images";
   let projectImages = 0;  // images of the project (kept while no filter or scope narrows the list)
@@ -164,6 +166,9 @@ export async function mountLibrary(root, project, signal) {
     q("#data-tab-tasks-count").textContent = importing ? "" : formatNumber(tasks.length);
     q("#data-tab-images-count").textContent = importing ? "" : formatNumber(projectImages);
     q("#library-nomatch").hidden = !(total === 0 && narrowed && !loading);
+    if (!q("#library-nomatch").hidden) {
+      paintNoMatch();
+    }
     q("#library-count").textContent =
       total === 0 ? t("ui.data.count", { count: 0 }) : t("ui.data.showing", { shown: loaded, count: total });
     const allShown = loaded > 0 && selected === loaded;
@@ -514,13 +519,7 @@ export async function mountLibrary(root, project, signal) {
   });
   filters.set(filter);
   const reviewFilter = createReviewFilter({
-    onChange: (state) => {
-      filter = state.segment === null ? ALL : { kind: state.segment, classId: null, level: state.level, includeReference: state.includeReference };
-      filters.set(filter);
-      paint();
-      grid.reload(filter);
-      readReview();
-    },
+    onChange: applyReview,
     onEverything: () => {
       filter = ALL;
       reviewFilter.set({ segment: null, level: null });
@@ -543,6 +542,36 @@ export async function mountLibrary(root, project, signal) {
   q("#data-filters").append(reviewFilter.element, el("div", { class: "data-filter-row" }, filters.element, inLabel, legend.element));
 
   /**
+   * Show a state of the review filter: the grid is read again with it.
+   * @param {Object} state - the `ReviewState` (segment, level, includeReference).
+   */
+  function applyReview(state) {
+    filter = state.segment === null ? ALL : { kind: state.segment, classId: null, level: state.level, includeReference: state.includeReference };
+    filters.set(filter);
+    paint();
+    grid.reload(filter);
+    readReview();
+  }
+
+  /**
+   * Say why the grid is empty, with the one button that helps (the sentence and the button come from `emptyList`).
+   */
+  function paintNoMatch() {
+    const empty = emptyList({ kind: filter.kind, hasModel: currentModel !== null, level: filter.level ?? null, includeHeld: Boolean(filter.includeReference), review, waiting: (review?.to_label ?? 0) + (review?.to_review ?? 0) });
+    q("#library-nomatch-text").textContent = empty.text;
+    const button = q("#library-nomatch-action");
+    button.textContent = empty.label;
+    button.onclick = () => {
+      if (empty.next === null) {
+        learn.button.querySelector("button")?.focus();
+        return;
+      }
+      reviewFilter.set(empty.next);
+      applyReview(reviewFilter.state());
+    };
+  }
+
+  /**
    * Read the three buckets of the scope and the suggestions per level, and show them on the review filter.
    * @returns {Promise<void>} resolves when they are shown (the numbers stay when they cannot be read).
    */
@@ -559,7 +588,6 @@ export async function mountLibrary(root, project, signal) {
     }
   }
 
-  let currentModel = null;
   const learn = createLearnPanel({
     projectId: project.id,
     type: project.type,

@@ -479,6 +479,25 @@ def test_label_folds_the_model_banner_and_keeps_the_answer_strip_above_the_botto
     assert "position: sticky; inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px)" in phone
 
 
+def test_an_empty_list_clears_the_image_and_offers_one_button_in_label_and_data():
+    screen = read_static("js", "components", "label-screen.js")
+    assert (
+        "canvas.clear();" in screen
+        and '#label-save").hidden = !image' in screen
+        and '#label-picker-host").inert = !image' in screen
+    )
+    assert "emptyList(" in screen and "emptyList(" in read_static("js", "components", "data-library.js")
+    words = read_static("js", "components", "review-empty.js")
+    for key in (
+        "ui.review.empty.no_model",
+        "ui.review.empty.done",
+        "ui.label.empty.labeled",
+        "ui.label.empty.unlabeled",
+    ):
+        assert key in words
+    assert "library-nomatch-action" in read_static("js", "components", "data-library.js")
+
+
 def test_the_label_calls_use_the_routes_of_the_classification_type():
     for name in ("label-screen.js", "label-session.js"):
         script = read_static("js", "components", name)

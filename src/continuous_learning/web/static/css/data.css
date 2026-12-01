@@ -464,3 +464,8 @@
 .export-written summary { cursor: pointer; font-size: var(--text-base); color: var(--text-2); }
 .export-written[open] summary { margin-block-end: var(--space-2); }
 .export-other { justify-self: start; }
+
+/* an empty grid (a segment with nothing in it): one sentence and the one button that helps */
+.library-nomatch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-block: var(--space-3); padding: var(--space-3); border: 1px dashed var(--border-strong); border-radius: var(--radius-md); background: var(--surface-2); }
+.library-nomatch[hidden] { display: none; }
+.library-nomatch p { margin: 0; flex: 1 1 16rem; }

@@ -1,0 +1,46 @@
+/**
+ * What an empty list of the review says and offers, shared by the Label queue and the Data grid: one sentence and the
+ * one button that helps (spec 2.3), never a stale image or a bare "No images". The sentence depends on why the list is
+ * empty: no model yet, a level with none, only images kept to measure left, everything reviewed, nothing labeled yet
+ * or everything labeled.
+ * @module components/review-empty
+ */
+
+import { formatNumber } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
+import { levelText } from "./provenance-chip.js";
+
+/**
+ * Choose the sentence and the button of an empty list.
+ * @param {Object} options - what is known.
+ * @param {string} options.kind - the segment shown: "to_label", "review", "labeled" or another filter (a class).
+ * @param {boolean} options.hasModel - true from the first model on.
+ * @param {string|null} options.level - the level chosen under "Suggestions to review", or null.
+ * @param {boolean} options.includeHeld - true when the images kept to measure are already in the list.
+ * @param {Object|null} options.review - the `suggestions` block of the summary (`to_review`, `to_label`, `held_back`).
+ * @param {number} options.waiting - the number of images nobody labeled.
+ * @returns {{text: string, label: string, next: Object|null}} the sentence, the text of the button and what the button
+ *   chooses on the review filter (`{segment, level, includeReference}` as far as it changes), or null for "go to Learn".
+ */
+export function emptyList({ kind, hasModel, level, includeHeld, review, waiting }) {
+  const toLabel = { label: t("ui.review.empty.show_to_label"), next: { segment: "to_label", level: null } };
+  if (kind === "review") {
+    if (!hasModel) {
+      return { text: t("ui.review.empty.no_model"), label: t("ui.review.empty.go_learn"), next: null };
+    }
+    if (level && (review?.to_review ?? 0) > 0) {
+      return { text: t("ui.review.empty.level", { level: levelText(level) }), label: t("ui.review.empty.all_levels"), next: { level: null } };
+    }
+    if (!includeHeld && (review?.held_back ?? 0) > 0) {
+      return { text: t("ui.review.empty.held", { count: formatNumber(review.held_back) }), label: t("ui.review.empty.include"), next: { includeReference: true } };
+    }
+    return { text: t("ui.review.empty.done", { count: formatNumber(review?.to_label ?? 0) }), ...toLabel };
+  }
+  if (kind === "unlabeled" || kind === "to_label") {
+    return { text: t("ui.label.empty.unlabeled"), label: t("ui.label.empty.show_labeled"), next: { segment: "labeled", level: null } };
+  }
+  if (kind === "labeled") {
+    return { text: t("ui.label.empty.labeled", { count: formatNumber(waiting) }), ...toLabel };
+  }
+  return { text: t("ui.data.filter.none"), ...toLabel };
+}
