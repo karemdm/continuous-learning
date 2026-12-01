@@ -1610,6 +1610,7 @@ def test_the_box_screen_registers_every_shortcut_of_the_design():
     assert described == {
         "select",
         "box",
+        "hide_all",
         "class",
         "add",
         "nudge",
