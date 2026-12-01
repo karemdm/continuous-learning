@@ -545,6 +545,24 @@ def test_a_phone_gets_one_add_images_menu_instead_of_three_buttons():
     assert ".add-buttons { display: none; }" in block and ".add-menu { display: block;" in block
 
 
+def test_a_phone_turns_each_version_row_into_three_lines_and_the_desktop_table_stays():
+    css = read_static("css", "models.css")
+    desktop_rule = ".versions-table { max-block-size: 24rem; }"
+    phone_media = "@media (max-width: 767px) {"
+    desktop = css[: css.index(phone_media, css.index(desktop_rule))]
+    # the desktop table keeps its frame and its scroll
+    assert desktop_rule in desktop
+    start = css.index("/* phone: a version is a compact block")
+    block = css[start : css.index("\n}\n", start)]
+    # no horizontal scroll on a phone; three lines: version and family, examples and reference, make and menu
+    assert phone_media in block and "overflow: visible" in block
+    assert 'grid-template-areas: "ver fam" "ex ref" "make menu"' in block
+    assert "grid-area: menu" in block and "grid-area: make" in block
+    versions = read_static("js", "components", "version-list.js")
+    # the menu cell that the phone rule places on the last line
+    assert 'el("td", { class: "row-menu" }' in versions
+
+
 def node_json(module: tuple[str, ...], names: str, expression: str):
     """Evaluate an expression with functions of a module in Node (pure functions need no browser).
 

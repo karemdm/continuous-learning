@@ -1,0 +1,1 @@
+- On a phone the Models > Versions table becomes a compact block per version (version and family, examples and reference macro-F1, then Make current and the row menu), with no horizontal scroll; the desktop table is unchanged.

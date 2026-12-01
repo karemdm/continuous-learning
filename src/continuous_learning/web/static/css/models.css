@@ -152,6 +152,23 @@
 .versions-table { max-block-size: 24rem; }
 /* the frame clips its content: the menu of the last row opens upward so it is not cut off */
 .versions-table tbody tr:last-child .menu-list { inset-block-start: auto; inset-block-end: calc(100% + var(--space-1)); }
+
+/* phone: a version is a compact block of three lines: version and family; examples and reference; Make current and the
+   menu. The frame does not scroll, and the headers stay for screen readers only. */
+@media (max-width: 767px) {
+  .versions-table { max-block-size: none; overflow: visible; }
+  .versions-table .table, .versions-table .table tbody { display: block; }
+  .versions-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .versions-table tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "ver fam" "ex ref" "make menu"; border-block-end: 1px solid var(--border); }
+  .versions-table tbody tr:last-child { border-block-end: 0; }
+  .versions-table .table th, .versions-table .table td { padding: var(--space-1_5) var(--space-3); border-block-end: 0; min-inline-size: 0; text-align: start; }
+  .versions-table tbody td:nth-child(1) { grid-area: ver; font-weight: var(--weight-medium); }
+  .versions-table tbody td:nth-child(2) { grid-area: fam; color: var(--text-2); overflow-wrap: anywhere; }
+  .versions-table tbody td:nth-child(3) { grid-area: ex; }
+  .versions-table tbody td:nth-child(6) { grid-area: ref; color: var(--text-2); overflow-wrap: anywhere; }
+  .versions-table tbody td:nth-child(7) { grid-area: make; }
+  .versions-table tbody td:nth-child(8) { grid-area: menu; justify-self: end; }
+}
 .compare-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--space-3) var(--space-4); margin-block: var(--space-2) var(--space-4); }
 .compare-out, .compare-result { display: grid; gap: var(--space-3); justify-items: start; }
 .compare-result > * { max-inline-size: 100%; }
