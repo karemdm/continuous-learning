@@ -1,0 +1,1 @@
+- Detection: suggested boxes (kind `box`) with a Likely or Uncertain level, reviewed one box at a time: accept, correct the class or reject, and undo; images kept to measure stay blind.

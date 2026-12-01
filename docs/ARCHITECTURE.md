@@ -411,8 +411,8 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
 - **Extensible shape** (implemented for the image class; the rest is the same record): `image_classes` is the
   class of the whole image, `objects` holds boxes, polygons and masks (`kind`, `class`, `source`, geometry or
   `png`) and every operation keeps `objects`, `suggestions` and `rejected_suggestions` as it found them, so
-  the other annotation types add items without a migration. `suggestions` items are typed by `kind` (`class`
-  today).
+  the other annotation types add items without a migration. `suggestions` items are typed by `kind`: `class`
+  for the class of an image and `box` for a box of a detection type (`labeling/box_review.py`).
 - **One block per annotation type** (3.0). The keys above (`rev`, `state`, `image_classes`, `objects`,
   `suggestions`, `rejected_suggestions`, `updated`) are the label of one type. The root of the file is the block
   of `classification` (the shape of format 1); another type has the same block under `types.<type>`
@@ -513,6 +513,17 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   answer in `updated.via`; `reject` moves the guess to `rejected_suggestions` (never a negative). `POST
   .../suggestions/{iid}/undo` takes the last review back (`via: undo`; a removed class goes to `history`), so
   the image is pending again; it cannot give back the `seen_at` of a reference.
+- **Suggested boxes** (`labeling/box_review.py`). A detection version writes, for an image nobody labelled in the
+  type, one suggestion per box: `{id: "s1", kind: "box", class, bbox, score, level, model, run}`, `bbox` relative,
+  `level` `likely` or `uncertain` (never shown as a number), ordered Uncertain first then by score, so the level
+  the index keeps for the image is the least sure one (`Labels.suggest_boxes_many`; `rev` and the boxes never
+  change, `rejected_suggestions` stay). Each box is one review unit of the same routes: `accept` adds it to the
+  label as `confirmed` (`accepted_batch` with `batch`), `correct` with another class of the type as `corrected`,
+  both with `from: {model, run, level, class, score, suggestion}` and removing the suggestion; `reject` moves it
+  to `rejected_suggestions`. `updated.suggestion` names the box answered, so `undo` removes the box it added and
+  gives the suggestion back (or gives a rejected one back). Moving or resizing an accepted box is an edit of the
+  label, which turns it into `corrected`. A box of a class marked absent is refused (`absent_has_boxes`), and an
+  accepted box takes the image out of the evaluation like any label a person saves.
 - Concurrency: `PUT` and `DELETE` require the `rev` the client saw; mismatch = 409 `label_conflict` with the current
   label in `params.current`, so the UI can show it and reload the image.
 - `label_hash` = SHA-256 (16 hex) of the canonical JSON of `image_classes + objects` without timestamps, `rev`,

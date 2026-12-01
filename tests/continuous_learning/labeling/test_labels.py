@@ -1464,3 +1464,69 @@ def test_every_write_says_how_it_was_made(labels, pid, ids):
     history = labels.get(pid, ids[0]).history
     assert [item["replaced_via"] for item in history] == ["click", "key"]
     assert "via" not in labels.set_class(pid, ids[4], "c001", 0).updated  # not known: not invented
+
+
+def box_answer(*boxes, model=2, run="j9"):
+    return {"boxes": [dict(item) for item in boxes], "model": model, "run": run}
+
+
+LIKELY_BOX = {"class": "c002", "bbox": [0.1, 0.1, 0.5, 0.5], "score": 0.9, "level": "likely"}
+UNSURE_BOX = {"class": "c003", "bbox": [0.5, 0.5, 0.4, 0.4], "score": 0.4, "level": "uncertain"}
+
+
+def test_box_suggestions_go_only_to_images_nobody_labelled_and_never_change_rev(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_boxes(pid, ids[1], [box("c002", [0.1, 0.1, 0.5, 0.5])], 0)
+    answers = [
+        (ids[0], box_answer(LIKELY_BOX, UNSURE_BOX)),
+        (ids[1], box_answer(LIKELY_BOX)),
+        ("ffffffffffffffff", box_answer(LIKELY_BOX)),
+        (ids[2], box_answer()),
+    ]
+    assert labels.suggest_boxes_many(pid, answers) == 1  # ids[2]: no box and nothing before, nothing to write
+    first = labels.get(pid, ids[0], annotation_type="detection")
+    assert first.rev == 0 and first.objects == ()
+    assert [(item["id"], item["kind"], item["level"]) for item in first.suggestions] == [
+        ("s1", "box", "uncertain"),
+        ("s2", "box", "likely"),
+    ]
+    assert labels.get(pid, ids[1], annotation_type="detection").suggestions == ()
+    assert labels.suggest_boxes_many(pid, [(ids[0], box_answer(LIKELY_BOX, UNSURE_BOX))]) == 0  # the same
+    with pytest.raises(ClassNotFound):
+        labels.suggest_boxes_many(pid, [(ids[0], box_answer({**LIKELY_BOX, "class": "c001"}))])
+    with pytest.raises(TypeNotAvailable):
+        labels.suggest_boxes_many(pid, [], annotation_type="classification")
+
+
+def test_a_suggested_box_is_accepted_rejected_and_undone_one_at_a_time(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.suggest_boxes_many(pid, [(ids[0], box_answer(LIKELY_BOX, UNSURE_BOX))])
+    accepted = labels.review(pid, ids[0], 0, [ReviewOp("s2", "accept")], annotation_type="detection")
+    assert accepted.rev == 1 and accepted.state == "labeled"
+    assert accepted.objects[0]["source"] == CONFIRMED and accepted.objects[0]["from"]["model"] == 2
+    assert [item["id"] for item in accepted.suggestions] == ["s1"]
+    rejected = labels.review(pid, ids[0], 1, [ReviewOp("s1", "reject")], annotation_type="detection")
+    assert rejected.rejected_suggestions[0]["id"] == "s1" and rejected.suggestions == ()
+    back = labels.undo_review(pid, ids[0], 2, annotation_type="detection")
+    assert [item["id"] for item in back.suggestions] == ["s1"] and back.rev == 3
+    corrected = labels.review(
+        pid, ids[0], 3, [ReviewOp("s1", "correct", "c002")], annotation_type="detection"
+    )
+    assert corrected.objects[-1]["source"] == CORRECTED and corrected.objects[-1]["class"] == "c002"
+    with pytest.raises(ClassNotFound):
+        labels.review(pid, ids[0], 4, [ReviewOp("s1", "correct", "c001")], annotation_type="detection")
+    with pytest.raises(LabelConflict):
+        labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")], annotation_type="detection")
+    undone = labels.undo_review(pid, ids[0], 4, annotation_type="detection")
+    assert len(undone.objects) == 1 and undone.updated["via"] == "undo"
+
+
+def test_accepting_a_box_takes_the_image_out_of_the_measure_and_rejecting_does_not(labels, boxes_project):
+    pid, ids = boxes_project
+    for image_id in ids[:2]:
+        labels.import_box_reference(pid, image_id, [box("c002", [0.1, 0.1, 0.5, 0.5])], True, "measure_all")
+        labels.suggest_boxes_many(pid, [(image_id, box_answer(LIKELY_BOX))])
+    kept = labels.review(pid, ids[0], 0, [ReviewOp("s1", "reject")], annotation_type="detection")
+    assert kept.reference is not None and kept.reference.seen_at is None
+    seen = labels.review(pid, ids[1], 0, [ReviewOp("s1", "accept")], annotation_type="detection")
+    assert seen.reference is not None and seen.reference.seen_at is not None

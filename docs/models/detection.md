@@ -41,6 +41,13 @@ CVAT list an image with no annotation without saying whether it was annotated, s
 boxes of the label are exported, never the reference boxes. The formats cannot all say that an image is complete: only an
 empty YOLO label file can, so COCO and CVAT lose that mark on a round trip.
 
+**Suggestions.** The boxes a version predicts for an image nobody labelled become suggestions of kind `box`
+in the detection block of its label, with the model, the run, the score and a level, *Likely* or *Uncertain*,
+never a percentage ([ARCHITECTURE 3.2](../ARCHITECTURE.md#32-labels-and-provenance)). A person answers one box at
+a time with the review routes of every type: accept (`confirmed`), correct its class (`corrected`) or reject it
+(kept in `rejected_suggestions`, never a negative), and undo the last answer. An image kept to measure stays
+blind: its suggestions are held back by the reference rule of the review.
+
 Primary metric: mAP50 (mAP50-95 informative). Few-shot detection outside common-object domains is weak (CD-FSOD
 22.4 on average with large models; NEU-DET at most 23.7 [Fact, RESEARCH.md]), so detection is presented as a
 labelling accelerator: its boxes are suggestions to review.

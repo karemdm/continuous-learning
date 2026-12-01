@@ -109,6 +109,7 @@ from continuous_learning.core.errors import (
 from continuous_learning.core.storage import JsonObject, Migration, read_json, write_json
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import ID_PATTERN, ImageRecord, Images
+from continuous_learning.labeling.box_review import BoxBlock, box_suggestions, review_boxes, undo_boxes
 from continuous_learning.labeling.boxes import (
     BOX,
     BoxInput,
@@ -943,6 +944,18 @@ def clean_source(source: str) -> str:
     return source
 
 
+def box_block(record: LabelRecord) -> BoxBlock:
+    """Give what a review of boxes reads from the label of an image.
+
+    Args:
+        record: the label of the annotation type of boxes.
+
+    Returns:
+        Its objects, suggestions, rejected suggestions and absent classes.
+    """
+    return BoxBlock(record.objects, record.suggestions, record.rejected_suggestions, record.absent)
+
+
 class Labels:
     """The labels of the annotation types of the projects of a workspace.
 
@@ -1385,14 +1398,15 @@ class Labels:
 
         The class, model, run and level come from the stored suggestion, never from the client, and the label
         keeps them in ``from``. ``updated.via`` says which answer it was, so ``undo_review`` can take it back.
+        For an annotation type of boxes the unit is one suggested box (``box_review.py``).
 
         Args:
             project_id: the project id.
             image_id: the image id.
             rev: the revision of the label in the annotation type that the client saw.
-            ops: the answers; the class of an image has one unit, so exactly one.
+            ops: the answers; exactly one (the class of an image, or one suggested box).
             batch: True for the batch action: ``accept`` writes ``accepted_batch`` (the only way to it).
-            annotation_type: the annotation type; its label must be the class of the whole image.
+            annotation_type: the annotation type; its label is the class of the whole image or a set of boxes.
 
         Returns:
             The label as written, with the next revision.
@@ -1400,10 +1414,11 @@ class Labels:
         Raises:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have the annotation type.
-            TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
+            TypeNotAvailable: if the label of the annotation type is neither a class nor a set of boxes.
             ImageNotFound: if the project does not list the image.
             InvalidRequest: if there is not exactly one answer, the action is unknown, ``correct`` names no
                 class or the suggested one, or ``batch`` is used for anything but ``accept``.
+            AbsentHasBoxes: if a box would get a class marked "not here" on the image.
             NoSuggestion: if the image has no live suggestion with that id (a person labelled it, or none), or
                 the answer is ``accept`` or ``correct`` on a "Don't know" (the model offers no class: a class
                 chosen there is a plain label).
@@ -1413,10 +1428,12 @@ class Labels:
             WriteFailed: if the file stays locked by another program.
             DiskFull: if the disk has no space left.
         """
-        ensure_image_class_type(annotation_type)
         if len(ops) != 1:
             raise InvalidRequest("ops")
         (op,) = ops
+        if annotation_type in BOX_TYPES:
+            return self._review_box(project_id, image_id, rev, op, batch, annotation_type)
+        ensure_image_class_type(annotation_type)
         if op.action not in (ACCEPT, CORRECT, REJECT) or (batch and op.action != ACCEPT):
             raise InvalidRequest("action")
         with self.projects.lock(project_id):
@@ -1449,14 +1466,14 @@ class Labels:
         """Take back the last review write of an image: it is pending review again.
 
         An accepted or corrected label is removed (it goes to the history, as any replaced class); a rejected
-        suggestion comes back. The reference of an image that left the measure stays seen (the measure cannot
-        be given back).
+        suggestion comes back. For boxes, the box an answer added goes and its suggestion comes back. The
+        reference of an image that left the measure stays seen (the measure cannot be given back).
 
         Args:
             project_id: the project id.
             image_id: the image id.
             rev: the revision of the label in the annotation type that the client saw.
-            annotation_type: the annotation type; its label must be the class of the whole image.
+            annotation_type: the annotation type; its label is the class of the whole image or a set of boxes.
 
         Returns:
             The label as written, with the next revision.
@@ -1464,7 +1481,7 @@ class Labels:
         Raises:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have the annotation type.
-            TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
+            TypeNotAvailable: if the label of the annotation type is neither a class nor a set of boxes.
             ImageNotFound: if the project does not list the image.
             LabelConflict: if ``rev`` is not the current revision.
             NothingToUndo: if the last write of the image is not a review.
@@ -1472,6 +1489,8 @@ class Labels:
             WriteFailed: if the file stays locked by another program.
             DiskFull: if the disk has no space left.
         """
+        if annotation_type in BOX_TYPES:
+            return self._undo_box(project_id, image_id, rev, annotation_type)
         ensure_image_class_type(annotation_type)
         with self.projects.lock(project_id):
             require_type(self.projects.get(project_id), annotation_type)
@@ -1501,6 +1520,76 @@ class Labels:
                 )
             else:
                 raise NothingToUndo(image_id)
+            self._store(project_id, stored.with_record(changed), annotation_type)
+            return changed
+
+    def _review_box(
+        self, project_id: str, image_id: str, rev: int, op: ReviewOp, batch: bool, annotation_type: str
+    ) -> LabelRecord:
+        """Answer one suggested box of an image (``Labels.review`` for an annotation type of boxes).
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            rev: the revision of the label in the annotation type that the client saw.
+            op: the answer.
+            batch: True for the batch action.
+            annotation_type: the annotation type of boxes.
+
+        Returns:
+            The label as written, with the next revision.
+        """
+        with self.projects.lock(project_id):
+            project = self.projects.get(project_id)
+            require_type(project, annotation_type)
+            if op.action == CORRECT and op.class_id is not None:
+                find(project, op.class_id, annotation_type)
+            self._ensure_image(project_id, image_id)
+            stored, current = self._checked(project_id, image_id, annotation_type, rev)
+            stamp = now_iso()
+            block, updated = review_boxes(box_block(current), op, batch, stamp)
+            seen = (
+                current.reference
+                if op.action == REJECT
+                else self._after_label(current.reference, None, stamp)
+            )
+            changed = replace(
+                current,
+                rev=current.rev + 1,
+                objects=block.objects,
+                suggestions=block.suggestions,
+                rejected_suggestions=block.rejected_suggestions,
+                updated=updated,
+                reference=seen,
+            )
+            self._store(project_id, stored.with_record(changed), annotation_type)
+            return changed
+
+    def _undo_box(self, project_id: str, image_id: str, rev: int, annotation_type: str) -> LabelRecord:
+        """Take back the last answer to a suggested box (``Labels.undo_review`` for boxes).
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            rev: the revision of the label in the annotation type that the client saw.
+            annotation_type: the annotation type of boxes.
+
+        Returns:
+            The label as written, with the next revision.
+        """
+        with self.projects.lock(project_id):
+            require_type(self.projects.get(project_id), annotation_type)
+            self._ensure_image(project_id, image_id)
+            stored, current = self._checked(project_id, image_id, annotation_type, rev)
+            block, updated = undo_boxes(box_block(current), current.updated, now_iso())
+            changed = replace(
+                current,
+                rev=current.rev + 1,
+                objects=block.objects,
+                suggestions=block.suggestions,
+                rejected_suggestions=block.rejected_suggestions,
+                updated=updated,
+            )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
 
@@ -1662,6 +1751,59 @@ class Labels:
                     current, suggestions=({"id": SUGGESTION_ID, "kind": SUGGESTION_KIND, **guess},)
                 )
                 self._store(project_id, stored.with_record(changed), annotation_type)
+                written += 1
+        return written
+
+    def suggest_boxes_many(
+        self,
+        project_id: str,
+        answers: Iterable[tuple[str, JsonObject]],
+        *,
+        annotation_type: str = DETECTION,
+    ) -> int:
+        """Store the boxes a model guessed for many images as suggestions of kind ``box``, apart from labels.
+
+        Only an image nobody labelled in the annotation type gets them (no box, no ``complete``, no class
+        marked absent); they replace its previous suggestions, ``rejected_suggestions`` stay, and ``rev`` and
+        the boxes never change. Each image is one write under the lock of the project.
+
+        Args:
+            project_id: the project id.
+            answers: ``(image id, answer)``; an answer is ``{boxes: [{class, bbox, score, level}], model,
+                run}``. Ids the project does not list are skipped.
+            annotation_type: the annotation type; its label must be a set of boxes.
+
+        Returns:
+            How many images got new suggestions.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a set of boxes.
+            ClassNotFound: if a box names a class the annotation type does not have.
+            DamagedFile: if a label file cannot be read.
+            WriteFailed: if a file stays locked by another program.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        ensure_box_type(annotation_type)
+        known = self.images.load(project_id)
+        written = 0
+        for image_id, answer in answers:
+            if image_id not in known:
+                continue
+            boxes = list(answer.get("boxes") or [])
+            with self.projects.lock(project_id):
+                project = self.projects.get(project_id)
+                for item in boxes:
+                    find(project, str(item["class"]), annotation_type)
+                stored = self._read(project_id, image_id)
+                current = stored.record(annotation_type)
+                guesses = box_suggestions(boxes, int(answer["model"]), str(answer["run"]))
+                if current.state == LABELED or guesses == current.suggestions:
+                    continue
+                self._store(
+                    project_id, stored.with_record(replace(current, suggestions=guesses)), annotation_type
+                )
                 written += 1
         return written
 

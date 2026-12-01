@@ -1,0 +1,156 @@
+import pytest
+
+from continuous_learning.core.errors import AbsentHasBoxes, InvalidRequest, NoSuggestion, NothingToUndo
+from continuous_learning.labeling.box_review import (
+    BoxBlock,
+    box_suggestions,
+    review_boxes,
+    suggestion_rank,
+    undo_boxes,
+)
+from continuous_learning.labeling.review import ReviewOp
+
+STAMP = "2026-12-01T10:00:00+00:00"
+LATER = "2026-12-01T10:05:00+00:00"
+
+
+def guesses():
+    return box_suggestions(
+        [
+            {"class": "c1", "bbox": [0.1, 0.1, 0.2, 0.2], "score": 0.9, "level": "likely"},
+            {"class": "c2", "bbox": [0.5, 0.5, 0.2, 0.2], "score": 0.4, "level": "uncertain"},
+            {"class": "c1", "bbox": [0.6, 0.1, 0.2, 0.2], "score": 0.6, "level": "uncertain"},
+        ],
+        3,
+        "j7",
+    )
+
+
+def block(**changes):
+    base = {
+        "objects": ({"id": "o1", "kind": "box", "class": "c1", "bbox": [0, 0, 0.1, 0.1], "source": "human"},),
+        "suggestions": guesses(),
+        "rejected_suggestions": (),
+        "absent": (),
+    }
+    return BoxBlock(**{**base, **changes})
+
+
+def test_suggestions_are_ordered_uncertain_first_then_by_score_with_ids_in_that_order():
+    found = guesses()
+    assert [(item["id"], item["level"], item["score"]) for item in found] == [
+        ("s1", "uncertain", 0.6),
+        ("s2", "uncertain", 0.4),
+        ("s3", "likely", 0.9),
+    ]
+    assert found[0] == {
+        "id": "s1",
+        "kind": "box",
+        "class": "c1",
+        "bbox": [0.6, 0.1, 0.2, 0.2],
+        "score": 0.6,
+        "level": "uncertain",
+        "model": 3,
+        "run": "j7",
+    }
+    assert suggestion_rank({"level": "other", "score": None}) == (2, -0.0)
+
+
+def test_accept_adds_a_confirmed_box_with_from_and_removes_the_suggestion():
+    after, updated = review_boxes(block(), ReviewOp("s3", "accept"), False, STAMP)
+    added = after.objects[-1]
+    assert added["id"] == "o2" and added["source"] == "confirmed" and added["class"] == "c1"
+    assert added["bbox"] == [0.1, 0.1, 0.2, 0.2] and "via" not in added
+    assert added["from"] == {
+        "model": 3,
+        "run": "j7",
+        "level": "likely",
+        "class": "c1",
+        "score": 0.9,
+        "suggestion": "s3",
+    }
+    assert [item["id"] for item in after.suggestions] == ["s1", "s2"]
+    assert updated == {"by": "confirmed", "at": STAMP, "via": "accept", "suggestion": "s3"}
+
+
+def test_batch_accept_is_accepted_batch():
+    after, updated = review_boxes(block(), ReviewOp("s1", "accept"), True, STAMP)
+    assert after.objects[-1]["source"] == "accepted_batch" and after.objects[-1]["via"] == "batch"
+    assert updated["by"] == "accepted_batch"
+
+
+def test_correct_changes_the_class_and_keeps_what_was_suggested():
+    after, updated = review_boxes(block(), ReviewOp("s2", "correct", "c1"), False, STAMP)
+    added = after.objects[-1]
+    assert (added["class"], added["source"], added["from"]["class"]) == ("c1", "corrected", "c2")
+    assert updated["via"] == "correct"
+
+
+def test_reject_keeps_the_suggestion_apart_and_never_adds_a_box():
+    after, updated = review_boxes(block(), ReviewOp("s2", "reject"), False, STAMP)
+    assert len(after.objects) == 1
+    assert (
+        after.rejected_suggestions[0]["id"] == "s2" and after.rejected_suggestions[0]["rejected_at"] == STAMP
+    )
+    assert updated == {"by": "human", "at": STAMP, "via": "reject", "suggestion": "s2"}
+
+
+@pytest.mark.parametrize(
+    ("op", "batch", "error"),
+    [
+        (ReviewOp("s1", "undo"), False, InvalidRequest),
+        (ReviewOp("s1", "reject"), True, InvalidRequest),
+        (ReviewOp("s9", "accept"), False, NoSuggestion),
+        (ReviewOp("s1", "correct"), False, InvalidRequest),
+        (ReviewOp("s1", "correct", "c1"), False, InvalidRequest),
+    ],
+)
+def test_wrong_answers_are_refused(op, batch, error):
+    with pytest.raises(error):
+        review_boxes(block(), op, batch, STAMP)
+
+
+def test_a_suggestion_of_another_kind_is_not_a_box_to_review():
+    with pytest.raises(NoSuggestion):
+        review_boxes(
+            block(suggestions=({"id": "s1", "kind": "class", "class": "c1"},)),
+            ReviewOp("s1", "accept"),
+            False,
+            STAMP,
+        )
+
+
+def test_a_box_of_a_class_marked_absent_is_refused():
+    with pytest.raises(AbsentHasBoxes):
+        review_boxes(block(absent=("c1",)), ReviewOp("s1", "accept"), False, STAMP)
+
+
+def test_undo_of_an_accept_removes_the_box_and_gives_the_suggestion_back():
+    start = block()
+    after, updated = review_boxes(start, ReviewOp("s3", "accept"), False, STAMP)
+    back, undone = undo_boxes(after, updated, LATER)
+    assert back.objects == start.objects
+    assert back.suggestions == start.suggestions
+    assert undone == {"by": "human", "at": LATER, "via": "undo"}
+
+
+def test_undo_of_a_reject_gives_the_suggestion_back():
+    start = block()
+    after, updated = review_boxes(start, ReviewOp("s1", "reject"), False, STAMP)
+    back, _ = undo_boxes(after, updated, LATER)
+    assert back.suggestions == start.suggestions and back.rejected_suggestions == ()
+
+
+@pytest.mark.parametrize(
+    "updated",
+    [
+        None,
+        {"via": "click"},
+        {"via": "accept"},
+        {"via": "reject", "suggestion": "s9"},
+        {"via": "accept", "suggestion": "s9"},
+    ],
+)
+def test_undo_needs_a_review_whose_box_is_still_there(updated):
+    with pytest.raises(NothingToUndo):
+        undo_boxes(block(), updated, LATER)
