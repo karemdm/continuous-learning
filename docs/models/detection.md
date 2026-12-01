@@ -18,7 +18,11 @@ The dataset view a detection family reads (`Labels.box_dataset`, one line per im
 [2.3.1](README.md#231-what-the-core-hands-to-a-worker)) holds the support boxes (`human`, `corrected`,
 `confirmed`; `accepted_batch` only when the project opts in), `absent` and `complete`. An image without a box,
 `complete` or `absent` is not listed, so it is never a negative; `complete` is dropped for an image that has a box
-left out of the support, because its object would otherwise become background.
+left out of the support, because its object would otherwise become background. For a training the core writes
+it into the job folder as `dataset.jsonl` (`ml/box_data.py`), each line with the path of the stored original,
+its size in pixels and its group (the near-duplicate group, else the image itself); a class with fewer boxes
+than the family's `needs.min_per_class` is left out with its boxes, the `complete` mark of their images and
+its `absent` marks, and is listed in the model card.
 Boxes that come with an imported dataset are either examples (`human`, `via: import`) or kept to measure: a
 reference label holds them in the `reference` block of the detection label (`objects` plus `complete`), apart from
 the boxes, so Label never shows them and the dataset view never reads them; a person who saves the boxes of the

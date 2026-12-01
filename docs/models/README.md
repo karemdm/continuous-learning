@@ -118,6 +118,7 @@ src/continuous_learning/ml/
   compare.py                 two versions on the same reference images: paired bootstrap verdict
   finetune.py                the ml_train and ml_predict jobs of the fine-tuning families
   split.py                   training / validation split by class and near-duplicate group
+  box_data.py                the dataset view of a detection training (dataset.jsonl): support boxes, paths, groups
   model_export.py            the ml_export_model job: ONNX + model.json in a folder
   bench.py                   continuous-learning bench: images/s and peak RAM
   families/<family_id>/
