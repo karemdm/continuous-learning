@@ -1,0 +1,1 @@
+- The actions menu of a row in a table opens on top of the page next to its button (below it, or above when there is no room), so it is no longer clipped by the scrolling frame of a table with few rows.
