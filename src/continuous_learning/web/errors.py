@@ -96,6 +96,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "weights_consent_required": HTTPStatus.CONFLICT,
     "not_enough_examples": HTTPStatus.CONFLICT,
     "no_suggestion": HTTPStatus.CONFLICT,
+    "suggestion_changed": HTTPStatus.CONFLICT,
     "nothing_to_undo": HTTPStatus.CONFLICT,
     "family_not_trainable": HTTPStatus.UNPROCESSABLE_ENTITY,
     "family_not_memory": HTTPStatus.UNPROCESSABLE_ENTITY,

@@ -3,13 +3,14 @@ import json
 import pytest
 
 from continuous_learning.core.errors import DamagedFile
-from continuous_learning.ml.models import reserve_number
+from continuous_learning.ml.models import reserve_number, write_card
 from continuous_learning.ml.versions import (
     current_path,
     list_runs,
     read_answers,
     read_current,
     run_path,
+    suggesting_version,
     write_answers,
     write_current,
     write_run,
@@ -50,3 +51,18 @@ def test_runs_are_listed_newest_first_by_type_and_a_damaged_one_is_left_out(tmp_
     assert [run["job"] for run in list_runs(tmp_path, "classification")] == ["j10", "j2"]
     assert [run["job"] for run in list_runs(tmp_path)] == ["j10", "j3", "j2"]
     assert list_runs(tmp_path / "nothing") == []
+
+
+def test_the_suggestions_come_from_the_current_version_else_the_newest(tmp_path):
+    assert suggesting_version(tmp_path, "classification") is None
+    write_card(tmp_path, 1, {"type": "classification"})
+    write_card(tmp_path, 2, {"type": "detection"})
+    write_card(tmp_path, 3, {"type": "classification"})
+    reserve_number(tmp_path)  # a learning that has not written its card yet
+    (tmp_path / "models" / "m5").mkdir()
+    (tmp_path / "models" / "m5" / "card.json").write_text("not json")
+    assert suggesting_version(tmp_path, "classification") == 3
+    assert suggesting_version(tmp_path, "detection") == 2
+    write_current(tmp_path, "classification", 1)  # pinned: a newer version does not change the suggestions
+    write_card(tmp_path, 6, {"type": "classification"})
+    assert suggesting_version(tmp_path, "classification") == 1

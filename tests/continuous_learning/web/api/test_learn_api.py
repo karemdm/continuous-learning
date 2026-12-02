@@ -243,6 +243,32 @@ def test_review_accepts_corrects_rejects_and_undo_brings_the_image_back(client, 
     assert again.status_code == 409 and again.json()["code"] == "nothing_to_undo"
 
 
+def test_an_answer_to_a_suggestion_a_new_version_replaced_is_refused_and_writes_nothing(client, project, ids):
+    teach(client, project, ids)
+    first = learn(client, project)
+    url = f"/api/projects/{project}/{TYPE}/suggestions/{ids[9]}"
+    shown = client.get(url).json()
+    assert shown["run"] == first["id"] and shown["model"] == 1
+    second = learn(client, project)  # a new version lands while the image is on screen
+    stale = review(client, project, ids[9], 0, "accept", run=shown["run"])
+    body = stale.json()
+    assert stale.status_code == 409 and body["code"] == "suggestion_changed"
+    assert (body["params"]["model"], body["params"]["run"]) == (2, second["id"])
+    assert body["params"]["suggestion"]["model"] == 2
+    label = client.get(f"/api/projects/{project}/{TYPE}/labels/{ids[9]}").json()
+    assert (label["state"], label["rev"]) == ("unlabeled", 0)
+    alias = client.post(f"{url}/accept", json={"rev": 0, "run": shown["run"]})
+    assert alias.status_code == 409 and alias.json()["code"] == "suggestion_changed"
+    accepted = review(client, project, ids[9], 0, "accept", run=second["id"])
+    assert accepted.status_code == 200 and accepted.json()["source"] == "confirmed"
+    undone = client.post(f"{url}/undo", json={"rev": 1})
+    assert undone.status_code == 200 and undone.json()["class_id"] is None
+    plain = review(client, project, ids[10], 0, "reject")  # an older client sends no run: not checked
+    assert plain.status_code == 200
+    assert client.post(f"{url}/accept", json={"rev": 2, "run": second["id"]}).status_code == 200
+    assert review(client, project, ids[11], 0, "accept", run="").status_code == 422
+
+
 def test_review_is_validated_and_cannot_forge_a_confirmed_label(client, project, ids):
     teach(client, project, ids)
     learn(client, project)

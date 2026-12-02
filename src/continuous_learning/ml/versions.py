@@ -24,7 +24,7 @@ from pathlib import Path
 
 from continuous_learning.core.errors import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
-from continuous_learning.ml.models import models_dir, version_dir
+from continuous_learning.ml.models import card_path, models_dir, numbers, read_card, version_dir
 
 FORMAT_VERSION = 1
 CURRENT_FILE = "current.json"
@@ -94,6 +94,36 @@ def writes_suggestions(project_dir: Path, annotation_type: str, number: int) -> 
     """
     current = read_current(project_dir, annotation_type)
     return current is None or current == number
+
+
+def suggesting_version(project_dir: Path, annotation_type: str) -> int | None:
+    """Give the version the suggestions of a type come from: the current one, else the newest (the live loop).
+
+    A version made after a pinned current one changes nothing here: its suggestions are not written.
+
+    Args:
+        project_dir: the project folder.
+        annotation_type: the annotation type.
+
+    Returns:
+        The number, or None while the type has no version.
+
+    Raises:
+        DamagedFile: if the file of the current versions cannot be read.
+    """
+    current = read_current(project_dir, annotation_type)
+    if current is not None:
+        return current
+    for number in sorted(numbers(project_dir), reverse=True):
+        if not card_path(project_dir, number).is_file():
+            continue
+        try:
+            card = read_card(project_dir, number)
+        except DamagedFile:
+            continue
+        if card.get("type") == annotation_type:
+            return number
+    return None
 
 
 def write_answers(project_dir: Path, number: int, answers: dict[str, JsonObject]) -> None:

@@ -38,6 +38,7 @@ from continuous_learning.labeling.labels import (
     ReferenceSummary,
 )
 from continuous_learning.labeling.review import ReviewCounts
+from continuous_learning.ml.versions import suggesting_version
 from continuous_learning.web.api.projects_api import TYPE_PATH, Strict, TasksDep
 
 router = APIRouter(prefix="/api")
@@ -161,6 +162,8 @@ class ReviewOut(BaseModel):
     Counts are of images; a suggestion is never counted as a label. ``held_back`` is the number of images with
     a suggestion that the reference rule keeps out of the review (always counted, so the screen can offer to
     include them); ``batch_accepted`` the labelled images accepted in a batch (they do not teach).
+    ``model`` is the version the suggestions on the images come from (the current one, else the newest), or
+    None before the first: a screen that sees it change offers to show the new suggestions.
     """
 
     total: int
@@ -172,6 +175,7 @@ class ReviewOut(BaseModel):
     dont_know: int
     held_back: int
     batch_accepted: int = 0
+    model: int | None = None
 
 
 class StatusOut(BaseModel):
@@ -300,11 +304,12 @@ def reference_out(summary: ReferenceSummary) -> ReferenceOut:
     )
 
 
-def review_out(counts: ReviewCounts) -> ReviewOut:
+def review_out(counts: ReviewCounts, model: int | None = None) -> ReviewOut:
     """Turn the counts of the review into their JSON shape.
 
     Args:
         counts: the counts.
+        model: the version the suggestions come from, or None.
 
     Returns:
         The response model.
@@ -319,11 +324,15 @@ def review_out(counts: ReviewCounts) -> ReviewOut:
         dont_know=counts.dont_know,
         held_back=counts.held_back,
         batch_accepted=counts.batch_accepted,
+        model=model,
     )
 
 
 def summary_out(
-    summary: LabelSummary, review: ReviewCounts | None = None, status: StatusCounts | None = None
+    summary: LabelSummary,
+    review: ReviewCounts | None = None,
+    status: StatusCounts | None = None,
+    model: int | None = None,
 ) -> SummaryOut:
     """Turn the counts into their JSON shape.
 
@@ -331,6 +340,7 @@ def summary_out(
         summary: the counts.
         review: the counts of the review in the scope asked, or None.
         status: the counts of the states of boxes in the same scope, or None for a type that is not of boxes.
+        model: the version the suggestions come from (``suggestions.model``), or None.
 
     Returns:
         The response model.
@@ -345,7 +355,7 @@ def summary_out(
         damaged=list(summary.damaged),
         boxes_per_class=summary.boxes_per_class,
         complete=summary.complete,
-        suggestions=None if review is None else review_out(review),
+        suggestions=None if review is None else review_out(review, model),
         status=None if status is None else StatusOut(**asdict(status)),
     )
 
@@ -380,7 +390,8 @@ def type_labels_summary(
     Returns:
         The counts; ``status`` (types of boxes only) has the images of the scope in To label, In progress,
         Complete and No object; ``damaged`` lists the images whose label file cannot be read; ``suggestions``
-        has the three buckets of the scope (to label, to review, labelled) and the suggestions per level.
+        has the three buckets of the scope (to label, to review, labelled), the suggestions per level and
+        ``model``, the version the suggestions on the images come from (the current one, else the newest).
 
     Raises:
         InvalidRequest: if ``job`` is given without ``task``.
@@ -406,7 +417,8 @@ def type_labels_summary(
         if annotation_type in BOX_TYPES
         else None
     )
-    return summary_out(labels.summary(project_id, annotation_type=annotation_type), review, states)
+    model = suggesting_version(labels.projects.path_of(project_id), annotation_type)
+    return summary_out(labels.summary(project_id, annotation_type=annotation_type), review, states, model)
 
 
 @router.post(TYPE_PATH + "/labels/bulk")

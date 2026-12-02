@@ -97,6 +97,7 @@
   "error.component_not_installed": "The network {component} needs packages that are not installed ({missing}). Install the extra {extra} in the ML environment.",
   "error.not_enough_examples": "Not enough examples to learn: at least {minimum} classes need {per_class} examples each ({classes} so far).",
   "error.no_suggestion": "This image has no suggestion to accept.",
+  "error.suggestion_changed": "The suggestion changed to m{model}. Check it and try again.",
   "error.nothing_to_undo": "There is no review of this image to undo.",
   "error.family_not_trainable": "The family {family} does not train: choose a fine-tuning family.",
   "error.family_not_memory": "The family {family} does not learn from examples: choose a memory family.",

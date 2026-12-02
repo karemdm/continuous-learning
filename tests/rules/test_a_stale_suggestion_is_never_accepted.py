@@ -1,0 +1,54 @@
+"""A person never accepts a suggestion they did not see.
+
+A new version can land while a person reviews (by a click or by learning on its own): it replaces the stored
+suggestion under the same id ``s1`` and does not change ``rev``. An answer carries the run of the suggestion
+the screen showed; when the stored one comes from another run, the answer is refused and nothing is written,
+so the label never holds a class that the person did not see.
+"""
+
+import pytest
+
+from continuous_learning.core.errors import SuggestionChanged
+from continuous_learning.core.storage import write_json
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.images import ImageRecord, Images
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.labeling.review import ACTIONS, CORRECT, ReviewOp
+from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.projects import Projects
+
+IMAGE = "a" * 16
+
+
+@pytest.fixture
+def setup(tmp_path):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        projects = Projects(workspace)
+        project = projects.create("P")
+        classes = Classes(projects)
+        for name in ("A", "B", "C"):
+            classes.add(project.id, name)
+        record = ImageRecord(IMAGE, "a.jpg", (), ".jpg", "x", 1, 1, 1, "2026-01-01", "g")
+        write_json(
+            projects.path_of(project.id) / "images.json",
+            {"format_version": 1, "images": {IMAGE: record.to_json()}},
+        )
+        yield Labels(projects, Images(projects)), project.id
+
+
+def guess(class_id, model, run):
+    return {"class": class_id, "score": 0.9, "level": "likely", "model": model, "run": run}
+
+
+@pytest.mark.parametrize("action", ACTIONS)
+def test_an_answer_to_a_replaced_suggestion_writes_nothing(setup, action):
+    labels, pid = setup
+    labels.suggest_many(pid, [(IMAGE, guess("c001", 2, "j0002"))])
+    labels.suggest_many(pid, [(IMAGE, guess("c002", 3, "j0003"))])  # m3 lands; the screen still shows m2
+    before = labels.get(pid, IMAGE)
+    op = ReviewOp("s1", action, "c003" if action == CORRECT else None)
+    with pytest.raises(SuggestionChanged):
+        labels.review(pid, IMAGE, before.rev, [op], run="j0002")
+    after = labels.get(pid, IMAGE)
+    assert after == before
+    assert after.class_label is None and after.rejected_suggestions == ()

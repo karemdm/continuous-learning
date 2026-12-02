@@ -1,5 +1,8 @@
 import pytest
 
+from continuous_learning.ml.models import write_card
+from continuous_learning.ml.versions import write_current
+
 WAIT = 10
 MISSING = "0" * 16
 
@@ -166,6 +169,7 @@ def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
             "dont_know": 0,
             "held_back": 0,
             "batch_accepted": 0,
+            "model": None,  # no version yet
         },
         "status": None,  # only a type of boxes has the states
     }
@@ -223,6 +227,18 @@ def test_the_review_list_and_counts_follow_suggestions_scope_and_the_reference_r
     assert client.get(f"/api/projects/{pid}/images", params={"sort": "best"}).status_code == 422
     to_label = client.get(f"/api/projects/{pid}/images", params={"suggested": False}).json()
     assert [item["id"] for item in to_label["items"]] == [ids[3]] and to_label["total"] == counts["to_label"]
+
+
+def test_the_summary_names_the_version_the_suggestions_come_from_not_the_newest(client, pid, ids):
+    folder = client.app.state.projects.path_of(pid)
+    base = f"/api/projects/{pid}/types/classification/labels/summary"
+    write_card(folder, 1, {"type": "classification"})
+    assert client.get(base).json()["suggestions"]["model"] == 1
+    write_card(folder, 2, {"type": "classification"})
+    assert client.get(base).json()["suggestions"]["model"] == 2  # the live loop: the newest writes them
+    write_current(folder, "classification", 1)
+    write_card(folder, 3, {"type": "classification"})
+    assert client.get(base).json()["suggestions"]["model"] == 1  # pinned: a newer version changes nothing
 
 
 def test_a_class_with_labels_cannot_be_deleted_and_removed_images_lose_their_labels(client, pid, ids):

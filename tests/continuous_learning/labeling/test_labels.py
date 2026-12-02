@@ -20,6 +20,7 @@ from continuous_learning.core.errors import (
     NoSuggestion,
     NothingToUndo,
     ProjectNotFound,
+    SuggestionChanged,
     TypeNotAvailable,
     TypeNotFound,
     WriteFailed,
@@ -1377,6 +1378,38 @@ def test_accepting_a_suggestion_copies_its_origin_and_leaves_the_review(labels, 
     assert batch == 1
     batched = labels.review(pid, ids[1], 0, [ReviewOp("s1", "accept")], batch=True)
     assert (batched.class_label.source, batched.class_label.via) == (ACCEPTED_BATCH, "batch")
+
+
+def test_an_answer_to_a_suggestion_a_newer_run_replaced_writes_nothing(labels, pid, ids):
+    labels.suggest_many(pid, [(ids[0], {**guess("c002", "likely", model=2), "run": "j0007"})])
+    with pytest.raises(SuggestionChanged) as raised:
+        labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")], run="j0001")
+    assert raised.value.code == "suggestion_changed"
+    assert raised.value.params["model"] == 2 and raised.value.params["run"] == "j0007"
+    assert raised.value.params["suggestion"] == {
+        "class": "c002",
+        "level": "likely",
+        "model": 2,
+        "run": "j0007",
+    }
+    record = labels.get(pid, ids[0])
+    assert (record.rev, record.class_label, record.suggestions[0]["run"]) == (0, None, "j0007")
+    with pytest.raises(SuggestionChanged):
+        labels.review(pid, ids[0], 0, [ReviewOp("s1", "reject")], run="j0001")
+    accepted = labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")], run="j0007")
+    assert accepted.class_label.origin["run"] == "j0007"
+    labels.suggest_many(pid, [(ids[1], guess("c001"))])
+    assert (
+        labels.review(pid, ids[1], 0, [ReviewOp("s1", "accept")]).class_label is not None
+    )  # no run: no check
+
+
+def test_a_changed_suggestion_of_an_image_kept_to_measure_is_not_given_back(labels, pid, ids):
+    labels.import_reference(pid, ids[0], "c001", "measure_all")
+    labels.suggest_many(pid, [(ids[0], {**guess("c002", model=2), "run": "j0007"})])
+    with pytest.raises(SuggestionChanged) as raised:
+        labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")], run="j0001")
+    assert raised.value.params["suggestion"] is None and labels.get(pid, ids[0]).rev == 0
 
 
 def test_correcting_and_rejecting_a_suggestion(labels, pid, ids):

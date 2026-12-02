@@ -99,7 +99,9 @@ class SuggestionOut(BaseModel):
 
     ``has_suggestion`` is false for an image with no guess or that a person already labelled. ``level`` is
     ``likely``, ``uncertain`` or ``dont_know`` (for ``dont_know`` ``class_id`` is the closest class, which the
-    screen does not offer to accept).
+    screen does not offer to accept). ``run`` is the run that made it: the screen sends it back with its
+    answer, so an answer to a suggestion that a newer version replaced meanwhile is refused (409
+    ``suggestion_changed``).
     """
 
     image_id: str
@@ -110,12 +112,19 @@ class SuggestionOut(BaseModel):
     top: list[TopOut]
     near: list[NearOut]
     rev: int
+    run: str | None = None
 
 
 class AcceptSet(Strict):
-    """Body of ``POST .../suggestions/{image_id}/accept`` and ``.../undo``: the revision the client saw."""
+    """Body of ``POST .../suggestions/{image_id}/undo``: the revision the client saw."""
 
     rev: int
+
+
+class AcceptIn(AcceptSet):
+    """Body of ``POST .../suggestions/{image_id}/accept``: the revision and the run of the suggestion seen."""
+
+    run: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class ReviewOpIn(Strict):
@@ -129,12 +138,14 @@ class ReviewOpIn(Strict):
 class ReviewSet(Strict):
     """Body of ``POST .../suggestions/{image_id}/review``.
 
-    ``batch`` is only for the batch action: ``accept`` then writes ``accepted_batch``.
+    ``batch`` is only for the batch action: ``accept`` then writes ``accepted_batch``. ``run`` is the run of
+    the suggestion the screen showed (``GET .../suggestions/{image_id}``); a body without it is not checked.
     """
 
     rev: int = Field(ge=0)
     ops: list[ReviewOpIn] = Field(min_length=1, max_length=1)
     batch: bool = False
+    run: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 def state_out(state: LearnState) -> LearnStateOut:
@@ -215,6 +226,7 @@ def suggestion_out(
             if item["image"] in known
         ],
         rev=record.rev,
+        run=guess.get("run"),
     )
 
 
@@ -349,18 +361,29 @@ def review_suggestion(
         project_id: the project.
         annotation_type: the annotation type.
         image_id: the image.
-        body: the revision the client saw, the answers (one for the class of an image) and ``batch``.
+        body: the revision the client saw, the answers (one for the class of an image), ``batch`` and the
+            ``run`` of the suggestion shown.
         labels: the label store.
 
     Returns:
         The label with its new ``rev``; 409 ``no_suggestion`` when there is no such suggestion, or it is a
         "Don't know" that is accepted or corrected (a class chosen there is a plain label), 409
-        ``label_conflict`` when ``rev`` is old, 422 ``invalid_request`` for a correction to the suggested
-        class or without a class, or ``batch`` with anything but accept.
+        ``suggestion_changed`` (nothing written; ``params`` has the new ``model``, ``run`` and ``suggestion``)
+        when a newer version replaced the suggestion shown, 409 ``label_conflict`` when ``rev`` is old, 422
+        ``invalid_request`` for a correction to the suggested class or without a class, or ``batch`` with
+        anything but accept.
     """
     ops = [ReviewOp(item.id, item.action, item.class_id) for item in body.ops]
     return label_out(
-        labels.review(project_id, image_id, body.rev, ops, batch=body.batch, annotation_type=annotation_type)
+        labels.review(
+            project_id,
+            image_id,
+            body.rev,
+            ops,
+            batch=body.batch,
+            annotation_type=annotation_type,
+            run=body.run,
+        )
     )
 
 
@@ -386,7 +409,7 @@ def undo_review(
 
 @router.post(TYPE_PATH + "/suggestions/{image_id}/accept")
 def accept_suggestion(
-    project_id: str, annotation_type: str, image_id: str, body: AcceptSet, labels: LabelsDep
+    project_id: str, annotation_type: str, image_id: str, body: AcceptIn, labels: LabelsDep
 ) -> LabelOut:
     """Accept the suggestion of an image as ``confirmed`` (an alias of ``review`` with one ``accept``).
 
@@ -394,12 +417,15 @@ def accept_suggestion(
         project_id: the project.
         annotation_type: the annotation type.
         image_id: the image.
-        body: the revision the client saw.
+        body: the revision the client saw and the ``run`` of the suggestion shown.
         labels: the label store.
 
     Returns:
         The label with its new ``rev``; 409 ``no_suggestion`` when the image has no suggestion, the model said
-        "Don't know" or a person already labelled it, 409 ``label_conflict`` when ``rev`` is old.
+        "Don't know" or a person already labelled it, 409 ``suggestion_changed`` when a newer version replaced
+        the suggestion shown, 409 ``label_conflict`` when ``rev`` is old.
     """
     ops = [ReviewOp(SUGGESTION_ID, ACCEPT)]
-    return label_out(labels.review(project_id, image_id, body.rev, ops, annotation_type=annotation_type))
+    return label_out(
+        labels.review(project_id, image_id, body.rev, ops, annotation_type=annotation_type, run=body.run)
+    )

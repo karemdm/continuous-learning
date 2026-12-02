@@ -97,6 +97,7 @@
   "error.component_not_installed": "A rede {component} precisa de pacotes que não estão instalados ({missing}). Instale o extra {extra} no ambiente de ML.",
   "error.not_enough_examples": "Poucos exemplos para aprender: pelo menos {minimum} classes precisam de {per_class} exemplos cada ({classes} até agora).",
   "error.no_suggestion": "Esta imagem não tem sugestão para aceitar.",
+  "error.suggestion_changed": "A sugestão mudou para o m{model}. Confira e tente de novo.",
   "error.nothing_to_undo": "Não há revisão desta imagem para desfazer.",
   "error.family_not_trainable": "A família {family} não treina: escolha uma família de ajuste fino.",
   "error.family_not_memory": "A família {family} não aprende pelos exemplos: escolha uma família com memória.",

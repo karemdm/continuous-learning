@@ -732,6 +732,15 @@ class NoSuggestion(AppError):
         super().__init__("no_suggestion", {"image": image_id})
 
 
+class SuggestionChanged(AppError):
+    """The suggestion a person answered was replaced by a newer version since the screen showed it."""
+
+    def __init__(self, image_id: str, model: int | None, run: str | None, current: Params | None) -> None:
+        super().__init__(
+            "suggestion_changed", {"image": image_id, "model": model, "run": run, "suggestion": current}
+        )
+
+
 class NothingToUndo(AppError):
     """The last write of an image is not a review of a suggestion, so there is no review to take back."""
 
@@ -946,6 +955,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "interrupted",
         "not_enough_examples",
         "no_suggestion",
+        "suggestion_changed",
         "nothing_to_undo",
         "model_not_found",
         "model_not_current",

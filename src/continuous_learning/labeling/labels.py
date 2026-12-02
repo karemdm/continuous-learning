@@ -103,6 +103,7 @@ from continuous_learning.core.errors import (
     NoSuggestion,
     NothingToUndo,
     Params,
+    SuggestionChanged,
     TypeNotAvailable,
     WriteFailed,
 )
@@ -515,6 +516,22 @@ def with_history(current: LabelRecord, by: str, via: str | None, at: str) -> tup
     if via is not None:
         item["replaced_via"] = via
     return (*current.history, item)[-HISTORY_MAX:]
+
+
+def changed_guess(record: LabelRecord) -> JsonObject | None:
+    """Give what a screen may show of a suggestion that replaced the one it answered.
+
+    Args:
+        record: the label of the image (no class, a live suggestion).
+
+    Returns:
+        ``class``, ``level``, ``model`` and ``run`` of the stored suggestion, or None for an image kept to
+        measure (its new suggestion is read again only through the suggestion of that one image).
+    """
+    if not record.suggestions or (record.reference is not None and record.reference.seen_at is None):
+        return None
+    guess = record.suggestions[0]
+    return {key: guess.get(key) for key in ("class", "level", "model", "run")}
 
 
 def stamp_of(by: str, at: str, via: str | None) -> JsonObject:
@@ -1480,6 +1497,7 @@ class Labels:
         *,
         batch: bool = False,
         annotation_type: str = CLASSIFICATION,
+        run: str | None = None,
     ) -> LabelRecord:
         """Answer the suggestion of an image: accept it, correct it or reject it (see ``review.py``).
 
@@ -1494,6 +1512,9 @@ class Labels:
             ops: the answers; exactly one (the class of an image, or one suggested box).
             batch: True for the batch action: ``accept`` writes ``accepted_batch`` (the only way to it).
             annotation_type: the annotation type; its label is the class of the whole image or a set of boxes.
+            run: the run of the suggestion the screen showed; when given and the stored suggestion comes from
+                another run (a newer version replaced it), nothing is written. None skips the check (older
+                clients).
 
         Returns:
             The label as written, with the next revision.
@@ -1510,6 +1531,7 @@ class Labels:
                 the answer is ``accept`` or ``correct`` on a "Don't know" (the model offers no class: a class
                 chosen there is a plain label).
             ClassNotFound: if ``correct`` names a class the annotation type does not have.
+            SuggestionChanged: if ``run`` is given and the stored suggestion comes from another run.
             LabelConflict: if ``rev`` is not the current revision.
             DamagedFile: if the label file cannot be read.
             WriteFailed: if the file stays locked by another program.
@@ -1531,6 +1553,10 @@ class Labels:
             guess = current.suggestions[0] if current.class_label is None and current.suggestions else None
             if guess is None or guess.get("id") != op.suggestion_id:
                 raise NoSuggestion(image_id)
+            if run is not None and guess.get("run") != run:
+                raise SuggestionChanged(
+                    image_id, guess.get("model"), guess.get("run"), changed_guess(current)
+                )
             stamp = now_iso()
             if op.action == REJECT:
                 changed = replace(
