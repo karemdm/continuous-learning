@@ -24,23 +24,27 @@ the step running.
 """
 
 import re
+from collections.abc import Collection
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from continuous_learning.core.errors import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.core.workspace import now_iso
-from continuous_learning.ml.models import card_path, models_dir, numbers, read_card, version_dir
+from continuous_learning.ml.models import card_path, list_cards, models_dir, numbers, read_card, version_dir
 
 FORMAT_VERSION = 1
 CURRENT_FILE = "current.json"
 ANSWERS_FILE = "answers.json"
 LOOKED_FILE = "looked.json"
 RUNS_FOLDER = "runs"
-JOB_PATTERN = re.compile(r"^j\d+$")
+JOB_PATTERN = re.compile(r"^(?:j|m)\d+$")  # a job, or m<N> for a version rebuilt without its job
 MEMORY_RUN = "memory"  # the kinds of a run
 FINETUNE_RUN = "finetune"
 TRAIN_ORIGIN = "train"  # a run started by a learning of this app
+REBUILT_ORIGIN = "rebuilt"  # a run rebuilt from the card of a version made before runs were kept
+INTERRUPTED = "interrupted"  # the error of a run left running when the app closed
 RUNNING = "running"  # the states of a run
 DONE = "done"
 CANCELLED = "cancelled"
@@ -266,19 +270,19 @@ class RunLog:
 
 
 def list_runs(project_dir: Path, annotation_type: str | None = None) -> list[JsonObject]:
-    """Read the logs of the trainings of a project, newest first; a damaged log is left out.
+    """Read the logs of the learnings of a project, newest first; a damaged log is left out.
 
     Args:
         project_dir: the project folder.
-        annotation_type: only the trainings of this annotation type, when given.
+        annotation_type: only the learnings of this annotation type, when given.
 
     Returns:
-        The logs.
+        The logs, by ``seq`` (then by job number for a log written before ``seq`` existed), highest first.
     """
     folder = models_dir(project_dir) / RUNS_FOLDER
     if not folder.is_dir():
         return []
-    found: list[tuple[int, JsonObject]] = []
+    found: list[tuple[int, int, JsonObject]] = []
     for path in folder.glob("*.json"):
         if not JOB_PATTERN.match(path.stem):
             continue
@@ -287,5 +291,137 @@ def list_runs(project_dir: Path, annotation_type: str | None = None) -> list[Jso
         except DamagedFile:
             continue
         if annotation_type is None or run.get("type") == annotation_type:
-            found.append((int(path.stem[1:]), run))
-    return [run for _, run in sorted(found, key=lambda item: -item[0])]
+            seq = run.get("seq")
+            found.append((seq if isinstance(seq, int) else 0, int(path.stem[1:]), run))
+    return [run for _, _, run in sorted(found, key=lambda item: (-item[0], -item[1]))]
+
+
+def started_before(created: str, seconds: float) -> str:
+    """Give the time a learning started from when its version was made and how long it took.
+
+    Args:
+        created: when the version was made (ISO 8601).
+        seconds: how long the learning took.
+
+    Returns:
+        The start, ISO 8601, or ``created`` when it cannot be read.
+    """
+    try:
+        return (datetime.fromisoformat(created) - timedelta(seconds=seconds)).isoformat(timespec="seconds")
+    except ValueError:
+        return created
+
+
+def section(card: JsonObject, key: str) -> JsonObject:
+    """Give a part of a card that is an object, or an empty one.
+
+    Args:
+        card: the card.
+        key: the part.
+
+    Returns:
+        The part, or ``{}`` when it is missing or not an object.
+    """
+    found = card.get(key)
+    return found if isinstance(found, dict) else {}
+
+
+def rebuilt_run(card: JsonObject) -> JsonObject:
+    """Give the run of a version made before runs were kept, from its card alone (no image is read).
+
+    Args:
+        card: the card of the version.
+
+    Returns:
+        A ``done`` run with origin ``rebuilt``; the start is the creation minus the time it took.
+    """
+    timing = section(card, "timing")
+    seconds = float(card.get("seconds") or timing.get("seconds") or 0.0)
+    created = str(card.get("created") or "")
+    extractor = section(card, "extractor")
+    support = section(card, "support")
+    counts = section(card, "counts")
+    size: JsonObject = {"images": int(support.get("n") or 0)}
+    if "instances" in counts and card.get("type") != "classification":
+        size["boxes"] = int(counts["instances"])
+    env = section(card, "env")
+    return {
+        "type": card.get("type"),
+        "kind": FINETUNE_RUN if card.get("approach") == FINETUNE_RUN else MEMORY_RUN,
+        "family": card.get("family"),
+        "variant": card.get("variant") or extractor.get("variant"),
+        "device": env.get("device") or extractor.get("device") or "",
+        "params": section(card, "params"),
+        "state": DONE,
+        "started": started_before(created, seconds),
+        "finished": created,
+        "support": size,
+        "model": card.get("number"),
+        "origin": REBUILT_ORIGIN,
+    }
+
+
+def rebuild_runs(project_dir: Path, annotation_type: str) -> int:
+    """Give every version of a type made before runs were kept its run, and every old log its number.
+
+    Idempotent: a card whose job already has a log (or whose ``m<N>`` log exists) is skipped. Logs written
+    before ``seq`` existed get one in the order of their job; the rebuilt runs follow in the order the
+    versions were made. A learning that was cancelled or failed before runs were kept left nothing and is not
+    invented.
+    The caller holds the project lock.
+
+    Args:
+        project_dir: the project folder.
+        annotation_type: the annotation type.
+
+    Returns:
+        How many logs were written.
+    """
+    runs = list_runs(project_dir, annotation_type)
+    written = 0
+    seq = max((int(run["seq"]) for run in runs if isinstance(run.get("seq"), int)), default=0)
+    for run in sorted(runs, key=lambda item: int(str(item.get("job", "j0"))[1:] or 0)):
+        if not isinstance(run.get("seq"), int):
+            seq += 1
+            job = str(run["job"])
+            write_run(
+                project_dir,
+                job,
+                {**run, "seq": seq, "kind": run.get("kind", FINETUNE_RUN), "origin": TRAIN_ORIGIN},
+            )
+            written += 1
+    known = {str(run.get("job")) for run in runs}
+    for card in sorted(
+        list_cards(project_dir, annotation_type), key=lambda item: str(item.get("created", ""))
+    ):
+        job = str(card.get("job") or f"m{card['number']}")
+        if job in known or not JOB_PATTERN.match(job):
+            continue
+        seq += 1
+        write_run(project_dir, job, {**rebuilt_run(card), "seq": seq, "history": []})
+        written += 1
+    return written
+
+
+def reconcile_runs(project_dir: Path, annotation_type: str, active: Collection[str], finished: str) -> int:
+    """Mark as failed the runs still ``running`` whose job is no longer running (the app closed meanwhile).
+
+    Args:
+        project_dir: the project folder.
+        annotation_type: the annotation type.
+        active: the ids of the jobs queued or running now.
+        finished: the time written as the end.
+
+    Returns:
+        How many runs were rewritten.
+    """
+    stale = [
+        run
+        for run in list_runs(project_dir, annotation_type)
+        if run.get("state") == RUNNING and str(run.get("job")) not in active
+    ]
+    for run in stale:
+        write_run(
+            project_dir, str(run["job"]), {**run, "state": FAILED, "error": INTERRUPTED, "finished": finished}
+        )
+    return len(stale)

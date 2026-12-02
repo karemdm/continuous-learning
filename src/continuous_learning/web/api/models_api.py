@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors import CompareNotAvailable, ErrorsNotAvailable
 from continuous_learning.core.system_folders import ensure_confirmed
+from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.labels import BOX_TYPES, ensure_box_type
 from continuous_learning.ml import detect
 from continuous_learning.ml.box_errors import errors_page
@@ -32,7 +33,14 @@ from continuous_learning.ml.finetune import (
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.model_export import submit_model_export
 from continuous_learning.ml.promote import make_current
-from continuous_learning.ml.versions import list_runs, read_answers, read_current, record_reference_look
+from continuous_learning.ml.versions import (
+    list_runs,
+    read_answers,
+    read_current,
+    rebuild_runs,
+    reconcile_runs,
+    record_reference_look,
+)
 from continuous_learning.projects.projects import require_type
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
@@ -153,21 +161,30 @@ def train(
 
 
 @router.get(TYPE_PATH + "/runs")
-def runs(project_id: str, annotation_type: str, images: ImagesDep) -> RunsOut:
-    """List the trainings of a type with their state and their history per epoch (updated while they run).
+def runs(project_id: str, annotation_type: str, images: ImagesDep, scheduler: SchedulerDep) -> RunsOut:
+    """List every learning of a type with its state and, for a training, its history per epoch.
+
+    Before reading, under the project lock, the versions made before runs were kept get their run (rebuilt
+    from the card) and a run left ``running`` by a closed app becomes ``failed`` (``interrupted``).
 
     Args:
         project_id: the project.
         annotation_type: the annotation type.
         images: the image store.
+        scheduler: the job queue (which jobs still run).
 
     Returns:
-        The trainings, newest first: family, variant, device, parameters, split, ``state`` (``running``,
-        ``done``, ``cancelled`` or ``failed``), ``history`` (loss and validation macro-F1 per epoch) and the
-        version made (``model``).
+        The runs, newest first: ``seq``, ``kind``, ``origin``, family, variant, device, parameters, ``state``
+        (``running``, ``done``, ``cancelled`` or ``failed`` with ``error``), ``step``, ``history`` (loss and
+        validation macro-F1 per epoch of a training) and the version made (``model``).
     """
     require_type(images.projects.get(project_id), annotation_type)
-    return RunsOut(runs=list_runs(images.projects.path_of(project_id), annotation_type))
+    project_dir = images.projects.path_of(project_id)
+    active = {job.id for job in scheduler.list(project_id) if job.state in ("queued", "running")}
+    with images.projects.lock(project_id):
+        rebuild_runs(project_dir, annotation_type)
+        reconcile_runs(project_dir, annotation_type, active, now_iso())
+    return RunsOut(runs=list_runs(project_dir, annotation_type))
 
 
 @router.get(TYPE_PATH + "/models/current")

@@ -1,0 +1,1 @@
+- Runs rebuilds the run of every version made before runs were kept, numbers the old training logs, and marks a run left running when the app closed as interrupted.

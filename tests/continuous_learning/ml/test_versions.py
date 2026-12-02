@@ -11,8 +11,11 @@ from continuous_learning.ml.versions import (
     next_seq,
     read_answers,
     read_current,
+    rebuild_runs,
+    reconcile_runs,
     record_reference_look,
     run_path,
+    started_before,
     suggesting_version,
     write_answers,
     write_current,
@@ -95,3 +98,40 @@ def test_a_run_log_numbers_the_runs_of_a_type_and_never_reuses_a_number(tmp_path
     assert list_runs(tmp_path, "detection")[0]["seq"] == 1
     kept = RunLog(tmp_path, "j4", {"type": "classification", "seq": 9})
     assert kept.run["seq"] == 9 and next_seq(tmp_path, "classification") == 3  # j4 not written yet
+
+
+def test_old_versions_get_a_rebuilt_run_and_old_logs_a_number(tmp_path):
+    number = reserve_number(tmp_path)
+    card = {
+        "type": "detection",
+        "created": "2026-11-01T10:00:30+00:00",
+        "timing": {"seconds": 30},
+        "job": "j0002",
+    }
+    write_card(
+        tmp_path, number, {**card, "approach": "finetune", "counts": {"instances": 40}, "support": {"n": 9}}
+    )
+    write_run(tmp_path, "j0001", {"type": "detection", "state": "done", "model": None})
+    assert rebuild_runs(tmp_path, "detection") == 2
+    old, rebuilt = sorted(list_runs(tmp_path, "detection"), key=lambda run: run["seq"])
+    assert (old["job"], old["seq"], old["kind"], old["origin"]) == ("j0001", 1, "finetune", "train")
+    assert (rebuilt["job"], rebuilt["seq"], rebuilt["origin"], rebuilt["model"]) == (
+        "j0002",
+        2,
+        "rebuilt",
+        number,
+    )
+    assert rebuilt["started"] == "2026-11-01T10:00:00+00:00" and rebuilt["support"] == {
+        "images": 9,
+        "boxes": 40,
+    }
+    assert started_before("not a date", 5) == "not a date"
+
+
+def test_a_run_left_running_when_the_app_closed_is_failed_once(tmp_path):
+    RunLog(tmp_path, "j1", {"type": "classification", "state": "running"}).write()
+    RunLog(tmp_path, "j2", {"type": "classification", "state": "running"}).write()
+    assert reconcile_runs(tmp_path, "classification", {"j2"}, "2026-12-01T00:00:00+00:00") == 1
+    states = {run["job"]: (run["state"], run.get("error")) for run in list_runs(tmp_path, "classification")}
+    assert states == {"j1": ("failed", "interrupted"), "j2": ("running", None)}
+    assert reconcile_runs(tmp_path, "classification", {"j2"}, "later") == 0
