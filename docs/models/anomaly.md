@@ -10,9 +10,9 @@ chosen threshold also reported; pixel metrics need defect masks on check images)
 | Family id | Method | Licence | Variants and weights | CPU / GPU | Input | ONNX | Maturity | Status |
 |---|---|---|---|---|---|---|---|---|
 | `ano-anomalydino` | k-NN of DINOv2 patches against a bank of normal patches; top-1% aggregation; foreground mask | Apache-2.0 (method repo and DINOv2) [Fact]; own implementation validated against Anomalib | DINOv2 ViT-S/14 (best on simple scenes), ViT-B/14 (complex scenes) | good at 448 / good | 448 or 672 | backbone; bank stays NumPy | proven: MVTec AD 1-shot I-AUROC 96.5 / 96.6 at 448 / 672 [Fact] | planned |
-| `ano-patchcore` | Memory bank of mid-level CNN patches with coreset subsampling | Apache-2.0 (Anomalib) [Fact] | WideResNet-50 [Estimate: about 270 MB] | fair / good | 256 to 320 | yes (Anomalib OpenVINO and ONNX) | proven with many normals (up to 99.6); 83.4 at 1 shot [Fact] | planned |
-| `ano-padim` | Gaussian per patch position | Apache-2.0 (Anomalib) | ResNet-18 / WideResNet-50 | good / good | 256 | yes | practical; needs aligned images | planned |
-| `ano-efficientad` | Student-teacher + autoencoder (trained) | Anomalib Apache-2.0; pretrained teacher weights [Verify] | S, M | slow / good | 256 | yes | practical | planned |
+| `ano-patchcore` | Memory bank of mid-level CNN patches with coreset subsampling | Apache-2.0 (Anomalib) [Fact] | WideResNet-50 [Estimate: about 270 MB] | fair / good | 256 to 320 | yes (Anomalib OpenVINO and ONNX) | proven with many normals (up to 99.6); 83.4 at 1 shot [Fact] | planned (#492) |
+| `ano-padim` | Gaussian per patch position | Apache-2.0 (Anomalib) | ResNet-18 / WideResNet-50 | good / good | 256 | yes | practical; needs aligned images | planned (#493) |
+| `ano-efficientad` | Student-teacher + autoencoder (trained) | Anomalib Apache-2.0; pretrained teacher weights [Verify] | S, M | slow / good | 256 | yes | practical | planned (#494) |
 | `ano-dinomaly` | DINOv2 encoder plus light reconstruction decoder trained on normals; one model for all classes | Apache-2.0 code [Fact]; DINOv2 Apache-2.0 [Fact] | ViT-S, ViT-B, ViT-L | no / good (GPU-only) | 448 | [Verify] | MVTec AD multi-class I-AUROC 99.6 (ViT-B) [Fact] | planned (#467) |
 | `ano-supersimplenet` | Fast discriminative detector; also learns from the defect images with masks when they exist | MIT code, Anomalib port Apache-2.0 [Fact]; WRN-50 BSD-3 [Fact] | WideResNet-50 features | unmeasured / good | 256 to 512 | yes (Anomalib exports) [Fact] | practical; only family that uses labelled defects [Estimate] | planned (#468) |
 | `ano-musc` | Zero-shot: each image scored against the other unlabeled images of a pool | MIT, commercial licence on request [Fact]; backbone DINOv2 or LAION CLIP | DINOv2 ViT-B/L, CLIP ViT-L | no / good (GPU-only) | 336 to 518 | [Verify] | zero-shot MVTec AD I-AUROC 97.8 [Fact] | planned (#469) |
@@ -22,6 +22,8 @@ chosen threshold also reported; pixel metrics need defect masks on check images)
 | `ano-superadd` | DINOv3 tokens over high-resolution tiles, coreset memory bank, k-NN; for subtle defects (MVTec AD 2) | Anomalib Apache-2.0 [Fact]; DINOv3 timm copies not gated, `custom` licence [Fact] | DINOv3 ViT-S, B, L | no / good (GPU-only) | tiles of 640 | [Verify] | paper results [Verify] | planned (#488) |
 | `ano-foundad` | Few-shot manifold projector on a frozen DINOv3 encoder | MIT code [Fact]; DINOv3 timm copies not gated, `custom` licence [Fact] | DINOv3 ViT-S, B, L | no / good (GPU-only) | [Verify] | [Verify] | few-shot, 1 to 4 normals [Fact] | planned (#489) |
 | `ano-inpformer` | Intrinsic normal prototypes taken from each test image, ViT encoder-decoder (Dinomaly line) | MIT code [Fact]; DINOv2 Apache-2.0 | ViT-S, B, L [Verify] | no / good (GPU-only) | 448 [Verify] | [Verify] | gain over Dinomaly [Verify] | planned (#490) |
+| `ano-adaclip` | Zero-shot: CLIP with hybrid static and dynamic learnable prompts trained on auxiliary industrial and medical sets; the class name is the only input | MIT code [Fact]; weights trained on MVTec AD, VisA and medical sets: `research_only` [Verify] | CLIP ViT-L/14-336; three 42.7 MB weight files, public Hugging Face Space, no login [Fact] | no / good (GPU-only) | [Verify] | [Verify] | zero-shot results on 14 industrial and medical datasets [Fact, README] | planned (#495) |
+| `ano-anomalyvfm` | Zero-shot: frozen foundation model (RADIO, DINOv2, CLIP, SigLIP2) with LoRA adapters, trained once on synthetic FLUX images | Code MIT per the Anomalib notice, no licence file upstream [Fact]; weights ungated with no licence stated: `research_only` [Verify] | RADIO about 1.4 GB, DINOv2 about 1.4 GB, CLIP, SigLIP2 [Fact] | no / good (GPU-only) | 672 to 768 | [Verify] | RADIO image AUROC 94.5 averaged over the authors' industrial sets [Fact, README] | planned (#496) |
 | `ano-derived-type` | Crop each abnormal region and classify it with the current classification memory | inherits | none | good / good | crops | via sources | composition [Estimate] | planned |
 
 Parameters: `variant`, `resolution` (448 default), `k` (1), `aggregation` (`top1pct`), `foreground_mask` (on),
@@ -43,7 +45,7 @@ higher resolution, at a much higher cost.
 
 Checked and left out (licence and weights read at the source, 2026-12-01). A candidate is out when its weights need an
 account, form or payment, when it duplicates a family above, when it gains little over one, or when its licence is
-unclear. `PatchCore`, `PaDiM`, `EfficientAD` and `AnomalyDINO` are already in the table above. DINOv3 weights are not a reason to leave a method out: the timm copies download without an account (the licence is custom and is recorded).
+unclear. `PatchCore`, `PaDiM`, `EfficientAD` and `AnomalyDINO` are already in the table above. DINOv3 weights are not a reason to leave a method out: the timm copies download without an account (the licence is custom and is recorded). AnomalyVFM and AdaCLIP were first left out by mistake and are now planned families (#496, #495).
 
 | Network | Source | Reason |
 |---|---|---|
@@ -54,11 +56,10 @@ unclear. `PatchCore`, `PaDiM`, `EfficientAD` and `AnomalyDINO` are already in th
 | DRAEM | [VitjanZ/DRAEM](https://github.com/VitjanZ/DRAEM) (MIT [Fact]) | Needs the DTD texture set and image-level synthetic training; `ano-glass` covers synthesis; last push 2023 [Fact] |
 | UniNet | [pangdatangtt/UniNet](https://github.com/pangdatangtt/UniNet) (MIT [Fact]) | README lists no downloadable checkpoints, only `--load_ckpts` after training [Fact]; would be trained per project and plays the roles of `ano-dinomaly` and `ano-supersimplenet` [Estimate] |
 | GeneralAD | [LucStrater/GeneralAD](https://github.com/LucStrater/GeneralAD) (MIT [Fact]) | No pretrained weights listed in the README [Fact]; trains on its own on semantic and near-distribution benchmarks as much as industrial ones [Fact]; last push 2024-12 [Fact] |
-| AnomalyVFM | [MaticFuc/AnomalyVFM](https://github.com/MaticFuc/AnomalyVFM) | GitHub shows no licence file [Fact]; weights on Google Drive; out until the licence is read |
-| AnomalyGFM | [mala-lab/AnomalyGFM](https://github.com/mala-lab/AnomalyGFM) | GitHub shows no licence file [Fact]; weights on Google Drive; out until the licence is read |
+| AnomalyGFM | [mala-lab/AnomalyGFM](https://github.com/mala-lab/AnomalyGFM) | Graph anomaly detection (nodes of graph datasets), not images [Fact, README]; GitHub shows no licence file either [Fact]; out of scope for this app |
 | InCTRL | [mala-lab/InCTRL](https://github.com/mala-lab/InCTRL) (Apache-2.0 [Fact]) | Few-shot generalist on OpenCLIP, pretrained weights on Google Drive [Fact: README]; same few-shot role as `ano-winclip` and `ano-anomalydino`, no gain shown over them [Estimate] |
 | APRIL-GAN | [ByChelsea/VAND-APRIL-GAN](https://github.com/ByChelsea/VAND-APRIL-GAN) (MIT [Fact]) | Zero-shot CLIP method of the same class as `ano-winclip` and `ano-anomalyclip`; 2023 challenge entry, last push 2025-08 [Fact]; no gain over `ano-anomalyclip` expected [Estimate] |
-| MambaAD, AdaCLIP | not found at the GitHub paths tried | Repository not located at the GitHub paths tried, so weights and licence cannot be checked [Verify] |
+| MambaAD | [lewandofskee/MambaAD](https://github.com/lewandofskee/MambaAD) | The repository exists [Fact]. GitHub shows no licence file (the weights on Hugging Face are Apache-2.0, ungated, one file per benchmark) [Fact]; it needs `mamba_ssm`, `triton` and `causal_conv1d` CUDA kernels [Fact, README]; same multi-class reconstruction role as `ano-dinomaly`, with MVTec AD image AUROC 98.6 against 99.6 [Fact, both READMEs] |
 
 ## Evaluation
 

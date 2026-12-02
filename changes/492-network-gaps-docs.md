@@ -1,0 +1,1 @@
+- Planned families for PatchCore, PaDiM, EfficientAD, AdaCLIP, AnomalyVFM and FROST (#492 to #497), a "Networks not included" table for classification, and corrected reasons for networks left out of the anomaly and segmentation pages.
