@@ -824,7 +824,7 @@ def test_names_are_shown_and_read_out_instead_of_internal_ids():
         "names.get(job.project)" in activity and '"/api/projects"' in activity
     )  # the project name, not p0001
     runs = (js / "components" / "run-list.js").read_text(encoding="utf-8")
-    assert "text: name," in runs and "ui.models.runs.name" in runs and "text: run.job" not in runs
+    assert "text: runName(run)" in runs and "ui.models.runs.name" in runs and "text: run.job" not in runs
     picker = (js / "components" / "model-picker.js").read_text(encoding="utf-8")
     assert (
         "id: `pick-family-${item.id}-name`" in picker
@@ -1493,6 +1493,33 @@ def test_devices_are_named_cpu_or_gpu_and_a_gpu_only_family_says_it_needs_one():
         f"[familyReason({family}, null, 'cpu', false), familyReason({family}, null, 'cpu', true)]",
     )
     assert reasons == ["ui.models.reason.needs_gpu", "ui.models.reason.device_no"]
+
+
+@needs_node
+def test_a_run_row_says_its_measure_examples_and_duration_in_words():
+    names = "runName, measureCell, examplesCell, durationOf, moveSelection, runReason, mergeRuns, primaryOf"
+    measured = "{state: 'done', model: 2, measure: {status: 'measured', n: 240, macro_f1: {value: 0.82, low: 0.74, high: 0.89}}}"  # noqa: E501 (JavaScript)
+    boxes = "{state: 'done', model: 3, measure: {status: 'measured', n: {images: 60, instances: 143}, map50: {value: 0.4, low: 0.3, high: 0.5}}}"  # noqa: E501 (JavaScript)
+    expression = (
+        f"[runName({{seq: 14}}), measureCell({measured}), measureCell({boxes}),"
+        " measureCell({state: 'done', model: 2, measure: {status: 'not_enough_data'}}),"
+        " measureCell({state: 'cancelled', model: null}), measureCell({state: 'done', model: 1, measure: null}),"  # noqa: E501 (JavaScript)
+        " examplesCell({support: {images: 320}}), examplesCell({support: {images: 320, boxes: 1840}}), examplesCell({}),"  # noqa: E501 (JavaScript)
+        " durationOf({state: 'done', started: '2026-12-01T10:00:00Z', finished: '2026-12-01T10:00:04Z'}, 0),"
+        " durationOf({state: 'running', started: '2026-12-01T10:00:00Z'}, Date.parse('2026-12-01T10:01:00Z')),"  # noqa: E501 (JavaScript)
+        " moveSelection(3, 0, 'ArrowDown'), moveSelection(3, 0, 'ArrowUp'), moveSelection(3, 1, 'End'),"
+        " moveSelection(0, 0, 'Home'), runReason({state: 'failed', error: 'interrupted'}), runReason({state: 'done'}),"  # noqa: E501 (JavaScript)
+        " mergeRuns([{job: 'j2'}, {job: 'j1'}], [{job: 'j1'}, {job: 'j0'}]).map((run) => run.job),"
+        f" primaryOf({boxes}.measure).key]"
+    )
+    result = node_json(("components", "run-list.js"), names, expression)
+    name, classes, detect, short, cancelled, unmeasured, images, both, unknown, took, running = result[:11]
+    down, up, end, none, interrupted, quiet, merged, key = result[11:]
+    assert name == "ui.models.runs.name" or "14" in name
+    assert all(isinstance(text, str) for text in (classes, detect, short, unmeasured, images, both))
+    assert cancelled == "–" and unknown == "–" and took == 4 and running == 60
+    assert (down, up, end, none) == (1, 0, 2, None) and quiet == "" and interrupted
+    assert merged == ["j2", "j1", "j0"] and key == "ui.evaluate.box.map"
 
 
 @needs_node

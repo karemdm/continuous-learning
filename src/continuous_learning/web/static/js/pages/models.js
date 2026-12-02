@@ -18,6 +18,7 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { learnsKind, visibleFamilies } from "../shell/families.js";
 import { findActiveJob } from "../shell/poll.js";
+import { readQuery } from "../shell/routes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { chooseType, chosenType, loadTypes, typePath } from "../shell/types.js";
 
@@ -177,10 +178,17 @@ function mountModels(root, project, data, signal, restart) {
   root.querySelector("#models-body").replaceChildren(tabs.element, panels.train, panels.runs, panels.versions);
   const saved = readSetting(TAB_KEY + project.id, "train");
   tabs.select(TABS.includes(saved) ? saved : "train");
+  const deepRun = readQuery(window.location.hash).run ?? null;  // #/p/<id>/models?run=<job> opens that run
+  if (deepRun) {
+    tabs.select("runs");
+  }
   feed.refresh().then(() => {
     train.repaint();
     runs.repaint();
     versions.repaint();
+    if (deepRun) {
+      runs.open(deepRun);
+    }
   });
   // a training that was started before this page was drawn (a reload, or a visit to another screen) keeps its card,
   // keeps Train disabled and, when it ends, the versions are read again
