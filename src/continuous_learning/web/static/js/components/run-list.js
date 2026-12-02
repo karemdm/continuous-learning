@@ -266,7 +266,7 @@ export function createRunList(ctx) {
     const heading = el("h3", { tabindex: "-1", class: "run-card-title", text: runName(run) });
     const open = run.model && run.model_exists !== false && ctx.hasVersion(run.model) ? el("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => ctx.openVersion(run.model) }, el("span", { text: t("ui.models.run.open_version", { model: run.model }) })) : null;
     const cancelButton = run.state === "running" ? el("button", { type: "button", class: "btn btn-secondary btn-sm", disabled: stopping === run.job, onclick: () => cancel(run.job) }, icon("stop"), el("span", { text: stopping === run.job ? t("ui.models.run.stopping") : t("ui.models.run.cancel") })) : null;
-    const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, heading, stateBadge(run.state), run.origin === "rebuilt" ? el("span", { class: "badge", text: t("ui.models.runs.rebuilt_chip") }) : null), el("div", { class: "card-actions" }, open, cancelButton));
+    const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, heading, stateBadge(run.state), run.origin === "rebuilt" ? el("span", { class: "badge", text: t("ui.models.runs.rebuilt_chip") }) : null, run.origin === "auto" ? el("span", { class: "badge run-auto", title: t("ui.models.runs.auto_chip"), text: t("ui.models.runs.origin.auto") }) : null), el("div", { class: "card-actions" }, open, cancelButton));
     const meta = el("p", { class: "muted", text: `${name} · ${run.origin === "rebuilt" ? formatDate(run.finished).split(",")[0] : formatDate(run.started)}` });
     const reason = runReason(run);
     const steps = run.state === "running" && isBoxRun(run) ? el("ol", { class: "box-steps", "aria-label": t("ui.models.boxrun.steps") }, ...boxSteps(run).map((item) => el("li", { class: `box-step box-step-${item.state}`, "aria-current": item.state === "current" ? "step" : null }, el("span", { text: t(`ui.models.boxrun.step.${item.step}`) })))) : null;
@@ -342,7 +342,7 @@ export function createRunList(ctx) {
       const family = ctx.families.find((item) => item.id === run.family);
       const familyText = `${localized(family?.name) || run.family} · ${family?.variants.find((item) => item.id === run.variant)?.label ?? run.variant ?? ""}`;
       const cells = {
-        run: el("td", {}, nameButton(run, index, runs), run.origin === "rebuilt" ? el("span", { class: "badge run-rebuilt", title: t("ui.models.runs.rebuilt_chip"), text: t("ui.models.runs.origin.rebuilt") }) : null),
+        run: el("td", {}, nameButton(run, index, runs), run.origin === "rebuilt" ? el("span", { class: "badge run-rebuilt", title: t("ui.models.runs.rebuilt_chip"), text: t("ui.models.runs.origin.rebuilt") }) : null, run.origin === "auto" ? el("span", { class: "badge run-auto", title: t("ui.models.runs.auto_chip"), text: t("ui.models.runs.origin.auto") }) : null),
         family: el("td", { text: familyText }),
         examples: el("td", { class: "hide-medium", text: examplesCell(run) }),
         duration: el("td", { class: "num", text: durationOf(run, Date.now()) === null ? "–" : formatDuration(durationOf(run, Date.now())) }),

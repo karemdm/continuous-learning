@@ -344,7 +344,7 @@
 .run-history-table .run-name { min-block-size: var(--hit-min); }
 .run-history-table td { white-space: nowrap; }
 .run-history-table td:nth-child(2) { white-space: normal; min-inline-size: 9rem; }
-.run-rebuilt { margin-inline-start: var(--space-1); }
+.run-rebuilt, .run-auto { margin-inline-start: var(--space-1); }
 .hide-medium { display: table-cell; }
 @media (max-width: 1023px) { .hide-medium { display: none; } }
 .run-history-cards { display: none; list-style: none; margin: 0; padding: 0; }

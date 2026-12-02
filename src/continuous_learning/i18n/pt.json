@@ -1824,6 +1824,8 @@
   "ui.models.device.no_gpu": "Nenhuma GPU encontrada: o aprendizado roda na CPU.",
   "ui.models.runs.origin.train": "Treinar",
   "ui.models.runs.origin.rebuilt": "Reconstruída",
+  "ui.models.runs.origin.auto": "Automático",
+  "ui.models.runs.auto_chip": "Aprendeu de novo sozinho",
   "ui.models.runs.rebuilt_chip": "Reconstruída da versão",
   "ui.models.runs.images": "{n} imagens",
   "ui.models.runs.images_boxes": "{n} imagens · {boxes} caixas",

@@ -328,7 +328,7 @@ class AutoLearn:
         base = AutoState(True, every, COUNTING, learn.new_since_last, learn.latest, learn.support)
         if busy is not None:
             running = busy.state == RUNNING
-            upcoming = None if learn.latest is None else learn.latest + 1
+            upcoming = self.upcoming(project_dir, busy, learn.latest)
             return replace(base, state=RUNNING_STATE if running else QUEUED, next=upcoming), None
         current = read_current(project_dir, annotation_type)
         if current is not None:
@@ -341,6 +341,22 @@ class AutoLearn:
         if failed is not None:
             return replace(base, state=ERROR, reason=failed), None
         return self.conditions(project_id, annotation_type, base, read_card(project_dir, learn.latest))
+
+    def upcoming(self, project_dir: Path, job: Job, latest: int | None) -> int | None:
+        """Give the number of the version a learning that waits or runs makes.
+
+        Args:
+            project_dir: the project folder.
+            job: the job.
+            latest: the number of the newest version.
+
+        Returns:
+            The newest number when its card already names this job (the version is written before the
+            suggestions), else the one after it; None for an embedding or when there is no version yet.
+        """
+        if job.kind != LEARN or latest is None:
+            return None
+        return latest if read_card(project_dir, latest).get("job") == job.id else latest + 1
 
     def active(self, project_id: str, annotation_type: str) -> Job | None:
         """Find the learning of the type (or an embedding of the project) that is waiting or running.

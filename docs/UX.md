@@ -829,7 +829,7 @@ of one table, so they are compared by the same columns: **Run** (its number, whi
 chip for a version made before runs were kept), **Family and size**, **Examples** ("320 images", with boxes for a type
 of boxes), **Duration**, **Reference measure** (value, 95% interval and n, or "Not enough data" / "Not measured"),
 **State** (a badge with an icon and a word), **Version** (a link, or "m3 (deleted)"), **Started** (the date only for a
-rebuilt run) and **Started from** (Train or Rebuilt). The card of the selected run says what it learned and measured:
+rebuilt run) and **Started from** (Train, Auto or Rebuilt; a learning that started on its own also has an Auto chip next to its name). The card of the selected run says what it learned and measured:
 the measure tile, the levels as counts ("Likely 812 · Uncertain 140 · Don't know 32"), the examples per class, the head
 and backbone of a learning from examples, the per-epoch chart only for a training with a history, the split, the device
 and the parameters; a running run names its step and has **Cancel**; a cancelled run says that nothing changed; a

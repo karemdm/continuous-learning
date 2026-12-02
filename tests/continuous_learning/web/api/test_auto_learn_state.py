@@ -101,6 +101,8 @@ def test_labels_count_and_the_fifth_one_queues_a_learning_with_origin_auto(clien
     models = client.get(f"/api/projects/{pid}/{TYPE}/models").json()
     assert [card["number"] for card in models["models"]] == [2, 1]
     assert models["state"]["auto"]["count"] == 0
+    runs = client.get(f"/api/projects/{pid}/{TYPE}/runs").json()["runs"]
+    assert {run["model"]: run["origin"] for run in runs} == {1: "train", 2: "auto"}
 
 
 def test_a_refused_write_does_not_look_at_the_type(client, project):
