@@ -94,6 +94,7 @@ export function createTrainPanel(ctx) {
     getBlock: () => (picker.family() === null ? t("ui.models.picker.none_usable") : ""),
     primary: true,
     compact: true,
+    autoLearn: true,
     getOptions: () => {
       const choice = picker.choice();
       const values = Object.fromEntries(Object.entries({ ...choice.defaults, ...choice.params }).filter(([name]) => MEMORY_FIELDS.includes(name)));

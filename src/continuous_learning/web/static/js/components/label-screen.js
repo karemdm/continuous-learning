@@ -337,6 +337,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     projectId: project.id,
     type: project.type,
     fold: true,
+    autoLearn: true,
     signal,
     onLearned: () => refreshSummary(),  // a new version is offered with Show (see `checkVersion`), never swapped in
     onState: (data) => {

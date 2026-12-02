@@ -17,6 +17,7 @@
  */
 
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
+import { createAutoLearnRow } from "./auto-learn-row.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatBytes, formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
@@ -30,6 +31,7 @@ import { typePath } from "../shell/types.js";
 
 const EMBED = "ml_embed";
 const LEARN = "learn_and_suggest";
+const AUTO_POLL = 3000;  // ms between two reads of the state while a learning that started on its own runs
 const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn", finetune: "ui.learn.head.finetune" };
 
 /**
@@ -138,16 +140,19 @@ export function againText(newest, fresh, current) {
  *   uses it so the image comes first, most of all on a phone.
  * @param {Function} [options.onOpenVersion] - called with the number of the version a learning made when the person
  *   follows the link of the toast (Models shows it in Versions; the other screens go to Models).
+ * @param {boolean} [options.autoLearn] - draw at the bottom of the card the row "Learn again on its own" (the switch,
+ *   the number of new examples and what it is doing); Models and Label do.
  * @returns {{button: HTMLElement, card: HTMLElement, refresh: Function, busy: Function, latest: Function}} the
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
-export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = () => ({}), getBlock = () => "", primary = false, compact = false, fold = false, onOpenVersion = null }) {
+export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = () => ({}), getBlock = () => "", primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false }) {
   const base = typePath(projectId, type);
   let info = null;
   let learnable = null;  // null until the families are read; false for a kind with no learning family yet
   let running = null;
   let phase = null;
+  let autoTimer = null;
   let failure = null;
   let failureCode = "";
 
@@ -161,11 +166,12 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   const line = el("p", { class: "learn-line" });
   const hint = el("p", { class: "learn-hint", hidden: true }, el("span", { class: "learn-hint-text" }));
   const live = el("p", { class: "sr-only", role: "status" });
+  const autoRow = autoLearn ? createAutoLearnRow({ base, signal, onSaved: () => refresh(), onOpenVersions: (number) => openVersion(number), onLearnOnce: () => start(false) }) : null;
   const failed = el("div", { class: "notice notice-danger learn-failure", role: "alert", hidden: true });
   const working = el("div", { class: "learn-working", hidden: true }, el("div", { class: "learn-head" }, title, cancel), bar, numbers);
   const summary = el("summary", { class: "learn-summary" }, el("span", { class: "learn-summary-text" }), el("span", { class: "learn-summary-more" }));
   const folded = el("details", { class: "learn-fold", hidden: true }, summary, line, hint);
-  const card = el("section", { class: `learn-card${fold ? " is-folded" : ""}`, "aria-label": t("ui.learn.card") }, working, failed, ...(fold ? [folded] : [line, hint]), live);
+  const card = el("section", { class: `learn-card${fold ? " is-folded" : ""}`, "aria-label": t("ui.learn.card") }, working, failed, ...(fold ? [folded] : [line, hint]), ...(autoRow ? [autoRow.element] : []), live);
   let acting = false;  // what the fold last opened for, so a choice of the person is kept until something new needs them
   card.hidden = true;
   button.setAttribute("aria-describedby", reason.id);
@@ -205,7 +211,8 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     const fresh = state?.new_since_last ?? 0;
     hint.hidden = running !== null || !newest || !state.can_learn;
     hint.querySelector(".learn-hint-text").textContent = hint.hidden ? "" : `${compact ? learnedText(newest) : ""} ${againText(newest.number, fresh, info.current ?? null)}`.trim();
-    card.hidden = running === null && line.hidden && hint.hidden && failed.hidden;
+    autoRow?.update(learnable && state ? state.auto ?? null : null);
+    card.hidden = running === null && line.hidden && hint.hidden && failed.hidden && (autoRow?.element.hidden ?? true);
     if (fold) {
       paintFold(shown, fresh > 0);
     }
@@ -299,6 +306,19 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     if (!signal.aborted) {
       onState(info);
       paint();
+      watchAuto();
+    }
+  }
+
+  /**
+   * While a learning that started on its own waits or runs, read the state again every few seconds so the row
+   * shows when it ends (the same route as always, no other polling).
+   */
+  function watchAuto() {
+    window.clearTimeout(autoTimer);
+    const busy = ["queued", "running"].includes(info?.state?.auto?.state);
+    if (busy && running === null && !signal.aborted) {
+      autoTimer = window.setTimeout(refresh, AUTO_POLL);
     }
   }
 
@@ -447,7 +467,10 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     button: wrap,
     card,
     refresh,
-    refreshTexts: paint,
+    refreshTexts: () => {
+      paint();
+      autoRow?.refreshTexts();
+    },
     busy: () => running !== null,
     start: () => start(false),
     latest: shownModel,
