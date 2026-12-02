@@ -123,7 +123,7 @@ export function createTrainPanel(ctx) {
    * @returns {Object|null} a run of the feed.
    */
   function shownRun() {
-    const runs = feed.runs();
+    const runs = feed.runs().filter((item) => item.kind !== "memory");  // a learning from examples has its own card
     return runs.find((item) => item.job === watched) ?? runs.find((item) => item.state === "running") ?? null;
   }
 

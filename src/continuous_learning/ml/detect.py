@@ -92,7 +92,7 @@ from continuous_learning.ml.models import list_cards, reserve_number, version_di
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.split import split_support
-from continuous_learning.ml.versions import read_current, write_answers, writes_suggestions
+from continuous_learning.ml.versions import FINETUNE_RUN, read_current, write_answers, writes_suggestions
 from continuous_learning.projects.projects import DETECTION, require_type
 
 BOXES = "boxes"
@@ -495,6 +495,8 @@ def run_train(
             "state": "running",
             "started": now_iso(),
             "split": split.describe(main, groups),
+            "kind": FINETUNE_RUN,
+            "support": {"images": len(support.lines), "boxes": int(support.counts()["instances"])},
             "model": None,
             "step": READING,
         },

@@ -36,7 +36,7 @@ from typing import Any
 
 import numpy as np
 
-from continuous_learning.core.errors import FamilyNotMemory, NotEnoughExamples
+from continuous_learning.core.errors import AppError, FamilyNotMemory, NotEnoughExamples
 from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Run, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso
@@ -62,7 +62,16 @@ from continuous_learning.ml.heads import (
 from continuous_learning.ml.measure import measure
 from continuous_learning.ml.models import list_cards, reserve_number, write_card
 from continuous_learning.ml.runner import Limits
-from continuous_learning.ml.versions import write_answers, writes_suggestions
+from continuous_learning.ml.versions import (
+    CANCELLED,
+    DONE,
+    FAILED,
+    MEMORY_RUN,
+    RUNNING,
+    RunLog,
+    write_answers,
+    writes_suggestions,
+)
 from continuous_learning.projects.projects import CLASSIFICATION, require_type
 
 LEARN = "learn_and_suggest"
@@ -72,6 +81,10 @@ MEMORY = "memory"
 CLASSIFICATION_FUNCTIONALITY = "classification"
 NEW_LABELS_HINT = 5  # new examples since the last model from which the screens offer to learn again
 EVERYTHING = 10**9
+READING = "reading"  # the steps of a learning from examples, written in its run log as ``step``
+LEARNING = "learning"
+MEASURING = "measuring"
+WRITING = "writing"
 IMAGES_UNIT = "images"  # an example of classification is an image
 BOXES_UNIT = "boxes"  # an example of detection is a box
 
@@ -320,6 +333,36 @@ def memory_family(
     return MemoryFamily(family.id, family.version, component_id or family.components[0], variant_id)
 
 
+def memory_run(
+    annotation_type: str, extractor: Extractor, head: str, family: MemoryFamily, support: int
+) -> JsonObject:
+    """Give the first run log of a learning from examples.
+
+    Args:
+        annotation_type: the annotation type.
+        extractor: the extractor whose embeddings are used.
+        head: the head asked for.
+        family: the family.
+        support: the examples it starts from.
+
+    Returns:
+        The log, ``running`` at its first step.
+    """
+    return {
+        "type": annotation_type,
+        "kind": MEMORY_RUN,
+        "family": family.id,
+        "variant": extractor.variant.id,
+        "device": str(extractor.description.get("device") or ""),
+        "params": {"head": head, "views": extractor.views},
+        "state": RUNNING,
+        "step": READING,
+        "started": now_iso(),
+        "support": {"images": support},
+        "model": None,
+    }
+
+
 def run_learn(
     images: Images,
     labels: Labels,
@@ -344,7 +387,59 @@ def run_learn(
 
     Returns:
         ``{model, type, family, head, support, per_class, suggested, levels, measure, extractor_fp, seconds,
-        cancelled}``; a cancel before the card was written gives only ``cancelled`` true.
+        cancelled}``; a cancel before the card was written gives only ``cancelled`` true. The run log of the
+        learning (``models/runs/<job>.json``, kind ``memory``) is written at the start, at each step and at
+        the end, ``failed`` with the code of the error.
+
+    Raises:
+        NotEnoughExamples: if fewer than two classes have two examples that are embedded.
+    """
+    project_dir = images.projects.path_of(project_id)
+    support = labels.support(project_id, annotation_type=annotation_type)
+    log = RunLog(
+        project_dir, context.job_id, memory_run(annotation_type, extractor, head, family, len(support))
+    )
+    log.write()
+    try:
+        result = learn_steps(
+            images, labels, project_id, annotation_type, extractor, head, family, context, log
+        )
+    except AppError as error:
+        log.write(state=FAILED, finished=now_iso(), error=error.code)
+        raise
+    if result["cancelled"]:
+        log.write(state=CANCELLED, finished=now_iso())
+    else:
+        log.write(state=DONE, finished=now_iso(), model=result["model"])
+    return result
+
+
+def learn_steps(
+    images: Images,
+    labels: Labels,
+    project_id: str,
+    annotation_type: str,
+    extractor: Extractor,
+    head: str,
+    family: MemoryFamily,
+    context: JobContext,
+    log: RunLog,
+) -> JsonObject:
+    """Learn from the examples, measure, write the version and its suggestions, naming each step in the log.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type.
+        extractor: the extractor whose embeddings are used.
+        head: ``auto``, ``prototype``, ``ridge`` or ``knn``.
+        family: the family the card names.
+        context: the job context.
+        log: the run log of the learning.
+
+    Returns:
+        What ``run_learn`` returns.
 
     Raises:
         NotEnoughExamples: if fewer than two classes have two examples that are embedded.
@@ -359,6 +454,7 @@ def run_learn(
     ready = sum(1 for count in counts.values() if count >= MIN_PER_CLASS)
     if ready < MIN_CLASSES:
         raise NotEnoughExamples(ready, MIN_CLASSES, MIN_PER_CLASS)
+    log.write(step=LEARNING, support={"images": len(support_ids)})
     model = fit(vectors, support_classes, head)
     _, page = labels.list_images(project_id, "all", 0, EVERYTHING, annotation_type=annotation_type)
     entries = {record.id: entry for record, entry in page}
@@ -367,6 +463,7 @@ def run_learn(
     predictions = (
         model.predict(targets) if ids else model.predict(np.zeros((0, vectors.shape[1]), np.float32))
     )
+    log.write(step=MEASURING)
     stored = load_groups(project_dir)
     reference_total = sum(1 for entry in entries.values() if entry is not None and entry.in_evaluation)
     measured = measure_model(
@@ -375,6 +472,7 @@ def run_learn(
     if context.cancelled():
         return {"cancelled": True}
     levels = Counter(predictions.level)
+    log.write(step=WRITING)
     number = reserve_number(project_dir)
     per_class = {name: int(counts.get(name, 0)) for name in sorted(counts)}
     card: JsonObject = {

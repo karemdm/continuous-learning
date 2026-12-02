@@ -74,7 +74,13 @@ from continuous_learning.ml.protocol import EPOCH, PROTOCOL_VERSION, Message
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.split import split_support
-from continuous_learning.ml.versions import read_current, write_answers, write_run, writes_suggestions
+from continuous_learning.ml.versions import (
+    FINETUNE_RUN,
+    RunLog,
+    read_current,
+    write_answers,
+    writes_suggestions,
+)
 from continuous_learning.ml.weights import DownloadCancelled, ensure_weights, require_consent
 from continuous_learning.projects.projects import CLASSIFICATION, require_type
 
@@ -409,7 +415,7 @@ def measure_answers(
     return result
 
 
-class EpochLog:
+class EpochLog(RunLog):
     """Keeps the history of a training and rewrites its run log at each ``epoch`` line.
 
     Args:
@@ -417,12 +423,6 @@ class EpochLog:
         job_id: the job.
         run: the run log so far.
     """
-
-    def __init__(self, project_dir: Path, job_id: str, run: JsonObject) -> None:
-        self.project_dir = project_dir
-        self.job_id = job_id
-        self.run = run
-        self.history: list[JsonObject] = []
 
     def __call__(self, message: Message) -> None:
         """Record an ``epoch`` line; other lines are ignored.
@@ -434,15 +434,6 @@ class EpochLog:
             return
         self.history.append({"epoch": message.fields["epoch"], **message.fields["metrics"]})
         self.write(epochs=message.fields["epochs"])
-
-    def write(self, **changes: Any) -> None:
-        """Rewrite the run log with the history and some changes.
-
-        Args:
-            **changes: fields to set (``state``, ``model``, ``finished``...).
-        """
-        self.run.update(changes)
-        write_run(self.project_dir, self.job_id, {**self.run, "history": list(self.history)})
 
 
 def run_train(
@@ -497,6 +488,7 @@ def run_train(
         context.job_id,
         {
             "type": annotation_type,
+            "kind": FINETUNE_RUN,
             "family": family.id,
             "variant": choice.variant["id"],
             "device": choice.device,
@@ -504,6 +496,7 @@ def run_train(
             "state": "running",
             "started": now_iso(),
             "split": split.describe(support, groups),
+            "support": {"images": len(support)},
             "model": None,
         },
     )

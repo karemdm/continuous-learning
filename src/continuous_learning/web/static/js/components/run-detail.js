@@ -20,6 +20,8 @@ import { drawCurves } from "./run-chart.js";
 
 /** The steps of a detection training, in order (the `step` of its run log). */
 export const BOX_STEPS = ["reading", "finding", "measuring", "writing"];
+/** The steps of a learning from examples, in order. */
+export const MEMORY_STEPS = ["reading", "learning", "measuring", "writing"];
 /** The icon of each state of a step. */
 const STEP_MARK = { done: "check", current: "sparkle", pending: "status_none", stopped: "stop" };
 
@@ -82,12 +84,14 @@ export function isBoxRun(run) {
 /**
  * Give the state of each step of a detection training.
  * @param {Object} run - the run (`state`, `step`).
- * @returns {Array<{step: string, state: string}>} one entry per step of `BOX_STEPS`, its state `done`, `current`,
+ * @returns {Array<{step: string, state: string}>} one entry per step (`MEMORY_STEPS` for a learning from examples,
+ *   else `BOX_STEPS`), its state `done`, `current`,
  *   `pending` or `stopped`: every step is done once the run is done; a cancelled or failed run stopped at its step.
  */
 export function boxSteps(run) {
-  const at = Math.max(0, BOX_STEPS.indexOf(run.step));
-  return BOX_STEPS.map((step, index) => {
+  const steps = run.kind === "memory" ? MEMORY_STEPS : BOX_STEPS;
+  const at = Math.max(0, steps.indexOf(run.step));
+  return steps.map((step, index) => {
     if (run.state === "done" || index < at) {
       return { step, state: "done" };
     }

@@ -15,13 +15,17 @@ live loop (every learning writes its suggestions), as before versions could be c
 labelled, the reference images among them): making a version current writes its answers as suggestions at
 once, and two versions are compared on the reference images they both answered (``ml/compare.py``).
 
-**Runs.** A training writes its log while it runs, one line of metrics per epoch, so a screen can follow the
-curve; the log stays after the job (``done``, ``cancelled`` or ``failed``) with the number of the version it
-made.
+**Runs.** Every learning of a type writes its log from the start (``RunLog``): a learning from examples
+(``kind`` ``memory``) and a training (``finetune``, one line of metrics per epoch, so a screen can follow
+the curve). The log stays after the job (``done``, ``cancelled`` or ``failed`` with the code of the error)
+with the number of the version it made. ``seq`` numbers the runs of a type from 1 in the order they started
+and is never reused, so "Run 14" keeps its name; ``origin`` says where it came from (``train``) and ``step``
+the step running.
 """
 
 import re
 from pathlib import Path
+from typing import Any
 
 from continuous_learning.core.errors import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
@@ -34,6 +38,13 @@ ANSWERS_FILE = "answers.json"
 LOOKED_FILE = "looked.json"
 RUNS_FOLDER = "runs"
 JOB_PATTERN = re.compile(r"^j\d+$")
+MEMORY_RUN = "memory"  # the kinds of a run
+FINETUNE_RUN = "finetune"
+TRAIN_ORIGIN = "train"  # a run started by a learning of this app
+RUNNING = "running"  # the states of a run
+DONE = "done"
+CANCELLED = "cancelled"
+FAILED = "failed"
 
 
 def current_path(project_dir: Path) -> Path:
@@ -208,6 +219,50 @@ def write_run(project_dir: Path, job_id: str, run: JsonObject) -> None:
         run: the log (``format_version`` is filled in).
     """
     write_json(run_path(project_dir, job_id), {**run, "format_version": FORMAT_VERSION, "job": job_id})
+
+
+def next_seq(project_dir: Path, annotation_type: str) -> int:
+    """Give the number the next run of a type takes: one more than the highest so far (never reused).
+
+    Args:
+        project_dir: the project folder.
+        annotation_type: the annotation type.
+
+    Returns:
+        The number, 1 for the first run.
+    """
+    seqs = [
+        int(run["seq"]) for run in list_runs(project_dir, annotation_type) if isinstance(run.get("seq"), int)
+    ]
+    return max(seqs, default=0) + 1
+
+
+class RunLog:
+    """The log of one learning, written from its start and rewritten at every change.
+
+    Args:
+        project_dir: the project folder.
+        job_id: the job.
+        run: the log so far (``seq`` is filled in when it is missing).
+    """
+
+    def __init__(self, project_dir: Path, job_id: str, run: JsonObject) -> None:
+        self.project_dir = project_dir
+        self.job_id = job_id
+        self.run = run
+        self.history: list[JsonObject] = []
+        if "seq" not in self.run and isinstance(run.get("type"), str):
+            self.run["seq"] = next_seq(project_dir, str(run["type"]))
+        self.run.setdefault("origin", TRAIN_ORIGIN)
+
+    def write(self, **changes: Any) -> None:
+        """Rewrite the run log with the history and some changes.
+
+        Args:
+            **changes: fields to set (``state``, ``step``, ``model``, ``finished``, ``error``...).
+        """
+        self.run.update(changes)
+        write_run(self.project_dir, self.job_id, {**self.run, "history": list(self.history)})
 
 
 def list_runs(project_dir: Path, annotation_type: str | None = None) -> list[JsonObject]:

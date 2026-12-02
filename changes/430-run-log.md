@@ -1,0 +1,1 @@
+- Every learning from examples writes its run from the start, with a number per type that never changes, its steps and, when it fails, the reason; trainings carry the same fields.

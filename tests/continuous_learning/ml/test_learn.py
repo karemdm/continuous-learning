@@ -17,6 +17,7 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import Candidate, Images
 from continuous_learning.labeling.labels import CONFIRMED, Labels
+from continuous_learning.ml import learn as learn_module
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import DeviceProbe
 from continuous_learning.ml.embed import choose_extractor
@@ -36,7 +37,7 @@ from continuous_learning.ml.learn import (
 from continuous_learning.ml.measure import MEASURED, NOT_ENOUGH_DATA
 from continuous_learning.ml.models import card_path, list_cards
 from continuous_learning.ml.runner import Limits
-from continuous_learning.ml.versions import read_answers, write_current
+from continuous_learning.ml.versions import list_runs, read_answers, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
@@ -467,3 +468,34 @@ def test_the_card_names_the_family_that_learned_and_each_family_is_its_own_job(s
     card = list_cards(stack.images.projects.path_of(stack.pid))[0]
     assert (card["family"], card["family_version"]) == ("cls-memory-siglip2", 1)
     assert stack.learn().result["family"] == FAMILY_ID  # no family named: the DINOv2 memory family
+
+
+def test_every_learning_from_examples_writes_its_run_from_the_start(stack, monkeypatch):
+    stack.populate(per_class=8, teach=4, references=4)
+    project_dir = stack.images.projects.path_of(stack.pid)
+    first = stack.learn()
+    assert first.state == "done"
+    (run,) = list_runs(project_dir, "classification")
+    assert (run["kind"], run["seq"], run["origin"], run["state"], run["model"]) == (
+        "memory",
+        1,
+        "train",
+        "done",
+        1,
+    )
+    assert run["step"] == learn_module.WRITING and run["support"] == {"images": 12} and run["finished"]
+    assert run["family"] == FAMILY_ID and run["params"]["head"] == "auto" and run["history"] == []
+    monkeypatch.setattr(learn_module, "fit", broken_fit)
+    failed = stack.learn()
+    assert failed.state == "failed" and failed.error_code == "not_enough_examples"
+    latest = list_runs(project_dir, "classification")[0]
+    assert (latest["seq"], latest["state"], latest["error"], latest["model"]) == (
+        2,
+        "failed",
+        "not_enough_examples",
+        None,
+    )
+
+
+def broken_fit(*_):
+    raise NotEnoughExamples(1, 2, 2)

@@ -5,8 +5,10 @@ import pytest
 from continuous_learning.core.errors import DamagedFile
 from continuous_learning.ml.models import reserve_number, write_card
 from continuous_learning.ml.versions import (
+    RunLog,
     current_path,
     list_runs,
+    next_seq,
     read_answers,
     read_current,
     record_reference_look,
@@ -74,3 +76,22 @@ def test_the_suggestions_come_from_the_current_version_else_the_newest(tmp_path)
     write_current(tmp_path, "classification", 1)  # pinned: a newer version does not change the suggestions
     write_card(tmp_path, 6, {"type": "classification"})
     assert suggesting_version(tmp_path, "classification") == 1
+
+
+def test_a_run_log_numbers_the_runs_of_a_type_and_never_reuses_a_number(tmp_path):
+    assert next_seq(tmp_path, "classification") == 1
+    first = RunLog(tmp_path, "j1", {"type": "classification", "state": "running"})
+    first.write()
+    RunLog(tmp_path, "j2", {"type": "detection", "state": "running"}).write()
+    second = RunLog(tmp_path, "j3", {"type": "classification", "state": "running"})
+    second.history.append({"epoch": 1})
+    second.write(state="done", model=4)
+    runs = list_runs(tmp_path, "classification")
+    assert [(run["job"], run["seq"], run["origin"]) for run in runs] == [
+        ("j3", 2, "train"),
+        ("j1", 1, "train"),
+    ]
+    assert runs[0]["history"] == [{"epoch": 1}] and runs[0]["model"] == 4
+    assert list_runs(tmp_path, "detection")[0]["seq"] == 1
+    kept = RunLog(tmp_path, "j4", {"type": "classification", "seq": 9})
+    assert kept.run["seq"] == 9 and next_seq(tmp_path, "classification") == 3  # j4 not written yet

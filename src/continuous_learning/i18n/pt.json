@@ -1673,6 +1673,7 @@
   "ui.models.boxrun.step.finding": "Encontrando caixas",
   "ui.models.boxrun.step.measuring": "Medindo",
   "ui.models.boxrun.step.writing": "Gravando a versão",
+  "ui.models.boxrun.step.learning": "Aprendendo com os exemplos",
   "ui.models.boxrun.state.current": "(em andamento)",
   "ui.models.boxrun.state.stopped": "(parou aqui)",
   "ui.models.boxrun.learned": "Modelo m{model} ({family}): aprendeu com {boxes} caixas em {images} imagens.",
