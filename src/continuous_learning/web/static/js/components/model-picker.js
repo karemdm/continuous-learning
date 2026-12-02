@@ -1,13 +1,14 @@
 /**
- * The model picker: four steps (what to find, which family, which size, which parameters), the summary of the
- * choice on top and a "Reset" that goes back to the defaults of the device. Everything that cannot be chosen is
- * shown disabled with the reason written beside it (not installed, licence, not enough examples, a device it does
- * not run on, a functionality that arrives later). The defaults follow the device named by `setDevice`.
+ * The model picker: the annotation type of the project (only when it has two or more), which family, which size and
+ * which parameters, with the summary of the choice on top and a "Reset" that goes back to the defaults of the device.
+ * The type step follows the type switcher of the top bar: choosing a type here chooses it for the whole project. A
+ * family that cannot be chosen is shown disabled with the reason written beside it (not installed, licence, not
+ * enough examples, a device it does not run on). The defaults follow the device named by `setDevice`.
  * @module components/model-picker
  */
 
 import { el } from "../shell/dom.js";
-import { FUNCTIONALITIES, changedParams, defaultsFor, localized, offered, unavailableReason } from "../shell/families.js";
+import { changedParams, defaultsFor, localized, offered, unavailableReason } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 import { createParamForm } from "./param-form.js";
 
@@ -45,10 +46,38 @@ export function sortFamilies(families) {
 }
 
 /**
+ * Number the steps of the picker: the type step is there only when the project has two or more types.
+ * @param {number} typeCount - the annotation types of the project.
+ * @returns {{type: number|null, family: number, size: number, params: number}} the number of each step (`type` null
+ *   when the step is skipped).
+ */
+export function stepNumbers(typeCount) {
+  const first = typeCount >= 2 ? 1 : 0;
+  return { type: first === 1 ? 1 : null, family: first + 1, size: first + 2, params: first + 3 };
+}
+
+/**
+ * Give the type a key moves to in the type step (the arrows go round, Home and End go to the ends).
+ * @param {string[]} ids - the type ids, in order.
+ * @param {string} current - the type that has the focus.
+ * @param {string} key - the key pressed.
+ * @returns {string|null} the type to choose, or null for a key the step does not use.
+ */
+export function typeAfterKey(ids, current, key) {
+  const at = ids.indexOf(current);
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[key];
+  if (step !== undefined) {
+    return ids[(at + step + ids.length) % ids.length];
+  }
+  return { Home: ids[0], End: ids[ids.length - 1] }[key] ?? null;
+}
+
+/**
  * Create the picker.
  * @param {Object} options - how it works.
- * @param {Array<Object>} options.catalogue - the annotation types (`GET /api/types`: `{id, available}`).
+ * @param {Array<{id: string}>} options.types - the annotation types of the project, in the order of the type switcher.
  * @param {string} options.type - the annotation type worked on (its functionality is the one chosen).
+ * @param {Function} options.onType - called with a type id when the person chooses another type in the type step.
  * @param {Array<Object>} options.families - the answer of `GET /api/families`.
  * @param {Object|null} options.state - the learn state of the type (examples per class).
  * @param {string} options.kind - the kind of the chosen device ("cpu", "mps" or "cuda").
@@ -57,12 +86,13 @@ export function sortFamilies(families) {
  *   picker; `choice()` gives `{family, variant, params, defaults}`; `valid()` checks the parameters; `setDevice(kind)`
  *   moves the defaults to another kind of device; `family()` is the family chosen (or null when none can be used).
  */
-export function createModelPicker({ catalogue, type, families, state, kind: startKind, onChange }) {
+export function createModelPicker({ types, type, families, state, kind: startKind, onType, onChange }) {
   let kind = startKind;
   const list = sortFamilies(offered(families, type));
   let family = list.find((item) => familyReason(item, state, kind) === null) ?? null;
   let variant = family ? defaultsFor(family, kind).variant : "";
   let form = null;
+  const numbers = stepNumbers(types.length);
 
   const summary = el("p", { class: "picker-summary", "aria-live": "polite" });
   const reset = el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.models.picker.reset"), onclick: () => choose(family?.id ?? null, true) });
@@ -85,18 +115,27 @@ export function createModelPicker({ catalogue, type, families, state, kind: star
   }
 
   /**
-   * Draw the functionality step: one segment per functionality, the ones with no family disabled, and a line that
-   * says why.
+   * Draw the type step: one segment per annotation type of the project, the one worked on checked. Nothing is drawn
+   * for a project with one type.
    */
   function drawKind() {
-    const available = new Set(catalogue.filter((item) => item.available).map((item) => item.id));
-    const buttons = FUNCTIONALITIES.map((id) => {
-      const usable = available.has(id) && offered(families, id).length > 0;
-      const button = el("button", { type: "button", role: "radio", "aria-label": t(`ui.type.${id}.chip`), "aria-checked": String(id === type), "aria-disabled": usable ? null : "true", "aria-pressed": null, title: usable ? null : t("ui.models.picker.later"), text: t(`ui.type.${id}.chip`) });
-      return button;
+    if (numbers.type === null) {
+      stepKind.hidden = true;
+      return;
+    }
+    const ids = types.map((item) => item.id);
+    const buttons = ids.map((id) => el("button", { type: "button", role: "radio", "data-type": id, "aria-checked": String(id === type), tabindex: id === type ? "0" : "-1", text: t(`ui.type.${id}.chip`), onclick: () => (id === type ? undefined : onType(id)) }));
+    const group = el("div", { class: "segmented", role: "radiogroup", "aria-labelledby": "pick-kind" }, ...buttons);
+    group.addEventListener("keydown", (event) => {
+      const next = typeAfterKey(ids, event.target.dataset.type ?? type, event.key);
+      if (next !== null) {
+        event.preventDefault();
+        if (next !== type) {
+          onType(next);
+        }
+      }
     });
-    const later = FUNCTIONALITIES.filter((id) => id !== type).map((id) => t(`ui.type.${id}.chip`));
-    stepKind.replaceChildren(heading(1, "ui.models.step.functionality", "pick-kind"), el("div", { class: "segmented", role: "radiogroup", "aria-labelledby": "pick-kind" }, ...buttons), el("p", { class: "muted picker-note", text: t("ui.models.picker.later_list", { names: later.join(", ") }) }));
+    stepKind.replaceChildren(heading(numbers.type, "ui.models.step.type", "pick-kind"), group);
   }
 
   /**
@@ -152,17 +191,17 @@ export function createModelPicker({ catalogue, type, families, state, kind: star
     if (defaults && family) {
       variant = defaultsFor(family, kind).variant;
     }
-    stepFamily.replaceChildren(heading(2, "ui.models.step.family", "pick-family"), el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-family" }, ...list.map(familyRow)));
+    stepFamily.replaceChildren(heading(numbers.family, "ui.models.step.family", "pick-family"), el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-family" }, ...list.map(familyRow)));
     if (list.length === 0) {
       stepFamily.append(el("p", { class: "muted", text: t("ui.models.picker.none") }));
     }
-    stepSize.replaceChildren(heading(3, "ui.models.step.size", "pick-size"), family ? el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-size" }, ...family.variants.map(sizeRow)) : el("p", { class: "muted", text: t("ui.models.picker.pick_family") }));
+    stepSize.replaceChildren(heading(numbers.size, "ui.models.step.size", "pick-size"), family ? el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-size" }, ...family.variants.map(sizeRow)) : el("p", { class: "muted", text: t("ui.models.picker.pick_family") }));
     if (keepForm && form && family) {
       form.reset(defaultsFor(family, kind).params);
     } else {
       form = family ? createParamForm({ schema: family.params, defaults: defaultsFor(family, kind).params, idPrefix: `param-${family.id}`, onChange }) : null;
     }
-    stepParams.replaceChildren(heading(4, "ui.models.step.params", "pick-params"), form ? form.element : el("p", { class: "muted", text: t("ui.models.picker.pick_family") }));
+    stepParams.replaceChildren(heading(numbers.params, "ui.models.step.params", "pick-params"), form ? form.element : el("p", { class: "muted", text: t("ui.models.picker.pick_family") }));
     drawSummary();
     if (notify) {
       onChange();

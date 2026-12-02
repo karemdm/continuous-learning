@@ -38,9 +38,10 @@ export function examplesList(classes, perClass) {
 /**
  * Create the panel.
  * @param {Object} ctx - what the page knows.
- * @param {{id: string, type: string, classes: Array<Object>}} ctx.project - the project and its type.
+ * @param {{id: string, type: string, typeList: Array<Object>, classes: Array<Object>}} ctx.project - the project,
+ *   its types and the one worked on.
  * @param {string} ctx.base - the type path of the API.
- * @param {Array<Object>} ctx.catalogue - the annotation types.
+ * @param {Function} ctx.chooseType - chooses another annotation type of the project (the page is drawn again).
  * @param {Array<Object>} ctx.families - the family catalogue.
  * @param {Object} ctx.devices - the answer of `GET /api/devices`.
  * @param {Function} ctx.info - gives the last `{models, state}` of the type.
@@ -66,7 +67,7 @@ export function createTrainPanel(ctx) {
   let queued = false;
   const view = { open: false };
 
-  const picker = createModelPicker({ catalogue: ctx.catalogue, type: project.type, families: ctx.families, state: ctx.info().state, kind: deviceKind(device, auto), onChange: () => paint() });
+  const picker = createModelPicker({ types: project.typeList, type: project.type, onType: ctx.chooseType, families: ctx.families, state: ctx.info().state, kind: deviceKind(device, auto), onChange: () => paint() });
   const learn = createLearnPanel({
     projectId: project.id,
     type: project.type,

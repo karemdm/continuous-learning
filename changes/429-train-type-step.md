@@ -1,0 +1,1 @@
+- Models > Train lists only the annotation types of the project in its first step, follows the type switcher, and skips the step for a project with one type.

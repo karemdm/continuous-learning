@@ -19,7 +19,7 @@ import { t } from "../shell/i18n.js";
 import { learnsKind } from "../shell/families.js";
 import { findActiveJob } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
-import { chosenType, loadCatalogue, loadTypes, typePath } from "../shell/types.js";
+import { chooseType, chosenType, loadTypes, typePath } from "../shell/types.js";
 
 const TRAIN_JOB = "ml_train";
 const TAB_KEY = "models_tab_";
@@ -63,13 +63,13 @@ function loadingSkeleton() {
  * Read everything the tabs need.
  * @param {Object} project - the project with its types (`readProject`).
  * @param {Array<Object>} families - the family catalogue, already read (it says whether the type can learn).
- * @returns {Promise<Object>} `{catalogue, families, devices, info, current, reference}`.
+ * @returns {Promise<Object>} `{base, families, devices, info, current, reference}`.
  */
 async function loadModels(project, families) {
   const base = typePath(project.id, project.type);
   const quiet = { quiet: true };
-  const [catalogue, devices, info, current, summary] = await Promise.all([loadCatalogue(), api("/api/devices", quiet), api(`${base}/models`, quiet), api(`${base}/models/current`, quiet), api(`${base}/labels/summary`, quiet).catch(() => null)]);
-  return { base, catalogue, families, devices, info, current: current.current, reference: summary?.reference ?? null };
+  const [devices, info, current, summary] = await Promise.all([api("/api/devices", quiet), api(`${base}/models`, quiet), api(`${base}/models/current`, quiet), api(`${base}/labels/summary`, quiet).catch(() => null)]);
+  return { base, families, devices, info, current: current.current, reference: summary?.reference ?? null };
 }
 
 /**
@@ -127,8 +127,9 @@ function createTabs(project, panels, onSelect) {
  * @param {Object} project - the project with its types.
  * @param {Object} data - what `loadModels` read.
  * @param {AbortSignal} signal - aborted when the page is left.
+ * @param {Function} restart - draws the page again (and the type switcher of the top bar).
  */
-function mountModels(root, project, data, signal) {
+function mountModels(root, project, data, signal, restart) {
   const { base } = data;
   let info = data.info;
   let current = data.current;
@@ -137,7 +138,10 @@ function mountModels(root, project, data, signal) {
   let tabs = null;
   const ctx = {
     project, base, signal, feed,
-    catalogue: data.catalogue,
+    chooseType: (type) => {
+      chooseType(project.id, type);
+      restart();
+    },
     families: data.families,
     devices: data.devices,
     reference: data.reference,
@@ -231,7 +235,7 @@ export function showModels(root, restart) {
         return;
       }
       body.removeAttribute("aria-busy");
-      mountModels(root, project, data, signal);
+      mountModels(root, project, data, signal, restart);
     })
     .catch((error) => {
       if (signal.aborted) {

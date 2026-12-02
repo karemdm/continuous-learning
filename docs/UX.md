@@ -746,14 +746,17 @@ result as examples or as reference labels (see 4.5.1). The application never upl
 
 Models (`#/p/<id>/models`) has the tabs **Train** and **Runs**. The tab that was open is remembered per project.
 
-**Train** is a picker with four steps, all always visible, and a column "This run" beside it (under it on a phone,
+**Train** is a picker with up to four steps, all always visible, and a column "This run" beside it (under it on a phone,
 where the Start button stays above the bottom bar). The summary of the choice is on top ("Classification > Fine-tuning
 (timm) > EfficientNet-B0") with a **Reset** that goes back to the defaults of the device. Choosing upstream filters
 downstream and the defaults are pre-selected, so the main path is one click. The taxonomy and the families are in
 [models/](models/README.md).
 
-1. **Functionality**: a segmented control with the kinds of annotation type; only the ones the project has and that
-   have a family can be chosen, and a line names the others ("Not available yet: Detection, ...").
+1. **Annotation type**: only for a project with two or more types, a segmented control with the types of the project
+   in the order of the type switcher of the top bar. It follows that switcher: choosing a type here chooses it for the
+   whole project, so the two never disagree. A project with one type skips the step (its type is in the summary on
+   top) and the other steps are numbered from 1. A type with no family yet shows the empty state "No models for ...
+   yet" instead of the picker.
 2. **Family**: one row per family of the catalogue (the test family is never offered) with its name, how it learns
    (*Learns from examples* or *Fine-tuning*), how fast it is on the chosen device (*Fast here* or *Slow here*), its
    maturity, a one-line summary and the licence of its code and weights. A family that cannot be used is disabled and

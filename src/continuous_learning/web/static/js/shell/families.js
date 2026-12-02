@@ -7,8 +7,6 @@
 
 import { currentLanguage } from "./i18n.js";
 
-/** The functionalities the picker lists, in order (the ones with no family yet are shown disabled). */
-export const FUNCTIONALITIES = ["classification", "detection", "instance_segmentation", "semantic_segmentation", "anomaly"];
 /** The families that fine-tune a network (the others learn from the examples at once). */
 export const FINETUNE = "finetune";
 /** Families whose id starts with this are for tests only and are never offered. */

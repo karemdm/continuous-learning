@@ -821,7 +821,7 @@ def test_names_are_shown_and_read_out_instead_of_internal_ids():
         "id: `pick-family-${item.id}-name`" in picker
         and '"aria-labelledby": `pick-family-${item.id}-name`' in picker
     )
-    assert '"aria-label": t(`ui.type.${id}.chip`)' in picker  # the title of a disabled one is not its name
+    assert "text: t(`ui.type.${id}.chip`)" in picker and '"aria-disabled"' not in picker  # only usable types
     dialogs = (js / "components" / "project-dialogs.js").read_text(encoding="utf-8")
     assert '"aria-labelledby": `np-type-${item.id}-title`' in dialogs
     compare = (js / "components" / "compare-panel.js").read_text(encoding="utf-8")
@@ -1401,6 +1401,21 @@ def test_the_chart_puts_the_first_epoch_on_the_left_the_last_on_the_right_and_hi
     assert points[0]["y"] > points[1]["y"]  # y grows downwards: the higher value is higher on screen
     assert ticks[0] == 1 and ticks[-1] == 5 and y_ticks == 3
     assert top == 2 and floor == 0.1
+
+
+@needs_node
+def test_the_type_step_is_there_only_for_two_types_and_its_keys_go_round():
+    names = "stepNumbers, typeAfterKey"
+    ids = "['classification', 'detection']"
+    expression = (
+        f"[stepNumbers(1), stepNumbers(2), typeAfterKey({ids}, 'detection', 'ArrowRight'),"
+        f" typeAfterKey({ids}, 'classification', 'ArrowLeft'), typeAfterKey({ids}, 'detection', 'Home'),"
+        f" typeAfterKey({ids}, 'classification', 'Enter')]"
+    )
+    one, two, right, left, home, other = node_json(("components", "model-picker.js"), names, expression)
+    assert one == {"type": None, "family": 1, "size": 2, "params": 3}
+    assert two == {"type": 1, "family": 2, "size": 3, "params": 4}
+    assert (right, left, home, other) == ("classification", "detection", "classification", None)
 
 
 @needs_node

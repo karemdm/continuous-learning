@@ -27,6 +27,7 @@
 .picker-summary { margin: 0; font-weight: var(--weight-medium); overflow-wrap: anywhere; }
 .picker-step { padding: var(--space-4); }
 .picker-step + .picker-step { border-block-start: 1px solid var(--border); }
+.picker-step[hidden] + .picker-step { border-block-start: 0; }
 .picker-heading { display: flex; align-items: center; gap: var(--space-2); margin-block-end: var(--space-3); font-size: var(--text-md); }
 .picker-number { display: inline-grid; place-items: center; inline-size: 20px; block-size: 20px; border-radius: var(--radius-pill); background: var(--surface-3); color: var(--text); font-size: var(--text-sm); font-weight: var(--weight-strong); }
 .picker-note { margin-block-start: var(--space-2); font-size: var(--text-sm); }
