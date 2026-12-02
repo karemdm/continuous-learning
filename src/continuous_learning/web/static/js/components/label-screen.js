@@ -515,7 +515,9 @@ export async function mountLabel(root, project, signal, scope = null) {
    * @returns {Array<Object>} the classes.
    */
   function rejectedItems(guess) {
-    return (guess.rejected ?? []).map((id) => byId.get(id)).filter(Boolean);
+    const label = session.cached(queue.current()?.id);
+    const forgotten = new Set((label?.rejected ?? []).filter((row) => row.forgotten_at).map((row) => row.class_id));
+    return (guess.rejected ?? []).filter((id) => !forgotten.has(id)).map((id) => byId.get(id)).filter(Boolean);
   }
 
   /**
