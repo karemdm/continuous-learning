@@ -48,6 +48,7 @@ from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import Images
 from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels, ensure_image_class_type
+from continuous_learning.labeling.review import TOP_KEPT, shown_level_counts
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.embed import DEFAULT_COMPONENT, EMBED, Extractor, choose_extractor, submit_embed
@@ -197,7 +198,7 @@ def guess_of(
         classes with their scores), ``near`` (the nearest examples: ``image``, ``class``, ``similarity``),
         ``model`` and ``run``.
     """
-    ranked = predictions.ranked(row)
+    ranked = predictions.ranked(row, TOP_KEPT)
     return {
         "class": predictions.classes[int(predictions.top[row])],
         "score": round(min(max(ranked[0][1], 0.0), 1.0), 4),
@@ -529,7 +530,6 @@ def learn_steps(
     measured = measure_model(model, predictions, ids, entries, by_image, reference_total)
     if context.cancelled():
         return {"cancelled": True}
-    levels = Counter(predictions.level)
     # images whose suggestion skips a class a person rejected (never one kept to measure: a count of those
     # would tell which images are in the reference)
     rejections = sum(
@@ -539,6 +539,14 @@ def learn_steps(
     )
     log.write(step=WRITING)
     number = reserve_number(project_dir)
+    guesses = [
+        (image_id, guess_of(row, predictions, support_ids, support_classes, number, context.job_id))
+        for row, image_id in enumerate(ids)
+    ]
+    # the levels a person will see: after the rejections and their cap (the same count as the Label list)
+    levels = shown_level_counts(
+        dict(guesses), {image_id: entry.rejected for image_id, entry in entries.items() if entry is not None}
+    )
     head_file = write_head(project_dir, number, head_arrays(model))
     per_class = {name: int(counts.get(name, 0)) for name in sorted(counts)}
     card: JsonObject = {
@@ -570,10 +578,6 @@ def learn_steps(
         "seconds": round(time.monotonic() - started, 2),
     }
     write_card(project_dir, number, card, support_ids)
-    guesses = [
-        (image_id, guess_of(row, predictions, support_ids, support_classes, number, context.job_id))
-        for row, image_id in enumerate(ids)
-    ]
     write_answers(project_dir, number, dict(guesses))
     write_order(project_dir, number, useful_order(ids, targets, vectors, predictions, entries, by_image))
     written = 0

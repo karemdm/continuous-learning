@@ -31,7 +31,8 @@ of ``top`` was rejected the image is "Don't know" with no class. The measure nev
 answers of the model, not the suggestions.
 """
 
-from collections.abc import Collection, Iterable
+from collections import Counter
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -53,6 +54,8 @@ FORGET = "forget"  # the ``via`` of a write that takes a rejection back (it stay
 ACTIONS: tuple[str, ...] = (ACCEPT, CORRECT, REJECT)
 BATCH_SOURCE = "accepted_batch"  # a label accepted in bulk: a person's, but it does not teach unless opted in
 REJECTED_MAX = 5  # the classes rejected on one image that the index keeps (the newest last)
+TOP_SHOWN = 3  # the classes a suggestion shows in its ``top``
+TOP_KEPT = TOP_SHOWN + REJECTED_MAX  # the ranking a model stores per image: enough to skip every rejection
 
 
 @dataclass(frozen=True)
@@ -136,15 +139,17 @@ def apply_rejections(guess: dict[str, Any], rejected: Collection[str]) -> dict[s
     Returns:
         The same suggestion when none of its classes was rejected; else the next class of ``top`` with the
         margin of the next two scores, the level at most Uncertain and ``rejected`` (the classes skipped, in
-        the order of ``top``); "Don't know" with no class when every class of ``top`` was rejected.
+        the order of ``top``); "Don't know" with no class when every class of ``top`` was rejected. The
+        model stores ``TOP_KEPT`` classes, so a class is still offered while one is left; the result shows
+        at most ``TOP_SHOWN``.
     """
     top = [item for item in guess.get("top", []) if isinstance(item, dict)]
     ranked = top or [{"class": guess.get("class"), "score": guess.get("score", 0.0)}]
     skipped = [str(item["class"]) for item in ranked if item.get("class") in rejected]
     if not skipped:
-        return guess
+        return guess if len(top) <= TOP_SHOWN else {**guess, "top": top[:TOP_SHOWN]}
     kept = [item for item in ranked if item.get("class") not in rejected]
-    masked = {**guess, "top": kept, "rejected": skipped}
+    masked = {**guess, "top": kept[:TOP_SHOWN], "rejected": skipped}
     if not kept:
         return {**masked, "class": None, "score": 0.0, "margin": 0.0, "level": DONT_KNOW}
     first = float(kept[0].get("score", 0.0))
@@ -157,6 +162,27 @@ def apply_rejections(guess: dict[str, Any], rejected: Collection[str]) -> dict[s
         "margin": round(first - second if len(kept) > 1 else first, 4),
         "level": DONT_KNOW if level == DONT_KNOW else UNCERTAIN,
     }
+
+
+def shown_level_counts(
+    guesses: Mapping[str, dict[str, Any]], rejected: Mapping[str, Collection[str]]
+) -> Counter[str]:
+    """Count the levels of the suggestions as Label will show them, after the rejections.
+
+    The one place that counts levels for a version card, Runs and a job result, so they never differ from
+    the Label list (which stores ``apply_rejections`` of each guess).
+
+    Args:
+        guesses: image id to the suggestion as the model made it.
+        rejected: image id to the classes a person rejected there (an image without one is not masked).
+
+    Returns:
+        How many images have each level.
+    """
+    return Counter(
+        str(apply_rejections(guess, rejected.get(image_id, ()))["level"])
+        for image_id, guess in guesses.items()
+    )
 
 
 def has_suggestion(entry: LabelEntry | None) -> bool:

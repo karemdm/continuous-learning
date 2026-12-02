@@ -77,3 +77,22 @@ def test_rejections_change_neither_the_support_nor_the_measure(setup):
     assert cards[0]["rejections"] == 6 and cards[1]["rejections"] == 0
     for image_id in ids[6:12]:  # never a label: the images stay without one
         assert labels.get(pid, image_id).class_label is None
+
+
+def test_the_card_and_the_label_list_count_the_same_levels_after_rejections(setup):
+    client, pid, ids = setup
+    learn(client, pid)
+    labels = client.app.state.labels
+    for image_id in ids[6:12]:
+        record = labels.get(pid, image_id)
+        labels.review(pid, image_id, record.rev, [ReviewOp("s1", "reject")])
+    result = learn(client, pid)
+    card = client.get(f"/api/projects/{pid}/{TYPE}/models").json()["models"][0]
+    _, page = labels.list_images(pid, "all", 0, 1000)
+    shown = {"likely": 0, "uncertain": 0, "dont_know": 0}
+    for _, entry in page:
+        if entry is not None and entry.class_id is None and entry.level in shown:
+            shown[entry.level] += 1
+    assert {level: card["suggested"][level] for level in shown} == shown
+    assert result["levels"] == shown
+    assert card["rejections"] == 6

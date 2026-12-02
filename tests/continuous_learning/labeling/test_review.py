@@ -5,6 +5,8 @@ import pytest
 from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.labeling.review import (
     REJECTED_MAX,
+    TOP_KEPT,
+    TOP_SHOWN,
     UNKNOWN_LEVEL,
     ReviewCounts,
     apply_rejections,
@@ -14,6 +16,7 @@ from continuous_learning.labeling.review import (
     rejected_classes,
     review_counts,
     review_rank,
+    shown_level_counts,
     shows_suggestion,
 )
 
@@ -150,3 +153,29 @@ def test_the_rejected_classes_drop_the_label_boxes_and_repeats_and_keep_the_newe
     assert rejected_classes(items, label_class="c001") == ("c002",)
     many = [{"class": f"c{number:03d}"} for number in range(REJECTED_MAX + 3)]
     assert rejected_classes(many) == tuple(f"c{number:03d}" for number in range(3, REJECTED_MAX + 3))
+
+
+RANKED = [{"class": f"c00{n}", "score": round(0.9 - 0.1 * n, 2)} for n in range(1, 7)]
+LONG = {**GUESS, "class": "c001", "score": 0.8, "top": RANKED}
+
+
+def test_a_class_is_offered_after_the_three_shown_ones_are_rejected():
+    assert TOP_KEPT == TOP_SHOWN + REJECTED_MAX
+    masked = apply_rejections(LONG, ("c001", "c002", "c003"))
+    assert (masked["class"], masked["level"]) == ("c004", "uncertain")
+    assert masked["rejected"] == ["c001", "c002", "c003"]
+    assert [item["class"] for item in masked["top"]] == ["c004", "c005", "c006"]
+    last = apply_rejections({**LONG, "top": RANKED[:4]}, ("c001", "c002", "c003", "c004"))
+    assert (last["class"], last["level"]) == (None, "dont_know")
+
+
+def test_the_stored_ranking_shows_at_most_the_top_classes():
+    assert len(apply_rejections(LONG, ())["top"]) == TOP_SHOWN
+    assert len(apply_rejections(LONG, ("c001",))["top"]) == TOP_SHOWN
+
+
+def test_the_level_counts_use_the_capped_level_of_the_mask():
+    guesses = {"a": GUESS, "b": GUESS, "c": {**GUESS, "level": "uncertain"}}
+    counts = shown_level_counts(guesses, {"a": ("c001",), "x": ("c001",)})
+    assert dict(counts) == {"uncertain": 2, "likely": 1}
+    assert dict(shown_level_counts(guesses, {})) == {"likely": 2, "uncertain": 1}

@@ -56,6 +56,7 @@ from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import Images
 from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels, ensure_image_class_type
+from continuous_learning.labeling.review import TOP_KEPT, shown_level_counts
 from continuous_learning.ml.components import Component, Components, Variant
 from continuous_learning.ml.devices import AUTO, CPU, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.families import Families, Family, check_ready, resolve_params
@@ -63,7 +64,6 @@ from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.heads import (
     LIKELY,
     MIN_CLASSES,
-    TOP,
     UNCERTAIN,
     finite_or_none,
     margin_calibration,
@@ -375,13 +375,29 @@ def guesses_from(
             "level": LIKELY if margin >= threshold else UNCERTAIN,
             "margin": round(margin, 4),
             "top": [
-                {"class": classes[int(i)], "score": round(float(scores[row, i]), 4)} for i in order[:TOP]
+                {"class": classes[int(i)], "score": round(float(scores[row, i]), 4)} for i in order[:TOP_KEPT]
             ],
             "near": [],
             "model": number,
             "run": run,
         }
     return answers
+
+
+def rejected_by_image(entries: dict[str, LabelEntry | None]) -> dict[str, tuple[str, ...]]:
+    """Give the classes a person rejected on each image, to count the levels as Label shows them.
+
+    Args:
+        entries: image id to label index entry.
+
+    Returns:
+        Image id to its rejected classes (images without any are left out).
+    """
+    return {
+        image_id: entry.rejected
+        for image_id, entry in entries.items()
+        if entry is not None and entry.rejected
+    }
 
 
 def measure_answers(
@@ -549,7 +565,7 @@ def run_train(
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(out / WEIGHTS_FILE), str(target))
     write_answers(project_dir, number, answers)
-    levels = Counter(str(answer["level"]) for answer in answers.values())
+    levels = shown_level_counts(answers, rejected_by_image(entries))
     weights_info = choice.component_variant.weights
     card: JsonObject = {
         "type": annotation_type,
@@ -777,7 +793,7 @@ def run_predict(
         if current
         else 0
     )
-    levels = Counter(str(answer["level"]) for answer in answers.values())
+    levels = shown_level_counts(answers, rejected_by_image(entries))
     return {
         "cancelled": False,
         "model": number,
