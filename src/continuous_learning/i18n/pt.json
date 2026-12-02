@@ -998,6 +998,7 @@
   "ui.models.reason.device_no": "Não executa em {device}.",
   "ui.models.reason.few_boxes": "Precisa de cerca de {per_class} caixas por classe; você tem {have}.",
   "ui.models.reason.not_verified": "Licença não verificada no manifesto.",
+  "ui.models.reason.needs_gpu": "Precisa de uma GPU; este computador não tem.",
   "ui.models.param.more": "Mais opções",
   "ui.models.param.default": "Padrão aqui: {value}",
   "ui.models.param.required": "Digite um número.",
@@ -1019,7 +1020,7 @@
   "ui.models.train.in_progress.other": "{shown} imagens em andamento ficam fora do treinamento de detecção: elas podem ter objetos sem caixa.",
   "ui.models.train.in_progress_show": "Mostrar",
   "ui.models.train.device": "Dispositivo",
-  "ui.models.train.device_auto": "Automático ({name})",
+  "ui.models.train.device_auto": "Automático: {name}",
   "ui.models.train.consent": "Na primeira vez, os pesos da rede são baixados uma vez (licença dos pesos: {licence}). Você é consultado antes de baixar qualquer coisa.",
   "ui.models.train.consent_accept": "Baixar e treinar",
   "ui.models.train.start.one": "Treinar com {shown} exemplo",
@@ -1755,5 +1756,10 @@
   "ui.evaluate.errors.total.other": "{shown} imagens com erros.",
   "ui.evaluate.errors.unavailable": "Os erros não estão disponíveis para esta versão.",
   "ui.evaluate.errors.failed": "Não foi possível carregar.",
-  "ui.evaluate.errors.retry": "Tentar de novo"
+  "ui.evaluate.errors.retry": "Tentar de novo",
+  "ui.models.device.cpu": "CPU",
+  "ui.models.device.gpu": "GPU: {name}",
+  "ui.models.device.gpu_memory": "GPU: {name} ({gb} GB)",
+  "ui.models.device.processor": "Processador: {name}.",
+  "ui.models.device.no_gpu": "Nenhuma GPU encontrada: o aprendizado roda na CPU."
 }

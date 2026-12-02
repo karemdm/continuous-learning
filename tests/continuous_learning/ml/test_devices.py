@@ -14,6 +14,7 @@ from continuous_learning.ml.devices import (
     parse_probe,
     resolve_device,
     run_probe,
+    short_name,
     sort_devices,
 )
 
@@ -133,3 +134,24 @@ def test_warm_runs_the_probe_in_a_thread_and_a_later_get_reads_the_cache(monkeyp
     cached.warm().join(timeout=10)
     assert cached.get().ok is True
     assert calls == [("numpy",)]
+
+
+@pytest.mark.parametrize(
+    ("kind", "name", "short"),
+    [
+        ("cpu", "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel", "Intel"),
+        ("cpu", "Intel(R) Core(TM) i7-1185G7 CPU @ 3.00GHz", "Intel Core i7"),
+        ("cpu", "Intel(R) Core(TM) Ultra 7 155H", "Intel Core Ultra 7"),
+        ("cpu", "Intel(R) Xeon(R) W-2245 CPU @ 3.90GHz", "Intel Xeon W"),
+        ("cpu", "AMD Ryzen 7 5800X 8-Core Processor", "AMD Ryzen 7"),
+        ("cpu", "AMD64 Family 25 Model 33 Stepping 0, AuthenticAMD", "AMD"),
+        ("cpu", "Apple M2 Pro", "Apple M2 Pro"),
+        ("cpu", "x86_64", ""),
+        ("cuda", "NVIDIA GeForce RTX 3060", "GeForce RTX 3060"),
+        ("mps", "Apple M1", "Apple M1"),
+    ],
+)
+def test_a_device_has_a_short_name_without_the_raw_processor_codes(kind, name, short):
+    device_id = {"cpu": "cpu", "cuda": "cuda:0", "mps": "mps"}[kind]
+    found = short_name(Device(device_id, kind, name))
+    assert found == short and "Family" not in found and "Stepping" not in found

@@ -1475,6 +1475,27 @@ def test_the_errors_view_never_offers_to_promote_or_save_a_threshold():
 
 
 @needs_node
+def test_devices_are_named_cpu_or_gpu_and_a_gpu_only_family_says_it_needs_one():
+    expression = (
+        "[deviceChoice({kind: 'cpu', name: 'Intel64 Family 6', short_name: 'Intel'}),"
+        " deviceChoice({kind: 'cuda', name: 'NVIDIA GeForce RTX 3060', short_name: 'GeForce RTX 3060',"
+        " memory_mb: 12288}), deviceChoice({kind: 'mps', name: 'Apple M1', short_name: '', memory_mb: null}),"
+        " hasGpu([{kind: 'cpu'}]), hasGpu([{kind: 'cuda'}, {kind: 'cpu'}])]"
+    )
+    cpu, gpu, mps, alone, both = node_json(("shell", "families.js"), "deviceChoice, hasGpu", expression)
+    assert cpu == {"key": "cpu", "params": {}}
+    assert gpu == {"key": "gpu_memory", "params": {"name": "GeForce RTX 3060", "gb": 12}}
+    assert mps == {"key": "gpu", "params": {"name": "Apple M1"}} and (alone, both) == (False, True)
+    family = "{status: 'installed', devices: {cpu: 'no', cuda: 'good'}, licence: {}}"
+    reasons = node_json(
+        ("components", "model-picker.js"),
+        "familyReason",
+        f"[familyReason({family}, null, 'cpu', false), familyReason({family}, null, 'cpu', true)]",
+    )
+    assert reasons == ["ui.models.reason.needs_gpu", "ui.models.reason.device_no"]
+
+
+@needs_node
 def test_parameters_are_checked_against_their_schema_before_a_request_is_sent():
     spec = "{type: 'integer', minimum: 1, maximum: 200}"
     expression = (

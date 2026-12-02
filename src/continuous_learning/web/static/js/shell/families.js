@@ -68,6 +68,33 @@ export function deviceKind(device, auto) {
 }
 
 /**
+ * Say how a device is named in the device list: CPU, or GPU with its short name and memory.
+ * @param {{kind: string, short_name?: string, name: string, memory_mb: number|null}} device - a device of
+ *   `GET /api/devices`.
+ * @returns {{key: string, params: Object}} a text key of `ui.models.device.*` with its values (never the raw
+ *   processor string).
+ */
+export function deviceChoice(device) {
+  if (device.kind === "cpu") {
+    return { key: "cpu", params: {} };
+  }
+  const name = device.short_name || device.name;
+  if (device.memory_mb) {
+    return { key: "gpu_memory", params: { name, gb: Math.round(device.memory_mb / 1024) } };
+  }
+  return { key: "gpu", params: { name } };
+}
+
+/**
+ * Tell whether the computer has a GPU the workers can use.
+ * @param {Array<{kind: string}>} devices - the devices of `GET /api/devices`.
+ * @returns {boolean} true when one device is not the CPU.
+ */
+export function hasGpu(devices) {
+  return devices.some((device) => device.kind !== "cpu");
+}
+
+/**
  * Give the variant and the parameters a family starts with on a kind of device.
  * @param {Object} family - a family of the catalogue.
  * @param {string} kind - "cpu", "mps" or "cuda".

@@ -998,6 +998,7 @@
   "ui.models.reason.device_no": "Does not run on {device}.",
   "ui.models.reason.few_boxes": "Needs about {per_class} boxes per class; you have {have}.",
   "ui.models.reason.not_verified": "Licence not verified in the manifest.",
+  "ui.models.reason.needs_gpu": "Needs a GPU; this computer has none.",
   "ui.models.param.more": "More options",
   "ui.models.param.default": "Default here: {value}",
   "ui.models.param.required": "Enter a number.",
@@ -1019,7 +1020,7 @@
   "ui.models.train.in_progress.other": "{shown} images in progress are left out of detection training: they may miss objects.",
   "ui.models.train.in_progress_show": "Show them",
   "ui.models.train.device": "Device",
-  "ui.models.train.device_auto": "Automatic ({name})",
+  "ui.models.train.device_auto": "Automatic: {name}",
   "ui.models.train.consent": "The first time, the weights of the network are downloaded once (licence of the weights: {licence}). You are asked before anything is downloaded.",
   "ui.models.train.consent_accept": "Download and train",
   "ui.models.train.start.one": "Train on {shown} example",
@@ -1755,5 +1756,10 @@
   "ui.evaluate.errors.total.other": "{shown} images with errors.",
   "ui.evaluate.errors.unavailable": "Errors are not available for this version.",
   "ui.evaluate.errors.failed": "Could not load.",
-  "ui.evaluate.errors.retry": "Try again"
+  "ui.evaluate.errors.retry": "Try again",
+  "ui.models.device.cpu": "CPU",
+  "ui.models.device.gpu": "GPU: {name}",
+  "ui.models.device.gpu_memory": "GPU: {name} ({gb} GB)",
+  "ui.models.device.processor": "Processor: {name}.",
+  "ui.models.device.no_gpu": "No GPU found: learning runs on the CPU."
 }

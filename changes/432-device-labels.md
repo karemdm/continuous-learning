@@ -1,0 +1,1 @@
+- Models > Train names the devices CPU or GPU with a short name and the GPU memory, says when no GPU is found, and a family that needs a GPU says so on a computer without one.

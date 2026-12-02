@@ -33,6 +33,17 @@ MPS = "mps"
 CUDA = "cuda"
 DEVICE_KINDS: tuple[str, ...] = (CUDA, MPS, CPU)  # also the order of preference
 DEVICE_ID = re.compile(r"^(cpu|mps|cuda:\d+)$")
+# the readable part of a processor name: "core i7", "core ultra 7", "xeon w", "ryzen 7", "apple m2 pro"
+INTEL_LINE = re.compile(r"\b(?:core|xeon|celeron|pentium|atom)\b(?:\s+(?:ultra\s+\d|i\d|[a-z]\b))?")
+AMD_LINE = re.compile(r"\b(ryzen|threadripper|epyc|athlon)\b(?:\s+(\d)\b)?")
+APPLE_CHIP = re.compile(r"\bapple\s+(m\d+(?:\s+(?:pro|max|ultra))?)")
+VENDORS = (
+    ("genuineintel", "Intel"),
+    ("intel", "Intel"),
+    ("authenticamd", "AMD"),
+    ("amd", "AMD"),
+    ("arm", "ARM"),
+)
 
 
 @dataclass(frozen=True)
@@ -116,6 +127,45 @@ def core_cpu() -> Device:
         The CPU device.
     """
     return Device(CPU, CPU, platform.processor() or platform.machine() or "CPU", None, os.cpu_count())
+
+
+def short_name(device: Device) -> str:
+    """Give a short name a person recognises: the GPU model, or the processor without its raw codes.
+
+    The CPU name a system gives can be a marketing name ("Intel(R) Core(TM) i7-1185G7 CPU @ 3.00GHz") or a
+    family code ("Intel64 Family 6 Model 186 Stepping 3, GenuineIntel"); the codes are never shown.
+
+    Args:
+        device: the device.
+
+    Returns:
+        "Intel Core i7", "AMD Ryzen 7", "Apple M2", "Intel" (when only the vendor can be read), the GPU model
+        without the vendor prefix and trademarks, or "" when nothing readable is left.
+    """
+    text = re.sub(r"\((?:R|TM|C)\)|®|™", "", device.name, flags=re.IGNORECASE)
+    text = re.sub(r"\s+", " ", text).strip()
+    if device.kind != CPU:
+        return re.sub(r"^NVIDIA\s+", "", text)
+    lowered = text.lower()
+    found = INTEL_LINE.search(lowered)
+    if "intel" in lowered and found:
+        words = found.group(0).split()
+        tier = " ".join(
+            word if word[0] in "im" and word[1:].isdigit() else word.title() for word in words[1:]
+        )
+        return " ".join(["Intel", words[0].title(), tier]).strip()
+    found = AMD_LINE.search(lowered)
+    if "amd" in lowered and found:
+        return " ".join(["AMD", found.group(1).title(), found.group(2) or ""]).strip()
+    found = APPLE_CHIP.search(lowered)
+    if found:
+        return "Apple " + " ".join(
+            word.upper() if word[0] == "m" else word.title() for word in found.group(1).split()
+        )
+    for vendor, label in VENDORS:
+        if vendor in lowered:
+            return label
+    return ""
 
 
 def device_kind(device_id: str) -> str:

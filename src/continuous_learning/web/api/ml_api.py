@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors import ComponentNotFound, InvalidRequest
 from continuous_learning.ml.components import Components
-from continuous_learning.ml.devices import AUTO, DEVICE_KINDS, DeviceProbe, best_device
+from continuous_learning.ml.devices import AUTO, DEVICE_KINDS, DeviceProbe, best_device, short_name
 from continuous_learning.ml.families import PREFIXES, Families, Family, availability, resolve_params
 from continuous_learning.ml.self_check import DEFAULT_FAMILY, submit_self_check
 from continuous_learning.ml.weights import is_cached
@@ -39,6 +39,7 @@ class DeviceOut(BaseModel):
     name: str
     memory_mb: int | None
     threads: int | None
+    short_name: str = ""
 
 
 class DevicesOut(BaseModel):
@@ -269,7 +270,7 @@ def list_devices(devices: DevicesDep, scheduler: SchedulerDep, refresh: bool = F
             error_code=probe.error_code,
             error_params=probe.error_params,
         ),
-        devices=[DeviceOut(**vars(device)) for device in probe.devices],
+        devices=[DeviceOut(**vars(device), short_name=short_name(device)) for device in probe.devices],
         auto=best_device(probe),
         lanes=scheduler.lanes(),
     )
