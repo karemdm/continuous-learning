@@ -1003,7 +1003,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-stage > .label-current:has(.answer-buttons) { grid-row: 3; align-self: stretch; justify-self: stretch; max-inline-size: none; margin: var(--space-2) 0 0; padding: 0; border: 0; background: transparent; overflow: visible; }
   .label-current:has(.answer-buttons) > .current-state, .label-current:has(.answer-buttons) > .suggest-chip { display: none; }
   .answer-buttons { display: grid; grid-template-columns: 4fr 3fr 3fr; inline-size: 100%; margin: 0; }
-  .answer-buttons:not(:has(.btn-primary)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .answer-buttons:not(:has(.btn-primary)) { grid-template-columns: minmax(0, 1fr); }  /* Don't know: only "Pick a class" */
   .answer-buttons .btn { min-block-size: 44px; white-space: nowrap; line-height: 1.2; padding-inline: var(--space-2); }
   .answer-buttons .answer-pick { display: inline-flex; }
   .label-current .suggest-note { font-size: var(--text-sm); line-height: 1.33; }
