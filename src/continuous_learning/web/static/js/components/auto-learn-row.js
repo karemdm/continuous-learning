@@ -16,6 +16,7 @@ import { icon } from "../shell/icons.js";
 
 const MIN = 5;
 const MAX = 1000;
+const DEFAULT_EVERY = 20;  // shown until the server sends the stored setting (same as `DEFAULT_EVERY` of `ml/auto_learn.py`)
 const DELAY = 400;  // ms between the last change and the save
 const BIG_STEP = 10;
 const STATE_TEXTS = {
@@ -160,7 +161,7 @@ export function createAutoLearnRow({ base, signal, onSaved, onOpenVersions, onLe
    * @returns {number} the number of new examples.
    */
   function shownEvery() {
-    return parseEvery(input.value) ?? auto?.every ?? 10;
+    return parseEvery(input.value) ?? auto?.every ?? DEFAULT_EVERY;
   }
 
   /**
@@ -187,7 +188,7 @@ export function createAutoLearnRow({ base, signal, onSaved, onOpenVersions, onLe
    * @param {number} by - how much to add (negative to take away).
    */
   function step(by) {
-    const now = parseEvery(input.value) ?? auto?.every ?? 10;
+    const now = parseEvery(input.value) ?? auto?.every ?? DEFAULT_EVERY;
     input.value = String(Math.min(MAX, Math.max(MIN, now + by)));
     changed();
   }
@@ -250,7 +251,7 @@ export function createAutoLearnRow({ base, signal, onSaved, onOpenVersions, onLe
       event.preventDefault();
       window.clearTimeout(timer);
       editing = false;
-      input.value = String(auto?.every ?? 10);
+      input.value = String(auto?.every ?? DEFAULT_EVERY);
       toggle.setAttribute("aria-checked", auto?.enabled ? "true" : "false");
       validEvery();
       paint();

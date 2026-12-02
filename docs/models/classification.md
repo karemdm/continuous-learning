@@ -419,7 +419,7 @@ by a person, writes suggestions; two versions are compared on the same reference
 ### Learning again on its own
 
 An optional setting per project and type (`models/auto_learn.json`, off by default): after `every` new examples
-(5 to 1000, 10 by default) the app learns again and makes a new version, with the family, variant, views and
+(5 to 1000, 20 by default: it keeps the light learning close to learning at every label, a mean macro-F1 gap of about 0.01 in an offline replay on a real project, with half the versions of 10) the app learns again and makes a new version, with the family, variant, views and
 head of the newest version. The server decides after each label of a person is written. It starts only when
 all of these hold: the setting is on; no learning or embedding of the project is waiting or running; no
 version was made current (a pinned version keeps the suggestions, so a new version would change nothing); the

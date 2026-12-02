@@ -46,7 +46,7 @@ from continuous_learning.projects.projects import require_type
 
 FORMAT_VERSION = 1
 AUTO_FILE = "auto_learn.json"
-DEFAULT_EVERY = 10  # new examples between two automatic learnings
+DEFAULT_EVERY = 20  # new examples between two automatic learnings
 MIN_EVERY = 5
 MAX_EVERY = 1000
 MIN_SUPPORT = LIKELY_MIN_SUPPORT  # examples a type needs before it learns on its own

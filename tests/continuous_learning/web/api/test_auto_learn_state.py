@@ -81,7 +81,7 @@ def test_the_models_state_carries_the_auto_block_and_it_is_off_by_default(client
     pid, _ = project
     assert (
         auto(client, pid)["state"] == "off"
-        and auto(client, pid)["every"] == 10
+        and auto(client, pid)["every"] == 20
         and auto(client, pid)["enabled"] is False
     )
 
