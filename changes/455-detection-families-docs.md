@@ -1,0 +1,1 @@
+- Detection docs list six more planned families (CountGD, YOLOX, DEIMv2, Grounding DINO, DE-ViT, Slim-DETR) and the networks checked and left out (#455).

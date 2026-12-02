@@ -105,6 +105,12 @@ keep their `answers.json`, so two versions can be compared on the same reference
 | `det-finetune-rfdetr` | RF-DETR | Apache-2.0 for Nano to Large; XL/2XL under PML 1.0 not offered [Fact] | Nano, Small, Medium, Base, Large; sizes [Verify] | Nano slow / good | multiples of the patch size per variant [Verify] | yes [Verify] | proven on RF100-VL style data | planned |
 | `det-finetune-dfine` | D-FINE or RT-DETR (second DETR family, no YOLO code) | Apache-2.0 [Verify] | S, M, L, X [Verify] | slow / good | 640 px | yes [Verify] | practical | planned |
 | `det-matching-sam3` | SAM 3 with exemplars | SAM License, gated [Fact] | 0.9 B | no / good | 1008 px | [Verify] | proven (paper) | planned |
+| `det-matching-countgd` | CountGD: Grounding DINO Swin-B trained to find all instances from exemplar boxes and/or a text name (#455) | MIT code and HF weights [Fact]; trained on FSC-147, terms unread, `research_only` until read [Verify] | `countgd` paper checkpoint, 1.2 GB [Fact]; Swin-B GroundingDINO and BERT as extra downloads [Fact] | no / good (GPU only; refuses without GPU) | exemplar boxes + optional text | no [Verify] | experimental for dense, repeated objects | planned |
+| `det-finetune-yolox` | YOLOX Nano / Tiny / S / M (#457) | Apache-2.0 code [Fact]; weights: GitHub release, no separate licence stated [Verify] | Nano 0.91 M and Tiny 5.06 M parameters, 25.8 and 32.8 mAP at 416 px [Fact] | good / good | 416 px [Fact] | yes, ONNX Runtime demo in the repo [Fact] | proven (2021) | planned |
+| `det-finetune-deimv2` | DEIMv2: real-time DETR, HGNetv2 (Atto to N) or DINOv3 (S to X) backbones (#459) | DEIMv2 License, non-commercial: `research_only` [Fact] | Atto 0.5 M to X 50.3 M parameters, 23.8 to 57.8 AP on COCO [Fact]; HF weights, not gated [Fact]; offer Atto to M first | Atto to N slow, warned / good | 640 px [Estimate] | yes, export script in the repo [Fact] | practical | planned |
+| `det-matching-groundingdino` | Grounding DINO Tiny / Base and MM-Grounding-DINO: boxes from the class name, no examples (#460) | Apache-2.0 code and HF weights, not gated [Fact] | tiny about 170 M and base about 230 M parameters [Estimate] | slow, warned / good | 800 px [Verify] | partial [Verify] | experimental for abstract classes | planned |
+| `det-matching-devit` | DE-ViT: few-shot detector with DINOv2 prototypes as classifier (#462) | MIT code [Fact]; weights on a Box link, terms unread, `research_only` until read [Verify] | DINOv2 S, B, L [Fact] | no / good (GPU only; refuses without GPU) | exemplar boxes | no [Verify] | experimental (repo no longer maintained) | planned |
+| `det-finetune-slimdetr` | Slim-DETR: D-FINE derivative for tiny objects (#464) | Apache-2.0 code [Fact]; weights trained on VisDrone, terms unread, `research_only` until read [Verify] | R18 5.9 M (32.4 AP) and R50 15.7 M (33.9 AP) on VisDrone [Fact] | R18 slow, warned / good | high resolution [Verify] | [Verify] | experimental | planned |
 
 `fake-detect` is a test family (hidden in the interface): it keeps the mean box of each class and predicts, for
 every class, boxes around it moved and scored by a generator seeded with the SHA-256 of the image bytes, each with
@@ -113,6 +119,37 @@ a near copy that the core's NMS removes. It needs only NumPy, so the whole detec
 
 Ultralytics and YOLOE (AGPL-3.0) are not integrated. GroundingDINO fine-tuning (used by the CD-FSOD challenge
 winners) needs its licence read first [Verify].
+
+## Networks not included
+
+Networks checked in the detection search and left out. `[Fact]` was read at the source or in the Hugging Face API
+(`gated`, licence tag); `[Verify]` needs a check before anything is built; `[Estimate]` is a judgement.
+
+| Network | Source | Reason |
+|---|---|---|
+| Ultralytics YOLO (v8 to 11), YOLOE | [GitHub](https://github.com/ultralytics/ultralytics) | AGPL-3.0 [Fact]; not integrated |
+| YOLOv10 | [GitHub](https://github.com/THU-MIG/yolov10), [HF](https://huggingface.co/jameslahm/yolov10n) | AGPL-3.0 code and weights [Fact] |
+| YOLOv9 (official) | [GitHub](https://github.com/WongKinYiu/yolov9) | GPL-3.0 [Fact]; little gain over YOLOX (#457), which is Apache-2.0 [Estimate] |
+| YOLO-World | [GitHub](https://github.com/AILab-CVC/YOLO-World), [HF](https://huggingface.co/wondervictor/YOLO-World) | GPL-3.0 code and weights, not gated [Fact]; builds on MMYOLO (GPL-3.0, last push 2024-07) [Fact]; Grounding DINO (#460) covers open vocabulary |
+| RTMDet and MMDetection | [GitHub](https://github.com/open-mmlab/mmdetection) | Apache-2.0 [Fact], last push 2024-08 [Fact]; heavy mmcv stack and little gain over YOLOX (#457) [Estimate]; weights not checked [Verify] |
+| Detection from MultimediaTechLab/YOLO (YOLOv9 re-implementation) | [GitHub](https://github.com/MultimediaTechLab/YOLO) | MIT code [Fact]; weights not checked [Verify]; little gain over YOLOX (#457) [Estimate] |
+| LW-DETR | [GitHub](https://github.com/Atten4Vis/LW-DETR), [HF](https://huggingface.co/xbsu/LW-DETR) | Apache-2.0, weights not gated [Fact]; RF-DETR (#218) is built on it [Verify], so duplicate of #218 |
+| D-FINE, RT-DETR, RT-DETRv2 | [GitHub](https://github.com/Peterande/D-FINE), [GitHub](https://github.com/lyuwenyu/RT-DETR) | Apache-2.0 [Fact]; duplicate of #220 |
+| DEIM (v1) | [GitHub](https://github.com/Intellindust-AI-Lab/DEIM) | Apache-2.0 [Fact]; same decoder lineage as D-FINE, so duplicate of #220; DEIMv2 (#459) is the new part |
+| OWLv2 | [HF](https://huggingface.co/google/owlv2-base-patch16-ensemble) | Apache-2.0, not gated [Fact]; duplicate of #219 |
+| SAM 3 | [docs/models/README.md](README.md) | Gated [Fact]; already #221 |
+| T-Rex2, DINO-X, Grounding DINO 1.5 / 1.6 | [GitHub](https://github.com/IDEA-Research/T-Rex) | Cloud API with a key [Fact, README]; data would leave the machine |
+| Co-DETR | [GitHub](https://github.com/Sense-X/Co-DETR) | MIT [Fact]; Swin-L / ViT-L only, very heavy GPU and no gain over RF-DETR Large for box suggestions [Estimate]; HF gating not checked [Verify] |
+| FM-FSOD (few-shot detection with foundation models) | [CVPR 2024](https://openaccess.thecvf.com/content/CVPR2024/papers/Han_Few-Shot_Object_Detection_with_Foundation_Models_CVPR_2024_paper.pdf) | No public code repository found [Verify] |
+| Detic | [GitHub](https://github.com/facebookresearch/Detic) | Apache-2.0 [Fact], last push 2024-03; weights terms unread [Verify]; Grounding DINO (#460) and OWLv2 (#219) cover open vocabulary [Estimate] |
+| GLIP | [GitHub](https://github.com/microsoft/GLIP) | MIT [Fact]; older than Grounding DINO, little gain over #460 [Estimate] |
+| GLEE | [GitHub](https://github.com/FoundationVision/GLEE) | MIT [Fact]; heavy universal model, little gain over #460 [Estimate]; weights not checked [Verify] |
+| Florence-2 | [HF](https://huggingface.co/microsoft/Florence-2-base) | MIT, not gated [Fact]; a vision-language text decoder: little gain over Grounding DINO (#460) for boxes [Estimate] |
+| DETR, Deformable DETR, YOLOS, DETA | [HF](https://huggingface.co/facebook/detr-resnet-50), [GitHub](https://github.com/hustvl/YOLOS) | Apache-2.0 or MIT [Fact]; 2020 to 2023 generation, little gain over #218 and #220 [Estimate] |
+| DiffusionDet | [GitHub](https://github.com/ShoufaChen/DiffusionDet) | Licence not recognised by GitHub, last push 2022 [Fact] |
+| Rotated boxes: MMRotate, ReDet, OBBDetection, LSKNet, yolov5_obb, DEIMv2_OBB | [MMRotate](https://github.com/open-mmlab/mmrotate), [DEIMv2_OBB](https://github.com/brook-cheng/DEIMv2_OBB) | A box here is axis-aligned (`bbox: [x, y, w, h]`) [Fact]; rotated boxes need a new annotation kind first. Code: Apache-2.0 (MMRotate, last push 2024-09), GPL-3.0 (yolov5_obb), unrecognised (LSKNet, DEIMv2_OBB, a third-party fork) [Fact] |
+| Small-object papers: EFSI-DETR, SSC-DETR, MSFR-DETR, DOL-DETR, LiG-DETR | [EFSI-DETR](https://arxiv.org/abs/2601.18597) | No public code or weights found [Verify]; Slim-DETR (#464) is the one with both |
+| SAHI (sliced inference) | [GitHub](https://github.com/obss/sahi) | MIT [Fact]; a wrapper around any detector, not a network: a possible component for small objects, not a family |
 
 ## Parameters
 
