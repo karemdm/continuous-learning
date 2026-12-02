@@ -1495,6 +1495,68 @@ def test_devices_are_named_cpu_or_gpu_and_a_gpu_only_family_says_it_needs_one():
     assert reasons == ["ui.models.reason.needs_gpu", "ui.models.reason.device_no"]
 
 
+NETWORKS = (
+    "const net = (id, group, approach = 'memory', extra = {}) => ({id, group, approach, variants: [{id: 's'}],"  # noqa: E501 (JavaScript)
+    " ...extra});"
+)
+
+
+@needs_node
+def test_networks_are_grouped_only_when_there_are_enough_of_them_in_enough_groups():
+    names = "shouldGroup, groupNetworks"
+    five = "['dino', 'dino', 'clip', 'clip', 'cnn'].map((g, i) => net(`n${i}`, g))"
+    six = "['dino', 'dino', 'clip', 'clip', 'cnn', 'cnn'].map((g, i) => net(`n${i}`, g))"
+    one = "['dino', 'dino', 'dino', 'dino', 'dino', 'dino'].map((g, i) => net(`n${i}`, g))"
+    lone = "['dino', 'dino', 'dino', 'dino', 'clip', 'cnn'].map((g, i) => net(`n${i}`, g))"
+    many = "Array.from({length: 15}, (_, i) => net(`n${i}`, ['dino', 'clip', 'cnn', 'domain'][i % 4]))"
+    expression = (
+        f"(() => {{ {NETWORKS} return [shouldGroup({five}), shouldGroup({six}), shouldGroup({one}),"
+        f" shouldGroup({lone}), shouldGroup({many}),"
+        f" groupNetworks([net('a', 'cnn'), net('b', undefined), net('c', 'dino')], (n) => (n.id === 'c' ? 'no' : null))"  # noqa: E501 (JavaScript)
+        ".map((g) => [g.id, g.networks.length, g.usable])]; })()"
+    )
+    five_, six_, one_, lone_, many_, groups = node_json(("shell", "families.js"), names, expression)
+    assert (five_, six_, one_, lone_, many_) == (False, True, False, False, True)
+    assert groups == [["dino", 1, 0], ["cnn", 1, 1], ["other", 1, 1]]
+
+
+@needs_node
+def test_the_recommended_network_and_the_order_of_the_rows():
+    names = "recommendedNetwork, orderNetworks"
+    networks = (
+        "[net('tune', 'dino', 'finetune'), net('mem', 'dino'), net('rec', 'clip', 'memory', {recommended_for: ['cpu']}),"  # noqa: E501 (JavaScript)
+        " net('bio', 'domain'), net('off', 'dino')]"
+    )
+    reason = "(n) => (n.id === 'off' ? 'no' : null)"
+    expression = (
+        f"(() => {{ {NETWORKS} const all = {networks}; return ["
+        f"recommendedNetwork(all, {reason}, 'cpu').id, recommendedNetwork(all, {reason}, 'cuda').id,"
+        f" recommendedNetwork([net('bio', 'domain')], () => null, 'cpu').id,"
+        f" recommendedNetwork(all, () => 'no', 'cpu'), orderNetworks(all, {reason}, 'cpu').map((n) => n.id)]; }})()"  # noqa: E501 (JavaScript)
+    )
+    cpu, cuda, domain, none, order = node_json(("shell", "families.js"), names, expression)
+    assert (cpu, cuda, domain, none) == ("rec", "mem", "bio", None)
+    assert order == ["rec", "mem", "bio", "tune", "off"]
+
+
+@needs_node
+def test_the_choice_of_the_picker_goes_in_the_address_without_values_it_cannot_use():
+    names = "readChoice, writeChoice"
+    networks = "[net('cls-memory-dinov2', 'dino'), net('cls-memory-timm', 'cnn')]"
+    expression = (
+        f"(() => {{ {NETWORKS} const all = {networks}; return ["
+        " readChoice({family: 'dino', network: 'cls-memory-dinov2', size: 's'}, all),"
+        " readChoice({family: 'nope', network: 'missing', size: 'x'}, all),"
+        " readChoice({family: 'dino', network: 'cls-memory-timm', size: 'huge'}, all),"
+        " writeChoice({group: 'dino', network: 'cls-memory-dinov2', size: null})]; })()"
+    )
+    good, bad, mixed, written = node_json(("shell", "families.js"), names, expression)
+    assert good == {"group": "dino", "network": "cls-memory-dinov2", "size": "s"}
+    assert bad == {"group": None, "network": None, "size": None}
+    assert mixed == {"group": "cnn", "network": "cls-memory-timm", "size": None}
+    assert written == {"tab": "train", "family": "dino", "network": "cls-memory-dinov2"}
+
+
 @needs_node
 def test_a_run_row_says_its_measure_examples_and_duration_in_words():
     names = "runName, measureCell, examplesCell, durationOf, moveSelection, runReason, mergeRuns, primaryOf"

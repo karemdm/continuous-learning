@@ -1,0 +1,1 @@
+- The picker knows when to show networks under families, the order of the groups, which network to start with on each device and how to keep the choice in the address.

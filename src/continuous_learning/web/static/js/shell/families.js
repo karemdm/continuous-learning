@@ -281,3 +281,111 @@ export function bestEpoch(history) {
   }
   return best === null ? null : best.epoch;
 }
+
+/** The groups of networks, in order (`GROUPS` of `ml/families.py`); `other` holds a family that names none. */
+export const GROUP_ORDER = ["dino", "clip", "distilled", "cnn", "domain", "other"];
+/** The least networks of a type that are shown under families (the picker is one flat list below that). */
+export const GROUP_MIN_NETWORKS = 6;
+
+/**
+ * Give the group of a network (a family of the catalogue), `other` when it names none.
+ * @param {Object} network - a family of the catalogue.
+ * @returns {string} its group id.
+ */
+export function groupOf(network) {
+  return GROUP_ORDER.includes(network.group) ? network.group : "other";
+}
+
+/**
+ * Tell whether the networks of a type are shown under families: 6 or more networks (disabled ones count) and at least
+ * 2 groups that hold 2 or more each; otherwise one flat list.
+ * @param {Array<Object>} networks - the networks offered for the type.
+ * @returns {boolean} true for the grouped mode.
+ */
+export function shouldGroup(networks) {
+  if (networks.length < GROUP_MIN_NETWORKS) {
+    return false;
+  }
+  const sizes = new Map();
+  for (const network of networks) {
+    sizes.set(groupOf(network), (sizes.get(groupOf(network)) ?? 0) + 1);
+  }
+  return [...sizes.values()].filter((size) => size >= 2).length >= 2;
+}
+
+/**
+ * Put the networks under their groups, in the order of the groups.
+ * @param {Array<Object>} networks - the networks offered for the type.
+ * @param {Function} reason - gives why a network cannot be chosen now, or null.
+ * @returns {Array<{id: string, networks: Array<Object>, usable: number}>} the groups that hold a network, each with its
+ *   networks and how many can be chosen now.
+ */
+export function groupNetworks(networks, reason) {
+  return GROUP_ORDER.map((id) => {
+    const members = networks.filter((network) => groupOf(network) === id);
+    return { id, networks: members, usable: members.filter((network) => reason(network) === null).length };
+  }).filter((group) => group.networks.length > 0);
+}
+
+/**
+ * Order the networks of a list: the recommended one, then the usable ones (those that learn from examples before the
+ * fine-tuning ones), then the ones that cannot be chosen; each part keeps the order given.
+ * @param {Array<Object>} networks - the networks.
+ * @param {Function} reason - gives why a network cannot be chosen now, or null.
+ * @param {string} kind - the kind of the chosen device.
+ * @returns {Array<Object>} a sorted copy.
+ */
+export function orderNetworks(networks, reason, kind) {
+  const rank = (network) => {
+    if (reason(network) !== null) {
+      return 3;
+    }
+    if ((network.recommended_for ?? []).includes(kind)) {
+      return 0;
+    }
+    return network.approach === FINETUNE ? 2 : 1;
+  };
+  return networks.map((network, index) => ({ network, index })).sort((a, b) => rank(a.network) - rank(b.network) || a.index - b.index).map((item) => item.network);
+}
+
+/**
+ * Pick the network the picker starts with: the one recommended on the device when it can be chosen, else the first
+ * usable one in the order of the groups; never one of the `domain` group unless nothing else can be chosen.
+ * @param {Array<Object>} networks - the networks offered for the type.
+ * @param {Function} reason - gives why a network cannot be chosen now, or null.
+ * @param {string} kind - the kind of the chosen device.
+ * @returns {Object|null} the network, or null when none can be chosen.
+ */
+export function recommendedNetwork(networks, reason, kind) {
+  const usable = networks.filter((network) => reason(network) === null);
+  const named = usable.find((network) => (network.recommended_for ?? []).includes(kind));
+  if (named) {
+    return named;
+  }
+  const ordered = groupNetworks(usable, () => null).flatMap((group) => orderNetworks(group.networks, () => null, kind));
+  return ordered.find((network) => groupOf(network) !== "domain") ?? ordered[0] ?? null;
+}
+
+/**
+ * Read the choice of the picker from the query of the address (`family`, `network`, `size`), dropping what is not
+ * offered: an unknown group, a network of another type, a size the network does not have.
+ * @param {Object<string, string>} query - the query of the address.
+ * @param {Array<Object>} networks - the networks offered for the type.
+ * @returns {{group: string|null, network: string|null, size: string|null}} what can be used.
+ */
+export function readChoice(query, networks) {
+  const network = networks.find((item) => item.id === query.network) ?? null;
+  const group = GROUP_ORDER.includes(query.family) ? query.family : network ? groupOf(network) : null;
+  const size = network && network.variants.some((variant) => variant.id === query.size) ? query.size : null;
+  return { group: network && groupOf(network) !== group ? groupOf(network) : group, network: network?.id ?? null, size };
+}
+
+/**
+ * Write the choice of the picker as query pairs (the parameters never go in the address).
+ * @param {{group: string|null, network: string|null, size: string|null}} choice - the choice.
+ * @returns {Object<string, string>} `{tab, family, network, size}` without the empty ones.
+ */
+export function writeChoice(choice) {
+  const pairs = { tab: "train", family: choice.group ?? "", network: choice.network ?? "", size: choice.size ?? "" };
+  return Object.fromEntries(Object.entries(pairs).filter(([, value]) => value !== ""));
+}
