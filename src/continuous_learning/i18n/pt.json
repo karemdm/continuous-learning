@@ -698,6 +698,7 @@
   "ui.export.scope.all": "Todas as imagens",
   "ui.export.scope.labeled": "Só as imagens rotuladas",
   "ui.export.scope.selected": "A seleção atual",
+  "ui.export.states": "As imagens rotuladas são {progress} em andamento, {complete} completas e {none} sem objeto.",
   "ui.export.images.one": "{shown} imagem",
   "ui.export.images.other": "{shown} imagens",
   "ui.export.images.zero": "{shown} imagens",

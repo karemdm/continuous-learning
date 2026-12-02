@@ -328,10 +328,10 @@ hover and focus, the thumbnail size is a small segmented control **S | M | L** (
 visible "Load more images" button as the fallback; "Showing 120 of 5,000 images" says how many are loaded. One toolbar holds the Task and Job selects, the filters as a segmented control (**All | Unlabeled | Labeled | Reference**),
 the **class filter** (see below), a second segmented
 control for the suggestion levels once a model has learned, **Select all shown (N)** and the count; on phones the controls
-sit behind one **Filters** button (up to 1099 px wide, with the number of filters in use: "Filters (1)"); above that the filters of a type of
-boxes are one row of two groups, told apart by a divider and the caption **Status** (Complete / With boxes / Empty), and they combine.
-In a type of boxes a thumbnail at M and L carries the two marks of the Label queue at its bottom left (20 px high, 12 px mono):
-a check when the image is complete and the box count, with the text "Complete, 2 boxes" as tooltip and for screen readers; S shows none.
+sit behind one **Filters** button (up to 1099 px wide, with the number of filters in use: "Filters (1)"); above that the filters are one row.
+In a type of boxes **Labeled** opens a second row of states (see **States of an image of boxes**). A thumbnail at M and L carries the
+mark of its state of the Label queue at its bottom left (20 px high, 12 px mono): the icon of the state and the box count, with the
+text "Complete, 2 boxes" as tooltip and for screen readers; S shows none.
 A labelled image shows a chip with the class swatch and name. A grid is a multi-select `listbox`:
 - **Click** selects only that image (a second click on the only selected image clears it); the **check circle** in the
   corner, **Ctrl or Command-click** add or remove one; **Shift-click** selects a range from the last click (with Ctrl
@@ -602,9 +602,26 @@ Reject, the queue sorted by uncertainty): one editor, two modes.
 +--------+---------+-------------------------------------------------+ [3 thumbs]      |
 ```
 
-**Queue filters of boxes**: the 240 px queue has one row of filters, a **Show** select (All, Unlabeled, Labeled, Complete, With boxes,
-Empty) and the class filter. An image whose boxes change in the workspace so that it no longer matches the Complete, With
-boxes or Empty filter stays where it is, faded to 45%, until the filter is touched again (nothing moves under the pointer).
+**Queue filters of boxes**: the 240 px queue has one row of filters, a **Show** select (All, Unlabeled, Labeled, In progress, Complete,
+No object) and the class filter. An image whose boxes change in the workspace so that it no longer matches the state shown stays
+where it is, faded to 45%, until the filter is touched again (nothing moves under the pointer).
+
+**States of an image of boxes** (Data and Label): each image is in exactly one state, from the boxes, the **complete** mark and the
+classes marked "not here", and the counts add up to the images in scope:
+- **To label**: no box, not marked complete, nothing marked absent (and no suggestion to review, which is its own segment).
+- **In progress**: boxes, or a class marked absent, but not marked complete (objects may be missing). It never counts as background:
+  missing objects are unknown, never negatives.
+- **Complete**: marked complete, with boxes (every object is drawn).
+- **No object**: marked complete with no box (a real negative: the export writes an empty label file for it). Marking it is a
+  deliberate act: it teaches the model that there is nothing in the image.
+
+**Labeled** is In progress + Complete + No object (the images the export writes). Under it, a row of chips `All | In progress |
+Complete | No object` with counts (28 px, 36 on touch; on a phone a one-row scroller with 40 px targets); the selected chip has the
+brand fill and border, a polite live region says "Complete, 45 images." and one dismissable line says "Complete and No object teach the
+model. In progress does not count as background." The thumbnail mark is a half-filled circle (In progress, warning colour), a check
+(Complete, ok colour) or an empty circle (No object); the icon is never alone, the tooltip and the aria text say the state. Empty
+states: "No image in progress. Images with boxes that are not marked complete appear here.", "No image marked complete yet.", "No
+image marked as having no object." The export dialog says how many of the labeled images are in each state.
 
 **Class filter** (Data and Label): shows one or more classes, **inside the segment that is selected** (To label, Suggestions
 to review or Labeled), so the counts of the segments and of the level chips are of the classes chosen. It is a view, never a
@@ -623,8 +640,7 @@ label: it changes no count of Overview, no support and no export.
 - **Empty**: "No image of Hail or Snow in Suggestions to review." with **Show all classes** (clears only the classes).
 - **Address**: `?class=c001,c004` (ids in the order of the classes of the project). A reload or a link opens the same view; Data
   and Label read the same key, and **Review these in Label** carries it. A class that was removed or merged is dropped silently;
-  none left means no class filter. The reference and the marks (Complete, With boxes, Empty) do not take classes: choosing a class
-  leaves them.
+  none left means no class filter. The reference does not take classes: choosing a class leaves it.
 
 **Class per image** (available; built for 5 classes and for 500)
 - **Layout**: progress on top ("43 of 120 labeled" and a bar split in one coloured segment per class, with the biggest
@@ -701,8 +717,7 @@ line ("Draw a box (B): it gets the class ... Keys 1 to 9 change the class.") sho
 box of the project is drawn and only when the canvas is at least 900 px wide. Every mark is part of the state of the
 image, so undo, redo and the `rev` rules apply. One line of help shows once per project: "Images you mark complete
 teach the model what is background. Unmarked images are never used as background." Queue thumbnails show a check
-for complete images and the number of boxes; the filters of a type of boxes add Complete, With boxes and Empty (no
-box and not complete), in Label and in Data; the project overview counts the complete images.
+for complete images and the number of boxes; the filters of a type of boxes are the states In progress, Complete and No object, in Label and in Data; the project overview counts the complete images.
 
 **Polygon and brush** (planned): `P` polygon (click adds a vertex, Enter or double-click closes, Backspace removes the
 last vertex, drag to edit, click an edge to add); `R` brush/eraser (`[` `]` size, `E` toggles eraser, `O` cycles

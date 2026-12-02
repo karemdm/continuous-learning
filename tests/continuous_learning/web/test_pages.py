@@ -2108,3 +2108,11 @@ def test_the_accept_key_never_starts_a_class_search_even_before_the_suggestion_i
     # A matches whatever the suggestion is doing and comes before the letters that open the search
     assert '{ match: isAcceptKey, label: "A"' in script
     assert script.index("match: isAcceptKey") < script.index("match: isLetter")
+
+
+def test_the_export_dialog_of_boxes_says_how_many_labeled_images_are_in_each_state():
+    dialog = read_static("js", "components", "export-dialog.js")
+    assert "boxes && counts?.status" in dialog and "ui.export.states" in dialog
+    for lang in ("en", "pt"):
+        text = texts(lang)["ui.export.states"]
+        assert "{progress}" in text and "{complete}" in text and "{none}" in text

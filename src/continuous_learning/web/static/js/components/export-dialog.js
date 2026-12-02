@@ -167,6 +167,7 @@ export async function openExportDialog({ project, layout, selected = [], task = 
           chosen.scope = value;
         },
       ),
+      boxes && counts?.status ? el("p", { class: "muted export-states", text: t("ui.export.states", { progress: formatNumber(counts.status.in_progress), complete: formatNumber(counts.status.complete), none: formatNumber(counts.status.no_object) }) }) : null,
     ),
     layoutBlock,
     el("label", { class: "check", for: "export-masks", hidden: boxes }, masks, el("span", { text: t("ui.export.masks") })),

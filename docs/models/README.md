@@ -357,6 +357,11 @@ review queue and the uncertainty levels.
 | `defect_masks` | optional masks on non-normal images | only for evaluation (pixel metrics), never for fitting |
 | `none` | nothing | interactive helpers |
 
+States of an image of boxes (one each, first match wins): **To label** (no box, not complete, nothing absent), **No object**
+(complete, no box), **Complete** (complete, boxes) and **In progress** (boxes or an absent mark, not complete). The labeled images
+of the export are In progress + Complete + No object. Only Complete and No object turn the rest of the image into background: an
+image In progress may still miss objects, so it is never read as a negative.
+
 Negatives: an image marked **complete** for a functionality (every object or region of every class is drawn) makes
 the rest of the image a negative; `absent` lists classes known not to be present. Without either, missing objects
 are unknown, never negatives (open world, ARCHITECTURE.md 3.2).

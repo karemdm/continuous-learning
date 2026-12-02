@@ -698,6 +698,7 @@
   "ui.export.scope.all": "All the images",
   "ui.export.scope.labeled": "Only the labeled images",
   "ui.export.scope.selected": "The current selection",
+  "ui.export.states": "The labeled images are {progress} in progress, {complete} complete and {none} with no object.",
   "ui.export.images.one": "{shown} image",
   "ui.export.images.other": "{shown} images",
   "ui.export.images.zero": "{shown} images",
