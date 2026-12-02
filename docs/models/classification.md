@@ -437,6 +437,45 @@ random order from 30 to 400, 5 seeds, a fixed group-aware test split, mean macro
 label): N=5 gap 0.0019 with 75 versions, N=10 0.0045 with 38, N=20 0.0109 with 19, N=50 0.0277 with 8. The
 largest N with a gap of at most 0.01 is 10.
 
+### Most useful first (which image to label next)
+
+`ml/ranking.py` orders the images nobody labelled so that each label teaches more (active learning), from the
+cached embeddings and the suggestions of a version; it never sees the images kept to measure, so their presence
+changes nothing in the order. Before the first version it is a farthest-first traversal (k-center greedy): the
+image nearest to the mean first, then each time the image farthest in cosine from the examples and from the
+images picked before. With a version, the images are ranked Don't know first, then by margin ascending (the
+model hesitates between two classes), and the order is built in blocks of 10: each block is picked
+farthest-first among the next 30 of that ranking, with at most one image per near-duplicate group, so a block
+never spends its labels on near-copies or on one confusable pair. After 500 images the ranking alone decides.
+Each image carries a reason in words: *Unsure* (low margin), *Looks new* (Don't know) or *Adds variety* (picked
+for coverage).
+
+**Measured.** An offline replay (`tools/eval_order.py`, not shipped) on the cached DINOv2 ViT-S/14 embeddings with
+the app's `heads.fit` (`auto`): 5 seeds, a random group-aware reference of 30% of the near-duplicate groups that
+is never picked from; each order starts with no label, labels 10 images per round (the true class answers) and
+learns again after every round, up to 20 labels per class. Orders: random, margin, entropy (softmax of the scores
+at T = 0.1), k-center, and the mix above. The target is the macro-F1 random reaches at 100 labels (half the
+budget on smaller datasets); the saving is against the labels random needs to reach it. Datasets: weather (11
+classes, 1,621 images), Magnetic Tile (6 classes, 1,344 images, 952 of them defect-free) and a subset of
+Imagenette (10 classes, 120 images, so its target is at 40 labels and it is noisy).
+
+| Dataset | Target (labels: macro-F1) | random | margin | entropy | k-center | mix (shipped) | mix, worst round vs random |
+|---|---|---|---|---|---|---|---|
+| Weather | 100: 0.786 | 100 | 68 (32%) | 88 (12%) | 168 (-68%) | 80 (20%) | +0.008 |
+| Magnetic Tile | 60: 0.278 | 60 | 38 (36%) | 29 (51%) | 14 (77%) | 20 (67%) | +0.073 |
+| Imagenette (subset) | 40: 0.868 | 40 | 26 (34%) | 26 (35%) | 20 (50%) | 19 (52%) | -0.005 |
+
+The rule fixed before running: the order ships when it needs at least 15% fewer labels than random on 2 of 3
+datasets; the mix does on all three. k-center alone is the best on the unbalanced texture dataset but worse than
+random on the balanced natural images (it labels outliers), and margin alone is weaker where classes are rare;
+the mix is never far from the best. Entropy needs probabilities the scores are not (one more tuned number) and is
+not better than margin overall (worse on weather, alike on Imagenette, better on Magnetic Tile), so the margin
+already in every suggestion is used. **Calibration:** labelling the hard images first biases the examples, and the threshold of
+*Likely*, learnt by leave-one-out on them, can become unreachable: on weather the mix ends with no Likely answer
+(random: 0.929 precision over 1,833 Likely answers), while where Likely exists its precision stays at or above 0.9
+(Magnetic Tile 0.968, Imagenette 0.983). With this order a person sees more *Uncertain* suggestions; the levels
+stay honest, only more cautious.
+
 ## Evaluation
 
 Measured by the core from standard prediction files, with the primary metric above, on the reference labels or the check set. See [evaluation.md](evaluation.md) and [the family contract](README.md#2-family-contract).

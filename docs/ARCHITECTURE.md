@@ -114,7 +114,7 @@ The code under `src/continuous_learning/` is organised by functionality:
 | `data/` | `images`, `thumbnails`, `masks`, `dataset_export`, `box_formats` (the COCO, YOLO and CVAT XML files of an export) |
 | `data/importing/` | `jobs` (the `import_images` job), `labeled_import`, `labeled_folder`, `labeled_csv`, `reference_split`, and for boxes `box_import`, `box_scan`, `box_coco`, `box_yolo`, `box_cvat` |
 | `labeling/` | `labels`, `label_index` |
-| `ml/` | embeddings, heads, learning, fine-tuning (`finetune`, `split`), model versions (`models`, `versions`, `promote`, `compare`, `model_export`), device probe, families and components, and `workers/` (the only code that imports torch) |
+| `ml/` | embeddings, heads, learning, the most useful order (`ranking`), fine-tuning (`finetune`, `split`), model versions (`models`, `versions`, `promote`, `compare`, `model_export`), device probe, families and components, and `workers/` (the only code that imports torch) |
 | `web/` | `app`, `pages`, `guard`, `errors`, `api/` (one router per resource), `templates/`, `static/` |
 | `i18n/` | the pt and en texts |
 | top level | `cli.py` and `__main__.py` |

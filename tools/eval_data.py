@@ -19,6 +19,7 @@ from continuous_learning.ml.embeddings import EMBEDDINGS_FOLDER, EmbeddingStore
 from continuous_learning.ml.groups import DEFAULT_THRESHOLD, near_duplicate_groups
 
 TEST_SHARE = 0.3  # the share of the groups kept as the reference of an evaluation
+IMAGE_FOLDERS = ("imgs", "images")  # plain image folders inside a class folder (Magnetic Tile: MT_Crack/Imgs)
 
 
 @dataclass(frozen=True)
@@ -47,9 +48,11 @@ def true_class(source: str) -> str:
         source: the full path of the first import (Windows or POSIX).
 
     Returns:
-        The name of the folder that holds the file.
+        The name of the folder that holds the file, or of the one above when that folder is only a plain image
+        folder (``IMAGE_FOLDERS``).
     """
-    return PurePath(source.replace("\\", "/")).parent.name
+    parent = PurePath(source.replace("\\", "/")).parent
+    return parent.parent.name if parent.name.lower() in IMAGE_FOLDERS else parent.name
 
 
 def find_extractor(workspace: Path, extractor: str | None = None) -> str:

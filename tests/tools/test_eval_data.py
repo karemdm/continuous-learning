@@ -34,6 +34,7 @@ def clusters(per_class=12, classes=3, dim=16, seed=0):
 def test_the_true_class_is_the_folder_of_the_import():
     assert eval_data.true_class("C:\\data\\weather\\rain\\a.jpg") == "rain"
     assert eval_data.true_class("/data/weather/snow/b.png") == "snow"
+    assert eval_data.true_class("C:\\data\\tiles\\MT_Crack\\Imgs\\c.jpg") == "MT_Crack"
 
 
 def test_the_reference_keeps_near_duplicates_together_and_the_support_has_k_per_class():
