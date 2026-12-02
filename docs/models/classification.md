@@ -320,6 +320,13 @@ examples per class on a GPU. With 25 validation images there is no *Likely* (it 
 | `cls-finetune-timm` | EfficientNet-B0 or DINOv2 ViT-S/14, last blocks + linear head fine-tuned (section above) | Apache-2.0 code and weights [Fact] | EfficientNet-B0 5.3 M, 21 MB; ViT-S/14 22 M, 88 MB | slow / good | 224, 448 | yes (`model.onnx` + `model.json`) | practical | available |
 | `cls-finetune-dinov2` | DINOv2 ViT-B/14, LoRA or last blocks + linear head (section above) | Apache-2.0 code and weights [Fact] | ViT-B/14 86 M, 346 MB | slow / good | 224, 448 | yes (`model.onnx` + `model.json`) | practical | available |
 
+In the picker the networks are shown under families (`group` in the manifest): **DINO** (`cls-memory-dinov2`,
+`cls-memory-dinov3`, `cls-finetune-dinov2`), **CLIP-like**, pretrained on images and text (`cls-memory-siglip2`),
+**Distilled**, **Efficient CNNs** (`cls-memory-timm`, `cls-finetune-timm`) and **Domain** (networks trained for one kind
+of image), in that order, once the type offers 6 or more networks in 2 or more families of 2 or more; below that they
+are one list. How a network learns (from examples or by fine-tuning) is a chip and a filter, not a family. The
+recommended network is `recommended_for` in its manifest (`cls-memory-dinov2` on every device, the table below).
+
 The automatic head (all `memory` families): ridge, and the best of prototype, ridge and k-NN by leave-one-out when
 every class has at least 10 examples (see the family above). It runs in the core (NumPy), so a memory family only needs a worker for `embed`. Novelty ("Don't know") is the k-NN
 distance to the support in the same embedding space.

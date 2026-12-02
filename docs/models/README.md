@@ -204,6 +204,8 @@ components (SAM 2.1...) and the shared contract tests of the other functionaliti
 | `operations` | Which operations exist, where they run (`core` = NumPy in the server, `worker` = subprocess) and on which queue lane |
 | `artefact` | What a model version stores: `head` (`head.npz`), `bank` (patch bank `bank.npz`), `references` (exemplar list, no weights), `weights` (fine-tuned checkpoint in `weights/`) |
 | `maturity` | `proven`, `practical` or `experimental`, taken from [RESEARCH.md](../RESEARCH.md); `experimental` families are under "More families" in the UI |
+| `group` | The family the picker shows the network under: `dino`, `clip`, `distilled`, `cnn`, `domain` or `other` (the closed list `GROUPS` of `ml/families.py`; a manifest without it is `other`). Its name and its line on when to use it are the texts `ui.models.group.<id>.name` and `.when` |
+| `recommended_for` | The device kinds (`cpu`, `mps`, `cuda`) on which this is the recommended network of its functionality; at most one per functionality and device kind, never a research-only or gated one (tested) |
 | `worker` | The worker module, relative to the family folder (default `worker.py`); it must lie inside `ml/` |
 
 Allowed values: `approach` in `memory`, `matching`, `finetune`, `normal_only`, `derived`, `none`; `needs.data` in

@@ -758,14 +758,31 @@ downstream and the defaults are pre-selected, so the main path is one click. The
    whole project, so the two never disagree. A project with one type skips the step (its type is in the summary on
    top) and the other steps are numbered from 1. A type with no family yet shows the empty state "No models for ...
    yet" instead of the picker.
-2. **Family**: one row per family of the catalogue (the test families are offered only when the server runs with
-   `CONTINUOUS_LEARNING_TEST_FAMILIES`) with its name, how it learns
-   (*Learns from examples* or *Fine-tuning*), how fast it is on the chosen device (*Fast here* or *Slow here*), its
-   maturity, a one-line summary and the licence of its code and weights. A family that cannot be used is disabled and
-   the reason is written in its row: not installed (the packages and the extra), no device that runs it, a licence
-   to accept first, too few examples ("Needs at least 2 classes with 4 examples each (so far 1)") or a kind of device it
-   does not run on. The families that answer at once come first; the first usable one is selected.
-3. **Size**: the variants of the family with their number of parameters, the recommended one on the chosen device marked.
+2. **Family** (only in the grouped mode) and **Network**. In the UI a *network* is a family of the catalogue (one
+   manifest) and a *family* is the group above it: DINO, CLIP-like, Distilled, Efficient CNNs, Other and Domain, in
+   that order (`group` in the manifest). The networks are shown under families only when the type offers 6 or more
+   networks (disabled ones count) and 2 or more families hold 2 or more each; otherwise there is no Family step and the
+   networks are one list. A family is a radio card with its name, one line on when to use it, how many networks it
+   holds and, when some cannot run, how many are usable here ("None usable here" keeps it selectable, so its reasons
+   can be read); the family of the recommended network is marked **Recommended** and Domain is always last, never
+   preselected. Choosing a family picks its recommended network, else its first usable one. Above the networks of a
+   family that has both ways of learning, a filter **All | Learns from examples | Fine-tuning** with counts.
+   Each network row has its name, its chips read from the manifest (how it learns, how fast it is on the chosen device,
+   its maturity, its licence: *Permissive*, *Gated*, *Research only*, *Licence not verified*, and **Recommended** on the
+   devices of `recommended_for`), its summary, a facts line ("22 to 86 M parameters · ViT-S/14, ViT-B/14 ·
+   Apache-2.0") and "Cost: not measured on this computer". The rows go recommended, usable (learning from examples
+   first), then the ones that cannot be chosen, which stay in place with the reason under them: not installed, "Needs
+   a GPU. This computer has none.", a licence to accept, the licence not verified, or too few examples (boxes for a
+   type of boxes). A research-only network stays selectable with "For research use only; the licence is shown before
+   it starts." The test families are offered only when the server runs with `CONTINUOUS_LEARNING_TEST_FAMILIES`.
+   Cards and rows are radio groups: the arrows move and choose, Home and End jump.
+3. **Size**: the variants of the network with their number of parameters, the recommended one on the chosen device
+   marked.
+
+The summary on top ("Classification › DINO › DINOv2 memory › ViT-S/14", without the family in the flat mode) has one
+button per part that goes to its step. The choice stays in the address (`#/p/<id>/models?tab=train&family=dino&
+network=cls-memory-dinov2&size=vits14`) without a new history entry; a value that cannot be used is dropped and the
+recommendation applies. The parameters never go in the address.
 4. **Parameters**: a form drawn from the parameter schema of the family: a number field with its limits, a choice
    list or a checkbox, with the label and the help in the language of the interface. The advanced parameters are
    folded in **More options**. A field that differs from the default of the device says what that default is, and a
