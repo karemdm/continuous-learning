@@ -105,7 +105,12 @@ copies the model, run, level and class of the stored suggestion into the label (
 forge a `confirmed` label; `accepted_batch` comes only from the batch action (`batch: true`). A "Don't know" has
 no class to accept or correct: a class chosen there is a plain `human` label. `POST .../suggestions/{image}/undo`
 takes the last review back and the image is pending again; `POST .../suggestions/{image}/accept` is an alias of
-one `accept`. `confirmed` and `corrected` count as examples at the next learning.
+one `accept`. `confirmed` and `corrected` count as examples at the next learning. The screen sends `run`, the
+run of the suggestion it showed (`GET .../suggestions/{image}` gives it): a newer version replaces the stored
+suggestion under the same id without changing `rev`, so when the runs differ the answer is refused with 409
+`suggestion_changed` and nothing is written (a body without `run` is not checked). `suggestions.model` of
+`GET .../labels/summary` names the version the suggestions come from (the current one, else the newest), which
+is how Label knows a newer one landed.
 
 **Export.** `POST .../models/{n}/export` (Models > Versions, "Export to ONNX") writes a memory version as one
 network: the backbone of its embeddings (the same component, variant, size and rotation averaging) followed by

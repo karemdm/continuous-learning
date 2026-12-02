@@ -467,7 +467,8 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   class" in the queue. "Suggestions to review" (disabled with "Learn first" until a model has learned) adds the
   level chips `All 134 | Likely 70 | Uncertain 52 | Don't know 12` (icon, word and count), the toggle "Include
   images kept to measure (12)" with "Reviewing them takes them out of the measure." when some are held back,
-  and the line "From model m3 (current)". The queue is ordered Uncertain, Don't know, Likely. The strip offers
+  and the line "From model m3 (current)", a fixed slot drawn in every segment once a model exists. The queue is
+  ordered Uncertain, Don't know, Likely. The strip offers
   **Accept** (Enter, A), **Pick another class** (a digit or the picker) and **Reject** (X); Don't know offers
   **Pick a class** and Reject. An answer takes the image out of the list at once, opens the next one and moves
   the counts; the toast says "Accepted: Crack.", "Corrected to Snow." or "Rejected the suggestion." with Undo
@@ -481,6 +482,18 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   chip), and the answers are one row of three equal 44 px buttons under the image, whose corner chip is then the
   only chip of the suggestion; with a touch screen the segments are 44 px and the chips 36 px. A change of the
   number to review is announced politely ("Suggestions to review: 133").
+- **A new version while reviewing** (built, Label): a learning never swaps the list under the person's hands.
+  When the summary says the suggestions now come from a newer version (checked after each write and when the
+  window gets focus), the line of the model changes in place to "(i) Updated by m4. Show the new suggestions" with
+  **Show** (Shift+N): the slot has a fixed height (32 px, 40 px under 1024, 44 px on touch), so nothing below it
+  moves and focus stays where it was; it has no close button and a later version just updates the number. Show
+  reloads the list and the counts for the same segment and level, keeps the old rows until the new ones are in,
+  selects the open image again (else the next one at its old place) at the same scroll offset, redraws its
+  suggestion and says "Showing suggestions from m4."; a failed load keeps everything and says "Could not load.
+  Try again". The first version just fills the list. A pinned version gives no line: its suggestions stay. An
+  answer to a suggestion that a newer version replaced is refused and stores nothing: the strip is redrawn with
+  the new suggestion, a toast says "The suggestion changed to m4. Check it and try again." and the focus goes
+  back to the button pressed.
 - **Data and Overview** (built): Data shows the same review filter above the grid (segments with counts, level
   chips, the held-back toggle and the model line), then "Reference", the class filter, **Review these in Label** (opens
   Label on the same segment, level, toggle and classes, in the same task or job) and the legend behind a "?" button.

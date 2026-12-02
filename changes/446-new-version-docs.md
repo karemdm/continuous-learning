@@ -1,0 +1,1 @@
+- Docs: the guides describe the line that offers the suggestions of a newer version in Label and the refusal of an answer to a replaced suggestion.
