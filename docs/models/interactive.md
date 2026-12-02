@@ -12,6 +12,8 @@ runs in a warm worker in `serve` mode while the annotation view is open.
 The network is the shared component `sam21` (kind `segmenter`, extra `sam`), pinned like the backbones: variants tiny,
 small, base+ and large with the Hugging Face repository, the commit, the SHA-256 and the size of each checkpoint, all
 Apache-2.0 (code and weights, licence file read). Input is squashed to 1024 x 1024 (mean and std of ImageNet).
+The `sam` extra installs the official SAM 2 package from the Meta repository (`facebookresearch/sam2`, pinned to a
+commit, with `hydra-core` and `iopath`), not the third-party `sam2` package of PyPI; it needs `git` at install time.
 
 - **Weights**: only the pinned file of the catalogue is ever downloaded, and only after the person agrees. The request
   is refused with `weights_consent_required` (size, licence) until it says `consent: true`; a SHA-256 mismatch deletes
