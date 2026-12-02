@@ -8,7 +8,7 @@
  */
 
 import { el } from "../shell/dom.js";
-import { FINETUNE, changedParams, defaultsFor, groupNetworks, groupOf, licenceChips, localized, offered, orderNetworks, recommendedNetwork, shouldGroup, unavailableReason } from "../shell/families.js";
+import { FINETUNE, changedParams, defaultsFor, groupNetworks, groupOf, licenceChips, localized, offered, orderNetworks, readChoice, recommendedNetwork, shouldGroup, unavailableReason } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { createParamForm } from "./param-form.js";
@@ -173,24 +173,32 @@ export function networkFacts(family) {
  * @param {string} options.kind - the kind of the chosen device ("cpu", "mps" or "cuda").
  * @param {boolean} [options.gpu] - the computer has a GPU.
  * @param {Function} options.onChange - called with no argument after the choice changed.
+ * @param {Object<string, string>} [options.query] - the query of the address (`family`, `network`, `size`): the
+ *   choice to start from when it can be used.
+ * @param {Function} [options.onPlace] - called with `{group, network, size}` after every change, to keep the choice in
+ *   the address.
  * @returns {{element: HTMLElement, choice: Function, valid: Function, setDevice: Function, family: Function}} the
  *   picker; `choice()` gives `{family, variant, params, defaults}`; `valid()` checks the parameters; `setDevice(kind)`
  *   moves the defaults to another kind of device; `family()` is the family chosen (or null when none can be used).
  */
-export function createModelPicker({ types, type, families, state, kind: startKind, gpu = true, onType, onChange }) {
+export function createModelPicker({ types, type, families, state, kind: startKind, gpu = true, onType, onChange, query = {}, onPlace = () => undefined }) {
   let kind = startKind;
   const list = sortFamilies(offered(families, type));
-  let family = recommendedNetwork(list, (item) => familyReason(item, state, kind, gpu), kind);
+  const asked = readChoice(query, list);
+  const wanted = list.find((item) => item.id === asked.network && familyReason(item, state, kind, gpu) === null) ?? null;
+  let family = wanted ?? recommendedNetwork(list, (item) => familyReason(item, state, kind, gpu), kind);
   const grouped = shouldGroup(list);
   let group = family ? groupOf(family) : (list[0] ? groupOf(list[0]) : null);
   let way = "all";
+  let placing = false;  // the address follows the choice once the person changes it, not at the first drawing
   let variant = family ? defaultsFor(family, kind).variant : "";
   let form = null;
   const numbers = stepNumbers(types.length, grouped);
 
-  const summary = el("p", { class: "picker-summary", "aria-live": "polite" });
+  const summary = el("p", { class: "picker-summary" });
+  const said = el("span", { class: "sr-only", "aria-live": "polite" });
   const reset = el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.models.picker.reset"), onclick: () => choose(family?.id ?? null, true) });
-  const top = el("div", { class: "picker-top" }, summary, reset);
+  const top = el("div", { class: "picker-top" }, summary, said, reset);
   const stepKind = el("div", { class: "picker-step" });
   const stepGroup = el("div", { class: "picker-step", hidden: !grouped });
   const stepFamily = el("div", { class: "picker-step" });
@@ -379,8 +387,26 @@ export function createModelPicker({ types, type, families, state, kind: startKin
    */
   function drawSummary() {
     const variantLabel = family?.variants.find((item) => item.id === variant)?.label;
-    const parts = [t(`ui.type.${type}.chip`), grouped && group ? t(`ui.models.group.${group}.name`) : null, family ? localized(family.name) : null, variantLabel];
-    summary.textContent = parts.filter(Boolean).join("  ›  ");
+    const parts = [[t(`ui.type.${type}.chip`), numbers.type === null ? null : stepKind], [grouped && group ? t(`ui.models.group.${group}.name`) : null, stepGroup], [family ? localized(family.name) : null, stepFamily], [variantLabel, stepSize]].filter(([text]) => Boolean(text));
+    const items = parts.flatMap(([text, step], index) => [index > 0 ? el("span", { class: "picker-sep", "aria-hidden": "true", text: "›" }) : null, step ? el("button", { type: "button", class: "btn btn-link picker-crumb", text, onclick: () => focusStep(step) }) : el("span", { text })]).filter(Boolean);
+    summary.replaceChildren(...items);
+    said.textContent = parts.slice(1).map(([text]) => text).join(", ");
+    if (placing) {
+      onPlace({ group: grouped ? group : null, network: family?.id ?? null, size: variant || null });
+    }
+  }
+
+  /**
+   * Scroll to a step and move the focus to its heading.
+   * @param {HTMLElement} step - the step.
+   */
+  function focusStep(step) {
+    const title = step.querySelector(".picker-heading");
+    if (title) {
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+      title.scrollIntoView({ block: "nearest" });
+    }
   }
 
   /**
@@ -414,6 +440,11 @@ export function createModelPicker({ types, type, families, state, kind: startKin
 
   drawKind();
   choose(family?.id ?? null, true, false, false);
+  if (family && asked.size && family.id === asked.network) {
+    variant = asked.size;
+    choose(family.id, false, false, false);
+  }
+  placing = true;
 
   return {
     element,

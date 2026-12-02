@@ -11,13 +11,13 @@
 
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { BOXES_UNIT, FINETUNE, deviceChoice, deviceKind, hasGpu } from "../shell/families.js";
+import { BOXES_UNIT, FINETUNE, deviceChoice, deviceKind, hasGpu, writeChoice } from "../shell/families.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { requestFilter } from "../shell/image-filter.js";
 import { pollJob } from "../shell/poll.js";
-import { projectHref } from "../shell/routes.js";
+import { projectHref, readQuery } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
 import { classSwatch } from "./class-chip.js";
 import { askConsent, createLearnPanel } from "./learn-panel.js";
@@ -35,6 +35,20 @@ const MEMORY_FIELDS = ["head", "no_orientation", "symmetries"];
 export function examplesList(classes, perClass) {
   const items = classes.filter((item) => (perClass[item.id] ?? 0) > 0).map((item) => el("li", { class: "class-chip" }, classSwatch(item), el("span", { class: "class-chip-name", text: item.name }), el("span", { class: "muted mono", text: formatNumber(perClass[item.id]) })));
   return el("ul", { class: "class-chips" }, ...items);
+}
+
+/**
+ * Keep the choice of the picker in the address without a new history entry (Back does not walk through clicks); the
+ * address changes only while the Train tab is open, and only its own keys.
+ * @param {string} projectId - the project.
+ * @param {{group: string|null, network: string|null, size: string|null}} choice - the choice.
+ */
+export function placeChoice(projectId, choice) {
+  const query = readQuery(window.location.hash);
+  if (query.run || (query.tab && query.tab !== "train")) {
+    return;
+  }
+  window.history.replaceState(window.history.state, "", projectHref(projectId, "models", null, null, writeChoice(choice)));
 }
 
 /**
@@ -70,7 +84,7 @@ export function createTrainPanel(ctx) {
   let queued = false;
   const view = { open: false };
 
-  const picker = createModelPicker({ types: project.typeList, type: project.type, onType: ctx.chooseType, gpu: hasGpu(devices.devices), families: ctx.families, state: ctx.info().state, kind: deviceKind(device, auto), onChange: () => paint() });
+  const picker = createModelPicker({ types: project.typeList, type: project.type, onType: ctx.chooseType, gpu: hasGpu(devices.devices), families: ctx.families, state: ctx.info().state, kind: deviceKind(device, auto), onChange: () => paint(), query: readQuery(window.location.hash), onPlace: (choice) => placeChoice(project.id, choice) });
   const learn = createLearnPanel({
     projectId: project.id,
     type: project.type,

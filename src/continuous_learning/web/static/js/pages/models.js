@@ -180,7 +180,8 @@ function mountModels(root, project, data, signal, restart) {
   panels.versions.append(versions.element);
   tabs = createTabs(project, panels, () => undefined);
   root.querySelector("#models-body").replaceChildren(tabs.element, panels.train, panels.runs, panels.versions);
-  const saved = readSetting(TAB_KEY + project.id, "train");
+  const asked = readQuery(window.location.hash).tab;
+  const saved = TABS.includes(asked) ? asked : readSetting(TAB_KEY + project.id, "train");
   tabs.select(TABS.includes(saved) ? saved : "train");
   const deepRun = readQuery(window.location.hash).run ?? null;  // #/p/<id>/models?run=<job> opens that run
   if (deepRun) {

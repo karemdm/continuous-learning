@@ -378,3 +378,7 @@
 .group-count { font-size: var(--text-sm); color: var(--muted); }
 .way-filter { margin-block-end: var(--space-2); flex-wrap: wrap; }
 @media (prefers-reduced-motion: reduce) { .group-card { transition: none; } }
+.picker-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-1); }
+.picker-crumb { padding: 0; min-block-size: var(--hit-min); font-weight: var(--weight-medium); color: var(--text); text-decoration: none; }
+.picker-crumb:hover { text-decoration: underline; }
+.picker-sep { color: var(--muted); }
