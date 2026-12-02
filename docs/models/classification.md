@@ -271,6 +271,37 @@ check and the card) into a new or empty folder outside the workspace. The export
 ML Python (extra `onnx`); when ONNX Runtime is installed too, the file is run once and compared with PyTorch
 (`check`: `passed` or `failed`), otherwise the check is `skipped` with the reason.
 
+## The family `cls-finetune-dinov2` (available)
+
+The fine-tuning of `cls-finetune-timm` (same split, training, early stopping, levels, version, suggestions and
+export: the section above) on a larger network, DINOv2 ViT-B/14 (timm `vit_base_patch14_dinov2.lvd142m`, 86 M
+parameters; the weights of the component `dinov2`, 346 MB, Apache-2.0), for the moment the memory stops
+improving.
+
+| Method | What trains | Default |
+|---|---|---|
+| `lora` | every pretrained weight stays frozen; the `qkv` and `proj` layers of the attention of every block get a low-rank update (rank `lora_rank`: 4, 8 or 16; scaled by 16 / rank), plus the head and the final norm | yes |
+| `last_blocks` | the last `unfrozen_blocks` blocks whole (0 to 12), plus the head and the final norm | |
+
+- **LoRA without a new package.** The update is two small linear layers per attention layer, written in
+  PyTorch in the worker; after the training it is folded into the layers, so `weights/model.pt` is a plain timm
+  network and prediction and the ONNX export read it like any other fine-tuned version.
+- **Defaults.** CPU: 8 epochs, batch of 8; GPU: 30 epochs, batch of 32; learning rate 0.0002 (the head 10 times
+  more). A ViT-B is slow on a CPU; the family says `slow` there and is meant for a GPU.
+- **When.** Models > Train shows the rule on the row of the family: recommended once every class has about 50
+  examples and the last two memory versions showed "No clear difference" (the memory stopped improving), with
+  the smallest class and the verdict of the last two memory versions while it does not hold (`advice` in the
+  state of `GET .../models`; `ml/advice.py`). The rule never trains anything by itself.
+
+**Measured on Magnetic Tile, on a CPU** (the examples and reference of the memory measure above: 20 examples per
+class, 95 for training and 25 for validation, 1,224 reference images; LoRA rank 8, the CPU defaults): the
+validation macro-F1 rose from 0.03 after the first epoch to 0.54 at the seventh (the best), and the version
+measured a macro-F1 of 0.56 (0.50 to 0.61) and an accuracy of 0.73 (0.68 to 0.77) on the reference. Compared
+with `cls-memory-dinov2` ViT-S/14 on the same images: difference +0.00 (-0.04 to +0.04), **No clear
+difference**. With 20 examples per class the rule above does not recommend it yet; this run checks that the
+training, the measure, the card and the export work end to end on a CPU, not what the family gives with 50
+examples per class on a GPU. With 25 validation images there is no *Likely* (it needs 30).
+
 ## Approaches
 
 | Approach | When | Cost |
@@ -287,7 +318,7 @@ ML Python (extra `onnx`); when ONNX Runtime is installed too, the file is run on
 | `cls-memory-timm` | ConvNeXt-T or EfficientNet-B0 (timm, ImageNet weights) + automatic head (section above) | Apache-2.0 code and weights [Fact: model cards of `timm/convnext_tiny.fb_in22k_ft_in1k` and `timm/efficientnet_b0.ra_in1k`] | ConvNeXt-T 28 M, 114 MB; EfficientNet-B0 5.3 M, 21 MB | good / good | ConvNeXt-T 224, 288, 384 px; EfficientNet-B0 224, 448 px | yes (backbone + head fused) | practical | available |
 | `cls-memory-dinov3` | DINOv3 + automatic head | DINOv3 License, gated [Fact] | ViT-S/16 21 M, S+/16 29 M, ConvNeXt-T 29 M [Fact] | good / good | multiples of 16 | yes [Verify] | proven (paper) | planned |
 | `cls-finetune-timm` | EfficientNet-B0 or DINOv2 ViT-S/14, last blocks + linear head fine-tuned (section above) | Apache-2.0 code and weights [Fact] | EfficientNet-B0 5.3 M, 21 MB; ViT-S/14 22 M, 88 MB | slow / good | 224, 448 | yes (`model.onnx` + `model.json`) | practical | available |
-| `cls-finetune-dinov2` | DINOv2 ViT-B/14 or LoRA + linear head | Apache-2.0 | ViT-B/14 | slow / good | 224, 448 | yes | practical | planned |
+| `cls-finetune-dinov2` | DINOv2 ViT-B/14, LoRA or last blocks + linear head (section above) | Apache-2.0 code and weights [Fact] | ViT-B/14 86 M, 346 MB | slow / good | 224, 448 | yes (`model.onnx` + `model.json`) | practical | available |
 
 The automatic head (all `memory` families): ridge, and the best of prototype, ridge and k-NN by leave-one-out when
 every class has at least 10 examples (see the family above). It runs in the core (NumPy), so a memory family only needs a worker for `embed`. Novelty ("Don't know") is the k-NN
@@ -330,7 +361,7 @@ varies one without adding a function; research-only licences alone are not a rea
 
 | Device | Rule |
 |---|---|
-| GPU | `cls-memory-dinov2` ViT-B/14 at 224 px; recommend `cls-finetune-dinov2` (ViT-B, LoRA) once every class has about 50 support images and the last two memory versions showed "No clear difference" |
+| GPU | `cls-memory-dinov2` ViT-B/14 at 224 px; recommend `cls-finetune-dinov2` (ViT-B, LoRA) once every class has about 50 support images and the last two memory versions showed "No clear difference" (shown on the row of the family in Models > Train) |
 | CPU | `cls-memory-dinov2` ViT-S/14 at 224 px (`cls-memory-siglip2` measured no better on Magnetic Tile, several times slower); fine-tuning (`cls-finetune-timm`, EfficientNet-B0 by default) offered as slow, with the time estimate |
 
 ## Continual learning

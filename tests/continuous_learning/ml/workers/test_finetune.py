@@ -149,3 +149,36 @@ def test_fit_reports_each_epoch_keeps_weights_and_scores_then_predict_and_export
         )
     else:  # the onnx package is missing from the ML Python: the error says so
         assert lines[-1]["type"] == "error" and "onnx" in lines[-1]["message"].lower()
+
+
+@pytest.mark.ml
+def test_lora_trains_the_updates_and_saves_a_plain_network_that_predicts_the_same(tmp_path):
+    python = ml_python()
+    if not has(python, "torch, timm"):
+        pytest.skip("the ML Python has no torch or timm")
+    items = images(tmp_path)
+    inputs = {
+        "classes": ["blue", "red"],
+        "train": items[:8],
+        "validation": items[8:],
+        "predict": [{"id": item["id"], "path": item["path"]} for item in items],
+    }
+    model = "vit_small_patch14_dinov2"
+    data = spec(FINETUNE, model, "fit", inputs, 56)
+    data["params"].update(method="lora", lora_rank=4, augmentation="none", rotations=False)
+    code, lines = run(python, tmp_path, data)
+    assert code == 0, lines[-1]
+    result = lines[-1]["result"]
+    # the updates (two per attention layer: qkv and proj), the head and the final norm; no block whole
+    assert result["trained"] is True and result["trained_tensors"] == 12 * 2 * 2 + 2 + 2
+    fitted = np.load(tmp_path / "out" / "scores.npy")
+    weights = tmp_path / "out" / "weights" / "model.pt"
+    again = {"classes": ["blue", "red"], "weights": str(weights), "predict": inputs["predict"]}
+    (tmp_path / "out" / "scores.npy").unlink()
+    code, lines = run(python, tmp_path, spec(FINETUNE, model, "predict", again, 56))
+    assert code == 0, lines[-1]  # the plain timm network loads the folded weights
+    assert np.allclose(np.load(tmp_path / "out" / "scores.npy"), fitted, atol=1e-4)
+    data = spec(FINETUNE, model, "self_check", {}, 56)
+    data["params"]["method"] = "lora"
+    code, lines = run(python, tmp_path, data)
+    assert code == 0 and lines[-1]["result"]["ok"] is True

@@ -67,6 +67,9 @@ def learn(client, project, **body):
 def test_it_is_refused_until_two_classes_have_two_examples(client, project, ids):
     state = client.get(f"/api/projects/{project}/{TYPE}/models").json()
     assert state["models"] == [] and state["state"]["can_learn"] is False and state["state"]["support"] == 0
+    advice = state["state"]["advice"]  # the rule of fine-tuning, shown next to the family in Models > Train
+    assert advice["family"] == "cls-finetune-dinov2" and advice["recommended"] is False
+    assert (advice["smallest_class"], advice["verdict"]) == (0, "not_compared")
     refused = client.post(f"/api/projects/{project}/{TYPE}/learn", json={"component": "fakenet"})
     assert refused.status_code == 409 and refused.json()["code"] == "not_enough_examples"
     label(client, project, ids[:2], "c001")

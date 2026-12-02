@@ -1,9 +1,12 @@
-"""The worker of the family ``cls-finetune-timm``: fine-tune a timm backbone for image classification.
+"""The worker of the fine-tuning families (``cls-finetune-timm``, ``cls-finetune-dinov2``).
+
+It fine-tunes a timm backbone for image classification.
 
 ``run.py`` loads this module by path and builds ``Family(spec)``. Operations:
 
 - ``fit``: build the network with its pretrained weights (the file the server downloaded and checked) and a
-  new linear head with one output per class, train the last ``unfrozen_blocks`` blocks and the head on
+  new linear head with one output per class, train the last ``unfrozen_blocks`` blocks (or, with ``method``
+  ``lora``, low-rank updates of the attention layers of every block, see ``LoraLinear``) and the head on
   ``inputs.train``, measure the macro-F1 on ``inputs.validation`` after every epoch (an ``epoch`` line),
   keep the weights of the best epoch, stop early after ``patience`` epochs without improvement, then write
   ``weights/model.pt`` (the state dict), the softmax scores of the validation images (to calibrate the
@@ -21,6 +24,12 @@ project says its images have no orientation (``params.rotations``), a random rot
 vertical mirror. Sampling is balanced by class when ``balanced_sampling`` is on (each class drawn equally
 often). Everything random comes from ``seed``: the same spec gives the same weights on the same machine.
 A cancel is checked before every batch.
+
+**LoRA** (``method: lora``, a vision transformer only): every pretrained weight stays frozen; the ``qkv`` and
+``proj`` layers of the attention of every block get a trained update of rank ``lora_rank`` (``LoraLinear``),
+and the head and the final norm are trained too. After the training the updates are folded into the layers,
+so ``weights/model.pt`` is a plain timm state dict that ``predict`` and ``export`` read as for the other
+method. No dependency beyond torch: the update is two small linear layers.
 """
 
 import copy
@@ -48,6 +57,12 @@ EIGHT_BITS = 255.0
 ONNX_OPSET = 17
 ONNX_TOLERANCE = 1e-3
 SELF_CHECK_SIZE = 32
+LORA = "lora"
+LORA_ALPHA = (
+    16.0  # the update is scaled by alpha / rank, so a larger rank does not need another learning rate
+)
+LORA_LAYERS = ("qkv", "proj")  # the linear layers of the attention of a timm ViT block
+FINAL_NORMS = ("norm", "fc_norm")
 
 
 def macro_f1(truth: np.ndarray, answer: np.ndarray, classes: int) -> tuple[float, float]:
@@ -133,6 +148,57 @@ def augment(pixels: np.ndarray, rng: np.random.Generator, level: str, rotations:
         brightness = np.float32(rng.uniform(-jitter, jitter))
         values = np.clip((values - values.mean()) * contrast + values.mean() + brightness, 0.0, 1.0)
     return np.ascontiguousarray(values)
+
+
+class LoraLinear(torch.nn.Module):  # type: ignore[misc,unused-ignore]  # torch is Any where it is not installed
+    """A frozen linear layer plus a trained low-rank update (LoRA): ``base(x) + scale * up(down(x))``.
+
+    ``up`` starts at zero, so the network starts exactly as the pretrained one. ``merged`` folds the update
+    into a plain ``torch.nn.Linear``, so the saved weights load into the timm network as it is (prediction
+    and export need no LoRA code).
+
+    Args:
+        base: the pretrained layer (frozen).
+        rank: the rank of the update.
+    """
+
+    def __init__(self, base: Any, rank: int) -> None:
+        super().__init__()
+        self.base = base
+        self.rank = rank
+        self.scale = LORA_ALPHA / rank
+        self.down = torch.nn.Linear(base.in_features, rank, bias=False)
+        self.up = torch.nn.Linear(rank, base.out_features, bias=False)
+        torch.nn.init.kaiming_uniform_(self.down.weight, a=5**0.5)
+        torch.nn.init.zeros_(self.up.weight)
+        for param in self.base.parameters():
+            param.requires_grad = False
+
+    def forward(self, values: Any) -> Any:
+        """Apply the layer.
+
+        Args:
+            values: the input.
+
+        Returns:
+            The output of the base layer plus the low-rank update.
+        """
+        return self.base(values) + self.up(self.down(values)) * self.scale
+
+    def merged(self) -> Any:
+        """Fold the update into a plain linear layer.
+
+        Returns:
+            A ``torch.nn.Linear`` with the same output as this layer.
+        """
+        layer = torch.nn.Linear(
+            self.base.in_features, self.base.out_features, bias=self.base.bias is not None
+        )
+        with torch.no_grad():
+            layer.weight.copy_(self.base.weight + self.scale * (self.up.weight @ self.down.weight))
+            if self.base.bias is not None:
+                layer.bias.copy_(self.base.bias)
+        return layer.to(self.base.weight.device)
 
 
 class Family:
@@ -234,6 +300,62 @@ class Family:
             if param.requires_grad:
                 names.append(name)
         return names
+
+    def add_lora(self, model: Any, rank: int) -> list[str]:
+        """Freeze the network and give the attention layers of every block a trained low-rank update.
+
+        Args:
+            model: the model (a timm ViT: ``blocks[i].attn.qkv`` and ``.proj``).
+            rank: the rank of the updates.
+
+        Returns:
+            The names of the trained parameters: the updates, the head and the final norm.
+
+        Raises:
+            ValueError: if the network has no attention blocks.
+        """
+        blocks = list(model.blocks) if hasattr(model, "blocks") else []
+        if not blocks:
+            raise ValueError(f"LoRA needs a vision transformer, not {self.model_name}")
+        for param in model.parameters():
+            param.requires_grad = False
+        for block in blocks:
+            for name in LORA_LAYERS:
+                setattr(block.attn, name, LoraLinear(getattr(block.attn, name), rank).to(self.device))
+        for param in model.get_classifier().parameters():
+            param.requires_grad = True
+        for name in FINAL_NORMS:
+            layer = getattr(model, name, None)
+            if isinstance(layer, torch.nn.Module):
+                for param in layer.parameters():
+                    param.requires_grad = True
+        return [name for name, param in model.named_parameters() if param.requires_grad]
+
+    def merge_lora(self, model: Any) -> None:
+        """Fold every LoRA update into its layer, so the state dict is the plain timm one.
+
+        Args:
+            model: the model.
+        """
+        for block in list(getattr(model, "blocks", [])):
+            attention = getattr(block, "attn", None)  # a CNN (EfficientNet) has blocks without attention
+            for name in LORA_LAYERS:
+                layer = getattr(attention, name, None)
+                if isinstance(layer, LoraLinear):
+                    setattr(attention, name, layer.merged())
+
+    def prepare_training(self, model: Any) -> list[str]:
+        """Choose what trains: LoRA updates or the last blocks, as ``params.method`` says.
+
+        Args:
+            model: the model.
+
+        Returns:
+            The names of the trained parameters.
+        """
+        if str(self.params.get("method", "")) == LORA:
+            return self.add_lora(model, int(self.params.get("lora_rank", 8)))
+        return self.freeze(model, int(self.params.get("unfrozen_blocks", 2)))
 
     def tensor(self, views: np.ndarray) -> Any:
         """Normalise float images and put them on the device, channels first.
@@ -357,7 +479,7 @@ class Family:
         rotations = bool(self.params.get("rotations", False))
         rng = np.random.default_rng(self.seed)
         model = self.build(len(self.classes), pretrained=True)
-        trained = self.freeze(model, int(self.params.get("unfrozen_blocks", 2)))
+        trained = self.prepare_training(model)
         optimizer = self.optimizer(model)
         schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, epochs))
         loss_of = torch.nn.CrossEntropyLoss(label_smoothing=LABEL_SMOOTHING)
@@ -405,6 +527,7 @@ class Family:
         if best is None or session.cancelled():
             return {"epochs_run": len(history), "history": history, "trained": False}
         model.load_state_dict(best[2])
+        self.merge_lora(model)
         weights = self.out_dir / WEIGHTS_FILE
         weights.parent.mkdir(parents=True, exist_ok=True)
         torch.save(model.state_dict(), str(weights))
@@ -517,7 +640,10 @@ class Family:
         self.random_weights = True
         self.size = SELF_CHECK_SIZE if not self.is_vit() else self.size
         model = self.build(2, pretrained=False)
-        self.freeze(model, 1)
+        if str(self.params.get("method", "")) == LORA:
+            self.add_lora(model, 2)
+        else:
+            self.freeze(model, 1)
         optimizer = self.optimizer(model)
         rng = np.random.default_rng(self.seed)
         views = rng.random((2, self.size, self.size, 3), dtype=np.float32)

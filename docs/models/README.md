@@ -31,13 +31,15 @@ that use the same component at the same preprocessing share one cache.
 ### 1.1 Overview of families
 
 Status: **available** means the family can be used in the application today; **planned** means it is designed
-but not built. Four families are available, `cls-memory-dinov2`, `cls-memory-siglip2` and `cls-memory-timm`
+but not built. Five families are available, `cls-memory-dinov2`, `cls-memory-siglip2` and `cls-memory-timm`
 (classification by examples on DINOv2, SigLIP 2 or ConvNeXt / EfficientNet embeddings,
 [classification.md](classification.md#the-family-cls-memory-dinov2-available),
 [classification.md](classification.md#the-family-cls-memory-siglip2-available) and
-[classification.md](classification.md#the-family-cls-memory-timm-available)) and `cls-finetune-timm`
+[classification.md](classification.md#the-family-cls-memory-timm-available)), `cls-finetune-timm`
 (classification by fine-tuning EfficientNet-B0 or DINOv2 ViT-S/14,
-[classification.md](classification.md#the-family-cls-finetune-timm-available)); the others are what the next
+[classification.md](classification.md#the-family-cls-finetune-timm-available)) and `cls-finetune-dinov2`
+(fine-tuning DINOv2 ViT-B/14 with LoRA or its last blocks,
+[classification.md](classification.md#the-family-cls-finetune-dinov2-available)); the others are what the next
 model features will use. What exists
 is the plumbing they run on (section 2): manifests and their validator, the catalogue with a status per
 computer, the device probe, one queue lane per device, the worker protocol and runner, the test family
@@ -57,7 +59,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Classification | memory | ConvNeXt-T / EfficientNet-B0 (timm, ImageNet) + automatic head | Apache-2.0 | good | ConvNeXt-T on every device | available |
 | Classification | memory | DINOv3 + automatic head | DINOv3 License; timm copies ungated, `custom` | good (S) | | planned |
 | Classification | finetune | EfficientNet-B0 or DINOv2 ViT-S/14, last blocks + linear head (timm) | Apache-2.0 | slow, warned | GPU ViT-S/14, CPU EfficientNet-B0 | available |
-| Classification | finetune | DINOv2 ViT-B/14 or LoRA, ConvNeXt | Apache-2.0 | slow, warned | | planned |
+| Classification | finetune | DINOv2 ViT-B/14, LoRA or last blocks + linear head | Apache-2.0 | slow, warned | LoRA, rank 8 | available |
 | Detection | derived | Boxes from regions or anomaly map | inherits | good | | planned |
 | Detection | matching | SAM 2.1 + DINOv2 (No-Time-to-Train style) | Apache-2.0 | batch only | GPU, few boxes | planned |
 | Detection | matching | OWLv2 image-conditioned | Apache-2.0 | batch only | | planned |
@@ -108,7 +110,7 @@ src/continuous_learning/ml/
   workers/fake_detect.py     worker of the test family fake-detect (NumPy only): fit, predict, self_check
   workers/_embedding.py      the embedding loop of the backbone workers (NumPy + Pillow): decode, batches, segments
   workers/backbone.py        worker of the backbone components (torch + timm; ViTs and CNNs): embed, export, self_check
-  workers/finetune.py        worker of cls-finetune-timm (torch + timm): fit, predict, export, self_check
+  workers/finetune.py        worker of the fine-tuning families (torch + timm; LoRA in plain torch): fit, predict, export, self_check
   components.py              component files, variants, extractor fingerprint
   components/<id>.json       a shared network (today dinov2): preprocessing, output, pinned weights per variant
   weights.py                 consented download, SHA-256 check, cache under the workspace
@@ -122,6 +124,7 @@ src/continuous_learning/ml/
   versions.py                current version per type, the answers of each version, the run logs
   promote.py                 make a version current (manual) and write its answers as suggestions
   compare.py                 two versions on the same reference images: paired bootstrap verdict
+  advice.py                  when fine-tuning is recommended: examples per class and the last two memory versions
   finetune.py                the ml_train and ml_predict jobs of the fine-tuning families
   split.py                   training / validation split by class and near-duplicate group
   box_data.py                the dataset view of a detection training (dataset.jsonl): support boxes, paths, groups

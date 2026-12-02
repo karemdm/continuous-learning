@@ -42,6 +42,27 @@ export function familyReason(family, state, kind, gpu = true) {
   return found === null ? null : t(REASON_TEXT[found.key], found.params);
 }
 
+const VERDICT_TEXT = { no_clear_difference: "ui.models.advice.verdict.no_clear_difference", better: "ui.models.advice.verdict.better", worse: "ui.models.advice.verdict.worse", not_enough_data: "ui.models.advice.verdict.not_enough_data", not_compared: "ui.models.advice.verdict.not_compared" };
+
+/**
+ * Say, on the row of the family the rule names, whether fine-tuning is recommended now (about 50 examples in
+ * every class and "No clear difference" between the last two memory versions) and how far the type is from it.
+ * @param {Object} item - a family of the catalogue.
+ * @param {Object|null} state - the learn state of the type (`advice` from `GET .../models`).
+ * @returns {HTMLElement|null} the line, or null for the other families.
+ */
+export function adviceLine(item, state) {
+  const advice = state?.advice;
+  if (!advice || advice.family !== item.id) {
+    return null;
+  }
+  if (advice.recommended) {
+    return el("span", { class: "pick-meta" }, el("span", { class: "badge badge-brand", text: t("ui.models.picker.recommended") }), " ", el("span", { text: t("ui.models.advice.met", { per_class: advice.examples_per_class }) }));
+  }
+  const verdict = t(VERDICT_TEXT[advice.verdict] ?? VERDICT_TEXT.not_compared);
+  return el("span", { class: "muted pick-meta", text: t("ui.models.advice.rule", { per_class: advice.examples_per_class, smallest: advice.smallest_class, verdict }) });
+}
+
 /**
  * Order the families: the ones that learn at once first, then the fine-tuning ones, each by name.
  * @param {Array<Object>} families - the families of one functionality.
@@ -178,7 +199,7 @@ export function createModelPicker({ types, type, families, state, kind: startKin
    * @returns {HTMLElement} the body of the row.
    */
   function familyBody(item, reason) {
-    return el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, el("span", { class: "pick-name", id: `pick-family-${item.id}-name`, text: localized(item.name) }), familyChips(item, kind), el("span", { class: "muted pick-text", text: localized(item.summary) }), el("span", { class: "muted pick-meta", text: t("ui.models.picker.licence", { code: item.licence?.code ?? "", weights: item.licence?.weights ?? "" }) }), el("span", { class: "muted pick-meta", text: t("ui.models.picker.cost_unmeasured") }), reason ? el("span", { class: "pick-reason", text: reason }) : null);
+    return el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, el("span", { class: "pick-name", id: `pick-family-${item.id}-name`, text: localized(item.name) }), familyChips(item, kind), el("span", { class: "muted pick-text", text: localized(item.summary) }), el("span", { class: "muted pick-meta", text: t("ui.models.picker.licence", { code: item.licence?.code ?? "", weights: item.licence?.weights ?? "" }) }), el("span", { class: "muted pick-meta", text: t("ui.models.picker.cost_unmeasured") }), adviceLine(item, state), reason ? el("span", { class: "pick-reason", text: reason }) : null);
   }
 
   /**

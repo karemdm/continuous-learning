@@ -15,8 +15,11 @@ from pydantic import BaseModel, Field
 from continuous_learning.data.images import Images
 from continuous_learning.labeling.labels import BOX_TYPES, SUGGESTION_ID, LabelRecord
 from continuous_learning.labeling.review import ACCEPT, ReviewOp
+from continuous_learning.ml.advice import finetune_advice
 from continuous_learning.ml.detect import box_learn_state
 from continuous_learning.ml.devices import AUTO
+from continuous_learning.ml.finetune import open_entries
+from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.learn import FAMILY_ID, LearnState, learn_state, memory_family, submit_learn
 from continuous_learning.ml.models import list_cards, read_support
 from continuous_learning.ml.versions import list_runs, read_current, run_of
@@ -69,6 +72,7 @@ class LearnStateOut(BaseModel):
     new_since_last: int
     unit: str
     min_classes: int
+    advice: dict[str, Any] | None = None
 
 
 class ModelsOut(BaseModel):
@@ -305,7 +309,8 @@ def models(project_id: str, annotation_type: str, images: ImagesDep, labels: Lab
         The cards, newest first (each with ``run``: the ``{job, seq}`` of the run that made it), the
         state (examples, per class, whether it can learn now and how many came after the newest model) and
         the number of the current version, if one was chosen. For a type of boxes the examples per class are
-        boxes (``unit`` ``boxes``).
+        boxes (``unit`` ``boxes``). For a classification type the state has ``advice``: whether
+        fine-tuning is recommended now (``ml/advice.py``).
     """
     if annotation_type in BOX_TYPES:
         state = box_learn_state(images, labels, project_id, annotation_type)
@@ -314,15 +319,22 @@ def models(project_id: str, annotation_type: str, images: ImagesDep, labels: Lab
     project_dir = images.projects.path_of(project_id)
     known = images.load(project_id)
     made_by = run_of(list_runs(project_dir, annotation_type))
+    stored = list_cards(project_dir, annotation_type)
+    advice = None
+    if annotation_type not in BOX_TYPES:
+        found = load_groups(project_dir)
+        entries = open_entries(labels, project_id, annotation_type)
+        groups = {} if found is None else found.by_image
+        advice = finetune_advice(project_dir, annotation_type, state.per_class, stored, entries, groups)
     cards = []
-    for card in list_cards(project_dir, annotation_type):
+    for card in stored:
         support = read_support(project_dir, int(card["number"]))
         # how many of the images it learned from the project no longer has (None: the list was not kept)
         gone = None if support is None else sum(1 for image_id in support if image_id not in known)
         cards.append({**card, "support_missing": gone, "run": made_by.get(int(card["number"]))})
     return ModelsOut(
         models=list(reversed(cards)),
-        state=state_out(state),
+        state=state_out(state).model_copy(update={"advice": advice}),
         current=read_current(project_dir, annotation_type),
     )
 

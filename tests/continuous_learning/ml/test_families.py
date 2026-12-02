@@ -141,12 +141,13 @@ def test_a_family_id_seen_twice_is_damaged():
     catalogue = Families(roots=(FAMILIES_DIR, FAMILIES_DIR))
     assert [item.reason for item in catalogue.damaged] == [
         "repeats another family"
-    ] * 6  # every in-tree family
+    ] * 7  # every in-tree family
 
 
 def test_list_get_and_requires():
     catalogue = Families()
     assert [family.id for family in catalogue.select("classification")] == [
+        "cls-finetune-dinov2",
         "cls-finetune-timm",
         "cls-memory-dinov2",
         "cls-memory-siglip2",
@@ -237,6 +238,20 @@ def test_the_memory_family_runs_its_head_in_the_core_and_its_backbone_in_a_worke
     assert [item["id"] for item in family.variants] == ["vits14", "vitb14"]
     assert resolve_params(family, {}, "cpu") == {"head": "auto", "no_orientation": False, "symmetries": 4}
     assert resolve_params(family, {"no_orientation": True, "symmetries": 8}, "cpu")["symmetries"] == 8
+
+
+def test_the_dinov2_fine_tuning_family_trains_vitb14_with_lora_by_default():
+    timm = load_manifest(FAMILIES_DIR / "cls-finetune-timm")
+    family = load_manifest(FAMILIES_DIR / "cls-finetune-dinov2")
+    assert (family.approach, family.artefact, family.worker) == ("finetune", "weights", timm.worker)
+    assert family.operations == timm.operations and family.components == ("dinov2",)
+    assert [(item["id"], item["component_variant"]) for item in family.variants] == [
+        ("vitb14", "dinov2:vitb14")
+    ]
+    cpu = resolve_params(family, {}, "cpu")
+    assert (cpu["method"], cpu["lora_rank"], cpu["epochs"], cpu["batch_size"]) == ("lora", 8, 8, 8)
+    assert resolve_params(family, {"method": "last_blocks"}, "cuda")["epochs"] == 30
+    assert set(family.params["properties"]) == set(timm.params["properties"]) | {"method", "lora_rank"}
 
 
 def test_the_timm_memory_family_has_one_backbone_per_variant():

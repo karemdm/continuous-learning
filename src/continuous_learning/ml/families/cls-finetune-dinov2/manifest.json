@@ -1,0 +1,112 @@
+{
+  "manifest_version": 1,
+  "id": "cls-finetune-dinov2",
+  "family_version": 1,
+  "functionality": "classification",
+  "approach": "finetune",
+  "name": {"pt": "Ajuste fino do DINOv2 ViT-B/14", "en": "DINOv2 ViT-B/14 fine-tuning"},
+  "summary": {
+    "pt": "Ajusta o DINOv2 ViT-B/14 com LoRA (atualizações de baixo posto nas camadas de atenção) ou nos últimos blocos, com uma cabeça linear, em todos os seus exemplos. Para quando cada classe tem cerca de 50 exemplos e a memória parou de melhorar.",
+    "en": "Fine-tunes DINOv2 ViT-B/14 with LoRA (low-rank updates of the attention layers) or its last blocks, with a linear head, on all your examples. For when every class has about 50 examples and the memory stopped improving."
+  },
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "components": ["dinov2"],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/facebookresearch/dinov2",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "good", "cpu": "slow"},
+  "needs": {"data": ["image_classes"], "min_per_class": 4, "uses_normal_class": false},
+  "produces": ["class_scores"],
+  "operations": {
+    "fit": {"where": "worker", "lane": "device"},
+    "predict": {"where": "worker", "lane": "device"},
+    "export": {"where": "worker", "lane": "cpu", "formats": ["onnx"]},
+    "self_check": {"where": "worker", "lane": "device"}
+  },
+  "artefact": "weights",
+  "variants": [
+    {"id": "vitb14", "component_variant": "dinov2:vitb14", "label": "DINOv2 ViT-B/14", "params_m": 86,
+     "default_for": ["cpu", "cuda", "mps"]}
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "method": {
+        "type": "string", "enum": ["lora", "last_blocks"], "default": "lora",
+        "x-label": {"pt": "Método", "en": "Method"},
+        "x-help": {"pt": "LoRA: a rede fica congelada e aprende atualizações pequenas nas camadas de atenção de todos os blocos. Últimos blocos: treina por inteiro os últimos blocos.", "en": "LoRA: the network stays frozen and learns small updates of the attention layers of every block. Last blocks: trains the last blocks whole."}
+      },
+      "lora_rank": {
+        "type": "integer", "enum": [4, 8, 16], "default": 8,
+        "x-label": {"pt": "Posto do LoRA", "en": "LoRA rank"},
+        "x-help": {"pt": "O tamanho das atualizações do LoRA: maior aprende mais e cabe menos na memória.", "en": "The size of the LoRA updates: larger learns more and needs more memory."},
+        "x-advanced": true
+      },
+      "epochs": {
+        "type": "integer", "minimum": 1, "maximum": 200, "default": 30, "x-default-by-device": {"cpu": 8},
+        "x-label": {"pt": "Épocas", "en": "Epochs"},
+        "x-help": {"pt": "Quantas vezes no máximo o treino percorre os exemplos.", "en": "The most passes the training makes over the examples."}
+      },
+      "batch_size": {
+        "type": "integer", "minimum": 2, "maximum": 256, "default": 32, "x-default-by-device": {"cpu": 8},
+        "x-label": {"pt": "Tamanho do batch", "en": "Batch size"}, "x-advanced": true
+      },
+      "learning_rate": {
+        "type": "number", "minimum": 0.000001, "maximum": 0.1, "default": 0.0002,
+        "x-label": {"pt": "Taxa de aprendizado", "en": "Learning rate"},
+        "x-help": {"pt": "A dos blocos treinados; a cabeça nova usa 10 vezes mais.", "en": "Of the trained blocks; the new head uses 10 times more."},
+        "x-advanced": true
+      },
+      "unfrozen_blocks": {
+        "type": "integer", "minimum": 0, "maximum": 12, "default": 2,
+        "x-label": {"pt": "Blocos treinados", "en": "Trained blocks"},
+        "x-help": {"pt": "Com o método Últimos blocos: os últimos blocos da rede que são ajustados (0: só a cabeça; 12: tudo).", "en": "With the Last blocks method: the last blocks of the network that are adjusted (0: the head only; 12: everything)."},
+        "x-advanced": true
+      },
+      "image_size": {
+        "type": "integer", "enum": [224, 448], "default": 224,
+        "x-label": {"pt": "Tamanho da imagem", "en": "Image size"},
+        "x-help": {"pt": "448 só para defeitos minúsculos: cerca de 4 vezes mais lento.", "en": "448 only for tiny defects: about 4 times slower."},
+        "x-advanced": true
+      },
+      "augmentation": {
+        "type": "string", "enum": ["none", "light", "strong"], "default": "light",
+        "x-label": {"pt": "Aumento de dados", "en": "Augmentation"},
+        "x-help": {"pt": "Recorte, espelho e brilho aleatórios; com imagens sem orientação, também rotações de 90 graus.", "en": "Random crop, mirror and brightness; with images without orientation, also rotations by 90 degrees."},
+        "x-advanced": true
+      },
+      "rotations": {
+        "type": "boolean", "default": false,
+        "x-label": {"pt": "Imagens sem orientação", "en": "Images without orientation"},
+        "x-help": {"pt": "Também gira em 90 graus e espelha as imagens de treino (texturas, peças, células).", "en": "Also rotates the training images by 90 degrees and mirrors them (textures, parts, cells)."}
+      },
+      "balanced_sampling": {
+        "type": "boolean", "default": true,
+        "x-label": {"pt": "Amostragem equilibrada por classe", "en": "Class-balanced sampling"}, "x-advanced": true
+      },
+      "patience": {
+        "type": "integer", "minimum": 0, "maximum": 100, "default": 5,
+        "x-label": {"pt": "Paciência", "en": "Patience"},
+        "x-help": {"pt": "Para depois de tantas épocas sem melhorar o macro-F1 da validação (0: nunca para antes).", "en": "Stops after this many epochs without a better validation macro-F1 (0: never stops early)."},
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number", "minimum": 0.1, "maximum": 0.5, "default": 0.2,
+        "x-label": {"pt": "Parte para validação", "en": "Validation share"}, "x-advanced": true
+      },
+      "seed": {
+        "type": "integer", "minimum": 0, "maximum": 2147483647, "default": 0,
+        "x-label": {"pt": "Semente", "en": "Seed"}, "x-advanced": true
+      }
+    }
+  },
+  "maturity": "practical",
+  "worker": "../../workers/finetune.py"
+}
