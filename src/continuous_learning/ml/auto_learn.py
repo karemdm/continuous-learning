@@ -170,7 +170,8 @@ class AutoState:
             (nobody made the first version yet), ``queued``, ``running``, ``pinned`` (a version was made
             current), ``not_embedded``, ``no_weights``, ``error`` or, only inside a check, ``ready``.
         count: the new examples since the newest version.
-        since: the number of the newest version, or None.
+        since: the number of the newest version, or None; while a learning waits or runs, the version it
+            builds on (the one before ``next``).
         support: the examples now.
         missing: the images without an embedding (``not_embedded``).
         current: the pinned version (``pinned``).
@@ -329,7 +330,9 @@ class AutoLearn:
         if busy is not None:
             running = busy.state == RUNNING
             upcoming = self.upcoming(project_dir, busy, learn.latest)
-            return replace(base, state=RUNNING_STATE if running else QUEUED, next=upcoming), None
+            before = base.since if upcoming is None else (upcoming - 1 or None)  # the version it builds on
+            state = replace(base, state=RUNNING_STATE if running else QUEUED, since=before, next=upcoming)
+            return state, None
         current = read_current(project_dir, annotation_type)
         if current is not None:
             return replace(base, state=PINNED, current=current), None

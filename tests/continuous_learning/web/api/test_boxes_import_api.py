@@ -45,15 +45,20 @@ def wait_for(client, job_id):
     return client.get(f"/api/jobs/{job_id}").json()
 
 
+def test_the_preview_marks_no_image_complete_when_the_files_do_not_list_every_object(client, pid, coco):
+    assert preview(client, pid, coco).json()["complete"] == 3
+    assert preview(client, pid, coco, all_listed=False).json()["complete"] == 0
+
+
 def test_the_preview_lists_the_names_with_counts_and_changes_nothing(client, pid, coco):
     response = preview(client, pid, coco)
     assert response.status_code == 200, response.text
     body = response.json()
     assert (body["format"], body["images"], body["with_boxes"], body["without_boxes"]) == ("coco", 3, 2, 1)
     assert [(item["name"], item["boxes"], item["images"]) for item in body["groups"]] == [
-        ("Crack", 3, 2),
+        ("Crack", 2, 2),
         ("Free", 1, 1),
-    ]
+    ]  # the box with no area is not counted
     assert body["groups"][0]["suggestion"] == {"action": "new", "class_id": None, "name": "Crack"}
     assert (body["complete"], body["missing_count"], body["unlisted"]) == (3, 0, 0)  # c.jpg is No object
     assert client.get(f"/api/projects/{pid}/images").json()["total"] == 0  # a dry run copies nothing

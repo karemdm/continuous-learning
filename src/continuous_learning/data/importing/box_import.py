@@ -99,6 +99,7 @@ from continuous_learning.projects.tasks import ImportTarget
 
 BOX_VALUES = 4  # numbers of a box: x, y, width, height
 REFUSED_KEPT = 200  # refused boxes listed with their image in the result; the counts always cover all
+BOX_DEGENERATE = "box_degenerate"  # the reason code of a box with no area
 BOX_OUTSIDE = "box_outside"  # the reason code of a box with nothing inside the image
 NO_BOX = ""  # the class of the draw for an image with no box
 SUFFIX_FORMATS: dict[str, str] = {".json": COCO, ".xml": CVAT}
@@ -136,10 +137,12 @@ class BoxPreview:
         with_boxes: of those, the ones with at least one box inside the image.
         without_boxes: the ones with none.
         complete: of those, the ones that would be marked complete when the files list every object (a
-            refused shape or a box entirely outside the image leaves an image out).
+            refused shape, a box with no area or a box entirely outside the image leaves an image out; none
+            when the option "the files list every object" is off).
         boxes: boxes in all groups.
         refused: boxes that cannot be used, by reason: what the reader refused and the boxes entirely outside
-            the image (``box_outside``, not counted in the groups); a box with no area is checked on apply.
+            the image (``box_outside``) or with a side of zero (``box_degenerate``), neither counted in the
+            groups; a box under one pixel is checked on apply, which knows the size.
         prefix: the prefix shared by every name, or None; only a suggestion.
         strip_prefix: True when the suggestions were made with the prefix removed.
         missing: the images listed that were not found, up to ``MISSING_KEPT``.
@@ -363,6 +366,21 @@ def is_clipped(bbox: Sequence[float]) -> bool:
     return inside and (x < 0 or y < 0 or x + w > 1 or y + h > 1)
 
 
+def has_no_area(bbox: Sequence[float]) -> bool:
+    """Tell whether a box is four finite numbers with a zero or negative width or height.
+
+    Args:
+        bbox: ``x, y, width, height`` relative to the image.
+
+    Returns:
+        True when the apply refuses it as ``box_degenerate`` whatever the size of the image (a box under one
+        pixel is checked on apply, which knows the size).
+    """
+    if len(bbox) != BOX_VALUES or not all(math.isfinite(value) for value in bbox):
+        return False
+    return bbox[2] <= 0 or bbox[3] <= 0
+
+
 def is_outside(bbox: Sequence[float]) -> bool:
     """Tell whether a box has an area but none of it is inside the image (the apply refuses it).
 
@@ -393,13 +411,17 @@ def _lists_all(entry: ImageBoxes, has_kept: bool) -> bool:
     return not entry.refused and (has_kept or not entry.boxes)
 
 
-def build_box_preview(scan: BoxScan, classes: Sequence[ProjectClass], use_prefix: bool = False) -> BoxPreview:
+def build_box_preview(
+    scan: BoxScan, classes: Sequence[ProjectClass], use_prefix: bool = False, all_listed: bool = True
+) -> BoxPreview:
     """Make the dry run of an import with boxes: nothing is copied or hashed.
 
     Args:
         scan: what the reader found.
         classes: the classes of the annotation type of the project.
         use_prefix: make the suggestions with the shared prefix removed from the names.
+        all_listed: True when the files list every object of each image; false marks no image complete, as the
+            apply does.
 
     Returns:
         The preview.
@@ -410,12 +432,14 @@ def build_box_preview(scan: BoxScan, classes: Sequence[ProjectClass], use_prefix
     with_boxes = complete = clipped = 0
     for entry in scan.images:
         refused.update(entry.refused)
-        usable = [box for box in entry.boxes if not is_outside(box.bbox)]
-        if len(usable) < len(entry.boxes):
-            refused[BOX_OUTSIDE] += len(entry.boxes) - len(usable)
+        usable = [box for box in entry.boxes if not is_outside(box.bbox) and not has_no_area(box.bbox)]
+        for reason, test in ((BOX_OUTSIDE, is_outside), (BOX_DEGENERATE, has_no_area)):
+            count = sum(1 for box in entry.boxes if test(box.bbox))
+            if count:
+                refused[reason] += count
         clipped += sum(1 for box in usable if is_clipped(box.bbox))
         with_boxes += 1 if usable else 0
-        complete += 1 if _lists_all(entry, bool(usable)) else 0
+        complete += 1 if all_listed and _lists_all(entry, bool(usable)) else 0
         seen: set[str] = set()
         for box in usable:
             key = normalize_name(box.name)

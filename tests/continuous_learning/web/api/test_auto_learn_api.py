@@ -26,9 +26,16 @@ def test_every_defaults_to_ten_when_left_out(client, pid):
     assert client.put(url(pid), json={"enabled": True}).json() == {"enabled": True, "every": 20}
 
 
-@pytest.mark.parametrize("every", [4, 1001, 0, -1, "ten", 12.5])
+@pytest.mark.parametrize("every", [4, 1001, 0, -1, "ten", "20", 12.5, True, None])
 def test_a_number_out_of_range_is_refused(client, pid, every):
     response = client.put(url(pid), json={"enabled": True, "every": every})
+    assert response.status_code == 422
+    assert client.get(url(pid)).json() == {"enabled": False, "every": 20}
+
+
+@pytest.mark.parametrize("enabled", ["yes", "true", 1, 0, None])
+def test_a_switch_that_is_not_a_boolean_is_refused(client, pid, enabled):
+    response = client.put(url(pid), json={"enabled": enabled, "every": 10})
     assert response.status_code == 422
     assert client.get(url(pid)).json() == {"enabled": False, "every": 20}
 

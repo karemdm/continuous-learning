@@ -50,7 +50,7 @@ from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels, ensure_image_class_type
 from continuous_learning.labeling.review import TOP_KEPT, shown_level_counts
 from continuous_learning.ml.components import Components
-from continuous_learning.ml.devices import AUTO, DeviceProbe, resolve_device
+from continuous_learning.ml.devices import AUTO, CPU, DeviceProbe, resolve_device
 from continuous_learning.ml.embed import DEFAULT_COMPONENT, EMBED, Extractor, choose_extractor, submit_embed
 from continuous_learning.ml.embeddings import EmbeddingStore
 from continuous_learning.ml.families import Families, Family
@@ -409,7 +409,7 @@ def memory_run(
         "origin": origin,
         "family": family.id,
         "variant": extractor.variant.id,
-        "device": str(extractor.description.get("device") or ""),
+        "device": CPU,  # the head is fitted by the light lane, on the CPU of the server
         "params": {"head": head, "views": extractor.views},
         "state": RUNNING,
         "step": READING,

@@ -107,12 +107,12 @@ def test_the_preview_counts_names_images_and_what_the_format_says(stack, pid, yo
     assert (preview.format, preview.images, preview.with_boxes, preview.without_boxes) == ("yolo", 6, 5, 1)
     assert (preview.complete, preview.boxes, preview.unlisted, preview.refused) == (
         6,
-        8,
+        7,
         0,
-        {"box_outside": 1},
-    )  # the box entirely outside is refused
+        {"box_outside": 1, "box_degenerate": 1},
+    )  # the box outside and the flat one are refused
     crack, free = preview.groups
-    assert (crack.name, crack.boxes, crack.images, crack.example) == ("Crack", 5, 4, "a.jpg")
+    assert (crack.name, crack.boxes, crack.images, crack.example) == ("Crack", 4, 4, "a.jpg")
     assert crack.suggestion.action == NEW and crack.suggestion.name == "Crack"
     assert free.suggestion.action == EXISTING and free.suggestion.class_id == "c001"  # matched ignoring case
     assert preview.names == ["Crack", "Free"] and preview.names_file is not None
@@ -130,6 +130,23 @@ def test_the_preview_counts_the_boxes_that_would_be_cut_to_the_image(stack, pid)
     scan = BoxScan("coco", [ImageBoxes(Candidate(Path("a.jpg"), "a.jpg", ""), boxes)])
     classes = stack[0].get(pid).classes_of(DETECTION)
     assert build_box_preview(scan, classes).clipped == 2
+
+
+def test_the_preview_follows_the_all_listed_option_and_refuses_a_box_with_no_area(stack, pid):
+    scan = BoxScan(
+        "coco",
+        [
+            ImageBoxes(Candidate(Path("a.jpg"), "a.jpg", ""), [RawBox("a", (0.1, 0.1, 0.2, 0.2))]),
+            ImageBoxes(Candidate(Path("b.jpg"), "b.jpg", ""), [RawBox("a", (0.1, 0.1, 0.0, 0.2))]),
+            ImageBoxes(Candidate(Path("c.jpg"), "c.jpg", ""), []),
+        ],
+    )
+    classes = stack[0].get(pid).classes_of(DETECTION)
+    listed = build_box_preview(scan, classes)
+    assert listed.complete == 2  # a is complete, c is No object; b is left In progress like the apply does
+    assert listed.refused == {"box_degenerate": 1}
+    assert listed.boxes == 1 and listed.with_boxes == 1
+    assert build_box_preview(scan, classes, all_listed=False).complete == 0
 
 
 def test_the_preview_refuses_a_box_entirely_outside_the_image_like_the_apply(stack, pid):

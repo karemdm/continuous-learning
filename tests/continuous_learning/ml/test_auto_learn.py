@@ -136,6 +136,7 @@ def test_a_learning_that_waits_or_runs_blocks_the_next_one(auto_kit):
     auto_kit.label(5)
     result = auto_kit.auto().check(auto_kit.pid, TYPE)
     assert result.state in ("queued", "running") and result.next == 2
+    assert result.since == 1  # the version it builds on, never the one it makes
     assert auto_kit.started() == []
     release.set()
     auto_kit.scheduler.wait(held.id, WAIT)

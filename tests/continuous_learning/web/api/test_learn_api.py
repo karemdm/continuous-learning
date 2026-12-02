@@ -287,6 +287,7 @@ def test_the_next_version_does_not_offer_a_rejected_class_again_until_it_is_forg
     assert forgotten.status_code == 200
     again = client.post(f"{url}/forget", json={**body, "rev": forgotten.json()["rev"]})
     assert again.status_code == 409 and again.json()["code"] == "nothing_to_undo"
+    assert client.get(url).json()["rejected"] == []  # the forgotten rejection is gone from the suggestion too
     learn(client, project)
     assert client.get(url).json()["class_id"] == first["class_id"]
     stale = client.post(f"{url}/forget", json=body)

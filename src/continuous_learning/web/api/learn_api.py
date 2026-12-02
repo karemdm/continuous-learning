@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from continuous_learning.data.images import Images
 from continuous_learning.labeling.labels import BOX_TYPES, SUGGESTION_ID, LabelRecord
-from continuous_learning.labeling.review import ACCEPT, ReviewOp
+from continuous_learning.labeling.review import ACCEPT, ReviewOp, rejected_classes
 from continuous_learning.ml.advice import finetune_advice
 from continuous_learning.ml.detect import box_learn_state
 from continuous_learning.ml.devices import AUTO
@@ -219,7 +219,8 @@ def suggestion_out(
         include_reference: True to give the guess of an image whose reference no person has seen.
 
     Returns:
-        The response model.
+        The response model; ``rejected`` lists only the rejections that still stand (not the forgotten ones),
+        as the image list does.
     """
     guess = live_suggestion(record, include_reference)
     if guess is None:
@@ -234,6 +235,7 @@ def suggestion_out(
             rev=record.rev,
         )
     known = images.load(project_id)
+    standing = rejected_classes(record.rejected_suggestions)  # a rejection a person forgot no longer counts
     return SuggestionOut(
         image_id=record.image_id,
         has_suggestion=True,
@@ -248,7 +250,7 @@ def suggestion_out(
         ],
         rev=record.rev,
         run=guess.get("run"),
-        rejected=[str(name) for name in guess.get("rejected", [])],
+        rejected=[str(name) for name in guess.get("rejected", []) if name in standing],
     )
 
 

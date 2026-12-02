@@ -342,8 +342,9 @@
 .run-history-table tbody tr:hover td { background: var(--bg); }
 .run-history-table tr[aria-selected="true"]:hover td { background: var(--brand-soft); }
 .run-history-table .run-name { min-block-size: var(--hit-min); }
-.run-history-table td { white-space: nowrap; }
-.run-history-table td:nth-child(2) { white-space: normal; min-inline-size: 9rem; }
+.run-history-table td { white-space: normal; overflow-wrap: anywhere; }
+.run-history-table td:nth-child(2) { min-inline-size: 9rem; }
+.run-history-table td:nth-child(7), .run-history-table td:nth-child(9) { white-space: nowrap; }
 .run-rebuilt, .run-auto { margin-inline-start: var(--space-1); }
 .hide-medium { display: table-cell; }
 @media (max-width: 1023px) { .hide-medium { display: none; } }

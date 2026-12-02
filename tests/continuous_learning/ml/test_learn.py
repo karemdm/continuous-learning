@@ -501,6 +501,7 @@ def test_every_learning_from_examples_writes_its_run_from_the_start(stack, monke
         "done",
         1,
     )
+    assert run["device"] == "cpu"  # the head is fitted by the light lane
     assert run["step"] == learn_module.WRITING and run["support"] == {"images": 12} and run["finished"]
     assert run["family"] == FAMILY_ID and run["params"]["head"] == "auto" and run["history"] == []
     monkeypatch.setattr(learn_module, "fit", broken_fit)

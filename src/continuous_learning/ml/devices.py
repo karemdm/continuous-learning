@@ -35,13 +35,16 @@ DEVICE_KINDS: tuple[str, ...] = (CUDA, MPS, CPU)  # also the order of preference
 DEVICE_ID = re.compile(r"^(cpu|mps|cuda:\d+)$")
 # the readable part of a processor name: "core i7", "core ultra 7", "xeon w", "ryzen 7", "apple m2 pro"
 INTEL_LINE = re.compile(r"\b(?:core|xeon|celeron|pentium|atom)\b(?:\s+(?:ultra\s+\d|i\d|[a-z]\b))?")
-AMD_LINE = re.compile(r"\b(ryzen|threadripper|epyc|athlon)\b(?:\s+(\d)\b)?")
+AMD_LINE = re.compile(r"\b(ryzen\s+threadripper(?:\s+pro)?|ryzen|threadripper|epyc|athlon)\b(?:\s+(\d)\b)?")
+INTEL_N_LINE = re.compile(r"\b(n\d{2,3})\b")
+SNAPDRAGON = re.compile(r"\bsnapdragon\b(?:\s+(x|\d\w*)\b)?")
 APPLE_CHIP = re.compile(r"\bapple\s+(m\d+(?:\s+(?:pro|max|ultra))?)")
 VENDORS = (
     ("genuineintel", "Intel"),
     ("intel", "Intel"),
     ("authenticamd", "AMD"),
     ("amd", "AMD"),
+    ("qualcomm", "Qualcomm"),
     ("arm", "ARM"),
 )
 
@@ -139,8 +142,9 @@ def short_name(device: Device) -> str:
         device: the device.
 
     Returns:
-        "Intel Core i7", "AMD Ryzen 7", "Apple M2", "Intel" (when only the vendor can be read), the GPU model
-        without the vendor prefix and trademarks, or "" when nothing readable is left.
+        "Intel Core i7", "AMD Ryzen 7", "AMD EPYC", "Qualcomm Snapdragon X", "Apple M2", "Intel" (when only
+        the vendor can be read), the GPU model without the vendor prefix and trademarks, or "" when nothing
+        readable is left.
     """
     text = re.sub(r"\((?:R|TM|C)\)|®|™", "", device.name, flags=re.IGNORECASE)
     text = re.sub(r"\s+", " ", text).strip()
@@ -156,7 +160,14 @@ def short_name(device: Device) -> str:
         return " ".join(["Intel", words[0].title(), tier]).strip()
     found = AMD_LINE.search(lowered)
     if "amd" in lowered and found:
-        return " ".join(["AMD", found.group(1).title(), found.group(2) or ""]).strip()
+        line = " ".join("EPYC" if word == "epyc" else word.title() for word in found.group(1).split())
+        return " ".join(["AMD", line, found.group(2) or ""]).strip()
+    found = INTEL_N_LINE.search(lowered)
+    if "intel" in lowered and found:
+        return "Intel " + found.group(1).upper()
+    found = SNAPDRAGON.search(lowered)
+    if found:
+        return " ".join(["Qualcomm Snapdragon", (found.group(1) or "").upper()]).strip()
     found = APPLE_CHIP.search(lowered)
     if found:
         return "Apple " + " ".join(

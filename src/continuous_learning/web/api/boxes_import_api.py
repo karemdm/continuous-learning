@@ -162,8 +162,8 @@ def preview_boxes(project_id: str, body: BoxTarget, projects: ProjectsDep) -> Bo
         project_id: the project id (its classes of the annotation type are matched with the names found).
         body: the path, the format (none tells it from the path: ``.json`` is COCO, ``.xml`` is CVAT, a folder
             is YOLO), ``images_folder``, ``strip_prefix`` (use the suggested shared prefix for the
-            suggestions), ``confirmed`` (after the person was warned that the path is in a system folder) and
-            ``type``.
+            suggestions), ``confirmed`` (after the person was warned that the path is in a system folder),
+            ``all_listed`` (false: no image would be marked complete) and ``type``.
         projects: the project store.
 
     Returns:
@@ -186,7 +186,8 @@ def preview_boxes(project_id: str, body: BoxTarget, projects: ProjectsDep) -> Bo
         detect_format(source, body.format),
         check_folder(body.images_folder) if body.images_folder else None,
     )
-    return preview_out(build_box_preview(found, project.classes_of(body.type), body.strip_prefix))
+    classes = project.classes_of(body.type)
+    return preview_out(build_box_preview(found, classes, body.strip_prefix, body.all_listed))
 
 
 @router.post("/projects/{project_id}/labeled-import/boxes", status_code=status.HTTP_202_ACCEPTED)

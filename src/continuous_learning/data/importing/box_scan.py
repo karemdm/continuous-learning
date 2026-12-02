@@ -12,7 +12,8 @@ refusal of a degenerate box are done when the import is applied, with the size t
 
 A box a reader cannot use is not an error of the import but a refused box, counted with its reason:
 ``box_shape`` (a polygon, a mask or another shape), ``box_crowd`` (a COCO ``iscrowd`` region), ``box_invalid``
-(not four numbers, a class that is not a number). ``box_degenerate`` and ``box_outside`` come at apply time.
+(not four numbers, a class that is not a number). ``box_outside`` and ``box_degenerate`` (a side of zero)
+are counted by the preview; a box under one pixel comes at apply time.
 
 An image with no box is read as it is (an empty YOLO label file, a COCO image with no annotation, a CVAT image
 with no shape): whether it is marked complete is the choice of the import (``all_listed``), not of the reader.

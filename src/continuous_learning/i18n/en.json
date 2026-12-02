@@ -1833,7 +1833,7 @@
   "ui.models.device.gpu_memory": "GPU: {name} ({gb} GB)",
   "ui.models.device.processor": "Processor: {name}.",
   "ui.models.device.no_gpu": "No GPU found: learning runs on the CPU.",
-  "ui.models.runs.origin.train": "Train",
+  "ui.models.runs.origin.train": "Manual",
   "ui.models.runs.origin.rebuilt": "Rebuilt",
   "ui.models.runs.origin.auto": "Auto",
   "ui.models.runs.auto_chip": "Learned again on its own",

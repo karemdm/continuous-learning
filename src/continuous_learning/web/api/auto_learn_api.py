@@ -5,7 +5,7 @@ never starts a job and never touches a label.
 """
 
 from fastapi import APIRouter
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool, StrictInt
 
 from continuous_learning.labeling.labels import ensure_image_class_type
 from continuous_learning.ml.auto_learn import (
@@ -24,10 +24,13 @@ router = APIRouter(prefix="/api")
 
 
 class AutoLearnIn(Strict):
-    """Body of ``PUT .../auto-learn``: learn again on its own, after ``every`` new examples (5 to 1000)."""
+    """Body of ``PUT .../auto-learn``: learn again on its own, after ``every`` new examples (5 to 1000).
 
-    enabled: bool
-    every: int = Field(default=DEFAULT_EVERY, ge=MIN_EVERY, le=MAX_EVERY)
+    Both fields are strict: a string such as ``"yes"`` or ``"20"`` is refused, not turned into a value.
+    """
+
+    enabled: StrictBool
+    every: StrictInt = Field(default=DEFAULT_EVERY, ge=MIN_EVERY, le=MAX_EVERY)
 
 
 class AutoLearnOut(BaseModel):
