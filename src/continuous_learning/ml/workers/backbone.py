@@ -70,7 +70,7 @@ def quarter_turns(image: Any, turns: int) -> Any:
     return image
 
 
-class Views(torch.nn.Module):
+class Views(torch.nn.Module):  # type: ignore[misc,unused-ignore]  # torch is Any where it is not installed
     """The backbone on the views of an image: the normalised mean of the embeddings of its rotations.
 
     Args:
@@ -102,7 +102,7 @@ class Views(torch.nn.Module):
         return total if len(parts) == 1 else torch.nn.functional.normalize(total, dim=1)
 
 
-class MemoryModel(torch.nn.Module):
+class MemoryModel(torch.nn.Module):  # type: ignore[misc,unused-ignore]  # torch is Any where it is not installed
     """A memory version as one network: the embedding, the head and the distance to the examples.
 
     Args:
