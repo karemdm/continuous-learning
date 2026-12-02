@@ -1596,6 +1596,24 @@ def test_a_network_row_gives_the_range_of_its_sizes_their_names_and_its_licence(
 
 
 @needs_node
+def test_the_grouped_mode_numbers_its_steps_filters_the_ways_and_moves_with_the_arrows():
+    names = "stepNumbers, networksOfWay, radioMove"
+    nets = "[{id: 'a', approach: 'memory'}, {id: 'b', approach: 'finetune'}, {id: 'c', approach: 'memory'}]"
+    expression = (
+        f"[stepNumbers(1, true), stepNumbers(2, true), networksOfWay({nets}, 'all').length,"
+        f" networksOfWay({nets}, 'memory').map((n) => n.id), networksOfWay({nets}, 'finetune').map((n) => n.id),"  # noqa: E501 (JavaScript)
+        " radioMove(5, 4, 'ArrowRight'), radioMove(5, 0, 'ArrowLeft'), radioMove(5, 2, 'End'), radioMove(5, 2, 'x')]"  # noqa: E501 (JavaScript)
+    )
+    one, two, every, memory, tune, wrap, back, end, other = node_json(
+        ("components", "model-picker.js"), names, expression
+    )
+    assert one == {"type": None, "group": 1, "family": 2, "size": 3, "params": 4}
+    assert two == {"type": 1, "group": 2, "family": 3, "size": 4, "params": 5}
+    assert (every, memory, tune) == (3, ["a", "c"], ["b"])
+    assert (wrap, back, end, other) == (0, 4, 4, None)
+
+
+@needs_node
 def test_parameters_are_checked_against_their_schema_before_a_request_is_sent():
     spec = "{type: 'integer', minimum: 1, maximum: 200}"
     expression = (
@@ -1656,8 +1674,8 @@ def test_the_type_step_is_there_only_for_two_types_and_its_keys_go_round():
         f" typeAfterKey({ids}, 'classification', 'Enter')]"
     )
     one, two, right, left, home, other = node_json(("components", "model-picker.js"), names, expression)
-    assert one == {"type": None, "family": 1, "size": 2, "params": 3}
-    assert two == {"type": 1, "family": 2, "size": 3, "params": 4}
+    assert one == {"type": None, "group": None, "family": 1, "size": 2, "params": 3}
+    assert two == {"type": 1, "group": None, "family": 2, "size": 3, "params": 4}
     assert (right, left, home, other) == ("classification", "detection", "classification", None)
 
 

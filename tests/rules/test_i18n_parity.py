@@ -115,6 +115,7 @@ def test_no_text_is_defined_that_the_pages_never_use():
     dynamic = (
         "area.",
         "ui.models.group.",  # ui.models.group.<group>.name|when (the groups of ml/families.py)
+        "ui.models.picker.way_",  # ui.models.picker.way_<all, memory or finetune>
         "ui.theme.",
         "ui.models.boxrun.step.",
         "ui.models.boxrun.state.",

@@ -8,7 +8,7 @@
  */
 
 import { el } from "../shell/dom.js";
-import { changedParams, defaultsFor, licenceChips, localized, offered, orderNetworks, recommendedNetwork, unavailableReason } from "../shell/families.js";
+import { FINETUNE, changedParams, defaultsFor, groupNetworks, groupOf, licenceChips, localized, offered, orderNetworks, recommendedNetwork, shouldGroup, unavailableReason } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { createParamForm } from "./param-form.js";
@@ -73,14 +73,49 @@ export function sortFamilies(families) {
 }
 
 /**
- * Number the steps of the picker: the type step is there only when the project has two or more types.
+ * Number the steps of the picker: the type step is there only when the project has two or more types, and the
+ * family step (the groups of networks) only in the grouped mode; the numbers never skip.
  * @param {number} typeCount - the annotation types of the project.
- * @returns {{type: number|null, family: number, size: number, params: number}} the number of each step (`type` null
- *   when the step is skipped).
+ * @param {boolean} [grouped] - the networks are shown under families.
+ * @returns {{type: number|null, group: number|null, family: number, size: number, params: number}} the number of
+ *   each step (`type` and `group` null when skipped; `family` is the network step).
  */
-export function stepNumbers(typeCount) {
-  const first = typeCount >= 2 ? 1 : 0;
-  return { type: first === 1 ? 1 : null, family: first + 1, size: first + 2, params: first + 3 };
+export function stepNumbers(typeCount, grouped = false) {
+  let at = 0;
+  const type = typeCount >= 2 ? ++at : null;
+  const group = grouped ? ++at : null;
+  return { type, group, family: at + 1, size: at + 2, params: at + 3 };
+}
+
+/** The ways of learning the network filter offers, in order. */
+export const WAYS = ["all", "memory", "finetune"];
+
+/**
+ * Keep the networks of one way of learning.
+ * @param {Array<Object>} networks - the networks of a family.
+ * @param {string} way - `all`, `memory` (learns from examples) or `finetune`.
+ * @returns {Array<Object>} the networks of that way.
+ */
+export function networksOfWay(networks, way) {
+  if (way === "all") {
+    return networks;
+  }
+  return networks.filter((network) => (network.approach === FINETUNE) === (way === "finetune"));
+}
+
+/**
+ * Give the item a key moves to in a radio group with a roving tabindex (the arrows go round, Home and End jump).
+ * @param {number} count - the items.
+ * @param {number} at - the item that has the focus.
+ * @param {string} key - the key pressed.
+ * @returns {number|null} the item to choose, or null for a key the group does not use.
+ */
+export function radioMove(count, at, key) {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[key];
+  if (step !== undefined) {
+    return (at + step + count) % count;
+  }
+  return { Home: 0, End: count - 1 }[key] ?? null;
 }
 
 /**
@@ -146,18 +181,22 @@ export function createModelPicker({ types, type, families, state, kind: startKin
   let kind = startKind;
   const list = sortFamilies(offered(families, type));
   let family = recommendedNetwork(list, (item) => familyReason(item, state, kind, gpu), kind);
+  const grouped = shouldGroup(list);
+  let group = family ? groupOf(family) : (list[0] ? groupOf(list[0]) : null);
+  let way = "all";
   let variant = family ? defaultsFor(family, kind).variant : "";
   let form = null;
-  const numbers = stepNumbers(types.length);
+  const numbers = stepNumbers(types.length, grouped);
 
   const summary = el("p", { class: "picker-summary", "aria-live": "polite" });
   const reset = el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.models.picker.reset"), onclick: () => choose(family?.id ?? null, true) });
   const top = el("div", { class: "picker-top" }, summary, reset);
   const stepKind = el("div", { class: "picker-step" });
+  const stepGroup = el("div", { class: "picker-step", hidden: !grouped });
   const stepFamily = el("div", { class: "picker-step" });
   const stepSize = el("div", { class: "picker-step" });
   const stepParams = el("div", { class: "picker-step" });
-  const element = el("div", { class: "picker" }, top, stepKind, stepFamily, stepSize, stepParams);
+  const element = el("div", { class: "picker" }, top, stepKind, stepGroup, stepFamily, stepSize, stepParams);
 
   /**
    * Make a numbered heading of a step.
@@ -218,11 +257,93 @@ export function createModelPicker({ types, type, families, state, kind: startKin
   }
 
   /**
-   * Draw the family step: one radio row per family (the usable ones first), or, when the functionality has only
-   * one family and it can be used, a line that names it.
+   * Give why a network cannot be chosen now, or null (the reason of the rows).
+   * @param {Object} item - the network.
+   * @returns {string|null} the sentence.
+   */
+  function reasonOf(item) {
+    return familyReason(item, state, kind, gpu);
+  }
+
+  /**
+   * Draw the family step of the grouped mode: one radio card per group of networks, the recommended one first and
+   * marked, Domain last after a divider; a card with nothing usable stays selectable so its reasons can be read.
+   */
+  function drawGroups() {
+    if (!grouped) {
+      return;
+    }
+    const groups = groupNetworks(list, reasonOf);
+    const recommended = recommendedNetwork(list, reasonOf, kind);
+    const cards = groups.map((item, index) => {
+      const on = item.id === group;
+      const count = t("ui.models.picker.networks", { count: item.networks.length, n: item.networks.length });
+      const usable = item.usable === 0 ? t("ui.models.picker.none_usable_here") : item.usable < item.networks.length ? t("ui.models.picker.usable_here", { n: item.usable }) : "";
+      const card = el("button", { type: "button", role: "radio", class: `group-card${item.id === "domain" ? " group-card-domain" : ""}`, "data-group": item.id, "aria-checked": String(on), tabindex: on ? "0" : "-1", onclick: () => chooseGroup(item.id) }, on ? el("span", { class: "group-check", "aria-hidden": "true" }, icon("check")) : null, el("span", { class: "group-name", text: t(`ui.models.group.${item.id}.name`) }), recommended && groupOf(recommended) === item.id ? el("span", { class: "badge badge-brand", text: t("ui.models.picker.recommended_network") }) : null, el("span", { class: "group-when", text: t(`ui.models.group.${item.id}.when`) }), el("span", { class: "group-count", text: [count, usable].filter(Boolean).join(" · ") }));
+      card.addEventListener("keydown", (event) => {
+        const target = radioMove(groups.length, index, event.key);
+        if (target !== null) {
+          event.preventDefault();
+          chooseGroup(groups[target].id);
+          stepGroup.querySelector(`[data-group="${groups[target].id}"]`)?.focus();
+        }
+      });
+      return card;
+    });
+    stepGroup.replaceChildren(heading(numbers.group, "ui.models.step.family", "pick-group"), el("div", { class: "group-cards", role: "radiogroup", "aria-labelledby": "pick-group" }, ...cards));
+  }
+
+  /**
+   * Choose a group: its recommended network, else its first usable one, else its first.
+   * @param {string} id - the group.
+   */
+  function chooseGroup(id) {
+    group = id;
+    way = "all";
+    const members = list.filter((item) => groupOf(item) === id);
+    const pick = recommendedNetwork(members, reasonOf, kind) ?? members[0] ?? null;
+    choose(pick?.id ?? null, true);
+  }
+
+  /**
+   * Draw the filter of the ways of learning, only when the group has networks of both ways.
+   * @param {Array<Object>} members - the networks of the group.
+   * @returns {HTMLElement|null} the filter.
+   */
+  function wayFilter(members) {
+    const fine = members.filter((item) => item.approach === FINETUNE).length;
+    if (fine === 0 || fine === members.length) {
+      return null;
+    }
+    const counts = { all: members.length, memory: members.length - fine, finetune: fine };
+    return el("div", { class: "segmented way-filter", role: "group", "aria-label": t("ui.models.picker.way") }, ...WAYS.map((item) => el("button", { type: "button", "aria-pressed": String(way === item), text: t(`ui.models.picker.way_${item}`, { n: counts[item] }), onclick: () => {
+      way = item;
+      drawFamilies();
+    } })));
+  }
+
+  /**
+   * Draw the network step: one radio row per network (of the chosen family in the grouped mode, through the filter
+   * of the ways of learning), or, when the functionality has only one network and it can be used, a line that
+   * names it.
    */
   function drawFamilies() {
+    drawGroups();
     stepFamily.replaceChildren(heading(numbers.family, "ui.models.step.network", "pick-family"));
+    if (grouped) {
+      const members = list.filter((item) => groupOf(item) === group);
+      const filter = wayFilter(members);
+      const shown = networksOfWay(members, filter ? way : "all");
+      if (filter) {
+        stepFamily.append(filter);
+      }
+      if (shown.length === 0) {
+        stepFamily.append(el("p", { class: "muted", text: t("ui.models.picker.no_way") }));
+        return;
+      }
+      stepFamily.append(el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-family" }, ...orderNetworks(shown, reasonOf, kind).map(familyRow)));
+      return;
+    }
     if (list.length === 0) {
       stepFamily.append(el("p", { class: "muted", text: t("ui.models.picker.none") }));
       return;
@@ -258,7 +379,7 @@ export function createModelPicker({ types, type, families, state, kind: startKin
    */
   function drawSummary() {
     const variantLabel = family?.variants.find((item) => item.id === variant)?.label;
-    const parts = [t(`ui.type.${type}.chip`), family ? localized(family.name) : null, variantLabel];
+    const parts = [t(`ui.type.${type}.chip`), grouped && group ? t(`ui.models.group.${group}.name`) : null, family ? localized(family.name) : null, variantLabel];
     summary.textContent = parts.filter(Boolean).join("  ›  ");
   }
 
@@ -271,6 +392,9 @@ export function createModelPicker({ types, type, families, state, kind: startKin
    */
   function choose(id, defaults, keepForm = false, notify = true) {
     family = list.find((item) => item.id === id) ?? null;
+    if (family) {
+      group = groupOf(family);
+    }
     if (defaults && family) {
       variant = defaultsFor(family, kind).variant;
     }

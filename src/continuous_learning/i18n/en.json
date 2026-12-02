@@ -977,6 +977,7 @@
   "ui.models.step.size": "Size",
   "ui.models.step.params": "Parameters",
   "ui.models.step.network": "Network",
+  "ui.models.step.family": "Family",
   "ui.models.picker.reset": "Reset",
   "ui.models.picker.none": "There is no model family for this functionality yet.",
   "ui.models.picker.none_usable": "No family can be used now. The reasons are written next to each one.",
@@ -1814,5 +1815,14 @@
   "ui.models.group.domain.name": "Domain",
   "ui.models.group.domain.when": "Trained for one kind of image: biology, chest X-ray, histology. Use only for that kind.",
   "ui.models.group.other.name": "Other",
-  "ui.models.group.other.when": "Networks that belong to no family above."
+  "ui.models.group.other.when": "Networks that belong to no family above.",
+  "ui.models.picker.networks.one": "{n} network",
+  "ui.models.picker.networks.other": "{n} networks",
+  "ui.models.picker.usable_here": "{n} usable here",
+  "ui.models.picker.none_usable_here": "None usable here",
+  "ui.models.picker.way": "Way of learning",
+  "ui.models.picker.way_all": "All ({n})",
+  "ui.models.picker.way_memory": "Learns from examples ({n})",
+  "ui.models.picker.way_finetune": "Fine-tuning ({n})",
+  "ui.models.picker.no_way": "No network learns this way in this family."
 }
