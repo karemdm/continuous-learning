@@ -69,5 +69,6 @@
     }
   },
   "maturity": "experimental",
+  "group": "other",
   "worker": "../../workers/fake_detect.py"
 }

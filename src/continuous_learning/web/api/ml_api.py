@@ -57,6 +57,8 @@ class FamilyOut(BaseModel):
     ``status`` is ``installed``, ``needs_extra`` (install ``extra``; ``missing`` lists the modules),
     ``not_available`` (no detected device it runs on) or ``licence_gate``. ``defaults`` gives, per device
     kind (``cpu``, ``mps``, ``cuda``), the variant and the parameter values a job gets when it names none.
+    ``group`` is the group the picker shows it under and ``recommended_for`` the device kinds it is the
+    recommended family on.
     """
 
     id: str
@@ -80,6 +82,8 @@ class FamilyOut(BaseModel):
     usable_devices: list[str]
     recommended_device: str | None
     defaults: dict[str, dict[str, Any]]
+    group: str = "other"
+    recommended_for: list[str] = Field(default_factory=list)
 
 
 class DamagedFamilyOut(BaseModel):
@@ -241,6 +245,8 @@ def family_out(family: Family, devices: DeviceProbe, variants: list[dict[str, An
         usable_devices=list(found.devices),
         recommended_device=found.recommended_device,
         defaults=defaults,
+        group=family.group,
+        recommended_for=list(family.recommended_for),
     )
 
 

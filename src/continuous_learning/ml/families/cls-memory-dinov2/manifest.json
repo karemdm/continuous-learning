@@ -67,5 +67,7 @@
     }
   },
   "maturity": "proven",
+  "group": "dino",
+  "recommended_for": ["cpu", "mps", "cuda"],
   "worker": "../../workers/backbone.py"
 }

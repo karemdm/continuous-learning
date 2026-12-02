@@ -67,5 +67,6 @@
     }
   },
   "maturity": "practical",
+  "group": "clip",
   "worker": "../../workers/backbone.py"
 }

@@ -1786,5 +1786,17 @@
   "ui.models.runs.more": "Show {n} more",
   "ui.models.runs.live": "Run {number}: {state}, version m{model}",
   "ui.models.runs.backbone": "Backbone and size",
-  "ui.models.runs.written": "Suggestions written"
+  "ui.models.runs.written": "Suggestions written",
+  "ui.models.group.dino.name": "DINO",
+  "ui.models.group.dino.when": "Self-supervised vision backbones. A good first choice for objects, textures and defects.",
+  "ui.models.group.clip.name": "CLIP-like",
+  "ui.models.group.clip.when": "Backbones pretrained on images and text. Good with natural scenes and everyday objects.",
+  "ui.models.group.distilled.name": "Distilled",
+  "ui.models.group.distilled.when": "One backbone distilled from several others. Useful when objects and textures both matter.",
+  "ui.models.group.cnn.name": "Efficient CNNs",
+  "ui.models.group.cnn.when": "Small convolutional networks. Light on a CPU and fast to fine-tune.",
+  "ui.models.group.domain.name": "Domain",
+  "ui.models.group.domain.when": "Trained for one kind of image: biology, chest X-ray, histology. Use only for that kind.",
+  "ui.models.group.other.name": "Other",
+  "ui.models.group.other.when": "Networks that belong to no family above."
 }

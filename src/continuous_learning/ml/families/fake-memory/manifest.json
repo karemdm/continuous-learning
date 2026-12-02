@@ -50,5 +50,6 @@
     }
   },
   "maturity": "experimental",
+  "group": "other",
   "worker": "../../workers/fake.py"
 }

@@ -69,5 +69,6 @@
     }
   },
   "maturity": "practical",
+  "group": "cnn",
   "worker": "../../workers/backbone.py"
 }

@@ -99,5 +99,6 @@
     }
   },
   "maturity": "practical",
+  "group": "cnn",
   "worker": "../../workers/finetune.py"
 }

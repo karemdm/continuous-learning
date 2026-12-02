@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from continuous_learning.core.errors import ERROR_CODES, LANGUAGES
+from continuous_learning.ml.families import GROUPS
 
 I18N = Path(__file__).resolve().parents[2] / "src" / "continuous_learning" / "i18n"
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
@@ -113,6 +114,7 @@ def test_no_text_is_defined_that_the_pages_never_use():
     # ui.evaluate.errors.kind|short|side|sort.<kind of error, side of the viewer, order of the images>
     dynamic = (
         "area.",
+        "ui.models.group.",  # ui.models.group.<group>.name|when (the groups of ml/families.py)
         "ui.theme.",
         "ui.models.boxrun.step.",
         "ui.models.boxrun.state.",
@@ -171,3 +173,12 @@ def test_pt_detection_texts_say_caixa_never_box():
         key for key, text in load("pt").items() if "box" in key and word.search(PLACEHOLDER.sub("", text))
     )
     assert not found, f"pt detection texts with the word box (use caixa): {found}"
+
+
+def test_every_group_of_families_has_a_name_and_a_line_in_both_languages():
+    for lang in LANGUAGES:
+        texts = load(lang)
+        for group in GROUPS:
+            assert texts.get(f"ui.models.group.{group}.name") and texts.get(
+                f"ui.models.group.{group}.when"
+            ), group

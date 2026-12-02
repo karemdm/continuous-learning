@@ -1,0 +1,1 @@
+- Each model family names its group (DINO, CLIP-like, Distilled, Efficient CNNs, Domain) and the devices it is recommended on, and the families API gives both.

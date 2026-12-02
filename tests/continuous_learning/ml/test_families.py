@@ -90,6 +90,10 @@ def test_the_fake_manifest_loads():
         ({"variants": [{"id": "a", "label": "A"}, {"id": "a", "label": "B"}]}, "variants.1.id"),
         ({"variants": [{"id": "a", "label": "A", "default_for": ["tpu"]}]}, "variants.0.default_for"),
         ({"maturity": "beta"}, "maturity"),
+        ({"group": "vit"}, "group"),
+        ({"recommended_for": "cpu"}, "recommended_for"),
+        ({"recommended_for": ["tpu"]}, "recommended_for"),
+        ({"recommended_for": ["cpu"], "licence__research_only": True}, "recommended_for"),
         ({"worker": "../../../errors.py"}, "worker"),
         ({"worker": "missing.py"}, "worker"),
         ({"worker": 3}, "worker"),
@@ -262,3 +266,10 @@ def test_the_siglip2_memory_family_shares_the_memory_loop_with_its_own_backbone(
         ("vitb16", "siglip2:vitb16")
     ]
     assert family.worker == dinov2.worker
+
+
+def test_a_family_without_a_group_is_other_and_recommended_on_no_device():
+    family = validate_manifest(changed(group=None), FAKE)
+    assert (family.group, family.recommended_for) == ("other", ())
+    named = validate_manifest(changed(group="dino", recommended_for=["cpu", "cuda"]), FAKE)
+    assert (named.group, named.recommended_for) == ("dino", ("cpu", "cuda"))

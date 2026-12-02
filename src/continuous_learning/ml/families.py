@@ -68,6 +68,10 @@ PRODUCES = frozenset(
 )
 ARTEFACTS = frozenset({"head", "bank", "references", "weights", "none"})
 MATURITY = frozenset({"proven", "practical", "experimental"})
+# the groups the picker shows above the networks, in order (also the order of the recommendation); "other"
+# holds a family that names none (the test families among them) and comes last
+GROUPS: tuple[str, ...] = ("dino", "clip", "distilled", "cnn", "domain", "other")
+OTHER_GROUP = "other"
 ID_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)+$")
 
 PARAM_TYPES: dict[str, tuple[type, ...]] = {
@@ -138,6 +142,8 @@ class Family:
         maturity: ``proven``, ``practical`` or ``experimental``.
         worker: the worker module file.
         components: shared networks it uses.
+        group: the group of ``GROUPS`` the picker shows it under (``other`` when the manifest names none).
+        recommended_for: the device kinds this family is the recommended one on, for its functionality.
     """
 
     id: str
@@ -159,6 +165,8 @@ class Family:
     maturity: str
     worker: Path
     components: tuple[str, ...] = ()
+    group: str = OTHER_GROUP
+    recommended_for: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -435,6 +443,29 @@ def _variants(data: dict[str, Any]) -> tuple[dict[str, Any], ...]:
     return tuple(variants)
 
 
+def _recommended(data: dict[str, Any]) -> tuple[str, ...]:
+    """Read ``recommended_for``: the device kinds the family is recommended on.
+
+    Args:
+        data: the manifest.
+
+    Returns:
+        The device kinds (none when the field is missing).
+
+    Raises:
+        ManifestError: if it is not a list of device kinds, or the family is research-only or gated.
+    """
+    found = data.get("recommended_for", [])
+    if not isinstance(found, list) or not all(isinstance(kind, str) for kind in found):
+        raise ManifestError("recommended_for", "must list device kinds")
+    kinds = tuple(_subset(found, frozenset(DEVICE_KINDS), "recommended_for"))
+    licence = data.get("licence")
+    restricted = isinstance(licence, dict) and bool(licence.get("research_only") or licence.get("gated"))
+    if kinds and restricted:
+        raise ManifestError("recommended_for", "a research-only or gated family is never recommended")
+    return kinds
+
+
 def validate_manifest(data: Any, folder: Path) -> Family:
     """Check a manifest against the family contract.
 
@@ -492,6 +523,8 @@ def validate_manifest(data: Any, folder: Path) -> Family:
         maturity=_subset([_require(data, "maturity", str)], MATURITY, "maturity")[0],
         worker=_worker(data, folder),
         components=tuple(str(item) for item in data.get("components", [])),
+        group=_subset([data.get("group", OTHER_GROUP)], frozenset(GROUPS), "group")[0],
+        recommended_for=_recommended(data),
     )
 
 
