@@ -1,0 +1,1 @@
+- Segmentation docs add five planned families (GF-SAM, SINE, Matcher, YOLO-seg, SEEM) and corrected reasons in "Networks not included" for the networks checked again.

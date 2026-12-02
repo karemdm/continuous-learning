@@ -82,9 +82,10 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Interactive | n/a | EdgeSAM | NTU S-Lab License 1.0: research only | good | | planned |
 | Interactive | n/a | SAM 3 | SAM License, gated | not viable | | planned |
 
-Never integrated: DINOv2 XRay-DINO and Cell-DINO weights (FAIR Noncommercial), Ultralytics / YOLOE (AGPL-3.0),
-Matcher (academic only), cloud-only detectors (DINO-X, T-Rex2, Grounding DINO 1.5/1.6: data would leave the machine).
-Families whose licence is unverified (FSOD-VFM, GF-SAM, MuSc) stay out until it is read.
+Never integrated: DINOv2 XRay-DINO and Cell-DINO weights (FAIR Noncommercial), cloud-only detectors (DINO-X, T-Rex2,
+Grounding DINO 1.5/1.6: data would leave the machine). Ultralytics YOLO-seg (AGPL-3.0) and Matcher (academic only) are
+allowed as research only ([segmentation](segmentation.md)). Families whose licence is unverified (FSOD-VFM, MuSc) stay
+out until it is read.
 
 ## 2. Family contract
 
