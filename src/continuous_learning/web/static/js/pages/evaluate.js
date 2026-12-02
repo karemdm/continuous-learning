@@ -1,20 +1,23 @@
 /**
  * The Evaluate page of a project (`#/p/<id>/evaluate`): the reference set (how many images per class the models are
  * measured on), what a version measured on it (accuracy, macro-F1 and balanced accuracy with intervals, the recall of
- * each class, the confusion matrix) and the learning curve across the versions. The version shown is the current one,
+ * each class, the confusion matrix; for a type of boxes mAP50, mAP50-95, recall and precision, the table per class
+ * and the precision-recall curve) and the learning curve across the versions. The version shown is the current one,
  * or the newest while none is current, and any other can be picked. It says "Not enough data" instead of a number
  * when the reference is too small, and never promotes a version: that is done in Models.
  * The markup is `<template id="view-evaluate">` in `index.html`.
  * @module pages/evaluate
  */
 
-import { drawLearningCurve } from "../components/learning-curve.js";
+import { drawBoxMeasure } from "../components/evaluate-boxes.js";
+import { BOX_CURVE, drawLearningCurve } from "../components/learning-curve.js";
 import { drawMeasure, drawReferenceSet } from "../components/evaluate-measure.js";
 import { drawTypeSoon, isTypeSoon } from "../components/type-soon.js";
 import { versionName } from "../components/version-card.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { learnsKind, visibleFamilies } from "../shell/families.js";
 import { curvePoints } from "../shell/measure.js";
@@ -57,23 +60,36 @@ function mountEvaluate(root, project, data) {
   }
   const measure = el("div", { class: "eval-body" });
   const subtitle = el("p", { class: "muted" });
+  const boxes = BOX_TYPES.has(project.type);
+  const dataHref = projectHref(project.id, "data");
 
   /**
    * Draw the measure of the version picked.
    */
   function paintMeasure() {
     const card = cards.find((item) => item.number === shown);
-    subtitle.textContent = card ? t("ui.evaluate.model_on", { model: card.number, n: card.measure?.n ?? 0 }) : "";
-    measure.replaceChildren(card ? drawMeasure(card, project.classes, view, paintMeasure) : el("p", { class: "muted", text: t("ui.evaluate.no_versions") }));
+    if (!card) {
+      subtitle.textContent = "";
+      measure.replaceChildren(el("p", { class: "muted", text: t("ui.evaluate.no_versions") }));
+      return;
+    }
+    if (boxes) {
+      subtitle.textContent = t("ui.evaluate.box.model_on", { model: card.number, images: formatNumber(card.measure?.n?.images ?? 0) });
+      measure.replaceChildren(drawBoxMeasure(card, project.classes, { reference: data.reference?.total ?? null, dataHref }));
+      return;
+    }
+    subtitle.textContent = t("ui.evaluate.model_on", { model: card.number, n: card.measure?.n ?? 0 });
+    measure.replaceChildren(drawMeasure(card, project.classes, view, paintMeasure));
   }
 
-  const referenceSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-reference-title" }, el("h2", { id: "evaluate-reference-title", text: t("ui.evaluate.reference.title") }), drawReferenceSet(data.reference, project.classes, FLOOR));
+  const referenceBody = boxes ? (data.reference?.total ? el("p", { text: t("ui.evaluate.reference.total", { count: data.reference.total, shown: formatNumber(data.reference.total) }) }) : el("p", { class: "muted", text: t("ui.evaluate.reference.none") })) : drawReferenceSet(data.reference, project.classes, FLOOR);
+  const referenceSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-reference-title" }, el("h2", { id: "evaluate-reference-title", text: t(boxes ? "ui.evaluate.box.reference_title" : "ui.evaluate.reference.title") }), referenceBody);
   if (!data.reference || data.reference.total === 0) {
     referenceSection.append(el("a", { class: "btn btn-secondary", href: projectHref(project.id, "data"), text: t("ui.evaluate.reference.go_data") }));
   }
   const modelSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-model-title" }, el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-model-title", text: t("ui.evaluate.measure.title") }), subtitle), cards.length > 0 ? el("div", { class: "field eval-pick" }, el("label", { class: "field-label", for: "evaluate-model", text: t("ui.evaluate.model") }), select) : null), measure);
   const points = curvePoints(cards, data.current, data.families);
-  const curveSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-curve-title" }, el("h2", { id: "evaluate-curve-title", text: t("ui.evaluate.curve.heading") }), points.length > 0 ? drawLearningCurve(points) : el("p", { class: "muted", text: t("ui.evaluate.curve.none") }));
+  const curveSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-curve-title" }, el("h2", { id: "evaluate-curve-title", text: t("ui.evaluate.curve.heading") }), points.length > 0 ? drawLearningCurve(points, boxes ? BOX_CURVE : undefined) : el("p", { class: "muted", text: t("ui.evaluate.curve.none") }));
   body.replaceChildren(referenceSection, modelSection, curveSection);
   paintMeasure();
 }
@@ -98,7 +114,7 @@ export function showEvaluate(root, restart) {
     .then(async ([project, answer]) => {
       root.querySelector("#evaluate-project").textContent = project.name;
       const families = visibleFamilies(answer);
-      if (!learnsKind(families, project.type) || BOX_TYPES.has(project.type)) {  // no family, or boxes (measured in Models for now): the models route is not called
+      if (!learnsKind(families, project.type)) {  // no learning family for the type: its models route is not called
         if (!signal.aborted) {
           loading.hidden = true;
           root.querySelector("#evaluate-body").replaceChildren(drawTypeSoon(shown.id, "evaluate"));

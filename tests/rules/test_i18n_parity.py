@@ -106,13 +106,16 @@ def test_no_text_is_defined_that_the_pages_never_use():
     # ui.activity.kind.<kind of a queue job>, ui.soon.<section without a screen yet>,
     # ui.boxes.done.<kind of change of a box>, ui.boxes.source.<source of a box>,
     # ui.label.via.<how a label was written>, ui.review.segment.<segment of the review>,
-    # ui.models.boxrun.step|state.<step of a detection training>, ui.models.licence.<licence chip of a family>
+    # ui.models.boxrun.step|state.<step of a detection training>,
+    # ui.models.licence.<licence chip of a family>,
+    # ui.evaluate.box.complete.<how much of the reference lists every object>
     dynamic = (
         "area.",
         "ui.theme.",
         "ui.models.boxrun.step.",
         "ui.models.boxrun.state.",
         "ui.models.licence.",
+        "ui.evaluate.box.complete.",
         "ui.language.",
         "ui.toast.",
         "ui.type.",

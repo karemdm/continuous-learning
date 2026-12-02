@@ -49,18 +49,31 @@ export function measureStatus(measure) {
 }
 
 /**
- * Average the examples a version learned from over its classes (the x of the learning curve).
- * @param {Object} card - a version card (`support.n`, `support.per_class`).
+ * Average the examples a version learned from over its classes (the x of the learning curve): images per class, or
+ * boxes per class for a version of boxes.
+ * @param {Object} card - a version card (`support.n`, `support.per_class`, `counts.instances`).
  * @returns {number} examples per class, 0 when there is none.
  */
 export function examplesPerClass(card) {
   const classes = Object.values(card.support?.per_class ?? {}).filter((count) => count > 0).length;
-  return classes === 0 ? 0 : card.support.n / classes;
+  if (classes === 0) {
+    return 0;
+  }
+  return isBoxMeasure(card.measure) ? (card.counts?.instances ?? 0) / classes : card.support.n / classes;
+}
+
+/**
+ * Tell whether a measure is the one of a version of boxes (mAP50 on reference boxes).
+ * @param {Object|null|undefined} measure - the `measure` of a card.
+ * @returns {boolean} true when its `n` counts images and boxes.
+ */
+export function isBoxMeasure(measure) {
+  return typeof measure?.n === "object" && measure.n !== null;
 }
 
 /**
  * Pick the points of the learning curve: the versions that were measured, with their examples per class and their
- * model family (one line per family).
+ * model family (one line per family). The value is the macro-F1, or mAP50 for a version of boxes (one type per curve).
  * @param {Array<Object>} cards - the version cards.
  * @param {number|null} current - the current version number.
  * @param {Array<Object>} [families=[]] - the family catalogue, to name the families.
@@ -72,7 +85,8 @@ export function curvePoints(cards, current, families = []) {
     .filter((card) => measureStatus(card.measure) === "measured")
     .map((card) => {
       const family = families.find((item) => item.id === card.family);
-      return { number: card.number, family: card.family ?? "", familyName: localized(family?.name) || card.family || "", x: examplesPerClass(card), ...card.measure.macro_f1, current: card.number === current };
+      const value = isBoxMeasure(card.measure) ? card.measure.map50 : card.measure.macro_f1;
+      return { number: card.number, family: card.family ?? "", familyName: localized(family?.name) || card.family || "", x: examplesPerClass(card), ...value, current: card.number === current };
     })
     .sort((a, b) => a.x - b.x || a.number - b.number);
 }

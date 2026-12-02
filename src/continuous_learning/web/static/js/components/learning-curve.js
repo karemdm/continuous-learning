@@ -21,6 +21,10 @@ const SIDE = 12;
 /** The families take the colours `curve-tone-0` to `curve-tone-3` (models.css) and then the marker shapes in turn. */
 const TONES = 4;
 const SHAPES = ["circle", "square", "diamond", "triangle"];
+/** The texts of the curve of a type of boxes (mAP50 against boxes per class). */
+export const BOX_CURVE = { title: "ui.evaluate.curve.box_title", axis: "ui.evaluate.curve.box_axis", x: "ui.evaluate.curve.box_x", metric: "ui.evaluate.box.map" };
+/** The texts of the curve of classification (macro-F1 against images per class). */
+const IMAGE_CURVE = { title: "ui.evaluate.curve.title", axis: "ui.evaluate.curve.axis", x: "ui.evaluate.curve.x", metric: "ui.evaluate.macro" };
 /** About how many whole numbers of examples the x axis labels. */
 const X_TICKS = 6;
 
@@ -136,9 +140,11 @@ function marker(shape, x, y, radius) {
  * Draw the learning curve with its legend, its table and its note.
  * @param {Array<{number: number, family?: string, familyName?: string, x: number, value: number, low: number, high: number, current: boolean}>} points - the
  *   measured versions (`curvePoints`).
+ * @param {{title: string, axis: string, x: string, metric: string}} [texts] - the text keys of the title, the axis,
+ *   the x column and the metric (`BOX_CURVE` for a type of boxes).
  * @returns {HTMLElement} the figure, the table toggle and the note.
  */
-export function drawLearningCurve(points) {
+export function drawLearningCurve(points, texts = IMAGE_CURVE) {
   const series = curveSeries(points);
   const summary = t("ui.evaluate.curve.summary", { count: points.length });
   const root = svg("svg", { class: "chart curve-svg", role: "img", "aria-label": summary });
@@ -203,12 +209,12 @@ export function drawLearningCurve(points) {
     return el("li", { class: `curve-tone-${item.tone}` }, key, el("span", { text: item.name }));
   }));
   const rows = points.map((point) => el("tr", {}, el("td", {}, `m${point.number}`), el("td", { text: point.familyName || point.family || "" }), el("td", { class: "num", text: formatDecimal(point.x, 1) }), el("td", { class: "num", text: rangeText(point) }), el("td", { text: point.current ? t("ui.models.versions.current") : "" })));
-  const table = el("div", { class: "table-frame chart-table", hidden: true }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.versions.col_version") }), el("th", { scope: "col", text: t("ui.evaluate.curve.family") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.curve.x") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.macro") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows)));
+  const table = el("div", { class: "table-frame chart-table", hidden: true }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.versions.col_version") }), el("th", { scope: "col", text: t("ui.evaluate.curve.family") }), el("th", { scope: "col", class: "num", text: t(texts.x) }), el("th", { scope: "col", class: "num", text: t(texts.metric) }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows)));
   const toggle = el("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-expanded": "false", text: t("ui.models.chart.table"), onclick: () => {
     table.hidden = !table.hidden;
     toggle.setAttribute("aria-expanded", String(!table.hidden));
     toggle.textContent = table.hidden ? t("ui.models.chart.table") : t("ui.models.chart.hide_table");
   } });
-  const figure = el("figure", { class: "chart-figure curve-figure" }, el("figcaption", { class: "chart-title" }, el("span", { text: t("ui.evaluate.curve.title") }), el("span", { class: "muted", text: t("ui.evaluate.curve.axis") })), legend, chart);
+  const figure = el("figure", { class: "chart-figure curve-figure" }, el("figcaption", { class: "chart-title" }, el("span", { text: t(texts.title) }), el("span", { class: "muted", text: t(texts.axis) })), legend, chart);
   return el("div", { class: "curves" }, figure, points.length === 1 ? el("p", { class: "muted", text: t("ui.evaluate.curve.single") }) : null, toggle, table, el("p", { class: "muted", text: t("ui.evaluate.curve.note") }));
 }

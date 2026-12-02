@@ -7,8 +7,15 @@ It is the detection counterpart of ``ml/measure.py`` and follows the same rules:
   not independent evidence. The resampling is seeded, so the same predictions give the same interval. The
   point value is computed on the images themselves.
 - The floor (``FLOOR_PER_CLASS``, 10 reference boxes per class) decides whether a number is shown: with fewer
-  boxes in any class of the reference the measure says ``not_enough_data`` and keeps only the counts, and the
-  per-class table marks the classes below the floor. ``n`` (images and instances) goes with every number.
+  boxes in any class of the reference the measure says ``not_enough_data`` and gives no headline (a mean over
+  classes with one class not measured is not mAP), but the classes at or above the floor keep their row with
+  numbers and the ones below it keep only their counts. ``n`` (images and instances) goes with every number.
+- Precision (and so the operating point of the precision-recall curve) is counted only on the images whose
+  reference lists every object (``complete``): elsewhere an unmatched prediction may be a real object nobody
+  drew. ``complete`` says on how many images it was counted; with none, precision is ``None``.
+- ``small_sample`` is set when a class has fewer than ``SMALL_CLASS`` reference boxes or the reference fewer
+  than ``SMALL_TOTAL``: the 101-point AP keeps the best precision it sees, so on few boxes it tends to read a
+  little high. The value is not corrected; the screen says so.
 - A large reference is capped to a **frozen, stratified evaluation subset** of at most ``SUBSET_CAP`` images
   (on CPU, so a measure never costs hours): the images are picked by a hash of their id, so the same images
   give the same subset whatever their order, and each class keeps its share of the images (a rare class keeps
@@ -51,6 +58,9 @@ from continuous_learning.ml.measure import (
 )
 
 SUBSET_CAP = 300
+SMALL_CLASS = 30  # [Estimate] fewer reference boxes in a class than this is a small sample
+SMALL_TOTAL = 100  # [Estimate] fewer reference boxes in all than this is a small sample
+CURVE_POINTS = 101
 DEFAULT_SCORE_THRESHOLD = 0.25
 REFERENCE = "reference"
 CHECK_SET = "check_set"
@@ -62,6 +72,7 @@ __all__ = [
     "SUBSET_CAP",
     "BoxMeasure",
     "evaluation_subset",
+    "precision_recall_curve",
     "image_matches",
     "measure_boxes",
 ]
@@ -213,6 +224,37 @@ def rates(
     return recall, precision
 
 
+def recall_precision(
+    true_positive: np.ndarray,
+    false_positive: np.ndarray,
+    references: np.ndarray,
+    complete: np.ndarray,
+    weights: np.ndarray,
+) -> tuple[JsonObject, JsonObject | None]:
+    """Give recall (all images) and precision (complete images only), each with its interval.
+
+    Args:
+        true_positive: ``(images,)`` true positives at the threshold.
+        false_positive: ``(images,)`` false positives at the threshold.
+        references: ``(images,)`` reference boxes.
+        complete: ``(images,)`` 1.0 for an image whose reference lists every object, else 0.0.
+        weights: ``(resamples, images)`` the bootstrap draws.
+
+    Returns:
+        The recall and the precision as ``{value, low, high}``; the precision is None without a complete
+        image.
+    """
+    recall, _ = rates(true_positive.sum(), false_positive.sum(), references.sum())
+    recall_b, _ = rates(weights @ true_positive, weights @ false_positive, weights @ references)
+    found = estimate(float(recall), *(float(x) for x in interval(recall_b)))
+    if not complete.any():
+        return found, None
+    tp, fp = true_positive * complete, false_positive * complete
+    _, precision = rates(tp.sum(), fp.sum(), references.sum())
+    _, precision_b = rates(weights @ tp, weights @ fp, weights @ references)
+    return found, estimate(float(precision), *(float(x) for x in interval(precision_b)))
+
+
 def resampled_ap(match: ClassMatches, weights: np.ndarray) -> np.ndarray:
     """Compute the AP of a class on every resample.
 
@@ -296,6 +338,37 @@ def image_matches(
     return result
 
 
+def precision_recall_curve(
+    matches: Sequence[ClassMatches], keep: np.ndarray, points: int = CURVE_POINTS
+) -> JsonObject | None:
+    """Give the precision-recall curve at IoU 0.5 of all the classes together, on some images.
+
+    Args:
+        matches: the matched predictions of every class.
+        keep: ``(images,)`` True for the images the curve is counted on.
+        points: how many recall points (evenly spaced from 0 to 1).
+
+    Returns:
+        ``{recall, precision}`` lists of ``points`` values (the precision is the envelope: the best precision
+        at that recall or more, 0 past the last recall reached), or None when the images have no reference
+        box.
+    """
+    references = sum(float(match.references[keep].sum()) for match in matches)
+    if references == 0:
+        return None
+    scores = np.concatenate([match.score[keep[match.image]] for match in matches])
+    hits = np.concatenate([match.matched[0][keep[match.image]] for match in matches])
+    order = np.argsort(-scores, kind="mergesort")
+    true_positive = np.cumsum(hits[order])
+    recall = true_positive / references
+    precision = true_positive / np.arange(1, len(order) + 1)
+    envelope = np.maximum.accumulate(precision[::-1])[::-1] if len(order) else precision
+    grid = np.linspace(0.0, 1.0, points)
+    spot = np.searchsorted(recall, grid, side="left")
+    values = [float(envelope[index]) if index < len(envelope) else 0.0 for index in spot]
+    return {"recall": [round(float(x), 4) for x in grid], "precision": [round(x, 4) for x in values]}
+
+
 def measure_boxes(
     images: Sequence[ImageBoxes],
     source: str = REFERENCE,
@@ -322,10 +395,13 @@ def measure_boxes(
         ``not_enough_data`` when a class has fewer than ``FLOOR_PER_CLASS`` reference boxes (only the counts
         are then given) and ``measured`` otherwise, with ``map50`` and ``map50_95`` (each ``{value, low,
         high}``), ``recall`` and ``precision`` (the same, at ``score_threshold`` and IoU 0.5, all boxes
-        together), ``subset`` (``{total, used, cap}``), ``groups``, ``resamples`` and ``seed``. ``classes``
-        lists every class of the reference with ``images``, ``instances``, ``enough`` and, when measured, its
-        ``ap50``, ``ap50_95``, ``recall`` and ``precision`` with interval. The ``images`` of the result
-        have the matches of each image.
+        together; precision only on the complete images, None without any) and ``curve`` (the
+        precision-recall curve on the complete images, or None); always ``subset`` (``{total, used, cap}``),
+        ``complete`` (``{images, of}``), ``small_sample``, ``groups``, ``resamples`` and ``seed`` once there
+        is a reference box. ``classes`` lists every class of the reference with ``images``, ``instances``,
+        ``enough`` and, for a class at or above the floor (even when the headline is withheld), its ``ap50``,
+        ``ap50_95``, ``recall`` and ``precision`` with interval. The ``images`` of the result have the
+        matches of each image.
 
     Raises:
         ValueError: if ``source`` is not one of ``SOURCES``.
@@ -351,43 +427,44 @@ def measure_boxes(
     }
     if not total:
         return BoxMeasure(result, [])
-    if any(not row["enough"] for row in rows):
-        result["status"] = NOT_ENOUGH_DATA
-        return BoxMeasure(result, [])
     weights, group_count = bootstrap_weights(used, resamples, seed)
-    by_label = {match.label: match for match in matches}
-    class_ap = np.stack([resampled_ap(by_label[row.label], weights) for row in summary.classes], axis=1)
-    map50_b = np.nanmean(class_ap[:, :, 0], axis=1)
-    map5095_b = np.nanmean(class_ap.mean(axis=2), axis=1)
-    result["map50"] = estimate(summary.map50, *(float(x) for x in interval(map50_b)))
-    result["map50_95"] = estimate(summary.map50_95, *(float(x) for x in interval(map5095_b)))
-    tp_all = np.zeros(len(used))
-    fp_all = np.zeros(len(used))
-    ref_all = np.zeros(len(used))
-    for position, row in enumerate(rows):
-        match = by_label[str(row["class"])]
-        tp, fp = counts_at(match, score_threshold)
-        tp_all, fp_all, ref_all = tp_all + tp, fp_all + fp, ref_all + match.references
-        recall, precision = rates(tp.sum(), fp.sum(), match.references.sum())
-        recall_b, precision_b = rates(weights @ tp, weights @ fp, weights @ match.references)
-        row["ap50"] = estimate(
-            summary.classes[position].ap50, *(float(x) for x in interval(class_ap[:, position, 0]))
-        )
-        row["ap50_95"] = estimate(
-            summary.classes[position].ap50_95,
-            *(float(x) for x in interval(class_ap[:, position].mean(axis=1))),
-        )
-        row["recall"] = estimate(float(recall), *(float(x) for x in interval(recall_b)))
-        row["precision"] = estimate(float(precision), *(float(x) for x in interval(precision_b)))
-    recall, precision = rates(tp_all.sum(), fp_all.sum(), ref_all.sum())
-    recall_b, precision_b = rates(weights @ tp_all, weights @ fp_all, weights @ ref_all)
-    result["recall"] = estimate(float(recall), *(float(x) for x in interval(recall_b)))
-    result["precision"] = estimate(float(precision), *(float(x) for x in interval(precision_b)))
+    complete = np.array([image.complete for image in used], dtype=bool)
     result.update(
         score_threshold=number(score_threshold),
         iou=0.5,
         groups=group_count,
         resamples=resamples,
         seed=seed,
+        complete={"images": int(complete.sum()), "of": len(used)},
+        small_sample=total < SMALL_TOTAL or any(int(row["instances"]) < SMALL_CLASS for row in rows),
     )
+    by_label = {match.label: match for match in matches}
+    mask = complete.astype(np.float64)
+    class_aps: list[np.ndarray] = []
+    tp_all = np.zeros(len(used))
+    fp_all = np.zeros(len(used))
+    ref_all = np.zeros(len(used))
+    for position, row in enumerate(rows):
+        if not row["enough"]:
+            continue
+        match = by_label[str(row["class"])]
+        class_ap = resampled_ap(match, weights)
+        class_aps.append(class_ap)
+        tp, fp = counts_at(match, score_threshold)
+        tp_all, fp_all, ref_all = tp_all + tp, fp_all + fp, ref_all + match.references
+        row["ap50"] = estimate(summary.classes[position].ap50, *(float(x) for x in interval(class_ap[:, 0])))
+        row["ap50_95"] = estimate(
+            summary.classes[position].ap50_95, *(float(x) for x in interval(class_ap.mean(axis=1)))
+        )
+        row["recall"], row["precision"] = recall_precision(tp, fp, match.references, mask, weights)
+    if any(not row["enough"] for row in rows):
+        result["status"] = NOT_ENOUGH_DATA
+        return BoxMeasure(result, image_matches(used, matches, score_threshold))
+    stacked = np.stack(class_aps, axis=1)
+    map50_b = np.nanmean(stacked[:, :, 0], axis=1)
+    map5095_b = np.nanmean(stacked.mean(axis=2), axis=1)
+    result["map50"] = estimate(summary.map50, *(float(x) for x in interval(map50_b)))
+    result["map50_95"] = estimate(summary.map50_95, *(float(x) for x in interval(map5095_b)))
+    result["recall"], result["precision"] = recall_precision(tp_all, fp_all, ref_all, mask, weights)
+    result["curve"] = precision_recall_curve(matches, complete) if complete.any() else None
     return BoxMeasure(result, image_matches(used, matches, score_threshold))

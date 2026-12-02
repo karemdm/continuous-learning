@@ -1409,6 +1409,48 @@ def test_a_detection_run_names_its_steps_and_where_it_stopped():
 
 
 @needs_node
+def test_the_measure_of_boxes_places_its_interval_and_names_the_class_under_the_floor():
+    names = "barPlaces, shortClass, referenceLeft, completeWord, curveDrawing"
+    classes = "[{class: 'a', instances: 12, enough: true}, {class: 'b', instances: 4, enough: false},"
+    classes += " {class: 'c', instances: 7, enough: false}]"
+    curve = "{recall: [0, 0.5, 1], precision: [1, 0.5, 0]}"
+    box = "{width: 120, height: 120, left: 10, right: 10, top: 10, bottom: 10}"
+    expression = (
+        "[barPlaces({value: 0.41, low: 0.3, high: 0.52}), barPlaces({value: 1.2, low: -0.1, high: 1}, 100),"
+        f" shortClass({{classes: {classes}}}), shortClass({{classes: []}}),"
+        " referenceLeft({subset: {total: 1214}}, 1198), referenceLeft({subset: {total: 10}}, 10),"
+        " referenceLeft({}, 3), completeWord({images: 3, of: 3}), completeWord({images: 1, of: 3}),"
+        f" completeWord(undefined), curveDrawing({curve}, {{value: 0.5}}, {{value: 0.5}}, {box})]"
+    )
+    bar, clipped, short, none, left, same, unknown, all_, some, missing, drawing = node_json(
+        ("components", "evaluate-boxes.js"), names, expression
+    )
+    assert bar == {"low": 28.8, "high": 49.9, "point": 39.4}
+    assert clipped == {"low": 0, "high": 100, "point": 100}
+    assert short == {"class": "b", "instances": 4} and none is None
+    assert left == {"made": 1214, "left": 1198} and same is None and unknown is None
+    assert (all_, some, missing) == ("all", "some", "none")
+    assert drawing["line"] == "10,10 60,60 110,110" and drawing["point"] == {"x": 60, "y": 60}
+    assert [tick["at"] for tick in drawing["ticks"]] == [0, 0.25, 0.5, 0.75, 1]
+
+
+@needs_node
+def test_the_learning_curve_of_boxes_reads_map50_against_boxes_per_class():
+    card = (
+        "{number: 2, family: 'f', support: {n: 10, per_class: {a: 30, b: 10}}, counts: {instances: 40},"
+        " measure: {status: 'measured', n: {images: 50, instances: 120},"
+        " map50: {value: 0.4, low: 0.3, high: 0.5}}}"
+    )
+    points = node_json(
+        ("shell", "measure.js"),
+        "curvePoints, isBoxMeasure",
+        f"[curvePoints([{card}], 2), isBoxMeasure({{n: 3}})]",
+    )
+    (point,), plain = points
+    assert point["x"] == 20 and point["value"] == 0.4 and point["current"] is True and plain is False
+
+
+@needs_node
 def test_parameters_are_checked_against_their_schema_before_a_request_is_sent():
     spec = "{type: 'integer', minimum: 1, maximum: 200}"
     expression = (

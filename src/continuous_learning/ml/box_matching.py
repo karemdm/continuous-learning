@@ -67,12 +67,15 @@ class ImageBoxes:
         references: the reference boxes.
         predictions: the predicted boxes.
         group: the near-duplicate group of the image (the image is its own group when None).
+        complete: the reference lists every object of the image (an unmatched prediction is then surely a
+            false positive; on an image that is not complete it may be a real object nobody drew).
     """
 
     image_id: str
     references: Sequence[Reference]
     predictions: Sequence[Detection]
     group: str | None = None
+    complete: bool = True
 
 
 @dataclass(frozen=True)

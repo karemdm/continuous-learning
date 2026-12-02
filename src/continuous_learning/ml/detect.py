@@ -383,7 +383,8 @@ def measure_reference(
             else [Reference(str(item["class"]), item["bbox"]) for item in reference.objects]
         )
         guesses = [Detection(item.class_id, item.bbox, item.score) for item in boxes[image_id]]
-        evaluated.append(ImageBoxes(image_id, truth, guesses, groups.get(image_id)))
+        complete = reference is not None and reference.complete
+        evaluated.append(ImageBoxes(image_id, truth, guesses, groups.get(image_id), complete))
     summary = measure_boxes(evaluated, REFERENCE, score_threshold).summary
     return {**summary, "without_answer": without}
 

@@ -3,13 +3,15 @@
 import numpy as np
 import pytest
 
-from continuous_learning.ml.box_matching import Detection, ImageBoxes, Reference
+from continuous_learning.ml.box_matching import Detection, ImageBoxes, Reference, match_dataset
 from continuous_learning.ml.measure import MEASURED, NO_REFERENCE, NOT_ENOUGH_DATA
 from continuous_learning.ml.measure_boxes import (
     CHECK_SET,
+    SMALL_CLASS,
     SUBSET_CAP,
     evaluation_subset,
     measure_boxes,
+    precision_recall_curve,
     quotas,
 )
 
@@ -87,14 +89,18 @@ def test_near_duplicate_groups_widen_the_interval():
 
 
 def test_a_class_below_the_floor_is_not_enough_data():
-    summary = measure_boxes(two_classes(refs_a=9, found_a=9)).summary
+    measured = measure_boxes(two_classes(refs_a=9, found_a=9))
+    summary = measured.summary
     assert summary["status"] == NOT_ENOUGH_DATA and "map50" not in summary and "recall" not in summary
     assert summary["n"] == {"images": 19, "instances": 19} and summary["floor"] == 10
     assert [(item["class"], item["instances"], item["enough"]) for item in summary["classes"]] == [
         ("a", 9, False),
         ("b", 10, True),
     ]
-    assert measure_boxes(two_classes(refs_a=9, found_a=9)).images == []
+    short, kept = summary["classes"]
+    assert "ap50" not in short and "recall" not in short  # below the floor: only the counts
+    assert kept["ap50"]["value"] == pytest.approx(1.0) and kept["recall"]["value"] == pytest.approx(1.0)
+    assert "curve" not in summary and len(measured.images) == 19  # the errors view still has every image
 
 
 def test_without_reference_boxes():
@@ -216,3 +222,47 @@ def test_the_interval_reflects_the_sampling_spread():
     assert 0.75 < error / values.std() < 1.25
     covered = np.mean([item["low"] <= values.mean() <= item["high"] for item in runs])
     assert covered > 0.85
+
+
+def incomplete(images: list[ImageBoxes], keep: int) -> list[ImageBoxes]:
+    """The same images, only the first ``keep`` with a reference that lists every object."""
+    return [
+        ImageBoxes(image.image_id, image.references, image.predictions, image.group, index < keep)
+        for index, image in enumerate(images)
+    ]
+
+
+def test_precision_counts_only_the_images_whose_reference_lists_every_object():
+    images = two_classes()
+    images[0] = ImageBoxes("x", [Reference("a", BOX)], [Detection("a", BOX, 0.9), Detection("b", BOX, 0.9)])
+    full = measure_boxes(images, resamples=50).summary
+    assert full["complete"] == {"images": 20, "of": 20} and full["precision"]["value"] < 1.0
+    none = measure_boxes(incomplete(images, 0), resamples=50).summary
+    assert none["complete"] == {"images": 0, "of": 20} and none["precision"] is None and none["curve"] is None
+    assert none["recall"] == full["recall"]  # recall uses every image
+    first = images[0]
+    some = [ImageBoxes(first.image_id, first.references, first.predictions, None, False), *images[1:]]
+    summary = measure_boxes(some, resamples=50).summary  # the extra box is on the image that is not complete
+    assert summary["precision"]["value"] == pytest.approx(1.0) and summary["complete"]["images"] == 19
+
+
+def test_few_boxes_are_a_small_sample():
+    assert measure_boxes(two_classes(), resamples=20).summary["small_sample"] is True
+    many = [
+        ImageBoxes(f"i{n}{c}", [Reference(c, BOX)], [Detection(c, BOX, 0.9)]) for n in range(60) for c in "ab"
+    ]
+    summary = measure_boxes(many, cap=None, resamples=20).summary
+    assert (
+        all(row["instances"] >= SMALL_CLASS for row in summary["classes"])
+        and summary["small_sample"] is False
+    )
+
+
+def test_the_precision_recall_curve_is_an_envelope_from_zero_to_full_recall():
+    images = two_classes(found_a=5)
+    curve = precision_recall_curve(match_dataset(images), np.ones(len(images), dtype=bool), points=11)
+    assert curve is not None and curve["recall"][0] == 0.0 and curve["recall"][-1] == 1.0
+    assert curve["precision"][:8] == [1.0] * 8  # 15 of the 20 boxes are found, all right
+    assert curve["precision"][-1] == 0.0  # full recall is never reached
+    assert all(a >= b for a, b in zip(curve["precision"], curve["precision"][1:], strict=False))
+    assert precision_recall_curve(match_dataset(images), np.zeros(len(images), dtype=bool)) is None
