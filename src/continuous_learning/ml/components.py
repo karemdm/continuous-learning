@@ -35,15 +35,18 @@ LOGGER = logging.getLogger(__name__)
 
 COMPONENTS_DIR = ML_DIR / "components"
 COMPONENT_VERSION = 1
-KINDS = frozenset({"backbone"})
+# a backbone gives one vector per image; a segmenter (SAM 2.1) gives an image embedding that a decoder turns
+# into masks from prompts
+KINDS = frozenset({"backbone", "segmenter"})
 DECODE_MODES = frozenset(
     {"rgb8_exif"}
 )  # 8-bit RGB after the EXIF orientation (grey images repeat the channel)
 RESIZES = frozenset({"squash"})  # the whole image to size x size: nothing is cropped away
 INTERPOLATIONS = frozenset({"bicubic", "bilinear"})
 # the class token of a ViT; the attention pooling head of a SigLIP tower; the global average pool of a CNN
-TOKENS = frozenset({"cls", "map", "avg"})
-NORMALISATIONS = frozenset({"l2"})
+# ``features``: the image embedding and the high-resolution features of a segmenter encoder, as they are
+TOKENS = frozenset({"cls", "map", "avg", "features"})
+NORMALISATIONS = frozenset({"l2", "none"})
 DTYPES = frozenset({"float32"})
 HEX40 = 40
 HEX64 = 64
@@ -130,7 +133,7 @@ class Component:
     Attributes:
         id: the stable id (``dinov2``).
         version: ``component_version``; bumped when what it computes changes for the same choices.
-        kind: ``backbone``.
+        kind: ``backbone`` or ``segmenter``.
         name: its name per language.
         extra: the pip extra that installs its dependencies.
         requires: import names the ML Python must have.

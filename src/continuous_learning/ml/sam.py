@@ -1,0 +1,279 @@
+"""The ``ml_sam_encode`` job: encode the images of a project with SAM 2.1 into the embedding cache.
+
+One job, on the lane of its device (one heavy job per device):
+
+1. **Weights.** The weights of the variant are downloaded when they are not cached, only if the request gave
+   ``consent`` (otherwise the request is refused before queueing with ``weights_consent_required``, which
+   carries the size and the licence). See ``ml/weights.py``: only the pinned file of the component catalogue
+   can be downloaded, and a SHA-256 mismatch deletes it.
+2. **Missing images.** Only the images without an embedding in the cache (``ml/sam_cache.py``) go to the
+worker,
+   so the second request on the same images and variant is a hit and runs no encoder.
+3. **Worker.** ``<ml_python> run.py spec.json`` runs ``workers/sam.py`` (``encode``); each embedding is
+written
+   straight into the cache.
+4. **Ceiling.** The least recently used embeddings go until the cache is under its disk ceiling.
+
+The run folder is ``<workspace>/runs/<job id>/``; it is removed when the job ends and kept after a failure for
+its ``worker.log``.
+"""
+
+import os
+import shutil
+from collections.abc import Mapping
+from dataclasses import dataclass
+from functools import partial
+from pathlib import Path
+from typing import Any
+
+from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.images import Images
+from continuous_learning.ml.components import Component, Components, Variant, check_installed
+from continuous_learning.ml.devices import CPU, DeviceProbe, device_kind, resolve_device
+from continuous_learning.ml.embed import project_inputs
+from continuous_learning.ml.protocol import PROTOCOL_VERSION
+from continuous_learning.ml.runner import Limits, run_worker
+from continuous_learning.ml.sam_cache import DEFAULT_CEILING, DEFAULT_PRECISION, PRECISIONS, SamCache
+from continuous_learning.ml.self_check import run_dir
+from continuous_learning.ml.weights import DownloadCancelled, ensure_weights, is_cached, require_consent
+
+SAM_ENCODE = "ml_sam_encode"
+OPERATION = "encode"
+DEFAULT_COMPONENT = "sam21"
+SEGMENTER = "segmenter"
+
+
+@dataclass(frozen=True)
+class SamChoice:
+    """What encodes the images of a job.
+
+    Attributes:
+        component: the component (a ``segmenter``).
+        variant: the variant.
+        precision: ``f32`` or ``f16`` (how the embeddings are stored).
+    """
+
+    component: Component
+    variant: Variant
+    precision: str
+
+
+def choose(
+    component: Component, variant_id: str | None, device: str, precision: str = DEFAULT_PRECISION
+) -> SamChoice:
+    """Choose the variant and the precision of a job.
+
+    Args:
+        component: the component.
+        variant_id: the variant asked for, or None for the default of the device kind.
+        device: the device id.
+        precision: ``f32`` or ``f16``.
+
+    Returns:
+        The choice.
+
+    Raises:
+        ComponentNotFound: if the variant does not exist.
+        ValueError: if the component is not a segmenter or the precision is not allowed.
+    """
+    if component.kind != SEGMENTER:
+        raise ValueError(f"{component.id} is not a segmenter")
+    if precision not in PRECISIONS:
+        raise ValueError(f"precision must be one of {PRECISIONS}, not {precision}")
+    variant = component.variant(variant_id) if variant_id else component.default_variant(device_kind(device))
+    return SamChoice(component, variant, precision)
+
+
+def build_spec(
+    job_id: str,
+    choice: SamChoice,
+    device: str,
+    weights: Path | None,
+    images: list[dict[str, str]],
+    test: Mapping[str, Any] | None = None,
+) -> JsonObject:
+    """Write down everything the worker needs.
+
+    Args:
+        job_id: the job id.
+        choice: the component, variant and precision.
+        device: the device id.
+        weights: the cached weights file, or None.
+        images: ``[{id, path, out}]`` to encode (``out`` is where the embedding goes).
+        test: knobs only the tests set (``fake``).
+
+    Returns:
+        The spec.
+    """
+    component, variant = choice.component, choice.variant
+    spec: JsonObject = {
+        "protocol": PROTOCOL_VERSION,
+        "job": job_id,
+        "op": OPERATION,
+        "family": component.id,
+        "family_version": component.version,
+        "worker": str(component.worker),
+        "variant": variant.id,
+        "device": device,
+        "threads": (os.cpu_count() or 1) if device == CPU else 0,
+        "seed": 0,
+        "params": {"precision": choice.precision},
+        "component": {
+            "id": component.id,
+            "model": variant.model,
+            "size": component.preprocessing["size"],
+            "weights": None if weights is None else str(weights),
+        },
+        "inputs": {"images": images},
+        "out_dir": "out",
+    }
+    if test:
+        spec["test"] = dict(test)
+    return spec
+
+
+def run_encode(
+    images: Images,
+    python: Path,
+    project_id: str,
+    choice: SamChoice,
+    device: str,
+    consent: bool,
+    ceiling: int,
+    limits: Limits | None,
+    test: Mapping[str, Any] | None,
+    context: JobContext,
+) -> JsonObject:
+    """Run the job (the function the scheduler calls).
+
+    Args:
+        images: the image store.
+        python: the ML Python.
+        project_id: the project.
+        choice: the component, variant and precision.
+        device: the device id (also the lane).
+        consent: whether the person agreed to download the weights.
+        ceiling: the disk ceiling of the embedding cache, in bytes.
+        limits: the watchdog times; None uses the defaults.
+        test: knobs only the tests set.
+        context: the job context.
+
+    Returns:
+        ``{component, variant, precision, device, images, hits, missing, encoded, skipped, cancelled,
+        evicted, seconds, images_per_second}``.
+    """
+    root = images.projects.workspace.root
+    cache = SamCache(root, choice.component.id, choice.variant.id, choice.precision, ceiling)
+    cache.prune()
+    result: JsonObject = {
+        "component": choice.component.id,
+        "variant": choice.variant.id,
+        "precision": choice.precision,
+        "device": device,
+        "encoded": 0,
+        "skipped": [],
+        "cancelled": False,
+    }
+    try:
+        weights = ensure_weights(
+            root,
+            choice.component,
+            choice.variant,
+            consent,
+            lambda done, total: context.progress(done, total, "bytes"),
+            context.cancelled,
+        )
+    except DownloadCancelled:
+        return {**result, "cancelled": True}
+    inputs = project_inputs(images, project_id)
+    missing = set(cache.missing(item["id"] for item in inputs))
+    todo = [{**item, "out": str(cache.path_of(item["id"]))} for item in inputs if item["id"] in missing]
+    for item in inputs:
+        if item["id"] not in missing:
+            cache.touch(item["id"])
+    result.update(images=len(inputs), hits=len(inputs) - len(todo), missing=len(todo))
+    if todo and not context.cancelled():
+        folder = run_dir(root, context.job_id)
+        spec = build_spec(context.job_id, choice, device, weights, todo, test)
+        outcome = run_worker(python, spec, folder, context, limits)
+        shutil.rmtree(folder, ignore_errors=True)
+        worker = outcome.result
+        result.update(
+            encoded=worker.get("encoded", 0),
+            skipped=list(worker.get("skipped", [])),
+            cancelled=outcome.cancelled,
+            seconds=worker.get("seconds"),
+            load_seconds=worker.get("load_seconds"),
+            images_per_second=worker.get("images_per_second"),
+        )
+    else:
+        result["cancelled"] = context.cancelled()
+    result["evicted"] = cache.enforce_ceiling(item["id"] for item in inputs)
+    return result
+
+
+def submit_encode(
+    scheduler: Scheduler,
+    images: Images,
+    components: Components,
+    devices: DeviceProbe,
+    project_id: str,
+    component_id: str = DEFAULT_COMPONENT,
+    variant_id: str | None = None,
+    device: str = "auto",
+    consent: bool = False,
+    precision: str = DEFAULT_PRECISION,
+    ceiling: int = DEFAULT_CEILING,
+    limits: Limits | None = None,
+    test: Mapping[str, Any] | None = None,
+) -> Job:
+    """Queue the encoding of a project on the lane of its device.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        components: the component catalogue.
+        devices: the device probe of the ML Python.
+        project_id: the project.
+        component_id: the component (a ``segmenter``).
+        variant_id: the variant, or None for the default of the device.
+        device: ``auto`` or a device id.
+        consent: whether the person agreed to download the weights.
+        precision: ``f16`` (half the disk) or ``f32``.
+        ceiling: the disk ceiling of the embedding cache, in bytes.
+        limits: the watchdog times; None uses the defaults.
+        test: knobs only the tests set.
+
+    Returns:
+        The queued job; its ``device`` is the resolved device.
+
+    Raises:
+        ProjectNotFound: if the project does not exist.
+        ComponentNotFound: if the component or the variant does not exist.
+        DeviceUnavailable: if the device was not detected.
+        MlPythonUnavailable: if the ML Python does not answer.
+        ComponentNotInstalled: if the ML Python lacks a module of the component (the answer names the ``sam``
+            extra to install).
+        WeightsConsentRequired: if the weights must be downloaded and ``consent`` is false.
+        ValueError: if the component is not a segmenter or the precision is not allowed.
+    """
+    images.projects.get(project_id)
+    component = components.get(component_id)
+    probe = devices.get()
+    resolved = resolve_device(device, probe)
+    check_installed(component, probe)
+    choice = choose(component, variant_id, resolved, precision)
+    root = scheduler.workspace.root
+    require_consent(root, component, choice.variant, consent)
+    run = partial(
+        run_encode, images, devices.python, project_id, choice, resolved, consent, ceiling, limits, test
+    )
+    params = {
+        "component": component.id,
+        "variant": choice.variant.id,
+        "device": resolved,
+        "precision": choice.precision,
+        "download": not is_cached(root, component, choice.variant),
+    }
+    return scheduler.submit(SAM_ENCODE, run, project_id, params, lane=resolved)

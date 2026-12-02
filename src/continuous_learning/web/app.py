@@ -37,6 +37,7 @@ from continuous_learning.web.api import (
     ml_api,
     models_api,
     projects_api,
+    sam_api,
     tasks_api,
     types_api,
 )
@@ -139,6 +140,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(jobs_api.router)
     app.include_router(ml_api.router)
     app.include_router(embeddings_api.router)
+    app.include_router(sam_api.router)
     app.include_router(learn_api.router)
     app.include_router(auto_learn_api.router)
     app.include_router(models_api.router)

@@ -1,0 +1,182 @@
+import json
+import sys
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from continuous_learning.core.errors import (
+    ComponentNotInstalled,
+    WeightsChecksumMismatch,
+    WeightsConsentRequired,
+)
+from continuous_learning.core.scheduler import Scheduler
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.images import Candidate, Images
+from continuous_learning.ml.components import COMPONENTS_DIR, Components
+from continuous_learning.ml.devices import DeviceProbe
+from continuous_learning.ml.runner import Limits
+from continuous_learning.ml.sam import build_spec, choose, submit_encode
+from continuous_learning.ml.sam_cache import SamCache
+from continuous_learning.ml.weights import ensure_weights, is_cached
+from continuous_learning.projects.projects import Projects
+
+WAIT = 60
+FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)
+REVISION = "b" * 40
+FAKE = {"fake": True}
+
+
+def write_catalogue(folder, weights=None, requires=()):
+    """The real ``sam21.json`` with one variant, the given weights and no required module."""
+    data = json.loads((COMPONENTS_DIR / "sam21.json").read_text(encoding="utf-8"))
+    data["requires"] = list(requires)
+    data["worker"] = str((COMPONENTS_DIR / data["worker"]).resolve())
+    data["variants"] = [{**data["variants"][0], "weights": weights}]
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "sam21.json").write_text(json.dumps(data), encoding="utf-8")
+    return Components((folder,))
+
+
+@pytest.fixture
+def stack(tmp_path):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        projects = Projects(workspace)
+        images = Images(projects)
+        scheduler = Scheduler(workspace)
+        scheduler.start()
+        devices = DeviceProbe(Path(sys.executable), [])
+        yield scheduler, images, write_catalogue(tmp_path / "c"), devices, projects.create("Tiles").id
+        scheduler.shutdown()
+
+
+def add_images(images, project, folder, make_image, count, start=0):
+    paths = [make_image(folder / f"{n}.jpg", seed=n, size=(60, 40)) for n in range(start, start + count)]
+    candidates = [Candidate(path, path.name, str(folder)) for path in paths]
+    images.ingest(project, candidates, lambda *_: None, lambda: False)
+
+
+def encode(stack, **options):
+    scheduler, images, components, devices, project = stack
+    job = submit_encode(
+        scheduler, images, components, devices, project, "sam21", limits=FAST, test=FAKE, **options
+    )
+    return scheduler.wait(job.id, WAIT)
+
+
+def test_the_job_encodes_only_what_is_not_cached_and_a_second_run_is_all_hits(stack, tmp_path, make_image):
+    scheduler, images, _, _, project = stack
+    add_images(images, project, tmp_path / "src", make_image, 3)
+    done = encode(stack)
+    assert done.state == "done", (done.error_code, done.error_params)
+    assert (done.kind, done.lane) == ("ml_sam_encode", "cpu")
+    result = done.result
+    assert (result["images"], result["hits"], result["missing"], result["encoded"]) == (3, 0, 3, 3)
+    cache = SamCache(scheduler.workspace.root, "sam21", "tiny")
+    assert cache.stats().files == 3 and not list(cache.folder.glob("*.part"))
+    again = encode(stack).result
+    assert (again["hits"], again["missing"], again["encoded"]) == (3, 0, 0)
+    add_images(images, project, tmp_path / "src", make_image, 1, start=3)
+    more = encode(stack).result
+    assert (more["hits"], more["missing"], more["encoded"]) == (3, 1, 1)
+    arrays = np.load(cache.path_of(next(iter(images.load(project)))))
+    assert arrays["image_embed"].dtype == np.float16
+
+
+def test_a_precision_is_its_own_cache_and_a_ceiling_evicts(stack, tmp_path, make_image):
+    scheduler, images, _, _, project = stack
+    add_images(images, project, tmp_path / "src", make_image, 2)
+    assert encode(stack, precision="f32").result["precision"] == "f32"
+    assert encode(stack).result["hits"] == 0  # the half precision files are not the single precision ones
+    small = encode(stack, precision="f32", ceiling=1).result
+    assert small["hits"] == 2 and small["evicted"] == 2  # the half precision ones go, the job's own stay
+    root = scheduler.workspace.root
+    ids = list(images.load(project))
+    assert SamCache(root, "sam21", "tiny", "f32").missing(ids) == []
+    assert SamCache(root, "sam21", "tiny").missing(ids) == ids
+
+
+def test_a_download_is_refused_before_queueing_without_consent(tmp_path, stack):
+    scheduler, images, _, devices, project = stack
+    weights = {
+        "file": "model.pt",
+        "repo": "org/net",
+        "revision": REVISION,
+        "sha256": "c" * 64,
+        "bytes": 123_000_000,
+        "licence": "Apache-2.0",
+    }
+    components = write_catalogue(tmp_path / "w", weights)
+    with pytest.raises(WeightsConsentRequired) as raised:
+        submit_encode(scheduler, images, components, devices, project, "sam21", test=FAKE)
+    assert raised.value.params["mb"] == 123 and raised.value.params["licence"] == "Apache-2.0"
+    assert not is_cached(
+        scheduler.workspace.root, components.get("sam21"), components.get("sam21").variant("tiny")
+    )
+
+
+def test_a_missing_package_names_the_sam_extra(stack):
+    scheduler, images, _, devices, project = stack
+    needing = Components()
+    with pytest.raises(ComponentNotInstalled) as raised:
+        submit_encode(scheduler, images, needing, devices, project, "sam21")
+    assert raised.value.params["extra"] == "sam" and "sam2" in raised.value.params["missing"]
+
+
+def test_the_choice_checks_the_kind_the_variant_and_the_precision():
+    component = Components().get("sam21")
+    assert choose(component, None, "cpu").variant.id == "tiny"
+    assert choose(component, None, "cuda:0").variant.id == "small"
+    assert choose(component, "large", "cpu", "f32").precision == "f32"
+    with pytest.raises(ValueError):
+        choose(component, None, "cpu", "f8")
+    other = Components().get("dinov2")
+    with pytest.raises(ValueError):
+        choose(other, None, "cpu")
+
+
+def test_the_spec_carries_the_config_the_weights_and_the_test_knobs():
+    component = Components().get("sam21")
+    choice = choose(component, "tiny", "cpu")
+    spec = build_spec("j1", choice, "cpu", Path("w.pt"), [{"id": "a", "path": "p", "out": "o"}], FAKE)
+    assert spec["op"] == "encode" and spec["params"] == {"precision": "f16"} and spec["test"] == FAKE
+    assert (
+        spec["component"]["model"].endswith("sam2.1_hiera_t.yaml") and spec["component"]["weights"] == "w.pt"
+    )
+    assert "test" not in build_spec("j1", choice, "cuda:0", None, [])
+
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def test_a_sha256_mismatch_aborts_and_deletes_the_file(tmp_path):
+    folder = tmp_path / "hub" / "org" / "net" / "resolve" / REVISION
+    folder.mkdir(parents=True)
+    payload = b"not the real weights" * 1000
+    (folder / "model.pt").write_bytes(payload)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(tmp_path / "hub")))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        weights = {
+            "file": "model.pt",
+            "repo": "org/net",
+            "revision": REVISION,
+            "sha256": "d" * 64,
+            "bytes": len(payload),
+            "licence": "Apache-2.0",
+        }
+        component = write_catalogue(tmp_path / "c", weights).get("sam21")
+        variant = component.variant("tiny")
+        hub = f"http://127.0.0.1:{server.server_address[1]}"
+        with pytest.raises(WeightsChecksumMismatch):
+            ensure_weights(tmp_path / "ws", component, variant, True, lambda *_: None, lambda: False, hub)
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert not is_cached(tmp_path / "ws", component, variant)
+    assert not list((tmp_path / "ws" / "cache" / "weights").glob("*"))

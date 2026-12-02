@@ -1,0 +1,142 @@
+{
+  "component_version": 1,
+  "id": "sam21",
+  "kind": "segmenter",
+  "name": {
+    "pt": "SAM 2.1",
+    "en": "SAM 2.1"
+  },
+  "extra": "sam",
+  "requires": [
+    "torch",
+    "sam2"
+  ],
+  "worker": "../workers/sam.py",
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "source": "https://github.com/facebookresearch/sam2",
+    "verified": true
+  },
+  "preprocessing": {
+    "decode_mode": "rgb8_exif",
+    "resize": "squash",
+    "interpolation": "bilinear",
+    "size": 1024,
+    "sizes": [
+      1024
+    ],
+    "multiple_of": 16,
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "output": {
+    "token": "features",
+    "normalise": "none",
+    "dtype": "float32"
+  },
+  "near_duplicates": false,
+  "variants": [
+    {
+      "id": "tiny",
+      "alias": "sam2.1-t",
+      "label": "Hiera-T",
+      "model": "configs/sam2.1/sam2.1_hiera_t.yaml",
+      "dim": 256,
+      "params_m": 38.9,
+      "default_for": [
+        "cpu"
+      ],
+      "batch": {
+        "cpu": 1,
+        "mps": 2,
+        "cuda": 8
+      },
+      "weights": {
+        "file": "sam2.1_hiera_tiny.pt",
+        "repo": "facebook/sam2.1-hiera-tiny",
+        "revision": "de431c4043854a71d8101e17995dfe596bf101a5",
+        "sha256": "7402e0d864fa82708a20fbd15bc84245c2f26dff0eb43a4b5b93452deb34be69",
+        "bytes": 156008466,
+        "licence": "Apache-2.0"
+      }
+    },
+    {
+      "id": "small",
+      "alias": "sam2.1-s",
+      "label": "Hiera-S",
+      "model": "configs/sam2.1/sam2.1_hiera_s.yaml",
+      "dim": 256,
+      "params_m": 46,
+      "default_for": [
+        "mps",
+        "cuda"
+      ],
+      "batch": {
+        "cpu": 1,
+        "mps": 2,
+        "cuda": 8
+      },
+      "weights": {
+        "file": "sam2.1_hiera_small.pt",
+        "repo": "facebook/sam2.1-hiera-small",
+        "revision": "ee5bba1d82bb8749febdf90f45e84b687142ba03",
+        "sha256": "6d1aa6f30de5c92224f8172114de081d104bbd23dd9dc5c58996f0cad5dc4d38",
+        "bytes": 184416285,
+        "licence": "Apache-2.0"
+      }
+    },
+    {
+      "id": "base_plus",
+      "alias": "sam2.1-b+",
+      "label": "Hiera-B+",
+      "model": "configs/sam2.1/sam2.1_hiera_b+.yaml",
+      "dim": 256,
+      "params_m": 80.8,
+      "default_for": [],
+      "batch": {
+        "cpu": 1,
+        "mps": 1,
+        "cuda": 4
+      },
+      "weights": {
+        "file": "sam2.1_hiera_base_plus.pt",
+        "repo": "facebook/sam2.1-hiera-base-plus",
+        "revision": "b7320756a13354e7530a63935656d35b2f91a290",
+        "sha256": "a2345aede8715ab1d5d31b4a509fb160c5a4af1970f199d9054ccfb746c004c5",
+        "bytes": 323606802,
+        "licence": "Apache-2.0"
+      }
+    },
+    {
+      "id": "large",
+      "alias": "sam2.1-l",
+      "label": "Hiera-L",
+      "model": "configs/sam2.1/sam2.1_hiera_l.yaml",
+      "dim": 256,
+      "params_m": 224.4,
+      "default_for": [],
+      "batch": {
+        "cpu": 1,
+        "mps": 1,
+        "cuda": 2
+      },
+      "weights": {
+        "file": "sam2.1_hiera_large.pt",
+        "repo": "facebook/sam2.1-hiera-large",
+        "revision": "665f8e2ad61cf5f53d65644ff27c8ee525124610",
+        "sha256": "2647878d5dfa5098f2f8649825738a9345572bae2d4350a2468587ece47dd318",
+        "bytes": 898083611,
+        "licence": "Apache-2.0"
+      }
+    }
+  ]
+}

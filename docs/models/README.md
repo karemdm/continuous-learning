@@ -45,7 +45,7 @@ is the plumbing they run on (section 2): manifests and their validator, the cata
 computer, the device probe, one queue lane per device, the worker protocol and runner, the test family
 `fake-memory`, which embeds with a hash of the bytes and needs no PyTorch, the test family `fake-detect`, which
 predicts boxes around the mean box of each class from a hash of the bytes (NumPy only, so the detection path runs
-without PyTorch), and the shared networks: the components `dinov2`, `siglip2`, `convnext` and `efficientnet`
+without PyTorch), and the shared networks: the components `dinov2`, `siglip2`, `convnext`, `efficientnet` and `sam21` (SAM 2.1)
 with their consented weights download, the embed job, the workspace embedding cache, the
 near-duplicate groups and `continuous-learning bench` ([classification.md](classification.md#backbone-and-embeddings)).
 
@@ -110,6 +110,8 @@ src/continuous_learning/ml/
   workers/fake_detect.py     worker of the test family fake-detect (NumPy only): fit, predict, self_check
   workers/_embedding.py      the embedding loop of the backbone workers (NumPy + Pillow): decode, batches, segments
   workers/backbone.py        worker of the backbone components (torch + timm; ViTs and CNNs): embed, export, self_check
+  workers/sam.py             worker of the SAM 2.1 component (the `sam2` package): encode, decode, masks, self_check
+  workers/_sam_masks.py      automatic masks from a grid of points (NumPy + Pillow): filters, suppression, upscale
   workers/finetune.py        worker of the fine-tuning families (torch + timm; LoRA in plain torch): fit, predict, export, self_check
   components.py              component files, variants, extractor fingerprint
   components/<id>.json       a shared network (today dinov2): preprocessing, output, pinned weights per variant
@@ -140,7 +142,7 @@ src/continuous_learning/ml/
 ```
 
 Planned: `family_api.py` (base class and helpers for worker modules: RAM guard, seeding, writers), more
-components (SAM 2.1...) and the shared contract tests of the other functionalities (section 2.6).
+components and the shared contract tests of the other functionalities (section 2.6).
 
 ### 2.1 Manifest
 
@@ -214,7 +216,7 @@ section 2.4; `produces` in section 2.3.2 plus `embeddings`; `operations` keys in
 or `cpu`); `artefact` also `none`; every variant has a unique `id`, a `label` and `default_for` device kinds.
 
 **Component file** (`ml/components/dinov2.json`, validated by `ml/components.py`): `component_version`, `id`
-(equal to the file name), `kind` (`backbone`; `segmenter` and `detector_base` are planned), `name` (pt and en),
+(equal to the file name), `kind` (`backbone` and `segmenter` exist; `detector_base` is planned), `name` (pt and en),
 `extra`, `requires`, `worker` (inside `ml/`), `licence`, `preprocessing` (`decode_mode`, `resize`,
 `interpolation`, `size`, `sizes`, `multiple_of`, `mean`, `std`), `output` (`token`, `normalise`, `dtype`) and the
 variants, each with its timm `model`, `dim`, `batch` per device kind, `default_for` and the pinned **weights**:
@@ -293,7 +295,7 @@ package; none is fixed.
 | `fit` | `dataset.jsonl` (section 2.4), parent artefact for warm start | the artefact (`head.npz`, `bank.npz`, `references.json` or `weights/`) | core (memory heads, NumPy) or worker |
 | `predict` | image list + artefact | standard prediction files (2.3.2) | core (memory heads) or worker |
 | `export` | artefact | `model.onnx` (+ `model.json`), or a reason why the family cannot export | worker, cpu lane |
-| `encode` / `decode` | interactive only: image -> cached image embedding; prompt -> mask | `sam/<id>.npy`; mask PNG | worker (`serve` mode for decode) |
+| `encode` / `decode` | interactive only: image -> cached image embedding; prompt -> mask | `cache/sam/<component>/<variant>/<image id>.<f16|f32>.npz`; mask PNG | worker (`serve` mode for decode) |
 | `self_check` | none | contract checks on tiny inputs | worker; used by the probe and tests |
 
 **Evaluation is not a family operation.** The core computes every metric from the standard prediction files with

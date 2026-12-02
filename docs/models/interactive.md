@@ -7,6 +7,29 @@ The image encoder runs once per image and its embedding is cached (`cache/sam/`,
 each click or box runs only the prompt encoder and mask decoder (tens of ms on CPU [Estimate]). The `decode` step
 runs in a warm worker in `serve` mode while the annotation view is open.
 
+## The SAM 2.1 component (`sam21`)
+
+The network is the shared component `sam21` (kind `segmenter`, extra `sam`), pinned like the backbones: variants tiny,
+small, base+ and large with the Hugging Face repository, the commit, the SHA-256 and the size of each checkpoint, all
+Apache-2.0 (code and weights, licence file read). Input is squashed to 1024 x 1024 (mean and std of ImageNet).
+
+- **Weights**: only the pinned file of the catalogue is ever downloaded, and only after the person agrees. The request
+  is refused with `weights_consent_required` (size, licence) until it says `consent: true`; a SHA-256 mismatch deletes
+  the file. They are kept in `cache/weights/`. `GET /api/ml/sam` lists each variant with its size, licence, repository,
+  whether it is on this computer and where, the embeddings it has cached, and whether the ML Python has the packages
+  (otherwise the answer carries `pip install "continuous-learning[sam]"`).
+- **Encode** (`POST /api/projects/{id}/ml/sam/encode`, job `ml_sam_encode`): the encoder runs once per image and writes
+  `cache/sam/sam21/<variant>/<image id>.<f16|f32>.npz` (the image embedding and the high-resolution features; half
+  precision by default, about half the disk). A second run on the same images, variant and precision is all hits and
+  runs nothing. A disk ceiling bounds the folder; the embeddings least recently used go first, never the job's own.
+- **Decode** (worker operation): a point, a box or both on a cached embedding give one or three masks as PNG; no
+  encoder runs.
+- **Masks** (worker operation): automatic masks for the matching families, from a grid of `points_per_side` points
+  (default 32), filtered by predicted IoU and stability and suppressed by mask IoU; the same embedding gives the same
+  masks.
+- **Devices**: tiny and small are the sizes for CPU, every size runs on GPU; the default is tiny on CPU and small on
+  GPU. `bench` for the encoder is reported with the families that use the component.
+
 ## Families
 
 | Family id | Network | Licence | Size | CPU / GPU | ONNX | Notes | Status |
