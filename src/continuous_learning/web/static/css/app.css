@@ -143,6 +143,22 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus { outline: none; b
   padding: var(--space-4);
 }
 .card h2 { font-size: var(--text-lg); margin-block-end: var(--space-3); }
+.card-wide { grid-column: 1 / -1; }
+
+/* ---------- storage (Settings): caches that can be cleared ---------- */
+
+.storage-block { margin-block-start: var(--space-4); padding-block-start: var(--space-4); border-block-start: 1px solid var(--border); }
+.storage-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.storage-head h3 { font-size: var(--text-base); font-weight: var(--weight-medium); }
+.storage-total, .storage-empty { margin-block: var(--space-2); }
+.storage-list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-1); }
+.storage-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3); padding-block: var(--space-2); border-block-end: 1px solid var(--border); }
+.storage-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
+.storage-detail { color: var(--text-2); font-variant-numeric: tabular-nums; }
+@media (max-width: 40rem) {
+  .storage-row { grid-template-columns: 1fr; }
+  .storage-head .btn, .storage-row .btn { inline-size: 100%; min-block-size: 2.75rem; }
+}
 
 .field-label { margin-block: var(--space-4) var(--space-1); font-size: var(--text-base); font-weight: var(--weight-medium); }
 

@@ -1,0 +1,86 @@
+"""Routes of the caches of the workspace: see what they hold, clear what can be rebuilt.
+
+``GET /api/cache`` reports the embeddings cache (per project) and the weights (in use or not);
+``POST /api/cache/embeddings/clear`` clears the embeddings of one project or of all; ``POST
+/api/cache/weights/clear`` deletes the weights no version uses. Clearing is refused with 409 ``cache_busy``
+while a job is queued or running. Labels, images, versions and projects are never touched.
+"""
+
+from pathlib import Path
+
+from fastapi import APIRouter, Request
+
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.ml import cleanup
+from continuous_learning.web.api.images_api import ImagesDep
+from continuous_learning.web.api.jobs_api import SchedulerDep
+from continuous_learning.web.api.projects_api import Strict
+
+router = APIRouter(prefix="/api/cache")
+
+
+class ClearEmbeddingsIn(Strict):
+    """Body of ``POST /api/cache/embeddings/clear``: a project id, or none for the whole cache."""
+
+    project: str | None = None
+
+
+def workspace_root(request: Request) -> Path:
+    """Give the folder of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The workspace folder.
+    """
+    root: Path = request.app.state.workspace.root
+    return root
+
+
+@router.get("")
+def cache_report(request: Request, scheduler: SchedulerDep, images: ImagesDep) -> JsonObject:
+    """Say what the caches hold.
+
+    Args:
+        request: the request.
+        scheduler: the job queue.
+        images: the image store.
+
+    Returns:
+        ``busy`` and the ``embeddings`` and ``weights`` sections of ``cleanup.report``.
+    """
+    return cleanup.report(scheduler, workspace_root(request), images)
+
+
+@router.post("/embeddings/clear")
+def clear_embeddings(
+    body: ClearEmbeddingsIn, request: Request, scheduler: SchedulerDep, images: ImagesDep
+) -> JsonObject:
+    """Clear the embeddings cache of one project or of all.
+
+    Args:
+        body: the project, or none for all.
+        request: the request.
+        scheduler: the job queue.
+        images: the image store.
+
+    Returns:
+        ``{"bytes": freed}``; 404 ``project_not_found``, 409 ``cache_busy``.
+    """
+    return cleanup.clear_embeddings(scheduler, workspace_root(request), images, body.project)
+
+
+@router.post("/weights/clear")
+def clear_weights(request: Request, scheduler: SchedulerDep, images: ImagesDep) -> JsonObject:
+    """Delete the weights no version uses.
+
+    Args:
+        request: the request.
+        scheduler: the job queue.
+        images: the image store.
+
+    Returns:
+        ``{"bytes": freed, "files": n}``; 409 ``cache_busy``.
+    """
+    return cleanup.clear_weights(scheduler, workspace_root(request), images)

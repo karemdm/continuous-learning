@@ -1,0 +1,171 @@
+"""Clearing the caches: only what can be rebuilt goes, and nothing while a job runs."""
+
+import json
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from continuous_learning.core.errors import CacheBusy, ProjectNotFound
+from continuous_learning.ml.cleanup import (
+    busy_reason,
+    clear_embeddings,
+    clear_weights,
+    networks_in_use,
+    project_vectors,
+    report,
+    weights_files,
+)
+from continuous_learning.ml.embeddings import EmbeddingStore
+
+
+def unit(count, dim=8):
+    vectors = np.random.default_rng(0).standard_normal((count, dim)).astype(np.float32)
+    return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
+
+
+def queue(*states):
+    return SimpleNamespace(
+        list=lambda *_: [SimpleNamespace(kind=kind, state=state) for kind, state in states]
+    )
+
+
+def card(project_dir, number, **fields):
+    folder = project_dir / "models" / f"m{number}"
+    folder.mkdir(parents=True)
+    (folder / "card.json").write_text(json.dumps({"format_version": 1, "number": number, **fields}))
+
+
+@pytest.fixture
+def world(tmp_path):
+    """A workspace with two projects, versions of both kinds, weights and embeddings."""
+    root = tmp_path / "ws"
+    projects = {"p1": root / "projects" / "p1", "p2": root / "projects" / "p2"}
+    card(projects["p1"], 1, extractor={"component": "dinov2", "variant": "vits14"})
+    card(projects["p2"], 1, component={"id": "timm", "variant": "small"})
+    weights = root / "cache" / "weights"
+    weights.mkdir(parents=True)
+    for name, size in (
+        ("dinov2-vits14-04d27f34.safetensors", 300),
+        ("timm-small-11112222.bin", 200),
+        ("siglip2-base-aaaa1111.safetensors", 500),
+        ("dinov2-large-bbbb2222.safetensors.part", 40),
+        ("odd.txt", 7),
+    ):
+        (weights / name).write_bytes(b"x" * size)
+    images = {"p1": {"a": 1, "b": 2}, "p2": {"b": 2, "c": 3}}
+    fake = SimpleNamespace(
+        projects=SimpleNamespace(
+            list_projects=lambda: [SimpleNamespace(id=pid, name=f"Name {pid}") for pid in projects],
+            path_of=lambda pid: projects[pid],
+        ),
+        load=lambda pid: images[pid],
+    )
+    EmbeddingStore(root, "fpA").add(["a", "b", "c"], unit(3))
+    EmbeddingStore(root, "fpB").add(["a"], unit(1, 4))
+    return root, fake
+
+
+def test_only_active_jobs_keep_the_caches(world):
+    assert busy_reason(queue(("ml_train", "done"), ("ml_embed", "running"), ("ml_predict", "queued"))) == (
+        "ml_embed, ml_predict"
+    )
+    assert busy_reason(queue(("ml_train", "failed"))) is None
+
+
+def test_a_network_is_in_use_when_any_card_names_it(world):
+    _, images = world
+    assert networks_in_use(images) == {"dinov2-vits14", "timm-small"}
+
+
+def test_weights_are_sorted_into_used_and_unused(world):
+    root, images = world
+    found = {item.name: (item.network, item.bytes, item.used) for item in weights_files(root, images)}
+    assert found == {
+        "dinov2-large-bbbb2222.safetensors.part": ("dinov2-large-bbbb2222.safetensors.part", 40, False),
+        "dinov2-vits14-04d27f34.safetensors": ("dinov2-vits14", 300, True),
+        "odd.txt": ("odd.txt", 7, False),
+        "siglip2-base-aaaa1111.safetensors": ("siglip2-base", 500, False),
+        "timm-small-11112222.bin": ("timm-small", 200, True),
+    }
+    assert weights_files(root / "nowhere", images) == []
+
+
+def test_a_half_downloaded_file_of_a_used_network_is_unused(world):
+    root, images = world
+    (root / "cache" / "weights" / "dinov2-vits14-99999999.safetensors.part").write_bytes(b"x")
+    names = {item.name: item.used for item in weights_files(root, images)}
+    assert names["dinov2-vits14-99999999.safetensors.part"] is False
+
+
+def test_the_vectors_of_a_project_are_counted_in_every_extractor(world):
+    root, _ = world
+    assert project_vectors(root, {"a", "b"}) == (3, 2 * 8 * 4 + 1 * 4 * 4)
+    assert project_vectors(root, {"zzz"}) == (0, 0)
+    assert project_vectors(root / "nowhere", {"a"}) == (0, 0)
+
+
+def test_the_report_says_what_clearing_frees(world):
+    root, images = world
+    data = report(queue(), root, images)
+    assert data["busy"] is None
+    assert data["embeddings"]["vectors"] == 4 and data["embeddings"]["bytes"] > 0
+    assert [(p["id"], p["vectors"]) for p in data["embeddings"]["projects"]] == [("p1", 3), ("p2", 2)]
+    assert data["weights"]["used_bytes"] == 500 and data["weights"]["unused_bytes"] == 547
+    assert report(queue(("ml_embed", "running")), root, images)["busy"] == "ml_embed"
+
+
+def test_clearing_one_project_drops_its_vectors_only(world):
+    root, images = world
+    freed = clear_embeddings(queue(), root, images, "p1")
+    assert freed["bytes"] > 0
+    assert EmbeddingStore(root, "fpA").ids() == {"c"} and EmbeddingStore(root, "fpB").ids() == set()
+
+
+def test_clearing_all_empties_the_cache_and_a_second_time_frees_nothing(world):
+    root, images = world
+    before = report(queue(), root, images)["embeddings"]["bytes"]
+    assert clear_embeddings(queue(), root, images) == {"bytes": before}
+    assert report(queue(), root, images)["embeddings"]["bytes"] == 0
+    assert clear_embeddings(queue(), root, images) == {"bytes": 0}
+
+
+def test_an_unknown_project_is_refused_before_anything_goes(world):
+    root, images = world
+    with pytest.raises(ProjectNotFound):
+        clear_embeddings(queue(), root, images, "p9")
+    assert EmbeddingStore(root, "fpA").ids() == {"a", "b", "c"}
+
+
+def test_clearing_weights_keeps_the_used_ones(world):
+    root, images = world
+    assert clear_weights(queue(), root, images) == {"bytes": 547, "files": 3}
+    left = sorted(path.name for path in (root / "cache" / "weights").iterdir())
+    assert left == ["dinov2-vits14-04d27f34.safetensors", "timm-small-11112222.bin"]
+    assert clear_weights(queue(), root, images) == {"bytes": 0, "files": 0}
+
+
+def test_a_file_that_cannot_be_deleted_stays_and_is_not_counted(world, monkeypatch):
+    root, images = world
+    original = type(root).unlink
+
+    def refuse(self, *args, **kwargs):
+        if self.name == "odd.txt":
+            raise PermissionError
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(type(root), "unlink", refuse)
+    assert clear_weights(queue(), root, images) == {"bytes": 540, "files": 2}
+    assert (root / "cache" / "weights" / "odd.txt").exists()
+
+
+def test_nothing_is_cleared_while_a_job_runs(world):
+    root, images = world
+    busy = queue(("ml_embed", "running"))
+    with pytest.raises(CacheBusy) as raised:
+        clear_embeddings(busy, root, images)
+    assert raised.value.code == "cache_busy" and raised.value.params == {"reason": "ml_embed"}
+    with pytest.raises(CacheBusy):
+        clear_weights(busy, root, images)
+    assert len(list((root / "cache" / "weights").iterdir())) == 5
+    assert EmbeddingStore(root, "fpA").ids() == {"a", "b", "c"}

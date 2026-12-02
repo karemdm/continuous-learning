@@ -26,6 +26,7 @@ from continuous_learning.web import errors, pages
 from continuous_learning.web.api import (
     auto_learn_api,
     boxes_import_api,
+    cleanup_api,
     embeddings_api,
     export_api,
     images_api,
@@ -141,6 +142,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(learn_api.router)
     app.include_router(auto_learn_api.router)
     app.include_router(models_api.router)
+    app.include_router(cleanup_api.router)
     app.include_router(pages.router)
     app.mount("/static", pages.RevalidatedStaticFiles(directory=pages.STATIC_DIR), name="static")
     return app

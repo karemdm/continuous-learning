@@ -1,0 +1,247 @@
+"""Clear what the app can rebuild: the embeddings cache and the weights no version uses.
+
+Two kinds of files are cleared, and nothing else:
+
+- **embeddings** (``<workspace>/cache/embeddings``): one vector per image and extractor, computed again by
+  the next embed job. They can be cleared for one project (the vectors of its images, in every extractor) or
+  for the whole workspace. The cache is shared by image content, so an image that two projects hold loses its
+  vector for both; it is computed again where it is needed;
+- **weights** (``<workspace>/cache/weights``): the pretrained networks that were downloaded. A file is
+  *in use* when a version card of any project names its component and variant (a memory version predicts with
+  that backbone, a fine-tuned one started from it); every other file, including a half-downloaded ``.part``
+  file, is *unused* and can go. The next job that needs it downloads it again (and asks for consent again).
+
+Labels, images, versions, runs and projects are never touched. Nothing is cleared while a job is queued or
+running (``CacheBusy``): a job may be reading the cache.
+"""
+
+import re
+import shutil
+from dataclasses import dataclass
+from pathlib import Path
+
+from continuous_learning.core.errors import CacheBusy, ProjectNotFound
+from continuous_learning.core.scheduler import ACTIVE_STATES, Scheduler
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.images import Images
+from continuous_learning.ml.delete import folder_bytes
+from continuous_learning.ml.embeddings import EMBEDDINGS_FOLDER, EmbeddingStore, drop_everywhere
+from continuous_learning.ml.models import list_cards
+from continuous_learning.ml.weights import PART, WEIGHTS_FOLDER
+
+FLOAT_BYTES = 4  # a vector is float32
+WEIGHTS_NAME = re.compile(r"^(?P<network>.+)-[0-9a-f]{8}(?:\.[^.]+)?$")
+
+
+@dataclass(frozen=True)
+class WeightsFile:
+    """One file of the weights cache.
+
+    Attributes:
+        name: the file name (``<component>-<variant>-<sha8><suffix>``).
+        network: ``<component>-<variant>``, or the name itself when it does not follow that pattern.
+        bytes: the size on disk.
+        used: whether a version card names this network.
+    """
+
+    name: str
+    network: str
+    bytes: int
+    used: bool
+
+
+def busy_reason(scheduler: Scheduler) -> str | None:
+    """Tell which jobs keep the caches from being cleared.
+
+    Args:
+        scheduler: the job queue.
+
+    Returns:
+        The kinds of the queued or running jobs, joined by a comma (the interface puts them in words); None
+        when no job is active.
+    """
+    kinds = {job.kind for job in scheduler.list() if job.state in ACTIVE_STATES}
+    return ", ".join(sorted(kinds)) if kinds else None
+
+
+def ensure_idle(scheduler: Scheduler) -> None:
+    """Refuse while a job is queued or running.
+
+    Args:
+        scheduler: the job queue.
+
+    Raises:
+        CacheBusy: if a job is active.
+    """
+    reason = busy_reason(scheduler)
+    if reason is not None:
+        raise CacheBusy(reason)
+
+
+def networks_in_use(images: Images) -> set[str]:
+    """List the networks (``<component>-<variant>``) that a version of any project names.
+
+    Args:
+        images: the image store (it reaches the projects).
+
+    Returns:
+        The names; a card that cannot be read is left out by ``list_cards``.
+    """
+    found: set[str] = set()
+    projects = images.projects
+    for project in projects.list_projects():
+        for card in list_cards(projects.path_of(project.id)):
+            extractor = card.get("extractor")
+            component = card.get("component")
+            if isinstance(extractor, dict):
+                found.add(f"{extractor.get('component')}-{extractor.get('variant')}")
+            if isinstance(component, dict):
+                found.add(f"{component.get('id')}-{component.get('variant')}")
+    return found
+
+
+def weights_files(workspace_root: Path, images: Images) -> list[WeightsFile]:
+    """List the files of the weights cache and whether a version uses each.
+
+    Args:
+        workspace_root: the workspace.
+        images: the image store.
+
+    Returns:
+        The files in name order (empty when nothing was downloaded).
+    """
+    folder = workspace_root / WEIGHTS_FOLDER
+    if not folder.is_dir():
+        return []
+    used = networks_in_use(images)
+    found: list[WeightsFile] = []
+    for path in sorted(folder.iterdir()):
+        if not path.is_file():
+            continue
+        match = WEIGHTS_NAME.match(path.name)
+        network = match.group("network") if match else path.name
+        partial = path.name.endswith(PART)
+        found.append(WeightsFile(path.name, network, path.stat().st_size, network in used and not partial))
+    return found
+
+
+def project_vectors(workspace_root: Path, image_ids: set[str]) -> tuple[int, int]:
+    """Count the vectors of some images in the cache of every extractor.
+
+    Args:
+        workspace_root: the workspace.
+        image_ids: the image ids.
+
+    Returns:
+        The vectors and their size on disk, estimated as ``vectors x dim x 4`` bytes.
+    """
+    base = workspace_root / EMBEDDINGS_FOLDER
+    vectors = 0
+    size = 0
+    if not base.is_dir():
+        return 0, 0
+    for folder in sorted(base.iterdir()):
+        if not folder.is_dir():
+            continue
+        store = EmbeddingStore(workspace_root, folder.name)
+        hit = len(store.ids() & image_ids)
+        if hit:
+            vectors += hit
+            size += hit * (store.stats().dim or 0) * FLOAT_BYTES
+    return vectors, size
+
+
+def report(scheduler: Scheduler, workspace_root: Path, images: Images) -> JsonObject:
+    """Say what the caches hold and what clearing would free.
+
+    Args:
+        scheduler: the job queue.
+        workspace_root: the workspace.
+        images: the image store.
+
+    Returns:
+        ``busy`` (why nothing can be cleared now, or None); ``embeddings``: ``bytes``, ``vectors`` and
+        ``projects`` (``id``, ``name``, ``vectors``, ``bytes`` of the vectors of its images); ``weights``:
+        ``files`` (``name``, ``network``, ``bytes``, ``used``), ``used_bytes`` and ``unused_bytes``.
+    """
+    base = workspace_root / EMBEDDINGS_FOLDER
+    folders = sorted(item for item in base.iterdir() if item.is_dir()) if base.is_dir() else []
+    vectors = sum(EmbeddingStore(workspace_root, folder.name).stats().vectors for folder in folders)
+    projects: list[JsonObject] = []
+    for project in images.projects.list_projects():
+        count, size = project_vectors(workspace_root, set(images.load(project.id)))
+        projects.append({"id": project.id, "name": project.name, "vectors": count, "bytes": size})
+    files = weights_files(workspace_root, images)
+    return {
+        "busy": busy_reason(scheduler),
+        "embeddings": {"bytes": folder_bytes(base), "vectors": vectors, "projects": projects},
+        "weights": {
+            "files": [
+                {"name": item.name, "network": item.network, "bytes": item.bytes, "used": item.used}
+                for item in files
+            ],
+            "used_bytes": sum(item.bytes for item in files if item.used),
+            "unused_bytes": sum(item.bytes for item in files if not item.used),
+        },
+    }
+
+
+def clear_embeddings(
+    scheduler: Scheduler, workspace_root: Path, images: Images, project_id: str | None = None
+) -> JsonObject:
+    """Delete the embeddings cache of one project or of the whole workspace.
+
+    Args:
+        scheduler: the job queue.
+        workspace_root: the workspace.
+        images: the image store.
+        project_id: the project whose images lose their vectors; None clears the whole cache.
+
+    Returns:
+        ``{"bytes": freed}`` (measured on disk, so a file another program kept open is not counted).
+
+    Raises:
+        CacheBusy: if a job is queued or running.
+        ProjectNotFound: if ``project_id`` is not a project.
+    """
+    ensure_idle(scheduler)
+    base = workspace_root / EMBEDDINGS_FOLDER
+    if project_id is not None and project_id not in {p.id for p in images.projects.list_projects()}:
+        raise ProjectNotFound(project_id)
+    before = folder_bytes(base)
+    if project_id is None:
+        for folder in sorted(base.iterdir()) if base.is_dir() else []:
+            if folder.is_dir():
+                shutil.rmtree(folder, ignore_errors=True)
+    else:
+        drop_everywhere(workspace_root, images.load(project_id))
+    return {"bytes": max(0, before - folder_bytes(base))}
+
+
+def clear_weights(scheduler: Scheduler, workspace_root: Path, images: Images) -> JsonObject:
+    """Delete the weights no version uses.
+
+    Args:
+        scheduler: the job queue.
+        workspace_root: the workspace.
+        images: the image store.
+
+    Returns:
+        ``{"bytes": freed, "files": how many files went}``.
+
+    Raises:
+        CacheBusy: if a job is queued or running.
+    """
+    ensure_idle(scheduler)
+    freed = 0
+    removed = 0
+    for item in weights_files(workspace_root, images):
+        if item.used:
+            continue
+        try:
+            (workspace_root / WEIGHTS_FOLDER / item.name).unlink()
+        except OSError:  # open by another program: it stays, and is not counted
+            continue
+        freed += item.bytes
+        removed += 1
+    return {"bytes": freed, "files": removed}

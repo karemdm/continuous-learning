@@ -191,6 +191,13 @@ class ProjectBusy(AppError):
         super().__init__("project_busy", {"project": project, "reason": reason, "project_id": project_id})
 
 
+class CacheBusy(AppError):
+    """A job is queued or running, so the caches are not cleared (a job may be reading them)."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__("cache_busy", {"reason": reason})
+
+
 class ImportInProgress(AppError):
     """An import into the project is already queued or running: a project takes one import at a time."""
 
@@ -982,6 +989,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "model_not_current",
         "model_is_current",
         "model_in_use",
+        "cache_busy",
         "model_not_predictable",
         "model_not_exportable",
         "models_not_comparable",

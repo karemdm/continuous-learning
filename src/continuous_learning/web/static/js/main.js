@@ -8,6 +8,7 @@
  * @module main
  */
 
+import { showStorage } from "./components/storage-card.js";
 import { showData } from "./pages/data.js";
 import { showEvaluate } from "./pages/evaluate.js";
 import { showLabel } from "./pages/label.js";
@@ -92,6 +93,7 @@ function bindSettings(page) {
     setHotkeysEnabled(event.target.checked);
   });
   page.querySelector("#show-shortcuts").addEventListener("click", showShortcuts);
+  showStorage(page.querySelector("#storage-card"));
 }
 
 /**

@@ -52,6 +52,8 @@ the same folders.
 ## Working rules
 
 - **Temporary files never go on the Desktop** (or in the repository); use a temp directory.
+- **Temporary environments and downloads live in a temp directory** (never in the repository) and are removed when the
+  work ends. `python tools/clean.py` removes the caches the tools leave in the repository (`--dry-run` lists them).
 - **Heavy jobs run one at a time** (benchmarks, training, embedding of large sets).
 - Remove work directories and branches once merged.
 

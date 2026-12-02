@@ -1134,6 +1134,15 @@ Everything says what was measured on and how many, never a bare percentage. Empt
 images to measure" with the two options (reserve a random 20% or import labels as reference); too small -> a "Not
 enough data" ring and no number.
 
+**Storage** (a wide card in App settings, under Appearance and Shortcuts). It says that only what the app can rebuild is
+cleared: labels, versions, images and datasets never are. Two blocks. **Embeddings cache**: the size and the number of
+vectors, **Clear all**, and one line per project (name, vectors, size) with its own **Clear**; empty: "Nothing in the
+cache." **Network weights**: one line per downloaded file with the word In use or Unused and the size, and **Delete unused
+weights (size)**, off when none is unused. Every clear opens a dialog that says what goes, how much it frees and that the
+app computes it again when needed; after it, a toast says how much was freed. While a job is queued or running a note
+says so and every button is off (the server also refuses with 409). On a phone the lines stack and the buttons fill the
+width at 44 px.
+
 ---
 
 ## 5. Visual system

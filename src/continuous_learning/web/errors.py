@@ -59,6 +59,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "nothing_to_export": HTTPStatus.UNPROCESSABLE_ENTITY,
     "method_not_allowed": HTTPStatus.METHOD_NOT_ALLOWED,
     "project_busy": HTTPStatus.CONFLICT,
+    "cache_busy": HTTPStatus.CONFLICT,
     "import_in_progress": HTTPStatus.CONFLICT,
     "name_taken": HTTPStatus.CONFLICT,
     "class_in_use": HTTPStatus.CONFLICT,

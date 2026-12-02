@@ -449,6 +449,11 @@
       <p><button type="button" class="btn btn-secondary" id="show-shortcuts"
                  data-i18n="ui.hotkeys.show">{{ t["ui.hotkeys.show"] }}</button></p>
     </section>
+    <section class="card card-wide" id="storage-card" aria-labelledby="set-storage">
+      <h2 id="set-storage" data-i18n="ui.storage.title">{{ t["ui.storage.title"] }}</h2>
+      <p class="muted" data-i18n="ui.storage.intro">{{ t["ui.storage.intro"] }}</p>
+      <div data-storage-body></div>
+    </section>
   </div>
 </template>
 {% endblock %}
