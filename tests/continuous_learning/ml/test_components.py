@@ -120,7 +120,7 @@ def test_the_catalogue_finds_by_id_variant_or_alias(fake_components):
         catalogue.get("siglip2"),
         catalogue.get("siglip2").variant("vitb16"),
     )
-    assert catalogue.requires() == ["timm", "torch"]
+    assert catalogue.requires() == ["sam2", "timm", "torch"]
     with pytest.raises(ComponentNotFound):
         catalogue.find("nothing")
     with pytest.raises(ComponentNotFound):
@@ -157,7 +157,7 @@ def bad(kit, change):
     [
         (lambda d: d.update(id="other"), "id"),
         (lambda d: d.update(component_version=0), "component_version"),
-        (lambda d: d.update(kind="segmenter"), "kind"),
+        (lambda d: d.update(kind="detector_base"), "kind"),
         (lambda d: d.update(name={"pt": "x"}), "name"),
         (lambda d: d.update(requires=[""]), "requires"),
         (lambda d: d["licence"].pop("source"), "licence.source"),
