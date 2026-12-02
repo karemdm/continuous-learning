@@ -231,6 +231,32 @@ class Predictions:
         return [(self.classes[int(index)], float(self.scores[row, index])) for index in order]
 
 
+def head_arrays(model: Model) -> dict[str, np.ndarray]:
+    """Give what a memory version needs to answer without the project: the head and the examples.
+
+    Args:
+        model: the model.
+
+    Returns:
+        ``head`` and ``classes`` (text arrays), ``prototypes`` ``(classes, dim)``, ``coef``
+        ``(dim, classes)``, ``intercept`` ``(classes,)``, ``support`` ``(n, dim)`` and ``y`` ``(n,)`` (the
+        k-NN head and the distance of "Don't know"), ``k``, ``margin_threshold`` and ``distance_threshold``
+        (infinity: never).
+    """
+    return {
+        "head": np.array(model.head),
+        "classes": np.array(model.classes, dtype=str),
+        "prototypes": np.asarray(model.prototypes, dtype=np.float32),
+        "coef": np.asarray(model.coef, dtype=np.float32),
+        "intercept": np.asarray(model.intercept, dtype=np.float32),
+        "support": np.asarray(model.support, dtype=np.float32),
+        "y": np.asarray(model.y, dtype=np.int64),
+        "k": np.array(model.k, dtype=np.int64),
+        "margin_threshold": np.array(model.margin_threshold, dtype=np.float64),
+        "distance_threshold": np.array(model.distance_threshold, dtype=np.float64),
+    }
+
+
 def finite_or_none(value: float) -> float | None:
     """Give a number for a card, None for infinity (JSON has no infinity).
 

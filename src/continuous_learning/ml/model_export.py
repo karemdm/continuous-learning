@@ -1,4 +1,4 @@
-"""Export a fine-tuned model version to ONNX, in a folder the person types (the ``ml_export_model`` job).
+"""Export a model version to ONNX, in a folder the person types (the ``ml_export_model`` job).
 
 The folder follows the rules of the dataset export (``data/dataset_export.py``): new or empty, outside the
 workspace, never overwritten; it is checked before queueing and again before anything is written. The job
@@ -10,11 +10,23 @@ reason), then the server copies it and writes ``model.json`` next to it::
     <folder>/model.json     classes (id and name, in the order of the outputs), preprocessing, the check
                             and the model card
 
+A **memory** version (``cls-memory-*``) has no network of its own: the export fuses the backbone of its
+embeddings (the same component, variant, size and rotation averaging) with the head the learning kept
+(``models/m<N>/head.npz``), so the file answers like the app without the project::
+
+    <folder>/model.onnx     input "image" float32 (N, 3, size, size); outputs "scores" (N, classes), the
+                            scores of the head, and "distance" (N,), the mean cosine distance to the 3 nearest
+                            examples (the "Don't know" of the app)
+    <folder>/model.json     as above, with the head and the thresholds of the levels
+
+A memory version learned before the head was kept is refused with ``model_not_exportable``.
+
 The export needs the ``onnx`` package in the ML Python (extra ``onnx``); without it the request is refused
 with ``export_not_installed`` before anything is queued.
 """
 
 import shutil
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
@@ -22,7 +34,7 @@ from continuous_learning.core.errors import (
     ExportFolderNotEmpty,
     ExportNotInstalled,
     MlPythonUnavailable,
-    ModelNotPredictable,
+    ModelNotExportable,
 )
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
@@ -30,6 +42,7 @@ from continuous_learning.data.dataset_export import check_export_folder
 from continuous_learning.data.images import Images
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import CPU, DeviceProbe
+from continuous_learning.ml.embed import Extractor, build_spec, choose_extractor
 from continuous_learning.ml.families import Families, Family
 from continuous_learning.ml.finetune import (
     FINETUNE,
@@ -39,9 +52,11 @@ from continuous_learning.ml.finetune import (
     version_card,
     worker_spec,
 )
-from continuous_learning.ml.models import version_dir
+from continuous_learning.ml.heads import finite_or_none
+from continuous_learning.ml.models import HEAD_FILE, version_dir
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.self_check import run_dir
+from continuous_learning.ml.weights import require_consent, weights_path
 from continuous_learning.projects.projects import require_type
 
 EXPORT = "ml_export_model"
@@ -95,6 +110,154 @@ def model_description(
     }
 
 
+def memory_description(
+    card: JsonObject, names: dict[str, str], extractor: Extractor, check: JsonObject
+) -> JsonObject:
+    """Write what a program needs to use the exported file of a memory version.
+
+    Args:
+        card: the card of the version.
+        names: class id to class name.
+        extractor: the backbone, its size and views.
+        check: the result of the worker (``check``, ``check_reason``, ``max_difference``, ``opset``,
+            ``classes``).
+
+    Returns:
+        The content of ``model.json``.
+    """
+    head: JsonObject = dict(card.get("head") or {})
+    classes = [str(item) for item in check.get("classes", [])]
+    preprocessing = extractor.component.preprocessing
+    return {
+        "format_version": FORMAT_VERSION,
+        "file": "model.onnx",
+        "opset": check.get("opset"),
+        "input": {"name": "image", "shape": ["N", 3, extractor.size, extractor.size], "dtype": "float32"},
+        "outputs": [
+            {"name": "scores", "shape": ["N", len(classes)], "then": "the largest is the answer"},
+            {"name": "distance", "shape": ["N"], "then": "Don't know from distance_threshold"},
+        ],
+        "head": head.get("head"),
+        "levels": {
+            "likely": "margin (best minus second best score) at least margin_threshold",
+            "dont_know": "distance above distance_threshold",
+            "margin_threshold": finite_or_none(float(check.get("margin_threshold", float("inf")))),
+            "distance_threshold": finite_or_none(float(check.get("distance_threshold", float("inf")))),
+        },
+        "classes": [{"id": class_id, "name": names.get(class_id, class_id)} for class_id in classes],
+        "preprocessing": {
+            "decode": "8-bit RGB after the EXIF orientation",
+            "resize": f"the whole image to size x size (squash), {preprocessing['interpolation']}",
+            "size": extractor.size,
+            "scale": "pixel / 255",
+            "mean": preprocessing["mean"],
+            "std": preprocessing["std"],
+            "layout": "NCHW",
+            "views": extractor.views,
+        },
+        "check": {
+            "status": check.get("check"),
+            "reason": check.get("check_reason", ""),
+            "max_difference": check.get("max_difference"),
+        },
+        "card": card,
+    }
+
+
+def finish_export(
+    python: Path,
+    spec: JsonObject,
+    root: Path,
+    context: JobContext,
+    limits: Limits | None,
+    folder: Path,
+    typed: str,
+    number: int,
+    describe: Callable[[JsonObject], JsonObject],
+) -> JsonObject:
+    """Run an export worker, then copy ``model.onnx`` into the folder and write ``model.json`` next to it.
+
+    Args:
+        python: the ML Python.
+        spec: the worker spec (``op`` ``export``).
+        root: the workspace.
+        context: the job context.
+        limits: the watchdog times.
+        folder: the target folder (checked).
+        typed: the folder as typed, for the errors.
+        number: the version.
+        describe: the result of the worker -> the content of ``model.json``.
+
+    Returns:
+        ``{cancelled, model, folder, files, bytes, check, check_reason}``.
+
+    Raises:
+        ExportFolderNotEmpty: if something was written in the folder meanwhile.
+    """
+    work = run_dir(root, context.job_id)
+    outcome = run_worker(python, spec, work, context, limits)
+    if outcome.cancelled:
+        shutil.rmtree(work, ignore_errors=True)
+        return {"cancelled": True, "model": number}
+    check = outcome.result
+    if folder.exists() and any(folder.iterdir()):
+        shutil.rmtree(work, ignore_errors=True)
+        raise ExportFolderNotEmpty(typed)
+    folder.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(work / "out" / "model.onnx", folder / "model.onnx")
+    write_json(folder / "model.json", describe(check))
+    shutil.rmtree(work, ignore_errors=True)
+    return {
+        "cancelled": False,
+        "model": number,
+        "folder": str(folder),
+        "files": ["model.onnx", "model.json"],
+        "bytes": (folder / "model.onnx").stat().st_size,
+        "check": check.get("check"),
+        "check_reason": check.get("check_reason", ""),
+    }
+
+
+def run_memory_export(
+    images: Images,
+    python: Path,
+    project_id: str,
+    card: JsonObject,
+    extractor: Extractor,
+    names: dict[str, str],
+    folder: Path,
+    typed: str,
+    limits: Limits | None,
+    context: JobContext,
+) -> JsonObject:
+    """Run the export of a memory version (the function the scheduler calls).
+
+    Args:
+        images: the image store.
+        python: the ML Python.
+        project_id: the project.
+        card: its card.
+        extractor: the backbone of its embeddings.
+        names: class id to class name.
+        folder: the target folder (checked).
+        typed: the folder as typed, for the errors.
+        limits: the watchdog times.
+        context: the job context.
+
+    Returns:
+        ``{cancelled, model, folder, files, bytes, check, check_reason}``.
+    """
+    number = int(card["number"])
+    root = images.projects.workspace.root
+    spec = build_spec(
+        context.job_id, extractor, CPU, weights_path(root, extractor.component, extractor.variant), []
+    )
+    head = version_dir(images.projects.path_of(project_id), number) / HEAD_FILE
+    spec.update(op="export", inputs={"head": str(head)})
+    describe = partial(memory_description, card, names, extractor)
+    return finish_export(python, spec, root, context, limits, folder, typed, number, describe)
+
+
 def run_model_export(
     images: Images,
     python: Path,
@@ -108,7 +271,7 @@ def run_model_export(
     limits: Limits | None,
     context: JobContext,
 ) -> JsonObject:
-    """Run the export (the function the scheduler calls).
+    """Run the export of a fine-tuned version (the function the scheduler calls).
 
     Args:
         images: the image store.
@@ -125,9 +288,6 @@ def run_model_export(
 
     Returns:
         ``{cancelled, model, folder, files, bytes, check, check_reason}``.
-
-    Raises:
-        ExportFolderNotEmpty: if something was written in the folder meanwhile.
     """
     number = int(card["number"])
     project_dir = images.projects.path_of(project_id)
@@ -138,28 +298,26 @@ def run_model_export(
     spec = worker_spec(
         context.job_id, family, str(card["variant"]), CPU, "export", dict(card["params"]), component, inputs
     )
-    work = run_dir(images.projects.workspace.root, context.job_id)
-    outcome = run_worker(python, spec, work, context, limits)
-    if outcome.cancelled:
-        shutil.rmtree(work, ignore_errors=True)
-        return {"cancelled": True, "model": number}
-    check = outcome.result
-    if folder.exists() and any(folder.iterdir()):
-        shutil.rmtree(work, ignore_errors=True)
-        raise ExportFolderNotEmpty(typed)
-    folder.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(work / "out" / "model.onnx", folder / "model.onnx")
-    write_json(folder / "model.json", model_description(card, names, component, check))
-    shutil.rmtree(work, ignore_errors=True)
-    return {
-        "cancelled": False,
-        "model": number,
-        "folder": str(folder),
-        "files": ["model.onnx", "model.json"],
-        "bytes": (folder / "model.onnx").stat().st_size,
-        "check": check.get("check"),
-        "check_reason": check.get("check_reason", ""),
-    }
+    describe = partial(model_description, card, names, component)
+    root = images.projects.workspace.root
+    return finish_export(python, spec, root, context, limits, folder, typed, number, describe)
+
+
+def memory_extractor(components: Components, card: JsonObject) -> Extractor:
+    """Find the backbone a memory version embedded with, as its card records it.
+
+    Args:
+        components: the component catalogue.
+        card: the card (``extractor``: component, variant, size, views).
+
+    Returns:
+        The extractor (its fingerprint is the one of the version).
+    """
+    recorded: JsonObject = dict(card["extractor"])
+    component = components.get(str(recorded["component"]))
+    return choose_extractor(
+        component, str(recorded["variant"]), CPU, int(recorded["size"]), int(recorded.get("views", 1))
+    )
 
 
 def submit_model_export(
@@ -174,7 +332,7 @@ def submit_model_export(
     folder: str,
     limits: Limits | None = None,
 ) -> Job:
-    """Queue the ONNX export of a fine-tuned version on the ``cpu`` lane.
+    """Queue the ONNX export of a version (fine-tuned, or memory with its head) on the ``cpu`` lane.
 
     Args:
         scheduler: the job queue.
@@ -195,7 +353,8 @@ def submit_model_export(
         ProjectNotFound: if the project does not exist.
         TypeNotFound: if the project does not have the annotation type.
         ModelNotFound: if the version does not exist.
-        ModelNotPredictable: if the version is of the memory family (no network of its own to export).
+        ModelNotExportable: if the version is a memory one learned before its head was kept.
+        WeightsConsentRequired: if the weights of the backbone of a memory version are no longer cached.
         ExportFolderInsideWorkspace: if the folder is in the workspace.
         ExportFolderNotEmpty: if the folder has something in it.
         ExportParentNotFound: if the folder above it does not exist.
@@ -206,20 +365,38 @@ def submit_model_export(
     require_type(project, annotation_type)
     project_dir = images.projects.path_of(project_id)
     card = version_card(project_dir, annotation_type, number)
-    if card.get("approach") != FINETUNE:
-        raise ModelNotPredictable(number)
+    finetuned = card.get("approach") == FINETUNE
+    if not finetuned and not (version_dir(project_dir, number) / HEAD_FILE).is_file():
+        raise ModelNotExportable(number)
     target = check_export_folder(folder, scheduler.workspace.root)
-    family = families.get(str(card["family"]))
     probe = devices.get()
     if not probe.ok:
         raise MlPythonUnavailable(probe.python, str(probe.error_params.get("reason", "")))
     missing = probe.missing(REQUIRED)
     if missing:
         raise ExportNotInstalled(EXTRA, missing, str(probe.python))
+    params = {"type": annotation_type, "model": number, "folder": str(target)}
+    names = {item.id: item.name for item in project.classes_of(annotation_type)}
+    if not finetuned:
+        extractor = memory_extractor(components, card)
+        require_consent(scheduler.workspace.root, extractor.component, extractor.variant, False)
+        run_memory = partial(
+            run_memory_export,
+            images,
+            devices.python,
+            project_id,
+            card,
+            extractor,
+            names,
+            target,
+            folder,
+            limits,
+        )
+        return scheduler.submit(EXPORT, run_memory, project_id, params, lane=CPU)
+    family = families.get(str(card["family"]))
     component, variant = components.find(f"{card['component']['id']}:{card['component']['variant']}")
     assert variant is not None
     choice = Choice(family, {"id": card["variant"]}, component, variant, CPU, dict(card["params"]))
-    names = {item.id: item.name for item in project.classes_of(annotation_type)}
     run = partial(
         run_model_export,
         images,
@@ -233,5 +410,4 @@ def submit_model_export(
         folder,
         limits,
     )
-    params = {"type": annotation_type, "model": number, "folder": str(target)}
     return scheduler.submit(EXPORT, run, project_id, params, lane=CPU)

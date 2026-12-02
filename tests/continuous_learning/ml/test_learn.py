@@ -35,7 +35,7 @@ from continuous_learning.ml.learn import (
     support_fingerprint,
 )
 from continuous_learning.ml.measure import MEASURED, NOT_ENOUGH_DATA
-from continuous_learning.ml.models import card_path, list_cards
+from continuous_learning.ml.models import HEAD_FILE, card_path, list_cards, version_dir
 from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.versions import list_runs, read_answers, write_current
 from continuous_learning.projects.classes import Classes
@@ -147,6 +147,11 @@ def test_learn_and_suggest_end_to_end_on_the_light_lane(stack):
     assert result["family"] == FAMILY_ID
     assert card["support"]["per_class"] == {class_id: 4 for class_id in stack.class_ids}
     assert card["head"]["head"] == result["head"] and card["extractor"]["component"] == "fakenet"
+    assert card["approach"] == "memory" and card["artefact"]["files"] == [HEAD_FILE]
+    folder = version_dir(stack.images.projects.path_of(stack.pid), 1)
+    with np.load(folder / HEAD_FILE) as kept:  # the head the export fuses with the backbone
+        assert kept["support"].shape == (12, DIM) and str(kept["head"]) == result["head"]
+        assert list(kept["classes"]) == sorted(stack.class_ids)
 
 
 def test_suggestions_never_touch_a_label_and_a_guess_is_never_support(stack):

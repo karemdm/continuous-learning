@@ -107,7 +107,7 @@ src/continuous_learning/ml/
   workers/fake.py            worker of the test family fake-memory (NumPy only)
   workers/fake_detect.py     worker of the test family fake-detect (NumPy only): fit, predict, self_check
   workers/_embedding.py      the embedding loop of the backbone workers (NumPy + Pillow): decode, batches, segments
-  workers/backbone.py        worker of the backbone components (torch + timm; ViTs and CNNs): embed, self_check
+  workers/backbone.py        worker of the backbone components (torch + timm; ViTs and CNNs): embed, export, self_check
   workers/finetune.py        worker of cls-finetune-timm (torch + timm): fit, predict, export, self_check
   components.py              component files, variants, extractor fingerprint
   components/<id>.json       a shared network (today dinov2): preprocessing, output, pinned weights per variant
@@ -118,7 +118,7 @@ src/continuous_learning/ml/
   heads.py                   prototype, ridge and k-NN heads and the levels (NumPy, runs in the server)
   learn.py                   the learn_and_suggest job: support, head, measure, card, suggestions
   measure.py                 accuracy, macro-F1 and recall per class with a seeded group bootstrap
-  models.py                  the immutable model cards, models/m<N>/card.json in the project
+  models.py                  the immutable model cards, models/m<N>/card.json in the project, and head.npz of memory
   versions.py                current version per type, the answers of each version, the run logs
   promote.py                 make a version current (manual) and write its answers as suggestions
   compare.py                 two versions on the same reference images: paired bootstrap verdict
@@ -128,7 +128,7 @@ src/continuous_learning/ml/
   box_predictions.py         reads and checks boxes.jsonl; score threshold, NMS per class, at most 100 boxes per image
   box_levels.py              Likely / Uncertain of a suggested box: score threshold calibrated on the validation boxes
   detect.py                  the ml_train and ml_predict jobs of the detection families: data, worker, card, measure
-  model_export.py            the ml_export_model job: ONNX + model.json in a folder
+  model_export.py            the ml_export_model job: ONNX + model.json in a folder (fine-tuned, or memory with its head)
   bench.py                   continuous-learning bench: images/s and peak RAM
   families/<family_id>/
     manifest.json            declaration (section 2.1)

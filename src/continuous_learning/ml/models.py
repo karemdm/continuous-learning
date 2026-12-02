@@ -5,6 +5,7 @@ On disk, inside the project folder::
     models/m<N>/card.json
     models/m<N>/answers.json      what the version answered for every image it saw (``ml/versions.py``)
     models/m<N>/support.json      the ids of the images it learned from (``{"format_version", "ids"}``)
+    models/m<N>/head.npz          the head of a memory version, to export it (``heads.head_arrays``)
     models/m<N>/weights/          the fine-tuned weights (family ``cls-finetune-timm``)
     models/retired.json           {"format_version": 1, "highest": 3}: the largest number a deleted one had
 
@@ -21,6 +22,8 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
+import numpy as np
+
 from continuous_learning.core.errors import AppError, DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 
@@ -28,6 +31,7 @@ FORMAT_VERSION = 1
 MODELS_FOLDER = "models"
 CARD_FILE = "card.json"
 SUPPORT_FILE = "support.json"
+HEAD_FILE = "head.npz"
 RETIRED_FILE = "retired.json"
 FOLDER_PATTERN = re.compile(r"^m(\d+)$")
 
@@ -148,6 +152,26 @@ def version_dir(project_dir: Path, number: int) -> Path:
         ``<project>/models/m<number>``.
     """
     return models_dir(project_dir) / f"m{number}"
+
+
+def write_head(project_dir: Path, number: int, arrays: dict[str, np.ndarray]) -> Path:
+    """Keep the head of a memory version next to its card (written before the card, never replaced).
+
+    Args:
+        project_dir: the project folder.
+        number: the model number (its folder was reserved).
+        arrays: what ``heads.head_arrays`` gives.
+
+    Returns:
+        The file, ``<project>/models/m<number>/head.npz``.
+    """
+    path = version_dir(project_dir, number) / HEAD_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(HEAD_FILE + ".tmp")
+    with temp.open("wb") as handle:
+        np.savez(handle, allow_pickle=False, **arrays)
+    temp.replace(path)
+    return path
 
 
 def write_card(

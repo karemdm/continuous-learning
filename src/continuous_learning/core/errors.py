@@ -797,6 +797,13 @@ class ModelNotPredictable(AppError):
         super().__init__("model_not_predictable", {"model": model})
 
 
+class ModelNotExportable(AppError):
+    """A memory version learned before its head was kept with it: learning again makes one that exports."""
+
+    def __init__(self, model: int) -> None:
+        super().__init__("model_not_exportable", {"model": model})
+
+
 class ModelsNotComparable(AppError):
     """Two versions cannot be compared (no answers kept, another type, no common reference image)."""
 
@@ -969,6 +976,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "model_is_current",
         "model_in_use",
         "model_not_predictable",
+        "model_not_exportable",
         "models_not_comparable",
         "compare_not_available",
         "errors_not_available",

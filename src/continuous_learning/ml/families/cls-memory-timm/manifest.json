@@ -27,7 +27,8 @@
   "operations": {
     "embed": {"where": "worker", "lane": "device"},
     "fit": {"where": "core", "lane": "light", "head": "auto"},
-    "predict": {"where": "core", "lane": "light"}
+    "predict": {"where": "core", "lane": "light"},
+    "export": {"where": "worker", "lane": "cpu", "formats": ["onnx"]}
   },
   "artefact": "head",
   "variants": [

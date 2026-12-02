@@ -30,7 +30,8 @@ class Family:
         self.views = int(params.get("views", 1))
         self.delay = SLOW_SECONDS if component.get("model") == "slow" else 0.0
         self.out_dir = Path(spec.get("out_dir") or "out")
-        self.images = list((spec.get("inputs") or {}).get("images") or [])
+        self.inputs = spec.get("inputs") or {}
+        self.images = list(self.inputs.get("images") or [])
 
     def encode(self, batch):
         if self.delay:
@@ -52,6 +53,24 @@ class Family:
             self.images, self.encode_batch, self.prepare, session, writer, self.batch_size
         )
         return {**result, "load_seconds": 0.0, "dim": self.dim, "device": "cpu"}
+
+    def export(self, session):
+        """A stand-in ``model.onnx`` (not a network) and what the real worker reads from ``head.npz``."""
+        with np.load(str(self.inputs["head"]), allow_pickle=False) as stored:
+            classes = [str(name) for name in stored["classes"]]
+            margin, distance = float(stored["margin_threshold"]), float(stored["distance_threshold"])
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        (self.out_dir / "model.onnx").write_bytes(b"fake onnx")
+        session.progress("export", 1, 1)
+        return {
+            "file": "model.onnx",
+            "opset": 17,
+            "classes": classes,
+            "margin_threshold": margin,
+            "distance_threshold": distance,
+            "check": "skipped",
+            "check_reason": "fake backbone",
+        }
 
     def self_check(self, session):
         vectors = self.encode(np.zeros((1, 3, self.size, self.size), dtype=np.float32))

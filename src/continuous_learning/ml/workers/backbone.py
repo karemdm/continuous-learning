@@ -1,4 +1,4 @@
-"""The worker of the backbone components (ViTs and CNNs through timm): ``embed`` and ``self_check``.
+"""The worker of the backbone components (ViTs and CNNs through timm): ``embed``, ``export``, ``self_check``.
 
 ``run.py`` loads this module by path and builds ``Family(spec)`` (the name the worker contract uses for every
 worker module, family or component). Everything it needs is in the spec the server wrote: ``component`` (timm
@@ -22,8 +22,16 @@ before (with the person's consent) and timm reads them from that file. ``spec["t
 
 **Views.** ``params.views`` (1, 4 or 8) averages the embeddings of the rotations (and mirror images) of every
 image for pictures that have no orientation (``_embedding.encode_views``); 1 is the plain embedding.
+
+**Export** (a memory version to ONNX). ``inputs.head`` is the ``head.npz`` the learning kept next to the card;
+the backbone (with its views), the L2 normalisation and the head (prototype, ridge or k-NN, as ``ml/heads.py``
+computes it in the server) become one network with the outputs ``scores`` ``(N, classes)`` and ``distance``
+``(N,)`` (mean cosine distance to the 3 nearest examples). When ``onnxruntime`` is installed the file is run
+once on random inputs and compared with PyTorch; otherwise the check is skipped and the result says why.
 """
 
+import importlib
+import importlib.util
 import time
 from pathlib import Path
 from typing import Any
@@ -34,10 +42,119 @@ import timm
 import torch
 
 SELF_CHECK_IMAGES = 2
+ONNX_OPSET = 17
+ONNX_TOLERANCE = 1e-3
+DISTANCE_K = 3  # the nearest examples of the distance of "Don't know" (``heads.DISTANCE_K``)
 # the token of the component file -> the ``global_pool`` of timm
 POOLS = {"cls": "token", "map": "map", "avg": "avg"}
 DEFAULT_TOKEN = "cls"  # a spec written before the token was passed
 VIT_PREFIX = "vit_"  # timm names of the vision transformers (built for the input size of the job)
+
+
+def quarter_turns(image: Any, turns: int) -> Any:
+    """Rotate a batch like ``np.rot90(batch, turns, axes=(2, 3))``, with operations ONNX knows (no ``rot90``).
+
+    Args:
+        image: ``(N, C, H, W)``.
+        turns: 0 to 3 quarter turns.
+
+    Returns:
+        The rotated batch.
+    """
+    if turns == 1:
+        return torch.flip(image, dims=[3]).transpose(2, 3)
+    if turns == 2:
+        return torch.flip(image, dims=[2, 3])
+    if turns == 3:
+        return torch.flip(image.transpose(2, 3), dims=[3])
+    return image
+
+
+class Views(torch.nn.Module):
+    """The backbone on the views of an image: the normalised mean of the embeddings of its rotations.
+
+    Args:
+        backbone: the timm model (``num_classes=0``).
+        views: 1, 4 or 8 (as ``_embedding.views_of``).
+    """
+
+    def __init__(self, backbone: Any, views: int) -> None:
+        super().__init__()
+        self.backbone = backbone
+        self.views = views
+
+    def forward(self, image: Any) -> Any:
+        """Embed a batch.
+
+        Args:
+            image: float32 ``(N, 3, size, size)``.
+
+        Returns:
+            float32 ``(N, dim)``, L2-normalised.
+        """
+        flips = [image, torch.flip(image, dims=[3])] if self.views == _embedding.DIHEDRAL else [image]
+        turns = 1 if self.views == 1 else _embedding.QUARTER_TURNS
+        views = [quarter_turns(flipped, turn) for flipped in flips for turn in range(turns)]
+        parts = [torch.nn.functional.normalize(self.backbone(view).float(), dim=1) for view in views]
+        total: Any = parts[0]
+        for part in parts[1:]:
+            total = total + part
+        return total if len(parts) == 1 else torch.nn.functional.normalize(total, dim=1)
+
+
+class MemoryModel(torch.nn.Module):
+    """A memory version as one network: the embedding, the head and the distance to the examples.
+
+    Args:
+        embed: the ``Views`` module.
+        arrays: the content of ``head.npz`` (``heads.head_arrays``).
+    """
+
+    prototypes: Any
+    coef: Any
+    intercept: Any
+    support: Any
+    votes: Any
+
+    def __init__(self, embed: Any, arrays: dict[str, np.ndarray]) -> None:
+        super().__init__()
+        self.embed = embed
+        self.head = str(arrays["head"])
+        self.k = int(arrays["k"])
+        self.near = min(DISTANCE_K, int(arrays["support"].shape[0]))
+        classes = int(arrays["prototypes"].shape[0])
+        votes = np.eye(classes, dtype=np.float32)[arrays["y"].astype(np.int64)]
+        for name, value in (
+            ("prototypes", arrays["prototypes"]),
+            ("coef", arrays["coef"]),
+            ("intercept", arrays["intercept"]),
+            ("support", arrays["support"]),
+            ("votes", votes),
+        ):
+            self.register_buffer(name, torch.from_numpy(np.ascontiguousarray(value, dtype=np.float32)))
+
+    def forward(self, image: Any) -> tuple[Any, Any]:
+        """Score the classes of a batch.
+
+        Args:
+            image: float32 ``(N, 3, size, size)``.
+
+        Returns:
+            ``scores`` float32 ``(N, classes)`` and ``distance`` float32 ``(N,)``.
+        """
+        vectors = self.embed(image)
+        sims = vectors @ self.support.T
+        if self.head == "prototype":
+            scores = vectors @ self.prototypes.T
+        elif self.head == "ridge":
+            scores = vectors @ self.coef + self.intercept
+        else:  # k-NN: the k most similar examples vote with max(cosine, 0); no positive vote: equal votes
+            values, order = torch.topk(sims, self.k, dim=1)
+            weights = torch.clamp(values, min=0.0)
+            weights = torch.where(weights.sum(dim=1, keepdim=True) > 0, weights, torch.ones_like(weights))
+            scores = (weights.unsqueeze(-1) * self.votes[order]).sum(dim=1) / weights.sum(dim=1, keepdim=True)
+        near = torch.topk(sims, self.near, dim=1).values
+        return scores, 1.0 - near.mean(dim=1)
 
 
 class Family:
@@ -66,7 +183,8 @@ class Family:
         self.views = int(params.get("views", 1))
         self.random_weights = bool((spec.get("test") or {}).get("random_weights"))
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
-        self.images: list[dict[str, str]] = list((spec.get("inputs") or {}).get("images") or [])
+        self.inputs: dict[str, Any] = spec.get("inputs") or {}
+        self.images: list[dict[str, str]] = list(self.inputs.get("images") or [])
         self.model: Any = None
 
     def load(self) -> float:
@@ -150,6 +268,64 @@ class Family:
             self.images, self.encode_batch, self.prepare, session, writer, self.batch_size
         )
         return {**result, "load_seconds": round(load_seconds, 3), "dim": self.dim, "device": self.device}
+
+    def export(self, session: Any) -> dict[str, Any]:
+        """Write ``model.onnx``: the backbone and the head of a memory version as one network.
+
+        Args:
+            session: the protocol session.
+
+        Returns:
+            ``{file, bytes, opset, classes, margin_threshold, distance_threshold, check, check_reason,
+            max_difference}``; ``check`` is ``passed``, ``failed`` or ``skipped``.
+        """
+        self.load()
+        with np.load(str(self.inputs.get("head")), allow_pickle=False) as stored:
+            arrays = {name: stored[name] for name in stored.files}
+        model = MemoryModel(Views(self.model, self.views), arrays).eval().to(self.device)
+        example = torch.from_numpy(
+            np.random.default_rng(self.seed).standard_normal((2, 3, self.size, self.size)).astype(np.float32)
+        ).to(self.device)
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        target = self.out_dir / "model.onnx"
+        session.progress("export", 0, 2)
+        torch.onnx.export(
+            model,
+            (example,),
+            str(target),
+            input_names=["image"],
+            output_names=["scores", "distance"],
+            dynamic_axes={"image": {0: "batch"}, "scores": {0: "batch"}, "distance": {0: "batch"}},
+            opset_version=ONNX_OPSET,
+            dynamo=False,
+        )
+        session.progress("export", 1, 2)
+        result: dict[str, Any] = {
+            "file": target.name,
+            "bytes": target.stat().st_size,
+            "opset": ONNX_OPSET,
+            "classes": [str(name) for name in arrays["classes"]],
+            "margin_threshold": float(arrays["margin_threshold"]),
+            "distance_threshold": float(arrays["distance_threshold"]),
+        }
+        if importlib.util.find_spec("onnxruntime") is None:  # optional: the check is skipped without it
+            session.progress("export", 2, 2)
+            return {**result, "check": "skipped", "check_reason": "onnxruntime is not installed"}
+        onnxruntime = importlib.import_module("onnxruntime")
+        runtime = onnxruntime.InferenceSession(str(target), providers=["CPUExecutionProvider"])
+        exported = runtime.run(["scores", "distance"], {"image": example.cpu().numpy()})
+        with torch.inference_mode():
+            expected = [part.float().cpu().numpy() for part in model(example)]
+        difference = max(
+            float(np.max(np.abs(got - want))) for got, want in zip(exported, expected, strict=True)
+        )
+        session.progress("export", 2, 2)
+        return {
+            **result,
+            "check": "passed" if difference <= ONNX_TOLERANCE else "failed",
+            "check_reason": "",
+            "max_difference": difference,
+        }
 
     def self_check(self, session: Any) -> dict[str, Any]:
         """Check shape, norm and determinism on random inputs.

@@ -107,6 +107,18 @@ no class to accept or correct: a class chosen there is a plain `human` label. `P
 takes the last review back and the image is pending again; `POST .../suggestions/{image}/accept` is an alias of
 one `accept`. `confirmed` and `corrected` count as examples at the next learning.
 
+**Export.** `POST .../models/{n}/export` (Models > Versions, "Export to ONNX") writes a memory version as one
+network: the backbone of its embeddings (the same component, variant, size and rotation averaging) followed by
+the head the learning kept next to the card (`models/m<N>/head.npz`: the prototypes, the ridge weights or the
+examples of the k-NN head, and the thresholds of the levels). `model.onnx` (opset 17) takes `image`, float32
+`(N, 3, size, size)` after the squash resize and the mean and std of the component, and gives `scores`
+`(N, classes)`, the scores of the head (the largest is the answer), and `distance` `(N,)`, the mean cosine
+distance to the 3 nearest examples. `model.json` holds the classes in the order of the scores, the
+preprocessing, the head, the thresholds of *Likely* (the margin) and *Don't know* (the distance) and the card.
+The file answers like the app: a test compares its scores and distances with the head of the server on the same
+images. A version learned before the head was kept answers `model_not_exportable`: learning again makes one
+that exports. The other memory families export the same way.
+
 ## The family `cls-memory-siglip2` (available)
 
 The same learning from examples as `cls-memory-dinov2`, with the component `siglip2` as the backbone: the SigLIP 2
@@ -271,8 +283,8 @@ ML Python (extra `onnx`); when ONNX Runtime is installed too, the file is run on
 | Family id | Network | Licence | Variants and weights | CPU / GPU | Input | ONNX | Maturity | Status |
 |---|---|---|---|---|---|---|---|---|
 | `cls-memory-dinov2` | DINOv2 + automatic head (prototype, ridge, k-NN) | Apache-2.0 code and weights [Fact] | ViT-S/14 22 M, 88 MB; ViT-B/14 86 M, 346 MB (the backbone above); ViT-L/14 about 1.2 GB; `reg4` variants | good / good | 224, 448, 672 px (multiples of 14); optional 2x2 tiling + global | yes (backbone + head fused) | proven | available |
-| `cls-memory-siglip2` | SigLIP 2 ViT-B/16 image tower (attention pooling) + automatic head (section above) | Apache-2.0 code and weights [Fact: model card of `timm/vit_base_patch16_siglip_224.v2_webli`] | ViT-B/16 93 M, 372 MB | slow / good | 224 px (fixed by the checkpoint) | not yet | practical | available |
-| `cls-memory-timm` | ConvNeXt-T or EfficientNet-B0 (timm, ImageNet weights) + automatic head (section above) | Apache-2.0 code and weights [Fact: model cards of `timm/convnext_tiny.fb_in22k_ft_in1k` and `timm/efficientnet_b0.ra_in1k`] | ConvNeXt-T 28 M, 114 MB; EfficientNet-B0 5.3 M, 21 MB | good / good | ConvNeXt-T 224, 288, 384 px; EfficientNet-B0 224, 448 px | not yet | practical | available |
+| `cls-memory-siglip2` | SigLIP 2 ViT-B/16 image tower (attention pooling) + automatic head (section above) | Apache-2.0 code and weights [Fact: model card of `timm/vit_base_patch16_siglip_224.v2_webli`] | ViT-B/16 93 M, 372 MB | slow / good | 224 px (fixed by the checkpoint) | yes (backbone + head fused) | practical | available |
+| `cls-memory-timm` | ConvNeXt-T or EfficientNet-B0 (timm, ImageNet weights) + automatic head (section above) | Apache-2.0 code and weights [Fact: model cards of `timm/convnext_tiny.fb_in22k_ft_in1k` and `timm/efficientnet_b0.ra_in1k`] | ConvNeXt-T 28 M, 114 MB; EfficientNet-B0 5.3 M, 21 MB | good / good | ConvNeXt-T 224, 288, 384 px; EfficientNet-B0 224, 448 px | yes (backbone + head fused) | practical | available |
 | `cls-memory-dinov3` | DINOv3 + automatic head | DINOv3 License, gated [Fact] | ViT-S/16 21 M, S+/16 29 M, ConvNeXt-T 29 M [Fact] | good / good | multiples of 16 | yes [Verify] | proven (paper) | planned |
 | `cls-finetune-timm` | EfficientNet-B0 or DINOv2 ViT-S/14, last blocks + linear head fine-tuned (section above) | Apache-2.0 code and weights [Fact] | EfficientNet-B0 5.3 M, 21 MB; ViT-S/14 22 M, 88 MB | slow / good | 224, 448 | yes (`model.onnx` + `model.json`) | practical | available |
 | `cls-finetune-dinov2` | DINOv2 ViT-B/14 or LoRA + linear head | Apache-2.0 | ViT-B/14 | slow / good | 224, 448 | yes | practical | planned |

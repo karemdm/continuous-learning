@@ -80,6 +80,16 @@ export function boxMeasureTiles(measure) {
 }
 
 /**
+ * Tell whether a version can be exported to ONNX: a fine-tuned classifier, or a memory one that kept its head
+ * (a detector has no ONNX export yet).
+ * @param {Object} card - a version card.
+ * @returns {boolean} true when the export button is offered.
+ */
+export function exportable(card) {
+  return !isBoxCard(card) && (isFinetuned(card) || card.artefact?.kind === "head");
+}
+
+/**
  * Make the tiles that say what the version measured on the reference images.
  * @param {Object} card - a version card.
  * @returns {HTMLElement} the tiles, or the sentence that says why there is no measure.
@@ -125,7 +135,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   if (isCurrent && finetuned) {
     buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: predicting?.busy === true, onclick: () => actions.predict(card.number) }, icon("sparkle"), el("span", { text: t("ui.models.predict.button") })));
   }
-  if (finetuned && !isBoxCard(card)) {  // a detector has no ONNX export yet
+  if (exportable(card)) {
     buttons.push(el("button", { type: "button", class: "btn btn-secondary", onclick: () => actions.export(card.number) }, icon("download"), el("span", { text: t("ui.models.export.button") })));
   }
   const reasonId = `compare-reason-${card.number}`;
@@ -150,7 +160,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   if (seconds !== undefined && seconds !== null) {
     rows.push([t("ui.models.card.took"), formatDuration(seconds)]);
   }
-  if (card.artefact?.bytes) {
+  if (finetuned && card.artefact?.bytes) {
     rows.push([t("ui.models.card.weights"), formatBytes(card.artefact.bytes)]);
   }
   if (!finetuned && card.head?.head) {

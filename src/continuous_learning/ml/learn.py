@@ -15,7 +15,8 @@ fitted in the server) and does:
 4. **Measure.** The answers for the reference images (the ones no person has labelled) are compared with the
    reference classes: accuracy, macro-F1 and recall per class with a seeded group-bootstrap interval, or
    "not enough data" below the floor (``ml/measure.py``).
-5. **Card.** ``models/m<N>/card.json`` (``ml/models.py``), written once.
+5. **Card.** ``models/m<N>/card.json`` (``ml/models.py``), written once, with the head next to it
+   (``head.npz``: what the ONNX export of the version fuses with the backbone).
 6. **Suggestions.** Every image nobody labelled gets a guess: the top class, the level, the three best classes
    and the three nearest examples. The guesses are kept with the card (``ml/versions.py``) and written in the
    ``suggestions`` of the label files while no version was made current, or when this one is; labels,
@@ -58,9 +59,10 @@ from continuous_learning.ml.heads import (
     Model,
     Predictions,
     fit,
+    head_arrays,
 )
 from continuous_learning.ml.measure import measure
-from continuous_learning.ml.models import list_cards, reserve_number, write_card
+from continuous_learning.ml.models import HEAD_FILE, list_cards, reserve_number, write_card, write_head
 from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.versions import (
     CANCELLED,
@@ -474,11 +476,14 @@ def learn_steps(
     levels = Counter(predictions.level)
     log.write(step=WRITING)
     number = reserve_number(project_dir)
+    head_file = write_head(project_dir, number, head_arrays(model))
     per_class = {name: int(counts.get(name, 0)) for name in sorted(counts)}
     card: JsonObject = {
         "type": annotation_type,
         "family": family.id,
         "family_version": family.version,
+        "approach": MEMORY,
+        "artefact": {"kind": "head", "files": [HEAD_FILE], "bytes": head_file.stat().st_size},
         "created": now_iso(),
         "job": context.job_id,
         "extractor": {

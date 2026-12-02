@@ -106,6 +106,7 @@
   "error.model_is_current": "Model m{model} is the current one: make another version current before deleting it.",
   "error.model_in_use": "Model m{model} cannot be deleted now: {reason}. Wait for it to finish and try again.",
   "error.model_not_predictable": "Model {model} learns from examples: learn again to refresh its suggestions.",
+  "error.model_not_exportable": "Model {model} was learned before versions kept their head: learn again to export the new version.",
   "error.compare_not_available": "Comparing versions is not available yet for the type {type} (boxes): only classification versions can be compared.",
   "error.models_not_comparable": "Models {a} and {b} cannot be compared: {reason}.",
   "error.export_not_installed": "Exporting to ONNX needs packages that are not installed ({missing}). In the folder of the application, run: \"{python}\" -m pip install \".[{extra}]\" (that is the Python used for machine learning). Nothing else is affected.",
