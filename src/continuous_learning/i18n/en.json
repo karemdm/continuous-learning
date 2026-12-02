@@ -123,6 +123,7 @@
   "error.not_found": "Nothing was found at this address.",
   "error.method_not_allowed": "This address does not accept this method.",
   "error.errors_not_available": "The errors of m{model} cannot be shown: it was made before the answers of a version were kept. Learn again to see them.",
+  "error.run_not_found": "There is no run {job} for this type.",
   "area.projects": "Projects",
   "area.overview": "Overview",
   "area.data": "Data",

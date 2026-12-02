@@ -762,6 +762,13 @@ class FamilyNotMemory(AppError):
         super().__init__("family_not_memory", {"family": family})
 
 
+class RunNotFound(AppError):
+    """No run of the annotation type has this job."""
+
+    def __init__(self, job: str) -> None:
+        super().__init__("run_not_found", {"job": job})
+
+
 class ModelNotFound(AppError):
     """No model version has this number in the annotation type."""
 
@@ -980,6 +987,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "models_not_comparable",
         "compare_not_available",
         "errors_not_available",
+        "run_not_found",
         *ML_ERROR_CODES,
         *IMAGE_REFUSAL_CODES,
         "not_found",

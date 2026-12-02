@@ -425,3 +425,81 @@ def reconcile_runs(project_dir: Path, annotation_type: str, active: Collection[s
             project_dir, str(run["job"]), {**run, "state": FAILED, "error": INTERRUPTED, "finished": finished}
         )
     return len(stale)
+
+
+def best_of(history: list[JsonObject]) -> float | None:
+    """Give the best validation macro-F1 of a training.
+
+    Args:
+        history: the epochs.
+
+    Returns:
+        The highest ``val_macro_f1``, or None without epochs.
+    """
+    values = [
+        float(row["val_macro_f1"]) for row in history if isinstance(row.get("val_macro_f1"), int | float)
+    ]
+    return max(values) if values else None
+
+
+def run_summary(run: JsonObject, cards: dict[int, JsonObject]) -> JsonObject:
+    """Give the row of a run: the log without its history, with what its version measured and suggested.
+
+    The measure and the suggestions are read from the card of the version (one source of truth, never copied
+    into the log).
+
+    Args:
+        run: the log.
+        cards: the cards of the type by number.
+
+    Returns:
+        The row: ``epochs``, ``best``, ``measure`` and ``suggested`` (None without a version) and
+        ``model_exists`` (False for a version deleted since).
+    """
+    history = list(run.get("history") or [])
+    card = cards.get(run["model"]) if isinstance(run.get("model"), int) else None
+    row = {key: value for key, value in run.items() if key != "history"}
+    return {
+        **row,
+        "epochs": int(run.get("epochs") or len(history)),
+        "best": best_of(history),
+        "measure": None if card is None else card.get("measure"),
+        "suggested": None if card is None else card.get("suggested"),
+        "model_exists": card is not None,
+    }
+
+
+def runs_page(
+    runs: list[JsonObject], cards: dict[int, JsonObject], limit: int, before: int | None
+) -> tuple[list[JsonObject], int | None]:
+    """Give one page of rows, newest first, after a run number (keyset paging: a new run never shifts a page).
+
+    Args:
+        runs: the logs, newest first (``list_runs``).
+        cards: the cards of the type by number.
+        limit: the most rows.
+        before: only the runs with a lower ``seq``; None for the first page.
+
+    Returns:
+        The rows and the ``seq`` to ask the next page with, or None at the end.
+    """
+    kept = [run for run in runs if before is None or int(run.get("seq") or 0) < before]
+    page = kept[:limit]
+    following = int(page[-1].get("seq") or 0) if len(kept) > limit and page else None
+    return [run_summary(run, cards) for run in page], following
+
+
+def run_of(runs: list[JsonObject]) -> dict[int, JsonObject]:
+    """Map each version to the run that made it.
+
+    Args:
+        runs: the logs.
+
+    Returns:
+        Version number to ``{job, seq}``.
+    """
+    return {
+        int(run["model"]): {"job": run.get("job"), "seq": run.get("seq")}
+        for run in runs
+        if isinstance(run.get("model"), int)
+    }

@@ -96,7 +96,7 @@ def test_refusals(client, tmp_path, fake_families, fake_components, colour_image
     assert client.get(f"{base}/models/compare?a=1&b=2").status_code == 404
     assert client.post(f"{base}/models/3/export", json={"folder": str(tmp_path / "x")}).status_code == 404
     assert client.get(f"/api/projects/{pid}/types/detection/runs").status_code == 404
-    assert client.get(f"{base}/runs").json() == {"runs": []}
+    assert client.get(f"{base}/runs").json() == {"runs": [], "total": 0, "next": None}
 
 
 def test_a_version_that_is_not_current_can_be_deleted_and_its_number_is_never_used_again(
@@ -252,3 +252,24 @@ def test_the_errors_of_a_detection_version_are_read_only_and_never_go_under_the_
     assert gone.status_code == 409 and gone.json()["code"] == "errors_not_available"
     other = client.post("/api/projects", json={"name": "Classes", "types": ["classification"]}).json()["id"]
     assert client.get(f"/api/projects/{other}/types/classification/models/1/errors").status_code == 422
+
+
+def test_runs_are_paged_by_number_and_a_version_links_back_to_its_run(client, tmp_path, make_image):
+    pid, _ = boxes_project(client, tmp_path, make_image)
+    base = f"/api/projects/{pid}{BOXES}"
+    for _ in range(3):
+        response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
+        assert poll(client, response.json()["id"])["state"] == "done"
+    page = client.get(f"{base}/runs", params={"limit": 2}).json()
+    assert page["total"] == 3 and [run["seq"] for run in page["runs"]] == [3, 2] and page["next"] == 2
+    assert page["runs"][0]["kind"] == "finetune" and page["runs"][0]["measure"]["status"] == "measured"
+    rest = client.get(f"{base}/runs", params={"limit": 2, "before": page["next"]}).json()
+    assert [run["seq"] for run in rest["runs"]] == [1] and rest["next"] is None
+    job = page["runs"][0]["job"]
+    one = client.get(f"{base}/runs/{job}").json()
+    assert one["seq"] == 3 and "history" in one and one["model_exists"] is True
+    assert client.get(f"{base}/runs/j9999").status_code == 404
+    card = client.get(f"{base}/models/{one['model']}").json()
+    assert card["run"] == {"job": job, "seq": 3}
+    listed = client.get(f"{base}/models").json()["models"]
+    assert {item["number"]: item["run"]["seq"] for item in listed} == {3: 3, 2: 2, 1: 1}

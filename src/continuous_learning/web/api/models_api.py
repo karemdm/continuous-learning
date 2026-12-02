@@ -13,7 +13,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.errors import CompareNotAvailable, ErrorsNotAvailable
+from continuous_learning.core.errors import CompareNotAvailable, ErrorsNotAvailable, RunNotFound
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.labels import BOX_TYPES, ensure_box_type
@@ -32,6 +32,7 @@ from continuous_learning.ml.finetune import (
 )
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.model_export import submit_model_export
+from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.promote import make_current
 from continuous_learning.ml.versions import (
     list_runs,
@@ -40,6 +41,9 @@ from continuous_learning.ml.versions import (
     rebuild_runs,
     reconcile_runs,
     record_reference_look,
+    run_of,
+    run_summary,
+    runs_page,
 )
 from continuous_learning.projects.projects import require_type
 from continuous_learning.web.api.images_api import ImagesDep
@@ -80,9 +84,11 @@ class ModelExportIn(Strict):
 
 
 class RunsOut(BaseModel):
-    """Answer of ``GET .../runs``: the trainings, newest first, each with its history per epoch."""
+    """Answer of ``GET .../runs``: one page of the learnings, newest first, the total and the next page."""
 
     runs: list[dict[str, Any]]
+    total: int = 0
+    next: int | None = None
 
 
 class CurrentOut(BaseModel):
@@ -161,7 +167,14 @@ def train(
 
 
 @router.get(TYPE_PATH + "/runs")
-def runs(project_id: str, annotation_type: str, images: ImagesDep, scheduler: SchedulerDep) -> RunsOut:
+def runs(
+    project_id: str,
+    annotation_type: str,
+    images: ImagesDep,
+    scheduler: SchedulerDep,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    before: Annotated[int | None, Query(ge=1)] = None,
+) -> RunsOut:
     """List every learning of a type with its state and, for a training, its history per epoch.
 
     Before reading, under the project lock, the versions made before runs were kept get their run (rebuilt
@@ -172,11 +185,15 @@ def runs(project_id: str, annotation_type: str, images: ImagesDep, scheduler: Sc
         annotation_type: the annotation type.
         images: the image store.
         scheduler: the job queue (which jobs still run).
+        limit: the most runs in the page.
+        before: only the runs with a lower ``seq`` (the ``next`` of the page before).
 
     Returns:
-        The runs, newest first: ``seq``, ``kind``, ``origin``, family, variant, device, parameters, ``state``
-        (``running``, ``done``, ``cancelled`` or ``failed`` with ``error``), ``step``, ``history`` (loss and
-        validation macro-F1 per epoch of a training) and the version made (``model``).
+        One page of runs, newest first: ``seq``, ``kind``, ``origin``, family, variant, device, parameters,
+        ``state`` (``running``, ``done``, ``cancelled`` or ``failed`` with ``error``), ``step``, ``history``
+        (loss and validation macro-F1 per epoch of a training), ``epochs`` and ``best``, the version made
+        (``model``, ``model_exists``) with what it measured and suggested (from its card); ``total`` and
+        ``next``.
     """
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
@@ -184,7 +201,41 @@ def runs(project_id: str, annotation_type: str, images: ImagesDep, scheduler: Sc
     with images.projects.lock(project_id):
         rebuild_runs(project_dir, annotation_type)
         reconcile_runs(project_dir, annotation_type, active, now_iso())
-    return RunsOut(runs=list_runs(project_dir, annotation_type))
+    found = list_runs(project_dir, annotation_type)
+    cards = {int(card["number"]): card for card in list_cards(project_dir, annotation_type)}
+    rows, following = runs_page(found, cards, limit, before)
+    # the history stays in the rows until the screen reads it from runs/{job}
+    full = {str(run.get("job")): run.get("history", []) for run in found}
+    return RunsOut(
+        runs=[{**row, "history": full.get(str(row.get("job")), [])} for row in rows],
+        total=len(found),
+        next=following,
+    )
+
+
+@router.get(TYPE_PATH + "/runs/{job}")
+def get_run(project_id: str, annotation_type: str, job: str, images: ImagesDep) -> dict[str, Any]:
+    """Give one run with its history per epoch and what its version measured and suggested.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        job: the job of the run (``m<N>`` for a rebuilt run without its job).
+        images: the image store.
+
+    Returns:
+        The row of the run (as in ``GET .../runs``) with ``history``; 404 ``run_not_found``.
+
+    Raises:
+        RunNotFound: if the type has no run with this job.
+    """
+    require_type(images.projects.get(project_id), annotation_type)
+    project_dir = images.projects.path_of(project_id)
+    found = next((run for run in list_runs(project_dir, annotation_type) if run.get("job") == job), None)
+    if found is None:
+        raise RunNotFound(job)
+    cards = {int(card["number"]): card for card in list_cards(project_dir, annotation_type)}
+    return {**run_summary(found, cards), "history": found.get("history", [])}
 
 
 @router.get(TYPE_PATH + "/models/current")
@@ -321,10 +372,12 @@ def get_model(project_id: str, annotation_type: str, number: int, images: Images
         images: the image store.
 
     Returns:
-        The card; 404 ``model_not_found``.
+        The card with ``run`` (``{job, seq}`` of the run that made it, or None); 404 ``model_not_found``.
     """
     require_type(images.projects.get(project_id), annotation_type)
-    return version_card(images.projects.path_of(project_id), annotation_type, number)
+    project_dir = images.projects.path_of(project_id)
+    card = version_card(project_dir, annotation_type, number)
+    return {**card, "run": run_of(list_runs(project_dir, annotation_type)).get(number)}
 
 
 @router.get(TYPE_PATH + "/models/{number}/impact")

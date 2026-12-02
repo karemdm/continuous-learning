@@ -123,6 +123,7 @@
   "error.not_found": "Nada foi encontrado neste endereço.",
   "error.method_not_allowed": "Este endereço não aceita este método.",
   "error.errors_not_available": "Os erros do m{model} não podem ser mostrados: ele foi feito antes de as respostas das versões serem guardadas. Aprenda de novo para vê-los.",
+  "error.run_not_found": "Não existe a execução {job} para este tipo.",
   "area.projects": "Projetos",
   "area.overview": "Visão geral",
   "area.data": "Dados",

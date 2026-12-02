@@ -6,6 +6,7 @@ from continuous_learning.core.errors import DamagedFile
 from continuous_learning.ml.models import reserve_number, write_card
 from continuous_learning.ml.versions import (
     RunLog,
+    best_of,
     current_path,
     list_runs,
     next_seq,
@@ -14,7 +15,9 @@ from continuous_learning.ml.versions import (
     rebuild_runs,
     reconcile_runs,
     record_reference_look,
+    run_of,
     run_path,
+    runs_page,
     started_before,
     suggesting_version,
     write_answers,
@@ -135,3 +138,21 @@ def test_a_run_left_running_when_the_app_closed_is_failed_once(tmp_path):
     states = {run["job"]: (run["state"], run.get("error")) for run in list_runs(tmp_path, "classification")}
     assert states == {"j1": ("failed", "interrupted"), "j2": ("running", None)}
     assert reconcile_runs(tmp_path, "classification", {"j2"}, "later") == 0
+
+
+def test_rows_carry_what_the_version_measured_and_pages_follow_the_run_numbers(tmp_path):
+    for seq in range(1, 6):
+        run = {"type": "classification", "seq": seq, "state": "done", "model": seq}
+        log = RunLog(tmp_path, f"j{seq}", run)
+        log.history.extend([{"epoch": 1, "val_macro_f1": 0.5}, {"epoch": 2, "val_macro_f1": 0.75}])
+        log.write()
+    runs = list_runs(tmp_path, "classification")
+    cards = {5: {"measure": {"status": "measured"}, "suggested": {"n": 3}}, 4: {"measure": None}}
+    first, following = runs_page(runs, cards, 2, None)
+    assert [row["seq"] for row in first] == [5, 4] and following == 4
+    assert "history" not in first[0] and first[0]["epochs"] == 2 and first[0]["best"] == 0.75
+    assert first[0]["measure"] == {"status": "measured"} and first[0]["model_exists"] is True
+    rest, end = runs_page(runs, cards, 10, following)
+    assert [row["seq"] for row in rest] == [3, 2, 1] and end is None
+    assert rest[0]["model_exists"] is False and rest[0]["measure"] is None
+    assert run_of(runs)[5] == {"job": "j5", "seq": 5} and best_of([]) is None

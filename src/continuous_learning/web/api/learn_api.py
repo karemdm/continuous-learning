@@ -19,7 +19,7 @@ from continuous_learning.ml.detect import box_learn_state
 from continuous_learning.ml.devices import AUTO
 from continuous_learning.ml.learn import FAMILY_ID, LearnState, learn_state, memory_family, submit_learn
 from continuous_learning.ml.models import list_cards, read_support
-from continuous_learning.ml.versions import read_current
+from continuous_learning.ml.versions import list_runs, read_current, run_of
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.labels_api import LabelOut, LabelsDep, label_out
@@ -302,9 +302,10 @@ def models(project_id: str, annotation_type: str, images: ImagesDep, labels: Lab
         labels: the label store.
 
     Returns:
-        The cards, newest first, the state (examples, per class, whether it can learn now and how many came
-        after the newest model) and the number of the current version, if one was chosen. For a type of
-        boxes the examples per class are boxes (``unit`` ``boxes``).
+        The cards, newest first (each with ``run``: the ``{job, seq}`` of the run that made it), the
+        state (examples, per class, whether it can learn now and how many came after the newest model) and
+        the number of the current version, if one was chosen. For a type of boxes the examples per class are
+        boxes (``unit`` ``boxes``).
     """
     if annotation_type in BOX_TYPES:
         state = box_learn_state(images, labels, project_id, annotation_type)
@@ -312,12 +313,13 @@ def models(project_id: str, annotation_type: str, images: ImagesDep, labels: Lab
         state = learn_state(images, labels, project_id, annotation_type)
     project_dir = images.projects.path_of(project_id)
     known = images.load(project_id)
+    made_by = run_of(list_runs(project_dir, annotation_type))
     cards = []
     for card in list_cards(project_dir, annotation_type):
         support = read_support(project_dir, int(card["number"]))
         # how many of the images it learned from the project no longer has (None: the list was not kept)
         gone = None if support is None else sum(1 for image_id in support if image_id not in known)
-        cards.append({**card, "support_missing": gone})
+        cards.append({**card, "support_missing": gone, "run": made_by.get(int(card["number"]))})
     return ModelsOut(
         models=list(reversed(cards)),
         state=state_out(state),
