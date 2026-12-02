@@ -7,8 +7,7 @@ the name of its ``category_id`` in ``categories`` (the id itself when the catego
 
 An annotation with ``iscrowd`` set is a region, not an object: it is refused (``box_crowd``). One with no
 ``bbox`` (a segmentation only) is refused (``box_shape``) and one whose ``bbox`` is not four numbers is
-refused (``box_invalid``). An image the file lists with no annotation is imported with no boxes and is *not*
-marked complete: COCO does not say whether nobody annotated it or it has no object.
+refused (``box_invalid``). An image the file lists with no annotation is imported with no boxes.
 """
 
 import json

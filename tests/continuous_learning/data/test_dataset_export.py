@@ -748,12 +748,9 @@ def test_exporting_boxes_and_importing_them_again_gives_the_same_boxes(
     import_boxes(stack, again, tmp_path / "out", annotation_format)
     before, before_complete = boxes_of(stack, pid)
     after, after_complete = boxes_of(stack, again)
-    assert before == expected | {"img1.jpg": []}  # the empty file is a complete image with no box
-    assert before_complete == {"img1.jpg"}
-    if annotation_format == "yolo":  # an empty label file says "nothing here": still complete
-        assert (after, after_complete) == (before, before_complete)
-    else:  # COCO and CVAT do not say it: the image comes back with no label
-        assert after == {name: found for name, found in before.items() if found} and after_complete == set()
+    assert before == expected | {"img1.jpg": []}  # the empty file is an image with no box
+    assert before_complete == set(before)  # the files list every object: every image is complete
+    assert (after, after_complete) == (before, before_complete)  # in every format, No object included
     stored = json.loads((tmp_path / "out" / "manifest.json").read_text(encoding="utf-8"))
     assert stored["format"] == annotation_format and stored["type"] == "detection"
     assert stored["counts"]["boxes"] == sum(map(len, expected.values()))

@@ -26,10 +26,13 @@ refused. A refused box is never an error of the import: it is counted with its r
 ``box_crowd``, ``box_invalid``, ``box_degenerate``, ``box_outside``) and the first ones are listed with their
 image.
 
-**complete.** An image is marked ``complete`` (every object is drawn, the rest is background) only when the
-format says so, which is only the case of an image with no box at all (an empty YOLO label file); COCO and
-CVAT list an image with no annotation without saying whether it was annotated, and an image that had boxes is
-never marked. An image with no box that is not marked stays unlabeled (it is imported, with no label).
+**complete.** An annotation file of these formats lists every object of an image it mentions, so by default
+(``all_listed``) every image with boxes is marked ``complete`` (every object is drawn, the rest is background)
+and an image the file lists with no box (an empty YOLO label file, a COCO image with no annotation, a CVAT
+image with no shape) is marked ``complete`` with no object (No object). An image stays unmarked (In progress
+when it has boxes, to label when it has none) when the person says the files do not list every object, and
+also when the reader refused a shape of it, or when it had boxes and every one was ignored or left out:
+objects of it are missing. Only the images marked ``complete`` teach detection (``Labels.box_dataset``).
 
 The result of the job is the one of ``import_images`` plus ``labels``: ``set``, ``replaced``, ``kept``,
 ``same``, ``unlabeled`` (images with no box), ``in_import`` (the same bytes listed twice with other boxes),
@@ -53,7 +56,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.images import Candidate, Images, check_folder
 from continuous_learning.data.importing.box_coco import scan_coco
 from continuous_learning.data.importing.box_cvat import scan_cvat
-from continuous_learning.data.importing.box_scan import COCO, CVAT, FORMATS, YOLO, BoxScan
+from continuous_learning.data.importing.box_scan import COCO, CVAT, FORMATS, YOLO, BoxScan, ImageBoxes
 from continuous_learning.data.importing.box_yolo import scan_yolo
 from continuous_learning.data.importing.jobs import (
     ensure_no_import,
@@ -132,7 +135,8 @@ class BoxPreview:
         images: images the source lists that were found.
         with_boxes: of those, the ones with at least one box inside the image.
         without_boxes: the ones with none.
-        complete: of those, the ones the format says have no object (they would be marked complete).
+        complete: of those, the ones that would be marked complete when the files list every object (a
+            refused shape or a box entirely outside the image leaves an image out).
         boxes: boxes in all groups.
         refused: boxes that cannot be used, by reason: what the reader refused and the boxes entirely outside
             the image (``box_outside``, not counted in the groups); a box with no area is checked on apply.
@@ -177,7 +181,7 @@ class PlannedImage:
     Attributes:
         candidate: the image file.
         boxes: ``(class id, bbox)`` of each box kept, ``bbox`` relative and not yet clamped.
-        complete: True when the format says the image has no object.
+        complete: True when the image is marked complete (Complete, or No object with no box).
         refused: the reasons the reader refused boxes of the image.
     """
 
@@ -203,6 +207,7 @@ class BoxPlan:
         per_class: images per class that teach, for ``teach_some``.
         seed: the seed of the draw.
         annotation_type: the annotation type the classes and labels belong to.
+        all_listed: True when the files list every object of each image (the images are marked complete).
     """
 
     images: list[PlannedImage]
@@ -216,6 +221,7 @@ class BoxPlan:
     per_class: int = DEFAULT_PER_CLASS
     seed: int = 0
     annotation_type: str = DETECTION
+    all_listed: bool = True
 
 
 @dataclass
@@ -374,6 +380,19 @@ def is_outside(bbox: Sequence[float]) -> bool:
     return max(0.0, x) >= min(1.0, x + w) or max(0.0, y) >= min(1.0, y + h)
 
 
+def _lists_all(entry: ImageBoxes, has_kept: bool) -> bool:
+    """Tell whether an image can be marked complete when the files list every object.
+
+    Args:
+        entry: the image as the reader found it.
+        has_kept: True when at least one of its boxes is kept (not ignored, not entirely outside the image).
+
+    Returns:
+        True when the reader refused no shape of the image and it either has no box (No object) or keeps one.
+    """
+    return not entry.refused and (has_kept or not entry.boxes)
+
+
 def build_box_preview(scan: BoxScan, classes: Sequence[ProjectClass], use_prefix: bool = False) -> BoxPreview:
     """Make the dry run of an import with boxes: nothing is copied or hashed.
 
@@ -396,7 +415,7 @@ def build_box_preview(scan: BoxScan, classes: Sequence[ProjectClass], use_prefix
             refused[BOX_OUTSIDE] += len(entry.boxes) - len(usable)
         clipped += sum(1 for box in usable if is_clipped(box.bbox))
         with_boxes += 1 if usable else 0
-        complete += 1 if entry.complete and not entry.boxes else 0
+        complete += 1 if _lists_all(entry, bool(usable)) else 0
         seen: set[str] = set()
         for box in usable:
             key = normalize_name(box.name)
@@ -452,6 +471,7 @@ def build_box_plan(
     purpose: str = TEACH_ALL,
     per_class: int = DEFAULT_PER_CLASS,
     seed: int = 0,
+    all_listed: bool = True,
 ) -> BoxPlan:
     """Keep the boxes whose name maps to a class.
 
@@ -463,6 +483,7 @@ def build_box_plan(
         purpose: ``teach_some``, ``measure_all`` or ``teach_all``.
         per_class: images per class that teach, for ``teach_some``.
         seed: the seed of the draw.
+        all_listed: True when the files list every object of each image, so the images are marked complete.
 
     Returns:
         The plan: every image of the scan, with the boxes of the names that were not ignored; boxes of an
@@ -478,7 +499,8 @@ def build_box_plan(
                 kept.append((class_id, box.bbox))
             else:
                 skipped += 1
-        planned.append(PlannedImage(entry.candidate, kept, entry.complete and not entry.boxes, entry.refused))
+        complete = all_listed and _lists_all(entry, bool(kept))
+        planned.append(PlannedImage(entry.candidate, kept, complete, entry.refused))
     return BoxPlan(
         planned,
         skipped,
@@ -490,6 +512,7 @@ def build_box_plan(
         purpose,
         per_class,
         seed,
+        all_listed=all_listed,
     )
 
 
@@ -541,7 +564,7 @@ def _items(
             tally.refused[reason] += 1
             if len(tally.items) < REFUSED_KEPT:
                 tally.items.append({"image": record.name, "reason": reason})
-        if not kept and not planned.complete:
+        if not kept and not (planned.complete and not planned.boxes):
             tally.outcomes["unlabeled"] += 1
             continue
         if image_id in chosen:
@@ -696,6 +719,7 @@ def run_import_boxes(
         "boxes": tally.boxes,
         "reference_boxes": tally.reference_boxes,
         "complete": tally.complete,
+        "all_listed": plan.all_listed,
         "refused": dict(tally.refused),
         "refused_items": shown,
         "refused_omitted": max(0, sum(tally.refused.values()) - len(shown)),
@@ -727,6 +751,7 @@ def submit_import_boxes(
     purpose: str = TEACH_ALL,
     per_class: int = DEFAULT_PER_CLASS,
     seed: int | None = None,
+    all_listed: bool = True,
 ) -> Job:
     """Create the new classes and queue the import of a scan with its boxes.
 
@@ -749,6 +774,8 @@ def submit_import_boxes(
             ``measure_all`` or ``teach_all`` (the default of this function).
         per_class: images per class that teach, for ``teach_some``.
         seed: the seed of the draw; None takes the one of the project.
+        all_listed: True (the default) when the files list every object of each image: the images are marked
+            complete (No object when an image has no box). False leaves them In progress.
 
     Returns:
         The queued ``import_images`` job.
@@ -770,7 +797,7 @@ def submit_import_boxes(
     resolved = resolve_choices(classes, project_id, choices, found, annotation_type, boxes=True)
     drawn = default_seed(project_id) if seed is None else seed
     plan = build_box_plan(
-        scan, resolved.by_name, resolved.created, replace_existing, purpose, per_class, drawn
+        scan, resolved.by_name, resolved.created, replace_existing, purpose, per_class, drawn, all_listed
     )
     run = partial(run_import_boxes, images, labels, project_id, plan, target=target)
     shown: dict[str, str | int] = {
@@ -783,5 +810,6 @@ def submit_import_boxes(
         "purpose": purpose,
         "per_class": per_class,
         "seed": drawn,
+        "all_listed": int(all_listed),
     }
     return submit_import(scheduler, images, project_id, run, shown)

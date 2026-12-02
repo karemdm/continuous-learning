@@ -6,9 +6,8 @@ there and in the folder of images when the person names one (``ImageIndex``). Th
 
 A ``<polygon>``, ``<polyline>``, ``<points>``, ``<mask>``, ``<ellipse>``, ``<cuboid>`` or ``<skeleton>`` is
 refused (``box_shape``); a ``<tag>`` is a label of the whole image and is ignored; a box with a missing or
-non-numeric corner is refused (``box_invalid``). An image listed with no shape is imported with no boxes and
-is *not* marked complete: the file does not say whether nobody annotated it or it has no object. The video
-format (``<track>``) has no ``<image>`` and is refused as unsupported.
+non-numeric corner is refused (``box_invalid``). An image listed with no shape is imported with no boxes.
+The video format (``<track>``) has no ``<image>`` and is refused as unsupported.
 
 A file is refused when it declares a DOCTYPE or an entity: the standard library expands entities, so the
 tree is built from the events of the expat parser, which reports the declaration before it is used.

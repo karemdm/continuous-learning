@@ -42,7 +42,7 @@ def test_a_coco_file_gives_relative_boxes_with_the_name_of_the_category(folder):
     first, second = scan.images
     assert first.candidate.name == "a.jpg"
     assert first.boxes == [RawBox("Crack", (0.1, 0.1, 0.2, 0.2)), RawBox("Free", (0.5, 0.2, 0.3, 0.4))]
-    assert (second.boxes, second.complete) == ([], False)  # COCO never says that an image is complete
+    assert second.boxes == []  # listed with no annotation
 
 
 def test_what_is_not_a_box_is_refused_with_its_reason(folder):

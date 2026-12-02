@@ -1,3 +1,4 @@
+import json
 import threading
 from pathlib import Path
 
@@ -105,7 +106,7 @@ def test_the_preview_counts_names_images_and_what_the_format_says(stack, pid, yo
     preview = build_box_preview(scan_boxes(yolo, "yolo"), stack[0].get(pid).classes_of(DETECTION))
     assert (preview.format, preview.images, preview.with_boxes, preview.without_boxes) == ("yolo", 6, 5, 1)
     assert (preview.complete, preview.boxes, preview.unlisted, preview.refused) == (
-        1,
+        6,
         8,
         0,
         {"box_outside": 1},
@@ -184,7 +185,14 @@ def test_the_plan_skips_the_boxes_of_an_ignored_name(yolo):
     plan = build_box_plan(scan, {"crack": "c001", "free": None}, ("Crack",), False)
     assert plan.skipped == 3 and plan.created == ("Crack",)
     assert [len(item.boxes) for item in plan.images] == [1, 0, 1, 3, 0, 1]
-    assert [item.complete for item in plan.images] == [False, True, False, False, False, False]
+    assert [item.complete for item in plan.images] == [
+        True,
+        True,
+        True,
+        True,
+        False,
+        True,
+    ]  # e had only an ignored box
 
 
 def test_teaching_from_all_sets_boxes_complete_and_reports_what_was_refused(stack, pid, yolo):
@@ -192,7 +200,7 @@ def test_teaching_from_all_sets_boxes_complete_and_reports_what_was_refused(stac
     assert result.state == "done"
     report = result.result["labels"]
     assert (report["taught"], report["reference"], report["set"], report["boxes"]) == (6, 0, 6, 7)
-    assert report["classes_created"] == ["Crack", "Free"] and report["complete"] == 1
+    assert report["classes_created"] == ["Crack", "Free"] and report["complete"] == 6
     assert report["refused"] == {"box_degenerate": 1, "box_outside": 1}
     assert report["refused_items"] == [
         {"image": "d.jpg", "reason": "box_degenerate"},
@@ -204,7 +212,7 @@ def test_teaching_from_all_sets_boxes_complete_and_reports_what_was_refused(stac
         ("c001", "human", "import"),
         ("c002", "human", "import"),
     ]
-    assert first.objects[0]["bbox"] == [0.1, 0.1, 0.2, 0.2] and not first.complete
+    assert first.objects[0]["bbox"] == [0.1, 0.1, 0.2, 0.2] and first.complete
     clamped = boxes_of(stack, pid, "d").objects
     assert len(clamped) == 1 and clamped[0]["bbox"] == pytest.approx([0.8, 0.7, 0.2, 0.3])
     empty = boxes_of(stack, pid, "b")
@@ -212,10 +220,10 @@ def test_teaching_from_all_sets_boxes_complete_and_reports_what_was_refused(stac
     assert stack[2].summary(pid, annotation_type=DETECTION).labeled == 6
 
 
-def test_images_with_no_box_that_the_format_does_not_mark_stay_unlabeled(stack, pid, yolo):
+def test_an_image_whose_only_box_is_refused_stays_unlabeled(stack, pid, yolo):
     (yolo / "labels" / "b.txt").write_text("1 0.1 0.1 0.0 0.0\n", encoding="utf-8")  # only a degenerate box
     result = run(stack, pid, scan_boxes(yolo, "yolo"), new_choices(), purpose="teach_all")
-    assert result.result["labels"]["unlabeled"] == 1 and result.result["labels"]["complete"] == 0
+    assert result.result["labels"]["unlabeled"] == 1 and result.result["labels"]["complete"] == 5
     assert boxes_of(stack, pid, "b").state == "unlabeled"
 
 
@@ -246,7 +254,7 @@ def test_measuring_all_writes_no_label(stack, pid, yolo):
     result = run(stack, pid, scan_boxes(yolo, "yolo"), new_choices(), purpose="measure_all")
     report = result.result["labels"]
     assert (report["taught"], report["reference"], report["boxes"], report["reference_boxes"]) == (0, 6, 0, 7)
-    assert report["complete"] == 1
+    assert report["complete"] == 6
     labels = stack[2]
     assert labels.summary(pid, annotation_type=DETECTION).labeled == 0 and labels.box_dataset(pid) == []
     assert boxes_of(stack, pid, "a").reference.via == "measure_all"
@@ -359,3 +367,94 @@ def test_only_one_import_runs_at_a_time(stack, pid, yolo):
         submit_import_boxes(scheduler, images, labels, classes, pid, scan, new_choices(), False, {})
     gate.set()
     scheduler.wait(first.id, WAIT)
+
+
+def coco_scan(tmp_path, make_image):
+    for number, name in enumerate("abc", start=1):
+        make_image(tmp_path / f"{name}.jpg", seed=number, size=SIZE)
+    images = [{"id": number, "file_name": f"{name}.jpg"} for number, name in enumerate("abc", start=1)]
+    annotations = [
+        {"id": 1, "image_id": 1, "category_id": 1, "bbox": [10, 5, 20, 10]},
+        {"id": 2, "image_id": 2, "category_id": 1, "bbox": [10, 5, 20, 10]},
+        {"id": 3, "image_id": 2, "category_id": 1, "bbox": [50, 10, 20, 10], "iscrowd": 1},
+    ]
+    categories = [{"id": 1, "name": "Crack"}]
+    (tmp_path / "coco.json").write_text(
+        json.dumps({"images": images, "annotations": annotations, "categories": categories}), encoding="utf-8"
+    )
+    return scan_boxes(tmp_path / "coco.json", "coco")
+
+
+def cvat_scan(tmp_path, make_image):
+    for number, name in enumerate("abc", start=1):
+        make_image(tmp_path / f"{name}.jpg", seed=number, size=SIZE)
+    box = '<box label="Crack" xtl="10" ytl="5" xbr="30" ybr="15"/>'
+    (tmp_path / "cvat.xml").write_text(
+        f'<annotations><image id="0" name="a.jpg">{box}</image>'
+        f'<image id="1" name="b.jpg">{box}<polygon label="Crack" points="1,1;2,2;3,1"/></image>'
+        '<image id="2" name="c.jpg"/></annotations>',
+        encoding="utf-8",
+    )
+    return scan_boxes(tmp_path / "cvat.xml", "cvat")
+
+
+def yolo_scan(tmp_path, make_image):
+    for number, name in enumerate("abc", start=1):
+        make_image(tmp_path / "images" / f"{name}.jpg", seed=number, size=SIZE)
+    (tmp_path / "labels").mkdir()
+    (tmp_path / "labels" / "a.txt").write_text("0 0.2 0.2 0.2 0.2\n", encoding="utf-8")
+    (tmp_path / "labels" / "b.txt").write_text(
+        "0 0.2 0.2 0.2 0.2\n1 0.5 0.5\n", encoding="utf-8"
+    )  # a bad line
+    (tmp_path / "labels" / "c.txt").write_text("", encoding="utf-8")
+    (tmp_path / "classes.txt").write_text("Crack\nFree\n", encoding="utf-8")
+    return scan_boxes(tmp_path, "yolo")
+
+
+SCANS = [
+    pytest.param(coco_scan, id="coco"),
+    pytest.param(cvat_scan, id="cvat"),
+    pytest.param(yolo_scan, id="yolo"),
+]
+
+
+@pytest.mark.parametrize("make_scan", SCANS)
+def test_the_files_that_list_every_object_mark_images_complete_or_no_object(
+    stack, pid, tmp_path, make_image, make_scan
+):
+    scan = make_scan(tmp_path, make_image)
+    result = run(stack, pid, scan, [ClassChoice("Crack", NEW)], purpose="teach_all")
+    report = result.result["labels"]
+    assert report["all_listed"] is True and report["complete"] == 2
+    assert report["refused"]  # the shape or line the reader refused is reported
+    first, second, third = (boxes_of(stack, pid, name) for name in "abc")
+    assert (first.state, first.complete) == ("labeled", True) and len(first.objects) == 1
+    assert (second.state, second.complete) == ("labeled", False)  # a refused shape: an object is missing
+    assert (third.state, third.complete, third.objects) == ("labeled", True, ())  # No object
+
+
+@pytest.mark.parametrize("make_scan", SCANS)
+def test_without_the_option_the_images_stay_in_progress(stack, pid, tmp_path, make_image, make_scan):
+    scan = make_scan(tmp_path, make_image)
+    result = run(stack, pid, scan, [ClassChoice("Crack", NEW)], purpose="teach_all", all_listed=False)
+    report = result.result["labels"]
+    assert report["all_listed"] is False and report["complete"] == 0
+    first, second, third = (boxes_of(stack, pid, name) for name in "abc")
+    assert (first.state, first.complete) == ("labeled", False) and len(first.objects) == 1
+    assert (second.state, second.complete) == ("labeled", False)
+    assert (third.state, third.complete) == ("unlabeled", False)  # nothing was said: to label
+
+
+def test_an_image_whose_boxes_were_all_ignored_is_not_marked_no_object(stack, pid, yolo):
+    result = run(
+        stack, pid, scan_boxes(yolo, "yolo"), [ClassChoice("Crack", NEW), ClassChoice("Free", IGNORE)]
+    )
+    assert boxes_of(stack, pid, "e").state == "unlabeled"  # its only box was ignored
+    assert boxes_of(stack, pid, "b").complete  # the empty label file is No object
+    assert result.result["labels"]["unlabeled"] >= 1
+
+
+def test_the_preview_counts_the_images_that_would_be_marked_complete(stack, pid, tmp_path, make_image):
+    classes = stack[0].get(pid).classes_of(DETECTION)
+    preview = build_box_preview(coco_scan(tmp_path, make_image), classes)
+    assert (preview.images, preview.with_boxes, preview.without_boxes, preview.complete) == (3, 2, 1, 2)

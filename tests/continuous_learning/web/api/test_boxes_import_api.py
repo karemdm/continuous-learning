@@ -55,7 +55,7 @@ def test_the_preview_lists_the_names_with_counts_and_changes_nothing(client, pid
         ("Free", 1, 1),
     ]
     assert body["groups"][0]["suggestion"] == {"action": "new", "class_id": None, "name": "Crack"}
-    assert (body["complete"], body["missing_count"], body["unlisted"]) == (0, 0, 0)
+    assert (body["complete"], body["missing_count"], body["unlisted"]) == (3, 0, 0)  # c.jpg is No object
     assert client.get(f"/api/projects/{pid}/images").json()["total"] == 0  # a dry run copies nothing
     assert client.get(f"/api/projects/{pid}/types/detection/classes").json() == []
 
@@ -89,12 +89,27 @@ def test_the_apply_imports_the_images_with_their_boxes_and_the_report(client, pi
     job = wait_for(client, response.json()["id"])
     assert job["state"] == "done" and job["params"]["source"] == "boxes" and job["params"]["format"] == "coco"
     report = job["result"]["labels"]
-    assert (report["taught"], report["boxes"], report["refused"]) == (2, 3, {"box_degenerate": 1})
-    assert report["unlabeled"] == 1 and report["classes_created"] == ["Crack", "Gap"]
+    assert (report["taught"], report["boxes"], report["refused"]) == (3, 3, {"box_degenerate": 1})
+    assert (report["unlabeled"], report["complete"], report["all_listed"]) == (0, 3, True)
+    assert report["classes_created"] == ["Crack", "Gap"]
     names = [item["name"] for item in client.get(f"/api/projects/{pid}/types/detection/classes").json()]
     assert names == ["Crack", "Gap"]
     summary = client.get(f"/api/projects/{pid}/types/detection/labels/summary").json()
-    assert summary["labeled"] == 2 and summary["boxes_per_class"] == {"c001": 2, "c002": 1}
+    assert summary["labeled"] == 3 and summary["boxes_per_class"] == {"c001": 2, "c002": 1}
+    assert summary["status"] == {"to_label": 0, "in_progress": 0, "complete": 2, "no_object": 1}
+
+
+def test_without_the_option_the_images_stay_in_progress(client, pid, coco):
+    choices = [{"name": "Crack", "action": "new"}, {"name": "Free", "action": "new"}]
+    response = client.post(
+        f"/api/projects/{pid}/labeled-import/boxes",
+        json={"path": str(coco), "choices": choices, "purpose": "teach_all", "all_listed": False},
+    )
+    job = wait_for(client, response.json()["id"])
+    report = job["result"]["labels"]
+    assert (report["taught"], report["complete"], report["unlabeled"], report["all_listed"]) == (2, 0, 1, False)
+    summary = client.get(f"/api/projects/{pid}/types/detection/labels/summary").json()
+    assert summary["status"] == {"to_label": 1, "in_progress": 2, "complete": 0, "no_object": 0}
 
 
 def test_the_apply_keeps_a_part_as_reference_that_the_label_answer_never_shows(client, pid, coco):
@@ -104,13 +119,13 @@ def test_the_apply_keeps_a_part_as_reference_that_the_label_answer_never_shows(c
         json={"path": str(coco), "choices": choices, "purpose": "measure_all", "conflicts": "replace"},
     )
     job = wait_for(client, response.json()["id"])
-    assert job["result"]["labels"]["reference"] == 2 and job["result"]["labels"]["taught"] == 0
+    assert job["result"]["labels"]["reference"] == 3 and job["result"]["labels"]["taught"] == 0
     images = client.get(f"/api/projects/{pid}/images?type=detection").json()
     listed = next(item for item in images["items"] if item["name"] == "a.jpg")
     answer = client.get(f"/api/projects/{pid}/types/detection/labels/{listed['id']}").json()
     assert answer["objects"] == [] and answer["has_reference"] is True and "reference" not in answer
     summary = client.get(f"/api/projects/{pid}/types/detection/labels/summary").json()
-    assert summary["labeled"] == 0 and summary["reference"]["total"] == 2
+    assert summary["labeled"] == 0 and summary["reference"]["total"] == 3
 
 
 def test_promoting_box_references_from_the_api_shows_them_in_label_and_empties_the_reference(
@@ -128,12 +143,12 @@ def test_promoting_box_references_from_the_api_shows_them_in_label_and_empties_t
     answer = client.post(f"{base}/labels/promote", json={"image_ids": ids})
     assert answer.status_code == 200, answer.text
     data = answer.json()
-    assert len(data["updated"]) == 2 and data["boxes"] == 3 and data["failed"][0]["code"] == "no_reference"
+    assert len(data["updated"]) == 3 and data["boxes"] == 3 and data["failed"] == []
     label = client.get(f"{base}/labels/{data['updated'][0]}").json()
     assert label["has_reference"] is False and label["objects"]
     assert {item["source"] for item in label["objects"]} == {"human"}
     summary = client.get(f"{base}/labels/summary").json()
-    assert summary["reference"]["total"] == 0 and summary["labeled"] == 2
+    assert summary["reference"]["total"] == 0 and summary["labeled"] == 3
     assert client.post(f"{base}/labels/promote", json={"image_ids": ids}).json()["updated"] == []
 
 

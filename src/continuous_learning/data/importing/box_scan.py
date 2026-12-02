@@ -14,9 +14,8 @@ A box a reader cannot use is not an error of the import but a refused box, count
 ``box_shape`` (a polygon, a mask or another shape), ``box_crowd`` (a COCO ``iscrowd`` region), ``box_invalid``
 (not four numbers, a class that is not a number). ``box_degenerate`` and ``box_outside`` come at apply time.
 
-``complete`` tells that the format says an image has no more objects than the ones listed, which is only
-known for an image with no box at all: an empty YOLO label file says "nothing here" (the file exists and is
-empty), while COCO and CVAT list an image with no annotations without saying whether nobody annotated it.
+An image with no box is read as it is (an empty YOLO label file, a COCO image with no annotation, a CVAT image
+with no shape): whether it is marked complete is the choice of the import (``all_listed``), not of the reader.
 """
 
 import os
@@ -59,13 +58,11 @@ class ImageBoxes:
     Attributes:
         candidate: the image file.
         boxes: the boxes found, in the order of the file.
-        complete: True when the format says the image has no other object (an empty YOLO label file).
         refused: the reason of each box the reader could not use.
     """
 
     candidate: Candidate
     boxes: list[RawBox] = field(default_factory=list)
-    complete: bool = False
     refused: list[str] = field(default_factory=list)
 
 

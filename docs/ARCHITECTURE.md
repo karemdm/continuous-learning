@@ -608,8 +608,8 @@ shared (`data/importing/labeled_import.py`).
   pixels). `manifest.json` adds `format` and the boxes per class (`classes[].boxes`, `counts.boxes`); `labels.csv` is not
   written. Only the label's boxes are exported, never the reference boxes kept to measure. The coordinates are written
   with enough digits to come back to the same `1e-6` of the image. What a format cannot say is lost on a round trip:
-  `complete` and `absent` survive only as an empty YOLO label file; COCO and CVAT list such an image with no annotation
-  and the import does not mark it complete. Round trip (tested for the three): export, import into a new project and
+  `complete` and `absent` are not written: an image with no box comes back as No object when the import says the files
+  list every object (the default), and an image that was In progress comes back Complete. Round trip (tested for the three): export, import into a new project and
   the boxes are the same (class name and every coordinate).
 
 #### Boxes: import from COCO, YOLO and CVAT XML
@@ -629,9 +629,13 @@ a `BoxScan`: the images the file lists that exist, with the boxes of each, alrea
   clamped when applied; a box with no area or entirely outside is refused (`box_degenerate`, `box_outside`), a polygon or
   mask `box_shape`, a COCO crowd `box_crowd`, a malformed one `box_invalid`. None of them stops the import: they are
   counted by reason and the first 200 are listed with their image.
-- **`complete`.** The format must say that nothing else is in the image, and only an image with no box can say so: an
-  **empty YOLO label file** is imported marked `complete`. COCO and CVAT list an image with no annotation without saying
-  whether anybody annotated it, so it is imported with no label; an image that had boxes is never marked complete.
+- **`complete`.** The option `all_listed` (body field, on by default; in the preview "These files list every object in
+  each image") says that the files are exhaustive, as COCO, YOLO and CVAT annotations are by convention. When it is on,
+  an image with boxes is marked `complete` (Complete) and an image the file lists with no box (an empty YOLO `.txt`, a
+  COCO image with no annotation, a CVAT image with no shape) is marked `complete` with no box (No object). An image is
+  not marked when the reader refused one of its shapes, or when it had boxes and every one was ignored: objects of it
+  are missing. When the option is off, the images with boxes stay In progress and an image with no box stays to label.
+  Only Complete and No object images teach detection.
 - **Preview** (`POST .../labeled-import/boxes/preview`, a dry run): the names with their boxes and images, the images
   with and without boxes, how many would be marked complete, the refused boxes by reason, the images not found
   (`missing`), the names the file declares and the same name suggestions as the import with classes (existing class by

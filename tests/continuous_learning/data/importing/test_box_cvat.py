@@ -48,7 +48,7 @@ def test_a_cvat_file_gives_the_boxes_the_shapes_it_refuses_and_the_images_not_fo
         ("Free", (0.5, 0.2, 0.3, 0.4)),
     ]
     assert first.refused == ["box_shape", "box_invalid", "box_invalid", "box_invalid", "box_invalid"]
-    assert (second.boxes, second.complete) == ([], False)  # CVAT never says that an image is complete
+    assert second.boxes == []  # listed with no shape
 
 
 def test_the_images_folder_is_used_when_the_images_are_not_next_to_the_file(tmp_path, make_image):

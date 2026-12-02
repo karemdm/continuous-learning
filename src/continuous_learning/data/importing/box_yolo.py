@@ -4,8 +4,8 @@ The folder is walked for images. The label file of an image is the ``.txt`` with
 in the ``labels`` folder that mirrors the ``images`` folder (``dataset/images/train/a.jpg`` and
 ``dataset/labels/train/a.txt``, the layout of Ultralytics and of this app's export); choosing the ``images``
 folder itself works too. An image with no label file is not annotated and is not imported (it is counted in
-``unlisted``). An image whose label file exists and is empty has no object: it is the one case where the
-format says so, so it is imported marked ``complete``.
+``unlisted``). An image whose label file exists and is empty is imported with no box (it has no object when
+the import says the files list every object).
 
 The class names come from ``classes.txt`` or ``obj.names`` (one name per line) or from the ``names`` of a
 ``data.yaml`` or ``dataset.yaml``, looked for in the folder, its ``labels`` folder and its parent; without
@@ -211,7 +211,7 @@ def scan_yolo(root: Path) -> BoxScan:
                 unlisted += 1
                 continue
             lines = _read_lines(label)
-            entry = ImageBoxes(Candidate(image, image.name, str(image.parent)), complete=not lines)
+            entry = ImageBoxes(Candidate(image, image.name, str(image.parent)))
             for line in lines:
                 made = parse_line(line, names)
                 if isinstance(made, str):

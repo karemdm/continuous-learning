@@ -87,6 +87,7 @@ class BoxTarget(Strict):
     type: str = DETECTION
     task_name: str | None = None
     job_size: int | None = None
+    all_listed: bool = True
 
 
 class BoxApply(BoxTarget, Purpose):
@@ -167,8 +168,9 @@ def preview_boxes(project_id: str, body: BoxTarget, projects: ProjectsDep) -> Bo
 
     Returns:
         Each class name found with its box and image counts and the proposed mapping, the images with and
-        without boxes, how many would be marked complete, the boxes the reader refused by reason, the images
-        listed that were not found, and for YOLO the images with no label file and the names file used.
+        without boxes, how many would be marked complete (when the files list every object), the boxes the
+        reader refused by reason, the images listed that were not found, and for YOLO the images with no label
+        file and the names file used.
 
     Raises:
         TypeNotAvailable: (422) if the annotation type does not label with boxes.
@@ -206,8 +208,9 @@ def import_boxes(
             ignored), ``conflicts`` (``keep`` or ``replace`` a different label an image already has),
             ``purpose`` (``teach_some``, the default: ``per_class`` images per class, 10 by default, teach and
             every other labelled image is kept as a hidden reference to measure; ``measure_all``;
-            ``teach_all``) with ``per_class`` and ``seed``; ``task_name`` and ``job_size`` name and split the
-            new task.
+            ``teach_all``) with ``per_class`` and ``seed``; ``all_listed`` (true by default: the files list
+            every object of each image, so the images are marked complete, or No object with no box; false
+            leaves them In progress); ``task_name`` and ``job_size`` name and split the new task.
         images: the image store.
         labels: the label store.
         classes: the classes of the workspace.
@@ -244,5 +247,6 @@ def import_boxes(
         body.purpose,
         body.per_class,
         body.seed,
+        body.all_listed,
     )
     return job_out(job)

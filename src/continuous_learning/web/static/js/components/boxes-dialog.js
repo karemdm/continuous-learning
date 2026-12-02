@@ -4,7 +4,8 @@
  *
  * 1. *Source*: the format, the file or folder on the computer where the app runs and, for COCO and CVAT, the
  *    folder of the images when they are not next to the file. "Preview" reads it (nothing is copied).
- * 2. *Preview and mapping*: what was found (images, boxes, the ones that would be marked complete), the boxes
+ * 2. *Preview and mapping*: what was found (images, boxes, the ones that would be marked complete when the files
+ *    list every object, an option that is on by default), the boxes
  *    that cannot be used and why, the images that were not found (and, apart, the ones whose name matches several
  *    files), why nothing would be imported when no image was found (the button is then disabled), and the table of class names with what to do
  *    with each (see `labeled-mapping.js`, the same table as the import with classes). Below, what the boxes are
@@ -243,18 +244,19 @@ function nothingFound(data) {
 /**
  * Write what the preview found about the boxes that cannot be used and the images the format does not say about.
  * @param {Object} data - the preview.
+ * @param {boolean} listed - true when the person says the files list every object of each image.
  * @returns {HTMLElement[]} the notes (each only when it applies).
  */
-function notes(data) {
+function notes(data, listed) {
   const found = [];
   const refused = Object.entries(data.refused).filter(([, count]) => count > 0);
   if (refused.length > 0) {
     found.push(el("p", { class: "report-note", role: "status", text: t("ui.boximport.refused", { reasons: refused.map(([reason, count]) => t(REASON_TEXT[reason] ?? REASON_TEXT.box_invalid, { count })).join(", ") }) }));
   }
-  if (data.complete > 0) {
+  if (listed && data.complete > 0) {
     found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.complete", { count: data.complete }) }));
-  } else if (data.without_boxes > 0) {
-    found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.not_complete", { count: data.without_boxes }) }));
+  } else if (!listed && data.images > 0) {
+    found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.unmarked") }));
   }
   if (data.unlisted > 0) {
     found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.unlisted", { count: data.unlisted }) }));
@@ -281,7 +283,7 @@ function openPreview(project, state, first, onStarted, tasks) {
   const taskFields = createTaskFields({ projectId: project.id, tasks, idPrefix: "boxes-task" });
   let current = first;
   let serial = 0;
-  const options = { conflicts: "keep" };
+  const options = { conflicts: "keep", allListed: true };
   const failure = el("p", { class: "field-error", role: "alert" });
   const facts = el("p", { class: "labeled-facts" });
   const summary = el("p", { class: "labeled-summary", role: "status" });
@@ -298,6 +300,18 @@ function openPreview(project, state, first, onStarted, tasks) {
     });
     return el("label", { class: "check", for: input.id }, input, el("span", { text: t(CONFLICT_TEXT[value]) }));
   });
+  const listed = el("input", { type: "checkbox", id: "boxes-all-listed", "aria-describedby": "boxes-all-listed-hint" });
+  listed.checked = options.allListed;
+  listed.addEventListener("change", () => {
+    options.allListed = listed.checked;
+    paintNotes();
+  });
+  const listedField = el(
+    "div",
+    { class: "labeled-listed" },
+    el("label", { class: "check", for: listed.id }, listed, el("span", { text: t("ui.boximport.all_listed") })),
+    el("p", { class: "muted", id: "boxes-all-listed-hint", text: t("ui.boximport.all_listed.hint") }),
+  );
   const advancedSummary = el("summary", {});
   const advanced = el(
     "details",
@@ -314,6 +328,7 @@ function openPreview(project, state, first, onStarted, tasks) {
     prefix,
     table.element,
     summary,
+    listedField,
     purpose.element,
     missing,
     advanced,
@@ -370,14 +385,21 @@ function openPreview(project, state, first, onStarted, tasks) {
   }
 
   /**
+   * Write the notes about what the preview found and what the option "list every object" does.
+   */
+  function paintNotes() {
+    extra.replaceChildren(...nothingFound(current), ...notes(current, options.allListed));
+  }
+
+  /**
    * Draw the numbers, the notes, the prefix note, the missing images and the table.
    */
   function paint() {
     const data = current;
     facts.textContent = t("ui.boximport.facts", { images: formatNumber(data.images), withBoxes: formatNumber(data.with_boxes), withoutBoxes: formatNumber(data.without_boxes), boxes: formatNumber(data.boxes), count: data.groups.length });
-    extra.replaceChildren(...nothingFound(data), ...notes(data));
+    paintNotes();
     handle.element.querySelector(".dialog-foot .btn-primary").disabled = data.images === 0;  // nothing would be imported
-    for (const part of [table.element, summary, advanced]) {
+    for (const part of [table.element, summary, advanced, listedField]) {
       part.hidden = data.images === 0;  // nothing to map or to set
     }
     prefix.hidden = data.prefix === null;
@@ -416,7 +438,7 @@ function openPreview(project, state, first, onStarted, tasks) {
     try {
       const job = await api(`/api/projects/${project.id}/labeled-import/boxes`, {
         method: "POST",
-        body: { ...boxesBody(state), choices: table.choices(), conflicts: options.conflicts, ...purpose.values(), ...taskFields.values() },
+        body: { ...boxesBody(state), choices: table.choices(), conflicts: options.conflicts, all_listed: options.allListed, ...purpose.values(), ...taskFields.values() },
         quiet: true,
       });
       taskFields.remember();

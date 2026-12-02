@@ -63,9 +63,9 @@ def test_a_yolo_folder_gives_boxes_empty_files_and_what_was_left_out(tmp_path, m
     assert scan.names_file == str(root / "classes.txt")
     a, b, c = scan.images
     assert [item.candidate.name for item in scan.images] == ["a.jpg", "b.jpg", "c.jpg"]
-    assert [box.name for box in a.boxes] == ["Crack", "Free"] and not a.complete
-    assert (b.boxes, b.complete) == ([], True)
-    assert (c.boxes, c.complete, c.refused) == ([], False, ["box_shape", "box_invalid"])
+    assert [box.name for box in a.boxes] == ["Crack", "Free"]
+    assert b.boxes == []
+    assert (c.boxes, c.refused) == ([], ["box_shape", "box_invalid"])
 
 
 def test_choosing_the_images_folder_finds_the_sibling_labels(tmp_path, make_image):
