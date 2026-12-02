@@ -108,5 +108,6 @@
     }
   },
   "maturity": "practical",
+  "group": "dino",
   "worker": "../../workers/finetune.py"
 }
