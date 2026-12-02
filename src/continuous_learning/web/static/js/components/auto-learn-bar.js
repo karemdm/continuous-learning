@@ -1,0 +1,79 @@
+/**
+ * The line "Learn again on its own: Off · Set up" in the header of Label: one 32 px button (the setting and its state
+ * in words) that opens a popover (a bottom sheet under 768 px) holding the model line and the row of the setting
+ * (`auto-learn-row`: the switch, the number of new examples and what it is doing). It is not part of the page flow,
+ * so the image keeps the room; the setting itself is the same component Models > Train uses.
+ * @module components/auto-learn-bar
+ */
+
+import { el } from "../shell/dom.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+import { createPopover } from "./popover.js";
+
+/** The states in which the setting needs the person (the line shows a warning sign). */
+const ATTENTION = new Set(["pinned", "not_embedded", "no_weights", "error"]);
+/** The states in which a learning is waiting or running. */
+const WORKING = new Set(["queued", "running"]);
+
+/**
+ * Say in one word what the setting is doing.
+ * @param {Object|null} auto - the `auto` block of the state (`enabled`, `state`), or null.
+ * @returns {{key: string, attention: boolean}} the key of the word (`ui.learn.auto.bar.*`) and whether it needs the person.
+ */
+export function barState(auto) {
+  if (!auto || !auto.enabled) {
+    return { key: "ui.learn.auto.bar.off", attention: false };
+  }
+  if (ATTENTION.has(auto.state)) {
+    return { key: "ui.learn.auto.bar.attention", attention: true };
+  }
+  return { key: WORKING.has(auto.state) ? "ui.learn.auto.bar.working" : "ui.learn.auto.bar.on", attention: false };
+}
+
+/**
+ * Create the bar.
+ * @param {Object} options - how it works.
+ * @param {HTMLElement[]} options.content - what the popover holds (the row of the setting, and the model line).
+ * @returns {{element: HTMLElement, update: Function, refreshTexts: Function, close: Function}} the bar (hidden until
+ *   `update` gets a block), `update(auto)` (draw the state; null hides the bar), `refreshTexts()` (after a change of
+ *   language) and `close()` (close the popover).
+ */
+export function createAutoLearnBar({ content }) {
+  let auto = null;
+  const panelId = `auto-pop-${Math.random().toString(36).slice(2, 8)}`;
+  const label = el("span", { class: "auto-bar-label" });
+  const state = el("span", { class: "auto-bar-state" });
+  const set = el("span", { class: "auto-bar-set" });
+  const button = el("button", { type: "button", class: "btn btn-ghost auto-bar-button", "aria-haspopup": "dialog", "aria-controls": panelId }, label, state, el("span", { class: "auto-bar-dot", "aria-hidden": "true", text: "·" }), set);
+  const panel = el("div", { class: "auto-pop", id: panelId, role: "dialog", hidden: true }, ...content);
+  const element = el("div", { class: "auto-bar", hidden: true }, button, panel);
+  const popover = createPopover({ wrapper: element, button, panel });
+
+  /**
+   * Draw the words of the button.
+   */
+  function paint() {
+    const shown = barState(auto);
+    label.textContent = t("ui.learn.auto.bar.label");
+    state.replaceChildren(...(shown.attention ? [el("span", { class: "auto-bar-warn", "aria-hidden": "true" }, icon("warning"))] : []), el("span", { text: t(shown.key) }));
+    state.classList.toggle("is-attention", shown.attention);
+    set.textContent = t("ui.learn.auto.bar.set_up");
+    panel.setAttribute("aria-label", t("ui.learn.auto.title"));
+  }
+
+  paint();
+  return {
+    element,
+    update(next) {
+      auto = next;
+      element.hidden = !next;
+      if (!next) {
+        popover.close(false);
+      }
+      paint();
+    },
+    refreshTexts: paint,
+    close: () => popover.close(false),
+  };
+}

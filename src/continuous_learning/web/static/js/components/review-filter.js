@@ -88,7 +88,7 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
   statusNote.append(noteText, " ", noteClose);
   const include = el("input", { type: "checkbox", class: "review-include-box" });
   const includeText = el("span");
-  const includeHelp = el("span", { class: "muted review-include-help" });
+  const includeHelp = el("span", { class: "muted review-include-help sr-only" });
   const includeRow = el("label", { class: "check review-include" }, include, includeText, includeHelp);
   const source = el("div", { class: "review-source", role: "status", "aria-live": "polite", "aria-atomic": "true" });
   const everything = onEverything ? el("button", { type: "button", class: "btn btn-link btn-sm review-everything", onclick: () => onEverything() }) : null;
@@ -96,8 +96,12 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
   const orderSelect = el("select", { class: "input review-order-select", id: "review-order", onchange: () => chooseOrder(orderSelect.value) });
   const orderLabel = el("label", { class: "review-order-label", for: "review-order" });
   const orderBox = el("div", { class: "review-order" }, orderLabel, orderSelect);
-  const orderHelp = el("p", { class: "muted review-order-help" });
-  const element = el("div", { class: "review-filter" }, el("div", { class: "review-row" }, segments, orderBox, everything), levels, statuses, statusNote, includeRow, orderHelp, source, live);
+  const orderHelp = el("p", { class: "muted review-order-help", id: "review-order-help" });
+  orderSelect.setAttribute("aria-describedby", "review-order-help");
+  // two rows at most: the segments with the order, and (when there is something to say) the levels or the states and
+  // the toggle of the images kept to measure; the model line is the tooltip of the segment unless a newer one is offered
+  const lower = el("div", { class: "review-row review-row-lower" }, levels, statuses, includeRow);
+  const element = el("div", { class: "review-filter" }, el("div", { class: "review-row review-row-upper" }, segments, orderBox, everything), lower, statusNote, orderHelp, source, live);
 
   /**
    * Apply a change the person made.
@@ -126,6 +130,7 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
     const shown = ordering && ORDERED_SEGMENTS.includes(state.segment);
     orderBox.hidden = !shown;
     orderHelp.hidden = !shown || state.order !== "useful";
+    orderHelp.classList.toggle("sr-only", orderReady !== false);  // the explanation is read, and seen only when there is a problem
     if (!shown) {
       return;
     }
@@ -135,6 +140,7 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
     );
     orderSelect.value = state.order;
     orderHelp.textContent = t(orderReady === false ? "ui.review.order.not_ready" : "ui.review.order.help");
+    orderSelect.title = orderHelp.textContent;
   }
 
   /**
@@ -259,6 +265,7 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
     include.checked = state.includeReference;
     includeText.textContent = t("ui.review.include", { count: formatNumber(held) });
     includeHelp.textContent = t("ui.review.include_help");
+    includeRow.title = includeHelp.textContent;
     paintSource();
     paintOrder();
     if (everything) {
@@ -273,6 +280,11 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
   function paintSource() {
     source.hidden = model === null && newer === null;
     source.classList.toggle("is-newer", newer !== null);
+    source.classList.toggle("is-quiet", newer === null);  // "From model m3 (current)" is the tooltip of the segment
+    const reviewSegment = segments.querySelector(".is-review:not(:disabled)");
+    if (reviewSegment) {
+      reviewSegment.title = model === null ? "" : t("ui.review.source", { model });
+    }
     if (newer === null) {
       const said = justShown === null ? [] : [el("span", { class: "sr-only", text: t("ui.review.newer.shown", { model: justShown }) })];
       source.replaceChildren(...said, el("span", { class: "review-source-text", text: model === null ? "" : t("ui.review.source", { model }) }));

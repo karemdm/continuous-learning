@@ -677,6 +677,51 @@ def test_a_phone_answers_a_suggestion_in_a_bar_under_the_image_with_short_labels
     assert '"ui.review.pick_short"' in screen and '"ui.review.pick_class_short"' in screen
 
 
+def test_label_keeps_the_auto_learn_setting_in_a_header_bar_with_a_popover_out_of_the_page_flow():
+    bar = read_static("js", "components", "auto-learn-bar.js")
+    assert "createPopover({ wrapper: element, button, panel })" in bar and '"aria-haspopup": "dialog"' in bar
+    panel = read_static("js", "components", "learn-panel.js")
+    # folded (Label): the model line and the row of the setting move into the popover (Models keeps its card)
+    assert "createAutoLearnBar({ content: [folded, autoRow.element] })" in panel
+    assert "autoRow && !autoBar ?" in panel and "autoBar: autoBar?.element ?? null" in panel
+    assert 'id="label-auto"' in (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    assert '#label-auto").append(learn.autoBar)' in read_static("js", "components", "label-screen.js")
+    css = read_static("css", "label.css")
+    popover = css[css.index(".auto-pop {") :]
+    assert "position: absolute" in popover[: popover.index("}")]  # not part of the page flow
+    # under 768 px the popover is a sheet above the bottom bar
+    assert ".auto-pop { position: fixed; inset-inline: 0;" in css
+    for lang in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parent.parent / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        assert {"label", "off", "on", "working", "attention", "set_up"} <= {
+            key.rsplit(".", 1)[1] for key in texts if key.startswith("ui.learn.auto.bar.")
+        }
+
+
+def test_the_queue_toolbar_has_two_rows_and_the_model_line_is_a_tooltip():
+    source = read_static("js", "components", "review-filter.js")
+    assert 'el("div", { class: "review-row review-row-lower" }, levels, statuses, includeRow)' in source
+    assert 'source.classList.toggle("is-quiet", newer === null)' in source  # only "Updated by m4" is drawn
+    assert 'reviewSegment.title = model === null ? "" : t("ui.review.source", { model })' in source
+    css = read_static("css", "label.css")
+    assert ".review-row-lower:not(:has(> :not([hidden]))) { display: none; }" in css  # no empty second row
+    phone = css[css.index("/* row 1: the three segments; row 2:") :]
+    assert (
+        "grid-template-columns: minmax(0, 40%) minmax(0, 1fr)" in phone
+        and ".review-row-upper { display: contents; }" in phone
+    )
+
+
+def test_reject_is_not_offered_on_a_dont_know_and_the_key_does_nothing_there():
+    screen = read_static("js", "components", "label-screen.js")
+    assert (
+        'guessed ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.review.rej'
+        in screen
+    )
+    reject = screen[screen.index("function canReject() {") :]
+    assert "return hasSuggestion() && openSuggestion.level !== DONT_KNOW;" in reject[: reject.index("}")]
+
+
 def node_json(module: tuple[str, ...], names: str, expression: str):
     """Evaluate an expression with functions of a module in Node (pure functions need no browser).
 
@@ -702,6 +747,24 @@ def node_json(module: tuple[str, ...], names: str, expression: str):
 
 
 needs_node = pytest.mark.skipif(NODE is None, reason="Node is not installed")
+
+
+@needs_node
+def test_the_header_bar_says_in_one_word_what_the_setting_is_doing():
+    expression = (
+        '[barState(null), barState({enabled: false, state: "off"}),'
+        ' barState({enabled: true, state: "counting"}),'
+        ' barState({enabled: true, state: "running"}), barState({enabled: true, state: "pinned"})]'
+    )
+    shown = node_json(("components", "auto-learn-bar.js"), "barState", expression)
+    assert [item["key"] for item in shown] == [
+        "ui.learn.auto.bar.off",
+        "ui.learn.auto.bar.off",
+        "ui.learn.auto.bar.on",
+        "ui.learn.auto.bar.working",
+        "ui.learn.auto.bar.attention",
+    ]
+    assert [item["attention"] for item in shown] == [False, False, False, False, True]
 
 
 @needs_node

@@ -356,6 +356,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     },
   });
   q("#label-learn").append(learn.button);
+  q("#label-auto").append(learn.autoBar);  // fold + autoLearn always draw the bar
   q("#label-learn-card").append(learn.card);
   const tabs = createLabelTabs({
     tabs: [
@@ -618,7 +619,8 @@ export async function mountLabel(root, project, signal, scope = null) {
   }
 
   /**
-   * Build the buttons that answer the suggestion on screen.
+   * Build the buttons that answer the suggestion on screen: Accept, another class and Reject; a Don't know offers
+   * only "Pick a class" (it has no guess to accept or reject).
    * @param {Object|null} guessed - the suggested class, or null for Don't know.
    * @returns {HTMLElement} the group of buttons.
    */
@@ -633,7 +635,7 @@ export async function mountLabel(root, project, signal, scope = null) {
         el("span", { class: "answer-long", text: t(guessed ? "ui.review.pick" : "ui.review.pick_class") }),
         el("span", { class: "answer-short", text: t(guessed ? "ui.review.pick_short" : "ui.review.pick_class_short") }),
       ),
-      el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.review.reject"), title: t("ui.review.reject_key"), onclick: reject }),
+      guessed ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.review.reject"), title: t("ui.review.reject_key"), onclick: reject }) : null,
     );
   }
 
@@ -872,17 +874,25 @@ export async function mountLabel(root, project, signal, scope = null) {
    * @returns {boolean} true when there is a suggestion to accept.
    */
   function canAccept() {
-    const image = queue.current();
-    return canReject() && openSuggestion.level !== DONT_KNOW && byId.has(openSuggestion.class_id);
+    return hasSuggestion() && openSuggestion.level !== DONT_KNOW && byId.has(openSuggestion.class_id);
   }
 
   /**
-   * Tell whether X can reject the suggestion on screen: there is one, shown, and nobody labeled the image.
-   * @returns {boolean} true when there is a suggestion to reject.
+   * Tell whether the suggestion on screen can be answered: there is one, shown, and nobody labeled the image.
+   * @returns {boolean} true when there is a suggestion to answer.
    */
-  function canReject() {
+  function hasSuggestion() {
     const image = queue.current();
     return Boolean(image && !image.label && openSuggestion?.image_id === image.id && !hiddenHeld(image));
+  }
+
+  /**
+   * Tell whether X can reject the suggestion on screen: it offers a class (a "Don't know" offers none, so there is
+   * nothing to reject; the server refuses it too).
+   * @returns {boolean} true when there is a suggestion with a class to reject.
+   */
+  function canReject() {
+    return hasSuggestion() && openSuggestion.level !== DONT_KNOW;
   }
 
   /**

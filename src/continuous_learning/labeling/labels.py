@@ -1573,8 +1573,8 @@ class Labels:
                 class or the suggested one, or ``batch`` is used for anything but ``accept``.
             AbsentHasBoxes: if a box would get a class marked "not here" on the image.
             NoSuggestion: if the image has no live suggestion with that id (a person labelled it, or none), or
-                the answer is ``accept`` or ``correct`` on a "Don't know" (the model offers no class: a class
-                chosen there is a plain label).
+                the answer is ``accept``, ``correct`` or ``reject`` on a "Don't know" (the model offers no
+                class: a class chosen there is a plain label, and there is no guess to reject).
             ClassNotFound: if ``correct`` names a class the annotation type does not have.
             SuggestionChanged: if ``run`` is given and the stored suggestion comes from another run.
             LabelConflict: if ``rev`` is not the current revision.
@@ -1604,6 +1604,8 @@ class Labels:
                 )
             stamp = now_iso()
             if op.action == REJECT:
+                if guess.get("level") == DONT_KNOW:
+                    raise NoSuggestion(image_id)  # nothing was offered, so there is nothing to reject
                 changed = replace(
                     current,
                     rev=current.rev + 1,

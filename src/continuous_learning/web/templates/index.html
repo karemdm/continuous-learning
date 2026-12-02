@@ -269,7 +269,9 @@
     <div class="label-progress" id="label-progress"></div>
     {#- "Learn and suggest": the button is drawn here by the script, with its reason when it is disabled -#}
     <div class="label-learn" id="label-learn"></div>
-    <button type="button" class="btn btn-ghost btn-sm" id="label-keys">
+    {#- "Learn again on its own: Off · Set up": one line whose button opens the setting in a popover, out of the page flow -#}
+    <div class="label-auto" id="label-auto"></div>
+    <button type="button" class="btn btn-ghost btn-sm" id="label-keys" data-i18n-title="ui.label.keys.open" title="{{ t['ui.label.keys.open'] }}">
       {{ icon("keyboard") }}<span data-i18n="ui.label.keys.open">{{ t["ui.label.keys.open"] }}</span>
     </button>
   </header>

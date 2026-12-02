@@ -1457,7 +1457,7 @@ def test_a_new_guess_skips_the_rejected_class_until_it_is_forgotten(labels, pid,
 
 
 def test_correcting_and_rejecting_a_suggestion(labels, pid, ids):
-    labels.suggest_many(pid, [(ids[0], guess("c002")), (ids[1], guess("c001", "dont_know"))])
+    labels.suggest_many(pid, [(ids[0], guess("c002")), (ids[1], guess("c001", "uncertain"))])
     corrected = labels.review(pid, ids[0], 0, [ReviewOp("s1", "correct", "c001")])
     assert (corrected.class_label.class_id, corrected.class_label.source) == ("c001", CORRECTED)
     assert corrected.class_label.origin["class"] == "c002"
@@ -1478,6 +1478,9 @@ def test_a_review_needs_a_live_suggestion_and_a_valid_answer(labels, pid, ids):
         labels.review(pid, ids[1], 0, [ReviewOp("s1", "accept")])
     with pytest.raises(NoSuggestion):
         labels.review(pid, ids[1], 0, [ReviewOp("s1", "correct", "c002")])
+    with pytest.raises(NoSuggestion):  # Don't know: nothing was offered, so there is nothing to reject
+        labels.review(pid, ids[1], 0, [ReviewOp("s1", "reject")])
+    assert labels.get(pid, ids[1]).rejected_suggestions == ()
     for ops, batch in (
         ([], False),
         ([ReviewOp("s1", "accept"), ReviewOp("s1", "reject")], False),

@@ -1,0 +1,1 @@
+- Label keeps the auto-learn setting in a one-line header bar with a popover and the queue toolbar in two rows, so the image starts near the top; a "Don't know" suggestion no longer offers Reject (the server refuses it too).

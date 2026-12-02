@@ -409,7 +409,7 @@ def review_suggestion(
 
     Returns:
         The label with its new ``rev``; 409 ``no_suggestion`` when there is no such suggestion, or it is a
-        "Don't know" that is accepted or corrected (a class chosen there is a plain label), 409
+        "Don't know" that is accepted, corrected or rejected (a class chosen there is a plain label), 409
         ``suggestion_changed`` (nothing written; ``params`` has the new ``model``, ``run`` and ``suggestion``)
         when a newer version replaced the suggestion shown, 409 ``label_conflict`` when ``rev`` is old, 422
         ``invalid_request`` for a correction to the suggested class or without a class, or ``batch`` with

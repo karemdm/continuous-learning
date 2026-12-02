@@ -195,6 +195,23 @@ def test_a_dont_know_answer_cannot_be_accepted(client, project, ids, monkeypatch
     assert client.get(f"/api/projects/{project}/{TYPE}/labels/{ids[10]}").json()["state"] == "unlabeled"
 
 
+def test_a_dont_know_answer_cannot_be_rejected(client, project, ids):
+    teach(client, project, ids)
+    learn(client, project)
+    labels = client.app.state.labels
+    record = labels.get(project, ids[10])
+    labels.suggest_many(
+        project,
+        [(ids[10], {**record.suggestions[0], "level": "dont_know"})],
+        annotation_type="classification",
+    )
+    refused = review(client, project, ids[10], 0, "reject")
+    assert refused.status_code == 409 and refused.json()["code"] == "no_suggestion"
+    # nothing was written: the guess is still there and no class was rejected
+    kept = labels.get(project, ids[10])
+    assert kept.rejected_suggestions == () and kept.suggestions[0]["level"] == "dont_know"
+
+
 def test_a_correction_is_a_corrected_label_and_only_over_a_suggestion(client, project, ids):
     teach(client, project, ids)
     url = f"/api/projects/{project}/{TYPE}/labels/{ids[7]}"

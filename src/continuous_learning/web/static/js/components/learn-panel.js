@@ -17,6 +17,7 @@
  */
 
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
+import { createAutoLearnBar } from "./auto-learn-bar.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
@@ -137,12 +138,13 @@ export function againText(newest, fresh, current) {
  *   does, instead of the measure line (Models, where Versions and Evaluate hold the measure).
  * @param {boolean} [options.fold] - keep the result line and the hint behind one line with a "Details" disclosure
  *   ("Model m1, 15 examples. Details"), open only while there is something to act on (new examples, a failure); Label
- *   uses it so the image comes first, most of all on a phone.
+ *   uses it so the image comes first, most of all on a phone; with `autoLearn` the line and the row of the setting then
+ *   live in the popover of `autoBar` ("Learn again on its own: Off · Set up", put it in the header), out of the page flow.
  * @param {Function} [options.onOpenVersion] - called with the number of the version a learning made when the person
  *   follows the link of the toast (Models shows it in Versions; the other screens go to Models).
  * @param {boolean} [options.autoLearn] - draw at the bottom of the card the row "Learn again on its own" (the switch,
  *   the number of new examples and what it is doing); Models and Label do.
- * @returns {{button: HTMLElement, card: HTMLElement, refresh: Function, busy: Function, latest: Function}} the
+ * @returns {{button: HTMLElement, card: HTMLElement, autoBar: HTMLElement|null, refresh: Function, busy: Function, latest: Function}} the
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
@@ -171,7 +173,9 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   const working = el("div", { class: "learn-working", hidden: true }, el("div", { class: "learn-head" }, title, cancel), bar, numbers);
   const summary = el("summary", { class: "learn-summary" }, el("span", { class: "learn-summary-text" }), el("span", { class: "learn-summary-more" }));
   const folded = el("details", { class: "learn-fold", hidden: true }, summary, line, hint);
-  const card = el("section", { class: `learn-card${fold ? " is-folded" : ""}`, "aria-label": t("ui.learn.card") }, working, failed, ...(fold ? [folded] : [line, hint]), ...(autoRow ? [autoRow.element] : []), live);
+  // folded (Label): the model line and the row of the setting leave the page flow for the popover of the header bar
+  const autoBar = fold && autoRow ? createAutoLearnBar({ content: [folded, autoRow.element] }) : null;
+  const card = el("section", { class: `learn-card${fold ? " is-folded" : ""}`, "aria-label": t("ui.learn.card") }, working, failed, ...(fold ? (autoBar ? [] : [folded]) : [line, hint]), ...(autoRow && !autoBar ? [autoRow.element] : []), live);
   let acting = false;  // what the fold last opened for, so a choice of the person is kept until something new needs them
   card.hidden = true;
   button.setAttribute("aria-describedby", reason.id);
@@ -211,8 +215,10 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     const fresh = state?.new_since_last ?? 0;
     hint.hidden = running !== null || !newest || !state.can_learn;
     hint.querySelector(".learn-hint-text").textContent = hint.hidden ? "" : `${compact ? learnedText(newest) : ""} ${againText(newest.number, fresh, info.current ?? null)}`.trim();
-    autoRow?.update(learnable && state ? state.auto ?? null : null);
-    card.hidden = running === null && line.hidden && hint.hidden && failed.hidden && (autoRow?.element.hidden ?? true);
+    const auto = learnable && state ? state.auto ?? null : null;
+    autoRow?.update(auto);
+    autoBar?.update(auto);
+    card.hidden = running === null && failed.hidden && (autoBar !== null || (line.hidden && hint.hidden && (autoRow?.element.hidden ?? true)));
     if (fold) {
       paintFold(shown, fresh > 0);
     }
@@ -466,10 +472,12 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   return {
     button: wrap,
     card,
+    autoBar: autoBar?.element ?? null,
     refresh,
     refreshTexts: () => {
       paint();
       autoRow?.refreshTexts();
+      autoBar?.refreshTexts();
     },
     busy: () => running !== null,
     start: () => start(false),

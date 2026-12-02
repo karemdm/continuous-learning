@@ -467,10 +467,15 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   class" in the queue. "Suggestions to review" (disabled with "Learn first" until a model has learned) adds the
   level chips `All 134 | Likely 70 | Uncertain 52 | Don't know 12` (icon, word and count), the toggle "Include
   images kept to measure (12)" with "Reviewing them takes them out of the measure." when some are held back,
-  and the line "From model m3 (current)", a fixed slot drawn in every segment once a model exists. The queue is
+  and the line "From model m3 (current)", which is the tooltip of the segment (it is drawn as a line only when a newer
+  version offers other suggestions: "Updated by m4. Show the new suggestions"). The toolbar is two rows at most:
+  the segments with the Order menu (and Show everything at the right), and, only in Suggestions to review, the
+  level chips with the toggle of the images kept to measure; under 768 px the second row is the Order menu beside
+  the chips, which scroll inside their own row, and Show everything is left out. The queue is
   ordered Uncertain, Don't know, Likely. The strip offers
   **Accept** (Enter, A), **Pick another class** (a digit or the picker) and **Reject** (X); Don't know offers
-  **Pick a class** and Reject. An answer takes the image out of the list at once, opens the next one and moves
+  only **Pick a class**: it names no class, so there is nothing to accept or to reject (X does nothing there, and
+  the server refuses a reject of it with `no_suggestion`). An answer takes the image out of the list at once, opens the next one and moves
   the counts; the toast says "Accepted: Crack.", "Corrected to Snow." or "Rejected the suggestion." with Undo
   (6 s, U or Ctrl+Z), which puts the image back at its place; a failed write puts it back with "Not saved. Try
   again". An image kept to measure shows the band "This image is kept to measure. Accepting or correcting takes
@@ -597,7 +602,7 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   set on the image, and the lists, the queue marks and the filters know it at once. A refusal (name too long) shows
   under the button. The picker in the Data dialogs only chooses.
 
-**Learn again on its own** is a row at the bottom of the Learn card (Models > Train, and the folded card in Label): a switch (off by default), the number of new examples that starts a learning (5 to 1000, 20 by default) and one state line, always with an icon and words: Off, counting ("On. 12 of 20 new examples since m3."), below 30 examples, waiting for the running job, learning, and the paused states with their button (a pinned current version: Open Versions; images not embedded: Embed now; weights not downloaded: Learn again once) or the failure of the last automatic learning. It saves 400 ms after the last change ("Saved"), keeps the value when the save fails ("Not saved" with Try again), accepts Up and Down by 1, PageUp and PageDown by 10, Enter to commit and Esc to restore, and announces only a change of state. No toast is shown when an automatic version ends: the screen offers it like any other.
+**Learn again on its own** is a row at the bottom of the Learn card in Models > Train. On Label it is one 32 px line in the header, "Learn again on its own: Off · Set up" (the state in one word: Off, On, Learning, Needs you), whose button opens a popover (a bottom sheet above the bottom bar under 768 px) with the model line and the same row; it is never part of the page flow, so at 1280 x 800 the image starts at most 200 px from the top and is at least 520 px high. The row has: a switch (off by default), the number of new examples that starts a learning (5 to 1000, 20 by default) and one state line, always with an icon and words: Off, counting ("On. 12 of 20 new examples since m3."), below 30 examples, waiting for the running job, learning, and the paused states with their button (a pinned current version: Open Versions; images not embedded: Embed now; weights not downloaded: Learn again once) or the failure of the last automatic learning. It saves 400 ms after the last change ("Saved"), keeps the value when the save fails ("Not saved" with Try again), accepts Up and Down by 1, PageUp and PageDown by 10, Enter to commit and Esc to restore, and announces only a change of state. No toast is shown when an automatic version ends: the screen offers it like any other.
 
 ```
  Label, 1280x800, workspace layout (the right panel shows Classes and Info today; the rest is planned)

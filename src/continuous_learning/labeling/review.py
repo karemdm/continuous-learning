@@ -15,9 +15,10 @@ count, so no query (filter, sort or count) lets a person infer the level before 
 
 **Review writes.** A person answers one unit with ``accept`` (the label becomes the suggested class,
 ``confirmed``; ``accepted_batch`` only for the batch action), ``correct`` (another class, ``corrected``) or
-``reject`` (the guess moves to ``rejected_suggestions``; it is never a negative example). The server copies
-class, model, run and level from the stored suggestion (``from``), so a client cannot forge a ``confirmed``
-label. ``undo`` takes back the last review write of an image: the image is pending again.
+``reject`` (the guess moves to ``rejected_suggestions``; it is never a negative example; a "Don't know"
+offers no class, so it cannot be rejected). The server copies class, model, run and level from the stored
+suggestion (``from``), so a client cannot forge a ``confirmed`` label. ``undo`` takes back the last review
+write of an image: the image is pending again.
 
 **Buckets.** In a scope (a project, a task or a job) every image is in exactly one of three buckets, so the
 three counts always add up to the images of the scope: *to label* (no label, not pending), *to review* (no

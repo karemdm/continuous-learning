@@ -1068,3 +1068,66 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .thumb.has-marks .thumb-reference { inset-block-end: 28px; }
 .thumb.has-marks .thumb-name { inset-block: 0 auto; transform: translateY(-100%); }
 .thumb.has-marks:hover .thumb-name, .thumb.has-marks:focus-visible .thumb-name { transform: none; }
+
+/* ---------- the header line "Learn again on its own: Off · Set up" and its popover (a bottom sheet on a phone) ---------- */
+
+.label-auto { position: relative; flex: none; min-inline-size: 0; }
+.label-auto:empty { display: none; }
+.auto-bar { position: relative; }
+.auto-bar[hidden] { display: none; }
+.auto-bar-button { gap: var(--space-1_5); min-block-size: var(--control-md); padding-inline: var(--space-2); font-size: var(--text-base); white-space: nowrap; }
+.auto-bar-label { color: var(--text-2); }
+.auto-bar-state { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: var(--weight-medium); }
+.auto-bar-warn { display: grid; color: var(--warn); }
+.auto-bar-warn .icon { inline-size: 1rem; block-size: 1rem; }
+.auto-bar-dot { color: var(--muted); }
+.auto-bar-set { color: var(--brand); font-weight: var(--weight-medium); }
+.auto-pop {
+  position: absolute;
+  z-index: 20;
+  inset-block-start: calc(100% + var(--space-1));
+  inset-inline-end: 0;
+  display: grid;
+  gap: var(--space-3);
+  inline-size: min(26rem, calc(100vw - 2rem));
+  padding: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--elev-2, 0 4px 16px rgb(0 0 0 / 0.25));
+}
+.auto-pop[hidden] { display: none; }
+.auto-pop .auto-row { margin: 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
+@media (max-width: 767px) {
+  .label-auto { flex: 1 1 100%; }
+  .label-head { row-gap: var(--space-1); }
+  .auto-bar-button { inline-size: 100%; justify-content: flex-start; min-block-size: 40px; }
+  .auto-pop { position: fixed; inset-inline: 0; inset-block: auto calc(3.5rem + env(safe-area-inset-bottom, 0px)); inline-size: auto; max-block-size: 70dvh; overflow: auto; border-radius: var(--radius-md) var(--radius-md) 0 0; }
+}
+
+/* ---------- the toolbar of the queue: at most two rows (segments and order; levels and the toggle of the held images) ---------- */
+
+.review-filter { gap: var(--space-1); margin-block-end: var(--space-1); }
+.review-row-lower { min-block-size: 0; }
+.review-row-lower:not(:has(> :not([hidden]))) { display: none; }
+.review-source.is-quiet { position: absolute; inline-size: 1px; block-size: 1px; min-block-size: 0; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.review-row-lower .review-include { margin: 0; }
+@media (max-width: 767px) {
+  /* row 1: the three segments; row 2: the order (narrow) and the levels, which scroll inside their own row */
+  .review-filter { grid-template-columns: minmax(0, 40%) minmax(0, 1fr); column-gap: var(--space-2); }
+  .review-row-upper { display: contents; }
+  .review-segments { grid-column: 1 / -1; }
+  .review-order { grid-column: 1; flex: none; }
+  .review-order-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .review-order-select { inline-size: 100%; }
+  .review-row-lower { grid-column: 2; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .review-row-lower > * { flex: none; }
+  .review-filter:has(.review-order[hidden]) .review-row-lower { grid-column: 1 / -1; }
+  .review-everything { display: none; }
+  .review-filter > :not(.review-row-upper):not(.review-row-lower) { grid-column: 1 / -1; }
+}
+.label-learn .btn, .label-head #label-keys { white-space: nowrap; }
+@media (min-width: 768px) and (max-width: 1399px) {
+  /* the header has to hold the auto-learn bar: Keyboard shortcuts keeps its icon and its name for screen readers */
+  .label-head #label-keys span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
