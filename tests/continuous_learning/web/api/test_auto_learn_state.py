@@ -109,11 +109,33 @@ def test_a_refused_write_does_not_look_at_the_type(client, project):
     pid, rest = project
     for image_id, class_id in rest[:5]:  # five new examples, written without the routes
         client.app.state.labels.set_class(pid, image_id, class_id, 0)
-    client.put(f"/api/projects/{pid}/{TYPE}/auto-learn", json={"enabled": True, "every": 5})
+    client.put(f"/api/projects/{pid}/{TYPE}/auto-learn", json={"enabled": True, "every": 6})
     assert label(client, pid, rest[5][0], "c999").status_code >= 400
     assert automatic_jobs(client, pid) == []
     assert label(client, pid, rest[5][0], rest[5][1]).status_code == 200
     assert len(automatic_jobs(client, pid)) == 1
+
+
+def test_turning_it_on_with_enough_new_examples_starts_at_once(client, project):
+    pid, rest = project
+    for image_id, class_id in rest[:5]:  # five new examples, written while it was off
+        client.app.state.labels.set_class(pid, image_id, class_id, 0)
+    assert (
+        client.put(f"/api/projects/{pid}/{TYPE}/auto-learn", json={"enabled": True, "every": 6}).status_code
+        == 200
+    )
+    assert automatic_jobs(client, pid) == []
+    client.put(f"/api/projects/{pid}/{TYPE}/auto-learn", json={"enabled": True, "every": 5})
+    (job,) = automatic_jobs(client, pid)
+    assert poll(client, job["id"])["state"] == "done"
+
+
+def test_turning_it_off_never_starts_anything(client, project):
+    pid, rest = project
+    for image_id, class_id in rest[:5]:
+        client.app.state.labels.set_class(pid, image_id, class_id, 0)
+    client.put(f"/api/projects/{pid}/{TYPE}/auto-learn", json={"enabled": False, "every": 5})
+    assert automatic_jobs(client, pid) == []
 
 
 def test_boxes_have_no_auto_block(client, project):

@@ -201,9 +201,6 @@ export async function mountLabel(root, project, signal, scope = null) {
    */
   async function readReview() {
     const query = new URLSearchParams(scope ? scopeQuery(scope) : {});
-    if (includeHeld) {
-      query.set("include_reference", "true");
-    }
     for (const id of classIds) {
       query.append("class_id", id);
     }

@@ -43,7 +43,7 @@ export function emptyList({ kind, hasModel, level, includeHeld, review, waiting,
       return { text: t("ui.review.empty.level", { level: levelText(level) }), label: t("ui.review.empty.all_levels"), next: { level: null } };
     }
     if (!includeHeld && (review?.held_back ?? 0) > 0) {
-      return { text: t("ui.review.empty.held", { count: formatNumber(review.held_back) }), label: t("ui.review.empty.include"), next: { includeReference: true } };
+      return { text: t("ui.review.empty.held", { count: review.held_back }), label: t("ui.review.empty.include"), next: { includeReference: true } };
     }
     return { text: t("ui.review.empty.done", { count: formatNumber(review?.to_label ?? 0) }), ...toLabel };
   }

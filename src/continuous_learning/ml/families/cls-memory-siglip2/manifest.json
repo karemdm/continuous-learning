@@ -6,8 +6,8 @@
   "approach": "memory",
   "name": {"pt": "SigLIP 2 com memória", "en": "SigLIP 2 memory"},
   "summary": {
-    "pt": "Aprende pelos exemplos: embeddings congelados da torre de imagem do SigLIP 2 e uma cabeça leve (protótipo, ridge ou k-NN) escolhida pelos próprios exemplos.",
-    "en": "Learns from examples: frozen embeddings of the SigLIP 2 image tower and a light head (prototype, ridge or k-NN) chosen from your own examples."
+    "pt": "Aprende pelos exemplos, sem treinar a rede: o SigLIP 2 (a parte que vê imagens) descreve cada imagem com números (embeddings) e um método leve, escolhido pelos seus exemplos, compara essas descrições.",
+    "en": "Learns from examples; the network is not trained: SigLIP 2 (the part that sees images) describes each image with numbers (embeddings) and a light method, chosen from your own examples, compares them."
   },
   "extra": "ml",
   "requires": ["torch", "timm"],
@@ -42,8 +42,8 @@
         "type": "string", "enum": ["auto", "prototype", "ridge", "knn"], "default": "auto",
         "x-label": {"pt": "Cabeça", "en": "Head"},
         "x-help": {
-          "pt": "Automática: ridge; só com 10 exemplos ou mais em todas as classes compara protótipo, ridge e k-NN por leave-one-out e fica com o melhor.",
-          "en": "Automatic: ridge; only with 10 or more examples in every class it compares prototype, ridge and k-NN by leave-one-out and keeps the best."
+          "pt": "Protótipo compara com a média dos exemplos de cada classe; ridge traça uma fronteira simples entre as classes; k-NN olha os exemplos mais parecidos. Automática: usa ridge; com 10 exemplos ou mais em todas as classes, testa os três respondendo cada exemplo com os outros e fica com o melhor.",
+          "en": "Prototype compares with the mean of the examples of each class; ridge draws a simple boundary between the classes; k-NN looks at the most similar examples. Automatic: uses ridge; with 10 or more examples in every class it tests the three by answering each example with the others and keeps the best."
         },
         "x-advanced": true
       },

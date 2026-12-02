@@ -11,6 +11,17 @@ Parts that are not built yet are marked **planned**; everything else describes t
 
 ## 1. Principles
 
+**Words.** One word per thing, on every screen, in pt and en. *Images kept to measure* ("reservadas para medir"): the
+labeled images the model never learns from, used only to measure it; their hidden labels are *reference labels*
+("rótulos de referência"), and "reference" is used for nothing else. *Current* ("atual") is only the version a person
+pinned with Make current; the version the learning wrote last is the *latest* ("mais recente"). Jargon (macro-F1,
+accuracy, recall, n, embeddings, head, LoRA, ONNX) gets a one-line gloss where it first appears. The
+leave-one-out figure of a version that learns from examples is called "on its own examples" and is never shown as
+the measure. In Runs, a line says that n falls when images leave the measure, and Compare says that only the images
+both versions answered count. The counts of the Label segments never change when "Include images kept to measure"
+is ticked. Learn again on its own starts as soon as the new examples reach its number, also when the person turns
+it on with the number already reached.
+
 1. **A button says what happens**: verb + object + consequence ("Fix uncertain suggestions (12)", not "Annotate").
    No one-word label when the action has an object.
 2. **Every result says where to look**: each count is a link that opens the grid already filtered
@@ -67,7 +78,7 @@ home) and **App settings** (`#/settings`). Everything else belongs to a project 
 | **Data** | `#/p/<id>/data` | teal | "Which images do I have?" | built |
 | **Label** | `#/p/<id>/label[/<task>[/<job>]]` | violet | "How do I teach the model?" | built; opens on a task or a job |
 | **Models** | `#/p/<id>/models` | amber | "Does the model know enough?" | built: Train, Runs and Versions (4.2) |
-| **Evaluate** | `#/p/<id>/evaluate` | magenta | "Is the model good enough?" | built: the reference set, the measure of a version and the learning curve (4.2) |
+| **Evaluate** | `#/p/<id>/evaluate` | magenta | "Is the model good enough?" | built: the images kept to measure, the measure of a version and the learning curve (4.2) |
 | **Settings** | `#/p/<id>/settings` | neutral | "How is this project set up?" | built: annotation types, classes, rename and delete |
 
 Learn, Review and Evolve are not areas: learning belongs to Models, reviewing suggestions to Label, and the history and
@@ -439,7 +450,7 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   is right at once. A click asks, the first time, whether the weights
   may be downloaded (size, licence, where they are kept), then a card follows the steps (Reading the images, Learning
   from your examples, Suggesting) with Cancel, and ends with one line, about the current version (the newest while none was chosen), that always shows n: "Model m3: learned from
-  60 examples (k-NN); measured on 1,284 reference images: accuracy 0.93 (0.92-0.95), macro-F1 ...". Once a model
+  60 examples (k-NN); measured on 1,284 images kept to measure: accuracy 0.93 (0.92-0.95), macro-F1 ...". Once a model
   exists the button reads **Learn again (m2)** and a line under it says how many examples are new since the newest
   version ("35 new examples since m1"), that the button creates the next version, that the suggestions of the
   images nobody labeled are replaced (or, when another version is current, that they stay from it until the new one
@@ -466,8 +477,8 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   (a radiogroup, arrow keys, Home and End; Shift+R opens the review), with "Show everything" at the end and "By
   class" in the queue. "Suggestions to review" (disabled with "Learn first" until a model has learned) adds the
   level chips `All 134 | Likely 70 | Uncertain 52 | Don't know 12` (icon, word and count), the toggle "Include
-  images kept to measure (12)" with "Reviewing them takes them out of the measure." when some are held back,
-  and the line "From model m3 (current)", which is the tooltip of the segment (it is drawn as a line only when a newer
+  images kept to measure (12)" with "The numbers above do not change. Reviewing them takes them out of the measure." when some are held back,
+  and the line "Suggestions from model m3", which is the tooltip of the segment (it is drawn as a line only when a newer
   version offers other suggestions: "Updated by m4. Show the new suggestions"). The toolbar is two rows at most:
   the segments with the Order menu (and Show everything at the right), and, only in Suggestions to review, the
   level chips with the toggle of the images kept to measure; under 768 px the second row is the Order menu beside
@@ -604,7 +615,7 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   set on the image, and the lists, the queue marks and the filters know it at once. A refusal (name too long) shows
   under the button. The picker in the Data dialogs only chooses.
 
-**Learn again on its own** is a row at the bottom of the Learn card in Models > Train. On Label it is one 32 px line in the header, "Learn again on its own: Off · Set up" (the state in one word: Off, On, Learning, Needs you), whose button opens a popover (a bottom sheet above the bottom bar under 768 px) with the model line and the same row; it is never part of the page flow, so at 1280 x 800 the image starts at most 200 px from the top and is at least 520 px high. The row has: a switch (off by default), the number of new examples that starts a learning (5 to 1000, 20 by default) and one state line, always with an icon and words: Off, counting ("On. 12 of 20 new examples since m3."), below 30 examples, waiting for the running job, learning, and the paused states with their button (a pinned current version: Open Versions; images not embedded: Embed now; weights not downloaded: Learn again once) or the failure of the last automatic learning. It saves 400 ms after the last change ("Saved"), keeps the value when the save fails ("Not saved" with Try again), accepts Up and Down by 1, PageUp and PageDown by 10, Enter to commit and Esc to restore, and announces only a change of state. No toast is shown when an automatic version ends: the screen offers it like any other.
+**Learn again on its own** is a row at the bottom of the Learn card in Models > Train. On Label it is one 32 px line in the header, "Learn again on its own: Off · Set up" (the state in one word: Off, On, Learning, Needs you), whose button opens a popover (a bottom sheet above the bottom bar under 768 px) with the model line and the same row; it is never part of the page flow, so at 1280 x 800 the image starts at most 200 px from the top and is at least 520 px high. The row has: a switch (off by default), the number of new examples that starts a learning (5 to 1000, 20 by default) and one state line, always with an icon and words: Off, counting ("On. 12 of 20 new examples since m3."; when the number is reached but a job or the pause between learnings holds it, it says it starts as soon as that ends), below 30 examples (the least for the model to give Likely answers; the line says so), waiting for the running job, learning, and the paused states with their button (a pinned current version: Open Versions; images not embedded: Embed now; weights not downloaded: Learn again once) or the failure of the last automatic learning. It saves 400 ms after the last change ("Saved"), keeps the value when the save fails ("Not saved" with Try again), accepts Up and Down by 1, PageUp and PageDown by 10, Enter to commit and Esc to restore, and announces only a change of state. No toast is shown when an automatic version ends: the screen offers it like any other.
 
 ```
  Label, 1280x800, workspace layout (the right panel shows Classes and Info today; the rest is planned)
@@ -828,7 +839,7 @@ recommendation applies. The parameters never go in the address.
    so the others keep following the device.
 
 The column **This run** shows the examples per class (swatch, name and number), what the model is measured on ("Measured on
-1,224 reference images", or "No reference images: the model will not be measured"), the **device** (Automatic, with the
+1,224 images kept to measure", or "No images kept to measure: the model will not be measured"), the **device** (Automatic, with the
 one it means, or each device of the computer), a note that the first use downloads the weights (their licence, and that
 nothing is downloaded before the person agrees) and the button. A family that learns from the examples starts the same
 job as **Learn and suggest** in Label, with the size and parameters chosen here, and its progress card is under the
@@ -873,12 +884,12 @@ The page reads the family list first and does not call the models route of such 
 **Versions** lists the versions of the type, newest first: version, family and size, examples, when it was made, the
 validation metric (the macro-F1 on the validation images of a fine-tuned version, the leave-one-out accuracy of one
 that learns from examples), the reference macro-F1 with its interval and n (or "Not enough data (n 7)" or "No
-reference images") and which one is current. A line above the table says which version writes the suggestions, or that
+images kept to measure") and which one is current. A line above the table says which version writes the suggestions, or that
 none was chosen and the newest learning by examples writes them, in one line on the info colour (it is a normal state,
 not a warning); Make current pins one.
 On a phone (under 768 px) a version is a **card**, not a table row: line 1 "m7" and the family and size (it wraps) with the
 44 px menu button inside the card at the right; line 2 the run and the date (12/16, muted); then the labelled values
-"Examples 55" and "Measure: No reference images"; the "Current" badge last. The selected card is one fill (`--brand-soft`)
+"Examples 55" and "Measure: No images kept to measure"; the "Current" badge last. The selected card is one fill (`--brand-soft`)
 with a 2 px `--brand` rule at the left, and no empty block. The class chips of a run (Runs and Train) wrap as whole
 chips (gap 4 px by 8 px, `nowrap` inside a chip, a long name is cut with an ellipsis), so no Models tab scrolls the page
 sideways at 375 px, even with 11 or more classes. A row opens the **card** of the version: what it
@@ -905,7 +916,7 @@ long it took and the size of its weights, and the parameters used. The actions o
 - **Compare with...** fills the comparison below; it is disabled, with the reason "Compare needs two versions." as tooltip and description, while the type has fewer than two versions (numbers need not be contiguous after deletions).
 
 **Compare** picks the version compared against (A) and the one judged (B) and shows the verdict of the paired group
-bootstrap on the reference images both answered: *better*, *no clear difference*, *worse* or *not enough data*, each with
+bootstrap on the images kept to measure both answered: *better*, *no clear difference*, *worse* or *not enough data*, each with
 its badge (icon and word), one sentence on what it means, the difference of the macro-F1 (B minus A) with its 95%
 interval, the macro-F1 and accuracy of both sides, the number of images and of near-duplicate groups, and the images per
 class behind it. A class below the floor is marked. The verdict never makes a version current.
@@ -925,8 +936,8 @@ functionality has a single family that can be used, the step is one line ("Famil
 Detection."). **This run** counts **boxes per class** ("71 boxes in 30 images") and the button says **Learn from 71
 boxes**. The run card has no epochs: it names its steps (Reading the images, Finding boxes, Measuring, Writing the
 version) with Cancel, and once the version exists one line says what it learned and measured ("Model m1 (family):
-learned from 71 boxes in 30 images. Measured on 60 reference images: mAP50 0.41 (0.30 to 0.52).") or "Not measured: no
-reference images" with **Reserve some** (Data). In Versions the card of a detection version shows mAP50, mAP50-95,
+learned from 71 boxes in 30 images. Measured on 60 images kept to measure: mAP50 0.41 (0.30 to 0.52).") or "Not measured: no
+images kept to measure" with **Reserve some** (Data). In Versions the card of a detection version shows mAP50, mAP50-95,
 recall and precision, each with its interval and n in images and boxes; it has no ONNX export.
 
 ### 4.3 Review (suggestions)
@@ -1033,22 +1044,22 @@ Three levels plus one state, each with icon, word and position:
 - **Different batch alert**: "This batch looks different" from the fraction of "Don't know" per imported batch
   against the baseline.
 
-**Evaluate** (`#/p/<id>/evaluate`) has three sections, one under the other. **Reference set**: how many reference images
+**Evaluate** (`#/p/<id>/evaluate`) has three sections, one under the other. **Kept to measure**: how many images kept to measure
 the models are measured on and how many per class, with a bar for each class and a note for the classes below the floor
-of 10; where the person labeled reference images, how often the labels agree with the dataset's. With no reference
+of 10; where the person labeled images kept to measure, how often the labels agree with the dataset's. With no reference
 image it says so and links to Data. **Measure**: the version shown (the current one, or the newest while none is current;
 a list picks any other) with macro-F1, accuracy and balanced accuracy, each with its interval and n, the share of
 answers that are Likely and how many of them are right, the recall of each class with its interval and n, and the
 confusion matrix (the reference class in the rows, the answer in the columns; **Images** or **Share of the row**). The
 matrix is a real table with a name for every cell, the right answers tinted in the brand colour and the mistakes in the
-danger colour, so the numbers carry the meaning. A version measured with too few reference images shows "Not enough
+danger colour, so the numbers carry the meaning. A version measured with too few images kept to measure shows "Not enough
 data" with the counts and no metric; a version made before the matrix was kept says so. **Learning curve**: the
 macro-F1 of each measured version with its interval against the examples per class it learned from. There is one line
 per model family, named in a legend (its colour and marker come from the chart tokens, never from the class palette),
 so a fine-tuned version and a memory version are never joined; versions that learned from the same number of examples
 sit side by side; the drawing takes the full width of its container; a table with the same numbers has the family
 column. A note says that all
-versions share the reference images, so overlapping bands do not tell two of them apart (Compare does).
+versions share the images kept to measure, so overlapping bands do not tell two of them apart (Compare does).
 
 **Evaluate for a type of boxes** paints from the card of the version. **Measure**: a chip with the source and n
 ("Reference: 1,214 images. Measured on 300, a frozen sample, with 3,880 boxes"), a chip that says how much of the
@@ -1077,7 +1088,7 @@ of thumbnails with their counts (a filmstrip under 1024 px), and the viewer show
 boxes of the model (dashed, with their level for a screen reader) side by side, one side, or overlaid; matched boxes
 are muted. Each error is listed with its kind and class ("Wrong class: said Crack, reference Fray"). Keys: J and K or
 the arrows, 1 to 5 for the kinds, H held to hide the boxes; Previous and Next are 44 px buttons. There is no "use this
-threshold" and no "add as example": a reference image becomes an example only in Data.
+threshold" and no "add as example": a image kept to measure becomes an example only in Data.
 
 ### 4.5.1 Reference labels and evaluation screens
 
@@ -1130,8 +1141,8 @@ reference boxes and the "all objects are drawn" mark become the person's boxes (
 and the confirmation toast counts the images and the boxes. Nothing else turns a reference into an
 example, and nothing turns an example back into a reference.
 
-**Where evaluation is shown.** Learn, after a round: one line under the result ("Measured on 1,194 reference images:
-91% right (86 to 94%). [See details in Evolve]"; without a reference: "Not measured: no reference images. [Reserve
+**Where evaluation is shown.** Learn, after a round: one line under the result ("Measured on 1,194 images kept to measure:
+91% right (86 to 94%). [See details in Evolve]"; without a reference: "Not measured: no images kept to measure. [Reserve
 some]"). Review: a summary in the header. Evolve (top to bottom):
 
 1. Verdict bar for the current against the previous version, text first ("Better than v2", "No clear difference",

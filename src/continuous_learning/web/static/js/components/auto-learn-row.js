@@ -60,7 +60,8 @@ export function parseEvery(text) {
  * @returns {string} the sentence, for example "On. 12 of 20 new examples since m3."
  */
 export function stateText(auto) {
-  const key = STATE_TEXTS[auto.state] ?? STATE_TEXTS.counting;
+  const due = auto.state === "counting" && auto.count >= auto.every;
+  const key = due ? "ui.learn.auto.state.due" : (STATE_TEXTS[auto.state] ?? STATE_TEXTS.counting);
   if (auto.state === "below_min") {
     return t(key, { count: auto.support });
   }

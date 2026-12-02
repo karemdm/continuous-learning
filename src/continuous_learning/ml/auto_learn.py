@@ -8,7 +8,8 @@ person, kept per project and annotation type, and it is off by default. File, in
 
 A type that has no entry is off and counts every ``DEFAULT_EVERY`` examples.
 
-``AutoLearn.check`` runs after a label was written and queues a light ``learn_and_suggest`` with ``origin``
+``AutoLearn.check`` runs after a label was written, and after the setting was saved as on, and
+queues a light ``learn_and_suggest`` with ``origin``
 ``auto`` when all of this holds, in this order: the setting is on; no learning (or embedding) of the project
 waits or runs; no version was made current (a pinned version keeps the suggestions, so a new version would
 change nothing); the type has at least ``MIN_SUPPORT`` examples, below which nothing is Likely, and a first

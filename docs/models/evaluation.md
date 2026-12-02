@@ -10,6 +10,8 @@ agreement statistic. Near-duplicate groups by embedding (section 5) are computed
 labelled import. **Learn and suggest** measures the model it just learned on the reference (2.3). The check set, the evaluation snapshot, verdicts and the simulated learning curve (2.2 on) are
 planned.
 
+In the screens the images that carry reference labels are called **images kept to measure** (pt: "imagens reservadas para medir"); "reference" names only their hidden labels.
+
 ## 1. Three sources of evaluation, in order of preference
 
 | Source | What it is | When | Strength | Weakness |

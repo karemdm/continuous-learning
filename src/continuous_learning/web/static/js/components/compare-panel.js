@@ -45,14 +45,16 @@ export function drawVerdict(result, families, cards, classes) {
   if (result.difference) {
     lines.unshift(el("p", { class: "compare-difference" }, el("strong", { text: t("ui.models.compare.difference", { b: `m${b}`, a: `m${a}` }) }), el("span", { class: "mono", text: ` ${signedRange(result.difference)}` })));
   }
-  const side = (item, card) => tile(`m${item.model} · ${t("ui.evaluate.macro")}`, formatDecimal(item.macro_f1.value), `${t("ui.models.measure.interval", { low: formatDecimal(item.macro_f1.low), high: formatDecimal(item.macro_f1.high) })} · ${t("ui.evaluate.accuracy")} ${formatDecimal(item.accuracy.value)} · ${versionName(card, families)}`);
+  const side = (item, card) => (item.macro_f1 === null || item.accuracy === null
+    ? tile(`m${item.model} · ${t("ui.evaluate.macro")}`, "–", versionName(card, families))
+    : tile(`m${item.model} · ${t("ui.evaluate.macro")}`, formatDecimal(item.macro_f1.value), `${t("ui.models.measure.interval", { low: formatDecimal(item.macro_f1.low), high: formatDecimal(item.macro_f1.high) })} · ${t("ui.evaluate.accuracy")} ${formatDecimal(item.accuracy.value)} · ${versionName(card, families)}`));
   const cardOf = (number) => cards.find((card) => card.number === number) ?? { family: "" };
   const tiles = el("div", { class: "metrics" }, side(result.a, cardOf(a)), side(result.b, cardOf(b)), tile(t("ui.models.compare.n"), formatNumber(result.n), t("ui.models.compare.groups", { groups: formatNumber(result.groups) })));
   const names = new Map(classes.map((item) => [item.id, item.name]));
   const below = new Set(classesBelowFloor(result.classes, result.floor));
   const rows = result.classes.map((item) => el("tr", {}, el("td", { text: names.get(item.class) ?? item.class }), el("td", { class: "num", text: formatNumber(item.n) }), el("td", { text: below.has(item.class) ? t("ui.models.compare.below", { floor: result.floor }) : "" })));
   const table = el("details", { class: "run-params" }, el("summary", { text: t("ui.models.compare.classes") }), el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.classes") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.compare.class") }), el("th", { scope: "col", class: "num", text: t("ui.models.compare.images") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows))));
-  return el("div", { class: "compare-result", role: "status" }, el("div", { class: "compare-verdict" }, badge), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
+  return el("div", { class: "compare-result", role: "status" }, el("div", { class: "compare-verdict" }, badge), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.n_note") }), el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
 }
 
 /**

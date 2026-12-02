@@ -39,8 +39,8 @@ com CPU, em qualquer sistema operacional.
    aquelas em que o modelo tem menos certeza e as que parecem diferentes dos seus exemplos, sem quase-cópias seguidas.
 4. **Revisar**: você aceita, corrige ou rejeita. Aceitar em lote é rápido, mas essas sugestões não viram exemplos
    (o modelo não aprende com os próprios palpites), a menos que você escolha.
-5. **Evoluir**: uma parte das imagens fica reservada para conferência, às cegas. Cada versão do modelo é comparada
-   com a atual e recebe um veredito. **O modelo nunca vira o atual sozinho**: a decisão é sua, e dá para voltar a
+5. **Evoluir**: uma parte das imagens fica reservada para medir, às cegas. Cada versão do modelo é comparada
+   com a outra versão e recebe um veredito. **O modelo nunca vira o atual sozinho** (a versão atual é a que você fixou; a mais recente é a última que aprendeu): a decisão é sua, e dá para voltar a
    uma versão anterior.
 
 Depois você volta ao passo 1 com imagens novas, e o modelo cresce a cada volta. Os passos 3 a 5 são planejados; os
@@ -52,8 +52,8 @@ passos 1 e 2 já funcionam.
 - Com poucos dados o aviso é **Dados insuficientes**, e é normal ver "Sem diferença clara" entre versões.
 - "Provável" significa "perto dos seus exemplos", não é uma probabilidade. "Não sei" avisa que a imagem é
   diferente de tudo que você mostrou; pode errar.
-- Se o dataset já veio rotulado, esses rótulos podem ficar como **referência**: escondidos enquanto você rotula,
-  nunca usados para ensinar, só para medir quanto o modelo acerta.
+- Se o dataset já veio rotulado, essas imagens podem ficar **reservadas para medir**: os rótulos delas (de referência) ficam escondidos
+  enquanto você rotula, nunca são usados para ensinar, só para medir quanto o modelo acerta.
 
 ## Como instalar e usar
 

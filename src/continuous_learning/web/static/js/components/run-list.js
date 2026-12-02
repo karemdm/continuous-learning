@@ -363,7 +363,7 @@ export function createRunList(ctx) {
     }));
     const total = feed.total?.() ?? runs.length;
     const showing = el("p", { class: "muted", text: t("ui.models.runs.showing", { shown: formatNumber(runs.length), total: formatNumber(total) }) });
-    paging.replaceChildren(...[showing, runs.length < total ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.runs.more", { n: PAGE }), onclick: more }) : null].filter(Boolean));
+    paging.replaceChildren(...[showing, el("p", { class: "muted", text: t("ui.models.runs.measure_note") }), runs.length < total ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.runs.more", { n: PAGE }), onclick: more }) : null].filter(Boolean));
     detail.replaceChildren(drawCard(current));
   }
 

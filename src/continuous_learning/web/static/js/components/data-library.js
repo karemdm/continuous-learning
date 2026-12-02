@@ -628,9 +628,6 @@ export async function mountLibrary(root, project, signal) {
    */
   async function readReview() {
     const query = new URLSearchParams(scopeQuery(scope));
-    if (reviewFilter.state().includeReference) {
-      query.set("include_reference", "true");
-    }
     for (const id of filter.classIds ?? []) {
       query.append("class_id", id);
     }
