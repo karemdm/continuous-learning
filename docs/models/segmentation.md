@@ -19,6 +19,13 @@ person fixes with brush and eraser [Estimate, RESEARCH.md].
 | `sem-finetune-unet` | U-Net with a timm encoder (segmentation_models_pytorch) | MIT [Verify]; encoder weights per checkpoint [Verify] | ResNet / EfficientNet / ConvNeXt encoders | slow / good | any multiple of 32 | yes | proven (supervised) | planned |
 | `sem-finetune-segformer` | SegFormer | NVIDIA non-commercial licence [Verify]: research only | B0 to B5 | slow / good | 512 px | yes [Verify] | proven (supervised) | planned |
 | `sem-matching-insid3` | INSID3, in-context segmentation on frozen DINOv3 | Code Apache-2.0; DINOv3 weights gated [Fact] | DINOv3 sizes | slow / good | per paper | [Verify] | experimental (+7.5 mIoU over SAM-based methods [Fact]) | planned |
+| `sem-finetune-eomt` | EoMT: DINOv2 ViT as segmenter with learned queries, no decoder | Code and weights MIT, ungated [Fact] | small about 24 M, base about 94 M, large about 316 M parameters | slow, warned / good | 512 px, sliding window | [Verify] | experimental (CVPR 2025) | planned [#451](https://github.com/karemdm/continuous-learning/issues/451) |
+| `sem-matching-seggpt` | SegGPT: in-context segmentation from example image + mask pairs, no training | Code MIT, weights Apache-2.0, ungated [Fact] | ViT-L about 371 M parameters | not viable (GPU only) / good | 448 px | [Verify] | experimental | planned [#454](https://github.com/karemdm/continuous-learning/issues/454) |
+| `sem-matching-sansa` | SANSA: few-shot segmentation on frozen SAM 2 with light adapters | Code MIT; adapters on Google Drive, no hash [Verify] | SAM 2 Large adapters | not viable (GPU only) / good | 640 px | [Verify] | experimental (NeurIPS 2025) | planned [#456](https://github.com/karemdm/continuous-learning/issues/456) |
+| `sem-prompt-clipseg` | CLIPSeg: regions from a text or example-image prompt on frozen CLIP | Apache-2.0, ungated [Fact] | about 151 M parameters | good / good | about 352 px [Verify] | [Verify] | practical as a starter, modest IoU [Estimate] | planned [#461](https://github.com/karemdm/continuous-learning/issues/461) |
+| `sem-finetune-nnunet` | nnU-Net: self-configuring U-Net for medical and microscopy data, trained from scratch | Apache-2.0, no weights to download [Fact] | 2D configuration first | very slow / good | set by the dataset fingerprint | no upstream export [Verify] | proven (supervised, medical reference) | planned [#463](https://github.com/karemdm/continuous-learning/issues/463) |
+| `sem-finetune-birefnet` | BiRefNet: high-resolution masks for thin structures (binary per class) | Code and weights MIT, ungated; Swin weights [Verify] | lite about 44 M, base about 221 M parameters | not viable for training (GPU only) / good | 1024 px, HR 2048 | yes (community mirrors) | proven (DIS5K) | planned [#465](https://github.com/karemdm/continuous-learning/issues/465) |
+| `sem-finetune-dfineseg` | D-FINE-seg semantic mode: real-time per-pixel classes | Code Apache-2.0; Cityscapes weights non-commercial: research only [Fact] | N, S, M, L, X | slow, warned / good | per config | yes (built in) | experimental (author benchmark) | planned [#466](https://github.com/karemdm/continuous-learning/issues/466) |
 
 Parameters: `variant`, `resolution` (448 default, 672 on GPU for small findings), `head` (`logistic`, `mlp`),
 `patch_label_threshold`, `refine_edges`; fine-tune: `encoder`, `epochs`, `lr`, `tile_size`.
@@ -37,6 +44,9 @@ are cached (fp16, opt-in, with a disk ceiling).
 | `ins-matching-ntt` | SAM 2.1 automatic masks + DINOv2 exemplar matching (as in detection, keeping masks) | Apache-2.0 | as `det-matching-ntt` | batch / good | partial | practical | planned |
 | `ins-finetune-rfdetr` | RF-DETR segmentation head | Apache-2.0 [Verify] | [Verify] | slow / good | [Verify] | experimental | planned |
 | `ins-finetune-maskrcnn` | Mask R-CNN (torchvision) | BSD-3 code; COCO-pretrained weights [Verify] | ResNet-50 FPN about 170 MB [Estimate] | slow / good | yes [Verify] | proven (supervised) | planned |
+| `ins-finetune-eomt` | EoMT instance masks from learned queries, no detector | Code and weights MIT, ungated [Fact] | small about 24 M, base about 94 M, large about 316 M parameters | slow, warned / good | [Verify] | experimental (CVPR 2025) | planned [#452](https://github.com/karemdm/continuous-learning/issues/452) |
+| `ins-finetune-dfineseg` | D-FINE-seg: real-time detector with instance masks | Code and COCO weights Apache-2.0, ungated [Fact] | N, S, M, L, X | N and S fair, others slow / good | yes (built in) | experimental (author benchmark) | planned [#453](https://github.com/karemdm/continuous-learning/issues/453) |
+| `ins-prompt-groundedsam` | Grounded SAM 2: class name in text gives boxes (Grounding DINO), boxes give masks (SAM 2.1) | Apache-2.0, ungated [Fact] | Grounding DINO tiny or base + SAM 2.1 | batch only / good | partial [Verify] | practical (zero-shot cold start) | planned [#458](https://github.com/karemdm/continuous-learning/issues/458) |
 
 SAM alone does not tell classes apart in few-shot segmentation (FSSDINO [Fact]); class identity always comes from
 the DINOv2 matching or the detector.
@@ -45,6 +55,33 @@ the DINOv2 matching or the detector.
 `det-finetune-rfdetr`; CPU `ins-derived-boxsam` with SAM 2.1 tiny as a background job.
 
 **Continual learning**: as detection (exemplars grow; fine-tune periodic with replay).
+
+## Networks not included
+
+Checked and left out. A network can return if its reason changes.
+
+| Network | Source | Reason |
+|---|---|---|
+| SAM 3 | [facebookresearch/sam3](https://github.com/facebookresearch/sam3) | Weights are gated (licence click-through) [Fact]; already a decision in #221 and #244 |
+| DINOv3-based families (EoMT-DINOv3, INSID3 weights) | [tue-mps on HF](https://huggingface.co/tue-mps) | DINOv3 backbone licence is gated upstream [Verify]; stays in #247; the MIT DINOv3 EoMT checkpoints are not offered until the backbone licence is read |
+| Ultralytics YOLO-seg (YOLOv8 to YOLO26) | [ultralytics/ultralytics](https://github.com/ultralytics/ultralytics) | AGPL-3.0 or a paid licence [Fact]; stays in the "never integrated" list |
+| YOLOv9-seg | [WongKinYiu/yolov9](https://github.com/WongKinYiu/yolov9) | Listed as GPL-3.0 in a 2026 comparison [Verify]; no gain over the Apache-2.0 families here |
+| Mask2Former | [facebookresearch/Mask2Former](https://github.com/facebookresearch/Mask2Former) | Little gain over `sem-finetune-eomt` / `ins-finetune-eomt`: EoMT reports up to 4x faster inference with ViT-L at similar accuracy [Fact, CVPR 2025]; HF checkpoints are tagged `license: other` (MIT code with third-party parts) [Verify] |
+| OneFormer | [SHI-Labs/OneFormer](https://github.com/SHI-Labs/OneFormer) | Duplicate of EoMT (task-conditioned universal model, same outputs); MIT, ungated [Fact]; last push 2024-10 [Fact] |
+| MaskDINO | [IDEA-Research/MaskDINO](https://github.com/IDEA-Research/MaskDINO) | Apache-2.0 but last push 2023-12 [Fact]; needs custom CUDA ops; no gain over EoMT or `ins-finetune-dfineseg` [Estimate] |
+| RTMDet-Ins (MMDetection) | [open-mmlab/mmdetection](https://github.com/open-mmlab/mmdetection) | Apache-2.0 [Fact] but last push 2024-08 and the mmcv / mmengine stack is heavy to install; little gain over `ins-finetune-dfineseg` [Estimate, Verify] |
+| SegNeXt (MMSegmentation) | [open-mmlab/mmsegmentation](https://github.com/open-mmlab/mmsegmentation) | Same toolchain cost; little gain over `sem-finetune-unet` and `sem-finetune-eomt` [Estimate, Verify] |
+| UperNet + ConvNeXt | [openmmlab/upernet-convnext-tiny](https://huggingface.co/openmmlab/upernet-convnext-tiny) | MIT, ungated [Fact]; a plain supervised baseline covered by `sem-finetune-unet`; no new capability |
+| Matcher | [aim-uofa/Matcher](https://github.com/aim-uofa/Matcher) | Academic-only licence [Fact, in the "never integrated" list] |
+| PerSAM / PerSAM-F | [ZrrSkywalker/Personalize-SAM](https://github.com/ZrrSkywalker/Personalize-SAM) | MIT code [Fact]; duplicate of `ins-matching-ntt` and `sem-matching-sansa` (training-free one-shot on SAM); last push 2024-07 [Fact] |
+| SINE, VRP-SAM, APSeg, MESAM, SegRAG, SynPo, FSSDINO, GF-SAM | [arXiv 2606.09474](https://arxiv.org/abs/2606.09474), [2611.08943](https://arxiv.org/abs/2611.08943), [2605.17630](https://arxiv.org/abs/2605.17630) | Code, weights or licence not read; stay out until verified [Verify]; the in-context role is covered by SegGPT and SANSA |
+| Grounded-Segment-Anything (v1) | [IDEA-Research/Grounded-Segment-Anything](https://github.com/IDEA-Research/Grounded-Segment-Anything) | Superseded by Grounded SAM 2, which `ins-prompt-groundedsam` uses [Fact] |
+| Grounding DINO 1.5 / 1.6, DINO-X | [IDEA-Research](https://github.com/IDEA-Research) | Cloud-only: data would leave the machine [Fact, in the "never integrated" list] |
+| X-Decoder, SEEM | [microsoft/X-Decoder](https://github.com/microsoft/X-Decoder) | Weights and licence not read [Verify]; open-vocabulary role covered by `ins-prompt-groundedsam` and `sem-prompt-clipseg` |
+| Florence-2 | [microsoft/Florence-2-base](https://huggingface.co/microsoft/Florence-2-base) | MIT, ungated [Fact] but a language-model decoder; overlaps Grounded SAM 2 and conflicts with the no-LLM decision [Verify] |
+| HQ-SAM, MedSAM, MedSAM2, EfficientSAM, EdgeSAM | [HQ-SAM on HF](https://huggingface.co/syscv-community/sam-hq-vit-base), [MedSAM](https://huggingface.co/wanglab/medsam-vit-base), [MedSAM2](https://github.com/bowang-lab/MedSAM2) | Apache-2.0 and ungated for HQ-SAM and MedSAM [Fact], but they are click or box prompted helpers, so they belong to the interactive functionality (#244), not to a segmentation family |
+| RMBG-2.0 | [BiRefNet README](https://github.com/ZhengPeng7/BiRefNet) | Non-commercial weights, different product; `sem-finetune-birefnet` covers the need [Fact] |
+| DETR panoptic | [facebook/detr-resnet-50-panoptic](https://huggingface.co/facebook/detr-resnet-50-panoptic) | Apache-2.0, ungated [Fact]; superseded by EoMT and Mask2Former-class models, no new capability |
 
 ## Evaluation
 
