@@ -62,6 +62,8 @@ class LabelEntry:
         boxes: the number of boxes per class id, in the order of the classes first seen (boxes only).
         complete: True when a person marked every object of the image as drawn (boxes only).
         absent: the class ids a person marked "not here" on the image (boxes only).
+        rejected: the classes a person rejected as the suggestion of the image, the newest last (at most
+            five); the next suggestion skips them.
     """
 
     image_id: str
@@ -76,6 +78,7 @@ class LabelEntry:
     boxes: tuple[tuple[str, int], ...] = ()
     complete: bool = False
     absent: tuple[str, ...] = ()
+    rejected: tuple[str, ...] = ()
 
     @property
     def labeled(self) -> bool:
@@ -158,13 +161,15 @@ def encode_row(entry: LabelEntry | None, stamp: Stamp) -> str:
         ``mtime|size|rev|class|source|d``, with the class and source empty when absent and ``d`` for damaged,
         plus ``|objects`` when the entry has objects, ``|reference|seen`` when it has a reference and
         ``|suggested|level`` when a model suggested a class and ``|boxes|complete|absent`` when the entry
-        has boxes, the ``complete`` mark or absent classes (``c001:2;c003:1``, ``1``, ``c002;c004``), so a
-        row without any is the row the released versions write and read.
+        has boxes, the ``complete`` mark or absent classes (``c001:2;c003:1``, ``1``, ``c002;c004``), then
+        ``|rejected`` (``c002;c005``) when a person rejected classes, so a row without any is the row the
+        released versions write and read.
     """
     if entry is None:
         return SEPARATOR.join((str(stamp[0]), str(stamp[1]), "0", "", "", DAMAGED_FLAG))
     cells = [str(stamp[0]), str(stamp[1]), str(entry.rev), entry.class_id or "", entry.source or "", ""]
-    boxes = bool(entry.boxes or entry.complete or entry.absent)
+    rejected = bool(entry.rejected)
+    boxes = bool(entry.boxes or entry.complete or entry.absent) or rejected
     suggestion = entry.suggested is not None or entry.level is not None or boxes
     if entry.objects or entry.reference is not None or suggestion:
         cells.append(str(entry.objects))
@@ -175,6 +180,8 @@ def encode_row(entry: LabelEntry | None, stamp: Stamp) -> str:
     if boxes:
         counts = LIST_SEPARATOR.join(f"{class_id}{COUNT_SEPARATOR}{count}" for class_id, count in entry.boxes)
         cells.extend((counts, "1" if entry.complete else "", LIST_SEPARATOR.join(entry.absent)))
+    if rejected:
+        cells.append(LIST_SEPARATOR.join(entry.rejected))
     return SEPARATOR.join(cells)
 
 
@@ -219,8 +226,10 @@ def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp]:
         cells.extend(("", ""))
     if len(cells) == len(ROW_CELLS) + 5:
         cells.extend(("", "", ""))
+    if len(cells) == len(ROW_CELLS) + 8:
+        cells.append("")
     mtime, size, rev, class_id, source, flag, objects, reference, seen, suggested, level, boxes = cells[:12]
-    complete, absent = cells[12:]
+    complete, absent, rejected = cells[12:]
     stamp = (int(mtime), int(size))
     if flag == DAMAGED_FLAG:
         return None, stamp
@@ -237,6 +246,7 @@ def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp]:
         decode_boxes(boxes),
         complete == "1",
         tuple(absent.split(LIST_SEPARATOR)) if absent else (),
+        tuple(rejected.split(LIST_SEPARATOR)) if rejected else (),
     )
     return entry, stamp
 

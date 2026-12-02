@@ -22,10 +22,18 @@ label. ``undo`` takes back the last review write of an image: the image is pendi
 **Buckets.** In a scope (a project, a task or a job) every image is in exactly one of three buckets, so the
 three counts always add up to the images of the scope: *to label* (no label, not pending), *to review* (no
 label, pending) and *labeled* (has a label). A suggestion is never a label: it never counts in "labeled".
+
+**Rejections.** A rejection says "not this class here" about one image; it is never a negative example and
+never enters the support or a head. The next suggestion of that image skips the classes rejected there
+(``apply_rejections``): the next class of its ``top`` is offered, the margin comes from the next two scores
+and the level is at most Uncertain (a model that was wrong here has not earned Likely here); when every class
+of ``top`` was rejected the image is "Don't know" with no class. The measure never sees the mask: it reads the
+answers of the model, not the suggestions.
 """
 
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
+from typing import Any
 
 from continuous_learning.labeling.label_index import LabelEntry
 
@@ -43,6 +51,7 @@ REJECT = "reject"
 UNDO = "undo"
 ACTIONS: tuple[str, ...] = (ACCEPT, CORRECT, REJECT)
 BATCH_SOURCE = "accepted_batch"  # a label accepted in bulk: a person's, but it does not teach unless opted in
+REJECTED_MAX = 5  # the classes rejected on one image that the index keeps (the newest last)
 
 
 @dataclass(frozen=True)
@@ -88,6 +97,63 @@ class ReviewCounts:
     dont_know: int = 0
     held_back: int = 0
     batch_accepted: int = 0
+
+
+def rejected_classes(items: Iterable[dict[str, Any]], label_class: str | None = None) -> tuple[str, ...]:
+    """Give the classes a person rejected on an image, for the index and the next suggestion.
+
+    Args:
+        items: the ``rejected_suggestions`` of the label, oldest first (a rejected box is not a class of the
+            image and is left out).
+        label_class: the class the image has now; a rejection of it is dropped (the person chose it later).
+
+    Returns:
+        The class ids, each once, the newest last, at most ``REJECTED_MAX``.
+    """
+    found: list[str] = []
+    for item in items:
+        name = item.get("class")
+        if item.get("kind", "class") != "class" or not isinstance(name, str) or name == label_class:
+            continue
+        if name in found:
+            found.remove(name)
+        found.append(name)
+    return tuple(found[-REJECTED_MAX:])
+
+
+def apply_rejections(guess: dict[str, Any], rejected: Collection[str]) -> dict[str, Any]:
+    """Take the rejected classes out of the suggestion of one image (the mask, "M1").
+
+    Args:
+        guess: the suggestion as the model made it: ``class``, ``score``, ``level``, ``margin`` and ``top``
+            (the best classes with their scores, best first).
+        rejected: the classes a person rejected on this image (classes that no longer exist are ignored by
+            the caller).
+
+    Returns:
+        The same suggestion when none of its classes was rejected; else the next class of ``top`` with the
+        margin of the next two scores, the level at most Uncertain and ``rejected`` (the classes skipped, in
+        the order of ``top``); "Don't know" with no class when every class of ``top`` was rejected.
+    """
+    top = [item for item in guess.get("top", []) if isinstance(item, dict)]
+    ranked = top or [{"class": guess.get("class"), "score": guess.get("score", 0.0)}]
+    skipped = [str(item["class"]) for item in ranked if item.get("class") in rejected]
+    if not skipped:
+        return guess
+    kept = [item for item in ranked if item.get("class") not in rejected]
+    masked = {**guess, "top": kept, "rejected": skipped}
+    if not kept:
+        return {**masked, "class": None, "score": 0.0, "margin": 0.0, "level": DONT_KNOW}
+    first = float(kept[0].get("score", 0.0))
+    second = float(kept[1].get("score", 0.0)) if len(kept) > 1 else 0.0
+    level = guess.get("level")
+    return {
+        **masked,
+        "class": kept[0]["class"],
+        "score": round(min(max(first, 0.0), 1.0), 4),
+        "margin": round(first - second if len(kept) > 1 else first, 4),
+        "level": DONT_KNOW if level == DONT_KNOW else UNCERTAIN,
+    }
 
 
 def has_suggestion(entry: LabelEntry | None) -> bool:

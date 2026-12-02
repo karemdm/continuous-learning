@@ -139,6 +139,7 @@ from continuous_learning.labeling.review import (
     ReviewCounts,
     ReviewOp,
     is_pending,
+    rejected_classes,
     review_counts,
     review_rank,
     shows_suggestion,
@@ -402,7 +403,7 @@ class LabelRecord:
             The entry: revision, class id and provenance of the class (None when the image has no class), the
             number of objects, the class of the reference with whether a person has seen the image, the class
             and level of the guess of a model (the first of ``suggestions``), the boxes per class, the
-            ``complete`` mark and the classes marked absent.
+            ``complete`` mark, the classes marked absent and the classes a person rejected as its suggestion.
         """
         item = self.class_label
         reference = self.reference
@@ -420,6 +421,7 @@ class LabelRecord:
             box_counts(self.objects),
             self.complete,
             self.absent,
+            rejected_classes(self.rejected_suggestions, None if item is None else item.class_id),
         )
 
     def block_json(self) -> JsonObject:

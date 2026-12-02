@@ -42,6 +42,17 @@ def test_rows_round_trip_for_a_label_an_empty_label_and_a_damaged_file():
     assert decode_row(A, encode_row(None, (5, 6))) == (None, (5, 6))
 
 
+def test_the_rejected_classes_round_trip_after_every_other_cell():
+    only = LabelEntry(A, 2, None, None, rejected=("c002", "c005"))
+    full = LabelEntry(
+        A, 2, None, None, 0, "c001", False, "c003", "uncertain", (("c001", 2),), True, ("c004",), ("c002",)
+    )
+    assert encode_row(only, (1, 2)).endswith("|c002;c005")
+    for entry in (only, full):
+        assert decode_row(A, encode_row(entry, (1, 2))) == (entry, (1, 2))
+    assert decode_row(A, "1|2|3|||")[0].rejected == ()  # a row of the released versions
+
+
 def test_a_bad_row_is_a_value_error():
     with pytest.raises(ValueError):
         decode_row(A, "not|a|row")

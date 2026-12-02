@@ -1415,6 +1415,21 @@ def test_a_changed_suggestion_of_an_image_kept_to_measure_is_not_given_back(labe
     assert raised.value.params["suggestion"] is None and labels.get(pid, ids[0]).rev == 0
 
 
+def test_the_index_keeps_the_rejected_classes_until_undo_or_the_label_takes_one(labels, pid, ids):
+    labels.suggest_many(pid, [(ids[0], guess("c002"))])
+    rejected = labels.review(pid, ids[0], 0, [ReviewOp("s1", "reject")])
+    entry = labels._index(pid).entries[ids[0]]
+    assert entry.rejected == ("c002",)
+    undone = labels.undo_review(pid, ids[0], rejected.rev)
+    assert labels._index(pid).entries[ids[0]].rejected == ()
+    labels.suggest_many(pid, [(ids[0], guess("c002"))])
+    again = labels.review(pid, ids[0], undone.rev, [ReviewOp("s1", "reject")])
+    labels.set_class(
+        pid, ids[0], "c002", again.rev
+    )  # the person chose it after all: the rejection is dropped
+    assert labels._index(pid).entries[ids[0]].rejected == ()
+
+
 def test_correcting_and_rejecting_a_suggestion(labels, pid, ids):
     labels.suggest_many(pid, [(ids[0], guess("c002")), (ids[1], guess("c001", "dont_know"))])
     corrected = labels.review(pid, ids[0], 0, [ReviewOp("s1", "correct", "c001")])

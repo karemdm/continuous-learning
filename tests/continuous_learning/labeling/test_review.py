@@ -4,11 +4,14 @@ import pytest
 
 from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.labeling.review import (
+    REJECTED_MAX,
     UNKNOWN_LEVEL,
     ReviewCounts,
+    apply_rejections,
     has_suggestion,
     is_held_back,
     is_pending,
+    rejected_classes,
     review_counts,
     review_rank,
     shows_suggestion,
@@ -94,3 +97,56 @@ def test_ten_thousand_images_are_counted_and_filtered_in_a_blink():
     pending = sorted((entry for entry in entries if is_pending(entry, ("likely",))), key=review_rank)
     assert time.perf_counter() - start < 1.0  # about a few milliseconds; generous for slow machines
     assert counts.to_review == 10_000 and len(pending) == 2_500
+
+
+GUESS = {
+    "class": "c001",
+    "score": 0.81,
+    "level": "likely",
+    "margin": 0.4,
+    "top": [
+        {"class": "c001", "score": 0.81},
+        {"class": "c002", "score": 0.41},
+        {"class": "c003", "score": 0.2},
+    ],
+    "model": 3,
+    "run": "j0009",
+}
+
+
+def test_the_mask_offers_the_next_class_with_its_margin_and_at_most_uncertain():
+    assert apply_rejections(GUESS, ()) is GUESS and apply_rejections(GUESS, ("c009",)) is GUESS
+    masked = apply_rejections(GUESS, ("c001",))
+    assert (masked["class"], masked["score"], masked["margin"], masked["level"]) == (
+        "c002",
+        0.41,
+        0.21,
+        "uncertain",
+    )
+    assert masked["rejected"] == ["c001"] and [item["class"] for item in masked["top"]] == ["c002", "c003"]
+    assert (masked["model"], masked["run"]) == (3, "j0009")
+    two = apply_rejections(GUESS, ("c002", "c001"))
+    assert (two["class"], two["margin"], two["rejected"]) == ("c003", 0.2, ["c001", "c002"])
+    unsure = apply_rejections({**GUESS, "level": "dont_know"}, ("c001",))
+    assert unsure["level"] == "dont_know" and unsure["class"] == "c002"
+
+
+def test_every_class_rejected_gives_dont_know_with_no_class():
+    masked = apply_rejections(GUESS, ("c001", "c002", "c003"))
+    assert (masked["class"], masked["level"], masked["top"]) == (None, "dont_know", [])
+    old = {"class": "c001", "score": 0.9, "level": "likely", "model": 1, "run": "j1"}  # made before ``top``
+    assert apply_rejections(old, ("c001",))["class"] is None
+
+
+def test_the_rejected_classes_drop_the_label_boxes_and_repeats_and_keep_the_newest():
+    items = [
+        {"class": "c001"},
+        {"class": "c002"},
+        {"class": "c001"},
+        {"kind": "box", "class": "c004"},
+        {"x": 1},
+    ]
+    assert rejected_classes(items) == ("c002", "c001")
+    assert rejected_classes(items, label_class="c001") == ("c002",)
+    many = [{"class": f"c{number:03d}"} for number in range(REJECTED_MAX + 3)]
+    assert rejected_classes(many) == tuple(f"c{number:03d}" for number in range(3, REJECTED_MAX + 3))
