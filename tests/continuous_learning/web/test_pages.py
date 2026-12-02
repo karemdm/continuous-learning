@@ -2589,7 +2589,8 @@ def test_the_answers_are_buttons_of_the_normal_size_and_the_everything_link_is_a
     screen = read_static("js", "components", "label-screen.js")
     answers = screen[screen.index("ui.review.accept") - 200 : screen.index("ui.review.reject") + 200]
     assert "btn-sm" not in answers
-    assert "btn btn-ghost btn-sm review-everything" in read_static("js", "components", "review-filter.js")
+    review_filter = read_static("js", "components", "review-filter.js")
+    assert "btn btn-ghost btn-sm review-everything" in review_filter
 
 
 def test_the_class_list_reserves_the_key_slot_of_every_row_and_hides_the_keys_on_touch():
@@ -2609,7 +2610,8 @@ def test_the_activity_button_has_a_visible_name_like_the_other_icon_buttons():
 
 def test_versions_are_one_line_rows_without_a_scroll_box_and_validation_is_in_the_detail():
     css = read_static("css", "models.css")
-    assert ".versions-table { max-block-size: none; }" in css and ".versions-line {" in css
+    assert ".versions-table { max-block-size: none; }" in css
+    assert ".versions-line {" in css
     assert "block-size: 40px" in css[css.index(".versions-table { max-block-size: none; }") :]
     script = read_static("js", "components", "version-list.js")
     assert "col_validation" not in script and "validationCell" not in script
