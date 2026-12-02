@@ -34,11 +34,14 @@ const APPROACH_ORDER = { memory: 0, finetune: 1 };
  * @param {Object|null} state - the learn state of the type.
  * @param {string} kind - the kind of the chosen device.
  * @param {boolean} [gpu] - the computer has a GPU (a family that does not run on the CPU then says it needs one).
+ * @param {boolean} [readOnly] - leave out "too few examples": the family can be read and chosen (the choice is
+ *   harmless) and the Learn card says the requirement once, so no card repeats it.
  * @returns {string|null} the sentence, or null when it can be used.
  */
-export function familyReason(family, state, kind, gpu = true) {
+export function familyReason(family, state, kind, gpu = true, readOnly = false) {
   const offDevice = family.devices?.[kind] === "no" ? { key: kind === "cpu" && !gpu ? "needs_gpu" : "device_no", params: { device: kind } } : null;
-  const found = unavailableReason(family, state) ?? offDevice;
+  const unavailable = unavailableReason(family, state);
+  const found = (readOnly && /^few_/.test(unavailable?.key ?? "") ? null : unavailable) ?? offDevice;
   return found === null ? null : t(REASON_TEXT[found.key], found.params);
 }
 
@@ -145,7 +148,7 @@ export function familyChips(family, kind) {
   const speed = family.devices?.[kind];
   const licences = licenceChips(family).map((chip) => el("span", { class: `badge ${chip.tone}`.trim() }, chip.icon ? icon(chip.icon) : null, el("span", { text: t(`ui.models.licence.${chip.key}`, chip.params) })));
   const recommended = (family.recommended_for ?? []).includes(kind) ? el("span", { class: "badge badge-brand", text: t("ui.models.picker.recommended_network") }) : null;
-  return el("span", { class: "picker-badges" }, el("span", { class: "badge" }, t(APPROACH_TEXT[family.approach] ?? "ui.models.approach.memory")), speed in SPEED_TEXT ? el("span", { class: `badge ${speed === "good" ? "badge-ok" : "badge-warn"}`, text: t(SPEED_TEXT[speed]) }) : null, el("span", { class: "badge", text: t(MATURITY_TEXT[family.maturity] ?? "ui.models.maturity.practical") }), ...licences, recommended);
+  return el("span", { class: "picker-badges" }, el("span", { class: "badge" }, t(APPROACH_TEXT[family.approach] ?? "ui.models.approach.memory")), speed in SPEED_TEXT ? el("span", { class: "badge", text: t(SPEED_TEXT[speed]) }) : null, el("span", { class: "badge", text: t(MATURITY_TEXT[family.maturity] ?? "ui.models.maturity.practical") }), ...licences, recommended);
 }
 
 /**
@@ -185,8 +188,8 @@ export function createModelPicker({ types, type, families, state, kind: startKin
   let kind = startKind;
   const list = sortFamilies(offered(families, type));
   const asked = readChoice(query, list);
-  const wanted = list.find((item) => item.id === asked.network && familyReason(item, state, kind, gpu) === null) ?? null;
-  let family = wanted ?? recommendedNetwork(list, (item) => familyReason(item, state, kind, gpu), kind);
+  const wanted = list.find((item) => item.id === asked.network && familyReason(item, state, kind, gpu, true) === null) ?? null;
+  let family = wanted ?? recommendedNetwork(list, (item) => familyReason(item, state, kind, gpu, true), kind);
   const grouped = shouldGroup(list);
   let group = family ? groupOf(family) : (list[0] ? groupOf(list[0]) : null);
   let way = "all";
@@ -247,7 +250,7 @@ export function createModelPicker({ types, type, families, state, kind: startKin
    * @returns {HTMLElement} the row.
    */
   function familyRow(item) {
-    const reason = familyReason(item, state, kind, gpu);
+    const reason = familyReason(item, state, kind, gpu, true);
     const input = el("input", { type: "radio", name: "pick-family", id: `pick-family-${item.id}`, value: item.id, disabled: reason !== null, "aria-labelledby": `pick-family-${item.id}-name`, "aria-describedby": `pick-family-${item.id}-text` });
     input.checked = family?.id === item.id;
     input.addEventListener("change", () => choose(item.id, true));
@@ -270,7 +273,7 @@ export function createModelPicker({ types, type, families, state, kind: startKin
    * @returns {string|null} the sentence.
    */
   function reasonOf(item) {
-    return familyReason(item, state, kind, gpu);
+    return familyReason(item, state, kind, gpu, true);
   }
 
   /**
@@ -357,11 +360,11 @@ export function createModelPicker({ types, type, families, state, kind: startKin
       return;
     }
     const only = list.length === 1 ? list[0] : null;
-    if (only && familyReason(only, state, kind, gpu) === null) {
+    if (only && familyReason(only, state, kind, gpu, true) === null) {
       stepFamily.append(el("div", { class: "pick-only" }, el("p", { class: "pick-only-line", text: t("ui.models.picker.only_one", { name: localized(only.name), functionality: t(`ui.type.${type}.chip`) }) }), familyBody(only, null)));
       return;
     }
-    const rows = orderNetworks(list, (item) => familyReason(item, state, kind, gpu), kind);
+    const rows = orderNetworks(list, (item) => familyReason(item, state, kind, gpu, true), kind);
     stepFamily.append(el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-family" }, ...rows.map(familyRow)));
   }
 
@@ -459,7 +462,7 @@ export function createModelPicker({ types, type, families, state, kind: startKin
         return;
       }
       kind = next;
-      const keep = family && familyReason(family, state, kind, gpu) === null ? family : recommendedNetwork(list, (item) => familyReason(item, state, kind, gpu), kind);
+      const keep = family && familyReason(family, state, kind, gpu, true) === null ? family : recommendedNetwork(list, (item) => familyReason(item, state, kind, gpu, true), kind);
       choose(keep?.id ?? family?.id ?? null, true, keep?.id === family?.id);
     },
   };

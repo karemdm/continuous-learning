@@ -628,10 +628,10 @@ def test_a_phone_gets_one_add_images_menu_instead_of_three_buttons():
 
 def test_a_phone_turns_each_version_into_a_labelled_card_and_the_desktop_table_stays():
     css = read_static("css", "models.css")
-    desktop_rule = ".versions-table { max-block-size: 24rem; }"
+    desktop_rule = ".versions-table { max-block-size: none; }"
     phone_media = "@media (max-width: 767px) {"
     desktop = css[: css.index(phone_media, css.index(desktop_rule))]
-    # the desktop table keeps its frame and its scroll
+    # the desktop table has no scroll box of its own: the page scrolls
     assert desktop_rule in desktop
     start = css.index("/* phone: a version is a card")
     block = css[start : css.index("\n}\n", start)]
@@ -648,7 +648,7 @@ def test_a_phone_turns_each_version_into_a_labelled_card_and_the_desktop_table_s
         in block
     )
     assert 'tr[aria-selected="true"] > * { background: transparent; }' in block
-    assert "td:nth-child(7):empty { display: none; }" in block  # no empty block in the card
+    assert "td:nth-child(6):empty { display: none; }" in block  # no empty block in the card
     assert "content: attr(data-label)" in block
     versions = read_static("js", "components", "version-list.js")
     # the menu cell that the phone rule places on the first line, and the labels of the two values
@@ -662,7 +662,7 @@ def test_class_chips_of_a_run_wrap_as_whole_chips_and_the_label_filter_rules_sta
     chip = chip[: chip.index("}")]
     assert "white-space: nowrap" in chip  # a chip never breaks inside
     assert ".class-chip-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis;" in projects
-    assert "flex-wrap: wrap; gap: var(--space-1) var(--space-2)" in projects
+    assert "flex-wrap: wrap; gap: var(--space-1_5) var(--space-2)" in projects
     label = read_static("css", "label.css")
     # the chips of the class filter (one scrolling row on a phone) must not reach the chips of a run
     assert not re.search(r"^\s*\.class-chips \{", label, re.MULTILINE)
@@ -907,7 +907,7 @@ def test_the_train_panel_says_how_many_in_progress_images_are_left_out_and_links
 def test_models_is_drawn_at_once_with_a_skeleton_and_reads_the_project_and_its_types_together():
     models = read_static("js", "pages", "models.js")
     # the shape of the screen is on the page before any data arrives; the tabs replace it when they are ready
-    assert "body.replaceChildren(loadingSkeleton());" in models and 'role: "status"' in models
+    assert "body.replaceChildren(loadingSkeleton(" in models and 'role: "status"' in models
     assert (
         'body.setAttribute("aria-busy", "true")' in models and 'body.removeAttribute("aria-busy")' in models
     )
@@ -2259,7 +2259,7 @@ def test_versions_have_one_make_current_per_card_and_delete_in_a_menu_next_to_th
     rows = read_static("js", "components", "version-list.js")
     card = read_static("js", "components", "version-card.js")
     assert 'class: "btn btn-secondary btn-sm", text: t("ui.models.versions.make_current")' not in rows
-    assert 'label: t("ui.models.versions.make_current")' in rows and 'class: "notice-note"' in rows
+    assert 'label: t("ui.models.versions.make_current")' in rows and 'class: "versions-line"' in rows
     assert "createMenu(" in card and 'class: "btn btn-secondary", onclick: () => actions.remove' not in card
 
 
@@ -2581,3 +2581,52 @@ def test_the_activity_button_has_a_visible_name_like_the_other_icon_buttons():
     shell = (STATIC_DIR.parent / "templates" / "base.html").read_text(encoding="utf-8")
     button = shell[shell.index('id="activity-button"') : shell.index('id="activity-count"')]
     assert 'data-i18n-title="ui.activity.label"' in button
+
+
+def test_versions_are_one_line_rows_without_a_scroll_box_and_validation_is_in_the_detail():
+    css = read_static("css", "models.css")
+    assert ".versions-table { max-block-size: none; }" in css and ".versions-line {" in css
+    assert "block-size: 40px" in css[css.index(".versions-table { max-block-size: none; }") :]
+    script = read_static("js", "components", "version-list.js")
+    assert "col_validation" not in script and "validationCell" not in script and 'class: "versions-line"' in script
+    card = read_static("js", "components", "version-card.js")
+    assert 'tile(t("ui.models.card.own_examples")' in card
+    for language in ("en", "pt"):
+        words = texts(language)
+        assert "ui.models.card.own_examples" in words and "ui.models.versions.col_validation" not in words
+
+
+def test_runs_hide_the_measure_column_until_a_run_has_a_measure_and_links_are_underlined_on_hover_only():
+    script = read_static("js", "components", "run-list.js")
+    assert "const showMeasure = runs.some(isMeasured);" in script
+    assert 'key !== "measure" || showMeasure' in script and "ui.models.runs.not_measured_why" in script
+    css = read_static("css", "models.css")
+    assert ".run-history-table .btn-link, .versions-table .btn-link { text-decoration: none; }" in css
+    assert "max-inline-size: 220px" in css
+    for language in ("en", "pt"):
+        assert "ui.models.runs.not_measured_why" in texts(language)
+
+
+def test_the_number_tiles_use_the_system_face_and_a_speed_is_a_neutral_badge():
+    css = read_static("css", "projects.css")
+    tile = css[css.index(".metric-value {") :].splitlines()[0]
+    assert "var(--mono)" not in tile and "tabular-nums" in tile
+    assert "var(--mono)" not in read_static("css", "models.css")[read_static("css", "models.css").index(".box-tile .metric-value") :].splitlines()[0]
+    picker = read_static("js", "components", "model-picker.js")
+    assert 'badge-warn"' not in picker and 'speed === "good" ?' not in picker
+
+
+def test_the_train_cards_stay_choosable_with_no_examples_and_the_learn_card_says_it_once_at_the_footer():
+    picker = read_static("js", "components", "model-picker.js")
+    assert "readOnly && /^few_/.test(unavailable?.key" in picker
+    assert "familyReason(item, state, kind, gpu, true)" in picker
+    css = read_static("css", "models.css")
+    assert ".side-actions { display: grid; gap: var(--space-2); justify-items: end;" in css
+    assert "padding: var(--space-3) var(--space-4)" in css[css.index(".pick-row {") :].splitlines()[0]
+
+
+def test_models_loading_has_the_shape_of_the_tab_that_opens():
+    script = read_static("js", "pages", "models.js")
+    assert 'function loadingSkeleton(tab = "train")' in script and "skeleton-row" in script
+    assert "loadingSkeleton(TABS.includes(expected) ? expected : \"train\")" in script
+    assert ".skeleton-row { block-size: 2.5rem; }" in read_static("css", "models.css")

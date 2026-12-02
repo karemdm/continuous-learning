@@ -1,12 +1,12 @@
 /**
  * Models > Versions: the table of the versions of the type (family and size, examples, when it was made, the
- * validation metric, the reference macro-F1 with its interval and n, and which one is current), the card of the one
+ * reference macro-F1 with its interval and n, and which one is current), the card of the one
  * opened, and the comparison of two. Making a version current always asks first and is never done by itself.
  * @module components/version-list
  */
 
 import { el } from "../shell/dom.js";
-import { formatDate, formatDecimal, formatNumber } from "../shell/format.js";
+import { formatDate, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { BOX_TYPES } from "../shell/types.js";
@@ -14,19 +14,6 @@ import { createComparePanel } from "./compare-panel.js";
 import { createMenu } from "./menu.js";
 import { confirmMakeCurrent, deleteVersionDialog, makeCurrent, openModelExport, predictCurrent } from "./version-actions.js";
 import { drawVersionCard, isFinetuned, referenceCell, versionName } from "./version-card.js";
-
-/**
- * Write the validation metric of a version: the macro-F1 on the validation images of a fine-tuned one, or the
- * leave-one-out accuracy of one that learns from examples.
- * @param {Object} card - a version card.
- * @returns {string} the number with its name, or an en dash.
- */
-export function validationCell(card) {
-  if (card.validation) {
-    return t("ui.models.versions.val_macro", { value: formatDecimal(card.validation.macro_f1) });
-  }
-  return typeof card.head?.loo_accuracy === "number" ? t("ui.models.versions.val_loo", { value: formatDecimal(card.head.loo_accuracy) }) : "–";
-}
 
 /**
  * Create the Versions tab.
@@ -39,7 +26,7 @@ export function createVersionList(ctx) {
   let predicting = null;
   const view = { open: false };
   const empty = el("section", { class: "empty" }, el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("queue")), el("h2", { text: t("ui.models.versions.empty_title") }), el("p", { text: t("ui.models.versions.empty_text") }), el("button", { type: "button", class: "btn btn-secondary", text: t("ui.models.runs.empty_button"), onclick: () => ctx.openTrain() }));
-  const banner = el("p", { class: "notice-note", hidden: true });
+  const banner = el("p", { class: "versions-line", hidden: true });
   const table = el("div", { class: "table-frame versions-table" });
   const detail = el("div", { class: "runs-detail" });
   const compare = createComparePanel(ctx);
@@ -118,10 +105,10 @@ export function createVersionList(ctx) {
       if (card.number !== current) {
         items.unshift({ label: t("ui.models.versions.make_current"), icon: "check", onSelect: () => ask(card.number) });
       }
-      return el("tr", { "aria-selected": card.number === opened ? "true" : "false" }, el("td", {}, open, runLink), el("td", { text: versionName(card, ctx.families) }), el("td", { class: "num", "data-label": t(boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples"), text: formatNumber(card.support?.n ?? 0) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { class: "hide-narrow", title: card.validation ? null : t("ui.models.versions.val_loo_help"), text: validationCell(card) }), el("td", { "data-label": t("ui.models.versions.card_measure"), text: referenceCell(card) }), el("td", {}, make), el("td", { class: "row-menu" }, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items })));
+      return el("tr", { "aria-selected": card.number === opened ? "true" : "false" }, el("td", {}, open, runLink), el("td", { title: versionName(card, ctx.families), text: versionName(card, ctx.families) }), el("td", { class: "num", "data-label": t(boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples"), text: formatNumber(card.support?.n ?? 0) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { "data-label": t("ui.models.versions.card_measure"), title: referenceCell(card), text: referenceCell(card) }), el("td", {}, make), el("td", { class: "row-menu" }, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items })));
     });
-    const head = ["ui.models.versions.col_version", "ui.models.versions.col_family", boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples", "ui.models.versions.col_created", "ui.models.versions.col_validation", boxes ? "ui.models.versions.col_reference_boxes" : "ui.models.versions.col_reference", "ui.models.versions.col_current", "ui.models.versions.col_actions"];
-    const narrow = new Set([3, 4]);
+    const head = ["ui.models.versions.col_version", "ui.models.versions.col_family", boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples", "ui.models.versions.col_created", boxes ? "ui.models.versions.col_reference_boxes" : "ui.models.versions.col_reference", "ui.models.versions.col_current", "ui.models.versions.col_actions"];
+    const narrow = new Set([3]);
     table.replaceChildren(el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.versions.caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: `${narrow.has(index) ? "hide-narrow" : ""}${index === 2 ? " num" : ""}`.trim() }, index === head.length - 1 ? el("span", { class: "sr-only", text: t(key) }) : t(key))))), el("tbody", {}, ...rows)));
     const card = cards.find((item) => item.number === opened);
     detail.replaceChildren(drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, canCompare: cards.length >= 2, view, actions, predicting: isFinetuned(card) && card.number === current ? predicting : null }));

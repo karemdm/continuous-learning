@@ -805,6 +805,11 @@ where the Start button stays above the bottom bar). The summary of the choice is
 (timm) > EfficientNet-B0") with a **Reset** that goes back to the defaults of the device. Choosing upstream filters
 downstream and the defaults are pre-selected, so the main path is one click. The taxonomy and the families are in
 [models/](models/README.md).
+The footer of the "This run" card (a 1 px rule, then the primary button at the right and the reason it is off in a 12/16
+`--text-2` line under it) stays at the bottom of the window on a wide screen: the card scrolls inside it. A family card
+keeps its radio enabled while there are too few examples (choosing is harmless): the requirement is said once, in the
+footer, never on every card. The speed of a family is a neutral badge: green and amber are for ok and warning states,
+not for a property. A family card has 12 px by 16 px of padding and 8 px between cards.
 
 1. **Annotation type**: only for a project with two or more types, a segmented control with the types of the project
    in the order of the type switcher of the top bar. It follows that switcher: choosing a type here chooses it for the
@@ -865,7 +870,8 @@ finished one makes a version that writes no suggestion until a person makes it c
 **Runs** is the history of every learning of the type, newest first: a learning from examples and a training are rows
 of one table, so they are compared by the same columns: **Run** (its number, which never changes, with a **Rebuilt**
 chip for a version made before runs were kept), **Family and size**, **Examples** ("320 images", with boxes for a type
-of boxes), **Duration**, **Reference measure** (value, 95% interval and n, or "Not enough data" / "Not measured"),
+of boxes), **Duration**, **Reference measure** (value, 95% interval and n, or "Not enough data"; a muted dash with the tooltip "Not measured: no
+images are kept to measure" where it is missing, and the column is left out while no run has a measure),
 **State** (a badge with an icon and a word), **Version** (a link, or "m3 (deleted)"), **Started** (the date only for a
 rebuilt run) and **Started from** (Manual, Auto or Rebuilt; a learning that started on its own also has an Auto chip next to its name). The card of the selected run says what it learned and measured:
 the measure tile, the levels as counts ("Likely 812 · Uncertain 140 · Don't know 32"), the examples per class, the head
@@ -885,12 +891,16 @@ link), with no error colour: "No models for boxes yet" on Models and "Nothing to
 sentence says that labeling, importing and exporting boxes work now and that learning from them is not available yet.
 The page reads the family list first and does not call the models route of such a type.
 
+While Models reads its data the placeholder has the shape of the tab that opens: table rows for Runs and Versions, the picker and the side column for Train.
+
 **Versions** lists the versions of the type, newest first: version, family and size, examples, when it was made, the
-validation metric (the macro-F1 on the validation images of a fine-tuned version, the leave-one-out accuracy of one
-that learns from examples), the reference macro-F1 with its interval and n (or "Not enough data (n 7)" or "No
-images kept to measure") and which one is current. A line above the table says which version writes the suggestions, or that
-none was chosen and the newest learning by examples writes them, in one line on the info colour (it is a normal state,
-not a warning); Make current pins one.
+reference macro-F1 with its interval and n (or "Not enough data (n 7)" or "No images kept to measure") and which one is
+current. The table has no scroll box of its own (the page scrolls); a row is one 40 px line and a long value ends in an
+ellipsis with the whole text in its tooltip. The validation metric (the macro-F1 of a fine-tuned version, the
+leave-one-out accuracy "on its own examples" of one that learns from examples) is in the card of the version, not in the
+table. A 12/16 muted line above the table says which version writes the suggestions, or that none was chosen and the
+newest learning by examples writes them (it is a normal state, not a notice); Make current pins one. Links in the
+tables (run, version) are brand colour and underlined on hover and focus only.
 On a phone (under 768 px) a version is a **card**, not a table row: line 1 "m7" and the family and size (it wraps) with the
 44 px menu button inside the card at the right; line 2 the run and the date (12/16, muted); then the labelled values
 "Examples 55" and "Measure: No images kept to measure"; the "Current" badge last. The selected card is one fill (`--brand-soft`)
@@ -1279,7 +1289,7 @@ All of them are in `app.css` (the class colour, the class tag, the picker and th
 - **Strip** (`.notice`, `.notice-inline`, `.notice-info`, the import and export cards): a soft fill, a 1 px border of
   the semantic colour at 40%, an icon or a title and one sentence.
 - **Empty state** (`.empty`, the drop zone): a 40 px muted icon, a title, one sentence, one primary button and one link.
-- **Metric tile** (`.figure`): a label, a 24 px mono number and a hint, in a bordered tile.
+- **Metric tile** (`.figure`): a label, a 24/32 number (weight 600, system face, tabular figures) and a hint, in a bordered tile. Mono is for ids and key badges only.
 - **Keyboard badge** (`kbd`): 18 px, 11 px mono, radius 3, a 1 px border.
 - **Shell.** The sidebar (232 px, 56 px collapsed), the 48 px top bar and the bottom bar of a phone are described in 3. An item is
   32 px, 13 px text, the active one on `--surface-3` with the 2 px marker and the icon in the colour of its section.

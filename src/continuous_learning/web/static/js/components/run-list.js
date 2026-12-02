@@ -36,6 +36,15 @@ const COLUMNS = [
 ];
 
 /**
+ * Tell whether a run has a reference measure with a value (the column shows only while some run has one).
+ * @param {Object} run - a run (`state`, `model`, `measure`).
+ * @returns {boolean} true when the measure of its version was made.
+ */
+export function isMeasured(run) {
+  return run.state === "done" && Boolean(run.model) && measureStatus(run.measure) === "measured" && Boolean(primaryOf(run.measure).estimate);
+}
+
+/**
  * Give the name of a run: its number, which never changes.
  * @param {Object} run - a run (`seq`).
  * @returns {string} for example "Run 14".
@@ -55,6 +64,19 @@ export function primaryOf(measure) {
     return { estimate: measure.map50 ?? null, n: measure.n?.images ?? 0, key: "ui.evaluate.box.map" };
   }
   return { estimate: measure?.macro_f1 ?? null, n: measure?.n ?? 0, key: "ui.evaluate.macro" };
+}
+
+/**
+ * Make the cell of the reference measure: the value, or a muted dash that says why there is none in its tooltip.
+ * @param {Object} run - a run.
+ * @returns {HTMLElement} the `td`.
+ */
+function measureTd(run) {
+  const text = measureCell(run);
+  if (text === t("ui.models.runs.not_measured")) {
+    return el("td", { class: "num muted", title: t("ui.models.runs.not_measured_why"), text: "–" });
+  }
+  return el("td", { class: "num", text });
 }
 
 /**
@@ -338,23 +360,25 @@ export function createRunList(ctx) {
     }
     const current = runs.find((run) => run.job === selected) ?? runs[0];
     selected = current.job;
+    const showMeasure = runs.some(isMeasured);
+    const columns = COLUMNS.filter(([key]) => key !== "measure" || showMeasure);
     const rows = runs.map((run, index) => {
       const family = ctx.families.find((item) => item.id === run.family);
       const familyText = `${localized(family?.name) || run.family} · ${family?.variants.find((item) => item.id === run.variant)?.label ?? run.variant ?? ""}`;
       const cells = {
         run: el("td", {}, nameButton(run, index, runs), run.origin === "rebuilt" ? el("span", { class: "badge run-rebuilt", title: t("ui.models.runs.rebuilt_chip"), text: t("ui.models.runs.origin.rebuilt") }) : null, run.origin === "auto" ? el("span", { class: "badge run-auto", title: t("ui.models.runs.auto_chip"), text: t("ui.models.runs.origin.auto") }) : null),
-        family: el("td", { text: familyText }),
+        family: el("td", { class: "run-col-family", title: familyText, text: familyText }),
         examples: el("td", { class: "hide-medium", text: examplesCell(run) }),
         duration: el("td", { class: "num", text: durationOf(run, Date.now()) === null ? "–" : formatDuration(durationOf(run, Date.now())) }),
-        measure: el("td", { class: "num", text: measureCell(run) }),
-        state: el("td", {}, stateBadge(run.state)),
-        version: el("td", {}, versionCell(run)),
+        measure: measureTd(run),
+        state: el("td", { class: "run-col-nowrap" }, stateBadge(run.state)),
+        version: el("td", { class: "run-col-nowrap" }, versionCell(run)),
         started: el("td", { class: "hide-medium", text: run.origin === "rebuilt" ? formatDate(run.finished).split(",")[0] : formatDate(run.started) }),
-        origin: el("td", { class: "hide-medium", text: t(`ui.models.runs.origin.${run.origin ?? "train"}`) }),
+        origin: el("td", { class: "hide-medium run-col-nowrap", text: t(`ui.models.runs.origin.${run.origin ?? "train"}`) }),
       };
-      return el("tr", { "aria-selected": run.job === selected ? "true" : "false" }, ...COLUMNS.map(([key]) => cells[key]));
+      return el("tr", { "aria-selected": run.job === selected ? "true" : "false" }, ...columns.map(([key]) => cells[key]));
     });
-    table.replaceChildren(el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.runs.caption") }), el("thead", {}, el("tr", {}, ...COLUMNS.map(([, key, cls]) => el("th", { scope: "col", class: cls || null, text: t(key) })))), el("tbody", {}, ...rows)));
+    table.replaceChildren(el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.runs.caption") }), el("thead", {}, el("tr", {}, ...columns.map(([, key, cls]) => el("th", { scope: "col", class: cls || null, text: t(key) })))), el("tbody", {}, ...rows)));
     cards.replaceChildren(...runs.map((run) => {
       const open = run.job === selected;
       const family = ctx.families.find((item) => item.id === run.family);
@@ -363,7 +387,7 @@ export function createRunList(ctx) {
     }));
     const total = feed.total?.() ?? runs.length;
     const showing = el("p", { class: "muted", text: t("ui.models.runs.showing", { shown: formatNumber(runs.length), total: formatNumber(total) }) });
-    paging.replaceChildren(...[showing, el("p", { class: "muted", text: t("ui.models.runs.measure_note") }), runs.length < total ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.runs.more", { n: PAGE }), onclick: more }) : null].filter(Boolean));
+    paging.replaceChildren(...[showing, showMeasure ? el("p", { class: "muted", text: t("ui.models.runs.measure_note") }) : null, runs.length < total ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.runs.more", { n: PAGE }), onclick: more }) : null].filter(Boolean));
     detail.replaceChildren(drawCard(current));
   }
 

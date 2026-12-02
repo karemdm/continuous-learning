@@ -71,7 +71,7 @@ textarea.input { resize: vertical; }
 
 /* ---------- class tags and swatches ---------- */
 
-.class-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+.class-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1_5) var(--space-2); }
 /* a class tag: the swatch and the name, 13 px, no fill, no border */
 .class-chip {
   display: inline-flex;
@@ -84,6 +84,7 @@ textarea.input { resize: vertical; }
   font-weight: var(--weight-medium);
 }
 .class-chip-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.class-chip .muted { font-variant-numeric: tabular-nums; }  /* the count: system face, aligned digits (mono is for ids and key badges) */
 /*
  * The swatch is a 10 px square (radius 2) in the class colour with a 1 px ring (--class-ring), which keeps it 3:1 on
  * the surface whatever the colour. It never stands alone: the class name is always next to it.
@@ -291,7 +292,7 @@ textarea.input { resize: vertical; }
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-3); margin: 0; }
 .metric { display: flex; flex-direction: column; justify-content: flex-start; gap: var(--space-0_5); padding: var(--space-3) var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); }
 .metric-label { font-size: var(--text-sm); color: var(--text-2); }
-.metric-value { margin: 0; font: var(--weight-strong) var(--text-2xl) / 2rem var(--mono); font-variant-numeric: tabular-nums; }
+.metric-value { margin: 0; font: var(--weight-strong) var(--text-2xl) / 2rem var(--font); font-variant-numeric: tabular-nums; }  /* the system stack: mono is for ids and key badges only */
 .metric-value .mini-bar { display: block; margin-block-start: var(--space-1_5); }
 /* two tiles per row on a phone: "64 / 1,344" stays on one line */
 @media (max-width: 480px) { .metrics .metric { padding: var(--space-3); } .metrics .metric-value { font-size: var(--text-xl); white-space: nowrap; } }

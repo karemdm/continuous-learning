@@ -33,7 +33,7 @@ const MEMORY_FIELDS = ["head", "no_orientation", "symmetries"];
  * @returns {HTMLElement} the list.
  */
 export function examplesList(classes, perClass) {
-  const items = classes.filter((item) => (perClass[item.id] ?? 0) > 0).map((item) => el("li", { class: "class-chip" }, classSwatch(item), el("span", { class: "class-chip-name", text: item.name }), el("span", { class: "muted mono", text: formatNumber(perClass[item.id]) })));
+  const items = classes.filter((item) => (perClass[item.id] ?? 0) > 0).map((item) => el("li", { class: "class-chip" }, classSwatch(item), el("span", { class: "class-chip-name", text: item.name }), el("span", { class: "muted", text: formatNumber(perClass[item.id]) })));
   return el("ul", { class: "class-chips" }, ...items);
 }
 

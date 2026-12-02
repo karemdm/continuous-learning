@@ -32,7 +32,7 @@
 .picker-number { display: inline-grid; place-items: center; inline-size: 20px; block-size: 20px; border-radius: var(--radius-pill); background: var(--surface-3); color: var(--text); font-size: var(--text-sm); font-weight: var(--weight-strong); }
 .picker-note { margin-block-start: var(--space-2); font-size: var(--text-sm); }
 .pick-list { display: grid; gap: var(--space-2); }
-.pick-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; }
+.pick-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; }
 .pick-row:hover { background: var(--surface-2); }
 .pick-row:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
 .pick-row:has(input:disabled) { cursor: not-allowed; background: var(--surface-2); }
@@ -66,12 +66,19 @@
 .param-more > .param-grid { margin-block-start: var(--space-2); }
 
 .train-side { padding: var(--space-4); display: grid; gap: var(--space-3); }
-@media (min-width: 960px) { .train-side { position: sticky; inset-block-start: var(--space-4); } }
+@media (min-width: 960px) {
+  /* the card scrolls inside the window and its footer stays at the bottom: the main action is always visible */
+  .train-side { position: sticky; inset-block-start: var(--space-4); max-block-size: calc(100vh - 2 * var(--space-4)); overflow-y: auto; }
+  .side-actions { position: sticky; inset-block-end: calc(-1 * var(--space-4)); margin-block-end: calc(-1 * var(--space-4)); padding-block-end: var(--space-3); background: var(--surface); z-index: 1; }
+}
 .train-side h2 { font-size: var(--text-lg); }
 .side-label { font-size: var(--text-base); color: var(--text-2); }
 .side-count { margin: 0 0 var(--space-2); font-weight: var(--weight-medium); }
 .side-note { font-size: var(--text-sm); }
-.side-actions { display: grid; gap: var(--space-2); justify-items: start; }
+/* the footer of the Learn card: a 1 px rule, then the main action at the right with the reason it may be off under it (12/16) */
+.side-actions { display: grid; gap: var(--space-2); justify-items: end; padding-block-start: var(--space-3); border-block-start: 1px solid var(--border); }
+.side-actions .learn-host { justify-content: flex-end; text-align: end; }
+.side-actions .learn-reason { max-inline-size: 100%; color: var(--text-2); font-size: var(--text-sm); line-height: 1rem; }
 .side-actions .btn { max-inline-size: 100%; }
 .train-run { margin-block-start: var(--space-6); }
 .train-run > h2 { margin-block-end: var(--space-3); }
@@ -141,6 +148,8 @@
 .skeleton-picker, .skeleton-side { display: grid; gap: var(--space-3); min-inline-size: 0; }
 .skeleton-side { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); }
 .skeleton-card { block-size: 4.5rem; }
+.skeleton-rows { display: grid; gap: var(--space-1); }
+.skeleton-row { block-size: 2.5rem; }  /* a 40 px table row */
 .skeleton-line { block-size: 1rem; inline-size: 60%; }
 .skeleton-line:nth-child(even) { inline-size: 85%; }
 .skeleton-button { block-size: 2.5rem; inline-size: 9rem; }
@@ -153,7 +162,15 @@
 /* ---------- Versions, Compare and Evaluate ---------- */
 
 .card-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.versions-table { max-block-size: 24rem; }
+/* the table has no scroll box of its own (the page scrolls); a row is one 40 px line, a long value ends in an ellipsis
+   and has the whole text in its tooltip; the line about the current version is a muted note, not a notice */
+.versions-table { max-block-size: none; }
+.versions-line { margin: 0; color: var(--muted); font-size: var(--text-sm); line-height: 1rem; overflow-wrap: anywhere; }
+@media (min-width: 768px) {
+  .versions-table tbody td { block-size: 40px; padding-block: 0; white-space: nowrap; max-inline-size: 16rem; overflow: hidden; text-overflow: ellipsis; }
+  .versions-table tbody td:first-child, .versions-table tbody td.row-menu { max-inline-size: none; overflow: visible; }
+  .versions-table tbody td:first-child > .btn + .btn { margin-inline-start: var(--space-2); }
+}
 /* the frame clips its content: the menu of the last row opens upward so it is not cut off */
 .versions-table tbody tr:last-child .menu-list { inset-block-start: auto; inset-block-end: calc(100% + var(--space-1)); }
 
@@ -183,13 +200,13 @@
   .versions-table tbody td:nth-child(1) > .run-back { grid-area: run; justify-self: start; min-block-size: 0; font-size: var(--text-sm); }
   .versions-table tbody td:nth-child(2) { grid-area: fam; font-size: var(--text-md); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
   .versions-table tbody td:nth-child(4) { display: block; grid-area: date; font-size: var(--text-sm); color: var(--muted); }
-  .versions-table tbody td:nth-child(3), .versions-table tbody td:nth-child(6) { padding-block: var(--space-1); text-align: start; font-size: var(--text-base); overflow-wrap: anywhere; }
+  .versions-table tbody td:nth-child(3), .versions-table tbody td:nth-child(5) { padding-block: var(--space-1); text-align: start; font-size: var(--text-base); overflow-wrap: anywhere; }
   .versions-table tbody td:nth-child(3) { grid-area: ex; }
-  .versions-table tbody td:nth-child(6) { grid-area: ref; color: var(--text-2); }
+  .versions-table tbody td:nth-child(5) { grid-area: ref; color: var(--text-2); }
   .versions-table tbody td[data-label]::before { content: attr(data-label) ": "; color: var(--text-2); font-weight: var(--weight-medium); }
-  .versions-table tbody td:nth-child(7) { grid-area: make; }
-  .versions-table tbody td:nth-child(7):empty { display: none; }
-  .versions-table tbody td:nth-child(8) { grid-area: menu; justify-self: end; }
+  .versions-table tbody td:nth-child(6) { grid-area: make; }
+  .versions-table tbody td:nth-child(6):empty { display: none; }
+  .versions-table tbody td:nth-child(7) { grid-area: menu; justify-self: end; }
   .versions-table .menu .btn { min-inline-size: var(--hit-min); min-block-size: var(--hit-min); }
 }
 .compare-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--space-3) var(--space-4); margin-block: var(--space-2) var(--space-4); }
@@ -271,7 +288,7 @@
   .box-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .box-tile-main { grid-column: 1 / -1; }
 }
-.box-tile .metric-value { font-size: var(--text-2xl); font-family: var(--mono); }
+.box-tile .metric-value { font-size: var(--text-2xl); }
 .box-tile-main .metric-value { font-size: calc(var(--text-2xl) * 1.25); }
 .box-tile-off .metric-note { color: var(--text-2); }
 .interval-bar { display: block; overflow: visible; }
@@ -361,9 +378,12 @@
 .run-history-table tbody tr:hover td { background: var(--bg); }
 .run-history-table tr[aria-selected="true"]:hover td { background: var(--brand-soft); }
 .run-history-table .run-name { min-block-size: var(--hit-min); }
-.run-history-table td { white-space: normal; overflow-wrap: anywhere; }
-.run-history-table td:nth-child(2) { min-inline-size: 9rem; }
-.run-history-table td:nth-child(7), .run-history-table td:nth-child(9) { white-space: nowrap; }
+/* a row is one 40 px line: the family ends in an ellipsis (its tooltip has the whole text), the others do not wrap */
+.run-history-table td { block-size: 40px; padding-block: 0; white-space: nowrap; }
+.run-history-table td.run-col-family { max-inline-size: 220px; overflow: hidden; text-overflow: ellipsis; }
+/* links in a table are brand colour; the underline comes with hover and focus (the table reads as plain text, not as blue noise) */
+.run-history-table .btn-link, .versions-table .btn-link { text-decoration: none; }
+.run-history-table .btn-link:hover, .run-history-table .btn-link:focus-visible, .versions-table .btn-link:hover, .versions-table .btn-link:focus-visible { text-decoration: underline; }
 .run-rebuilt, .run-auto { margin-inline-start: var(--space-1); }
 .hide-medium { display: table-cell; }
 @media (max-width: 1023px) { .hide-medium { display: none; } }
