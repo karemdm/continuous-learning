@@ -151,6 +151,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   const suggested = card.suggested ? t("ui.models.card.suggested", { likely: formatNumber(card.suggested.likely ?? 0), uncertain: formatNumber(card.suggested.uncertain ?? 0) }) : "";
   const boxes = isBoxCard(card);
   const examplesNote = boxes ? t("ui.models.card.box_note", { boxes: formatNumber(card.counts?.instances ?? 0) }) : "";
+  const rejections = card.rejections > 0 ? el("p", { class: "muted version-rejections", text: t("ui.models.card.rejections", { count: card.rejections }) }) : null;
   const learned = el("div", { class: "metrics" }, tile(t(boxes ? "ui.models.card.images" : "ui.models.card.examples"), formatNumber(card.support?.n ?? 0), [examplesNote, finetuned && card.split ? t("ui.models.run.split", { train: card.split.train, validation: card.split.validation }) : "", card.support_missing > 0 ? t("ui.models.card.examples_missing", { count: card.support_missing }) : "", card.support_missing === null ? t("ui.models.card.examples_unknown") : ""].filter(Boolean).join(" · ")), finetuned && card.validation ? tile(t("ui.models.card.validation"), formatDecimal(card.validation.macro_f1), t("ui.models.card.validation_note", { n: formatNumber(card.validation.n), epoch: card.best_epoch ?? "–" })) : null, tile(t("ui.models.card.suggestions"), formatNumber(card.suggested?.n ?? 0), suggested));
   const perClass = el("div", { class: "side-block" }, el("h4", { class: "side-label", text: t(boxes ? "ui.models.train.boxes" : "ui.models.train.examples") }), examplesList(classes, card.support?.per_class ?? {}));
   const rows = [[t("ui.models.card.created"), formatDate(card.created)]];
@@ -171,7 +172,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   const facts = el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]));
   const params = finetuned && Object.keys(card.params ?? {}).length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...paramRows(card, family).flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
   const curves = finetuned && (card.history?.length ?? 0) > 0 ? drawCurves({ history: card.history, epochs: card.history.length }, card.best_epoch ?? null, view) : null;
-  return el("section", { class: "run-card", "aria-label": title }, head, note, status, el("h4", { class: "side-label", text: t("ui.models.card.measure") }), measureTiles(card), el("h4", { class: "side-label", text: t("ui.models.card.learned") }), learned, perClass, curves, facts, params);
+  return el("section", { class: "run-card", "aria-label": title }, head, note, status, el("h4", { class: "side-label", text: t("ui.models.card.measure") }), measureTiles(card), el("h4", { class: "side-label", text: t("ui.models.card.learned") }), learned, rejections, perClass, curves, facts, params);
 }
 
 /**

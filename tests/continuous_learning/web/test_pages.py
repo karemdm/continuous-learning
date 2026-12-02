@@ -514,7 +514,8 @@ def test_a_suggestion_chip_keeps_the_class_name_and_shows_the_level_word_only_in
     assert "container-type: inline-size;" in read_static("css", "data.css")  # the cell is the container
     chip = read_static("js", "components", "provenance-chip.js")
     assert (
-        'role: "img", "aria-label": suggestionText(item, level)' in chip
+        'role: "img", "aria-label": said' in chip
+        and "const said = suggestionText(item, level, rejected)" in chip
     )  # without the word the name is still said
 
 

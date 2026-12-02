@@ -6,21 +6,25 @@
  */
 
 import { el } from "../shell/dom.js";
+import { formatDate } from "../shell/format.js";
 import { classChip, classSwatch } from "./class-chip.js";
 import { t } from "../shell/i18n.js";
 import { DONT_KNOW, personChip, suggestionChip } from "./provenance-chip.js";
 
 /**
  * Create the Info panel.
+ * @param {Object} [options] - how it works.
+ * @param {Function} [options.onForget] - called with the class id when the person presses Forget on a rejection.
  * @returns {Object} the panel: `element`, `update(facts)` and `refresh()` (texts again).
  */
-export function createLabelInfo() {
+export function createLabelInfo({ onForget = null } = {}) {
   let facts = null;
   const list = el("dl", { class: "info-list" });
   const empty = el("p", { class: "muted", hidden: true });
   const near = el("section", { class: "looks-like", hidden: true });
+  const rejectedBlock = el("section", { class: "info-rejected", hidden: true });
   const history = el("section", { class: "label-history", hidden: true });
-  const element = el("div", { class: "label-info" }, list, history, near, empty);
+  const element = el("div", { class: "label-info" }, list, rejectedBlock, history, near, empty);
 
   /**
    * Add one row.
@@ -40,6 +44,8 @@ export function createLabelInfo() {
     near.hidden = true;
     history.replaceChildren();
     history.hidden = true;
+    rejectedBlock.replaceChildren();
+    rejectedBlock.hidden = true;
     empty.hidden = facts !== null;
     empty.textContent = t("ui.label.queue.empty");
     if (facts === null) {
@@ -65,9 +71,34 @@ export function createLabelInfo() {
     if (facts.hasReference) {
       row("ui.label.info.reference", t("ui.label.info.reference_hidden"));
     }
+    if (facts.rejected?.length) {
+      paintRejected(facts.rejected);
+    }
     if (facts.history?.length) {
       paintHistory(facts.history);
     }
+  }
+
+  /**
+   * List the classes a person rejected on the image, each with Forget (the next suggestion may offer it again).
+   * @param {Array<{item: {id: string, name: string, color: string}, model: number|null, at: string|null}>} rows - the
+   *   live rejections, oldest first.
+   */
+  function paintRejected(rows) {
+    rejectedBlock.hidden = false;
+    const heading = el("h3", { class: "info-rejected-title", tabindex: "-1", text: t("ui.label.rejected.title") });
+    const items = rows.map((row) =>
+      el(
+        "li",
+        { class: "info-rejected-row" },
+        el("span", { class: "info-rejected-class" }, classSwatch(row.item), el("span", { text: row.item.name })),
+        el("span", { class: "muted", text: [row.model ? t("ui.label.rejected.from", { model: row.model }) : null, row.at ? formatDate(row.at) : null].filter(Boolean).join(" · ") }),
+        onForget
+          ? el("button", { type: "button", class: "btn btn-ghost btn-sm info-forget", "data-class": row.item.id, "aria-label": t("ui.label.rejected.forget_label", { name: row.item.name }), text: t("ui.label.rejected.forget"), onclick: () => onForget(row.item.id) })
+          : null,
+      ),
+    );
+    rejectedBlock.append(heading, el("ul", { class: "info-rejected-list" }, ...items));
   }
 
   /**
@@ -126,11 +157,20 @@ export function createLabelInfo() {
      *   `hasReference` only says that the dataset gave the image a label; the answer itself never reaches this screen.
      *   `suggestion` is the guess of a model for an image nobody labeled (see `paintSuggestion`).
      *   `history` is the lines of the history of the label, newest first (see `paintHistory`).
+     *   `rejected` is the classes a person rejected on the image (see `paintRejected`).
      */
     update(next) {
       facts = next;
       paint();
     },
     refresh: paint,
+    /**
+     * Put the focus on the Forget button of a class, else on the next one, else on the heading of the section.
+     * @param {number} index - the place of the row that was forgotten.
+     */
+    focusRejected(index) {
+      const buttons = [...rejectedBlock.querySelectorAll(".info-forget")];
+      (buttons[index] ?? buttons[buttons.length - 1] ?? rejectedBlock.querySelector(".info-rejected-title") ?? element).focus?.();
+    },
   };
 }

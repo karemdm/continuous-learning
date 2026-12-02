@@ -223,6 +223,7 @@ def test_the_review_list_and_counts_follow_suggestions_scope_and_the_reference_r
     assert shown[3]["suggestion"] == {
         "class_id": None,
         "level": None,
+        "rejected": [],
     }  # it has one; the list never says which
     assert client.get(f"/api/projects/{pid}/images", params={"sort": "best"}).status_code == 422
     to_label = client.get(f"/api/projects/{pid}/images", params={"suggested": False}).json()

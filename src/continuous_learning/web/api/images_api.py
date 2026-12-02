@@ -61,6 +61,7 @@ class ImageSuggestionOut(BaseModel):
 
     class_id: str | None
     level: str | None
+    rejected: list[str] = []
 
 
 class ImageOut(BaseModel):
@@ -164,7 +165,9 @@ def image_out(
         reference = ImageReferenceOut(class_id=entry.reference if show_reference else None, seen=entry.seen)
     suggestion = None
     if entry is not None and shows_suggestion(entry):
-        suggestion = ImageSuggestionOut(class_id=entry.suggested, level=entry.level)
+        suggestion = ImageSuggestionOut(
+            class_id=entry.suggested, level=entry.level, rejected=list(entry.rejected)
+        )
     elif entry is not None and include_reference and has_suggestion(entry):
         suggestion = ImageSuggestionOut(
             class_id=None, level=None

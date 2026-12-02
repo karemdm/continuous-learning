@@ -25,13 +25,22 @@ export function viaText(via) {
  * @param {{classId: string|null, at: string|null, history?: Object[]}|null|undefined} label - the label as the session
  *   keeps it (its current class and when it was set, and the classes it had before).
  * @param {Map<string, {name: string}>} classes - the classes by id (a class that is gone shows its id).
- * @returns {string[]} one line per replaced class, newest first: "Hail to Snow, 1 Dec 2026, 10:00, with a key";
- *   empty when the label never changed.
+ * @returns {string[]} one line per replaced class and per rejection (and its Forget), newest first: "Hail to Snow,
+ *   1 Dec 2026, 10:00, with a key", "Rejected Snow, 2 Dec 2026, 09:00"; empty when the label never changed.
  */
 export function historyLines(label, classes) {
   const items = label?.history ?? [];
   const name = (classId) => (classId ? (classes.get(classId)?.name ?? classId) : t("ui.label.history.none"));
-  return items
+  const dated = [];
+  for (const item of label?.rejected ?? []) {
+    if (item.at) {
+      dated.push({ at: item.at, text: t("ui.label.history.rejected", { name: name(item.class_id), when: formatDate(item.at) }) });
+    }
+    if (item.forgotten_at) {
+      dated.push({ at: item.forgotten_at, text: t("ui.label.history.forgot", { name: name(item.class_id), when: formatDate(item.forgotten_at) }) });
+    }
+  }
+  const changes = items
     .map((item, index) => {
       const next = items[index + 1];
       let to = null;
@@ -40,7 +49,10 @@ export function historyLines(label, classes) {
       } else if (!next && label.at === item.replaced_at) {
         to = label.classId;
       }
-      return t("ui.label.history.item", { from: name(item.class), to: name(to), when: formatDate(item.replaced_at), how: viaText(item.replaced_via) });
-    })
+      return { at: item.replaced_at ?? "", text: t("ui.label.history.item", { from: name(item.class), to: name(to), when: formatDate(item.replaced_at), how: viaText(item.replaced_via) }) };
+    });
+  return [...changes, ...dated]
+    .sort((first, second) => (first.at < second.at ? -1 : first.at > second.at ? 1 : 0))
+    .map((line) => line.text)
     .reverse();
 }

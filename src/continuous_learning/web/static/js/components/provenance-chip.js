@@ -41,8 +41,27 @@ export function levelText(level) {
  * @param {string} level - the level.
  * @returns {string} for example "Suggestion: Crack, Likely. Not a label yet" or "Suggestion: Don't know. Not a label yet".
  */
-export function suggestionText(item, level) {
-  return item && level !== DONT_KNOW ? t("ui.learn.suggestion.is", { name: item.name, level: levelText(level) }) : t("ui.learn.suggestion.none", { level: levelText(level) });
+export function suggestionText(item, level, rejected = []) {
+  const said = item && level !== DONT_KNOW ? t("ui.learn.suggestion.is", { name: item.name, level: levelText(level) }) : t("ui.learn.suggestion.none", { level: levelText(level) });
+  const note = rejectedNote(rejected, !item);
+  return note ? `${said} ${note}` : said;
+}
+
+/**
+ * Say which classes a person rejected on an image, under its suggestion (words only, never a number).
+ * @param {Array<{name: string}>} rejected - the classes rejected there, in the order of the suggestion.
+ * @param {boolean} [none] - true when every class the model could offer was rejected (no class is suggested).
+ * @returns {string} "You rejected Snow before.", "You rejected Snow and Hail before.", or "" when there is none.
+ */
+export function rejectedNote(rejected, none = false) {
+  if (rejected.length === 0) {
+    return "";
+  }
+  if (none) {
+    return t("ui.learn.rejected_every");
+  }
+  const names = rejected.map((item) => item.name);
+  return names.length === 1 ? t("ui.learn.rejected_single", { name: names[0] }) : t("ui.learn.rejected_several", { names: names.slice(0, -1).join(", "), last: names[names.length - 1] });
 }
 
 /**
@@ -50,13 +69,15 @@ export function suggestionText(item, level) {
  * @param {{name: string, color: string}|null} item - the suggested class (ignored for Don't know).
  * @param {string} level - the level.
  * @param {string} [extra] - extra CSS classes (`is-mini` for the small version on thumbnails).
+ * @param {Array<{name: string}>} [rejected] - the classes a person rejected on the image (the tooltip says so).
  * @returns {HTMLElement} the chip, a `<span>` with the whole sentence as its tooltip.
  */
-export function suggestionChip(item, level, extra = "") {
+export function suggestionChip(item, level, extra = "", rejected = []) {
   const named = item && level !== DONT_KNOW ? item : null;
+  const said = suggestionText(item, level, rejected);
   return el(
     "span",
-    { class: `suggest-chip is-${level} ${extra}`.trim(), title: suggestionText(item, level), role: "img", "aria-label": suggestionText(item, level) },
+    { class: `suggest-chip is-${level} ${extra}`.trim(), title: said, role: "img", "aria-label": said },
     named ? classSwatch(named) : null,
     named ? el("span", { class: "suggest-name", text: named.name }) : null,
     el("span", { class: "suggest-level" }, el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])), el("span", { class: "suggest-word", text: levelText(level) })),

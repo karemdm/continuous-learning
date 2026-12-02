@@ -39,7 +39,7 @@ import { createLabelCanvas } from "./label-canvas.js";
 import { createLabelInfo } from "./label-info.js";
 import { createSuggestionOverlay, createSuggestions } from "./label-suggestion.js";
 import { createLearnPanel } from "./learn-panel.js";
-import { DONT_KNOW, levelText, personChip, suggestionChip } from "./provenance-chip.js";
+import { DONT_KNOW, levelText, personChip, rejectedNote, suggestionChip } from "./provenance-chip.js";
 import { createProvenanceLegend } from "./provenance-legend.js";
 import { SEGMENTS, createReviewFilter } from "./review-filter.js";
 import { createLabelProgress } from "./label-progress.js";
@@ -328,7 +328,7 @@ export async function mountLabel(root, project, signal, scope = null) {
   q("#label-queue").append(queue.element);
   const legend = createProvenanceLegend();
   q("#label-queue").append(legend.element);
-  const info = createLabelInfo();
+  const info = createLabelInfo({ onForget: forget });
   const suggestions = createSuggestions({ projectId: project.id, type: project.type });
   const overlay = createSuggestionOverlay(canvas.element);
   /** The suggestion of the image on screen while nobody has labeled it (null otherwise). */
@@ -468,6 +468,9 @@ export async function mountLabel(root, project, signal, scope = null) {
       how,
       hasReference: Boolean(image.reference),
       history: historyLines(session.cached(image.id), byId),
+      rejected: (session.cached(image.id)?.rejected ?? [])
+        .filter((row) => !row.forgotten_at && byId.has(row.class_id))
+        .map((row) => ({ item: byId.get(row.class_id), model: row.model, at: row.at })),
       suggestion: guess
         ? {
             item: guessed,
@@ -481,7 +484,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     if (!item) {
       holder.replaceChildren(
         el("span", { class: "current-state", text: t("ui.label.current.none") }),
-        ...(guess ? [suggestionChip(guessed, guess.level), answerButtons(guessed)] : []),
+        ...(guess ? [strip(guess, guessed), answerButtons(guessed), rejectedLine(guess, guessed)].filter(Boolean) : []),
       );
       return;
     }
@@ -490,6 +493,76 @@ export async function mountLabel(root, project, signal, scope = null) {
       personChip(item, { source, via: cached?.via ?? null, extra: "current-chip" }),
       el("span", { class: "muted current-how", text: how }),
     );
+  }
+
+  /**
+   * Build the chip of the suggestion in the strip; it is described by the note of the classes rejected there.
+   * @param {Object} guess - the suggestion on screen.
+   * @param {Object|null} guessed - the suggested class, or null.
+   * @returns {HTMLElement} the chip.
+   */
+  function strip(guess, guessed) {
+    const chip = suggestionChip(guessed, guess.level, "", rejectedItems(guess));
+    if (rejectedItems(guess).length > 0) {
+      chip.setAttribute("aria-describedby", "label-suggest-note");
+    }
+    return chip;
+  }
+
+  /**
+   * Give the classes the person rejected on the image of a suggestion (those that still exist).
+   * @param {Object} guess - the suggestion.
+   * @returns {Array<Object>} the classes.
+   */
+  function rejectedItems(guess) {
+    return (guess.rejected ?? []).map((id) => byId.get(id)).filter(Boolean);
+  }
+
+  /**
+   * Build the line under the chip that says the suggestion is a second guess ("You rejected Snow before.").
+   * @param {Object} guess - the suggestion.
+   * @param {Object|null} guessed - the suggested class, or null when every class was rejected.
+   * @returns {HTMLElement|null} the line, or null when nothing was rejected there.
+   */
+  function rejectedLine(guess, guessed) {
+    const text = rejectedNote(rejectedItems(guess), guessed === null && !guess.class_id);
+    return text ? el("p", { class: "suggest-note", id: "label-suggest-note" }, el("span", { "aria-hidden": "true" }, icon("x_circle")), el("span", { text })) : null;
+  }
+
+  /**
+   * Forget the rejections of a class on the image on screen (Info > Rejected > Forget), with Undo.
+   * @param {string} classId - the class.
+   * @returns {Promise<void>} resolves when the API has answered.
+   */
+  async function forget(classId) {
+    const image = queue.current();
+    if (!image) {
+      return;
+    }
+    const rows = (session.cached(image.id)?.rejected ?? []).filter((row) => !row.forgotten_at);
+    const index = rows.findIndex((row) => row.class_id === classId);
+    const outcome = await session.forget(image.id, classId);
+    if (signal.aborted || queue.current()?.id !== image.id) {
+      return;
+    }
+    paintCurrent();
+    if (outcome.status !== "ok") {
+      showToast(t("ui.review.not_saved"), { kind: "error", plain: true, actionLabel: t("ui.retry"), onAction: () => forget(classId) });
+      return;
+    }
+    info.focusRejected(index);
+    showToast(t("ui.label.rejected.forgotten"), {
+      kind: "ok",
+      plain: true,
+      actionLabel: t("ui.label.undo"),
+      timeout: 6000,
+      onAction: async () => {
+        await session.forget(image.id, classId, true);
+        if (queue.current()?.id === image.id) {
+          paintCurrent();
+        }
+      },
+    });
   }
 
   /**
@@ -850,10 +923,12 @@ export async function mountLabel(root, project, signal, scope = null) {
    * @param {"accept"|"correct"|"reject"} action - the answer.
    * @param {string|null} classId - the class it gave, or null for a reject.
    * @param {boolean} held - true when the image was kept to measure (it left the measure).
+   * @param {string|null} [shown] - the class the rejected suggestion offered (the next learning skips it here).
    */
-  function sayAnswered(action, classId, held) {
+  function sayAnswered(action, classId, held, shown = null) {
     const name = classId ? (byId.get(classId)?.name ?? classId) : "";
-    const said = { accept: t("ui.review.accepted", { name }), correct: t("ui.review.corrected", { name }), reject: t("ui.review.rejected") }[action];
+    const refused = shown && byId.has(shown) ? t("ui.review.rejected_class", { name: byId.get(shown).name }) : t("ui.review.rejected");
+    const said = { accept: t("ui.review.accepted", { name }), correct: t("ui.review.corrected", { name }), reject: refused }[action];
     const text = held && action !== "reject" ? `${said} ${t("ui.review.left_measure")}` : said;
     showToast(text, { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), onAction: undo, timeout: 6000 });
   }
@@ -869,6 +944,7 @@ export async function mountLabel(root, project, signal, scope = null) {
   async function answer(image, action, classId) {
     const level = openSuggestion?.level ?? image.suggestion?.level ?? null;
     const run = openSuggestion?.image_id === image.id ? (openSuggestion.run ?? null) : null;
+    const shown = openSuggestion?.image_id === image.id ? (openSuggestion.class_id ?? null) : null;
     const held = isHeld(image);
     const suggestion = image.suggestion ?? null;
     const removed = filter.kind === "review" ? queue.remove(image.id) : null;
@@ -896,7 +972,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       if (!removed && outcome.label.classId !== null) {
         queue.setLabel(image.id, { class_id: outcome.label.classId, source: outcome.label.source, rev: outcome.label.rev });
       }
-      sayAnswered(action, classId, held);
+      sayAnswered(action, classId, held, shown);
       scheduleSummary();
       return;
     }

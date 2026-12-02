@@ -14,7 +14,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2] / "src" / "continuous_learning"
 CHIP = ROOT / "web" / "static" / "js" / "components" / "provenance-chip.js"
-PREFIXES = ("ui.learn.level.", "ui.learn.suggestion.", "ui.provenance.")
+PREFIXES = ("ui.learn.level.", "ui.learn.suggestion.", "ui.learn.rejected_", "ui.provenance.")
 
 
 @pytest.mark.parametrize("lang", ["pt", "en"])

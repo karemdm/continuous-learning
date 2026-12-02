@@ -61,8 +61,21 @@ class ClassLabelOut(BaseModel):
     origin: dict[str, Any] | None = Field(default=None, serialization_alias="from")
 
 
+class RejectionOut(BaseModel):
+    """A class a person rejected as the suggestion of an image (``forgotten_at`` once they took it back)."""
+
+    class_id: str
+    model: int | None = None
+    at: str | None = None
+    forgotten_at: str | None = None
+
+
 class LabelOut(BaseModel):
-    """The label of one image in an annotation type; ``rev`` (of that type) goes with the next write."""
+    """The label of one image in an annotation type; ``rev`` (of that type) goes with the next write.
+
+    ``rejected`` lists the classes a person rejected as its suggestion, oldest first (a forgotten one has
+    ``forgotten_at``); the next suggestion skips the others.
+    """
 
     image_id: str
     type: str
@@ -78,6 +91,7 @@ class LabelOut(BaseModel):
     complete: bool = False
     absent: list[str] = []
     history: list[dict[str, Any]] = []
+    rejected: list[RejectionOut] = []
 
 
 class LabelSet(Strict):
@@ -268,6 +282,16 @@ def label_out(record: LabelRecord) -> LabelOut:
         complete=record.complete,
         absent=list(record.absent),
         history=list(record.history),
+        rejected=[
+            RejectionOut(
+                class_id=str(item["class"]),
+                model=item.get("model"),
+                at=item.get("rejected_at"),
+                forgotten_at=item.get("forgotten_at"),
+            )
+            for item in record.rejected_suggestions
+            if item.get("kind", "class") == "class" and isinstance(item.get("class"), str)
+        ],
     )
 
 

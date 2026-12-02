@@ -76,7 +76,8 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
       state = stateText(image);
     } else if (guess?.level) {
       const blind = Boolean(image.reference && !image.reference.seen);
-      state = `${state}, ${suggestionText(blind ? null : (classes.get(guess.class_id) ?? null), guess.level)}`;
+      const rejected = blind ? [] : (guess.rejected ?? []).map((id) => classes.get(id)).filter(Boolean);
+      state = `${state}, ${suggestionText(blind ? null : (classes.get(guess.class_id) ?? null), guess.level, rejected)}`;
     }
     return t("ui.label.queue.item", { index: index + 1, total, name: image.name, state });
   }
@@ -109,7 +110,7 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
         el("span", { class: "queue-boxes", "aria-hidden": "true" }, icon("box"), el("span", { text: String(boxes) })),
       );
     } else if (guess) {
-      mark.append(suggestionChip(guessed, guess.level, "is-mini"));
+      mark.append(suggestionChip(guessed, guess.level, "is-mini", (guess.rejected ?? []).map((id) => classes.get(id)).filter(Boolean)));
     }
   }
 

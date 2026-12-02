@@ -44,6 +44,7 @@ function fromApi(out) {
     origin: first?.from ?? null,
     updated: out.updated ?? null,
     history: out.history ?? [],
+    rejected: out.rejected ?? [],
   };
 }
 
@@ -222,9 +223,36 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
     }
   }
 
+  /**
+   * Forget the rejections of a class on an image, or give them back (`restore`, the Undo of the toast).
+   * @param {string} imageId - the image id.
+   * @param {string} classId - the class.
+   * @param {boolean} restore - true to give them back.
+   * @returns {Promise<Object>} `{status: "ok", label}`, `{status: "conflict", current}` or `{status: "error", error}`.
+   */
+  async function forgetRun(imageId, classId, restore) {
+    try {
+      const before = known.get(imageId) ?? (await load(imageId));
+      const body = { rev: before.rev, class_id: classId, ...(restore ? { restore: true } : {}) };
+      const label = fromApi(await api(`${base}/suggestions/${imageId}/forget`, { method: "POST", body, quiet: true }));
+      known.set(imageId, label);
+      return { status: "ok", label };
+    } catch (error) {
+      return refused(imageId, error);
+    }
+  }
+
   return {
     load,
     cached: (imageId) => known.get(imageId),
+    /**
+     * Forget the rejections of a class on an image (Info > Rejected), or give them back.
+     * @param {string} imageId - the image id.
+     * @param {string} classId - the class.
+     * @param {boolean} [restore] - true for the Undo.
+     * @returns {Promise<Object>} the outcome (see `forgetRun`).
+     */
+    forget: (imageId, classId, restore = false) => enqueue(() => forgetRun(imageId, classId, restore)),
     /**
      * Answer the suggestion of an image (accept, correct with another class, or reject).
      * @param {string} imageId - the image id.

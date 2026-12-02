@@ -52,7 +52,7 @@ def test_a_list_item_of_an_image_kept_to_measure_has_no_class_and_no_level(setup
     entry = labels.get(pid, HELD).entry()
     item = image_out(records[HELD], entry, include_reference=include_reference).model_dump()
     if include_reference:
-        assert item["suggestion"] == {"class_id": None, "level": None}
+        assert item["suggestion"] == {"class_id": None, "level": None, "rejected": []}
     else:
         assert item["suggestion"] is None
     assert "c002" not in str(item) and "likely" not in str(item)
@@ -61,4 +61,4 @@ def test_a_list_item_of_an_image_kept_to_measure_has_no_class_and_no_level(setup
 def test_an_image_that_is_not_kept_to_measure_shows_its_suggestion(setup):
     labels, pid, records = setup
     item = image_out(records[PLAIN], labels.get(pid, PLAIN).entry()).model_dump()
-    assert item["suggestion"] == {"class_id": "c002", "level": "likely"}
+    assert item["suggestion"] == {"class_id": "c002", "level": "likely", "rejected": []}

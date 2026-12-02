@@ -73,8 +73,9 @@ function paintClass(cell, image, classes) {
   }
   if (guess) {
     const guessed = guess.level !== "dont_know" ? (classes.get(guess.class_id) ?? null) : null;
-    cell.append(el("span", { class: "thumb-suggest" }, suggestionChip(guessed, guess.level, "is-mini")));
-    cell.querySelector(".thumb-img").alt = `${image.name}, ${suggestionText(guessed, guess.level)}`;
+    const rejected = (guess.rejected ?? []).map((id) => classes.get(id)).filter(Boolean);
+    cell.append(el("span", { class: "thumb-suggest" }, suggestionChip(guessed, guess.level, "is-mini", rejected)));
+    cell.querySelector(".thumb-img").alt = `${image.name}, ${suggestionText(guessed, guess.level, rejected)}`;
   }
   if (reference) {
     const shown = reference.class_id ? classes.get(reference.class_id) : undefined;
