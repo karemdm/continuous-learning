@@ -32,6 +32,7 @@ from continuous_learning.web.api.projects_api import ProjectsDep, Strict, TasksD
 router = APIRouter(prefix="/api")
 
 LevelName = Literal["likely", "uncertain", "dont_know"]
+StatusName = Literal["to_label", "in_progress", "complete", "no_object"]
 PAGE_DEFAULT = 200
 PAGE_MAX = 500
 REMOVE_MAX = 10_000
@@ -354,6 +355,7 @@ def list_images(
     role: Literal["reference", "support", "unlabeled"] | None = None,
     level: Annotated[list[LevelName] | None, Query()] = None,
     marks: Literal["complete", "boxes", "empty"] | None = None,
+    status: Annotated[list[StatusName] | None, Query()] = None,
     show_reference: bool = False,
     suggested: bool | None = None,
     include_reference: bool = False,
@@ -390,8 +392,16 @@ def list_images(
         level: only the images nobody labelled whose suggestion has this level (``likely``, ``uncertain`` or
             ``dont_know``); repeat it for several levels (``level=likely&level=uncertain``); ``state`` is then
             ignored.
-        marks: for an annotation type of boxes, only the images marked ``complete``, with ``boxes`` or
-            ``empty`` (no box and not complete); ``state`` and ``class_id`` are then ignored.
+        marks: deprecated alias, kept for one release (use ``status``): for an annotation type of boxes, only
+        the
+            images marked ``complete`` (complete and no object together), with ``boxes`` or ``empty`` (no box
+            and not complete); ``state``, ``class_id`` and ``status`` are then ignored.
+        status: for an annotation type of boxes, only the images in one of these states: ``to_label`` (no box,
+            not complete, no class marked absent, and nothing to review), ``in_progress`` (boxes or an absent
+            mark, not complete), ``complete`` (marked complete, with boxes) or ``no_object`` (marked complete,
+            no box); repeat it for several (``status=complete&status=no_object``). Each image is in exactly
+            one state. It composes (AND) with ``suggested``, ``class_id``, ``task`` and ``job``; 422
+            ``invalid_request`` for a type that is not of boxes.
         show_reference: True to give the class of each reference label; by default an image only says that it
             has one, so a screen that must stay blind never receives the answer.
         suggested: True for only the images pending review: no label in the annotation type and a suggestion
@@ -424,6 +434,7 @@ def list_images(
         role=role,
         level=level,
         marks=marks,
+        status=status,
         suggested=suggested,
         include_reference=include_reference,
         review_order=sort == "review",

@@ -110,6 +110,7 @@ from continuous_learning.core.storage import JsonObject, Migration, read_json, w
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import ID_PATTERN, ImageRecord, Images
 from continuous_learning.labeling.box_review import BoxBlock, box_suggestions, review_boxes, undo_boxes
+from continuous_learning.labeling.box_status import STATUSES, StatusCounts, has_status, status_counts
 from continuous_learning.labeling.boxes import (
     BOX,
     BoxInput,
@@ -894,6 +895,26 @@ def class_filter(class_id: str | Collection[str] | None) -> tuple[str, ...]:
     if len(ids) > CLASS_FILTER_MAX:
         raise InvalidRequest("class_id")
     return ids
+
+
+def status_filter(status: Collection[str] | None, annotation_type: str) -> tuple[str, ...]:
+    """Check the states asked for a list and give them without repeats.
+
+    Args:
+        status: the states, or None for no filter.
+        annotation_type: the annotation type of the list.
+
+    Returns:
+        The states, in order; empty when there is no filter.
+
+    Raises:
+        InvalidRequest: if a state is not known, or the annotation type is not of boxes.
+    """
+    if status is None:
+        return ()
+    if annotation_type not in BOX_TYPES or any(item not in STATUSES for item in status):
+        raise InvalidRequest("status")
+    return tuple(dict.fromkeys(status))
 
 
 def has_any_class(entry: LabelEntry | None, class_ids: Collection[str]) -> bool:
@@ -2075,6 +2096,7 @@ class Labels:
         role: Role | None = None,
         level: str | Collection[str] | None = None,
         marks: BoxMarks | None = None,
+        status: Collection[str] | None = None,
         suggested: bool | None = None,
         include_reference: bool = False,
         review_order: bool = False,
@@ -2100,6 +2122,10 @@ class Labels:
             marks: when given, only the images of an annotation type of boxes that are ``complete``, have
                 ``boxes`` or are ``empty`` (no box and not complete); ``state`` and ``class_id`` are then
                 ignored.
+            status: for an annotation type of boxes, only the images in one of these states (``to_label``,
+                ``in_progress``, ``complete`` or ``no_object``, see ``box_status``); it composes (AND) with
+                the other filters but ``marks`` and ``role``, which ignore it. ``to_label`` leaves out the
+                images pending review (they are in Suggestions to review).
             suggested: True for only the images pending review (no label and a suggestion, see
                 ``review.is_pending``), of ``level`` when given; False for only the images to label (no label
                 and not pending, the held back ones included unless ``include_reference``); ``state`` and
@@ -2117,9 +2143,12 @@ class Labels:
         Raises:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have the annotation type.
+            InvalidRequest: if ``status`` is given for a type that is not of boxes, names an unknown state or
+                ``class_id`` has too many ids.
             DamagedFile: if ``images.json`` cannot be read.
         """
         require_type(self.projects.get(project_id), annotation_type)
+        statuses = status_filter(status, annotation_type)
         known = self.images.load(project_id)
         records: Collection[ImageRecord] = (
             known.values() if only is None else [known[item] for item in only if item in known]
@@ -2160,6 +2189,10 @@ class Labels:
             ]
             if wanted_classes:
                 chosen = [item for item in chosen if has_any_class(entries.get(item.id), wanted_classes)]
+        if statuses and marks is None and not (role is not None and suggested is None and not levels):
+            chosen = [
+                item for item in chosen if has_status(entries.get(item.id), statuses, include_reference)
+            ]
         total = len(chosen)
         page = islice(chosen, offset, offset + limit)
         return total, [(item, entries.get(item.id)) for item in page]
@@ -2204,6 +2237,46 @@ class Labels:
             if classes:
                 found = (entry for entry in found if in_class_scope(entry, classes))
             return review_counts(found, include_reference)
+
+    def status_summary(
+        self,
+        project_id: str,
+        *,
+        annotation_type: str,
+        only: Sequence[str] | None = None,
+        include_reference: bool = False,
+        class_id: str | Collection[str] | None = None,
+    ) -> StatusCounts:
+        """Count the images of a scope in the states of boxes (To label, In progress, Complete, No object).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type, of boxes.
+            only: when given, only these image ids (a task or a job).
+            include_reference: True to count the images held back by the reference rule as to review.
+            class_id: a class id or several; the scope is the same as ``review_summary`` has for them.
+
+        Returns:
+            The counts, from the index; with ``review_summary(...).to_review`` they add up to the images of
+            the scope.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            InvalidRequest: if the annotation type is not of boxes.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        status_filter(STATUSES, annotation_type)
+        known = self.images.load(project_id)
+        wanted: Iterable[str] = known if only is None else [item for item in only if item in known]
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+            found: Iterable[LabelEntry | None] = (entries.get(image_id) for image_id in wanted)
+            classes = class_filter(class_id)
+            if classes:
+                found = (entry for entry in found if in_class_scope(entry, classes))
+            return status_counts(found, include_reference)
 
     def support(
         self, project_id: str, include_batch_accepted: bool = False, *, annotation_type: str = CLASSIFICATION

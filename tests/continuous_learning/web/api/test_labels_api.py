@@ -436,3 +436,40 @@ def test_more_than_fifty_class_ids_are_a_422(client, pid, ids):
     summary = f"/api/projects/{pid}/types/classification/labels/summary"
     assert client.get(summary, params={"class_id": many}).status_code == 422
     assert client.get(summary, params={"class_id": many[:50]}).status_code == 200
+
+
+def test_status_splits_the_images_of_boxes_into_four_states_that_add_up(client, pid, ids, boxes):
+    box = {"class_id": "c003", "bbox": [0.1, 0.1, 0.4, 0.4]}
+    client.put(f"{boxes}/{ids[0]}/boxes", json={"rev": 0, "boxes": [box], "complete": True})  # complete
+    client.put(f"{boxes}/{ids[1]}/boxes", json={"rev": 0, "boxes": [], "complete": True})  # no object
+    client.put(f"{boxes}/{ids[2]}/boxes", json={"rev": 0, "boxes": [box]})  # in progress
+    url = f"/api/projects/{pid}/images"
+
+    def listed(*states, **extra):
+        body = client.get(url, params={"type": "detection", "status": list(states), **extra}).json()
+        return body["total"], [item["id"] for item in body["items"]]
+
+    assert listed("complete") == (1, [ids[0]])
+    assert listed("no_object") == (1, [ids[1]])
+    assert listed("in_progress") == (1, [ids[2]])
+    assert listed("to_label") == (1, [ids[3]])
+    assert listed("complete", "no_object") == (2, [ids[0], ids[1]])
+    assert listed("in_progress", class_id="c003") == (1, [ids[2]])
+    assert listed("in_progress", class_id="c004") == (0, [])
+    summary = client.get(f"/api/projects/{pid}/types/detection/labels/summary").json()
+    assert summary["status"] == {"to_label": 1, "in_progress": 1, "complete": 1, "no_object": 1}
+    counts = summary["suggestions"]
+    assert sum(summary["status"].values()) + counts["to_review"] == counts["total"] == 4
+    scoped = client.get(f"{boxes}/summary", params={"class_id": "c003"}).json()["status"]
+    assert scoped == {"to_label": 0, "in_progress": 1, "complete": 1, "no_object": 0}
+    # the old filter keeps its meaning for one release
+    legacy = client.get(url, params={"type": "detection", "marks": "complete"}).json()["total"]
+    assert legacy == 2
+
+
+def test_status_is_refused_for_classification_and_for_an_unknown_state(client, pid, ids, boxes):
+    url = f"/api/projects/{pid}/images"
+    wrong = client.get(url, params={"status": "complete"})
+    assert (wrong.status_code, wrong.json()["code"]) == (422, "invalid_request")
+    assert client.get(url, params={"type": "detection", "status": "other"}).status_code == 422
+    assert client.get(f"/api/projects/{pid}/types/classification/labels/summary").json()["status"] is None

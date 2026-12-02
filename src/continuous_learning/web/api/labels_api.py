@@ -18,14 +18,17 @@ here: ``has_reference`` only says that there is one, so the screen where a perso
 count of references is in the summary and the class of each one in the list of images (see ``images_api``).
 """
 
+from dataclasses import asdict
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors import InvalidRequest
+from continuous_learning.labeling.box_status import StatusCounts
 from continuous_learning.labeling.boxes import BoxInput
 from continuous_learning.labeling.labels import (
+    BOX_TYPES,
     CORRECTED,
     BulkReport,
     ClassLabel,
@@ -171,6 +174,18 @@ class ReviewOut(BaseModel):
     batch_accepted: int = 0
 
 
+class StatusOut(BaseModel):
+    """The images of the scope in the states of boxes.
+
+    With ``suggestions.to_review`` the four counts add up to the images of the scope.
+    """
+
+    to_label: int
+    in_progress: int
+    complete: int
+    no_object: int
+
+
 class SummaryOut(BaseModel):
     """Answer of ``GET /api/projects/{id}/types/{annotation_type}/labels/summary``.
 
@@ -188,6 +203,7 @@ class SummaryOut(BaseModel):
     boxes_per_class: dict[str, int] = {}
     complete: int = 0
     suggestions: ReviewOut | None = None
+    status: StatusOut | None = None
 
 
 def get_labels(request: Request) -> Labels:
@@ -306,12 +322,15 @@ def review_out(counts: ReviewCounts) -> ReviewOut:
     )
 
 
-def summary_out(summary: LabelSummary, review: ReviewCounts | None = None) -> SummaryOut:
+def summary_out(
+    summary: LabelSummary, review: ReviewCounts | None = None, status: StatusCounts | None = None
+) -> SummaryOut:
     """Turn the counts into their JSON shape.
 
     Args:
         summary: the counts.
         review: the counts of the review in the scope asked, or None.
+        status: the counts of the states of boxes in the same scope, or None for a type that is not of boxes.
 
     Returns:
         The response model.
@@ -327,6 +346,7 @@ def summary_out(summary: LabelSummary, review: ReviewCounts | None = None) -> Su
         boxes_per_class=summary.boxes_per_class,
         complete=summary.complete,
         suggestions=None if review is None else review_out(review),
+        status=None if status is None else StatusOut(**asdict(status)),
     )
 
 
@@ -358,8 +378,9 @@ def type_labels_summary(
             or support; 422 ``invalid_request`` above 50 ids.
 
     Returns:
-        The counts; ``damaged`` lists the images whose label file cannot be read; ``suggestions`` has the
-        three buckets of the scope (to label, to review, labelled) and the suggestions per level.
+        The counts; ``status`` (types of boxes only) has the images of the scope in To label, In progress,
+        Complete and No object; ``damaged`` lists the images whose label file cannot be read; ``suggestions``
+        has the three buckets of the scope (to label, to review, labelled) and the suggestions per level.
 
     Raises:
         InvalidRequest: if ``job`` is given without ``task``.
@@ -374,7 +395,18 @@ def type_labels_summary(
         include_reference=include_reference,
         class_id=class_id,
     )
-    return summary_out(labels.summary(project_id, annotation_type=annotation_type), review)
+    states = (
+        labels.status_summary(
+            project_id,
+            annotation_type=annotation_type,
+            only=only,
+            include_reference=include_reference,
+            class_id=class_id,
+        )
+        if annotation_type in BOX_TYPES
+        else None
+    )
+    return summary_out(labels.summary(project_id, annotation_type=annotation_type), review, states)
 
 
 @router.post(TYPE_PATH + "/labels/bulk")
