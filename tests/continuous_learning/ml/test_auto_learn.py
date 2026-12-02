@@ -14,9 +14,9 @@ from continuous_learning.ml.auto_learn import (
 TYPE = "classification"
 
 
-def test_a_type_without_a_file_is_off_and_counts_every_twenty(tmp_path):
+def test_a_type_without_a_file_is_off_and_counts_every_ten(tmp_path):
     assert read_auto_learn(tmp_path, TYPE) == AutoLearnSetting(enabled=False, every=DEFAULT_EVERY)
-    assert DEFAULT_EVERY == 20
+    assert DEFAULT_EVERY == 10
 
 
 def test_the_setting_round_trips_and_keeps_the_other_types(tmp_path):

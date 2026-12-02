@@ -12,8 +12,8 @@ def url(pid, kind="classification"):
     return f"/api/projects/{pid}/types/{kind}/auto-learn"
 
 
-def test_the_default_is_off_with_twenty(client, pid):
-    assert client.get(url(pid)).json() == {"enabled": False, "every": 20}
+def test_the_default_is_off_with_ten(client, pid):
+    assert client.get(url(pid)).json() == {"enabled": False, "every": 10}
 
 
 def test_the_setting_round_trips(client, pid):
@@ -22,19 +22,19 @@ def test_the_setting_round_trips(client, pid):
     assert client.get(url(pid)).json() == {"enabled": True, "every": 50}
 
 
-def test_every_defaults_to_twenty_when_left_out(client, pid):
-    assert client.put(url(pid), json={"enabled": True}).json() == {"enabled": True, "every": 20}
+def test_every_defaults_to_ten_when_left_out(client, pid):
+    assert client.put(url(pid), json={"enabled": True}).json() == {"enabled": True, "every": 10}
 
 
 @pytest.mark.parametrize("every", [4, 1001, 0, -1, "ten", 12.5])
 def test_a_number_out_of_range_is_refused(client, pid, every):
     response = client.put(url(pid), json={"enabled": True, "every": every})
     assert response.status_code == 422
-    assert client.get(url(pid)).json() == {"enabled": False, "every": 20}
+    assert client.get(url(pid)).json() == {"enabled": False, "every": 10}
 
 
 def test_a_missing_switch_or_extra_field_is_refused(client, pid):
-    assert client.put(url(pid), json={"every": 20}).status_code == 422
+    assert client.put(url(pid), json={"every": 10}).status_code == 422
     assert client.put(url(pid), json={"enabled": True, "other": 1}).status_code == 422
 
 

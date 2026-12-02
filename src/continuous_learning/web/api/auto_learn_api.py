@@ -47,7 +47,7 @@ def get_auto_learn(project_id: str, annotation_type: str, images: ImagesDep) -> 
         images: the image store.
 
     Returns:
-        The setting: off with every 20 examples while nobody changed it.
+        The setting: off with every 10 examples while nobody changed it.
         404 ``project_not_found`` or ``type_not_found``; 422 ``type_not_available``.
     """
     require_type(images.projects.get(project_id), annotation_type)

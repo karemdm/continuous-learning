@@ -4,7 +4,7 @@ An optional setting that makes a type learn again after every ``every`` new exam
 person, kept per project and annotation type, and it is off by default. File, inside the project folder::
 
     models/auto_learn.json
-        {"format_version": 1, "types": {"classification": {"enabled": true, "every": 20}}}
+        {"format_version": 1, "types": {"classification": {"enabled": true, "every": 10}}}
 
 Only the setting lives here; it never touches a label, a version or a suggestion. A type that has no entry is
 off and counts every ``DEFAULT_EVERY`` examples.
@@ -19,7 +19,7 @@ from continuous_learning.ml.models import models_dir
 
 FORMAT_VERSION = 1
 AUTO_FILE = "auto_learn.json"
-DEFAULT_EVERY = 20  # new examples between two automatic learnings
+DEFAULT_EVERY = 10  # new examples between two automatic learnings
 MIN_EVERY = 5
 MAX_EVERY = 1000
 
