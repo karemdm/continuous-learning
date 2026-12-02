@@ -119,6 +119,32 @@ The file answers like the app: a test compares its scores and distances with the
 images. A version learned before the head was kept answers `model_not_exportable`: learning again makes one
 that exports. The other memory families export the same way.
 
+**Rejections, measured.** A rejection says "not this class here" about one image; it is never a negative
+example. Four ways of using it in the next learning were measured offline (`tools/eval_rejections.py`, not
+shipped) on the weather dataset (11 classes, 150 images per class, 1,621 after near-duplicates, DINOv2 ViT-S/14
+embeddings of the app, the app's `heads.fit` with `auto`): 5 seeds, a random group-aware reference of 30% of
+the near-duplicate groups, k = 5, 10 and 20 examples per class, a simulated reviewer rejecting the wrong top guess
+of R = 10, 30 and 100 other images (also with a fifth of the rejections hitting a right guess), 18 settings in
+all. M0 does nothing; M1 masks the rejected class for that image only; M2 lowers each class score by `w` times
+the cosine to the centroid of the images rejected as that class; M3 refits the ridge with one row per rejection
+whose target is 0 on the rejected column only. The macro-F1 is on the reference, as a paired difference to M0
+with a group-bootstrap 95% interval.
+
+| Method | Repeat rate | Rejected images right after relearning (mean) | Macro-F1 difference (worst; lowest bound) | Settings with a gain (bound above 0) | Likely precision (lowest) |
+|---|---|---|---|---|---|
+| M0 nothing | 1.000 | 0.000 | 0.0000; 0.0000 | 0 of 18 | 0.935 |
+| M1 mask | 0.000 | 0.602 | 0.0000; 0.0000 | 0 of 18 | 0.935 |
+| M1 + M2, w = 0.25 | 0.000 | 0.602 | -0.0104; -0.0188 | 6 of 18 | 0.932 |
+| M1 + M2, w = 0.5 | 0.000 | 0.520 | -0.0400; -0.0532 | 0 of 18 | 0.912 |
+| M1 + M2, w = 1 | 0.000 | 0.292 | -0.3297; -0.3515 | 0 of 18 | 0.735 |
+| M1 + M3 | 0.000 | 0.611 | -0.0389; -0.0541 | 10 of 18 | 0.924 |
+
+The rule fixed before running: M1 is adopted when its repeat rate is 0 and the lower bound of its difference is at
+least -0.005 (it is 0: the reference is measured without the mask). M2 and M3 are adopted only if they beat M1
+with a lower bound above 0 and never lose more than 0.005. Both gain in some settings and lose clearly in others
+(M3 loses 0.039 with 5 examples per class and 100 noisy rejections; M2 with w = 0.25 loses 0.010 with 20 examples
+per class and 10 rejections), so they were measured and not adopted: only the mask is used.
+
 ## The family `cls-memory-siglip2` (available)
 
 The same learning from examples as `cls-memory-dinov2`, with the component `siglip2` as the backbone: the SigLIP 2

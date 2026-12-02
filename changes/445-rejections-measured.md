@@ -1,0 +1,1 @@
+- Rejections: an offline harness on real images measures four ways of using them in the next learning; only the mask of the rejected class meets the rule, the anti-prototype and the complementary-label ridge were measured and not adopted.
