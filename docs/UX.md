@@ -792,9 +792,22 @@ screen readers, and **View as a table** shows the same numbers. The device, the 
 the parameters used (folded) close the card. A cancelled training keeps the epochs it finished and makes no version; a
 finished one makes a version that writes no suggestion until a person makes it current.
 
-**Runs** lists the trainings of the type, newest first: run, family and size, device, state, epochs, best macro-F1, start
-and version. A row opens its card below the table, and the newest is open at first. With no training the tab says so and
-offers **Go to Train**. Narrow screens drop the device, start and version columns.
+**Runs** is the history of every learning of the type, newest first: a learning from examples and a training are rows
+of one table, so they are compared by the same columns: **Run** (its number, which never changes, with a **Rebuilt**
+chip for a version made before runs were kept), **Family and size**, **Examples** ("320 images", with boxes for a type
+of boxes), **Duration**, **Reference measure** (value, 95% interval and n, or "Not enough data" / "Not measured"),
+**State** (a badge with an icon and a word), **Version** (a link, or "m3 (deleted)"), **Started** (the date only for a
+rebuilt run) and **Started from** (Train or Rebuilt). The card of the selected run says what it learned and measured:
+the measure tile, the levels as counts ("Likely 812 · Uncertain 140 · Don't know 32"), the examples per class, the head
+and backbone of a learning from examples, the per-epoch chart only for a training with a history, the split, the device
+and the parameters; a running run names its step and has **Cancel**; a cancelled run says that nothing changed; a
+failed one says why ("Failed: ...", or "Interrupted when the app closed"). Cancelled and failed runs stay in the list.
+The table and the card sit side by side from 1440 px; under that the card is below the table, and under 1024 px the
+Examples, Started and Started from columns are left to the card. On a phone each run is a card that opens in place.
+Arrow Up and Down, Home and End move the selection between rows; 50 runs are read at a time with **Show 50 more**; a
+polite live region says when a run changes state. `#/p/<id>/models?run=<job>` opens a run, and the card and the table
+of Versions link each version to its run. Past cancelled or failed learnings left no trace and are not shown. Nothing
+in Runs makes a version current, sets a threshold or promotes. With no run the tab says so and offers **Go to Train**.
 
 For an annotation type that has no learning family yet (detection), Models and Evaluate show the standard empty state,
 centred (40 px muted icon, a 16 px title, one 14 px sentence, a primary **Open Label** button and an **Open Data**

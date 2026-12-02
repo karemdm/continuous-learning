@@ -166,6 +166,10 @@ function mountModels(root, project, data, signal, restart) {
       tabs.select("versions", true);
     },
     openRuns: () => tabs.select("runs", true),
+    openRun: (job) => {
+      tabs.select("runs");
+      runs.open(job);
+    },
     openTrain: () => tabs.select("train", true),
   };
   const train = createTrainPanel(ctx);

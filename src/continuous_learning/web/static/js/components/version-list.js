@@ -79,6 +79,7 @@ export function createVersionList(ctx) {
     makeCurrent: ask,
     predict,
     export: (number) => openModelExport(ctx, number),
+    openRun: (job) => ctx.openRun(job),
     remove: (number) => deleteVersionDialog(ctx, number),
     compare: (number) => {
       const cards = ctx.info().models;
@@ -106,6 +107,7 @@ export function createVersionList(ctx) {
     banner.textContent = current === null ? t("ui.models.versions.none_current") : t("ui.models.versions.current_is", { model: current });
     opened = cards.some((card) => card.number === opened) ? opened : (current ?? cards[0].number);
     const rows = cards.map((card) => {
+      const runLink = card.run?.job ? el("button", { type: "button", class: "btn btn-link run-back", text: t("ui.models.versions.run", { number: card.run.seq ?? "–" }), onclick: () => ctx.openRun(card.run.job) }) : null;
       const open = el("button", { type: "button", class: "btn btn-link", "aria-current": card.number === opened ? "true" : null, text: `m${card.number}`, onclick: () => {
         opened = card.number;
         paint();
@@ -115,7 +117,7 @@ export function createVersionList(ctx) {
       if (card.number !== current) {
         items.unshift({ label: t("ui.models.versions.make_current"), icon: "check", onSelect: () => ask(card.number) });
       }
-      return el("tr", { "aria-selected": card.number === opened ? "true" : "false" }, el("td", {}, open), el("td", { text: versionName(card, ctx.families) }), el("td", { class: "num", text: formatNumber(card.support?.n ?? 0) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { class: "hide-narrow", text: validationCell(card) }), el("td", { text: referenceCell(card) }), el("td", {}, make), el("td", { class: "row-menu" }, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items })));
+      return el("tr", { "aria-selected": card.number === opened ? "true" : "false" }, el("td", {}, open, runLink), el("td", { text: versionName(card, ctx.families) }), el("td", { class: "num", text: formatNumber(card.support?.n ?? 0) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { class: "hide-narrow", text: validationCell(card) }), el("td", { text: referenceCell(card) }), el("td", {}, make), el("td", { class: "row-menu" }, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items })));
     });
     const boxes = BOX_TYPES.has(ctx.project.type);
     const head = ["ui.models.versions.col_version", "ui.models.versions.col_family", boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples", "ui.models.versions.col_created", "ui.models.versions.col_validation", boxes ? "ui.models.versions.col_reference_boxes" : "ui.models.versions.col_reference", "ui.models.versions.col_current", "ui.models.versions.col_actions"];

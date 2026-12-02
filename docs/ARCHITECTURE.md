@@ -756,6 +756,16 @@ Today a version is `models/m<N>/` with its card, the answers it gave to every im
 each type, chosen by a person (`POST .../models/{n}/current`); while none was chosen, the newest learning by
 examples writes the suggestions (`ml/versions.py`).
 
+**Runs** (`models/runs/<job>.json`, `ml/versions.py`): every learning of a type writes its log from the start through
+`RunLog`, a learning from examples (`kind: memory`) and a training (`kind: finetune`, with its history per epoch):
+`seq` (per type, from 1, never reused), `origin` (`train`, or `rebuilt` for a version made before runs were kept,
+whose run is rebuilt from its card on the first `GET .../runs`, key `m<N>` when the card has no job), `state`, `step`,
+`support`, `error` and `model`. A run left `running` by a closed app becomes `failed` with `interrupted`. The measure and
+the suggestions of a run are read from the card of its version, never copied. `GET .../runs?limit=&before=` pages by
+`seq` (`{runs, total, next}`), `GET .../runs/{job}` gives one run with its history, and the cards carry `run`
+(`{job, seq}`). The rule `tests/rules/test_every_version_has_a_run.py` holds that every version is the model of exactly
+one run.
+
 A version that is not the current one can be deleted (`DELETE .../models/{n}`, `ml/delete.py`): its folder goes (card,
 ids of its examples, answers, weights) under the lock of the project, and labels, suggestions already written and
 the logs of the trainings stay. `GET .../models/{n}/impact` says first what goes (examples, answers, bytes), whether

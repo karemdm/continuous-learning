@@ -1115,6 +1115,7 @@
   "ui.models.versions.measured_boxes": "{value}, n {n}",
   "ui.models.versions.col_images": "Images",
   "ui.models.versions.col_reference_boxes": "Reference mAP50 (interval, n images)",
+  "ui.models.versions.run": "Run {number}",
   "ui.models.card.created": "Created",
   "ui.models.card.examples": "Examples",
   "ui.models.card.head": "Head",

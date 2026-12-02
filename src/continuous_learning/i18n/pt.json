@@ -1115,6 +1115,7 @@
   "ui.models.versions.measured_boxes": "{value}, n {n}",
   "ui.models.versions.col_images": "Imagens",
   "ui.models.versions.col_reference_boxes": "mAP50 na referência (intervalo, n imagens)",
+  "ui.models.versions.run": "Execução {number}",
   "ui.models.card.created": "Criada em",
   "ui.models.card.examples": "Exemplos",
   "ui.models.card.head": "Cabeça",

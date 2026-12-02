@@ -120,7 +120,8 @@ export function measureTiles(card) {
  * @param {boolean} options.isCurrent - this version is the current one.
  * @param {boolean} options.canCompare - there are two or more versions, so one can be compared with another.
  * @param {{open: boolean}} options.view - whether the table of the epochs is shown.
- * @param {Object} options.actions - `{makeCurrent, predict, export, compare, remove}` handlers.
+ * @param {Object} options.actions - `{makeCurrent, predict, export, compare, remove, openRun}` handlers (`openRun(job)`
+ *   opens the run that made the version in Runs).
  * @param {{text: string, busy: boolean}|null} options.predicting - the state of a prediction that runs.
  * @returns {HTMLElement} the card.
  */
@@ -143,7 +144,8 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   if (!canCompare) {
     buttons.push(el("span", { id: reasonId, class: "sr-only", text: t("ui.models.compare.needs_two") }));
   }
-  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: title }), isCurrent ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items: [{ label: t("ui.models.delete.button"), icon: "trash", danger: true, onSelect: () => actions.remove(card.number) }] })), el("div", { class: "card-actions" }, ...buttons));
+  const runLink = card.run?.job && actions.openRun ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.versions.run", { number: card.run.seq ?? "–" }), onclick: () => actions.openRun(card.run.job) }) : null;
+  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: title }), runLink, isCurrent ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items: [{ label: t("ui.models.delete.button"), icon: "trash", danger: true, onSelect: () => actions.remove(card.number) }] })), el("div", { class: "card-actions" }, ...buttons));
   const note = isCurrent && !finetuned ? el("p", { class: "muted", text: t("ui.models.predict.memory") }) : null;
   const status = predicting ? el("p", { class: "muted", role: "status", text: predicting.text }) : null;
   const suggested = card.suggested ? t("ui.models.card.suggested", { likely: formatNumber(card.suggested.likely ?? 0), uncertain: formatNumber(card.suggested.uncertain ?? 0) }) : "";
