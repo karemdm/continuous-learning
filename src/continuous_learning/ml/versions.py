@@ -4,6 +4,7 @@ Files, inside the project folder::
 
     models/current.json           {"format_version": 1, "types": {"classification": 3}}
     models/m<N>/answers.json      {"format_version": 1, "answers": {"<image id>": {class, score, level, ...}}}
+    models/m<N>/looked.json       {"format_version": 1, "errors": "<when the reference was first looked at>"}
     models/runs/<job id>.json     one training: family, variant, params, state and the history per epoch
 
 **Current version.** One per annotation type, chosen by a person (``set_current``), never automatically: only
@@ -24,11 +25,13 @@ from pathlib import Path
 
 from continuous_learning.core.errors import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
+from continuous_learning.core.workspace import now_iso
 from continuous_learning.ml.models import card_path, models_dir, numbers, read_card, version_dir
 
 FORMAT_VERSION = 1
 CURRENT_FILE = "current.json"
 ANSWERS_FILE = "answers.json"
+LOOKED_FILE = "looked.json"
 RUNS_FOLDER = "runs"
 JOB_PATTERN = re.compile(r"^j\d+$")
 
@@ -160,6 +163,27 @@ def read_answers(project_dir: Path, number: int) -> dict[str, JsonObject] | None
     if not isinstance(answers, dict):
         raise DamagedFile(path)
     return answers
+
+
+def record_reference_look(project_dir: Path, number: int) -> str:
+    """Record, once per version, that a person looked at its errors on the reference boxes.
+
+    Looking does not change a label nor the ``seen_at`` of a reference (the image stays in the evaluation);
+    the record is the trace the leakage rules ask for (docs/models/evaluation.md section 4).
+
+    Args:
+        project_dir: the project folder.
+        number: the version (its folder exists).
+
+    Returns:
+        When the reference was first looked at for this version (ISO 8601 UTC).
+    """
+    path = version_dir(project_dir, number) / LOOKED_FILE
+    if path.is_file():
+        return str(read_json(path, FORMAT_VERSION).get("errors", ""))
+    when = now_iso()
+    write_json(path, {"format_version": FORMAT_VERSION, "errors": when})
+    return when
 
 
 def run_path(project_dir: Path, job_id: str) -> Path:

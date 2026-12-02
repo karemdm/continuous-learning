@@ -243,6 +243,7 @@ def test_the_errors_of_a_detection_version_are_read_only_and_never_go_under_the_
     assert page["saved_threshold"] == page["threshold"] == 0.3
     assert set(page["counts_by_kind"]) == {"extra", "duplicate", "wrong_class", "poor_fit", "missed"}
     assert page["total"] == len(page["images"]) <= 12 and "score" not in str(page)
+    assert client.get(f"{base}/models/1/errors").json()["looked"] == page["looked"]  # recorded once
     looking = client.get(f"{base}/models/1/errors", params={"threshold": 0.1, "kind": "missed", "limit": 2})
     assert looking.json()["threshold"] == 0.3 and len(looking.json()["images"]) <= 2
     assert client.get(f"{base}/models/1/errors", params={"sort": "best"}).status_code == 422

@@ -9,6 +9,7 @@ from continuous_learning.ml.versions import (
     list_runs,
     read_answers,
     read_current,
+    record_reference_look,
     run_path,
     suggesting_version,
     write_answers,
@@ -40,6 +41,13 @@ def test_the_answers_of_a_version_are_kept(tmp_path):
     path.write_text(json.dumps({"format_version": 1, "answers": []}))
     with pytest.raises(DamagedFile):
         read_answers(tmp_path, number)
+
+
+def test_the_first_look_at_the_errors_of_a_version_is_recorded_once(tmp_path):
+    number = reserve_number(tmp_path)
+    first = record_reference_look(tmp_path, number)
+    assert first and record_reference_look(tmp_path, number) == first
+    assert (tmp_path / "models" / f"m{number}" / "looked.json").is_file()
 
 
 def test_runs_are_listed_newest_first_by_type_and_a_damaged_one_is_left_out(tmp_path):

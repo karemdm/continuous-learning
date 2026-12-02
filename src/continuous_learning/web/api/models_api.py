@@ -32,7 +32,7 @@ from continuous_learning.ml.finetune import (
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.model_export import submit_model_export
 from continuous_learning.ml.promote import make_current
-from continuous_learning.ml.versions import list_runs, read_answers, read_current
+from continuous_learning.ml.versions import list_runs, read_answers, read_current, record_reference_look
 from continuous_learning.projects.projects import require_type
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
@@ -245,7 +245,8 @@ def model_errors(
     """Give one page of the errors of a version of boxes on the reference images (read only).
 
     The errors are worked out on demand from the answers of the version and the reference boxes of the images
-    still in the evaluation (the frozen subset of the measure). Nothing is written: no label, no threshold.
+    still in the evaluation (the frozen subset of the measure). No label or threshold is written; the first
+    look at the errors of a version is recorded once (``models/m<N>/looked.json``).
 
     Args:
         project_id: the project.
@@ -262,7 +263,8 @@ def model_errors(
         limit: the most images given.
 
     Returns:
-        ``{total, counts_by_kind, images, threshold, saved_threshold}`` (``ml/box_errors.py``); 404
+        ``{total, counts_by_kind, images, threshold, saved_threshold, looked}`` (``ml/box_errors.py``;
+        ``looked``: when the reference of this version was first looked at); 404
         ``model_not_found``; 409 ``errors_not_available`` for a version made before its answers were kept;
         422 ``type_not_available`` for a type that is not of boxes.
 
@@ -287,7 +289,8 @@ def model_errors(
         labels, project_id, annotation_type, answers, {} if found is None else found.by_image
     )
     page = errors_page(evaluated, levels, looking, class_id or (), kind or (), sort, offset, limit)
-    return {**page, "threshold": looking, "saved_threshold": saved}
+    looked = record_reference_look(project_dir, number)
+    return {**page, "threshold": looking, "saved_threshold": saved, "looked": looked}
 
 
 @router.get(TYPE_PATH + "/models/{number}")
