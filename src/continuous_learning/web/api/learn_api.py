@@ -135,6 +135,14 @@ class AcceptIn(AcceptSet):
     run: str | None = Field(default=None, min_length=1, max_length=64)
 
 
+class ForgetIn(Strict):
+    """Body of ``POST .../suggestions/{image_id}/forget``: the revision, the class and ``restore`` (Undo)."""
+
+    rev: int = Field(ge=0)
+    class_id: str = Field(min_length=1, max_length=32)
+    restore: bool = False
+
+
 class ReviewOpIn(Strict):
     """One answer of ``POST .../suggestions/{image_id}/review``: ``class_id`` only for ``correct``."""
 
@@ -429,6 +437,35 @@ def undo_review(
         last write of the image is not a review, 409 ``label_conflict`` when ``rev`` is old.
     """
     return label_out(labels.undo_review(project_id, image_id, body.rev, annotation_type=annotation_type))
+
+
+@router.post(TYPE_PATH + "/suggestions/{image_id}/forget")
+def forget_rejection(
+    project_id: str, annotation_type: str, image_id: str, body: ForgetIn, labels: LabelsDep
+) -> LabelOut:
+    """Forget the rejections of a class on an image (the next suggestion may offer it again), or undo that.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        image_id: the image.
+        body: the revision the client saw, the class and ``restore`` (the Undo of the toast).
+        labels: the label store.
+
+    Returns:
+        The label with its new ``rev``; the rejections stay in ``rejected_suggestions`` with ``forgotten_at``;
+        409 ``nothing_to_undo`` when there is no such rejection, 409 ``label_conflict`` when ``rev`` is old.
+    """
+    return label_out(
+        labels.forget_rejection(
+            project_id,
+            image_id,
+            body.rev,
+            body.class_id,
+            restore=body.restore,
+            annotation_type=annotation_type,
+        )
+    )
 
 
 @router.post(TYPE_PATH + "/suggestions/{image_id}/accept")

@@ -1430,6 +1430,32 @@ def test_the_index_keeps_the_rejected_classes_until_undo_or_the_label_takes_one(
     assert labels._index(pid).entries[ids[0]].rejected == ()
 
 
+def test_a_new_guess_skips_the_rejected_class_until_it_is_forgotten(labels, pid, ids):
+    top = [{"class": "c002", "score": 0.9}, {"class": "c001", "score": 0.5}]
+    labels.suggest_many(pid, [(ids[0], {**guess("c002"), "top": top})])
+    rejected = labels.review(pid, ids[0], 0, [ReviewOp("s1", "reject")])
+    labels.suggest_many(pid, [(ids[0], {**guess("c002", model=2), "top": top})])
+    shown = labels.get(pid, ids[0]).suggestions[0]
+    assert (shown["class"], shown["level"], shown["rejected"], shown["model"]) == (
+        "c001",
+        "uncertain",
+        ["c002"],
+        2,
+    )
+    forgotten = labels.forget_rejection(pid, ids[0], rejected.rev, "c002")
+    assert forgotten.rejected_suggestions[0]["forgotten_at"] and forgotten.updated["via"] == "forget"
+    assert labels._index(pid).entries[ids[0]].rejected == ()
+    labels.suggest_many(pid, [(ids[0], {**guess("c002", model=3), "top": top})])
+    assert labels.get(pid, ids[0]).suggestions[0]["class"] == "c002"  # offered again
+    with pytest.raises(NothingToUndo):
+        labels.forget_rejection(pid, ids[0], forgotten.rev, "c002")
+    restored = labels.forget_rejection(pid, ids[0], forgotten.rev, "c002", restore=True)
+    assert "forgotten_at" not in restored.rejected_suggestions[0]
+    assert labels._index(pid).entries[ids[0]].rejected == ("c002",)
+    with pytest.raises(NothingToUndo):
+        labels.forget_rejection(pid, ids[1], 0, "c002")
+
+
 def test_correcting_and_rejecting_a_suggestion(labels, pid, ids):
     labels.suggest_many(pid, [(ids[0], guess("c002")), (ids[1], guess("c001", "dont_know"))])
     corrected = labels.review(pid, ids[0], 0, [ReviewOp("s1", "correct", "c001")])

@@ -18,7 +18,9 @@ fitted in the server) and does:
 5. **Card.** ``models/m<N>/card.json`` (``ml/models.py``), written once, with the head next to it
    (``head.npz``: what the ONNX export of the version fuses with the backbone).
 6. **Suggestions.** Every image nobody labelled gets a guess: the top class, the level, the three best classes
-   and the three nearest examples. The guesses are kept with the card (``ml/versions.py``) and written in the
+   and the three nearest examples; a class a person rejected on an image is skipped there (the next one is
+   offered, at most Uncertain; the card counts those images in ``rejections``). Rejections never enter the
+   support, a head or the measure. The guesses are kept with the card (``ml/versions.py``) and written in the
    ``suggestions`` of the label files while no version was made current, or when this one is; labels,
    provenance and ``rev`` are never touched.
 
@@ -474,6 +476,13 @@ def learn_steps(
     if context.cancelled():
         return {"cancelled": True}
     levels = Counter(predictions.level)
+    # images whose suggestion skips a class a person rejected (never one kept to measure: a count of those
+    # would tell which images are in the reference)
+    rejections = sum(
+        1
+        for image_id in ids
+        if (entry := entries.get(image_id)) is not None and entry.rejected and not entry.in_evaluation
+    )
     log.write(step=WRITING)
     number = reserve_number(project_dir)
     head_file = write_head(project_dir, number, head_arrays(model))
@@ -502,6 +511,7 @@ def learn_steps(
             ),
         },
         "suggested": {"n": len(ids), **{level: levels.get(level, 0) for level in LEVELS}},
+        "rejections": rejections,
         "measure": measured,
         "seconds": round(time.monotonic() - started, 2),
     }

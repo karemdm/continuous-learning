@@ -49,6 +49,7 @@ ACCEPT = "accept"
 CORRECT = "correct"
 REJECT = "reject"
 UNDO = "undo"
+FORGET = "forget"  # the ``via`` of a write that takes a rejection back (it stays in the history)
 ACTIONS: tuple[str, ...] = (ACCEPT, CORRECT, REJECT)
 BATCH_SOURCE = "accepted_batch"  # a label accepted in bulk: a person's, but it does not teach unless opted in
 REJECTED_MAX = 5  # the classes rejected on one image that the index keeps (the newest last)
@@ -104,7 +105,7 @@ def rejected_classes(items: Iterable[dict[str, Any]], label_class: str | None = 
 
     Args:
         items: the ``rejected_suggestions`` of the label, oldest first (a rejected box is not a class of the
-            image and is left out).
+            image and is left out, and so is a rejection a person forgot).
         label_class: the class the image has now; a rejection of it is dropped (the person chose it later).
 
     Returns:
@@ -114,6 +115,8 @@ def rejected_classes(items: Iterable[dict[str, Any]], label_class: str | None = 
     for item in items:
         name = item.get("class")
         if item.get("kind", "class") != "class" or not isinstance(name, str) or name == label_class:
+            continue
+        if item.get("forgotten_at") is not None:  # a person took the rejection back (Info > Forget)
             continue
         if name in found:
             found.remove(name)

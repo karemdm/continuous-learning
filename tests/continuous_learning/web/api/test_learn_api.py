@@ -272,6 +272,27 @@ def test_an_answer_to_a_suggestion_a_new_version_replaced_is_refused_and_writes_
     assert review(client, project, ids[11], 0, "accept", run="").status_code == 422
 
 
+def test_the_next_version_does_not_offer_a_rejected_class_again_until_it_is_forgotten(client, project, ids):
+    teach(client, project, ids)
+    learn(client, project)
+    url = f"/api/projects/{project}/{TYPE}/suggestions/{ids[9]}"
+    first = client.get(url).json()
+    rejected = review(client, project, ids[9], 0, "reject").json()
+    learn(client, project)
+    second = client.get(url).json()
+    assert second["class_id"] != first["class_id"] and second["level"] in ("uncertain", "dont_know")
+    assert client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"][0]["rejections"] == 1
+    body = {"rev": rejected["rev"], "class_id": first["class_id"]}
+    forgotten = client.post(f"{url}/forget", json=body)
+    assert forgotten.status_code == 200
+    again = client.post(f"{url}/forget", json={**body, "rev": forgotten.json()["rev"]})
+    assert again.status_code == 409 and again.json()["code"] == "nothing_to_undo"
+    learn(client, project)
+    assert client.get(url).json()["class_id"] == first["class_id"]
+    stale = client.post(f"{url}/forget", json=body)
+    assert stale.status_code == 409 and stale.json()["code"] == "label_conflict"
+
+
 def test_review_is_validated_and_cannot_forge_a_confirmed_label(client, project, ids):
     teach(client, project, ids)
     learn(client, project)

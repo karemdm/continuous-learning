@@ -1,0 +1,1 @@
+- Rejections count in the next learning: a class a person rejected on an image is not offered again there (the next class, at most Uncertain), the version card counts those images, and a rejection can be forgotten.

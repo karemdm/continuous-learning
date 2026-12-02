@@ -110,7 +110,13 @@ run of the suggestion it showed (`GET .../suggestions/{image}` gives it): a newe
 suggestion under the same id without changing `rev`, so when the runs differ the answer is refused with 409
 `suggestion_changed` and nothing is written (a body without `run` is not checked). `suggestions.model` of
 `GET .../labels/summary` names the version the suggestions come from (the current one, else the newest), which
-is how Label knows a newer one landed.
+is how Label knows a newer one landed. A rejected class is never
+offered again for that image: the next suggestion (of a new version, or of a version made current) takes the next
+class of its three best, with the margin of the next two scores and at most Uncertain, or "Don't know" with no
+class when every one was rejected; the card counts these images in `rejections` (never one kept to measure).
+`POST .../suggestions/{image}/forget` with `class_id` takes the rejections of a class back (`restore: true`
+gives them back); they stay in `rejected_suggestions` with `forgotten_at`. Rejections never enter the support, a
+head or the measure.
 
 **Export.** `POST .../models/{n}/export` (Models > Versions, "Export to ONNX") writes a memory version as one
 network: the backbone of its embeddings (the same component, variant, size and rotation averaging) followed by

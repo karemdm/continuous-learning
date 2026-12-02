@@ -134,10 +134,12 @@ from continuous_learning.labeling.review import (
     ACCEPT,
     CORRECT,
     DONT_KNOW,
+    FORGET,
     REJECT,
     UNDO,
     ReviewCounts,
     ReviewOp,
+    apply_rejections,
     is_pending,
     rejected_classes,
     review_counts,
@@ -1638,6 +1640,72 @@ class Labels:
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
 
+    def forget_rejection(
+        self,
+        project_id: str,
+        image_id: str,
+        rev: int,
+        class_id: str,
+        *,
+        restore: bool = False,
+        annotation_type: str = CLASSIFICATION,
+    ) -> LabelRecord:
+        """Take back the rejections of one class on an image (Info > Forget), or give them back (its Undo).
+
+        The rejections stay in ``rejected_suggestions`` with ``forgotten_at``, so the history still says what
+        happened; a forgotten one no longer changes the next suggestion. The suggestion on the image now is
+        not rewritten: the next version (or the version made current) offers the class again.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            rev: the revision of the label in the annotation type that the client saw.
+            class_id: the class whose rejections are forgotten.
+            restore: True to give back the rejections forgotten last (the Undo of the toast).
+            annotation_type: the annotation type; its label must be the class of the whole image.
+
+        Returns:
+            The label as written, with the next revision.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
+            ImageNotFound: if the project does not list the image.
+            NothingToUndo: if the image has no such rejection to forget (or to give back).
+            LabelConflict: if ``rev`` is not the current revision.
+            DamagedFile: if the label file cannot be read.
+            WriteFailed: if the file stays locked by another program.
+            DiskFull: if the disk has no space left.
+        """
+        ensure_image_class_type(annotation_type)
+        with self.projects.lock(project_id):
+            require_type(self.projects.get(project_id), annotation_type)
+            self._ensure_image(project_id, image_id)
+            stored, current = self._checked(project_id, image_id, annotation_type, rev)
+            stamp = now_iso()
+            items: list[JsonObject] = []
+            touched = False
+            for item in current.rejected_suggestions:
+                same = item.get("class") == class_id and item.get("kind", SUGGESTION_KIND) == SUGGESTION_KIND
+                if same and restore and item.get("forgotten_at") is not None:
+                    item = {key: value for key, value in item.items() if key != "forgotten_at"}
+                    touched = True
+                elif same and not restore and item.get("forgotten_at") is None:
+                    item = {**item, "forgotten_at": stamp}
+                    touched = True
+                items.append(item)
+            if not touched:
+                raise NothingToUndo(image_id)
+            changed = replace(
+                current,
+                rev=current.rev + 1,
+                rejected_suggestions=tuple(items),
+                updated={"by": HUMAN, "at": stamp, "via": FORGET},
+            )
+            self._store(project_id, stored.with_record(changed), annotation_type)
+            return changed
+
     def _review_box(
         self, project_id: str, image_id: str, rev: int, op: ReviewOp, batch: bool, annotation_type: str
     ) -> LabelRecord:
@@ -1830,7 +1898,8 @@ class Labels:
         Like ``suggest`` for each image (``image_classes`` and ``rev`` never change), but an image that
         already has a class keeps its file as it is: a guess is only for images nobody labelled. Each image
         is one write under the lock of the project, so a person who labels meanwhile is never kept waiting
-        for the whole batch.
+        for the whole batch. The classes a person rejected on an image (and that still exist) are taken out
+        of its guess (``review.apply_rejections``): the next class is offered, at most Uncertain.
 
         Args:
             project_id: the project id.
@@ -1856,14 +1925,20 @@ class Labels:
             if image_id not in known:
                 continue
             with self.projects.lock(project_id):
-                find(self.projects.get(project_id), str(guess["class"]), annotation_type)
+                project = self.projects.get(project_id)
+                find(project, str(guess["class"]), annotation_type)
                 ensure_image_class_type(annotation_type)
                 stored = self._read(project_id, image_id)
                 current = stored.record(annotation_type)
                 if current.class_label is not None:
                     continue
+                existing = {item.id for item in project.classes_of(annotation_type)}
+                rejected = [
+                    name for name in rejected_classes(current.rejected_suggestions) if name in existing
+                ]
+                shown = apply_rejections(guess, rejected)
                 changed = replace(
-                    current, suggestions=({"id": SUGGESTION_ID, "kind": SUGGESTION_KIND, **guess},)
+                    current, suggestions=({"id": SUGGESTION_ID, "kind": SUGGESTION_KIND, **shown},)
                 )
                 self._store(project_id, stored.with_record(changed), annotation_type)
                 written += 1
