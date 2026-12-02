@@ -240,17 +240,6 @@ export function licenceChips(family) {
 }
 
 /**
- * Order the rows of the family step: the usable families first, the ones that cannot be chosen last, each group in
- * the order it came.
- * @param {Array<Object>} families - the families, already sorted.
- * @param {Function} reason - gives the reason a family cannot be chosen, or null.
- * @returns {Array<Object>} a sorted copy.
- */
-export function usableFirst(families, reason) {
-  return [...families.filter((item) => reason(item) === null), ...families.filter((item) => reason(item) !== null)];
-}
-
-/**
  * Estimate how long a training still needs, from the epochs already done.
  * @param {Object} run - a run of `GET .../runs` (`started`, `history`, `params`, `epochs`).
  * @param {number} now - the current time in milliseconds.

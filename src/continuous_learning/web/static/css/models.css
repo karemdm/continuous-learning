@@ -43,6 +43,7 @@
 .pick-text, .pick-meta, .pick-reason { flex-basis: 100%; font-size: var(--text-base); }
 .pick-meta { font-size: var(--text-sm); }
 .pick-reason { color: var(--warn); font-weight: var(--weight-medium); }
+.pick-note { flex-basis: 100%; font-size: var(--text-sm); color: var(--warn); }
 .pick-reason::before { content: "\26A0\FE0E  "; }
 .pick-reason:empty { display: none; }
 .picker-badges { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }

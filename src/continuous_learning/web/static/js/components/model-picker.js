@@ -8,7 +8,7 @@
  */
 
 import { el } from "../shell/dom.js";
-import { changedParams, defaultsFor, licenceChips, localized, offered, unavailableReason, usableFirst } from "../shell/families.js";
+import { changedParams, defaultsFor, licenceChips, localized, offered, orderNetworks, recommendedNetwork, unavailableReason } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { createParamForm } from "./param-form.js";
@@ -109,7 +109,22 @@ export function typeAfterKey(ids, current, key) {
 export function familyChips(family, kind) {
   const speed = family.devices?.[kind];
   const licences = licenceChips(family).map((chip) => el("span", { class: `badge ${chip.tone}`.trim() }, chip.icon ? icon(chip.icon) : null, el("span", { text: t(`ui.models.licence.${chip.key}`, chip.params) })));
-  return el("span", { class: "picker-badges" }, el("span", { class: "badge" }, t(APPROACH_TEXT[family.approach] ?? "ui.models.approach.memory")), speed in SPEED_TEXT ? el("span", { class: `badge ${speed === "good" ? "badge-ok" : "badge-warn"}`, text: t(SPEED_TEXT[speed]) }) : null, el("span", { class: "badge", text: t(MATURITY_TEXT[family.maturity] ?? "ui.models.maturity.practical") }), ...licences);
+  const recommended = (family.recommended_for ?? []).includes(kind) ? el("span", { class: "badge badge-brand", text: t("ui.models.picker.recommended_network") }) : null;
+  return el("span", { class: "picker-badges" }, el("span", { class: "badge" }, t(APPROACH_TEXT[family.approach] ?? "ui.models.approach.memory")), speed in SPEED_TEXT ? el("span", { class: `badge ${speed === "good" ? "badge-ok" : "badge-warn"}`, text: t(SPEED_TEXT[speed]) }) : null, el("span", { class: "badge", text: t(MATURITY_TEXT[family.maturity] ?? "ui.models.maturity.practical") }), ...licences, recommended);
+}
+
+/**
+ * Write the facts line of a network: the range of its sizes in millions of parameters, their names and its licence.
+ * @param {Object} family - a network (a family of the catalogue).
+ * @returns {string} for example "22 to 86 M parameters · ViT-S/14, ViT-B/14 · Apache-2.0".
+ */
+export function networkFacts(family) {
+  const sizes = (family.variants ?? []).map((variant) => Number(variant.params_m)).filter((value) => Number.isFinite(value) && value > 0);
+  const low = Math.min(...sizes);
+  const high = Math.max(...sizes);
+  const range = sizes.length === 0 ? "" : low === high ? t("ui.models.picker.size_params", { millions: low }) : t("ui.models.picker.params_range", { low, high });
+  const names = (family.variants ?? []).map((variant) => variant.label).filter(Boolean).join(", ");
+  return [range, names, family.licence?.code ?? ""].filter(Boolean).join(" · ");
 }
 
 /**
@@ -130,7 +145,7 @@ export function familyChips(family, kind) {
 export function createModelPicker({ types, type, families, state, kind: startKind, gpu = true, onType, onChange }) {
   let kind = startKind;
   const list = sortFamilies(offered(families, type));
-  let family = list.find((item) => familyReason(item, state, kind, gpu) === null) ?? null;
+  let family = recommendedNetwork(list, (item) => familyReason(item, state, kind, gpu), kind);
   let variant = family ? defaultsFor(family, kind).variant : "";
   let form = null;
   const numbers = stepNumbers(types.length);
@@ -199,7 +214,7 @@ export function createModelPicker({ types, type, families, state, kind: startKin
    * @returns {HTMLElement} the body of the row.
    */
   function familyBody(item, reason) {
-    return el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, el("span", { class: "pick-name", id: `pick-family-${item.id}-name`, text: localized(item.name) }), familyChips(item, kind), el("span", { class: "muted pick-text", text: localized(item.summary) }), el("span", { class: "muted pick-meta", text: t("ui.models.picker.licence", { code: item.licence?.code ?? "", weights: item.licence?.weights ?? "" }) }), el("span", { class: "muted pick-meta", text: t("ui.models.picker.cost_unmeasured") }), adviceLine(item, state), reason ? el("span", { class: "pick-reason", text: reason }) : null);
+    return el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, el("span", { class: "pick-name", id: `pick-family-${item.id}-name`, text: localized(item.name) }), familyChips(item, kind), el("span", { class: "muted pick-text", text: localized(item.summary) }), el("span", { class: "muted pick-meta", text: networkFacts(item) }), el("span", { class: "muted pick-meta", text: t("ui.models.picker.cost_unmeasured") }), adviceLine(item, state), item.licence?.research_only && !reason ? el("span", { class: "pick-note", text: t("ui.models.picker.research_note") }) : null, reason ? el("span", { class: "pick-reason", text: reason }) : null);
   }
 
   /**
@@ -207,7 +222,7 @@ export function createModelPicker({ types, type, families, state, kind: startKin
    * one family and it can be used, a line that names it.
    */
   function drawFamilies() {
-    stepFamily.replaceChildren(heading(numbers.family, "ui.models.step.family", "pick-family"));
+    stepFamily.replaceChildren(heading(numbers.family, "ui.models.step.network", "pick-family"));
     if (list.length === 0) {
       stepFamily.append(el("p", { class: "muted", text: t("ui.models.picker.none") }));
       return;
@@ -217,7 +232,7 @@ export function createModelPicker({ types, type, families, state, kind: startKin
       stepFamily.append(el("div", { class: "pick-only" }, el("p", { class: "pick-only-line", text: t("ui.models.picker.only_one", { name: localized(only.name), functionality: t(`ui.type.${type}.chip`) }) }), familyBody(only, null)));
       return;
     }
-    const rows = usableFirst(list, (item) => familyReason(item, state, kind, gpu));
+    const rows = orderNetworks(list, (item) => familyReason(item, state, kind, gpu), kind);
     stepFamily.append(el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-family" }, ...rows.map(familyRow)));
   }
 
@@ -289,7 +304,7 @@ export function createModelPicker({ types, type, families, state, kind: startKin
         return;
       }
       kind = next;
-      const keep = family && familyReason(family, state, kind, gpu) === null ? family : list.find((item) => familyReason(item, state, kind, gpu) === null);
+      const keep = family && familyReason(family, state, kind, gpu) === null ? family : recommendedNetwork(list, (item) => familyReason(item, state, kind, gpu), kind);
       choose(keep?.id ?? family?.id ?? null, true, keep?.id === family?.id);
     },
   };

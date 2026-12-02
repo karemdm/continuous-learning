@@ -1,0 +1,1 @@
+- The networks of Train are one list in the order of the recommendation, each with a Recommended chip where it applies, the range of its sizes and its licence, and the note of a research-only licence.

@@ -1363,7 +1363,7 @@ def test_a_family_says_why_it_cannot_be_used_and_the_test_family_is_never_offere
 
 @needs_node
 def test_the_test_families_are_offered_only_in_test_mode_and_boxes_say_how_many_a_class_has():
-    names = "visibleFamilies, offered, unavailableReason, licenceChips, usableFirst"
+    names = "visibleFamilies, offered, unavailableReason, licenceChips"
     catalogue = "[{id: 'fake-detect', functionality: 'detection'}, {id: 'det-a', functionality: 'detection'}]"
     detector = "{id: 'd', status: 'installed', needs: {min_per_class: 30}, licence: {code: 'MIT'}}"
     expression = (
@@ -1374,18 +1374,16 @@ def test_the_test_families_are_offered_only_in_test_mode_and_boxes_say_how_many_
         " unavailableReason({status: 'installed', licence: {verified: false}}, null),"
         " licenceChips({licence: {code: 'Apache-2.0', kind: 'permissive'}}).map((chip) => chip.key),"
         " licenceChips({licence: {code: 'X', gated: true, research_only: true, verified: false}})"
-        ".map((c) => c.key),"
-        " usableFirst([{id: 'a'}, {id: 'b'}, {id: 'c'}], (item) => (item.id === 'a' ? 'no' : null))"
-        ".map((i) => i.id)]"
+        ".map((c) => c.key)"
+        "]"
     )
-    hidden, shown, few, enough, unverified, permissive, gated, order = node_json(
+    hidden, shown, few, enough, unverified, permissive, gated = node_json(
         ("shell", "families.js"), names, expression
     )
     assert hidden == ["det-a"] and shown == ["fake-detect", "det-a"]
     assert few == {"key": "few_boxes", "params": {"per_class": 30, "have": 12}} and enough is None
     assert unverified["key"] == "not_verified"
     assert permissive == ["permissive"] and gated == ["gated", "research_only", "not_verified"]
-    assert order == ["b", "c", "a"]
 
 
 @needs_node
@@ -1582,6 +1580,19 @@ def test_a_run_row_says_its_measure_examples_and_duration_in_words():
     assert cancelled == "–" and unknown == "–" and took == 4 and running == 60
     assert (down, up, end, none) == (1, 0, 2, None) and quiet == "" and interrupted
     assert merged == ["j2", "j1", "j0"] and key == "ui.evaluate.box.map"
+
+
+@needs_node
+def test_a_network_row_gives_the_range_of_its_sizes_their_names_and_its_licence():
+    expression = (
+        "[networkFacts({variants: [{label: 'ViT-S/14', params_m: 22}, {label: 'ViT-B/14', params_m: 86}],"
+        " licence: {code: 'Apache-2.0'}}), networkFacts({variants: [{label: 'Mean box', params_m: 0}], licence: {}})]"  # noqa: E501 (JavaScript)
+    )
+    both, empty = node_json(("components", "model-picker.js"), "networkFacts", expression)
+    assert both.endswith("ViT-S/14, ViT-B/14 · Apache-2.0") and (
+        "22" in both and "86" in both or "range" in both
+    )
+    assert empty == "Mean box"
 
 
 @needs_node
