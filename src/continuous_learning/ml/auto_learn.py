@@ -3,7 +3,8 @@
 An optional setting that makes a type learn again after every ``every`` new examples. It is a choice of the
 person, kept per project and annotation type, and it is off by default. File, inside the project folder::
 
-    models/auto_learn.json     {"format_version": 1, "types": {"classification": {"enabled": true, "every": 20}}}
+    models/auto_learn.json
+        {"format_version": 1, "types": {"classification": {"enabled": true, "every": 20}}}
 
 Only the setting lives here; it never touches a label, a version or a suggestion. A type that has no entry is
 off and counts every ``DEFAULT_EVERY`` examples.
