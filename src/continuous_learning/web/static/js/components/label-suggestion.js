@@ -2,16 +2,14 @@
  * The suggestion of the image on the Label screen: reading it from the API (with the three best classes and the
  * three labeled examples the image looks like) and drawing it over the image.
  *
- * A suggestion is a guess of a model, never a label: over the image it is a dashed outline and a chip with the
- * class colour, the class name and the level in words (never a percentage), so it cannot be taken for a label
- * a person made. Only an action of the person (accept, or a class key) turns it into a label.
+ * A suggestion is a guess of a model, never a label: over the image it is a dashed outline in the colour of its
+ * level, so it cannot be taken for a label a person made. The chip with the class and the level in words (never a
+ * percentage) is shown once, in the answer bar under the name of the image, not again over the image. Only an action of the person (accept, or a class key) turns it into a label.
  * @module components/label-suggestion
  */
 
 import { api } from "../shell/api.js";
-import { el } from "../shell/dom.js";
 import { typePath } from "../shell/types.js";
-import { suggestionChip } from "./provenance-chip.js";
 
 /**
  * @typedef {Object} Suggestion
@@ -60,24 +58,18 @@ export function createSuggestions({ projectId, type }) {
 }
 
 /**
- * Create the overlay of a suggestion on the canvas: a chip in the corner and a dashed outline around the image.
- * @param {HTMLElement} canvas - the canvas element (the overlay is added to it, outside the zoomed stage, so the
- *   chip keeps its size when the person zooms).
- * @returns {{show: Function, hide: Function}} `show(item, level)` draws it (`item` null for Don't know), `hide()` removes it.
+ * Create the outline of a suggestion on the canvas: a dashed line around the image in the colour of the level. The
+ * chip that names the class is not drawn here: the answer bar shows it once.
+ * @param {HTMLElement} canvas - the canvas element.
+ * @returns {{show: Function, hide: Function}} `show(level)` draws it, `hide()` removes it.
  */
-export function createSuggestionOverlay(canvas) {
-  const holder = el("div", { class: "suggest-overlay", hidden: true });
-  canvas.append(holder);
+export function createSuggestionOutline(canvas) {
   return {
-    show(item, level) {
-      holder.replaceChildren(suggestionChip(item, level, "is-overlay"));
-      holder.hidden = false;
+    show(level) {
       canvas.classList.add("has-suggestion");
       canvas.dataset.level = level;
     },
     hide() {
-      holder.hidden = true;
-      holder.replaceChildren();
       canvas.classList.remove("has-suggestion");
       delete canvas.dataset.level;
     },

@@ -1845,7 +1845,8 @@ class Labels:
 
         Raises:
             NoSuggestion: if the suggestion is "Don't know" (no class to accept or correct).
-            InvalidRequest: if ``correct`` names no class or the suggested one.
+            InvalidRequest: if ``correct`` names no class. Naming the suggested class is an ``accept``: the
+                label is ``confirmed``, never ``corrected``.
             ClassNotFound: if ``correct`` names a class the annotation type does not have.
         """
         level = guess.get("level")
@@ -1858,12 +1859,12 @@ class Labels:
             "level": level,
             "class": suggested,
         }
-        if op.action == ACCEPT:
+        if op.action == ACCEPT or op.class_id == suggested:  # the same class as the guess is an accept
             class_id = suggested
             source = ACCEPTED_BATCH if batch else CONFIRMED
             via = BATCH if batch else None
         else:
-            if op.class_id is None or op.class_id == suggested:
+            if op.class_id is None:
                 raise InvalidRequest("class_id")
             find(project, op.class_id, annotation_type)
             class_id, source, via = op.class_id, CORRECTED, None

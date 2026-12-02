@@ -36,7 +36,9 @@ com CPU, em qualquer sistema operacional.
 2. **Rotular**: crie as classes e rotule cerca de 10 a 30 imagens com o teclado.
 3. **Aprender**: o modelo aprende na hora e sugere um rótulo para cada imagem: **Provável**, **Incerta** ou
    **Não sei**. No menu **Ordem** da tela Rotular, **Mais úteis primeiro** começa pelas imagens que mais ensinam:
-   aquelas em que o modelo tem menos certeza e as que parecem diferentes dos seus exemplos, sem quase-cópias seguidas.
+   aquelas em que o modelo tem menos certeza e as que parecem diferentes dos seus exemplos, sem quase-cópias seguidas
+   (**Incertas primeiro** só põe antes as imagens em que o modelo mais hesita; o botão **?** ao lado do menu explica
+   as duas ordens). Escolher a mesma classe que a sugestão aponta conta como aceitar.
 4. **Revisar**: você aceita, corrige ou rejeita. Aceitar em lote é rápido, mas essas sugestões não viram exemplos
    (o modelo não aprende com os próprios palpites), a menos que você escolha.
 5. **Evoluir**: uma parte das imagens fica reservada para medir, às cegas. Cada versão do modelo é comparada

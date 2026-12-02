@@ -185,8 +185,10 @@ button (**Every image is kept to measure** when all of them are references). Eve
 way, labeled images out of all the images ("59 of 128 labeled (46%)": Overview, Label, Data and the task tables).
 
 **Settings** (`#/p/<id>/settings`): the title "Settings" with the project name below it, then **General** (name,
-description, dates, and **Edit name and description**), **Annotation types** (a table with classes, labeled and a bar;
-only types that exist can be added, the ones that arrive later are not listed), **Classes** and, last, the
+description, dates, and **Edit name and description**), **Annotation types** (two parts: **In this project**, a table with
+classes, labeled and a bar, and apart, under **Types you can add**, a quiet list of dashed rows with a short hint and
+**Add this type**, so an addable type never reads as a second type of the project; only types that exist can be
+added, the ones that arrive later are not listed), **Classes** and, last, the
 **Danger zone** with **Delete project...** (the same confirmation as the Projects row menu, see **Deleting**
 below). Nothing on these pages is a card inside a card.
 
@@ -480,8 +482,10 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   level chips `All 134 | Likely 70 | Uncertain 52 | Don't know 12` (icon, word and count), the toggle "Include
   images kept to measure (12)" with "The numbers above do not change. Reviewing them takes them out of the measure." when some are held back,
   and the line "Suggestions from model m3", which is the tooltip of the segment (it is drawn as a line only when a newer
-  version offers other suggestions: "Updated by m4. Show the new suggestions"). The toolbar is two rows at most:
-  the segments with the Order menu (and Show everything at the right), and, only in Suggestions to review, the
+  version offers other suggestions: "Updated by m4. Show the new suggestions"). From 1280 px the toolbar is
+  ONE row where it fits (the segments, the Order menu with its **?** button, the level chips, and Show everything
+  at the right end; the toggle of the images kept to measure wraps to a second row only when there is no room); on
+  narrower screens it is two rows at most: the segments, and, only in Suggestions to review, the
   level chips with the toggle of the images kept to measure; under 768 px the second row is the Order menu beside
   the chips, which scroll inside their own row, and Show everything is left out. The queue is
   ordered Uncertain, Don't know, Likely. The strip offers
@@ -510,10 +514,11 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   segments): Import order or Uncertain first (the default of each) and **Most useful first**, remembered per
   project and type. Choosing it reloads the list in the order the version whose suggestions are shown kept
   (`sort=useful`, see [ARCHITECTURE.md](ARCHITECTURE.md#36-most-useful-order-active-learning)) and announces
-  "Order changed: most useful first."; the counts and the filter stay the same. A line under it explains in words:
-  "Starts with the images the model is least sure about and the ones that look different from your examples,
-  spread out so you do not label near-copies. Each label teaches more; the model may then call fewer suggestions
-  Likely." Each thumbnail the order ranked carries its reason as an icon in a corner (Unsure: triangle in
+  "Order changed: most useful first."; the counts and the filter stay the same. The explanation is closed until asked for: the **?** button next to the menu
+  (and the tooltip of each option) opens one sentence per option, in words. **Uncertain first**: the images where the
+  model hesitates most come first (quick to answer, but near-copies can come in a row). **Most useful first**: the
+  model's doubt mixed with images unlike the ones you labeled, one image per group of near-copies, so each label
+  teaches more. While the version shown kept no such order, a line says so under the menu. Each thumbnail the order ranked carries its reason as an icon in a corner (Unsure: triangle in
   `--warn`; Looks new: question mark in `--muted`; Adds variety: layers in `--text-2`), the word in its title and
   its accessible name, never a number. Images kept to measure come last in import order without a reason. When the
   version shown kept no order (no version yet, a fine-tuned one, or one made before orders were kept) the line says
@@ -540,9 +545,12 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   label"), and the line of the images kept to measure. The rows sit on a four-column grid (marker 24 px, name, count
   aligned to the right, link; "To label" leaves the marker empty; the link goes under the name at 375 px) and the
   card has no legend, because the markers of the rows are the legend.
-- **Suggestion on the image** (built): a dashed outline around the image (`--suggest-on-canvas`) and the
-  suggestion chip in its corner. **Enter** or **A** accepts it (the label becomes `confirmed`), a class key
-  corrects it (`corrected`); nothing becomes a label without an action. For Don't know the chip shows only the
+- **Suggestion on the image** (built): a dashed outline around the image (`--suggest-on-canvas`); the chip with
+  the class and the level is shown ONCE, in the answer bar under the name, never again over the image.
+  **Accept** (Enter, A) makes the label `confirmed`; **choosing another class** (a key, the picker or a click on
+  the list) makes it `corrected`; **Reject** (X) labels nothing and remembers "not this class here". **Choosing
+  the same class the suggestion names counts as Accept** (`confirmed`, the same in the client and in the API,
+  which also turns a `corrected` write with the guessed class into `confirmed`); nothing becomes a label without an action. For Don't know the chip shows only the
   level and Enter does nothing. The Info tab lists the suggestion, the second option, the model and the strip
   **Looks like these**: the three nearest labeled examples with their class.
 - **Trace of label changes** (built): every label write says how it was made (`via`: clicked, with a key, a

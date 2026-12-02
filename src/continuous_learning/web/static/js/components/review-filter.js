@@ -95,11 +95,14 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
   const live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
   const orderSelect = el("select", { class: "input review-order-select", id: "review-order", onchange: () => chooseOrder(orderSelect.value) });
   const orderLabel = el("label", { class: "review-order-label", for: "review-order" });
-  const orderBox = el("div", { class: "review-order" }, orderLabel, orderSelect);
-  const orderHelp = el("p", { class: "muted review-order-help", id: "review-order-help" });
-  orderSelect.setAttribute("aria-describedby", "review-order-help");
-  // two rows at most: the segments with the order, and (when there is something to say) the levels or the states and
-  // the toggle of the images kept to measure; the model line is the tooltip of the segment unless a newer one is offered
+  const orderInfo = el("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm review-order-info", "aria-controls": "review-order-help", "aria-expanded": "false", onclick: () => toggleOrderHelp() }, icon("help"));
+  const orderBox = el("div", { class: "review-order" }, orderLabel, orderSelect, orderInfo);
+  const orderHelp = el("div", { class: "muted review-order-help", id: "review-order-help" });
+  /** True while the person has the explanation of the orders open (the button next to the menu). */
+  let helpOpen = false;
+  // one row from 1280 px (the two rows are dissolved by the CSS), two on narrow screens: the segments with the order,
+  // and (when there is something to say) the levels or the states and the toggle of the images kept to measure; the
+  // model line is the tooltip of the segment unless a newer one is offered
   const lower = el("div", { class: "review-row review-row-lower" }, levels, statuses, includeRow);
   const element = el("div", { class: "review-filter" }, el("div", { class: "review-row review-row-upper" }, segments, orderBox, everything), lower, statusNote, orderHelp, source, live);
 
@@ -124,23 +127,42 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
   }
 
   /**
-   * Draw the menu Order and the line under it.
+   * Open or close the explanation of the two orders (it is closed until the person asks, so the filter stays small).
+   */
+  function toggleOrderHelp() {
+    helpOpen = !helpOpen;
+    paintOrder();
+  }
+
+  /**
+   * Draw the menu Order, its explanation button and the explanation (one sentence per option, in words).
    */
   function paintOrder() {
     const shown = ordering && ORDERED_SEGMENTS.includes(state.segment);
     orderBox.hidden = !shown;
-    orderHelp.hidden = !shown || state.order !== "useful";
-    orderHelp.classList.toggle("sr-only", orderReady !== false);  // the explanation is read, and seen only when there is a problem
+    const notReady = orderReady === false && state.order === "useful";
+    orderHelp.hidden = !shown || !(helpOpen || notReady);
+    orderInfo.setAttribute("aria-expanded", String(helpOpen));
     if (!shown) {
       return;
     }
+    const label = t("ui.review.order.info");
+    orderInfo.setAttribute("aria-label", label);
+    orderInfo.title = label;
     orderLabel.textContent = t("ui.review.order.label");
     orderSelect.replaceChildren(
       ...ORDERS.map((order) => el("option", { value: order, text: t(`ui.review.order.${order === "useful" ? "useful" : state.segment}`) })),
     );
     orderSelect.value = state.order;
-    orderHelp.textContent = t(orderReady === false ? "ui.review.order.not_ready" : "ui.review.order.help");
-    orderSelect.title = orderHelp.textContent;
+    const usual = state.segment === "to_label" ? "to_label" : "review";
+    const lines = [el("p", {}, t(`ui.review.order.help_${usual}`)), el("p", {}, t("ui.review.order.help_useful"))];
+    if (notReady) {
+      lines.push(el("p", {}, t("ui.review.order.not_ready")));
+    }
+    orderHelp.replaceChildren(...lines);
+    for (const option of orderSelect.options) {
+      option.title = t(`ui.review.order.help_${option.value === "useful" ? "useful" : usual}`);
+    }
   }
 
   /**

@@ -226,6 +226,19 @@ def test_a_correction_is_a_corrected_label_and_only_over_a_suggestion(client, pr
     assert bad.status_code == 422
 
 
+def test_choosing_the_class_the_model_guessed_counts_as_accepted_never_as_a_correction(client, project, ids):
+    teach(client, project, ids)
+    learn(client, project)
+    labels = client.app.state.labels
+    guessed = {image: labels.get(project, image).suggestions[0]["class"] for image in (ids[9], ids[10])}
+    via_review = review(client, project, ids[9], 0, "correct", guessed[ids[9]])
+    assert via_review.status_code == 200 and via_review.json()["source"] == "confirmed"
+    assert via_review.json()["image_classes"][0]["from"]["class"] == guessed[ids[9]]
+    url = f"/api/projects/{project}/{TYPE}/labels/{ids[10]}"
+    via_put = client.put(url, json={"class_id": guessed[ids[10]], "rev": 0, "source": "corrected"})
+    assert via_put.status_code == 200 and via_put.json()["source"] == "confirmed"
+
+
 def review(client, project, image, rev, action, class_id=None, **extra):
     op = {"id": "s1", "action": action, **({"class_id": class_id} if class_id else {})}
     return client.post(
@@ -316,8 +329,8 @@ def test_review_is_validated_and_cannot_forge_a_confirmed_label(client, project,
     learn(client, project)
     suggested = client.app.state.labels.get(project, ids[9]).suggestions[0]["class"]
     other = next(item for item in ("c001", "c002", "c003") if item != suggested)
-    same = review(client, project, ids[9], 0, "correct", suggested)
-    assert same.status_code == 422 and same.json()["code"] == "invalid_request"
+    blank = review(client, project, ids[9], 0, "correct")
+    assert blank.status_code == 422 and blank.json()["code"] == "invalid_request"
     assert review(client, project, ids[9], 0, "reject", batch=True).status_code == 422
     assert review(client, project, ids[9], 0, "maybe").status_code == 422
     stale = review(client, project, ids[9], 3, "accept")

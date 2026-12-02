@@ -1487,7 +1487,6 @@ def test_a_review_needs_a_live_suggestion_and_a_valid_answer(labels, pid, ids):
         ([ReviewOp("s1", "maybe")], False),
         ([ReviewOp("s1", "reject")], True),
         ([ReviewOp("s1", "correct")], False),
-        ([ReviewOp("s1", "correct", "c002")], False),  # the suggested class is an accept
     ):
         with pytest.raises(InvalidRequest):
             labels.review(pid, ids[0], 0, ops, batch=batch)
@@ -1498,6 +1497,12 @@ def test_a_review_needs_a_live_suggestion_and_a_valid_answer(labels, pid, ids):
     labels.set_class(pid, ids[0], "c001", 0)
     with pytest.raises(NoSuggestion):  # a person labelled it: the guess is not live any more
         labels.review(pid, ids[0], 1, [ReviewOp("s1", "accept")])
+
+
+def test_correcting_to_the_class_the_model_guessed_is_an_accept(labels, pid, ids):
+    labels.suggest_many(pid, [(ids[0], guess("c002"))])
+    record = labels.review(pid, ids[0], 0, [ReviewOp("s1", "correct", "c002")])
+    assert record.image_classes[0].class_id == "c002" and record.image_classes[0].source == CONFIRMED
 
 
 def test_undo_makes_the_image_pending_again(labels, pid, ids):

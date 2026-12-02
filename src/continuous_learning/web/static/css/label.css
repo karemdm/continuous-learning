@@ -708,8 +708,6 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-meta { flex: 0 1 auto; font-size: var(--text-base); }
   .label-current { flex-wrap: wrap; min-block-size: 2rem; padding-block: 0; }
   .current-chip { flex: 0 1 auto; max-inline-size: 100%; }
-  /* the suggestion chip sits under the name line and to the right of the tool rail, not over them */
-  .label-work .suggest-overlay { inset-block-start: 2.5rem; inset-inline-start: calc(var(--control-md) + var(--space-3)); max-inline-size: calc(100% - var(--control-md) - var(--space-5)); }
   .tab { min-block-size: 2.25rem; }
   body[data-workspace] .topbar { padding-block: var(--space-1); }
   .label-classes { padding-inline: var(--space-2); }
@@ -832,11 +830,8 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .suggest-chip.is-mini .suggest-name { flex: 1 1 auto; }
 .suggest-chip.is-mini .suggest-word { display: none; }
 @container (min-width: 11rem) { .suggest-chip.is-mini .suggest-word { display: inline; } }
-.suggest-chip.is-overlay { background: var(--surface); font-size: var(--text-md); }
 
-/* over the image: a dashed outline around it and the chip in its corner; zooming does not change their size */
-.suggest-overlay { position: absolute; inset-block-start: var(--space-2); inset-inline-start: var(--space-2); z-index: 3; max-inline-size: calc(100% - 1rem); pointer-events: none; }
-.suggest-overlay[hidden] { display: none; }
+/* over the image: only a dashed outline around it; the chip is in the answer bar, once */
 .canvas.has-suggestion { outline: 3px dashed var(--suggest-on-canvas); outline-offset: -3px; box-shadow: inset 0 0 0 4px #000000; }
 .canvas.has-suggestion[data-level="dont_know"] { outline-style: dotted; }
 
@@ -934,7 +929,10 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .review-order[hidden], .review-order-help[hidden] { display: none; }
 .review-order-label { color: var(--text-2); font-size: var(--text-sm); }
 .review-order-select { min-block-size: var(--control-md); inline-size: auto; }
-.review-order-help { margin: 0; max-inline-size: 72ch; font-size: var(--text-sm); }
+.review-order-help { max-inline-size: 72ch; font-size: var(--text-sm); }
+.review-order-help p { margin: 0 0 var(--space-1); }
+.review-order-help p:last-child { margin: 0; }
+.review-order-info { flex: none; }
 /* the reason of an image in the most useful order: an icon in a corner of its thumbnail, the word in its title */
 .queue-reason {
   position: absolute;
@@ -1111,7 +1109,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .review-row-lower .review-include { margin: 0; }
 @media (max-width: 767px) {
   /* row 1: the three segments; row 2: the order (narrow) and the levels, which scroll inside their own row */
-  .review-filter { grid-template-columns: minmax(0, 40%) minmax(0, 1fr); column-gap: var(--space-2); }
+  .review-filter { grid-template-columns: minmax(0, 56%) minmax(0, 1fr); column-gap: var(--space-2); }
   .review-row-upper { display: contents; }
   .review-segments { grid-column: 1 / -1; }
   .review-order { grid-column: 1; flex: none; }
@@ -1122,6 +1120,27 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .review-filter:has(.review-order[hidden]) .review-row-lower { grid-column: 1 / -1; }
   .review-everything { display: none; }
   .review-filter > :not(.review-row-upper):not(.review-row-lower) { grid-column: 1 / -1; }
+}
+/* from 1280 px the segments, the order, the levels and Show everything share ONE row (the rows dissolve into it) */
+@media (min-width: 1280px) {
+  .review-filter { container: review / inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+  .review-row-upper, .review-row-lower:has(> :not([hidden])) { display: contents; }
+  .review-filter > .review-status-note, .review-filter > .review-order-help { flex: 1 1 100%; }
+  .review-filter > .review-order-help[hidden], .review-filter > .review-status-note[hidden] { display: none; }
+  .review-row-lower .review-include { flex: 1 1 auto; }
+  .review-row-lower > * { order: 1; }  /* the levels follow the order menu; Show everything ends the row */
+  .review-everything { order: 2; }
+  .review-filter > .review-status-note, .review-filter > .review-order-help { order: 3; }
+}
+/* with the sidebar open the row is about 1000 px: the short name of the segment and a menu without its visible word
+   make the four parts fit; the word Order stays the accessible name of the menu */
+@container review (max-width: 1299px) {
+  .review-filter .is-review .review-name-long { display: none; }
+  .review-filter .is-review .review-name-short { display: inline; }
+  .review-filter .review-levels { gap: var(--space-1); }
+  .review-filter .review-levels .chip-level { padding-inline: var(--space-2); }
+  .review-filter .review-levels .chip-level .suggest-icon, .review-filter .review-levels .chip-level .icon { display: none; }  /* the word and the count say the level */
+  .review-filter .review-order-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 .label-learn .btn, .label-head #label-keys { white-space: nowrap; }
 @media (min-width: 768px) and (max-width: 1399px) {

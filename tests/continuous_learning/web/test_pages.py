@@ -716,7 +716,7 @@ def test_the_queue_toolbar_has_two_rows_and_the_model_line_is_a_tooltip():
     assert ".review-row-lower:not(:has(> :not([hidden]))) { display: none; }" in css  # no empty second row
     phone = css[css.index("/* row 1: the three segments; row 2:") :]
     assert (
-        "grid-template-columns: minmax(0, 40%) minmax(0, 1fr)" in phone
+        "grid-template-columns: minmax(0, 56%) minmax(0, 1fr)" in phone
         and ".review-row-upper { display: contents; }" in phone
     )
 
@@ -953,11 +953,14 @@ def test_names_are_shown_and_read_out_instead_of_internal_ids():
     assert 'el("caption", { class: "sr-only", text: t("ui.models.compare.classes") })' in compare
 
 
-def test_on_a_phone_the_suggestion_chip_stays_clear_of_the_header_and_the_tool_rail():
+def test_the_suggestion_chip_is_shown_once_in_the_answer_bar_never_over_the_image():
     css = (STATIC_DIR / "css" / "label.css").read_text(encoding="utf-8")
+    suggestion = read_static("js", "components", "label-suggestion.js")
+    assert "suggest-overlay" not in css and "suggest-overlay" not in suggestion
+    assert "suggestionChip" not in suggestion and "createSuggestionOutline" in suggestion
+    screen = read_static("js", "components", "label-screen.js")
+    assert screen.count("suggestionChip(") == 1  # the strip of the answer bar
     phone = css[css.index("@media (max-width: 767px)") :]
-    assert ".label-work .suggest-overlay { inset-block-start: 2.5rem;" in phone  # under the name line
-    assert "inset-inline-start: calc(var(--control-md)" in phone  # right of the rail
     assert ".label-current { flex-wrap: wrap;" in phone and ".current-chip { flex: 0 1 auto;" in phone
     projects = (STATIC_DIR / "css" / "projects.css").read_text(encoding="utf-8")
     assert ".metrics .metric-value { font-size: var(--text-xl); white-space: nowrap; }" in projects
@@ -2539,7 +2542,7 @@ def test_the_export_dialog_of_boxes_says_how_many_labeled_images_are_in_each_sta
 
 def test_the_order_menu_and_the_reasons_are_words_never_numbers():
     script = read_static("js", "components", "review-filter.js")
-    assert "ordering" in script and "ui.review.order.help" in script and "setOrderReady" in script
+    assert "ordering" in script and "ui.review.order.help_useful" in script and "setOrderReady" in script
     queue = read_static("js", "components", "label-queue.js")
     assert "ui.review.reason." in queue and "data.order" in queue
     screen = read_static("js", "components", "label-screen.js")
@@ -2548,12 +2551,33 @@ def test_the_order_menu_and_the_reasons_are_words_never_numbers():
         words = texts(language)
         for key in ("unsure", "looks_new", "variety"):
             assert not re.search(r"[0-9%]", words[f"ui.review.reason.{key}"])
-        assert not re.search(r"[0-9%]", words["ui.review.order.help"])
+        for key in ("help_to_label", "help_review", "help_useful"):
+            assert not re.search(r"[0-9%]", words[f"ui.review.order.{key}"])
+        assert "ui.review.order.help" not in words and words["ui.review.order.info"]
+
+
+def test_the_queue_toolbar_is_one_row_from_1280_px_and_the_order_explanation_waits_for_the_button():
+    css = read_static("css", "label.css")
+    wide = css[css.index("@media (min-width: 1280px)") :].split("\n}\n")[0]
+    assert ".review-row-upper" in wide and "display: contents" in wide
+    assert ".review-everything { order: 2; }" in wide
+    script = read_static("js", "components", "review-filter.js")
+    assert "aria-expanded" in script and "toggleOrderHelp" in script and "option.title" in script
+
+
+def test_settings_keeps_the_types_of_the_project_apart_from_the_types_it_can_add():
+    script = read_static("js", "components", "project-summary.js")
+    assert "ui.project.types.own" in script and "ui.project.types.can_add" in script
+    assert "type-offers" in script
+    assert 'colspan: "3"' not in script
+    for language in ("en", "pt"):
+        words = texts(language)
+        assert words["ui.project.types.own"] != words["ui.project.types.can_add"]
 
 
 def test_every_section_keeps_the_sidebar_the_person_chose_and_label_has_a_page_title_like_the_others():
     sidebar = read_static("js", "shell", "sidebar.js")
-    assert 'return !matches(WIDE);' in sidebar and 'section === "label"' not in sidebar
+    assert "return !matches(WIDE);" in sidebar and 'section === "label"' not in sidebar
     css = read_static("css", "label.css")
     head = css[css.index(".label-head .area-title") :].splitlines()[0]
     assert "var(--text-xl)" in head and "label-project" not in css
@@ -2588,7 +2612,8 @@ def test_versions_are_one_line_rows_without_a_scroll_box_and_validation_is_in_th
     assert ".versions-table { max-block-size: none; }" in css and ".versions-line {" in css
     assert "block-size: 40px" in css[css.index(".versions-table { max-block-size: none; }") :]
     script = read_static("js", "components", "version-list.js")
-    assert "col_validation" not in script and "validationCell" not in script and 'class: "versions-line"' in script
+    assert "col_validation" not in script and "validationCell" not in script
+    assert 'class: "versions-line"' in script
     card = read_static("js", "components", "version-card.js")
     assert 'tile(t("ui.models.card.own_examples")' in card
     for language in ("en", "pt"):
@@ -2611,7 +2636,8 @@ def test_the_number_tiles_use_the_system_face_and_a_speed_is_a_neutral_badge():
     css = read_static("css", "projects.css")
     tile = css[css.index(".metric-value {") :].splitlines()[0]
     assert "var(--mono)" not in tile and "tabular-nums" in tile
-    assert "var(--mono)" not in read_static("css", "models.css")[read_static("css", "models.css").index(".box-tile .metric-value") :].splitlines()[0]
+    models_css = read_static("css", "models.css")
+    assert "var(--mono)" not in models_css[models_css.index(".box-tile .metric-value") :].splitlines()[0]
     picker = read_static("js", "components", "model-picker.js")
     assert 'badge-warn"' not in picker and 'speed === "good" ?' not in picker
 
@@ -2628,5 +2654,5 @@ def test_the_train_cards_stay_choosable_with_no_examples_and_the_learn_card_says
 def test_models_loading_has_the_shape_of_the_tab_that_opens():
     script = read_static("js", "pages", "models.js")
     assert 'function loadingSkeleton(tab = "train")' in script and "skeleton-row" in script
-    assert "loadingSkeleton(TABS.includes(expected) ? expected : \"train\")" in script
+    assert 'loadingSkeleton(TABS.includes(expected) ? expected : "train")' in script
     assert ".skeleton-row { block-size: 2.5rem; }" in read_static("css", "models.css")

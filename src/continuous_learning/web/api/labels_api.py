@@ -29,6 +29,7 @@ from continuous_learning.labeling.box_status import StatusCounts
 from continuous_learning.labeling.boxes import BoxInput
 from continuous_learning.labeling.labels import (
     BOX_TYPES,
+    CONFIRMED,
     CORRECTED,
     BulkReport,
     ClassLabel,
@@ -516,7 +517,8 @@ def put_type_label(
         annotation_type: the annotation type id.
         image_id: the image id.
         body: the class, the ``rev`` the client saw and the provenance (``corrected`` only for an image that
-            has a suggestion of a model).
+            has a suggestion of a model; ``corrected`` with the class the model guessed is stored as
+            ``confirmed``).
         labels: the label store.
 
     Returns:
@@ -526,18 +528,20 @@ def put_type_label(
     Raises:
         InvalidRequest: if the provenance is ``corrected`` and the image has no suggestion.
     """
-    if (
-        body.source == CORRECTED
-        and not labels.get(project_id, image_id, annotation_type=annotation_type).suggestions
-    ):
-        raise InvalidRequest("source")
+    source: str = body.source
+    if source == CORRECTED:
+        suggestions = labels.get(project_id, image_id, annotation_type=annotation_type).suggestions
+        if not suggestions:
+            raise InvalidRequest("source")
+        if suggestions[0].get("class") == body.class_id:  # the guessed class: accepted
+            source = CONFIRMED
     return label_out(
         labels.set_class(
             project_id,
             image_id,
             body.class_id,
             body.rev,
-            body.source,
+            source,
             annotation_type=annotation_type,
             how=body.via,
         )

@@ -254,39 +254,44 @@ function drawTypes(host, { project, images, catalogue, onAdd }) {
       el("td", { class: "num", text: formatNumber(item.classes.length) }),
       el("td", { class: "num", text: `${formatNumber(item.labeled)} · ${formatPercent(progressFraction(item.labeled, images))}` }),
       el("td", {}, progressBar(item.labeled, images)),
-      el("td", { class: "col-actions" }),
     );
   });
-  const addable = catalogue
-    .filter((item) => item.available && !own.has(item.id))
-    .map((item) =>
-      el(
-        "tr",
-        {},
-        el("th", { scope: "row", text: t(`ui.type.${item.id}.chip`) }),
-        el("td", { colspan: "3", class: "muted", text: t(`ui.type.${item.id}.hint`) }),
-        el("td", { class: "col-actions" }, el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: (event) => addOnce(event.currentTarget, () => onAdd(item.id)) }, icon("plus"), t("ui.project.types.add"))),
-      ),
-    );
+  const addable = catalogue.filter((item) => item.available && !own.has(item.id));
+  const offers = addable.map((item) =>
+    el(
+      "li",
+      { class: "type-offer" },
+      el("span", { class: "type-offer-name", text: t(`ui.type.${item.id}.chip`) }),
+      el("span", { class: "muted type-offer-hint", text: t(`ui.type.${item.id}.hint`) }),
+      el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: (event) => addOnce(event.currentTarget, () => onAdd(item.id)) }, icon("plus"), t("ui.project.types.add")),
+    ),
+  );
   host.hidden = false;
   host.replaceChildren(
     el("div", { class: "section-head" }, el("h2", { class: "section-title", text: t("ui.project.types.title") })),
+    el("h3", { class: "types-subtitle", text: t("ui.project.types.own") }),
     el(
       "div",
       { class: "table-frame table-scroll" },
       el(
         "table",
-        { class: "table", "aria-label": t("ui.project.types.title") },
+        { class: "table", "aria-label": t("ui.project.types.own") },
         tableHead([
           { text: t("ui.projects.col.type") },
           { text: t("ui.projects.col.classes"), num: true },
           { text: t("ui.projects.col.labeled"), num: true },
           { text: t("ui.project.col.progress") },
-          { text: t("ui.projects.col.actions"), hidden: true },
         ]),
-        el("tbody", {}, ...rows, ...addable),
+        el("tbody", {}, ...rows),
       ),
     ),
+    ...(offers.length === 0
+      ? []
+      : [
+          el("h3", { class: "types-subtitle", id: "types-can-add", text: t("ui.project.types.can_add") }),
+          el("p", { class: "muted types-note", text: t("ui.project.types.can_add_hint") }),
+          el("ul", { class: "type-offers", "aria-labelledby": "types-can-add" }, ...offers),
+        ]),
   );
 }
 

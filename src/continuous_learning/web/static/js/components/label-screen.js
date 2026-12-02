@@ -37,7 +37,7 @@ import { createFilterBar } from "./filter-bar.js";
 import { createImageTune } from "./image-tune.js";
 import { createLabelCanvas } from "./label-canvas.js";
 import { createLabelInfo } from "./label-info.js";
-import { createSuggestionOverlay, createSuggestions } from "./label-suggestion.js";
+import { createSuggestionOutline, createSuggestions } from "./label-suggestion.js";
 import { createLearnPanel } from "./learn-panel.js";
 import { DONT_KNOW, levelText, personChip, rejectedNote, suggestionChip } from "./provenance-chip.js";
 import { createProvenanceLegend } from "./provenance-legend.js";
@@ -336,7 +336,7 @@ export async function mountLabel(root, project, signal, scope = null) {
   q("#label-queue").append(legend.element);
   const info = createLabelInfo({ onForget: forget });
   const suggestions = createSuggestions({ projectId: project.id, type: project.type });
-  const overlay = createSuggestionOverlay(canvas.element);
+  const outline = createSuggestionOutline(canvas.element);
   /** The suggestion of the image on screen while nobody has labeled it (null otherwise). */
   let openSuggestion = null;
   const learn = createLearnPanel({
@@ -452,9 +452,9 @@ export async function mountLabel(root, project, signal, scope = null) {
     paintHeld(image && !item ? image : null);
     const guessed = guess && guess.level !== DONT_KNOW ? (byId.get(guess.class_id) ?? null) : null;
     if (guess) {
-      overlay.show(guessed, guess.level);
+      outline.show(guess.level);
     } else {
-      overlay.hide();
+      outline.hide();
     }
     if (!image) {
       holder.replaceChildren();
