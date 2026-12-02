@@ -17,8 +17,9 @@ import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { ALL, filterQuery, matchesMarks } from "../shell/image-filter.js";
+import { ALL, filterQuery, matchesStatus } from "../shell/image-filter.js";
 import { personChip, personText, suggestionChip, suggestionText } from "./provenance-chip.js";
+import { stateIcon, stateOf, stateText } from "./status-mark.js";
 
 const PAGE_SIZE = 200;
 const NEAR_END = 30;
@@ -68,8 +69,8 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
     let state = t("ui.label.queue.unlabeled");
     if (item) {
       state = personText(item, image.label.source);
-    } else if (image.boxes || image.complete) {
-      state = [t("ui.boxes.count", { count: image.boxes ?? 0 }), image.complete ? t("ui.boxes.state.complete") : null].filter(Boolean).join(", ");
+    } else if (stateOf(image) !== "to_label") {
+      state = stateText(image);
     } else if (guess?.level) {
       const blind = Boolean(image.reference && !image.reference.seen);
       state = `${state}, ${suggestionText(blind ? null : (classes.get(guess.class_id) ?? null), guess.level)}`;
@@ -88,10 +89,11 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
     const guess = item || !image.suggestion?.level ? null : image.suggestion;
     const blind = Boolean(image.reference && !image.reference.seen);  // kept to measure: never the class of the guess
     const guessed = guess && guess.level !== "dont_know" && !blind ? (classes.get(guess.class_id) ?? null) : null;
-    const boxes = !item && (image.boxes > 0 || image.complete) ? image.boxes ?? 0 : null;
+    const marked = stateOf(image);
+    const boxes = !item && marked !== "to_label" ? image.boxes ?? 0 : null;
     box.classList.toggle("is-labeled", (item !== undefined && item !== null) || boxes !== null);
     box.classList.toggle("is-suggested", guess !== null);
-    box.classList.toggle("is-stale", !matchesMarks(filter, image.boxes ?? 0, Boolean(image.complete)));  // no longer in this list: faded, not moved
+    box.classList.toggle("is-stale", !matchesStatus(filter, image.boxes ?? 0, Boolean(image.complete), image.absent ?? 0));  // no longer in this list: faded, not moved
     box.style.setProperty("--c", item ? item.color : guessed ? guessed.color : "transparent");
     box.setAttribute("aria-label", describe(image, index));
     const mark = box.querySelector(".queue-mark");
@@ -100,7 +102,7 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
       mark.append(personChip(item, { source: image.label.source, extra: "is-mini" }));
     } else if (boxes !== null) {
       mark.append(
-        ...(image.complete ? [el("span", { class: "queue-check", "aria-hidden": "true" }, icon("check"))] : []),
+        stateIcon(marked),
         el("span", { class: "queue-boxes", "aria-hidden": "true" }, icon("box"), el("span", { text: String(boxes) })),
       );
     } else if (guess) {

@@ -83,6 +83,7 @@ class ImageOut(BaseModel):
     task: int | None = None
     boxes: int = 0
     complete: bool = False
+    absent: int = 0
     label: ImageLabelOut | None = None
     reference: ImageReferenceOut | None = None
     suggestion: ImageSuggestionOut | None = None
@@ -180,6 +181,7 @@ def image_out(
         task=task,
         boxes=0 if entry is None else sum(count for _, count in entry.boxes),
         complete=entry is not None and entry.complete,
+        absent=0 if entry is None else len(entry.absent),
         reference=reference,
         label=label,
         suggestion=suggestion,

@@ -167,7 +167,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
 
   const progress = createLabelProgress({ classes, legend: false });
   q("#label-progress").append(progress.element);
-  const filters = createFilterBar({ projectId: project.id, type: project.type, classes, marks: true, compact: true, onChange: (next) => { filter = next; queue.reload(filter); } });
+  const filters = createFilterBar({ projectId: project.id, type: project.type, classes, states: true, compact: true, onChange: (next) => { filter = next; queue.reload(filter); } });
   filters.set(filter);
   q("#label-filters").append(filters.element);
 

@@ -14,6 +14,7 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { ALL, filterQuery } from "../shell/image-filter.js";
+import { stateIcon, stateOf, stateText } from "./status-mark.js";
 import { personChip, personText, suggestionChip, suggestionText } from "./provenance-chip.js";
 
 const PAGE_SIZE = 120;
@@ -54,16 +55,17 @@ function paintClass(cell, image, classes) {
   if (item) {
     cell.append(el("span", { class: "thumb-class" }, personChip(item, { source: image.label.source, extra: "is-mini" })));
   }
-  const marked = image.boxes > 0 || image.complete;  // a type of boxes: the same two marks as the Label queue
-  cell.classList.toggle("has-marks", Boolean(marked));
+  const state = stateOf(image);  // a type of boxes: the same mark as the Label queue
+  const marked = state !== "to_label";
+  cell.classList.toggle("has-marks", marked);
   if (marked) {
     const boxes = image.boxes ?? 0;
-    const said = [t("ui.boxes.count", { count: boxes }), image.complete ? t("ui.boxes.state.complete") : null].filter(Boolean).join(", ");
+    const said = stateText(image);
     cell.append(
       el(
         "span",
         { class: "thumb-marks", title: said },
-        ...(image.complete ? [el("span", { class: "thumb-marks-check", "aria-hidden": "true" }, icon("check"))] : []),
+        stateIcon(state),
         el("span", { class: "thumb-marks-boxes", "aria-hidden": "true" }, icon("box"), el("span", { text: String(boxes) })),
         el("span", { class: "sr-only", text: said }),
       ),

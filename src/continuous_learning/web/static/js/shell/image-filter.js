@@ -24,7 +24,7 @@ export const CLASS_KEY = "class";
  * @property {string[]} [status] - for `status`: the states to show (`to_label`, `in_progress`, `complete`, `no_object`).
  * @property {string[]} classIds - the classes to show (any of them); empty is no class filter. It combines with
  *   the other filters of the list (state, review segment, level, task, job) instead of replacing them, except
- *   `reference` and `marks`, which ignore it.
+ *   `reference`, which ignores it.
  * @property {"likely"|"uncertain"|"dont_know"|null} [level] - the level of the suggestion of `level` and, optionally,
  *   of `review` (images nobody labeled).
  * @property {boolean} [includeReference] - `to_label` and `review`: include the images held back because they are
@@ -37,13 +37,13 @@ export const ALL = { kind: "all", classIds: [] };
 /**
  * Give a filter the classes the person chose. Classes alone show the labelled images of those classes, so a
  * filter with no segment becomes `class` (and goes back to `all` when the last class is removed); the reference
- * and the marks do not take classes, so choosing a class leaves them; any other filter keeps its kind and level.
+ * does not take classes, so choosing a class leaves them; any other filter keeps its kind and level.
  * @param {ImageFilter} filter - the filter now on screen.
  * @param {string[]} ids - the class ids.
  * @returns {ImageFilter} the new filter.
  */
 export function withClassIds(filter, ids) {
-  const alone = filter.kind === "all" || filter.kind === "class" || filter.kind === "reference" || filter.kind === "marks";
+  const alone = filter.kind === "all" || filter.kind === "class" || filter.kind === "reference";
   if (!alone) {
     return { ...filter, classIds: ids };
   }
@@ -63,7 +63,7 @@ function classParams(filter) {
  * Build the query string of `GET /api/projects/{id}/images` for a filter.
  * @param {ImageFilter} filter - the filter.
  * @returns {string} for example "state=unlabeled", "state=all&class_id=c003&class_id=c004", "role=reference" or
- *   "state=all&level=likely"; the classes are added to every kind but `reference` and `marks`.
+ *   "state=all&level=likely"; the classes are added to every kind but `reference`.
  */
 export function filterQuery(filter) {
   const held = filter.includeReference ? "&include_reference=true" : "";
@@ -82,9 +82,6 @@ export function filterQuery(filter) {
   }
   if (filter.kind === "reference") {
     return "role=reference";
-  }
-  if (filter.kind === "marks" && filter.marks) {
-    return `state=all&marks=${encodeURIComponent(filter.marks)}`;
   }
   return `state=${filter.kind === "class" || filter.kind === "status" ? "all" : filter.kind}${classes}`;
 }
@@ -149,23 +146,6 @@ export function matchesStatus(filter, boxes, complete, absent = 0) {
 }
 
 /**
- * Tell whether an image of a type of boxes belongs in a list narrowed by "Complete", "With boxes" or "Empty".
- * @param {ImageFilter} filter - the filter.
- * @param {number} boxes - how many boxes the image has.
- * @param {boolean} complete - whether the image is marked complete.
- * @returns {boolean} true unless the filter is a mark the image no longer has.
- */
-export function matchesMarks(filter, boxes, complete) {
-  if (filter.kind !== "marks") {
-    return true;
-  }
-  if (filter.marks === "complete") {
-    return complete;
-  }
-  return filter.marks === "boxes" ? boxes > 0 : boxes === 0 && !complete;
-}
-
-/**
  * Compare two lists of classes as sets (the order does not matter).
  * @param {string[]} first - some class ids.
  * @param {string[]} second - some other class ids.
@@ -187,7 +167,6 @@ export function sameFilter(first, second) {
     sameClasses(first.classIds ?? [], second.classIds ?? []) &&
     sameClasses(first.status ?? [], second.status ?? []) &&
     (first.level ?? null) === (second.level ?? null) &&
-    (first.marks ?? null) === (second.marks ?? null) &&
     Boolean(first.includeReference) === Boolean(second.includeReference)
   );
 }

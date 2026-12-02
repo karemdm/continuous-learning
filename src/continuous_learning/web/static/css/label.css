@@ -157,8 +157,12 @@
   font-weight: var(--weight-medium);
 }
 .queue-mark:empty { display: none; }
-.queue-check { flex: none; display: grid; }
-.queue-check .icon { inline-size: 0.9rem; block-size: 0.9rem; stroke-width: 3; }
+/* the mark of the state of an image of boxes: the icon is never alone, the title and the aria text say the state */
+.status-icon { flex: none; display: inline-grid; }
+.status-icon .icon { inline-size: 0.9rem; block-size: 0.9rem; stroke-width: 2.5; }
+.status-icon.is-in_progress { color: var(--warn); }
+.status-icon.is-complete { color: var(--ok); }
+.status-icon.is-no_object { color: var(--text-2); }
 .queue-class { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .queue-boxes { display: inline-flex; align-items: center; gap: var(--space-1); font-variant-numeric: tabular-nums; }
 .queue-boxes .icon { inline-size: 0.9rem; block-size: 0.9rem; }
@@ -862,7 +866,10 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .review-name-short { display: none; }  /* phones: the short word, so the segment is one line */
 .review-count { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .review-levels { display: flex; flex-wrap: wrap; gap: var(--space-1_5); }
-.review-levels[hidden], .review-include[hidden], .review-source[hidden] { display: none; }
+.review-levels[hidden], .review-statuses[hidden], .review-status-note[hidden], .review-include[hidden], .review-source[hidden] { display: none; }
+.review-statuses { display: flex; flex-wrap: wrap; gap: var(--space-1_5); }
+.review-statuses .chip-status { min-block-size: 28px; }
+.review-status-note { margin: 0; font-size: var(--text-sm); }
 .review-levels .chip-level { min-block-size: 28px; }
 .review-include { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--text-base); }
 .review-include-help { font-size: var(--text-sm); }
@@ -893,6 +900,8 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 @media (pointer: coarse) {
   .review-segment { min-block-size: 44px; }
   .review-levels .chip-level { min-block-size: 36px; }
+  .review-statuses { flex-wrap: nowrap; overflow-x: auto; }
+  .review-statuses .chip-status { min-block-size: 40px; flex: none; }
   .answer-buttons .btn { min-block-size: 44px; }
 }
 /* phones: a level chip shows its icon and count (the word is in its name, and on the chosen chip); the answers are
@@ -948,7 +957,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 /* ---------- the marks of a thumbnail of a type of boxes (as in the queue): complete, and how many boxes ---------- */
 
 .thumb-marks { position: absolute; inset-inline-start: 4px; inset-block-end: 4px; z-index: 1; display: inline-flex; align-items: center; gap: var(--space-1); block-size: 20px; padding-inline: 6px; border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: var(--weight-medium) var(--text-sm) / 20px var(--mono); font-variant-numeric: tabular-nums; }
-.thumb-marks-check, .thumb-marks-boxes { display: inline-flex; align-items: center; gap: var(--space-1); }
+.thumb-marks-boxes { display: inline-flex; align-items: center; gap: var(--space-1); }
 .thumb-marks .icon { inline-size: 12px; block-size: 12px; }
 .grid.is-small .thumb-marks { display: none; }
 .thumb.has-marks .thumb-reference { inset-block-end: 28px; }

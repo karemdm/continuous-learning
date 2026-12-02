@@ -989,7 +989,6 @@ def test_the_image_filter_takes_several_classes_and_composes_them_with_the_other
     filterQuery({ kind: "to_label", classIds: [] }),
     filterQuery({ kind: "level", classIds: ["c002"], level: "likely" }),
     filterQuery({ kind: "reference", classIds: ["c001"] }),
-    filterQuery({ kind: "marks", classIds: ["c001"], marks: "boxes" }),
     filterQuery({ kind: "unlabeled" }),
   ],
   match: [
@@ -1020,7 +1019,6 @@ def test_the_image_filter_takes_several_classes_and_composes_them_with_the_other
         "suggested=false",
         "state=all&level=likely&class_id=c002",
         "role=reference",
-        "state=all&marks=boxes",
         "state=unlabeled",
     ]
     assert result["match"] == [True, False, False, False, True, True, False, True, True]
@@ -1983,19 +1981,16 @@ def test_boxes_have_explicit_negatives_complete_and_not_here():
     shapes = read_static("js", "components", "shape-list.js")
     assert "ui.boxes.footer.complete" in shapes and "ui.boxes.absent.chip" in shapes
     queue = read_static("js", "components", "label-queue.js")
-    assert "image.complete ?" in queue  # the thumbnail of a complete image has a check
+    assert "stateIcon(marked)" in queue  # the thumbnail of a labelled image has the icon of its state
 
 
-def test_the_filters_of_a_type_of_boxes_are_complete_with_boxes_and_empty():
+def test_the_filters_of_a_type_of_boxes_are_the_four_states():
     bar = read_static("js", "components", "filter-bar.js")
-    assert re.search(
-        r'MARKS = \{ complete: "ui\.data\.filter\.complete", boxes: "[^"]+", empty: "[^"]+" \}', bar
-    )
-    assert "`state=all&marks=${encodeURIComponent(filter.marks)}`" in read_static(
-        "js", "shell", "image-filter.js"
-    )
-    assert "marks: BOX_TYPES.has(project.type)" in read_static("js", "components", "data-library.js")
-    assert "marks: true" in read_static("js", "components", "box-screen.js")
+    assert 'STATES = ["in_progress", "complete", "no_object"]' in bar and "MARKS" not in bar
+    review = read_static("js", "components", "review-filter.js")
+    assert 'STATUS_CHIPS = ["in_progress", "complete", "no_object"]' in review
+    assert "boxes: BOX_TYPES.has(project.type)" in read_static("js", "components", "data-library.js")
+    assert "states: true" in read_static("js", "components", "box-screen.js")
     summary = read_static("js", "components", "project-summary.js")
     assert 't("ui.next.stat.complete")' in summary
 

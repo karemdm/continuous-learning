@@ -18,6 +18,8 @@ const PATHS = {
   open: "M5 12h14M13 6l6 6-6 6",
   back: "M19 12H5M11 6l-6 6 6 6",
   check: "M5 12l5 5 9-10",
+  status_progress: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M12 3a9 9 0 0 1 0 18z",
+  status_none: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
   palette: "M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2 0-1.5-1-1.5-1-3 0-1 1-2 2-2h3a3 3 0 0 0 3-3c0-4.5-4-8-9-8z",
   warning: "M12 4l9 16H3zM12 10v4M12 17h.01",
   image: "M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6",

@@ -530,11 +530,10 @@ export async function mountLibrary(root, project, signal) {
     classes,
     reference: true,
     kinds: false,
-    marks: BOX_TYPES.has(project.type),
     onChange: (next) => {
       filter = next;
       keepClassesInRoute(filter, classes);
-      if (!segments.has(filter.kind)) {
+      if (!segments.has(filter.kind) && filter.kind !== "status") {
         reviewFilter.set({ segment: null, level: null });
       }
       paint();
@@ -545,6 +544,7 @@ export async function mountLibrary(root, project, signal) {
   filters.set(filter);
   filterBar = filters;
   const reviewFilter = createReviewFilter({
+    boxes: BOX_TYPES.has(project.type),
     onChange: applyReview,
     onEverything: () => {
       filter = ALL;
@@ -573,7 +573,11 @@ export async function mountLibrary(root, project, signal) {
    */
   function applyReview(state) {
     const classIds = filter.classIds ?? [];  // the classes stay: they work inside the segment
-    filter = state.segment === null ? withClassIds(ALL, classIds) : { kind: state.segment, classIds, level: state.level, includeReference: state.includeReference };
+    if (state.segment === "labeled" && state.status) {
+      filter = { kind: "status", classIds, status: [state.status] };  // a type of boxes: one state of the labeled images
+    } else {
+      filter = state.segment === null ? withClassIds(ALL, classIds) : { kind: state.segment, classIds, level: state.level, includeReference: state.includeReference };
+    }
     keepClassesInRoute(filter, classes);
     filters.set(filter);
     paint();
@@ -598,7 +602,7 @@ export async function mountLibrary(root, project, signal) {
    */
   function paintNoMatch() {
     const classNames = (filter.classIds ?? []).map((id) => classes.find((item) => item.id === id)?.name).filter(Boolean);
-    const empty = emptyList({ kind: filter.kind, hasModel: currentModel !== null, level: filter.level ?? null, includeHeld: Boolean(filter.includeReference), review, waiting: (review?.to_label ?? 0) + (review?.to_review ?? 0), classNames });
+    const empty = emptyList({ kind: filter.kind, hasModel: currentModel !== null, level: filter.level ?? null, includeHeld: Boolean(filter.includeReference), review, waiting: (review?.to_label ?? 0) + (review?.to_review ?? 0), classNames, status: filter.status?.[0] ?? null });
     q("#library-nomatch-text").textContent = empty.text;
     const button = q("#library-nomatch-action");
     button.textContent = empty.label;
@@ -629,7 +633,8 @@ export async function mountLibrary(root, project, signal) {
       query.append("class_id", id);
     }
     try {
-      review = (await api(`${typePath(project.id, project.type)}/labels/summary?${query}`, { quiet: true })).suggestions ?? null;
+      const data = await api(`${typePath(project.id, project.type)}/labels/summary?${query}`, { quiet: true });
+      review = data.suggestions ? { ...data.suggestions, status: data.status ?? null } : null;
       reviewFilter.setCounts(review, currentModel);
     } catch (error) {
       /* the numbers on screen stay */

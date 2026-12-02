@@ -123,6 +123,7 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.boxes.source.",
         "ui.label.via.",
         "ui.review.segment.",
+        "ui.status.",
     )
     unused = sorted(
         key

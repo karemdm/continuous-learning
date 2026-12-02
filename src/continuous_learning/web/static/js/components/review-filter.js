@@ -14,12 +14,16 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { readSetting, writeSetting } from "../shell/store.js";
 import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
 
 /** The segments, in the order they are drawn. */
 export const SEGMENTS = ["to_label", "review", "labeled"];
 /** The level chips, in the order they are drawn (the queue itself is ordered Uncertain, Don't know, Likely). */
 const LEVEL_CHIPS = ["likely", "uncertain", "dont_know"];
+/** The states under "Labeled" for a type of boxes, in the order they are drawn (the first chip, All, has none). */
+const STATUS_CHIPS = ["in_progress", "complete", "no_object"];
+const NOTE_KEY = "status_note_dismissed";
 /** The count of the summary block for each segment. */
 const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "labeled" };
 
@@ -28,6 +32,8 @@ const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "la
  * @property {"to_label"|"review"|"labeled"|null} segment - the segment shown, or null for everything (or a class).
  * @property {string|null} level - the level of "Suggestions to review", or null for all of them.
  * @property {boolean} includeReference - true to include the images held back because they are kept to measure.
+ * @property {"in_progress"|"complete"|"no_object"|null} status - under "Labeled" of a type of boxes: the state shown,
+ *   or null for all of them.
  */
 
 /**
@@ -35,18 +41,25 @@ const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "la
  * @param {Object} options - how it works.
  * @param {Function} options.onChange - called with the new `ReviewState` when the person changes it.
  * @param {Function} [options.onEverything] - called when the person presses "Show everything" (no link without it).
+ * @param {boolean} [options.boxes=false] - a type of boxes: "Labeled" opens a row of states (All, In progress, Complete,
+ *   No object) with counts (`status` of the summary).
  * @returns {Object} the filter: `element`, `set(state)`, `state()`, `setCounts(counts, model)`, `setModel(hasModel)`
  *   and `refresh()` (texts again).
  */
-export function createReviewFilter({ onChange, onEverything = null }) {
+export function createReviewFilter({ onChange, onEverything = null, boxes = false }) {
   /** @type {ReviewState} */
-  let state = { segment: "to_label", level: null, includeReference: false };
+  let state = { segment: "to_label", level: null, includeReference: false, status: null };
   let counts = null;
   let model = null;
   let hasModel = true;
   let announced = null;
   const segments = el("div", { class: "segmented review-segments", role: "radiogroup" });
   const levels = el("div", { class: "review-levels", role: "group" });
+  const statuses = el("div", { class: "review-statuses", role: "group" });
+  const statusNote = el("p", { class: "muted review-status-note" });
+  const noteText = el("span");
+  const noteClose = el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => dismissNote() });
+  statusNote.append(noteText, " ", noteClose);
   const include = el("input", { type: "checkbox", class: "review-include-box" });
   const includeText = el("span");
   const includeHelp = el("span", { class: "muted review-include-help" });
@@ -54,7 +67,7 @@ export function createReviewFilter({ onChange, onEverything = null }) {
   const source = el("p", { class: "muted review-source" });
   const everything = onEverything ? el("button", { type: "button", class: "btn btn-link btn-sm review-everything", onclick: () => onEverything() }) : null;
   const live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
-  const element = el("div", { class: "review-filter" }, el("div", { class: "review-row" }, segments, everything), levels, includeRow, source, live);
+  const element = el("div", { class: "review-filter" }, el("div", { class: "review-row" }, segments, everything), levels, statuses, statusNote, includeRow, source, live);
 
   /**
    * Apply a change the person made.
@@ -95,7 +108,7 @@ export function createReviewFilter({ onChange, onEverything = null }) {
         disabled,
         title: disabled ? t("ui.review.learn_first") : null,
         "data-segment": segment,
-        onclick: () => change({ segment, level: segment === "review" ? state.level : null }),
+        onclick: () => change({ segment, level: segment === "review" ? state.level : null, status: null }),
       },
       el(
         "span",
@@ -132,6 +145,41 @@ export function createReviewFilter({ onChange, onEverything = null }) {
   }
 
   /**
+   * Hide the note about what the states teach, for good in this browser.
+   */
+  function dismissNote() {
+    writeSetting(NOTE_KEY, "yes");
+    paint();
+  }
+
+  /**
+   * Build one chip of the states under "Labeled".
+   * @param {string|null} status - the state, or null for all of them.
+   * @returns {HTMLElement} the chip.
+   */
+  function statusChip(status) {
+    const value = counts?.status ? (status === null ? STATUS_CHIPS.reduce((sum, key) => sum + (counts.status[key] ?? 0), 0) : (counts.status[status] ?? 0)) : null;
+    const word = t(status === null ? "ui.status.all" : `ui.status.${status}`);
+    return el(
+      "button",
+      {
+        type: "button",
+        class: `chip chip-status ${status === null ? "is-all" : `is-${status}`}`,
+        "aria-pressed": String(state.status === status),
+        "aria-label": value === null ? word : `${word}, ${t("ui.picker.images", { count: value })}`,
+        title: status === null ? null : t(`ui.status.hint.${status}`),
+        "data-status": status ?? "all",
+        onclick: () => {
+          change({ status });
+          live.textContent = value === null ? "" : t("ui.status.live", { state: word, count: value });
+        },
+      },
+      el("span", { text: word, "aria-hidden": "true" }),
+      el("span", { class: "review-count", text: value === null ? "" : formatNumber(value), "aria-hidden": "true" }),
+    );
+  }
+
+  /**
    * Draw everything for the current state and counts.
    */
   function paint() {
@@ -141,6 +189,13 @@ export function createReviewFilter({ onChange, onEverything = null }) {
     levels.hidden = !reviewing;
     levels.setAttribute("aria-label", t("ui.review.levels"));
     levels.replaceChildren(...(reviewing ? [levelChip(null), ...LEVEL_CHIPS.map(levelChip)] : []));
+    const states = boxes && state.segment === "labeled";
+    statuses.hidden = !states;
+    statuses.setAttribute("aria-label", t("ui.status.group"));
+    statuses.replaceChildren(...(states ? [statusChip(null), ...STATUS_CHIPS.map(statusChip)] : []));
+    statusNote.hidden = !states || readSetting(NOTE_KEY, "no") === "yes";
+    noteText.textContent = t("ui.status.note");
+    noteClose.textContent = t("ui.status.dismiss");
     const held = count("held_back") ?? 0;
     includeRow.hidden = !reviewing || (held === 0 && !state.includeReference);
     include.checked = state.includeReference;
@@ -170,7 +225,7 @@ export function createReviewFilter({ onChange, onEverything = null }) {
     if (next !== null) {
       event.preventDefault();
       event.stopPropagation();
-      change({ segment: next, level: next === "review" ? state.level : null });
+      change({ segment: next, level: next === "review" ? state.level : null, status: null });
       segments.querySelector(`[data-segment="${next}"]`)?.focus();
     }
   });

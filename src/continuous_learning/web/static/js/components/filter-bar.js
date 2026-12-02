@@ -16,8 +16,8 @@ import { createClassFilter } from "./class-filter.js";
 import { LEVELS, LEVEL_ICONS, levelText } from "./provenance-chip.js";
 import { icon } from "../shell/icons.js";
 
-/** The filters of a type of boxes: marked complete, with at least one box, neither (docs/models/README.md 2.4). */
-export const MARKS = { complete: "ui.data.filter.complete", boxes: "ui.data.filter.boxes", empty: "ui.data.filter.empty" };
+/** The states of an image of boxes, as the strings of the filter (`ui.status.*`). */
+const STATES = ["in_progress", "complete", "no_object"];
 
 const KINDS = {
   all: "ui.data.filter.all",
@@ -33,7 +33,7 @@ const KINDS = {
  * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes of the project.
  * @param {boolean} [options.reference=false] - add the "Reference" segment (the Data grid has it; the Label queue never
  *   does, so the person labels blind).
- * @param {boolean} [options.marks=false] - add the chips "Complete / With boxes / Empty" (a type of boxes).
+ * @param {boolean} [options.states=false] - a type of boxes: the "Show" select also has In progress, Complete and No object.
  * @param {boolean} [options.compact=false] - one "Show" select instead of the segmented controls (a narrow panel).
  * @param {boolean} [options.kinds=true] - draw the kinds (All, Unlabeled, Labeled); false when the review filter
  *   (`review-filter.js`) gives the segments and this bar only adds "By class".
@@ -42,7 +42,7 @@ const KINDS = {
  * @param {Function} options.onChange - called with the new filter `{kind, classIds, level?}` when the person picks one.
  * @returns {Object} the bar: `element`, `set(filter)`, `setClasses(classes)`, `setLevels(on)` and `refresh()` (texts again).
  */
-export function createFilterBar({ projectId, type = CLASSIFICATION, classes: initial, reference = false, levels: initialLevels = false, marks = false, compact = false, kinds: withKinds = true, onChange }) {
+export function createFilterBar({ projectId, type = CLASSIFICATION, classes: initial, reference = false, levels: initialLevels = false, states = false, compact = false, kinds: withKinds = true, onChange }) {
   let classes = initial;
   let levels = initialLevels;
   let filter = ALL;
@@ -65,15 +65,15 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
    * @returns {HTMLElement} the select.
    */
   function showSelect() {
-    const choices = [...Object.entries(KINDS).map(([kind, key]) => [kind, t(key)]), ...(marks ? Object.entries(MARKS).map(([value, key]) => [`marks-${value}`, t(key)]) : [])];
+    const choices = [...Object.entries(KINDS).map(([kind, key]) => [kind, t(key)]), ...(states ? STATES.map((value) => [`status-${value}`, t(`ui.status.${value}`)]) : [])];
     const select = el("select", { class: "input input-sm show-select", "aria-label": t("ui.data.filter.label") }, ...choices.map(([value, text]) => el("option", { value, text })));
-    select.value = filter.kind === "marks" ? `marks-${filter.marks}` : filter.kind;
+    select.value = filter.kind === "status" ? `status-${filter.status?.[0]}` : filter.kind;
     if (!choices.some(([value]) => value === select.value)) {
       select.selectedIndex = -1;  // a class (or a level) is chosen: the chip says which
     }
     select.addEventListener("change", () => {
       const [kind, value] = select.value.split("-");
-      change(kind === "marks" ? { kind, classIds: [], marks: value } : withClassIds({ kind: select.value }, filter.classIds ?? []));
+      change(kind === "status" ? { kind, classIds: filter.classIds ?? [], status: [value] } : withClassIds({ kind: select.value }, filter.classIds ?? []));
     });
     return select;
   }
@@ -128,28 +128,9 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
           ),
         ]
       : [];
-    const boxed = marks && !compact
-      ? [
-          el("span", { class: "chip-group-divider", "aria-hidden": "true" }),
-          el("span", { class: "chip-group-label muted", text: t("ui.data.filter.status") }),
-          el(
-            "div",
-            { class: "segmented segmented-marks" },
-            ...Object.entries(MARKS).map(([value, key]) =>
-              el("button", {
-                type: "button",
-                "data-filter": `marks-${value}`,
-                "aria-pressed": String(filter.kind === "marks" && filter.marks === value),
-                text: t(key),
-                onclick: () => change({ kind: "marks", classIds: [], marks: value }),
-              }),
-            ),
-          ),
-        ]
-      : [];
     const shown = withKinds ? [chips] : kinds.filter((button) => button.dataset.filter === "reference");  // the segments are elsewhere
     classFilter.set(filter.classIds ?? []);
-    element.replaceChildren(...shown, classFilter.element, ...boxed, ...suggested);
+    element.replaceChildren(...shown, classFilter.element, ...suggested);
   }
 
   paint();
