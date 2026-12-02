@@ -793,7 +793,6 @@
   "ui.batch.failed_title.one": "{count} image could not be labeled",
   "ui.batch.failed_title.other": "{count} images could not be labeled",
   "ui.batch.failed_body": "These images were not changed. The reason is next to each name.",
-  "ui.label.project": "Project \"{name}\"",
   "ui.label.no_classes": "This project has no classes yet. Add the classes first, then come back to label.",
   "ui.label.go_project": "Add classes in the project",
   "ui.label.no_images": "This project has no images yet. Import some in Data, then come back to label.",

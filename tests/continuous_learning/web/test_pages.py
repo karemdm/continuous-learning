@@ -724,7 +724,7 @@ def test_the_queue_toolbar_has_two_rows_and_the_model_line_is_a_tooltip():
 def test_reject_is_not_offered_on_a_dont_know_and_the_key_does_nothing_there():
     screen = read_static("js", "components", "label-screen.js")
     assert (
-        'guessed ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.review.rej'
+        'guessed ? el("button", { type: "button", class: "btn btn-secondary", text: t("ui.review.rej'
         in screen
     )
     reject = screen[screen.index("function canReject() {") :]
@@ -2549,3 +2549,35 @@ def test_the_order_menu_and_the_reasons_are_words_never_numbers():
         for key in ("unsure", "looks_new", "variety"):
             assert not re.search(r"[0-9%]", words[f"ui.review.reason.{key}"])
         assert not re.search(r"[0-9%]", words["ui.review.order.help"])
+
+
+def test_every_section_keeps_the_sidebar_the_person_chose_and_label_has_a_page_title_like_the_others():
+    sidebar = read_static("js", "shell", "sidebar.js")
+    assert 'return !matches(WIDE);' in sidebar and 'section === "label"' not in sidebar
+    css = read_static("css", "label.css")
+    head = css[css.index(".label-head .area-title") :].splitlines()[0]
+    assert "var(--text-xl)" in head and "label-project" not in css
+    page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    assert "label-project" not in page
+
+
+def test_the_answers_are_buttons_of_the_normal_size_and_the_everything_link_is_a_ghost_button():
+    screen = read_static("js", "components", "label-screen.js")
+    answers = screen[screen.index("ui.review.accept") - 200 : screen.index("ui.review.reject") + 200]
+    assert "btn-sm" not in answers
+    assert "btn btn-ghost btn-sm review-everything" in read_static("js", "components", "review-filter.js")
+
+
+def test_the_class_list_reserves_the_key_slot_of_every_row_and_hides_the_keys_on_touch():
+    picker = read_static("js", "components", "class-picker.js")
+    assert "picker-key-slot" in picker
+    css = read_static("css", "label.css")
+    assert ".picker-key-slot { visibility: hidden; }" in css
+    assert "@media (pointer: coarse) { .picker-key { display: none; } }" in css
+    assert "min-block-size: 44px" in css[css.index("design review #541") :]
+
+
+def test_the_activity_button_has_a_visible_name_like_the_other_icon_buttons():
+    shell = (STATIC_DIR.parent / "templates" / "base.html").read_text(encoding="utf-8")
+    button = shell[shell.index('id="activity-button"') : shell.index('id="activity-count"')]
+    assert 'data-i18n-title="ui.activity.label"' in button

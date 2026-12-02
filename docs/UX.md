@@ -87,8 +87,8 @@ nothing else: the top bar is neutral and the page title and primary buttons are 
 
 - The **project switcher** shows the name of the open project; it opens a menu with a search box and the projects,
   newest first, and **All projects** at the bottom. Choosing a project keeps the section.
-- **Collapsing**: the button keeps the choice in the browser. The sidebar collapses by itself on Label (the image needs the width)
-  and below 1280 px; there the button opens it over the page for a moment (Esc, a click outside or a choice closes it).
+- **Collapsing**: the button keeps the choice in the browser. The sidebar collapses by itself only below 1280 px,
+  and the same on every section (Label gets its width from the 280 px right panel and a narrow gutter, not from the navigation); there the button opens it over the page for a moment (Esc, a click outside or a choice closes it).
   Collapsed items keep their names as tooltips and in the accessible name.
 - Below 768 px the sidebar is a **drawer** opened by the menu button of the top bar, with a scrim; Esc closes it.
 
@@ -432,7 +432,8 @@ viewport-fit workspace (`100dvh` minus the header, from 768 px up). Panels scrol
 takes all the remaining space, so the image is as large as the screen allows and the page does not scroll: at least 60%
 of the window width at 1280 px (queue collapsed). While the workspace shows, the sidebar keeps only its icons.
 
-- **Header strip** (built, 40 px): title, project and the progress in **one line** ("22 of 1,009 labeled (2%)" with the
+- **Header strip** (built, 40 px): the same 20/28 title as every screen (the breadcrumb names the project, so there is
+  no subtitle), the task select and the progress in **one line** ("22 of 1,009 labeled (2%)" with the
   segmented bar; the counts per class are in the class list) and the keyboard help. The type switcher is planned.
 - **Learn and suggest** (built, classification): the button sits in the header strip (and in Data). It is disabled
   with the reason beside it until two classes have two examples; the state is read when the page opens, so the button
@@ -488,7 +489,10 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   Accept 40 % of the width (primary) and the others 30 % each, with the short labels "Accept", "Other class" ("Pick
   class" on Don't know) and "Reject" under 480 px, `nowrap`, and the "You rejected Frost before." line (12/16, muted)
   under the bar; the corner chip is then the
-  only chip of the suggestion; with a touch screen the segments are 44 px and the chips 36 px. A change of the
+  only chip of the suggestion; with a touch screen the segments, chips and tabs have a 44 px hit area, the whole
+  "go to the next image" row is one 44 px label and a class row is 44 px. The class list reserves a 24 px slot for the
+  key badge on every row (empty from the tenth class) and does not draw the badges on a touch screen. The answers are
+  the normal 32 px buttons (`btn-lg` is for the one main action of a screen). A change of the
   number to review is announced politely ("Suggestions to review: 133").
 - **Most useful first** (built, Label): "To label" and "Suggestions to review" have the menu **Order** at the
   right of the segments (a native select, 32 px, 44 px on touch; under 768 px it takes the whole width under the

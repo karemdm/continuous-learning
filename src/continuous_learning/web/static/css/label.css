@@ -38,8 +38,7 @@
 /* ---------- the header strip: title, project and the progress in one line ---------- */
 
 .label-head { flex-wrap: nowrap; align-items: center; gap: var(--space-2) var(--space-4); min-block-size: 40px; margin-block-end: var(--space-2); }
-.label-head .area-title { flex: none; font-size: var(--text-lg); line-height: 1.5; }
-.label-project { flex: 0 1 auto; min-inline-size: 0; max-inline-size: 18rem; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+.label-head .area-title { flex: none; font-size: var(--text-xl); line-height: 1.4; }  /* the same 20/28 title as every screen; the breadcrumb names the project */
 /* the task and job open (Label opened from a job): the name, the previous and next job, and the way out */
 .label-scope-host[hidden] { display: none; }
 .label-scope-host { flex: 0 1 auto; min-inline-size: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
@@ -49,8 +48,7 @@
 .label-scope-host .scope-field .input { min-block-size: var(--control-md); max-inline-size: 11rem; font-size: var(--text-base); }
 .label-scope { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .label-scope-text { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.label-head:has(.label-scope-host:not([hidden])) .label-project { max-inline-size: 9rem; }
-@media (max-width: 1099px) { .label-head { flex-wrap: wrap; } .label-progress { flex-basis: 18rem; } }
+.label-head:has(.label-scope-host:not([hidden])) @media (max-width: 1099px) { .label-head { flex-wrap: wrap; } .label-progress { flex-basis: 18rem; } }
 .label-progress { flex: 1 1 12rem; min-inline-size: 0; }
 .label-progress .progress { display: flex; align-items: center; gap: var(--space-3); padding: 0; border: 0; background: none; }
 .label-progress .progress-text { flex: none; display: inline-flex; align-items: center; font-size: var(--text-base); white-space: nowrap; }
@@ -473,7 +471,7 @@
   flex: none;
   display: inline-grid;
   place-items: center;
-  min-inline-size: 18px;
+  min-inline-size: 24px;
   block-size: 18px;
   padding-inline: var(--space-1);
   border: 1px solid var(--border-strong);
@@ -672,8 +670,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-queue { order: 3; }
   .label-head { flex-wrap: wrap; margin-block-end: var(--space-2); }
   .label-head .area-title { font-size: var(--text-lg); }
-  .label-project { display: none; }
-  .label-head { align-items: center; }
+    .label-head { align-items: center; }
   .label-scope-host { flex: 1 1 calc(100% - 7rem); min-inline-size: 0; }  /* the title and the task share the first line */
   .label-progress { flex: 1 1 6rem; min-inline-size: 6rem; }  /* the progress and Learn again share the second */
   .label-learn { flex: none; }
@@ -1130,4 +1127,15 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 @media (min-width: 768px) and (max-width: 1399px) {
   /* the header has to hold the auto-learn bar: Keyboard shortcuts keeps its icon and its name for screen readers */
   .label-head #label-keys span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* ---------- design review #541: one slot for the key badge, 44 px targets on touch ---------- */
+
+.picker-key-slot { visibility: hidden; }  /* classes 10 and up keep the 24 px slot, so every swatch and name start at the same x */
+@media (pointer: coarse) { .picker-key { display: none; } }  /* the keys 1-9 are keyboard hints: not drawn on a touch screen */
+@media (pointer: coarse), (max-width: 767px) {
+  .tab { position: relative; }
+  .tab::after { content: ""; position: absolute; inset-inline: 0; inset-block: calc((2.25rem - 44px) / 2); }  /* a 44 px hit area on a 36 px tab */
+  .label-classes .picker-option, .picker[data-compact="true"] .picker-option { min-block-size: 44px; }
+  .label-classes .check { min-block-size: 44px; }  /* the whole row is the label: one 44 px target */
 }

@@ -128,7 +128,7 @@ export function createClassPicker({
         title: item.name,
         style: `--c: ${item.color}`,
       },
-      numbered && place < KEYED ? el("span", { class: "picker-key", "aria-hidden": "true", text: String(place + 1) }) : null,
+      numbered ? el("span", { class: place < KEYED ? "picker-key" : "picker-key picker-key-slot", "aria-hidden": "true", text: place < KEYED ? String(place + 1) : "" }) : null,
       classSwatch(item),
       el("span", { class: "picker-name", text: item.name }),
       el("span", { class: "picker-count", "aria-hidden": "true", text: formatNumber(count) }),

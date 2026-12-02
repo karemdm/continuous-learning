@@ -105,7 +105,6 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     return;
   }
   q("#label-loading").hidden = true;
-  q("#label-project").textContent = t("ui.label.project", { name: project.name });
 
   /**
    * Show a sentence and a link instead of the screen.
@@ -973,7 +972,6 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   document.addEventListener(
     "cl:language",
     () => {
-      q("#label-project").textContent = t("ui.label.project", { name: project.name });
       canvas.element.setAttribute("aria-label", t("ui.boxes.canvas"));
       paintScope();
       progress.refresh();

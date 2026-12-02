@@ -1,0 +1,1 @@
+- Label has the same 20/28 page title as the other screens, keeps the sidebar the person chose, shows the answers as 32 px buttons, keeps the class names aligned from the tenth class on, hides the keyboard badges and gives tabs, rows and the "go to the next image" check a 44 px target on touch, and the activity button has a tooltip (#541, #539).

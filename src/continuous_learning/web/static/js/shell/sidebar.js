@@ -3,7 +3,7 @@
  * the bottom bar of a phone, the project switcher and how they collapse.
  *
  * The sidebar is 232 px wide and collapses to 56 px of icons (the choice is remembered in the browser). It is
- * collapsed by itself on the Label section and below 1280 px, where the toggle opens it over the page for a moment
+ * collapsed by itself below 1280 px, where the toggle opens it over the page for a moment
  * (a "peek") instead of pushing the page. Below 768 px it is a drawer that the menu button of the top bar opens, and
  * the bottom bar takes over: Overview, Data, Label, Models and More.
  * @module shell/sidebar
@@ -40,11 +40,11 @@ function matches(query) {
 }
 
 /**
- * Tell whether the sidebar collapses by itself (a narrow window, or the Label workspace that needs the width).
+ * Tell whether the sidebar collapses by itself (a narrow window; the same on every section).
  * @returns {boolean} true when it is collapsed whatever the person chose.
  */
 function autoCollapsed() {
-  return !matches(WIDE) || state.section === "label";
+  return !matches(WIDE);
 }
 
 /**

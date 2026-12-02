@@ -138,7 +138,6 @@ export async function mountLabel(root, project, signal, scope = null) {
     return;
   }
   q("#label-loading").hidden = true;
-  q("#label-project").textContent = t("ui.label.project", { name: project.name });
 
   /**
    * Show a sentence and a link instead of the screen (no classes yet, no images yet).
@@ -614,7 +613,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       el("span", { class: "held-text", text: t("ui.review.held_strip") }),
       ...(revealed.has(image.id)
         ? []
-        : [el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.review.show_suggestion"), onclick: () => { revealed.add(image.id); loadSuggestion(image); paintCurrent(); } })]),
+        : [el("button", { type: "button", class: "btn btn-secondary", text: t("ui.review.show_suggestion"), onclick: () => { revealed.add(image.id); loadSuggestion(image); paintCurrent(); } })]),
     );
   }
 
@@ -628,14 +627,14 @@ export async function mountLabel(root, project, signal, scope = null) {
     return el(
       "span",
       { class: "answer-buttons", role: "group", "aria-label": t("ui.review.answers") },
-      guessed ? el("button", { type: "button", class: "btn btn-primary btn-sm", text: t("ui.review.accept"), title: t("ui.review.accept_key"), onclick: accept }) : null,
+      guessed ? el("button", { type: "button", class: "btn btn-primary", text: t("ui.review.accept"), title: t("ui.review.accept_key"), onclick: accept }) : null,
       el(
         "button",
-        { type: "button", class: "btn btn-secondary btn-sm answer-pick", onclick: () => openSearch() },
+        { type: "button", class: "btn btn-secondary answer-pick", onclick: () => openSearch() },
         el("span", { class: "answer-long", text: t(guessed ? "ui.review.pick" : "ui.review.pick_class") }),
         el("span", { class: "answer-short", text: t(guessed ? "ui.review.pick_short" : "ui.review.pick_class_short") }),
       ),
-      guessed ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.review.reject"), title: t("ui.review.reject_key"), onclick: reject }) : null,
+      guessed ? el("button", { type: "button", class: "btn btn-secondary", text: t("ui.review.reject"), title: t("ui.review.reject_key"), onclick: reject }) : null,
     );
   }
 
@@ -1419,7 +1418,6 @@ export async function mountLabel(root, project, signal, scope = null) {
   document.addEventListener(
     "cl:language",
     () => {
-      q("#label-project").textContent = t("ui.label.project", { name: project.name });
       paintScope();
       progress.refresh();
       filters.refresh();

@@ -793,7 +793,6 @@
   "ui.batch.failed_title.one": "{count} imagem não pôde ser rotulada",
   "ui.batch.failed_title.other": "{count} imagens não puderam ser rotuladas",
   "ui.batch.failed_body": "Estas imagens não foram alteradas. O motivo está ao lado de cada nome.",
-  "ui.label.project": "Projeto \"{name}\"",
   "ui.label.no_classes": "Este projeto ainda não tem classes. Adicione as classes primeiro e depois volte para rotular.",
   "ui.label.go_project": "Adicionar classes no projeto",
   "ui.label.no_images": "Este projeto ainda não tem imagens. Importe algumas em Dados e depois volte para rotular.",

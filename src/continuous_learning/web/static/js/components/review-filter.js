@@ -91,7 +91,7 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
   const includeHelp = el("span", { class: "muted review-include-help sr-only" });
   const includeRow = el("label", { class: "check review-include" }, include, includeText, includeHelp);
   const source = el("div", { class: "review-source", role: "status", "aria-live": "polite", "aria-atomic": "true" });
-  const everything = onEverything ? el("button", { type: "button", class: "btn btn-link btn-sm review-everything", onclick: () => onEverything() }) : null;
+  const everything = onEverything ? el("button", { type: "button", class: "btn btn-ghost btn-sm review-everything", onclick: () => onEverything() }) : null;
   const live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
   const orderSelect = el("select", { class: "input review-order-select", id: "review-order", onchange: () => chooseOrder(orderSelect.value) });
   const orderLabel = el("label", { class: "review-order-label", for: "review-order" });
