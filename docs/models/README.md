@@ -55,7 +55,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Classification | memory | DINOv2 + automatic head | Apache-2.0 | good | GPU ViT-B/14, CPU ViT-S/14 | available |
 | Classification | memory | SigLIP 2 ViT-B/16 + automatic head | Apache-2.0 | slow | ViT-B/16 on every device | available |
 | Classification | memory | ConvNeXt-T / EfficientNet-B0 (timm, ImageNet) + automatic head | Apache-2.0 | good | ConvNeXt-T on every device | available |
-| Classification | memory | DINOv3 + automatic head | DINOv3 License, gated | good (S) | | planned |
+| Classification | memory | DINOv3 + automatic head | DINOv3 License; timm copies ungated, `custom` | good (S) | | planned |
 | Classification | finetune | EfficientNet-B0 or DINOv2 ViT-S/14, last blocks + linear head (timm) | Apache-2.0 | slow, warned | GPU ViT-S/14, CPU EfficientNet-B0 | available |
 | Classification | finetune | DINOv2 ViT-B/14 or LoRA, ConvNeXt | Apache-2.0 | slow, warned | | planned |
 | Detection | derived | Boxes from regions or anomaly map | inherits | good | | planned |
@@ -72,7 +72,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Semantic seg. | matching | Patch k-NN on labelled patches | Apache-2.0 | good | | planned |
 | Semantic seg. | finetune | U-Net (segmentation_models_pytorch) | MIT [Verify]; encoder weights per checkpoint [Verify] | slow, warned | | planned |
 | Semantic seg. | finetune | SegFormer | NVIDIA non-commercial licence [Verify]: research only | slow, warned | | planned |
-| Semantic seg. | matching | INSID3 (in-context, frozen DINOv3) | Code Apache-2.0; DINOv3 weights, gated | slow | | planned |
+| Semantic seg. | matching | INSID3 (in-context, frozen DINOv3) | Code Apache-2.0; DINOv3 timm copies ungated, `custom` licence | slow | | planned |
 | Anomaly | normal_only | AnomalyDINO (patch k-NN on DINOv2) | Apache-2.0 | good at 448 px | GPU and CPU | planned |
 | Anomaly | normal_only | PatchCore (own implementation or Anomalib) | Apache-2.0 | fair | | planned |
 | Anomaly | normal_only | PaDiM / EfficientAD (Anomalib) | Apache-2.0 (Anomalib); EfficientAD weights [Verify] | fair | | planned |
