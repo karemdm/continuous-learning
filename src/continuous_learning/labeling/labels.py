@@ -2334,9 +2334,11 @@ class Labels:
     ) -> list[JsonObject]:
         """Give the dataset view of an annotation type of boxes: what a family learns from (no paths yet).
 
-        Each line is ``dataset_item`` of one image: its support boxes, ``complete`` and ``absent``. Only
-        images with a label are read (the index tells which); an image without boxes, ``complete`` or
-        ``absent`` is unknown and is not listed, so it is never a negative. Reference labels are never read.
+        Each line is ``dataset_item`` of one image: its support boxes, ``complete`` and ``absent``. Only the
+        images marked complete are read (the index tells which): Complete (every object is drawn) and No
+        object (complete with no box). An In progress image (boxes or an absent mark, not complete) may miss
+        objects, which would be taught as background, so it is left out, and so is an image with no label.
+        Reference labels are never read.
 
         Args:
             project_id: the project id.
@@ -2361,7 +2363,7 @@ class Labels:
             entries = self._index(project_id, annotation_type).entries
             for image_id in known:
                 entry = entries.get(image_id)
-                if entry is None or not entry.labeled:
+                if entry is None or not entry.complete:
                     continue
                 record = self._read(project_id, image_id).record(annotation_type)
                 line = dataset_item(image_id, record.objects, record.complete, record.absent, allowed)

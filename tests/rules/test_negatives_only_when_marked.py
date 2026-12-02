@@ -1,7 +1,9 @@
 """Without a negative signal a missing box is unknown, never a negative (family contract 2.4, open world).
 
-The dataset view of a type of boxes lists an image only when it has a support box, the ``complete`` mark or a
-class marked absent, and ``complete`` is given only when every box of the image is part of the support.
+The dataset view of a type of boxes lists an image only when it is marked ``complete`` (Complete, No object):
+an In progress image (boxes or a class marked absent, not complete) may miss objects, which would be taught as
+background, so it never reaches detection training. ``complete`` is given only when every box of the image is
+part of the support.
 """
 
 import pytest
@@ -37,18 +39,26 @@ def setup(tmp_path):
         yield Labels(projects, Images(projects)), project.id
 
 
-def test_an_image_without_complete_or_absent_never_gives_negatives(setup):
+def test_an_in_progress_image_never_reaches_the_detection_dataset(setup):
     labels, pid = setup
-    labels.set_boxes(pid, IMAGES[0], [BoxInput(None, "c001", BOX)], 0)  # boxes, not complete
-    labels.set_boxes(pid, IMAGES[1], [], 0, complete=True)  # nothing here: all background
-    labels.set_boxes(pid, IMAGES[2], [], 0, absent=["c002"])  # no Void here, the rest unknown
+    labels.set_boxes(pid, IMAGES[0], [BoxInput(None, "c001", BOX)], 0)  # boxes, not complete: In progress
+    labels.set_boxes(pid, IMAGES[1], [], 0, complete=True)  # nothing here: No object, all background
+    labels.set_boxes(pid, IMAGES[2], [], 0, absent=["c002"])  # no Void here, the rest unknown: In progress
     labels.set_boxes(pid, IMAGES[3], [BoxInput(None, "c001", BOX)], 0)
     labels.set_boxes(pid, IMAGES[3], [], 1)  # boxes removed again: unknown, not a negative
+    labels.set_boxes(pid, IMAGES[4], [BoxInput(None, "c001", BOX)], 0, complete=True)  # Complete
     view = {line["image_id"]: line for line in labels.box_dataset(pid)}
-    assert set(view) == {IMAGES[0], IMAGES[1], IMAGES[2]}  # IMAGES[3] and IMAGES[4] are unknown
-    assert view[IMAGES[0]]["complete"] is False and view[IMAGES[0]]["absent"] == []
+    assert set(view) == {IMAGES[1], IMAGES[4]}  # the other three are In progress or unknown
     assert view[IMAGES[1]] == {"image_id": IMAGES[1], "objects": [], "absent": [], "complete": True}
-    assert view[IMAGES[2]]["complete"] is False and view[IMAGES[2]]["absent"] == ["c002"]
+    assert view[IMAGES[4]]["complete"] is True and len(view[IMAGES[4]]["objects"]) == 1
+
+
+def test_an_image_leaves_the_dataset_when_it_stops_being_complete(setup):
+    labels, pid = setup
+    labels.set_boxes(pid, IMAGES[0], [BoxInput(None, "c001", BOX)], 0, complete=True)
+    assert [line["image_id"] for line in labels.box_dataset(pid)] == [IMAGES[0]]
+    labels.set_boxes(pid, IMAGES[0], [BoxInput(None, "c001", BOX)], 1, complete=False)  # In progress again
+    assert labels.box_dataset(pid) == []
 
 
 def test_complete_is_dropped_when_a_box_of_the_image_is_not_an_example():

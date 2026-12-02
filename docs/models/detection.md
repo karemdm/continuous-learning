@@ -16,8 +16,10 @@ the current class from keys 1 to 9, undo and redo, and a keyboard-only flow; "Ma
 
 The dataset view a detection family reads (`Labels.box_dataset`, one line per image, the shape of
 [2.3.1](README.md#231-what-the-core-hands-to-a-worker)) holds the support boxes (`human`, `corrected`,
-`confirmed`; `accepted_batch` only when the project opts in), `absent` and `complete`. An image without a box,
-`complete` or `absent` is not listed, so it is never a negative; `complete` is dropped for an image that has a box
+`confirmed`; `accepted_batch` only when the project opts in), `absent` and `complete`. Only Complete and No object
+images are listed (the ones marked complete): an In progress image (boxes or an absent mark, not complete) may miss
+objects, which would be taught as background, so it never trains detection, and an image with no label is unknown;
+`complete` is dropped for an image that has a box
 left out of the support, because its object would otherwise become background. For a training the core writes
 it into the job folder as `dataset.jsonl` (`ml/box_data.py`), each line with the path of the stored original,
 its size in pixels and its group (the near-duplicate group, else the image itself); a class with fewer boxes

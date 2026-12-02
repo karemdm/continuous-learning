@@ -6,9 +6,9 @@ device; the server prepares the data, follows the protocol and keeps the results
 **Train** (``submit_train``, then ``run_train``):
 
 1. **Data**: the dataset view of the type (``Labels.box_dataset``: the boxes a person drew, corrected or
-   confirmed, ``complete`` and ``absent``; never a reference box or a guess), restricted to the classes with
-   at least ``needs.min_per_class`` boxes (``ml/box_data.py``). Each version learns from all of it (full
-   replay).
+   confirmed, ``complete`` and ``absent``, of the images marked complete only: an In progress image is left
+   out; never a reference box or a guess), restricted to the classes with at least ``needs.min_per_class``
+   boxes (``ml/box_data.py``). Each version learns from all of it (full replay).
 2. **Split**: training and validation by the main class of each image and by near-duplicate group
    (``ml/split.py``), with the seed of the parameters. The training images go to the worker as
    ``dataset.jsonl``; the validation images only as images, their boxes stay in the server.

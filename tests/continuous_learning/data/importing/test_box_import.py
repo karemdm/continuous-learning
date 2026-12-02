@@ -458,3 +458,16 @@ def test_the_preview_counts_the_images_that_would_be_marked_complete(stack, pid,
     classes = stack[0].get(pid).classes_of(DETECTION)
     preview = build_box_preview(coco_scan(tmp_path, make_image), classes)
     assert (preview.images, preview.with_boxes, preview.without_boxes, preview.complete) == (3, 2, 1, 2)
+
+
+def test_an_imported_in_progress_image_never_reaches_the_detection_dataset(stack, pid, tmp_path, make_image):
+    scan = yolo_scan(tmp_path, make_image)
+    run(stack, pid, scan, [ClassChoice("Crack", NEW)], purpose="teach_all", all_listed=False)
+    assert stack[2].box_dataset(pid) == []  # In progress, or to label: nothing teaches detection
+    again = run(
+        stack, pid, scan, [ClassChoice("Crack", NEW)], purpose="teach_all", replace=True, all_listed=True
+    )
+    assert again.state == "done"
+    view = {line["image_id"]: line for line in stack[2].box_dataset(pid)}
+    # a (Complete) and c (No object) teach; b, with a refused line, stays In progress
+    assert sorted(len(line["objects"]) for line in view.values()) == [0, 1]

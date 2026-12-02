@@ -1231,17 +1231,20 @@ def test_marks_filter_complete_with_boxes_and_empty_images(labels, boxes_project
 
 def test_the_box_dataset_reads_the_support_and_refuses_a_type_of_classes(labels, boxes_project):
     pid, ids = boxes_project
-    labels.set_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c003", [0.5, 0.5, 0.4, 0.4])], 0)
+    labels.set_boxes(
+        pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c003", [0.5, 0.5, 0.4, 0.4])], 0, complete=True
+    )
     labels.set_boxes(
         pid, ids[1], [box("c002", [0.1, 0.1, 0.5, 0.5], source=ACCEPTED_BATCH)], 0, complete=True
     )
+    labels.set_boxes(pid, ids[2], [box("c002", [0.1, 0.1, 0.5, 0.5])], 0)  # In progress: never listed
     view = labels.box_dataset(pid)
     assert [line["image_id"] for line in view] == [
         ids[0]
     ]  # the bulk-accepted image teaches nothing by default
     assert [item["class"] for item in view[0]["objects"]] == ["c002", "c003"]
     opted = labels.box_dataset(pid, include_batch_accepted=True)
-    assert [line["complete"] for line in opted] == [False, True]
+    assert [line["complete"] for line in opted] == [True, True]
     with pytest.raises(TypeNotAvailable):
         labels.box_dataset(pid, annotation_type="classification")
 
@@ -1333,7 +1336,7 @@ def test_promoting_box_references_makes_them_examples_with_the_import_provenance
         ("c003", "human", "import"),
     ]
     assert labels.reference_ids(pid, "detection") == set()
-    assert [item["image_id"] for item in labels.box_dataset(pid)] == [ids[0], ids[1]]
+    assert [item["image_id"] for item in labels.box_dataset(pid)] == [ids[0]]  # ids[1] was drawn, In progress
     assert (
         labels.promote_reference(pid, [ids[0]], annotation_type="detection").failed[0].code == "no_reference"
     )
