@@ -74,7 +74,9 @@ def store(tmp_path, make_image):
 def test_the_view_adds_path_size_and_group_and_never_reads_a_reference(store, tmp_path):
     images, labels, pid, ids = store
     labels.set_boxes(pid, ids[0], [BoxInput(None, "c001", [0.1, 0.1, 0.5, 0.5], HUMAN)], 0, complete=True)
-    labels.set_boxes(pid, ids[1], [BoxInput(None, "c001", [0.2, 0.2, 0.3, 0.3], ACCEPTED_BATCH)], 0)
+    labels.set_boxes(
+        pid, ids[1], [BoxInput(None, "c001", [0.2, 0.2, 0.3, 0.3], ACCEPTED_BATCH)], 0, complete=True
+    )
     labels.import_box_reference(
         pid, ids[2], [BoxInput(None, "c001", [0.1, 0.1, 0.4, 0.4], HUMAN)], False, "measure_all"
     )

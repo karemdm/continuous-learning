@@ -284,12 +284,12 @@ def test_the_learn_state_of_boxes_counts_boxes_per_class_and_the_images_since_th
     assert empty.per_class == dict.fromkeys(kit.class_ids, 0) and empty.min_classes == detect.MIN_CLASSES
     kit.populate(teach=3, references=4, unlabelled=0)
     (one,) = kit.add_images(1)
-    kit.labels.set_boxes(kit.pid, one, kit.boxes(0, 0), 0)
+    kit.labels.set_boxes(kit.pid, one, kit.boxes(0, 0), 0, complete=True)
     state = detect.box_learn_state(kit.images, kit.labels, kit.pid, "detection")
     assert state.per_class == {kit.class_ids[0]: 5, kit.class_ids[1]: 3}  # reference boxes never count
     assert (state.support, state.classes_ready, state.can_learn) == (4, 2, True)
     assert kit.scheduler.wait(kit.train().id, WAIT).state == "done"
     (two,) = kit.add_images(1)
-    kit.labels.set_boxes(kit.pid, two, kit.boxes(1), 0)
+    kit.labels.set_boxes(kit.pid, two, kit.boxes(1), 0, complete=True)
     after = detect.box_learn_state(kit.images, kit.labels, kit.pid, "detection")
     assert (after.latest, after.new_since_last) == (1, 1)
