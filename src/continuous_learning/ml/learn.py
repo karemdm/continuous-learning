@@ -23,6 +23,8 @@ fitted in the server) and does:
    support, a head or the measure. The guesses are kept with the card (``ml/versions.py``) and written in the
    ``suggestions`` of the label files while no version was made current, or when this one is; labels,
    provenance and ``rev`` are never touched.
+7. **Order.** The images it answered for, but the ones kept to measure, are put in the most useful order
+   (``ml/ranking.py``) and kept as ``models/m<N>/order.json`` for "Most useful first" in the Label screen.
 
 A new learning (after new labels) is a new job and a new card; the suggestions of the last one replace the
 previous ones.
@@ -65,6 +67,7 @@ from continuous_learning.ml.heads import (
 )
 from continuous_learning.ml.measure import measure
 from continuous_learning.ml.models import HEAD_FILE, list_cards, reserve_number, write_card, write_head
+from continuous_learning.ml.ranking import most_useful_order
 from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.versions import (
     CANCELLED,
@@ -75,6 +78,7 @@ from continuous_learning.ml.versions import (
     TRAIN_ORIGIN,
     RunLog,
     write_answers,
+    write_order,
     writes_suggestions,
 )
 from continuous_learning.projects.projects import CLASSIFICATION, require_type
@@ -262,6 +266,45 @@ def measure_model(
     result = measure(truth, answered, levels, group_ids)
     result["without_embedding"] = reference_total - len(rows)
     return result
+
+
+def useful_order(
+    ids: list[str],
+    targets: np.ndarray,
+    support: np.ndarray,
+    predictions: Predictions,
+    entries: dict[str, LabelEntry | None],
+    groups: dict[str, str],
+) -> list[tuple[str, str | None]]:
+    """Order the images a version answered for, most useful first (``ml/ranking.py``).
+
+    The images kept to measure are left out before ranking, not after: they are neither candidates nor
+    examples, so the order of every other image does not depend on them (the blind rule).
+
+    Args:
+        ids: the images with an embedding that nobody labelled, in the order of the predictions.
+        targets: their embeddings.
+        support: the embeddings of the examples.
+        predictions: the answers of the version for ``ids``.
+        entries: the label index entry of every image.
+        groups: the near-duplicate group of each image (an image without one is its own group).
+
+    Returns:
+        ``(image id, reason)``, most useful first.
+    """
+    rows = [
+        row
+        for row, image_id in enumerate(ids)
+        if not ((entry := entries.get(image_id)) and entry.in_evaluation)
+    ]
+    order = most_useful_order(
+        targets[rows],
+        support,
+        predictions.margin[rows],
+        [predictions.level[row] for row in rows],
+        [groups.get(ids[row], ids[row]) for row in rows],
+    )
+    return [(ids[rows[int(index)]], reason) for index, reason in zip(order.rows, order.reasons, strict=True)]
 
 
 def suggestions_of(
@@ -481,10 +524,9 @@ def learn_steps(
     )
     log.write(step=MEASURING)
     stored = load_groups(project_dir)
+    by_image = {} if stored is None else stored.by_image
     reference_total = sum(1 for entry in entries.values() if entry is not None and entry.in_evaluation)
-    measured = measure_model(
-        model, predictions, ids, entries, {} if stored is None else stored.by_image, reference_total
-    )
+    measured = measure_model(model, predictions, ids, entries, by_image, reference_total)
     if context.cancelled():
         return {"cancelled": True}
     levels = Counter(predictions.level)
@@ -533,6 +575,7 @@ def learn_steps(
         for row, image_id in enumerate(ids)
     ]
     write_answers(project_dir, number, dict(guesses))
+    write_order(project_dir, number, useful_order(ids, targets, vectors, predictions, entries, by_image))
     written = 0
     if writes_suggestions(project_dir, annotation_type, number):
         written = labels.suggest_many(

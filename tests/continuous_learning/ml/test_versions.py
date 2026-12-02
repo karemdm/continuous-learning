@@ -12,6 +12,7 @@ from continuous_learning.ml.versions import (
     next_seq,
     read_answers,
     read_current,
+    read_order,
     rebuild_runs,
     reconcile_runs,
     record_reference_look,
@@ -22,6 +23,7 @@ from continuous_learning.ml.versions import (
     suggesting_version,
     write_answers,
     write_current,
+    write_order,
     write_run,
     writes_suggestions,
 )
@@ -49,6 +51,20 @@ def test_the_answers_of_a_version_are_kept(tmp_path):
     path.write_text(json.dumps({"format_version": 1, "answers": []}))
     with pytest.raises(DamagedFile):
         read_answers(tmp_path, number)
+
+
+def test_the_order_of_a_version_is_kept(tmp_path):
+    number = reserve_number(tmp_path)
+    assert read_order(tmp_path, number) is None
+    write_order(tmp_path, number, [("i2", "unsure"), ("i1", None)])
+    assert read_order(tmp_path, number) == [("i2", "unsure"), ("i1", None)]
+    path = tmp_path / "models" / f"m{number}" / "order.json"
+    path.write_text(json.dumps({"format_version": 1, "images": [["i1"]]}))
+    with pytest.raises(DamagedFile):
+        read_order(tmp_path, number)
+    path.write_text(json.dumps({"format_version": 1, "images": {}}))
+    with pytest.raises(DamagedFile):
+        read_order(tmp_path, number)
 
 
 def test_the_first_look_at_the_errors_of_a_version_is_recorded_once(tmp_path):

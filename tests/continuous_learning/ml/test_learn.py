@@ -36,8 +36,9 @@ from continuous_learning.ml.learn import (
 )
 from continuous_learning.ml.measure import MEASURED, NOT_ENOUGH_DATA
 from continuous_learning.ml.models import HEAD_FILE, card_path, list_cards, version_dir
+from continuous_learning.ml.ranking import REASONS
 from continuous_learning.ml.runner import Limits
-from continuous_learning.ml.versions import list_runs, read_answers, write_current
+from continuous_learning.ml.versions import list_runs, read_answers, read_order, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
@@ -442,6 +443,18 @@ def test_the_answers_are_kept_and_only_the_current_version_writes_suggestions(st
     open_image = next(image for image in ids if stack.labels.get(stack.pid, image).suggestions)
     assert stack.labels.get(stack.pid, open_image).suggestions[0]["model"] == 1
     assert len(read_answers(project, 2)) == 24
+
+
+def test_the_order_is_kept_without_the_images_kept_to_measure(stack):
+    ids, truth = stack.populate(per_class=12, teach=4, references=6)
+    project = stack.images.projects.path_of(stack.pid)
+    stack.learn()
+    order = read_order(project, 1)
+    held = {image for image in ids if stack.labels.get(stack.pid, image).reference is not None}
+    taught = {image for image in ids if stack.labels.get(stack.pid, image).image_classes}
+    assert len(held) == 18 and len(order) == 6
+    assert {image for image, _ in order} == set(ids) - held - taught
+    assert all(reason is None or reason in REASONS for _, reason in order)
 
 
 def test_a_memory_family_names_its_backbone_and_refuses_what_does_not_learn_from_examples():

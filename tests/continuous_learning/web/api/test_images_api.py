@@ -5,6 +5,8 @@ import pytest
 from PIL import Image
 
 from continuous_learning.data import images as images_module
+from continuous_learning.ml.models import reserve_number, write_card
+from continuous_learning.ml.versions import write_order
 
 WAIT = 10
 
@@ -188,6 +190,7 @@ def test_list_is_paginated_in_import_order(client, pid, folder):
         "label",
         "reference",
         "suggestion",
+        "reason",
     }
     assert (item["width"], item["height"]) == (120, 80)
 
@@ -458,3 +461,38 @@ def test_a_second_upload_is_refused_while_an_import_is_queued_and_its_files_are_
     assert list((client.app.state.workspace.root / "tmp").glob("upload-*")) == []
     gate.set()
     assert wait_for(client, first.json()["id"])["state"] == "done"
+
+
+def test_most_useful_first_follows_the_order_of_the_suggesting_version(client, pid, folder):
+    import_done(client, pid, folder)
+    for name in ("A", "B"):
+        created = client.post(f"/api/projects/{pid}/types/classification/classes", json={"name": name})
+        assert created.status_code == 201, created.text
+    url = f"/api/projects/{pid}/images"
+    ids = [item["id"] for item in client.get(url).json()["items"]]
+    labels = client.app.state.labels
+    labels.import_reference(pid, ids[0], "c001", "measure_some")
+    labels.suggest_many(
+        pid,
+        [
+            (image, {"class": "c001", "score": 0.5, "level": "uncertain", "model": 1, "run": "r1"})
+            for image in ids[:3]
+        ],
+    )
+    params = {"suggested": "true", "sort": "useful", "include_reference": "true"}
+    before = client.get(url, params=params).json()
+    assert before["order"] == {"ready": False, "model": None}  # no version: the review order, no reason
+    assert [item["reason"] for item in before["items"]] == [None, None, None]
+    project = client.app.state.projects.path_of(pid)
+    number = reserve_number(project)
+    write_card(project, number, {"type": "classification"})
+    assert client.get(url, params=params).json()["order"] == {"ready": False, "model": number}
+    write_order(project, number, [(ids[0], "unsure"), (ids[2], "looks_new"), (ids[1], "odd")])
+    page = client.get(url, params=params).json()
+    assert page["order"] == {"ready": True, "model": number} and page["total"] == 3
+    assert [item["id"] for item in page["items"]] == [ids[2], ids[1], ids[0]]  # the held image last
+    assert [item["reason"] for item in page["items"]] == ["looks_new", None, None]
+    to_label = client.get(url, params={"suggested": "false", "sort": "useful"}).json()
+    assert [item["id"] for item in to_label["items"]] == [ids[3], ids[0]]
+    plain = client.get(url, params={"sort": "useful"}).json()
+    assert plain["order"] is None and all(item["reason"] is None for item in plain["items"])

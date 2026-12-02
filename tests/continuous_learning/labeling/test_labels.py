@@ -1691,3 +1691,20 @@ def test_more_than_fifty_class_ids_are_refused(labels, pid, ids):
     with pytest.raises(InvalidRequest):
         labels.review_summary(pid, class_id=many)
     assert labels.list_images(pid, "all", 0, 10, many[:50]) == (0, [])
+
+
+def test_the_most_useful_order_sorts_both_lists_and_keeps_the_held_images_last(labels, pid, ids):
+    labels.import_reference(pid, ids[0], "c001", "measure_some")
+    levels = ["likely", "uncertain", "dont_know", "likely", "uncertain"]
+    labels.suggest_many(pid, [(ids[i], guess("c001", level)) for i, level in enumerate(levels)])
+    order = [ids[0], ids[3], ids[1], ids[4]]  # the held image is first in the file: it still goes last
+    total, page = labels.list_images(
+        pid, "all", 0, 10, suggested=True, include_reference=True, useful_order=order
+    )
+    assert total == 5 and [item.id for item, _ in page] == [ids[3], ids[1], ids[4], ids[2], ids[0]]
+    first = labels.list_images(pid, "all", 0, 2, suggested=True, useful_order=order)[1]
+    second = labels.list_images(pid, "all", 2, 2, suggested=True, useful_order=order)[1]
+    assert [item.id for item, _ in first + second] == [ids[3], ids[1], ids[4], ids[2]]
+    to_label = labels.list_images(pid, "all", 0, 50, suggested=False, useful_order=[ids[-1], ids[0]])[1]
+    assert [item.id for item, _ in to_label] == [ids[5], ids[0]]  # the held image counts in To label, last
+    assert labels.list_images(pid, "all", 0, 3, useful_order=[ids[2]])[1][0][0].id == ids[0]  # no suggested

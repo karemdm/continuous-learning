@@ -1001,6 +1001,47 @@ def has_marks(entry: LabelEntry | None, marks: str) -> bool:
     return boxes == 0 and not complete
 
 
+def sort_useful(
+    records: list[ImageRecord], entries: dict[str, LabelEntry], order: Sequence[str]
+) -> list[ImageRecord]:
+    """Sort images by a most useful order: the ones in it first, the others after, the held ones last.
+
+    Args:
+        records: the images, in import order.
+        entries: the label index entry of each image.
+        order: image ids, most useful first.
+
+    Returns:
+        The same images: those of ``order`` in its order, then the others, then the images kept to measure (an
+        entry ``in_evaluation``), each of the last two in the order of ``records`` (the sort is stable).
+    """
+    place = {image_id: index for index, image_id in enumerate(order)}
+    after = len(place)
+    return sorted(records, key=partial(useful_rank, entries, place, after))
+
+
+def useful_rank(
+    entries: dict[str, LabelEntry], place: dict[str, int], after: int, record: ImageRecord
+) -> tuple[int, int]:
+    """Give the sort key of one image in a most useful order (see ``sort_useful``).
+
+    Args:
+        entries: the label index entry of each image.
+        place: the position of each image of the order.
+        after: the position given to an image that is not in the order.
+        record: the image.
+
+    Returns:
+        ``(0, position)`` for an image of the order, ``(1, after)`` for another one and ``(2, after)`` for an
+        image kept to measure.
+    """
+    entry = entries.get(record.id)
+    if entry is not None and entry.in_evaluation:
+        return 2, after
+    position = place.get(record.id)
+    return (1, after) if position is None else (0, position)
+
+
 def cache_name(annotation_type: str) -> str:
     """Give the name of the file where the index of an annotation type is saved.
 
@@ -2203,6 +2244,7 @@ class Labels:
         suggested: bool | None = None,
         include_reference: bool = False,
         review_order: bool = False,
+        useful_order: Sequence[str] | None = None,
     ) -> tuple[int, list[tuple[ImageRecord, LabelEntry | None]]]:
         """Give one page of the images of a project, filtered by label state or class in a type.
 
@@ -2238,6 +2280,10 @@ class Labels:
                 and go after every level in the review order, so their level is not revealed.
             review_order: with ``suggested``, sort Uncertain, Don't know, then Likely (import order inside a
                 level); the order is stable, so a page boundary never repeats an image.
+            useful_order: with ``suggested`` (True or False), the most useful order of a version (image ids,
+                ``ml/ranking.py``): the images in it first in that order, then the others in import order, and
+                the images kept to measure last in import order whatever the file says, so their place reveals
+                nothing. It replaces ``review_order``; the filter and the total stay the same.
 
         Returns:
             The number of matching images and the page, in import order (the order of ``only`` when given,
@@ -2296,6 +2342,8 @@ class Labels:
             chosen = [
                 item for item in chosen if has_status(entries.get(item.id), statuses, include_reference)
             ]
+        if useful_order is not None and suggested is not None:
+            chosen = sort_useful(list(chosen), entries, useful_order)
         total = len(chosen)
         page = islice(chosen, offset, offset + limit)
         return total, [(item, entries.get(item.id)) for item in page]

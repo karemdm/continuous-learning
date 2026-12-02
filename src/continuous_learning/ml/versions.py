@@ -5,6 +5,7 @@ Files, inside the project folder::
     models/current.json           {"format_version": 1, "types": {"classification": 3}}
     models/m<N>/answers.json      {"format_version": 1, "answers": {"<image id>": {class, score, level, ...}}}
     models/m<N>/looked.json       {"format_version": 1, "errors": "<when the reference was first looked at>"}
+    models/m<N>/order.json        {"format_version": 1, "images": [["<image id>", "unsure"], ...]}
     models/runs/<job id>.json     one training: family, variant, params, state and the history per epoch
 
 **Current version.** One per annotation type, chosen by a person (``set_current``), never automatically: only
@@ -14,6 +15,10 @@ live loop (every learning writes its suggestions), as before versions could be c
 **Answers.** Every version keeps what it answered for every image it saw when it was made (the images nobody
 labelled, the reference images among them): making a version current writes its answers as suggestions at
 once, and two versions are compared on the reference images they both answered (``ml/compare.py``).
+
+**Order.** A learning from examples also keeps the most useful order of the images it answered for
+(``ml/ranking.py``): image ids, most useful first, each with its reason (``unsure``, ``looks_new``,
+``variety`` or null). The images kept to measure are never in it.
 
 **Runs.** Every learning of a type writes its log from the start (``RunLog``): a learning from examples
 (``kind`` ``memory``) and a training (``finetune``, one line of metrics per epoch, so a screen can follow
@@ -38,6 +43,7 @@ FORMAT_VERSION = 1
 CURRENT_FILE = "current.json"
 ANSWERS_FILE = "answers.json"
 LOOKED_FILE = "looked.json"
+ORDER_FILE = "order.json"
 RUNS_FOLDER = "runs"
 JOB_PATTERN = re.compile(r"^(?:j|m)\d+$")  # a job, or m<N> for a version rebuilt without its job
 MEMORY_RUN = "memory"  # the kinds of a run
@@ -178,6 +184,45 @@ def read_answers(project_dir: Path, number: int) -> dict[str, JsonObject] | None
     if not isinstance(answers, dict):
         raise DamagedFile(path)
     return answers
+
+
+def write_order(project_dir: Path, number: int, order: list[tuple[str, str | None]]) -> None:
+    """Keep the most useful order of the images a version answered for.
+
+    Args:
+        project_dir: the project folder.
+        number: the version (its folder exists).
+        order: ``(image id, reason)``, most useful first.
+    """
+    write_json(
+        version_dir(project_dir, number) / ORDER_FILE,
+        {"format_version": FORMAT_VERSION, "images": [[image_id, reason] for image_id, reason in order]},
+    )
+
+
+def read_order(project_dir: Path, number: int) -> list[tuple[str, str | None]] | None:
+    """Read the most useful order a version kept.
+
+    Args:
+        project_dir: the project folder.
+        number: the version.
+
+    Returns:
+        ``(image id, reason)`` most useful first, or None for a version without one (a fine-tuned version, or
+        one made before the order was kept).
+
+    Raises:
+        DamagedFile: if the file cannot be read.
+    """
+    path = version_dir(project_dir, number) / ORDER_FILE
+    if not path.is_file():
+        return None
+    rows = read_json(path, FORMAT_VERSION).get("images")
+    if not isinstance(rows, list) or not all(
+        isinstance(row, list) and len(row) == 2 and isinstance(row[0], str) for row in rows
+    ):
+        raise DamagedFile(path)
+    return [(str(row[0]), None if row[1] is None else str(row[1])) for row in rows]
 
 
 def record_reference_look(project_dir: Path, number: int) -> str:

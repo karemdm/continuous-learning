@@ -5,7 +5,8 @@ An import is a job of the queue: the route validates, spools the uploaded files,
 project has: an id nobody lists is a 404, so the store is never browsable.
 """
 
-from typing import Annotated, Literal
+from collections.abc import Mapping
+from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
@@ -22,7 +23,10 @@ from continuous_learning.data.importing.jobs import (
 )
 from continuous_learning.data.thumbnails import THUMB_SIZE, content_type_of
 from continuous_learning.labeling.label_index import LabelEntry
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.review import has_suggestion, shows_suggestion
+from continuous_learning.ml.ranking import LOOKS_NEW, UNSURE, VARIETY
+from continuous_learning.ml.versions import read_order, suggesting_version
 from continuous_learning.projects.projects import CLASSIFICATION
 from continuous_learning.projects.tasks import ImportTarget, Tasks, parse_job_size
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
@@ -33,6 +37,7 @@ router = APIRouter(prefix="/api")
 
 LevelName = Literal["likely", "uncertain", "dont_know"]
 StatusName = Literal["to_label", "in_progress", "complete", "no_object"]
+ReasonName = Literal["unsure", "looks_new", "variety"]
 PAGE_DEFAULT = 200
 PAGE_MAX = 500
 REMOVE_MAX = 10_000
@@ -88,15 +93,28 @@ class ImageOut(BaseModel):
     label: ImageLabelOut | None = None
     reference: ImageReferenceOut | None = None
     suggestion: ImageSuggestionOut | None = None
+    reason: ReasonName | None = None
+
+
+class OrderOut(BaseModel):
+    """The most useful order a list follows (``sort=useful``).
+
+    ``ready`` is false while the version whose suggestions are shown kept no order (no version yet, a
+    fine-tuned one, or one made before orders were kept): the list then keeps its default order.
+    """
+
+    ready: bool
+    model: int | None = None
 
 
 class ImageListOut(BaseModel):
-    """Answer of ``GET /api/projects/{id}/images``: one page and the total."""
+    """Answer of ``GET /api/projects/{id}/images``: a page, the total and (``sort=useful``) the order."""
 
     total: int
     offset: int
     limit: int
     items: list[ImageOut]
+    order: OrderOut | None = None
 
 
 class RemovedOut(BaseModel):
@@ -143,6 +161,7 @@ def image_out(
     task: int | None = None,
     show_reference: bool = False,
     include_reference: bool = False,
+    reasons: Mapping[str, str | None] | None = None,
 ) -> ImageOut:
     """Turn an image of the domain into its JSON shape.
 
@@ -153,6 +172,7 @@ def image_out(
         show_reference: True to give the class of its reference label (else only that it has one).
         include_reference: True to say that an image whose reference no person has seen has a suggestion (an
             empty ``suggestion``: no class and no level, so the measure stays blind); by default it has none.
+        reasons: the reason of each image in a most useful order; an image kept to measure never gets one.
 
     Returns:
         The response model.
@@ -188,7 +208,27 @@ def image_out(
         reference=reference,
         label=label,
         suggestion=suggestion,
+        reason=reason_out(record.id, entry, reasons),
     )
+
+
+def reason_out(
+    image_id: str, entry: LabelEntry | None, reasons: Mapping[str, str | None] | None
+) -> ReasonName | None:
+    """Give the reason of an image in a most useful order, never for an image kept to measure.
+
+    Args:
+        image_id: the image.
+        entry: its entry in the label index, or None.
+        reasons: the reason of each image of the order, or None outside such an order.
+
+    Returns:
+        ``unsure``, ``looks_new``, ``variety`` or None.
+    """
+    if reasons is None or (entry is not None and entry.in_evaluation):
+        return None
+    reason = reasons.get(image_id)
+    return cast(ReasonName, reason) if reason in (UNSURE, LOOKS_NEW, VARIETY) else None
 
 
 def file_response(request: Request, path: str, media_type: str, etag: str) -> Response:
@@ -364,7 +404,7 @@ def list_images(
     show_reference: bool = False,
     suggested: bool | None = None,
     include_reference: bool = False,
-    sort: Literal["import", "review"] = "import",
+    sort: Literal["import", "review", "useful"] = "import",
 ) -> ImageListOut:
     """List the images of a project, a page at a time, in import order (or the review order).
 
@@ -417,8 +457,12 @@ def list_images(
             and to give an empty suggestion for them; by default they are held back (not listed by those
             filters and without ``suggestion`` in any list), so the measure stays blind. Such an image never
             matches ``level`` and goes last with ``sort=review``, so its level cannot be inferred.
-        sort: ``import`` (default) or ``review`` (only with ``suggested``): Uncertain, Don't know, then
-            Likely, import order inside a level.
+        sort: ``import`` (default), ``review`` (only with ``suggested``): Uncertain, Don't know, then
+            Likely, import order inside a level, or ``useful`` (only with ``suggested``): the most useful
+            order kept by the version whose suggestions are shown (``ml/ranking.py``), each image with its
+            ``reason``; images it does not hold follow in import order and the images kept to measure come
+            last in import order, without a reason. Without such an order (``order.ready`` false) the list
+            keeps its default: import order, or the review order with ``suggested=true``.
 
     Returns:
         The page and the total of matching images, each with its task, its label in the annotation type
@@ -428,6 +472,9 @@ def list_images(
     if job is not None and task is None:
         raise InvalidRequest("job")
     only = None if task is None else tasks.image_ids(project_id, task, job)
+    useful = sort == "useful" and suggested is not None
+    number, kept = useful_of(labels, project_id, annotation_type) if useful else (None, None)
+    reasons = dict(kept or [])
     total, page = labels.list_images(
         project_id,
         state,
@@ -442,14 +489,34 @@ def list_images(
         status=status,
         suggested=suggested,
         include_reference=include_reference,
-        review_order=sort == "review",
+        review_order=sort == "review" or (useful and kept is None and bool(suggested)),
+        useful_order=None if kept is None else [image_id for image_id, _ in kept],
     )
     member = tasks.membership(project_id)
     items = [
-        image_out(record, entry, member.get(record.id), show_reference, include_reference)
+        image_out(record, entry, member.get(record.id), show_reference, include_reference, reasons)
         for record, entry in page
     ]
-    return ImageListOut(total=total, offset=offset, limit=limit, items=items)
+    order = OrderOut(ready=kept is not None, model=number) if useful else None
+    return ImageListOut(total=total, offset=offset, limit=limit, items=items, order=order)
+
+
+def useful_of(
+    labels: Labels, project_id: str, annotation_type: str
+) -> tuple[int | None, list[tuple[str, str | None]] | None]:
+    """Find the most useful order of a type: the one kept by the version whose suggestions are shown.
+
+    Args:
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type.
+
+    Returns:
+        The version number (None without a version) and its order (None when it kept none).
+    """
+    project_dir = labels.projects.path_of(project_id)
+    number = suggesting_version(project_dir, annotation_type)
+    return number, None if number is None else read_order(project_dir, number)
 
 
 @router.delete("/projects/{project_id}/images")
