@@ -23,7 +23,6 @@ import { showToast } from "../shell/toast.js";
 import { BOX_TYPES, loadCatalogue, typePath } from "../shell/types.js";
 import { classSwatch } from "./class-chip.js";
 import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
-import { createProvenanceLegend } from "./provenance-legend.js";
 import { labelJob, progressBar } from "./task-list.js";
 import { sectionHref } from "../shell/current-project.js";
 
@@ -142,8 +141,9 @@ function drawMetrics(host, counts) {
 }
 
 /**
- * Build one row of the card "Labels": a sample of the chip, the name, the count and a link.
- * @param {string} kind - `person`, `suggestion` or `none` (the sample drawn before the name).
+ * Build one row of the card "Labels": a marker cell (the sample of the chip, empty for none), the name, the count and a
+ * link, laid out by a four-column grid so the rows line up.
+ * @param {string} kind - `person`, `suggestion` or `none` (the sample drawn in the marker column; none leaves it empty).
  * @param {string} name - the name of the count.
  * @param {number} count - the count of images.
  * @param {{text: string, onClick: Function}} link - the link to the view of these images.
@@ -153,12 +153,12 @@ function labelsRow(kind, name, count, link) {
   const sample = {
     person: el("span", { class: "person-chip is-mini is-sample", style: "--c: var(--text-2); --on-c: var(--surface)", "aria-hidden": "true" }, el("span", { class: "person-glyph" }, icon("person"))),
     suggestion: el("span", { class: "suggest-chip is-mini is-likely is-sample", "aria-hidden": "true" }, el("span", { class: "suggest-level" }, el("span", { class: "suggest-icon" }, icon("check")))),
-    none: el("span", { class: "labels-sample-none", "aria-hidden": "true" }),
+    none: null,
   }[kind];
   return el(
     "div",
     { class: "labels-row" },
-    el("dt", { class: "labels-name" }, sample, el("span", { text: name })),
+    el("dt", { class: "labels-name" }, el("span", { class: "labels-marker" }, sample), el("span", { class: "labels-label", text: name })),
     el("dd", { class: "labels-count num", text: formatNumber(count) }),
     el("dd", { class: "labels-link" }, el("button", { type: "button", class: "btn btn-link btn-sm", text: link.text, onclick: link.onClick })),
   );
@@ -198,7 +198,6 @@ function drawLabels(host, review, projectId) {
       labelsRow("none", t("ui.project.labels.to_label"), review.to_label, { text: t("ui.project.labels.show_to_label"), onClick: () => toData("to_label") }),
     ),
     ...(review.held_back > 0 ? [el("p", { class: "muted labels-held", text: t("ui.project.labels.held", { count: formatNumber(review.held_back) }) })] : []),
-    createProvenanceLegend().element,
   );
 }
 

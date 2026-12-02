@@ -385,13 +385,18 @@ textarea.input { resize: vertical; }
 .labels-card { padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 .labels-card[hidden] { display: none; }
 .labels-list { display: grid; gap: var(--space-1_5); margin: 0 0 var(--space-2); }
-.labels-row { display: grid; grid-template-columns: minmax(0, 16rem) 5rem auto; align-items: center; gap: var(--space-3); }
+.labels-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 5rem auto; align-items: center; column-gap: var(--space-2); }
 .labels-row dd, .labels-sub dd { margin: 0; }
-.labels-name { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-medium); }
-.labels-sample-none { display: inline-block; inline-size: 18px; block-size: 18px; }
-.labels-count { font-variant-numeric: tabular-nums; font-weight: var(--weight-strong); }
-.labels-sub { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); padding-inline-start: calc(18px + var(--space-2)); color: var(--text-2); font-size: var(--text-sm); }
+.labels-name { display: contents; font-weight: var(--weight-medium); }
+.labels-marker { display: inline-flex; align-items: center; justify-content: center; }
+.labels-count { justify-self: end; text-align: end; font-variant-numeric: tabular-nums; font-weight: var(--weight-strong); }
+.labels-link { justify-self: end; padding-inline-start: var(--space-2); }
+.labels-sub { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); padding-inline-start: calc(24px + var(--space-2)); color: var(--text-2); font-size: var(--text-sm); }
 .labels-sub dt { margin: 0; }
+@media (max-width: 480px) {
+  .labels-row { grid-template-columns: 24px minmax(0, 1fr) auto; }
+  .labels-link { grid-column: 2 / -1; justify-self: start; padding-inline-start: 0; }
+}
 .labels-levels { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
 .labels-level { display: inline-flex; align-items: center; gap: var(--space-1); }
 .labels-level .suggest-icon .icon { inline-size: 0.9rem; block-size: 0.9rem; }

@@ -520,6 +520,15 @@ def test_a_suggestion_chip_keeps_the_class_name_and_shows_the_level_word_only_in
     )  # without the word the name is still said
 
 
+def test_the_overview_labels_card_is_a_four_column_grid_without_its_own_legend():
+    summary = read_static("js", "components", "project-summary.js")
+    assert "provenance-legend" not in summary and "createProvenanceLegend" not in summary
+    assert 'class: "labels-marker"' in summary and "none: null" in summary  # To label: an empty marker cell
+    css = read_static("css", "projects.css")
+    assert ".labels-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 5rem auto;" in css
+    assert ".labels-link { grid-column: 2 / -1;" in css  # under the name on a phone
+
+
 def test_the_legend_draws_the_suggestion_as_a_neutral_chip_and_the_data_button_is_a_help_control():
     legend = read_static("js", "components", "provenance-legend.js")
     assert "legend-swatch" in legend and "legend-bar" in legend

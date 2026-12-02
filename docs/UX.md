@@ -522,7 +522,9 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   The Overview card **Labels** keeps the two kinds apart, never added together: "Labeled by a person" (with "of
   which accepted in batch, not used to learn" when there are), "Model suggestions" with Likely, Uncertain and
   Don't know, and "To label", each with a link to the same view ("Show labeled", "Review them", "Show to
-  label"), the line of the images kept to measure and the legend.
+  label"), and the line of the images kept to measure. The rows sit on a four-column grid (marker 24 px, name, count
+  aligned to the right, link; "To label" leaves the marker empty; the link goes under the name at 375 px) and the
+  card has no legend, because the markers of the rows are the legend.
 - **Suggestion on the image** (built): a dashed outline around the image (`--suggest-on-canvas`) and the
   suggestion chip in its corner. **Enter** or **A** accepts it (the label becomes `confirmed`), a class key
   corrects it (`corrected`); nothing becomes a label without an action. For Don't know the chip shows only the
