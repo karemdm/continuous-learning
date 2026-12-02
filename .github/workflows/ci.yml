@@ -39,9 +39,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS runners often wait long in the queue: pull requests run Linux and Windows, and macOS runs on
-        # every push to main (and on demand), where a failure is fixed in a follow-up pull request.
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+        # macOS runners often wait long in the queue: pull requests and runs on other branches use Linux and
+        # Windows, and macOS runs on main (each push, or on demand), where a failure is fixed in a follow-up.
+        os: ${{ fromJSON(github.ref == 'refs/heads/main' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
         python: ["3.12"]  # the only supported version (requires-python)
     runs-on: ${{ matrix.os }}
     steps:

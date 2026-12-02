@@ -1,0 +1,1 @@
+- CI runs macOS only on main; pull requests and other branches use Linux and Windows.
