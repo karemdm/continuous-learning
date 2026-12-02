@@ -18,6 +18,8 @@ from continuous_learning.ml.devices import Device, Probe
 
 DINOV2 = COMPONENTS_DIR / "dinov2.json"
 SIGLIP2 = COMPONENTS_DIR / "siglip2.json"
+CONVNEXT = COMPONENTS_DIR / "convnext.json"
+EFFICIENTNET = COMPONENTS_DIR / "efficientnet.json"
 
 
 def probe(modules, ok=True):
@@ -59,6 +61,21 @@ def test_the_in_tree_siglip2_is_one_pinned_base_tower_with_attention_pooling():
     assert component.preprocessing["mean"] == [0.5, 0.5, 0.5] and component.size_of(None) == 224
     with pytest.raises(ValueError):  # the checkpoint has a fixed input size
         component.size_of(448)
+
+
+def test_the_in_tree_cnns_are_pinned_imagenet_networks_run_by_the_backbone_worker():
+    convnext, efficientnet = load_component(CONVNEXT), load_component(EFFICIENTNET)
+    assert convnext.output["token"] == "avg" and efficientnet.output["token"] == "avg"
+    assert convnext.worker == load_component(DINOV2).worker == efficientnet.worker
+    tiny = convnext.variant("tiny")
+    assert all(convnext.default_variant(kind) is tiny for kind in ("cpu", "mps", "cuda"))
+    assert tiny.model == "convnext_tiny.fb_in22k_ft_in1k" and tiny.dim == 768 and tiny.alias == "convnext-t"
+    assert tiny.weights is not None and tiny.weights.licence == "Apache-2.0"
+    assert len(tiny.weights.sha256) == 64
+    assert convnext.size_of(None) == 224 and convnext.size_of(384) == 384
+    with pytest.raises(ValueError):
+        convnext.size_of(448)
+    assert efficientnet.variant("b0").dim == 1280
 
 
 def test_dinov2_and_siglip2_embeddings_never_share_a_cache():

@@ -1,0 +1,72 @@
+{
+  "manifest_version": 1,
+  "id": "cls-memory-timm",
+  "family_version": 1,
+  "functionality": "classification",
+  "approach": "memory",
+  "name": {"pt": "ConvNeXt ou EfficientNet com memória", "en": "ConvNeXt or EfficientNet memory"},
+  "summary": {
+    "pt": "Aprende pelos exemplos: embeddings congelados de uma rede convolucional treinada no ImageNet (ConvNeXt-T ou EfficientNet-B0) e uma cabeça leve (protótipo, ridge ou k-NN) escolhida pelos próprios exemplos.",
+    "en": "Learns from examples: frozen embeddings of a convolutional network trained on ImageNet (ConvNeXt-T or EfficientNet-B0) and a light head (prototype, ridge or k-NN) chosen from your own examples."
+  },
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "components": ["convnext", "efficientnet"],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/huggingface/pytorch-image-models",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "good", "cpu": "good"},
+  "needs": {"data": ["image_classes"], "min_per_class": 2, "uses_normal_class": false},
+  "produces": ["class_scores", "novelty"],
+  "operations": {
+    "embed": {"where": "worker", "lane": "device"},
+    "fit": {"where": "core", "lane": "light", "head": "auto"},
+    "predict": {"where": "core", "lane": "light"}
+  },
+  "artefact": "head",
+  "variants": [
+    {"id": "convnext-t", "component_variant": "convnext:tiny", "label": "ConvNeXt-T", "params_m": 28,
+     "default_for": ["cpu", "cuda", "mps"]},
+    {"id": "efficientnet-b0", "component_variant": "efficientnet:b0", "label": "EfficientNet-B0", "params_m": 5.3,
+     "default_for": []}
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "head": {
+        "type": "string", "enum": ["auto", "prototype", "ridge", "knn"], "default": "auto",
+        "x-label": {"pt": "Cabeça", "en": "Head"},
+        "x-help": {
+          "pt": "Automática: ridge; só com 10 exemplos ou mais em todas as classes compara protótipo, ridge e k-NN por leave-one-out e fica com o melhor.",
+          "en": "Automatic: ridge; only with 10 or more examples in every class it compares prototype, ridge and k-NN by leave-one-out and keeps the best."
+        },
+        "x-advanced": true
+      },
+      "no_orientation": {
+        "type": "boolean", "default": false,
+        "x-label": {"pt": "Imagens sem orientação", "en": "Images have no orientation"},
+        "x-help": {
+          "pt": "Para texturas, peças e imagens sem \"em cima\": o embedding de cada imagem é a média das rotações. Custa mais tempo uma vez por imagem; não serve para cenas naturais.",
+          "en": "For textures, parts and pictures with no \"up\": the embedding of each image is the mean over its rotations. Costs more time once per image; not for natural scenes."
+        }
+      },
+      "symmetries": {
+        "type": "integer", "enum": [4, 8], "default": 4,
+        "x-label": {"pt": "Simetrias médias", "en": "Symmetries averaged"},
+        "x-help": {
+          "pt": "4: rotações de 0, 90, 180 e 270 graus. 8: também as imagens espelhadas. Vale só com \"Imagens sem orientação\".",
+          "en": "4: rotations by 0, 90, 180 and 270 degrees. 8: also the mirror images. Only used with \"Images have no orientation\"."
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "practical",
+  "worker": "../../workers/backbone.py"
+}

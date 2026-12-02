@@ -31,9 +31,11 @@ that use the same component at the same preprocessing share one cache.
 ### 1.1 Overview of families
 
 Status: **available** means the family can be used in the application today; **planned** means it is designed
-but not built. Three families are available, `cls-memory-dinov2` and `cls-memory-siglip2` (classification by
-examples on DINOv2 or SigLIP 2 embeddings, [classification.md](classification.md#the-family-cls-memory-dinov2-available)
-and [classification.md](classification.md#the-family-cls-memory-siglip2-available)) and `cls-finetune-timm`
+but not built. Four families are available, `cls-memory-dinov2`, `cls-memory-siglip2` and `cls-memory-timm`
+(classification by examples on DINOv2, SigLIP 2 or ConvNeXt / EfficientNet embeddings,
+[classification.md](classification.md#the-family-cls-memory-dinov2-available),
+[classification.md](classification.md#the-family-cls-memory-siglip2-available) and
+[classification.md](classification.md#the-family-cls-memory-timm-available)) and `cls-finetune-timm`
 (classification by fine-tuning EfficientNet-B0 or DINOv2 ViT-S/14,
 [classification.md](classification.md#the-family-cls-finetune-timm-available)); the others are what the next
 model features will use. What exists
@@ -41,8 +43,8 @@ is the plumbing they run on (section 2): manifests and their validator, the cata
 computer, the device probe, one queue lane per device, the worker protocol and runner, the test family
 `fake-memory`, which embeds with a hash of the bytes and needs no PyTorch, the test family `fake-detect`, which
 predicts boxes around the mean box of each class from a hash of the bytes (NumPy only, so the detection path runs
-without PyTorch), and the shared networks: the
-components `dinov2` and `siglip2` with their consented weights download, the embed job, the workspace embedding cache, the
+without PyTorch), and the shared networks: the components `dinov2`, `siglip2`, `convnext` and `efficientnet`
+with their consented weights download, the embed job, the workspace embedding cache, the
 near-duplicate groups and `continuous-learning bench` ([classification.md](classification.md#backbone-and-embeddings)).
 
 Licence column: code / weights. "Research only" licences are accepted (the project is research, non-commercial) and
@@ -52,7 +54,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 |---|---|---|---|---|---|---|
 | Classification | memory | DINOv2 + automatic head | Apache-2.0 | good | GPU ViT-B/14, CPU ViT-S/14 | available |
 | Classification | memory | SigLIP 2 ViT-B/16 + automatic head | Apache-2.0 | slow | ViT-B/16 on every device | available |
-| Classification | memory | ConvNeXt / EfficientNet (timm) + automatic head | timm Apache-2.0; weights per checkpoint [Verify] | good | | planned |
+| Classification | memory | ConvNeXt-T / EfficientNet-B0 (timm, ImageNet) + automatic head | Apache-2.0 | good | ConvNeXt-T on every device | available |
 | Classification | memory | DINOv3 + automatic head | DINOv3 License, gated | good (S) | | planned |
 | Classification | finetune | EfficientNet-B0 or DINOv2 ViT-S/14, last blocks + linear head (timm) | Apache-2.0 | slow, warned | GPU ViT-S/14, CPU EfficientNet-B0 | available |
 | Classification | finetune | DINOv2 ViT-B/14 or LoRA, ConvNeXt | Apache-2.0 | slow, warned | | planned |
@@ -105,8 +107,8 @@ src/continuous_learning/ml/
   workers/fake.py            worker of the test family fake-memory (NumPy only)
   workers/fake_detect.py     worker of the test family fake-detect (NumPy only): fit, predict, self_check
   workers/_embedding.py      the embedding loop of the backbone workers (NumPy + Pillow): decode, batches, segments
-  workers/backbone.py        worker of the backbone components (torch + timm): embed, self_check
-  workers/finetune.py        worker of cls-finetune-timm (torch + timm): fit, predict, export, embed
+  workers/backbone.py        worker of the backbone components (torch + timm; ViTs and CNNs): embed, self_check
+  workers/finetune.py        worker of cls-finetune-timm (torch + timm): fit, predict, export, self_check
   components.py              component files, variants, extractor fingerprint
   components/<id>.json       a shared network (today dinov2): preprocessing, output, pinned weights per variant
   weights.py                 consented download, SHA-256 check, cache under the workspace

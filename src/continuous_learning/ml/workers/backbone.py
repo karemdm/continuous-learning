@@ -1,4 +1,4 @@
-"""The worker of the backbone components (DINOv2 and SigLIP 2 through timm): ``embed`` and ``self_check``.
+"""The worker of the backbone components (ViTs and CNNs through timm): ``embed`` and ``self_check``.
 
 ``run.py`` loads this module by path and builds ``Family(spec)`` (the name the worker contract uses for every
 worker module, family or component). Everything it needs is in the spec the server wrote: ``component`` (timm
@@ -17,7 +17,8 @@ before (with the person's consent) and timm reads them from that file. ``spec["t
   The position embeddings of the checkpoint (trained at 518 px) are resampled by timm to the input size.
 - ``map`` (SigLIP 2): the attention-pooling head of the image tower (one learned query over the patch
   tokens), the vector SigLIP aligns with the text during its training.
-- ``avg``: the global average of the last features (a CNN).
+- ``avg``: the global average of the last features (a CNN: ConvNeXt, EfficientNet). A CNN takes any input
+  size, so only a vision transformer is built for the size of the job.
 
 **Views.** ``params.views`` (1, 4 or 8) averages the embeddings of the rotations (and mirror images) of every
 image for pictures that have no orientation (``_embedding.encode_views``); 1 is the plain embedding.
@@ -36,6 +37,7 @@ SELF_CHECK_IMAGES = 2
 # the token of the component file -> the ``global_pool`` of timm
 POOLS = {"cls": "token", "map": "map", "avg": "avg"}
 DEFAULT_TOKEN = "cls"  # a spec written before the token was passed
+VIT_PREFIX = "vit_"  # timm names of the vision transformers (built for the input size of the job)
 
 
 class Family:
@@ -80,7 +82,9 @@ class Family:
         if self.device == "cpu" and self.threads > 0:
             torch.set_num_threads(self.threads)
         torch.manual_seed(self.seed)  # random weights (tests) are then the same on every run
-        options: dict[str, Any] = {"num_classes": 0, "global_pool": self.pool, "img_size": self.size}
+        options: dict[str, Any] = {"num_classes": 0, "global_pool": self.pool}
+        if self.model_name.startswith(VIT_PREFIX):  # a CNN has no input size to build for
+            options["img_size"] = self.size
         if self.random_weights:
             options["pretrained"] = False
         else:

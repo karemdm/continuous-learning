@@ -27,7 +27,10 @@ import { paramRows, tile } from "./run-detail.js";
 export function versionName(card, families) {
   const family = families.find((item) => item.id === card.family);
   const variant = card.variant ?? card.extractor?.variant ?? "";
-  const label = family?.variants.find((item) => item.id === variant)?.label ?? variant;
+  // a memory family whose variants name a backbone (cls-memory-timm) records the variant of that backbone
+  const backbone = card.extractor ? `${card.extractor.component}:${card.extractor.variant}` : null;
+  const found = family?.variants.find((item) => item.id === variant) ?? family?.variants.find((item) => item.component_variant === backbone);
+  const label = found?.label ?? variant;
   return [localized(family?.name) || card.family, label].filter(Boolean).join(" · ");
 }
 

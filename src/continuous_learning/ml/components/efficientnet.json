@@ -5,7 +5,7 @@
   "name": {"pt": "EfficientNet", "en": "EfficientNet"},
   "extra": "ml",
   "requires": ["torch", "timm"],
-  "worker": "../workers/finetune.py",
+  "worker": "../workers/backbone.py",
   "licence": {
     "code": "Apache-2.0",
     "weights": "Apache-2.0",

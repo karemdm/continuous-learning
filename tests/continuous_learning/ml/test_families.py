@@ -141,7 +141,7 @@ def test_a_family_id_seen_twice_is_damaged():
     catalogue = Families(roots=(FAMILIES_DIR, FAMILIES_DIR))
     assert [item.reason for item in catalogue.damaged] == [
         "repeats another family"
-    ] * 5  # every in-tree family
+    ] * 6  # every in-tree family
 
 
 def test_list_get_and_requires():
@@ -150,6 +150,7 @@ def test_list_get_and_requires():
         "cls-finetune-timm",
         "cls-memory-dinov2",
         "cls-memory-siglip2",
+        "cls-memory-timm",
         "fake-memory",
     ]
     finetune = catalogue.get("cls-finetune-timm")
@@ -236,6 +237,19 @@ def test_the_memory_family_runs_its_head_in_the_core_and_its_backbone_in_a_worke
     assert [item["id"] for item in family.variants] == ["vits14", "vitb14"]
     assert resolve_params(family, {}, "cpu") == {"head": "auto", "no_orientation": False, "symmetries": 4}
     assert resolve_params(family, {"no_orientation": True, "symmetries": 8}, "cpu")["symmetries"] == 8
+
+
+def test_the_timm_memory_family_has_one_backbone_per_variant():
+    dinov2 = load_manifest(FAMILIES_DIR / "cls-memory-dinov2")
+    family = load_manifest(FAMILIES_DIR / "cls-memory-timm")
+    assert (family.functionality, family.approach, family.artefact) == ("classification", "memory", "head")
+    assert family.components == ("convnext", "efficientnet") and family.licence["weights"] == "Apache-2.0"
+    assert family.operations == dinov2.operations and family.params == dinov2.params
+    assert family.devices["cpu"] == "good" and family.worker == dinov2.worker
+    assert [(item["id"], item["component_variant"]) for item in family.variants] == [
+        ("convnext-t", "convnext:tiny"),
+        ("efficientnet-b0", "efficientnet:b0"),
+    ]
 
 
 def test_the_siglip2_memory_family_shares_the_memory_loop_with_its_own_backbone():

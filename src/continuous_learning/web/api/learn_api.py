@@ -41,9 +41,10 @@ class LearnIn(Strict):
     ``no_orientation`` is for images that have no up (textures, parts, microscopy): the embedding of each
     image is the mean over its ``symmetries`` (4 rotations, or 8 with the mirror images); the two variants
     are cached side by side.
-    ``family`` is the ``memory`` classification family (``cls-memory-dinov2`` by default, or
-    ``cls-memory-siglip2``); its first component is the backbone unless ``component`` names another one, and
-    ``variant`` is a variant of that component.
+    ``family`` is the ``memory`` classification family (``cls-memory-dinov2`` by default,
+    ``cls-memory-siglip2`` or ``cls-memory-timm``); ``variant`` is a variant of the family, which names
+    its backbone (``convnext-t`` or ``efficientnet-b0``), or of the backbone; without a variant the backbone
+    is the first component of the family, unless ``component`` names another one.
     """
 
     consent: bool = False
@@ -269,7 +270,7 @@ def learn(
         ``weights_consent_required``, ``component_not_installed`` or ``device_unavailable``, 422
         ``family_not_memory``, ``type_not_available`` or ``invalid_request``, 503 ``ml_python_unavailable``.
     """
-    family = memory_family(families, body.family, body.component)
+    family = memory_family(families, body.family, body.component, body.variant)
     job = submit_learn(
         scheduler,
         images,
@@ -279,7 +280,7 @@ def learn(
         project_id,
         annotation_type,
         family.component,
-        body.variant,
+        family.variant,
         body.device,
         body.consent,
         body.size,

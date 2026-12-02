@@ -12,8 +12,6 @@
 - ``export``: load ``inputs.weights`` and write ``model.onnx`` (input ``image`` float32 ``(N, 3, size,
   size)`` normalised like the training, output ``logits``); when ``onnxruntime`` is installed the file is run
   once and compared with PyTorch, otherwise the check is skipped and the result says why.
-- ``embed``: the global embedding of each image (the CNN component ``efficientnet`` uses this worker), the
-  same loop as ``backbone.py``.
 - ``self_check``: a tiny training step with random weights.
 
 Images are decoded as for the embeddings (``_embedding.decode``: 8-bit RGB after the EXIF orientation) and
@@ -506,44 +504,6 @@ class Family:
             "check_reason": "",
             "max_difference": difference,
         }
-
-    def embed(self, session: Any) -> dict[str, Any]:
-        """Embed ``inputs.images`` into segments (global average pool of a CNN, class token of a ViT).
-
-        Args:
-            session: the protocol session.
-
-        Returns:
-            The result of the embedding loop with ``device``.
-        """
-        model = self.build(0, pretrained=True).eval()
-        batch_size = int(self.params.get("batch_size", 16))
-        writer = _embedding.SegmentWriter(self.out_dir, session, int(self.params.get("segment_size", 64)))
-        mean, std = [float(value) for value in self.mean], [float(value) for value in self.std]
-        result = _embedding.embed_images(
-            list(self.inputs.get("images") or []),
-            lambda batch: self.encode(model, batch),
-            lambda path: _embedding.prepare(path, self.size, mean, std, "bicubic"),
-            session,
-            writer,
-            batch_size,
-        )
-        return {**result, "device": self.device}
-
-    def encode(self, model: Any, batch: np.ndarray) -> np.ndarray:
-        """Embed a preprocessed batch.
-
-        Args:
-            model: the model without a head.
-            batch: float32 ``(B, 3, size, size)``.
-
-        Returns:
-            float32 ``(B, dim)``, L2-normalised.
-        """
-        with torch.inference_mode():
-            features = model(torch.from_numpy(batch).to(self.device)).float()
-        vectors: np.ndarray = _embedding.normalise(features.cpu().numpy())
-        return vectors
 
     def self_check(self, session: Any) -> dict[str, Any]:
         """Run one training step and one prediction on random images with random weights.

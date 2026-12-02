@@ -44,6 +44,12 @@ def test_families_say_for_each_variant_whether_its_weights_are_on_this_computer(
     (variant,) = siglip["variants"]
     assert (variant["weights"]["component"], variant["weights"]["variant"]) == ("siglip2", "vitb16")
     assert variant["weights"]["licence"] == "Apache-2.0" and variant["weights"]["cached"] is False
+    timm = next(item for item in families if item["id"] == "cls-memory-timm")
+    assert [(item["weights"]["component"], item["weights"]["variant"]) for item in timm["variants"]] == [
+        ("convnext", "tiny"),
+        ("efficientnet", "b0"),
+    ]
+    assert timm["defaults"]["cpu"]["variant"] == "convnext-t"
 
 
 def test_families_lists_the_fake_family_with_its_schema(client):

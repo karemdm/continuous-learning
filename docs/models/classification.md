@@ -14,17 +14,21 @@ The shared part every `memory` family uses: a backbone **component** (`ml/compon
 | `dinov2` | ViT-S/14 (`vits14`, `dinov2-s`) | `vit_small_patch14_dinov2.lvd142m` | 384 | 88 MB, `model.safetensors`, Apache-2.0 | CPU |
 | `dinov2` | ViT-B/14 (`vitb14`, `dinov2-b`) | `vit_base_patch14_dinov2.lvd142m` | 768 | 346 MB, `model.safetensors`, Apache-2.0 | CUDA, MPS |
 | `siglip2` | ViT-B/16 (`vitb16`, `siglip2-b`) | `vit_base_patch16_siglip_224.v2_webli` (SigLIP 2 image tower) | 768 | 372 MB, `model.safetensors`, Apache-2.0 [Fact: model card of `timm/vit_base_patch16_siglip_224.v2_webli`] | CPU, CUDA, MPS |
+| `convnext` | ConvNeXt-T (`tiny`, `convnext-t`) | `convnext_tiny.fb_in22k_ft_in1k` (ImageNet-22k, fine-tuned on ImageNet-1k) | 768 | 114 MB, `model.safetensors`, Apache-2.0 [Fact: model card of `timm/convnext_tiny.fb_in22k_ft_in1k`] | CPU, CUDA, MPS |
+| `efficientnet` | EfficientNet-B0 (`b0`, `efficientnet-b0`) | `efficientnet_b0.ra_in1k` (ImageNet-1k) | 1280 | 21 MB, `model.safetensors`, Apache-2.0 [Fact: model card of `timm/efficientnet_b0.ra_in1k`] | CPU, CUDA, MPS |
 
 - **Input**: the whole image resized to 224 x 224 px by default, bicubic, nothing cropped, so a defect near the
   border is not cut away; 8-bit RGB after the EXIF orientation. DINOv2: 448 or 672 on request (multiples of 14),
-  ImageNet mean and std. SigLIP 2: 224 only (the checkpoint has a fixed input size), mean and std 0.5. All of it,
+  ImageNet mean and std. SigLIP 2: 224 only (the checkpoint has a fixed input size), mean and std 0.5.
+  ConvNeXt-T: 224, 288 or 384; EfficientNet-B0: 224 or 448; both with the ImageNet mean and std. All of it,
   the component included, is in the extractor fingerprint, so changing it gives a new cache and the vectors of
   two backbones never mix.
 - **Embedding**: fp32, L2-normalised, pooled as the component file says (`output.token`). DINOv2 (`cls`): the
   CLS token after the last norm; DINOv2 trains its image-level objective on the CLS token and its paper measures
   k-NN and linear classifiers on it; mean-pooled patches favour average texture and layout and are left to the
   dense heads. SigLIP 2 (`map`): the attention-pooling head of the image tower, the vector SigLIP aligns with
-  the text in its training.
+  the text in its training. ConvNeXt and EfficientNet (`avg`): the global average of the last feature map
+  (after the final norm for ConvNeXt), the features their ImageNet classifier reads.
 - **Weights**: downloaded once into the workspace (`cache/weights/`) from a pinned commit, checked against their
   SHA-256, and only with consent (`weights_consent_required` carries the size and licence to show first).
 - **Embed job** (`POST /api/projects/{id}/ml/embed`): runs on the lane of its device, embeds only the images of the
@@ -146,6 +150,48 @@ of the time. On CPU SigLIP 2 ViT-B/16 embedded about 4.5 times slower per image 
 texture dataset SigLIP 2 brings no gain for a higher cost, so DINOv2 stays the recommended family; SigLIP 2 is
 there to be measured on datasets of natural scenes and objects, where its image-text training may help more.
 
+## The family `cls-memory-timm` (available)
+
+The same learning from examples as `cls-memory-dinov2`, on a convolutional network trained to classify ImageNet,
+through timm: ConvNeXt-T (component `convnext`) or EfficientNet-B0 (component `efficientnet`). Everything after
+the embedding is shared with the other memory families (the job `learn_and_suggest`, the automatic head, the
+levels and their calibration, "Images have no orientation", the measure and the card), and each network keeps
+its own cache.
+
+| Variant | Network | Weights | Licence | Default on |
+|---|---|---|---|---|
+| `convnext-t` | ConvNeXt-T (timm `convnext_tiny.fb_in22k_ft_in1k`), 28 M parameters, embedding of 768 | 114 MB, ImageNet-22k then ImageNet-1k, pinned commit and SHA-256 | Apache-2.0, code and weights [Fact: model card of `timm/convnext_tiny.fb_in22k_ft_in1k`] | CPU, CUDA, MPS |
+| `efficientnet-b0` | EfficientNet-B0 (timm `efficientnet_b0.ra_in1k`), 5.3 M parameters, embedding of 1280 | 21 MB, ImageNet-1k, the file the fine-tuning family uses | Apache-2.0, code and weights [Fact: model card of `timm/efficientnet_b0.ra_in1k`] | |
+
+- **Choosing it.** Models > Train, family step: "ConvNeXt or EfficientNet memory", then the size. The variant
+  of the family names its backbone, so `POST .../learn` takes `{"family": "cls-memory-timm", "variant":
+  "efficientnet-b0"}`; without a variant the backbone is ConvNeXt-T. The first learning with each network asks
+  for the consent to download its weights, with the size and the licence.
+- **Cost.** Both run on a CPU: EfficientNet-B0 is the lightest network of the memory families (about twice as
+  fast per image as DINOv2 ViT-S/14), ConvNeXt-T the slowest of the three (about half the speed of DINOv2
+  ViT-S/14), once per image, because the vectors are cached.
+- **Near-duplicate groups.** Their embed job groups near-duplicates like the DINOv2 one, with the same cosine
+  threshold (0.95): on Magnetic Tile ConvNeXt-T made 956 groups of the 1,344 images (the largest of 12), close
+  to the 762 of DINOv2, so the groups stay meaningful.
+- **Why a CNN.** ImageNet features see objects, colour and texture the way a supervised classifier does; on
+  natural objects they can match self-supervised ones at a lower cost, and on textures and defects they are
+  usually weaker. Which one suits a dataset is measured: learn with each and compare the versions in Evaluate.
+
+**Measured on Magnetic Tile** (the setup of the SigLIP 2 comparison above: a labelled import with 20 examples per
+class teaching, seed 0, and the other 1,224 images as reference labels; the same examples and reference for the
+three versions; default options; macro-F1 with its 95% group-bootstrap interval):
+
+| Family | Backbone | Head chosen | Macro-F1 | Accuracy | n |
+|---|---|---|---|---|---|
+| `cls-memory-timm` | ConvNeXt-T | ridge | 0.55 (0.49 to 0.60) | 0.65 (0.62 to 0.69) | 1,224 |
+| `cls-memory-timm` | EfficientNet-B0 | ridge | 0.55 (0.47 to 0.61) | 0.67 (0.62 to 0.73) | 1,224 |
+| `cls-memory-dinov2` | DINOv2 ViT-S/14 | ridge | 0.56 (0.49 to 0.61) | 0.70 (0.65 to 0.74) | 1,224 |
+
+Compare against DINOv2 (paired bootstrap over 762 groups): ConvNeXt-T -0.01 (-0.05 to +0.04), EfficientNet-B0
+-0.01 (-0.05 to +0.04), both **No clear difference**. *Likely* covered 56% (ConvNeXt-T), 60% (EfficientNet-B0)
+and 73% (DINOv2) of the answers, right 80%, 82% and 81% of the time. On this texture dataset the ImageNet
+networks bring no gain over DINOv2; EfficientNet-B0 gets there with the cheapest embedding.
+
 ## The family `cls-finetune-timm` (available)
 
 Fine-tuning: a pretrained network gets a new linear head (one output per class) and its last blocks are trained
@@ -226,7 +272,7 @@ ML Python (extra `onnx`); when ONNX Runtime is installed too, the file is run on
 |---|---|---|---|---|---|---|---|---|
 | `cls-memory-dinov2` | DINOv2 + automatic head (prototype, ridge, k-NN) | Apache-2.0 code and weights [Fact] | ViT-S/14 22 M, 88 MB; ViT-B/14 86 M, 346 MB (the backbone above); ViT-L/14 about 1.2 GB; `reg4` variants | good / good | 224, 448, 672 px (multiples of 14); optional 2x2 tiling + global | yes (backbone + head fused) | proven | available |
 | `cls-memory-siglip2` | SigLIP 2 ViT-B/16 image tower (attention pooling) + automatic head (section above) | Apache-2.0 code and weights [Fact: model card of `timm/vit_base_patch16_siglip_224.v2_webli`] | ViT-B/16 93 M, 372 MB | slow / good | 224 px (fixed by the checkpoint) | not yet | practical | available |
-| `cls-memory-timm` | ConvNeXt or EfficientNet (timm, ImageNet weights) + automatic head | timm code Apache-2.0; weights per checkpoint [Verify] | ConvNeXt-T about 28 M; EfficientNet-B0 about 5 M [Estimate] | good / good | 224 to 384 px | yes | practical | planned |
+| `cls-memory-timm` | ConvNeXt-T or EfficientNet-B0 (timm, ImageNet weights) + automatic head (section above) | Apache-2.0 code and weights [Fact: model cards of `timm/convnext_tiny.fb_in22k_ft_in1k` and `timm/efficientnet_b0.ra_in1k`] | ConvNeXt-T 28 M, 114 MB; EfficientNet-B0 5.3 M, 21 MB | good / good | ConvNeXt-T 224, 288, 384 px; EfficientNet-B0 224, 448 px | not yet | practical | available |
 | `cls-memory-dinov3` | DINOv3 + automatic head | DINOv3 License, gated [Fact] | ViT-S/16 21 M, S+/16 29 M, ConvNeXt-T 29 M [Fact] | good / good | multiples of 16 | yes [Verify] | proven (paper) | planned |
 | `cls-finetune-timm` | EfficientNet-B0 or DINOv2 ViT-S/14, last blocks + linear head fine-tuned (section above) | Apache-2.0 code and weights [Fact] | EfficientNet-B0 5.3 M, 21 MB; ViT-S/14 22 M, 88 MB | slow / good | 224, 448 | yes (`model.onnx` + `model.json`) | practical | available |
 | `cls-finetune-dinov2` | DINOv2 ViT-B/14 or LoRA + linear head | Apache-2.0 | ViT-B/14 | slow / good | 224, 448 | yes | practical | planned |
