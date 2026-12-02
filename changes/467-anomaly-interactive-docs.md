@@ -1,0 +1,1 @@
+- The anomaly and interactive model pages list the new planned families (issues #467 to #474, #476 to #478, #488 to #490) and a table of the networks checked and left out, each with its reason.
