@@ -758,7 +758,8 @@ downstream and the defaults are pre-selected, so the main path is one click. The
    whole project, so the two never disagree. A project with one type skips the step (its type is in the summary on
    top) and the other steps are numbered from 1. A type with no family yet shows the empty state "No models for ...
    yet" instead of the picker.
-2. **Family**: one row per family of the catalogue (the test family is never offered) with its name, how it learns
+2. **Family**: one row per family of the catalogue (the test families are offered only when the server runs with
+   `CONTINUOUS_LEARNING_TEST_FAMILIES`) with its name, how it learns
    (*Learns from examples* or *Fine-tuning*), how fast it is on the chosen device (*Fast here* or *Slow here*), its
    maturity, a one-line summary and the licence of its code and weights. A family that cannot be used is disabled and
    the reason is written in its row: not installed (the packages and the extra), no device that runs it, a licence
@@ -841,6 +842,18 @@ class behind it. A class below the floor is marked. The verdict never makes a ve
 - Progress as phases, current in bold: `Reading images 120 of 470 - about 1 min` > `Learning from examples` >
   `Suggesting` > `Checking`. ETA only after 5 s and 5% of the work, rounded to the minute; "calculating" before; no
   number if the rate varies by more than 2x. The queue shows one row per user action.
+
+**Train for a type of boxes** uses the same picker. Each family row also carries the chips of its licence, read
+from the manifest (*Permissive Apache-2.0*, *Gated* with a lock, *Research only*, *Licence not verified*), and the line
+"Cost: not measured on this computer". The families that can be used come first; a disabled one says why under its
+name ("Needs about 30 boxes per class; you have 12.", "Licence not verified in the manifest."). When the
+functionality has a single family that can be used, the step is one line ("Family: X. No other family for
+Detection."). **This run** counts **boxes per class** ("71 boxes in 30 images") and the button says **Learn from 71
+boxes**. The run card has no epochs: it names its steps (Reading the images, Finding boxes, Measuring, Writing the
+version) with Cancel, and once the version exists one line says what it learned and measured ("Model m1 (family):
+learned from 71 boxes in 30 images. Measured on 60 reference images: mAP50 0.41 (0.30 to 0.52).") or "Not measured: no
+reference images" with **Reserve some** (Data). In Versions the card of a detection version shows mAP50, mAP50-95,
+recall and precision, each with its interval and n in images and boxes; it has no ONNX export.
 
 ### 4.3 Review (suggestions)
 
@@ -962,6 +975,35 @@ so a fine-tuned version and a memory version are never joined; versions that lea
 sit side by side; the drawing takes the full width of its container; a table with the same numbers has the family
 column. A note says that all
 versions share the reference images, so overlapping bands do not tell two of them apart (Compare does).
+
+**Evaluate for a type of boxes** paints from the card of the version. **Measure**: a chip with the source and n
+("Reference: 1,214 images. Measured on 300, a frozen sample, with 3,880 boxes"), a chip that says how much of the
+reference lists every object, a **Few boxes** chip when a class has under 30 reference boxes or the reference under
+100 (its tooltip: the number tends to read a little high, trust the range), and one info strip ("A range of
+variation, not a guarantee.", plus "mAP50 can read low: the reference may miss real objects." when the reference is
+not complete; the details under **More**). Then four tiles (mAP50 first and widest on a phone, mAP50-95, Recall,
+Precision): the value, "0.41 (0.30 to 0.52)" in words and the interval drawn as a bar. Precision counts only the
+images whose reference lists every object, and says "Not available: the reference may be incomplete." when there is
+none. Under the tiles, once: "mAP50 does not depend on the score threshold. Recall and precision are at the saved
+threshold." When a class has fewer than 10 reference boxes the tiles give way to one card ("Not enough data: Crack has
+4 reference boxes, 10 needed." with **Reserve some**) and the table per class keeps the numbers of the classes that
+have enough; the short class shows a dashed ring and "4 of 10 boxes". The table per class (images, boxes, AP50 and
+recall with intervals) sits beside the **precision-recall curve** at IoU 0.5 on a wide screen, under it on a tablet,
+and the curve is a closed disclosure on a phone; the saved threshold is marked on it, with the sentence "At the saved
+threshold: recall 0.58, precision 0.47" and a table. When images left the reference since the measure, a strip says
+"Measured on 1,214 images when this version was made; 1,198 are left." and the numbers carry **As measured**. The
+learning curve shows mAP50 against boxes per class.
+
+**Show errors** opens the errors view, read only. A sentence says that missed boxes cost the most and extra boxes cost
+one key; a strip, until it is dismissed, says that looking at the reference is recorded and changes no label. The
+filters are the five kinds with their counts (Extra box, Duplicate, Wrong class, Poor fit, Missed: each an icon and a
+word, never a colour alone), the class, the order (most errors, most missed, most extra first) and a score slider that
+starts at the saved threshold: "Looking only. The saved threshold does not change." The images with errors are a list
+of thumbnails with their counts (a filmstrip under 1024 px), and the viewer shows the reference boxes (solid) and the
+boxes of the model (dashed, with their level for a screen reader) side by side, one side, or overlaid; matched boxes
+are muted. Each error is listed with its kind and class ("Wrong class: said Crack, reference Fray"). Keys: J and K or
+the arrows, 1 to 5 for the kinds, H held to hide the boxes; Previous and Next are 44 px buttons. There is no "use this
+threshold" and no "add as example": a reference image becomes an example only in Data.
 
 ### 4.5.1 Reference labels and evaluation screens
 

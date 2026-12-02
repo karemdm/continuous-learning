@@ -138,15 +138,28 @@ A detector is measured on the reference boxes (`ml/measure_boxes.py`, NumPy only
 - The interval is the same **group bootstrap** (1,000 resamples, seed 0). The AP of a small sample is a little high
   (its precision envelope keeps the best precision it sees), so the interval shows how much the value moves from
   sample to sample.
-- The floor is 10 reference **boxes** per class: with fewer in any class the measure says **Not enough data** and keeps
-  only n and the per-class counts.
+- The floor is 10 reference **boxes** per class: with fewer in any class the measure says **Not enough data** and gives
+  no mAP (a mean over classes with one class not measured is not mAP); the classes that have enough keep their AP50,
+  mAP50-95, recall and precision, and the others only their counts.
+- **Precision** counts only the images whose reference lists every object (`complete`): elsewhere a box the model found
+  may be a real object nobody drew. The measure says on how many images it was counted, and gives no precision without
+  any. Recall uses every image.
+- `small_sample` is set when a class has fewer than 30 reference boxes or the reference fewer than 100 [Estimate]: the
+  screen then says that the value tends to read a little high and that the range counts more. The value is not
+  corrected.
+- The **precision-recall curve** at IoU 0.5 (101 recall points, the precision envelope) is kept on the card, counted on
+  the complete images, with the saved threshold marked by the screen.
 - A large reference is measured on the **frozen, stratified subset** of at most 300 images (on CPU): the images are
   picked by a hash of their id, so the same reference gives the same subset in any order, and every class keeps its
   share (a rare class keeps at least one image). The measure says how many images it was capped from.
 - n is always given as images and boxes, with the source (reference, check set or cross-validation).
 - For the "false positives and misses" view the measure also gives, for every image, its matches (with IoU),
   the predictions without a reference box and the reference boxes without a prediction, at IoU 0.5 and the score
-  threshold.
+  threshold. `ml/box_errors.py` gives every box that is not a match one kind: **Duplicate** (a second box on a matched
+  object, IoU 0.5 or more), **Wrong class** (over a free reference box of another class, IoU 0.5 or more), **Poor fit**
+  (over a free reference box of its class, IoU 0.1 to 0.5), **Extra box** (any other box, only on an image whose
+  reference lists every object) and **Missed** (a reference box left). `GET .../models/{n}/errors` works them out on
+  demand from the answers of the version and the frozen subset, never under the saved threshold, and writes nothing.
 
 ### 2.4 Comparing two versions
 
