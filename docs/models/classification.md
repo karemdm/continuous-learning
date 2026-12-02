@@ -386,7 +386,7 @@ varies one without adding a function; research-only licences alone are not a rea
 | EVA-02 CLIP | [timm/eva02_base_patch16_clip_224.merged2b](https://huggingface.co/timm/eva02_base_patch16_clip_224.merged2b) (ungated, MIT [Fact]) | CLIP family; overlaps `cls-memory-siglip2` at a larger size [Verify] |
 | MobileNetV4, EfficientViT, RepViT | timm | Variants of `cls-memory-timm` (#426), not separate families; they join as variants there [Estimate] |
 | FastViT | timm | Covered by MobileCLIP2 (#436), whose image tower is FastViT-based [Estimate] |
-| RanPAC, Tip-Adapter, SimpleShot | papers and code | Head methods on top of an embedding, not networks; they belong to the head work (#449) [Fact] |
+| RanPAC, Tip-Adapter, SimpleShot | papers and code | Head methods on top of an embedding, not networks [Fact] |
 
 ## Parameters
 
@@ -398,7 +398,6 @@ varies one without adding a function; research-only licences alone are not a rea
 | `head` | memory | `auto` | `prototype`, `ridge`, `knn` |
 | `no_orientation` | memory | off | on for images without an "up" (textures, parts): embeddings averaged over rotations |
 | `symmetries` | memory | 4 | 4 rotations, or 8 with the mirror images; only with `no_orientation`; changes `extractor_fp` |
-| `rp_dims` | memory | 1000 | fixed after `bench` |
 | `epochs`, `learning_rate`, `unfrozen_blocks`, `batch_size`... | finetune | see the family above | CPU defaults are smaller |
 
 ## Recommended family

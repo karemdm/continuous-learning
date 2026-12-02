@@ -130,7 +130,7 @@ vectors takes milliseconds.
 ### 4.1 Classification
 
 - **Approach**: DINOv2 global embedding, optional 2x2 tiling + global with max-pooling of per-tile scores, then an
-  automatic head: prototype (up to 3 examples per class), ridge on random features (RanPAC style, at least 3 per
+  automatic head: prototype (up to 3 examples per class), ridge (at least 3 per
   class), logistic regression as a comparison. The head is chosen by cross-validation on the support set.
 - **Growth**: a new label is a new vector in the support; a new class is a new column; refit takes milliseconds to
   seconds.
@@ -146,8 +146,6 @@ vectors takes milliseconds.
 - **Practice** [Estimate]
   - Prototypes are more stable with 1 to 3 examples per class; ridge and logistic regression tend to win from
     about 5.
-  - Random projection size M: start at 1000 (the paper's 10k only costs seconds of inversion and does not help
-    with small n); measured by `bench` before fixing it.
   - Resize to 224 erases small defects: use tiling or the patch path at 448 px.
   - Full fine-tuning beats a linear probe consistently only from about 50 to 100 images per class.
 

@@ -1,0 +1,1 @@
+- The model docs no longer list a random-projection size (`rp_dims`): on real cached embeddings it did not improve the memory head.

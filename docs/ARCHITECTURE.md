@@ -745,7 +745,6 @@ project (in `config_fp`) with derived seeds per purpose (projection, bootstrap, 
    only if `bench` shows a refit is slow, and then validate against the recompute with a test.
    - When n < M (the usual case), solve in the **dual form** (`K = ΦΦᵀ`, n x n) and get leave-one-out lambda
      selection from the hat-matrix diagonal.
-   - Random projection size **M starts at 1000**, fixed only after `bench` has measured it on the device.
    - Nothing is versioned per click.
 2. **Saved versions.** When a round closes or on request, `m<N>` is a candidate: `fit` + evaluation on the check
    set. Fine-tuning uses the same versions (`ml/finetune.py`): each training learns from the whole support
@@ -785,7 +784,7 @@ lambda are chosen by cross-validation **on the support**, never on the check set
   "format_version": 1, "n": 5, "type": "classification", "family": "examples",
   "parent": 4, "created": "2026-12-03T09:12:00", "round": 2,
   "backbone": {"id": "dinov2_vitb14", "revision": "<commit>", "sha256": "...", "licence": "Apache-2.0"},
-  "head": {"type": "ridge_rp", "params": {"dims": 1000, "lam": 1.0}, "seed": 7},
+  "head": {"type": "ridge", "params": {"lam": 1.0}, "seed": 7},
   "extractor_fp": "e1f2...", "support_fp": "9ab3...", "config_fp": "77c1...", "check_fp": "s2:3f9d...",
   "repro_fp": "c0de...",
   "env": {"package": "0.4.0", "python": "3.12.4", "numpy": "2.1.0", "torch": "2.9.0", "device": "cuda:0"},
@@ -1336,7 +1335,6 @@ Short rationales behind the choices that shape the architecture.
 |---|---|
 | Memory + head instead of retraining | With a frozen backbone and cached embeddings, a refit costs milliseconds to seconds, nothing is forgotten (all data kept) and suggestions can update on every label |
 | Head recomputed from scratch on each update | With small n a refit is cheap; subtracting from `XᵀX` accumulates error and class weights change globally when counts change, which breaks incremental sums. Revisit only if `bench` shows it is slow |
-| Random projection size M starts at 1000 | Larger projections cost seconds per solve (Cholesky is O(M^3)) and do not help with few examples; fixed after `bench` measures it on the device |
 | One primary metric per annotation type, fixed in advance | No metric shopping; McNemar only confirms |
 | Check set random, stratified by class and group, labelled blind | Selection by centroids or by active learning is not an i.i.d. sample, and anchoring on suggestions biases labels; the bootstrap by group stops near-duplicates from narrowing intervals |
 | Explicit provenance | An explicit, testable rule: what a person saw is trusted, what a model guessed is not. Batch acceptance is not a training example by default (opt-in) so the model does not reinforce its own guesses; one-by-one acceptance counts because it was reviewed |

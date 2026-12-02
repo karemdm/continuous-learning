@@ -242,10 +242,8 @@ dependency):
     "resolution": {"type": "integer", "enum": [224, 448, 672], "default": 224,
                    "x-label": "param.resolution", "x-help": "param.resolution.help", "x-fingerprint": "extractor"},
     "tiling":     {"type": "boolean", "default": false, "x-label": "param.tiling", "x-fingerprint": "extractor"},
-    "head":       {"type": "string", "enum": ["auto", "prototype", "ridge_rp", "logistic"], "default": "auto",
+    "head":       {"type": "string", "enum": ["auto", "prototype", "ridge", "knn"], "default": "auto",
                    "x-label": "param.head"},
-    "rp_dims":    {"type": "integer", "minimum": 100, "maximum": 10000, "default": 1000,
-                   "x-advanced": true, "x-label": "param.rp_dims"},
     "epochs":     {"type": "integer", "minimum": 1, "maximum": 200, "default": 20,
                    "x-default-by-device": {"cpu": 10}, "x-advanced": true}
   }
