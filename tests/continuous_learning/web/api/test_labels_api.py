@@ -167,6 +167,7 @@ def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
             "held_back": 0,
             "batch_accepted": 0,
         },
+        "status": None,  # only a type of boxes has the states
     }
     labeled = client.get(f"/api/projects/{pid}/images", params={"state": "labeled"}).json()
     assert labeled["total"] == 3 and [item["id"] for item in labeled["items"]] == ids[:3]
