@@ -86,7 +86,8 @@ from continuous_learning.ml.finetune import (
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.heads import LIKELY, UNCERTAIN, finite_or_none
 from continuous_learning.ml.learn import BOXES_UNIT, LearnState
-from continuous_learning.ml.measure_boxes import REFERENCE, measure_boxes
+from continuous_learning.ml.measure import SEED
+from continuous_learning.ml.measure_boxes import REFERENCE, SUBSET_CAP, evaluation_subset, measure_boxes
 from continuous_learning.ml.models import list_cards, reserve_number, version_dir, write_card
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.self_check import run_dir
@@ -387,6 +388,42 @@ def measure_reference(
         evaluated.append(ImageBoxes(image_id, truth, guesses, groups.get(image_id), complete))
     summary = measure_boxes(evaluated, REFERENCE, score_threshold).summary
     return {**summary, "without_answer": without}
+
+
+def reference_boxes(
+    labels: Labels,
+    project_id: str,
+    annotation_type: str,
+    answers: Mapping[str, JsonObject],
+    groups: Mapping[str, str],
+) -> tuple[list[ImageBoxes], dict[str, list[str]]]:
+    """Pair the reference boxes of the images still in the evaluation with the answers of a version.
+
+    Args:
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type of boxes.
+        answers: image id to the answer of the version (its boxes at or above the saved score, with level).
+        groups: image id to near-duplicate group.
+
+    Returns:
+        The frozen subset of the evaluation (the same images the measure used, when they are still there) and,
+        per image, the level of each predicted box in order.
+    """
+    evaluated: list[ImageBoxes] = []
+    levels: dict[str, list[str]] = {}
+    for image_id, entry in open_entries(labels, project_id, annotation_type).items():
+        if entry is None or not entry.in_evaluation or entry.reference is None:
+            continue
+        reference = labels.get(project_id, image_id, annotation_type=annotation_type).reference
+        if reference is None:
+            continue
+        boxes = list(answers.get(image_id, {}).get("boxes", []))
+        truth = [Reference(str(item["class"]), item["bbox"]) for item in reference.objects]
+        guesses = [Detection(str(item["class"]), item["bbox"], float(item["score"])) for item in boxes]
+        evaluated.append(ImageBoxes(image_id, truth, guesses, groups.get(image_id), reference.complete))
+        levels[image_id] = [str(item.get("level", UNCERTAIN)) for item in boxes]
+    return evaluation_subset(evaluated, SUBSET_CAP, SEED), levels
 
 
 def licences_of(family: Family) -> tuple[list[str], bool]:

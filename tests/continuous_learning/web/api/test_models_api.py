@@ -230,3 +230,24 @@ def test_comparing_detection_versions_is_refused_with_a_clear_409(client, tmp_pa
     assert "only classification" in body["detail"]
     in_pt = client.get(f"{base}/models/compare", params={"a": 1, "b": 2}, headers={"Accept-Language": "pt"})
     assert in_pt.status_code == 409 and "classificação" in in_pt.json()["detail"]
+
+
+def test_the_errors_of_a_detection_version_are_read_only_and_never_go_under_the_saved_threshold(
+    client, tmp_path, make_image
+):
+    pid, _ = boxes_project(client, tmp_path, make_image)
+    base = f"/api/projects/{pid}{BOXES}"
+    response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
+    assert poll(client, response.json()["id"])["state"] == "done"
+    page = client.get(f"{base}/models/1/errors").json()
+    assert page["saved_threshold"] == page["threshold"] == 0.3
+    assert set(page["counts_by_kind"]) == {"extra", "duplicate", "wrong_class", "poor_fit", "missed"}
+    assert page["total"] == len(page["images"]) <= 12 and "score" not in str(page)
+    looking = client.get(f"{base}/models/1/errors", params={"threshold": 0.1, "kind": "missed", "limit": 2})
+    assert looking.json()["threshold"] == 0.3 and len(looking.json()["images"]) <= 2
+    assert client.get(f"{base}/models/1/errors", params={"sort": "best"}).status_code == 422
+    (client.app.state.projects.path_of(pid) / "models" / "m1" / "answers.json").unlink()
+    gone = client.get(f"{base}/models/1/errors")
+    assert gone.status_code == 409 and gone.json()["code"] == "errors_not_available"
+    other = client.post("/api/projects", json={"name": "Classes", "types": ["classification"]}).json()["id"]
+    assert client.get(f"/api/projects/{other}/types/classification/models/1/errors").status_code == 422

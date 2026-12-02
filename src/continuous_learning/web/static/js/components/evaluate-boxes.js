@@ -229,10 +229,11 @@ function drawSource(measure) {
  * Draw the measure of a version of boxes.
  * @param {Object} card - the version card.
  * @param {Array<Object>} classes - the classes of the type.
- * @param {{reference: number|null, dataHref: string}} options - the reference images now and where they are reserved.
+ * @param {{reference: number|null, dataHref: string, onErrors: Function|null}} options - the reference images now,
+ *   where they are reserved, and what "Show errors" does (null: no button).
  * @returns {HTMLElement} the measure, or the honest sentence when there is none.
  */
-export function drawBoxMeasure(card, classes, { reference, dataHref }) {
+export function drawBoxMeasure(card, classes, { reference, dataHref, onErrors = null }) {
   const measure = card.measure ?? { status: "none" };
   if (measureStatus(measure) === "none") {
     return el("div", { class: "eval-measure" }, el("p", { class: "muted", text: t("ui.models.boxrun.no_reference") }), el("a", { class: "btn btn-secondary btn-sm", href: dataHref, text: t("ui.models.boxrun.reserve") }));
@@ -242,5 +243,6 @@ export function drawBoxMeasure(card, classes, { reference, dataHref }) {
   const tiles = drawTiles(measure, classes, dataHref);
   const threshold = shortClass(measure) ? null : el("p", { class: "muted", text: t("ui.evaluate.box.threshold_note") });
   const body = el("div", { class: "box-classes" }, el("div", { class: "box-classes-table" }, el("h3", { text: t("ui.evaluate.box.classes_title") }), drawBoxClasses(measure, classes)), drawCurve(measure));
-  return el("div", { class: "eval-measure" }, drawSource(measure), changed, tiles, threshold, body);
+  const errors = onErrors ? el("div", { class: "errors-entry" }, el("button", { type: "button", class: "btn btn-secondary", onclick: onErrors }, icon("eye"), el("span", { text: t("ui.evaluate.errors.show") }))) : null;
+  return el("div", { class: "eval-measure" }, drawSource(measure), changed, tiles, threshold, body, errors);
 }

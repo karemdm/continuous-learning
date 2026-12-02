@@ -78,6 +78,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "invalid_color": HTTPStatus.UNPROCESSABLE_ENTITY,
     "invalid_class_order": HTTPStatus.UNPROCESSABLE_ENTITY,
     "type_not_available": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "errors_not_available": HTTPStatus.CONFLICT,
     "type_required": HTTPStatus.UNPROCESSABLE_ENTITY,
     "type_exists": HTTPStatus.CONFLICT,
     "type_last": HTTPStatus.CONFLICT,

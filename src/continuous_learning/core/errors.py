@@ -811,6 +811,13 @@ class CompareNotAvailable(AppError):
         super().__init__("compare_not_available", {"type": annotation_type})
 
 
+class ErrorsNotAvailable(AppError):
+    """The errors of a version cannot be shown: it was made before its answers were kept."""
+
+    def __init__(self, number: int) -> None:
+        super().__init__("errors_not_available", {"model": number})
+
+
 class ExportNotInstalled(AppError):
     """The ML Python lacks what an ONNX export needs.
 
@@ -964,6 +971,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "model_not_predictable",
         "models_not_comparable",
         "compare_not_available",
+        "errors_not_available",
         *ML_ERROR_CODES,
         *IMAGE_REFUSAL_CODES,
         "not_found",

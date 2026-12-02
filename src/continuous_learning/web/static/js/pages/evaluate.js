@@ -9,6 +9,7 @@
  * @module pages/evaluate
  */
 
+import { createBoxErrors } from "../components/box-errors.js";
 import { drawBoxMeasure } from "../components/evaluate-boxes.js";
 import { BOX_CURVE, drawLearningCurve } from "../components/learning-curve.js";
 import { drawMeasure, drawReferenceSet } from "../components/evaluate-measure.js";
@@ -61,6 +62,7 @@ function mountEvaluate(root, project, data) {
   const measure = el("div", { class: "eval-body" });
   const subtitle = el("p", { class: "muted" });
   const boxes = BOX_TYPES.has(project.type);
+  const errorsHost = el("div", { class: "errors-host" });
   const dataHref = projectHref(project.id, "data");
 
   /**
@@ -75,7 +77,14 @@ function mountEvaluate(root, project, data) {
     }
     if (boxes) {
       subtitle.textContent = t("ui.evaluate.box.model_on", { model: card.number, images: formatNumber(card.measure?.n?.images ?? 0) });
-      measure.replaceChildren(drawBoxMeasure(card, project.classes, { reference: data.reference?.total ?? null, dataHref }));
+      errorsHost.replaceChildren();
+      const onErrors = () => {
+        const view = createBoxErrors({ base: data.base, number: card.number, classes: project.classes });
+        errorsHost.replaceChildren(view.element);
+        view.open();
+        view.element.scrollIntoView({ block: "start" });
+      };
+      measure.replaceChildren(drawBoxMeasure(card, project.classes, { reference: data.reference?.total ?? null, dataHref, onErrors }));
       return;
     }
     subtitle.textContent = t("ui.evaluate.model_on", { model: card.number, n: card.measure?.n ?? 0 });
@@ -90,7 +99,7 @@ function mountEvaluate(root, project, data) {
   const modelSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-model-title" }, el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-model-title", text: t("ui.evaluate.measure.title") }), subtitle), cards.length > 0 ? el("div", { class: "field eval-pick" }, el("label", { class: "field-label", for: "evaluate-model", text: t("ui.evaluate.model") }), select) : null), measure);
   const points = curvePoints(cards, data.current, data.families);
   const curveSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-curve-title" }, el("h2", { id: "evaluate-curve-title", text: t("ui.evaluate.curve.heading") }), points.length > 0 ? drawLearningCurve(points, boxes ? BOX_CURVE : undefined) : el("p", { class: "muted", text: t("ui.evaluate.curve.none") }));
-  body.replaceChildren(referenceSection, modelSection, curveSection);
+  body.replaceChildren(referenceSection, modelSection, errorsHost, curveSection);
   paintMeasure();
 }
 

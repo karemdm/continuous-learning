@@ -8,15 +8,17 @@ suggestions; ``DELETE .../models/{n}`` removes a version that is not the current
 same reference images; a fine-tuned version is exported to ONNX with ``POST .../models/{n}/export``.
 """
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.errors import CompareNotAvailable
+from continuous_learning.core.errors import CompareNotAvailable, ErrorsNotAvailable
 from continuous_learning.core.system_folders import ensure_confirmed
-from continuous_learning.labeling.labels import BOX_TYPES
+from continuous_learning.labeling.labels import BOX_TYPES, ensure_box_type
 from continuous_learning.ml import detect
+from continuous_learning.ml.box_errors import errors_page
+from continuous_learning.ml.box_predictions import DEFAULT_SCORE_THRESHOLD
 from continuous_learning.ml.compare import compare_versions
 from continuous_learning.ml.delete import delete_version, version_impact
 from continuous_learning.ml.devices import AUTO
@@ -30,7 +32,7 @@ from continuous_learning.ml.finetune import (
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.model_export import submit_model_export
 from continuous_learning.ml.promote import make_current
-from continuous_learning.ml.versions import list_runs, read_current
+from continuous_learning.ml.versions import list_runs, read_answers, read_current
 from continuous_learning.projects.projects import require_type
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
@@ -222,6 +224,70 @@ def compare(
     return compare_versions(
         project_dir, annotation_type, a, b, entries, {} if found is None else found.by_image
     )
+
+
+@router.get(TYPE_PATH + "/models/{number}/errors")
+def model_errors(
+    project_id: str,
+    annotation_type: str,
+    number: int,
+    images: ImagesDep,
+    labels: LabelsDep,
+    threshold: Annotated[float | None, Query(ge=0.0, le=1.0)] = None,
+    class_id: Annotated[list[str] | None, Query()] = None,
+    kind: Annotated[
+        list[Literal["extra", "duplicate", "wrong_class", "poor_fit", "missed"]] | None, Query()
+    ] = None,
+    sort: Literal["worst", "missed", "extra"] = "worst",
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> dict[str, Any]:
+    """Give one page of the errors of a version of boxes on the reference images (read only).
+
+    The errors are worked out on demand from the answers of the version and the reference boxes of the images
+    still in the evaluation (the frozen subset of the measure). Nothing is written: no label, no threshold.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type of boxes.
+        number: the version.
+        images: the image store.
+        labels: the label store.
+        threshold: the score from which a box is shown (looking only); never under the saved threshold, the
+            least score the answers keep.
+        class_id: only the errors of these classes (repeat the parameter).
+        kind: only these kinds (repeat the parameter).
+        sort: ``worst``, ``missed`` or ``extra``.
+        offset: the images skipped.
+        limit: the most images given.
+
+    Returns:
+        ``{total, counts_by_kind, images, threshold, saved_threshold}`` (``ml/box_errors.py``); 404
+        ``model_not_found``; 409 ``errors_not_available`` for a version made before its answers were kept;
+        422 ``type_not_available`` for a type that is not of boxes.
+
+    Raises:
+        ErrorsNotAvailable: if the version has no answers.
+    """
+    require_type(images.projects.get(project_id), annotation_type)
+    ensure_box_type(annotation_type)
+    project_dir = images.projects.path_of(project_id)
+    card = version_card(project_dir, annotation_type, number)
+    answers = read_answers(project_dir, number)
+    if answers is None:
+        raise ErrorsNotAvailable(number)
+    saved = float(
+        card.get("measure", {}).get("score_threshold")
+        or card.get("params", {}).get("score_threshold")
+        or DEFAULT_SCORE_THRESHOLD
+    )
+    looking = saved if threshold is None else max(saved, threshold)
+    found = load_groups(project_dir)
+    evaluated, levels = detect.reference_boxes(
+        labels, project_id, annotation_type, answers, {} if found is None else found.by_image
+    )
+    page = errors_page(evaluated, levels, looking, class_id or (), kind or (), sort, offset, limit)
+    return {**page, "threshold": looking, "saved_threshold": saved}
 
 
 @router.get(TYPE_PATH + "/models/{number}")

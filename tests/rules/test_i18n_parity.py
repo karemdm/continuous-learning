@@ -108,7 +108,8 @@ def test_no_text_is_defined_that_the_pages_never_use():
     # ui.label.via.<how a label was written>, ui.review.segment.<segment of the review>,
     # ui.models.boxrun.step|state.<step of a detection training>,
     # ui.models.licence.<licence chip of a family>,
-    # ui.evaluate.box.complete.<how much of the reference lists every object>
+    # ui.evaluate.box.complete.<how much of the reference lists every object>,
+    # ui.evaluate.errors.kind|short|side|sort.<kind of error, side of the viewer, order of the images>
     dynamic = (
         "area.",
         "ui.theme.",
@@ -116,6 +117,10 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.models.boxrun.state.",
         "ui.models.licence.",
         "ui.evaluate.box.complete.",
+        "ui.evaluate.errors.kind.",
+        "ui.evaluate.errors.short.",
+        "ui.evaluate.errors.side.",
+        "ui.evaluate.errors.sort.",
         "ui.language.",
         "ui.toast.",
         "ui.type.",
