@@ -18,6 +18,8 @@ ENV_HOME = "CONTINUOUS_LEARNING_HOME"
 ENV_PORT = "CONTINUOUS_LEARNING_PORT"
 ENV_LANGUAGE = "CONTINUOUS_LEARNING_LANGUAGE"
 ENV_ML_PYTHON = "CONTINUOUS_LEARNING_ML_PYTHON"
+ENV_TEST_FAMILIES = "CONTINUOUS_LEARNING_TEST_FAMILIES"
+TRUE_TEXTS = frozenset({"1", "true", "yes", "on"})
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8095
@@ -36,6 +38,8 @@ class Settings:
         language: the default language of the interface, ``pt`` or ``en``.
         ml_python: the Python that runs the ML workers; None means the Python of the server (see
             ``ml_python_path``).
+        test_families: the screens offer the test families (``fake-*``), for trying the app without a
+            network; never set for a person's work.
     """
 
     workspace: Path
@@ -43,6 +47,7 @@ class Settings:
     port: int = DEFAULT_PORT
     language: str = DEFAULT_LANGUAGE
     ml_python: Path | None = None
+    test_families: bool = False
 
     def ml_python_path(self) -> Path:
         """Give the Python that runs the ML workers.
@@ -152,9 +157,11 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     port = source.get(ENV_PORT)
     language = source.get(ENV_LANGUAGE)
     ml_python = source.get(ENV_ML_PYTHON)
+    test_families = source.get(ENV_TEST_FAMILIES, "").strip().lower() in TRUE_TEXTS
     return Settings(
         workspace=default_workspace() if home is None else parse_workspace(home),
         port=DEFAULT_PORT if port is None else parse_port(port),
         language=DEFAULT_LANGUAGE if language is None else parse_language(language),
         ml_python=None if ml_python is None else parse_ml_python(ml_python),
+        test_families=test_families,
     )

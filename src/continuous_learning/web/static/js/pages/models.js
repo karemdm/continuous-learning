@@ -16,7 +16,7 @@ import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
-import { learnsKind } from "../shell/families.js";
+import { learnsKind, visibleFamilies } from "../shell/families.js";
 import { findActiveJob } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { chooseType, chosenType, loadTypes, typePath } from "../shell/types.js";
@@ -223,14 +223,15 @@ export function showModels(root, restart) {
   Promise.all([readProject(shown.id), api("/api/families", { quiet: true })])
     .then(async ([project, answer]) => {
       root.querySelector("#models-project").textContent = project.name;
-      if (!learnsKind(answer.families, project.type)) {  // no learning family for the type: its models route is not called
+      const families = visibleFamilies(answer);
+      if (!learnsKind(families, project.type)) {  // no learning family for the type: its models route is not called
         if (!signal.aborted) {
           body.removeAttribute("aria-busy");
           body.replaceChildren(drawTypeSoon(shown.id, "models"));
         }
         return;
       }
-      const data = await loadModels(project, answer.families);
+      const data = await loadModels(project, families);
       if (signal.aborted) {
         return;
       }

@@ -3,15 +3,25 @@
  * of the validation macro-F1, and what it used (parameters and the split of the examples). A running training has
  * a Cancel button; a cancelled one keeps what it finished. The numbers are the ones of the run log, so the card can
  * be drawn again at every poll.
+ *
+ * A detection training has no epochs to chart: its log names the step it is on (`step`: reading the images,
+ * finding boxes, measuring, writing the version), and once its version exists the card says in one line what it
+ * learned from and what it measured on the reference images.
  * @module components/run-detail
  */
 
 import { el } from "../shell/dom.js";
 import { bestEpoch, localized, secondsLeft } from "../shell/families.js";
-import { formatDate, formatDecimal, formatDuration } from "../shell/format.js";
+import { formatDate, formatDecimal, formatDuration, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { measureStatus } from "../shell/measure.js";
 import { drawCurves } from "./run-chart.js";
+
+/** The steps of a detection training, in order (the `step` of its run log). */
+export const BOX_STEPS = ["reading", "finding", "measuring", "writing"];
+/** The icon of each state of a step. */
+const STEP_MARK = { done: "check", current: "sparkle", pending: "status_none", stopped: "stop" };
 
 const STATE_TEXT = { running: "ui.models.state.running", done: "ui.models.state.done", cancelled: "ui.models.state.cancelled", failed: "ui.models.state.failed" };
 const STATE_TONE = { running: "badge-info", done: "badge-ok", cancelled: "badge-warn", failed: "badge-danger" };
@@ -61,6 +71,78 @@ export function tile(label, value, note = "") {
 }
 
 /**
+ * Tell whether a run is a detection training (its log names steps instead of epochs).
+ * @param {Object} run - a run of `GET .../runs`.
+ * @returns {boolean} true when the run log has a `step`.
+ */
+export function isBoxRun(run) {
+  return typeof run.step === "string";
+}
+
+/**
+ * Give the state of each step of a detection training.
+ * @param {Object} run - the run (`state`, `step`).
+ * @returns {Array<{step: string, state: string}>} one entry per step of `BOX_STEPS`, its state `done`, `current`,
+ *   `pending` or `stopped`: every step is done once the run is done; a cancelled or failed run stopped at its step.
+ */
+export function boxSteps(run) {
+  const at = Math.max(0, BOX_STEPS.indexOf(run.step));
+  return BOX_STEPS.map((step, index) => {
+    if (run.state === "done" || index < at) {
+      return { step, state: "done" };
+    }
+    if (index > at) {
+      return { step, state: "pending" };
+    }
+    return { step, state: run.state === "running" ? "current" : "stopped" };
+  });
+}
+
+/**
+ * Write the line that says what a version of boxes learned from and what it measured.
+ * @param {Object} card - the version card (`number`, `counts`, `support`, `measure`).
+ * @param {string} name - the name of its family.
+ * @returns {{learned: string, measured: string, reserve: boolean}} the two sentences, and whether to offer to
+ *   reserve reference images (nothing was measured).
+ */
+export function boxRunLine(card, name) {
+  const learned = t("ui.models.boxrun.learned", { model: card.number, family: name, boxes: formatNumber(card.counts?.instances ?? 0), images: formatNumber(card.support?.n ?? 0) });
+  const measure = card.measure ?? {};
+  const status = measureStatus(measure);
+  if (status === "measured") {
+    return { learned, measured: t("ui.models.boxrun.measured", { images: formatNumber(measure.n.images), value: formatDecimal(measure.map50.value), low: formatDecimal(measure.map50.low), high: formatDecimal(measure.map50.high) }), reserve: false };
+  }
+  if (status === "not_enough_data") {
+    return { learned, measured: t("ui.models.boxrun.not_enough", { floor: measure.floor }), reserve: true };
+  }
+  return { learned, measured: t("ui.models.boxrun.no_reference"), reserve: true };
+}
+
+/**
+ * Draw the card of a detection training: its steps, Cancel while it runs and, once its version exists, the line
+ * of what it learned and measured.
+ * @param {Object} run - a run of `GET .../runs` with a `step`.
+ * @param {Object} options - as `drawRunDetail`, with `card` (the version it made, or null) and `dataHref` (where
+ *   reference images are reserved, or null).
+ * @returns {HTMLElement} the card.
+ */
+export function drawBoxRun(run, { family, stopping, onCancel, onOpenModel = null, hasModel = () => true, card = null, dataHref = null }) {
+  const name = `${localized(family?.name) || run.family} · ${family?.variants.find((item) => item.id === run.variant)?.label ?? run.variant}`;
+  const cancel = run.state === "running" && onCancel ? el("button", { type: "button", class: "btn btn-secondary", disabled: stopping, onclick: onCancel }, icon("stop"), el("span", { text: stopping ? t("ui.models.run.stopping") : t("ui.models.run.cancel") })) : null;
+  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: name }), stateBadge(run.state)), cancel);
+  const steps = el("ol", { class: "box-steps", "aria-label": t("ui.models.boxrun.steps") }, ...boxSteps(run).map((item) => el("li", { class: `box-step box-step-${item.state}`, "aria-current": item.state === "current" ? "step" : null }, icon(STEP_MARK[item.state]), el("span", { text: t(`ui.models.boxrun.step.${item.step}`) }), item.state === "current" || item.state === "stopped" ? el("span", { class: "sr-only", text: t(`ui.models.boxrun.state.${item.state}`) }) : null)));
+  let line = null;
+  if (card) {
+    const said = boxRunLine(card, localized(family?.name) || run.family);
+    line = el("p", { class: "box-run-line" }, el("span", { text: said.learned }), " ", el("span", { text: said.measured }), said.reserve && dataHref ? el("a", { class: "btn-link box-run-reserve", href: dataHref, text: t("ui.models.boxrun.reserve") }) : null);
+  }
+  const facts = el("dl", { class: "facts" }, el("dt", { text: t("ui.models.run.device") }), el("dd", { text: run.device }), el("dt", { text: t("ui.models.run.started") }), el("dd", { text: formatDate(run.started) }), ...(run.model ? [el("dt", { text: t("ui.models.run.version") }), el("dd", {}, onOpenModel && hasModel(run.model) ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.run.open_version", { model: run.model }), onclick: () => onOpenModel(run.model) }) : el("span", { text: hasModel(run.model) ? `m${run.model}` : t("ui.models.run.version_deleted", { model: run.model }) }))] : []));
+  const rows = paramRows(run, family);
+  const params = rows.length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
+  return el("section", { class: "run-card", "aria-label": name }, head, steps, line, facts, params);
+}
+
+/**
  * Draw the card of a run.
  * @param {Object} run - a run of `GET .../runs`.
  * @param {Object} options - how to draw it.
@@ -71,9 +153,15 @@ export function tile(label, value, note = "") {
  * @param {Function|null} options.onCancel - called when Cancel is pressed (null: no button).
  * @param {Function|null} [options.onOpenModel] - called with the version number when "Open the version" is pressed.
  * @param {Function} [options.hasModel] - tells whether a version still exists (a deleted one is named, not linked).
+ * @param {Object|null} [options.card] - the card of the version the run made (a detection run says what it measured).
+ * @param {string|null} [options.dataHref] - where reference images are reserved (a detection run without a measure).
  * @returns {HTMLElement} the card.
  */
-export function drawRunDetail(run, { family, now, view, stopping, onCancel, onOpenModel = null, hasModel = () => true }) {
+export function drawRunDetail(run, options) {
+  if (isBoxRun(run)) {
+    return drawBoxRun(run, options);
+  }
+  const { family, now, view, stopping, onCancel, onOpenModel = null, hasModel = () => true } = options;
   const history = run.history ?? [];
   const total = Number(run.epochs ?? run.params?.epochs ?? 0);
   const best = bestEpoch(history);

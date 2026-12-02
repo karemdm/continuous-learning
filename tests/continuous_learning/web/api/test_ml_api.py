@@ -1,4 +1,5 @@
 import time
+from dataclasses import replace
 
 WAIT = 30
 
@@ -55,6 +56,7 @@ def test_families_lists_the_fake_family_with_its_schema(client):
     detection = client.get("/api/families?functionality=detection").json()["families"]
     assert [item["id"] for item in detection] == ["fake-detect"]
     assert len(client.get("/api/families").json()["families"]) >= 1
+    assert body["test_families"] is False  # the screens hide them unless CONTINUOUS_LEARNING_TEST_FAMILIES
     finetune = next(item for item in body["families"] if item["id"] == "cls-finetune-timm")
     assert finetune["approach"] == "finetune" and finetune["devices"]["cpu"] == "slow"
     assert finetune["defaults"]["cpu"]["variant"] == "efficientnet-b0"
@@ -121,3 +123,12 @@ def test_an_ml_python_that_does_not_answer(client, tmp_path):
     project = make_project(client)
     response = client.post(f"/api/projects/{project}/ml/self-check", json={})
     assert (response.status_code, response.json()["code"]) == (503, "ml_python_unavailable")
+
+
+def test_the_families_say_when_the_screens_offer_the_test_families(client):
+    settings = client.app.state.settings
+    client.app.state.settings = replace(settings, test_families=True)
+    try:
+        assert client.get("/api/families").json()["test_families"] is True
+    finally:
+        client.app.state.settings = settings

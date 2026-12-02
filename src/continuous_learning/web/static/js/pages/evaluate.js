@@ -16,10 +16,10 @@ import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
-import { learnsKind } from "../shell/families.js";
+import { learnsKind, visibleFamilies } from "../shell/families.js";
 import { curvePoints } from "../shell/measure.js";
 import { projectHref } from "../shell/routes.js";
-import { typePath, withTypes } from "../shell/types.js";
+import { BOX_TYPES, typePath, withTypes } from "../shell/types.js";
 
 /** The least reference images a class needs to be measured (the same floor as the server's). */
 const FLOOR = 10;
@@ -97,14 +97,15 @@ export function showEvaluate(root, restart) {
   Promise.all([api(`/api/projects/${shown.id}`, { quiet: true }).then(withTypes), api("/api/families", { quiet: true })])
     .then(async ([project, answer]) => {
       root.querySelector("#evaluate-project").textContent = project.name;
-      if (!learnsKind(answer.families, project.type)) {  // no learning family for the type: its models route is not called
+      const families = visibleFamilies(answer);
+      if (!learnsKind(families, project.type) || BOX_TYPES.has(project.type)) {  // no family, or boxes (measured in Models for now): the models route is not called
         if (!signal.aborted) {
           loading.hidden = true;
           root.querySelector("#evaluate-body").replaceChildren(drawTypeSoon(shown.id, "evaluate"));
         }
         return;
       }
-      const data = await loadEvaluate(project, answer.families);
+      const data = await loadEvaluate(project, families);
       if (signal.aborted) {
         return;
       }

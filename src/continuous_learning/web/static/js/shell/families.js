@@ -9,8 +9,10 @@ import { currentLanguage } from "./i18n.js";
 
 /** The families that fine-tune a network (the others learn from the examples at once). */
 export const FINETUNE = "finetune";
-/** Families whose id starts with this are for tests only and are never offered. */
+/** Families whose id starts with this are for tests only: offered only when the server runs in test mode. */
 const TEST_PREFIX = "fake-";
+/** What one example of the learn state is for a type of boxes (`state.unit`). */
+export const BOXES_UNIT = "boxes";
 
 /**
  * Pick the text of a `{pt, en}` pair in the language of the interface.
@@ -22,13 +24,25 @@ export function localized(pair) {
 }
 
 /**
+ * Give the families of the catalogue the screens may offer: the test ones (`fake-*`) are marked `test` when the
+ * server runs with `CONTINUOUS_LEARNING_TEST_FAMILIES` (`test_families`), so `offered` keeps them; otherwise they
+ * stay as they are and `offered` leaves them out.
+ * @param {{families: Array<Object>, test_families?: boolean}} answer - the answer of `GET /api/families`.
+ * @returns {Array<Object>} the families, the test ones marked when they may be offered.
+ */
+export function visibleFamilies(answer) {
+  const families = answer?.families ?? [];
+  return answer?.test_families ? families.map((family) => (family.id.startsWith(TEST_PREFIX) ? { ...family, test: true } : family)) : families;
+}
+
+/**
  * Keep the families a person can choose.
- * @param {Array<Object>} families - the answer of `GET /api/families`.
+ * @param {Array<Object>} families - the families (`visibleFamilies`, or the answer of `GET /api/families`).
  * @param {string} functionality - the functionality of the annotation type worked on.
- * @returns {Array<Object>} its families, without the test ones.
+ * @returns {Array<Object>} its families, without the test ones unless they were marked by `visibleFamilies`.
  */
 export function offered(families, functionality) {
-  return families.filter((family) => family.functionality === functionality && !family.id.startsWith(TEST_PREFIX));
+  return families.filter((family) => family.functionality === functionality && (family.test === true || !family.id.startsWith(TEST_PREFIX)));
 }
 
 /**
@@ -144,9 +158,11 @@ export function classesWith(perClass, minimum) {
 /**
  * Say why a family cannot be chosen now.
  * @param {Object} family - a family of the catalogue.
- * @param {Object|null} state - the learn state of the type (`per_class`), or null while it is not read.
+ * @param {Object|null} state - the learn state of the type (`per_class`, `unit`, `min_classes`), or null while it
+ *   is not read.
  * @returns {{key: string, params: Object}|null} a text key of `ui.models.reason.*` with its values, or null when
- *   the family can be used (the first problem wins: installation, device, licence, then the examples).
+ *   the family can be used (the first problem wins: installation, device, licence, then the examples). For a type
+ *   of boxes `needs.min_per_class` counts boxes, and `have` is the most boxes a class has.
  */
 export function unavailableReason(family, state) {
   if (family.status === "needs_extra") {
@@ -158,11 +174,53 @@ export function unavailableReason(family, state) {
   if (family.status === "licence_gate") {
     return { key: "licence", params: { licence: family.licence?.code ?? "" } };
   }
-  const needed = family.needs?.min_per_class ?? 1;
-  if (state && classesWith(state.per_class, needed) < 2) {
-    return { key: "few_examples", params: { per_class: needed, ready: classesWith(state.per_class, needed) } };
+  if (family.licence?.verified === false) {
+    return { key: "not_verified", params: {} };
   }
-  return null;
+  const needed = family.needs?.min_per_class ?? 1;
+  if (!state || classesWith(state.per_class, needed) >= (state.min_classes ?? 2)) {
+    return null;
+  }
+  if (state.unit === BOXES_UNIT) {
+    return { key: "few_boxes", params: { per_class: needed, have: Math.max(0, ...Object.values(state.per_class ?? {})) } };
+  }
+  return { key: "few_examples", params: { per_class: needed, ready: classesWith(state.per_class, needed) } };
+}
+
+/**
+ * Give the chips of the licence of a family, as the manifest says it (never made up here).
+ * @param {Object} family - a family of the catalogue (`licence.kind`, `code`, `gated`, `research_only`, `verified`).
+ * @returns {Array<{key: string, params: Object, tone: string, icon: string|null}>} the text key of each chip
+ *   (`ui.models.licence.*`) with its values, its tone class and its icon.
+ */
+export function licenceChips(family) {
+  const licence = family.licence ?? {};
+  const chips = [];
+  if (licence.gated) {
+    chips.push({ key: "gated", params: { code: licence.code ?? "" }, tone: "badge-warn", icon: "lock" });
+  } else if (licence.kind === "permissive") {
+    chips.push({ key: "permissive", params: { code: licence.code ?? "" }, tone: "", icon: null });
+  } else if (licence.code) {
+    chips.push({ key: "other", params: { code: licence.code }, tone: "", icon: null });
+  }
+  if (licence.research_only) {
+    chips.push({ key: "research_only", params: {}, tone: "badge-warn", icon: "warning" });
+  }
+  if (licence.verified === false) {
+    chips.push({ key: "not_verified", params: {}, tone: "badge-warn", icon: "question" });
+  }
+  return chips;
+}
+
+/**
+ * Order the rows of the family step: the usable families first, the ones that cannot be chosen last, each group in
+ * the order it came.
+ * @param {Array<Object>} families - the families, already sorted.
+ * @param {Function} reason - gives the reason a family cannot be chosen, or null.
+ * @returns {Array<Object>} a sorted copy.
+ */
+export function usableFirst(families, reason) {
+  return [...families.filter((item) => reason(item) === null), ...families.filter((item) => reason(item) !== null)];
 }
 
 /**

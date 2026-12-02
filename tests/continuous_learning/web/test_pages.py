@@ -1353,6 +1353,53 @@ def test_a_family_says_why_it_cannot_be_used_and_the_test_family_is_never_offere
 
 
 @needs_node
+def test_the_test_families_are_offered_only_in_test_mode_and_boxes_say_how_many_a_class_has():
+    names = "visibleFamilies, offered, unavailableReason, licenceChips, usableFirst"
+    catalogue = "[{id: 'fake-detect', functionality: 'detection'}, {id: 'det-a', functionality: 'detection'}]"
+    detector = "{id: 'd', status: 'installed', needs: {min_per_class: 30}, licence: {code: 'MIT'}}"
+    expression = (
+        f"[offered(visibleFamilies({{families: {catalogue}}}), 'detection').map((item) => item.id),"
+        f" offered(visibleFamilies({{families: {catalogue}, test_families: true}}), 'detection').map((item) => item.id),"  # noqa: E501 (JavaScript)
+        f" unavailableReason({detector}, {{unit: 'boxes', min_classes: 1, per_class: {{a: 12, b: 3}}}}),"
+        f" unavailableReason({detector}, {{unit: 'boxes', min_classes: 1, per_class: {{a: 30, b: 3}}}}),"
+        " unavailableReason({status: 'installed', licence: {verified: false}}, null),"
+        " licenceChips({licence: {code: 'Apache-2.0', kind: 'permissive'}}).map((chip) => chip.key),"
+        " licenceChips({licence: {code: 'X', gated: true, research_only: true, verified: false}})"
+        ".map((c) => c.key),"
+        " usableFirst([{id: 'a'}, {id: 'b'}, {id: 'c'}], (item) => (item.id === 'a' ? 'no' : null))"
+        ".map((i) => i.id)]"
+    )
+    hidden, shown, few, enough, unverified, permissive, gated, order = node_json(
+        ("shell", "families.js"), names, expression
+    )
+    assert hidden == ["det-a"] and shown == ["fake-detect", "det-a"]
+    assert few == {"key": "few_boxes", "params": {"per_class": 30, "have": 12}} and enough is None
+    assert unverified["key"] == "not_verified"
+    assert permissive == ["permissive"] and gated == ["gated", "research_only", "not_verified"]
+    assert order == ["b", "c", "a"]
+
+
+@needs_node
+def test_a_detection_run_names_its_steps_and_where_it_stopped():
+    names = "boxSteps, isBoxRun, boxRunLine"
+    expression = (
+        "[boxSteps({state: 'running', step: 'measuring'}).map((item) => item.state),"
+        " boxSteps({state: 'done', step: 'writing'}).every((item) => item.state === 'done'),"
+        " boxSteps({state: 'cancelled', step: 'finding'}).map((item) => item.state),"
+        " isBoxRun({step: 'reading'}), isBoxRun({history: []}),"
+        " boxRunLine({number: 1, measure: {status: 'none'}}, 'F').reserve,"
+        " boxRunLine({number: 1, measure: {status: 'measured', n: {images: 3},"
+        " map50: {value: 0.4, low: 0.3, high: 0.5}}}, 'F').reserve]"
+    )
+    running, done, cancelled, box, epochs, reserve, measured = node_json(
+        ("components", "run-detail.js"), names, expression
+    )
+    assert running == ["done", "done", "current", "pending"] and done is True
+    assert cancelled == ["done", "stopped", "pending", "pending"]
+    assert (box, epochs, reserve, measured) == (True, False, True, False)
+
+
+@needs_node
 def test_parameters_are_checked_against_their_schema_before_a_request_is_sent():
     spec = "{type: 'integer', minimum: 1, maximum: 200}"
     expression = (
@@ -1810,8 +1857,8 @@ def test_models_and_evaluate_of_a_type_without_models_show_a_calm_notice_with_li
 def test_models_and_evaluate_check_the_families_before_they_call_the_models_route_of_a_type():
     for page in ("models.js", "evaluate.js"):
         source = read_static("js", "pages", page)
-        check = source.index("learnsKind(answer.families, project.type)")
-        load = source.index("(project, answer.families)")
+        check = source.index("learnsKind(families, project.type)")
+        load = source.index("(project, families);")
         assert check < load, "the models route is read only after the family check"
         assert 'api("/api/families"' in source and 'drawTypeSoon(shown.id, "' in source
 

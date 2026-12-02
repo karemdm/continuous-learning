@@ -85,8 +85,9 @@ from continuous_learning.ml.finetune import (
 )
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.heads import LIKELY, UNCERTAIN, finite_or_none
+from continuous_learning.ml.learn import BOXES_UNIT, LearnState
 from continuous_learning.ml.measure_boxes import REFERENCE, measure_boxes
-from continuous_learning.ml.models import reserve_number, version_dir, write_card
+from continuous_learning.ml.models import list_cards, reserve_number, version_dir, write_card
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.split import split_support
@@ -97,6 +98,11 @@ BOXES = "boxes"
 VALIDATION_FILE = "validation.boxes.jsonl"
 WEIGHTS_FOLDER = "weights"
 MIN_CLASSES = 1
+READING = "reading"  # the steps of a detection training, written in its run log as ``step``
+FINDING = "finding"
+MEASURING = "measuring"
+WRITING = "writing"
+STEPS = (READING, FINDING, MEASURING, WRITING)
 
 
 @dataclass(frozen=True)
@@ -220,6 +226,47 @@ def box_support(labels: Labels, project_id: str, annotation_type: str, family: F
     if len(support.classes) < MIN_CLASSES:
         raise NotEnoughExamples(len(support.classes), MIN_CLASSES, minimum)
     return support
+
+
+def box_learn_state(images: Images, labels: Labels, project_id: str, annotation_type: str) -> LearnState:
+    """Say whether a type of boxes can learn: its boxes per class and how far it is from its last version.
+
+    A class is ready with one box (the least of any detection family: each family asks for more with
+    ``needs.min_per_class``, which the picker checks); one ready class is enough to learn.
+
+    Args:
+        images: the image store (it knows the project folder).
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type of boxes.
+
+    Returns:
+        The state, with ``unit`` ``boxes``: ``per_class`` counts the boxes of the support and ``support`` its
+        images.
+
+    Raises:
+        ProjectNotFound: if the project does not exist.
+        TypeNotFound: if the project does not have the annotation type.
+        TypeNotAvailable: if the label of the annotation type is not a set of boxes.
+    """
+    view = labels.box_dataset(project_id, annotation_type=annotation_type)
+    project = images.projects.get(project_id)
+    counts = Counter(str(item["class"]) for line in view for item in line["objects"])
+    per_class = {item.id: counts.get(item.id, 0) for item in project.classes_of(annotation_type)}
+    ready = sum(1 for count in per_class.values() if count > 0)
+    cards = list_cards(images.projects.path_of(project_id), annotation_type)
+    last = cards[-1] if cards else None
+    learned = 0 if last is None else int(last["support"]["n"])
+    return LearnState(
+        support=len(view),
+        per_class=per_class,
+        classes_ready=ready,
+        can_learn=ready >= MIN_CLASSES,
+        latest=None if last is None else int(last["number"]),
+        new_since_last=0 if last is None else max(0, len(view) - learned),
+        unit=BOXES_UNIT,
+        min_classes=MIN_CLASSES,
+    )
 
 
 def to_suggest(entries: Mapping[str, LabelEntry | None]) -> list[str]:
@@ -411,6 +458,7 @@ def run_train(
             "started": now_iso(),
             "split": split.describe(main, groups),
             "model": None,
+            "step": READING,
         },
     )
     log.write()
@@ -428,6 +476,7 @@ def run_train(
     spec = worker_spec(
         context.job_id, family, str(choice.variant["id"]), choice.device, "fit", choice.params, {}, inputs
     )
+    log.write(step=FINDING)
     try:
         outcome = run_worker(python, spec, folder, context, limits, log)
         result = outcome.result
@@ -449,9 +498,11 @@ def run_train(
     threshold, calibration = score_calibration(*validation_outcomes(validation, kept))
     number = reserve_number(project_dir)
     answers = answers_from(nms, choice, threshold, number, context.job_id)
+    log.write(step=MEASURING)
     measured = measure_reference(
         labels, project_id, annotation_type, entries, nms, groups, choice.score_threshold
     )
+    log.write(step=WRITING)
     target = version_dir(project_dir, number) / WEIGHTS_FOLDER
     shutil.move(str(out / WEIGHTS_FOLDER), str(target))
     files = sorted(path for path in target.rglob("*") if path.is_file())

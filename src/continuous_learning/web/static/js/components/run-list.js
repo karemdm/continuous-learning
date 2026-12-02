@@ -78,7 +78,8 @@ export function createRunList(ctx) {
     const narrow = new Set([2, 6, 7]);
     table.replaceChildren(el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.runs.caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: `${narrow.has(index) ? "hide-narrow" : ""}${index === 4 || index === 5 ? " num" : ""}`.trim(), text: t(key) })))), el("tbody", {}, ...rows)));
     const family = ctx.families.find((item) => item.id === current.family);
-    detail.replaceChildren(drawRunDetail(current, { family, now: Date.now(), view, stopping: stopping === current.job && current.state === "running", onCancel: () => cancel(current.job), onOpenModel: ctx.openVersion, hasModel: ctx.hasVersion }));
+    const card = current.model ? ctx.info().models.find((item) => item.number === current.model) ?? null : null;
+    detail.replaceChildren(drawRunDetail(current, { family, now: Date.now(), view, stopping: stopping === current.job && current.state === "running", onCancel: () => cancel(current.job), onOpenModel: ctx.openVersion, hasModel: ctx.hasVersion, card }));
   }
 
   feed.subscribe(paint);

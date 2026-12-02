@@ -144,7 +144,7 @@ def test_a_training_makes_a_version_with_answers_and_a_card_measured_on_the_refe
     image = found["unlabelled"][0]
     assert kit.labels.get(kit.pid, image, annotation_type="detection").suggestions == ()  # not current yet
     run = list_runs(kit.project_dir, "detection")[0]
-    assert (run["state"], run["model"]) == ("done", 1)
+    assert (run["state"], run["model"], run["step"]) == ("done", 1, detect.WRITING)
     assert not (kit.scheduler.workspace.root / "runs" / job.id).exists()
 
 
@@ -276,3 +276,20 @@ def test_only_detectors_that_train_in_a_worker_are_detectors():
     assert not detect.is_detector(families.get("fake-memory"))
     assert not detect.is_detector(families.get("cls-finetune-timm"))
     assert json.dumps(detect.to_suggest({"a": None})) == '["a"]'
+
+
+def test_the_learn_state_of_boxes_counts_boxes_per_class_and_the_images_since_the_last_version(kit):
+    empty = detect.box_learn_state(kit.images, kit.labels, kit.pid, "detection")
+    assert (empty.unit, empty.support, empty.can_learn, empty.latest) == ("boxes", 0, False, None)
+    assert empty.per_class == dict.fromkeys(kit.class_ids, 0) and empty.min_classes == detect.MIN_CLASSES
+    kit.populate(teach=3, references=4, unlabelled=0)
+    (one,) = kit.add_images(1)
+    kit.labels.set_boxes(kit.pid, one, kit.boxes(0, 0), 0)
+    state = detect.box_learn_state(kit.images, kit.labels, kit.pid, "detection")
+    assert state.per_class == {kit.class_ids[0]: 5, kit.class_ids[1]: 3}  # reference boxes never count
+    assert (state.support, state.classes_ready, state.can_learn) == (4, 2, True)
+    assert kit.scheduler.wait(kit.train().id, WAIT).state == "done"
+    (two,) = kit.add_images(1)
+    kit.labels.set_boxes(kit.pid, two, kit.boxes(1), 0)
+    after = detect.box_learn_state(kit.images, kit.labels, kit.pid, "detection")
+    assert (after.latest, after.new_since_last) == (1, 1)

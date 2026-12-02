@@ -13,8 +13,9 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from continuous_learning.data.images import Images
-from continuous_learning.labeling.labels import SUGGESTION_ID, LabelRecord
+from continuous_learning.labeling.labels import BOX_TYPES, SUGGESTION_ID, LabelRecord
 from continuous_learning.labeling.review import ACCEPT, ReviewOp
+from continuous_learning.ml.detect import box_learn_state
 from continuous_learning.ml.devices import AUTO
 from continuous_learning.ml.learn import FAMILY_ID, LearnState, learn_state, memory_family, submit_learn
 from continuous_learning.ml.models import list_cards, read_support
@@ -65,6 +66,8 @@ class LearnStateOut(BaseModel):
     can_learn: bool
     latest: int | None
     new_since_last: int
+    unit: str
+    min_classes: int
 
 
 class ModelsOut(BaseModel):
@@ -153,6 +156,8 @@ def state_out(state: LearnState) -> LearnStateOut:
         can_learn=state.can_learn,
         latest=state.latest,
         new_since_last=state.new_since_last,
+        unit=state.unit,
+        min_classes=state.min_classes,
     )
 
 
@@ -285,9 +290,13 @@ def models(project_id: str, annotation_type: str, images: ImagesDep, labels: Lab
 
     Returns:
         The cards, newest first, the state (examples, per class, whether it can learn now and how many came
-        after the newest model) and the number of the current version, if one was chosen.
+        after the newest model) and the number of the current version, if one was chosen. For a type of
+        boxes the examples per class are boxes (``unit`` ``boxes``).
     """
-    state = learn_state(images, labels, project_id, annotation_type)
+    if annotation_type in BOX_TYPES:
+        state = box_learn_state(images, labels, project_id, annotation_type)
+    else:
+        state = learn_state(images, labels, project_id, annotation_type)
     project_dir = images.projects.path_of(project_id)
     known = images.load(project_id)
     cards = []

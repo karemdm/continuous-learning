@@ -13,6 +13,7 @@ def test_defaults_without_environment():
     assert settings.host == "127.0.0.1"
     assert settings.port == 8095
     assert settings.language == "en"
+    assert settings.test_families is False
 
 
 def test_reads_the_environment(tmp_path):
@@ -85,3 +86,10 @@ def test_the_ml_python_can_point_at_another_environment(tmp_path):
     settings = config.load_settings({"CONTINUOUS_LEARNING_ML_PYTHON": f" {tmp_path / 'py.exe'} "})
     assert settings.ml_python_path() == (tmp_path / "py.exe").absolute()
     assert config.load_settings({"CONTINUOUS_LEARNING_ML_PYTHON": "  "}).ml_python is None
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"), [("1", True), (" TRUE ", True), ("on", True), ("0", False), ("", False)]
+)
+def test_the_test_families_are_offered_only_when_asked(value, expected):
+    assert config.load_settings({config.ENV_TEST_FAMILIES: value}).test_families is expected

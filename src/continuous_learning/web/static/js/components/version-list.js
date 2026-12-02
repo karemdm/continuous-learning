@@ -9,6 +9,7 @@ import { el } from "../shell/dom.js";
 import { formatDate, formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { BOX_TYPES } from "../shell/types.js";
 import { createComparePanel } from "./compare-panel.js";
 import { createMenu } from "./menu.js";
 import { confirmMakeCurrent, deleteVersionDialog, makeCurrent, openModelExport, predictCurrent } from "./version-actions.js";
@@ -116,7 +117,8 @@ export function createVersionList(ctx) {
       }
       return el("tr", { "aria-selected": card.number === opened ? "true" : "false" }, el("td", {}, open), el("td", { text: versionName(card, ctx.families) }), el("td", { class: "num", text: formatNumber(card.support?.n ?? 0) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { class: "hide-narrow", text: validationCell(card) }), el("td", { text: referenceCell(card) }), el("td", {}, make), el("td", { class: "row-menu" }, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items })));
     });
-    const head = ["ui.models.versions.col_version", "ui.models.versions.col_family", "ui.models.versions.col_examples", "ui.models.versions.col_created", "ui.models.versions.col_validation", "ui.models.versions.col_reference", "ui.models.versions.col_current", "ui.models.versions.col_actions"];
+    const boxes = BOX_TYPES.has(ctx.project.type);
+    const head = ["ui.models.versions.col_version", "ui.models.versions.col_family", boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples", "ui.models.versions.col_created", "ui.models.versions.col_validation", boxes ? "ui.models.versions.col_reference_boxes" : "ui.models.versions.col_reference", "ui.models.versions.col_current", "ui.models.versions.col_actions"];
     const narrow = new Set([3, 4]);
     table.replaceChildren(el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.versions.caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: `${narrow.has(index) ? "hide-narrow" : ""}${index === 2 ? " num" : ""}`.trim() }, index === head.length - 1 ? el("span", { class: "sr-only", text: t(key) }) : t(key))))), el("tbody", {}, ...rows)));
     const card = cards.find((item) => item.number === opened);

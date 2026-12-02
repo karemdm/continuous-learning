@@ -8,8 +8,9 @@
  */
 
 import { el } from "../shell/dom.js";
-import { changedParams, defaultsFor, localized, offered, unavailableReason } from "../shell/families.js";
+import { changedParams, defaultsFor, licenceChips, localized, offered, unavailableReason, usableFirst } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
 import { createParamForm } from "./param-form.js";
 
 const REASON_TEXT = {
@@ -17,6 +18,8 @@ const REASON_TEXT = {
   no_device: "ui.models.reason.no_device",
   licence: "ui.models.reason.licence",
   few_examples: "ui.models.reason.few_examples",
+  few_boxes: "ui.models.reason.few_boxes",
+  not_verified: "ui.models.reason.not_verified",
   device_no: "ui.models.reason.device_no",
 };
 const SPEED_TEXT = { good: "ui.models.speed.good", slow: "ui.models.speed.slow" };
@@ -70,6 +73,19 @@ export function typeAfterKey(ids, current, key) {
     return ids[(at + step + ids.length) % ids.length];
   }
   return { Home: ids[0], End: ids[ids.length - 1] }[key] ?? null;
+}
+
+/**
+ * Make the chips of a family row: the approach, the speed on the device, the maturity and the licence, all read
+ * from the manifest.
+ * @param {Object} family - a family of the catalogue.
+ * @param {string} kind - the kind of the chosen device.
+ * @returns {HTMLElement} the chips.
+ */
+export function familyChips(family, kind) {
+  const speed = family.devices?.[kind];
+  const licences = licenceChips(family).map((chip) => el("span", { class: `badge ${chip.tone}`.trim() }, chip.icon ? icon(chip.icon) : null, el("span", { text: t(`ui.models.licence.${chip.key}`, chip.params) })));
+  return el("span", { class: "picker-badges" }, el("span", { class: "badge" }, t(APPROACH_TEXT[family.approach] ?? "ui.models.approach.memory")), speed in SPEED_TEXT ? el("span", { class: `badge ${speed === "good" ? "badge-ok" : "badge-warn"}`, text: t(SPEED_TEXT[speed]) }) : null, el("span", { class: "badge", text: t(MATURITY_TEXT[family.maturity] ?? "ui.models.maturity.practical") }), ...licences);
 }
 
 /**
@@ -148,9 +164,36 @@ export function createModelPicker({ types, type, families, state, kind: startKin
     const input = el("input", { type: "radio", name: "pick-family", id: `pick-family-${item.id}`, value: item.id, disabled: reason !== null, "aria-labelledby": `pick-family-${item.id}-name`, "aria-describedby": `pick-family-${item.id}-text` });
     input.checked = family?.id === item.id;
     input.addEventListener("change", () => choose(item.id, true));
-    const speed = item.devices?.[kind];
-    const badges = el("span", { class: "picker-badges" }, el("span", { class: "badge" }, t(APPROACH_TEXT[item.approach] ?? "ui.models.approach.memory")), speed in SPEED_TEXT ? el("span", { class: `badge ${speed === "good" ? "badge-ok" : "badge-warn"}`, text: t(SPEED_TEXT[speed]) }) : null, el("span", { class: "badge", text: t(MATURITY_TEXT[item.maturity] ?? "ui.models.maturity.practical") }));
-    return el("label", { class: "pick-row", for: input.id }, input, el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, el("span", { class: "pick-name", id: `pick-family-${item.id}-name`, text: localized(item.name) }), badges, el("span", { class: "muted pick-text", text: localized(item.summary) }), el("span", { class: "muted pick-meta", text: t("ui.models.picker.licence", { code: item.licence?.code ?? "", weights: item.licence?.weights ?? "" }) }), reason ? el("span", { class: "pick-reason", text: reason }) : null));
+    return el("label", { class: "pick-row", for: input.id }, input, familyBody(item, reason));
+  }
+
+  /**
+   * Draw what a family row says: its name, chips, summary, licence, cost and the reason it cannot be chosen.
+   * @param {Object} item - the family.
+   * @param {string|null} reason - why it cannot be chosen, or null.
+   * @returns {HTMLElement} the body of the row.
+   */
+  function familyBody(item, reason) {
+    return el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, el("span", { class: "pick-name", id: `pick-family-${item.id}-name`, text: localized(item.name) }), familyChips(item, kind), el("span", { class: "muted pick-text", text: localized(item.summary) }), el("span", { class: "muted pick-meta", text: t("ui.models.picker.licence", { code: item.licence?.code ?? "", weights: item.licence?.weights ?? "" }) }), el("span", { class: "muted pick-meta", text: t("ui.models.picker.cost_unmeasured") }), reason ? el("span", { class: "pick-reason", text: reason }) : null);
+  }
+
+  /**
+   * Draw the family step: one radio row per family (the usable ones first), or, when the functionality has only
+   * one family and it can be used, a line that names it.
+   */
+  function drawFamilies() {
+    stepFamily.replaceChildren(heading(numbers.family, "ui.models.step.family", "pick-family"));
+    if (list.length === 0) {
+      stepFamily.append(el("p", { class: "muted", text: t("ui.models.picker.none") }));
+      return;
+    }
+    const only = list.length === 1 ? list[0] : null;
+    if (only && familyReason(only, state, kind) === null) {
+      stepFamily.append(el("div", { class: "pick-only" }, el("p", { class: "pick-only-line", text: t("ui.models.picker.only_one", { name: localized(only.name), functionality: t(`ui.type.${type}.chip`) }) }), familyBody(only, null)));
+      return;
+    }
+    const rows = usableFirst(list, (item) => familyReason(item, state, kind));
+    stepFamily.append(el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-family" }, ...rows.map(familyRow)));
   }
 
   /**
@@ -191,10 +234,7 @@ export function createModelPicker({ types, type, families, state, kind: startKin
     if (defaults && family) {
       variant = defaultsFor(family, kind).variant;
     }
-    stepFamily.replaceChildren(heading(numbers.family, "ui.models.step.family", "pick-family"), el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-family" }, ...list.map(familyRow)));
-    if (list.length === 0) {
-      stepFamily.append(el("p", { class: "muted", text: t("ui.models.picker.none") }));
-    }
+    drawFamilies();
     stepSize.replaceChildren(heading(numbers.size, "ui.models.step.size", "pick-size"), family ? el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-size" }, ...family.variants.map(sizeRow)) : el("p", { class: "muted", text: t("ui.models.picker.pick_family") }));
     if (keepForm && form && family) {
       form.reset(defaultsFor(family, kind).params);

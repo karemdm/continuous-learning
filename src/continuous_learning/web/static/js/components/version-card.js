@@ -12,6 +12,7 @@ import { formatBytes, formatDate, formatDecimal, formatDuration, formatNumber } 
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { measureStatus, rangeText } from "../shell/measure.js";
+import { BOX_TYPES } from "../shell/types.js";
 import { createMenu } from "./menu.js";
 import { examplesList } from "./train-panel.js";
 import { drawCurves } from "./run-chart.js";
@@ -40,11 +41,50 @@ export function isFinetuned(card) {
 }
 
 /**
+ * Tell whether a card is a version of a type of boxes (its measure is mAP50 on reference boxes).
+ * @param {Object} card - a version card.
+ * @returns {boolean} true for a detection version.
+ */
+export function isBoxCard(card) {
+  return BOX_TYPES.has(card.type);
+}
+
+/**
+ * Write the n of a measure of boxes: its images and its boxes.
+ * @param {{images: number, instances: number}|undefined} n - the n of the measure.
+ * @returns {string} for example "1,214 images, 3,880 boxes".
+ */
+export function boxN(n) {
+  return t("ui.models.measure.box_n", { images: formatNumber(n?.images ?? 0), boxes: formatNumber(n?.instances ?? 0) });
+}
+
+/**
+ * Make the tiles of a version of boxes: mAP50, mAP50-95, recall and precision, each with its interval and n.
+ * @param {Object} measure - the measure of the card.
+ * @returns {HTMLElement} the tiles, or the sentence that says why there is no measure.
+ */
+export function boxMeasureTiles(measure) {
+  const status = measureStatus(measure);
+  if (status === "none") {
+    return el("p", { class: "muted", text: t("ui.models.measure.none") });
+  }
+  if (status === "not_enough_data") {
+    return el("p", { class: "notice-inline", text: t("ui.models.measure.not_enough_boxes", { n: boxN(measure.n), floor: measure.floor }) });
+  }
+  const n = boxN(measure.n);
+  const part = (label, key) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), el("span", { class: "metric-note muted", text: n }));
+  return el("div", { class: "metrics" }, part(t("ui.evaluate.box.map"), "map50"), part(t("ui.evaluate.box.map_strict"), "map50_95"), part(t("ui.evaluate.box.recall"), "recall"), part(t("ui.evaluate.box.precision"), "precision"));
+}
+
+/**
  * Make the tiles that say what the version measured on the reference images.
  * @param {Object} card - a version card.
  * @returns {HTMLElement} the tiles, or the sentence that says why there is no measure.
  */
 export function measureTiles(card) {
+  if (isBoxCard(card)) {
+    return boxMeasureTiles(card.measure ?? { status: "none" });
+  }
   const measure = card.measure ?? { status: "none", n: 0 };
   const status = measureStatus(measure);
   if (status === "none") {
@@ -82,7 +122,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   if (isCurrent && finetuned) {
     buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: predicting?.busy === true, onclick: () => actions.predict(card.number) }, icon("sparkle"), el("span", { text: t("ui.models.predict.button") })));
   }
-  if (finetuned) {
+  if (finetuned && !isBoxCard(card)) {  // a detector has no ONNX export yet
     buttons.push(el("button", { type: "button", class: "btn btn-secondary", onclick: () => actions.export(card.number) }, icon("download"), el("span", { text: t("ui.models.export.button") })));
   }
   const reasonId = `compare-reason-${card.number}`;
@@ -94,8 +134,10 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   const note = isCurrent && !finetuned ? el("p", { class: "muted", text: t("ui.models.predict.memory") }) : null;
   const status = predicting ? el("p", { class: "muted", role: "status", text: predicting.text }) : null;
   const suggested = card.suggested ? t("ui.models.card.suggested", { likely: formatNumber(card.suggested.likely ?? 0), uncertain: formatNumber(card.suggested.uncertain ?? 0) }) : "";
-  const learned = el("div", { class: "metrics" }, tile(t("ui.models.card.examples"), formatNumber(card.support?.n ?? 0), [finetuned && card.split ? t("ui.models.run.split", { train: card.split.train, validation: card.split.validation }) : "", card.support_missing > 0 ? t("ui.models.card.examples_missing", { count: card.support_missing }) : "", card.support_missing === null ? t("ui.models.card.examples_unknown") : ""].filter(Boolean).join(" · ")), finetuned && card.validation ? tile(t("ui.models.card.validation"), formatDecimal(card.validation.macro_f1), t("ui.models.card.validation_note", { n: formatNumber(card.validation.n), epoch: card.best_epoch ?? "–" })) : null, tile(t("ui.models.card.suggestions"), formatNumber(card.suggested?.n ?? 0), suggested));
-  const perClass = el("div", { class: "side-block" }, el("h4", { class: "side-label", text: t("ui.models.train.examples") }), examplesList(classes, card.support?.per_class ?? {}));
+  const boxes = isBoxCard(card);
+  const examplesNote = boxes ? t("ui.models.card.box_note", { boxes: formatNumber(card.counts?.instances ?? 0) }) : "";
+  const learned = el("div", { class: "metrics" }, tile(t(boxes ? "ui.models.card.images" : "ui.models.card.examples"), formatNumber(card.support?.n ?? 0), [examplesNote, finetuned && card.split ? t("ui.models.run.split", { train: card.split.train, validation: card.split.validation }) : "", card.support_missing > 0 ? t("ui.models.card.examples_missing", { count: card.support_missing }) : "", card.support_missing === null ? t("ui.models.card.examples_unknown") : ""].filter(Boolean).join(" · ")), finetuned && card.validation ? tile(t("ui.models.card.validation"), formatDecimal(card.validation.macro_f1), t("ui.models.card.validation_note", { n: formatNumber(card.validation.n), epoch: card.best_epoch ?? "–" })) : null, tile(t("ui.models.card.suggestions"), formatNumber(card.suggested?.n ?? 0), suggested));
+  const perClass = el("div", { class: "side-block" }, el("h4", { class: "side-label", text: t(boxes ? "ui.models.train.boxes" : "ui.models.train.examples") }), examplesList(classes, card.support?.per_class ?? {}));
   const rows = [[t("ui.models.card.created"), formatDate(card.created)]];
   const device = card.env?.device;
   if (device) {
@@ -118,15 +160,17 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
 }
 
 /**
- * Write the reference macro-F1 of a version for a table cell.
+ * Write the reference macro-F1 of a version for a table cell (mAP50 for a version of boxes).
  * @param {Object} card - a version card.
- * @returns {string} the value with its interval and n, "Not enough data (n)" or "No reference".
+ * @returns {string} the value with its interval and n (images), "Not enough data (n)" or "No reference".
  */
 export function referenceCell(card) {
   const measure = card.measure ?? { status: "none" };
   const status = measureStatus(measure);
+  const boxes = isBoxCard(card);
+  const n = boxes ? formatNumber(measure.n?.images ?? 0) : formatNumber(measure.n);
   if (status === "measured") {
-    return t("ui.models.versions.measured", { value: rangeText(measure.macro_f1), n: formatNumber(measure.n) });
+    return boxes ? t("ui.models.versions.measured_boxes", { value: rangeText(measure.map50), n }) : t("ui.models.versions.measured", { value: rangeText(measure.macro_f1), n });
   }
-  return status === "not_enough_data" ? t("ui.models.versions.not_enough", { n: formatNumber(measure.n) }) : t("ui.models.versions.no_reference");
+  return status === "not_enough_data" ? t("ui.models.versions.not_enough", { n }) : t("ui.models.versions.no_reference");
 }

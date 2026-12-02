@@ -94,6 +94,7 @@ class FamiliesOut(BaseModel):
 
     families: list[FamilyOut]
     damaged: list[DamagedFamilyOut]
+    test_families: bool = False
 
 
 class SelfCheckIn(BaseModel):
@@ -291,6 +292,7 @@ def _variants(family: Family, projects: Projects, components: Components) -> lis
 
 @router.get("/families")
 def list_families(
+    request: Request,
     families: FamiliesDep,
     devices: DevicesDep,
     projects: ProjectsDep,
@@ -300,6 +302,7 @@ def list_families(
     """List the model families with their status on this computer and their parameters schema.
 
     Args:
+        request: the request (its app knows whether the screens offer the test families).
         families: the catalogue.
         devices: the device probe.
         projects: the projects (for the workspace, where the weights are kept).
@@ -307,8 +310,9 @@ def list_families(
         functionality: only the families of this functionality (``classification``, ``detection``...).
 
     Returns:
-        The families sorted by id and the damaged manifests; 422 ``invalid_request`` for an unknown
-        functionality.
+        The families sorted by id (the test ones included), the damaged manifests and ``test_families``:
+        whether the screens offer the test families (``CONTINUOUS_LEARNING_TEST_FAMILIES``); 422
+        ``invalid_request`` for an unknown functionality.
 
     Raises:
         InvalidRequest: if the functionality is unknown.
@@ -321,6 +325,7 @@ def list_families(
             for family in families.select(functionality)
         ],
         damaged=[DamagedFamilyOut(**vars(item)) for item in families.damaged],
+        test_families=request.app.state.settings.test_families,
     )
 
 

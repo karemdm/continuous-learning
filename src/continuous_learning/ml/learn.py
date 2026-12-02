@@ -71,6 +71,8 @@ MEMORY = "memory"
 CLASSIFICATION_FUNCTIONALITY = "classification"
 NEW_LABELS_HINT = 5  # new examples since the last model from which the screens offer to learn again
 EVERYTHING = 10**9
+IMAGES_UNIT = "images"  # an example of classification is an image
+BOXES_UNIT = "boxes"  # an example of detection is a box
 
 
 @dataclass(frozen=True)
@@ -84,6 +86,8 @@ class LearnState:
         can_learn: True when at least ``MIN_CLASSES`` classes are ready.
         latest: the number of the newest model, or None.
         new_since_last: examples more than the newest model learned from (0 without a model).
+        unit: what one example of ``per_class`` is: ``images`` (classification) or ``boxes`` (detection).
+        min_classes: the least classes that must be ready to learn.
     """
 
     support: int
@@ -92,6 +96,8 @@ class LearnState:
     can_learn: bool
     latest: int | None
     new_since_last: int
+    unit: str = IMAGES_UNIT
+    min_classes: int = MIN_CLASSES
 
 
 def learn_state(images: Images, labels: Labels, project_id: str, annotation_type: str) -> LearnState:

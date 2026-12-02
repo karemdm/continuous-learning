@@ -11,11 +11,12 @@
 
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { FINETUNE, deviceKind } from "../shell/families.js";
+import { BOXES_UNIT, FINETUNE, deviceKind } from "../shell/families.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { pollJob } from "../shell/poll.js";
+import { projectHref } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
 import { classSwatch } from "./class-chip.js";
 import { askConsent, createLearnPanel } from "./learn-panel.js";
@@ -97,7 +98,8 @@ export function createTrainPanel(ctx) {
   const start = el("button", { type: "button", class: "btn btn-primary", id: "train-start", onclick: () => train(false) }, icon("sparkle"), el("span"));
   const error = el("p", { class: "field-error", role: "alert" });
   const problem = el("div", { class: "notice notice-warn", hidden: true }, el("p", { role: "alert" }));
-  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, el("h3", { class: "side-label", text: t("ui.models.train.examples") }), examples, reference, el("div", { class: "field" }, el("label", { class: "field-label", for: "train-device", text: t("ui.models.train.device") }), select), consent, memoryHost, el("div", { class: "side-actions" }, start, learn.button, error));
+  const examplesTitle = el("h3", { class: "side-label", text: t("ui.models.train.examples") });
+  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, examplesTitle, examples, reference, el("div", { class: "field" }, el("label", { class: "field-label", for: "train-device", text: t("ui.models.train.device") }), select), consent, memoryHost, el("div", { class: "side-actions" }, start, learn.button, error));
   const run = el("section", { class: "train-run", "aria-live": "polite" });
   const element = el("div", { class: "train" }, el("div", { class: "train-layout" }, picker.element, side), run);
 
@@ -125,10 +127,13 @@ export function createTrainPanel(ctx) {
     const info = ctx.info();
     const family = picker.family();
     const total = Object.values(info.state.per_class).reduce((sum, count) => sum + count, 0);
-    examples.replaceChildren(total > 0 ? examplesList(project.classes, info.state.per_class) : el("p", { class: "muted", text: t("ui.models.train.no_examples") }));
-    examples.prepend(el("p", { class: "side-count", text: t("ui.models.train.example_count", { count: total, shown: formatNumber(total) }) }));
+    const boxes = info.state.unit === BOXES_UNIT;
+    examplesTitle.textContent = t(boxes ? "ui.models.train.boxes" : "ui.models.train.examples");
+    examples.replaceChildren(total > 0 ? examplesList(project.classes, info.state.per_class) : el("p", { class: "muted", text: t(boxes ? "ui.models.train.no_boxes" : "ui.models.train.no_examples") }));
+    examples.prepend(el("p", { class: "side-count", text: boxes ? t("ui.models.train.box_count", { count: total, shown: formatNumber(total), images: formatNumber(info.state.support) }) : t("ui.models.train.example_count", { count: total, shown: formatNumber(total) }) }));
     if (fine() && info.state.latest !== null) {
-      examples.children[0].after(el("p", { class: "muted", text: info.state.new_since_last > 0 ? t("ui.learn.again.text", { count: info.state.new_since_last, model: info.state.latest }) : t("ui.learn.again.none", { model: info.state.latest }) }));
+      const again = boxes ? t("ui.models.train.again_images", { count: info.state.new_since_last, model: info.state.latest }) : t("ui.learn.again.text", { count: info.state.new_since_last, model: info.state.latest });
+      examples.children[0].after(el("p", { class: "muted", text: info.state.new_since_last > 0 ? again : t(boxes ? "ui.models.train.again_none_images" : "ui.learn.again.none", { model: info.state.latest }) }));
     }
     const ref = ctx.reference;
     reference.textContent = ref && ref.total > 0 ? t("ui.models.train.reference", { count: ref.total, shown: formatNumber(ref.total) }) : t("ui.models.train.no_reference");
@@ -136,13 +141,13 @@ export function createTrainPanel(ctx) {
     if (!usable) {
       problem.firstElementChild.textContent = codeText(devices.ml_python.error_code ?? "ml_python_unavailable", devices.ml_python.error_params ?? {});
     }
-    consent.textContent = family && family.variants.length > 0 ? t("ui.models.train.consent", { licence: family.licence?.weights ?? "", code: family.licence?.code ?? "" }) : "";
+    consent.textContent = family && family.variants.length > 0 && family.licence?.weights !== "none" ? t("ui.models.train.consent", { licence: family.licence?.weights ?? "", code: family.licence?.code ?? "" }) : "";
     const blocked = !usable || family === null || queued || feed.runs().some((item) => item.state === "running");
     memoryHost.hidden = fine();
     start.hidden = !fine();
     learn.button.hidden = fine();
     start.disabled = blocked;
-    start.querySelector("span").textContent = t("ui.models.train.start", { count: total, shown: formatNumber(total) });
+    start.querySelector("span").textContent = t(boxes ? "ui.models.train.start_boxes" : "ui.models.train.start", { count: total, shown: formatNumber(total) });
     learn.refreshTexts();
     error.textContent = failure;
     paintRun();
@@ -159,7 +164,8 @@ export function createTrainPanel(ctx) {
     const found = shownRun();
     if (found) {
       const family = ctx.families.find((item) => item.id === found.family);
-      run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), drawRunDetail(found, { family, now: Date.now(), view, stopping, onCancel: () => cancel(found.job), onOpenModel: ctx.openVersion, hasModel: ctx.hasVersion }));
+      const card = found.model ? ctx.info().models.find((item) => item.number === found.model) ?? null : null;
+      run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), drawRunDetail(found, { family, now: Date.now(), view, stopping, onCancel: () => cancel(found.job), onOpenModel: ctx.openVersion, hasModel: ctx.hasVersion, card, dataHref: projectHref(project.id, "data") }));
     } else if (queued) {
       run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), el("p", { class: "muted", role: "status", text: t("ui.models.train.queued") }));
     } else {
