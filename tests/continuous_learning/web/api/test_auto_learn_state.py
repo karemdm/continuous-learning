@@ -1,0 +1,119 @@
+import time
+
+import numpy as np
+import pytest
+
+from continuous_learning.data.images import Candidate
+from continuous_learning.ml.embed import choose_extractor
+from continuous_learning.ml.embeddings import EmbeddingStore
+
+WAIT = 60
+TYPE = "types/classification"
+NAMES = ("Rose", "Tulip", "Daisy")
+
+
+def poll(client, job_id):
+    deadline = time.monotonic() + WAIT
+    while time.monotonic() < deadline:
+        job = client.get(f"/api/jobs/{job_id}").json()
+        if job["state"] in ("done", "failed", "cancelled"):
+            return job
+        time.sleep(0.05)
+    raise AssertionError(f"job {job_id} did not end")
+
+
+@pytest.fixture
+def project(client, tmp_path, fake_components, colour_image):
+    """Three classes, 14 embedded images each, 36 labelled by a person and a first version made by hand."""
+    state = client.app.state
+    state.components = fake_components
+    pid = client.post("/api/projects", json={"name": "Flowers"}).json()["id"]
+    classes = [
+        client.post(f"/api/projects/{pid}/{TYPE}/classes", json={"name": name}).json()["id"] for name in NAMES
+    ]
+    paths, kinds = [], []
+    for kind in range(3):
+        for number in range(14):
+            paths.append(colour_image(tmp_path / "src" / f"{kind}-{number}.png", kind, kind * 100 + number))
+            kinds.append(kind)
+    state.images.ingest(
+        pid, [Candidate(path, path.name, "src") for path in paths], lambda *_: None, lambda: False
+    )
+    names = {record.name: image_id for image_id, record in state.images.load(pid).items()}
+    ids = [names[path.name] for path in paths]
+    rng = np.random.default_rng(1)
+    centres = np.random.default_rng(99).normal(size=(3, 48))
+    rows = centres[kinds] + 0.12 * rng.normal(size=(len(ids), 48))
+    rows = (rows / np.linalg.norm(rows, axis=1, keepdims=True)).astype(np.float32)
+    extractor = choose_extractor(fake_components.get("fakenet"), None, "cpu")
+    EmbeddingStore(state.workspace.root, extractor.fingerprint).add(ids, rows)
+    waiting = []
+    for number in range(14):
+        for kind in range(3):
+            waiting.append((ids[kind * 14 + number], classes[kind]))
+    first, rest = waiting[:36], waiting[36:]
+    for image_id, class_id in first:
+        state.labels.set_class(pid, image_id, class_id, 0)
+    response = client.post(
+        f"/api/projects/{pid}/{TYPE}/learn", json={"family": "cls-memory-dinov2", "component": "fakenet"}
+    )
+    assert poll(client, response.json()["id"])["state"] == "done"
+    return pid, rest
+
+
+def label(client, pid, image_id, class_id):
+    return client.put(
+        f"/api/projects/{pid}/{TYPE}/labels/{image_id}",
+        json={"class_id": class_id, "rev": 0, "source": "human"},
+    )
+
+
+def auto(client, pid):
+    return client.get(f"/api/projects/{pid}/{TYPE}/models").json()["state"]["auto"]
+
+
+def automatic_jobs(client, pid):
+    jobs = client.get("/api/jobs", params={"project": pid}).json()["jobs"]
+    return [job for job in jobs if job["params"].get("origin") == "auto"]
+
+
+def test_the_models_state_carries_the_auto_block_and_it_is_off_by_default(client, project):
+    pid, _ = project
+    assert (
+        auto(client, pid)["state"] == "off"
+        and auto(client, pid)["every"] == 10
+        and auto(client, pid)["enabled"] is False
+    )
+
+
+def test_labels_count_and_the_fifth_one_queues_a_learning_with_origin_auto(client, project):
+    pid, rest = project
+    client.put(f"/api/projects/{pid}/{TYPE}/auto-learn", json={"enabled": True, "every": 5})
+    assert (auto(client, pid)["state"], auto(client, pid)["count"]) == ("counting", 0)
+    for image_id, class_id in rest[:4]:
+        assert label(client, pid, image_id, class_id).status_code == 200
+    assert (auto(client, pid)["state"], auto(client, pid)["count"]) == ("counting", 4)
+    assert automatic_jobs(client, pid) == []
+    image_id, class_id = rest[4]
+    assert label(client, pid, image_id, class_id).status_code == 200
+    (job,) = automatic_jobs(client, pid)
+    assert job["kind"] == "learn_and_suggest" and poll(client, job["id"])["state"] == "done"
+    models = client.get(f"/api/projects/{pid}/{TYPE}/models").json()
+    assert [card["number"] for card in models["models"]] == [2, 1]
+    assert models["state"]["auto"]["count"] == 0
+
+
+def test_a_refused_write_does_not_look_at_the_type(client, project):
+    pid, rest = project
+    for image_id, class_id in rest[:5]:  # five new examples, written without the routes
+        client.app.state.labels.set_class(pid, image_id, class_id, 0)
+    client.put(f"/api/projects/{pid}/{TYPE}/auto-learn", json={"enabled": True, "every": 5})
+    assert label(client, pid, rest[5][0], "c999").status_code >= 400
+    assert automatic_jobs(client, pid) == []
+    assert label(client, pid, rest[5][0], rest[5][1]).status_code == 200
+    assert len(automatic_jobs(client, pid)) == 1
+
+
+def test_boxes_have_no_auto_block(client, project):
+    pid, _ = project
+    assert client.get(f"/api/projects/{pid}/types/detection/models").status_code == 404

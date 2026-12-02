@@ -39,6 +39,7 @@ from continuous_learning.labeling.labels import (
 )
 from continuous_learning.labeling.review import ReviewCounts
 from continuous_learning.ml.versions import suggesting_version
+from continuous_learning.web.api.auto_learn_state import AfterLabelWrite
 from continuous_learning.web.api.projects_api import TYPE_PATH, Strict, TasksDep
 
 router = APIRouter(prefix="/api")
@@ -445,7 +446,7 @@ def type_labels_summary(
     return summary_out(labels.summary(project_id, annotation_type=annotation_type), review, states, model)
 
 
-@router.post(TYPE_PATH + "/labels/bulk")
+@router.post(TYPE_PATH + "/labels/bulk", dependencies=[AfterLabelWrite])
 def type_bulk_labels(project_id: str, annotation_type: str, body: BulkSet, labels: LabelsDep) -> BulkOut:
     """Label a selection of images with one class of an annotation type, as a person.
 
@@ -504,7 +505,7 @@ def get_type_label(project_id: str, annotation_type: str, image_id: str, labels:
     return label_out(labels.get(project_id, image_id, annotation_type=annotation_type))
 
 
-@router.put(TYPE_PATH + "/labels/{image_id}")
+@router.put(TYPE_PATH + "/labels/{image_id}", dependencies=[AfterLabelWrite])
 def put_type_label(
     project_id: str, annotation_type: str, image_id: str, body: LabelSet, labels: LabelsDep
 ) -> LabelOut:
@@ -575,7 +576,7 @@ def put_type_boxes(
     )
 
 
-@router.delete(TYPE_PATH + "/labels/{image_id}")
+@router.delete(TYPE_PATH + "/labels/{image_id}", dependencies=[AfterLabelWrite])
 def delete_type_label(
     project_id: str,
     annotation_type: str,

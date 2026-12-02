@@ -12,6 +12,7 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import Images
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.auto_learn import AutoMemory
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import DeviceProbe
 from continuous_learning.ml.embeddings import drop_everywhere
@@ -47,9 +48,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     The state of the app then holds ``workspace``, ``projects``, ``classes``, ``images``, ``labels``,
     ``tasks``, ``types``, ``families`` (the model family catalogue), ``components`` (the shared networks),
-    ``devices`` (the probe of the ML Python, run on first use, or at start when the server is served) and
-    ``scheduler``. On shutdown the running job is asked to cancel, the queue stops, and the label
-    index is saved before the lock is released.
+    ``auto_memory`` (what learning again on its own remembers), ``devices`` (the probe of the ML Python,
+    run on first use, or at start when the server is served) and ``scheduler``. On shutdown the running
+    job is asked to cancel, the queue stops, and the label index is saved before the lock is released.
 
     Args:
         app: the application; ``app.state.settings`` tells which workspace to open.
@@ -87,6 +88,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.devices = probe
         if app.state.warm_probe:
             probe.warm()  # the cold import of torch must not be paid by the first visit to Models
+        app.state.auto_memory = AutoMemory()
         scheduler = Scheduler(workspace)
         app.state.scheduler = scheduler
         projects.add_busy_source(

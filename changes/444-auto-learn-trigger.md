@@ -1,0 +1,1 @@
+- A project type can learn again on its own: when the setting is on, after N new examples the server queues a light learning behind what runs, only with at least 30 examples, no pinned version, every image embedded and the weights present, never touching a label, and the Learn state says what it is doing.

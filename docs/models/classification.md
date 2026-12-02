@@ -416,6 +416,27 @@ the same family and variant is planned); a class can be added at any time. Only 
 by a person, writes suggestions; two versions are compared on the same reference images
 ([evaluation.md](evaluation.md#24-comparing-two-versions)).
 
+### Learning again on its own
+
+An optional setting per project and type (`models/auto_learn.json`, off by default): after `every` new examples
+(5 to 1000, 10 by default) the app learns again and makes a new version, with the family, variant, views and
+head of the newest version. The server decides after each label of a person is written. It starts only when
+all of these hold: the setting is on; no learning or embedding of the project is waiting or running; no
+version was made current (a pinned version keeps the suggestions, so a new version would change nothing); the
+type has a first version and at least 30 examples (below that nothing is Likely); the last automatic learning
+did not fail, or `every` more examples came since; every image has an embedding and the weights are on this
+computer; `every` examples came since the newest version; the last automatic learning ended over 60 seconds ago.
+It never queues an embedding, never downloads weights, waits in the light lane behind what runs and never
+touches a label. The run says `origin: auto`; every automatic version is measured on the reference as always,
+and none is made current by the app. A failure is shown and tried again after `every` more examples. The state
+(`off`, `counting`, `below_min`, `no_version`, `queued`, `running`, `pinned`, `not_embedded`, `no_weights`,
+`error`) is in `state.auto` of `GET .../models`.
+
+The default comes from an offline replay on the weather project (cached embeddings, `heads.fit`, labels in
+random order from 30 to 400, 5 seeds, a fixed group-aware test split, mean macro-F1 gap to learning at every
+label): N=5 gap 0.0019 with 75 versions, N=10 0.0045 with 38, N=20 0.0109 with 19, N=50 0.0277 with 8. The
+largest N with a gap of at most 0.01 is 10.
+
 ## Evaluation
 
 Measured by the core from standard prediction files, with the primary metric above, on the reference labels or the check set. See [evaluation.md](evaluation.md) and [the family contract](README.md#2-family-contract).

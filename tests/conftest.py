@@ -3,6 +3,7 @@ import json
 import shutil
 import sys
 from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -13,9 +14,13 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import Candidate, Images
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.auto_learn import AutoLearn, AutoLearnSetting, AutoMemory, write_auto_learn
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import DeviceProbe
+from continuous_learning.ml.embed import choose_extractor
+from continuous_learning.ml.embeddings import EmbeddingStore
 from continuous_learning.ml.families import Families
+from continuous_learning.ml.learn import submit_learn
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
@@ -268,6 +273,124 @@ class TrainKit:
 def train_kit(tmp_path, fake_components):
     with Workspace.open(tmp_path / "ws") as workspace:
         kit = TrainKit(workspace, fake_components, tmp_path / "src")
+        yield kit
+        kit.scheduler.shutdown()
+
+
+class AutoKit:
+    """A workspace with a project of three classes whose images already have embeddings with structure, to
+    learn again on its own: ``pool`` holds the images nobody labelled, each with its true class."""
+
+    DIM = 48
+    NAMES = ("Rose", "Tulip", "Daisy")
+
+    def __init__(self, workspace, components, folder):
+        self.projects = Projects(workspace)
+        self.images = Images(self.projects)
+        self.labels = Labels(self.projects, self.images)
+        self.images.add_removal_listener(self.labels.discard)
+        self.classes = Classes(self.projects, self.labels.count_class)
+        self.scheduler = Scheduler(workspace)
+        self.scheduler.start()
+        self.components = components
+        self.devices = DeviceProbe(Path(sys.executable), [])
+        self.memory = AutoMemory()
+        self.folder = folder
+        self.moment = datetime(2026, 1, 1, tzinfo=UTC)
+        self.pid = self.projects.create("Flowers").id
+        self.class_ids = [self.classes.add(self.pid, name).id for name in self.NAMES]
+        self.pool = []
+        self.seed = 0
+
+    @property
+    def project_dir(self):
+        return self.projects.path_of(self.pid)
+
+    @property
+    def extractor(self):
+        return choose_extractor(self.components.get("fakenet"), None, "cpu")
+
+    def clock(self):
+        return self.moment
+
+    def auto(self):
+        return AutoLearn(
+            self.memory, self.scheduler, self.images, self.labels, self.components, self.devices, self.clock
+        )
+
+    def check_now(self):
+        self.auto().check(self.pid, "classification")
+
+    def add(self, per_class, embed=True):
+        """Add ``per_class`` unlabelled images of each class (with embeddings unless ``embed`` is false)."""
+        paths, kinds = [], []
+        for kind in range(len(self.NAMES)):
+            for _ in range(per_class):
+                self.seed += 1
+                paths.append(write_colour_image(self.folder / f"{self.seed}.png", kind, self.seed))
+                kinds.append(kind)
+        before = set(self.images.load(self.pid))
+        self.images.ingest(
+            self.pid, [Candidate(path, path.name, "src") for path in paths], lambda *_: None, lambda: False
+        )
+        known = self.images.load(self.pid)
+        ids = [image_id for image_id, record in known.items() if image_id not in before]
+        by_name = {known[image_id].name: image_id for image_id in ids}
+        ordered = [by_name[path.name] for path in paths]
+        if embed:
+            rng = np.random.default_rng(self.seed)
+            centres = np.random.default_rng(99).normal(size=(len(self.NAMES), self.DIM))
+            rows = centres[kinds] + 0.12 * rng.normal(size=(len(ordered), self.DIM))
+            rows = (rows / np.linalg.norm(rows, axis=1, keepdims=True)).astype(np.float32)
+            EmbeddingStore(self.scheduler.workspace.root, self.extractor.fingerprint).add(ordered, rows)
+        self.pool.extend(zip(ordered, kinds, strict=True))
+        return ordered
+
+    def label(self, count):
+        """Label ``count`` images of the pool as a person (the classes take turns)."""
+        done = []
+        for _ in range(count):
+            position = next(i for i, item in enumerate(self.pool) if item[1] == len(done) % len(self.NAMES))
+            image_id, kind = self.pool.pop(position)
+            self.labels.set_class(self.pid, image_id, self.class_ids[kind], 0)
+            done.append(image_id)
+        return done
+
+    def learn(self, **options):
+        """Learn once, as a person would, and wait for the card."""
+        job = submit_learn(
+            self.scheduler,
+            self.images,
+            self.labels,
+            self.components,
+            self.devices,
+            self.pid,
+            component_id="fakenet",
+            **options,
+        )
+        return self.scheduler.wait(job.id, 60)
+
+    def enable(self, every=5):
+        write_auto_learn(self.project_dir, "classification", AutoLearnSetting(True, every))
+
+    def started(self):
+        """The learning jobs queued by a check, oldest first."""
+        jobs = [job for job in self.scheduler.list(self.pid) if job.params.get("origin") == "auto"]
+        return list(reversed(jobs))
+
+    def ready(self, every=5, support=36):
+        """A first version a person made from ``support`` examples, the setting on and the images embedded."""
+        per_class = support // len(self.NAMES)
+        self.add(per_class + 10)
+        self.label(support)
+        assert self.learn().state == "done"
+        self.enable(every)
+
+
+@pytest.fixture
+def auto_kit(tmp_path, fake_components):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        kit = AutoKit(workspace, fake_components, tmp_path / "src")
         yield kit
         kit.scheduler.shutdown()
 

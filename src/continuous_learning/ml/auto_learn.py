@@ -6,22 +6,64 @@ person, kept per project and annotation type, and it is off by default. File, in
     models/auto_learn.json
         {"format_version": 1, "types": {"classification": {"enabled": true, "every": 10}}}
 
-Only the setting lives here; it never touches a label, a version or a suggestion. A type that has no entry is
-off and counts every ``DEFAULT_EVERY`` examples.
+A type that has no entry is off and counts every ``DEFAULT_EVERY`` examples.
+
+``AutoLearn.check`` runs after a label was written and queues a light ``learn_and_suggest`` with ``origin``
+``auto`` when all of this holds, in this order: the setting is on; no learning (or embedding) of the project
+waits or runs; no version was made current (a pinned version keeps the suggestions, so a new version would
+change nothing); the type has at least ``MIN_SUPPORT`` examples, below which nothing is Likely, and a first
+version; the last automatic learning did not fail, or ``every`` more examples came since; every image has an
+embedding and the weights are on this computer (an automatic learning never queues ``ml_embed`` and never
+downloads, because the consent is a person's); ``every`` new examples came since the newest version; the last
+automatic learning ended more than ``COOLDOWN`` seconds ago. Anything else does nothing; the state says why.
+
+The learning is the one a person starts, with the family, variant, size, views and head of the newest version.
+It waits in the queue behind what runs, never cancels or reorders a job, never touches a label and never
+makes a version current: a person chooses that, looking at the measure on the reference.
 """
 
-from dataclasses import dataclass
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from pathlib import Path
 
-from continuous_learning.core.errors import DamagedFile
+from continuous_learning.core.errors import UNKNOWN_CODE, AppError, DamagedFile
+from continuous_learning.core.scheduler import ACTIVE_STATES, FAILED, FINISHED_STATES, RUNNING, Job, Scheduler
 from continuous_learning.core.storage import JsonObject, read_json, write_json
-from continuous_learning.ml.models import models_dir
+from continuous_learning.data.images import Images
+from continuous_learning.labeling.labels import Labels, ensure_image_class_type
+from continuous_learning.ml.components import Components
+from continuous_learning.ml.devices import AUTO, DeviceProbe
+from continuous_learning.ml.embed import EMBED, Extractor, choose_extractor
+from continuous_learning.ml.embeddings import EmbeddingStore
+from continuous_learning.ml.heads import HEAD_AUTO, LIKELY_MIN_SUPPORT
+from continuous_learning.ml.learn import LEARN, MemoryFamily, learn_state, submit_learn
+from continuous_learning.ml.models import models_dir, read_card
+from continuous_learning.ml.versions import list_runs, read_current, run_of
+from continuous_learning.ml.weights import is_cached
+from continuous_learning.projects.projects import require_type
 
 FORMAT_VERSION = 1
 AUTO_FILE = "auto_learn.json"
 DEFAULT_EVERY = 10  # new examples between two automatic learnings
 MIN_EVERY = 5
 MAX_EVERY = 1000
+MIN_SUPPORT = LIKELY_MIN_SUPPORT  # examples a type needs before it learns on its own
+COOLDOWN = 60.0  # seconds between the end of an automatic learning and the start of the next
+AUTO_ORIGIN = "auto"  # the ``origin`` of a learning started here
+DAMAGED = "damaged_file"
+OFF = "off"  # the states of ``AutoState``
+COUNTING = "counting"
+BELOW_MIN = "below_min"
+NO_VERSION = "no_version"
+QUEUED = "queued"
+RUNNING_STATE = "running"
+PINNED = "pinned"
+NOT_EMBEDDED = "not_embedded"
+NO_WEIGHTS = "no_weights"
+ERROR = "error"
+READY = "ready"
 
 
 @dataclass(frozen=True)
@@ -115,3 +157,348 @@ def write_auto_learn(project_dir: Path, annotation_type: str, setting: AutoLearn
     types = dict(read_types(path))
     types[annotation_type] = {"enabled": setting.enabled, "every": setting.every}
     write_json(path, {"format_version": FORMAT_VERSION, "types": types})
+
+
+@dataclass(frozen=True)
+class AutoState:
+    """What the setting is doing now, for the card of Learn.
+
+    Attributes:
+        enabled: whether the type learns again on its own.
+        every: the new examples that start a learning.
+        state: ``off``, ``counting``, ``below_min`` (fewer than ``MIN_SUPPORT`` examples), ``no_version``
+            (nobody made the first version yet), ``queued``, ``running``, ``pinned`` (a version was made
+            current), ``not_embedded``, ``no_weights``, ``error`` or, only inside a check, ``ready``.
+        count: the new examples since the newest version.
+        since: the number of the newest version, or None.
+        support: the examples now.
+        missing: the images without an embedding (``not_embedded``).
+        current: the pinned version (``pinned``).
+        next: the number the running learning will make (``running``).
+        reason: the code of the last failure (``error``).
+    """
+
+    enabled: bool
+    every: int
+    state: str
+    count: int = 0
+    since: int | None = None
+    support: int = 0
+    missing: int = 0
+    current: int | None = None
+    next: int | None = None
+    reason: str | None = None
+
+
+@dataclass
+class AutoMemory:
+    """What the server remembers between two checks (lost on a restart: nothing here is a result).
+
+    Attributes:
+        lock: held while a check decides and queues, so two quick label writes queue one job.
+        queued: ``(project, type)`` to the job last queued by a check and the examples it had then.
+        errors: ``(project, type)`` to the code of the last failure and the examples it happened at.
+    """
+
+    lock: threading.Lock = field(default_factory=threading.Lock)
+    queued: dict[tuple[str, str], tuple[str, int]] = field(default_factory=dict)
+    errors: dict[tuple[str, str], tuple[str, int]] = field(default_factory=dict)
+
+
+def seconds_since(stamp: str | None, now: datetime) -> float:
+    """Tell how long ago a stored time was.
+
+    Args:
+        stamp: an ISO 8601 time of a job, or None.
+        now: the time now.
+
+    Returns:
+        The seconds, or infinity for no time.
+    """
+    return float("inf") if stamp is None else (now - datetime.fromisoformat(stamp)).total_seconds()
+
+
+def utc_now() -> datetime:
+    """Give the time now (the clock of ``AutoLearn``).
+
+    Returns:
+        The current UTC time.
+    """
+    return datetime.now(UTC)
+
+
+class AutoLearn:
+    """Decide whether a type learns again now and queue the light learning when it does.
+
+    The learning is ``submit_learn`` with the consent never given and ``origin`` ``auto``: it waits in the
+    queue behind whatever is running, never cancels or reorders a job, and never touches a label. It is built
+    for one call (the collaborators of the app can be replaced in tests); ``memory`` is the one thing kept.
+
+    Args:
+        memory: what is remembered between checks (one per server).
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        components: the component catalogue.
+        devices: the device probe.
+        now: the clock (tests set it).
+    """
+
+    def __init__(
+        self,
+        memory: AutoMemory,
+        scheduler: Scheduler,
+        images: Images,
+        labels: Labels,
+        components: Components,
+        devices: DeviceProbe,
+        now: Callable[[], datetime] = utc_now,
+    ) -> None:
+        self.memory = memory
+        self.scheduler = scheduler
+        self.images = images
+        self.labels = labels
+        self.components = components
+        self.devices = devices
+        self.now = now
+
+    def state(self, project_id: str, annotation_type: str) -> AutoState:
+        """Say what the setting of a type is doing, without starting anything.
+
+        Args:
+            project_id: the project.
+            annotation_type: the annotation type.
+
+        Returns:
+            The state; a card that cannot be read or a component that is gone give ``error`` with the code.
+
+        Raises:
+            ProjectNotFound: if the project does not exist.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
+        """
+        state = self.look(project_id, annotation_type)[0]
+        return replace(state, state=COUNTING) if state.state == READY else state
+
+    def check(self, project_id: str, annotation_type: str) -> AutoState:
+        """Learn again when every condition holds (call it after a label was written).
+
+        Args:
+            project_id: the project.
+            annotation_type: the annotation type.
+
+        Returns:
+            The state after the check; ``queued`` when this call queued the learning.
+
+        Raises:
+            ProjectNotFound: if the project does not exist.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
+        """
+        with self.memory.lock:
+            state, card = self.look(project_id, annotation_type)
+            if state.state != READY or card is None:
+                return state
+            return self.start(project_id, annotation_type, state, card)
+
+    def look(self, project_id: str, annotation_type: str) -> tuple[AutoState, JsonObject | None]:
+        """Apply the conditions in order and give the first that holds.
+
+        Args:
+            project_id: the project.
+            annotation_type: the annotation type.
+
+        Returns:
+            The state (``ready`` when a learning must be queued now) and, then, the newest card.
+
+        Raises:
+            ProjectNotFound: if the project does not exist.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
+        """
+        require_type(self.images.projects.get(project_id), annotation_type)
+        ensure_image_class_type(annotation_type)
+        project_dir = self.images.projects.path_of(project_id)
+        setting = read_auto_learn(project_dir, annotation_type)
+        if not setting.enabled:
+            return AutoState(False, setting.every, OFF), None
+        every = setting.every
+        busy = self.active(project_id, annotation_type)
+        learn = learn_state(self.images, self.labels, project_id, annotation_type)
+        base = AutoState(True, every, COUNTING, learn.new_since_last, learn.latest, learn.support)
+        if busy is not None:
+            running = busy.state == RUNNING
+            upcoming = None if learn.latest is None else learn.latest + 1
+            return replace(base, state=RUNNING_STATE if running else QUEUED, next=upcoming), None
+        current = read_current(project_dir, annotation_type)
+        if current is not None:
+            return replace(base, state=PINNED, current=current), None
+        if learn.support < MIN_SUPPORT or not learn.can_learn:
+            return replace(base, state=BELOW_MIN), None
+        if learn.latest is None:
+            return replace(base, state=NO_VERSION), None
+        failed = self.failure(project_id, annotation_type, learn.support, every)
+        if failed is not None:
+            return replace(base, state=ERROR, reason=failed), None
+        return self.conditions(project_id, annotation_type, base, read_card(project_dir, learn.latest))
+
+    def active(self, project_id: str, annotation_type: str) -> Job | None:
+        """Find the learning of the type (or an embedding of the project) that is waiting or running.
+
+        Args:
+            project_id: the project.
+            annotation_type: the annotation type.
+
+        Returns:
+            The newest such job, or None.
+        """
+        for job in self.scheduler.list(project_id):
+            if job.state not in ACTIVE_STATES:
+                continue
+            if (job.kind == LEARN and job.params.get("type") == annotation_type) or job.kind == EMBED:
+                return job
+        return None
+
+    def failure(self, project_id: str, annotation_type: str, support: int, every: int) -> str | None:
+        """Tell whether the last automatic learning failed and its next attempt is not due yet.
+
+        Args:
+            project_id: the project.
+            annotation_type: the annotation type.
+            support: the examples now.
+            every: the new examples between two learnings.
+
+        Returns:
+            The code of the failure, or None.
+        """
+        key = (project_id, annotation_type)
+        queued = self.memory.queued.get(key)
+        if queued is not None:
+            job = next((item for item in self.scheduler.list(project_id) if item.id == queued[0]), None)
+            if job is not None and job.state == FAILED:
+                self.memory.errors[key] = (job.error_code or UNKNOWN_CODE, queued[1])
+            if job is None or job.state in FINISHED_STATES:
+                del self.memory.queued[key]
+        found = self.memory.errors.get(key)
+        if found is None:
+            return None
+        if support >= found[1] + every:
+            del self.memory.errors[key]
+            return None
+        return found[0]
+
+    def conditions(
+        self, project_id: str, annotation_type: str, base: AutoState, card: JsonObject
+    ) -> tuple[AutoState, JsonObject | None]:
+        """Check what the learning needs: every image embedded, the weights, enough new examples, no cooldown.
+
+        Args:
+            project_id: the project.
+            annotation_type: the annotation type.
+            base: the state so far.
+            card: the card of the newest version (its extractor is the one used).
+
+        Returns:
+            The state and, when it is ``ready``, the card.
+        """
+        try:
+            extractor = self.extractor_of(card)
+        except (AppError, ValueError, KeyError, TypeError) as error:
+            return replace(
+                base, state=ERROR, reason=error.code if isinstance(error, AppError) else DAMAGED
+            ), None
+        root = self.images.projects.workspace.root
+        missing = len(EmbeddingStore(root, extractor.fingerprint).missing(self.images.load(project_id)))
+        if missing:
+            return replace(base, state=NOT_EMBEDDED, missing=missing), None
+        if not is_cached(root, extractor.component, extractor.variant):
+            return replace(base, state=NO_WEIGHTS), None
+        if base.count < base.every or self.cooling(project_id, annotation_type):
+            return base, None
+        return replace(base, state=READY), card
+
+    def extractor_of(self, card: JsonObject) -> Extractor:
+        """Rebuild the extractor of a card: the same backbone, variant, size and views.
+
+        Args:
+            card: the card.
+
+        Returns:
+            The extractor (its fingerprint names the cache of the embeddings).
+
+        Raises:
+            ComponentNotFound: if the component of the card no longer exists.
+            KeyError: if the card has no extractor.
+            ValueError: if the size or the views are not allowed.
+        """
+        found = card["extractor"]
+        component = self.components.get(str(found["component"]))
+        return choose_extractor(
+            component, str(found["variant"]), "cpu", int(found["size"]), int(found["views"])
+        )
+
+    def cooling(self, project_id: str, annotation_type: str) -> bool:
+        """Tell whether an automatic learning ended less than ``COOLDOWN`` seconds ago.
+
+        Args:
+            project_id: the project.
+            annotation_type: the annotation type.
+
+        Returns:
+            True while the cooldown lasts.
+        """
+        now = self.now()
+        return any(
+            job.kind == LEARN
+            and job.params.get("origin") == AUTO_ORIGIN
+            and job.params.get("type") == annotation_type
+            and job.state in FINISHED_STATES
+            and seconds_since(job.finished, now) < COOLDOWN
+            for job in self.scheduler.list(project_id)
+        )
+
+    def start(self, project_id: str, annotation_type: str, state: AutoState, card: JsonObject) -> AutoState:
+        """Queue the light learning of an automatic version.
+
+        Args:
+            project_id: the project.
+            annotation_type: the annotation type.
+            state: the state that said ``ready``.
+            card: the card of the newest version (family, variant, size, views and head come from it).
+
+        Returns:
+            ``queued``, or ``error`` with the code when the job could not be queued (it is tried again after
+            ``every`` more examples).
+        """
+        project_dir = self.images.projects.path_of(project_id)
+        found = card["extractor"]
+        family = MemoryFamily(
+            str(card["family"]), int(card["family_version"]), str(found["component"]), str(found["variant"])
+        )
+        run = run_of(list_runs(project_dir, annotation_type)).get(int(card["number"]), {})
+        head = str(run.get("params", {}).get("head", HEAD_AUTO))
+        key = (project_id, annotation_type)
+        try:
+            job = submit_learn(
+                self.scheduler,
+                self.images,
+                self.labels,
+                self.components,
+                self.devices,
+                project_id,
+                annotation_type,
+                family.component,
+                family.variant,
+                AUTO,
+                False,
+                int(found["size"]),
+                head,
+                views=int(found["views"]),
+                family=family,
+                origin=AUTO_ORIGIN,
+            )
+        except AppError as error:
+            self.memory.errors[key] = (error.code, state.support)
+            return replace(state, state=ERROR, reason=error.code)
+        self.memory.queued[key] = (job.id, state.support)
+        return replace(state, state=QUEUED)

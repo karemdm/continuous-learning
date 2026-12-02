@@ -9,7 +9,7 @@ annotation type (accept, correct or reject, with the provenance copied from the 
 
 from typing import Any, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from continuous_learning.data.images import Images
@@ -23,6 +23,7 @@ from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.learn import FAMILY_ID, LearnState, learn_state, memory_family, submit_learn
 from continuous_learning.ml.models import list_cards, read_support
 from continuous_learning.ml.versions import list_runs, read_current, run_of
+from continuous_learning.web.api.auto_learn_state import AfterLabelWrite, AutoOut, auto_out
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.labels_api import LabelOut, LabelsDep, label_out
@@ -73,6 +74,7 @@ class LearnStateOut(BaseModel):
     unit: str
     min_classes: int
     advice: dict[str, Any] | None = None
+    auto: AutoOut | None = None
 
 
 class ModelsOut(BaseModel):
@@ -306,10 +308,13 @@ def learn(
 
 
 @router.get(TYPE_PATH + "/models")
-def models(project_id: str, annotation_type: str, images: ImagesDep, labels: LabelsDep) -> ModelsOut:
+def models(
+    request: Request, project_id: str, annotation_type: str, images: ImagesDep, labels: LabelsDep
+) -> ModelsOut:
     """List the models learned for a type (their cards, with what was measured) and whether it can learn.
 
     Args:
+        request: the request.
         project_id: the project.
         annotation_type: the annotation type.
         images: the image store.
@@ -320,7 +325,8 @@ def models(project_id: str, annotation_type: str, images: ImagesDep, labels: Lab
         state (examples, per class, whether it can learn now and how many came after the newest model) and
         the number of the current version, if one was chosen. For a type of boxes the examples per class are
         boxes (``unit`` ``boxes``). For a classification type the state has ``advice``: whether
-        fine-tuning is recommended now (``ml/advice.py``).
+        fine-tuning is recommended now (``ml/advice.py``), and ``auto``: what learning again on its own
+        is doing (``off``, ``counting``, ``queued``, ... see ``AutoOut``; None for boxes).
     """
     if annotation_type in BOX_TYPES:
         state = box_learn_state(images, labels, project_id, annotation_type)
@@ -344,7 +350,9 @@ def models(project_id: str, annotation_type: str, images: ImagesDep, labels: Lab
         cards.append({**card, "support_missing": gone, "run": made_by.get(int(card["number"]))})
     return ModelsOut(
         models=list(reversed(cards)),
-        state=state_out(state).model_copy(update={"advice": advice}),
+        state=state_out(state).model_copy(
+            update={"advice": advice, "auto": auto_out(request, project_id, annotation_type)}
+        ),
         current=read_current(project_dir, annotation_type),
     )
 
@@ -381,7 +389,7 @@ def get_suggestion(
     )
 
 
-@router.post(TYPE_PATH + "/suggestions/{image_id}/review")
+@router.post(TYPE_PATH + "/suggestions/{image_id}/review", dependencies=[AfterLabelWrite])
 def review_suggestion(
     project_id: str, annotation_type: str, image_id: str, body: ReviewSet, labels: LabelsDep
 ) -> LabelOut:
@@ -421,7 +429,7 @@ def review_suggestion(
     )
 
 
-@router.post(TYPE_PATH + "/suggestions/{image_id}/undo")
+@router.post(TYPE_PATH + "/suggestions/{image_id}/undo", dependencies=[AfterLabelWrite])
 def undo_review(
     project_id: str, annotation_type: str, image_id: str, body: AcceptSet, labels: LabelsDep
 ) -> LabelOut:
@@ -470,7 +478,7 @@ def forget_rejection(
     )
 
 
-@router.post(TYPE_PATH + "/suggestions/{image_id}/accept")
+@router.post(TYPE_PATH + "/suggestions/{image_id}/accept", dependencies=[AfterLabelWrite])
 def accept_suggestion(
     project_id: str, annotation_type: str, image_id: str, body: AcceptIn, labels: LabelsDep
 ) -> LabelOut:

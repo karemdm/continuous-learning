@@ -72,6 +72,7 @@ from continuous_learning.ml.versions import (
     FAILED,
     MEMORY_RUN,
     RUNNING,
+    TRAIN_ORIGIN,
     RunLog,
     write_answers,
     writes_suggestions,
@@ -338,7 +339,12 @@ def memory_family(
 
 
 def memory_run(
-    annotation_type: str, extractor: Extractor, head: str, family: MemoryFamily, support: int
+    annotation_type: str,
+    extractor: Extractor,
+    head: str,
+    family: MemoryFamily,
+    support: int,
+    origin: str = TRAIN_ORIGIN,
 ) -> JsonObject:
     """Give the first run log of a learning from examples.
 
@@ -348,6 +354,7 @@ def memory_run(
         head: the head asked for.
         family: the family.
         support: the examples it starts from.
+        origin: where it came from: ``train`` (a person asked) or ``auto`` (it learned again on its own).
 
     Returns:
         The log, ``running`` at its first step.
@@ -355,6 +362,7 @@ def memory_run(
     return {
         "type": annotation_type,
         "kind": MEMORY_RUN,
+        "origin": origin,
         "family": family.id,
         "variant": extractor.variant.id,
         "device": str(extractor.description.get("device") or ""),
@@ -376,6 +384,7 @@ def run_learn(
     head: str,
     family: MemoryFamily,
     context: JobContext,
+    origin: str = TRAIN_ORIGIN,
 ) -> JsonObject:
     """Run the job (the function the scheduler calls).
 
@@ -388,6 +397,7 @@ def run_learn(
         head: ``auto``, ``prototype``, ``ridge`` or ``knn``.
         family: the family the card names.
         context: the job context.
+        origin: ``train`` (a person asked) or ``auto``; it goes in the run log.
 
     Returns:
         ``{model, type, family, head, support, per_class, suggested, levels, measure, extractor_fp, seconds,
@@ -401,7 +411,9 @@ def run_learn(
     project_dir = images.projects.path_of(project_id)
     support = labels.support(project_id, annotation_type=annotation_type)
     log = RunLog(
-        project_dir, context.job_id, memory_run(annotation_type, extractor, head, family, len(support))
+        project_dir,
+        context.job_id,
+        memory_run(annotation_type, extractor, head, family, len(support), origin),
     )
     log.write()
     try:
@@ -579,6 +591,7 @@ def submit_learn(
     limits: Limits | None = None,
     views: int = 1,
     family: MemoryFamily | None = None,
+    origin: str = TRAIN_ORIGIN,
 ) -> Job:
     """Queue the learning of a project type; first the embedding when some images have none.
 
@@ -600,6 +613,8 @@ def submit_learn(
         views: 1 for images with an orientation; 4 (the four rotations) or 8 (the eight symmetries) for
             images without one: the embeddings of the support and of the queries are averaged over them.
         family: the family the card names (``memory_family``), or None for ``cls-memory-dinov2``.
+        origin: ``train`` (a person asked, the default) or ``auto`` (``ml/auto_learn.py``): the job is shown
+            as started from there and its run log says so.
 
     Returns:
         The queued job: ``ml_embed`` (its result has ``next_job``, the learning, when it finishes) or, when
@@ -626,7 +641,9 @@ def submit_learn(
     extractor = choose_extractor(component, variant_id, resolve_device(device, devices.get()), size, views)
     store = EmbeddingStore(scheduler.workspace.root, extractor.fingerprint)
     chosen = family or MemoryFamily(FAMILY_ID, FAMILY_VERSION, component.id)
-    run = partial(run_learn, images, labels, project_id, annotation_type, extractor, head, chosen)
+    run = partial(
+        run_learn, images, labels, project_id, annotation_type, extractor, head, chosen, origin=origin
+    )
     params: dict[str, str | int] = {
         "type": annotation_type,
         "family": chosen.id,
@@ -636,6 +653,8 @@ def submit_learn(
         "views": extractor.views,
         "head": head,
     }
+    if origin != TRAIN_ORIGIN:
+        params["origin"] = origin
     twin = scheduler.find_active(LEARN, project_id, params)
     if twin is not None:  # the same learning is already waiting or running: follow it, do not queue it twice
         return twin
