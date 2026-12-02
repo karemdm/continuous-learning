@@ -63,13 +63,13 @@ function loadingSkeleton() {
  * Read everything the tabs need.
  * @param {Object} project - the project with its types (`readProject`).
  * @param {Array<Object>} families - the family catalogue, already read (it says whether the type can learn).
- * @returns {Promise<Object>} `{base, families, devices, info, current, reference}`.
+ * @returns {Promise<Object>} `{base, families, devices, info, current, reference, inProgress}`.
  */
 async function loadModels(project, families) {
   const base = typePath(project.id, project.type);
   const quiet = { quiet: true };
   const [devices, info, current, summary] = await Promise.all([api("/api/devices", quiet), api(`${base}/models`, quiet), api(`${base}/models/current`, quiet), api(`${base}/labels/summary`, quiet).catch(() => null)]);
-  return { base, families, devices, info, current: current.current, reference: summary?.reference ?? null };
+  return { base, families, devices, info, current: current.current, reference: summary?.reference ?? null, inProgress: summary?.status?.in_progress ?? 0 };
 }
 
 /**
@@ -145,6 +145,7 @@ function mountModels(root, project, data, signal, restart) {
     families: data.families,
     devices: data.devices,
     reference: data.reference,
+    inProgress: data.inProgress,
     info: () => info,
     current: () => current,
     reload: async () => {

@@ -15,6 +15,7 @@ import { BOXES_UNIT, FINETUNE, deviceKind } from "../shell/families.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { requestFilter } from "../shell/image-filter.js";
 import { pollJob } from "../shell/poll.js";
 import { projectHref } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
@@ -47,6 +48,7 @@ export function examplesList(classes, perClass) {
  * @param {Object} ctx.devices - the answer of `GET /api/devices`.
  * @param {Function} ctx.info - gives the last `{models, state}` of the type.
  * @param {Object|null} ctx.reference - the reference summary of the labels (`total`, `per_class`).
+ * @param {number} ctx.inProgress - the images In progress (boxes, not complete): detection training leaves them out.
  * @param {AbortSignal} ctx.signal - aborted when the page is left.
  * @param {Object} ctx.feed - the runs feed.
  * @param {Function} ctx.reload - read the versions and the runs again.
@@ -94,12 +96,13 @@ export function createTrainPanel(ctx) {
   select.append(el("option", { value: "auto", text: t("ui.models.train.device_auto", { name: devices.devices.find((item) => item.id === auto)?.name ?? auto }) }), ...devices.devices.map((item) => el("option", { value: item.id, text: `${item.name} (${item.id})` })));
   const examples = el("div", { class: "side-block" });
   const reference = el("p", { class: "muted" });
+  const leftOut = el("p", { class: "muted", hidden: true });
   const consent = el("p", { class: "muted side-note" });
   const start = el("button", { type: "button", class: "btn btn-primary", id: "train-start", onclick: () => train(false) }, icon("sparkle"), el("span"));
   const error = el("p", { class: "field-error", role: "alert" });
   const problem = el("div", { class: "notice notice-warn", hidden: true }, el("p", { role: "alert" }));
   const examplesTitle = el("h3", { class: "side-label", text: t("ui.models.train.examples") });
-  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, examplesTitle, examples, reference, el("div", { class: "field" }, el("label", { class: "field-label", for: "train-device", text: t("ui.models.train.device") }), select), consent, memoryHost, el("div", { class: "side-actions" }, start, learn.button, error));
+  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, examplesTitle, examples, reference, leftOut, el("div", { class: "field" }, el("label", { class: "field-label", for: "train-device", text: t("ui.models.train.device") }), select), consent, memoryHost, el("div", { class: "side-actions" }, start, learn.button, error));
   const run = el("section", { class: "train-run", "aria-live": "polite" });
   const element = el("div", { class: "train" }, el("div", { class: "train-layout" }, picker.element, side), run);
 
@@ -137,6 +140,11 @@ export function createTrainPanel(ctx) {
     }
     const ref = ctx.reference;
     reference.textContent = ref && ref.total > 0 ? t("ui.models.train.reference", { count: ref.total, shown: formatNumber(ref.total) }) : t("ui.models.train.no_reference");
+    leftOut.hidden = !(ctx.inProgress > 0);
+    leftOut.replaceChildren(t("ui.models.train.in_progress", { count: ctx.inProgress, shown: formatNumber(ctx.inProgress) }), " ", el("button", { type: "button", class: "btn btn-link btn-sm", text: t("ui.models.train.in_progress_show"), onclick: () => {
+      requestFilter(project.id, { kind: "status", classIds: [], status: ["in_progress"] });
+      window.location.hash = `#/p/${project.id}/data`;
+    } }));
     problem.hidden = usable;
     if (!usable) {
       problem.firstElementChild.textContent = codeText(devices.ml_python.error_code ?? "ml_python_unavailable", devices.ml_python.error_params ?? {});

@@ -67,7 +67,7 @@ export async function mountLibrary(root, project, signal) {
   const importButtons = [...root.querySelectorAll("[data-import]")];
   let classes = project.classes ?? [];
   const asked = takeRequestedFilter(project.id);  // "Show these images" of the class panel
-  const segments = new Set(["to_label", "review", "labeled"]);
+  const segments = new Set(["to_label", "review", "labeled", "status"]);
   const routed = classIdsFromRoute(window.location.hash, classes);  // `?class=c001,c004`: the view of a link or a reload
   const fromRoute = routed.length > 0 ? { kind: "class", classIds: routed } : ALL;
   let filter = asked !== null && (segments.has(asked.kind) || asked.classIds.some((id) => classes.some((item) => item.id === id))) ? asked : fromRoute;

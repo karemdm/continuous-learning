@@ -779,6 +779,15 @@ def test_a_training_started_before_the_page_was_drawn_is_followed_again():
     assert "export async function findActiveJob" in poll and "FINISHED_STATES.includes(job.state)" in poll
 
 
+def test_the_train_panel_says_how_many_in_progress_images_are_left_out_and_links_to_them():
+    models = read_static("js", "pages", "models.js")
+    assert "summary?.status?.in_progress" in models and "inProgress: data.inProgress" in models
+    train = read_static("js", "components", "train-panel.js")
+    assert "ui.models.train.in_progress" in train and 'status: ["in_progress"]' in train
+    library = read_static("js", "components", "data-library.js")
+    assert '"labeled", "status"' in library  # Data opens with the state a link asked for
+
+
 def test_models_is_drawn_at_once_with_a_skeleton_and_reads_the_project_and_its_types_together():
     models = read_static("js", "pages", "models.js")
     # the shape of the screen is on the page before any data arrives; the tabs replace it when they are ready

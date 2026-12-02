@@ -1,0 +1,1 @@
+- Models, Train: a note says how many In progress images detection training leaves out, with a link to show them in Data.
