@@ -1,0 +1,1 @@
+- Label: when a newer version writes other suggestions, the line of the model changes in place to "Updated by mN. Show the new suggestions" with Show (Shift+N); nothing under the hands of the person moves until Show, which reloads the list at the same place, and an answer to a replaced suggestion is refused and redrawn.

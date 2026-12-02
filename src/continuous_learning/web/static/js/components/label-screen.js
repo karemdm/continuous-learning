@@ -185,7 +185,6 @@ export async function mountLabel(root, project, signal, scope = null) {
   const asked = takeRequestedReview(project.id);  // "Review these in Label" of Data, or an Overview count
   let includeHeld = Boolean(asked?.includeReference);
   let classIds = classIdsFromRoute(window.location.hash, classes);  // `?class=c001,c004`: the same view as in Data
-  let currentModel = null;
   let hasModel = true;
   /** What the last answers took out of the review list, to put back on undo: image id -> {image, index, suggestion}. */
   const answered = new Map();
@@ -225,6 +224,8 @@ export async function mountLabel(root, project, signal, scope = null) {
   if (signal.aborted) {
     return;
   }
+  /** The version whose suggestions the list on screen shows; a newer one is offered with Show, never swapped in. */
+  let loadedModel = review?.model ?? null;
   let filter = asked
     ? segmentFilter(asked.segment, asked.level ?? null)
     : segmentFilter(review && review.to_label === 0 ? (review.to_review > 0 ? "review" : "labeled") : "to_label");
@@ -256,6 +257,7 @@ export async function mountLabel(root, project, signal, scope = null) {
   q("#label-filters").append(filters.element);
   const reviewFilter = createReviewFilter({
     onChange: applyReview,
+    onShow: showNewer,
     onEverything: () => {
       filter = withClassIds(ALL, classIds);
       reviewFilter.set({ segment: null, level: null });
@@ -264,7 +266,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     },
   });
   reviewFilter.set({ segment: filter.kind, level: filter.level ?? null, includeReference: includeHeld });
-  reviewFilter.setCounts(review);
+  reviewFilter.setCounts(review, loadedModel);
   q("#label-layout").before(reviewFilter.element);
   const heldStrip = el("div", { class: "held-strip", role: "note", hidden: true });
   q("#label-current").before(heldStrip);
@@ -336,15 +338,10 @@ export async function mountLabel(root, project, signal, scope = null) {
     type: project.type,
     fold: true,
     signal,
-    onLearned: () => {
-      suggestions.clear();
-      queue.reload(filter);
-    },
+    onLearned: () => refreshSummary(),  // a new version is offered with Show (see `checkVersion`), never swapped in
     onState: (data) => {
       hasModel = data.models.length > 0;
-      currentModel = data.current ?? data.models[0]?.number ?? null;
       reviewFilter.setModel(hasModel);
-      reviewFilter.setCounts(review, currentModel);
     },
   });
   q("#label-learn").append(learn.button);
@@ -627,12 +624,60 @@ export async function mountLabel(root, project, signal, scope = null) {
       progress.update(summary);
       picker.setCounts(summary.per_class);
       review = (await readReview()) ?? review;
-      reviewFilter.setCounts(review, currentModel);
+      reviewFilter.setCounts(review, loadedModel);
+      checkVersion();
       paintCurrent();
       learn.refresh();
     } catch (error) {
       /* the numbers on screen stay; the next write or focus asks again */
     }
+  }
+
+  /**
+   * Compare the version the suggestions come from now with the one on screen. The first version just fills the list
+   * (nothing was under the hands of the person); a newer one changes the line of the model to "Updated by mN" with
+   * Show, and the list, the open image and the focus stay as they are until the person presses it.
+   */
+  function checkVersion() {
+    const latest = review?.model ?? null;
+    if (latest === null) {
+      return;
+    }
+    if (loadedModel === null) {
+      loadedModel = latest;
+      hasModel = true;
+      reviewFilter.setModel(true);
+      reviewFilter.setCounts(review, loadedModel);
+      if (filter.kind === "review" && queue.state().total === 0) {
+        queue.reload(filter);  // the "Learn first" empty state is replaced in place by the list
+      }
+      return;
+    }
+    reviewFilter.setNewer(latest === loadedModel ? null : latest);
+  }
+
+  /**
+   * Show the suggestions of a newer version (Show, Shift+N): the list and the counts are read again for the same
+   * filter, the open image is selected again (else the nearest next by its old place) at the same scroll offset, and
+   * its suggestion is drawn again. A label already stored is never touched.
+   * @param {number} model - the version to show.
+   * @returns {Promise<void>} resolves when the list is in; rejects when it could not be read (the line stays).
+   */
+  async function showNewer(model) {
+    const image = queue.current();
+    const keep = image ? { id: image.id, index: queue.index() } : { id: "", index: 0 };
+    suggestions.clear();
+    const loaded = await queue.reload(filter, keep);
+    if (!loaded) {
+      throw new Error("not loaded");
+    }
+    if (!queue.focus()) {
+      q("#label-canvas .canvas")?.focus({ preventScroll: true });  // the focus stays on the open image
+    }
+    loadedModel = model;
+    review = (await readReview()) ?? review;
+    reviewFilter.setCounts(review, loadedModel);
+    checkVersion();
   }
 
   /**
@@ -780,7 +825,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     if (level && level in review) {
       review[level] = Math.max(0, review[level] + step);
     }
-    reviewFilter.setCounts(review, currentModel);
+    reviewFilter.setCounts(review, loadedModel);
   }
 
   /**
@@ -823,6 +868,7 @@ export async function mountLabel(root, project, signal, scope = null) {
    */
   async function answer(image, action, classId) {
     const level = openSuggestion?.level ?? image.suggestion?.level ?? null;
+    const run = openSuggestion?.image_id === image.id ? (openSuggestion.run ?? null) : null;
     const held = isHeld(image);
     const suggestion = image.suggestion ?? null;
     const removed = filter.kind === "review" ? queue.remove(image.id) : null;
@@ -842,7 +888,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     } else {
       paintCurrent();
     }
-    const outcome = await session.answer(image.id, action, classId);
+    const outcome = await session.answer(image.id, action, classId, run);
     if (signal.aborted) {
       return;
     }
@@ -862,11 +908,32 @@ export async function mountLabel(root, project, signal, scope = null) {
       goTo(image.id);
     }
     refreshSummary();
-    if (outcome.status === "conflict") {
+    if (outcome.status === "changed") {
+      changedUnder(image, action, outcome.model);
+    } else if (outcome.status === "conflict") {
       showToast(t("ui.label.undo.conflict"), { kind: "error" });
     } else {
       showToast(t("ui.review.not_saved"), { kind: "error", plain: true, actionLabel: t("ui.retry"), onAction: () => answer(queue.current() ?? image, action, classId) });
     }
+  }
+
+  /**
+   * Say that an answer was refused because a newer version replaced the suggestion: nothing was stored, the strip is
+   * drawn again with the new suggestion and the focus goes back to the button the person pressed.
+   * @param {Object} image - the image answered (back at its place).
+   * @param {"accept"|"correct"|"reject"} action - the answer refused.
+   * @param {number|null} model - the version the suggestion comes from now.
+   * @returns {Promise<void>} resolves when the new suggestion is drawn.
+   */
+  async function changedUnder(image, action, model) {
+    showToast(t("error.suggestion_changed", { model: model ?? "" }), { kind: "error", plain: true });
+    if (model !== null && model !== loadedModel) {
+      reviewFilter.setNewer(model);
+    }
+    suggestions.forget(image.id);
+    await loadSuggestion(image);
+    const wanted = action === "accept" ? ".answer-buttons .btn-primary" : ".answer-buttons .btn:last-child";
+    q(`#label-current ${wanted}`)?.focus();
   }
 
   /**
@@ -1224,6 +1291,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       { match: isAcceptKey, label: "A", description: () => t("ui.label.keys.accept"), handler: accept },
       { match: (event) => event.code === "KeyX" && !event.shiftKey && filter.kind === "review", label: "X", description: () => t("ui.review.keys.reject"), handler: reject },
       { match: (event) => event.code === "KeyU" && !event.shiftKey && filter.kind === "review", label: "U", description: () => t("ui.review.keys.undo"), handler: undo },
+      { match: (event) => event.code === "KeyN" && event.shiftKey && reviewFilter.newer() !== null, label: "Shift + N", description: () => t("ui.review.keys.newer"), handler: () => reviewFilter.show() },
       { match: (event) => event.code === "KeyR" && event.shiftKey, label: "Shift + R", description: () => t("ui.review.keys.open"), handler: () => { if (hasModel) { chooseReview({ segment: "review" }); } } },
       { match: isLetter, label: "A–Z", description: () => t("ui.label.keys.type"), handler: (event) => openSearch(event.key) },
     ],

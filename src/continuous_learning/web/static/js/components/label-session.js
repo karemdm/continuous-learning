@@ -182,19 +182,26 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
    * @param {string} imageId - the image id.
    * @param {"accept"|"correct"|"reject"} action - the answer.
    * @param {string|null} classId - the class chosen instead, for `correct`.
-   * @returns {Promise<Object>} `{status: "ok", label, before}`, `{status: "conflict", current}` or `{status: "error", error}`.
+   * @param {string|null} run - the run of the suggestion shown: a suggestion a newer version replaced meanwhile is
+   *   refused (`suggestion_changed`) and nothing is written.
+   * @returns {Promise<Object>} `{status: "ok", label, before}`, `{status: "changed", model}` (a newer version replaced the
+   *   suggestion), `{status: "conflict", current}` or `{status: "error", error}`.
    */
-  async function answerRun(imageId, action, classId) {
+  async function answerRun(imageId, action, classId, run) {
     try {
       const before = known.get(imageId) ?? (await load(imageId));
       const op = { id: "s1", action, ...(classId ? { class_id: classId } : {}) };
-      const answer = await api(`${base}/suggestions/${imageId}/review`, { method: "POST", body: { rev: before.rev, ops: [op] }, quiet: true });
+      const body = { rev: before.rev, ops: [op], ...(run ? { run } : {}) };
+      const answer = await api(`${base}/suggestions/${imageId}/review`, { method: "POST", body, quiet: true });
       const label = fromApi(answer);
       known.set(imageId, label);
       undoStack.push({ imageId, before: before.classId, review: true });
       undoStack.splice(0, Math.max(0, undoStack.length - UNDO_MAX));
       return { status: "ok", label, before: before.classId };
     } catch (error) {
+      if (error instanceof ApiError && error.code === "suggestion_changed") {
+        return { status: "changed", model: error.params?.model ?? null };  // nothing was written: not a failed save
+      }
       return refused(imageId, error);
     }
   }
@@ -223,9 +230,10 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
      * @param {string} imageId - the image id.
      * @param {"accept"|"correct"|"reject"} action - the answer.
      * @param {string|null} [classId] - the class chosen instead, for `correct`.
+     * @param {string|null} [run] - the run of the suggestion shown (see `answerRun`).
      * @returns {Promise<Object>} the outcome (see `answerRun`).
      */
-    answer: (imageId, action, classId = null) => enqueue(() => answerRun(imageId, action, classId)),
+    answer: (imageId, action, classId = null, run = null) => enqueue(() => answerRun(imageId, action, classId, run)),
     /**
      * Keep a label the page learned another way (the list of images, a resolved conflict).
      * @param {string} imageId - the image id.

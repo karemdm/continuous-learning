@@ -23,6 +23,7 @@ import { stateIcon, stateOf, stateText } from "./status-mark.js";
 
 const PAGE_SIZE = 200;
 const NEAR_END = 30;
+const FIND_PAGES = 10;  // pages read past its old position to find the open image again after a reload
 
 /**
  * Create the queue.
@@ -48,6 +49,8 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
   let loading = false;
   let failed = false;
   let generation = 0;
+  /** True while a reload that keeps the place swaps the rows (the old rows stay until the new page is in). */
+  let swapping = false;
 
   const list = el("ul", { class: "queue-list", role: "listbox" });
   const sentinel = el("li", { class: "queue-sentinel", "aria-hidden": "true" });
@@ -256,9 +259,52 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
     }
   }
 
+  /**
+   * Measure where the current row is in the visible part of the list.
+   * @returns {{top: number, left: number}|null} its offset from the top left of the list, or null without one.
+   */
+  function rowOffset() {
+    const box = list.children[current];
+    if (!box || box === sentinel) {
+      return null;
+    }
+    const view = list.getBoundingClientRect();
+    const rect = box.getBoundingClientRect();
+    return { top: rect.top - view.top, left: rect.left - view.left };
+  }
+
+  /**
+   * Scroll the list so the current row is where it was before a reload.
+   * @param {{top: number, left: number}|null} offset - what `rowOffset` measured.
+   */
+  function putBack(offset) {
+    const box = list.children[current];
+    if (!box || offset === null) {
+      return;
+    }
+    const view = list.getBoundingClientRect();
+    const rect = box.getBoundingClientRect();
+    list.scrollTop += rect.top - view.top - offset.top;
+    list.scrollLeft += rect.left - view.left - offset.left;
+  }
+
+  /**
+   * Find an image again after a reload: by its id, loading pages (up to `FIND_PAGES` beyond its old position).
+   * @param {{id: string, index: number}} keep - the image and its old position.
+   * @returns {Promise<number>} its new position, else the nearest next one by the old position (-1 when empty).
+   */
+  async function findAgain(keep) {
+    let at = items.findIndex((image) => image.id === keep.id);
+    const limit = keep.index + FIND_PAGES * PAGE_SIZE;
+    while (at === -1 && items.length <= limit && items.length < total && (await loadMore())) {
+      at = items.findIndex((image) => image.id === keep.id);
+    }
+    return at !== -1 ? at : Math.min(keep.index, items.length - 1);
+  }
+
   list.addEventListener("click", (event) => {
     const box = event.target.closest(".queue-item");
-    if (box) {
+    if (box && !swapping) {
       select(Number(box.dataset.index));
     }
   });
@@ -273,11 +319,17 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
   return {
     element,
     /**
-     * Start again for a filter and show its first image.
+     * Start again for a filter and show its first image; with `keep`, show the same image again at the same place.
      * @param {{kind: string, classIds: string[]}} next - the filter.
-     * @returns {Promise<void>} resolves when the first page is shown (or failed).
+     * @param {{id: string, index: number}|null} [keep] - the image to select again (else the nearest next by its old
+     *   position); the old rows stay until the new page is in, and the selected row keeps its scroll offset.
+     * @returns {Promise<boolean>} resolves when the first page is shown: false when it could not be read (with `keep`
+     *   the old rows and the selection stay as they were).
      */
-    async reload(next) {
+    async reload(next, keep = null) {
+      const offset = keep ? rowOffset() : null;
+      const old = keep ? [...list.children].filter((child) => child !== sentinel) : [];
+      const before = { items, total, current, filter };
       generation += 1;
       filter = next;
       items = [];
@@ -285,13 +337,35 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
       current = -1;
       loading = false;
       failed = false;
-      list.replaceChildren(sentinel);
+      swapping = old.length > 0;
+      list.setAttribute("aria-busy", "true");
+      if (!swapping) {
+        list.replaceChildren(sentinel);
+      }
       await loadMore();
+      list.removeAttribute("aria-busy");
+      if (swapping && failed) {  // the list stays as it was; the page says it could not load
+        ({ items, total, current, filter } = before);
+        swapping = false;
+        failed = false;
+        paintFoot();
+        notify();
+        return false;
+      }
+      if (swapping) {
+        for (const child of old) {
+          child.remove();
+        }
+        swapping = false;
+      }
+      const at = keep ? await findAgain(keep) : 0;
       if (items.length > 0) {
-        select(0);
+        select(Math.max(0, at));
+        putBack(offset);
       } else {
         onSelect(-1, null);
       }
+      return !failed;
     },
     /**
      * Narrow the queue to a part of the project and start again.
@@ -313,6 +387,18 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
     select,
     move,
     loadMore,
+    /**
+     * Move the focus to the row of the current image, when the list is shown.
+     * @returns {boolean} true when the row took the focus.
+     */
+    focus() {
+      const box = list.children[current];
+      if (!box || box === sentinel || !box.offsetParent) {
+        return false;
+      }
+      box.focus({ preventScroll: true });
+      return document.activeElement === box;
+    },
     current: () => items[current] ?? null,
     index: () => current,
     itemAt: (index) => items[index] ?? null,

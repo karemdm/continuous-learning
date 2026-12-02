@@ -5,6 +5,11 @@
  * beside a level word), the toggle "Include images kept to measure (N)" when some are held back, and the line that
  * names the model the suggestions come from. "Show everything" leaves the segments.
  *
+ * The line of the model ("From model m3 (current)") has a fixed height and is drawn in every segment once a model
+ * exists. When a newer version writes other suggestions, the same line changes in place to "Updated by m4. Show the
+ * new suggestions" with a Show button (Shift+N): nothing below it moves and focus is not taken. It is a state of the
+ * list, not a message: it has no close button and leaves only with Show.
+ *
  * The segments are a radiogroup (arrow keys move, Home and End jump); a change of the counts is announced politely.
  * It only draws and reports: the page reads the counts (`GET .../labels/summary`, block `suggestions`) and the list.
  * @module components/review-filter
@@ -43,16 +48,24 @@ const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "la
  * @param {Function} [options.onEverything] - called when the person presses "Show everything" (no link without it).
  * @param {boolean} [options.boxes=false] - a type of boxes: "Labeled" opens a row of states (All, In progress, Complete,
  *   No object) with counts (`status` of the summary).
- * @returns {Object} the filter: `element`, `set(state)`, `state()`, `setCounts(counts, model)`, `setModel(hasModel)`
- *   and `refresh()` (texts again).
+ * @param {Function} [options.onShow] - called when the person presses Show on the line of a newer version; it returns a
+ *   promise that rejects when the new suggestions could not be loaded.
+ * @returns {Object} the filter: `element`, `set(state)`, `state()`, `setCounts(counts, model)`, `setModel(hasModel)`,
+ *   `setNewer(model)`, `show()` (as the Show button) and `refresh()` (texts again).
  */
-export function createReviewFilter({ onChange, onEverything = null, boxes = false }) {
+export function createReviewFilter({ onChange, onEverything = null, boxes = false, onShow = null }) {
   /** @type {ReviewState} */
   let state = { segment: "to_label", level: null, includeReference: false, status: null };
   let counts = null;
   let model = null;
   let hasModel = true;
   let announced = null;
+  /** The newer version that wrote other suggestions (the line offers Show), or null. */
+  let newer = null;
+  /** "idle", "showing" (Show pressed, the list is loading) or "failed". */
+  let showState = "idle";
+  /** The version just shown with Show: the line says so to a screen reader once. */
+  let justShown = null;
   const segments = el("div", { class: "segmented review-segments", role: "radiogroup" });
   const levels = el("div", { class: "review-levels", role: "group" });
   const statuses = el("div", { class: "review-statuses", role: "group" });
@@ -64,7 +77,7 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
   const includeText = el("span");
   const includeHelp = el("span", { class: "muted review-include-help" });
   const includeRow = el("label", { class: "check review-include" }, include, includeText, includeHelp);
-  const source = el("p", { class: "muted review-source" });
+  const source = el("div", { class: "review-source", role: "status", "aria-live": "polite", "aria-atomic": "true" });
   const everything = onEverything ? el("button", { type: "button", class: "btn btn-link btn-sm review-everything", onclick: () => onEverything() }) : null;
   const live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
   const element = el("div", { class: "review-filter" }, el("div", { class: "review-row" }, segments, everything), levels, statuses, statusNote, includeRow, source, live);
@@ -201,12 +214,70 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
     include.checked = state.includeReference;
     includeText.textContent = t("ui.review.include", { count: formatNumber(held) });
     includeHelp.textContent = t("ui.review.include_help");
-    source.hidden = !reviewing || model === null;
-    source.textContent = model === null ? "" : t("ui.review.source", { model });
+    paintSource();
     if (everything) {
       everything.textContent = t("ui.review.everything");
       everything.setAttribute("aria-pressed", String(state.segment === null));
     }
+  }
+
+  /**
+   * Draw the line of the model: the version the suggestions come from, or the offer to show a newer one.
+   */
+  function paintSource() {
+    source.hidden = model === null && newer === null;
+    source.classList.toggle("is-newer", newer !== null);
+    if (newer === null) {
+      const said = justShown === null ? [] : [el("span", { class: "sr-only", text: t("ui.review.newer.shown", { model: justShown }) })];
+      source.replaceChildren(...said, el("span", { class: "review-source-text", text: model === null ? "" : t("ui.review.source", { model }) }));
+      return;
+    }
+    const failed = showState === "failed";
+    const showing = showState === "showing";
+    const button = el(
+      "button",
+      {
+        type: "button",
+        class: "btn btn-secondary btn-sm review-show",
+        disabled: showing,
+        "aria-keyshortcuts": "Shift+N",
+        title: failed ? null : t("ui.review.newer.key"),
+        onclick: () => show(),
+      },
+      showing ? el("span", { class: "review-show-spin", "aria-hidden": "true" }, icon("spinner")) : null,
+      el("span", { text: t(failed ? "ui.retry" : showing ? "ui.review.newer.showing" : "ui.review.newer.show") }),
+      failed || showing ? null : el("kbd", { class: "review-show-key", text: t("ui.review.newer.key"), "aria-hidden": "true" }),
+    );
+    source.replaceChildren(
+      el("span", { class: "review-source-icon", "aria-hidden": "true" }, icon(failed ? "warning" : "info")),
+      el("span", { class: "review-source-text", text: failed ? t("ui.review.newer.failed") : t("ui.review.newer.text", { model: newer }) }),
+      button,
+    );
+  }
+
+  /**
+   * Show the suggestions of the newer version (the Show button, or Shift+N): the page reloads the list in place.
+   * @returns {Promise<void>} resolves when the page answered.
+   */
+  async function show() {
+    if (newer === null || showState === "showing" || !onShow) {
+      return;
+    }
+    const shown = newer;
+    showState = "showing";
+    paintSource();
+    try {
+      await onShow(shown);
+      showState = "idle";
+      justShown = shown;
+      if (newer === shown) {
+        newer = null;
+      }
+      model = shown;
+    } catch (error) {
+      showState = "failed";
+    }
+    paintSource();
   }
 
   include.addEventListener("change", () => change({ includeReference: include.checked }));
@@ -264,6 +335,24 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
       hasModel = on;
       paint();
     },
+    /**
+     * Offer the suggestions of a newer version (the line of the model changes in place), or stop offering them.
+     * @param {number|null} next - the newer version, or null.
+     */
+    setNewer(next) {
+      if (next === newer) {
+        return;
+      }
+      newer = next;
+      justShown = null;
+      if (showState === "failed") {
+        showState = "idle";
+      }
+      paintSource();
+    },
+    /** The newer version offered, or null. */
+    newer: () => newer,
+    show,
     refresh: paint,
   };
 }

@@ -873,7 +873,23 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .review-levels .chip-level { min-block-size: 28px; }
 .review-include { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--text-base); }
 .review-include-help { font-size: var(--text-sm); }
-.review-source { margin: 0; font-size: var(--text-sm); }
+/* the line of the model: a fixed slot, so the offer of a newer version swaps its content in place and nothing moves */
+.review-source { display: flex; align-items: center; gap: var(--space-2); block-size: 32px; margin: 0; padding-inline: var(--space-2); overflow: hidden; border-radius: var(--radius-sm); color: var(--muted); font-size: var(--text-sm); }
+.review-source.is-newer { background: var(--info-soft); color: var(--text); }
+.review-source-icon { display: grid; flex: none; color: var(--info); }
+.review-source-icon .icon { inline-size: 1rem; block-size: 1rem; }
+.review-source-text { flex: 1 1 auto; min-inline-size: 0; line-height: 1.25; }
+.review-show { flex: none; gap: var(--space-1); min-block-size: 26px; border-color: var(--brand); background: transparent; color: var(--brand); }
+.review-show-key { font: inherit; font-size: var(--text-xs, 0.75rem); color: var(--text-2); }
+.review-show-spin { display: grid; }
+.review-show-spin .icon { inline-size: 0.9rem; block-size: 0.9rem; animation: spin 1.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .review-show-spin .icon { animation: none; }
+}
+@media (max-width: 1023px) {
+  .review-source { block-size: 40px; }
+  .review-show-key { display: none; }
+}
 .review-everything { margin-inline-start: auto; }
 .btn-link { border: 0; background: none; color: var(--brand); text-decoration: underline; padding-inline: var(--space-1); }
 .btn-link[aria-pressed="true"] { font-weight: var(--weight-strong); }
@@ -899,6 +915,8 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 /* touch: the segments and the chips of the review get bigger targets */
 @media (pointer: coarse) {
   .review-segment { min-block-size: 44px; }
+  .review-source { block-size: 44px; }
+  .review-show { min-block-size: 44px; min-inline-size: 64px; }
   .review-levels .chip-level { min-block-size: 36px; }
   .review-statuses { flex-wrap: nowrap; overflow-x: auto; }
   .review-statuses .chip-status { min-block-size: 40px; flex: none; }
@@ -914,7 +932,6 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .review-segment .review-name-long:only-child { display: inline; }  /* the segments that have no short word */
   .review-levels .chip-level:not([aria-pressed="true"]):not(.is-all) .chip-level-word { display: none; }
   .label-current:has(.answer-buttons) { flex-wrap: wrap; position: sticky; inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px) + var(--space-1)); }  /* Accept stays in view, just above the bottom bar */
-  .review-source { display: none; }  /* the model is in the line above the filter */
   .label-current:has(.answer-buttons) > .current-state, .label-current:has(.answer-buttons) > .suggest-chip { display: none; }
   .answer-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); inline-size: 100%; margin: 0; }
   .answer-buttons:not(:has(.btn-primary)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
