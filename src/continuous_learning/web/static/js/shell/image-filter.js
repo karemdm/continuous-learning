@@ -11,12 +11,17 @@ import { readQuery, withQueryKey } from "./routes.js";
 /** The most classes one filter holds (the server refuses more with 422). */
 export const CLASS_FILTER_MAX = 50;
 
+/** The states of an image of boxes, in the order they are drawn (the same four as `labeling/box_status.py`). */
+export const STATUSES = ["to_label", "in_progress", "complete", "no_object"];
+
 /** The key of the route query that keeps the classes of the filter (`#/p/p0001/data?class=c001,c004`). */
 export const CLASS_KEY = "class";
 
 /**
  * @typedef {Object} ImageFilter
- * @property {"all"|"unlabeled"|"labeled"|"class"|"reference"|"level"|"to_label"|"review"} kind - what to show.
+ * @property {"all"|"unlabeled"|"labeled"|"class"|"reference"|"level"|"to_label"|"review"|"status"} kind - what to show;
+ *   `status` is a type of boxes and lists the images in the states of `status`.
+ * @property {string[]} [status] - for `status`: the states to show (`to_label`, `in_progress`, `complete`, `no_object`).
  * @property {string[]} classIds - the classes to show (any of them); empty is no class filter. It combines with
  *   the other filters of the list (state, review segment, level, task, job) instead of replacing them, except
  *   `reference` and `marks`, which ignore it.
@@ -72,13 +77,16 @@ export function filterQuery(filter) {
   if (filter.kind === "level" && filter.level) {
     return `state=all&level=${encodeURIComponent(filter.level)}${classes}`;
   }
+  if (filter.kind === "status" && (filter.status ?? []).length > 0) {
+    return `state=all${filter.status.map((state) => `&status=${encodeURIComponent(state)}`).join("")}${held}${classes}`;
+  }
   if (filter.kind === "reference") {
     return "role=reference";
   }
   if (filter.kind === "marks" && filter.marks) {
     return `state=all&marks=${encodeURIComponent(filter.marks)}`;
   }
-  return `state=${filter.kind === "class" ? "all" : filter.kind}${classes}`;
+  return `state=${filter.kind === "class" || filter.kind === "status" ? "all" : filter.kind}${classes}`;
 }
 
 /**
@@ -105,6 +113,39 @@ export function matchesFilter(filter, classId, inEvaluation = false) {
     return classId !== null && classes.includes(classId);
   }
   return classes.length === 0 || (classId !== null && classes.includes(classId));
+}
+
+/**
+ * Give the state of an image of a type of boxes. It is the same table as `box_status` on the server (first match
+ * wins): no box, not complete and nothing marked absent is `to_label`; complete with no box is `no_object`;
+ * complete with boxes is `complete`; anything else is `in_progress` (objects may be missing, so it is never
+ * read as background). A class marked absent is a per-class mark, not a state: only absent marks is in progress.
+ * @param {number} boxes - how many boxes the image has.
+ * @param {boolean} complete - whether the image is marked complete.
+ * @param {number} [absent=0] - how many classes are marked "not here" on it.
+ * @returns {"to_label"|"in_progress"|"complete"|"no_object"} the state.
+ */
+export function boxStatus(boxes, complete, absent = 0) {
+  if (complete) {
+    return boxes > 0 ? "complete" : "no_object";
+  }
+  return boxes > 0 || absent > 0 ? "in_progress" : "to_label";
+}
+
+/**
+ * Tell whether an image of a type of boxes still belongs in a list narrowed by states (after a write: a box was
+ * drawn, the image was marked complete or marked as having no object).
+ * @param {ImageFilter} filter - the filter.
+ * @param {number} boxes - how many boxes the image has.
+ * @param {boolean} complete - whether the image is marked complete.
+ * @param {number} [absent=0] - how many classes are marked "not here" on it.
+ * @returns {boolean} true unless the filter lists states and the image is no longer in one of them.
+ */
+export function matchesStatus(filter, boxes, complete, absent = 0) {
+  if (filter.kind !== "status") {
+    return true;
+  }
+  return (filter.status ?? []).includes(boxStatus(boxes, complete, absent));
 }
 
 /**
@@ -144,6 +185,7 @@ export function sameFilter(first, second) {
   return (
     first.kind === second.kind &&
     sameClasses(first.classIds ?? [], second.classIds ?? []) &&
+    sameClasses(first.status ?? [], second.status ?? []) &&
     (first.level ?? null) === (second.level ?? null) &&
     (first.marks ?? null) === (second.marks ?? null) &&
     Boolean(first.includeReference) === Boolean(second.includeReference)

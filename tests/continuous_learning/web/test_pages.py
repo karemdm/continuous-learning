@@ -1,3 +1,4 @@
+import itertools
 import json
 import posixpath
 import re
@@ -9,6 +10,8 @@ import pytest
 from continuous_learning.core.errors import texts
 from continuous_learning.data import masks
 from continuous_learning.data.images import EXTENSIONS
+from continuous_learning.labeling.box_status import STATUSES, box_status
+from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.web.pages import PROJECT_SECTIONS, STATIC_DIR
 
 ASSET = re.compile(r'(?:href|src)="(/static/[^"?]+)')
@@ -1053,6 +1056,61 @@ def test_a_class_name_is_cut_at_eighteen_characters_and_an_empty_list_names_its_
     assert "classNames.length > 0" in empty and "ui.filter.show_all_classes" in empty
     bar = read_static("js", "components", "filter-bar.js")
     assert "createClassFilter" in bar and "chip-class" not in bar
+
+
+@needs_node
+def test_the_browser_and_the_server_give_the_same_state_to_every_image_of_boxes():
+    cases = list(itertools.product((0, 1, 3), (False, True), (0, 1, 2)))
+    expression = f"{json.dumps(cases)}.map(([boxes, complete, absent]) => boxStatus(boxes, complete, absent))"
+    browser = node_json(("shell", "image-filter.js"), "boxStatus", expression)
+    server = [
+        box_status(
+            LabelEntry(
+                "a" * 16,
+                1,
+                None,
+                None,
+                objects=boxes,
+                boxes=(("c001", boxes),) if boxes else (),
+                complete=complete,
+                absent=tuple(f"c{number:03d}" for number in range(2, 2 + absent)),
+            )
+        )
+        for boxes, complete, absent in cases
+    ]
+    assert browser == server and set(server) == set(STATUSES)
+
+
+@needs_node
+def test_the_filter_by_states_has_a_query_and_leaves_the_list_when_the_image_changes_state():
+    names = "filterQuery, matchesStatus, sameFilter, STATUSES"
+    expression = """(() => ({
+  query: [
+    filterQuery({ kind: "status", classIds: [], status: ["complete"] }),
+    filterQuery({ kind: "status", classIds: ["c001"], status: ["complete", "no_object"], includeReference: true }),
+    filterQuery({ kind: "status", classIds: [] }),
+  ],
+  match: [
+    matchesStatus({ kind: "status", status: ["in_progress"] }, 2, false),
+    matchesStatus({ kind: "status", status: ["in_progress"] }, 2, true),
+    matchesStatus({ kind: "status", status: ["complete", "no_object"] }, 0, true),
+    matchesStatus({ kind: "labeled" }, 0, false),
+  ],
+  same: [
+    sameFilter({ kind: "status", status: ["complete"] }, { kind: "status", status: ["complete"] }),
+    sameFilter({ kind: "status", status: ["complete"] }, { kind: "status", status: ["no_object"] }),
+  ],
+  states: STATUSES,
+}))()"""  # noqa: E501 (JavaScript lines)
+    result = node_json(("shell", "image-filter.js"), names, expression)
+    assert result["query"] == [
+        "state=all&status=complete",
+        "state=all&status=complete&status=no_object&include_reference=true&class_id=c001",
+        "state=all",
+    ]
+    assert result["match"] == [True, False, True, True]
+    assert result["same"] == [True, False]
+    assert result["states"] == list(STATUSES)
 
 
 @needs_node

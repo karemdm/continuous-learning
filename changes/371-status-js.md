@@ -1,0 +1,1 @@
+- The image filter of the browser knows the four states of an image of boxes with the same table as the server, so an image leaves a list at once when a write changes its state.
