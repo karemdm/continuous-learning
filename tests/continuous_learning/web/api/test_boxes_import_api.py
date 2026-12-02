@@ -107,7 +107,12 @@ def test_without_the_option_the_images_stay_in_progress(client, pid, coco):
     )
     job = wait_for(client, response.json()["id"])
     report = job["result"]["labels"]
-    assert (report["taught"], report["complete"], report["unlabeled"], report["all_listed"]) == (2, 0, 1, False)
+    assert (report["taught"], report["complete"], report["unlabeled"], report["all_listed"]) == (
+        2,
+        0,
+        1,
+        False,
+    )
     summary = client.get(f"/api/projects/{pid}/types/detection/labels/summary").json()
     assert summary["status"] == {"to_label": 1, "in_progress": 2, "complete": 0, "no_object": 0}
 
