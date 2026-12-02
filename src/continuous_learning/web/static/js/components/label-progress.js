@@ -8,9 +8,10 @@
 
 import { el } from "../shell/dom.js";
 import { classSwatch } from "./class-chip.js";
-import { formatNumber, formatPercent } from "../shell/format.js";
+import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { progressSentence } from "../shell/progress.js";
 
 const LEGEND_MAX = 8;
 
@@ -36,7 +37,7 @@ export function createLabelProgress({ classes: initial, legend: withLegend = tru
     const { total_images: total, labeled, per_class: perClass } = summary;
     const done = total > 0 && labeled === total;
     element.setAttribute("aria-label", t("ui.label.progress.title"));
-    const sentence = t("ui.label.progress.text", { labeled: formatNumber(labeled), total: formatNumber(total), percent: formatPercent(total ? labeled / total : 0) });
+    const sentence = progressSentence(labeled, total);
     text.replaceChildren(...[done ? el("span", { class: "progress-done" }, icon("check"), t("ui.label.progress.done")) : null, sentence].filter(Boolean));
     bar.setAttribute("aria-valuemax", String(total));
     bar.setAttribute("aria-valuenow", String(labeled));

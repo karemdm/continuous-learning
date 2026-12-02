@@ -14,11 +14,12 @@
 import { ApiError, api, errorText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
-import { formatNumber, formatPercent } from "../shell/format.js";
+import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { sectionHref } from "../shell/current-project.js";
 import { ALL, classIdsFromRoute, keepClassesInRoute, requestReview, routeWithClasses, takeRequestedFilter, takeRequestedTask, withClassIds } from "../shell/image-filter.js";
 import { readSetting, writeSetting } from "../shell/store.js";
+import { progressSentence } from "../shell/progress.js";
 import { showToast } from "../shell/toast.js";
 import { BOX_TYPES, loadTypes, typePath } from "../shell/types.js";
 import { startBatchLabel } from "./batch-label.js";
@@ -80,6 +81,7 @@ export async function mountLibrary(root, project, signal) {
   let projectImages = 0;  // images of the project (kept while no filter or scope narrows the list)
   let showReference = readSetting(SHOW_REFERENCE_KEY, "off") === "on";
   let tasks = [];
+  let tasksKnown = false;  // the tasks have been fetched (before that the header would say "0 tasks")
   let session = null;
   let info = { total: 0, loaded: 0, selected: 0, hasMore: false, loading: true, failed: false };
   let shownReport = null;
@@ -124,6 +126,7 @@ export async function mountLibrary(root, project, signal) {
     onChanged: () => grid.reload(filter),
     onTasks: (next) => {
       tasks = next;
+      tasksKnown = true;
       if (scopeBar.setTasks(next)) {
         showScope(WHOLE, false);  // the task of the grid is gone (deleted)
       }
@@ -197,11 +200,10 @@ export async function mountLibrary(root, project, signal) {
     q("#selection-promote-text").textContent = t("ui.reference.promote.button", { count: promotable, images: formatNumber(promotable) });
     q("#selection-remove-text").textContent = t("ui.data.selection.remove", { count: selected });
     const labeledTotal = tasks.reduce((sum, task) => sum + task.labeled, 0);
-    q("#data-project").textContent = importing ? t("ui.data.context.importing") : t("ui.data.context", {
+    q("#data-project").textContent = importing ? t("ui.data.context.importing") : !settled || !tasksKnown ? "" : t("ui.data.context", {
       images: t("ui.data.count.images", { count: projectImages, number: formatNumber(projectImages) }),
       tasks: t("ui.data.count.tasks", { count: tasks.length, number: formatNumber(tasks.length) }),
-      labeled: formatNumber(labeledTotal),
-      percent: formatPercent(projectImages ? labeledTotal / projectImages : 0),
+      progress: progressSentence(labeledTotal, projectImages),
     });
     q("#drop-project").textContent = t("ui.data.drop.project", { name: project.name });
     paintTypeHint();

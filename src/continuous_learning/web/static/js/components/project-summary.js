@@ -26,6 +26,7 @@ import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
 import { createProvenanceLegend } from "./provenance-legend.js";
 import { labelJob, progressBar } from "./task-list.js";
 import { sectionHref } from "../shell/current-project.js";
+import { progressFraction } from "../shell/progress.js";
 
 /** The steps whose sentence has a version for the types of boxes (`ui.next.<step>.text_boxes`). */
 const BOX_STEP_TEXTS = new Set(["classes", "label", "ready", "done"]);
@@ -91,7 +92,7 @@ function metric(label, value, bar = null) {
 function drawNextStep(host, { counts, boxes, onAddClasses }) {
   const step = pickNextStep(counts);
   const work = labelableImages(counts.images, counts.references);
-  const boxed = boxes && BOX_STEP_TEXTS.has(step) ? "_boxes" : "";
+  const boxed = boxes && BOX_STEP_TEXTS.has(step) ? "_boxes" : step === "keep" && counts.references > 0 ? "_references" : "";
   const text = t(`ui.next.${step}.text${boxed}`, {
     count: counts.images,
     labeled: formatNumber(counts.labeled),
@@ -99,7 +100,7 @@ function drawNextStep(host, { counts, boxes, onAddClasses }) {
     all: formatNumber(counts.images),
     references: formatNumber(counts.references),
     left: formatNumber(Math.max(0, work - counts.labeled)),
-    percent: formatPercent(work ? counts.labeled / work : 0),
+    percent: formatPercent(progressFraction(counts.labeled, counts.images)),
   });
   const data = el("a", { class: step === "images" ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("data") }, icon("upload"), t("ui.next.open_data"));
   const label = el("a", { class: ["label", "keep"].includes(step) ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("label") }, icon("tag"), t("ui.next.open_label"));
@@ -122,18 +123,16 @@ function drawNextStep(host, { counts, boxes, onAddClasses }) {
  * Draw the numbers of the project (four, and the complete images for a type of boxes).
  * @param {HTMLElement} host - the `dl` to fill.
  * @param {Object} counts - `images`, `labeled`, `references`, `classes`, `tasks` and `complete` (null for a type
- *   without boxes). The labeled tile counts against the images a person can label, not the ones that keep a hidden
- *   reference label.
+ *   without boxes). The labeled tile counts against all the images, as Label and Data do.
  */
 function drawMetrics(host, counts) {
-  const work = labelableImages(counts.images, counts.references);
   host.hidden = false;
   host.replaceChildren(
     metric(t("ui.next.stat.images"), formatNumber(counts.images)),
     metric(
       t("ui.next.stat.labeled"),
-      `${formatNumber(counts.labeled)} / ${formatNumber(work)}`,
-      progressBar(counts.labeled, work),
+      `${formatNumber(counts.labeled)} / ${formatNumber(counts.images)}`,
+      progressBar(counts.labeled, counts.images),
     ),
     metric(t("ui.next.stat.classes"), formatNumber(counts.classes)),
     metric(t("ui.next.stat.tasks"), formatNumber(counts.tasks)),
@@ -243,21 +242,19 @@ async function addOnce(button, action) {
  * @param {Object} data - what the section needs.
  * @param {Object} data.project - the project with its `typeList` and `type`.
  * @param {number} data.images - the images of the project.
- * @param {number} data.references - the images of the type worked on that keep a hidden reference label.
  * @param {Array<{id: string, available: boolean}>} data.catalogue - every type the application knows.
  * @param {Function} data.onAdd - called with a type id to add it to the project.
  */
-function drawTypes(host, { project, images, references, catalogue, onAdd }) {
+function drawTypes(host, { project, images, catalogue, onAdd }) {
   const own = new Set(project.typeList.map((item) => item.id));
   const rows = project.typeList.map((item) => {
-    const work = labelableImages(images, item.id === project.type ? references : 0);
     return el(
       "tr",
       {},
       el("th", { scope: "row", text: t(`ui.type.${item.id}.chip`) }),
       el("td", { class: "num", text: formatNumber(item.classes.length) }),
-      el("td", { class: "num", text: `${formatNumber(item.labeled)} · ${formatPercent(work ? item.labeled / work : 0)}` }),
-      el("td", {}, progressBar(item.labeled, work)),
+      el("td", { class: "num", text: `${formatNumber(item.labeled)} · ${formatPercent(progressFraction(item.labeled, images))}` }),
+      el("td", {}, progressBar(item.labeled, images)),
       el("td", { class: "col-actions" }),
     );
   });
@@ -301,7 +298,6 @@ function drawTypes(host, { project, images, references, catalogue, onAdd }) {
  * @returns {HTMLElement} the `<tr>`.
  */
 function taskRow(task, projectId) {
-  const work = labelableImages(task.images, task.references);
   const show = () => {
     requestTask(projectId, task.id);
     window.location.hash = sectionHref("data");
@@ -315,8 +311,8 @@ function taskRow(task, projectId) {
     el(
       "td",
       { class: "cell-progress" },
-      progressBar(task.labeled, work),
-      el("span", { class: "progress-text", text: formatPercent(work ? task.labeled / work : 0) }),
+      progressBar(task.labeled, task.images),
+      el("span", { class: "progress-text", text: formatPercent(progressFraction(task.labeled, task.images)) }),
     ),
     el(
       "td",
@@ -453,7 +449,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, types, ta
   if (labels) {
     drawLabels(labels, BOX_TYPES.has(project.type) ? null : (summary.suggestions ?? null), project.id);
   }
-  drawTypes(types, { project, images, references, catalogue, onAdd: (type) => addType(project.id, type, onTypeAdded) });
+  drawTypes(types, { project, images, catalogue, onAdd: (type) => addType(project.id, type, onTypeAdded) });
   drawTasks(tasks, { tasks: list, projectId: project.id });
   drawClasses(classes, { classes: project.classes, counts });
 }

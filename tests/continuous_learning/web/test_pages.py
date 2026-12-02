@@ -1019,6 +1019,27 @@ def test_hidden_reference_labels_are_not_work_to_do_in_the_next_step():
     assert node_json(("components", "project-summary.js"), "labelableImages", sums) == [60, 5, 0]
 
 
+@needs_node
+def test_the_progress_is_counted_against_all_the_images():
+    expression = "[progressFraction(59, 128), progressFraction(5, 0), progressFraction(9, 4)]"
+    assert node_json(("shell", "progress.js"), "progressFraction", expression) == [59 / 128, 0, 1]
+
+
+def test_every_screen_says_the_progress_with_the_same_function():
+    # Overview, Label, Data and the task list share shell/progress.js; none divides on its own
+    for parts in (
+        ("components", "label-progress.js"),
+        ("components", "task-list.js"),
+        ("components", "data-library.js"),
+        ("components", "project-summary.js"),
+    ):
+        source = read_static("js", *parts)
+        assert "shell/progress.js" in source, parts
+        assert not re.search(r"formatPercent\([^)]*/ ", source), parts
+    texts_en = json.loads((STATIC_DIR.parents[1] / "i18n" / "en.json").read_text(encoding="utf-8"))
+    assert "{progress}" in texts_en["ui.data.context"] and "ui.tasks.progress" not in texts_en
+
+
 def test_the_import_report_is_one_line_with_the_folder_name_and_the_details_on_demand():
     report = read_static("js", "components", "import-report.js")
     assert "report-compact" in report and "folderName(report.path)" in report and "aria-expanded" in report

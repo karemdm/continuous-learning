@@ -15,6 +15,7 @@ import { el } from "../shell/dom.js";
 import { formatDate, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { progressFraction, progressSentence } from "../shell/progress.js";
 import { showToast } from "../shell/toast.js";
 import { createMenu } from "./menu.js";
 import { deleteJobDialog, deleteTaskDialog, renameTaskDialog } from "./task-dialogs.js";
@@ -30,8 +31,8 @@ const AUTO_OPEN_UP_TO = 3;  // with up to this many tasks a new task shows its j
  * @returns {HTMLElement} the bar (a `progressbar` with its text as the value text).
  */
 export function progressBar(done, total) {
-  const text = t("ui.tasks.progress", { labeled: formatNumber(done), total: formatNumber(total), percent: formatPercent(total ? done / total : 0) });
-  const fill = el("span", { class: "mini-bar-fill", style: `inline-size: ${total ? (done / total) * 100 : 0}%` });
+  const text = progressSentence(done, total);
+  const fill = el("span", { class: "mini-bar-fill", style: `inline-size: ${progressFraction(done, total) * 100}%` });
   return el(
     "span",
     { class: `mini-bar${total > 0 && done === total ? " is-done" : ""}`, role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done), "aria-valuetext": text },
@@ -244,7 +245,7 @@ export function createTaskList({ project, signal, onShow, onExport, onChanged, o
       el("th", { scope: "row", class: "task-cell" }, toggle, ...badgesOf(task)),
       el("td", { class: "num", text: formatNumber(task.images) }),
       el("td", { class: "num", title: size.slice(3) || null, text: formatNumber(task.jobs) }),
-      progressCell(task.labeled, task.images, formatPercent(task.images ? task.labeled / task.images : 0)),
+      progressCell(task.labeled, task.images, formatPercent(progressFraction(task.labeled, task.images))),
       el("td", { class: "muted", text: formatDate(task.created) }),
       el(
         "td",

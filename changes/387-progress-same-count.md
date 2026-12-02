@@ -1,0 +1,1 @@
+- Overview, Label and Data now count the progress the same way, labeled images out of all the images, through one shared function; the Data header no longer flashes "0 tasks, 0 labeled (0%)" while it loads.
