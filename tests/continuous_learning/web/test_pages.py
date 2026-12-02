@@ -473,7 +473,7 @@ def test_below_1100_px_the_tabs_go_under_the_image_and_the_page_scrolls_so_the_c
     assert ".label-work { min-block-size: clamp(280px, 45vh, 520px); }" in block
 
 
-def test_label_folds_the_model_banner_and_keeps_the_answer_strip_above_the_bottom_bar_on_a_phone():
+def test_label_folds_the_model_banner_and_puts_the_answer_strip_under_the_image_on_a_phone():
     panel = read_static("js", "components", "learn-panel.js")
     assert 'el("details", { class: "learn-fold"' in panel and "ui.learn.fold.details" in panel
     assert "fold: true" in read_static("js", "components", "label-screen.js")
@@ -484,7 +484,8 @@ def test_label_folds_the_model_banner_and_keeps_the_answer_strip_above_the_botto
             "/* the filter chips of the levels */"
         )
     ]
-    assert "position: sticky; inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px)" in phone
+    assert "position: sticky; inset-block-end" not in phone  # the strip is in the flow, never over the photo
+    assert ".label-stage > .label-current:has(.answer-buttons) { grid-row: 3;" in phone
 
 
 def test_an_empty_list_clears_the_image_and_offers_one_button_in_label_and_data():
@@ -616,22 +617,64 @@ def test_a_phone_gets_one_add_images_menu_instead_of_three_buttons():
     assert ".add-buttons { display: none; }" in block and ".add-menu { display: block;" in block
 
 
-def test_a_phone_turns_each_version_row_into_three_lines_and_the_desktop_table_stays():
+def test_a_phone_turns_each_version_into_a_labelled_card_and_the_desktop_table_stays():
     css = read_static("css", "models.css")
     desktop_rule = ".versions-table { max-block-size: 24rem; }"
     phone_media = "@media (max-width: 767px) {"
     desktop = css[: css.index(phone_media, css.index(desktop_rule))]
     # the desktop table keeps its frame and its scroll
     assert desktop_rule in desktop
-    start = css.index("/* phone: a version is a compact block")
+    start = css.index("/* phone: a version is a card")
     block = css[start : css.index("\n}\n", start)]
-    # no horizontal scroll on a phone; three lines: version and family, examples and reference, make and menu
+    # no horizontal scroll on a phone; line 1 version, family, menu; line 2 run and date; two labelled values
     assert phone_media in block and "overflow: visible" in block
-    assert 'grid-template-areas: "ver fam" "ex ref" "make menu"' in block
+    assert (
+        '"ver fam fam menu" "run date date date" "ex ex ex ex" "ref ref ref ref" "make make make make"'
+        in block
+    )
     assert "grid-area: menu" in block and "grid-area: make" in block
+    # the selected card is one fill with a 2 px brand rule, and no cell paints its own background over it
+    assert (
+        'tr[aria-selected="true"] { background: var(--brand-soft); box-shadow: inset 2px 0 0 var(--brand); }'
+        in block
+    )
+    assert 'tr[aria-selected="true"] > * { background: transparent; }' in block
+    assert "td:nth-child(7):empty { display: none; }" in block  # no empty block in the card
+    assert "content: attr(data-label)" in block
     versions = read_static("js", "components", "version-list.js")
-    # the menu cell that the phone rule places on the last line
+    # the menu cell that the phone rule places on the first line, and the labels of the two values
     assert 'el("td", { class: "row-menu" }' in versions
+    assert '"data-label": t("ui.models.versions.card_measure")' in versions
+
+
+def test_class_chips_of_a_run_wrap_as_whole_chips_and_the_label_filter_rules_stay_scoped():
+    projects = read_static("css", "projects.css")
+    chip = projects[projects.index("\n.class-chip {") :]
+    chip = chip[: chip.index("}")]
+    assert "white-space: nowrap" in chip  # a chip never breaks inside
+    assert ".class-chip-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis;" in projects
+    assert "flex-wrap: wrap; gap: var(--space-1) var(--space-2)" in projects
+    label = read_static("css", "label.css")
+    # the chips of the class filter (one scrolling row on a phone) must not reach the chips of a run
+    assert not re.search(r"^\s*\.class-chips \{", label, re.MULTILINE)
+    assert label.count(".class-filter .class-chips {") == 2
+    models = read_static("css", "models.css")
+    assert ".run-history-cards > li {" in models and ".run-history-cards li {" not in models
+
+
+def test_a_phone_answers_a_suggestion_in_a_bar_under_the_image_with_short_labels():
+    css = read_static("css", "label.css")
+    phone = css[css.index("/* the answers are in the flow, in the row under the image") :]
+    phone = phone[: phone.index("\n@media (max-width: 479px)")]
+    # in the flow (row 3 of the stage, the tools move to row 4), never sticky and never over the photo
+    assert ".label-stage > .label-current:has(.answer-buttons) { grid-row: 3;" in phone
+    assert "position: sticky" not in phone
+    assert "grid-template-columns: 4fr 3fr 3fr" in phone  # Accept 40 %
+    assert ".answer-buttons .btn { min-block-size: 44px; white-space: nowrap;" in phone
+    assert "grid-template-rows: auto 46dvh auto auto" in css and ".label-toolbar { grid-row: 4;" in css
+    assert "@media (max-width: 479px) {\n  .answer-long { display: none; }" in css
+    screen = read_static("js", "components", "label-screen.js")
+    assert '"ui.review.pick_short"' in screen and '"ui.review.pick_class_short"' in screen
 
 
 def node_json(module: tuple[str, ...], names: str, expression: str):

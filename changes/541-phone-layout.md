@@ -1,0 +1,1 @@
+- Versions are cards under 768 px, with labelled values and one fill for the selected one, and the answer bar of a suggestion on Label is in the flow under the image with 44 px buttons and short labels.

@@ -479,7 +479,10 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   no model, all reviewed ("... Images left to label: 41." Show To label), a level with none (Show all levels),
   only held back images left (Include images kept to measure). On a phone (under 768 px) the three segments
   share the width (48 px high), a level chip shows its icon and count (the word is in its name and on the chosen
-  chip), and the answers are one row of three equal 44 px buttons under the image, whose corner chip is then the
+  chip), and the answers are a bar **in the flow under the image**, never over the photo: one row of 44 px buttons,
+  Accept 40 % of the width (primary) and the others 30 % each, with the short labels "Accept", "Other class" ("Pick
+  class" on Don't know) and "Reject" under 480 px, `nowrap`, and the "You rejected Frost before." line (12/16, muted)
+  under the bar; the corner chip is then the
   only chip of the suggestion; with a touch screen the segments are 44 px and the chips 36 px. A change of the
   number to review is announced politely ("Suggestions to review: 133").
 - **Most useful first** (built, Label): "To label" and "Suggestions to review" have the menu **Order** at the
@@ -865,7 +868,13 @@ validation metric (the macro-F1 on the validation images of a fine-tuned version
 that learns from examples), the reference macro-F1 with its interval and n (or "Not enough data (n 7)" or "No
 reference images") and which one is current. A line above the table says which version writes the suggestions, or that
 none was chosen and the newest learning by examples writes them, in one line on the info colour (it is a normal state,
-not a warning); Make current pins one. A row opens the **card** of the version: what it
+not a warning); Make current pins one.
+On a phone (under 768 px) a version is a **card**, not a table row: line 1 "m7" and the family and size (it wraps) with the
+44 px menu button inside the card at the right; line 2 the run and the date (12/16, muted); then the labelled values
+"Examples 55" and "Measure: No reference images"; the "Current" badge last. The selected card is one fill (`--brand-soft`)
+with a 2 px `--brand` rule at the left, and no empty block. The class chips of a run (Runs and Train) wrap as whole
+chips (gap 4 px by 8 px, `nowrap` inside a chip, a long name is cut with an ellipsis), so no Models tab scrolls the page
+sideways at 375 px, even with 11 or more classes. A row opens the **card** of the version: what it
 measured (macro-F1, accuracy and balanced accuracy, each with its interval and n), what it learned from (examples per
 class, the split, the best epoch and the suggestions it made as Likely and Uncertain), the charts of its training, how
 long it took and the size of its weights, and the parameters used. The actions of the card:

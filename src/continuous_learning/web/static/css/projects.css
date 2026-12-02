@@ -71,18 +71,19 @@ textarea.input { resize: vertical; }
 
 /* ---------- class tags and swatches ---------- */
 
-.class-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.class-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
 /* a class tag: the swatch and the name, 13 px, no fill, no border */
 .class-chip {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1_5);
   max-inline-size: 100%;
+  white-space: nowrap;
   color: var(--text);
   font-size: var(--text-base);
   font-weight: var(--weight-medium);
 }
-.class-chip-name { overflow-wrap: anywhere; }
+.class-chip-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /*
  * The swatch is a 10 px square (radius 2) in the class colour with a 1 px ring (--class-ring), which keeps it 3:1 on
  * the surface whatever the colour. It never stands alone: the class name is always next to it.

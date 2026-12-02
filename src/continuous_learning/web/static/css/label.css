@@ -515,7 +515,7 @@
 
 .class-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; }
 .class-add { flex: none; }
-.class-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; padding: 0; list-style: none; min-inline-size: 0; }
+.class-filter .class-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; padding: 0; list-style: none; min-inline-size: 0; }
 .class-chip-item {
   display: inline-flex;
   align-items: center;
@@ -559,7 +559,7 @@
 @media (max-width: 767px) {
   /* one line: "+ Class" and the chips, which scroll inside their own row, never the page */
   .class-filter { flex: 1 1 100%; flex-wrap: nowrap; max-inline-size: 100%; }
-  .class-chips { flex: 1 1 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .class-filter .class-chips { flex: 1 1 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
   .class-tail { flex: none; }
   .class-chip-item { flex: none; }
   .class-chip-remove { inline-size: 40px; block-size: 40px; }
@@ -688,14 +688,14 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-progress .progress-text { flex: 1 1 100%; font-size: var(--text-base); white-space: normal; }
   /* the image is 46% of the screen height. The stage is a small grid: the name line (position and save state) and
      the current label float over the image, the rail floats over its top left corner, and the tools sit under it */
-  .label-stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 46dvh auto; row-gap: 0; }
+  .label-stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 46dvh auto auto; row-gap: 0; }
   .label-stage > * { grid-column: 1; }
   .label-note { grid-row: 1; margin-block-end: var(--space-2); }
   .label-work { grid-row: 2; min-block-size: 10rem; }
   .label-stage-head, .label-current { grid-row: 2; z-index: 3; margin: var(--space-2); background: color-mix(in srgb, var(--surface) 90%, transparent); }
   .label-stage-head { align-self: start; justify-self: end; max-inline-size: calc(100% - var(--control-md) - var(--space-4)); padding: 0 var(--space-3); border-radius: var(--radius-md); gap: var(--space-2); }
   .label-current { align-self: end; justify-self: start; max-inline-size: calc(100% - var(--space-4)); border-radius: var(--radius-md); }
-  .label-toolbar { grid-row: 3; margin-block-start: var(--space-2); }
+  .label-toolbar { grid-row: 4; margin-block-start: var(--space-2); }
   .label-name { display: none; }  /* the file name is in the Info tab */
   .label-rail { position: absolute; z-index: 3; inset-block-start: var(--space-2); inset-inline-start: var(--space-2); }
   .tool-rail { inline-size: auto; overflow: visible; gap: var(--space-1); }
@@ -999,12 +999,19 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .review-name-short { display: inline; }
   .review-segment .review-name-long:only-child { display: inline; }  /* the segments that have no short word */
   .review-levels .chip-level:not([aria-pressed="true"]):not(.is-all) .chip-level-word { display: none; }
-  .label-current:has(.answer-buttons) { flex-wrap: wrap; position: sticky; inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px) + var(--space-1)); }  /* Accept stays in view, just above the bottom bar */
+  /* the answers are in the flow, in the row under the image (never over the photo): Accept 40 %, the others 30 % each */
+  .label-stage > .label-current:has(.answer-buttons) { grid-row: 3; align-self: stretch; justify-self: stretch; max-inline-size: none; margin: var(--space-2) 0 0; padding: 0; border: 0; background: transparent; overflow: visible; }
   .label-current:has(.answer-buttons) > .current-state, .label-current:has(.answer-buttons) > .suggest-chip { display: none; }
-  .answer-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); inline-size: 100%; margin: 0; }
+  .answer-buttons { display: grid; grid-template-columns: 4fr 3fr 3fr; inline-size: 100%; margin: 0; }
   .answer-buttons:not(:has(.btn-primary)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .answer-buttons .btn { min-block-size: 44px; white-space: normal; line-height: 1.2; }
+  .answer-buttons .btn { min-block-size: 44px; white-space: nowrap; line-height: 1.2; padding-inline: var(--space-2); }
   .answer-buttons .answer-pick { display: inline-flex; }
+  .label-current .suggest-note { font-size: var(--text-sm); line-height: 1.33; }
+}
+.answer-short { display: none; }
+@media (max-width: 479px) {
+  .answer-long { display: none; }
+  .answer-short { display: inline; }
 }
 
 /* the filter chips of the levels */
