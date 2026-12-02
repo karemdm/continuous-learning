@@ -10,6 +10,9 @@
  * at once (`remove`) and puts it back at its place on undo or on a failed write (`restore`). Pages are asked from
  * `offset = loaded`, so a list that shrinks on the server as it shrinks here never skips an image, and an image
  * that a page repeats is dropped.
+ *
+ * In the most useful order ("Most useful first") each image the order ranked carries its reason as an icon in a
+ * corner, with the word in its title and in its accessible name: Unsure, Looks new or Adds variety (never a number).
  * @module components/label-queue
  */
 
@@ -24,6 +27,8 @@ import { stateIcon, stateOf, stateText } from "./status-mark.js";
 const PAGE_SIZE = 200;
 const NEAR_END = 30;
 const FIND_PAGES = 10;  // pages read past its old position to find the open image again after a reload
+/** The icon of each reason of the most useful order (the level icons, and layers for coverage). */
+export const REASON_ICONS = { unsure: "warning", looks_new: "question", variety: "layers" };
 
 /**
  * Create the queue.
@@ -32,7 +37,8 @@ const FIND_PAGES = 10;  // pages read past its old position to find the open ima
  * @param {AbortSignal} options.signal - aborted when the person leaves the page.
  * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes of the project.
  * @param {Function} options.onSelect - called with `(index, image)` when an image becomes the current one.
- * @param {Function} options.onChange - called with `{total, loaded, loading, failed}` when the list changes.
+ * @param {Function} options.onChange - called with `{total, loaded, loading, failed, orderReady}` when the list
+ *   changes (`orderReady`: the `order.ready` of the list in the most useful order, else null).
  * @param {Object<string, string>} [options.scope] - extra query parameters for the images list (default none).
  * @returns {Object} the queue: `element`, `reload`, `select`, `move`, `current`, `index`, `itemAt`, `indexOfId`,
  *   `setLabel`, `update`, `remove`, `restore`, `setBoxes`, `setClasses`, `setScope`, `reveal`, `refresh`, `state`,
@@ -48,6 +54,8 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
   let current = -1;
   let loading = false;
   let failed = false;
+  /** The `order.ready` of the last page in the most useful order, or null in another order. */
+  let orderReady = null;
   let generation = 0;
   /** True while a reload that keeps the place swaps the rows (the old rows stay until the new page is in). */
   let swapping = false;
@@ -58,7 +66,7 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
   const retry = el("button", { type: "button", class: "btn btn-secondary", hidden: true, onclick: () => loadMore() });
   const element = el("div", { class: "queue" }, list, el("div", { class: "queue-foot" }, status, retry));
 
-  const notify = () => onChange({ total, loaded: items.length, loading, failed });
+  const notify = () => onChange({ total, loaded: items.length, loading, failed, orderReady });
 
   /**
    * Say what the box of an image is, for a screen reader.
@@ -79,7 +87,8 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
       const rejected = blind ? [] : (guess.rejected ?? []).map((id) => classes.get(id)).filter(Boolean);
       state = `${state}, ${suggestionText(blind ? null : (classes.get(guess.class_id) ?? null), guess.level, rejected)}`;
     }
-    return t("ui.label.queue.item", { index: index + 1, total, name: image.name, state });
+    const reason = image.reason ? `, ${t(`ui.review.reason.${image.reason}`)}` : "";
+    return `${t("ui.label.queue.item", { index: index + 1, total, name: image.name, state })}${reason}`;
   }
 
   /**
@@ -127,6 +136,9 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
       el("img", { class: "queue-img", src: `/api/images/${image.id}/thumb`, alt: "", loading: "lazy", decoding: "async", draggable: "false" }),
       el("span", { class: "queue-number", "aria-hidden": "true", text: String(index + 1) }),
       el("span", { class: "queue-mark" }),
+      image.reason
+        ? el("span", { class: `queue-reason is-${image.reason}`, title: t(`ui.review.reason.${image.reason}`), "aria-hidden": "true" }, icon(REASON_ICONS[image.reason] ?? "info"))
+        : null,
     );
     paintBox(box, image, index);
     return box;
@@ -163,6 +175,7 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
         return false;
       }
       total = data.items.length === 0 ? items.length : data.total;
+      orderReady = data.order ? data.order.ready : null;
       sentinel.remove();
       const fragment = document.createDocumentFragment();
       const known = new Set(items.map((image) => image.id));
@@ -503,7 +516,7 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
       paintFoot();
       items.forEach((image, index) => paintBox(list.children[index], image, index));
     },
-    state: () => ({ total, loaded: items.length, loading, failed }),
+    state: () => ({ total, loaded: items.length, loading, failed, orderReady }),
     filter: () => filter,
   };
 }

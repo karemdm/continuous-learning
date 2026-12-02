@@ -1000,6 +1000,8 @@ def test_the_image_filter_takes_several_classes_and_composes_them_with_the_other
     filterQuery({ kind: "level", classIds: ["c002"], level: "likely" }),
     filterQuery({ kind: "reference", classIds: ["c001"] }),
     filterQuery({ kind: "unlabeled" }),
+    filterQuery({ kind: "to_label", classIds: [], order: "useful" }),
+    filterQuery({ kind: "review", classIds: [], level: "likely", order: "useful" }),
   ],
   match: [
     matchesFilter({ kind: "class", classIds: ["c001", "c002"] }, "c002"),
@@ -1017,6 +1019,8 @@ def test_the_image_filter_takes_several_classes_and_composes_them_with_the_other
     sameFilter({ kind: "class", classIds: ["c001"] }, { kind: "class", classIds: ["c001", "c002"] }),
     sameFilter({ kind: "labeled", classIds: [] }, { kind: "labeled" }),
     sameFilter({ kind: "labeled", classIds: ["c001"] }, { kind: "labeled", classIds: [] }),
+    sameFilter({ kind: "to_label", classIds: [], order: "useful" }, { kind: "to_label", classIds: [] }),
+    sameFilter({ kind: "to_label", classIds: [], order: "default" }, { kind: "to_label", classIds: [] }),
   ],
 }))()"""
     result = node_json(("shell", "image-filter.js"), names, expression)
@@ -1030,9 +1034,11 @@ def test_the_image_filter_takes_several_classes_and_composes_them_with_the_other
         "state=all&level=likely&class_id=c002",
         "role=reference",
         "state=unlabeled",
+        "suggested=false&sort=useful",
+        "suggested=true&sort=useful&level=likely",
     ]
     assert result["match"] == [True, False, False, False, True, True, False, True, True]
-    assert result["same"] == [True, False, True, False]
+    assert result["same"] == [True, False, True, False, False, True]
 
 
 @needs_node
@@ -2393,3 +2399,17 @@ def test_the_export_dialog_of_boxes_says_how_many_labeled_images_are_in_each_sta
     for lang in ("en", "pt"):
         text = texts(lang)["ui.export.states"]
         assert "{progress}" in text and "{complete}" in text and "{none}" in text
+
+
+def test_the_order_menu_and_the_reasons_are_words_never_numbers():
+    script = read_static("js", "components", "review-filter.js")
+    assert "ordering" in script and "ui.review.order.help" in script and "setOrderReady" in script
+    queue = read_static("js", "components", "label-queue.js")
+    assert "ui.review.reason." in queue and "data.order" in queue
+    screen = read_static("js", "components", "label-screen.js")
+    assert "ordering: true" in screen and "label_order" in screen
+    for language in ("en", "pt"):
+        words = texts(language)
+        for key in ("unsure", "looks_new", "variety"):
+            assert not re.search(r"[0-9%]", words[f"ui.review.reason.{key}"])
+        assert not re.search(r"[0-9%]", words["ui.review.order.help"])

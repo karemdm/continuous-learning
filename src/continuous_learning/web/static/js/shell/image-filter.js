@@ -29,6 +29,8 @@ export const CLASS_KEY = "class";
  *   of `review` (images nobody labeled).
  * @property {boolean} [includeReference] - `to_label` and `review`: include the images held back because they are
  *   kept to measure (by default they are not in the review and their suggestion is hidden).
+ * @property {"default"|"useful"} [order] - `to_label` and `review`: "useful" lists them most useful first (the order
+ *   the version whose suggestions are shown kept, `sort=useful`); the default is import order and Uncertain first.
  */
 
 /** @type {ImageFilter} */
@@ -62,17 +64,18 @@ function classParams(filter) {
 /**
  * Build the query string of `GET /api/projects/{id}/images` for a filter.
  * @param {ImageFilter} filter - the filter.
- * @returns {string} for example "state=unlabeled", "state=all&class_id=c003&class_id=c004", "role=reference" or
- *   "state=all&level=likely"; the classes are added to every kind but `reference`.
+ * @returns {string} for example "state=unlabeled", "state=all&class_id=c003&class_id=c004", "role=reference",
+ *   "state=all&level=likely" or "suggested=false&sort=useful"; the classes are added to every kind but `reference`.
  */
 export function filterQuery(filter) {
   const held = filter.includeReference ? "&include_reference=true" : "";
   const classes = classParams(filter);
+  const useful = filter.order === "useful";
   if (filter.kind === "review") {
-    return `suggested=true&sort=review${filter.level ? `&level=${encodeURIComponent(filter.level)}` : ""}${held}${classes}`;
+    return `suggested=true&sort=${useful ? "useful" : "review"}${filter.level ? `&level=${encodeURIComponent(filter.level)}` : ""}${held}${classes}`;
   }
   if (filter.kind === "to_label") {
-    return `suggested=false${held}${classes}`;
+    return `suggested=false${useful ? "&sort=useful" : ""}${held}${classes}`;
   }
   if (filter.kind === "level" && filter.level) {
     return `state=all&level=${encodeURIComponent(filter.level)}${classes}`;
@@ -167,7 +170,8 @@ export function sameFilter(first, second) {
     sameClasses(first.classIds ?? [], second.classIds ?? []) &&
     sameClasses(first.status ?? [], second.status ?? []) &&
     (first.level ?? null) === (second.level ?? null) &&
-    Boolean(first.includeReference) === Boolean(second.includeReference)
+    Boolean(first.includeReference) === Boolean(second.includeReference) &&
+    (first.order ?? "default") === (second.order ?? "default")
   );
 }
 

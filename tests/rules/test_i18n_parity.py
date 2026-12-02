@@ -107,6 +107,7 @@ def test_no_text_is_defined_that_the_pages_never_use():
     # ui.activity.kind.<kind of a queue job>, ui.soon.<section without a screen yet>,
     # ui.boxes.done.<kind of change of a box>, ui.boxes.source.<source of a box>,
     # ui.label.via.<how a label was written>, ui.review.segment.<segment of the review>,
+    # ui.review.order.<order of a segment>, ui.review.reason.<reason in the most useful order>,
     # ui.models.boxrun.step|state.<step of a detection training>,
     # ui.models.licence.<licence chip of a family>, ui.models.device.<cpu or gpu in the device list>,
     # ui.models.runs.origin.<where a run came from>,
@@ -141,6 +142,8 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.boxes.source.",
         "ui.label.via.",
         "ui.review.segment.",
+        "ui.review.order.",
+        "ui.review.reason.",
         "ui.status.",
     )
     unused = sorted(

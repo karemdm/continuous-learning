@@ -52,6 +52,8 @@ import { WHOLE, createScopeBar, scopeQuery } from "./scope-bar.js";
 import { TOOLS, createToolRail } from "./label-tools.js";
 
 const AUTO_KEY = "label_auto_advance";
+/** The order of To label and Suggestions to review, remembered per project and type (`label_order.<id>.<type>`). */
+const ORDER_KEY = "label_order";
 const QUEUE_KEY = "label_queue";
 const TAB_KEY = "label_tab";
 /** From this width the queue is open the first time (a narrower window keeps the room for the image). */
@@ -184,6 +186,8 @@ export async function mountLabel(root, project, signal, scope = null) {
 
   const asked = takeRequestedReview(project.id);  // "Review these in Label" of Data, or an Overview count
   let includeHeld = Boolean(asked?.includeReference);
+  const orderKey = `${ORDER_KEY}.${project.id}.${project.type}`;
+  let order = readSetting(orderKey, "default") === "useful" ? "useful" : "default";
   let classIds = classIdsFromRoute(window.location.hash, classes);  // `?class=c001,c004`: the same view as in Data
   let hasModel = true;
   /** What the last answers took out of the review list, to put back on undo: image id -> {image, index, suggestion}. */
@@ -217,7 +221,7 @@ export async function mountLabel(root, project, signal, scope = null) {
    * @returns {Object} the filter of the queue.
    */
   function segmentFilter(segment, level = null) {
-    return { kind: segment, classIds, level, includeReference: includeHeld };
+    return { kind: segment, classIds, level, includeReference: includeHeld, order };
   }
 
   let review = await readReview();
@@ -256,6 +260,7 @@ export async function mountLabel(root, project, signal, scope = null) {
   filters.set(filter);
   q("#label-filters").append(filters.element);
   const reviewFilter = createReviewFilter({
+    ordering: true,
     onChange: applyReview,
     onShow: showNewer,
     onEverything: () => {
@@ -265,7 +270,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       queue.reload(filter);
     },
   });
-  reviewFilter.set({ segment: filter.kind, level: filter.level ?? null, includeReference: includeHeld });
+  reviewFilter.set({ segment: filter.kind, level: filter.level ?? null, includeReference: includeHeld, order });
   reviewFilter.setCounts(review, loadedModel);
   q("#label-layout").before(reviewFilter.element);
   const heldStrip = el("div", { class: "held-strip", role: "note", hidden: true });
@@ -273,11 +278,16 @@ export async function mountLabel(root, project, signal, scope = null) {
 
   /**
    * Show the images of a segment of the review (the person changed the segment, the level or the toggle).
-   * @param {{segment: string|null, level: string|null, includeReference: boolean}} state - the review filter.
+   * @param {{segment: string|null, level: string|null, includeReference: boolean, order: string}} state - the review
+   *   filter.
    */
   function applyReview(state) {
     const held = state.includeReference !== includeHeld;
     includeHeld = state.includeReference;
+    if (state.order !== order) {
+      order = state.order;
+      writeSetting(orderKey, order);
+    }
     filter = state.segment === null ? withClassIds(ALL, classIds) : segmentFilter(state.segment, state.level);
     filters.set(filter);
     queue.reload(filter);
@@ -414,6 +424,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     q("#label-prev").disabled = index <= 0;
     q("#label-next").disabled = index < 0 || index >= total - 1;
     q("#label-queue-count").textContent = t("ui.data.count", { count: total });
+    reviewFilter.setOrderReady(queue.state().orderReady);
     if (!queue.state().loading) {
       filters.announce(total);
     }

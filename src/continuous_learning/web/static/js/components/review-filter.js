@@ -10,6 +10,10 @@
  * new suggestions" with a Show button (Shift+N): nothing below it moves and focus is not taken. It is a state of the
  * list, not a message: it has no close button and leaves only with Show.
  *
+ * With `ordering` (the Label queue), "To label" and "Suggestions to review" also have the menu **Order**: their
+ * usual order (import order, Uncertain first) or "Most useful first", explained in words under it (never a number).
+ * When the version shown kept no order yet, a line says that the order is ready after the next learning.
+ *
  * The segments are a radiogroup (arrow keys move, Home and End jump); a change of the counts is announced politely.
  * It only draws and reports: the page reads the counts (`GET .../labels/summary`, block `suggestions`) and the list.
  * @module components/review-filter
@@ -39,7 +43,13 @@ const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "la
  * @property {boolean} includeReference - true to include the images held back because they are kept to measure.
  * @property {"in_progress"|"complete"|"no_object"|null} status - under "Labeled" of a type of boxes: the state shown,
  *   or null for all of them.
+ * @property {"default"|"useful"} order - the order of "To label" and "Suggestions to review" (with `ordering`).
  */
+
+/** The orders of the menu Order, the usual one first. */
+export const ORDERS = ["default", "useful"];
+/** The segments that have the menu Order. */
+const ORDERED_SEGMENTS = ["to_label", "review"];
 
 /**
  * Create the filter.
@@ -50,12 +60,15 @@ const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "la
  *   No object) with counts (`status` of the summary).
  * @param {Function} [options.onShow] - called when the person presses Show on the line of a newer version; it returns a
  *   promise that rejects when the new suggestions could not be loaded.
+ * @param {boolean} [options.ordering=false] - draw the menu Order in "To label" and "Suggestions to review".
  * @returns {Object} the filter: `element`, `set(state)`, `state()`, `setCounts(counts, model)`, `setModel(hasModel)`,
- *   `setNewer(model)`, `show()` (as the Show button) and `refresh()` (texts again).
+ *   `setNewer(model)`, `setOrderReady(ready)`, `show()` (as the Show button) and `refresh()` (texts again).
  */
-export function createReviewFilter({ onChange, onEverything = null, boxes = false, onShow = null }) {
+export function createReviewFilter({ onChange, onEverything = null, boxes = false, onShow = null, ordering = false }) {
   /** @type {ReviewState} */
-  let state = { segment: "to_label", level: null, includeReference: false, status: null };
+  let state = { segment: "to_label", level: null, includeReference: false, status: null, order: "default" };
+  /** False when the list asked for the most useful order and the version shown kept none (null: not known). */
+  let orderReady = null;
   let counts = null;
   let model = null;
   let hasModel = true;
@@ -80,7 +93,11 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
   const source = el("div", { class: "review-source", role: "status", "aria-live": "polite", "aria-atomic": "true" });
   const everything = onEverything ? el("button", { type: "button", class: "btn btn-link btn-sm review-everything", onclick: () => onEverything() }) : null;
   const live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
-  const element = el("div", { class: "review-filter" }, el("div", { class: "review-row" }, segments, everything), levels, statuses, statusNote, includeRow, source, live);
+  const orderSelect = el("select", { class: "input review-order-select", id: "review-order", onchange: () => chooseOrder(orderSelect.value) });
+  const orderLabel = el("label", { class: "review-order-label", for: "review-order" });
+  const orderBox = el("div", { class: "review-order" }, orderLabel, orderSelect);
+  const orderHelp = el("p", { class: "muted review-order-help" });
+  const element = el("div", { class: "review-filter" }, el("div", { class: "review-row" }, segments, orderBox, everything), levels, statuses, statusNote, includeRow, orderHelp, source, live);
 
   /**
    * Apply a change the person made.
@@ -90,6 +107,34 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
     state = { ...state, ...next };
     paint();
     onChange({ ...state });
+  }
+
+  /**
+   * Change the order of the list (the menu Order) and say so to a screen reader.
+   * @param {string} order - "default" or "useful".
+   */
+  function chooseOrder(order) {
+    orderReady = null;
+    change({ order });
+    live.textContent = t(order === "useful" ? "ui.review.order.announce_useful" : "ui.review.order.announce_default");
+  }
+
+  /**
+   * Draw the menu Order and the line under it.
+   */
+  function paintOrder() {
+    const shown = ordering && ORDERED_SEGMENTS.includes(state.segment);
+    orderBox.hidden = !shown;
+    orderHelp.hidden = !shown || state.order !== "useful";
+    if (!shown) {
+      return;
+    }
+    orderLabel.textContent = t("ui.review.order.label");
+    orderSelect.replaceChildren(
+      ...ORDERS.map((order) => el("option", { value: order, text: t(`ui.review.order.${order === "useful" ? "useful" : state.segment}`) })),
+    );
+    orderSelect.value = state.order;
+    orderHelp.textContent = t(orderReady === false ? "ui.review.order.not_ready" : "ui.review.order.help");
   }
 
   /**
@@ -215,6 +260,7 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
     includeText.textContent = t("ui.review.include", { count: formatNumber(held) });
     includeHelp.textContent = t("ui.review.include_help");
     paintSource();
+    paintOrder();
     if (everything) {
       everything.textContent = t("ui.review.everything");
       everything.setAttribute("aria-pressed", String(state.segment === null));
@@ -349,6 +395,17 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
         showState = "idle";
       }
       paintSource();
+    },
+    /**
+     * Say whether the version shown kept a most useful order (the `order.ready` of the list).
+     * @param {boolean|null} ready - false while there is none (the list keeps its usual order), null when unknown.
+     */
+    setOrderReady(ready) {
+      if (ready === orderReady) {
+        return;
+      }
+      orderReady = ready;
+      paintOrder();
     },
     /** The newer version offered, or null. */
     newer: () => newer,

@@ -932,6 +932,32 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .review-show-key { display: none; }
 }
 .review-everything { margin-inline-start: auto; }
+/* the menu Order of To label and Suggestions to review, and the line that explains "Most useful first" */
+.review-order { display: inline-flex; align-items: center; gap: var(--space-1_5); }
+.review-order[hidden], .review-order-help[hidden] { display: none; }
+.review-order-label { color: var(--text-2); font-size: var(--text-sm); }
+.review-order-select { min-block-size: var(--control-md); inline-size: auto; }
+.review-order-help { margin: 0; max-inline-size: 72ch; font-size: var(--text-sm); }
+/* the reason of an image in the most useful order: an icon in a corner of its thumbnail, the word in its title */
+.queue-reason {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  display: grid;
+  place-items: center;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+}
+.queue-reason .icon { inline-size: 0.85rem; block-size: 0.85rem; }
+.queue-reason.is-unsure { color: var(--warn); }
+.queue-reason.is-looks_new { color: var(--muted); }
+.queue-reason.is-variety { color: var(--text-2); }
+@media (max-width: 767px) {
+  .review-order { flex: 1 1 100%; }
+  .review-order-select { flex: 1 1 auto; }
+}
 .btn-link { border: 0; background: none; color: var(--brand); text-decoration: underline; padding-inline: var(--space-1); }
 .btn-link[aria-pressed="true"] { font-weight: var(--weight-strong); }
 
@@ -962,6 +988,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .review-statuses { flex-wrap: nowrap; overflow-x: auto; }
   .review-statuses .chip-status { min-block-size: 40px; flex: none; }
   .answer-buttons .btn { min-block-size: 44px; }
+  .review-order-select { min-block-size: 44px; }
 }
 /* phones: a level chip shows its icon and count (the word is in its name, and on the chosen chip); the answers are
    one row of three equal buttons under the image, and the chip over the image is the only chip of the suggestion */

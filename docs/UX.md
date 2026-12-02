@@ -482,6 +482,19 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   chip), and the answers are one row of three equal 44 px buttons under the image, whose corner chip is then the
   only chip of the suggestion; with a touch screen the segments are 44 px and the chips 36 px. A change of the
   number to review is announced politely ("Suggestions to review: 133").
+- **Most useful first** (built, Label): "To label" and "Suggestions to review" have the menu **Order** at the
+  right of the segments (a native select, 32 px, 44 px on touch; under 768 px it takes the whole width under the
+  segments): Import order or Uncertain first (the default of each) and **Most useful first**, remembered per
+  project and type. Choosing it reloads the list in the order the version whose suggestions are shown kept
+  (`sort=useful`, see [ARCHITECTURE.md](ARCHITECTURE.md#36-most-useful-order-active-learning)) and announces
+  "Order changed: most useful first."; the counts and the filter stay the same. A line under it explains in words:
+  "Starts with the images the model is least sure about and the ones that look different from your examples,
+  spread out so you do not label near-copies. Each label teaches more; the model may then call fewer suggestions
+  Likely." Each thumbnail the order ranked carries its reason as an icon in a corner (Unsure: triangle in
+  `--warn`; Looks new: question mark in `--muted`; Adds variety: layers in `--text-2`), the word in its title and
+  its accessible name, never a number. Images kept to measure come last in import order without a reason. When the
+  version shown kept no order (no version yet, a fine-tuned one, or one made before orders were kept) the line says
+  "The order is ready after the next learning. Until then the list keeps its usual order."
 - **A new version while reviewing** (built, Label): a learning never swaps the list under the person's hands.
   When the summary says the suggestions now come from a newer version (checked after each write and when the
   window gets focus), the line of the model changes in place to "(i) Updated by m4. Show the new suggestions" with
