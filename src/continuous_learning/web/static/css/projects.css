@@ -306,6 +306,8 @@ textarea.input { resize: vertical; }
 .table .col-actions { inline-size: 1%; white-space: nowrap; text-align: end; }
 .table .col-actions .btn + .btn, .table .col-actions .btn + .menu { margin-inline-start: var(--space-1); }
 .table .col-actions .menu { display: inline-block; vertical-align: middle; }
+.task-actions { display: inline-flex; align-items: center; gap: var(--space-1); }
+.task-actions .menu > .btn { border-color: transparent; background: transparent; }
 .class-summary-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); }
 .class-summary-list li { display: flex; align-items: center; gap: var(--space-2); min-block-size: 36px; padding-inline: var(--space-3); font-size: var(--text-base); }
 .class-summary-list li + li { border-block-start: 1px solid var(--border); }
@@ -415,4 +417,8 @@ textarea.input { resize: vertical; }
 @media (max-width: 767px) {
   .type-offer { grid-template-columns: minmax(0, 1fr) auto; }
   .type-offer-hint { grid-column: 1 / -1; grid-row: 2; }
+}
+/* the tasks of the Overview on a phone: the jobs column gives way so the "Open" button stays inside the frame */
+@media (max-width: 639px) {
+  .tasks-table th:nth-child(3), .tasks-table td:nth-child(3) { display: none; }
 }

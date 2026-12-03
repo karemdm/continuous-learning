@@ -20,7 +20,8 @@ import { labelDetails, labelFigures, needsAttention } from "./labeled-report.js"
 /**
  * Pick the look of a report: the tone (a CSS class) and the icon.
  * @param {Object} report - the report (see `import-session`).
- * @returns {{tone: string, iconName: string}} "ok" with a check, "info" (nothing new or something kept) with a
+ * @returns {{tone: string, iconName: string}} "ok" with a check (images were added and nothing needs attention:
+ *   duplicates and kept labels are counted in the line, they do not change the tone), "info" (nothing new) with a
  *   check, "warn" with a warning (something refused, not found or cancelled), "danger" with a warning (failed).
  */
 function lookOf(report) {
@@ -30,8 +31,8 @@ function lookOf(report) {
   if (report.state === "cancelled" || report.counts.refused > 0 || needsAttention(report.labels)) {
     return { tone: "warn", iconName: "warning" };
   }
-  if (report.counts.added === 0 || report.counts.duplicates > 0 || (report.labels?.kept ?? 0) > 0) {
-    return { tone: "info", iconName: "check" };
+  if (report.counts.added === 0) {
+    return { tone: "info", iconName: "check" };  // nothing new: a note, not a success
   }
   return { tone: "ok", iconName: "check" };
 }

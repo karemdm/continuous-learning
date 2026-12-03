@@ -109,9 +109,9 @@
   <div class="project-main" id="project-main">
     <section class="next-step only-overview" id="next-step" hidden></section>
     <dl class="metrics only-overview" id="project-metrics" hidden></dl>
-    <section class="section only-overview labels-card" id="project-labels" hidden></section>
+    <section class="section only-overview" id="project-tasks" hidden></section>
     <div class="overview-columns only-overview">
-      <section class="section" id="project-tasks" hidden></section>
+      <section class="section labels-card" id="project-labels" hidden></section>
       <section class="section" id="project-classes" hidden></section>
     </div>
     <section class="section only-settings" id="project-general" aria-labelledby="project-general-title" hidden>
@@ -208,12 +208,20 @@
         {{ icon("settings") }}<span data-i18n="ui.data.filters">{{ t["ui.data.filters"] }}</span><span id="filters-count"></span>
       </button>
       <div class="library-controls" id="library-controls">
-        <div id="data-scope"></div>
-        <div id="data-filters"></div>
-        <div class="segmented size-control" id="thumb-size" role="group" aria-label="{{ t['ui.data.size'] }}" data-i18n-aria-label="ui.data.size">
-          <button type="button" data-size="6" aria-pressed="false" title="{{ t['ui.data.size.small'] }}" data-i18n-title="ui.data.size.small">S</button>
-          <button type="button" data-size="8" aria-pressed="true" title="{{ t['ui.data.size.medium'] }}" data-i18n-title="ui.data.size.medium">M</button>
-          <button type="button" data-size="12" aria-pressed="false" title="{{ t['ui.data.size.large'] }}" data-i18n-title="ui.data.size.large">L</button>
+        <div class="data-row data-row-top">
+          <div class="data-review" id="data-filters"></div>
+          <div class="data-row-end">
+            <span id="data-in-label"></span>
+            <div class="segmented size-control" id="thumb-size" role="group" aria-label="{{ t['ui.data.size'] }}" data-i18n-aria-label="ui.data.size">
+              <button type="button" data-size="6" aria-pressed="false" title="{{ t['ui.data.size.small'] }}" data-i18n-title="ui.data.size.small">S</button>
+              <button type="button" data-size="8" aria-pressed="true" title="{{ t['ui.data.size.medium'] }}" data-i18n-title="ui.data.size.medium">M</button>
+              <button type="button" data-size="12" aria-pressed="false" title="{{ t['ui.data.size.large'] }}" data-i18n-title="ui.data.size.large">L</button>
+            </div>
+          </div>
+        </div>
+        <div class="data-row data-row-filters">
+          <div id="data-scope"></div>
+          <div id="data-class-filters"></div>
         </div>
       </div>
       <button type="button" class="btn btn-ghost btn-sm" id="select-all"></button>

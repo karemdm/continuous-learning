@@ -567,7 +567,9 @@ export async function mountLibrary(root, project, signal) {
       window.location.hash = routeWithClasses(sectionHref("label", scope.task, scope.job), filter.classIds ?? [], classes);  // the classes go with the link
     },
   });
-  q("#data-filters").append(reviewFilter.element, el("div", { class: "data-filter-row" }, filters.element, inLabel, legend.element));
+  q("#data-filters").append(reviewFilter.element);
+  q("#data-in-label").append(inLabel);
+  q("#data-class-filters").append(el("div", { class: "data-filter-row" }, filters.element, legend.element));
 
   /**
    * Show a state of the review filter: the grid is read again with it.
@@ -644,6 +646,7 @@ export async function mountLibrary(root, project, signal) {
     projectId: project.id,
     type: project.type,
     signal,
+    fold: true,  // one line "Model m7, 55 examples. Details": the second sentence is behind the disclosure
     onLearned: () => {
       grid.reload(filter);
       readReview();

@@ -22,6 +22,7 @@ import { requestFilter, requestReview, requestTask } from "../shell/image-filter
 import { showToast } from "../shell/toast.js";
 import { BOX_TYPES, loadCatalogue, typePath } from "../shell/types.js";
 import { classSwatch } from "./class-chip.js";
+import { createMenu } from "./menu.js";
 import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
 import { labelJob, progressBar } from "./task-list.js";
 import { sectionHref } from "../shell/current-project.js";
@@ -321,8 +322,15 @@ function taskRow(task, projectId) {
     el(
       "td",
       { class: "col-actions" },
-      el("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-label": t("ui.tasks.show_named", { name: task.name }), text: t("ui.tasks.show"), onclick: show }),
-      el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-label": t("ui.project.tasks.label_named", { name: task.name }), text: t("ui.project.tasks.label"), onclick: () => labelJob(task.id, null) }),
+      el(
+        "div",
+        { class: "task-actions" },
+        el("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-label": t("ui.tasks.show_named", { name: task.name }), text: t("ui.tasks.open"), onclick: show }),
+        createMenu({
+          label: t("ui.tasks.more_named", { name: task.name }),
+          items: [{ label: t("ui.project.tasks.label"), icon: "tag", onSelect: () => labelJob(task.id, null) }],
+        }),
+      ),
     ),
   );
 }
@@ -345,7 +353,7 @@ function drawTasks(host, { tasks, projectId }) {
           { class: "table-frame table-scroll" },
           el(
             "table",
-            { class: "table", "aria-label": t("ui.tasks.title") },
+            { class: "table tasks-table", "aria-label": t("ui.tasks.title") },
             tableHead([
               { text: t("ui.project.col.task") },
               { text: t("ui.projects.col.images"), num: true },
