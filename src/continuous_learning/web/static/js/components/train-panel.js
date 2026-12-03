@@ -213,6 +213,7 @@ export function createTrainPanel(ctx) {
    * Draw the side column and the run card.
    */
   function paint() {
+    drawDevice();
     const info = ctx.info();
     const family = picker.family();
     const total = Object.values(info.state.per_class).reduce((sum, count) => sum + count, 0);
