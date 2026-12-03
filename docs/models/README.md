@@ -31,15 +31,16 @@ that use the same component at the same preprocessing share one cache.
 ### 1.1 Overview of families
 
 Status: **available** means the family can be used in the application today; **planned** means it is designed
-but not built. Five families are available, `cls-memory-dinov2`, `cls-memory-siglip2` and `cls-memory-timm`
+but not built. Six families are available, `cls-memory-dinov2`, `cls-memory-siglip2` and `cls-memory-timm`
 (classification by examples on DINOv2, SigLIP 2 or ConvNeXt / EfficientNet embeddings,
 [classification.md](classification.md#the-family-cls-memory-dinov2-available),
 [classification.md](classification.md#the-family-cls-memory-siglip2-available) and
 [classification.md](classification.md#the-family-cls-memory-timm-available)), `cls-finetune-timm`
 (classification by fine-tuning EfficientNet-B0 or DINOv2 ViT-S/14,
-[classification.md](classification.md#the-family-cls-finetune-timm-available)) and `cls-finetune-dinov2`
+[classification.md](classification.md#the-family-cls-finetune-timm-available)), `cls-finetune-dinov2`
 (fine-tuning DINOv2 ViT-B/14 with LoRA or its last blocks,
-[classification.md](classification.md#the-family-cls-finetune-dinov2-available)); the others are what the next
+[classification.md](classification.md#the-family-cls-finetune-dinov2-available)) and `det-matching-ntt` (detection
+by example with SAM 2.1 and DINOv2, no training, [detection.md](detection.md#families)); the others are what the next
 model features will use. What exists
 is the plumbing they run on (section 2): manifests and their validator, the catalogue with a status per
 computer, the device probe, one queue lane per device, the worker protocol and runner, the test family
@@ -61,7 +62,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Classification | finetune | EfficientNet-B0 or DINOv2 ViT-S/14, last blocks + linear head (timm) | Apache-2.0 | slow, warned | GPU ViT-S/14, CPU EfficientNet-B0 | available |
 | Classification | finetune | DINOv2 ViT-B/14, LoRA or last blocks + linear head | Apache-2.0 | slow, warned | LoRA, rank 8 | available |
 | Detection | derived | Boxes from regions or anomaly map | inherits | good | | planned |
-| Detection | matching | SAM 2.1 + DINOv2 (No-Time-to-Train style) | Apache-2.0 | batch only | GPU, few boxes | planned |
+| Detection | matching | SAM 2.1 + DINOv2 (No-Time-to-Train style) | Apache-2.0 | batch only | GPU, few boxes | available |
 | Detection | matching | OWLv2 image-conditioned | Apache-2.0 | batch only | | planned |
 | Detection | finetune | RF-DETR Nano to Large | Apache-2.0 (XL/2XL: PML 1.0, not offered) | Nano, warned | GPU and CPU once there are enough boxes | planned |
 | Detection | finetune | D-FINE or RT-DETR (second DETR family) | Apache-2.0 [Verify] | slow, warned | | planned |
@@ -112,6 +113,8 @@ src/continuous_learning/ml/
   workers/backbone.py        worker of the backbone components (torch + timm; ViTs and CNNs): embed, export, self_check
   workers/sam.py             worker of the SAM 2.1 component (the `sam2` package): encode, decode, masks, self_check
   workers/_sam_masks.py      automatic masks from a grid of points (NumPy + Pillow): filters, suppression, upscale
+  workers/det_matching.py    worker of det-matching-ntt (SAM 2.1 + DINOv2 by example, no training): fit, predict, self_check
+  workers/_matching.py       matching by example (NumPy): mask pooling, scores against exemplars and negatives, tuning
   workers/finetune.py        worker of the fine-tuning families (torch + timm; LoRA in plain torch): fit, predict, export, self_check
   components.py              component files, variants, extractor fingerprint
   components/<id>.json       a shared network (today dinov2): preprocessing, output, pinned weights per variant

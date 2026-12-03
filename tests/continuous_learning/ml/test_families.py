@@ -145,7 +145,7 @@ def test_a_family_id_seen_twice_is_damaged():
     catalogue = Families(roots=(FAMILIES_DIR, FAMILIES_DIR))
     assert [item.reason for item in catalogue.damaged] == [
         "repeats another family"
-    ] * 7  # every in-tree family
+    ] * 8  # every in-tree family
 
 
 def test_list_get_and_requires():
@@ -161,11 +161,11 @@ def test_list_get_and_requires():
     finetune = catalogue.get("cls-finetune-timm")
     assert (finetune.approach, finetune.artefact, finetune.devices["cpu"]) == ("finetune", "weights", "slow")
     assert [item["component_variant"] for item in finetune.variants] == ["efficientnet:b0", "dinov2:vits14"]
-    assert [family.id for family in catalogue.select("detection")] == ["fake-detect"]
+    assert [family.id for family in catalogue.select("detection")] == ["det-matching-ntt", "fake-detect"]
     assert catalogue.get("fake-memory").id == "fake-memory"
     with pytest.raises(FamilyNotFound):
         catalogue.get("cls-memory-nothing")
-    assert catalogue.requires() == ["numpy", "timm", "torch"]
+    assert catalogue.requires() == ["numpy", "sam2", "timm", "torch"]
 
 
 def test_resolve_params_fills_defaults_per_device():

@@ -9,6 +9,17 @@ import { currentLanguage } from "./i18n.js";
 
 /** The families that fine-tune a network (the others learn from the examples at once). */
 export const FINETUNE = "finetune";
+
+/**
+ * Tell whether a family learns through a training job (the Train button and the run card): every fine-tuning family,
+ * and any family whose `fit` runs in a worker (a detection family that matches by example, for instance). A memory
+ * family of classification learns at once in the server instead.
+ * @param {Object|null} family - a family of the catalogue.
+ * @returns {boolean} true when learning is a training job.
+ */
+export function runsAsTraining(family) {
+  return family?.approach === FINETUNE || family?.operations?.fit?.where === "worker";
+}
 /** Families whose id starts with this are for tests only: offered only when the server runs in test mode. */
 const TEST_PREFIX = "fake-";
 /** What one example of the learn state is for a type of boxes (`state.unit`). */

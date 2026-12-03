@@ -7,11 +7,11 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors import ComponentNotFound, InvalidRequest
-from continuous_learning.ml.components import Components
+from continuous_learning.ml.components import Components, variant_parts
 from continuous_learning.ml.devices import AUTO, DEVICE_KINDS, DeviceProbe, best_device, short_name
 from continuous_learning.ml.families import PREFIXES, Families, Family, availability, resolve_params
 from continuous_learning.ml.self_check import DEFAULT_FAMILY, submit_self_check
-from continuous_learning.ml.weights import is_cached
+from continuous_learning.ml.weights import is_cached, missing_weights
 from continuous_learning.projects.projects import Projects
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
 
@@ -185,6 +185,8 @@ def variant_weights(root: Path, components: Components, variant: dict[str, Any])
         The component and variant ids, whether the weights are cached, their size and licence; None when the
         variant has no weights or its component is unknown.
     """
+    if variant.get("component_variants"):
+        return parts_weights(root, components, variant)
     try:
         component, component_variant = components.find(str(variant.get("component_variant", "")))
     except ComponentNotFound:
@@ -198,6 +200,40 @@ def variant_weights(root: Path, components: Components, variant: dict[str, Any])
         "cached": is_cached(root, component, component_variant),
         "bytes": weights.bytes,
         "licence": weights.licence,
+    }
+
+
+def parts_weights(root: Path, components: Components, variant: dict[str, Any]) -> dict[str, Any] | None:
+    """Tell whether the weights of a variant that uses several components (``component_variants``) are here.
+
+    The pair is one entry, as the ``weights_consent_required`` answer of its training: the components and
+    variants joined by `` + ``, cached only when every file is, and the size of the files still missing (all
+    of them once everything is cached).
+
+    Args:
+        root: the workspace.
+        components: the component catalogue.
+        variant: the variant of the family.
+
+    Returns:
+        ``{component, variant, cached, bytes, licence}``; None when a component is unknown or none has
+        weights.
+    """
+    try:
+        parts = [item for item in variant_parts(components, variant) if item[1].weights is not None]
+    except ComponentNotFound:
+        return None
+    if not parts:
+        return None
+    missing = missing_weights(root, parts)
+    shown = missing or parts
+    licences = list(dict.fromkeys(item.weights.licence for _, item in shown if item.weights))
+    return {
+        "component": " + ".join(component.id for component, _ in shown),
+        "variant": " + ".join(item.id for _, item in shown),
+        "cached": not missing,
+        "bytes": sum(item.weights.bytes for _, item in shown if item.weights),
+        "licence": ", ".join(licences),
     }
 
 

@@ -23,9 +23,9 @@ const REASON_TEXT = {
   device_no: "ui.models.reason.device_no",
   needs_gpu: "ui.models.reason.needs_gpu",
 };
-const SPEED_TEXT = { good: "ui.models.speed.good", slow: "ui.models.speed.slow" };
-const SPEED_ICON = { good: "bolt", slow: "hourglass" };
-const LINE_TEXT = { memory: "ui.models.picker.line.memory", finetune: "ui.models.picker.line.finetune" };
+const SPEED_TEXT = { good: "ui.models.speed.good", slow: "ui.models.speed.slow", batch: "ui.models.speed.batch" };
+const SPEED_ICON = { good: "bolt", slow: "hourglass", batch: "queue" };
+const LINE_TEXT = { memory: "ui.models.picker.line.memory", finetune: "ui.models.picker.line.finetune", matching: "ui.models.picker.line.matching" };
 const WARNED = new Set(["gated", "research_only", "not_verified"]);
 const MATURITY_TEXT = { proven: "ui.models.maturity.proven", practical: "ui.models.maturity.practical", experimental: "ui.models.maturity.experimental" };
 const APPROACH_ORDER = { memory: 0, finetune: 1 };

@@ -626,3 +626,28 @@ class Components:
             The import names, sorted, without repeats.
         """
         return sorted({name for item in self.components.values() for name in item.requires})
+
+
+def variant_parts(components: Components, variant: dict[str, Any]) -> tuple[tuple[Component, Variant], ...]:
+    """Resolve the components a variant of a family uses together (``component_variants``).
+
+    A matching family, for example, names a SAM 2.1 variant and a DINOv2 variant.
+
+    Args:
+        components: the component catalogue.
+        variant: the variant of the family manifest.
+
+    Returns:
+        ``(component, variant)`` pairs in the order of the manifest; empty for a variant without
+        ``component_variants``.
+
+    Raises:
+        ComponentNotFound: if a name does not name a component variant.
+    """
+    parts: list[tuple[Component, Variant]] = []
+    for name in variant.get("component_variants") or []:
+        component, found = components.find(str(name))
+        if found is None:
+            raise ComponentNotFound(str(name))
+        parts.append((component, found))
+    return tuple(parts)

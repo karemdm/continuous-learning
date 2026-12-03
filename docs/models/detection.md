@@ -103,7 +103,7 @@ keep their `answers.json`, so two versions can be compared on the same reference
 | Family id | Network | Licence | Variants and weights | CPU / GPU | Input | ONNX | Maturity | Status |
 |---|---|---|---|---|---|---|---|---|
 | `det-derived-regions` | Connected components of a region or anomaly map | inherits the source family | none | good / good | source map | via source | practical | planned |
-| `det-matching-ntt` | SAM 2.1 automatic masks + DINOv2 prototypes of the exemplars (No-Time-to-Train style; own implementation) | Apache-2.0 (code of the method and both components) [Fact] | SAM 2.1 tiny to large + DINOv2 S to L; 36.8 nAP COCO 30-shot and 22.4 CD-FSOD with the large ones [Fact] | batch / good | SAM 1024 px; DINOv2 crops 224 | partial (components) | practical | planned |
+| `det-matching-ntt` | SAM 2.1 automatic masks + DINOv2 patch tokens pooled under each mask, scored against the exemplars of each class and a negative bank (No-Time-to-Train style; own implementation, [card](../../src/continuous_learning/ml/families/det-matching-ntt/README.md)) | Apache-2.0 (code of the method and both components) [Fact] | four pairs: SAM 2.1 Hiera-T + DINOv2 ViT-S/14 (CPU default, 244 MB), Hiera-S + ViT-B/14 (GPU default), Hiera-B+ + ViT-B/14, Hiera-L + ViT-B/14; 36.8 nAP COCO 30-shot and 22.4 CD-FSOD with the large ones in the paper [Fact] | batch / good | SAM 1024 px; DINOv2 448 px (32 x 32 tokens) | partial (components) | practical | available |
 | `det-matching-owlv2` | OWLv2 image-conditioned queries (no text) | Apache-2.0 [Fact] | base patch16 [Fact]; about 600 MB [Estimate] | batch / good | 960 px [Verify] | [Verify] | experimental for abstract classes | planned |
 | `det-finetune-rfdetr` | RF-DETR | Apache-2.0 for Nano to Large; XL/2XL under PML 1.0 not offered [Fact] | Nano, Small, Medium, Base, Large; sizes [Verify] | Nano slow / good | multiples of the patch size per variant [Verify] | yes [Verify] | proven on RF100-VL style data | planned |
 | `det-finetune-dfine` | D-FINE or RT-DETR (second DETR family, no YOLO code) | Apache-2.0 [Verify] | S, M, L, X [Verify] | slow / good | 640 px | yes [Verify] | practical | planned |
@@ -114,6 +114,19 @@ keep their `answers.json`, so two versions can be compared on the same reference
 | `det-matching-groundingdino` | Grounding DINO Tiny / Base and MM-Grounding-DINO: boxes from the class name, no examples (#460) | Apache-2.0 code and HF weights, not gated [Fact] | tiny about 170 M and base about 230 M parameters [Estimate] | slow, warned / good | 800 px [Verify] | partial [Verify] | experimental for abstract classes | planned |
 | `det-matching-devit` | DE-ViT: few-shot detector with DINOv2 prototypes as classifier (#462) | MIT code [Fact]; weights on a Box link, terms unread, `research_only` until read [Verify] | DINOv2 S, B, L [Fact] | no / good (GPU only; refuses without GPU) | exemplar boxes | no [Verify] | experimental (repo no longer maintained) | planned |
 | `det-finetune-slimdetr` | Slim-DETR: D-FINE derivative for tiny objects (#464) | Apache-2.0 code [Fact]; weights trained on VisDrone, terms unread, `research_only` until read [Verify] | R18 5.9 M (32.4 AP) and R50 15.7 M (33.9 AP) on VisDrone [Fact] | R18 slow, warned / good | high resolution [Verify] | [Verify] | experimental | planned |
+
+`det-matching-ntt` learns without training. SAM 2.1 cuts every image into regions (automatic masks from a grid
+of `points_per_side` points) and DINOv2 describes each region by the mean of its patch tokens under the mask. Each
+box a person drew becomes an exemplar of its class (SAM decodes the box into a mask first); the regions of the
+images marked complete that touch no box are negatives. A region's score is the softmax between the mean of its
+`top_k_exemplars` best cosine similarities to the exemplars of its best class and the same against the negatives,
+so it is 0 to 1. `score_threshold` and `nms_iou` left at `auto` are tuned on the support, one image left out at a
+time (best F1 at IoU 0.5; false positives only count on complete images); the card keeps the tuned values
+(`tuned`) and the next predictions use them. The regions of an image are kept in `cache/matching/<SAM variant>_p
+<points>_<DINOv2 variant>-448/`, so a new box only scores again; the SAM embeddings of the support images stay in
+the SAM cache (`cache/sam/`, under its disk ceiling) for the next boxes on them. The training asks once for the
+consent to download both weights files (`weights_consent_required` names both components and gives the summed
+size). On a CPU it is a background job (masks, embeddings, matching phases, with the time left).
 
 `fake-detect` is a test family (hidden in the interface): it keeps the mean box of each class and predicts, for
 every class, boxes around it moved and scored by a generator seeded with the SHA-256 of the image bytes, each with
@@ -160,7 +173,7 @@ Networks checked in the detection search and left out. `[Fact]` was read at the 
 |---|---|---|
 | `score_threshold`, `nms_iou` | all | 0.3, 0.5; tuned on the support by cross-validation when `auto` |
 | `min_area` | derived | 0.1% of the image |
-| `sam_variant`, `dino_variant`, `points_per_side`, `top_k_exemplars` | ntt | small + ViT-B on GPU, tiny + ViT-S on CPU; 32; 5 |
+| variant (the SAM 2.1 + DINOv2 pair), `points_per_side`, `top_k_exemplars` | ntt | Hiera-S + ViT-B on GPU, Hiera-T + ViT-S on CPU; 32 (16 on CPU); 5 |
 | `variant`, `resolution`, `epochs`, `lr`, `batch`, `freeze_backbone` | finetune | Base on GPU, Nano on CPU; family default; 50 GPU, 20 CPU |
 
 ## Recommended family

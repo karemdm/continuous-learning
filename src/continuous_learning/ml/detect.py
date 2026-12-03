@@ -34,7 +34,7 @@ import shutil
 import time
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -71,6 +71,7 @@ from continuous_learning.ml.box_predictions import (
     clean_boxes,
     read_boxes,
 )
+from continuous_learning.ml.components import Component, Components, Variant, variant_parts
 from continuous_learning.ml.devices import AUTO, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.families import Families, Family, check_ready, resolve_params
 from continuous_learning.ml.finetune import (
@@ -91,6 +92,7 @@ from continuous_learning.ml.measure import SEED
 from continuous_learning.ml.measure_boxes import REFERENCE, SUBSET_CAP, evaluation_subset, measure_boxes
 from continuous_learning.ml.models import list_cards, reserve_number, version_dir, write_card, write_measure
 from continuous_learning.ml.runner import Limits, run_worker
+from continuous_learning.ml.sam_cache import DEFAULT_PRECISION, SamCache
 from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.split import split_support
 from continuous_learning.ml.versions import (
@@ -100,6 +102,7 @@ from continuous_learning.ml.versions import (
     write_answers,
     writes_suggestions,
 )
+from continuous_learning.ml.weights import DownloadCancelled, ensure_weights, require_consent_all
 from continuous_learning.projects.projects import DETECTION, require_type
 
 BOXES = "boxes"
@@ -111,6 +114,12 @@ FINDING = "finding"
 MEASURING = "measuring"
 WRITING = "writing"
 STEPS = (READING, FINDING, MEASURING, WRITING)
+TUNED = "auto"  # a parameter left to the family, which tunes it on the support and reports it as ``tuned``
+MATCHING_CACHE = Path("cache") / "matching"
+SEGMENTER = "segmenter"
+SAM_ROLE = "sam"
+DINO_ROLE = "dino"
+DENSE_SIZE = 448  # the DINOv2 input of a matching family: a 32 x 32 grid of patch tokens
 
 
 @dataclass(frozen=True)
@@ -128,24 +137,41 @@ class DetectChoice:
     variant: dict[str, Any]
     device: str
     params: dict[str, Any]
+    parts: tuple[tuple[Component, Variant], ...] = ()
+    tuned: Mapping[str, Any] = field(default_factory=dict)
+
+    def value(self, name: str, default: float) -> float:
+        """Give a numeric parameter of the core, the value the family tuned when it was left at ``auto``.
+
+        Args:
+            name: ``score_threshold`` or ``nms_iou``.
+            default: the default of the core.
+
+        Returns:
+            The parameter, the tuned value for ``auto`` (the default before the family reported one).
+        """
+        given = self.params.get(name, default)
+        if given == TUNED:
+            return float(self.tuned.get(name, default))
+        return float(given)
 
     @property
     def score_threshold(self) -> float:
         """Give the least score of a suggested box.
 
         Returns:
-            The ``score_threshold`` parameter, or the default of the core.
+            The ``score_threshold`` parameter (tuned when ``auto``), or the default of the core.
         """
-        return float(self.params.get("score_threshold", DEFAULT_SCORE_THRESHOLD))
+        return self.value("score_threshold", DEFAULT_SCORE_THRESHOLD)
 
     @property
     def nms_iou(self) -> float:
         """Give the IoU of the non-maximum suppression.
 
         Returns:
-            The ``nms_iou`` parameter, or the default of the core.
+            The ``nms_iou`` parameter (tuned when ``auto``), or the default of the core.
         """
-        return float(self.params.get("nms_iou", DEFAULT_NMS_IOU))
+        return self.value("nms_iou", DEFAULT_NMS_IOU)
 
 
 def is_detector(family: Family) -> bool:
@@ -173,6 +199,7 @@ def choose(
     variant_id: str | None,
     device: str,
     params: dict[str, Any],
+    components: Components | None = None,
 ) -> DetectChoice:
     """Resolve the family, variant, device and parameters of a detection training.
 
@@ -183,6 +210,8 @@ def choose(
         variant_id: the variant, or None for the default of the device kind.
         device: ``auto`` or a device id.
         params: the parameter values given.
+        components: the component catalogue (the networks a variant names in ``component_variants``); None
+            reads the in-tree one.
 
     Returns:
         The choice.
@@ -195,6 +224,7 @@ def choose(
         FamilyNotInstalled: if a module is missing.
         FamilyDeviceNotSupported: if the family does not run on the device.
         FamilyParamsInvalid: if a parameter or the variant is not allowed.
+        ComponentNotFound: if a component the variant names is not in the catalogue.
     """
     family = families.get(family_id)
     if not is_detector(family):
@@ -211,7 +241,84 @@ def choose(
         variant = next((item for item in family.variants if item["id"] == variant_id), {})
         if not variant:
             raise FamilyParamsInvalid(family.id, "variant")
-    return DetectChoice(family, variant, resolved, values)
+    parts = variant_parts(components or Components(), variant) if family.components else ()
+    return DetectChoice(family, variant, resolved, values, parts)
+
+
+def component_specs(root: Path, choice: DetectChoice, consent: bool, context: JobContext) -> JsonObject:
+    """Make the networks of a variant that names components ready and describe them for the worker.
+
+    Args:
+        root: the workspace.
+        choice: the training choice (its ``parts``).
+        consent: whether the person agreed to download the weights.
+        context: the job context (progress and cancel of the downloads).
+
+    Returns:
+        ``{sam: {...}, dino: {...}}`` (one entry per component, keyed by its role: ``sam`` for the segmenter,
+        ``dino`` for the backbone) with the model, input size, preprocessing and the cached weights file;
+        empty for a family without components.
+
+    Raises:
+        WeightsConsentRequired: if a download is needed without consent.
+        DownloadCancelled: if the job was cancelled during a download.
+    """
+    specs: JsonObject = {}
+    for component, variant in choice.parts:
+        weights = ensure_weights(root, component, variant, consent, context.progress, context.cancelled)
+        preprocessing = component.preprocessing
+        segmenter = component.kind == SEGMENTER
+        specs[SAM_ROLE if segmenter else DINO_ROLE] = {
+            "id": component.id,
+            "variant": variant.id,
+            "model": variant.model,
+            "size": int(preprocessing["size"]) if segmenter else DENSE_SIZE,
+            "mean": preprocessing["mean"],
+            "std": preprocessing["std"],
+            "interpolation": preprocessing["interpolation"],
+            "weights": None if weights is None else str(weights),
+        }
+    return specs
+
+
+def cache_inputs(root: Path, choice: DetectChoice) -> JsonObject:
+    """Give a matching worker its cache folders: the regions per image and the SAM embeddings of the support.
+
+    The regions folder is named after everything that changes them (SAM variant, points per side, DINOv2
+    variant and input size), so another choice never reads them.
+
+    Args:
+        root: the workspace.
+        choice: the training choice.
+
+    Returns:
+        ``{cache, sam_cache}``; empty for a family without a segmenter.
+    """
+    roles = {component.kind: (component, variant) for component, variant in choice.parts}
+    if SEGMENTER not in roles:
+        return {}
+    sam, sam_variant = roles[SEGMENTER]
+    names = [f"{sam.id}-{sam_variant.id}", f"p{int(choice.params.get('points_per_side', 32))}"]
+    names += [
+        f"{component.id}-{variant.id}-{DENSE_SIZE}"
+        for component, variant in choice.parts
+        if component.kind != SEGMENTER
+    ]
+    cache = SamCache(root, sam.id, sam_variant.id, DEFAULT_PRECISION)
+    return {"cache": str(root / MATCHING_CACHE / "_".join(names)), "sam_cache": str(cache.folder)}
+
+
+def keep_sam_cache(root: Path, choice: DetectChoice, keep: Sequence[str]) -> None:
+    """Bring the SAM cache back under its ceiling after a matching job, keeping the support images.
+
+    Args:
+        root: the workspace.
+        choice: the training choice.
+        keep: the image ids whose embeddings stay.
+    """
+    for component, variant in choice.parts:
+        if component.kind == SEGMENTER:
+            SamCache(root, component.id, variant.id, DEFAULT_PRECISION).enforce_ceiling(keep)
 
 
 def box_support(labels: Labels, project_id: str, annotation_type: str, family: Family) -> BoxSupport:
@@ -458,6 +565,7 @@ def run_train(
     choice: DetectChoice,
     limits: Limits | None,
     context: JobContext,
+    consent: bool = False,
 ) -> JsonObject:
     """Run a detection training (the function the scheduler calls).
 
@@ -470,6 +578,7 @@ def run_train(
         choice: the family, variant, device and parameters.
         limits: the watchdog times; None uses the defaults.
         context: the job context.
+        consent: whether the person agreed to download the weights of the components.
 
     Returns:
         ``{cancelled, model, type, family, variant, counts, measure, levels, seconds}``; only ``cancelled``
@@ -520,8 +629,22 @@ def run_train(
         "validation": items_of(images, project_id, split.validation),
         "predict": items_of(images, project_id, targets),
     }
+    try:
+        component = component_specs(root, choice, consent, context)
+    except DownloadCancelled:
+        shutil.rmtree(folder, ignore_errors=True)
+        log.write(state="cancelled", finished=now_iso())
+        return {"cancelled": True}
+    inputs.update(cache_inputs(root, choice))
     spec = worker_spec(
-        context.job_id, family, str(choice.variant["id"]), choice.device, "fit", choice.params, {}, inputs
+        context.job_id,
+        family,
+        str(choice.variant["id"]),
+        choice.device,
+        "fit",
+        choice.params,
+        component,
+        inputs,
     )
     log.write(step=FINDING)
     try:
@@ -537,6 +660,13 @@ def run_train(
     except AppError as error:
         log.write(state="failed", finished=now_iso(), error=error.code)
         raise
+    finally:
+        keep_sam_cache(root, choice, list(by_image))
+    tuned = result.get("tuned")
+    if isinstance(tuned, dict):
+        choice = replace(
+            choice, tuned={key: tuned[key] for key in ("score_threshold", "nms_iou") if key in tuned}
+        )
     nms = {image_id: clean_boxes(found, 0.0, choice.nms_iou) for image_id, found in boxes.items()}
     kept = {
         image_id: clean_boxes(found, choice.score_threshold, choice.nms_iou)
@@ -567,6 +697,7 @@ def run_train(
         "job": context.job_id,
         "variant": choice.variant["id"],
         "params": choice.params,
+        "tuned": dict(choice.tuned),
         "classes": support.classes,
         "counts": {key: counts[key] for key in ("classes", "support_images", "instances")},
         "support": {
@@ -624,6 +755,8 @@ def submit_train(
     device: str = AUTO,
     params: dict[str, Any] | None = None,
     limits: Limits | None = None,
+    components: Components | None = None,
+    consent: bool = False,
 ) -> Job:
     """Queue a detection training of a project type on the lane of its device.
 
@@ -640,6 +773,8 @@ def submit_train(
         device: ``auto`` or a device id.
         params: parameter values; the defaults of the device fill the rest.
         limits: the watchdog times; None uses the defaults.
+        components: the component catalogue; None reads the in-tree one.
+        consent: whether the person agreed to download the weights of the components of the variant.
 
     Returns:
         The queued ``ml_train`` job.
@@ -650,12 +785,24 @@ def submit_train(
         TypeNotAvailable: if the label of the annotation type is not a set of boxes.
         FamilyNotTrainable: if the family is not a detector that trains in a worker.
         NotEnoughExamples: if no class has ``needs.min_per_class`` boxes.
+        WeightsConsentRequired: if the weights of a component must be downloaded and ``consent`` is false.
     """
     require_type(images.projects.get(project_id), annotation_type)
     ensure_box_type(annotation_type)
-    choice = choose(families, devices, family_id, variant_id, device, params or {})
+    choice = choose(families, devices, family_id, variant_id, device, params or {}, components)
     box_support(labels, project_id, annotation_type, choice.family)
-    run = partial(run_train, images, labels, devices.python, project_id, annotation_type, choice, limits)
+    require_consent_all(scheduler.workspace.root, choice.parts, consent)
+    run = partial(
+        run_train,
+        images,
+        labels,
+        devices.python,
+        project_id,
+        annotation_type,
+        choice,
+        limits,
+        consent=consent,
+    )
     job_params = {
         "type": annotation_type,
         "family": choice.family.id,
@@ -703,6 +850,9 @@ def run_predict(
         "weights": str(weights),
         "predict": items_of(images, project_id, targets),
     }
+    root = images.projects.workspace.root
+    component = component_specs(root, choice, False, context)
+    inputs.update(cache_inputs(root, choice))
     spec = worker_spec(
         context.job_id,
         choice.family,
@@ -710,10 +860,10 @@ def run_predict(
         choice.device,
         "predict",
         choice.params,
-        {},
+        component,
         inputs,
     )
-    folder = run_dir(images.projects.workspace.root, context.job_id)
+    folder = run_dir(root, context.job_id)
     outcome = run_worker(python, spec, folder, context, limits)
     if outcome.cancelled:
         shutil.rmtree(folder, ignore_errors=True)
@@ -752,6 +902,7 @@ def submit_predict(
     model: int | None = None,
     device: str = AUTO,
     limits: Limits | None = None,
+    components: Components | None = None,
 ) -> Job:
     """Queue the prediction of the current detection version: box suggestions for the images nobody labelled.
 
@@ -766,6 +917,7 @@ def submit_predict(
         model: the version (it must be the current one); None takes the current one.
         device: ``auto`` or a device id.
         limits: the watchdog times.
+        components: the component catalogue; None reads the in-tree one.
 
     Returns:
         The queued ``ml_predict`` job.
@@ -777,6 +929,7 @@ def submit_predict(
         ModelNotFound: if the version does not exist.
         ModelNotPredictable: if the version was not made by a detector that predicts in a worker.
         FamilyNotFound: if its family is no longer in the catalogue.
+        WeightsConsentRequired: if the weights of a component of the version are no longer on this computer.
     """
     require_type(images.projects.get(project_id), annotation_type)
     ensure_box_type(annotation_type)
@@ -792,7 +945,14 @@ def submit_predict(
     probe = devices.get()
     resolved = resolve_device(device, probe)
     check_ready(family, probe, resolved)
-    choice = DetectChoice(family, {"id": card["variant"]}, resolved, dict(card["params"]))
+    variant = next(
+        (item for item in family.variants if item["id"] == card["variant"]), {"id": card["variant"]}
+    )
+    parts = variant_parts(components or Components(), variant) if family.components else ()
+    require_consent_all(scheduler.workspace.root, parts, False)
+    choice = DetectChoice(
+        family, variant, resolved, dict(card["params"]), parts, dict(card.get("tuned") or {})
+    )
     run = partial(
         run_predict, images, labels, devices.python, project_id, annotation_type, choice, card, limits
     )

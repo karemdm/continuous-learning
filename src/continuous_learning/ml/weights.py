@@ -16,7 +16,7 @@ import hashlib
 import os
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from continuous_learning.core.errors import (
@@ -185,3 +185,50 @@ def ensure_weights(
         raise WeightsChecksumMismatch(component.id, expected, found)
     replace_file(part, path)
     return path
+
+
+def missing_weights(
+    workspace_root: Path, parts: Sequence[tuple[Component, Variant]]
+) -> list[tuple[Component, Variant]]:
+    """List the components of a job whose weights still have to be downloaded.
+
+    Args:
+        workspace_root: the workspace.
+        parts: ``(component, variant)`` pairs the job uses together.
+
+    Returns:
+        The pairs with weights that are not cached, in the given order.
+    """
+    return [
+        (component, variant)
+        for component, variant in parts
+        if variant.weights is not None and not is_cached(workspace_root, component, variant)
+    ]
+
+
+def require_consent_all(
+    workspace_root: Path, parts: Sequence[tuple[Component, Variant]], consent: bool
+) -> None:
+    """Refuse a job that would download the weights of several components without the person's consent.
+
+    One answer covers them all: the error names the components and variants joined by `` + ``, the summed
+    size of the missing files and their licences.
+
+    Args:
+        workspace_root: the workspace.
+        parts: ``(component, variant)`` pairs the job uses together.
+        consent: whether the person agreed to the downloads.
+
+    Raises:
+        WeightsConsentRequired: if a download is needed and ``consent`` is false.
+    """
+    missing = missing_weights(workspace_root, parts)
+    if consent or not missing:
+        return
+    licences = list(dict.fromkeys(variant.weights.licence for _, variant in missing if variant.weights))
+    raise WeightsConsentRequired(
+        " + ".join(component.id for component, _ in missing),
+        " + ".join(variant.id for _, variant in missing),
+        sum(variant.weights.bytes for _, variant in missing if variant.weights),
+        ", ".join(licences),
+    )

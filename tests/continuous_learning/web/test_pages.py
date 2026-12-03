@@ -2705,3 +2705,13 @@ def test_evaluate_without_reference_images_is_one_empty_state_that_opens_the_imp
     library = read_static("js", "components", "data-library.js")
     assert 'readQuery(window.location.hash).import === "labeled"' in library
     assert 'startImport("labeled")' in library
+
+
+@needs_node
+def test_a_family_that_learns_in_a_worker_uses_the_training_job_and_its_run_card():
+    expression = (
+        '[runsAsTraining({approach: "finetune", operations: {}}),'
+        ' runsAsTraining({approach: "matching", operations: {fit: {where: "worker"}}}),'
+        ' runsAsTraining({approach: "memory", operations: {fit: {where: "core"}}}), runsAsTraining(null)]'
+    )
+    assert node_json(("shell", "families.js"), "runsAsTraining", expression) == [True, True, False, False]

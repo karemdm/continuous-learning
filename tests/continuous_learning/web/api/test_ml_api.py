@@ -60,7 +60,7 @@ def test_families_lists_the_fake_family_with_its_schema(client):
     assert family["recommended_device"]
     assert body["damaged"] == []
     detection = client.get("/api/families?functionality=detection").json()["families"]
-    assert [item["id"] for item in detection] == ["fake-detect"]
+    assert [item["id"] for item in detection] == ["det-matching-ntt", "fake-detect"]
     assert len(client.get("/api/families").json()["families"]) >= 1
     assert body["test_families"] is False  # the screens hide them unless CONTINUOUS_LEARNING_TEST_FAMILIES
     finetune = next(item for item in body["families"] if item["id"] == "cls-finetune-timm")
@@ -138,3 +138,13 @@ def test_the_families_say_when_the_screens_offer_the_test_families(client):
         assert client.get("/api/families").json()["test_families"] is True
     finally:
         client.app.state.settings = settings
+
+
+def test_a_variant_of_two_components_reports_their_weights_as_one_entry(client):
+    families = client.get("/api/families?functionality=detection").json()["families"]
+    matching = next(item for item in families if item["id"] == "det-matching-ntt")
+    tiny = next(variant for variant in matching["variants"] if variant["id"] == "tiny-vits14")
+    weights = tiny["weights"]
+    assert (weights["component"], weights["variant"]) == ("sam21 + dinov2", "tiny + vits14")
+    assert weights["cached"] is False and weights["licence"] == "Apache-2.0"
+    assert weights["bytes"] == 156008466 + 88240510

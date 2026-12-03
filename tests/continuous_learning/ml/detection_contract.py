@@ -55,8 +55,13 @@ def write_images(folder: Path, count: int, start: int = 0) -> list[dict[str, str
     return items
 
 
-def build_spec(folder: Path, params: dict[str, Any], op: str = "fit", **inputs: Any) -> dict[str, Any]:
-    """Write a dataset view of four images with boxes of two classes and give the spec of an operation."""
+def build_spec(
+    folder: Path, params: dict[str, Any], op: str = "fit", extra: dict[str, Any] | None = None, **inputs: Any
+) -> dict[str, Any]:
+    """Write a dataset view of four images with boxes of two classes and give the spec of an operation.
+
+    ``extra`` is merged into the spec (a family with components gives ``test`` and ``component`` there).
+    """
     train = write_images(folder / "train", 4)
     lines = [
         {
@@ -75,6 +80,7 @@ def build_spec(folder: Path, params: dict[str, Any], op: str = "fit", **inputs: 
     ]
     write_view(folder / VIEW_FILE, lines)
     return {
+        **(extra or {}),
         "op": op,
         "seed": 7,
         "device": "cpu",
@@ -95,17 +101,19 @@ def read_output(folder: Path, name: str, items: list[dict[str, str]]) -> dict[st
     return read_boxes(folder / "out" / name, CLASSES, {item["id"]: SIZE for item in items})
 
 
-def check_self_check(module: ModuleType, params: dict[str, Any]) -> None:
+def check_self_check(module: ModuleType, params: dict[str, Any], extra: dict[str, Any] | None = None) -> None:
     """``self_check`` passes on tiny inputs."""
-    result = module.Family({"params": params, "seed": 0}).self_check(session()[0])
+    result = module.Family({**(extra or {}), "params": params, "seed": 0}).self_check(session()[0])
     assert result["ok"] is True
 
 
-def check_fit_and_predict(module: ModuleType, params: dict[str, Any], folder: Path) -> dict[str, list]:
+def check_fit_and_predict(
+    module: ModuleType, params: dict[str, Any], folder: Path, extra: dict[str, Any] | None = None
+) -> dict[str, list]:
     """``fit`` writes the artefact and both prediction files; ``predict`` with the artefact agrees."""
     validation = write_images(folder / "validation", 2, start=10)
     targets = write_images(folder / "predict", 3, start=20)
-    spec = build_spec(folder, params, validation=validation, predict=targets)
+    spec = build_spec(folder, params, extra=extra, validation=validation, predict=targets)
     result = module.Family(spec).fit(session()[0])
     assert result["trained"] is True
     assert any((folder / "out" / "weights").iterdir())
@@ -124,12 +132,14 @@ def check_fit_and_predict(module: ModuleType, params: dict[str, Any], folder: Pa
     return predicted
 
 
-def check_determinism(module: ModuleType, params: dict[str, Any], folder: Path) -> None:
+def check_determinism(
+    module: ModuleType, params: dict[str, Any], folder: Path, extra: dict[str, Any] | None = None
+) -> None:
     """Two runs with the same seed give the same boxes."""
     runs = []
     for name in ("one", "two"):
         targets = write_images(folder / name / "predict", 3, start=20)
-        spec = build_spec(folder / name, params, predict=targets)
+        spec = build_spec(folder / name, params, extra=extra, predict=targets)
         module.Family(spec).fit(session()[0])
         found = read_output(folder / name, BOXES_FILE, targets)
         runs.append([[(*box.bbox, box.score) for box in found[item["id"]]] for item in targets])
@@ -137,10 +147,12 @@ def check_determinism(module: ModuleType, params: dict[str, Any], folder: Path) 
         assert np.allclose(np.array(first), np.array(second))
 
 
-def check_cancel(module: ModuleType, params: dict[str, Any], folder: Path) -> None:
+def check_cancel(
+    module: ModuleType, params: dict[str, Any], folder: Path, extra: dict[str, Any] | None = None
+) -> None:
     """A cancel before the first image predicts nothing and reports the training as not done."""
     targets = write_images(folder / "predict", 3, start=20)
-    spec = build_spec(folder, params, predict=targets)
+    spec = build_spec(folder, params, extra=extra, predict=targets)
     cancelled, _ = session()
     cancelled.request_cancel()
     result = module.Family(spec).fit(cancelled)
@@ -148,11 +160,13 @@ def check_cancel(module: ModuleType, params: dict[str, Any], folder: Path) -> No
     assert read_output(folder, BOXES_FILE, targets) == {}
 
 
-def check_bad_image(module: ModuleType, params: dict[str, Any], folder: Path) -> None:
+def check_bad_image(
+    module: ModuleType, params: dict[str, Any], folder: Path, extra: dict[str, Any] | None = None
+) -> None:
     """One unreadable image gives a ``bad_image`` warning and the others are predicted."""
     targets = write_images(folder / "predict", 2, start=20)
     broken = {"id": "00000000000000ff", "path": str(folder / "missing.png")}
-    spec = build_spec(folder, params, predict=[targets[0], broken, targets[1]])
+    spec = build_spec(folder, params, extra=extra, predict=[targets[0], broken, targets[1]])
     live, out = session()
     result = module.Family(spec).fit(live)
     assert result["trained"] is True
@@ -161,11 +175,22 @@ def check_bad_image(module: ModuleType, params: dict[str, Any], folder: Path) ->
     assert set(read_output(folder, BOXES_FILE, [*targets, broken])) == {item["id"] for item in targets}
 
 
-def check_family(family_id: str, folder: Path, monkeypatch) -> None:
-    """Run every contract check of a detection family."""
-    module, params = load_worker(family_id, monkeypatch)
-    check_self_check(module, params)
-    check_fit_and_predict(module, params, folder / "fit")
-    check_determinism(module, params, folder / "determinism")
-    check_cancel(module, params, folder / "cancel")
-    check_bad_image(module, params, folder / "bad")
+def check_family(
+    family_id: str,
+    folder: Path,
+    monkeypatch,
+    extra: dict[str, Any] | None = None,
+    params: dict[str, Any] | None = None,
+) -> None:
+    """Run every contract check of a detection family.
+
+    ``extra`` is merged into every spec (``{"test": {"fake": True}}`` for a family with components) and
+    ``params`` overrides the default parameters (fewer points, for example, to keep the test fast).
+    """
+    module, defaults = load_worker(family_id, monkeypatch)
+    values = {**defaults, **(params or {})}
+    check_self_check(module, values, extra)
+    check_fit_and_predict(module, values, folder / "fit", extra)
+    check_determinism(module, values, folder / "determinism", extra)
+    check_cancel(module, values, folder / "cancel", extra)
+    check_bad_image(module, values, folder / "bad", extra)

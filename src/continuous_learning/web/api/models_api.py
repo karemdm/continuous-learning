@@ -146,6 +146,8 @@ def train(
             body.variant,
             body.device,
             body.params,
+            components=components,
+            consent=body.consent,
         )
         return job_out(job)
     job = submit_train(
@@ -479,7 +481,16 @@ def predict(
     """
     if annotation_type in BOX_TYPES:
         job = detect.submit_predict(
-            scheduler, images, labels, families, devices, project_id, annotation_type, body.model, body.device
+            scheduler,
+            images,
+            labels,
+            families,
+            devices,
+            project_id,
+            annotation_type,
+            body.model,
+            body.device,
+            components=components,
         )
         return job_out(job)
     job = submit_predict(

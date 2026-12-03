@@ -1,0 +1,97 @@
+{
+  "manifest_version": 1,
+  "id": "det-matching-ntt",
+  "family_version": 1,
+  "functionality": "detection",
+  "approach": "matching",
+  "name": {"pt": "Detecção por exemplo (SAM 2.1 + DINOv2)", "en": "Detection by example (SAM 2.1 + DINOv2)"},
+  "summary": {
+    "pt": "Encontra objetos parecidos com as suas caixas, sem treinar a rede: o SAM 2.1 recorta as regiões de cada imagem e o DINOv2 compara cada região com os exemplos de cada classe. Cada caixa nova entra nos exemplos. Acelera a anotação; fraco fora de objetos comuns.",
+    "en": "Finds objects that look like your boxes; the network is not trained: SAM 2.1 cuts the regions of each image and DINOv2 compares each region with the examples of each class. Every new box joins the examples. A labelling accelerator; weak outside common objects."
+  },
+  "extra": "sam",
+  "requires": ["torch", "timm", "sam2"],
+  "components": ["sam21", "dinov2"],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/facebookresearch/sam2",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "slow", "cpu": "batch"},
+  "needs": {"data": ["boxes"], "min_per_class": 1, "uses_normal_class": false},
+  "produces": ["boxes"],
+  "operations": {
+    "fit": {"where": "worker", "lane": "device"},
+    "predict": {"where": "worker", "lane": "device"}
+  },
+  "artefact": "references",
+  "variants": [
+    {"id": "tiny-vits14", "label": "SAM 2.1 Hiera-T + DINOv2 ViT-S/14", "params_m": 61,
+     "component_variants": ["sam21:tiny", "dinov2:vits14"], "default_for": ["cpu"]},
+    {"id": "small-vitb14", "label": "SAM 2.1 Hiera-S + DINOv2 ViT-B/14", "params_m": 132,
+     "component_variants": ["sam21:small", "dinov2:vitb14"], "default_for": ["cuda", "mps"]},
+    {"id": "base_plus-vitb14", "label": "SAM 2.1 Hiera-B+ + DINOv2 ViT-B/14", "params_m": 167,
+     "component_variants": ["sam21:base_plus", "dinov2:vitb14"]},
+    {"id": "large-vitb14", "label": "SAM 2.1 Hiera-L + DINOv2 ViT-B/14", "params_m": 310,
+     "component_variants": ["sam21:large", "dinov2:vitb14"]}
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "points_per_side": {
+        "type": "integer", "minimum": 8, "maximum": 64, "default": 32, "x-default-by-device": {"cpu": 16},
+        "x-label": {"pt": "Pontos por lado", "en": "Points per side"},
+        "x-help": {
+          "pt": "O SAM 2.1 procura regiões a partir de uma grade com este número de pontos em cada lado. Menos pontos: mais rápido, mas objetos pequenos podem ficar de fora. No processador o padrão é 16 (quatro vezes menos decodificações).",
+          "en": "SAM 2.1 looks for regions from a grid with this many points on each side. Fewer points: faster, but small objects may be missed. On a processor the default is 16 (four times fewer decodes)."
+        },
+        "x-fingerprint": "extractor",
+        "x-advanced": true
+      },
+      "top_k_exemplars": {
+        "type": "integer", "minimum": 1, "maximum": 20, "default": 5,
+        "x-label": {"pt": "Exemplos comparados", "en": "Examples compared"},
+        "x-help": {
+          "pt": "Cada região é comparada com os exemplos mais parecidos de cada classe: a média destes N melhores dá o score.",
+          "en": "Each region is compared with the most similar examples of each class: the mean of these N best gives the score."
+        },
+        "x-advanced": true
+      },
+      "score_threshold": {
+        "type": "string", "enum": ["auto", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8"], "default": "auto",
+        "x-label": {"pt": "Limiar de score", "en": "Score threshold"},
+        "x-help": {
+          "pt": "Caixas com score menor não viram sugestão. Automático: escolhido nas suas próprias caixas, deixando uma imagem de fora de cada vez; nunca nas imagens de referência.",
+          "en": "Boxes with a lower score do not become suggestions. Automatic: chosen on your own boxes, leaving one image out at a time; never on the reference images."
+        },
+        "x-tuned": true
+      },
+      "nms_iou": {
+        "type": "string", "enum": ["auto", "0.3", "0.5", "0.7"], "default": "auto",
+        "x-label": {"pt": "IoU do NMS", "en": "NMS IoU"},
+        "x-help": {
+          "pt": "Uma caixa que cobre outra melhor da mesma classe a partir deste IoU é removida. Automático: escolhido como o limiar de score.",
+          "en": "A box that overlaps a better box of its class by this IoU or more is removed. Automatic: chosen as the score threshold is."
+        },
+        "x-tuned": true,
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number", "minimum": 0.1, "maximum": 0.5, "default": 0.2,
+        "x-label": {"pt": "Parte para validação", "en": "Validation share"}, "x-advanced": true
+      },
+      "seed": {
+        "type": "integer", "minimum": 0, "maximum": 2147483647, "default": 0,
+        "x-label": {"pt": "Semente", "en": "Seed"}, "x-advanced": true
+      }
+    }
+  },
+  "maturity": "practical",
+  "group": "dino",
+  "recommended_for": ["cuda"],
+  "worker": "../../workers/det_matching.py"
+}

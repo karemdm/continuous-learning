@@ -11,7 +11,7 @@
 
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { BOXES_UNIT, FINETUNE, deviceChoice, deviceKind, hasGpu, writeChoice } from "../shell/families.js";
+import { BOXES_UNIT, deviceChoice, deviceKind, hasGpu, runsAsTraining, writeChoice } from "../shell/families.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -160,11 +160,12 @@ export function createTrainPanel(ctx) {
   const element = el("div", { class: "train" }, el("div", { class: "train-layout" }, picker.element, side), run);
 
   /**
-   * Say whether the chosen family fine-tunes (and so has its own run card) or learns at once.
-   * @returns {boolean} true for a fine-tuning family.
+   * Say whether the chosen family runs as a training job with its own run card (fine-tuning, or a detection family
+   * whose learning runs in a worker, such as matching by example) or learns at once.
+   * @returns {boolean} true for a family that runs as a training job.
    */
   function fine() {
-    return picker.family()?.approach === FINETUNE;
+    return runsAsTraining(picker.family());
   }
 
   /**

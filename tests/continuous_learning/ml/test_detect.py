@@ -1,6 +1,7 @@
 import json
 import sys
 import threading
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -20,9 +21,10 @@ from continuous_learning.data.images import Candidate, Images
 from continuous_learning.labeling.boxes import BoxInput
 from continuous_learning.labeling.labels import HUMAN, Labels
 from continuous_learning.ml import detect
-from continuous_learning.ml.box_predictions import PredictedBox
+from continuous_learning.ml.box_predictions import DEFAULT_NMS_IOU, DEFAULT_SCORE_THRESHOLD, PredictedBox
+from continuous_learning.ml.components import Components, variant_parts
 from continuous_learning.ml.devices import DeviceProbe
-from continuous_learning.ml.families import Families
+from continuous_learning.ml.families import Families, resolve_params
 from continuous_learning.ml.models import list_cards, version_dir, write_card
 from continuous_learning.ml.promote import make_current
 from continuous_learning.ml.runner import Limits
@@ -335,3 +337,39 @@ def test_the_learn_state_of_boxes_counts_boxes_per_class_and_the_images_since_th
     kit.labels.set_boxes(kit.pid, two, kit.boxes(1), 0, complete=True)
     after = detect.box_learn_state(kit.images, kit.labels, kit.pid, "detection")
     assert (after.latest, after.new_since_last) == (1, 1)
+
+
+def matching_choice(params=None):
+    """The choice of a det-matching-ntt training on the CPU, without probing the ML Python."""
+    family = Families().get("det-matching-ntt")
+    variant = family.variants[0]
+    values = resolve_params(family, params or {}, "cpu")
+    return detect.DetectChoice(family, variant, "cpu", values, variant_parts(Components(), variant))
+
+
+def test_a_parameter_left_at_auto_takes_the_value_the_family_tuned():
+    choice = matching_choice()
+    assert (choice.score_threshold, choice.nms_iou) == (DEFAULT_SCORE_THRESHOLD, DEFAULT_NMS_IOU)
+    tuned = replace(choice, tuned={"score_threshold": 0.65, "nms_iou": 0.3})
+    assert (tuned.score_threshold, tuned.nms_iou) == (0.65, 0.3)
+    fixed = replace(matching_choice({"score_threshold": "0.4"}), tuned={"score_threshold": 0.65})
+    assert fixed.score_threshold == 0.4
+
+
+def test_a_matching_worker_gets_both_networks_and_its_cache_folders(tmp_path, monkeypatch):
+    choice = matching_choice()
+    monkeypatch.setattr(detect, "ensure_weights", lambda root, component, variant, *rest: root / variant.id)
+    context = type("Context", (), {"progress": None, "cancelled": None})()
+    specs = detect.component_specs(tmp_path, choice, False, context)
+    assert specs["sam"]["model"].endswith("sam2.1_hiera_t.yaml") and specs["sam"]["size"] == 1024
+    assert specs["dino"]["model"].startswith("vit_small") and specs["dino"]["size"] == detect.DENSE_SIZE
+    assert specs["dino"]["weights"] == str(tmp_path / "vits14")
+    folders = detect.cache_inputs(tmp_path, choice)
+    assert Path(folders["cache"]).name == "sam21-tiny_p16_dinov2-vits14-448"
+    assert Path(folders["sam_cache"]) == tmp_path / "cache" / "sam" / "sam21" / "tiny"
+    detect.keep_sam_cache(tmp_path, choice, [])
+    plain = replace(choice, parts=())
+    assert (
+        detect.cache_inputs(tmp_path, plain) == {}
+        and detect.component_specs(tmp_path, plain, False, context) == {}
+    )

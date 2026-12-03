@@ -10,12 +10,15 @@ from continuous_learning.core.errors import (
     WeightsConsentRequired,
     WeightsDownloadFailed,
 )
-from continuous_learning.ml.components import Components
+from continuous_learning.ml.components import Components, variant_parts
+from continuous_learning.ml.families import Families
 from continuous_learning.ml.weights import (
     DownloadCancelled,
     ensure_weights,
     is_cached,
+    missing_weights,
     require_consent,
+    require_consent_all,
     weights_path,
 )
 
@@ -114,3 +117,19 @@ def test_a_component_without_weights_needs_nothing(tmp_path, fake_components):
     assert is_cached(tmp_path, component, variant)
     require_consent(tmp_path, component, variant, False)
     assert ensure_weights(tmp_path, component, variant, False, lambda *_: None, lambda: False) is None
+
+
+def test_one_consent_covers_the_weights_of_every_component_of_a_variant(tmp_path):
+    components = Components()
+    family = Families().get("det-matching-ntt")
+    parts = variant_parts(components, family.variants[0])
+    assert [(component.id, variant.id) for component, variant in parts] == [
+        ("sam21", "tiny"),
+        ("dinov2", "vits14"),
+    ]
+    assert missing_weights(tmp_path, parts) == list(parts)
+    with pytest.raises(WeightsConsentRequired) as raised:
+        require_consent_all(tmp_path, parts, consent=False)
+    assert raised.value.params["component"] == "sam21 + dinov2"
+    require_consent_all(tmp_path, parts, consent=True)
+    require_consent_all(tmp_path, (), consent=False)
