@@ -63,6 +63,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "import_in_progress": HTTPStatus.CONFLICT,
     "name_taken": HTTPStatus.CONFLICT,
     "class_in_use": HTTPStatus.CONFLICT,
+    "class_reserved": HTTPStatus.CONFLICT,
     "label_conflict": HTTPStatus.CONFLICT,
     "label_protected": HTTPStatus.CONFLICT,
     "no_reference": HTTPStatus.CONFLICT,

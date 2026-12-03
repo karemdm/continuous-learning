@@ -67,7 +67,7 @@ def test_the_catalogue_lists_every_kind_with_its_availability():
         "semantic_segmentation",
         "anomaly",
     ]
-    assert [kind.id for kind in kinds if kind.available] == ["classification", "detection"]
+    assert [kind.id for kind in kinds if kind.available] == ["classification", "detection", "anomaly"]
 
 
 def test_list_and_info_give_the_classes_and_the_labelled_images(store, projects, classes, labels):
@@ -121,7 +121,7 @@ def test_a_type_without_labels_needs_no_confirmation(store, projects, with_detec
 def test_remove_checks_the_type_and_the_jobs_before_counting(store, projects, with_detection):
     pid = projects.create("A", types=["classification", "detection"]).id
     with pytest.raises(TypeNotFound):
-        store.remove(pid, "anomaly")
+        store.remove(pid, "semantic_segmentation")
     projects.mark_busy(pid, "import")
     with pytest.raises(ProjectBusy):
         store.remove(pid, "detection")

@@ -59,7 +59,7 @@ def test_list_survives_a_damaged_project_and_a_folder_without_project_json(clien
         ({"name": "a\u202eb"}, 422, "name_invalid"),
         ({"name": ".."}, 422, "name_invalid"),
         ({"name": "A", "description": "x" * 501}, 422, "name_too_long"),
-        ({"name": "A", "types": ["anomaly"]}, 422, "type_not_available"),
+        ({"name": "A", "types": ["semantic_segmentation"]}, 422, "type_not_available"),
         ({"name": "Taken"}, 409, "name_taken"),
         ({"name": "taken"}, 409, "name_taken"),
         ({}, 422, "invalid_request"),
@@ -164,11 +164,23 @@ def test_create_class_with_the_next_palette_colour_or_a_chosen_one(client):
     project_id = create(client)["id"]
     first = client.post(f"/api/projects/{project_id}/types/classification/classes", json={"name": " Rose "})
     assert first.status_code == 201
-    assert first.json() == {"id": "c001", "name": "Rose", "color": "#1f5fbf", "type": "classification"}
+    assert first.json() == {
+        "id": "c001",
+        "name": "Rose",
+        "color": "#1f5fbf",
+        "type": "classification",
+        "reserved": False,
+    }
     second = client.post(
         f"/api/projects/{project_id}/types/classification/classes", json={"name": "Tulip", "color": "#112233"}
     )
-    assert second.json() == {"id": "c002", "name": "Tulip", "color": "#112233", "type": "classification"}
+    assert second.json() == {
+        "id": "c002",
+        "name": "Tulip",
+        "color": "#112233",
+        "type": "classification",
+        "reserved": False,
+    }
     listed = client.get(f"/api/projects/{project_id}/types/classification/classes").json()
     assert [c["id"] for c in listed] == ["c001", "c002"]
 
@@ -205,12 +217,14 @@ def test_patch_class_name_and_colour(client):
         "name": "Tulip",
         "color": "#1f5fbf",
         "type": "classification",
+        "reserved": False,
     }
     assert client.patch(url, json={"color": "#445566"}).json() == {
         "id": "c001",
         "name": "Tulip",
         "color": "#445566",
         "type": "classification",
+        "reserved": False,
     }
     both = client.patch(url, json={"name": "Daisy", "color": "#ABCDEF"})
     assert both.json()["color"] == "#abcdef"  # lower case

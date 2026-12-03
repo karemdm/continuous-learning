@@ -3,6 +3,7 @@ import pytest
 from continuous_learning.core.errors import (
     ClassInUse,
     ClassNotFound,
+    ClassReserved,
     DamagedFile,
     InvalidClassOrder,
     InvalidColor,
@@ -16,7 +17,7 @@ from continuous_learning.core.errors import (
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects import projects as projects_module
 from continuous_learning.projects.classes import PALETTE, Classes, clean_color, find, next_color, no_labels
-from continuous_learning.projects.projects import Projects
+from continuous_learning.projects.projects import ANOMALY, NORMAL_NAME, Projects
 
 
 @pytest.fixture
@@ -289,3 +290,77 @@ def test_delete_counts_the_labels_of_the_class_in_its_type(projects, two_types):
     store.delete(two_types.id, box.id, annotation_type="detection")
     assert asked == ["detection"] and projects.get(two_types.id).classes == ()
     assert no_labels(two_types.id, box.id, "detection") == 0
+
+
+def anomaly_project(projects):
+    """Create a project with the anomaly type.
+
+    Args:
+        projects: the project store.
+
+    Returns:
+        The project.
+    """
+    return projects.create("A", types=[ANOMALY])
+
+
+def test_a_new_anomaly_type_has_normal_first_and_a_defect_class(projects):
+    project = anomaly_project(projects)
+    normal, defect = project.classes_of(ANOMALY)
+    assert (normal.name, normal.reserved, defect.name, defect.reserved) == (
+        NORMAL_NAME,
+        True,
+        "Defect",
+        False,
+    )
+    assert project.next_class == 3 and projects.get(project.id) == project
+
+
+def test_adding_the_type_later_seeds_it_after_the_other_classes(projects, classes):
+    project = projects.create("A")
+    classes.add(project.id, "Crack")
+    added = projects.add_type(project.id, ANOMALY)
+    assert [c.id for c in added.classes_of(ANOMALY)] == ["c002", "c003"]
+    assert [c.name for c in added.classes_of("classification")] == ["Crack"]
+
+
+def test_the_reserved_class_cannot_be_renamed_deleted_or_moved(projects, classes):
+    project = anomaly_project(projects)
+    normal, defect = project.classes_of(ANOMALY)
+    with pytest.raises(ClassReserved) as caught:
+        classes.rename(project.id, normal.id, "Fine", annotation_type=ANOMALY)
+    assert caught.value.code == "class_reserved"
+    with pytest.raises(ClassReserved):
+        classes.delete(project.id, normal.id, annotation_type=ANOMALY)
+    with pytest.raises(ClassReserved):
+        classes.reorder(project.id, [defect.id, normal.id], annotation_type=ANOMALY)
+    with pytest.raises(InvalidClassOrder):
+        classes.reorder(project.id, [normal.id], annotation_type=ANOMALY)
+
+
+def test_the_reserved_class_can_change_colour_and_defects_are_free(projects, classes):
+    project = anomaly_project(projects)
+    normal, defect = project.classes_of(ANOMALY)
+    assert classes.recolor(project.id, normal.id, "#112233", annotation_type=ANOMALY).color == "#112233"
+    assert classes.rename(project.id, normal.id, NORMAL_NAME, annotation_type=ANOMALY).name == NORMAL_NAME
+    assert classes.rename(project.id, defect.id, "Scratch", annotation_type=ANOMALY).name == "Scratch"
+    extra = classes.add(project.id, "Dent", annotation_type=ANOMALY)
+    order = [normal.id, extra.id, defect.id]
+    assert [c.id for c in classes.reorder(project.id, order, annotation_type=ANOMALY)] == order
+    classes.delete(project.id, extra.id, annotation_type=ANOMALY)
+
+
+def test_no_other_class_can_take_the_name_normal(projects, classes):
+    project = anomaly_project(projects)
+    _, defect = project.classes_of(ANOMALY)
+    with pytest.raises(NameTaken):
+        classes.add(project.id, "normal", annotation_type=ANOMALY)
+    with pytest.raises(NameTaken):
+        classes.rename(project.id, defect.id, "NORMAL", annotation_type=ANOMALY)
+
+
+def test_a_classification_class_called_normal_is_not_reserved(projects, classes):
+    project = projects.create("A", types=["classification", ANOMALY])
+    item = classes.add(project.id, "Normal")
+    assert item.reserved is False
+    classes.rename(project.id, item.id, "Fine")

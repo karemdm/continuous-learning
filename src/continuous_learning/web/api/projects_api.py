@@ -46,6 +46,7 @@ class ClassOut(BaseModel):
     name: str
     color: str
     type: str
+    reserved: bool = False
 
 
 class ProjectOut(BaseModel):
@@ -169,7 +170,9 @@ def class_out(item: ProjectClass) -> ClassOut:
     Returns:
         The response model.
     """
-    return ClassOut(id=item.id, name=item.name, color=item.color, type=item.annotation_type)
+    return ClassOut(
+        id=item.id, name=item.name, color=item.color, type=item.annotation_type, reserved=item.reserved
+    )
 
 
 def project_out(project: Project) -> ProjectOut:

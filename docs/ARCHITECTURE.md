@@ -154,9 +154,10 @@ A project is a dataset: its images are imported once and shared. What is annotat
 - **Class ids are unique in the project**, from one counter shared by the types, so a class id alone names one
   class of one type (labels, exports and model cards never need the pair). Names are unique inside a type
   (`Crack` may exist in two types); the palette is assigned per type.
-- **`classification` and `detection` are available**: `GET /api/types` lists every kind with `available`;
+- **`classification`, `detection` and `anomaly` are available**: `GET /api/types` lists every kind with `available`;
   adding or creating with another gives `type_not_available` (422). The data model, the label files, the index
-  and the API are already per type, so masks and anomaly plug in without a migration.
+  and the API are already per type, so masks plug in without a migration.
+- **The anomaly type is an image-class type** (one class per image, the same label files, review bar and `suggestion_changed` guard as classification). Adding it (or creating a project with it) creates the reserved class **Normal** (fixed name, first, cannot be renamed, deleted or moved: `class_reserved`, 409; its colour can change) and a first defect class **Defect**, free to rename; more defect classes can be added, and every class but Normal means abnormal. The class JSON carries `reserved`. Learning for the type arrives with its family; until then Learn gives `type_not_available`.
 - **Compatibility, no migration.** The workspaces of the released versions are read as they are:
   - `project.json`: the types are in `types`. Format 1 kept the (only) type in `tasks: ["classification"]`; that
     key is read as `types` and never written again, because *task* is the name of the image packages (3.0.1)

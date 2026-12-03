@@ -96,7 +96,7 @@ export function mountClassPanel(root, project, onChange = () => {}) {
    */
   function draw(keep = {}) {
     const handlers = { rename, recolor, move, remove };
-    list.replaceChildren(...classes.map((item, index) => classRow(item, index, classes.length, counts === null ? null : (counts[item.id] ?? 0), handlers)));
+    list.replaceChildren(...classes.map((item, index) => classRow(item, index, classes.length, counts === null ? null : (counts[item.id] ?? 0), { ...handlers, firstReserved: classes[0]?.reserved === true })));
     empty.hidden = classes.length > 0;
     list.closest(".class-table").hidden = classes.length === 0;
     count.textContent = formatNumber(classes.length);
@@ -342,7 +342,7 @@ export function mountClassPanel(root, project, onChange = () => {}) {
    * @returns {Element|null} the row to insert before, or null to put it last.
    */
   function rowAfter(y) {
-    const rows = [...list.querySelectorAll(".class-row:not(.is-dragging)")];
+    const rows = [...list.querySelectorAll(".class-row:not(.is-dragging):not(.is-reserved)")];
     return rows.find((row) => y < row.getBoundingClientRect().top + row.offsetHeight / 2) ?? null;
   }
 

@@ -167,8 +167,7 @@ phones): 1 **Create a project** (marked "Next step", with the large button
 **Create my first project**), 2 **Import images** and 3 **Label a few** (dashed, "Coming up"). "Open the sample
 project" waits for the downloadable sample.
 
-**New project** is one dialog: Name, Description (optional) and the annotation types (*Type*) as a compact list with a checkbox on each line. Classification is the
-only one that can be chosen; detection, segmentation and anomaly are shown disabled with "Arrives in a later
+**New project** is one dialog: Name, Description (optional) and the annotation types (*Type*) as a compact list with a checkbox on each line. Classification, detection and anomaly can be chosen; segmentation is shown disabled with "Arrives in a later
 version" (to be replaced by type checkboxes, see 3.4). Errors come from the API codes (`name_empty`, `name_taken`, `name_too_long`) and are written next to the
 field that caused them; Enter in the name field sends; the focus starts in the name field. There is no image
 folder field: images are imported in Data.

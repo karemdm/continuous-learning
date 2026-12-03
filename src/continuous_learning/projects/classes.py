@@ -16,6 +16,7 @@ from functools import partial
 from continuous_learning.core.errors import (
     ClassInUse,
     ClassNotFound,
+    ClassReserved,
     InvalidClassOrder,
     InvalidColor,
     NameTaken,
@@ -23,6 +24,7 @@ from continuous_learning.core.errors import (
 )
 from continuous_learning.projects.projects import (
     CLASSIFICATION,
+    NORMAL_NAME,
     Project,
     ProjectClass,
     Projects,
@@ -278,6 +280,7 @@ class Classes:
             NameEmpty: if the name is empty.
             NameTooLong: if the name is too long.
             NameTaken: if another class of the annotation type has the name.
+            ClassReserved: if the class is the reserved Normal and ``name`` is a different name.
             InvalidColor: if the colour is not ``#rrggbb``.
         """
         clean = None if name is None else clean_name(name)
@@ -304,6 +307,7 @@ class Classes:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have the annotation type.
             InvalidClassOrder: if ``order`` is not a permutation of the class ids of the annotation type.
+            ClassReserved: if the reserved Normal class is not first.
         """
         project = self.projects.update(project_id, partial(self._reordered, annotation_type, tuple(order)))
         return project.classes_of(annotation_type)
@@ -322,6 +326,7 @@ class Classes:
             ClassNotFound: if the annotation type has no such class.
             ProjectBusy: if a job is using the project.
             ClassInUse: if the class has labels.
+            ClassReserved: if the class is the reserved Normal.
         """
         self.projects.update(project_id, partial(self._without, annotation_type, class_id))
 
@@ -368,8 +373,11 @@ class Classes:
             TypeNotFound: if the project does not have the annotation type.
             ClassNotFound: if the annotation type has no such class.
             NameTaken: if another class of the annotation type has the name.
+            ClassReserved: if the class is the reserved Normal and ``name`` is a different name.
         """
         item = find(project, class_id, annotation_type)
+        if name is not None and item.reserved and name != item.name:
+            raise ClassReserved(item.name)
         if name is not None:
             ensure_unused_name(project, name, ignore=class_id, annotation_type=annotation_type)
         changed = replace(
@@ -394,11 +402,14 @@ class Classes:
         Raises:
             TypeNotFound: if the project does not have the annotation type.
             InvalidClassOrder: if ``order`` is not a permutation of the class ids of the annotation type.
+            ClassReserved: if the reserved Normal class is not first.
         """
         require_type(project, annotation_type)
         by_id = {c.id: c for c in project.classes_of(annotation_type)}
         if len(order) != len(by_id) or set(order) != set(by_id):
             raise InvalidClassOrder(project.id)
+        if any(by_id[class_id].reserved for class_id in order[1:]):
+            raise ClassReserved(NORMAL_NAME)  # the reserved class stays first
         queue = iter(order)
         return replace(
             project,
@@ -423,8 +434,11 @@ class Classes:
             ClassNotFound: if the annotation type has no such class.
             ProjectBusy: if a job is using the project.
             ClassInUse: if the class has labels.
+            ClassReserved: if the class is the reserved Normal.
         """
         item = find(project, class_id, annotation_type)
+        if item.reserved:
+            raise ClassReserved(item.name)
         reason = self.projects.busy_reason(project.id)
         if reason is not None:
             raise ProjectBusy(project.name, reason, project.id)

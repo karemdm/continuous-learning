@@ -62,12 +62,14 @@ def test_create_writes_the_project_file(projects, workspace):
     assert projects.get("p0001") == project
 
 
-@pytest.mark.parametrize("annotation_type", ["instance_segmentation", "segmentation", "", "anomaly"])
+@pytest.mark.parametrize(
+    "annotation_type", ["instance_segmentation", "segmentation", "", "semantic_segmentation"]
+)
 def test_other_types_are_rejected_with_a_clear_code(projects, annotation_type):
     with pytest.raises(TypeNotAvailable) as caught:
         projects.create("A", annotation_type=annotation_type)
     assert caught.value.code == "type_not_available"
-    assert caught.value.params["available"] == "classification, detection"
+    assert caught.value.params["available"] == "classification, detection, anomaly"
     assert projects.list_projects() == []
 
 
@@ -371,7 +373,7 @@ def test_create_needs_a_type_and_only_available_ones(projects):
         projects.create("A", types=[])
     assert caught.value.code == "type_required"
     with pytest.raises(TypeNotAvailable):
-        projects.create("A", types=["classification", "anomaly"])
+        projects.create("A", types=["classification", "semantic_segmentation"])
     assert projects.list_projects() == []
     assert KNOWN_TYPES[0] == "classification" and set(AVAILABLE_TYPES) <= set(KNOWN_TYPES)
 
@@ -379,7 +381,7 @@ def test_create_needs_a_type_and_only_available_ones(projects):
 def test_add_type_appends_it_once_and_refuses_the_rest(projects, with_detection):
     project = projects.create("A")
     with pytest.raises(TypeNotAvailable):
-        projects.add_type(project.id, "anomaly")
+        projects.add_type(project.id, "semantic_segmentation")
     assert projects.add_type(project.id, "detection").types == ("classification", "detection")
     with pytest.raises(TypeExists) as caught:
         projects.add_type(project.id, "detection")
@@ -405,8 +407,8 @@ def test_remove_type_drops_its_classes_and_goes_back_to_format_1(projects, with_
 def test_remove_type_refuses_an_unknown_the_last_and_a_busy_one(projects, with_detection):
     project = projects.create("A", types=["classification", "detection"])
     with pytest.raises(TypeNotFound) as caught:
-        projects.remove_type(project.id, "anomaly")
-    assert (caught.value.code, caught.value.params) == ("type_not_found", {"type": "anomaly"})
+        projects.remove_type(project.id, "semantic_segmentation")
+    assert (caught.value.code, caught.value.params) == ("type_not_found", {"type": "semantic_segmentation"})
     projects.mark_busy(project.id, "import")
     with pytest.raises(ProjectBusy):
         projects.remove_type(project.id, "detection")

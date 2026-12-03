@@ -55,7 +55,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import Images
 from continuous_learning.labeling.label_index import LabelEntry
-from continuous_learning.labeling.labels import Labels, ensure_image_class_type
+from continuous_learning.labeling.labels import Labels, ensure_classifier_type
 from continuous_learning.labeling.review import TOP_KEPT, shown_level_counts
 from continuous_learning.ml.components import Component, Components, Variant
 from continuous_learning.ml.devices import AUTO, CPU, DeviceProbe, device_kind, resolve_device
@@ -682,7 +682,7 @@ def submit_train(
         WeightsConsentRequired: if the weights must be downloaded and ``consent`` is false.
     """
     require_type(images.projects.get(project_id), annotation_type)
-    ensure_image_class_type(annotation_type)
+    ensure_classifier_type(annotation_type)
     choice = choose(families, components, devices, family_id, variant_id, device, params or {})
     minimum = int(choice.family.needs.get("min_per_class", 1))
     support, _ = trainable_support(labels.support(project_id, annotation_type=annotation_type), minimum)

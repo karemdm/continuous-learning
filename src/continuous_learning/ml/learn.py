@@ -47,7 +47,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import Images
 from continuous_learning.labeling.label_index import LabelEntry
-from continuous_learning.labeling.labels import Labels, ensure_image_class_type
+from continuous_learning.labeling.labels import Labels, ensure_classifier_type
 from continuous_learning.labeling.review import TOP_KEPT, shown_level_counts
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import AUTO, CPU, DeviceProbe, resolve_device
@@ -143,7 +143,7 @@ def learn_state(images: Images, labels: Labels, project_id: str, annotation_type
     """
     project = images.projects.get(project_id)
     require_type(project, annotation_type)
-    ensure_image_class_type(annotation_type)
+    ensure_classifier_type(annotation_type)
     support = labels.support(project_id, annotation_type=annotation_type)
     counts = Counter(support.values())
     per_class = {item.id: counts.get(item.id, 0) for item in project.classes_of(annotation_type)}

@@ -64,6 +64,14 @@ FORBIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
 DESCRIPTION_MAX = 500
 CLASSIFICATION = "classification"
 DETECTION = "detection"
+ANOMALY = "anomaly"
+# The classes an anomaly type starts with: the reserved **Normal** (the images that look right; fixed name, it
+# cannot be renamed or deleted and is always first) and a first defect class. Every class but Normal means
+# "abnormal". Colours are two of the palette of ``classes.py``.
+NORMAL_NAME = "Normal"
+NORMAL_COLOR = "#00a37a"
+DEFECT_NAME = "Defect"
+DEFECT_COLOR = "#d9480f"
 # Every annotation type kind the data model knows (the functionalities of docs/models), in display order. An
 # annotation type id is its kind: a project has at most one annotation type of each.
 KNOWN_TYPES: tuple[str, ...] = (
@@ -71,10 +79,10 @@ KNOWN_TYPES: tuple[str, ...] = (
     DETECTION,
     "instance_segmentation",
     "semantic_segmentation",
-    "anomaly",
+    ANOMALY,
 )
 # The annotation types that can be added to a project now; the others give ``type_not_available``.
-AVAILABLE_TYPES: tuple[str, ...] = (CLASSIFICATION, DETECTION)
+AVAILABLE_TYPES: tuple[str, ...] = (CLASSIFICATION, DETECTION, ANOMALY)
 
 
 @dataclass(frozen=True)
@@ -92,6 +100,15 @@ class ProjectClass:
     name: str
     color: str
     annotation_type: str = CLASSIFICATION
+
+    @property
+    def reserved(self) -> bool:
+        """Tell whether this is the reserved Normal class of an anomaly type (its name is fixed and unique).
+
+        Returns:
+            True for the Normal class of the anomaly type.
+        """
+        return self.annotation_type == ANOMALY and self.name == NORMAL_NAME
 
 
 @dataclass(frozen=True)
@@ -281,7 +298,27 @@ def with_type(annotation_type: str, project: Project) -> Project:
     """
     if annotation_type in project.types:
         raise TypeExists(annotation_type)
-    return replace(project, types=(*project.types, annotation_type))
+    return seeded(replace(project, types=(*project.types, annotation_type)), annotation_type)
+
+
+def seeded(project: Project, annotation_type: str) -> Project:
+    """Give a new annotation type the classes it starts with (only the anomaly type has any).
+
+    Args:
+        project: the project that just got the annotation type.
+        annotation_type: the annotation type id.
+
+    Returns:
+        The project with Normal and Defect added for the anomaly type, unchanged for the others.
+    """
+    if annotation_type != ANOMALY:
+        return project
+    first = project.next_class
+    added = (
+        ProjectClass(f"c{first:03d}", NORMAL_NAME, NORMAL_COLOR, ANOMALY),
+        ProjectClass(f"c{first + 1:03d}", DEFECT_NAME, DEFECT_COLOR, ANOMALY),
+    )
+    return replace(project, classes=(*project.classes, *added), next_class=first + len(added))
 
 
 def class_json(item: ProjectClass) -> JsonObject:
@@ -457,6 +494,8 @@ class Projects:
             project_id = f"p{self.workspace.next_id(PROJECT_COUNTER):04d}"
             stamp = now_iso()
             project = Project(project_id, clean, text, chosen, stamp, stamp)
+            for each in chosen:
+                project = seeded(project, each)
             self._write(project)
         return project
 
@@ -608,7 +647,9 @@ class Projects:
             return project
 
     def add_type(self, project_id: str, annotation_type: str) -> Project:
-        """Add an annotation type to a project (last in the display order), with no classes.
+        """Add an annotation type to a project (last in the display order).
+
+        It has no classes, except the anomaly type, which starts with Normal and Defect.
 
         Args:
             project_id: the project id.

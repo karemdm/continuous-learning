@@ -35,7 +35,11 @@ def test_the_catalogue_says_which_types_can_be_added(client):
     kinds = client.get("/api/types").json()
     assert kinds[0] == {"id": "classification", "available": True}
     available = {kind["id"]: kind["available"] for kind in kinds}
-    assert available["detection"] is True and available["anomaly"] is False
+    assert (
+        available["detection"] is True
+        and available["anomaly"] is True
+        and available["semantic_segmentation"] is False
+    )
 
 
 def test_a_new_project_has_the_classification_type(client, pid):
@@ -49,7 +53,7 @@ def test_a_new_project_has_the_classification_type(client, pid):
 
 
 def test_adding_a_type_that_is_not_available_is_422(client, pid):
-    answer = client.post(f"/api/projects/{pid}/types", json={"type": "anomaly"})
+    answer = client.post(f"/api/projects/{pid}/types", json={"type": "semantic_segmentation"})
     assert (answer.status_code, answer.json()["code"]) == (422, "type_not_available")
     again = client.post(f"/api/projects/{pid}/types", json={"type": "classification"})
     assert (again.status_code, again.json()["code"]) == (409, "type_exists")
@@ -79,3 +83,20 @@ def test_the_texts_of_the_type_errors_are_in_both_languages(client, pid):
     assert "tipo de anotação" in answer.json()["detail"] and "anomaly" in answer.json()["detail"]
     answer = client.get(f"/api/projects/{pid}/types/anomaly", headers={"Accept-Language": "en"})
     assert "annotation type" in answer.json()["detail"]
+
+
+def test_the_anomaly_type_starts_with_normal_and_keeps_it(client, pid):
+    added = client.post(f"/api/projects/{pid}/types", json={"type": "anomaly"})
+    assert added.status_code == 201
+    normal, defect = added.json()["classes"]
+    assert (normal["name"], normal["reserved"], defect["name"], defect["reserved"]) == (
+        "Normal",
+        True,
+        "Defect",
+        False,
+    )
+    base = f"/api/projects/{pid}/types/anomaly/classes"
+    renamed = client.patch(f"{base}/{normal['id']}", json={"name": "Fine"})
+    assert (renamed.status_code, renamed.json()["code"]) == (409, "class_reserved")
+    assert client.delete(f"{base}/{normal['id']}").status_code == 409
+    assert client.patch(f"{base}/{defect['id']}", json={"name": "Scratch"}).status_code == 200

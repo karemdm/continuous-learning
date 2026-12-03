@@ -372,6 +372,11 @@ textarea.input { resize: vertical; }
   cursor: text;
 }
 .class-name:hover { border-color: var(--control-border); }
+.class-lock { display: grid; place-items: center; color: var(--muted); }
+.class-lock .icon { inline-size: 14px; block-size: 14px; }
+.class-name-fixed { display: inline-flex; align-items: center; cursor: default; }
+.class-name-fixed:hover { border-color: transparent; }
+.class-hint { display: block; padding: 0 var(--space-2); font-size: var(--text-sm); color: var(--muted); }
 .class-name-input { min-block-size: var(--control-sm); font-size: var(--text-base); }
 .class-images { text-align: end; font-size: var(--text-base); font-variant-numeric: tabular-nums; color: var(--text-2); }
 .class-actions { display: flex; gap: var(--space-0_5); justify-content: flex-end; }
@@ -381,6 +386,7 @@ textarea.input { resize: vertical; }
 @media (max-width: 767px) {
   .class-add-name { max-inline-size: none; }
   .class-grip { display: none; }
+  .class-lock { display: none; }
   .class-row { grid-template-columns: 28px minmax(0, 1fr) 3.5rem auto; min-block-size: 44px; }
   .class-list-head { grid-template-columns: 28px minmax(0, 1fr) 3.5rem 5.5rem; }
   .class-list-head-name { grid-column: 2; }

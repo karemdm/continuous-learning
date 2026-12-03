@@ -157,7 +157,14 @@ from continuous_learning.labeling.review import (
     shows_suggestion,
 )
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.projects import CLASSIFICATION, DETECTION, Project, Projects, require_type
+from continuous_learning.projects.projects import (
+    ANOMALY,
+    CLASSIFICATION,
+    DETECTION,
+    Project,
+    Projects,
+    require_type,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -170,7 +177,9 @@ CACHE_FILE = "labels.index.json"
 TYPES_KEY = "types"  # the blocks of the annotation types other than classification
 # Annotation types whose label is the class of the whole image: only they take a class (set, bulk, import,
 # suggestion).
-IMAGE_CLASS_TYPES: frozenset[str] = frozenset({CLASSIFICATION})
+IMAGE_CLASS_TYPES: frozenset[str] = frozenset({CLASSIFICATION, ANOMALY})
+# Annotation types a classifier learns (the class of the whole image, trained with the class examples).
+CLASSIFIER_TYPES: frozenset[str] = frozenset({CLASSIFICATION})
 # Annotation types whose label is a set of boxes: only they take boxes, ``complete`` and ``absent``.
 BOX_TYPES: frozenset[str] = frozenset({DETECTION})
 
@@ -891,6 +900,19 @@ def ensure_image_class_type(annotation_type: str) -> None:
     """
     if annotation_type not in IMAGE_CLASS_TYPES:
         raise TypeNotAvailable(annotation_type, ", ".join(sorted(IMAGE_CLASS_TYPES)))
+
+
+def ensure_classifier_type(annotation_type: str) -> None:
+    """Check that an annotation type is learned by a classifier of its classes.
+
+    Args:
+        annotation_type: the annotation type id.
+
+    Raises:
+        TypeNotAvailable: if it is not one (boxes, masks, anomaly, ...).
+    """
+    if annotation_type not in CLASSIFIER_TYPES:
+        raise TypeNotAvailable(annotation_type, ", ".join(sorted(CLASSIFIER_TYPES)))
 
 
 def ensure_box_type(annotation_type: str) -> None:

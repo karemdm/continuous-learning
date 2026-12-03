@@ -289,6 +289,13 @@ class ClassInUse(AppError):
         super().__init__("class_in_use", {"name": name, "count": count})
 
 
+class ClassReserved(AppError):
+    """The class is reserved (Normal of the anomaly type): it cannot be renamed, deleted or moved."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__("class_reserved", {"name": name})
+
+
 class LabelConflict(AppError):
     """A label was changed by someone else since the client read it (its ``rev`` is not the current one)."""
 
@@ -937,6 +944,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "name_invalid",
         "class_not_found",
         "class_in_use",
+        "class_reserved",
         "label_conflict",
         "label_protected",
         "no_reference",

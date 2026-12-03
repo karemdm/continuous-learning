@@ -40,7 +40,7 @@ from continuous_learning.core.errors import UNKNOWN_CODE, AppError, DamagedFile
 from continuous_learning.core.scheduler import ACTIVE_STATES, FAILED, FINISHED_STATES, RUNNING, Job, Scheduler
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.images import Images
-from continuous_learning.labeling.labels import BOX_TYPES, Labels, ensure_image_class_type
+from continuous_learning.labeling.labels import BOX_TYPES, Labels, ensure_classifier_type
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.detect import box_learn_state, choose, submit_train
 from continuous_learning.ml.devices import AUTO, DeviceProbe
@@ -335,7 +335,7 @@ class AutoLearn:
         require_type(self.images.projects.get(project_id), annotation_type)
         boxes = annotation_type in BOX_TYPES
         if not boxes:
-            ensure_image_class_type(annotation_type)
+            ensure_classifier_type(annotation_type)
         project_dir = self.images.projects.path_of(project_id)
         setting = read_auto_learn(project_dir, annotation_type)
         if not setting.enabled:

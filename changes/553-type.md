@@ -1,0 +1,1 @@
+- The anomaly annotation type can be added to a project: it starts with the reserved class Normal (fixed name, always first, shown with a lock) and a first defect class Defect; learning for the type arrives with its family.

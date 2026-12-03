@@ -28,8 +28,39 @@ function iconButton(name, label, onClick, extra = "btn-ghost") {
 }
 
 /**
- * Build the row of a class.
+ * Build the row of the reserved class (Normal of the anomaly type): a lock instead of the grip, a name that does not
+ * edit, and no move or delete buttons. The colour can still change.
  * @param {{id: string, name: string, color: string}} item - the class.
+ * @param {number} images - how many images have the class.
+ * @param {Object} handlers - what the controls do (only `recolor` is used).
+ * @returns {HTMLLIElement} the row.
+ */
+function reservedRow(item, images, handlers) {
+  const colorLabel = t("ui.class.recolor", { name: item.name });
+  const hint = t("ui.class.reserved_hint");
+  return el(
+    "li",
+    { class: "class-row is-reserved", "data-class": item.id, style: `--c: ${item.color}` },
+    el("span", { class: "class-lock", title: hint, role: "img", "aria-label": hint }, icon("lock")),
+    el(
+      "button",
+      { type: "button", class: "class-color", "aria-label": colorLabel, title: `${colorLabel} (${item.color})`, onclick: () => handlers.recolor(item) },
+      classSwatch(item, "class-swatch-lg"),
+    ),
+    el(
+      "div",
+      { class: "class-name-wrap" },
+      el("span", { class: "class-name class-name-fixed", text: item.name }),
+      el("span", { class: "class-hint", text: hint }),
+    ),
+    el("span", { class: "class-images", text: images === null ? "–" : formatNumber(images) }),
+    el("div", { class: "class-actions" }),
+  );
+}
+
+/**
+ * Build the row of a class.
+ * @param {{id: string, name: string, color: string, reserved?: boolean}} item - the class.
  * @param {number} index - its position, starting at 0.
  * @param {number} total - how many classes the project has.
  * @param {number} images - how many images have the class.
@@ -39,9 +70,13 @@ function iconButton(name, label, onClick, extra = "btn-ghost") {
  * @param {Function} handlers.recolor - `(item) => void`: opens the colour dialog.
  * @param {Function} handlers.move - `(item, delta) => void`: moves it up (-1) or down (1).
  * @param {Function} handlers.remove - `(item) => void`: opens the confirmation to delete it.
+ * @param {boolean} [handlers.firstReserved] - true when the first class is reserved, so nothing moves above it.
  * @returns {HTMLLIElement} the row.
  */
 export function classRow(item, index, total, images, handlers) {
+  if (item.reserved) {
+    return reservedRow(item, images, handlers);
+  }
   const nameWrap = el("div", { class: "class-name-wrap" });
   const renameLabel = t("ui.class.rename", { name: item.name });
   const nameButton = el("button", {
@@ -116,7 +151,7 @@ export function classRow(item, index, total, images, handlers) {
   const down = iconButton("down", t("ui.class.move_down", { name: item.name }), () => handlers.move(item, 1));
   up.dataset.move = "up";
   down.dataset.move = "down";
-  up.disabled = index === 0;
+  up.disabled = index === 0 || (index === 1 && handlers.firstReserved === true);
   down.disabled = index === total - 1;
 
   return el(
