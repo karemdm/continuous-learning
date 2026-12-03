@@ -192,18 +192,20 @@ export function networkFacts(family) {
  * @param {Array<Object>} options.families - the answer of `GET /api/families`.
  * @param {Object|null} options.state - the learn state of the type (examples per class).
  * @param {string} options.kind - the kind of device the defaults and the recommendation are read for ("cpu", "mps" or
- *   "cuda"); it is never shown.
+ *   "cuda"); it is never named on screen.
  * @param {Function} options.onChange - called with no argument after the choice changed.
  * @param {Object<string, string>} [options.query] - the query of the address (`family`, `network`, `size`): the
  *   choice to start from when it can be used.
  * @param {Function} [options.onPlace] - called with `{group, network, size}` after every change, to keep the choice in
  *   the address.
- * @returns {{element: HTMLElement, choice: Function, valid: Function, family: Function}} the
- *   picker; `choice()` gives `{family, variant, params, defaults}`; `valid()` checks the parameters; `family()` is the family chosen (or null when none can be used).
+ * @returns {{element: HTMLElement, choice: Function, valid: Function, setDevice: Function, family: Function}} the
+ *   picker; `choice()` gives `{family, variant, params, defaults}`; `valid()` checks the parameters; `setDevice(kind)`
+ *   moves the defaults to another kind of device; `family()` is the family chosen (or null when none can be used).
  */
-export function createModelPicker({ types, type, families, state, kind, onType, onChange, query = {}, onPlace = () => undefined }) {
+export function createModelPicker({ types, type, families, state, kind: startKind, onType, onChange, query = {}, onPlace = () => undefined }) {
   const list = sortFamilies(offered(families, type));
   const asked = readChoice(query, list);
+  let kind = startKind;
   const wanted = list.find((item) => item.id === asked.network && familyReason(item, state, true) === null) ?? null;
   let family = wanted ?? recommendedNetwork(list, (item) => familyReason(item, state, true), kind);
   const grouped = shouldGroup(list);
@@ -475,5 +477,13 @@ export function createModelPicker({ types, type, families, state, kind, onType, 
       return { family: family?.id ?? null, variant, params: form ? changedParams(form.values(), defaults.params) : {}, defaults: defaults.params };
     },
     valid: () => form !== null && form.valid(),
+    setDevice: (next) => {
+      if (next === kind) {
+        return;
+      }
+      kind = next;
+      const keep = family && familyReason(family, state, true) === null ? family : recommendedNetwork(list, (item) => familyReason(item, state, true), kind);
+      choose(keep?.id ?? family?.id ?? null, true, keep?.id === family?.id);
+    },
   };
 }

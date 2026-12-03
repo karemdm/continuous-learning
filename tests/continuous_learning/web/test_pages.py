@@ -2657,7 +2657,7 @@ def test_the_number_tiles_use_the_system_face_and_a_speed_is_a_neutral_badge():
 def test_the_train_cards_stay_choosable_with_no_examples_and_the_learn_card_says_it_once_at_the_footer():
     picker = read_static("js", "components", "model-picker.js")
     assert "readOnly && /^few_/.test(unavailable?.key" in picker
-    assert "familyReason(item, state, kind, gpu, true)" in picker
+    assert "familyReason(item, state, true)" in picker
     css = read_static("css", "models.css")
     assert ".side-actions { display: grid; gap: var(--space-2); justify-items: end;" in css
     assert "padding: var(--space-3) var(--space-4)" in css[css.index(".pick-row {") :].splitlines()[0]
@@ -2726,3 +2726,30 @@ def test_box_screen_e_key_corrects_in_review_and_toggles_errors_only_outside_it(
     """E corrects a suggestion in review; only outside review does it toggle the error layer."""
     screen = read_static("js", "components", "box-screen.js")
     assert 'event.code === "KeyE" && !event.repeat && !review.active() && !errorLayer.button.hidden' in screen
+
+
+def test_a_run_that_started_on_its_own_names_the_setting_and_has_no_auto_chip():
+    runs = read_static("js", "components", "run-list.js")
+    assert 'run.origin === "auto" ? t("ui.learn.auto.title")' in runs
+    assert "run-auto" not in runs and "ui.models.runs.origin.auto" not in runs
+
+
+@needs_node
+def test_the_device_control_offers_automatic_cpu_and_gpu_and_disables_what_the_family_cannot_use():
+    devices = "[{id: 'cuda:0', kind: 'cuda'}, {id: 'cuda:1', kind: 'cuda'}, {id: 'cpu', kind: 'cpu'}]"
+    gpu_only = "{devices: {cuda: 'good', mps: 'no', cpu: 'no'}}"
+    cpu_only = "{devices: {cuda: 'no', mps: 'no', cpu: 'good'}}"
+    expression = (
+        f"[deviceOptions({devices}, null), deviceOptions({devices}, {gpu_only}),"
+        f" deviceOptions({devices}, {cpu_only}),"
+        " deviceOptions([{id: 'cpu', kind: 'cpu'}], null)]"
+    )
+    anything, gpu, cpu, alone = node_json(("shell", "families.js"), "deviceOptions", expression)
+    assert [(item["key"], item["value"], item["reason"]) for item in anything] == [
+        ("auto", "auto", None),
+        ("cpu", "cpu", None),
+        ("gpu", "cuda:0", None),
+    ]
+    assert gpu[1]["reason"] == "ui.models.train.device_for_family" and gpu[2]["value"] == "cuda:0"
+    assert cpu[2]["reason"] == "ui.models.train.device_for_family" and cpu[1]["reason"] is None
+    assert alone[2]["reason"] == "ui.models.train.device_none" and alone[0]["reason"] is None

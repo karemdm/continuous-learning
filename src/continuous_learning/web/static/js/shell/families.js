@@ -79,6 +79,26 @@ export function deviceKind(device, auto) {
 }
 
 /**
+ * List the three choices of the device control (Automatic, CPU, GPU) and say which cannot be used for a family.
+ * "GPU" stands for the first detected GPU the family runs on; nothing here names a device.
+ * @param {Array<{id: string, kind: string}>} devices - the devices of `GET /api/devices`.
+ * @param {Object|null} family - the family chosen (its `devices` support per kind), or null.
+ * @returns {Array<{key: string, value: string, reason: string|null}>} `key` is `auto`, `cpu` or `gpu`, `value` the
+ *   device to send, `reason` the text key of why it is disabled (null when it can be chosen).
+ */
+export function deviceOptions(devices, family) {
+  const runs = (kind) => family?.devices?.[kind] !== "no";
+  const cpu = devices.find((device) => device.kind === "cpu");
+  const gpu = devices.find((device) => device.kind !== "cpu" && runs(device.kind));
+  const anyGpu = devices.some((device) => device.kind !== "cpu");
+  return [
+    { key: "auto", value: "auto", reason: null },
+    { key: "cpu", value: cpu?.id ?? "cpu", reason: runs("cpu") ? null : "ui.models.train.device_for_family" },
+    { key: "gpu", value: gpu?.id ?? "", reason: gpu ? null : anyGpu ? "ui.models.train.device_for_family" : "ui.models.train.device_none" },
+  ];
+}
+
+/**
  * Give the variant and the parameters a family starts with on a kind of device.
  * @param {Object} family - a family of the catalogue.
  * @param {string} kind - "cpu", "mps" or "cuda".

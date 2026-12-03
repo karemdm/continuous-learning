@@ -17,7 +17,7 @@ import re
 import subprocess
 import sys
 import threading
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -233,12 +233,14 @@ def best_device(probe: Probe) -> str:
     return probe.devices[0].id if probe.devices else CPU
 
 
-def resolve_device(requested: str, probe: Probe) -> str:
+def resolve_device(requested: str, probe: Probe, kinds: Collection[str] | None = None) -> str:
     """Turn the device a job asks for into a real device id.
 
     Args:
         requested: ``auto`` or a device id.
         probe: the probe answer.
+        kinds: the device kinds the family runs on; ``auto`` then picks the best detected device of
+            those kinds (and never falls to a kind the family does not run on). ``None`` means any kind.
 
     Returns:
         The device id; it is also the lane of the job.
@@ -247,7 +249,8 @@ def resolve_device(requested: str, probe: Probe) -> str:
         DeviceUnavailable: if the device was not detected.
     """
     if requested == AUTO:
-        return best_device(probe)
+        fits = [device for device in probe.devices if kinds is None or device.kind in kinds]
+        return fits[0].id if fits else best_device(probe)
     device_kind(requested)
     if requested not in probe.device_ids():
         raise DeviceUnavailable(requested)

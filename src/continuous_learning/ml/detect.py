@@ -76,7 +76,7 @@ from continuous_learning.ml.box_predictions import (
 )
 from continuous_learning.ml.components import Component, Components, Variant, variant_parts
 from continuous_learning.ml.devices import AUTO, DeviceProbe, device_kind, resolve_device
-from continuous_learning.ml.families import Families, Family, check_ready, resolve_params
+from continuous_learning.ml.families import Families, Family, check_ready, resolve_params, runnable_kinds
 from continuous_learning.ml.finetune import (
     MEASURE,
     PREDICT,
@@ -236,7 +236,7 @@ def choose(
     if not is_detector(family):
         raise FamilyNotTrainable(family.id)
     probe = devices.get()
-    resolved = resolve_device(device, probe)
+    resolved = resolve_device(device, probe, runnable_kinds(family))
     check_ready(family, probe, resolved)
     kind = device_kind(resolved)
     values = resolve_params(family, params, kind)
@@ -1010,7 +1010,7 @@ def submit_predict(
     if not is_detector(family) or not card.get("artefact", {}).get("files"):
         raise ModelNotPredictable(number)
     probe = devices.get()
-    resolved = resolve_device(device, probe)
+    resolved = resolve_device(device, probe, runnable_kinds(family))
     check_ready(family, probe, resolved)
     variant = next(
         (item for item in family.variants if item["id"] == card["variant"]), {"id": card["variant"]}
@@ -1149,7 +1149,7 @@ def submit_measure(
     if not is_detector(family) or not card.get("artefact", {}).get("files"):
         raise ModelNotPredictable(model)
     probe = devices.get()
-    resolved = resolve_device(device, probe)
+    resolved = resolve_device(device, probe, runnable_kinds(family))
     check_ready(family, probe, resolved)
     choice = DetectChoice(family, {"id": card["variant"]}, resolved, dict(card["params"]))
     run = partial(

@@ -395,7 +395,8 @@
 /* links in a table are brand colour; the underline comes with hover and focus (the table reads as plain text, not as blue noise) */
 .run-history-table .btn-link, .versions-table .btn-link { text-decoration: none; }
 .run-history-table .btn-link:hover, .run-history-table .btn-link:focus-visible, .versions-table .btn-link:hover, .versions-table .btn-link:focus-visible { text-decoration: underline; }
-.run-rebuilt, .run-auto { margin-inline-start: var(--space-1); }
+.segmented > button:disabled { color: var(--muted); cursor: not-allowed; opacity: 0.6; }
+.run-rebuilt { margin-inline-start: var(--space-1); }
 .hide-medium { display: table-cell; }
 @media (max-width: 1023px) { .hide-medium { display: none; } }
 .run-history-cards { display: none; list-style: none; margin: 0; padding: 0; }

@@ -16,7 +16,7 @@ from typing import Any
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.devices import CPU, DeviceProbe, device_kind, resolve_device
-from continuous_learning.ml.families import Families, Family, check_ready, resolve_params
+from continuous_learning.ml.families import Families, Family, check_ready, resolve_params, runnable_kinds
 from continuous_learning.ml.protocol import PROTOCOL_VERSION
 from continuous_learning.ml.runner import Limits, run_worker
 
@@ -151,7 +151,7 @@ def submit_self_check(
     """
     family = families.get(family_id)
     probe = devices.get()
-    resolved_device = resolve_device(device, probe)
+    resolved_device = resolve_device(device, probe, runnable_kinds(family))
     check_ready(family, probe, resolved_device)
     resolved = resolve_params(family, params or {}, device_kind(resolved_device))
     run = partial(

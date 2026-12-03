@@ -23,6 +23,15 @@ import { examplesList } from "./train-panel.js";
 /** How many runs a page reads. */
 export const PAGE = 50;
 /** The columns of the table, their text and the widths at which they are hidden. */
+/**
+ * Say where a run started from: its setting "Learn again on its own" for a run that began on its own.
+ * @param {Object} run - a run of the feed.
+ * @returns {string} the text of the column.
+ */
+function originText(run) {
+  return run.origin === "auto" ? t("ui.learn.auto.title") : t(`ui.models.runs.origin.${run.origin ?? "train"}`);
+}
+
 const COLUMNS = [
   ["run", "ui.models.runs.col_run", ""],
   ["family", "ui.models.runs.col_family", ""],
@@ -288,7 +297,7 @@ export function createRunList(ctx) {
     const heading = el("h3", { tabindex: "-1", class: "run-card-title", text: runName(run) });
     const open = run.model && run.model_exists !== false && ctx.hasVersion(run.model) ? el("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => ctx.openVersion(run.model) }, el("span", { text: t("ui.models.run.open_version", { model: run.model }) })) : null;
     const cancelButton = run.state === "running" ? el("button", { type: "button", class: "btn btn-secondary btn-sm", disabled: stopping === run.job, onclick: () => cancel(run.job) }, icon("stop"), el("span", { text: stopping === run.job ? t("ui.models.run.stopping") : t("ui.models.run.cancel") })) : null;
-    const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, heading, stateBadge(run.state), run.origin === "rebuilt" ? el("span", { class: "badge", text: t("ui.models.runs.rebuilt_chip") }) : null, run.origin === "auto" ? el("span", { class: "badge run-auto", title: t("ui.models.runs.auto_chip"), text: t("ui.models.runs.origin.auto") }) : null), el("div", { class: "card-actions" }, open, cancelButton));
+    const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, heading, stateBadge(run.state), run.origin === "rebuilt" ? el("span", { class: "badge", text: t("ui.models.runs.rebuilt_chip") }) : null), el("div", { class: "card-actions" }, open, cancelButton));
     const meta = el("p", { class: "muted", text: `${name} · ${run.origin === "rebuilt" ? formatDate(run.finished).split(",")[0] : formatDate(run.started)}` });
     const reason = runReason(run);
     const steps = run.state === "running" && isBoxRun(run) ? el("ol", { class: "box-steps", "aria-label": t("ui.models.boxrun.steps") }, ...boxSteps(run).map((item) => el("li", { class: `box-step box-step-${item.state}`, "aria-current": item.state === "current" ? "step" : null }, el("span", { text: t(`ui.models.boxrun.step.${item.step}`) })))) : null;
@@ -296,7 +305,7 @@ export function createRunList(ctx) {
     const tiles = el("div", { class: "metrics" }, tile(t(primary.key), primary.estimate ? formatDecimal(primary.estimate.value) : "–", run.model ? measureCell(run) : ""), tile(t("ui.models.runs.col_examples"), examplesCell(run)), tile(t("ui.models.runs.col_duration"), durationOf(run, Date.now()) === null ? "–" : formatDuration(durationOf(run, Date.now()))));
     const suggested = run.suggested;
     const levels = suggested ? el("p", { class: "muted", text: t("ui.models.runs.levels", { a: formatNumber(suggested.likely ?? 0), b: formatNumber(suggested.uncertain ?? 0), c: formatNumber(suggested.dont_know ?? 0) }) }) : null;
-    const rows = [[t("ui.models.runs.col_origin"), t(`ui.models.runs.origin.${run.origin ?? "train"}`)]];
+    const rows = [[t("ui.models.runs.col_origin"), originText(run)]];
     if (card?.head?.head) {
       rows.push([t("ui.models.card.head"), card.head.head]);
     }
@@ -366,7 +375,7 @@ export function createRunList(ctx) {
       const family = ctx.families.find((item) => item.id === run.family);
       const familyText = `${localized(family?.name) || run.family} · ${family?.variants.find((item) => item.id === run.variant)?.label ?? run.variant ?? ""}`;
       const cells = {
-        run: el("td", {}, nameButton(run, index, runs), run.origin === "rebuilt" ? el("span", { class: "badge run-rebuilt", title: t("ui.models.runs.rebuilt_chip"), text: t("ui.models.runs.origin.rebuilt") }) : null, run.origin === "auto" ? el("span", { class: "badge run-auto", title: t("ui.models.runs.auto_chip"), text: t("ui.models.runs.origin.auto") }) : null),
+        run: el("td", {}, nameButton(run, index, runs), run.origin === "rebuilt" ? el("span", { class: "badge run-rebuilt", title: t("ui.models.runs.rebuilt_chip"), text: t("ui.models.runs.origin.rebuilt") }) : null),
         family: el("td", { class: "run-col-family", title: familyText, text: familyText }),
         examples: el("td", { class: "hide-medium", text: examplesCell(run) }),
         duration: el("td", { class: "num", text: durationOf(run, Date.now()) === null ? "–" : formatDuration(durationOf(run, Date.now())) }),
@@ -374,7 +383,7 @@ export function createRunList(ctx) {
         state: el("td", { class: "run-col-nowrap" }, stateBadge(run.state)),
         version: el("td", { class: "run-col-nowrap" }, versionCell(run)),
         started: el("td", { class: "hide-medium", text: run.origin === "rebuilt" ? formatDate(run.finished).split(",")[0] : formatDate(run.started) }),
-        origin: el("td", { class: "hide-medium run-col-nowrap", text: t(`ui.models.runs.origin.${run.origin ?? "train"}`) }),
+        origin: el("td", { class: "hide-medium run-col-nowrap", text: originText(run) }),
       };
       return el("tr", { "aria-selected": run.job === selected ? "true" : "false" }, ...columns.map(([key]) => cells[key]));
     });

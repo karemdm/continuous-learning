@@ -422,11 +422,11 @@ An optional setting per project and type (`models/auto_learn.json`, off by defau
 head of the newest version. The server decides after each label of a person is written. It starts only when
 all of these hold: the setting is on; no learning or embedding of the project is waiting or running; no
 version was made current (a pinned version keeps the suggestions, so a new version would change nothing); the
-type has a first version and at least 30 examples (below that nothing is Likely); the last automatic learning
+type has a first version and at least 30 examples (below that nothing is Likely); the last learning on its own
 did not fail, or `every` more examples came since; every image has an embedding and the weights are on this
-computer; `every` examples came since the newest version; the last automatic learning ended over 60 seconds ago.
+computer; `every` examples came since the newest version; the last learning on its own ended over 60 seconds ago.
 It never queues an embedding, never downloads weights, waits in the light lane behind what runs and never
-touches a label. The run says `origin: auto`; every automatic version is measured on the reference as always,
+touches a label. The run says `origin: auto`; every version made on its own is measured on the reference as always,
 and none is made current by the app. A failure is shown and tried again after `every` more examples. The state
 (`off`, `counting`, `below_min`, `no_version`, `queued`, `running`, `pinned`, `not_embedded`, `no_weights`,
 `error`) is in `state.auto` of `GET .../models`.

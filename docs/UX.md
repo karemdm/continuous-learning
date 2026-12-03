@@ -854,7 +854,7 @@ recommendation applies. The parameters never go in the address.
    so the others keep their defaults.
 
 The column **This run** shows the examples per class (swatch, name and number), what the model is measured on ("Measured on
-1,224 images kept to measure", or "No images kept to measure: the model will not be measured"), a note that the first use downloads the weights (their licence, and that
+1,224 images kept to measure", or "No images kept to measure: the model will not be measured"), the **device** (Automatic, CPU or GPU, with no name or figure of the computer), a note that the first use downloads the weights (their licence, and that
 nothing is downloaded before the person agrees) and the button. A family that learns from the examples starts the same
 job as **Learn and suggest** in Label, with the size and parameters chosen here, and its progress card is under the
 button. A fine-tuning family starts **Train on 120 examples**; the first time the weights are not on the computer a dialog
@@ -878,7 +878,7 @@ chip for a version made before runs were kept), **Family and size**, **Examples*
 of boxes), **Duration**, **Reference measure** (value, 95% interval and n, or "Not enough data"; a muted dash with the tooltip "Not measured: no
 images are kept to measure" where it is missing, and the column is left out while no run has a measure),
 **State** (a badge with an icon and a word), **Version** (a link, or "m3 (deleted)"), **Started** (the date only for a
-rebuilt run) and **Started from** (Manual, Auto or Rebuilt; a learning that started on its own also has an Auto chip next to its name). The card of the selected run says what it learned and measured:
+rebuilt run) and **Started from** (Manual, Rebuilt, or the name of the setting "Learn again on its own" for a run that started on its own; no chip next to the name). The card of the selected run says what it learned and measured:
 the measure tile, the levels as counts ("Likely 812 · Uncertain 140 · Don't know 32"), the examples per class, the head
 and backbone of a learning from examples, the per-epoch chart only for a training with a history, the split
 and the parameters; a running run names its step and has **Cancel**; a cancelled run says that nothing changed; a

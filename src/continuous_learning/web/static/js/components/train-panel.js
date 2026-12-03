@@ -11,7 +11,7 @@
 
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { BOXES_UNIT, deviceKind, runsAsTraining, writeChoice } from "../shell/families.js";
+import { BOXES_UNIT, deviceKind, deviceOptions, runsAsTraining, writeChoice } from "../shell/families.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -23,7 +23,7 @@ import { typePath } from "../shell/types.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
 import { classSwatch } from "./class-chip.js";
 import { askConsent, createLearnPanel } from "./learn-panel.js";
-import { createModelPicker } from "./model-picker.js";
+import { createModelPicker, radioMove } from "./model-picker.js";
 import { createPopover } from "./popover.js";
 import { drawRunDetail } from "./run-detail.js";
 
@@ -112,7 +112,7 @@ export function createTrainPanel(ctx) {
   const devices = ctx.devices;
   const auto = devices.auto;
   const usable = devices.ml_python.ok;
-  const device = "auto";
+  let device = "auto";
   let watched = null;       // the job id of the training started here (its card stays after it ended)
   let stopWatching = null;
   let stopping = false;
@@ -149,7 +149,45 @@ export function createTrainPanel(ctx) {
   const examplesTitle = el("h3", { class: "side-label", text: t("ui.models.train.examples") });
   // a type of boxes trains in a job: its "Learn again on its own" row lives here, outside the card of the memory families
   const boxAuto = createAutoLearnRow({ base: typePath(project.id, project.type), signal, onSaved: () => ctx.reload(), onOpenVersions: (number) => ctx.openVersion(number), onLearnOnce: () => train(false), images: true });
-  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, examplesTitle, examples, reference, leftOut, consent, memoryHost, boxAuto.element, el("div", { class: "side-actions" }, start, learn.button, error));
+  const deviceBar = el("div", { class: "segmented", role: "radiogroup", "aria-labelledby": "train-device-label" });
+  deviceBar.addEventListener("keydown", (event) => {
+    const buttons = [...deviceBar.querySelectorAll("button:not(:disabled)")];
+    const target = radioMove(buttons.length, buttons.indexOf(document.activeElement), event.key);
+    if (target !== null && buttons.length > 0) {
+      event.preventDefault();
+      buttons[target].click();
+      deviceBar.querySelector('[aria-checked="true"]')?.focus();
+    }
+  });
+  const deviceHelp = el("p", { class: "muted field-help", id: "train-device-help", text: t("ui.models.train.device_help") });
+
+  /**
+   * Choose the device the run asks for (Automatic, CPU or GPU) and move the defaults of the picker to its kind.
+   * @param {string} value - "auto" or a device id.
+   */
+  function chooseDevice(value) {
+    device = value;
+    picker.setDevice(deviceKind(device, auto));
+    paint();
+  }
+
+  /**
+   * Draw the three choices again for the family chosen: the ones it cannot use are disabled with a generic reason.
+   */
+  function drawDevice() {
+    const options = deviceOptions(devices.devices, picker.family());
+    const current = options.find((item) => item.value === device && item.reason === null);
+    if (!current) {
+      device = "auto";
+    }
+    deviceBar.replaceChildren(...options.map((item) => {
+      const label = t(`ui.models.device.${item.key}`);
+      const on = item.value === device && item.reason === null;
+      return el("button", { type: "button", role: "radio", "data-device": item.key, "aria-checked": String(on), tabindex: on ? "0" : "-1", disabled: item.reason !== null, title: item.reason ? t(item.reason) : "", "aria-label": item.reason ? `${label}: ${t(item.reason)}` : label, text: label, onclick: () => (on ? undefined : chooseDevice(item.value)) });
+    }));
+    picker.setDevice(deviceKind(device, auto));
+  }
+  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, examplesTitle, examples, reference, leftOut, el("div", { class: "field" }, el("span", { class: "field-label", id: "train-device-label", text: t("ui.models.train.device") }), deviceBar, deviceHelp), consent, memoryHost, boxAuto.element, el("div", { class: "side-actions" }, start, learn.button, error));
   const run = el("section", { class: "train-run", "aria-live": "polite" });
   const element = el("div", { class: "train" }, el("div", { class: "train-layout" }, picker.element, side), run);
 

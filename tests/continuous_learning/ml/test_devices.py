@@ -161,3 +161,11 @@ def test_a_device_has_a_short_name_without_the_raw_processor_codes(kind, name, s
     device_id = {"cpu": "cpu", "cuda": "cuda:0", "mps": "mps"}[kind]
     found = short_name(Device(device_id, kind, name))
     assert found == short and "Family" not in found and "Stepping" not in found
+
+
+def test_auto_never_falls_to_a_kind_the_family_does_not_run_on():
+    probe = parse_probe(PYTHON, answer(GPU0, CPU))
+    assert resolve_device("auto", probe, {"cuda", "mps"}) == "cuda:0"
+    assert resolve_device("auto", probe, {"cpu"}) == "cpu"
+    cpu_only = parse_probe(PYTHON, answer())
+    assert resolve_device("auto", cpu_only, {"cuda"}) == "cpu"

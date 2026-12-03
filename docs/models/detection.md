@@ -67,7 +67,7 @@ count). After `every` new such images since the newest version (5 to 1000, 20 by
 `ml_train` of the family, variant and parameters of that version on the best device, with `origin` `auto` (Runs
 marks it Auto). It needs at least 10 complete images and a first version made by a person, and it pauses while a
 version is pinned as current, while the weights of any component of the variant are missing (it never downloads:
-the consent is a person's) and for a minute after an automatic training ended; a failure is tried again after
+the consent is a person's) and for a minute after a training on its own ended; a failure is tried again after
 `every` more images. It is checked after each write of boxes and each answer to a suggested box.
 
 ## Training, versions and suggestions

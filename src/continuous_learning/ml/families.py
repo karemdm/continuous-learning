@@ -598,6 +598,18 @@ def availability(family: Family, probe: Probe) -> Availability:
     return Availability(status, missing, tuple(device.id for device in usable), recommended)
 
 
+def runnable_kinds(family: Family) -> frozenset[str]:
+    """List the device kinds a family runs on.
+
+    Args:
+        family: the family.
+
+    Returns:
+        The kinds that are not ``no`` in its manifest.
+    """
+    return frozenset(kind for kind, support in family.devices.items() if support != "no")
+
+
 def check_ready(family: Family, probe: Probe, device: str) -> None:
     """Refuse to queue a job the family cannot run on the device.
 

@@ -59,7 +59,7 @@ from continuous_learning.labeling.labels import Labels, ensure_classifier_type
 from continuous_learning.labeling.review import TOP_KEPT, shown_level_counts
 from continuous_learning.ml.components import Component, Components, Variant
 from continuous_learning.ml.devices import AUTO, CPU, DeviceProbe, device_kind, resolve_device
-from continuous_learning.ml.families import Families, Family, check_ready, resolve_params
+from continuous_learning.ml.families import Families, Family, check_ready, resolve_params, runnable_kinds
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.heads import (
     LIKELY,
@@ -152,7 +152,7 @@ def choose(
     if family.approach != FINETUNE:
         raise FamilyNotTrainable(family.id)
     probe = devices.get()
-    resolved = resolve_device(device, probe)
+    resolved = resolve_device(device, probe, runnable_kinds(family))
     check_ready(family, probe, resolved)
     kind = device_kind(resolved)
     values = resolve_params(family, params, kind)
@@ -855,7 +855,7 @@ def submit_predict(
         raise ModelNotPredictable(number)
     family = families.get(str(card["family"]))
     probe = devices.get()
-    resolved = resolve_device(device, probe)
+    resolved = resolve_device(device, probe, runnable_kinds(family))
     check_ready(family, probe, resolved)
     component, variant = components.find(f"{card['component']['id']}:{card['component']['variant']}")
     assert variant is not None
