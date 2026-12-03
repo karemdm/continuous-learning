@@ -67,11 +67,14 @@ class ReviewOp:
         suggestion_id: the id of the suggestion answered (``s1`` for the class of an image).
         action: ``accept``, ``correct`` or ``reject``.
         class_id: the class chosen instead, for ``correct`` (None otherwise).
+        bbox: boxes only: the box the person moved or resized before answering, relative ``[x, y, w, h]``
+            (None keeps the suggested one).
     """
 
     suggestion_id: str
     action: str
     class_id: str | None = None
+    bbox: tuple[float, float, float, float] | None = None
 
 
 @dataclass(frozen=True)

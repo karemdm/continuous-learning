@@ -1,0 +1,1 @@
+- Box suggestions can be reviewed on the Label screen: dashed boxes with the class and the level in words, accept, reject or correct them with the keyboard or the mouse, with Undo (#212).

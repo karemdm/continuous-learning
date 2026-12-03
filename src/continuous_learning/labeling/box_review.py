@@ -15,8 +15,9 @@ A person answers one box at a time (``review_boxes``), as for the class of an im
 
 - ``accept`` adds the box to the label as ``confirmed`` (``accepted_batch`` for the batch action), with
   ``from`` (model, run, level, class, score and the id of the suggestion), and removes the suggestion;
-- ``correct`` adds it with another class of the type as ``corrected`` (to move or resize it, the person edits
-  the accepted box, which turns it into ``corrected`` as any edit of a model box);
+- ``correct`` adds it with another class of the type as ``corrected``; an answer that carries a ``bbox`` (the
+  person moved or resized the suggestion first) adds that box as ``corrected`` too, in one write that
+  ``undo_boxes`` takes back as one;
 - ``reject`` moves the suggestion to ``rejected_suggestions`` with ``rejected_at``: it is kept, never a
   negative example.
 
@@ -31,7 +32,7 @@ from dataclasses import dataclass, replace
 
 from continuous_learning.core.errors import AbsentHasBoxes, InvalidRequest, NoSuggestion, NothingToUndo
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.boxes import BOX, box_json, next_id
+from continuous_learning.labeling.boxes import BOX, DIGITS, box_json, next_id
 from continuous_learning.labeling.review import ACCEPT, CORRECT, LIKELY, REJECT, UNCERTAIN, UNDO, ReviewOp
 
 KIND = "box"
@@ -121,6 +122,32 @@ def origin_of(guess: JsonObject) -> JsonObject:
     }
 
 
+def moved_bbox(bbox: Sequence[float]) -> tuple[float, float, float, float]:
+    """Clean the box a person moved or resized before answering: clamp it to the image and round it.
+
+    Args:
+        bbox: relative ``[x, y, w, h]``.
+
+    Returns:
+        The box clamped to the image and rounded to 1e-6 like every stored box.
+
+    Raises:
+        InvalidRequest: if the box has no area once it is inside the image.
+    """
+    left = min(max(float(bbox[0]), 0.0), 1.0)
+    top = min(max(float(bbox[1]), 0.0), 1.0)
+    right = min(max(float(bbox[0]) + float(bbox[2]), 0.0), 1.0)
+    bottom = min(max(float(bbox[1]) + float(bbox[3]), 0.0), 1.0)
+    if right <= left or bottom <= top:
+        raise InvalidRequest("bbox")
+    return (
+        round(left, DIGITS),
+        round(top, DIGITS),
+        round(right - left, DIGITS),
+        round(bottom - top, DIGITS),
+    )
+
+
 def review_boxes(
     block: BoxBlock, op: ReviewOp, batch: bool, stamp: str, use_as_example: bool = False
 ) -> tuple[BoxBlock, JsonObject]:
@@ -128,7 +155,8 @@ def review_boxes(
 
     Args:
         block: the detection block before the answer.
-        op: the answer; ``class_id`` (for ``correct``) must already be a class of the type.
+        op: the answer; ``class_id`` (for ``correct``) must already be a class of the type; ``bbox`` is the
+            box after the person moved or resized it (``accept`` or ``correct``, never with ``batch``).
         batch: True for the batch action (``accept`` only): the box is ``accepted_batch``.
         stamp: the time of the write.
         use_as_example: with ``batch``, the person also chose "Also use as examples": the box keeps
@@ -139,7 +167,8 @@ def review_boxes(
 
     Raises:
         InvalidRequest: if the action is unknown, ``batch`` is used for anything but ``accept``,
-            ``use_as_example`` is used without ``batch``, or ``correct`` names no class or the suggested one.
+            ``use_as_example`` is used without ``batch``, ``bbox`` is used with ``batch`` or ``reject``
+            or has no area, or ``correct`` changes neither the class nor the box.
         NoSuggestion: if the image has no live suggestion of kind ``box`` with that id.
         AbsentHasBoxes: if the box would have a class marked "not here" on the image.
     """
@@ -147,6 +176,8 @@ def review_boxes(
         raise InvalidRequest("action")
     if use_as_example and not batch:
         raise InvalidRequest("use_as_example")
+    if op.bbox is not None and (batch or op.action == REJECT):
+        raise InvalidRequest("bbox")
     guess = next(
         (
             item
@@ -163,16 +194,20 @@ def review_boxes(
         updated = {"by": HUMAN, "at": stamp, "via": REJECT, "suggestion": op.suggestion_id}
         return replace(block, suggestions=left, rejected_suggestions=rejected), updated
     suggested = str(guess.get("class") or "")
+    original: tuple[float, ...] = tuple(float(value) for value in guess["bbox"])
+    bbox: tuple[float, ...] = original if op.bbox is None else moved_bbox(op.bbox)
+    moved = bbox != original
     if op.action == ACCEPT:
-        class_id, source = suggested, ACCEPTED_BATCH if batch else CONFIRMED
+        class_id = suggested
+        source = ACCEPTED_BATCH if batch else CORRECTED if moved else CONFIRMED
     else:
-        if op.class_id is None or op.class_id == suggested:
+        changed_class = op.class_id is not None and op.class_id != suggested
+        if not changed_class and not moved:
             raise InvalidRequest("class_id")
-        class_id, source = op.class_id, CORRECTED
+        class_id, source = (op.class_id if changed_class and op.class_id else suggested), CORRECTED
     if class_id in block.absent:
         raise AbsentHasBoxes(class_id)
     taken = {str(item["id"]) for item in block.objects if "id" in item}
-    bbox = tuple(float(value) for value in guess["bbox"])
     added = box_json(next_id(taken), class_id, (bbox[0], bbox[1], bbox[2], bbox[3]), source, stamp)
     if batch:
         added["via"] = BATCH

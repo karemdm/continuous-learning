@@ -1946,5 +1946,18 @@
   "ui.evaluate.empty.import_boxes": "Import with boxes",
   "ui.evaluate.empty.how": "How it works",
   "ui.evaluate.empty.how_url": "https://github.com/karemdm/continuous-learning#readme",
-  "error.cache_busy": "The caches cannot be cleared now: {reason}. Wait for it to finish and try again."
+  "error.cache_busy": "The caches cannot be cleared now: {reason}. Wait for it to finish and try again.",
+  "ui.boxreview.describe": "Suggestion, {name}, {level}, box {index} of {total}, {width} by {height} pixels. Not a label yet.",
+  "ui.boxreview.corrected": "Accepted with your changes: {name}.",
+  "ui.boxreview.next": "{done} Next: {name}, {level}.",
+  "ui.boxreview.changed": "A newer model replaced the suggestions of this image. Showing the new ones.",
+  "ui.boxreview.conflict": "Another tab changed this image. Showing what is saved.",
+  "ui.boxreview.position": "Suggested box {index} of {total}",
+  "ui.boxreview.correct": "Correct",
+  "ui.boxreview.correct_key": "Correct (E): move or resize the box, then accept",
+  "ui.boxreview.editing": "Move or resize the box, then Accept. Esc cancels.",
+  "ui.boxreview.hint": "A accept, E correct, X reject, Tab next",
+  "ui.boxes.keys.review_accept": "Accept the selected suggested box (a box you moved or resized is accepted as corrected)",
+  "ui.boxes.keys.review_correct": "Correct the selected suggested box: arrows move it, Ctrl and arrows resize it, a digit changes its class (Esc cancels)",
+  "ui.boxes.keys.review_reject": "Reject the selected suggested box (it never becomes a negative example)"
 }

@@ -536,6 +536,28 @@ def test_the_suggested_boxes_of_an_image_are_read_and_answered_one_at_a_time(cli
     assert client.get(f"{types}/{ids[0]}").json()["has_suggestion"] is False
 
 
+def test_a_suggested_box_moved_before_the_answer_is_saved_as_corrected_in_one_write(client, pid, ids, boxes):
+    suggest(client, pid, ids[0])
+    types = f"/api/projects/{pid}/types/detection/suggestions"
+    seen = client.get(f"{types}/{ids[0]}").json()
+    op = {"id": "s2", "action": "accept", "bbox": [0.12, 0.12, 0.4, 0.4]}
+    done = client.post(f"{types}/{ids[0]}/review", json={"rev": seen["rev"], "run": "j9", "ops": [op]})
+    assert done.status_code == 200
+    box = done.json()["objects"][0]
+    assert (box["source"], box["bbox"], box["from"]["suggestion"]) == (
+        "corrected",
+        [0.12, 0.12, 0.4, 0.4],
+        "s2",
+    )
+    undone = client.post(f"{types}/{ids[0]}/undo", json={"rev": done.json()["rev"]})
+    assert undone.status_code == 200 and undone.json()["objects"] == []
+    flat = client.post(
+        f"/api/projects/{pid}/types/classification/suggestions/{ids[0]}/review",
+        json={"rev": 0, "ops": [{"id": "s1", "action": "accept", "bbox": [0.1, 0.1, 0.2, 0.2]}]},
+    )
+    assert flat.status_code == 422
+
+
 def test_a_box_accepted_in_a_batch_teaches_only_with_the_explicit_flag(client, pid, ids, boxes):
     types = f"/api/projects/{pid}/types/detection/suggestions"
     for index, flag in ((0, False), (1, True)):

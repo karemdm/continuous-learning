@@ -159,11 +159,16 @@ class ForgetIn(Strict):
 
 
 class ReviewOpIn(Strict):
-    """One answer of ``POST .../suggestions/{image_id}/review``: ``class_id`` only for ``correct``."""
+    """One answer of ``POST .../suggestions/{image_id}/review``: ``class_id`` only for ``correct``.
+
+    ``bbox`` (boxes only, relative ``[x, y, w, h]``) is the box after the person moved or resized the
+    suggestion: the answer is then ``corrected``.
+    """
 
     id: str = Field(min_length=1, max_length=32)
     action: Literal["accept", "correct", "reject"]
     class_id: str | None = None
+    bbox: list[float] | None = Field(default=None, min_length=4, max_length=4)
 
 
 class ReviewSet(Strict):
@@ -474,7 +479,15 @@ def review_suggestion(
         ``invalid_request`` for a correction to the suggested class or without a class, or ``batch`` with
         anything but accept.
     """
-    ops = [ReviewOp(item.id, item.action, item.class_id) for item in body.ops]
+    ops = [
+        ReviewOp(
+            item.id,
+            item.action,
+            item.class_id,
+            None if item.bbox is None else (item.bbox[0], item.bbox[1], item.bbox[2], item.bbox[3]),
+        )
+        for item in body.ops
+    ]
     return label_out(
         labels.review(
             project_id,

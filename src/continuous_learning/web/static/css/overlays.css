@@ -225,3 +225,47 @@
   pointer-events: none;
 }
 .box-corner[hidden] { display: none; }
+
+/* ---------- suggested boxes (components/box-review.js, design of issue #212): a dashed outline is a guess, never a label ---------- */
+
+.sg-surface { --k: calc(1px / var(--zoom, 1)); position: absolute; inset: 0; pointer-events: none; }
+.canvas[data-tool="box"] .sg-box, .canvas[data-tool="pan"] .sg-box { pointer-events: none; }
+.canvas-layer.is-peek .sg-surface > * { visibility: hidden; }
+.sg-box { position: absolute; box-sizing: border-box; pointer-events: auto; cursor: move; touch-action: none; }
+.sg-box.is-pending { opacity: 0.45; pointer-events: none; }
+/* white line, black line and the dashed line of the level between them, each a constant number of screen pixels */
+.sg-line { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; pointer-events: none; }
+.sg-line rect { fill: none; }
+.sg-white { stroke: var(--handle-fill); stroke-width: calc(var(--k) * 4); }
+.sg-black { stroke: var(--handle-ring); stroke-width: calc(var(--k) * 3); }
+.sg-dash { stroke: var(--suggest-on-canvas); stroke-width: calc(var(--k) * 2); stroke-dasharray: calc(var(--k) * 12) calc(var(--k) * 5); }
+.sg-box.is-uncertain .sg-dash { stroke-dasharray: calc(var(--k) * 5) calc(var(--k) * 5); }
+.sg-box.is-dont_know .sg-dash { stroke-dasharray: calc(var(--k) * 1) calc(var(--k) * 4); stroke-linecap: round; }
+.sg-box:hover .sg-dash, .sg-box.is-selected .sg-dash { stroke-width: calc(var(--k) * 3); }
+.sg-box.is-selected { z-index: 2; background: color-mix(in srgb, var(--suggest-on-canvas) 10%, transparent); }
+.sg-box.is-selected::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--k) * -7.5);
+  border: calc(var(--k) * 1) solid var(--handle-ring);
+  box-shadow: 0 0 0 calc(var(--k) * 2) var(--selected-on-canvas), 0 0 0 calc(var(--k) * 3) var(--handle-fill);
+  pointer-events: none;
+}
+.sg-box > .box-handle { pointer-events: auto; }
+.sg-box:not(.is-selected) > .box-handle { display: none; }
+.sg-tag {
+  position: absolute;
+  left: calc(var(--k) * -3);
+  bottom: 100%;
+  display: flex;
+  max-inline-size: 18rem;
+  margin-block-end: calc(var(--k) * 5);
+  transform: scale(calc(1 / var(--zoom, 1)));
+  transform-origin: 0 100%;
+  pointer-events: none;
+}
+.sg-box.is-selected > .sg-tag { margin-block-end: calc(var(--k) * 13); }  /* above the ring */
+.sg-surface.is-dense .sg-box:not(.is-selected):not(:hover) > .sg-tag { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .sg-box { transition: opacity 150ms; }
+}

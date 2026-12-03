@@ -1946,5 +1946,18 @@
   "ui.evaluate.empty.import_boxes": "Importar com caixas",
   "ui.evaluate.empty.how": "Como funciona",
   "ui.evaluate.empty.how_url": "https://github.com/karemdm/continuous-learning/blob/main/docs/GUIA.pt-BR.md",
-  "error.cache_busy": "Os caches não podem ser limpos agora: {reason}. Espere terminar e tente de novo."
+  "error.cache_busy": "Os caches não podem ser limpos agora: {reason}. Espere terminar e tente de novo.",
+  "ui.boxreview.describe": "Sugestão, {name}, {level}, caixa {index} de {total}, {width} por {height} pixels. Ainda não é rótulo.",
+  "ui.boxreview.corrected": "Aceita com as suas mudanças: {name}.",
+  "ui.boxreview.next": "{done} Próxima: {name}, {level}.",
+  "ui.boxreview.changed": "Um modelo mais novo substituiu as sugestões desta imagem. Mostrando as novas.",
+  "ui.boxreview.conflict": "Outra aba mudou esta imagem. Mostrando o que está salvo.",
+  "ui.boxreview.position": "Caixa sugerida {index} de {total}",
+  "ui.boxreview.correct": "Corrigir",
+  "ui.boxreview.correct_key": "Corrigir (E): mover ou redimensionar a caixa e depois aceitar",
+  "ui.boxreview.editing": "Mova ou redimensione a caixa e depois Aceite. Esc cancela.",
+  "ui.boxreview.hint": "A aceitar, E corrigir, X rejeitar, Tab próxima",
+  "ui.boxes.keys.review_accept": "Aceitar a caixa sugerida selecionada (uma caixa que você moveu ou redimensionou é aceita como corrigida)",
+  "ui.boxes.keys.review_correct": "Corrigir a caixa sugerida selecionada: as setas movem, Ctrl e setas redimensionam, um dígito troca a classe (Esc cancela)",
+  "ui.boxes.keys.review_reject": "Rejeitar a caixa sugerida selecionada (nunca vira exemplo negativo)"
 }

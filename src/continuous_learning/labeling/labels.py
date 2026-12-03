@@ -1572,7 +1572,8 @@ class Labels:
             TypeNotAvailable: if the label of the annotation type is neither a class nor a set of boxes.
             ImageNotFound: if the project does not list the image.
             InvalidRequest: if there is not exactly one answer, the action is unknown, ``correct`` names no
-                class or the suggested one, or ``batch`` is used for anything but ``accept``.
+                class or the suggested one, or ``batch`` is used for anything but ``accept``, or a ``bbox``
+                comes with a class of the whole image.
             AbsentHasBoxes: if a box would get a class marked "not here" on the image.
             NoSuggestion: if the image has no live suggestion with that id (a person labelled it, or none), or
                 the answer is ``accept``, ``correct`` or ``reject`` on a "Don't know" (the model offers no
@@ -1592,8 +1593,8 @@ class Labels:
                 project_id, image_id, rev, op, batch, annotation_type, run, use_as_example
             )
         ensure_image_class_type(annotation_type)
-        if use_as_example:
-            raise InvalidRequest("use_as_example")
+        if use_as_example or op.bbox is not None:
+            raise InvalidRequest("use_as_example" if use_as_example else "bbox")
         if op.action not in (ACCEPT, CORRECT, REJECT) or (batch and op.action != ACCEPT):
             raise InvalidRequest("action")
         with self.projects.lock(project_id):

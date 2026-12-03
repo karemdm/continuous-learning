@@ -56,7 +56,7 @@ export function sameState(a, b) {
  * @param {Function} options.onSave - called with `"saving"`, `"saved"` or `"error"` (and the error).
  * @param {Function} options.onSaved - called with `(imageId, state)` after a write the server accepted.
  * @param {Function} options.onConflict - called with `(imageId, theirs, mine)` when another tab changed the image.
- * @returns {Object} the session: `load`, `state`, `seen`, `change`, `undo`, `redo`, `canUndo`, `canRedo`,
+ * @returns {Object} the session: `load`, `state`, `seen`, `change`, `adopt`, `undo`, `redo`, `canUndo`, `canRedo`,
  *   `keepMine`, `keepTheirs`, `flush` and `pending`.
  */
 export function createBoxSession({ projectId, type, onSave, onSaved, onConflict }) {
@@ -188,6 +188,27 @@ export function createBoxSession({ projectId, type, onSave, onSaved, onConflict 
         item.past.shift();
       }
       move(imageId, next);
+    },
+    /**
+     * Take a label the server wrote for another reason (the answer to a suggestion) as the state of an image. The
+     * history of the image starts again from it, since the server has its own undo for that write.
+     * @param {string} imageId - the image (already loaded).
+     * @param {Object} out - the label the API gave.
+     * @returns {Object} the state now.
+     */
+    adopt(imageId, out) {
+      const item = images.get(imageId) ?? record(imageId, stateFrom(out));
+      const state = stateFrom(out);
+      window.clearTimeout(item.timer);
+      item.timer = null;
+      item.saved = state;
+      item.current = state;
+      item.past = [];
+      item.future = [];
+      for (const box of state.boxes) {
+        item.seen.add(box.id);
+      }
+      return state;
     },
     /**
      * Go back one change on an image.

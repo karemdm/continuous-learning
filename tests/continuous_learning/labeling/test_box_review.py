@@ -95,6 +95,39 @@ def test_reject_keeps_the_suggestion_apart_and_never_adds_a_box():
     assert updated == {"by": "human", "at": STAMP, "via": "reject", "suggestion": "s2"}
 
 
+def test_a_moved_box_is_accepted_as_corrected_in_one_answer_with_what_was_suggested():
+    moved = (0.62, 0.12, 0.2, 0.2)
+    after, updated = review_boxes(block(), ReviewOp("s1", "accept", None, moved), False, STAMP)
+    added = after.objects[-1]
+    assert (added["class"], added["source"], added["bbox"]) == ("c1", "corrected", list(moved))
+    assert added["from"]["suggestion"] == "s1" and updated["via"] == "accept"
+    same, _ = review_boxes(block(), ReviewOp("s1", "accept", None, (0.6, 0.1, 0.2, 0.2)), False, STAMP)
+    assert same.objects[-1]["source"] == "confirmed"
+
+
+def test_a_moved_box_is_clamped_to_the_image_and_may_change_the_class_too():
+    after, _ = review_boxes(block(), ReviewOp("s2", "correct", "c1", (0.9, 0.9, 0.5, 0.5)), False, STAMP)
+    added = after.objects[-1]
+    assert (added["class"], added["source"]) == ("c1", "corrected")
+    assert [round(value, 6) for value in added["bbox"]] == [0.9, 0.9, 0.1, 0.1]
+    kept, _ = review_boxes(block(), ReviewOp("s2", "correct", None, (0.4, 0.4, 0.2, 0.2)), False, STAMP)
+    assert kept.objects[-1]["class"] == "c2"
+
+
+@pytest.mark.parametrize(
+    ("op", "batch"),
+    [
+        (ReviewOp("s1", "accept", None, (1.2, 0.1, 0.2, 0.2)), False),
+        (ReviewOp("s1", "accept", None, (0.1, 0.1, 0.0, 0.2)), False),
+        (ReviewOp("s1", "accept", None, (0.1, 0.1, 0.2, 0.2)), True),
+        (ReviewOp("s1", "reject", None, (0.1, 0.1, 0.2, 0.2)), False),
+    ],
+)
+def test_a_box_without_area_or_with_a_batch_or_a_reject_is_refused(op, batch):
+    with pytest.raises(InvalidRequest):
+        review_boxes(block(), op, batch, STAMP)
+
+
 @pytest.mark.parametrize(
     ("op", "batch", "error"),
     [

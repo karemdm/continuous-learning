@@ -31,6 +31,7 @@ import { readSetting, writeSetting } from "../shell/store.js";
 import { anchorToasts, showToast } from "../shell/toast.js";
 import { chooseType, typePath } from "../shell/types.js";
 import { createBoxEditor, nextOpacity } from "./box-editor.js";
+import { createBoxReview } from "./box-review.js";
 import { createBoxSession } from "./box-session.js";
 import { classSwatch } from "./class-chip.js";
 import { createClassPicker } from "./class-picker.js";
@@ -44,6 +45,7 @@ import { createLabelQueue } from "./label-queue.js";
 import { createScopeStrip, formatScope, parseScope, readScopeSummary, scopeExists } from "./label-scope.js";
 import { createLabelTabs } from "./label-tabs.js";
 import { createMenu } from "./menu.js";
+import { suggestionChip } from "./provenance-chip.js";
 import { TOOLS, createToolRail } from "./label-tools.js";
 import { WHOLE, createScopeBar, scopeQuery } from "./scope-bar.js";
 import { readScope } from "./label-screen.js";
@@ -191,6 +193,17 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     digitOf: (id) => { const place = classes.findIndex((item) => item.id === id); return place >= 0 && place < 9 ? place + 1 : null; },
   });
   editor.setFill(fill);
+  const review = createBoxReview({
+    host: canvas.layer("suggestions"),
+    projectId: project.id,
+    type: project.type,
+    session,
+    classOf: (id) => byId.get(id),
+    imageId: () => queue.current()?.id ?? null,
+    onChange: () => paintCurrent(),
+    onSaved: reviewSaved,
+    announce: (text) => announce(text),
+  });
 
   let queueOpen = (readSetting(QUEUE_KEY) ?? (window.matchMedia(QUEUE_OPEN_FROM).matches ? "open" : "closed")) === "open";
   const rail = createToolRail({
@@ -247,7 +260,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     onPresent: (classId) => toggleAbsent(classId),
     onDuplicate: (id) => editor.duplicate(id),
     onVisibility: (hidden, isolated) => editor?.setVisibility(hidden, isolated),
-    onHideAll: (on) => editor?.setPeek(on),
+    onHideAll: (on) => { editor?.setPeek(on); review?.setPeek(on); },
   });
   draw.save.addEventListener("click", () => retryLast?.());  // the sign of a failed save retries it
   const auto = q("#label-auto");
@@ -521,6 +534,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     q("#label-fit").disabled = zoom === 1;
     q("#label-zoom-out").disabled = zoom === 1;
     editor?.setZoom(zoom);
+    review?.setZoom(zoom);
   }
 
   /**
@@ -561,6 +575,11 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       );
       return;
     }
+    const guess = review.selected();
+    if (guess) {
+      holder.replaceChildren(...reviewStrip(guess));
+      return;
+    }
     const current = byId.get(currentId);
     const state = currentState();
     const known = state ? imageState(state) : null;
@@ -576,6 +595,52 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     // the how-to is for the first boxes of a project; after the first drawn box it lives in the `?` dialog
     const hint = readSetting(hintKey) === "seen" ? null : el("span", { class: "muted current-how", text: t("ui.boxes.hint", { name: current?.name ?? "" }) });
     holder.replaceChildren(...[word, el("span", { class: "current-state", text: t("ui.boxes.count", { count }) }), hint].filter(Boolean));
+  }
+
+  /**
+   * Build the strip of the suggested box that is selected: its place in the list, its chip and the answers.
+   * @param {Object} guess - the suggested box.
+   * @returns {HTMLElement[]} the parts of the strip.
+   */
+  function reviewStrip(guess) {
+    const look = review.look(guess);
+    const editing = review.editing();
+    return [
+      el("span", { class: "current-state", text: t("ui.boxreview.position", { index: formatNumber(review.index() + 1), total: formatNumber(review.count()) }) }),
+      suggestionChip(byId.get(look.classId) ?? null, guess.level),
+      el(
+        "span",
+        { class: "answer-buttons", role: "group", "aria-label": t("ui.review.answers") },
+        el("button", { type: "button", class: "btn btn-primary", text: t("ui.review.accept"), title: t("ui.review.accept_key"), onclick: () => answerSuggestion(false) }),
+        el("button", { type: "button", class: "btn btn-secondary", text: t("ui.boxreview.correct"), title: t("ui.boxreview.correct_key"), "aria-pressed": String(editing), onclick: () => review.setEditing(!editing) }),
+        el("button", { type: "button", class: "btn btn-secondary", text: t("ui.review.reject"), title: t("ui.review.reject_key"), onclick: () => answerSuggestion(true) }),
+      ),
+      el("span", { class: "muted current-how", text: t(editing ? "ui.boxreview.editing" : "ui.boxreview.hint") }),
+    ];
+  }
+
+  /**
+   * Answer the selected suggested box, and open the next image when it was the last one of this image.
+   * @param {boolean} reject - true for Reject, false for Accept.
+   */
+  function answerSuggestion(reject) {
+    if ((reject ? review.reject() : review.accept()) && review.count() === 0 && autoAdvance) {
+      queue.move(1);
+    }
+  }
+
+  /**
+   * Take an answer (or an undo) of a suggested box that the server saved: show the label it made.
+   * @param {string} imageId - the image.
+   * @param {Object} state - what the server keeps now.
+   */
+  function reviewSaved(imageId, state) {
+    saved(imageId, state);
+    if (queue.current()?.id === imageId) {
+      editor.setBoxes(state.boxes, session.seen(imageId));
+      paintShapes();
+      paintCurrent();
+    }
   }
 
   /**
@@ -659,6 +724,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     if (!state) {
       return;
     }
+    review.forgetUndo(image.id);  // the last write is now a change of the person, not an answer
     // a class gets a box: it is no longer "not here"
     const absent = state.absent.filter((classId) => !boxes.some((box) => box.class_id === classId));
     recount(state, { ...state, boxes, absent });
@@ -769,6 +835,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     q("#label-dimensions").textContent = image ? t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }) : "";
     selectedId = null;
     editor.setBoxes([]);
+    review.clear();
     shapes.resetView();
     paintShapes();
     paintCurrent();
@@ -779,12 +846,15 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     }
     q("#label-canvas").classList.remove("is-empty");
     editor.setImage(image.width, image.height);
+    review.setImage(image.width, image.height);
+    review.open(image.id);
     canvas.show({ thumb: `/api/images/${image.id}/thumb`, src: `/api/images/${image.id}/file`, alt: image.name, width: image.width, height: image.height });
     for (let step = 1; step <= PRELOAD_AHEAD; step += 1) {
       const next = queue.itemAt(index + step);
       if (next) {
         canvas.preload(`/api/images/${next.id}/file`);
         session.load(next.id).catch(() => undefined);
+        review.prefetch(next.id);
       }
     }
     session.load(image.id).then(
@@ -807,6 +877,10 @@ export async function mountBoxes(root, project, signal, scope, restart) {
    */
   function travel(back) {
     const image = queue.current();
+    if (back && image && review.canUndo(image.id)) {
+      review.undo(image.id);  // the last write was an answer to a suggested box: the server takes it back
+      return;
+    }
     const before = image ? session.state(image.id) : null;
     const state = image ? (back ? session.undo(image.id) : session.redo(image.id)) : null;
     if (state !== null && before) {
@@ -886,22 +960,25 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   // ---------- keys ----------
   registerScopedHotkeys(
     [
+      { match: (event) => review.active() && !event.shiftKey && (event.code === "KeyA" || (["Enter", "NumpadEnter"].includes(event.code) && editor.tool() !== "box" && !event.target.closest?.("button, a, summary"))), label: "A / Enter", description: () => t("ui.boxes.keys.review_accept"), handler: () => answerSuggestion(false) },
+      { match: (event) => review.active() && event.code === "KeyE", label: "E", description: () => t("ui.boxes.keys.review_correct"), handler: () => review.setEditing(!review.editing()) },
+      { match: (event) => review.active() && event.code === "KeyX", label: "X", description: () => t("ui.boxes.keys.review_reject"), handler: () => answerSuggestion(true) },
       { codes: ["KeyV"], label: "V", description: () => t("ui.boxes.keys.select"), handler: () => setTool("select") },
       { codes: ["KeyB"], label: "B", description: () => t("ui.boxes.keys.box"), handler: () => setTool("box") },
       // the behaviour of H (tap to hide or show every shape, hold to peek) is in the key listeners below; this row only lists it
       { codes: ["KeyH"], label: "H", description: () => t("ui.boxes.keys.hide_all"), handler: () => {} },
-      { match: (event) => DIGIT.test(event.code) && !event.shiftKey, label: "1–9", description: () => t("ui.boxes.keys.class"), handler: (event) => { const item = classes[Number(event.code.slice(-1)) - 1]; if (item) { chooseClass(item); } } },
+      { match: (event) => DIGIT.test(event.code) && !event.shiftKey, label: "1–9", description: () => t("ui.boxes.keys.class"), handler: (event) => { const item = classes[Number(event.code.slice(-1)) - 1]; if (item) { if (review.editing()) { review.setClass(item.id); } else { chooseClass(item); } } } },
       { match: (event) => event.key === "/" && !event.shiftKey, label: "/", description: () => t("ui.label.keys.search"), handler: () => picker.focusSearch() },
       { match: (event) => event.code === "Enter" && editor.tool() === "box" && !event.target.closest?.("button, a, summary"), label: "Enter", description: () => t("ui.boxes.keys.add"), handler: () => editor.addAtCentre(visible()) },
-      { match: (event) => event.code in ARROWS && !event.ctrlKey && editor.selected() !== null, label: "← ↑ → ↓", description: () => t("ui.boxes.keys.nudge"), handler: (event) => { const [dx, dy] = ARROWS[event.code]; const step = event.shiftKey ? BIG_STEP : 1; editor.nudge(dx * step, dy * step); } },
-      { match: (event) => event.code in ARROWS && editor.selected() !== null, mod: true, label: "Ctrl / ⌘ + ← ↑ → ↓", description: () => t("ui.boxes.keys.resize"), handler: (event) => { const [dx, dy] = ARROWS[event.code]; const step = event.shiftKey ? BIG_STEP : 1; editor.resizeBy(dx * step, dy * step); } },
+      { match: (event) => event.code in ARROWS && !event.ctrlKey && (editor.selected() !== null || review.editing()), label: "← ↑ → ↓", description: () => t("ui.boxes.keys.nudge"), handler: (event) => { const [dx, dy] = ARROWS[event.code]; const step = event.shiftKey ? BIG_STEP : 1; if (review.editing()) { review.nudge(dx * step, dy * step); } else { editor.nudge(dx * step, dy * step); } } },
+      { match: (event) => event.code in ARROWS && (editor.selected() !== null || review.editing()), mod: true, label: "Ctrl / ⌘ + ← ↑ → ↓", description: () => t("ui.boxes.keys.resize"), handler: (event) => { const [dx, dy] = ARROWS[event.code]; const step = event.shiftKey ? BIG_STEP : 1; if (review.editing()) { review.resizeBy(dx * step, dy * step); } else { editor.resizeBy(dx * step, dy * step); } } },
       { codes: ["ArrowLeft"], label: "←", description: () => t("ui.label.keys.previous"), handler: () => queue.move(-1) },
       { codes: ["ArrowRight"], label: "→", description: () => t("ui.label.keys.next"), handler: () => queue.move(1) },
-      { match: (event) => event.code === "Tab" && onImage(event.target), label: "Tab", description: () => t("ui.boxes.keys.walk"), handler: (event) => { const box = editor.walk(event.shiftKey ? -1 : 1); if (box) { announce(editor.describe(box)); } } },
+      { match: (event) => event.code === "Tab" && onImage(event.target), label: "Tab", description: () => t("ui.boxes.keys.walk"), handler: (event) => { if (review.count() > 0) { review.walk(event.shiftKey ? -1 : 1); return; } const box = editor.walk(event.shiftKey ? -1 : 1); if (box) { announce(editor.describe(box)); } } },
       { codes: ["Delete", "Backspace"], label: "Delete", description: () => t("ui.boxes.keys.delete"), handler: () => editor.deleteSelected() },
       { codes: ["KeyZ"], mod: true, label: "Ctrl / ⌘ + Z", description: () => t("ui.label.keys.undo"), handler: () => travel(true) },
       { match: (event) => (event.code === "KeyZ" && event.shiftKey) || event.code === "KeyY", mod: true, label: "Ctrl / ⌘ + Shift + Z", description: () => t("ui.boxes.keys.redo"), handler: () => travel(false) },
-      { codes: ["Escape"], label: "Esc", description: () => t("ui.boxes.keys.escape"), handler: () => { if (!editor.cancel()) { if (editor.selected()) { editor.select(null); } else if (draw.isOpen()) { draw.close(); } else { setTool("select"); } } } },
+      { codes: ["Escape"], label: "Esc", description: () => t("ui.boxes.keys.escape"), handler: () => { if (review.editing()) { review.setEditing(false); } else if (!editor.cancel()) { if (editor.selected()) { editor.select(null); } else if (draw.isOpen()) { draw.close(); } else { setTool("select"); } } } },
       { codes: ["KeyO"], label: "O", description: () => t("ui.boxes.keys.fill"), handler: cycleFill },
       { codes: ["KeyN"], label: "N", description: () => t("ui.boxes.keys.not_here"), handler: () => toggleAbsent(currentId) },
       { match: (event) => event.code === "Enter" || event.code === "NumpadEnter", mod: true, label: "Ctrl / ⌘ + Enter", description: () => t("ui.boxes.keys.complete"), handler: () => toggleComplete() },
@@ -987,7 +1064,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       paintQueue();
       paintZoom(canvas.zoom());
       paintSave(q("#label-save").dataset.state ?? "saved");
-      paintCurrent();
+      review.redraw();
     },
     { signal },
   );

@@ -2308,6 +2308,9 @@ def test_the_box_screen_registers_every_shortcut_of_the_design():
         "type",
         "not_here",
         "complete",
+        "review_accept",
+        "review_correct",
+        "review_reject",
     }
     for code in ("KeyV", "KeyB", "KeyO", "KeyT", "KeyN", "Delete", "KeyZ", "Escape"):
         assert f'"{code}"' in screen, code
