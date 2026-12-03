@@ -2254,7 +2254,7 @@ def test_learn_again_in_train_is_primary_and_disabled_with_its_reason_when_no_fa
     panel = read_static("js", "components", "learn-panel.js")
     assert 'picker.family() === null ? t("ui.models.picker.none_usable") : ""' in train
     assert "primary: true" in train and "compact: true" in train
-    assert train.index("memoryHost, el(") < train.index("start, learn.button")
+    assert train.index("memoryHost, boxAuto.element, el(") < train.index("start, learn.button")
     assert 'primary ? "btn-primary" : "btn-secondary"' in panel and 'choice !== ""' in panel
     assert "ui.learn.failure.again" in panel and "ui.learn.failure.details" in panel
     assert "notice notice-danger" in panel
