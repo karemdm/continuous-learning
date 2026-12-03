@@ -1,1 +1,0 @@
-- The DINOv2 fine-tuning family is shown under the DINO family of Train.

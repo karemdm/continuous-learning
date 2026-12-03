@@ -1,1 +1,0 @@
-- SAM 2.1 component (#214): the shared network `sam21` (tiny, small, base+, large; Apache-2.0, pinned checkpoints) downloads only with consent and a SHA-256 check, encodes images once into a disk-capped embedding cache (`cache/sam/`), decodes point and box prompts and generates automatic masks; `GET /api/ml/sam` shows the weights, the cache and the `sam` extra install command.

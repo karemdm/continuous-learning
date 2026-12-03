@@ -1,1 +1,0 @@
-- An answer to a suggestion that a newer version replaced meanwhile is refused (409 `suggestion_changed`) and writes nothing; the summary says which version the suggestions come from (`suggestions.model`).

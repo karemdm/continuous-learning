@@ -1,1 +1,0 @@
-- Learning again on its own now starts after 20 new labels by default instead of 10: it stays close to learning at every label (mean macro-F1 gap about 0.01 in an offline replay on a real project) with half the versions.

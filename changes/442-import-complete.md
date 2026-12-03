@@ -1,1 +1,0 @@
-- Import with boxes (COCO, YOLO, CVAT XML): the new option "These files list every object in each image", on by default, marks every imported image Complete, or No object when the file lists no box; off, the images stay In progress.

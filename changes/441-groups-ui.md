@@ -1,1 +1,0 @@
-- With six or more networks in two or more families, Train first shows the families as cards (the recommended one first and marked, how many networks each has and how many can run here), then the networks of the chosen family with a filter of the ways of learning; the arrows move between cards.

@@ -1,1 +1,0 @@
-- Models: Versions is a table of one-line rows with no scroll box (the validation moves into the version card), Runs has 40 px rows, no underlined links and no empty measure column, Train keeps the family cards choosable and puts the Learn button at the right of a sticky footer, and number tiles use the system face (#541, #539).

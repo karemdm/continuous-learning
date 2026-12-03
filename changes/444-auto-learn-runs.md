@@ -1,1 +1,0 @@
-- Runs marks the learnings that started on their own: the Started from column says Auto (Automático) and the run shows an Auto chip next to its name.

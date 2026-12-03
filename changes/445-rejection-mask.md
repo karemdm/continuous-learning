@@ -1,1 +1,0 @@
-- Rejections: the index keeps the classes a person rejected on an image, and the mask that offers the next class of a suggestion instead of a rejected one (at most Uncertain; "Don't know" with no class when every class was rejected).

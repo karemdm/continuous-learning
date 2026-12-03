@@ -1,1 +1,0 @@
-- Label: a suggestion that skips a rejected class says "You rejected Snow before.", the Info tab lists the rejections with Forget and Undo, the history lists them, and the version card counts the images whose suggestion used a rejection.

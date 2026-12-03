@@ -1,1 +1,0 @@
-- Segmentation docs list ten more planned families (EoMT, D-FINE-seg, SegGPT, SANSA, Grounded SAM 2, CLIPSeg, nnU-Net, BiRefNet) and a "Networks not included" table with the reason for each network left out.

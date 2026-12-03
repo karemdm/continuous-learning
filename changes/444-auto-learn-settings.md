@@ -1,1 +1,0 @@
-- A project type can keep a setting to learn again on its own after a number of new examples (off by default, 5 to 1000, 10 suggested): GET and PUT .../auto-learn save it, and nothing starts yet.

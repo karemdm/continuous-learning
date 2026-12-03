@@ -1,1 +1,0 @@
-- Most useful first: `ml/ranking.py` orders the images nobody labelled (k-center before the first version, then Don't know and low margins spread in blocks), measured by an offline replay against a random order on three datasets.

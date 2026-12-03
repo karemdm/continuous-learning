@@ -1,1 +1,0 @@
-- Models > Runs shows every learning of the type, newest first: learnings from examples and trainings in one table with the reference measure, examples, duration, state, version and where it started, cancelled and failed runs with their reason, paging, keyboard moves, a link to open a run and a list of cards on a phone.

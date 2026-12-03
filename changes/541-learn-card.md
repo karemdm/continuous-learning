@@ -1,1 +1,0 @@
-- Models > Train: the card "This run" keeps its main button at the bottom right, always in view, and says Off once; the auto-learn block is one component in Label and Models (96 px field with stepper, state line, explanation in an info popover), and class chips use 8 x 6 gaps with a "+N" popover past 12 classes.

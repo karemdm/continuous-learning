@@ -1,1 +1,0 @@
-- The export dialog of a type of boxes says how many of the labeled images are in progress, complete and with no object, and the guides describe the four states of an image of boxes.

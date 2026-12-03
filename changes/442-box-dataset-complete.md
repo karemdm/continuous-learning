@@ -1,1 +1,0 @@
-- Detection training reads only Complete and No object images: an In progress image may miss objects, which would be taught as background, so it is left out.

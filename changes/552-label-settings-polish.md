@@ -1,1 +1,0 @@
-- Label shows the suggestion chip once, choosing the class the model guessed counts as accepting it (`confirmed`) in the API too, the Order menu explains "Uncertain first" and "Most useful first" behind a **?** button, the queue toolbar is one row from 1280 px, and Settings separates the types of the project from the types it can add.

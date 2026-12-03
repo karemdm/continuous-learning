@@ -1,1 +1,0 @@
-- Label: the note about a class you rejected before stays inside the answer strip on wide screens and ends in an ellipsis, with the full text on hover.

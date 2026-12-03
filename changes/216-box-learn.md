@@ -1,1 +1,0 @@
-- Models > Train learns for an annotation type of boxes: boxes per class, licence and cost chips read from the manifest, a visible reason when a family cannot be used, the steps of the training and a line with what the version learned and measured; Versions shows mAP50, mAP50-95, recall and precision of a detection version.

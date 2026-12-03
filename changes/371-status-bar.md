@@ -1,1 +1,0 @@
-- Data for boxes opens, under Labeled, a row of states with counts (All, In progress, Complete, No object) instead of the Complete, With boxes and Empty chips, and thumbnails show the state of each image with an icon and a tooltip.

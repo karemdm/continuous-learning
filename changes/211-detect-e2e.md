@@ -1,1 +1,0 @@
-- Detection: the whole path is checked through the API with `fake-detect`: boxes, training, a card measured on the reference boxes, box suggestions reviewed one by one and kept blind on the images kept to measure.

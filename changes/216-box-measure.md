@@ -1,1 +1,0 @@
-- Evaluate measures a version of boxes: mAP50, mAP50-95, recall and precision with their interval drawn, the table per class beside the precision-recall curve, the classes under the floor of reference boxes named, and precision counted only on images whose reference lists every object.

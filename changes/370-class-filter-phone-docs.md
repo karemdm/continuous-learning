@@ -1,1 +1,0 @@
-- On a phone the class filter keeps its chips on one line (they scroll inside their row, never the page) and the class filter is described in the UX guide.

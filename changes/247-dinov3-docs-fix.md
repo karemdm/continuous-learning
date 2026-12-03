@@ -1,1 +1,0 @@
-- Model docs: DINOv3 weights are ungated through the timm copies (custom licence), so INSID3 and the DINOv3 classification family are no longer marked gated; the YOLO-seg and Grounded SAM 2 segmentation rows are split into two.

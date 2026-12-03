@@ -1,1 +1,0 @@
-- The guides describe the families and networks of Train, the grouped and flat modes, the recommendation and the choice kept in the address.

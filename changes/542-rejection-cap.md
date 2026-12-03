@@ -1,1 +1,0 @@
-- After a person rejects the classes a suggestion lists, the next class is offered while one is left (the model keeps the whole ranking it needs), still at most Uncertain, and the level counts of version cards, Runs and job results use the same capped levels as the Label list.

@@ -1,1 +1,0 @@
-- Evaluate shows the errors of a version of boxes, read only: Extra box, Duplicate, Wrong class, Poor fit and Missed with icon and word, the images worst first, the reference and the model side by side or overlaid, a score slider that only looks, and the keys J, K, 1 to 5 and H.

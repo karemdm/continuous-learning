@@ -1,1 +1,0 @@
-- Images of a type of boxes have four exclusive states (To label, In progress, Complete, No object) in the images list (status) and the labels summary; the old marks filter stays for one release.

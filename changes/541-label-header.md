@@ -1,1 +1,0 @@
-- Label header: "Learn again on its own: Off · Set up" opens a popover (a sheet on a phone), the toolbar has at most two rows and the model line is a tooltip, so the stage starts at most 200 px from the top at 1280 x 800.

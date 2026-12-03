@@ -1,1 +1,0 @@
-- The Overview card Labels lines up its rows on a four-column grid (marker, name, count, link), puts the link under the name on a phone and no longer repeats the markers in a legend.

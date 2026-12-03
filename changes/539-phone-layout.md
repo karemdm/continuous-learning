@@ -1,1 +1,0 @@
-- The Models tabs no longer scroll sideways on a phone and the Accept, Other class and Reject bar on Label no longer covers the photo.

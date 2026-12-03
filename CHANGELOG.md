@@ -11,6 +11,104 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.3.3 - 2026-12-03
+
+- Label shows the suggestion chip once, choosing the class the model guessed counts as accepting it (`confirmed`) in the API too, the Order menu explains "Uncertain first" and "Most useful first" behind a **?** button, the queue toolbar is one row from 1280 px, and Settings separates the types of the project from the types it can add.
+- Smaller fixes from a QA round: the auto-learn setting refuses a switch or number that is not a boolean or an integer, processor names keep EPYC, Threadripper and Snapdragon, a learning started by a person says Manual with its device, Runs fits at 1280 px, a forgotten rejection leaves the suggestion too, the box import preview follows "every object listed" and counts boxes with no area, and the auto state shows the version a running learning builds on.
+- After a person rejects the classes a suggestion lists, the next class is offered while one is left (the model keeps the whole ranking it needs), still at most Uncertain, and the level counts of version cards, Runs and job results use the same capped levels as the Label list.
+- Label header: "Learn again on its own: Off · Set up" opens a popover (a sheet on a phone), the toolbar has at most two rows and the model line is a tooltip, so the stage starts at most 200 px from the top at 1280 x 800.
+- Label has the same 20/28 page title as the other screens, keeps the sidebar the person chose, shows the answers as 32 px buttons, keeps the class names aligned from the tenth class on, hides the keyboard badges and gives tabs, rows and the "go to the next image" check a 44 px target on touch, and the activity button has a tooltip (#541, #539).
+- Models > Train: the card "This run" keeps its main button at the bottom right, always in view, and says Off once; the auto-learn block is one component in Label and Models (96 px field with stepper, state line, explanation in an info popover), and class chips use 8 x 6 gaps with a "+N" popover past 12 classes.
+- Models: Versions is a table of one-line rows with no scroll box (the validation moves into the version card), Runs has 40 px rows, no underlined links and no empty measure column, Train keeps the family cards choosable and puts the Learn button at the right of a sticky footer, and number tiles use the system face (#541, #539).
+- Overview and Data: the Tasks table is full width above Labels and Classes with one Open button and a menu; the Data toolbar is two rows (segments with Review in Label and the size, then task and filters), every tile has the same solid frame, the filter for images kept to measure is a neutral chip, the model line is one folded strip, a finished import is green unless something needs attention, and the reason a disabled Learn button gives sits under the buttons.
+- Versions are cards under 768 px, with labelled values and one fill for the selected one, and the answer bar of a suggestion on Label is in the flow under the image with 44 px buttons and short labels.
+- Label: the note about a class you rejected before stays inside the answer strip on wide screens and ends in an ellipsis, with the full text on hover.
+- Train family cards show two badges (Recommended, speed) and one line with the rest behind Details, Evaluate with no images kept to measure is one empty state that opens the import in Data, and every screen draws its loading shape only after 150 ms with a Try again after 8 s.
+- Label keeps the auto-learn setting in a one-line header bar with a popover and the queue toolbar in two rows, so the image starts near the top; a "Don't know" suggestion no longer offers Reject (the server refuses it too).
+- The Models tabs no longer scroll sideways on a phone and the Accept, Other class and Reject bar on Label no longer covers the photo.
+- Wording: one name for the images kept to measure ("reservadas para medir") and one meaning each for current and latest, plain-word glosses for macro-F1, recall, head and ONNX, the leave-one-out figure labelled as the version's own examples, a note on why n differs between Runs and Compare, stable Label segment counts, and learning again on its own now starts as soon as the new examples reach its number (#539, #541).
+- CI runs macOS only on main; pull requests and other branches use Linux and Windows.
+- Planned families for PatchCore, PaDiM, EfficientAD, AdaCLIP, AnomalyVFM and FROST (#492 to #497), a "Networks not included" table for classification, and corrected reasons for networks left out of the anomaly and segmentation pages.
+- Segmentation docs add five planned families (GF-SAM, SINE, Matcher, YOLO-seg, SEEM) and corrected reasons in "Networks not included" for the networks checked again.
+- The anomaly and interactive model pages list the new planned families (issues #467 to #474, #476 to #478, #488 to #490) and a table of the networks checked and left out, each with its reason.
+- Detection docs list six more planned families (CountGD, YOLOX, DEIMv2, Grounding DINO, DE-ViT, Slim-DETR) and the networks checked and left out (#455).
+- Segmentation docs list ten more planned families (EoMT, D-FINE-seg, SegGPT, SANSA, Grounded SAM 2, CLIPSeg, nnU-Net, BiRefNet) and a "Networks not included" table with the reason for each network left out.
+- The model docs no longer list a random-projection size (`rp_dims`): on real cached embeddings it did not improve the memory head.
+- ONNX export of memory versions (#448): a version of a memory classification family (`cls-memory-dinov2`,
+  `cls-memory-siglip2`, `cls-memory-timm`) exports like a fine-tuned one, from Models > Versions or `POST
+  .../models/{n}/export`. The learning keeps the head of each version (`models/m<N>/head.npz`), and the export
+  fuses the backbone (same size and rotation averaging) with that head into one `model.onnx` whose outputs are
+  the scores of the classes and the distance to the nearest examples; `model.json` carries the classes, the
+  preprocessing and the thresholds of the levels. A version learned before the head was kept is refused with
+  `model_not_exportable` (409, pt and en).
+- Most useful first: every learning from examples keeps the most useful order of the images it answered for (`models/m<N>/order.json`), and `GET .../images?sort=useful` lists To label and Suggestions to review in that order, each image with its reason in words; images kept to measure stay last and never get a reason.
+- Label: the menu Order of To label and Suggestions to review offers Most useful first, explained in words, with the reason of each image (Unsure, Looks new, Adds variety) on its thumbnail; the choice is remembered per project.
+- Most useful first: `ml/ranking.py` orders the images nobody labelled (k-center before the first version, then Don't know and low margins spread in blocks), measured by an offline replay against a random order on three datasets.
+- Label: when a newer version writes other suggestions, the line of the model changes in place to "Updated by mN. Show the new suggestions" with Show (Shift+N); nothing under the hands of the person moves until Show, which reloads the list at the same place, and an answer to a replaced suggestion is refused and redrawn.
+- Docs: the guides describe the line that offers the suggestions of a newer version in Label and the refusal of an answer to a replaced suggestion.
+- An answer to a suggestion that a newer version replaced meanwhile is refused (409 `suggestion_changed`) and writes nothing; the summary says which version the suggestions come from (`suggestions.model`).
+- Rejections: the index keeps the classes a person rejected on an image, and the mask that offers the next class of a suggestion instead of a rejected one (at most Uncertain; "Don't know" with no class when every class was rejected).
+- Rejections count in the next learning: a class a person rejected on an image is not offered again there (the next class, at most Uncertain), the version card counts those images, and a rejection can be forgotten.
+- Rejections: an offline harness on real images measures four ways of using them in the next learning; only the mask of the rejected class meets the rule, the anti-prototype and the complementary-label ridge were measured and not adopted.
+- Label: a suggestion that skips a rejected class says "You rejected Snow before.", the Info tab lists the rejections with Forget and Undo, the history lists them, and the version card counts the images whose suggestion used a rejection.
+- Learning again on its own now starts after 20 new labels by default instead of 10: it stays close to learning at every label (mean macro-F1 gap about 0.01 in an offline replay on a real project) with half the versions.
+- Models > Train and the Learn card of Label have a row "Learn again on its own": a switch, the number of new examples (5 to 1000) and a state line that always says why nothing is happening, with the buttons of the paused states.
+- Runs marks the learnings that started on their own: the Started from column says Auto (Automático) and the run shows an Auto chip next to its name.
+- A project type can keep a setting to learn again on its own after a number of new examples (off by default, 5 to 1000, 10 suggested): GET and PUT .../auto-learn save it, and nothing starts yet.
+- A project type can learn again on its own: when the setting is on, after N new examples the server queues a light learning behind what runs, only with at least 30 examples, no pinned version, every image embedded and the weights present, never touching a label, and the Learn state says what it is doing.
+- Detection training reads only Complete and No object images: an In progress image may miss objects, which would be taught as background, so it is left out.
+- Import with boxes (COCO, YOLO, CVAT XML): the new option "These files list every object in each image", on by default, marks every imported image Complete, or No object when the file lists no box; off, the images stay In progress.
+- Models, Train: a note says how many In progress images detection training leaves out, with a link to show them in Data.
+- The guides describe the families and networks of Train, the grouped and flat modes, the recommendation and the choice kept in the address.
+- The DINOv2 fine-tuning family is shown under the DINO family of Train.
+- With six or more networks in two or more families, Train first shows the families as cards (the recommended one first and marked, how many networks each has and how many can run here), then the networks of the chosen family with a filter of the ways of learning; the arrows move between cards.
+- Each model family names its group (DINO, CLIP-like, Distilled, Efficient CNNs, Domain) and the devices it is recommended on, and the families API gives both.
+- The picker knows when to show networks under families, the order of the groups, which network to start with on each device and how to keep the choice in the address.
+- The networks of Train are one list in the order of the recommendation, each with a Recommended chip where it applies, the range of its sizes and its licence, and the note of a research-only licence.
+- The choice of Train (family, network and size) stays in the address without filling the history, and each part of the summary on top goes to its step.
+- Models > Train names the devices CPU or GPU with a short name and the GPU memory, says when no GPU is found, and a family that needs a GPU says so on a computer without one.
+- The runs API pages by run number, gives one run with its history, joins what each version measured and suggested, and every version says which run made it.
+- Every learning from examples writes its run from the start, with a number per type that never changes, its steps and, when it fails, the reason; trainings carry the same fields.
+- Runs rebuilds the run of every version made before runs were kept, numbers the old training logs, and marks a run left running when the app closed as interrupted.
+- Each version links to the run that made it in Versions, and the guides describe Runs as the history of every learning.
+- Models > Runs shows every learning of the type, newest first: learnings from examples and trainings in one table with the reference measure, examples, duration, state, version and where it started, cancelled and failed runs with their reason, paging, keyboard moves, a link to open a run and a list of cards on a phone.
+- Models > Train lists only the annotation types of the project in its first step, follows the type switcher, and skips the step for a project with one type.
+- DINOv2 ViT-B/14 fine-tuning family (#428): `cls-finetune-dinov2` trains DINOv2 ViT-B/14 with a linear head on
+  all the examples, by LoRA (rank 4, 8 or 16 updates of the attention layers of every block, written in plain
+  PyTorch and folded into the network after the training, so prediction and the ONNX export read a plain timm
+  network) or by its last blocks, with the training, cancel, measure, card and export of `cls-finetune-timm`.
+  Models > Train shows the rule of the family on its row: recommended once every class has about 50 examples
+  and the last two memory versions showed No clear difference, with how far the type is from it (`advice` in
+  the state of `GET .../models`).
+- ConvNeXt or EfficientNet memory family (#426): `cls-memory-timm` learns from examples like
+  `cls-memory-dinov2`, on the frozen ImageNet features of ConvNeXt-T (component `convnext`, 114 MB) or
+  EfficientNet-B0 (component `efficientnet`, 21 MB), both Apache-2.0, downloaded once with consent. The variant
+  of the family chooses its backbone (`POST .../learn` with `{"family": "cls-memory-timm", "variant":
+  "efficientnet-b0"}`), the backbone worker now runs CNNs too, and the family is listed in the family step of
+  Models > Train.
+- Fix: comparing two versions of a detection type answers a clear 409 (in pt and en) instead of a 500, until the detection comparison exists.
+- Fix: the label of one image no longer gives the suggestion of an image kept to measure (classification and boxes) until the person uses "Show suggestion".
+- Overview, Label and Data now count the progress the same way, labeled images out of all the images, through one shared function; the Data header no longer flashes "0 tasks, 0 labeled (0%)" while it loads.
+- The Overview card Labels lines up its rows on a four-column grid (marker, name, count, link), puts the link under the name on a phone and no longer repeats the markers in a legend.
+- Images of a type of boxes have four exclusive states (To label, In progress, Complete, No object) in the images list (status) and the labels summary; the old marks filter stays for one release.
+- Data for boxes opens, under Labeled, a row of states with counts (All, In progress, Complete, No object) instead of the Complete, With boxes and Empty chips, and thumbnails show the state of each image with an icon and a tooltip.
+- The export dialog of a type of boxes says how many of the labeled images are in progress, complete and with no object, and the guides describe the four states of an image of boxes.
+- The image filter of the browser knows the four states of an image of boxes with the same table as the server, so an image leaves a list at once when a write changes its state.
+- The class filter of Data and Label takes several classes: + Class opens a picker with checkboxes, each class is a chip with its x, Clear removes them all, and the counts of the segments follow the classes chosen.
+- The image filter holds a list of classes (any of them) that combines with the other filters, and Data keeps them in the address (?class=c001,c004), so a reload or a link opens the same view.
+- On a phone the class filter keeps its chips on one line (they scroll inside their row, never the page) and the class filter is described in the UX guide.
+- The images list and the labels summary take several classes (repeat class_id, any of them, up to 50) and the class filter now combines with state, suggested, level, task and job instead of replacing them.
+- Model docs: DINOv3 weights are ungated through the timm copies (custom licence), so INSID3 and the DINOv3 classification family are no longer marked gated; the YOLO-seg and Grounded SAM 2 segmentation rows are split into two.
+- The guides describe Train and Evaluate for a type of boxes, the errors view and the setting that offers the test families.
+- Evaluate shows the errors of a version of boxes, read only: Extra box, Duplicate, Wrong class, Poor fit and Missed with icon and word, the images worst first, the reference and the model side by side or overlaid, a score slider that only looks, and the keys J, K, 1 to 5 and H.
+- Models > Train learns for an annotation type of boxes: boxes per class, licence and cost chips read from the manifest, a visible reason when a family cannot be used, the steps of the training and a line with what the version learned and measured; Versions shows mAP50, mAP50-95, recall and precision of a detection version.
+- Evaluate measures a version of boxes: mAP50, mAP50-95, recall and precision with their interval drawn, the table per class beside the precision-recall curve, the classes under the floor of reference boxes named, and precision counted only on images whose reference lists every object.
+- SAM 2.1 component (#214): the shared network `sam21` (tiny, small, base+, large; Apache-2.0, pinned checkpoints) downloads only with consent and a SHA-256 check, encodes images once into a disk-capped embedding cache (`cache/sam/`), decodes point and box prompts and generates automatic masks; `GET /api/ml/sam` shows the weights, the cache and the `sam` extra install command.
+- Review of suggested boxes can be read and answered through the API: the suggestions of an image come with their level, a stale answer is refused, and a batch-accepted box teaches only with the explicit "use as example" flag (#212).
+- Detection: the whole path is checked through the API with `fake-detect`: boxes, training, a card measured on the reference boxes, box suggestions reviewed one by one and kept blind on the images kept to measure.
+- The runner tests that watch time use a clock the test moves itself, so a busy CPU cannot make them fail (#165).
+- App settings has a Storage card: it shows the size of the embeddings cache (per project) and of the downloaded weights, and clears the embeddings of one project or of all and the weights no version uses, after a confirmation that says how much it frees; it is refused while a job runs, and labels, versions and datasets are never deleted. `tools/clean.py` removes the caches the development tools leave in the repository.
+
 ## 0.3.2 - 2026-12-01
 
 - Images kept to measure no longer reveal their level: even with Include images kept to measure, they match no level filter, go last in the review order and are in no per-level count.

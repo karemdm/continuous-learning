@@ -1,1 +1,0 @@
-- Most useful first: every learning from examples keeps the most useful order of the images it answered for (`models/m<N>/order.json`), and `GET .../images?sort=useful` lists To label and Suggestions to review in that order, each image with its reason in words; images kept to measure stay last and never get a reason.

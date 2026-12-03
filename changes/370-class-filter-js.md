@@ -1,1 +1,0 @@
-- The image filter holds a list of classes (any of them) that combines with the other filters, and Data keeps them in the address (?class=c001,c004), so a reload or a link opens the same view.

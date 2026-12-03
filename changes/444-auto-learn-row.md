@@ -1,1 +1,0 @@
-- Models > Train and the Learn card of Label have a row "Learn again on its own": a switch, the number of new examples (5 to 1000) and a state line that always says why nothing is happening, with the buttons of the paused states.

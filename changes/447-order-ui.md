@@ -1,1 +1,0 @@
-- Label: the menu Order of To label and Suggestions to review offers Most useful first, explained in words, with the reason of each image (Unsure, Looks new, Adds variety) on its thumbnail; the choice is remembered per project.

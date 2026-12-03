@@ -1,1 +1,0 @@
-- The guides describe Train and Evaluate for a type of boxes, the errors view and the setting that offers the test families.
