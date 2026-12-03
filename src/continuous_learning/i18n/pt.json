@@ -2001,5 +2001,6 @@
   "ui.activity.kind.box_accept_likely": "Aceitando as caixas prováveis",
   "ui.reason.box_accept_likely": "as caixas prováveis estão sendo aceitas",
   "ui.boxreview.held_strip": "Esta imagem está reservada para medir. Ao salvar caixas, ela sai da medida.",
-  "ui.boxreview.show_held": "Mostrar sugestões"
+  "ui.boxreview.show_held": "Mostrar sugestões",
+  "ui.boxreview.levels": "Níveis mostrados"
 }

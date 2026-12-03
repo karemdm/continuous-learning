@@ -57,7 +57,7 @@ export function sameBox(a, b) {
  * @param {Function} options.onChanged - called with the version (or null) when the server refused an answer because a
  *   newer version replaced the suggestion: nothing was stored, and the screen offers the new version with Show.
  * @param {Function} options.announce - says a sentence through the live strip.
- * @returns {Object} the review: `open`, `prefetch`, `clear`, `setImage`, `setZoom`, `setPeek`, `setThreshold`, `tally`,
+ * @returns {Object} the review: `open`, `prefetch`, `clear`, `setImage`, `setZoom`, `setPeek`, `setThreshold`, `setLevels`, `tally`,
  *   `count`, `selected`, `index`, `active`, `editing`, `setEditing`, `walk`, `select`, `accept`, `reject`,
  *   `acceptable`, `acceptAll`, `setClass`, `nudge`, `resizeBy`, `look`, `redraw`, `undo`, `canUndo`, `forgetUndo`
  *   and `refresh`.
@@ -82,10 +82,12 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
   let gesture = null;
   /** The score under which a suggestion is hidden by the slider (0 shows every one). */
   let threshold = 0;
+  /** The levels the toggles of the bar show; a level that is off is hidden like a score under the slider. */
+  let levels = new Set(["likely", "uncertain"]);
 
   const minW = () => Math.min(1, MIN_IMAGE_PX / size.width);
   const minH = () => Math.min(1, MIN_IMAGE_PX / size.height);
-  const shown = (item) => Number(item.score ?? 0) >= threshold;
+  const shown = (item) => Number(item.score ?? 0) >= threshold && levels.has(item.level);
   const waiting = () => items.filter((item) => !item.pending && shown(item));
 
   /**
@@ -644,6 +646,18 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
      */
     setThreshold(value) {
       threshold = value;
+      if (!waiting().some((entry) => entry.id === selectedId)) {
+        editing = false;
+        selectedId = waiting()[0]?.id ?? null;
+      }
+      render();
+    },
+    /**
+     * Show only the suggestions of some levels (the toggles of the bar); the others stay stored and come back.
+     * @param {Set<string>} next - the levels to show (`likely`, `uncertain`).
+     */
+    setLevels(next) {
+      levels = new Set(next);
       if (!waiting().some((entry) => entry.id === selectedId)) {
         editing = false;
         selectedId = waiting()[0]?.id ?? null;

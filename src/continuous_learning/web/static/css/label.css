@@ -1170,7 +1170,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 /* the bar of the review of suggested boxes: the slider of which boxes to show, the live count, Accept all */
 .box-threshold { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-4); min-block-size: 40px; padding: var(--space-1) var(--space-2); }
 .box-threshold[hidden] { display: none; }
-.threshold-line { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.threshold-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-inline-size: 0; }
 .threshold-end { flex: none; font-size: var(--text-sm); color: var(--text-2); white-space: nowrap; }
 .threshold-range { flex: 1 1 8rem; min-inline-size: 6rem; max-inline-size: 22rem; accent-color: var(--brand); min-block-size: 24px; }
 .threshold-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
@@ -1178,6 +1178,10 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .threshold-ask { position: absolute; inset-inline: 0; inset-block-end: calc(100% + var(--space-1)); z-index: 6; box-shadow: var(--elev-2, 0 4px 16px rgb(0 0 0 / 0.18)); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 .threshold-ask[hidden] { display: none; }
 .threshold-ask-text { margin: 0; flex: 1 1 16rem; font-size: var(--text-base); }
+.threshold-levels { display: flex; gap: var(--space-1); flex: none; }
+.threshold-level { display: inline-flex; align-items: center; gap: var(--space-1); }
+.threshold-level[aria-pressed="true"] { background: var(--selected-soft, var(--brand-soft, var(--surface-2))); border-color: var(--brand); }
+.threshold-level[aria-pressed="false"] .threshold-level-word { display: none; }
 .box-threshold.is-batch-only { grid-template-columns: minmax(0, 1fr); }
 .box-threshold.is-batch-only .threshold-line, .box-threshold.is-batch-only .threshold-count, .box-threshold.is-batch-only .threshold-accept { display: none; }
 /* the dialog of "Accept the likely": a sample of cropped boxes to mark right or wrong, the bound, the job */
@@ -1202,5 +1206,6 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .threshold-range { min-block-size: 44px; max-inline-size: none; }
   .threshold-end { font-size: var(--text-xs, 0.75rem); white-space: normal; max-inline-size: 5.5rem; text-align: center; line-height: 1.2; }
   .threshold-accept, .threshold-batch { min-block-size: 44px; }
+  .threshold-level { min-block-size: 44px; min-inline-size: 44px; justify-content: center; }
   .box-threshold .btn-link { min-block-size: 44px; }
 }

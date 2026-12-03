@@ -2001,5 +2001,6 @@
   "ui.activity.kind.box_accept_likely": "Accepting the likely boxes",
   "ui.reason.box_accept_likely": "the likely boxes are being accepted",
   "ui.boxreview.held_strip": "This image is kept to measure. Saving boxes takes it out of the measure.",
-  "ui.boxreview.show_held": "Show suggestions"
+  "ui.boxreview.show_held": "Show suggestions",
+  "ui.boxreview.levels": "Levels shown"
 }

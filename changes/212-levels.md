@@ -1,0 +1,1 @@
+- The slider of the Label screen of boxes has toggles for the Likely and Uncertain levels: a level that is off is hidden from the image, the count and Accept all, and the choice is kept per project (#212).

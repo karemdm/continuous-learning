@@ -294,6 +294,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     onChange: (value) => { review.setThreshold(value); paintCurrent(); },
     onAcceptAll: () => acceptAll(),
     onBatch: () => openBatch(),
+    onLevels: (levels) => { review.setLevels(levels); paintCurrent(); },
   });
   const review = createBoxReview({
     host: canvas.layer("suggestions"),
@@ -975,6 +976,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       threshold.setBatch(likelyInScope.boxes);
       threshold.setSteps(out.thresholds);
       review.setThreshold(threshold.value());
+      review.setLevels(threshold.levels());
       paintThreshold();
     } catch (error) {
       /* the slider keeps the steps it has */

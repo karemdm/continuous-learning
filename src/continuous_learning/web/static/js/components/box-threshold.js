@@ -19,7 +19,12 @@
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
 import { readSetting, writeSetting } from "../shell/store.js";
+import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
+
+/** The levels a suggested box can have, and the order of their toggles. */
+const BOX_LEVELS = ["likely", "uncertain"];
 
 /**
  * Create the bar.
@@ -29,28 +34,34 @@ import { readSetting, writeSetting } from "../shell/store.js";
  *   the slider.
  * @param {Function} options.onAcceptAll - called when the person confirms "Accept all in this image".
  * @param {Function} options.onBatch - called when the person opens "Accept the likely...".
+ * @param {Function} options.onLevels - called with the Set of levels to show when the person toggles one.
  * @returns {Object} the bar: `element`, `setSteps(thresholds)`, `setTally(tally)`, `value()`, `step(direction)`,
  *   `setBatch(count)`, `askAcceptAll()`, `visible(on)` and `refresh()` (texts again).
  */
-export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch }) {
+export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, onLevels }) {
   const key = `box_threshold_${projectId}`;
   let steps = [0];
   let place = 0;
   let tally = { shown: 0, total: 0, acceptable: 0 };
   let asking = false;
   let batchBoxes = 0;
+  const levelsKey = `box_levels_${projectId}`;
+  const saved = readSetting(levelsKey, BOX_LEVELS.join(",")).split(",").filter((level) => BOX_LEVELS.includes(level));
+  let shownLevels = new Set(saved.length > 0 ? saved : BOX_LEVELS);
+  const levelButtons = new Map(BOX_LEVELS.map((level) => [level, el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-level", onclick: () => toggle(level) }, el("span", { "aria-hidden": "true" }, icon(LEVEL_ICONS[level])), el("span", { class: "threshold-level-word" }))]));
+  const toggles = el("div", { class: "threshold-levels", role: "group" }, ...levelButtons.values());
   const few = el("span", { class: "threshold-end" });
   const many = el("span", { class: "threshold-end" });
   const slider = el("input", { type: "range", class: "threshold-range", min: "0", max: "0", step: "1", value: "0", oninput: () => move(steps.length - 1 - Number(slider.value)) });
   const count = el("span", { class: "threshold-count", role: "status", "aria-live": "polite" });
-  const more = el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => move(0) });
+  const more = el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => showMore() });
   const accept = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-accept", onclick: () => askAcceptAll() });
   const batch = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-batch", onclick: () => onBatch() });
   const ask = el("div", { class: "threshold-ask", role: "group", hidden: true });
   const element = el(
     "div",
     { class: "box-threshold", role: "group", hidden: true },
-    el("div", { class: "threshold-line" }, few, slider, many),
+    el("div", { class: "threshold-line" }, few, slider, many, toggles),
     el("div", { class: "threshold-foot" }, count, more, accept, batch),
     ask,
   );
@@ -68,9 +79,48 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch }
   }
 
   /**
+   * "Show more": every level on and the slider at "Many and risky".
+   */
+  function showMore() {
+    if (shownLevels.size < BOX_LEVELS.length) {
+      shownLevels = new Set(BOX_LEVELS);
+      writeSetting(levelsKey, BOX_LEVELS.join(","));
+      onLevels(new Set(shownLevels));
+    }
+    move(0);
+  }
+
+  /**
+   * Turn a level on or off (at least one stays on) and tell the screen.
+   * @param {string} level - `likely` or `uncertain`.
+   */
+  function toggle(level) {
+    const next = new Set(shownLevels);
+    if (next.has(level)) {
+      next.delete(level);
+    } else {
+      next.add(level);
+    }
+    if (next.size === 0) {
+      return;
+    }
+    shownLevels = next;
+    writeSetting(levelsKey, BOX_LEVELS.filter((item) => next.has(item)).join(","));
+    paint();
+    onLevels(new Set(next));
+  }
+
+  /**
    * Draw the count, the slider and the button again.
    */
   function paint() {
+    toggles.setAttribute("aria-label", t("ui.boxreview.levels"));
+    for (const [level, button] of levelButtons) {
+      button.setAttribute("aria-pressed", String(shownLevels.has(level)));
+      button.setAttribute("aria-label", levelText(level));
+      button.title = levelText(level);
+      button.lastChild.textContent = levelText(level);
+    }
     few.textContent = t("ui.boxreview.threshold.few");
     many.textContent = t("ui.boxreview.threshold.many");
     // the slider runs from few (left) to many (right), so its left end is the highest cutoff
@@ -159,6 +209,12 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch }
       paint();
     },
     value: () => steps[place],
+    /**
+     * Give the levels the toggles show.
+     * @returns {Set<string>} `likely` and `uncertain`, or one of them.
+     */
+    levels: () => new Set(shownLevels),
+
     /**
      * Move the slider one step (the keys `[` and `]`).
      * @param {number} direction - 1 for more boxes, -1 for fewer.
