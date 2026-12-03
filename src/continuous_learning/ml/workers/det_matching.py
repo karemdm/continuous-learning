@@ -489,7 +489,7 @@ class Family:
         target.write_text(json.dumps(description, indent=2), encoding="utf-8")
 
     def predict(self, session: Any) -> dict[str, Any]:
-        """Predict ``inputs.predict`` with the references of ``inputs.weights``.
+        """Predict ``inputs.predict`` with the references of ``inputs.weights`` (its ``.json`` or ``.npz``).
 
         Args:
             session: the protocol session.
@@ -498,8 +498,9 @@ class Family:
             ``{predicted, skipped, cache_hits, predict_seconds}``.
         """
         started = time.monotonic()
-        description = json.loads(Path(str(self.inputs["weights"])).read_text(encoding="utf-8"))
-        with np.load(Path(str(self.inputs["weights"])).with_suffix(".npz"), allow_pickle=False) as stored:
+        weights = Path(str(self.inputs["weights"]))  # either file of the artefact names it
+        description = json.loads(weights.with_suffix(".json").read_text(encoding="utf-8"))
+        with np.load(weights.with_suffix(".npz"), allow_pickle=False) as stored:
             bank = _matching.Bank(
                 [str(name) for name in description["classes"]],
                 stored["vectors"].astype(np.float32),
