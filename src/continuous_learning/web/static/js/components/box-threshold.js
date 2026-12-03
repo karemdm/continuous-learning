@@ -8,6 +8,9 @@
  * shown. It only hides: nothing stored changes. The place is kept per project in the browser. `[` and `]` move it one
  * step. When it hides every box of the image the count says so with "Show more".
  *
+ * "Accept the likely..." opens the batch dialog (`box-batch.js`) for the whole scope; the bar also shows when the
+ * image on screen has no suggestion but the scope still has Likely boxes.
+ *
  * "Accept all in this image" (Shift+A) asks once ("Accept the 3 boxes as they are? They stay as reviewed but are not
  * used as examples.") and is disabled, with its reason, while no Likely box is shown.
  * @module components/box-threshold
@@ -25,27 +28,30 @@ import { readSetting, writeSetting } from "../shell/store.js";
  * @param {Function} options.onChange - called with the score from which suggestions are shown when the person moves
  *   the slider.
  * @param {Function} options.onAcceptAll - called when the person confirms "Accept all in this image".
+ * @param {Function} options.onBatch - called when the person opens "Accept the likely...".
  * @returns {Object} the bar: `element`, `setSteps(thresholds)`, `setTally(tally)`, `value()`, `step(direction)`,
- *   `askAcceptAll()`, `visible(on)` and `refresh()` (texts again).
+ *   `setBatch(count)`, `askAcceptAll()`, `visible(on)` and `refresh()` (texts again).
  */
-export function createBoxThreshold({ projectId, onChange, onAcceptAll }) {
+export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch }) {
   const key = `box_threshold_${projectId}`;
   let steps = [0];
   let place = 0;
   let tally = { shown: 0, total: 0, acceptable: 0 };
   let asking = false;
+  let batchBoxes = 0;
   const few = el("span", { class: "threshold-end" });
   const many = el("span", { class: "threshold-end" });
   const slider = el("input", { type: "range", class: "threshold-range", min: "0", max: "0", step: "1", value: "0", oninput: () => move(steps.length - 1 - Number(slider.value)) });
   const count = el("span", { class: "threshold-count", role: "status", "aria-live": "polite" });
   const more = el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => move(0) });
   const accept = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-accept", onclick: () => askAcceptAll() });
+  const batch = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-batch", onclick: () => onBatch() });
   const ask = el("div", { class: "threshold-ask", role: "group", hidden: true });
   const element = el(
     "div",
     { class: "box-threshold", role: "group", hidden: true },
     el("div", { class: "threshold-line" }, few, slider, many),
-    el("div", { class: "threshold-foot" }, count, more, accept),
+    el("div", { class: "threshold-foot" }, count, more, accept, batch),
     ask,
   );
 
@@ -81,7 +87,12 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll }) {
     accept.disabled = tally.acceptable === 0;
     accept.title = tally.acceptable === 0 ? t("ui.boxreview.accept_all.none") : "";
     accept.setAttribute("aria-disabled", String(tally.acceptable === 0));
-    element.hidden = tally.total === 0;
+    batch.textContent = t("ui.boxbatch.button");
+    batch.disabled = batchBoxes === 0;
+    batch.title = batchBoxes === 0 ? t("ui.boxreview.accept_all.none") : "";
+    batch.setAttribute("aria-disabled", String(batchBoxes === 0));
+    element.hidden = tally.total === 0 && batchBoxes === 0;
+    element.classList.toggle("is-batch-only", tally.total === 0);
     ask.hidden = !asking;
     slider.disabled = steps.length <= 1;
   }
@@ -126,6 +137,14 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll }) {
       steps = thresholds.length > 0 ? [...thresholds] : [0];
       const saved = Number(readSetting(key, "0"));
       place = Math.max(0, Math.min(steps.length - 1, Number.isFinite(saved) ? saved : 0));
+      paint();
+    },
+    /**
+     * Take the number of Likely boxes the scope has (the batch dialog needs at least one).
+     * @param {number} count - the Likely suggested boxes pending review in the scope.
+     */
+    setBatch(count) {
+      batchBoxes = count;
       paint();
     },
     /**

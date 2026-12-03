@@ -7,14 +7,17 @@ annotation type (accept, correct or reject, with the provenance copied from the 
 ``POST .../suggestions/{image_id}/undo`` takes the last one back; ``.../accept`` is kept as an alias.
 """
 
+from functools import partial
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors import InvalidRequest
+from continuous_learning.core.scheduler import LIGHT
 from continuous_learning.data.images import Images
-from continuous_learning.labeling.box_batch import SAMPLE_DEFAULT, SAMPLE_MAX, sample, summarize
+from continuous_learning.labeling.box_accept import ACCEPT_LIKELY, run_accept_likely
+from continuous_learning.labeling.box_batch import SAMPLE_DEFAULT, SAMPLE_MAX, error_bound, sample, summarize
 from continuous_learning.labeling.labels import BOX_TYPES, SUGGESTION_ID, LabelRecord
 from continuous_learning.labeling.review import ACCEPT, ReviewOp, rejected_classes
 from continuous_learning.ml.advice import finetune_advice
@@ -203,6 +206,22 @@ class BoxSampleOut(BaseModel):
     level: str
     seed: int
     boxes: list[BoxSampleItem]
+
+
+class BoxBoundOut(BaseModel):
+    """Answer of ``GET .../suggestions/bound``: ``k`` of "up to about 1 in k may still be wrong"."""
+
+    checked: int
+    wrong: int
+    k: int
+
+
+class AcceptLikelyIn(Strict):
+    """Body of ``POST .../suggestions/accept-likely``: the scope and the explicit opt-in to teach."""
+
+    task: int | None = Field(default=None, ge=1)
+    job: int | None = Field(default=None, ge=1)
+    use_as_example: bool = False
 
 
 class ReviewSet(Strict):
@@ -547,6 +566,65 @@ def get_box_sample(
     return BoxSampleOut(
         level=level, seed=seed, boxes=[BoxSampleItem(**item) for item in sample(pool, level, n, seed)]
     )
+
+
+@router.get(TYPE_PATH + "/suggestions/bound")
+def get_box_bound(
+    annotation_type: str,
+    checked: Annotated[int, Query(ge=1, le=SAMPLE_MAX)],
+    wrong: Annotated[int, Query(ge=0, le=SAMPLE_MAX)] = 0,
+) -> BoxBoundOut:
+    """Say how rare the wrong boxes of a batch may still be after a sample was checked.
+
+    Args:
+        annotation_type: the annotation type (of boxes).
+        checked: how many boxes of the sample the person checked.
+        wrong: how many of them were wrong (at most ``checked``).
+
+    Returns:
+        ``k`` for "up to about 1 in k may still be wrong": the rule of three for no wrong box, the Wilson 95%
+        bound otherwise. 422 ``invalid_request`` for a type that is not of boxes or ``wrong`` above
+        ``checked``.
+    """
+    if annotation_type not in BOX_TYPES or wrong > checked:
+        raise InvalidRequest("annotation_type" if annotation_type not in BOX_TYPES else "wrong")
+    return BoxBoundOut(checked=checked, wrong=wrong, k=error_bound(checked, wrong) or 1)
+
+
+@router.post(TYPE_PATH + "/suggestions/accept-likely", status_code=202)
+def accept_likely(
+    project_id: str,
+    annotation_type: str,
+    body: AcceptLikelyIn,
+    labels: LabelsDep,
+    tasks: TasksDep,
+    scheduler: SchedulerDep,
+) -> JobOut:
+    """Queue the light job that accepts every Likely suggested box of a scope as it is (never one click each).
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type (of boxes).
+        body: the scope (task and job) and ``use_as_example``, the explicit opt-in that the boxes also teach.
+        labels: the label store.
+        tasks: the task store.
+        scheduler: the job queue.
+
+    Returns:
+        The queued ``box_accept_likely`` job; its result has ``accepted``, ``images`` and ``skipped`` (images
+        that could not be written, with the reason). 404 ``task_not_found`` for a task the project lacks, 422
+        ``invalid_request`` for a type that is not of boxes or a ``job`` without a ``task``.
+    """
+    if annotation_type not in BOX_TYPES or (body.job is not None and body.task is None):
+        raise InvalidRequest("annotation_type" if annotation_type not in BOX_TYPES else "job")
+    only = None if body.task is None else tasks.image_ids(project_id, body.task, body.job)
+    run = partial(run_accept_likely, labels, project_id, annotation_type, only, body.use_as_example)
+    params: dict[str, Any] = {"type": annotation_type, "use_as_example": body.use_as_example}
+    if body.task is not None:
+        params["task"] = body.task
+    if body.job is not None:
+        params["job"] = body.job
+    return job_out(scheduler.submit(ACCEPT_LIKELY, run, project_id, params, lane=LIGHT))
 
 
 @router.get(TYPE_PATH + "/suggestions/{image_id}")

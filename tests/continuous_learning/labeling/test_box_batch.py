@@ -1,4 +1,4 @@
-from continuous_learning.labeling.box_batch import rank_steps, sample, summarize
+from continuous_learning.labeling.box_batch import error_bound, rank_steps, sample, summarize
 
 
 def box(number, class_id, level, score):
@@ -48,3 +48,13 @@ def test_a_sample_is_seeded_and_takes_the_classes_in_turn():
     assert len(sample(pool(), "likely", 50, 1)) == 4
     assert sample(pool(), "uncertain", 5, 1)[0]["level"] == "uncertain"
     assert sample([], "likely", 5, 1) == []
+
+
+def test_the_error_bound_is_the_rule_of_three_or_the_wilson_bound():
+    assert error_bound(30, 0) == 10  # 3 / 30
+    assert error_bound(30, 1) == 6  # Wilson 95% upper bound of 1 in 30 is about 17%, not 10%
+    assert error_bound(12, 0) == 4
+    assert error_bound(30, 30) == 1
+    assert error_bound(1, 0) == 1
+    assert error_bound(0, 0) is None
+    assert error_bound(30, 1) < error_bound(30, 0)  # one wrong box can only make the bound worse

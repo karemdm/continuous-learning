@@ -31,6 +31,7 @@ import { readSetting, writeSetting } from "../shell/store.js";
 import { anchorToasts, showToast } from "../shell/toast.js";
 import { chooseType, typePath } from "../shell/types.js";
 import { createBoxEditor, nextOpacity } from "./box-editor.js";
+import { openBoxBatch } from "./box-batch.js";
 import { createBoxReview } from "./box-review.js";
 import { createBoxThreshold } from "./box-threshold.js";
 import { createBoxSession } from "./box-session.js";
@@ -206,6 +207,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   let fill = Number(readSetting(fillKey, "0")) || 0;
   let retryLast = null;
   let summaryTimer = null;
+  let likelyInScope = { boxes: 0, images: 0 };
   let toolBeforeSpace = null;
   let hideKey = null;  // the H key while it is down: `{was, at}` (whether the shapes were hidden, and when)
   let autoAdvance = readSetting(AUTO_KEY, "on") !== "off";
@@ -286,6 +288,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     projectId: project.id,
     onChange: (value) => { review.setThreshold(value); paintCurrent(); },
     onAcceptAll: () => acceptAll(),
+    onBatch: () => openBatch(),
   });
   const review = createBoxReview({
     host: canvas.layer("suggestions"),
@@ -888,16 +891,32 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
+   * Open the dialog that accepts the Likely boxes of the scope as they are, after a sample was checked.
+   */
+  function openBatch() {
+    openBoxBatch({
+      base,
+      scope,
+      likely: likelyInScope,
+      className: (id) => byId.get(id)?.name ?? id,
+      onDone: () => window.location.reload(),  // the labels changed under every cached image: start from what is stored
+    });
+  }
+
+  /**
    * Read the cutoffs of the threshold slider (placed by rank of the scores of the suggestions of the scope).
    * @returns {Promise<void>} resolves when the slider has them (it keeps its steps when they cannot be read).
    */
   async function readSteps() {
     if ((counts?.to_review ?? 0) === 0 && threshold.value() === 0) {
+      threshold.setBatch(0);
       return;
     }
     try {
       const query = new URLSearchParams(scope ? scopeQuery(scope) : {});
       const out = await api(`${base}/suggestions/summary?${query}`, { quiet: true });
+      likelyInScope = { boxes: out.boxes.likely ?? 0, images: out.images.likely ?? 0 };
+      threshold.setBatch(likelyInScope.boxes);
       threshold.setSteps(out.thresholds);
       review.setThreshold(threshold.value());
       paintThreshold();

@@ -1,0 +1,108 @@
+import pytest
+
+from continuous_learning.core.errors import NoSuggestion
+from continuous_learning.core.storage import write_json
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.images import ImageRecord, Images
+from continuous_learning.labeling.box_accept import run_accept_likely
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.projects import Projects
+
+SUGGESTED = [
+    {"class": "c001", "bbox": [0.1, 0.1, 0.4, 0.4], "score": 0.9, "level": "likely"},
+    {"class": "c002", "bbox": [0.5, 0.5, 0.4, 0.4], "score": 0.4, "level": "uncertain"},
+]
+
+
+class Context:
+    def __init__(self, cancel_after=None):
+        self.calls = 0
+        self.cancel_after = cancel_after
+
+    def progress(self, done, total):
+        self.calls += 1
+
+    def cancelled(self):
+        return self.cancel_after is not None and self.calls >= self.cancel_after
+
+
+@pytest.fixture
+def kit(tmp_path):
+    """Give the label store of a detection project with the suggested boxes written on three images."""
+    with Workspace.open(tmp_path / "ws") as workspace:
+        projects = Projects(workspace)
+        images = Images(projects)
+        labels = Labels(projects, images)
+        project = projects.create("Boxes", types=["detection"])
+        classes = Classes(projects, labels.count_class)
+        classes.add(project.id, "Scratch", annotation_type="detection")
+        classes.add(project.id, "Void", annotation_type="detection")
+        pid = project.id
+        ids = [f"{n:016x}" for n in range(1, 4)]
+        records = {
+            key: ImageRecord(key, f"{key}.jpg", (), ".jpg", "x", 10, 4, 3, "2026-01-01", "g") for key in ids
+        }
+        write_json(
+            projects.path_of(pid) / "images.json",
+            {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}},
+        )
+        yield from fill(labels, pid, ids)
+
+
+def fill(labels, pid, ids):
+    """Write the suggested boxes on the three images and hand the store over.
+
+    Args:
+        labels: the label store.
+        pid: the project id.
+        ids: the image ids.
+
+    Yields:
+        ``(labels, pid, ids)``.
+    """
+    for image_id in ids:
+        labels.suggest_boxes_many(pid, [(image_id, {"boxes": SUGGESTED, "model": 2, "run": "j9"})])
+    yield labels, pid, ids
+
+
+def accepted(labels, pid, image_id):
+    return list(labels.get(pid, image_id, annotation_type="detection").objects)
+
+
+def test_the_likely_boxes_of_the_scope_are_accepted_as_a_batch_and_the_uncertain_ones_wait(kit):
+    labels, pid, ids = kit
+    result = run_accept_likely(labels, pid, "detection", ids[:2], False, Context())
+    assert (result["accepted"], result["images"], result["skipped"], result["cancelled"]) == (2, 2, [], False)
+    box = accepted(labels, pid, ids[0])[0]
+    assert box["source"] == "accepted_batch" and not box.get("use_as_example")
+    assert len(labels.get(pid, ids[0], annotation_type="detection").suggestions) == 1  # Uncertain stays
+    assert accepted(labels, pid, ids[2]) == []  # outside the scope
+
+
+def test_the_explicit_opt_in_makes_the_boxes_examples(kit):
+    labels, pid, ids = kit
+    run_accept_likely(labels, pid, "detection", None, True, Context())
+    assert accepted(labels, pid, ids[2])[0]["use_as_example"] is True
+
+
+def test_an_image_that_cannot_be_written_is_skipped_and_the_others_go_on(kit):
+    labels, pid, ids = kit
+    original = labels.review
+    calls = []
+
+    def flaky(project_id, image_id, *args, **kwargs):
+        calls.append(image_id)
+        if image_id == ids[0]:
+            raise NoSuggestion(image_id)
+        return original(project_id, image_id, *args, **kwargs)
+
+    labels.review = flaky
+    result = run_accept_likely(labels, pid, "detection", None, False, Context())
+    assert result["skipped"] == [{"image_id": ids[0], "code": "no_suggestion"}] and result["accepted"] == 2
+
+
+def test_a_cancel_stops_between_two_images_and_keeps_what_was_written(kit):
+    labels, pid, ids = kit
+    result = run_accept_likely(labels, pid, "detection", None, False, Context(cancel_after=2))
+    assert result["cancelled"] is True and 0 < result["images"] < 3

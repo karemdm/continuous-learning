@@ -533,6 +533,11 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   `thresholds` of the slider, score cutoffs placed by rank so each step adds a similar number of boxes;
   `GET .../suggestions/sample?level=&n=&seed=` draws a seeded sample, class by class in turn (`labeling/box_batch.py`).
   Neither reads a label of an image kept to measure.
+  `GET .../suggestions/bound?checked=&wrong=` gives the `k` of "up to about 1 in k may still be wrong" after a person
+  checked a sample (rule of three for no wrong box, the Wilson 95% bound otherwise), and
+  `POST .../suggestions/accept-likely` queues the light job `box_accept_likely` that accepts every Likely box of the
+  scope as `accepted_batch` (with `use_as_example` only on the explicit opt-in); one image is one write, an image that
+  cannot be written is skipped and listed with its reason (`labeling/box_accept.py`).
 - Concurrency: `PUT` and `DELETE` require the `rev` the client saw; mismatch = 409 `label_conflict` with the current
   label in `params.current`, so the UI can show it and reload the image.
 - `label_hash` = SHA-256 (16 hex) of the canonical JSON of `image_classes + objects` without timestamps, `rev`,

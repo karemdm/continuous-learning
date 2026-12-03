@@ -9,8 +9,11 @@ written.
   similar number of boxes. The first step is 0 (every suggestion).
 - ``sample`` draws a seeded sample of the boxes of one level, class by class in turn, so a person can
   check a few boxes of every class before accepting the rest as they are.
+- ``error_bound`` turns what the person found in the sample into the ``k`` of "up to about 1 in k may still be
+  wrong" (rule of three, or the Wilson bound when a box was wrong). It is a bound, never "safe".
 """
 
+import math
 import random
 from collections import defaultdict
 from collections.abc import Sequence
@@ -23,6 +26,7 @@ LEVELS: tuple[str, ...] = (LIKELY, UNCERTAIN)
 STEPS = 20  # the slider has this many positions above "everything"
 SAMPLE_DEFAULT = 30  # a sample of 30 boxes bounds the error at about 1 in 10 when all are right
 SAMPLE_MAX = 300
+WILSON_Z = 1.96  # 95%
 
 Pool = Sequence[tuple[str, Sequence[JsonObject]]]
 
@@ -122,3 +126,29 @@ def sample(pool: Pool, level: str, count: int, seed: int) -> list[JsonObject]:
             if queue and len(chosen) < count:
                 chosen.append(queue.pop())
     return chosen
+
+
+def error_bound(checked: int, wrong: int) -> int | None:
+    """Say how rare the wrong boxes of a batch still are after a person checked a sample of it.
+
+    With no wrong box in the sample the bound is the rule of three (``3 / checked``); with one or more it is
+    the Wilson 95% upper bound of the share. The answer is the ``k`` of "up to about 1 in k may still be
+    wrong", rounded to the nearest whole number.
+
+    Args:
+        checked: how many boxes the person checked.
+        wrong: how many of them were wrong (at most ``checked``).
+
+    Returns:
+        ``k`` (at least 1), or None when nothing was checked.
+    """
+    if checked <= 0:
+        return None
+    share = min(max(wrong, 0), checked) / checked
+    if wrong <= 0:
+        upper = min(1.0, 3 / checked)
+    else:
+        z2 = WILSON_Z**2
+        spread = WILSON_Z * math.sqrt(share * (1 - share) / checked + z2 / (4 * checked**2))
+        upper = min(1.0, (share + z2 / (2 * checked) + spread) / (1 + z2 / checked))
+    return max(1, round(1 / upper))

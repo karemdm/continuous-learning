@@ -672,3 +672,31 @@ def test_the_summary_and_the_sample_of_suggested_boxes(client, pid, ids, boxes):
     assert client.get(f"{types}/sample", params={"level": "dont_know"}).status_code == 422
     assert client.get(f"/api/projects/{pid}/types/classification/suggestions/summary").status_code == 422
     assert client.get(f"{types}/summary", params={"job": 1}).status_code == 422
+
+
+def test_the_bound_of_a_checked_sample_follows_the_count_of_wrong_boxes(client, pid, boxes):
+    types = f"/api/projects/{pid}/types/detection/suggestions"
+    assert client.get(f"{types}/bound", params={"checked": 30}).json() == {"checked": 30, "wrong": 0, "k": 10}
+    assert client.get(f"{types}/bound", params={"checked": 30, "wrong": 1}).json()["k"] == 6
+    assert client.get(f"{types}/bound", params={"checked": 3, "wrong": 4}).status_code == 422
+    flat = f"/api/projects/{pid}/types/classification/suggestions/bound"
+    assert client.get(flat, params={"checked": 3}).status_code == 422
+
+
+def test_accept_likely_is_a_light_job_that_writes_a_batch_and_never_the_uncertain_boxes(
+    client, pid, ids, boxes
+):
+    for image_id in ids[:3]:
+        suggest(client, pid, image_id)
+    types = f"/api/projects/{pid}/types/detection/suggestions"
+    queued = client.post(f"{types}/accept-likely", json={})
+    assert queued.status_code == 202 and queued.json()["kind"] == "box_accept_likely"
+    client.app.state.scheduler.wait(queued.json()["id"], 60)
+    done = client.get(f"/api/jobs/{queued.json()['id']}").json()
+    assert done["state"] == "done" and (done["result"]["accepted"], done["result"]["images"]) == (3, 3)
+    label = client.get(f"{boxes}/{ids[0]}").json()
+    assert [item["source"] for item in label["objects"]] == ["accepted_batch"]
+    assert [item["id"] for item in client.get(f"{types}/{ids[0]}").json()["boxes"]] == ["s1"]
+    assert client.post(f"{types}/accept-likely", json={"job": 1}).status_code == 422
+    flat = f"/api/projects/{pid}/types/classification/suggestions/accept-likely"
+    assert client.post(flat, json={}).status_code == 422
