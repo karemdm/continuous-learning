@@ -74,6 +74,7 @@ from continuous_learning.ml.box_predictions import (
 from continuous_learning.ml.devices import AUTO, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.families import Families, Family, check_ready, resolve_params
 from continuous_learning.ml.finetune import (
+    MEASURE,
     PREDICT,
     TRAIN,
     EpochLog,
@@ -88,11 +89,17 @@ from continuous_learning.ml.heads import LIKELY, UNCERTAIN, finite_or_none
 from continuous_learning.ml.learn import BOXES_UNIT, LearnState
 from continuous_learning.ml.measure import SEED
 from continuous_learning.ml.measure_boxes import REFERENCE, SUBSET_CAP, evaluation_subset, measure_boxes
-from continuous_learning.ml.models import list_cards, reserve_number, version_dir, write_card
+from continuous_learning.ml.models import list_cards, reserve_number, version_dir, write_card, write_measure
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.split import split_support
-from continuous_learning.ml.versions import FINETUNE_RUN, read_current, write_answers, writes_suggestions
+from continuous_learning.ml.versions import (
+    FINETUNE_RUN,
+    read_answers,
+    read_current,
+    write_answers,
+    writes_suggestions,
+)
 from continuous_learning.projects.projects import DETECTION, require_type
 
 BOXES = "boxes"
@@ -791,3 +798,135 @@ def submit_predict(
     )
     params = {"type": annotation_type, "model": number, "family": family.id, "device": resolved}
     return scheduler.submit(PREDICT, run, project_id, params, lane=resolved)
+
+
+def run_measure(
+    images: Images,
+    labels: Labels,
+    python: Path,
+    project_id: str,
+    annotation_type: str,
+    choice: DetectChoice,
+    card: JsonObject,
+    limits: Limits | None,
+    context: JobContext,
+) -> JsonObject:
+    """Measure a version again on the reference images it has now (the function the scheduler calls).
+
+    The version predicts on the images in the evaluation (some left it since it was made, some came), the
+    measure is worked out as in the training and kept next to the card, and the answers of those images are
+    refreshed so that the errors view agrees with the numbers. No label, suggestion or threshold changes.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        python: the ML Python.
+        project_id: the project.
+        annotation_type: the annotation type of boxes.
+        choice: the family, variant, device and parameters of the version.
+        card: the card of the version.
+        limits: the watchdog times.
+        context: the job context.
+
+    Returns:
+        ``{cancelled, model, measure}``.
+    """
+    project_dir = images.projects.path_of(project_id)
+    number = int(card["number"])
+    classes = [str(name) for name in card["classes"]]
+    weights = version_dir(project_dir, number) / str(card["artefact"]["files"][0])
+    entries = open_entries(labels, project_id, annotation_type)
+    targets = [
+        image_id
+        for image_id, entry in entries.items()
+        if entry is not None and entry.in_evaluation and entry.reference is not None
+    ]
+    inputs: JsonObject = {
+        "classes": classes,
+        "weights": str(weights),
+        "predict": items_of(images, project_id, targets),
+    }
+    spec = worker_spec(
+        context.job_id,
+        choice.family,
+        str(choice.variant["id"]),
+        choice.device,
+        "predict",
+        choice.params,
+        {},
+        inputs,
+    )
+    folder = run_dir(images.projects.workspace.root, context.job_id)
+    outcome = run_worker(python, spec, folder, context, limits)
+    if outcome.cancelled:
+        shutil.rmtree(folder, ignore_errors=True)
+        return {"cancelled": True, "model": number}
+    boxes = predicted(folder / "out", BOXES_FILE, classes, images, project_id, targets)
+    shutil.rmtree(folder, ignore_errors=True)
+    found_groups = load_groups(project_dir)
+    groups = {} if found_groups is None else found_groups.by_image
+    nms = {image_id: clean_boxes(found, 0.0, choice.nms_iou) for image_id, found in boxes.items()}
+    measured = measure_reference(
+        labels, project_id, annotation_type, entries, nms, groups, choice.score_threshold
+    )
+    likely = card.get("levels", {}).get("likely_from")
+    fresh = answers_from(
+        nms, choice, float("inf") if likely is None else float(likely), number, context.job_id
+    )
+    write_answers(project_dir, number, {**(read_answers(project_dir, number) or {}), **fresh})
+    write_measure(project_dir, number, measured, now_iso())
+    return {"cancelled": False, "model": number, "measure": measured}
+
+
+def submit_measure(
+    scheduler: Scheduler,
+    images: Images,
+    labels: Labels,
+    families: Families,
+    devices: DeviceProbe,
+    project_id: str,
+    annotation_type: str,
+    model: int,
+    device: str = AUTO,
+    limits: Limits | None = None,
+) -> Job:
+    """Queue "Measure again" of a version of boxes: a new prediction on the reference images it has now.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        families: the family catalogue.
+        devices: the device probe.
+        project_id: the project.
+        annotation_type: the annotation type of boxes.
+        model: the version (any, not only the current one).
+        device: ``auto`` or a device id.
+        limits: the watchdog times.
+
+    Returns:
+        The queued ``ml_measure`` job.
+
+    Raises:
+        ProjectNotFound: if the project does not exist.
+        TypeNotFound: if the project does not have the annotation type.
+        TypeNotAvailable: if the label of the annotation type is not a set of boxes.
+        ModelNotFound: if the version does not exist.
+        ModelNotPredictable: if the version was not made by a detector that predicts in a worker.
+        FamilyNotFound: if its family is no longer in the catalogue.
+    """
+    require_type(images.projects.get(project_id), annotation_type)
+    ensure_box_type(annotation_type)
+    card = version_card(images.projects.path_of(project_id), annotation_type, model)
+    family = families.get(str(card["family"]))
+    if not is_detector(family) or not card.get("artefact", {}).get("files"):
+        raise ModelNotPredictable(model)
+    probe = devices.get()
+    resolved = resolve_device(device, probe)
+    check_ready(family, probe, resolved)
+    choice = DetectChoice(family, {"id": card["variant"]}, resolved, dict(card["params"]))
+    run = partial(
+        run_measure, images, labels, devices.python, project_id, annotation_type, choice, card, limits
+    )
+    params = {"type": annotation_type, "model": model, "family": family.id, "device": resolved}
+    return scheduler.submit(MEASURE, run, project_id, params, lane=resolved)

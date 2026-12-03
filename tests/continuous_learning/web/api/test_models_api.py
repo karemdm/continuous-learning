@@ -273,3 +273,24 @@ def test_runs_are_paged_by_number_and_a_version_links_back_to_its_run(client, tm
     assert card["run"] == {"job": job, "seq": 3}
     listed = client.get(f"{base}/models").json()["models"]
     assert {item["number"]: item["run"]["seq"] for item in listed} == {3: 3, 2: 2, 1: 1}
+
+
+def test_measuring_a_detection_version_again_is_a_job_that_shows_the_new_numbers(
+    client, tmp_path, make_image
+):
+    pid, ids = boxes_project(client, tmp_path, make_image)
+    base = f"/api/projects/{pid}{BOXES}"
+    response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
+    assert poll(client, response.json()["id"])["state"] == "done"
+    assert client.get(f"{base}/models/1").json()["measure"]["n"]["images"] == 12
+    again = client.post(f"{base}/models/1/measure", json={"device": "cpu"})
+    assert again.status_code == 202 and again.json()["kind"] == "ml_measure"
+    assert poll(client, again.json()["id"])["state"] == "done"
+    card = client.get(f"{base}/models/1").json()
+    assert card["measure"]["n"]["images"] == 12 and card["measured_again"]
+    assert client.post(f"{base}/models/9/measure", json={"device": "cpu"}).status_code == 404
+    other = client.post("/api/projects", json={"name": "Classes", "types": ["classification"]}).json()["id"]
+    assert (
+        client.post(f"/api/projects/{other}/types/classification/models/1/measure", json={}).status_code
+        == 422
+    )

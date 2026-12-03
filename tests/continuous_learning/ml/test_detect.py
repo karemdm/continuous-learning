@@ -170,6 +170,37 @@ def test_making_the_version_current_writes_box_suggestions_and_predict_refreshes
     assert {item["run"] for item in after} == {job.id}
 
 
+def test_measuring_again_predicts_on_the_reference_it_has_now_and_keeps_the_card_as_it_was(kit):
+    found = kit.populate(teach=6, references=12, unlabelled=2)
+    kit.scheduler.wait(kit.train().id, WAIT)
+    before = list_cards(kit.project_dir)[0]["measure"]
+    for image_id in found["references"][:3]:  # labelled since: they leave the reference
+        kit.labels.set_boxes(kit.pid, image_id, kit.boxes(0), 0)
+    job = detect.submit_measure(
+        kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, "detection", 1, "cpu", FAST
+    )
+    assert (job.kind, job.params["model"]) == ("ml_measure", 1)
+    done = kit.scheduler.wait(job.id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    after = list_cards(kit.project_dir)[0]
+    assert before["n"]["images"] == 12 and after["measure"]["n"]["images"] == 9
+    assert after["measured_again"] and "measured_again" not in before
+    on_disk = json.loads((version_dir(kit.project_dir, 1) / "card.json").read_text(encoding="utf-8"))
+    assert on_disk["measure"]["n"]["images"] == 12  # the card of the day it was made stays
+    assert set(read_answers(kit.project_dir, 1)) >= set(found["references"]) | set(found["unlabelled"])
+
+
+def test_a_cancelled_measure_again_changes_nothing(kit):
+    kit.populate(teach=6, references=12, unlabelled=0)
+    kit.scheduler.wait(kit.train().id, WAIT)
+    job = detect.submit_measure(
+        kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, "detection", 1, "cpu", FAST
+    )
+    kit.scheduler.cancel(job.id)
+    kit.scheduler.wait(job.id, WAIT)
+    assert "measured_again" not in list_cards(kit.project_dir)[0]
+
+
 def test_a_prediction_after_another_version_became_current_writes_nothing(kit, monkeypatch):
     kit.populate(teach=6, references=0, unlabelled=2)
     kit.scheduler.wait(kit.train().id, WAIT)
@@ -230,6 +261,17 @@ def test_an_unreadable_image_is_a_warning_and_a_reference_without_answer_is_coun
     card = list_cards(kit.project_dir)[0]
     assert card["warnings"] == 1 and card["measure"]["without_answer"] == 1
     assert card["measure"]["status"] == "not_enough_data"  # a single reference image: below the floor
+
+
+def test_a_version_without_artefact_does_not_measure_again(kit):
+    kit.populate(teach=2, references=0, unlabelled=0)
+    (version_dir(kit.project_dir, 1)).mkdir(parents=True)
+    card = {"type": "detection", "family": "fake-detect", "variant": "mean", "params": {}, "artefact": {}}
+    write_card(kit.project_dir, 1, card)
+    with pytest.raises(ModelNotPredictable):
+        detect.submit_measure(
+            kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, "detection", 1
+        )
 
 
 def test_a_version_without_artefact_or_of_another_family_does_not_predict(kit):

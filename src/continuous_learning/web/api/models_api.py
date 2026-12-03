@@ -497,6 +497,44 @@ def predict(
     return job_out(job)
 
 
+@router.post(TYPE_PATH + "/models/{number}/measure", status_code=status.HTTP_202_ACCEPTED)
+def measure_again(
+    project_id: str,
+    annotation_type: str,
+    number: int,
+    body: PredictIn,
+    scheduler: SchedulerDep,
+    images: ImagesDep,
+    labels: LabelsDep,
+    families: FamiliesDep,
+    devices: DevicesDep,
+) -> JobOut:
+    """Measure a version of boxes again on the reference images it has now (a new prediction run).
+
+    Images leave the reference when a person labels them, so the measure of the card can be older than the
+    reference. No label, suggestion or threshold changes; the new measure replaces the one the card shows.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type of boxes.
+        number: the version.
+        body: the device (``model`` is ignored: the version is the one of the path).
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        families: the family catalogue.
+        devices: the device probe.
+
+    Returns:
+        202 with the queued ``ml_measure`` job; 404 ``model_not_found``; 409 ``model_not_predictable``; 422
+        ``type_not_available`` for a type that is not of boxes.
+    """
+    job = detect.submit_measure(
+        scheduler, images, labels, families, devices, project_id, annotation_type, number, body.device
+    )
+    return job_out(job)
+
+
 @router.post(TYPE_PATH + "/models/{number}/export", status_code=status.HTTP_202_ACCEPTED)
 def export_model(
     project_id: str,

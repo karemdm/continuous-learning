@@ -10,6 +10,7 @@
  */
 
 import { createBoxErrors } from "../components/box-errors.js";
+import { measureAgain } from "../components/measure-again.js";
 import { drawBoxMeasure } from "../components/evaluate-boxes.js";
 import { BOX_CURVE, drawLearningCurve } from "../components/learning-curve.js";
 import { drawMeasure, drawReferenceSet } from "../components/evaluate-measure.js";
@@ -67,8 +68,9 @@ function drawNoReference(project) {
  * @param {HTMLElement} root - the page.
  * @param {Object} project - the project with its types.
  * @param {Object} data - what `loadEvaluate` read.
+ * @param {AbortSignal} signal - aborting it stops what a job card follows.
  */
-function mountEvaluate(root, project, data) {
+function mountEvaluate(root, project, data, signal) {
   const cards = data.info.models;
   const view = { mode: "counts" };
   let shown = cards.find((card) => card.number === data.current)?.number ?? cards[0]?.number ?? null;
@@ -109,7 +111,15 @@ function mountEvaluate(root, project, data) {
         view.open();
         view.element.scrollIntoView({ block: "start" });
       };
-      measure.replaceChildren(drawBoxMeasure(card, project.classes, { reference: data.reference?.total ?? null, dataHref, onErrors }));
+      const onMeasure = async () => {
+        const made = await measureAgain({ base: data.base, number: card.number, host: errorsHost, signal });
+        if (made) {
+          const fresh = await api(`${data.base}/models/${card.number}`, { quiet: true });
+          cards.splice(cards.findIndex((item) => item.number === card.number), 1, fresh);
+          paintMeasure();
+        }
+      };
+      measure.replaceChildren(drawBoxMeasure(card, project.classes, { reference: data.reference?.total ?? null, dataHref, onErrors, onMeasure }));
       return;
     }
     subtitle.textContent = t("ui.evaluate.model_on", { model: card.number, n: card.measure?.n ?? 0 });
@@ -158,7 +168,7 @@ export function showEvaluate(root, restart) {
         return;
       }
       loading.hidden = true;
-      mountEvaluate(root, project, data);
+      mountEvaluate(root, project, data, signal);
     })
     .catch((error) => {
       if (signal.aborted) {

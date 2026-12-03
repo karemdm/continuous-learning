@@ -14,14 +14,14 @@ from continuous_learning.core.errors import ModelInUse, ModelIsCurrent
 from continuous_learning.core.scheduler import ACTIVE_STATES, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.images import Images
-from continuous_learning.ml.finetune import PREDICT, version_card
+from continuous_learning.ml.finetune import MEASURE, PREDICT, version_card
 from continuous_learning.ml.model_export import EXPORT
 from continuous_learning.ml.models import retire_number, version_dir
 from continuous_learning.ml.promote import APPLY
 from continuous_learning.ml.versions import read_answers, read_current
 from continuous_learning.projects.projects import require_type
 
-USING_KINDS = frozenset({PREDICT, EXPORT, APPLY})
+USING_KINDS = frozenset({PREDICT, MEASURE, EXPORT, APPLY})
 WEIGHTS_FOLDER = "weights"
 
 

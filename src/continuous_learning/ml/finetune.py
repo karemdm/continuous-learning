@@ -86,6 +86,7 @@ from continuous_learning.projects.projects import CLASSIFICATION, require_type
 
 TRAIN = "ml_train"
 PREDICT = "ml_predict"
+MEASURE = "ml_measure"
 FINETUNE = "finetune"
 DEFAULT_FAMILY = "cls-finetune-timm"
 WEIGHTS_FILE = "weights/model.pt"

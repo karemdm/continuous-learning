@@ -39,7 +39,7 @@ def test_only_active_jobs_on_that_version_and_type_keep_it(tmp_path):
     )
     assert busy_reason(queue, "p1", "classification", 2) == "ml_export_model, ml_predict"
     assert busy_reason(queue, "p1", "classification", 4) is None
-    assert USING_KINDS == {"ml_predict", "ml_export_model", "ml_apply_model"}
+    assert USING_KINDS == {"ml_predict", "ml_measure", "ml_export_model", "ml_apply_model"}
 
 
 def test_the_size_of_a_folder_adds_up_its_files_and_a_missing_folder_is_empty(tmp_path):

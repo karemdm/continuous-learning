@@ -4,6 +4,7 @@ On disk, inside the project folder::
 
     models/m<N>/card.json
     models/m<N>/answers.json      what the version answered for every image it saw (``ml/versions.py``)
+    models/m<N>/measure.json      the newest measure of a version of boxes, made by "Measure again"
     models/m<N>/support.json      the ids of the images it learned from (``{"format_version", "ids"}``)
     models/m<N>/head.npz          the head of a memory version, to export it (``heads.head_arrays``)
     models/m<N>/weights/          the fine-tuned weights (family ``cls-finetune-timm``)
@@ -12,7 +13,8 @@ On disk, inside the project folder::
 ``N`` counts from 1 in the project; ``reserve_number`` takes the next one atomically (creating the folder),
 so two jobs on different lanes never get the same number. A deleted version leaves its number behind in
 ``retired.json``: the numbers are never reused, so "m2" always means the same learning.
-A card is written once, after the learning finished, and never changed: a new learning (after new labels)
+A card is written once, after the learning finished, and never changed (``measure.json`` only replaces the
+``measure`` it shows, so the card of the day it was made stays on disk): a new learning (after new labels)
 makes the next card, so the history of what the model was and how well it did stays as it was. The card holds
 numbers only (family, head or network, examples per class, the fingerprint of the support, what was
 measured), never the embeddings or the images.
@@ -31,6 +33,7 @@ FORMAT_VERSION = 1
 MODELS_FOLDER = "models"
 CARD_FILE = "card.json"
 SUPPORT_FILE = "support.json"
+MEASURE_FILE = "measure.json"
 HEAD_FILE = "head.npz"
 RETIRED_FILE = "retired.json"
 FOLDER_PATTERN = re.compile(r"^m(\d+)$")
@@ -239,7 +242,26 @@ def read_card(project_dir: Path, number: int) -> JsonObject:
     card = read_json(path, FORMAT_VERSION)
     if card.get("number") != number:
         raise DamagedFile(path)
+    again = path.with_name(MEASURE_FILE)
+    if again.is_file():
+        newest = read_json(again, FORMAT_VERSION)
+        card = {**card, "measure": newest["measure"], "measured_again": newest["measured_at"]}
     return card
+
+
+def write_measure(project_dir: Path, number: int, measure: JsonObject, measured_at: str) -> None:
+    """Keep the newest measure of a version; ``read_card`` shows it in place of the one of the card.
+
+    Args:
+        project_dir: the project folder.
+        number: the version (its folder exists).
+        measure: the measure (its ``summary``).
+        measured_at: when it was made (ISO 8601 UTC).
+    """
+    write_json(
+        version_dir(project_dir, number) / MEASURE_FILE,
+        {"format_version": FORMAT_VERSION, "measure": measure, "measured_at": measured_at},
+    )
 
 
 def list_cards(project_dir: Path, annotation_type: str | None = None) -> list[JsonObject]:
