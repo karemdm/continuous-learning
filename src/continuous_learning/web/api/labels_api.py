@@ -553,7 +553,7 @@ def put_type_label(
     )
 
 
-@router.put(TYPE_PATH + "/labels/{image_id}/boxes")
+@router.put(TYPE_PATH + "/labels/{image_id}/boxes", dependencies=[AfterLabelWrite])
 def put_type_boxes(
     project_id: str, annotation_type: str, image_id: str, body: BoxesSet, labels: LabelsDep
 ) -> LabelOut:

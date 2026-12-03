@@ -18,6 +18,13 @@ embedding and the weights are on this computer (an automatic learning never queu
 downloads, because the consent is a person's); ``every`` new examples came since the newest version; the last
 automatic learning ended more than ``COOLDOWN`` seconds ago. Anything else does nothing; the state says why.
 
+A type of boxes (#215) follows the same rule with its own unit and job: an example is an image of the
+support, Complete or No object (the images a detection family learns from; an In progress image does not
+count), the minimum is ``MIN_BOX_SUPPORT`` such images (the levels of boxes are calibrated on the
+boxes of a validation share of them), the job is the ``ml_train`` of the family of the newest
+version (``ml/detect.py``) with its variant and parameters on the best device, and "the weights are on this
+computer" means every component of the variant; there is no embedding to wait for.
+
 The learning is the one a person starts, with the family, variant, size, views and head of the newest version.
 It waits in the queue behind what runs, never cancels or reorders a job, never touches a label and never
 makes a version current: a person chooses that, looking at the measure on the reference.
@@ -33,16 +40,19 @@ from continuous_learning.core.errors import UNKNOWN_CODE, AppError, DamagedFile
 from continuous_learning.core.scheduler import ACTIVE_STATES, FAILED, FINISHED_STATES, RUNNING, Job, Scheduler
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.images import Images
-from continuous_learning.labeling.labels import Labels, ensure_image_class_type
+from continuous_learning.labeling.labels import BOX_TYPES, Labels, ensure_image_class_type
 from continuous_learning.ml.components import Components
+from continuous_learning.ml.detect import box_learn_state, choose, submit_train
 from continuous_learning.ml.devices import AUTO, DeviceProbe
 from continuous_learning.ml.embed import EMBED, Extractor, choose_extractor
 from continuous_learning.ml.embeddings import EmbeddingStore
+from continuous_learning.ml.families import Families
+from continuous_learning.ml.finetune import TRAIN
 from continuous_learning.ml.heads import HEAD_AUTO, LIKELY_MIN_SUPPORT
 from continuous_learning.ml.learn import LEARN, MemoryFamily, learn_state, submit_learn
 from continuous_learning.ml.models import models_dir, read_card
 from continuous_learning.ml.versions import list_runs, read_current, run_of
-from continuous_learning.ml.weights import is_cached
+from continuous_learning.ml.weights import is_cached, missing_weights
 from continuous_learning.projects.projects import require_type
 
 FORMAT_VERSION = 1
@@ -51,6 +61,7 @@ DEFAULT_EVERY = 20  # new examples between two automatic learnings
 MIN_EVERY = 5
 MAX_EVERY = 1000
 MIN_SUPPORT = LIKELY_MIN_SUPPORT  # examples a type needs before it learns on its own
+MIN_BOX_SUPPORT = 10  # Complete or No object images a type of boxes needs before it learns on its own
 COOLDOWN = 60.0  # seconds between the end of an automatic learning and the start of the next
 AUTO_ORIGIN = "auto"  # the ``origin`` of a learning started here
 DAMAGED = "damaged_file"
@@ -244,6 +255,7 @@ class AutoLearn:
         components: the component catalogue.
         devices: the device probe.
         now: the clock (tests set it).
+        families: the family catalogue (the detection families); None reads the in-tree one.
     """
 
     def __init__(
@@ -255,6 +267,7 @@ class AutoLearn:
         components: Components,
         devices: DeviceProbe,
         now: Callable[[], datetime] = utc_now,
+        families: Families | None = None,
     ) -> None:
         self.memory = memory
         self.scheduler = scheduler
@@ -263,6 +276,7 @@ class AutoLearn:
         self.components = components
         self.devices = devices
         self.now = now
+        self.families = families or Families()
 
     def state(self, project_id: str, annotation_type: str) -> AutoState:
         """Say what the setting of a type is doing, without starting anything.
@@ -319,14 +333,17 @@ class AutoLearn:
             TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
         """
         require_type(self.images.projects.get(project_id), annotation_type)
-        ensure_image_class_type(annotation_type)
+        boxes = annotation_type in BOX_TYPES
+        if not boxes:
+            ensure_image_class_type(annotation_type)
         project_dir = self.images.projects.path_of(project_id)
         setting = read_auto_learn(project_dir, annotation_type)
         if not setting.enabled:
             return AutoState(False, setting.every, OFF), None
         every = setting.every
         busy = self.active(project_id, annotation_type)
-        learn = learn_state(self.images, self.labels, project_id, annotation_type)
+        state_of = box_learn_state if boxes else learn_state
+        learn = state_of(self.images, self.labels, project_id, annotation_type)
         base = AutoState(True, every, COUNTING, learn.new_since_last, learn.latest, learn.support)
         if busy is not None:
             running = busy.state == RUNNING
@@ -337,7 +354,7 @@ class AutoLearn:
         current = read_current(project_dir, annotation_type)
         if current is not None:
             return replace(base, state=PINNED, current=current), None
-        if learn.support < MIN_SUPPORT or not learn.can_learn:
+        if learn.support < (MIN_BOX_SUPPORT if boxes else MIN_SUPPORT) or not learn.can_learn:
             return replace(base, state=BELOW_MIN), None
         if learn.latest is None:
             return replace(base, state=NO_VERSION), None
@@ -358,7 +375,7 @@ class AutoLearn:
             The newest number when its card already names this job (the version is written before the
             suggestions), else the one after it; None for an embedding or when there is no version yet.
         """
-        if job.kind != LEARN or latest is None:
+        if job.kind not in (LEARN, TRAIN) or latest is None:
             return None
         return latest if read_card(project_dir, latest).get("job") == job.id else latest + 1
 
@@ -375,7 +392,8 @@ class AutoLearn:
         for job in self.scheduler.list(project_id):
             if job.state not in ACTIVE_STATES:
                 continue
-            if (job.kind == LEARN and job.params.get("type") == annotation_type) or job.kind == EMBED:
+            learning = job.kind in (LEARN, TRAIN) and job.params.get("type") == annotation_type
+            if learning or (job.kind == EMBED and annotation_type not in BOX_TYPES):
                 return job
         return None
 
@@ -421,6 +439,8 @@ class AutoLearn:
         Returns:
             The state and, when it is ``ready``, the card.
         """
+        if annotation_type in BOX_TYPES:
+            return self.box_conditions(project_id, annotation_type, base, card)
         try:
             extractor = self.extractor_of(card)
         except (AppError, ValueError, KeyError, TypeError) as error:
@@ -432,6 +452,40 @@ class AutoLearn:
         if missing:
             return replace(base, state=NOT_EMBEDDED, missing=missing), None
         if not is_cached(root, extractor.component, extractor.variant):
+            return replace(base, state=NO_WEIGHTS), None
+        if base.count < base.every or self.cooling(project_id, annotation_type):
+            return base, None
+        return replace(base, state=READY), card
+
+    def box_conditions(
+        self, project_id: str, annotation_type: str, base: AutoState, card: JsonObject
+    ) -> tuple[AutoState, JsonObject | None]:
+        """Check what a training of boxes needs: its family, the weights of its components, enough new images.
+
+        Args:
+            project_id: the project.
+            annotation_type: the annotation type of boxes.
+            base: the state so far.
+            card: the card of the newest version (its family, variant and parameters are used again).
+
+        Returns:
+            The state and, when it is ``ready``, the card.
+        """
+        try:
+            choice = choose(
+                self.families,
+                self.devices,
+                str(card["family"]),
+                str(card["variant"]),
+                AUTO,
+                dict(card.get("params") or {}),
+                self.components,
+            )
+        except (AppError, ValueError, KeyError, TypeError) as error:
+            return replace(
+                base, state=ERROR, reason=error.code if isinstance(error, AppError) else DAMAGED
+            ), None
+        if missing_weights(self.images.projects.workspace.root, choice.parts):
             return replace(base, state=NO_WEIGHTS), None
         if base.count < base.every or self.cooling(project_id, annotation_type):
             return base, None
@@ -469,7 +523,7 @@ class AutoLearn:
         """
         now = self.now()
         return any(
-            job.kind == LEARN
+            job.kind in (LEARN, TRAIN)
             and job.params.get("origin") == AUTO_ORIGIN
             and job.params.get("type") == annotation_type
             and job.state in FINISHED_STATES
@@ -490,6 +544,8 @@ class AutoLearn:
             ``queued``, or ``error`` with the code when the job could not be queued (it is tried again after
             ``every`` more examples).
         """
+        if annotation_type in BOX_TYPES:
+            return self.start_boxes(project_id, annotation_type, state, card)
         project_dir = self.images.projects.path_of(project_id)
         found = card["extractor"]
         family = MemoryFamily(
@@ -515,6 +571,45 @@ class AutoLearn:
                 head,
                 views=int(found["views"]),
                 family=family,
+                origin=AUTO_ORIGIN,
+            )
+        except AppError as error:
+            self.memory.errors[key] = (error.code, state.support)
+            return replace(state, state=ERROR, reason=error.code)
+        self.memory.queued[key] = (job.id, state.support)
+        return replace(state, state=QUEUED)
+
+    def start_boxes(
+        self, project_id: str, annotation_type: str, state: AutoState, card: JsonObject
+    ) -> AutoState:
+        """Queue the training of an automatic version of boxes, as the newest version was trained.
+
+        Args:
+            project_id: the project.
+            annotation_type: the annotation type of boxes.
+            state: the state that said ``ready``.
+            card: the card of the newest version.
+
+        Returns:
+            ``queued``, or ``error`` with the code when the job could not be queued (it is tried again after
+            ``every`` more examples).
+        """
+        key = (project_id, annotation_type)
+        try:
+            job = submit_train(
+                self.scheduler,
+                self.images,
+                self.labels,
+                self.families,
+                self.devices,
+                project_id,
+                annotation_type,
+                str(card["family"]),
+                str(card["variant"]),
+                AUTO,
+                dict(card.get("params") or {}),
+                components=self.components,
+                consent=False,
                 origin=AUTO_ORIGIN,
             )
         except AppError as error:

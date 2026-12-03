@@ -23,6 +23,17 @@ const MAX = 1000;
 const DEFAULT_EVERY = 20;  // shown until the server sends the stored setting (same as `DEFAULT_EVERY` of `ml/auto_learn.py`)
 const DELAY = 400;  // ms between the last change and the save
 const BIG_STEP = 10;
+const IMAGE_KEYS = new Set([
+  "ui.learn.auto.help",
+  "ui.learn.auto.field",
+  "ui.learn.auto.less",
+  "ui.learn.auto.more",
+  "ui.learn.auto.state.counting",
+  "ui.learn.auto.state.due",
+  "ui.learn.auto.state.below_min",
+  "ui.learn.auto.state.no_version",
+  "ui.learn.auto.state.error",
+]);
 const STATE_TEXTS = {
   off: "ui.learn.auto.state.off",
   counting: "ui.learn.auto.state.counting",
@@ -63,9 +74,9 @@ export function parseEvery(text) {
  * @param {Object} auto - the `auto` block: `{enabled, every, state, count, since, support, missing, current, next, reason}`.
  * @returns {string} the sentence, for example "On. 12 of 20 new examples since m3."
  */
-export function stateText(auto) {
+export function stateText(auto, images = false) {
   const due = auto.state === "counting" && auto.count >= auto.every;
-  const key = due ? "ui.learn.auto.state.due" : (STATE_TEXTS[auto.state] ?? STATE_TEXTS.counting);
+  const key = imageKey(due ? "ui.learn.auto.state.due" : (STATE_TEXTS[auto.state] ?? STATE_TEXTS.counting), images);
   if (auto.state === "below_min") {
     return t(key, { count: auto.support });
   }
@@ -79,6 +90,16 @@ export function stateText(auto) {
 }
 
 /**
+ * Give the text of a type of boxes when it has its own: there an example is a complete image (Complete or No object).
+ * @param {string} key - the text of a type of classes.
+ * @param {boolean} images - true for a type of boxes.
+ * @returns {string} the key to use.
+ */
+export function imageKey(key, images) {
+  return images && IMAGE_KEYS.has(key) ? `${key}_images` : key;
+}
+
+/**
  * Create the row.
  * @param {Object} options - how it works.
  * @param {string} options.base - the path of the type, `/api/projects/{id}/types/{type}`.
@@ -86,10 +107,11 @@ export function stateText(auto) {
  * @param {Function} options.onSaved - called after the setting was saved (the panel reads the state again).
  * @param {Function} options.onOpenVersions - called by Open Versions of the paused state.
  * @param {Function} options.onLearnOnce - called by Embed now and Learn again once (the manual path asks for the consent).
+ * @param {boolean} [options.images] - a type of boxes: the examples counted are complete images.
  * @returns {{element: HTMLElement, update: Function, refreshTexts: Function}} the row, `update(auto)` (draw the `auto`
  *   block of the state; null hides the row) and `refreshTexts()` (draw it again after the language changed).
  */
-export function createAutoLearnRow({ base, signal, onSaved, onOpenVersions, onLearnOnce }) {
+export function createAutoLearnRow({ base, signal, onSaved, onOpenVersions, onLearnOnce, images = false }) {
   let auto = null;
   let timer = null;
   let announced = "";
@@ -129,12 +151,12 @@ export function createAutoLearnRow({ base, signal, onSaved, onOpenVersions, onLe
    */
   function paint() {
     title.textContent = t("ui.learn.auto.title");
-    help.textContent = t("ui.learn.auto.help", { n: shownEvery() });
+    help.textContent = t(imageKey("ui.learn.auto.help", images), { n: shownEvery() });
     help.setAttribute("aria-label", t("ui.learn.auto.title"));
     tip.setAttribute("aria-label", t("ui.learn.auto.info"));
-    fieldLabel.textContent = t("ui.learn.auto.field");
-    less.setAttribute("aria-label", t("ui.learn.auto.less"));
-    more.setAttribute("aria-label", t("ui.learn.auto.more"));
+    fieldLabel.textContent = t(imageKey("ui.learn.auto.field", images));
+    less.setAttribute("aria-label", t(imageKey("ui.learn.auto.less", images)));
+    more.setAttribute("aria-label", t(imageKey("ui.learn.auto.more", images)));
     element.setAttribute("aria-label", t("ui.learn.auto.title"));
     if (!auto) {
       return;
@@ -144,7 +166,7 @@ export function createAutoLearnRow({ base, signal, onSaved, onOpenVersions, onLe
     const kind = KINDS[auto.state] ?? KINDS.counting;
     state.className = `auto-state is-${kind.tone}`;
     stateIcon.replaceChildren(...(kind.icon ? [icon(kind.icon)] : []));
-    const words = stateText(auto);
+    const words = stateText(auto, images);
     stateWords.textContent = words;
     paintAction();
     if (announced !== auto.state) {

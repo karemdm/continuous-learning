@@ -23,8 +23,9 @@ device; the server prepares the data, follows the protocol and keeps the results
    (the boxes after NMS, before the score threshold; recall and precision at the threshold).
 7. **Version**: ``models/m<N>/`` gets the artefact, the answers (``answers.json``: the boxes of every image,
    with their level) and the immutable card (family, variant, parameters, counts, levels, measure, timing,
-   licences). Suggestions are not written: a person makes a version current (``ml/promote.py``), which
-   writes the answers as suggestions of kind ``box``.
+   licences). While no version was made current (the live loop, as in classification) the answers are
+   written as suggestions of kind ``box``; once a person made one current (``ml/promote.py``), only that
+   version writes them.
 
 **Predict** (``submit_predict``): the current version runs again on the images nobody labelled and writes
 their suggestions; a cancel keeps what was there.
@@ -97,6 +98,7 @@ from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.split import split_support
 from continuous_learning.ml.versions import (
     FINETUNE_RUN,
+    TRAIN_ORIGIN,
     read_answers,
     read_current,
     write_answers,
@@ -566,6 +568,7 @@ def run_train(
     limits: Limits | None,
     context: JobContext,
     consent: bool = False,
+    origin: str = TRAIN_ORIGIN,
 ) -> JsonObject:
     """Run a detection training (the function the scheduler calls).
 
@@ -579,6 +582,7 @@ def run_train(
         limits: the watchdog times; None uses the defaults.
         context: the job context.
         consent: whether the person agreed to download the weights of the components.
+        origin: ``train`` (a person asked) or ``auto`` (``ml/auto_learn.py``); it goes in the run log.
 
     Returns:
         ``{cancelled, model, type, family, variant, counts, measure, levels, seconds}``; only ``cancelled``
@@ -612,6 +616,7 @@ def run_train(
             "started": now_iso(),
             "split": split.describe(main, groups),
             "kind": FINETUNE_RUN,
+            "origin": origin,
             "support": {"images": len(support.lines), "boxes": int(support.counts()["instances"])},
             "model": None,
             "step": READING,
@@ -727,6 +732,8 @@ def run_train(
         "research_only": research_only,
     }
     write_card(project_dir, number, card, list(by_image))
+    if writes_suggestions(project_dir, annotation_type, number):  # the live loop: no version was made current
+        labels.suggest_boxes_many(project_id, iter(answers.items()), annotation_type=annotation_type)
     shutil.rmtree(folder, ignore_errors=True)
     log.write(state="done", finished=now_iso(), model=number)
     return {
@@ -757,6 +764,7 @@ def submit_train(
     limits: Limits | None = None,
     components: Components | None = None,
     consent: bool = False,
+    origin: str = TRAIN_ORIGIN,
 ) -> Job:
     """Queue a detection training of a project type on the lane of its device.
 
@@ -775,6 +783,8 @@ def submit_train(
         limits: the watchdog times; None uses the defaults.
         components: the component catalogue; None reads the in-tree one.
         consent: whether the person agreed to download the weights of the components of the variant.
+        origin: ``train`` (a person asked, the default) or ``auto`` (``ml/auto_learn.py``): the job and its
+            run say so.
 
     Returns:
         The queued ``ml_train`` job.
@@ -802,6 +812,7 @@ def submit_train(
         choice,
         limits,
         consent=consent,
+        origin=origin,
     )
     job_params = {
         "type": annotation_type,
@@ -809,6 +820,8 @@ def submit_train(
         "variant": choice.variant["id"],
         "device": choice.device,
     }
+    if origin != TRAIN_ORIGIN:
+        job_params["origin"] = origin
     return scheduler.submit(TRAIN, run, project_id, job_params, lane=choice.device)
 
 

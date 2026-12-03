@@ -51,3 +51,10 @@ def test_an_unknown_project_is_not_found(client):
 
 def test_a_type_the_project_does_not_have_is_not_found(client, pid):
     assert client.get(url(pid, "detection")).status_code == 404
+
+
+def test_a_type_of_boxes_has_the_setting(client, pid):
+    assert client.post(f"/api/projects/{pid}/types", json={"type": "detection"}).status_code == 201
+    saved = client.put(url(pid, "detection"), json={"enabled": True, "every": 5})
+    assert saved.status_code == 200
+    assert client.get(url(pid, "detection")).json() == {"enabled": True, "every": 5}

@@ -1,29 +1,44 @@
 import json
+import sys
 import threading
 from datetime import datetime, timedelta
 from functools import partial
+from pathlib import Path
 
 import pytest
 
 from continuous_learning.core.errors import DamagedFile, NotEnoughExamples, ProjectNotFound
-from continuous_learning.core.scheduler import FINISHED_STATES
-from continuous_learning.ml import auto_learn
+from continuous_learning.core.scheduler import FINISHED_STATES, Scheduler
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.images import Candidate, Images
+from continuous_learning.labeling.boxes import BoxInput
+from continuous_learning.labeling.labels import HUMAN, Labels
+from continuous_learning.ml import auto_learn, detect
 from continuous_learning.ml.auto_learn import (
     COOLDOWN,
     DEFAULT_EVERY,
+    MIN_BOX_SUPPORT,
+    AutoLearn,
     AutoLearnSetting,
+    AutoMemory,
     auto_learn_path,
     read_auto_learn,
     write_auto_learn,
 )
+from continuous_learning.ml.components import Components
+from continuous_learning.ml.devices import DeviceProbe
 from continuous_learning.ml.embed import EMBED
+from continuous_learning.ml.families import Families
 from continuous_learning.ml.learn import LEARN
 from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.versions import list_runs, write_current
+from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.projects import Projects
 
 WAIT = 60
 
 TYPE = "classification"
+BOXES = "detection"
 
 
 def test_a_type_without_a_file_is_off_and_counts_every_ten(tmp_path):
@@ -215,3 +230,126 @@ def test_the_state_never_starts_anything(auto_kit):
 def test_an_unknown_project_is_refused(auto_kit):
     with pytest.raises(ProjectNotFound):
         auto_kit.auto().check("p9999", TYPE)
+
+
+class BoxKit:
+    """A project of boxes and the in-tree catalogue (``fake-detect`` trains for real)."""
+
+    def __init__(self, workspace, folder, make_image):
+        self.projects = Projects(workspace)
+        self.images = Images(self.projects)
+        self.labels = Labels(self.projects, self.images)
+        self.classes = Classes(self.projects, self.labels.count_class)
+        self.scheduler = Scheduler(workspace)
+        self.scheduler.start()
+        self.devices = DeviceProbe(Path(sys.executable), ["numpy"])
+        self.families = Families()
+        self.memory = AutoMemory()
+        self.folder = folder
+        self.make_image = make_image
+        self.seed = 0
+        self.pid = self.projects.create("Parts", types=["detection"]).id
+        self.class_ids = [
+            self.classes.add(self.pid, name, annotation_type=BOXES).id for name in ("Scratch", "Dent")
+        ]
+        self.project_dir = self.projects.path_of(self.pid)
+
+    def auto(self):
+        return AutoLearn(
+            self.memory,
+            self.scheduler,
+            self.images,
+            self.labels,
+            Components(),
+            self.devices,
+            families=self.families,
+        )
+
+    def add(self, count, complete=True):
+        paths = []
+        for _ in range(count):
+            self.seed += 1
+            paths.append(self.make_image(self.folder / f"{self.seed}.jpg", seed=self.seed, size=(80, 60)))
+        self.images.ingest(
+            self.pid, [Candidate(path, path.name, "src") for path in paths], lambda *_: None, lambda: False
+        )
+        by_name = {record.name: image_id for image_id, record in self.images.load(self.pid).items()}
+        boxes = [
+            BoxInput(None, self.class_ids[0], (0.1, 0.1, 0.3, 0.3), HUMAN),
+            BoxInput(None, self.class_ids[1], (0.55, 0.5, 0.35, 0.4), HUMAN),
+        ]
+        for path in paths:
+            self.labels.set_boxes(self.pid, by_name[path.name], boxes, 0, complete=complete)
+
+    def first_version(self):
+        job = detect.submit_train(
+            self.scheduler,
+            self.images,
+            self.labels,
+            self.families,
+            self.devices,
+            self.pid,
+            family_id="fake-detect",
+        )
+        assert self.scheduler.wait(job.id, WAIT).state == "done"
+
+    def started(self):
+        return [job for job in self.scheduler.list(self.pid) if job.params.get("origin") == "auto"]
+
+
+@pytest.fixture
+def box_kit(tmp_path, make_image):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        kit = BoxKit(workspace, tmp_path / "src", make_image)
+        yield kit
+        kit.scheduler.shutdown()
+
+
+def test_a_type_of_boxes_counts_new_complete_images_and_trains_again_with_origin_auto(box_kit):
+    box_kit.add(MIN_BOX_SUPPORT - 1)
+    write_auto_learn(box_kit.project_dir, BOXES, AutoLearnSetting(True, 5))
+    assert box_kit.auto().check(box_kit.pid, BOXES).state == "below_min"
+    box_kit.add(1)
+    assert box_kit.auto().check(box_kit.pid, BOXES).state == "no_version"
+    box_kit.first_version()
+    box_kit.add(4)
+    box_kit.add(3, complete=False)  # In progress: not an example yet
+    counting = box_kit.auto().check(box_kit.pid, BOXES)
+    assert (counting.state, counting.count, counting.support) == ("counting", 4, MIN_BOX_SUPPORT + 4)
+    box_kit.add(1)
+    assert box_kit.auto().check(box_kit.pid, BOXES).state == "queued"
+    (job,) = box_kit.started()
+    assert (job.kind, job.params["family"], job.params["type"]) == ("ml_train", "fake-detect", BOXES)
+    assert box_kit.auto().check(box_kit.pid, BOXES).state in ("queued", "running")
+    assert box_kit.scheduler.wait(job.id, WAIT).state == "done"
+    origins = sorted(run["origin"] for run in list_runs(box_kit.project_dir, BOXES))
+    assert origins == ["auto", "train"]
+    assert box_kit.auto().check(box_kit.pid, BOXES).state == "counting"  # the cooldown, then 0 new images
+
+
+def test_a_type_of_boxes_pauses_without_the_weights_or_with_a_pinned_version(box_kit, monkeypatch):
+    box_kit.add(MIN_BOX_SUPPORT)
+    box_kit.first_version()
+    write_auto_learn(box_kit.project_dir, BOXES, AutoLearnSetting(True, 5))
+    box_kit.add(5)
+    monkeypatch.setattr(auto_learn, "missing_weights", lambda *_: [("sam21", "tiny")])
+    assert box_kit.auto().check(box_kit.pid, BOXES).state == "no_weights"
+    monkeypatch.undo()
+    card = list_cards(box_kit.project_dir, BOXES)[-1]
+    write_current(box_kit.project_dir, BOXES, int(card["number"]))
+    assert box_kit.auto().check(box_kit.pid, BOXES).state == "pinned"
+    assert box_kit.started() == []
+
+
+def test_a_type_of_boxes_whose_family_is_gone_says_so(box_kit, monkeypatch):
+    box_kit.add(MIN_BOX_SUPPORT)
+    box_kit.first_version()
+    write_auto_learn(box_kit.project_dir, BOXES, AutoLearnSetting(True, 5))
+    box_kit.add(5)
+    monkeypatch.setattr(auto_learn, "choose", partial(refuse, [], origin=None))
+    found = box_kit.auto().check(box_kit.pid, BOXES)
+    assert (found.state, found.reason) == ("error", "not_enough_examples")
+    monkeypatch.undo()
+    monkeypatch.setattr(auto_learn, "submit_train", partial(refuse, [], origin=None))
+    failed = box_kit.auto().check(box_kit.pid, BOXES)
+    assert (failed.state, failed.reason) == ("error", "not_enough_examples")

@@ -58,6 +58,18 @@ Primary metric: mAP50 (mAP50-95 informative). Few-shot detection outside common-
 22.4 on average with large models; NEU-DET at most 23.7 [Fact, RESEARCH.md]), so detection is presented as a
 labelling accelerator: its boxes are suggestions to review.
 
+## Learning again on its own
+
+The setting of classification (Models > Train, "Learn again on its own", off by default, `models/auto_learn.json`)
+also serves a type of boxes, with the same rule and its own unit: an example is an image of the support, **Complete
+or No object** (the images a detection family learns from; an In progress image may miss objects and does not
+count). After `every` new such images since the newest version (5 to 1000, 20 by default) the server queues the
+`ml_train` of the family, variant and parameters of that version on the best device, with `origin` `auto` (Runs
+marks it Auto). It needs at least 10 complete images and a first version made by a person, and it pauses while a
+version is pinned as current, while the weights of any component of the variant are missing (it never downloads:
+the consent is a person's) and for a minute after an automatic training ended; a failure is tried again after
+`every` more images. It is checked after each write of boxes and each answer to a suggested box.
+
 ## Training, versions and suggestions
 
 `POST .../types/detection/train` with a detection family (`produces: boxes`, `needs.data: boxes`, `fit` and
@@ -88,8 +100,10 @@ labelling accelerator: its boxes are suggestions to review.
    `timing` (`fit_s`, `predict_ms_per_image`, `device`), the number of `warnings` (unreadable images),
    `licences` and `research_only`.
 
-Nothing is promoted automatically: a person makes a version current (`POST .../models/{n}/current`, one current
-version per functionality), which writes its answers as suggestions of kind `box` on the images nobody labelled.
+While no version was made current, each new version writes its answers as suggestions of kind `box` on the images
+nobody labelled (the live loop, as in classification). A person may make a version current (`POST
+.../models/{n}/current`, one current version per functionality), which writes its answers; from then on a newer
+version writes nothing until it is made current.
 `POST .../predict` runs the current version again on the images nobody labelled (new images included). Versions
 keep their `answers.json`, so two versions can be compared on the same reference images.
 

@@ -144,7 +144,8 @@ def test_a_training_makes_a_version_with_answers_and_a_card_measured_on_the_refe
     assert all(item["score"] >= 0.3 for item in boxes)
     assert card["suggested"]["boxes"] == len(boxes)
     image = found["unlabelled"][0]
-    assert kit.labels.get(kit.pid, image, annotation_type="detection").suggestions == ()  # not current yet
+    live = kit.labels.get(kit.pid, image, annotation_type="detection").suggestions  # no version made current
+    assert live and {item["model"] for item in live} == {1}
     run = list_runs(kit.project_dir, "detection")[0]
     assert (run["state"], run["model"], run["step"]) == ("done", 1, detect.WRITING)
     assert not (kit.scheduler.workspace.root / "runs" / job.id).exists()
@@ -156,7 +157,12 @@ def test_making_the_version_current_writes_box_suggestions_and_predict_refreshes
     with pytest.raises(ModelNotCurrent):
         detect.submit_predict(kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid)
     applied = make_current(kit.scheduler, kit.images, kit.labels, kit.pid, "detection", 1)
-    assert kit.scheduler.wait(applied.id, WAIT).result["suggested"] == 4
+    assert kit.scheduler.wait(applied.id, WAIT).result["suggested"] == 0  # the live loop wrote them already
+    kit.scheduler.wait(kit.train().id, WAIT)  # a version made after the current one writes nothing
+    assert {
+        item["model"]
+        for item in kit.labels.get(kit.pid, found["unlabelled"][0], annotation_type="detection").suggestions
+    } == {1}
     target = found["unlabelled"][0]
     suggestions = kit.labels.get(kit.pid, target, annotation_type="detection").suggestions
     assert suggestions and {item["kind"] for item in suggestions} == {"box"}

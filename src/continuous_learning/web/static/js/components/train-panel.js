@@ -19,6 +19,8 @@ import { requestFilter } from "../shell/image-filter.js";
 import { pollJob } from "../shell/poll.js";
 import { projectHref, readQuery } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
+import { typePath } from "../shell/types.js";
+import { createAutoLearnRow } from "./auto-learn-row.js";
 import { classSwatch } from "./class-chip.js";
 import { askConsent, createLearnPanel } from "./learn-panel.js";
 import { createModelPicker } from "./model-picker.js";
@@ -155,7 +157,9 @@ export function createTrainPanel(ctx) {
   const error = el("p", { class: "field-error", role: "alert" });
   const problem = el("div", { class: "notice notice-warn", hidden: true }, el("p", { role: "alert" }));
   const examplesTitle = el("h3", { class: "side-label", text: t("ui.models.train.examples") });
-  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, examplesTitle, examples, reference, leftOut, el("div", { class: "field" }, el("label", { class: "field-label", for: "train-device", text: t("ui.models.train.device") }), select, deviceNote), consent, memoryHost, el("div", { class: "side-actions" }, start, learn.button, error));
+  // a type of boxes trains in a job: its "Learn again on its own" row lives here, outside the card of the memory families
+  const boxAuto = createAutoLearnRow({ base: typePath(project.id, project.type), signal, onSaved: () => ctx.reload(), onOpenVersions: (number) => ctx.openVersion(number), onLearnOnce: () => train(false), images: true });
+  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, examplesTitle, examples, reference, leftOut, el("div", { class: "field" }, el("label", { class: "field-label", for: "train-device", text: t("ui.models.train.device") }), select, deviceNote), consent, memoryHost, boxAuto.element, el("div", { class: "side-actions" }, start, learn.button, error));
   const run = el("section", { class: "train-run", "aria-live": "polite" });
   const element = el("div", { class: "train" }, el("div", { class: "train-layout" }, picker.element, side), run);
 
@@ -213,6 +217,8 @@ export function createTrainPanel(ctx) {
     learn.button.hidden = fine();
     start.disabled = blocked;
     start.querySelector("span").textContent = t(boxes ? "ui.models.train.start_boxes" : "ui.models.train.start", { count: total, shown: formatNumber(total) });
+    boxAuto.update(boxes && fine() ? info.state.auto ?? null : null);
+    boxAuto.refreshTexts();
     learn.refreshTexts();
     error.textContent = failure;
     paintRun();

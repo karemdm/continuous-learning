@@ -138,6 +138,10 @@ def test_turning_it_off_never_starts_anything(client, project):
     assert automatic_jobs(client, pid) == []
 
 
-def test_boxes_have_no_auto_block(client, project):
+def test_boxes_have_no_auto_block_without_the_type_and_one_with_it(client, project):
     pid, _ = project
     assert client.get(f"/api/projects/{pid}/types/detection/models").status_code == 404
+    assert client.post(f"/api/projects/{pid}/types", json={"type": "detection"}).status_code == 201
+    client.put(f"/api/projects/{pid}/types/detection/auto-learn", json={"enabled": True, "every": 5})
+    auto = client.get(f"/api/projects/{pid}/types/detection/models").json()["state"]["auto"]
+    assert (auto["state"], auto["support"]) == ("below_min", 0)

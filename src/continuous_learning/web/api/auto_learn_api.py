@@ -10,7 +10,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, StrictBool, StrictInt
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.labeling.labels import ensure_image_class_type
+from continuous_learning.labeling.labels import BOX_TYPES, ensure_image_class_type
 from continuous_learning.ml.auto_learn import (
     DEFAULT_EVERY,
     MAX_EVERY,
@@ -44,13 +44,26 @@ class AutoLearnOut(BaseModel):
     every: int
 
 
+def ensure_learning_type(annotation_type: str) -> None:
+    """Check that an annotation type can learn again on its own: classes of whole images or boxes.
+
+    Args:
+        annotation_type: the annotation type id.
+
+    Raises:
+        TypeNotAvailable: if the label of the annotation type is neither.
+    """
+    if annotation_type not in BOX_TYPES:
+        ensure_image_class_type(annotation_type)
+
+
 @router.get(TYPE_PATH + "/auto-learn")
 def get_auto_learn(project_id: str, annotation_type: str, images: ImagesDep) -> AutoLearnOut:
     """Give the setting that makes a type learn again on its own.
 
     Args:
         project_id: the project.
-        annotation_type: the annotation type (its label must be the class of the whole image).
+        annotation_type: the annotation type (its label must be the class of the whole image or boxes).
         images: the image store.
 
     Returns:
@@ -58,7 +71,7 @@ def get_auto_learn(project_id: str, annotation_type: str, images: ImagesDep) -> 
         404 ``project_not_found`` or ``type_not_found``; 422 ``type_not_available``.
     """
     require_type(images.projects.get(project_id), annotation_type)
-    ensure_image_class_type(annotation_type)
+    ensure_learning_type(annotation_type)
     setting = read_auto_learn(images.projects.path_of(project_id), annotation_type)
     return AutoLearnOut(enabled=setting.enabled, every=setting.every)
 
@@ -75,7 +88,7 @@ def put_auto_learn(
     Args:
         request: the request.
         project_id: the project.
-        annotation_type: the annotation type (its label must be the class of the whole image).
+        annotation_type: the annotation type (its label must be the class of the whole image or boxes).
         body: ``enabled`` and ``every`` (5 to 1000, else 422 ``invalid_request``).
         images: the image store.
 
@@ -84,7 +97,7 @@ def put_auto_learn(
         404 ``project_not_found`` or ``type_not_found``; 422 ``type_not_available``.
     """
     require_type(images.projects.get(project_id), annotation_type)
-    ensure_image_class_type(annotation_type)
+    ensure_learning_type(annotation_type)
     with images.projects.lock(project_id):
         write_auto_learn(
             images.projects.path_of(project_id), annotation_type, AutoLearnSetting(body.enabled, body.every)
