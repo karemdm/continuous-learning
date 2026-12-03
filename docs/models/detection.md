@@ -187,7 +187,7 @@ Networks checked in the detection search and left out. `[Fact]` was read at the 
 ## Speed
 
 `continuous-learning bench --family det-matching-ntt [--device auto|cpu|cuda:0] [--n 20] [--images FOLDER]
-[--download]` measures the family on the computer in use: its worker predicts `n` images (the first images of a
+[--download]` measures the family: its worker predicts `n` images (the first images of a
 folder, or generated ones) with the networks of the default variant for the device, without the region cache, and
 prints images per second of the predict loop and the peak resident memory of the worker. Matching against the
 examples costs little next to the regions, so the figure is what a new image costs the first time; an image whose
