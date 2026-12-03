@@ -2731,3 +2731,9 @@ def test_a_family_that_learns_in_a_worker_uses_the_training_job_and_its_run_card
         ' runsAsTraining({approach: "memory", operations: {fit: {where: "core"}}}), runsAsTraining(null)]'
     )
     assert node_json(("shell", "families.js"), "runsAsTraining", expression) == [True, True, False, False]
+
+
+def test_box_screen_e_key_corrects_in_review_and_toggles_errors_only_outside_it():
+    """E corrects a suggestion in review; only outside review does it toggle the error layer."""
+    screen = read_static("js", "components", "box-screen.js")
+    assert 'event.code === "KeyE" && !event.repeat && !review.active() && !errorLayer.button.hidden' in screen

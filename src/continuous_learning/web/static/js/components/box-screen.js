@@ -1314,7 +1314,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
         toolBeforeSpace = editor.tool();
         setTool("pan");
       }
-    } else if (event.code === "KeyE" && !event.repeat && !errorLayer.button.hidden) {
+    } else if (event.code === "KeyE" && !event.repeat && !review.active() && !errorLayer.button.hidden) {
       errorLayer.toggle();
     } else if (event.code === "KeyH" && !event.repeat) {
       hideKey = { was: shapes.allHidden(), at: Date.now() };
