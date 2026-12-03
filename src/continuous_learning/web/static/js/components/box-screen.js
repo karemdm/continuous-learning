@@ -357,7 +357,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   });
   const queue = createLabelQueue({ projectId: project.id, signal, classes, scope: { type: project.type, ...(scope ? scopeQuery(scope) : {}) }, onSelect: showImage, onChange: paintQueue });
   q("#label-queue").append(queue.element);
-  const info = createLabelInfo();
+  const info = createLabelInfo({ onForget: (classId) => forgetRejected(classId) });
   const shapes = createShapeList({
     classOf: (id) => byId.get(id),
     describe: (box) => editor.describe(box),
@@ -676,6 +676,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       boxes: t("ui.boxes.count", { count }),
       how: "",
       hasReference: Boolean(image.reference),
+      rejected: rejectedRows(currentState()),
     });
     if (box) {
       holder.replaceChildren(
@@ -751,6 +752,55 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       paintShapes();
       paintCurrent();
     }
+  }
+
+  /**
+   * Group the rejected boxes of an image that still weigh by class, for Info > Rejected.
+   * @param {Object|null} state - the state of the image.
+   * @returns {Array<{item: Object, model: number|null, at: string|null, count: number}>} one row per class, in the
+   *   order of its first rejection; the model and date are those of its newest one.
+   */
+  function rejectedRows(state) {
+    const rows = new Map();
+    for (const row of state?.rejected ?? []) {
+      if (row.forgotten_at || !byId.has(row.class_id)) {
+        continue;
+      }
+      const known = rows.get(row.class_id);
+      rows.set(row.class_id, { item: byId.get(row.class_id), model: row.model, at: row.at, count: (known?.count ?? 0) + 1 });
+    }
+    return [...rows.values()];
+  }
+
+  /**
+   * Forget the rejected boxes of a class on the image on screen (Info > Rejected > Forget), with Undo: the next
+   * version may suggest them again.
+   * @param {string} classId - the class.
+   * @param {boolean} restore - true to give them back (the Undo of the toast).
+   * @returns {Promise<void>} resolves when the API has answered.
+   */
+  async function forgetRejected(classId, restore = false) {
+    const image = queue.current();
+    if (!image) {
+      return;
+    }
+    const index = rejectedRows(currentState()).findIndex((row) => row.item.id === classId);
+    await session.flush();
+    try {
+      const body = { rev: session.state(image.id)?.rev ?? 0, class_id: classId, ...(restore ? { restore: true } : {}) };
+      const out = await api(`${typePath(project.id, project.type)}/suggestions/${image.id}/forget`, { method: "POST", body, quiet: true });
+      reviewSaved(image.id, session.adopt(image.id, out));
+    } catch (error) {
+      if (!signal.aborted) {
+        showToast(t("ui.review.not_saved"), { kind: "error", plain: true, actionLabel: t("ui.retry"), onAction: () => forgetRejected(classId, restore) });
+      }
+      return;
+    }
+    if (restore || signal.aborted || queue.current()?.id !== image.id) {
+      return;
+    }
+    info.focusRejected(index);
+    showToast(t("ui.label.rejected.forgotten"), { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), timeout: UNDO_TOAST_MS, onAction: () => forgetRejected(classId, true) });
   }
 
   /**

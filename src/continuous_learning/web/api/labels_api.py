@@ -64,19 +64,23 @@ class ClassLabelOut(BaseModel):
 
 
 class RejectionOut(BaseModel):
-    """A class a person rejected as the suggestion of an image (``forgotten_at`` once they took it back)."""
+    """A class a person rejected as the suggestion of an image (``forgotten_at`` once they took it back).
+
+    In a type of boxes each rejected box is one item, with its relative ``bbox``.
+    """
 
     class_id: str
     model: int | None = None
     at: str | None = None
     forgotten_at: str | None = None
+    bbox: list[float] | None = None
 
 
 class LabelOut(BaseModel):
     """The label of one image in an annotation type; ``rev`` (of that type) goes with the next write.
 
     ``rejected`` lists the classes a person rejected as its suggestion, oldest first (a forgotten one has
-    ``forgotten_at``); the next suggestion skips the others.
+    ``forgotten_at``); the next suggestion skips the others. In a type of boxes it lists the rejected boxes.
     """
 
     image_id: str
@@ -290,9 +294,10 @@ def label_out(record: LabelRecord) -> LabelOut:
                 model=item.get("model"),
                 at=item.get("rejected_at"),
                 forgotten_at=item.get("forgotten_at"),
+                bbox=[float(value) for value in item["bbox"]] if item.get("kind") == "box" else None,
             )
             for item in record.rejected_suggestions
-            if item.get("kind", "class") == "class" and isinstance(item.get("class"), str)
+            if item.get("kind", "class") in ("class", "box") and isinstance(item.get("class"), str)
         ],
     )
 

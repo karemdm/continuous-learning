@@ -48,7 +48,10 @@ option "These files list every object in each image" marks the images again (Com
 in the detection block of its label, with the model, the run, the score and a level, *Likely* or *Uncertain*,
 never a percentage ([ARCHITECTURE 3.2](../ARCHITECTURE.md#32-labels-and-provenance)). A person answers one box at
 a time with the review routes of every type: accept (`confirmed`), correct its class (`corrected`) or reject it
-(kept in `rejected_suggestions`, never a negative), and undo the last answer. An image kept to measure stays
+(kept in `rejected_suggestions`, never a label), and undo the last answer. A rejected box is not suggested again
+on its image: the next version leaves out a box of the same class that overlaps it at IoU 0.5. Info lists the
+rejected boxes of the image by class with Forget (and Undo), after which the next version may suggest them again;
+rejections never enter the support or the measure. An image kept to measure stays
 blind: its suggestions are held back by the reference rule of the review.
 
 Primary metric: mAP50 (mAP50-95 informative). Few-shot detection outside common-object domains is weak (CD-FSOD

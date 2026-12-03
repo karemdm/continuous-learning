@@ -1,0 +1,1 @@
+- Rejected box suggestions weigh on the next version (#215): a box of the same class that overlaps a rejected one is not suggested again on its image, and Info lists the rejected boxes by class with Forget and Undo; the offline harnesses `tools/eval_det_data.py` and `tools/eval_det_rejections.py` replay the family on real images.

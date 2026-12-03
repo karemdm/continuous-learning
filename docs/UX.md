@@ -582,7 +582,9 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   760 px tall, so the image has the whole width; beside it, 15rem wide, when held sideways): `Classes | Info` for
   classification and `Classes | Shapes | Info` for boxes (the panel lists only the tabs that have content); `Model
   (suggestion, "Looks like", why)` joins when there is a model. Info shows file, size, position in the list, and the
-  class and how it was set (classification) or the number of boxes. **Shapes** lists the boxes of the image: 28 px
+  class and how it was set (classification) or the number of boxes; with boxes, **Rejected** lists the classes of the
+  suggested boxes a person rejected on the image (with how many when more than one, the model and the date), each
+  with Forget and an Undo toast. **Shapes** lists the boxes of the image: 28 px
   rows (36 on a touch screen, 44 px hit) laid out as eye 24 | swatch 10 | class name | source icon 14 (you,
   corrected, confirmed; the size is in the tooltip) | "more" 24; no tint, the selected row has a soft fill and a 2 px
   bar; hovering a row highlights its box and dims the others, and the other way round; arrows, Enter and Delete work

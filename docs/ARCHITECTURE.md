@@ -520,7 +520,10 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   change, `rejected_suggestions` stay). Each box is one review unit of the same routes: `accept` adds it to the
   label as `confirmed` (`accepted_batch` with `batch`), `correct` with another class of the type as `corrected`,
   both with `from: {model, run, level, class, score, suggestion}` and removing the suggestion; `reject` moves it
-  to `rejected_suggestions`. `updated.suggestion` names the box answered, so `undo` removes the box it added and
+  to `rejected_suggestions` (never a label). The next suggestions of the image leave out a box of the same class
+  that overlaps a rejected one at IoU 0.5 (`without_rejected`) until a person forgets it: `POST
+  .../suggestions/{image}/forget` with `class_id` marks the rejected boxes of that class `forgotten_at` (`restore`
+  gives them back), and the label lists them in `rejected` with their `bbox`. `updated.suggestion` names the box answered, so `undo` removes the box it added and
   gives the suggestion back (or gives a rejected one back). Moving or resizing an accepted box is an edit of the
   label, which turns it into `corrected`. A box of a class marked absent is refused (`absent_has_boxes`), and an
   accepted box takes the image out of the evaluation like any label a person saves.

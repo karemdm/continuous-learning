@@ -1607,6 +1607,27 @@ def test_a_suggested_box_is_accepted_rejected_and_undone_one_at_a_time(labels, b
     assert len(undone.objects) == 1 and undone.updated["via"] == "undo"
 
 
+def test_a_rejected_box_is_not_suggested_again_on_its_image_until_it_is_forgotten(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.suggest_boxes_many(pid, [(ids[0], box_answer(LIKELY_BOX, UNSURE_BOX))])
+    rejected = labels.review(pid, ids[0], 0, [ReviewOp("s2", "reject")], annotation_type="detection")
+    assert rejected.objects == ()  # a rejection never becomes a label
+    moved = {**LIKELY_BOX, "bbox": [0.12, 0.1, 0.5, 0.5]}  # the same object a little to the side
+    other_class = {**LIKELY_BOX, "class": "c003"}
+    labels.suggest_boxes_many(pid, [(ids[0], box_answer(moved, other_class, UNSURE_BOX, model=3, run="j10"))])
+    again = labels.get(pid, ids[0], annotation_type="detection")
+    assert sorted(item["class"] for item in again.suggestions) == ["c003", "c003"]
+    with pytest.raises(TypeNotAvailable):
+        labels.forget_rejection(pid, ids[0], again.rev, "c002", annotation_type="segmentation")
+    forgotten = labels.forget_rejection(pid, ids[0], again.rev, "c002", annotation_type="detection")
+    assert forgotten.rejected_suggestions[0]["forgotten_at"] is not None
+    with pytest.raises(NothingToUndo):
+        labels.forget_rejection(pid, ids[0], forgotten.rev, "c003", annotation_type="detection")
+    labels.suggest_boxes_many(pid, [(ids[0], box_answer(moved, model=4, run="j11"))])
+    back = labels.get(pid, ids[0], annotation_type="detection").suggestions
+    assert [item["class"] for item in back] == ["c002"]
+
+
 def test_accepting_a_box_takes_the_image_out_of_the_measure_and_rejecting_does_not(labels, boxes_project):
     pid, ids = boxes_project
     for image_id in ids[:2]:

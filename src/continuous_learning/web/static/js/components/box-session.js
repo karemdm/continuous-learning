@@ -28,14 +28,18 @@ export function rounded(state) {
 
 /**
  * Turn the label the API gives into the state of an image.
- * @param {Object} out - the label (`rev`, `objects`, `complete`, `absent`), from a read or a conflict.
- * @returns {{rev: number, boxes: Object[], complete: boolean, absent: string[]}} the state.
+ * @param {Object} out - the label (`rev`, `objects`, `complete`, `absent`, `rejected`), from a read or a conflict.
+ * @returns {{rev: number, boxes: Object[], complete: boolean, absent: string[], rejected: Object[]}} the state;
+ *   `rejected` lists the suggested boxes a person rejected (`{class_id, model, at, forgotten_at}`), oldest first.
  */
 export function stateFrom(out) {
   const boxes = (out.objects ?? [])
     .filter((item) => item.kind === "box")
     .map((item) => ({ id: item.id, class_id: item.class_id ?? item.class, bbox: [...item.bbox], source: item.source ?? "human" }));
-  return { rev: out.rev ?? 0, boxes, complete: Boolean(out.complete), absent: [...(out.absent ?? [])] };
+  const rejected = (out.rejected ?? [])
+    .filter((row) => Array.isArray(row.bbox))
+    .map((row) => ({ class_id: row.class_id, model: row.model ?? null, at: row.at ?? null, forgotten_at: row.forgotten_at ?? null }));
+  return { rev: out.rev ?? 0, boxes, complete: Boolean(out.complete), absent: [...(out.absent ?? [])], rejected };
 }
 
 /**

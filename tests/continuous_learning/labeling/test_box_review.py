@@ -3,11 +3,13 @@ import pytest
 from continuous_learning.core.errors import AbsentHasBoxes, InvalidRequest, NoSuggestion, NothingToUndo
 from continuous_learning.labeling.box_review import (
     BoxBlock,
+    box_iou,
     box_suggestions,
     review_boxes,
     review_many,
     suggestion_rank,
     undo_boxes,
+    without_rejected,
 )
 from continuous_learning.labeling.review import ReviewOp
 
@@ -221,3 +223,26 @@ def test_several_answers_must_be_the_same_action_on_different_boxes():
         review_many(block(), [ReviewOp("s1", "accept"), ReviewOp("s1", "accept")], False, STAMP)
     with pytest.raises(NoSuggestion):
         review_many(block(), [ReviewOp("s1", "accept"), ReviewOp("s9", "accept")], False, STAMP)
+
+
+def test_box_iou_is_the_overlap_over_the_union_and_zero_without_area():
+    assert box_iou([0, 0, 0.5, 0.5], [0, 0, 0.5, 0.5]) == 1.0
+    assert box_iou([0, 0, 0.5, 0.5], [0.25, 0, 0.5, 0.5]) == pytest.approx(1 / 3)
+    assert box_iou([0, 0, 0.2, 0.2], [0.5, 0.5, 0.2, 0.2]) == 0.0
+    assert box_iou([0, 0, 0, 0], [0, 0, 0, 0]) == 0.0
+
+
+def test_a_box_that_repeats_a_standing_rejection_of_its_class_is_left_out():
+    rejected = (
+        {"kind": "box", "class": "c1", "bbox": [0.1, 0.1, 0.2, 0.2], "rejected_at": STAMP},
+        {"kind": "box", "class": "c2", "bbox": [0.5, 0.5, 0.2, 0.2], "forgotten_at": LATER},
+        {"kind": "class", "class": "c1"},
+    )
+    boxes = [
+        {"class": "c1", "bbox": [0.11, 0.1, 0.2, 0.2]},  # repeats the first rejection
+        {"class": "c2", "bbox": [0.1, 0.1, 0.2, 0.2]},  # same place, another class
+        {"class": "c2", "bbox": [0.5, 0.5, 0.2, 0.2]},  # its rejection was forgotten
+        {"class": "c1", "bbox": [0.6, 0.6, 0.2, 0.2]},  # elsewhere
+    ]
+    assert without_rejected(boxes, rejected) == boxes[1:]
+    assert without_rejected(boxes, ()) == boxes

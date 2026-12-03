@@ -614,6 +614,13 @@ def test_an_image_stays_in_review_while_a_suggested_box_waits_and_the_counts_fol
     )
     assert last.status_code == 200
     assert (counts()["to_review"], waiting()) == (0, [])
+    rejected = last.json()["rejected"]
+    assert [(row["class_id"], row["model"], len(row["bbox"])) for row in rejected] == [
+        (rejected[0]["class_id"], 2, 4)
+    ]
+    forget = {"rev": last.json()["rev"], "class_id": rejected[0]["class_id"]}
+    forgotten = client.post(f"{types}/suggestions/{ids[0]}/forget", json=forget)
+    assert forgotten.status_code == 200 and forgotten.json()["rejected"][0]["forgotten_at"] is not None
 
 
 def test_several_boxes_of_an_image_are_accepted_in_one_write_and_taken_back_together(client, pid, ids, boxes):

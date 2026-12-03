@@ -1631,6 +1631,7 @@
   "ui.label.history.forgot": "Esqueceu a rejeição de {name}, {when}",
   "ui.label.rejected.title": "Rejeitadas",
   "ui.label.rejected.from": "do m{model}",
+  "ui.label.rejected.count": "{name} ({count} caixas)",
   "ui.label.rejected.forget": "Esquecer",
   "ui.label.rejected.forget_label": "Esquecer a rejeição de {name}",
   "ui.label.rejected.forgotten": "Rejeição esquecida.",

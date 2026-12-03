@@ -18,8 +18,9 @@ A person answers one box at a time (``review_boxes``), as for the class of an im
 - ``correct`` adds it with another class of the type as ``corrected``; an answer that carries a ``bbox`` (the
   person moved or resized the suggestion first) adds that box as ``corrected`` too, in one write that
   ``undo_boxes`` takes back as one;
-- ``reject`` moves the suggestion to ``rejected_suggestions`` with ``rejected_at``: it is kept, never a
-  negative example.
+- ``reject`` moves the suggestion to ``rejected_suggestions`` with ``rejected_at``: it is kept and never
+  becomes a label. The next suggestions of the image leave out a box of the same class that overlaps it
+  (IoU ``MASK_IOU``, ``without_rejected``) until a person forgets it (``forgotten_at``, Info > Forget).
 
 The write records ``updated.via`` (the answer) and ``updated.suggestion`` (the box answered), so
 ``undo_boxes`` can take the last answer back: the added box goes and the suggestion comes back, or the
@@ -48,6 +49,7 @@ BATCH = "batch"
 USE_AS_EXAMPLE = "use_as_example"
 HISTORY_MAX = 50  # the most rejected suggestions an image keeps (the oldest go first)
 LEVEL_ORDER: dict[str, int] = {UNCERTAIN: 0, LIKELY: 1}
+MASK_IOU = 0.5  # a new suggestion that overlaps a rejected box of its class this much is left out
 
 
 @dataclass(frozen=True)
@@ -104,6 +106,56 @@ def box_suggestions(boxes: Sequence[JsonObject], model: int, run: str) -> tuple[
         }
         for number, item in enumerate(ordered, start=1)
     )
+
+
+def box_iou(first: Sequence[float], second: Sequence[float]) -> float:
+    """Give the intersection over union of two boxes.
+
+    Args:
+        first: relative ``[x, y, w, h]``.
+        second: relative ``[x, y, w, h]``.
+
+    Returns:
+        The IoU, 0 when the boxes do not touch or have no area.
+    """
+    width = min(first[0] + first[2], second[0] + second[2]) - max(first[0], second[0])
+    height = min(first[1] + first[3], second[1] + second[3]) - max(first[1], second[1])
+    inter = max(0.0, width) * max(0.0, height)
+    union = first[2] * first[3] + second[2] * second[3] - inter
+    return inter / union if union > 0 else 0.0
+
+
+def standing_rejections(rejected: Sequence[JsonObject]) -> list[JsonObject]:
+    """Give the rejected boxes that still weigh: of kind ``box`` and not forgotten.
+
+    Args:
+        rejected: the ``rejected_suggestions`` of the image.
+
+    Returns:
+        Those rejections, oldest first.
+    """
+    return [item for item in rejected if item.get("kind") == KIND and item.get("forgotten_at") is None]
+
+
+def without_rejected(boxes: Sequence[JsonObject], rejected: Sequence[JsonObject]) -> list[JsonObject]:
+    """Leave out the boxes a person already rejected on the image: same class, IoU at least ``MASK_IOU``.
+
+    Args:
+        boxes: the answer of a model, ``[{class, bbox, ...}]``.
+        rejected: the ``rejected_suggestions`` of the image (forgotten ones do not count).
+
+    Returns:
+        The boxes left, in the same order.
+    """
+    standing = standing_rejections(rejected)
+    return [
+        item
+        for item in boxes
+        if not any(
+            other.get("class") == item["class"] and box_iou(other["bbox"], item["bbox"]) >= MASK_IOU
+            for other in standing
+        )
+    ]
 
 
 def origin_of(guess: JsonObject) -> JsonObject:

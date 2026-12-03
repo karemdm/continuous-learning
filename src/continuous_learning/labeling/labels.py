@@ -110,7 +110,16 @@ from continuous_learning.core.errors import (
 from continuous_learning.core.storage import JsonObject, Migration, read_json, write_json
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import ID_PATTERN, ImageRecord, Images
-from continuous_learning.labeling.box_review import BoxBlock, box_suggestions, review_many, undo_boxes
+from continuous_learning.labeling.box_review import (
+    KIND as BOX_KIND,
+)
+from continuous_learning.labeling.box_review import (
+    BoxBlock,
+    box_suggestions,
+    review_many,
+    undo_boxes,
+    without_rejected,
+)
 from continuous_learning.labeling.box_status import STATUSES, StatusCounts, has_status, status_counts
 from continuous_learning.labeling.boxes import (
     BOX,
@@ -1718,7 +1727,8 @@ class Labels:
 
         The rejections stay in ``rejected_suggestions`` with ``forgotten_at``, so the history still says what
         happened; a forgotten one no longer changes the next suggestion. The suggestion on the image now is
-        not rewritten: the next version (or the version made current) offers the class again.
+        not rewritten: the next version (or the version made current) offers the class again. In a type of
+        boxes the rejected boxes of the class are forgotten: the next suggestions may offer them again.
 
         Args:
             project_id: the project id.
@@ -1726,7 +1736,8 @@ class Labels:
             rev: the revision of the label in the annotation type that the client saw.
             class_id: the class whose rejections are forgotten.
             restore: True to give back the rejections forgotten last (the Undo of the toast).
-            annotation_type: the annotation type; its label must be the class of the whole image.
+            annotation_type: the annotation type; its label must be the class of the whole image or a set of
+                boxes.
 
         Returns:
             The label as written, with the next revision.
@@ -1734,7 +1745,8 @@ class Labels:
         Raises:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have the annotation type.
-            TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
+            TypeNotAvailable: if the label of the annotation type is neither a class of the whole image nor
+                boxes.
             ImageNotFound: if the project does not list the image.
             NothingToUndo: if the image has no such rejection to forget (or to give back).
             LabelConflict: if ``rev`` is not the current revision.
@@ -1742,7 +1754,9 @@ class Labels:
             WriteFailed: if the file stays locked by another program.
             DiskFull: if the disk has no space left.
         """
-        ensure_image_class_type(annotation_type)
+        if annotation_type not in BOX_TYPES:
+            ensure_image_class_type(annotation_type)
+        kind = BOX_KIND if annotation_type in BOX_TYPES else SUGGESTION_KIND
         with self.projects.lock(project_id):
             require_type(self.projects.get(project_id), annotation_type)
             self._ensure_image(project_id, image_id)
@@ -1751,7 +1765,7 @@ class Labels:
             items: list[JsonObject] = []
             touched = False
             for item in current.rejected_suggestions:
-                same = item.get("class") == class_id and item.get("kind", SUGGESTION_KIND) == SUGGESTION_KIND
+                same = item.get("class") == class_id and item.get("kind", SUGGESTION_KIND) == kind
                 if same and restore and item.get("forgotten_at") is not None:
                     item = {key: value for key, value in item.items() if key != "forgotten_at"}
                     touched = True
@@ -2038,7 +2052,8 @@ class Labels:
 
         Only an image nobody labelled in the annotation type gets them (no box, no ``complete``, no class
         marked absent); they replace its previous suggestions, ``rejected_suggestions`` stay, and ``rev`` and
-        the boxes never change. Each image is one write under the lock of the project.
+        the boxes never change. A box that repeats a rejection of the image (same class, IoU 0.5) is left out
+        until the rejection is forgotten. Each image is one write under the lock of the project.
 
         Args:
             project_id: the project id.
@@ -2071,7 +2086,8 @@ class Labels:
                     find(project, str(item["class"]), annotation_type)
                 stored = self._read(project_id, image_id)
                 current = stored.record(annotation_type)
-                guesses = box_suggestions(boxes, int(answer["model"]), str(answer["run"]))
+                shown = without_rejected(boxes, current.rejected_suggestions)
+                guesses = box_suggestions(shown, int(answer["model"]), str(answer["run"]))
                 if current.state == LABELED or guesses == current.suggestions:
                     continue
                 self._store(
