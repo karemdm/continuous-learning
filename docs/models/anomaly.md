@@ -9,7 +9,7 @@ chosen threshold also reported; pixel metrics need defect masks on check images)
 
 | Family id | Method | Licence | Variants and weights | CPU / GPU | Input | ONNX | Maturity | Status |
 |---|---|---|---|---|---|---|---|---|
-| `ano-anomalydino` | k-NN of DINOv2 patches against a bank of normal patches; top-1% aggregation; foreground mask | Apache-2.0 (method repo and DINOv2) [Fact]; own implementation validated against Anomalib | DINOv2 ViT-S/14 (best on simple scenes), ViT-B/14 (complex scenes) | good at 448 / good | 448 or 672 | backbone; bank stays NumPy | proven: MVTec AD 1-shot I-AUROC 96.5 / 96.6 at 448 / 672 [Fact] | planned |
+| `ano-anomalydino` | k-NN of DINOv2 patches against a bank of normal patches; top-1% aggregation; foreground mask | Apache-2.0 (method repo and DINOv2) [Fact]; own implementation validated against Anomalib | DINOv2 ViT-S/14 (best on simple scenes), ViT-B/14 (complex scenes) | good at 448 / good | 448 or 672 | backbone; bank stays NumPy | proven: MVTec AD 1-shot I-AUROC 96.5 / 96.6 at 448 / 672 [Fact]; ours 94.8 at 448 (below) | family and worker in place; the anomaly type comes next |
 | `ano-patchcore` | Memory bank of mid-level CNN patches with coreset subsampling | Apache-2.0 (Anomalib) [Fact] | WideResNet-50 [Estimate: about 270 MB] | fair / good | 256 to 320 | yes (Anomalib OpenVINO and ONNX) | proven with many normals (up to 99.6); 83.4 at 1 shot [Fact] | planned (#492) |
 | `ano-padim` | Gaussian per patch position | Apache-2.0 (Anomalib) | ResNet-18 / WideResNet-50 | good / good | 256 | yes | practical; needs aligned images | planned (#493) |
 | `ano-efficientad` | Student-teacher + autoencoder (trained) | Anomalib Apache-2.0; pretrained teacher weights [Verify] | S, M | slow / good | 256 | yes | practical | planned (#494) |
@@ -29,6 +29,18 @@ chosen threshold also reported; pixel metrics need defect masks on check images)
 Parameters: `variant`, `resolution` (448 default), `k` (1), `aggregation` (`top1pct`), `foreground_mask` (on),
 `coreset_ratio` (PatchCore, 0.1), `threshold` (`auto` = chosen by cross-validation on normal images, never on the
 check set).
+
+**Measured** (`tools/eval_anomaly.py`, not shipped): the app's own worker on MVTec AD, 1 Normal image per category
+(one seeded draw), 448 px, ViT-S/14, CPU, foreground mask `auto`. Image AUROC (%):
+
+| bottle | cable | capsule | carpet | grid | hazelnut | leather | metal_nut | pill | screw | tile | toothbrush | transistor | wood | zipper | **mean** |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 98.0 | 87.3 | 94.4 | 100.0 | 100.0 | 98.3 | 99.9 | 99.6 | 88.7 | 69.5 | 100.0 | 98.3 | 89.1 | 99.4 | 99.1 | **94.8** |
+
+The paper gives 96.5 for the same setting [Fact]. The gap is mostly `screw` (thin object at any angle, a single
+Normal image): the paper also adds rotated copies of the Normal images to the bank and masks `screw`, which the
+`auto` rule here leaves unmasked [Estimate]. The `auto` mask was used on capsule, hazelnut, pill and toothbrush and
+never on the textures.
 
 **Recommended**: GPU `ano-anomalydino` ViT-S/14 at 672 px (ViT-B/14 offered for cluttered scenes); CPU
 `ano-anomalydino` ViT-S/14 at 448 px. `ano-patchcore` is the comparison family when there are hundreds of normal

@@ -116,6 +116,8 @@ src/continuous_learning/ml/
   workers/det_matching.py    worker of det-matching-ntt (SAM 2.1 + DINOv2 by example, no training): fit, predict, self_check
   workers/_matching.py       matching by example (NumPy): mask pooling, scores against exemplars and negatives, tuning
   workers/finetune.py        worker of the fine-tuning families (torch + timm; LoRA in plain torch): fit, predict, export, self_check
+  workers/anomalydino.py     worker of ano-anomalydino (torch + timm): Normal patch bank (fit), score maps (predict), self_check
+  workers/_anomaly.py        its scoring (NumPy): k-NN merge, top-1% aggregation, foreground mask and when to use it
   components.py              component files, variants, extractor fingerprint
   components/<id>.json       a shared network (today dinov2): preprocessing, output, pinned weights per variant
   weights.py                 consented download, SHA-256 check, cache under the workspace
@@ -129,6 +131,7 @@ src/continuous_learning/ml/
   versions.py                current version per type, the answers of each version, the run logs
   promote.py                 make a version current (manual) and write its answers as suggestions
   compare.py                 two versions on the same reference images: paired bootstrap verdict
+  anomaly.py                 the anomaly type: threshold auto from the Normal images, levels in words, image AUROC
   advice.py                  when fine-tuning is recommended: examples per class and the last two memory versions
   finetune.py                the ml_train and ml_predict jobs of the fine-tuning families
   split.py                   training / validation split by class and near-duplicate group

@@ -1,0 +1,72 @@
+{
+  "manifest_version": 1,
+  "id": "ano-anomalydino",
+  "family_version": 1,
+  "functionality": "anomaly",
+  "approach": "normal_only",
+  "name": {"pt": "AnomalyDINO", "en": "AnomalyDINO"},
+  "summary": {
+    "pt": "Aprende como é o normal só com imagens Normal, sem treinar a rede: cada pedaço da imagem é comparado com os pedaços das imagens Normal pelo DINOv2, e o que não se parece com nenhum é marcado como diferente.",
+    "en": "Learns what normal looks like from Normal images alone; the network is not trained: DINOv2 compares every piece of an image with the pieces of the Normal images and marks what looks like none of them."
+  },
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "components": ["dinov2"],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/dammsimon/AnomalyDINO",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "good", "cpu": "good"},
+  "needs": {"data": ["normal_images"], "min_per_class": 1, "uses_normal_class": true},
+  "produces": ["anomaly_maps"],
+  "operations": {
+    "fit": {"where": "worker", "lane": "device"},
+    "predict": {"where": "worker", "lane": "device"}
+  },
+  "artefact": "bank",
+  "variants": [
+    {"id": "vits14", "label": "ViT-S/14", "params_m": 22, "default_for": ["cpu", "cuda", "mps"]},
+    {"id": "vitb14", "label": "ViT-B/14", "params_m": 86, "default_for": []}
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "resolution": {
+        "type": "integer", "enum": [448, 672], "default": 448,
+        "x-label": {"pt": "Tamanho", "en": "Size"},
+        "x-help": {
+          "pt": "Lado da imagem que a rede vê. 672 acha defeitos menores e custa cerca de o dobro do tempo.",
+          "en": "Side of the image the network sees. 672 finds smaller defects and takes about twice the time."
+        },
+        "x-default-by-device": {"cpu": 448, "cuda": 672, "mps": 448}
+      },
+      "foreground_mask": {
+        "type": "string", "enum": ["auto", "on", "off"], "default": "auto",
+        "x-label": {"pt": "Só o objeto", "en": "Object only"},
+        "x-help": {
+          "pt": "Ignora o fundo e olha só o objeto. Automático: usa quando as imagens Normal mostram um objeto no meio; numa textura (tecido, madeira) olha a imagem inteira.",
+          "en": "Ignores the background and looks at the object only. Automatic: used when the Normal images show an object in the middle; on a texture (fabric, wood) it looks at the whole image."
+        },
+        "x-advanced": true
+      },
+      "k": {
+        "type": "integer", "minimum": 1, "maximum": 5, "default": 1,
+        "x-label": {"pt": "Vizinhos", "en": "Neighbours"},
+        "x-help": {
+          "pt": "Com quantos pedaços Normal mais parecidos cada pedaço é comparado. 1 é o do artigo.",
+          "en": "How many of the most similar Normal pieces each piece is compared with. 1 is the paper's."
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "proven",
+  "group": "dino",
+  "recommended_for": ["cpu", "mps", "cuda"],
+  "worker": "../../workers/anomalydino.py"
+}
