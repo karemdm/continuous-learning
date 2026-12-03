@@ -199,6 +199,10 @@
   .label-current > * { flex: none; }
   .label-current > .current-how { flex: 0 1 auto; }
   .label-current .current-chip { flex: 0 1 auto; min-inline-size: 0; }
+  /* the rejection note gives way like the how-to line: one line that ends in an ellipsis, full text on hover */
+  .label-current > .suggest-note { flex: 0 1 auto; min-inline-size: 0; align-items: center; }
+  .label-current > .suggest-note > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .label-current > .suggest-note .icon { margin-block-start: 0; }
 }
 @container (max-width: 900px) { .current-how { display: none; } }
 .label-nothing { flex: none; white-space: nowrap; gap: var(--space-2); }

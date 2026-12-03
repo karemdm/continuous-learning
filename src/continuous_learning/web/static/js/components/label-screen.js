@@ -537,7 +537,7 @@ export async function mountLabel(root, project, signal, scope = null) {
    */
   function rejectedLine(guess, guessed) {
     const text = rejectedNote(rejectedItems(guess), guessed === null && !guess.class_id);
-    return text ? el("p", { class: "suggest-note", id: "label-suggest-note" }, el("span", { "aria-hidden": "true" }, icon("x_circle")), el("span", { text })) : null;
+    return text ? el("p", { class: "suggest-note", id: "label-suggest-note", title: text }, el("span", { "aria-hidden": "true" }, icon("x_circle")), el("span", { text })) : null;
   }
 
   /**
