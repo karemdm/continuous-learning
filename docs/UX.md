@@ -518,7 +518,7 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   (and the tooltip of each option) opens one sentence per option, in words. **Uncertain first**: the images where the
   model hesitates most come first (quick to answer, but near-copies can come in a row). **Most useful first**: the
   model's doubt mixed with images unlike the ones you labeled, one image per group of near-copies, so each label
-  teaches more. While the version shown kept no such order, a line says so under the menu. Each thumbnail the order ranked carries its reason as an icon in a corner (Unsure: triangle in
+  teaches more (for boxes: the images least like the ones you drew, one per group of near-copies). While the version shown kept no such order, a line says so under the menu. Each thumbnail the order ranked carries its reason as an icon in a corner (Unsure: triangle in
   `--warn`; Looks new: question mark in `--muted`; Adds variety: layers in `--text-2`), the word in its title and
   its accessible name, never a number. Images kept to measure come last in import order without a reason. When the
   version shown kept no order (no version yet, a fine-tuned one, or one made before orders were kept) the line says

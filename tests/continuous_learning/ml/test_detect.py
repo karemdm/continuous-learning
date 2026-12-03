@@ -4,6 +4,7 @@ import threading
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from continuous_learning.core.errors import (
@@ -28,7 +29,7 @@ from continuous_learning.ml.families import Families, resolve_params
 from continuous_learning.ml.models import list_cards, version_dir, write_card
 from continuous_learning.ml.promote import make_current
 from continuous_learning.ml.runner import Limits
-from continuous_learning.ml.versions import list_runs, read_answers, write_current
+from continuous_learning.ml.versions import list_runs, read_answers, read_order, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
@@ -149,6 +150,21 @@ def test_a_training_makes_a_version_with_answers_and_a_card_measured_on_the_refe
     run = list_runs(kit.project_dir, "detection")[0]
     assert (run["state"], run["model"], run["step"]) == ("done", 1, detect.WRITING)
     assert not (kit.scheduler.workspace.root / "runs" / job.id).exists()
+
+
+def test_a_family_with_a_region_cache_keeps_the_most_useful_order_of_label(kit, monkeypatch, tmp_path):
+    found = kit.populate(teach=4, references=2, unlabelled=3)
+    cache = tmp_path / "regions"
+    cache.mkdir()
+    rows = {**dict.fromkeys(found["taught"], (1.0, 0.0)), **dict.fromkeys(found["references"], (0.0, 1.0))}
+    rows.update(zip(found["unlabelled"], [(0.9, 0.1), (0.0, 1.0), (0.5, 0.5)], strict=True))
+    for image_id, row in rows.items():
+        np.savez(cache / f"{image_id}.npz", vectors=np.asarray([row], dtype=np.float16))
+    monkeypatch.setattr(detect, "cache_inputs", lambda *_: {"cache": str(cache)})
+    done = kit.scheduler.wait(kit.train().id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    first, middle, near = found["unlabelled"][1], found["unlabelled"][2], found["unlabelled"][0]
+    assert read_order(kit.project_dir, 1) == [(first, "variety"), (middle, "variety"), (near, "variety")]
 
 
 def test_making_the_version_current_writes_box_suggestions_and_predict_refreshes_them(kit):

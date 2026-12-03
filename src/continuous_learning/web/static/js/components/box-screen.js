@@ -56,6 +56,8 @@ import { readScope } from "./label-screen.js";
 import { createShapeList } from "./shape-list.js";
 
 const QUEUE_KEY = "label_queue";
+/** The order of To label and Suggestions to review, remembered per project and type (as in classification). */
+const ORDER_KEY = "label_order";
 const TAB_KEY = "label_box_tab";
 const QUEUE_OPEN_FROM = "(min-width: 1600px)";
 const SUMMARY_DELAY_MS = 600;
@@ -160,6 +162,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   const fillKey = `box_fill_${project.id}`;
   const asked = takeRequestedReview(project.id);  // "Review these in Label" of Data, or an Overview count
   let includeHeld = Boolean(asked?.includeReference);
+  const orderKey = `${ORDER_KEY}.${project.id}.${project.type}`;
+  let order = readSetting(orderKey, "default") === "useful" ? "useful" : "default";
   let classIds = [];
 
   /**
@@ -193,7 +197,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     if (segment === "labeled" && status) {
       return { kind: "status", classIds, status: [status], includeReference: includeHeld };
     }
-    return { kind: segment, classIds, level, includeReference: includeHeld };
+    return { kind: segment, classIds, level, includeReference: includeHeld, order };
   }
 
   let counts = await readReview();
@@ -238,6 +242,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   q("#label-filters").append(filters.element);
   const reviewFilter = createReviewFilter({
     boxes: true,
+    ordering: true,
     onChange: applyReview,
     onShow: showNewer,
     onEverything: () => {
@@ -247,7 +252,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       queue.reload(filter);
     },
   });
-  reviewFilter.set({ segment: filter.kind === "status" ? "labeled" : filter.kind, level: filter.level ?? null, status: filter.status?.[0] ?? null, includeReference: includeHeld });
+  reviewFilter.set({ segment: filter.kind === "status" ? "labeled" : filter.kind, level: filter.level ?? null, status: filter.status?.[0] ?? null, includeReference: includeHeld, order });
   reviewFilter.setCounts(counts, loadedModel);
   q("#label-layout").before(reviewFilter.element);
   const heldStrip = el("div", { class: "held-strip", role: "note", hidden: true });
@@ -261,6 +266,10 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   function applyReview(state) {
     const held = state.includeReference !== includeHeld;
     includeHeld = state.includeReference;
+    if (state.order !== order) {
+      order = state.order;
+      writeSetting(orderKey, order);
+    }
     filter = state.segment === null ? withClassIds(ALL, classIds) : segmentFilter(state.segment, state.level, state.status);
     filters.set(filter);
     queue.reload(filter);
@@ -642,6 +651,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     q("#label-prev").disabled = index <= 0;
     q("#label-next").disabled = index < 0 || index >= total - 1;
     q("#label-queue-count").textContent = t("ui.data.count", { count: total });
+    reviewFilter.setOrderReady(queue.state().orderReady);
   }
 
   /**

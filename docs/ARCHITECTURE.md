@@ -749,6 +749,9 @@ first, with the reason `unsure`, `looks_new`, `variety` or null (`ml/ranking.py`
 [models/classification.md](models/classification.md#most-useful-first-which-image-to-label-next)). It is
 computed in the learning job (the embeddings, margins, levels and groups are in hand), never in a request. The
 images kept to measure are left out before ranking, so the order of every other image does not depend on them.
+A detection version by example keeps one too, from the regions it cached (`ml/box_order.py`, farthest first from
+the support, one image per near-duplicate group first, reason `variety`; measured in
+[models/detection.md](models/detection.md#rejections-and-order-measured)).
 `GET .../images?suggested=...&sort=useful` reads the order of the version whose suggestions are shown (the
 current one, else the newest), keeps the filter and the total as they are, drops what is labelled since (the
 filter does), lists the images the file does not hold after it in import order and the images kept to measure

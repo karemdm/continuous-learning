@@ -65,6 +65,7 @@ from continuous_learning.ml.box_data import (
 from continuous_learning.ml.box_errors import errors_page
 from continuous_learning.ml.box_levels import LEVEL_RULE, level_of, score_calibration, validation_outcomes
 from continuous_learning.ml.box_matching import Detection, ImageBoxes, Reference
+from continuous_learning.ml.box_order import box_order
 from continuous_learning.ml.box_predictions import (
     BOXES_FILE,
     DEFAULT_NMS_IOU,
@@ -103,6 +104,7 @@ from continuous_learning.ml.versions import (
     read_answers,
     read_current,
     write_answers,
+    write_order,
     writes_suggestions,
 )
 from continuous_learning.ml.weights import DownloadCancelled, ensure_weights, require_consent_all
@@ -736,6 +738,11 @@ def run_train(
     shutil.move(str(out / WEIGHTS_FOLDER), str(target))
     files = sorted(path for path in target.rglob("*") if path.is_file())
     write_answers(project_dir, number, answers)
+    regions = cache_inputs(root, choice).get("cache")
+    if regions:  # a family by example: the most useful order of Label, from the regions it cached
+        write_order(
+            project_dir, number, box_order(Path(str(regions)), targets, list(by_image), entries, groups)
+        )
     levels = level_counts(answers)
     licences, research_only = licences_of(family)
     counts = support.counts()

@@ -99,6 +99,11 @@ the consent is a person's) and for a minute after an automatic training ended; a
    calibrated score and how it was found), `suggested` (images and boxes per level), `measure`, `artefact`,
    `timing` (`fit_s`, `predict_ms_per_image`, `device`), the number of `warnings` (unreadable images),
    `licences` and `research_only`.
+7. **Order** (a family by example): the images nobody labelled, but the ones kept to measure, are put in the most
+   useful order and kept as `models/m<N>/order.json` for "Most useful first" in Label (`ml/box_order.py`). The
+   vector of an image is the mean of its cached region vectors; the order goes farthest first from the vectors of
+   the support (k-center), the first image of each near-duplicate group in place and the others after every group
+   had one; the images kept to measure come last in Label. Every image carries the reason Adds variety.
 
 While no version was made current, each new version writes its answers as suggestions of kind `box` on the images
 nobody labelled (the live loop, as in classification). A person may make a version current (`POST
@@ -183,6 +188,40 @@ Networks checked in the detection search and left out. `[Fact]` was read at the 
 | Rotated boxes: MMRotate, ReDet, OBBDetection, LSKNet, yolov5_obb, DEIMv2_OBB | [MMRotate](https://github.com/open-mmlab/mmrotate), [DEIMv2_OBB](https://github.com/brook-cheng/DEIMv2_OBB) | A box here is axis-aligned (`bbox: [x, y, w, h]`) [Fact]; rotated boxes need a new annotation kind first. Code: Apache-2.0 (MMRotate, last push 2024-09), GPL-3.0 (yolov5_obb), unrecognised (LSKNet, DEIMv2_OBB, a third-party fork) [Fact] |
 | Small-object papers: EFSI-DETR, SSC-DETR, MSFR-DETR, DOL-DETR, LiG-DETR | [EFSI-DETR](https://arxiv.org/abs/2601.18597) | No public code or weights found [Verify]; Slim-DETR (#464) is the one with both |
 | SAHI (sliced inference) | [GitHub](https://github.com/obss/sahi) | MIT [Fact]; a wrapper around any detector, not a network: a possible component for small objects, not a family |
+
+## Rejections and order, measured
+
+Offline on the cached regions of three public datasets (Penn-Fudan pedestrians 90 images, RF100 aquarium 60 and
+apples 60), with `tools/eval_det_data.py` (regions and exemplars from the worker itself, SAM 2.1 Hiera-T +
+DINOv2 ViT-S/14), 5 seeds and paired bootstrap on images. These are the numbers the choices follow.
+
+**A rejected box** (`tools/eval_det_rejections.py`, 5 or 10 support images, 10 or 30 reviewed images, 0 or 20%
+of wrong rejections). M1 hides it on its image (shipped: a box of the class at IoU 0.5 with a standing rejection
+is not suggested again); M2 also turns the rejected region into a negative of its class. The rule of
+classification applies: M2 ships only if the lowest bound of the mAP50 difference is at least -0.005 and some
+setting gains.
+
+| Data | Method | Repeat rate | Wrong boxes left elsewhere (vs M0) | mAP50 difference (worst; lowest bound) | Settings with a gain |
+|---|---|---|---|---|---|
+| Penn-Fudan | M1 | 0.000 | 1.000 | 0.0000; 0.0000 | 0 of 40 |
+| Penn-Fudan | M2 | 0.000 | 0.417 | -0.0503; -0.0884 | 0 of 40 |
+| aquarium | M1 | 0.000 | 1.000 | 0.0000; 0.0000 | 0 of 40 |
+| aquarium | M2 | 0.000 | 3.810 | -0.0305; -0.1405 | 0 of 40 |
+| apples | M1 | 0.000 | 1.000 | 0.0000; 0.0000 | 0 of 40 |
+| apples | M2 | 0.000 | 1.350 | -0.3399; -0.5266 | 1 of 40 |
+
+M2 costs mAP50 on every dataset (a rejected region often holds part of a right object), so a rejection never
+becomes a negative; it only hides its box.
+
+**The order** (`tools/eval_det_order.py`, rounds of 5 images up to 40, from 20 random images as the target): the
+images needed to reach the mAP50 of 20 random images, and the saving against random. An order ships when it
+saves at least 15% on two datasets of three.
+
+| Data | Random | Uncertain boxes | k-center (shipped) | Mix |
+|---|---|---|---|---|
+| Penn-Fudan | 15 | 6 (+56%) | 5 (+66%) | 5 (+66%) |
+| aquarium | 14 | 13 (+4%) | 9 (+33%) | 9 (+34%) |
+| apples | 14 | 18 (-30%) | 5 (+63%) | 5 (+63%) |
 
 ## Speed
 
