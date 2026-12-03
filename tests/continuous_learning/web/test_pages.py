@@ -910,11 +910,10 @@ def test_the_train_panel_says_how_many_in_progress_images_are_left_out_and_links
 def test_models_is_drawn_at_once_with_a_skeleton_and_reads_the_project_and_its_types_together():
     models = read_static("js", "pages", "models.js")
     # the shape of the screen is on the page before any data arrives; the tabs replace it when they are ready
-    assert "body.replaceChildren(loadingSkeleton(" in models and 'role: "status"' in models
-    assert (
-        'body.setAttribute("aria-busy", "true")' in models and 'body.removeAttribute("aria-busy")' in models
-    )
-    assert 'root.querySelector("#models-loading").hidden = true;' in models
+    assert "startLoading(body," in models and "stopLoading();" in models
+    loading = read_static("js", "shell", "loading.js")
+    assert 'role: "status"' in loading and 'host.setAttribute("aria-busy", "true")' in loading
+    assert 'host.removeAttribute("aria-busy")' in loading
     # the types need only the project id, so both requests go out at once (no chain of two round trips)
     assert "loadTypes(projectId).catch(() => [])" in models and ".then(withTypes)" not in models
     css = read_static("css", "models.css")
@@ -2658,8 +2657,8 @@ def test_the_train_cards_stay_choosable_with_no_examples_and_the_learn_card_says
 
 def test_models_loading_has_the_shape_of_the_tab_that_opens():
     script = read_static("js", "pages", "models.js")
-    assert 'function loadingSkeleton(tab = "train")' in script and "skeleton-row" in script
-    assert 'loadingSkeleton(TABS.includes(expected) ? expected : "train")' in script
+    assert "skeleton-row" in read_static("js", "shell", "loading.js")
+    assert 'TABS.includes(expected) && expected !== "train" ? "rows" : "train"' in script
     assert ".skeleton-row { block-size: 2.5rem; }" in read_static("css", "models.css")
 
 
@@ -2674,3 +2673,32 @@ def test_the_auto_learn_block_is_one_box_and_long_class_lists_fold_into_a_plus_n
     for lang in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parent.parent / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
         assert "ui.learn.auto.on" not in texts and "ui.models.train.more_classes.other" in texts
+
+
+def test_every_page_draws_its_loading_shape_after_150_ms_and_offers_a_retry_after_8_s(client):
+    loading = read_static("js", "shell", "loading.js")
+    assert "SHOW_AFTER_MS = 150" in loading and "SLOW_AFTER_MS = 8000" in loading
+    assert "ui.loading.slow" in loading and "ui.retry" in loading
+    for page, shape in (("data", "tiles"), ("label", "stage"), ("evaluate", "cards"), ("models", "rows")):
+        assert f'"{shape}"' in read_static("js", "pages", f"{page}.js")
+    page = client.get("/").text
+    for name in ("data", "label", "evaluate"):
+        assert f'<div class="loading-host" id="{name}-loading"></div>' in page
+    assert "models-loading" not in page
+
+
+def test_a_family_card_has_two_badges_one_line_and_the_rest_behind_details():
+    picker = read_static("js", "components", "model-picker.js")
+    assert 'el("summary", { text: t("ui.models.picker.details") })' in picker
+    assert "icon(SPEED_ICON[speed])" in picker and "badge-brand" in picker
+    assert "badge-ok" not in picker and "badge-warn" not in picker
+    assert 'LINE_TEXT = { memory: "ui.models.picker.line.memory"' in picker
+
+
+def test_evaluate_without_reference_images_is_one_empty_state_that_opens_the_import_in_data():
+    evaluate = read_static("js", "pages", "evaluate.js")
+    assert "if (!data.reference?.total) {" in evaluate and "drawNoReference(project)" in evaluate
+    assert '{ import: "labeled" }' in evaluate
+    library = read_static("js", "components", "data-library.js")
+    assert 'readQuery(window.location.hash).import === "labeled"' in library
+    assert 'startImport("labeled")' in library

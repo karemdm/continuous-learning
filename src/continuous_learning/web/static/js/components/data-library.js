@@ -18,6 +18,7 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { sectionHref } from "../shell/current-project.js";
 import { ALL, classIdsFromRoute, keepClassesInRoute, requestReview, routeWithClasses, takeRequestedFilter, takeRequestedTask, withClassIds } from "../shell/image-filter.js";
+import { readQuery, withQueryKey } from "../shell/routes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { progressSentence } from "../shell/progress.js";
 import { showToast } from "../shell/toast.js";
@@ -69,6 +70,10 @@ export async function mountLibrary(root, project, signal) {
   let classes = project.classes ?? [];
   const asked = takeRequestedFilter(project.id);  // "Show these images" of the class panel
   const segments = new Set(["to_label", "review", "labeled", "status"]);
+  const importAsked = readQuery(window.location.hash).import === "labeled";  // Evaluate asks for the import dialog, once
+  if (importAsked) {
+    window.history.replaceState(null, "", withQueryKey(window.location.hash, "import", ""));
+  }
   const routed = classIdsFromRoute(window.location.hash, classes);  // `?class=c001,c004`: the view of a link or a reload
   const fromRoute = routed.length > 0 ? { kind: "class", classIds: routed } : ALL;
   let filter = asked !== null && (segments.has(asked.kind) || asked.classIds.some((id) => classes.some((item) => item.id === id))) ? asked : fromRoute;
@@ -864,6 +869,9 @@ export async function mountLibrary(root, project, signal) {
     }
   } catch (error) {
     /* without the job list the page still works; a running import is found at the next visit */
+  }
+  if (importAsked && session === null) {
+    startImport("labeled");
   }
   await firstPage;
   // a page that was just left (the Label workspace) may still be saving: read the counts once more

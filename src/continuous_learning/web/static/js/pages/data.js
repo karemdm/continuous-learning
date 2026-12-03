@@ -7,6 +7,7 @@
 import { mountLibrary } from "../components/data-library.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
+import { startLoading } from "../shell/loading.js";
 import { withTypes } from "../shell/types.js";
 
 /**
@@ -31,6 +32,7 @@ export function showData(root, restart) {
     { signal },
   );
 
+  const stopLoading = startLoading(root.querySelector("#data-loading"), "tiles", restart);
   api(`/api/projects/${shown.id}`, { quiet: true }).then(withTypes).then(
     (project) => (signal.aborted ? undefined : mountLibrary(root, project, signal)),
     (error) => {
@@ -46,5 +48,8 @@ export function showData(root, restart) {
       root.querySelector("#data-error").hidden = false;
     },
   );
-  return () => controller.abort();
+  return () => {
+    stopLoading();
+    controller.abort();
+  };
 }

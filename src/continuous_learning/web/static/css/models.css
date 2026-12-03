@@ -41,7 +41,11 @@
 .pick-body { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-inline-size: 0; }
 .pick-name { font-weight: var(--weight-strong); overflow-wrap: anywhere; }
 .pick-text, .pick-meta, .pick-reason { flex-basis: 100%; font-size: var(--text-base); }
-.pick-meta { font-size: var(--text-sm); }
+.pick-text { color: var(--text-2); line-height: 20px; }  /* the one line about how the family learns: 13/20 */
+.pick-meta { font-size: var(--text-sm); line-height: 16px; }
+.pick-details { flex-basis: 100%; font-size: var(--text-sm); }
+.pick-details summary { display: inline-block; min-block-size: 24px; color: var(--brand); cursor: pointer; }
+.pick-details p { margin: var(--space-1) 0 0; }
 .pick-reason { color: var(--warn); font-weight: var(--weight-medium); }
 .pick-note { flex-basis: 100%; font-size: var(--text-sm); color: var(--warn); }
 .pick-reason::before { content: "\26A0\FE0E  "; }
@@ -154,6 +158,12 @@
 .skeleton-line { block-size: 1rem; inline-size: 60%; }
 .skeleton-line:nth-child(even) { inline-size: 85%; }
 .skeleton-button { block-size: 2.5rem; inline-size: 9rem; }
+.skeleton-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.skeleton-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--space-2); }
+.skeleton-tile { aspect-ratio: 1; }
+.skeleton-stage { block-size: min(50vh, 18rem); }  /* the stage of Label: at most 300 px on a phone */
+.skeleton-block { block-size: 9rem; }
+.skeleton-slow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }
 .skeleton { display: block; max-inline-size: 100%; border-radius: var(--radius-md); background: var(--surface-3); }
 @media (prefers-reduced-motion: no-preference) {
   .skeleton { animation: skeleton-pulse 1.4s ease-in-out infinite; }
@@ -423,3 +433,8 @@
 .picker-crumb { padding: 0; min-block-size: var(--hit-min); font-weight: var(--weight-medium); color: var(--text); text-decoration: none; }
 .picker-crumb:hover { text-decoration: underline; }
 .picker-sep { color: var(--muted); }
+@media (pointer: coarse) { .pick-details summary { display: inline-flex; align-items: center; min-block-size: 44px; } }
+/* Evaluate with no images kept to measure: one empty state, centred in the content area, 480 px at most */
+.evaluate-empty { align-items: center; max-inline-size: 30rem; margin: var(--space-8) auto 0; text-align: center; }
+.evaluate-empty h2 { margin: 0; }
+.eval-body > .evaluate-empty { margin-inline: auto; }

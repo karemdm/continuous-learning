@@ -1,0 +1,1 @@
+- Train family cards show two badges (Recommended, speed) and one line with the rest behind Details, Evaluate with no images kept to measure is one empty state that opens the import in Data, and every screen draws its loading shape only after 150 ms with a Try again after 8 s.

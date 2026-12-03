@@ -156,7 +156,7 @@
     </div>
   </header>
 
-  <p class="muted" id="data-loading" role="status" data-i18n="ui.loading">{{ t["ui.loading"] }}</p>
+  <div class="loading-host" id="data-loading"></div>
   <p class="notice-inline" id="data-busy" hidden data-i18n="ui.data.busy">{{ t["ui.data.busy"] }}</p>
   <section class="notice notice-danger" id="data-error" hidden>
     <p id="data-error-text" role="alert"></p>
@@ -283,7 +283,7 @@
     </button>
   </header>
 
-  <p class="muted" id="label-loading" role="status" data-i18n="ui.loading">{{ t["ui.loading"] }}</p>
+  <div class="loading-host" id="label-loading"></div>
   <section class="notice notice-danger" id="label-error" hidden>
     <p id="label-error-text" role="alert"></p>
     <a class="btn btn-secondary" href="#/projects" data-i18n="ui.soon.go_projects">{{ t["ui.soon.go_projects"] }}</a>
@@ -391,7 +391,6 @@
       <p class="muted" id="models-project"></p>
     </div>
   </header>
-  <p class="muted" id="models-loading" role="status" data-i18n="ui.loading">{{ t["ui.loading"] }}</p>
   <section class="notice notice-danger" id="models-error" hidden>
     <p id="models-error-text" role="alert"></p>
     <a class="btn btn-secondary" href="#/projects" data-i18n="ui.soon.go_projects">{{ t["ui.soon.go_projects"] }}</a>
@@ -407,7 +406,7 @@
       <p class="muted" id="evaluate-project"></p>
     </div>
   </header>
-  <p class="muted" id="evaluate-loading" role="status" data-i18n="ui.loading">{{ t["ui.loading"] }}</p>
+  <div class="loading-host" id="evaluate-loading"></div>
   <section class="notice notice-danger" id="evaluate-error" hidden>
     <p id="evaluate-error-text" role="alert"></p>
     <a class="btn btn-secondary" href="#/projects" data-i18n="ui.soon.go_projects">{{ t["ui.soon.go_projects"] }}</a>

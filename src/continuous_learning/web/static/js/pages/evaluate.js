@@ -19,8 +19,10 @@ import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
+import { icon } from "../shell/icons.js";
 import { t } from "../shell/i18n.js";
 import { learnsKind, visibleFamilies } from "../shell/families.js";
+import { startLoading } from "../shell/loading.js";
 import { curvePoints } from "../shell/measure.js";
 import { projectHref } from "../shell/routes.js";
 import { BOX_TYPES, typePath, withTypes } from "../shell/types.js";
@@ -42,6 +44,25 @@ async function loadEvaluate(project, families) {
 }
 
 /**
+ * Draw the one empty state of a project with no images kept to measure: without them there is nothing to show in the
+ * measure or the curve, so those sections are not drawn. The primary button opens the import dialog in Data.
+ * @param {Object} project - the project with its types.
+ * @returns {HTMLElement} the state, centred in the content area.
+ */
+function drawNoReference(project) {
+  const boxes = BOX_TYPES.has(project.type);
+  return el(
+    "section",
+    { class: "empty evaluate-empty", "aria-labelledby": "evaluate-empty-title" },
+    el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("tag")),
+    el("h2", { id: "evaluate-empty-title", text: t("ui.evaluate.empty.title") }),
+    el("p", { text: t(boxes ? "ui.evaluate.empty.text_boxes" : "ui.evaluate.empty.text") }),
+    el("a", { class: "btn btn-primary", href: projectHref(project.id, "data", null, null, { import: "labeled" }), text: t(boxes ? "ui.evaluate.empty.import_boxes" : "ui.evaluate.empty.import") }),
+    el("a", { class: "btn btn-link", href: t("ui.evaluate.empty.how_url"), target: "_blank", rel: "noopener", text: t("ui.evaluate.empty.how") }),
+  );
+}
+
+/**
  * Mount the sections.
  * @param {HTMLElement} root - the page.
  * @param {Object} project - the project with its types.
@@ -52,6 +73,10 @@ function mountEvaluate(root, project, data) {
   const view = { mode: "counts" };
   let shown = cards.find((card) => card.number === data.current)?.number ?? cards[0]?.number ?? null;
   const body = root.querySelector("#evaluate-body");
+  if (!data.reference?.total) {
+    body.replaceChildren(drawNoReference(project));
+    return;
+  }
   const select = el("select", { class: "input", id: "evaluate-model", onchange: () => {
     shown = Number(select.value);
     paintMeasure();
@@ -91,11 +116,8 @@ function mountEvaluate(root, project, data) {
     measure.replaceChildren(drawMeasure(card, project.classes, view, paintMeasure));
   }
 
-  const referenceBody = boxes ? (data.reference?.total ? el("p", { text: t("ui.evaluate.reference.total", { count: data.reference.total, shown: formatNumber(data.reference.total) }) }) : el("p", { class: "muted", text: t("ui.evaluate.reference.none") })) : drawReferenceSet(data.reference, project.classes, FLOOR);
+  const referenceBody = boxes ? el("p", { text: t("ui.evaluate.reference.total", { count: data.reference.total, shown: formatNumber(data.reference.total) }) }) : drawReferenceSet(data.reference, project.classes, FLOOR);
   const referenceSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-reference-title" }, el("h2", { id: "evaluate-reference-title", text: t(boxes ? "ui.evaluate.box.reference_title" : "ui.evaluate.reference.title") }), referenceBody);
-  if (!data.reference || data.reference.total === 0) {
-    referenceSection.append(el("a", { class: "btn btn-secondary", href: projectHref(project.id, "data"), text: t("ui.evaluate.reference.go_data") }));
-  }
   const modelSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-model-title" }, el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-model-title", text: t("ui.evaluate.measure.title") }), subtitle), cards.length > 0 ? el("div", { class: "field eval-pick" }, el("label", { class: "field-label", for: "evaluate-model", text: t("ui.evaluate.model") }), select) : null), measure);
   const points = curvePoints(cards, data.current, data.families);
   const curveSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-curve-title" }, el("h2", { id: "evaluate-curve-title", text: t("ui.evaluate.curve.heading") }), points.length > 0 ? drawLearningCurve(points, boxes ? BOX_CURVE : undefined) : el("p", { class: "muted", text: t("ui.evaluate.curve.none") }));
@@ -119,6 +141,7 @@ export function showEvaluate(root, restart) {
     }
   }, { signal });
   const loading = root.querySelector("#evaluate-loading");
+  const stopLoading = startLoading(loading, "cards", restart);
   Promise.all([api(`/api/projects/${shown.id}`, { quiet: true }).then(withTypes), api("/api/families", { quiet: true })])
     .then(async ([project, answer]) => {
       root.querySelector("#evaluate-project").textContent = project.name;
@@ -153,5 +176,8 @@ export function showEvaluate(root, restart) {
       root.querySelector("#evaluate-error-text").textContent = errorText(error);
       root.querySelector("#evaluate-error").hidden = false;
     });
-  return () => controller.abort();
+  return () => {
+    stopLoading();
+    controller.abort();
+  };
 }

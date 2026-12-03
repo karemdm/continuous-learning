@@ -17,6 +17,7 @@ import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { learnsKind, visibleFamilies } from "../shell/families.js";
+import { startLoading } from "../shell/loading.js";
 import { findActiveJob } from "../shell/poll.js";
 import { readQuery } from "../shell/routes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
@@ -37,33 +38,6 @@ async function readProject(projectId) {
   const [project, typeList] = await Promise.all([api(`/api/projects/${projectId}`, { quiet: true }), loadTypes(projectId).catch(() => [])]);
   const type = chosenType(projectId, typeList);
   return { ...project, typeList, type, classes: typeList.find((item) => item.id === type)?.classes ?? [] };
-}
-
-/**
- * The placeholder shown while the page reads its data: grey bars in the shape of the tabs and of the tab that is
- * going to open (table rows for Runs and Versions; the picker and the side column for Train), so the screen is drawn
- * at once and the content takes their place when it arrives.
- * @param {string} [tab] - the tab that will open: "train", "runs" or "versions".
- * @returns {HTMLElement} the placeholder; its status is read once as "Loading".
- */
-function loadingSkeleton(tab = "train") {
-  const bar = (name) => el("span", { class: `skeleton ${name}`, "aria-hidden": "true" });
-  const tabs = el("div", { class: "skeleton-tabs" }, bar("skeleton-tab"), bar("skeleton-tab"), bar("skeleton-tab"));
-  if (tab !== "train") {
-    return el("div", { class: "models-skeleton", role: "status" }, el("span", { class: "sr-only", text: t("ui.loading") }), tabs, el("div", { class: "skeleton-rows" }, ...Array.from({ length: 6 }, () => bar("skeleton-row"))));
-  }
-  return el(
-    "div",
-    { class: "models-skeleton", role: "status" },
-    el("span", { class: "sr-only", text: t("ui.loading") }),
-    tabs,
-    el(
-      "div",
-      { class: "skeleton-layout" },
-      el("div", { class: "skeleton-picker" }, bar("skeleton-line"), bar("skeleton-card"), bar("skeleton-card"), bar("skeleton-card")),
-      el("div", { class: "skeleton-side" }, bar("skeleton-line"), bar("skeleton-line"), bar("skeleton-line"), bar("skeleton-button")),
-    ),
-  );
 }
 
 /**
@@ -227,8 +201,8 @@ export function showModels(root, restart) {
   }, { signal });
   const body = root.querySelector("#models-body");
   const failed = (error) => {
+    stopLoading();
     body.replaceChildren();
-    body.removeAttribute("aria-busy");
     if (isTypeSoon(error)) {  // models of this type come later: a notice with links, not an error
       body.append(drawTypeSoon(shown.id, "models"));
       return;
@@ -236,18 +210,16 @@ export function showModels(root, restart) {
     root.querySelector("#models-error-text").textContent = errorText(error);
     root.querySelector("#models-error").hidden = false;
   };
-  // the page is drawn at once with its shape (skeleton rows); the tabs replace it when the data has arrived
-  root.querySelector("#models-loading").hidden = true;
-  body.setAttribute("aria-busy", "true");
+  // the shape of the tab is drawn after 150 ms if the data has not come; the tabs replace it when they are ready
   const expected = readQuery(window.location.hash).tab ?? readSetting(TAB_KEY + shown.id, "train");
-  body.replaceChildren(loadingSkeleton(TABS.includes(expected) ? expected : "train"));
+  const stopLoading = startLoading(body, TABS.includes(expected) && expected !== "train" ? "rows" : "train", restart);
   Promise.all([readProject(shown.id), api("/api/families", { quiet: true })])
     .then(async ([project, answer]) => {
       root.querySelector("#models-project").textContent = project.name;
       const families = visibleFamilies(answer);
       if (!learnsKind(families, project.type)) {  // no learning family for the type: its models route is not called
         if (!signal.aborted) {
-          body.removeAttribute("aria-busy");
+          stopLoading();
           body.replaceChildren(drawTypeSoon(shown.id, "models"));
         }
         return;
@@ -256,7 +228,7 @@ export function showModels(root, restart) {
       if (signal.aborted) {
         return;
       }
-      body.removeAttribute("aria-busy");
+      stopLoading();
       mountModels(root, project, data, signal, restart);
     })
     .catch((error) => {
@@ -269,5 +241,8 @@ export function showModels(root, restart) {
       }
       failed(error);
     });
-  return () => controller.abort();
+  return () => {
+    stopLoading();
+    controller.abort();
+  };
 }

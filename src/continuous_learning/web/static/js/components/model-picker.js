@@ -24,8 +24,10 @@ const REASON_TEXT = {
   needs_gpu: "ui.models.reason.needs_gpu",
 };
 const SPEED_TEXT = { good: "ui.models.speed.good", slow: "ui.models.speed.slow" };
+const SPEED_ICON = { good: "bolt", slow: "hourglass" };
+const LINE_TEXT = { memory: "ui.models.picker.line.memory", finetune: "ui.models.picker.line.finetune" };
+const WARNED = new Set(["gated", "research_only", "not_verified"]);
 const MATURITY_TEXT = { proven: "ui.models.maturity.proven", practical: "ui.models.maturity.practical", experimental: "ui.models.maturity.experimental" };
-const APPROACH_TEXT = { memory: "ui.models.approach.memory", finetune: "ui.models.approach.finetune" };
 const APPROACH_ORDER = { memory: 0, finetune: 1 };
 
 /**
@@ -138,17 +140,45 @@ export function typeAfterKey(ids, current, key) {
 }
 
 /**
- * Make the chips of a family row: the approach, the speed on the device, the maturity and the licence, all read
- * from the manifest.
+ * Say how big the sizes of a family are.
+ * @param {Object} family - a family of the catalogue.
+ * @returns {string} for example "22 to 86 M parameters", or "" when no size is known.
+ */
+function sizeRange(family) {
+  const sizes = (family.variants ?? []).map((variant) => Number(variant.params_m)).filter((value) => Number.isFinite(value) && value > 0);
+  const low = Math.min(...sizes);
+  const high = Math.max(...sizes);
+  return sizes.length === 0 ? "" : low === high ? t("ui.models.picker.size_params", { millions: low }) : t("ui.models.picker.params_range", { low, high });
+}
+
+/**
+ * Make the badges of a family card: at most two, "Recommended" (soft brand colour, with a check) and the speed on the
+ * device (neutral grey, an icon and a word: green and amber are kept for ok and warning, not for a property).
  * @param {Object} family - a family of the catalogue.
  * @param {string} kind - the kind of the chosen device.
- * @returns {HTMLElement} the chips.
+ * @param {boolean} [advised] - the rule of the advice recommends this family now.
+ * @returns {HTMLElement} the badges (an empty span when there is none).
  */
-export function familyChips(family, kind) {
+export function familyChips(family, kind, advised = false) {
   const speed = family.devices?.[kind];
-  const licences = licenceChips(family).map((chip) => el("span", { class: `badge ${chip.tone}`.trim() }, chip.icon ? icon(chip.icon) : null, el("span", { text: t(`ui.models.licence.${chip.key}`, chip.params) })));
-  const recommended = (family.recommended_for ?? []).includes(kind) ? el("span", { class: "badge badge-brand", text: t("ui.models.picker.recommended_network") }) : null;
-  return el("span", { class: "picker-badges" }, el("span", { class: "badge" }, t(APPROACH_TEXT[family.approach] ?? "ui.models.approach.memory")), speed in SPEED_TEXT ? el("span", { class: "badge", text: t(SPEED_TEXT[speed]) }) : null, el("span", { class: "badge", text: t(MATURITY_TEXT[family.maturity] ?? "ui.models.maturity.practical") }), ...licences, recommended);
+  const recommended = advised || (family.recommended_for ?? []).includes(kind);
+  return el(
+    "span",
+    { class: "picker-badges" },
+    recommended ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.picker.recommended_network") })) : null,
+    speed in SPEED_TEXT ? el("span", { class: "badge" }, icon(SPEED_ICON[speed]), el("span", { text: t(SPEED_TEXT[speed]) })) : null,
+  );
+}
+
+/**
+ * Write the one muted line of a family card: the range of sizes, the licence (with its warning, when it has one) and
+ * how mature the family is.
+ * @param {Object} family - a family of the catalogue.
+ * @returns {string} for example "22 to 86 M parameters · Apache-2.0 · Proven".
+ */
+export function familyMeta(family) {
+  const warnings = licenceChips(family).filter((chip) => WARNED.has(chip.key)).map((chip) => t(`ui.models.licence.${chip.key}`, chip.params));
+  return [sizeRange(family), family.licence?.code ?? "", ...warnings, t(MATURITY_TEXT[family.maturity] ?? "ui.models.maturity.practical")].filter(Boolean).join(" · ");
 }
 
 /**
@@ -157,10 +187,7 @@ export function familyChips(family, kind) {
  * @returns {string} for example "22 to 86 M parameters · ViT-S/14, ViT-B/14 · Apache-2.0".
  */
 export function networkFacts(family) {
-  const sizes = (family.variants ?? []).map((variant) => Number(variant.params_m)).filter((value) => Number.isFinite(value) && value > 0);
-  const low = Math.min(...sizes);
-  const high = Math.max(...sizes);
-  const range = sizes.length === 0 ? "" : low === high ? t("ui.models.picker.size_params", { millions: low }) : t("ui.models.picker.params_range", { low, high });
+  const range = sizeRange(family);
   const names = (family.variants ?? []).map((variant) => variant.label).filter(Boolean).join(", ");
   return [range, names, family.licence?.code ?? ""].filter(Boolean).join(" · ");
 }
@@ -258,13 +285,16 @@ export function createModelPicker({ types, type, families, state, kind: startKin
   }
 
   /**
-   * Draw what a family row says: its name, chips, summary, licence, cost and the reason it cannot be chosen.
+   * Draw what a family card says: its name, at most two badges, one line about how it learns, one muted line of facts and
+   * the reason it cannot be chosen; the long description, the sizes, the cost and the advice are behind "Details".
    * @param {Object} item - the family.
    * @param {string|null} reason - why it cannot be chosen, or null.
    * @returns {HTMLElement} the body of the row.
    */
   function familyBody(item, reason) {
-    return el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, el("span", { class: "pick-name", id: `pick-family-${item.id}-name`, text: localized(item.name) }), familyChips(item, kind), el("span", { class: "muted pick-text", text: localized(item.summary) }), el("span", { class: "muted pick-meta", text: networkFacts(item) }), el("span", { class: "muted pick-meta", text: t("ui.models.picker.cost_unmeasured") }), adviceLine(item, state), item.licence?.research_only && !reason ? el("span", { class: "pick-note", text: t("ui.models.picker.research_note") }) : null, reason ? el("span", { class: "pick-reason", text: reason }) : null);
+    const advised = item.id === state?.advice?.family && state.advice.recommended === true;
+    const details = el("details", { class: "pick-details" }, el("summary", { text: t("ui.models.picker.details") }), el("p", { class: "muted", text: localized(item.summary) }), el("p", { class: "muted", text: networkFacts(item) }), el("p", { class: "muted", text: t("ui.models.picker.cost_unmeasured") }), adviceLine(item, state));
+    return el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, el("span", { class: "pick-name", id: `pick-family-${item.id}-name`, text: localized(item.name) }), familyChips(item, kind, advised), el("span", { class: "muted pick-text", text: t(LINE_TEXT[item.approach] ?? LINE_TEXT.memory) }), el("span", { class: "muted pick-meta", text: familyMeta(item) }), item.licence?.research_only && !reason ? el("span", { class: "pick-note", text: t("ui.models.picker.research_note") }) : null, reason ? el("span", { class: "pick-reason", text: reason }) : null, details);
   }
 
   /**

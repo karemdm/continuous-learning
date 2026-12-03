@@ -10,6 +10,7 @@ import { mountLabel } from "../components/label-screen.js";
 import { mountSplitter } from "../components/label-splitter.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
+import { startLoading } from "../shell/loading.js";
 import { BOX_TYPES, withTypes } from "../shell/types.js";
 import { showShortcuts } from "../shell/shortcuts-dialog.js";
 
@@ -39,6 +40,7 @@ export function showLabel(root, restart, scope = null) {
   const splitter = mountSplitter({ handle: root.querySelector("#label-splitter"), layout: root.querySelector("#label-layout"), signal });
   document.addEventListener("cl:language", splitter.refresh, { signal });
 
+  const stopLoading = startLoading(root.querySelector("#label-loading"), "stage", restart);
   api(`/api/projects/${shown.id}`, { quiet: true }).then(withTypes).then(
     (project) => {
       if (signal.aborted) {
@@ -59,5 +61,8 @@ export function showLabel(root, restart, scope = null) {
       root.querySelector("#label-error").hidden = false;
     },
   );
-  return () => controller.abort();
+  return () => {
+    stopLoading();
+    controller.abort();
+  };
 }
