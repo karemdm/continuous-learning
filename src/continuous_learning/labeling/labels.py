@@ -1543,6 +1543,7 @@ class Labels:
         batch: bool = False,
         annotation_type: str = CLASSIFICATION,
         run: str | None = None,
+        use_as_example: bool = False,
     ) -> LabelRecord:
         """Answer the suggestion of an image: accept it, correct it or reject it (see ``review.py``).
 
@@ -1560,6 +1561,7 @@ class Labels:
             run: the run of the suggestion the screen showed; when given and the stored suggestion comes from
                 another run (a newer version replaced it), nothing is written. None skips the check (older
                 clients).
+            use_as_example: boxes only: with ``batch``, the accepted box also teaches (explicit opt-in).
 
         Returns:
             The label as written, with the next revision.
@@ -1586,8 +1588,12 @@ class Labels:
             raise InvalidRequest("ops")
         (op,) = ops
         if annotation_type in BOX_TYPES:
-            return self._review_box(project_id, image_id, rev, op, batch, annotation_type)
+            return self._review_box(
+                project_id, image_id, rev, op, batch, annotation_type, run, use_as_example
+            )
         ensure_image_class_type(annotation_type)
+        if use_as_example:
+            raise InvalidRequest("use_as_example")
         if op.action not in (ACCEPT, CORRECT, REJECT) or (batch and op.action != ACCEPT):
             raise InvalidRequest("action")
         with self.projects.lock(project_id):
@@ -1750,7 +1756,15 @@ class Labels:
             return changed
 
     def _review_box(
-        self, project_id: str, image_id: str, rev: int, op: ReviewOp, batch: bool, annotation_type: str
+        self,
+        project_id: str,
+        image_id: str,
+        rev: int,
+        op: ReviewOp,
+        batch: bool,
+        annotation_type: str,
+        run: str | None = None,
+        use_as_example: bool = False,
     ) -> LabelRecord:
         """Answer one suggested box of an image (``Labels.review`` for an annotation type of boxes).
 
@@ -1761,6 +1775,9 @@ class Labels:
             op: the answer.
             batch: True for the batch action.
             annotation_type: the annotation type of boxes.
+            run: the run of the suggestion the screen showed; another run stored under that id means a newer
+                version replaced it (``SuggestionChanged``). None skips the check.
+            use_as_example: with ``batch``, the accepted box also teaches.
 
         Returns:
             The label as written, with the next revision.
@@ -1773,7 +1790,10 @@ class Labels:
             self._ensure_image(project_id, image_id)
             stored, current = self._checked(project_id, image_id, annotation_type, rev)
             stamp = now_iso()
-            block, updated = review_boxes(box_block(current), op, batch, stamp)
+            shown = next((item for item in current.suggestions if item.get("id") == op.suggestion_id), None)
+            if run is not None and shown is not None and shown.get("run") != run:
+                raise SuggestionChanged(image_id, shown.get("model"), shown.get("run"), None)
+            block, updated = review_boxes(box_block(current), op, batch, stamp, use_as_example)
             seen = (
                 current.reference
                 if op.action == REJECT

@@ -41,6 +41,7 @@ CORRECTED = "corrected"
 ACCEPTED_BATCH = "accepted_batch"
 HUMAN = "human"
 BATCH = "batch"
+USE_AS_EXAMPLE = "use_as_example"
 HISTORY_MAX = 50  # the most rejected suggestions an image keeps (the oldest go first)
 LEVEL_ORDER: dict[str, int] = {UNCERTAIN: 0, LIKELY: 1}
 
@@ -120,7 +121,9 @@ def origin_of(guess: JsonObject) -> JsonObject:
     }
 
 
-def review_boxes(block: BoxBlock, op: ReviewOp, batch: bool, stamp: str) -> tuple[BoxBlock, JsonObject]:
+def review_boxes(
+    block: BoxBlock, op: ReviewOp, batch: bool, stamp: str, use_as_example: bool = False
+) -> tuple[BoxBlock, JsonObject]:
     """Answer one suggested box: accept it, correct its class or reject it.
 
     Args:
@@ -128,18 +131,22 @@ def review_boxes(block: BoxBlock, op: ReviewOp, batch: bool, stamp: str) -> tupl
         op: the answer; ``class_id`` (for ``correct``) must already be a class of the type.
         batch: True for the batch action (``accept`` only): the box is ``accepted_batch``.
         stamp: the time of the write.
+        use_as_example: with ``batch``, the person also chose "Also use as examples": the box keeps
+            ``use_as_example: true``, the one way an ``accepted_batch`` box teaches.
 
     Returns:
         The block after the answer and its ``updated`` (``{by, at, via, suggestion}``).
 
     Raises:
-        InvalidRequest: if the action is unknown, ``batch`` is used for anything but ``accept``, or
-            ``correct`` names no class or the suggested one.
+        InvalidRequest: if the action is unknown, ``batch`` is used for anything but ``accept``,
+            ``use_as_example`` is used without ``batch``, or ``correct`` names no class or the suggested one.
         NoSuggestion: if the image has no live suggestion of kind ``box`` with that id.
         AbsentHasBoxes: if the box would have a class marked "not here" on the image.
     """
     if op.action not in (ACCEPT, CORRECT, REJECT) or (batch and op.action != ACCEPT):
         raise InvalidRequest("action")
+    if use_as_example and not batch:
+        raise InvalidRequest("use_as_example")
     guess = next(
         (
             item
@@ -169,6 +176,8 @@ def review_boxes(block: BoxBlock, op: ReviewOp, batch: bool, stamp: str) -> tupl
     added = box_json(next_id(taken), class_id, (bbox[0], bbox[1], bbox[2], bbox[3]), source, stamp)
     if batch:
         added["via"] = BATCH
+        if use_as_example:
+            added[USE_AS_EXAMPLE] = True
     added["from"] = origin_of(guess)
     updated = {"by": source, "at": stamp, "via": op.action, "suggestion": op.suggestion_id}
     return replace(block, objects=(*block.objects, added), suggestions=left), updated

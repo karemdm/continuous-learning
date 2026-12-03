@@ -206,3 +206,25 @@ def test_a_new_box_keeps_where_it_came_from():
     drawn = merge_boxes((), [BoxInput(None, "c1", [0.1, 0.1, 0.5, 0.5])], 100, 100, STAMP)
     made = merge_boxes((), [BoxInput(None, "c1", [0.1, 0.1, 0.5, 0.5], via="import")], 100, 100, STAMP)
     assert made[0]["via"] == "import" and "via" not in drawn[0]
+
+
+def test_a_bulk_accepted_box_is_an_example_only_with_its_explicit_flag():
+    def accepted(box_id, **extra):
+        return {
+            "id": box_id,
+            "kind": "box",
+            "class": "c001",
+            "bbox": [0.1, 0.1, 0.2, 0.2],
+            "source": "accepted_batch",
+            **extra,
+        }
+
+    objects = (accepted("o1"), accepted("o2", use_as_example=True), accepted("o3", use_as_example=False))
+    line = dataset_item("a" * 16, objects, True, [], frozenset({"human"}))
+    assert line is not None and len(line["objects"]) == 1 and line["complete"] is False
+    assert (
+        dataset_item("a" * 16, objects[:2], True, [], frozenset({"human"}))["complete"] is False
+    )  # o1 left out
+    assert dataset_item("a" * 16, objects[1:2], True, [], frozenset({"human"}))["complete"] is True
+    other = {**objects[0], "source": "human", "use_as_example": False}
+    assert dataset_item("a" * 16, (other,), True, [], frozenset({"human"}))["complete"] is True

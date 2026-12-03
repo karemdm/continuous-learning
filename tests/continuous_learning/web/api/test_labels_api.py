@@ -491,3 +491,70 @@ def test_status_is_refused_for_classification_and_for_an_unknown_state(client, p
     assert (wrong.status_code, wrong.json()["code"]) == (422, "invalid_request")
     assert client.get(url, params={"type": "detection", "status": "other"}).status_code == 422
     assert client.get(f"/api/projects/{pid}/types/classification/labels/summary").json()["status"] is None
+
+
+SUGGESTED = [
+    {"class": "c003", "bbox": [0.1, 0.1, 0.4, 0.4], "score": 0.9, "level": "likely"},
+    {"class": "c004", "bbox": [0.5, 0.5, 0.4, 0.4], "score": 0.4, "level": "uncertain"},
+]
+
+
+def suggest(client, pid, image_id):
+    client.app.state.labels.suggest_boxes_many(
+        pid, [(image_id, {"boxes": SUGGESTED, "model": 2, "run": "j9"})]
+    )
+
+
+def test_the_suggested_boxes_of_an_image_are_read_and_answered_one_at_a_time(client, pid, ids, boxes):
+    suggest(client, pid, ids[0])
+    types = f"/api/projects/{pid}/types/detection/suggestions"
+    seen = client.get(f"{types}/{ids[0]}").json()
+    assert (seen["has_suggestion"], seen["model"], seen["run"], seen["rejected_boxes"]) == (True, 2, "j9", 0)
+    assert [(item["id"], item["class_id"], item["level"]) for item in seen["boxes"]] == [
+        ("s1", "c004", "uncertain"),
+        ("s2", "c003", "likely"),
+    ]
+    assert client.get(f"{types}/{ids[1]}").json()["boxes"] == []
+    base = {"rev": seen["rev"], "run": "j9"}
+    refused = client.post(
+        f"{types}/{ids[0]}/review", json={**base, "ops": [{"id": "s1", "action": "reject"}]}
+    )
+    assert refused.status_code == 200
+    again = client.get(f"{types}/{ids[0]}").json()
+    assert [item["id"] for item in again["boxes"]] == ["s2"] and again["rejected_boxes"] == 1
+    stale = client.post(
+        f"{types}/{ids[0]}/review",
+        json={"rev": again["rev"], "run": "j1", "ops": [{"id": "s2", "action": "accept"}]},
+    )
+    assert (stale.status_code, stale.json()["code"]) == (409, "suggestion_changed")
+    done = client.post(
+        f"{types}/{ids[0]}/review",
+        json={"rev": again["rev"], "run": "j9", "ops": [{"id": "s2", "action": "accept"}]},
+    )
+    assert done.status_code == 200 and done.json()["objects"][0]["source"] == "confirmed"
+    assert done.json()["objects"][0]["from"]["run"] == "j9"
+    assert client.get(f"{types}/{ids[0]}").json()["has_suggestion"] is False
+
+
+def test_a_box_accepted_in_a_batch_teaches_only_with_the_explicit_flag(client, pid, ids, boxes):
+    types = f"/api/projects/{pid}/types/detection/suggestions"
+    for index, flag in ((0, False), (1, True)):
+        suggest(client, pid, ids[index])
+        body = {"rev": 0, "batch": True, "use_as_example": flag, "ops": [{"id": "s2", "action": "accept"}]}
+        saved = client.post(f"{types}/{ids[index]}/review", json=body).json()["objects"][0]
+        assert saved["source"] == "accepted_batch" and saved.get("use_as_example", False) is flag
+        client.put(
+            f"{boxes}/{ids[index]}/boxes",
+            json={"rev": 1, "boxes": [{**saved_box(saved)}], "complete": True},
+        )
+    lines = client.app.state.labels.box_dataset(pid)
+    assert [line["image_id"] for line in lines if line["objects"]] == [ids[1]]
+    plain = client.post(
+        f"{types}/{ids[2]}/review",
+        json={"rev": 0, "use_as_example": True, "ops": [{"id": "s1", "action": "accept"}]},
+    )
+    assert plain.status_code == 422
+
+
+def saved_box(saved):
+    return {"id": saved["id"], "class_id": saved["class"], "bbox": saved["bbox"], "source": saved["source"]}

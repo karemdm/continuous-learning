@@ -1,0 +1,1 @@
+- Review of suggested boxes can be read and answered through the API: the suggestions of an image come with their level, a stale answer is refused, and a batch-accepted box teaches only with the explicit "use as example" flag (#212).

@@ -297,6 +297,19 @@ def box_counts(objects: Sequence[JsonObject]) -> tuple[tuple[str, int], ...]:
     return tuple(counts.items())
 
 
+def opted_in(box: JsonObject) -> bool:
+    """Tell whether a bulk-accepted box was explicitly chosen as an example ("Also use as examples").
+
+    Args:
+        box: a stored box.
+
+    Returns:
+        True only for an ``accepted_batch`` box with ``use_as_example: true``; the flag on any other box
+        means nothing (a person's box is already an example, a plain model box never is).
+    """
+    return box.get("source") == "accepted_batch" and box.get("use_as_example") is True
+
+
 def dataset_item(
     image_id: str,
     objects: Sequence[JsonObject],
@@ -324,7 +337,7 @@ def dataset_item(
         unknown image.
     """
     boxes = [item for item in objects if item.get("kind") == BOX]
-    kept = [item for item in boxes if item.get("source") in allowed]
+    kept = [item for item in boxes if item.get("source") in allowed or opted_in(item)]
     whole = complete and len(kept) == len(boxes)
     if not kept and not whole and not absent:
         return None

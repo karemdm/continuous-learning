@@ -154,3 +154,12 @@ def test_undo_of_a_reject_gives_the_suggestion_back():
 def test_undo_needs_a_review_whose_box_is_still_there(updated):
     with pytest.raises(NothingToUndo):
         undo_boxes(block(), updated, LATER)
+
+
+def test_a_batch_accept_keeps_the_explicit_example_flag_only_when_asked():
+    plain, _ = review_boxes(block(), ReviewOp("s3", "accept"), True, STAMP)
+    assert "use_as_example" not in plain.objects[-1] and plain.objects[-1]["source"] == "accepted_batch"
+    flagged, _ = review_boxes(block(), ReviewOp("s3", "accept"), True, STAMP, True)
+    assert flagged.objects[-1]["use_as_example"] is True
+    with pytest.raises(InvalidRequest):
+        review_boxes(block(), ReviewOp("s3", "accept"), False, STAMP, True)

@@ -104,6 +104,16 @@ class NearOut(BaseModel):
     similarity: float
 
 
+class BoxSuggestionOut(BaseModel):
+    """One suggested box of ``GET .../suggestions/{image_id}`` (never a label until a person answers it)."""
+
+    id: str
+    class_id: str
+    bbox: list[float]
+    score: float
+    level: str
+
+
 class SuggestionOut(BaseModel):
     """Answer of ``GET .../suggestions/{image_id}``.
 
@@ -124,6 +134,8 @@ class SuggestionOut(BaseModel):
     rev: int
     run: str | None = None
     rejected: list[str] = []
+    boxes: list[BoxSuggestionOut] = []
+    rejected_boxes: int = 0
 
 
 class AcceptSet(Strict):
@@ -157,13 +169,15 @@ class ReviewOpIn(Strict):
 class ReviewSet(Strict):
     """Body of ``POST .../suggestions/{image_id}/review``.
 
-    ``batch`` is only for the batch action: ``accept`` then writes ``accepted_batch``. ``run`` is the run of
+    ``batch`` is only for the batch action: ``accept`` then writes ``accepted_batch``; with
+    ``use_as_example`` (boxes, with ``batch``) the box also teaches. ``run`` is the run of
     the suggestion the screen showed (``GET .../suggestions/{image_id}``); a body without it is not checked.
     """
 
     rev: int = Field(ge=0)
     ops: list[ReviewOpIn] = Field(min_length=1, max_length=1)
     batch: bool = False
+    use_as_example: bool = False
     run: str | None = Field(default=None, min_length=1, max_length=64)
 
 
@@ -251,6 +265,46 @@ def suggestion_out(
         rev=record.rev,
         run=guess.get("run"),
         rejected=[str(name) for name in guess.get("rejected", []) if name in standing],
+    )
+
+
+def box_suggestion_out(record: LabelRecord, include_reference: bool = False) -> SuggestionOut:
+    """Turn the suggested boxes of an image into their JSON shape (``boxes``, in review order).
+
+    Args:
+        record: the label of the image in an annotation type of boxes.
+        include_reference: True to give the boxes of an image whose reference no person has seen.
+
+    Returns:
+        The response model: ``has_suggestion`` is true when at least one box waits for an answer, ``model``
+        and ``run`` are those of the first one; ``rejected_boxes`` counts the ones a person refused before.
+        An image kept to measure that nobody has seen gives none unless ``include_reference``.
+    """
+    reference = record.reference
+    held = not include_reference and reference is not None and reference.seen_at is None
+    guesses = [] if held else [item for item in record.suggestions if item.get("kind") == "box"]
+    first = guesses[0] if guesses else {}
+    return SuggestionOut(
+        image_id=record.image_id,
+        has_suggestion=bool(guesses),
+        model=first.get("model"),
+        class_id=None,
+        level=first.get("level"),
+        top=[],
+        near=[],
+        rev=record.rev,
+        run=first.get("run"),
+        boxes=[
+            BoxSuggestionOut(
+                id=str(item["id"]),
+                class_id=str(item["class"]),
+                bbox=[float(value) for value in item["bbox"]],
+                score=float(item["score"]),
+                level=str(item["level"]),
+            )
+            for item in guesses
+        ],
+        rejected_boxes=len(record.rejected_suggestions),
     )
 
 
@@ -383,8 +437,11 @@ def get_suggestion(
         The suggestion; ``has_suggestion`` is false when there is none, a person already labelled the image
         or it is held back.
     """
+    record = labels.get(project_id, image_id, annotation_type=annotation_type)
+    if annotation_type in BOX_TYPES:
+        return box_suggestion_out(record, include_reference)
     return suggestion_out(
-        labels.get(project_id, image_id, annotation_type=annotation_type),
+        record,
         images,
         project_id,
         include_reference,
@@ -427,6 +484,7 @@ def review_suggestion(
             batch=body.batch,
             annotation_type=annotation_type,
             run=body.run,
+            use_as_example=body.use_as_example,
         )
     )
 
