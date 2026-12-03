@@ -7,6 +7,8 @@ from continuous_learning import __version__, cli
 from continuous_learning.cli import build_parser, main
 from continuous_learning.core.workspace import Workspace
 
+FAMILY_CALLS: list[tuple] = []
+
 
 def test_version_flag_prints_the_version(capsys):
     with pytest.raises(SystemExit) as exit_info:
@@ -158,6 +160,22 @@ def test_bench_measures_with_the_fake_backbone(tmp_path, monkeypatch, capsys, fa
     assert main(["bench", "--device", "cpu", "--n", "3", "--component", "fakenet-t"]) == 0
     assert "images/s (3 images, generated" in capsys.readouterr().out
     assert (tmp_path / "ws" / "bench.json").is_file()
+
+
+def measured_family(*args):
+    """Stand in for a family bench: keep the arguments, give a result."""
+    FAMILY_CALLS.append(args)
+    return {"images_per_second": 1.5, "predicted": 20, "source": "generated", "peak_ram_mb": 900}
+
+
+def test_bench_of_a_family_prints_its_result(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("CONTINUOUS_LEARNING_HOME", str(tmp_path / "ws"))
+    monkeypatch.delenv("CONTINUOUS_LEARNING_ML_PYTHON", raising=False)
+    FAMILY_CALLS.clear()
+    monkeypatch.setattr(cli, "run_family_bench", measured_family)
+    assert main(["bench", "--family", "det-matching-ntt", "--device", "cpu"]) == 0
+    assert "1.50 images/s (20 images, generated), peak RAM 900 MB" in capsys.readouterr().out
+    assert FAMILY_CALLS[0][4:7] == ("det-matching-ntt", "cpu", 20)
 
 
 def test_bench_explains_why_it_cannot_run(tmp_path, monkeypatch, capsys):

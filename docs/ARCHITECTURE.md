@@ -281,7 +281,7 @@ and the number of exported images of each).
     logs/<job_id>.log         worker stderr (ring buffer, planned)
   runs/<job_id>/              run folder of a worker job: spec.json, worker.log, cancel, out/; removed when the
                               job ends done or cancelled, kept after a failure (short path on purpose)
-  bench.json                  results of `continuous-learning bench` by <component>:<variant>:<device> (9.1)
+  bench.json                  results of `continuous-learning bench` by <component or family>:<variant>:<device> (9.1)
   format-backups/             (planned, not created yet)
 ```
 
@@ -1154,8 +1154,12 @@ i18n/pt.json en.json   (in the package root, not under web/)
 [--download]` runs the `embed` worker of a backbone on `n` images (the first images of a folder, masks next to
 them left out, or generated noise images) and prints images per second (the embedding loop: decode, preprocess,
 network; loading the network is reported apart) and the peak resident memory of the worker process tree
-(sampled every 0.1 s). The result goes to `<workspace>/bench.json`. Fit and predict latency and the SAM
-encoder/decoder will be measured the same way when they exist. Numbers marked [Estimate] are orders of
+(sampled every 0.1 s). The result goes to `<workspace>/bench.json`. `--family det-matching-ntt` measures a
+detection family instead (20 images by default): its worker runs `predict` with the networks of the default
+variant for the device, without the region cache and against references with no exemplar, so the figure is
+the cost of the regions of a new image (SAM 2.1 automatic masks and DINOv2 tokens pooled per mask); it is
+recorded under `<family>:<variant>:<device>`. Fit latency and the SAM encoder alone will be measured the same
+way when they are needed. Numbers marked [Estimate] are orders of
 magnitude still to be replaced by a measure.
 
 ### 9.1 Throughput [Estimate]

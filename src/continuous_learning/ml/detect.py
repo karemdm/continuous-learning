@@ -93,7 +93,7 @@ from continuous_learning.ml.learn import BOXES_UNIT, LearnState
 from continuous_learning.ml.measure import SEED
 from continuous_learning.ml.measure_boxes import REFERENCE, SUBSET_CAP, evaluation_subset, measure_boxes
 from continuous_learning.ml.models import list_cards, reserve_number, version_dir, write_card, write_measure
-from continuous_learning.ml.runner import Limits, run_worker
+from continuous_learning.ml.runner import Context, Limits, run_worker
 from continuous_learning.ml.sam_cache import DEFAULT_PRECISION, SamCache
 from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.split import split_support
@@ -249,14 +249,14 @@ def choose(
     return DetectChoice(family, variant, resolved, values, parts)
 
 
-def component_specs(root: Path, choice: DetectChoice, consent: bool, context: JobContext) -> JsonObject:
+def component_specs(root: Path, choice: DetectChoice, consent: bool, context: Context) -> JsonObject:
     """Make the networks of a variant that names components ready and describe them for the worker.
 
     Args:
         root: the workspace.
         choice: the training choice (its ``parts``).
         consent: whether the person agreed to download the weights.
-        context: the job context (progress and cancel of the downloads).
+        context: the job or bench context (progress and cancel of the downloads).
 
     Returns:
         ``{sam: {...}, dino: {...}}`` (one entry per component, keyed by its role: ``sam`` for the segmenter,

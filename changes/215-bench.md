@@ -1,0 +1,1 @@
+- `continuous-learning bench --family det-matching-ntt` measures images/s and peak RAM of the detection family by example on this computer (#215).

@@ -14,9 +14,16 @@ from continuous_learning import __version__
 from continuous_learning.core.config import load_settings, parse_port
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.ml.bench import DEFAULT_COMPONENT, DEFAULT_N, run_bench
+from continuous_learning.ml.bench import (
+    DEFAULT_COMPONENT,
+    DEFAULT_FAMILY_N,
+    DEFAULT_N,
+    run_bench,
+    run_family_bench,
+)
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import AUTO, DeviceProbe
+from continuous_learning.ml.families import Families
 from continuous_learning.web.app import create_app
 
 OPEN_DELAY = 1.0  # seconds to let the server start before the browser is opened
@@ -58,11 +65,21 @@ def build_parser() -> argparse.ArgumentParser:
         "--port", type=port_argument, default=None, help="port to listen on (default: 8095 or the settings)"
     )
     serve.add_argument("--open", dest="open_browser", action="store_true", help="open the browser when ready")
-    bench = commands.add_parser("bench", help="measure images/s and peak RAM of a backbone on this computer")
+    bench = commands.add_parser(
+        "bench", help="measure images/s and peak RAM of a backbone or a detection family on this computer"
+    )
     bench.add_argument("--device", default=AUTO, help="auto, cpu, mps or cuda:N (default: auto)")
-    bench.add_argument("--n", type=count_argument, default=DEFAULT_N, help=f"images (default: {DEFAULT_N})")
+    bench.add_argument(
+        "--n",
+        type=count_argument,
+        default=None,
+        help=f"images (default: {DEFAULT_N}, {DEFAULT_FAMILY_N} for a family)",
+    )
     bench.add_argument(
         "--component", default=DEFAULT_COMPONENT, help=f"dinov2-s, dinov2-b... (default: {DEFAULT_COMPONENT})"
+    )
+    bench.add_argument(
+        "--family", default=None, help="a detection family to measure instead, such as det-matching-ntt"
     )
     bench.add_argument("--images", type=Path, default=None, help="a folder of images (default: generated)")
     bench.add_argument(
@@ -125,7 +142,7 @@ def bench(args: argparse.Namespace) -> int:
     """Measure a backbone on this computer and record the result in the workspace.
 
     Args:
-        args: the parsed options (``device``, ``n``, ``component``, ``images``, ``download``).
+        args: the parsed options (``device``, ``n``, ``component``, ``family``, ``images``, ``download``).
 
     Returns:
         The exit code: 0 after a measure, 1 when it could not run (the reason is printed).
@@ -135,19 +152,42 @@ def bench(args: argparse.Namespace) -> int:
         components = Components()
         with Workspace.open(settings.workspace) as workspace:
             devices = DeviceProbe(settings.ml_python_path(), components.requires())
-            result = run_bench(
-                workspace.root,
-                components,
-                devices,
-                args.component,
-                args.device,
-                args.n,
-                args.images,
-                args.download,
-            )
+            if args.family:
+                families = Families()
+                devices = DeviceProbe(
+                    settings.ml_python_path(), [*families.requires(), *components.requires()]
+                )
+                result = run_family_bench(
+                    workspace.root,
+                    families,
+                    components,
+                    devices,
+                    args.family,
+                    args.device,
+                    args.n or DEFAULT_FAMILY_N,
+                    args.images,
+                    args.download,
+                )
+            else:
+                result = run_bench(
+                    workspace.root,
+                    components,
+                    devices,
+                    args.component,
+                    args.device,
+                    args.n or DEFAULT_N,
+                    args.images,
+                    args.download,
+                )
     except AppError as error:
         print(error.translate(), file=sys.stderr)
         return 1
+    if args.family:
+        print(
+            f"{result['images_per_second']:.2f} images/s ({result['predicted']} images, {result['source']}), "
+            f"peak RAM {result['peak_ram_mb']} MB"
+        )
+        return 0
     print(
         f"{result['images_per_second']:.2f} images/s ({result['embedded']} images, {result['source']}, "
         f"batch {result['batch_size']}, {result['size']} px), load {result['load_seconds']:.1f} s, "

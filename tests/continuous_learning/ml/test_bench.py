@@ -3,12 +3,25 @@ import os
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from continuous_learning.core.errors import FolderNotFound, WeightsConsentRequired
-from continuous_learning.ml.bench import BENCH_FILE, BenchContext, PeakMemory, bench_images, record, run_bench
-from continuous_learning.ml.components import Components
+from continuous_learning.ml import bench
+from continuous_learning.ml.bench import (
+    BENCH_FILE,
+    BenchContext,
+    PeakMemory,
+    bench_images,
+    bench_references,
+    record,
+    run_bench,
+    run_family_bench,
+)
+from continuous_learning.ml.components import Components, variant_parts
+from continuous_learning.ml.detect import DetectChoice
 from continuous_learning.ml.devices import DeviceProbe
+from continuous_learning.ml.families import Families, resolve_params
 from continuous_learning.ml.runner import Limits
 
 FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)
@@ -86,3 +99,53 @@ def test_the_context_prints_tenths_and_never_cancels():
         context.progress(done, 20)
     context.progress(0, 0)
     assert len(lines) == 11 and not context.cancelled()
+
+
+def matching_choice(*_args, **_kwargs):
+    """The default det-matching-ntt choice on the CPU, without probing the ML Python for torch."""
+    family = Families().get("det-matching-ntt")
+    variant = family.variants[0]
+    return DetectChoice(
+        family, variant, "cpu", resolve_params(family, {}, "cpu"), variant_parts(Components(), variant)
+    )
+
+
+def test_a_family_bench_runs_its_predict_with_the_fake_networks_and_records(tmp_path, devices, monkeypatch):
+    monkeypatch.setattr(bench, "choose", matching_choice)
+    monkeypatch.setattr(bench, "require_consent_all", lambda *_: None)
+    monkeypatch.setattr(bench, "component_specs", lambda *_: {})
+    echoed = []
+    result = run_family_bench(
+        tmp_path,
+        Families(),
+        Components(),
+        devices,
+        "det-matching-ntt",
+        "cpu",
+        3,
+        echo=echoed.append,
+        limits=FAST,
+        test={"fake": True},
+    )
+    variant = matching_choice().variant["id"]
+    assert (result["family"], result["variant"], result["device"]) == ("det-matching-ntt", variant, "cpu")
+    assert (result["n"], result["predicted"], result["source"]) == (3, 3, "generated")
+    assert result["images_per_second"] > 0 and result["peak_ram_mb"] > 0
+    assert echoed[0] == f"det-matching-ntt {variant} on cpu"
+    saved = json.loads((tmp_path / BENCH_FILE).read_text(encoding="utf-8"))
+    assert saved["results"][f"det-matching-ntt:{variant}:cpu"]["predicted"] == 3
+    assert not (tmp_path / "runs" / "bench").exists()
+
+
+def test_a_family_bench_follows_the_consent_rule(tmp_path, devices, monkeypatch):
+    monkeypatch.setattr(bench, "choose", matching_choice)
+    with pytest.raises(WeightsConsentRequired):
+        run_family_bench(tmp_path, Families(), Components(), devices, "det-matching-ntt", "cpu", 2)
+    assert not (tmp_path / BENCH_FILE).exists()
+
+
+def test_the_references_of_a_family_bench_have_one_class_and_no_exemplar(tmp_path):
+    target = bench_references(tmp_path)
+    assert json.loads(target.read_text(encoding="utf-8")) == {"classes": ["object"]}
+    with np.load(target.with_suffix(".npz")) as stored:
+        assert stored["vectors"].shape == (0, 0) and stored["labels"].shape == (0,)

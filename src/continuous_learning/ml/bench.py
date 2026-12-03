@@ -12,14 +12,22 @@ written to the run folder. Measured:
 The result is printed and recorded in ``<workspace>/bench.json`` under ``<component>:<variant>:<device>``; the
 interface reads it for the speed of each size ("not measured" before). The vectors are not kept. The weights
 follow the same consent rule as the jobs (``--download``).
+
+**A detection family** (``--family det-matching-ntt``) is measured the same way on its ``predict`` operation:
+the worker of the family, with the networks of its default variant for the device, finds the regions of every
+image (SAM 2.1 automatic masks, DINOv2 tokens pooled per mask) without a region cache, against references with
+one class and no exemplar, so nothing is suggested and matching costs nothing; images/s is the images
+predicted divided by the time of the predict loop. It is recorded under ``<family>:<variant>:<device>``.
 """
 
+import json
 import platform
 import shutil
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import psutil
@@ -31,17 +39,23 @@ from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import collect
 from continuous_learning.data.masks import find_pairs
 from continuous_learning.ml.components import Components, check_installed
+from continuous_learning.ml.detect import choose, component_specs
 from continuous_learning.ml.devices import DeviceProbe, resolve_device
 from continuous_learning.ml.embed import build_spec, choose_extractor
+from continuous_learning.ml.families import Families
+from continuous_learning.ml.finetune import worker_spec
 from continuous_learning.ml.protocol import HELLO, SEGMENT, Message
 from continuous_learning.ml.runner import Limits, run_worker
-from continuous_learning.ml.weights import ensure_weights, require_consent
+from continuous_learning.ml.weights import ensure_weights, require_consent, require_consent_all
 
 FORMAT_VERSION = 1
 BENCH_FILE = "bench.json"
 BENCH_RUN = "bench"
 DEFAULT_N = 200
 DEFAULT_COMPONENT = "dinov2-s"
+DEFAULT_FAMILY_N = 20  # a detection family segments every image: fewer images by default
+BENCH_CLASS = "object"
+REFERENCES = "references/references.json"
 SAMPLE_SECONDS = 0.1
 GENERATED_SIZE = (512, 384)
 MIB = 1024 * 1024
@@ -295,4 +309,112 @@ def run_bench(
         "at": now_iso(),
     }
     record(workspace_root, f"{component.id}:{extractor.variant.id}:{resolved}", result)
+    return result
+
+
+def bench_references(folder: Path) -> Path:
+    """Write the references of a family bench run: one class and no exemplar, so no region scores.
+
+    Args:
+        folder: the run folder.
+
+    Returns:
+        The ``references.json`` the ``predict`` operation reads (its vectors are in ``references.npz``).
+    """
+    target = folder / REFERENCES
+    target.parent.mkdir(parents=True, exist_ok=True)
+    empty = np.zeros((0, 0), dtype=np.float32)
+    np.savez(target.with_suffix(".npz"), vectors=empty, labels=np.zeros(0, dtype=np.int64), negatives=empty)
+    target.write_text(json.dumps({"classes": [BENCH_CLASS]}), encoding="utf-8")
+    return target
+
+
+def run_family_bench(
+    workspace_root: Path,
+    families: Families,
+    components: Components,
+    devices: DeviceProbe,
+    family_id: str,
+    device: str = "auto",
+    count: int = DEFAULT_FAMILY_N,
+    folder: Path | None = None,
+    consent: bool = False,
+    echo: Echo = print,
+    limits: Limits | None = None,
+    test: Mapping[str, Any] | None = None,
+) -> JsonObject:
+    """Measure the ``predict`` operation of a detection family on this computer and record the result.
+
+    Args:
+        workspace_root: the workspace (open: its lock is held by the caller).
+        families: the family catalogue.
+        components: the component catalogue.
+        devices: the device probe of the ML Python.
+        family_id: the family (``det-matching-ntt``); its default variant for the device is measured.
+        device: ``auto`` or a device id.
+        count: how many images.
+        folder: a folder of real images, or None to generate them.
+        consent: whether the weights may be downloaded.
+        echo: where the progress lines go.
+        limits: the watchdog times; None uses the defaults.
+        test: the ``test`` block of the spec (tests only: ``{"fake": true}`` swaps the networks).
+
+    Returns:
+        ``{family, variant, device, n, predicted, source, images_per_second, seconds, peak_ram_mb, python,
+        machine, at}``.
+
+    Raises:
+        FamilyNotFound: if the family does not exist.
+        FamilyNotTrainable: if it is not a detection family that runs in a worker.
+        DeviceUnavailable: if the device was not detected.
+        MlPythonUnavailable: if the ML Python does not answer.
+        FamilyNotInstalled: if a module is missing.
+        WeightsConsentRequired: if the weights must be downloaded without ``consent``.
+        FolderNotFound: if the folder does not exist.
+    """
+    choice = choose(families, devices, family_id, None, device, {}, components)
+    require_consent_all(workspace_root, choice.parts, consent)
+    variant = str(choice.variant["id"])
+    run_folder = workspace_root / "runs" / BENCH_RUN
+    shutil.rmtree(run_folder, ignore_errors=True)
+    context = BenchContext(echo)
+    echo(f"{choice.family.id} {variant} on {choice.device}")
+    networks = component_specs(workspace_root, choice, consent, context)
+    images, source = bench_images(folder, count, run_folder / "images")
+    inputs: JsonObject = {
+        "classes": [BENCH_CLASS],
+        "weights": str(bench_references(run_folder)),
+        "predict": images,
+    }
+    spec = worker_spec(
+        BENCH_RUN, choice.family, variant, choice.device, "predict", choice.params, networks, inputs
+    )
+    if test:
+        spec["test"] = dict(test)
+    memory = PeakMemory()
+    try:
+        outcome = run_worker(
+            devices.python, spec, run_folder, context, limits, BenchMessages(memory, run_folder)
+        )
+    finally:
+        peak = memory.stop()
+    shutil.rmtree(run_folder, ignore_errors=True)
+    worker = outcome.result
+    predicted = int(worker.get("predicted", 0))
+    seconds = float(worker.get("predict_seconds", 0.0))
+    result: JsonObject = {
+        "family": choice.family.id,
+        "variant": variant,
+        "device": choice.device,
+        "n": len(images),
+        "predicted": predicted,
+        "source": source,
+        "images_per_second": round(predicted / seconds, 3) if seconds > 0 and predicted else 0.0,
+        "seconds": seconds,
+        "peak_ram_mb": round(peak / MIB),
+        "python": str(outcome.hello.get("python", "")),
+        "machine": platform.machine(),
+        "at": now_iso(),
+    }
+    record(workspace_root, f"{choice.family.id}:{variant}:{choice.device}", result)
     return result

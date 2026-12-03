@@ -184,6 +184,16 @@ Networks checked in the detection search and left out. `[Fact]` was read at the 
 | Small-object papers: EFSI-DETR, SSC-DETR, MSFR-DETR, DOL-DETR, LiG-DETR | [EFSI-DETR](https://arxiv.org/abs/2601.18597) | No public code or weights found [Verify]; Slim-DETR (#464) is the one with both |
 | SAHI (sliced inference) | [GitHub](https://github.com/obss/sahi) | MIT [Fact]; a wrapper around any detector, not a network: a possible component for small objects, not a family |
 
+## Speed
+
+`continuous-learning bench --family det-matching-ntt [--device auto|cpu|cuda:0] [--n 20] [--images FOLDER]
+[--download]` measures the family on the computer in use: its worker predicts `n` images (the first images of a
+folder, or generated ones) with the networks of the default variant for the device, without the region cache, and
+prints images per second of the predict loop and the peak resident memory of the worker. Matching against the
+examples costs little next to the regions, so the figure is what a new image costs the first time; an image whose
+regions are in the cache only scores again. The result is kept in `<workspace>/bench.json` under
+`det-matching-ntt:<variant>:<device>`.
+
 ## Parameters
 
 | Parameter | Families | Default |
