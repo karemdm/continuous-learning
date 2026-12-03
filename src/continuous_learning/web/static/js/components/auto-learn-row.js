@@ -23,17 +23,17 @@ const MAX = 1000;
 const DEFAULT_EVERY = 20;  // shown until the server sends the stored setting (same as `DEFAULT_EVERY` of `ml/auto_learn.py`)
 const DELAY = 400;  // ms between the last change and the save
 const BIG_STEP = 10;
-const IMAGE_KEYS = new Set([
-  "ui.learn.auto.help",
-  "ui.learn.auto.field",
-  "ui.learn.auto.less",
-  "ui.learn.auto.more",
-  "ui.learn.auto.state.counting",
-  "ui.learn.auto.state.due",
-  "ui.learn.auto.state.below_min",
-  "ui.learn.auto.state.no_version",
-  "ui.learn.auto.state.error",
-]);
+const IMAGE_KEYS = {
+  "ui.learn.auto.help": "ui.learn.auto.help_images",
+  "ui.learn.auto.field": "ui.learn.auto.field_images",
+  "ui.learn.auto.less": "ui.learn.auto.less_images",
+  "ui.learn.auto.more": "ui.learn.auto.more_images",
+  "ui.learn.auto.state.counting": "ui.learn.auto.state.counting_images",
+  "ui.learn.auto.state.due": "ui.learn.auto.state.due_images",
+  "ui.learn.auto.state.below_min": "ui.learn.auto.state.below_min_images",
+  "ui.learn.auto.state.no_version": "ui.learn.auto.state.no_version_images",
+  "ui.learn.auto.state.error": "ui.learn.auto.state.error_images",
+};
 const STATE_TEXTS = {
   off: "ui.learn.auto.state.off",
   counting: "ui.learn.auto.state.counting",
@@ -96,7 +96,7 @@ export function stateText(auto, images = false) {
  * @returns {string} the key to use.
  */
 export function imageKey(key, images) {
-  return images && IMAGE_KEYS.has(key) ? `${key}_images` : key;
+  return (images && IMAGE_KEYS[key]) || key;
 }
 
 /**
