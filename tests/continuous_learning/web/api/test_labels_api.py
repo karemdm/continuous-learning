@@ -580,3 +580,95 @@ def test_a_box_accepted_in_a_batch_teaches_only_with_the_explicit_flag(client, p
 
 def saved_box(saved):
     return {"id": saved["id"], "class_id": saved["class"], "bbox": saved["bbox"], "source": saved["source"]}
+
+
+def test_an_image_stays_in_review_while_a_suggested_box_waits_and_the_counts_follow(client, pid, ids, boxes):
+    suggest(client, pid, ids[0])
+    types = f"/api/projects/{pid}/types/detection"
+    listed = f"/api/projects/{pid}/images"
+
+    def counts():
+        return client.get(f"{types}/labels/summary").json()["suggestions"]
+
+    def waiting():
+        found = client.get(listed, params={"type": "detection", "suggested": "true"}).json()
+        return [item["id"] for item in found["items"]]
+
+    assert (counts()["to_review"], waiting()) == (1, [ids[0]])
+    seen = client.get(f"{types}/suggestions/{ids[0]}").json()
+    one = client.post(
+        f"{types}/suggestions/{ids[0]}/review",
+        json={"rev": seen["rev"], "run": "j9", "ops": [{"id": "s2", "action": "accept"}]},
+    )
+    assert one.status_code == 200 and len(one.json()["objects"]) == 1
+    now = counts()
+    assert (now["to_review"], waiting()) == (1, [ids[0]])  # a box is accepted, another one still waits
+    assert now["to_label"] + now["to_review"] + now["labeled"] == now["total"]
+    labeled = client.get(listed, params={"type": "detection", "state": "labeled"}).json()["items"]
+    assert ids[0] not in [item["id"] for item in labeled]
+    status = client.get(f"{types}/labels/summary").json()["status"]
+    assert sum(status.values()) + now["to_review"] == now["total"]
+    last = client.post(
+        f"{types}/suggestions/{ids[0]}/review",
+        json={"rev": one.json()["rev"], "run": "j9", "ops": [{"id": "s1", "action": "reject"}]},
+    )
+    assert last.status_code == 200
+    assert (counts()["to_review"], waiting()) == (0, [])
+
+
+def test_several_boxes_of_an_image_are_accepted_in_one_write_and_taken_back_together(client, pid, ids, boxes):
+    suggest(client, pid, ids[0])
+    types = f"/api/projects/{pid}/types/detection/suggestions"
+    seen = client.get(f"{types}/{ids[0]}").json()
+    ops = [{"id": "s1", "action": "accept"}, {"id": "s2", "action": "accept"}]
+    body = {"rev": seen["rev"], "run": "j9", "batch": True, "ops": ops}
+    done = client.post(f"{types}/{ids[0]}/review", json=body)
+    assert done.status_code == 200 and done.json()["rev"] == seen["rev"] + 1
+    assert [item["source"] for item in done.json()["objects"]] == ["accepted_batch"] * 2
+    assert all(not item.get("use_as_example") for item in done.json()["objects"])
+    assert client.get(f"{types}/{ids[0]}").json()["has_suggestion"] is False
+    undone = client.post(f"{types}/{ids[0]}/undo", json={"rev": done.json()["rev"]})
+    assert undone.status_code == 200 and undone.json()["objects"] == []
+    assert [item["id"] for item in client.get(f"{types}/{ids[0]}").json()["boxes"]] == ["s1", "s2"]
+
+
+def test_a_stale_run_or_mixed_answers_write_nothing_for_several_boxes(client, pid, ids, boxes):
+    suggest(client, pid, ids[0])
+    types = f"/api/projects/{pid}/types/detection/suggestions"
+    rev = client.get(f"{types}/{ids[0]}").json()["rev"]
+    ops = [{"id": "s1", "action": "accept"}, {"id": "s2", "action": "accept"}]
+    stale = client.post(f"{types}/{ids[0]}/review", json={"rev": rev, "run": "j1", "ops": ops})
+    assert (stale.status_code, stale.json()["code"]) == (409, "suggestion_changed")
+    mixed = [{"id": "s1", "action": "accept"}, {"id": "s2", "action": "reject"}]
+    assert client.post(f"{types}/{ids[0]}/review", json={"rev": rev, "ops": mixed}).status_code == 422
+    twice = [{"id": "s1", "action": "accept"}, {"id": "s1", "action": "accept"}]
+    assert client.post(f"{types}/{ids[0]}/review", json={"rev": rev, "ops": twice}).status_code == 422
+    missing = [{"id": "s1", "action": "accept"}, {"id": "s9", "action": "accept"}]
+    refused = client.post(f"{types}/{ids[0]}/review", json={"rev": rev, "ops": missing})
+    assert refused.status_code == 409
+    assert len(client.get(f"{types}/{ids[0]}").json()["boxes"]) == 2  # nothing was written
+    flat = client.post(
+        f"/api/projects/{pid}/types/classification/suggestions/{ids[0]}/review", json={"rev": 0, "ops": ops}
+    )
+    assert flat.status_code == 422
+
+
+def test_the_summary_and_the_sample_of_suggested_boxes(client, pid, ids, boxes):
+    for image_id in ids[:3]:
+        suggest(client, pid, image_id)
+    types = f"/api/projects/{pid}/types/detection/suggestions"
+    found = client.get(f"{types}/summary").json()
+    assert (found["boxes"], found["images"]) == (
+        {"likely": 3, "uncertain": 3},
+        {"likely": 3, "uncertain": 3},
+    )
+    assert found["thresholds"][0] == 0.0 and found["thresholds"] == sorted(found["thresholds"])
+    params = {"level": "likely", "n": 2, "seed": 5}
+    first = client.get(f"{types}/sample", params=params).json()
+    assert first == client.get(f"{types}/sample", params=params).json()
+    assert len(first["boxes"]) == 2 and {item["level"] for item in first["boxes"]} == {"likely"}
+    assert {"image_id", "id", "class_id", "bbox"} <= set(first["boxes"][0])
+    assert client.get(f"{types}/sample", params={"level": "likely", "n": 0}).status_code == 422
+    assert client.get(f"{types}/sample", params={"level": "dont_know"}).status_code == 422
+    assert client.get(f"/api/projects/{pid}/types/classification/suggestions/summary").status_code == 422
+    assert client.get(f"{types}/summary", params={"job": 1}).status_code == 422

@@ -1,0 +1,50 @@
+from continuous_learning.labeling.box_batch import rank_steps, sample, summarize
+
+
+def box(number, class_id, level, score):
+    return {
+        "id": f"s{number}",
+        "kind": "box",
+        "class": class_id,
+        "bbox": [0.1, 0.1, 0.2, 0.2],
+        "score": score,
+        "level": level,
+    }
+
+
+def pool():
+    return [
+        ("i1", [box(1, "c1", "uncertain", 0.3), box(2, "c1", "likely", 0.9)]),
+        ("i2", [box(1, "c2", "likely", 0.8), box(2, "c2", "likely", 0.7), box(3, "c1", "likely", 0.95)]),
+    ]
+
+
+def test_steps_go_by_rank_of_the_scores_and_start_at_zero():
+    scores = [index / 100 for index in range(1, 101)]
+    steps = rank_steps(scores)
+    assert steps[0] == 0.0 and steps == tuple(sorted(set(steps))) and len(steps) == 21
+    gaps = [
+        sum(1 for value in scores if low <= value < high)
+        for low, high in zip(steps[1:], steps[2:], strict=False)
+    ]
+    assert max(gaps) - min(gaps) <= 1  # each step hides about the same number of boxes
+    assert rank_steps([]) == (0.0,)
+    assert rank_steps([0.5, 0.5, 0.5]) == (0.0, 0.5)
+
+
+def test_the_summary_counts_boxes_and_images_per_level():
+    found = summarize(pool())
+    assert found.boxes == {"likely": 4, "uncertain": 1}
+    assert found.images == {"likely": 2, "uncertain": 1}
+    assert found.thresholds[0] == 0.0
+    assert summarize([]).boxes == {"likely": 0, "uncertain": 0}
+
+
+def test_a_sample_is_seeded_and_takes_the_classes_in_turn():
+    first = sample(pool(), "likely", 3, 7)
+    assert first == sample(pool(), "likely", 3, 7)
+    assert len(first) == 3 and {item["class_id"] for item in first} == {"c1", "c2"}
+    assert sorted(item["class_id"] for item in first[:2]) == ["c1", "c2"]
+    assert len(sample(pool(), "likely", 50, 1)) == 4
+    assert sample(pool(), "uncertain", 5, 1)[0]["level"] == "uncertain"
+    assert sample([], "likely", 5, 1) == []

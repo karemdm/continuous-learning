@@ -190,16 +190,22 @@ def shown_level_counts(
 
 
 def has_suggestion(entry: LabelEntry | None) -> bool:
-    """Tell whether an image without a label has a guess of a model.
+    """Tell whether an image still has a guess of a model nobody answered.
+
+    The suggestion of a class is answered by giving the image a class, so an image with a class has none left.
+    The suggestions of boxes are answered one at a time: an image with some boxes already accepted, drawn or
+    marked complete keeps its other suggested boxes in the review until each one has an answer.
 
     Args:
         entry: the entry of the index, or None for an image without a label file.
 
     Returns:
-        True when the image has no label in the annotation type and a model guessed for it.
+        True when the image has no class in the annotation type and a model guessed for it.
     """
     return (
-        entry is not None and not entry.labeled and (entry.suggested is not None or entry.level is not None)
+        entry is not None
+        and entry.class_id is None
+        and (entry.suggested is not None or entry.level is not None)
     )
 
 
@@ -282,7 +288,7 @@ def review_counts(entries: Iterable[LabelEntry | None], include_reference: bool 
     per_level = dict.fromkeys(LEVELS, 0)
     for entry in entries:
         total += 1
-        if entry is not None and entry.labeled:
+        if entry is not None and entry.labeled and not is_pending(entry, (), include_reference):
             labeled += 1
             batch += int(entry.source == BATCH_SOURCE)
             continue

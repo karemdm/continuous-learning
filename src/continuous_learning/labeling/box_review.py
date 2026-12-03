@@ -25,6 +25,9 @@ The write records ``updated.via`` (the answer) and ``updated.suggestion`` (the b
 ``undo_boxes`` can take the last answer back: the added box goes and the suggestion comes back, or the
 rejected suggestion comes back. A box of a class marked "not here" on the image is refused
 (``absent_has_boxes``), as when a person draws one.
+
+"Accept all in this image" answers several boxes with one write (``review_many``: the same action on
+different suggestions, ``updated.suggestions`` lists them), and its undo takes them all back together.
 """
 
 from collections.abc import Sequence
@@ -218,34 +221,66 @@ def review_boxes(
     return replace(block, objects=(*block.objects, added), suggestions=left), updated
 
 
-def undo_boxes(block: BoxBlock, updated: JsonObject | None, stamp: str) -> tuple[BoxBlock, JsonObject]:
-    """Take back the last answer to a suggested box: the image is pending review again.
+def review_many(
+    block: BoxBlock, ops: Sequence[ReviewOp], batch: bool, stamp: str, use_as_example: bool = False
+) -> tuple[BoxBlock, JsonObject]:
+    """Answer several suggested boxes of one image in one write ("Accept all in this image").
+
+    Every answer is the same action on a different suggestion; the answers are applied in order, so the
+    result is the one of answering them one at a time, and the image is written once.
+
+    Args:
+        block: the detection block before the answers.
+        ops: the answers (at least one).
+        batch: True for the batch action (``accept`` only).
+        stamp: the time of the write.
+        use_as_example: with ``batch``, the person also chose "Also use as examples".
+
+    Returns:
+        The block after the answers and its ``updated``; with more than one answer it also has
+        ``suggestions``, the ids answered, so ``undo_boxes`` takes them all back together.
+
+    Raises:
+        InvalidRequest: if there is no answer, the answers are not all the same action, a suggestion is
+            answered twice, or ``review_boxes`` refuses one of them.
+        NoSuggestion: if one of the suggestions is not live on the image.
+        AbsentHasBoxes: if a box would have a class marked "not here" on the image.
+    """
+    if not ops or len({item.action for item in ops}) != 1:
+        raise InvalidRequest("ops")
+    ids = [item.suggestion_id for item in ops]
+    if len(set(ids)) != len(ids):
+        raise InvalidRequest("ops")
+    updated: JsonObject = {}
+    for item in ops:
+        block, updated = review_boxes(block, item, batch, stamp, use_as_example)
+    if len(ids) > 1:
+        updated = {**updated, "suggestion": ids[0], "suggestions": ids}
+    return block, updated
+
+
+def undo_one(block: BoxBlock, via: str, unit: str) -> BoxBlock:
+    """Take back one answer to a suggested box: the box it added goes, or the rejection is withdrawn.
 
     Args:
         block: the detection block now.
-        updated: its ``updated``, which says which answer was last and for which suggestion.
-        stamp: the time of the write.
+        via: the answer (``accept``, ``correct`` or ``reject``).
+        unit: the id of the suggestion that was answered.
 
     Returns:
-        The block after the undo and its ``updated`` (``via: undo``).
+        The block with the suggestion back.
 
     Raises:
-        NothingToUndo: if the last write of the image is not an answer to a suggested box, or the box it
-            added was changed or removed since.
+        NothingToUndo: if the box the answer added was changed or removed since, or the rejection is gone.
     """
-    via = (updated or {}).get("via")
-    unit = (updated or {}).get("suggestion")
-    after: JsonObject = {"by": HUMAN, "at": stamp, "via": UNDO}
-    if unit is None or via not in (ACCEPT, CORRECT, REJECT):
-        raise NothingToUndo(str(unit))
     if via == REJECT:
         back = next((item for item in reversed(block.rejected_suggestions) if item.get("id") == unit), None)
         if back is None:
-            raise NothingToUndo(str(unit))
+            raise NothingToUndo(unit)
         restored = {key: value for key, value in back.items() if key != "rejected_at"}
         rejected = tuple(item for item in block.rejected_suggestions if item is not back)
         suggestions = tuple(sorted((*block.suggestions, restored), key=suggestion_rank))
-        return replace(block, suggestions=suggestions, rejected_suggestions=rejected), after
+        return replace(block, suggestions=suggestions, rejected_suggestions=rejected)
     made = next(
         (
             item
@@ -257,7 +292,7 @@ def undo_boxes(block: BoxBlock, updated: JsonObject | None, stamp: str) -> tuple
         None,
     )
     if made is None:
-        raise NothingToUndo(str(unit))
+        raise NothingToUndo(unit)
     origin = made["from"]
     restored = {
         "id": unit,
@@ -271,4 +306,31 @@ def undo_boxes(block: BoxBlock, updated: JsonObject | None, stamp: str) -> tuple
     }
     objects = tuple(item for item in block.objects if item is not made)
     suggestions = tuple(sorted((*block.suggestions, restored), key=suggestion_rank))
-    return replace(block, objects=objects, suggestions=suggestions), after
+    return replace(block, objects=objects, suggestions=suggestions)
+
+
+def undo_boxes(block: BoxBlock, updated: JsonObject | None, stamp: str) -> tuple[BoxBlock, JsonObject]:
+    """Take back the last answer to a suggested box (or to several at once): they are pending review again.
+
+    Args:
+        block: the detection block now.
+        updated: its ``updated``, which says which answer was last and for which suggestion or suggestions.
+        stamp: the time of the write.
+
+    Returns:
+        The block after the undo and its ``updated`` (``via: undo``).
+
+    Raises:
+        NothingToUndo: if the last write of the image is not an answer to a suggested box, or a box it
+            added was changed or removed since.
+    """
+    via = (updated or {}).get("via")
+    unit = (updated or {}).get("suggestion")
+    many = (updated or {}).get("suggestions")
+    after: JsonObject = {"by": HUMAN, "at": stamp, "via": UNDO}
+    if unit is None or via not in (ACCEPT, CORRECT, REJECT):
+        raise NothingToUndo(str(unit))
+    units = [str(item) for item in many] if isinstance(many, list) and many else [str(unit)]
+    for each in reversed(units):
+        block = undo_one(block, str(via), each)
+    return block, after

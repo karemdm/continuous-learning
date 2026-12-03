@@ -110,7 +110,7 @@ from continuous_learning.core.errors import (
 from continuous_learning.core.storage import JsonObject, Migration, read_json, write_json
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import ID_PATTERN, ImageRecord, Images
-from continuous_learning.labeling.box_review import BoxBlock, box_suggestions, review_boxes, undo_boxes
+from continuous_learning.labeling.box_review import BoxBlock, box_suggestions, review_many, undo_boxes
 from continuous_learning.labeling.box_status import STATUSES, StatusCounts, has_status, status_counts
 from continuous_learning.labeling.boxes import (
     BOX,
@@ -140,6 +140,7 @@ from continuous_learning.labeling.review import (
     ReviewCounts,
     ReviewOp,
     apply_rejections,
+    has_suggestion,
     is_pending,
     rejected_classes,
     review_counts,
@@ -816,6 +817,18 @@ def is_labeled(entry: LabelEntry | None) -> bool:
         True when there is a class or an object.
     """
     return entry is not None and entry.labeled
+
+
+def is_settled(entry: LabelEntry | None) -> bool:
+    """Tell whether an entry has a label and no suggestion left to answer (the "Labeled" bucket).
+
+    Args:
+        entry: the entry of the index, or None for an image without a label file.
+
+    Returns:
+        True when there is a class or an object and no suggested box still waits for an answer.
+    """
+    return is_labeled(entry) and not has_suggestion(entry)
 
 
 def role_of(entry: LabelEntry | None) -> str:
@@ -1555,7 +1568,8 @@ class Labels:
             project_id: the project id.
             image_id: the image id.
             rev: the revision of the label in the annotation type that the client saw.
-            ops: the answers; exactly one (the class of an image, or one suggested box).
+            ops: the answers; exactly one (the class of an image), or for boxes one or more of the same action
+                on different suggested boxes (one write, one undo).
             batch: True for the batch action: ``accept`` writes ``accepted_batch`` (the only way to it).
             annotation_type: the annotation type; its label is the class of the whole image or a set of boxes.
             run: the run of the suggestion the screen showed; when given and the stored suggestion comes from
@@ -1585,13 +1599,13 @@ class Labels:
             WriteFailed: if the file stays locked by another program.
             DiskFull: if the disk has no space left.
         """
+        if annotation_type in BOX_TYPES:
+            return self._review_box(
+                project_id, image_id, rev, ops, batch, annotation_type, run, use_as_example
+            )
         if len(ops) != 1:
             raise InvalidRequest("ops")
         (op,) = ops
-        if annotation_type in BOX_TYPES:
-            return self._review_box(
-                project_id, image_id, rev, op, batch, annotation_type, run, use_as_example
-            )
         ensure_image_class_type(annotation_type)
         if use_as_example or op.bbox is not None:
             raise InvalidRequest("use_as_example" if use_as_example else "bbox")
@@ -1761,19 +1775,19 @@ class Labels:
         project_id: str,
         image_id: str,
         rev: int,
-        op: ReviewOp,
+        ops: Sequence[ReviewOp],
         batch: bool,
         annotation_type: str,
         run: str | None = None,
         use_as_example: bool = False,
     ) -> LabelRecord:
-        """Answer one suggested box of an image (``Labels.review`` for an annotation type of boxes).
+        """Answer suggested boxes of an image (``Labels.review`` for an annotation type of boxes).
 
         Args:
             project_id: the project id.
             image_id: the image id.
             rev: the revision of the label in the annotation type that the client saw.
-            op: the answer.
+            ops: the answers: the same action on one or more suggested boxes, written together.
             batch: True for the batch action.
             annotation_type: the annotation type of boxes.
             run: the run of the suggestion the screen showed; another run stored under that id means a newer
@@ -1786,18 +1800,22 @@ class Labels:
         with self.projects.lock(project_id):
             project = self.projects.get(project_id)
             require_type(project, annotation_type)
-            if op.action == CORRECT and op.class_id is not None:
-                find(project, op.class_id, annotation_type)
+            for op in ops:
+                if op.action == CORRECT and op.class_id is not None:
+                    find(project, op.class_id, annotation_type)
             self._ensure_image(project_id, image_id)
             stored, current = self._checked(project_id, image_id, annotation_type, rev)
             stamp = now_iso()
-            shown = next((item for item in current.suggestions if item.get("id") == op.suggestion_id), None)
-            if run is not None and shown is not None and shown.get("run") != run:
-                raise SuggestionChanged(image_id, shown.get("model"), shown.get("run"), None)
-            block, updated = review_boxes(box_block(current), op, batch, stamp, use_as_example)
+            for op in ops:
+                shown = next(
+                    (item for item in current.suggestions if item.get("id") == op.suggestion_id), None
+                )
+                if run is not None and shown is not None and shown.get("run") != run:
+                    raise SuggestionChanged(image_id, shown.get("model"), shown.get("run"), None)
+            block, updated = review_many(box_block(current), ops, batch, stamp, use_as_example)
             seen = (
                 current.reference
-                if op.action == REJECT
+                if ops[0].action == REJECT
                 else self._after_label(current.reference, None, stamp)
             )
             changed = replace(
@@ -2358,7 +2376,7 @@ class Labels:
             chosen = [
                 item
                 for item in records
-                if state == "all" or is_labeled(entries.get(item.id)) == (state == LABELED)
+                if state == "all" or is_settled(entries.get(item.id)) == (state == LABELED)
             ]
             if wanted_classes:
                 chosen = [item for item in chosen if has_any_class(entries.get(item.id), wanted_classes)]
@@ -2371,6 +2389,39 @@ class Labels:
         total = len(chosen)
         page = islice(chosen, offset, offset + limit)
         return total, [(item, entries.get(item.id)) for item in page]
+
+    def pending_box_suggestions(
+        self, project_id: str, annotation_type: str, only: Sequence[str] | None = None
+    ) -> list[tuple[str, tuple[JsonObject, ...]]]:
+        """Read the suggested boxes of the images pending review (an image kept to measure is never in it).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type of boxes.
+            only: when given, only these image ids (a task or a job); ids the project does not have are
+                skipped.
+
+        Returns:
+            ``[(image_id, suggestions)]`` in import order, the suggestions of kind ``box`` in review order.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if a label file cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        known = self.images.load(project_id)
+        wanted: Iterable[str] = known if only is None else [item for item in only if item in known]
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+            waiting = [image_id for image_id in wanted if is_pending(entries.get(image_id))]
+        found: list[tuple[str, tuple[JsonObject, ...]]] = []
+        for image_id in waiting:
+            record = self.get(project_id, image_id, annotation_type=annotation_type)
+            boxes = tuple(item for item in record.suggestions if item.get("kind") == "box")
+            if boxes:
+                found.append((image_id, boxes))
+        return found
 
     def review_summary(
         self,

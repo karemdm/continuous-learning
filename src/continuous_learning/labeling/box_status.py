@@ -70,17 +70,17 @@ def has_status(entry: LabelEntry | None, wanted: Iterable[str], include_referenc
     Args:
         entry: the entry of the index, or None.
         wanted: the states.
-        include_reference: for ``to_label``: True when the images held back by the reference rule count as
-            pending review (so they are not to label).
+        include_reference: True when the images held back by the reference rule count as pending review (so
+            they have no state).
 
     Returns:
-        True when the state of the image is one of ``wanted``; ``to_label`` leaves out the images pending
-        review (they are in Suggestions to review).
+        True when the state of the image is one of ``wanted``; an image pending review (it still has a
+        suggested box nobody answered) is in Suggestions to review, not in a state.
     """
     state = box_status(entry)
     if state not in set(wanted):
         return False
-    return state != TO_LABEL or not is_pending(entry, (), include_reference)
+    return not is_pending(entry, (), include_reference)
 
 
 def status_counts(entries: Iterable[LabelEntry | None], include_reference: bool = False) -> StatusCounts:
@@ -91,13 +91,13 @@ def status_counts(entries: Iterable[LabelEntry | None], include_reference: bool 
         include_reference: True to count the images held back by the reference rule as pending review.
 
     Returns:
-        The counts; ``to_label`` leaves out the images pending review, so with ``review_counts.to_review`` the
-        four add up to the images of the scope.
+        The counts; the images pending review (a suggested box nobody answered) are in no state, so with
+        ``review_counts.to_review`` the four add up to the images of the scope.
     """
     found = dict.fromkeys(STATUSES, 0)
     for entry in entries:
         state = box_status(entry)
-        if state == TO_LABEL and is_pending(entry, (), include_reference):
+        if is_pending(entry, (), include_reference):
             continue
         found[state] += 1
     return StatusCounts(**found)

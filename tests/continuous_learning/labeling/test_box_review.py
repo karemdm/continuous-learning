@@ -5,6 +5,7 @@ from continuous_learning.labeling.box_review import (
     BoxBlock,
     box_suggestions,
     review_boxes,
+    review_many,
     suggestion_rank,
     undo_boxes,
 )
@@ -196,3 +197,27 @@ def test_a_batch_accept_keeps_the_explicit_example_flag_only_when_asked():
     assert flagged.objects[-1]["use_as_example"] is True
     with pytest.raises(InvalidRequest):
         review_boxes(block(), ReviewOp("s3", "accept"), False, STAMP, True)
+
+
+def test_several_answers_are_one_write_and_one_undo():
+    ops = [ReviewOp("s3", "accept"), ReviewOp("s1", "accept")]
+    after, updated = review_many(block(), ops, True, STAMP)
+    assert [item["id"] for item in after.suggestions] == ["s2"]
+    assert [item["source"] for item in after.objects[1:]] == ["accepted_batch"] * 2
+    assert (updated["via"], updated["suggestion"], updated["suggestions"]) == ("accept", "s3", ["s3", "s1"])
+    back, said = undo_boxes(after, updated, LATER)
+    assert [item["id"] for item in back.suggestions] == ["s1", "s2", "s3"] and len(back.objects) == 1
+    assert said["via"] == "undo"
+    single, one = review_many(block(), [ReviewOp("s2", "reject")], False, STAMP)
+    assert "suggestions" not in one and single.rejected_suggestions[0]["id"] == "s2"
+
+
+def test_several_answers_must_be_the_same_action_on_different_boxes():
+    with pytest.raises(InvalidRequest):
+        review_many(block(), [], False, STAMP)
+    with pytest.raises(InvalidRequest):
+        review_many(block(), [ReviewOp("s1", "accept"), ReviewOp("s2", "reject")], False, STAMP)
+    with pytest.raises(InvalidRequest):
+        review_many(block(), [ReviewOp("s1", "accept"), ReviewOp("s1", "accept")], False, STAMP)
+    with pytest.raises(NoSuggestion):
+        review_many(block(), [ReviewOp("s1", "accept"), ReviewOp("s9", "accept")], False, STAMP)

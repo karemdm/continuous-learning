@@ -1,0 +1,124 @@
+"""What a person reads about the suggested boxes of a scope before reviewing them: counts, steps and a sample.
+
+The functions work on the pool of a scope: ``[(image_id, suggestions)]`` with the suggestions of kind ``box``
+of every image pending review (``Labels.pending_box_suggestions``). Nothing here is a label and nothing is
+written.
+
+- ``summarize`` counts boxes and images per level and gives the ``thresholds`` of the slider of the Label
+  screen: score cutoffs placed by *rank* of the scores of the scope, so every step of the slider adds a
+  similar number of boxes. The first step is 0 (every suggestion).
+- ``sample`` draws a seeded sample of the boxes of one level, class by class in turn, so a person can
+  check a few boxes of every class before accepting the rest as they are.
+"""
+
+import random
+from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.labeling.review import LIKELY, UNCERTAIN
+
+LEVELS: tuple[str, ...] = (LIKELY, UNCERTAIN)
+STEPS = 20  # the slider has this many positions above "everything"
+SAMPLE_DEFAULT = 30  # a sample of 30 boxes bounds the error at about 1 in 10 when all are right
+SAMPLE_MAX = 300
+
+Pool = Sequence[tuple[str, Sequence[JsonObject]]]
+
+
+@dataclass(frozen=True)
+class BoxSummary:
+    """The suggested boxes of a scope.
+
+    Attributes:
+        boxes: boxes per level.
+        images: images that have at least one box of the level, per level.
+        thresholds: the score cutoffs of the slider, ascending, starting at 0 (show every box).
+    """
+
+    boxes: dict[str, int]
+    images: dict[str, int]
+    thresholds: tuple[float, ...]
+
+
+def rank_steps(scores: Sequence[float], steps: int = STEPS) -> tuple[float, ...]:
+    """Place the cutoffs of the slider by rank of the scores, so each step hides a similar number of boxes.
+
+    Args:
+        scores: the score of every suggested box of the scope.
+        steps: the number of cutoffs above 0.
+
+    Returns:
+        ``(0.0, ...)`` ascending and without repeats; just ``(0.0,)`` when there are no scores.
+    """
+    ordered = sorted(scores)
+    cuts = {0.0}
+    for number in range(1, steps + 1):
+        if ordered:
+            cuts.add(round(float(ordered[min(len(ordered) - 1, number * len(ordered) // (steps + 1))]), 4))
+    return tuple(sorted(cuts))
+
+
+def summarize(pool: Pool) -> BoxSummary:
+    """Count the suggested boxes of a scope per level and place the steps of the slider.
+
+    Args:
+        pool: the suggested boxes of each image pending review.
+
+    Returns:
+        The counts and the thresholds.
+    """
+    boxes = dict.fromkeys(LEVELS, 0)
+    images = dict.fromkeys(LEVELS, 0)
+    scores: list[float] = []
+    for _, suggestions in pool:
+        seen: set[str] = set()
+        for item in suggestions:
+            level = str(item.get("level"))
+            if level in boxes:
+                boxes[level] += 1
+                seen.add(level)
+            scores.append(float(item.get("score") or 0.0))
+        for level in seen:
+            images[level] += 1
+    return BoxSummary(boxes, images, rank_steps(scores))
+
+
+def sample(pool: Pool, level: str, count: int, seed: int) -> list[JsonObject]:
+    """Draw a seeded sample of the suggested boxes of one level, taking the classes in turn.
+
+    The same pool, level, count and seed give the same sample, so a person can come back to it.
+
+    Args:
+        pool: the suggested boxes of each image pending review.
+        level: ``likely`` or ``uncertain``.
+        count: how many boxes at most.
+        seed: the seed of the draw.
+
+    Returns:
+        ``[{image_id, id, class_id, bbox, level}]``, at most ``count`` (fewer when the scope has fewer).
+    """
+    by_class: dict[str, list[JsonObject]] = defaultdict(list)
+    for image_id, suggestions in pool:
+        for item in suggestions:
+            if item.get("level") == level:
+                by_class[str(item["class"])].append(
+                    {
+                        "image_id": image_id,
+                        "id": str(item["id"]),
+                        "class_id": str(item["class"]),
+                        "bbox": [float(value) for value in item["bbox"]],
+                        "level": level,
+                    }
+                )
+    chance = random.Random(seed)
+    queues = [by_class[name] for name in sorted(by_class)]
+    for queue in queues:
+        chance.shuffle(queue)
+    chosen: list[JsonObject] = []
+    while len(chosen) < count and any(queues):
+        for queue in queues:
+            if queue and len(chosen) < count:
+                chosen.append(queue.pop())
+    return chosen

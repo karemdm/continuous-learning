@@ -7,12 +7,14 @@ annotation type (accept, correct or reject, with the provenance copied from the 
 ``POST .../suggestions/{image_id}/undo`` takes the last one back; ``.../accept`` is kept as an alias.
 """
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 
+from continuous_learning.core.errors import InvalidRequest
 from continuous_learning.data.images import Images
+from continuous_learning.labeling.box_batch import SAMPLE_DEFAULT, SAMPLE_MAX, sample, summarize
 from continuous_learning.labeling.labels import BOX_TYPES, SUGGESTION_ID, LabelRecord
 from continuous_learning.labeling.review import ACCEPT, ReviewOp, rejected_classes
 from continuous_learning.ml.advice import finetune_advice
@@ -22,16 +24,17 @@ from continuous_learning.ml.finetune import open_entries
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.learn import FAMILY_ID, LearnState, learn_state, memory_family, submit_learn
 from continuous_learning.ml.models import list_cards, read_support
-from continuous_learning.ml.versions import list_runs, read_current, run_of
+from continuous_learning.ml.versions import list_runs, read_current, run_of, suggesting_version
 from continuous_learning.web.api.auto_learn_state import AfterLabelWrite, AutoOut, auto_out
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.labels_api import LabelOut, LabelsDep, label_out
 from continuous_learning.web.api.ml_api import ComponentsDep, DevicesDep, FamiliesDep
-from continuous_learning.web.api.projects_api import TYPE_PATH, Strict
+from continuous_learning.web.api.projects_api import TYPE_PATH, Strict, TasksDep
 
 router = APIRouter(prefix="/api")
 ACCEPTED = 202
+BOX_OPS_MAX = 300  # the most suggested boxes one write of "Accept all in this image" answers
 
 HeadName = Literal["auto", "prototype", "ridge", "knn"]
 
@@ -171,6 +174,37 @@ class ReviewOpIn(Strict):
     bbox: list[float] | None = Field(default=None, min_length=4, max_length=4)
 
 
+class BoxSummaryOut(BaseModel):
+    """Answer of ``GET .../suggestions/summary``: the suggested boxes of a scope (never labels).
+
+    ``boxes`` and ``images`` count per level (``likely`` and ``uncertain``); ``thresholds`` are the cutoffs of
+    the slider of the Label screen, ascending from 0 and placed by rank of the scores of the scope.
+    """
+
+    model: int | None
+    boxes: dict[str, int]
+    images: dict[str, int]
+    thresholds: list[float]
+
+
+class BoxSampleItem(BaseModel):
+    """One box of a sample: where it is (image and suggestion) and what it says."""
+
+    image_id: str
+    id: str
+    class_id: str
+    bbox: list[float]
+    level: str
+
+
+class BoxSampleOut(BaseModel):
+    """Answer of ``GET .../suggestions/sample``: ``boxes`` in the order drawn."""
+
+    level: str
+    seed: int
+    boxes: list[BoxSampleItem]
+
+
 class ReviewSet(Strict):
     """Body of ``POST .../suggestions/{image_id}/review``.
 
@@ -180,7 +214,7 @@ class ReviewSet(Strict):
     """
 
     rev: int = Field(ge=0)
-    ops: list[ReviewOpIn] = Field(min_length=1, max_length=1)
+    ops: list[ReviewOpIn] = Field(min_length=1, max_length=BOX_OPS_MAX)
     batch: bool = False
     use_as_example: bool = False
     run: str | None = Field(default=None, min_length=1, max_length=64)
@@ -415,6 +449,103 @@ def models(
             update={"advice": advice, "auto": auto_out(request, project_id, annotation_type)}
         ),
         current=read_current(project_dir, annotation_type),
+    )
+
+
+def scope_pool(
+    labels: LabelsDep,
+    tasks: TasksDep,
+    project_id: str,
+    annotation_type: str,
+    task: int | None,
+    job: int | None,
+) -> list[tuple[str, tuple[dict[str, Any], ...]]]:
+    """Read the suggested boxes of the images pending review in the project, a task or a job.
+
+    Args:
+        labels: the label store.
+        tasks: the task store.
+        project_id: the project.
+        annotation_type: the annotation type (of boxes).
+        task: the task, or None for the whole project.
+        job: the job of the task, or None.
+
+    Returns:
+        ``[(image_id, suggestions)]``.
+
+    Raises:
+        InvalidRequest: if the type is not of boxes or ``job`` comes without ``task``.
+    """
+    if annotation_type not in BOX_TYPES or (job is not None and task is None):
+        raise InvalidRequest("annotation_type" if annotation_type not in BOX_TYPES else "job")
+    only = None if task is None else tasks.image_ids(project_id, task, job)
+    return labels.pending_box_suggestions(project_id, annotation_type, only)
+
+
+@router.get(TYPE_PATH + "/suggestions/summary")
+def get_box_summary(
+    project_id: str,
+    annotation_type: str,
+    labels: LabelsDep,
+    tasks: TasksDep,
+    task: Annotated[int | None, Query(ge=1)] = None,
+    job: Annotated[int | None, Query(ge=1)] = None,
+) -> BoxSummaryOut:
+    """Count the suggested boxes of a scope per level and place the steps of the threshold slider.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type (of boxes).
+        labels: the label store.
+        tasks: the task store.
+        task: count only this task (404 ``task_not_found``).
+        job: count only this job of the task, from 1; it needs ``task``.
+
+    Returns:
+        Boxes and images per level, the thresholds and the version the suggestions come from. An image kept
+        to measure is never counted. 422 ``invalid_request`` for a type that is not of boxes.
+    """
+    pool = scope_pool(labels, tasks, project_id, annotation_type, task, job)
+    found = summarize(pool)
+    return BoxSummaryOut(
+        model=suggesting_version(labels.projects.path_of(project_id), annotation_type),
+        boxes=found.boxes,
+        images=found.images,
+        thresholds=list(found.thresholds),
+    )
+
+
+@router.get(TYPE_PATH + "/suggestions/sample")
+def get_box_sample(
+    project_id: str,
+    annotation_type: str,
+    labels: LabelsDep,
+    tasks: TasksDep,
+    level: Literal["likely", "uncertain"] = "likely",
+    n: Annotated[int, Query(ge=1, le=SAMPLE_MAX)] = SAMPLE_DEFAULT,
+    seed: Annotated[int, Query(ge=0)] = 0,
+    task: Annotated[int | None, Query(ge=1)] = None,
+    job: Annotated[int | None, Query(ge=1)] = None,
+) -> BoxSampleOut:
+    """Draw a seeded sample of the suggested boxes of a level, a few of every class.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type (of boxes).
+        labels: the label store.
+        tasks: the task store.
+        level: ``likely`` (default) or ``uncertain``.
+        n: how many boxes at most (default 30).
+        seed: the seed; the same seed gives the same sample.
+        task: draw only from this task.
+        job: draw only from this job of the task; it needs ``task``.
+
+    Returns:
+        The boxes drawn, class by class in turn; fewer than ``n`` when the scope has fewer.
+    """
+    pool = scope_pool(labels, tasks, project_id, annotation_type, task, job)
+    return BoxSampleOut(
+        level=level, seed=seed, boxes=[BoxSampleItem(**item) for item in sample(pool, level, n, seed)]
     )
 
 
