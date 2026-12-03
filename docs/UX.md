@@ -811,7 +811,7 @@ Models (`#/p/<id>/models`) has the tabs **Train** and **Runs**. The tab that was
 
 **Train** is a picker with up to four steps, all always visible, and a column "This run" beside it (under it on a phone,
 where the Start button stays above the bottom bar). The summary of the choice is on top ("Classification > Fine-tuning
-(timm) > EfficientNet-B0") with a **Reset** that goes back to the defaults of the device. Choosing upstream filters
+(timm) > EfficientNet-B0") with a **Reset** that goes back to the defaults. Choosing upstream filters
 downstream and the defaults are pre-selected, so the main path is one click. The taxonomy and the families are in
 [models/](models/README.md).
 The footer of the "This run" card (a 1 px rule, then the primary button at the right and the reason it is off in a 12/16
@@ -830,21 +830,18 @@ not for a property. A family card has 12 px by 16 px of padding and 8 px between
    that order (`group` in the manifest). The networks are shown under families only when the type offers 6 or more
    networks (disabled ones count) and 2 or more families hold 2 or more each; otherwise there is no Family step and the
    networks are one list. A family is a radio card with its name, one line on when to use it, how many networks it
-   holds and, when some cannot run, how many are usable here ("None usable here" keeps it selectable, so its reasons
-   can be read); the family of the recommended network is marked **Recommended** and Domain is always last, never
+   holds; the family of the recommended network is marked **Recommended** and Domain is always last, never
    preselected. Choosing a family picks its recommended network, else its first usable one. Above the networks of a
    family that has both ways of learning, a filter **All | Learns from examples | Fine-tuning** with counts.
-   Each network row has its name, its chips read from the manifest (how it learns, how fast it is on the chosen device,
-   its maturity, its licence: *Permissive*, *Gated*, *Research only*, *Licence not verified*, and **Recommended** on the
-   devices of `recommended_for`), its summary, a facts line ("22 to 86 M parameters · ViT-S/14, ViT-B/14 ·
-   Apache-2.0") and "Cost: not measured on this computer". The rows go recommended, usable (learning from examples
-   first), then the ones that cannot be chosen, which stay in place with the reason under them: not installed, "Needs
-   a GPU. This computer has none.", a licence to accept, the licence not verified, or too few examples (boxes for a
-   type of boxes). A research-only network stays selectable with "For research use only; the licence is shown before
+   Each network row has its name, its chips read from the manifest (its maturity, its licence: *Permissive*, *Gated*,
+   *Research only*, *Licence not verified*, **Recommended**, and the neutral tag **Requires a GPU** for a family that
+   runs only on a GPU, which stays choosable), its summary and a facts line ("22 to 86 M parameters · ViT-S/14,
+   ViT-B/14 · Apache-2.0"). The rows go recommended, usable (learning from examples first), then the ones that cannot
+   be chosen, which stay in place with the reason under them: not installed, a licence to accept, the licence not
+   verified, or too few examples (boxes for a type of boxes). A research-only network stays selectable with "For research use only; the licence is shown before
    it starts." The test families are offered only when the server runs with `CONTINUOUS_LEARNING_TEST_FAMILIES`.
    Cards and rows are radio groups: the arrows move and choose, Home and End jump.
-3. **Size**: the variants of the network with their number of parameters, the recommended one on the chosen device
-   marked.
+3. **Size**: the variants of the network with their number of parameters, the recommended one marked.
 
 The summary on top ("Classification › DINO › DINOv2 memory › ViT-S/14", without the family in the flat mode) has one
 button per part that goes to its step. The choice stays in the address (`#/p/<id>/models?tab=train&family=dino&
@@ -852,13 +849,12 @@ network=cls-memory-dinov2&size=vits14`) without a new history entry; a value tha
 recommendation applies. The parameters never go in the address.
 4. **Parameters**: a form drawn from the parameter schema of the family: a number field with its limits, a choice
    list or a checkbox, with the label and the help in the language of the interface. The advanced parameters are
-   folded in **More options**. A field that differs from the default of the device says what that default is, and a
+   folded in **More options**. A field that differs from its default says what that default is ("Default: 4"), and a
    wrong value is written beside the field and nothing is sent. Only the values the person changed go in the request,
-   so the others keep following the device.
+   so the others keep their defaults.
 
 The column **This run** shows the examples per class (swatch, name and number), what the model is measured on ("Measured on
-1,224 images kept to measure", or "No images kept to measure: the model will not be measured"), the **device** (Automatic, with the
-one it means, or each device of the computer), a note that the first use downloads the weights (their licence, and that
+1,224 images kept to measure", or "No images kept to measure: the model will not be measured"), a note that the first use downloads the weights (their licence, and that
 nothing is downloaded before the person agrees) and the button. A family that learns from the examples starts the same
 job as **Learn and suggest** in Label, with the size and parameters chosen here, and its progress card is under the
 button. A fine-tuning family starts **Train on 120 examples**; the first time the weights are not on the computer a dialog
@@ -872,7 +868,7 @@ because the training may stop early) and **Cancel**. Four numbers follow: the ep
 validation macro-F1 with its epoch, and the examples with their split into training and validation. Two charts draw one
 point per epoch, the loss and the validation macro-F1, as inline SVG that follows the theme. The x axis runs to the
 planned number of epochs, so the lines grow from the left while the training goes on. Each chart has a text summary for
-screen readers, and **View as a table** shows the same numbers. The device, the start time, the version it made and
+screen readers, and **View as a table** shows the same numbers. The start time, the version it made and
 the parameters used (folded) close the card. A cancelled training keeps the epochs it finished and makes no version; a
 finished one makes a version that writes no suggestion until a person makes it current.
 
@@ -884,7 +880,7 @@ images are kept to measure" where it is missing, and the column is left out whil
 **State** (a badge with an icon and a word), **Version** (a link, or "m3 (deleted)"), **Started** (the date only for a
 rebuilt run) and **Started from** (Manual, Auto or Rebuilt; a learning that started on its own also has an Auto chip next to its name). The card of the selected run says what it learned and measured:
 the measure tile, the levels as counts ("Likely 812 · Uncertain 140 · Don't know 32"), the examples per class, the head
-and backbone of a learning from examples, the per-epoch chart only for a training with a history, the split, the device
+and backbone of a learning from examples, the per-epoch chart only for a training with a history, the split
 and the parameters; a running run names its step and has **Cancel**; a cancelled run says that nothing changed; a
 failed one says why ("Failed: ...", or "Interrupted when the app closed"). Cancelled and failed runs stay in the list.
 The table and the card sit side by side from 1440 px; under that the card is below the table, and under 1024 px the
@@ -952,8 +948,7 @@ class behind it. A class below the floor is marked. The verdict never makes a ve
   number if the rate varies by more than 2x. The queue shows one row per user action.
 
 **Train for a type of boxes** uses the same picker. Each family row also carries the chips of its licence, read
-from the manifest (*Permissive Apache-2.0*, *Gated* with a lock, *Research only*, *Licence not verified*), and the line
-"Cost: not measured on this computer". The families that can be used come first; a disabled one says why under its
+from the manifest (*Permissive Apache-2.0*, *Gated* with a lock, *Research only*, *Licence not verified*). The families that can be used come first; a disabled one says why under its
 name ("Needs about 30 boxes per class; you have 12.", "Licence not verified in the manifest."). When the
 functionality has a single family that can be used, the step is one line ("Family: X. No other family for
 Detection."). **This run** counts **boxes per class** ("71 boxes in 30 images") and the button says **Learn from 71
@@ -1176,7 +1171,7 @@ some]"). Review: a summary in the header. Evolve (top to bottom):
 4. **Learning curve**: x = number of teaching examples, one point per version, one line per family told apart by
    marker shape (family colours never reuse the class palette), with a table alternative.
 5. **Comparison of families** on the same teaching set and the same reference set: one row per family and size with
-   metric and interval, training time on this computer (only if measured), size; "Best measured" only when the
+   metric and interval, size; "Best measured" only when the
    intervals separate, otherwise "Not distinguishable from X". **Make current** is per row and always manual.
 6. Confusion matrix (classification) or error gallery (boxes, masks); a click opens the images.
 

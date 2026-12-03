@@ -17,8 +17,8 @@ default port **8095** (tests use 8096), workspace `~/.continuous-learning`.
 
 1. **Memory + head, not retraining.** Frozen backbone, cached embeddings, a head that refits in milliseconds to
    seconds. Fine-tuning is optional.
-2. **Any machine.** GPU first (CUDA, MPS where available), CPU also supported. Device `auto` = cuda > mps > cpu,
-   chosen **per job** and recorded in the job and model card, never in the project config.
+2. **Any machine.** GPU first (CUDA, MPS where available), CPU also supported. The server chooses the device (cuda > mps > cpu)
+   **per job** and recorded in the job and model card, never in the project config.
 3. **Light core.** The server never imports torch. Heavy work runs in subprocess workers.
 4. **Nothing promotes itself.** A model version becomes current only by an explicit user action.
 5. **Provenance on every label.** What a person saw and confirmed is trusted; what a model guessed is not.
@@ -1083,7 +1083,7 @@ language of the settings) and an unexpected failure is `unknown` with no traceba
 | 403 | `host_not_allowed`, `origin_not_allowed` |
 | 404 | `not_found`, `project_not_found`, `class_not_found`, `type_not_found`, `family_not_found`, `model_not_found` |
 | 405 | `method_not_allowed` |
-| 409 | `project_busy`, `import_in_progress`, `folder_is_system`, `folder_is_drive_root` (a warning: the folder is the system's or the root of a drive; send `confirmed: true` to go on, which the interface does when the button is pressed again), `name_taken`, `class_in_use`, `type_exists`, `type_last`, `type_has_labels`, `label_conflict`, `label_protected`, `workspace_in_use`, `export_folder_not_empty`, `device_unavailable`, `family_not_installed`, `family_device_not_supported`, `family_licence_gate`, `model_not_current`, `model_not_predictable`, `models_not_comparable`, `export_not_installed` |
+| 409 | `project_busy`, `import_in_progress`, `folder_is_system`, `folder_is_drive_root` (a warning: the folder is the system's or the root of a drive; send `confirmed: true` to go on, which the interface does when the button is pressed again), `name_taken`, `class_in_use`, `type_exists`, `type_last`, `type_has_labels`, `label_conflict`, `label_protected`, `workspace_in_use`, `export_folder_not_empty`, `device_unavailable`, `family_not_installed`, `family_device_not_supported`, `family_requires_gpu`, `family_licence_gate`, `model_not_current`, `model_not_predictable`, `models_not_comparable`, `export_not_installed` |
 | 422 | `invalid_request` (body, query or path of the wrong shape; params `fields` names them, never the values), `name_empty`, `name_too_long`, `name_invalid`, `invalid_color`, `invalid_class_order`, `type_not_available`, `type_required`, `invalid_provenance`, `file_not_found`, `file_not_readable`, `table_not_readable`, `column_missing`, `csv_too_few_columns`, `export_folder_inside_workspace`, `export_folder_not_writable` (permission denied: choose another folder; checked before the job by creating and removing the folder, and again while writing), `export_parent_not_found` (the folder above a new export folder does not exist; the text names the folder typed and its parent), `nothing_to_export`, `family_params_invalid`, `family_not_trainable` |
 | 503 | `write_failed`, `ml_python_unavailable` |
 | 507 | `disk_full` |
@@ -1166,21 +1166,16 @@ recorded under `<family>:<variant>:<device>`. Fit latency and the SAM encoder al
 way when they are needed. Numbers marked [Estimate] are orders of
 magnitude still to be replaced by a measure.
 
-### 9.1 Throughput [Estimate]
+### 9.1 Throughput
 
-FLOPs are about 2 x parameters x tokens. ViT-S/14 at 224 px is about 11 GFLOP per image, ViT-B/14 about 44.
+FLOPs are about 2 x parameters x tokens: ViT-S/14 at 224 px is about 11 GFLOP per image, ViT-B/14 about 44, so ViT-B is
+about 4 times slower than ViT-S, and 448 px patches cost about 4 times more than 224 px. The real figures come from
+`continuous-learning bench`, never from this page.
 
-| Model and input | CPU (12-thread laptop) | GPU (consumer CUDA) |
-|---|---|---|
-| ViT-S/14, 224 px | 8 to 18 images/s | hundreds per second [Estimate] |
-| ViT-B/14, 224 px | 2.5 to 4.5 images/s | one hundred or more per second [Estimate] |
-| ViT-S/14, 448 px (patches) | 2 to 3 images/s | tens per second [Estimate] |
-
-On GPU the bottleneck becomes JPEG decode: a 12 MP photo takes 60 to 100 ms; use `Image.draft()` (3 to 5x faster,
-part of the fingerprint) and 2 decode threads overlapped with the forward pass. Add 10 to 30 s of import and
-load per job on CPU. Fine-tuning ViT-S fully is about 3x a forward pass; on CPU, 100 images x 20 epochs takes about
-7 to 11 min, ViT-B only with the last layers or LoRA; dense and detector fine-tuning on CPU takes hours, so it is
-recommended on GPU only.
+On a GPU the bottleneck becomes JPEG decode: a 12 MP photo takes 60 to 100 ms; use `Image.draft()` (3 to 5x faster,
+part of the fingerprint) and 2 decode threads overlapped with the forward pass. Each job adds some seconds of import and
+load. Fine-tuning ViT-S fully is about 3x a forward pass; ViT-B only with the last layers or LoRA; dense and detector
+fine-tuning is recommended on GPU only.
 
 ### 9.2 RAM and VRAM [Estimate]
 
@@ -1191,10 +1186,10 @@ recommended on GPU only.
 | Live head, M = 1000 (`G` 1000x1000 fp32) | 4 MB |
 | `light` thumbnails, batch of 32 | under 200 MB |
 | Worker `embed`, ViT-S / ViT-B / ViT-L | 0.8 to 1.2 GB / 1.3 to 2 GB / 3 to 4 GB (VRAM on GPU, plus host RAM about 1 GB) |
-| Worker `finetune`, ViT-S batch 16 / ViT-B | 2 to 3 GB / 6 to 8 GB (risky on a 16 GB machine without GPU) |
+| Worker `finetune`, ViT-S batch 16 / ViT-B | 2 to 3 GB / 6 to 8 GB |
 | Worker anomaly 448 px with coreset | 1 to 3 GB |
 
-App ceiling about 5 GB on a 16 GB machine. Rules: one heavy job per device, so peak = server + one worker per
+App ceiling about 5 GB. Rules: one heavy job per device, so peak = server + one worker per
 active device; a RAM guard in the worker (`psutil` each batch) emits `error{oom_guard}`, saves the checkpoint and
 exits when RSS exceeds the limit or free memory falls below 1 GB; the runner refuses to start when the estimate
 exceeds 70% of free RAM (VRAM on GPU); `DataLoader num_workers` 0 to 2; dense suggestions stream one image at a time.

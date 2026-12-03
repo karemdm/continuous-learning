@@ -94,9 +94,9 @@ open a workspace at a time. `--open` opens the browser on **Projects**. The inte
 
 ## Hardware
 
-**GPU first** (CUDA; MPS where available), **CPU also supported**. The device is chosen per job (`auto` = cuda >
-mps > cpu). Defaults scale with the hardware: DINOv2 ViT-B/14 and SAM 2.1 small on GPU, ViT-S/14 and SAM 2.1 tiny
-on CPU; fine-tuning is offered on GPU and, on CPU, only with a warning. See [docs/models/](docs/models/README.md).
+**GPU first** (CUDA; MPS where available), **CPU also supported**. The server picks the device for each job (a GPU
+when one can be used, else the CPU). Defaults follow it: DINOv2 ViT-B/14 and SAM 2.1 small on GPU, ViT-S/14 and SAM 2.1
+tiny on CPU; fine-tuning is offered on GPU and, on CPU, only with a warning. See [docs/models/](docs/models/README.md).
 
 ## Documentation
 

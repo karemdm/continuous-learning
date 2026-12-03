@@ -11,6 +11,7 @@ from continuous_learning.core.errors import (
     FamilyNotFound,
     FamilyNotInstalled,
     FamilyParamsInvalid,
+    FamilyRequiresGpu,
     MlPythonUnavailable,
 )
 from continuous_learning.ml import families as families_module
@@ -222,6 +223,8 @@ def test_check_ready():
     gpu_only = validate_manifest(changed(devices={"cuda": "good", "mps": "no", "cpu": "no"}), FAKE)
     with pytest.raises(FamilyDeviceNotSupported):
         check_ready(gpu_only, probe(GPU, CPU), "cpu")
+    with pytest.raises(FamilyRequiresGpu):
+        check_ready(gpu_only, probe(CPU), "cpu")
     with pytest.raises(FamilyLicenceGate):
         check_ready(validate_manifest(changed(licence__gated=True), FAKE), probe(), "cpu")
 

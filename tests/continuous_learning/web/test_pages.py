@@ -1502,7 +1502,8 @@ def test_a_family_says_why_it_cannot_be_used_and_the_test_family_is_never_offere
         " classesWith({a: 5, b: 1, c: 5}, 5)]"
     )
     result = node_json(("shell", "families.js"), names, expression)
-    assert [item["key"] for item in result[:4]] == ["needs_extra", "no_device", "licence", "few_examples"]
+    assert result[0]["key"] == "needs_extra" and result[1] is None
+    assert [item["key"] for item in result[2:4]] == ["licence", "few_examples"]
     assert result[0]["params"] == {"extra": "ml", "missing": "torch"}
     assert result[3]["params"] == {"per_class": 4, "ready": 1}
     assert result[4] is None
@@ -1621,24 +1622,12 @@ def test_the_errors_view_never_offers_to_promote_or_save_a_threshold():
 
 
 @needs_node
-def test_devices_are_named_cpu_or_gpu_and_a_gpu_only_family_says_it_needs_one():
-    expression = (
-        "[deviceChoice({kind: 'cpu', name: 'Intel64 Family 6', short_name: 'Intel'}),"
-        " deviceChoice({kind: 'cuda', name: 'NVIDIA GeForce RTX 3060', short_name: 'GeForce RTX 3060',"
-        " memory_mb: 12288}), deviceChoice({kind: 'mps', name: 'Apple M1', short_name: '', memory_mb: null}),"
-        " hasGpu([{kind: 'cpu'}]), hasGpu([{kind: 'cuda'}, {kind: 'cpu'}])]"
-    )
-    cpu, gpu, mps, alone, both = node_json(("shell", "families.js"), "deviceChoice, hasGpu", expression)
-    assert cpu == {"key": "cpu", "params": {}}
-    assert gpu == {"key": "gpu_memory", "params": {"name": "GeForce RTX 3060", "gb": 12}}
-    assert mps == {"key": "gpu", "params": {"name": "Apple M1"}} and (alone, both) == (False, True)
-    family = "{status: 'installed', devices: {cpu: 'no', cuda: 'good'}, licence: {}}"
-    reasons = node_json(
-        ("components", "model-picker.js"),
-        "familyReason",
-        f"[familyReason({family}, null, 'cpu', false), familyReason({family}, null, 'cpu', true)]",
-    )
-    assert reasons == ["ui.models.reason.needs_gpu", "ui.models.reason.device_no"]
+def test_a_gpu_only_family_stays_choosable_and_states_the_requirement_as_a_tag():
+    family = "{status: 'not_available', devices: {cpu: 'no', cuda: 'good'}, licence: {}}"
+    reason = node_json(("components", "model-picker.js"), "familyReason", f"familyReason({family}, null)")
+    assert reason is None
+    picker = read_static("js", "components", "model-picker.js")
+    assert 'family.devices?.cpu === "no"' in picker and "ui.models.picker.requires_gpu" in picker
 
 
 NETWORKS = (
@@ -2709,7 +2698,7 @@ def test_every_page_draws_its_loading_shape_after_150_ms_and_offers_a_retry_afte
 def test_a_family_card_has_two_badges_one_line_and_the_rest_behind_details():
     picker = read_static("js", "components", "model-picker.js")
     assert 'el("summary", { text: t("ui.models.picker.details") })' in picker
-    assert "icon(SPEED_ICON[speed])" in picker and "badge-brand" in picker
+    assert "SPEED_" not in picker and "badge-brand" in picker
     assert "badge-ok" not in picker and "badge-warn" not in picker
     assert 'LINE_TEXT = { memory: "ui.models.picker.line.memory"' in picker
 

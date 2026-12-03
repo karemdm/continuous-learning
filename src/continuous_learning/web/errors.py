@@ -91,6 +91,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "device_unavailable": HTTPStatus.CONFLICT,
     "family_not_installed": HTTPStatus.CONFLICT,
     "family_device_not_supported": HTTPStatus.CONFLICT,
+    "family_requires_gpu": HTTPStatus.CONFLICT,
     "family_licence_gate": HTTPStatus.CONFLICT,
     "family_params_invalid": HTTPStatus.UNPROCESSABLE_ENTITY,
     "ml_python_unavailable": HTTPStatus.SERVICE_UNAVAILABLE,

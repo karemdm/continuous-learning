@@ -72,5 +72,5 @@ treinar e inferir modelos, instale também o extra `[ml]`. Veja o [README](../RE
 ## Modelos
 
 O Continuous Learning organiza os modelos por funcionalidade, abordagem e família, e escolhe por padrão a família
-certa para o seu hardware: DINOv2 ViT-B/14 e SAM 2.1 small na GPU, ViT-S/14 e SAM 2.1 tiny na CPU. Detalhes e
+recomendada: DINOv2 ViT-B/14 e SAM 2.1 small na GPU, ViT-S/14 e SAM 2.1 tiny na CPU. Detalhes e
 licenças dos pesos em [models/](models/README.md) e [RESEARCH.md](RESEARCH.md). Uso em pesquisa, não comercial.

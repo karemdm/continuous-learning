@@ -1,6 +1,6 @@
 /**
  * Models > Train: the picker on the left and, on the right, what this run will use (the examples per class, what it is
- * measured on, the device) with the button that starts it; below, the run that is going on with its live charts.
+ * measured on) with the button that starts it; below, the run that is going on with its live charts.
  *
  * A family that learns from the examples (memory) starts the same "learn and suggest" job as Label and Data, with the
  * choices made here. A fine-tuning family starts `POST .../train`; the first time the weights are not on this computer
@@ -11,7 +11,7 @@
 
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { BOXES_UNIT, deviceChoice, deviceKind, hasGpu, runsAsTraining, writeChoice } from "../shell/families.js";
+import { BOXES_UNIT, deviceKind, runsAsTraining, writeChoice } from "../shell/families.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -112,7 +112,7 @@ export function createTrainPanel(ctx) {
   const devices = ctx.devices;
   const auto = devices.auto;
   const usable = devices.ml_python.ok;
-  let device = "auto";
+  const device = "auto";
   let watched = null;       // the job id of the training started here (its card stays after it ended)
   let stopWatching = null;
   let stopping = false;
@@ -120,7 +120,7 @@ export function createTrainPanel(ctx) {
   let queued = false;
   const view = { open: false };
 
-  const picker = createModelPicker({ types: project.typeList, type: project.type, onType: ctx.chooseType, gpu: hasGpu(devices.devices), families: ctx.families, state: ctx.info().state, kind: deviceKind(device, auto), onChange: () => paint(), query: readQuery(window.location.hash), onPlace: (choice) => placeChoice(project.id, choice) });
+  const picker = createModelPicker({ types: project.typeList, type: project.type, onType: ctx.chooseType, families: ctx.families, state: ctx.info().state, kind: deviceKind(device, auto), onChange: () => paint(), query: readQuery(window.location.hash), onPlace: (choice) => placeChoice(project.id, choice) });
   const learn = createLearnPanel({
     projectId: project.id,
     type: project.type,
@@ -139,16 +139,6 @@ export function createTrainPanel(ctx) {
   });
 
   const memoryHost = el("div", { class: "train-learn" }, learn.card);
-  const select = el("select", { class: "input", id: "train-device", onchange: () => {
-    device = select.value;
-    picker.setDevice(deviceKind(device, auto));
-    paint();
-  } });
-  const named = (item) => t(`ui.models.device.${deviceChoice(item).key}`, deviceChoice(item).params);
-  const autoDevice = devices.devices.find((item) => item.id === auto);
-  select.append(el("option", { value: "auto", text: t("ui.models.train.device_auto", { name: autoDevice ? named(autoDevice) : auto }) }), ...devices.devices.map((item) => el("option", { value: item.id, text: named(item) })));
-  const deviceNote = el("p", { class: "muted field-help", id: "train-device-note" });
-  select.setAttribute("aria-describedby", deviceNote.id);
   const examples = el("div", { class: "side-block" });
   const reference = el("p", { class: "muted" });
   const leftOut = el("p", { class: "muted", hidden: true });
@@ -159,7 +149,7 @@ export function createTrainPanel(ctx) {
   const examplesTitle = el("h3", { class: "side-label", text: t("ui.models.train.examples") });
   // a type of boxes trains in a job: its "Learn again on its own" row lives here, outside the card of the memory families
   const boxAuto = createAutoLearnRow({ base: typePath(project.id, project.type), signal, onSaved: () => ctx.reload(), onOpenVersions: (number) => ctx.openVersion(number), onLearnOnce: () => train(false), images: true });
-  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, examplesTitle, examples, reference, leftOut, el("div", { class: "field" }, el("label", { class: "field-label", for: "train-device", text: t("ui.models.train.device") }), select, deviceNote), consent, memoryHost, boxAuto.element, el("div", { class: "side-actions" }, start, learn.button, error));
+  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, examplesTitle, examples, reference, leftOut, consent, memoryHost, boxAuto.element, el("div", { class: "side-actions" }, start, learn.button, error));
   const run = el("section", { class: "train-run", "aria-live": "polite" });
   const element = el("div", { class: "train" }, el("div", { class: "train-layout" }, picker.element, side), run);
 
@@ -203,9 +193,6 @@ export function createTrainPanel(ctx) {
       requestFilter(project.id, { kind: "status", classIds: [], status: ["in_progress"] });
       window.location.hash = `#/p/${project.id}/data`;
     } }));
-    const chosen = devices.devices.find((item) => item.id === (device === "auto" ? auto : device));
-    const processor = chosen?.kind === "cpu" && chosen.short_name ? t("ui.models.device.processor", { name: chosen.short_name }) : "";
-    deviceNote.textContent = [processor, hasGpu(devices.devices) ? "" : t("ui.models.device.no_gpu")].filter(Boolean).join(" ");
     problem.hidden = usable;
     if (!usable) {
       problem.firstElementChild.textContent = codeText(devices.ml_python.error_code ?? "ml_python_unavailable", devices.ml_python.error_params ?? {});

@@ -296,7 +296,7 @@ export function createRunList(ctx) {
     const tiles = el("div", { class: "metrics" }, tile(t(primary.key), primary.estimate ? formatDecimal(primary.estimate.value) : "–", run.model ? measureCell(run) : ""), tile(t("ui.models.runs.col_examples"), examplesCell(run)), tile(t("ui.models.runs.col_duration"), durationOf(run, Date.now()) === null ? "–" : formatDuration(durationOf(run, Date.now()))));
     const suggested = run.suggested;
     const levels = suggested ? el("p", { class: "muted", text: t("ui.models.runs.levels", { a: formatNumber(suggested.likely ?? 0), b: formatNumber(suggested.uncertain ?? 0), c: formatNumber(suggested.dont_know ?? 0) }) }) : null;
-    const rows = [[t("ui.models.run.device"), run.device || "–"], [t("ui.models.runs.col_origin"), t(`ui.models.runs.origin.${run.origin ?? "train"}`)]];
+    const rows = [[t("ui.models.runs.col_origin"), t(`ui.models.runs.origin.${run.origin ?? "train"}`)]];
     if (card?.head?.head) {
       rows.push([t("ui.models.card.head"), card.head.head]);
     }

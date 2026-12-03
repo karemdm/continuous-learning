@@ -101,8 +101,8 @@ only inside the ML Python). The core never imports a family's code.
 src/continuous_learning/ml/
   protocol.py                server side of the JSON-lines protocol: validates every line
   runner.py                  starts a worker, follows its lines, watchdog, cancel, stops the process tree
-  devices.py                 device probe of the ML Python (cached), cuda > mps > cpu, auto
-  families.py                manifest validator, catalogue, status on this computer, parameters
+  devices.py                 device probe of the ML Python (cached), cuda > mps > cpu
+  families.py                manifest validator, catalogue, status, parameters
   self_check.py              the ml_self_check job (a family's self_check, end to end)
   workers/_protocol.py       JSON-lines protocol on the worker side (the only shared module)
   workers/run.py             single entry: loads the family named in spec.json, calls the operation
@@ -471,7 +471,7 @@ Where the evaluation images come from (reference labels, check set, cross-valida
 | Hyper-parameters, head and thresholds tuned only by cross-validation on the support (group k-fold) | The check set stays blind |
 | Verdict = paired cluster bootstrap by group (+ exact McNemar for classification), as for any version | One rule for all |
 | Every candidate evaluated on a snapshot increments its candidate counter, across families; from 5, "Better" becomes "Better, but many candidates tested" | Trying many families is peeking too |
-| Cost columns measured on this machine: fit time, prediction ms per image, device, disk of the artefact | Quality is not the only criterion |
+| Cost columns: fit time, prediction ms per image, disk of the artefact | Quality is not the only criterion |
 | Licence column with `research_only` and `verified` flags | Visible before promoting |
 
 **Compare** (Evolve area) runs `fit` + `predict` for several family/variant choices on the same snapshot, one job
@@ -498,24 +498,22 @@ Learn area, "Model" panel, one list per level:
 
 ```
 Functionality   Classification  (the annotation type; projects with several types show a tab per type)
-Family          ( ) DINOv2 memory            Recommended for this device   Apache-2.0   needs 1 label/class
+Family          ( ) DINOv2 memory            Recommended                   Apache-2.0   needs 1 label/class
                 ( ) SigLIP 2 memory                                         Apache-2.0
-                ( ) ConvNeXt fine-tune       Slow on this computer          weights [Verify]   needs 50/class (12)
+                ( ) ConvNeXt fine-tune                                      weights [Verify]   needs 50/class (12)
                 ( ) DINOv3 memory            Licence to accept              DINOv3 License
                 More families v  (experimental)
-Size            ( ) ViT-S/14  22 M  88 MB  ~12 img/s here     ( ) ViT-B/14  86 M  346 MB  ~3 img/s here
+Size            ( ) ViT-S/14  22 M  88 MB                     ( ) ViT-B/14  86 M  346 MB
 Parameters      Resolution [224 v]   Head [Auto v]   Advanced v
                 [ Learn from 43 examples and suggest ]
 ```
 
-- The **recommended** badge follows the rule of the functionality's page (device and data counts), not a fixed
+- The **recommended** badge follows the rule of the functionality's page (data counts), not a fixed
   choice.
 - A family whose `needs` are not met is shown disabled with the reason and the current count.
 - "Not installed" families show the extra to install; installing needs the person's or IT's approval and is never
   done by the app.
 - Gated families show the licence summary and an acceptance step; the token is stored in the OS keyring.
-- Speed figures come from `continuous-learning bench` on this machine (`<workspace>/bench.json`); before a
-  measurement they read "not measured".
 - The choice is saved per project and functionality as the **active configuration** for live suggestions; every
   version records its own choice in the card.
 
@@ -529,13 +527,11 @@ schema).
 
 ## 5. Devices
 
-`auto` = cuda > mps > cpu, chosen per job when it is queued and recorded in the job (`device`), never in the
+The server chooses the device (cuda > mps > cpu) per job when it is queued and records it in the job (`device`), never in the
 project configuration (ARCHITECTURE.md 5). `GET /api/devices` lists what the probe found: each CUDA device
 (`cuda:N`) with its name and memory, MPS, and the CPU with its threads; without a GPU, or when the ML Python does
 not answer, the CPU is always there. Each device is a queue lane, so one heavy job runs per device. Each family declares `good`, `slow`, `batch` or `no`
-per device type; `slow` families on CPU are offered with a time estimate from `bench` and a warning, `batch` ones
-only as background jobs. Variant defaults come from `default_for`. A family that fails to load on the GPU with
-`device_unavailable` will be retried on CPU (planned) only when the job asked for `auto` and the family is not
-`no` on CPU.
+per device type; a family that is `no` on the CPU is shown with the tag "Requires a GPU" and, when no GPU can be used, the
+server refuses to start it (`family_requires_gpu`). Variant defaults come from `default_for`.
 Optional accelerators (ONNX Runtime, OpenVINO) run exported models; they are a property of the export, not of the
 family.

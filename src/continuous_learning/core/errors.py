@@ -683,6 +683,13 @@ class FamilyDeviceNotSupported(AppError):
         super().__init__("family_device_not_supported", {"family": family, "device": device})
 
 
+class FamilyRequiresGpu(AppError):
+    """The family runs only on a GPU and no GPU can be used."""
+
+    def __init__(self, family: str) -> None:
+        super().__init__("family_requires_gpu", {"family": family})
+
+
 class FamilyLicenceGate(AppError):
     """The family's licence must be accepted before it is used."""
 
@@ -904,6 +911,7 @@ ML_ERROR_CODES: frozenset[str] = frozenset(
         "family_not_found",
         "family_not_installed",
         "family_device_not_supported",
+        "family_requires_gpu",
         "family_licence_gate",
         "family_params_invalid",
         "component_not_found",

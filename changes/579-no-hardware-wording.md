@@ -1,0 +1,1 @@
+- The Models screens no longer talk about the computer: no device picker, processor, speed words, cost line or "here" wording; a GPU-only family shows "Requires a GPU" and is refused with a generic message when no GPU can be used (#579).
