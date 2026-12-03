@@ -202,6 +202,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   let filter = asked
     ? segmentFilter(asked.segment, asked.level ?? null)
     : segmentFilter(counts && counts.to_label === 0 ? (counts.to_review > 0 ? "review" : "labeled") : "to_label");
+  /** The version whose suggestions the list on screen shows; a newer one is offered with Show, never swapped in. */
+  let loadedModel = counts?.model ?? null;
   let currentId = classes[0].id;
   let selectedId = null;
   let fill = Number(readSetting(fillKey, "0")) || 0;
@@ -236,6 +238,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   const reviewFilter = createReviewFilter({
     boxes: true,
     onChange: applyReview,
+    onShow: showNewer,
     onEverything: () => {
       filter = withClassIds(ALL, classIds);
       reviewFilter.set({ segment: null, level: null });
@@ -244,7 +247,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     },
   });
   reviewFilter.set({ segment: filter.kind === "status" ? "labeled" : filter.kind, level: filter.level ?? null, status: filter.status?.[0] ?? null, includeReference: includeHeld });
-  reviewFilter.setCounts(counts, counts?.model ?? null);
+  reviewFilter.setCounts(counts, loadedModel);
   q("#label-layout").before(reviewFilter.element);
   const heldStrip = el("div", { class: "held-strip", role: "note", hidden: true });
   q("#label-current").before(heldStrip);
@@ -301,6 +304,11 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     imageId: () => queue.current()?.id ?? null,
     onChange: () => { paintCurrent(); paintThreshold(); },
     onSaved: reviewSaved,
+    onChanged: (model) => {
+      if (model !== null && model !== loadedModel) {
+        reviewFilter.setNewer(model);
+      }
+    },
     announce: (text) => announce(text),
   });
 
@@ -888,11 +896,54 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       progress.update(summary);
       picker.setCounts(summary.per_class);
       counts = (await readReview()) ?? counts;
-      reviewFilter.setCounts(counts, counts?.model ?? null);
+      reviewFilter.setCounts(counts, loadedModel);
+      checkVersion();
       readSteps();
     } catch (error) {
       /* the numbers on screen stay */
     }
+  }
+
+  /**
+   * Compare the version the suggestions come from now with the one on screen. The first version just fills the list
+   * (nothing was under the hands of the person); a newer one changes the line of the model to "Updated by mN" with
+   * Show, and the list, the open image and the focus stay as they are until the person presses it.
+   */
+  function checkVersion() {
+    const latest = counts?.model ?? null;
+    if (latest === null) {
+      return;
+    }
+    if (loadedModel === null) {
+      loadedModel = latest;
+      reviewFilter.setCounts(counts, loadedModel);
+      if (filter.kind === "review" && queue.state().total === 0) {
+        queue.reload(filter);  // the "Learn first" empty state is replaced in place by the list
+      }
+      return;
+    }
+    reviewFilter.setNewer(latest === loadedModel ? null : latest);
+  }
+
+  /**
+   * Show the suggestions of a newer version (Show, Shift+N): the list and the counts are read again for the same
+   * filter and the open image is selected again at the same place; its suggested boxes are drawn again. A label
+   * already stored is never touched.
+   * @param {number} model - the version to show.
+   * @returns {Promise<void>} resolves when the list is in; rejects when it could not be read (the line stays).
+   */
+  async function showNewer(model) {
+    const image = queue.current();
+    const keep = image ? { id: image.id, index: queue.index() } : { id: "", index: 0 };
+    review.forgetAll();
+    if (!(await queue.reload(filter, keep))) {
+      throw new Error("not loaded");
+    }
+    loadedModel = model;
+    counts = (await readReview()) ?? counts;
+    reviewFilter.setCounts(counts, loadedModel);
+    checkVersion();
+    readSteps();
   }
 
   /**
@@ -1175,6 +1226,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       { match: (event) => (event.code === "KeyZ" && event.shiftKey) || event.code === "KeyY", mod: true, label: "Ctrl / ⌘ + Shift + Z", description: () => t("ui.boxes.keys.redo"), handler: () => travel(false) },
       { codes: ["Escape"], label: "Esc", description: () => t("ui.boxes.keys.escape"), handler: () => { if (review.editing()) { review.setEditing(false); } else if (!editor.cancel()) { if (editor.selected()) { editor.select(null); } else if (draw.isOpen()) { draw.close(); } else { setTool("select"); } } } },
       { codes: ["KeyO"], label: "O", description: () => t("ui.boxes.keys.fill"), handler: cycleFill },
+      { match: (event) => event.code === "KeyN" && event.shiftKey && reviewFilter.newer() !== null, label: "Shift + N", description: () => t("ui.review.keys.newer"), handler: () => reviewFilter.show() },
       { codes: ["KeyN"], label: "N", description: () => t("ui.boxes.keys.not_here"), handler: () => toggleAbsent(currentId) },
       { match: (event) => event.code === "Enter" || event.code === "NumpadEnter", mod: true, label: "Ctrl / ⌘ + Enter", description: () => t("ui.boxes.keys.complete"), handler: () => toggleComplete() },
       { codes: ["KeyT"], label: "T", description: () => t("ui.boxes.keys.type"), handler: nextType },
@@ -1275,5 +1327,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   paintZoom(1);
   paintSave("saved");
   readSteps();
+  // a version applied while the tab was away is offered with Show when the person comes back
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && refreshSummary(), { signal });
   await queue.reload(filter);
 }

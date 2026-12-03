@@ -54,13 +54,15 @@ export function sameBox(a, b) {
  * @param {Function} options.imageId - gives the id of the image on screen, or null.
  * @param {Function} options.onChange - called when what is drawn or selected changed (the strip repaints).
  * @param {Function} options.onSaved - called with `(imageId, state)` after the server took an answer or an undo.
+ * @param {Function} options.onChanged - called with the version (or null) when the server refused an answer because a
+ *   newer version replaced the suggestion: nothing was stored, and the screen offers the new version with Show.
  * @param {Function} options.announce - says a sentence through the live strip.
  * @returns {Object} the review: `open`, `prefetch`, `clear`, `setImage`, `setZoom`, `setPeek`, `setThreshold`, `tally`,
  *   `count`, `selected`, `index`, `active`, `editing`, `setEditing`, `walk`, `select`, `accept`, `reject`,
  *   `acceptable`, `acceptAll`, `setClass`, `nudge`, `resizeBy`, `look`, `redraw`, `undo`, `canUndo`, `forgetUndo`
  *   and `refresh`.
  */
-export function createBoxReview({ host, projectId, type, session, classOf, imageId, onChange, onSaved, announce }) {
+export function createBoxReview({ host, projectId, type, session, classOf, imageId, onChange, onSaved, onChanged, announce }) {
   const base = typePath(projectId, type);
   const reader = createSuggestions({ projectId, type });
   const surface = el("div", { class: "sg-surface" });
@@ -351,6 +353,9 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
   async function failed(id, item, op, run, error) {
     if (error instanceof ApiError && (error.code === "suggestion_changed" || error.code === "label_conflict")) {
       showToast(t(error.code === "suggestion_changed" ? "ui.boxreview.changed" : "ui.boxreview.conflict"), { kind: "warn" });
+      if (error.code === "suggestion_changed") {
+        onChanged(error.params?.model ?? null);
+      }
       await refresh(id);
       return;
     }
@@ -445,6 +450,9 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
     } catch (error) {
       if (error instanceof ApiError && (error.code === "suggestion_changed" || error.code === "label_conflict")) {
         showToast(t(error.code === "suggestion_changed" ? "ui.boxreview.changed" : "ui.boxreview.conflict"), { kind: "warn" });
+        if (error.code === "suggestion_changed") {
+          onChanged(error.params?.model ?? null);
+        }
         await refresh(id);
         return;
       }
@@ -569,6 +577,12 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
 
   return {
     open,
+    /**
+     * Drop every suggestion read so far (a newer version was chosen to be shown).
+     */
+    forgetAll() {
+      reader.clear();
+    },
     /**
      * Show the suggestions of an image kept to measure (they stay hidden until the person asks).
      * @param {string} id - the image.
