@@ -27,7 +27,7 @@ ACCEPTED = 202
 class SamEncodeIn(BaseModel):
     """Body of ``POST /api/projects/{id}/ml/sam/encode``; everything has a default.
 
-    ``consent`` must be true when the weights are not on this computer yet.
+    ``consent`` must be true when the weights are not downloaded yet.
     """
 
     variant: str | None = None
@@ -76,7 +76,7 @@ def sam_state(
     devices: DevicesDep,
     precision: Annotated[str, Query()] = DEFAULT_PRECISION,
 ) -> SamOut:
-    """Tell what SAM 2.1 needs on this computer: the install state, the weights and the embedding cache.
+    """Tell what SAM 2.1 needs: the install state, the weights and the embedding cache.
 
     Args:
         projects: the projects (for the workspace, where the weights and the cache are kept).

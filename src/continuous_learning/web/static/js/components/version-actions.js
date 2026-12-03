@@ -1,7 +1,7 @@
 /**
  * What a person can do with a version: make it current (always asked first, never automatic), delete it (the
  * confirmation says what goes; the current one and one that a job uses are refused with the reason), run the current
- * fine-tuned version again on the images nobody labeled, and export it to ONNX in a folder of this computer. Each
+ * fine-tuned version again on the images nobody labeled, and export it to ONNX in a folder. Each
  * action talks to the API and reports in words; the dialogs have a visible Close and keep the errors beside the field
  * they are about.
  * @module components/version-actions

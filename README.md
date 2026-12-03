@@ -78,7 +78,7 @@ open a workspace at a time. `--open` opens the browser on **Projects**. The inte
 1. **Create a project** (name, description and the annotation types: image classification and detection with boxes).
 2. **Add the classes** the model should tell apart (open the project; give each one a colour).
 3. **Import images** in **Data**: choose files, drop files or a whole folder anywhere on the page, or type the path of a
-   folder on this computer. A progress bar (with the time left and a safe Cancel) is followed by a report with the
+   a folder. A progress bar (with the time left and a safe Cancel) is followed by a report with the
    images added, the duplicates and the refused files and why; the new images appear in the grid, which you can filter,
    select and open large.
    Datasets that already come with their classes (folders named after the class, or a CSV) are imported with

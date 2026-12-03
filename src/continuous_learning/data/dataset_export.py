@@ -619,7 +619,7 @@ def _manifest(plan: ExportPlan, written: Sequence[ExportItem], masks: int) -> Js
         masks: the masks copied.
 
     Returns:
-        The JSON object (no path of this computer is in it).
+        The JSON object (no path is in it).
     """
     per_class: dict[str, int] = {}
     box_counts: dict[str, int] = {}

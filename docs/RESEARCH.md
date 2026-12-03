@@ -68,7 +68,7 @@ per job and recorded in the job and the model card. Defaults scale with the devi
 DINOv2 ViT-S/14 at 224 px gives a 16x16 patch grid, the same attention cost as the DINOv3 S/16 row, so that table
 is a proxy for both [Estimate].
 
-### 2.2 CPU estimates for a 12-thread laptop (3 to 5x slower than the 7950X row) [Estimate]
+### 2.2 CPU estimates for a modest CPU (3 to 5x slower than the 7950X row) [Estimate]
 
 | Operation | Per image | 500 images | 5000 images |
 |---|---|---|---|
@@ -434,7 +434,7 @@ download with a token stored in the OS keyring, and approval by the organisation
 | Generalises to the larger set | **Depends on drift** | Hence "Don't know" and the "this batch looks different" alert |
 | Text / zero-shot solves abstract concepts | **Hype** | Out of scope and weak |
 | One model solves classification, detection and segmentation few-shot in any domain | **Hype** | No benchmark supports it |
-| Large foundation model (SAM 3) interactive on a laptop CPU | **Not viable** | 0.9 B parameters; about 8.5 s per image [Verify] |
+| Large foundation model (SAM 3) interactive on a CPU | **Not viable** | 0.9 B parameters; about 8.5 s per image [Verify] |
 
 ---
 

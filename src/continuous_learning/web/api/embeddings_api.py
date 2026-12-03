@@ -24,7 +24,7 @@ ACCEPTED = 202
 class EmbedIn(BaseModel):
     """Body of ``POST /api/projects/{id}/ml/embed``; everything has a default.
 
-    ``consent`` must be true when the weights are not on this computer yet: the answer is then 409
+    ``consent`` must be true when the weights are not downloaded yet: the answer is then 409
     ``weights_consent_required`` with the size (``bytes``, ``mb``) and the licence to show before asking.
     """
 

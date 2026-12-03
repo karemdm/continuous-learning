@@ -1,11 +1,11 @@
-"""Model families: read and validate their manifests, and say which ones this computer can use.
+"""Model families: read and validate their manifests, and say which ones the available devices can use.
 
 A family is a folder ``ml/families/<id>/`` with a ``manifest.json`` (static JSON, read here without importing
 torch or any code of the family) and a worker module that only the ML Python runs. Adding a family means
 adding a folder; nothing here changes. An invalid manifest never breaks the catalogue: the family is listed as
 damaged, with the reason, and never offered.
 
-Status of a family on this computer, from the device probe (``ml/devices.py``):
+Status of a family, from the device probe (``ml/devices.py``):
 
 - ``not_available``: every detected device is ``no`` in its manifest;
 - ``needs_extra``: the ML Python lacks a module of ``requires`` (install the ``extra``);
@@ -187,7 +187,7 @@ class Damaged:
 
 @dataclass(frozen=True)
 class Availability:
-    """What a family can do on this computer.
+    """What a family can do with the available devices.
 
     Attributes:
         status: ``installed``, ``needs_extra``, ``not_available`` or ``licence_gate``.
@@ -574,7 +574,7 @@ def resolve_params(family: Family, values: dict[str, Any], kind: str) -> dict[st
 
 
 def availability(family: Family, probe: Probe) -> Availability:
-    """Say what a family can do on this computer.
+    """Say what a family can do with the available devices.
 
     Args:
         family: the family.

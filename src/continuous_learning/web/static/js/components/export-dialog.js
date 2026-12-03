@@ -1,5 +1,5 @@
 /**
- * The "Export" dialog: where to write (a folder of this computer, new or empty), what to export (all images,
+ * The "Export" dialog: where to write (a folder, new or empty), what to export (all images,
  * only the labelled ones, or the selection of the grid) and in which layout (class folders, or one folder of
  * images with a CSV), with the masks as an option. For boxes the format is the one chosen in the Export menu: it
  * is the title of the dialog ("Export as COCO") and only a link ("Choose another format") shows the three

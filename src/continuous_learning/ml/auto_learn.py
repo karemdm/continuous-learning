@@ -14,7 +14,7 @@ queues a light ``learn_and_suggest`` with ``origin``
 waits or runs; no version was made current (a pinned version keeps the suggestions, so a new version would
 change nothing); the type has at least ``MIN_SUPPORT`` examples, below which nothing is Likely, and a first
 version; the last automatic learning did not fail, or ``every`` more examples came since; every image has an
-embedding and the weights are on this computer (an automatic learning never queues ``ml_embed`` and never
+embedding and the weights are available (an automatic learning never queues ``ml_embed`` and never
 downloads, because the consent is a person's); ``every`` new examples came since the newest version; the last
 automatic learning ended more than ``COOLDOWN`` seconds ago. Anything else does nothing; the state says why.
 

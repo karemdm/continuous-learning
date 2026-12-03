@@ -1,4 +1,4 @@
-"""Route of the export: queue the export of a project to a folder of this computer.
+"""Route of the export: queue the export of a project to a folder.
 
 The route checks the folder (new or empty, outside the workspace) and the selection, then queues an
 ``export_dataset`` job and answers 202; the interface polls ``/api/jobs/{id}`` and can cancel it.

@@ -133,7 +133,7 @@ New-project dialog (one screen, three fields): Name; "What do you want to do?" w
 classes first; the other annotation types are shown disabled until they exist); Image folder (optional).
 
 First use of a backbone: an inline note (no modal) in Learn: "The first time, this downloads the image model
-(about 90 MB, Apache-2.0) and keeps it on this computer. [Where it is / delete]". One dismissible contextual tip
+(about 90 MB, Apache-2.0) and keeps it in the workspace. [Where it is / delete]". One dismissible contextual tip
 per area, remembered per project; never a blocking tour.
 
 Empty state pattern: icon + one sentence + one primary button + one link.
@@ -272,7 +272,7 @@ of every refused file with its translated reason (`error.<code>`, the same texts
 the images done before were kept.
 
 **Import a labelled dataset** (button next to the two imports, also in the empty state): images that come with their
-classes. A first dialog asks for the kind (folders named after the class, or a CSV) and the path on this computer;
+classes. A first dialog asks for the kind (folders named after the class, or a CSV) and the path;
 **See the preview** reads it without copying anything. The second dialog (wide, with a sticky footer) shows what was found
 ("1,344 images and 1,344 masks in 6 folder names..."), then the settings: for folders, **Which folder is the class?**
 (a select that says, for every level the folder has, what it means and an example: "the folder right under the chosen
@@ -293,7 +293,7 @@ the file came with), the classes created and, for a CSV, the files not found.
 
 **Import images with boxes** (in a project of the detection type the same button, also in the empty state, is called
 *Import images with boxes*): images that come with their bounding boxes, from **COCO** (a JSON), **YOLO** (a folder) or
-**CVAT XML** (for images). A first dialog asks for the format (radio buttons), the path on this computer and, for COCO and
+**CVAT XML** (for images). A first dialog asks for the format (radio buttons), the path and, for COCO and
 CVAT, the folder of the images when they are not next to the file; **See the preview** reads it without copying anything.
 The second dialog (wide, sticky footer) says what was found ("13 images found (11 with boxes, 2 without) and 13 boxes of
 3 class names"), then the notes that apply: the boxes that cannot be used with their reasons (polygon, crowd region, not

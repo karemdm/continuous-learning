@@ -1,0 +1,1 @@
+- No screen, help text, doc or comment refers to the computer the app runs on any more: folders, files, downloaded weights and privacy are described without naming the machine.

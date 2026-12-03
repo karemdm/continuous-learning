@@ -3,7 +3,7 @@
  * measured on) with the button that starts it; below, the run that is going on with its live charts.
  *
  * A family that learns from the examples (memory) starts the same "learn and suggest" job as Label and Data, with the
- * choices made here. A fine-tuning family starts `POST .../train`; the first time the weights are not on this computer
+ * choices made here. A fine-tuning family starts `POST .../train`; the first time the weights are not downloaded
  * the server asks for consent, and the dialog says the size, the licence and where they are kept. Nothing is promoted
  * here: a trained version waits in Versions until a person makes it current.
  * @module components/train-panel
@@ -314,7 +314,7 @@ export function createTrainPanel(ctx) {
   }
 
   /**
-   * Start the training. When the pretrained weights of the variant are not on this computer yet, the consent
+   * Start the training. When the pretrained weights of the variant are not downloaded yet, the consent
    * dialog is shown first and the request is sent only after the person agreed (the server's answer
    * `weights_consent_required` is still handled, for weights that went away meanwhile).
    * @param {boolean} agreed - the person already agreed to the download.

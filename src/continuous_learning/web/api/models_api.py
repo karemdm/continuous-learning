@@ -70,7 +70,7 @@ router = APIRouter(prefix="/api")
 class TrainIn(Strict):
     """Body of ``POST .../train``; everything has a default (the family's defaults for the device).
 
-    ``consent`` must be true when the pretrained weights are not on this computer yet: the answer is then 409
+    ``consent`` must be true when the pretrained weights are not downloaded yet: the answer is then 409
     ``weights_consent_required`` with the size and the licence to show first.
     """
 
@@ -686,7 +686,7 @@ def export_model(
     components: ComponentsDep,
     devices: DevicesDep,
 ) -> JobOut:
-    """Export a fine-tuned version to ONNX (``model.onnx`` and ``model.json``) in a folder of this computer.
+    """Export a fine-tuned version to ONNX (``model.onnx`` and ``model.json``) in a folder.
 
     Args:
         project_id: the project.

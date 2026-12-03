@@ -996,7 +996,7 @@ def submit_predict(
         ModelNotFound: if the version does not exist.
         ModelNotPredictable: if the version was not made by a detector that predicts in a worker.
         FamilyNotFound: if its family is no longer in the catalogue.
-        WeightsConsentRequired: if the weights of a component of the version are no longer on this computer.
+        WeightsConsentRequired: if the weights of a component of the version are no longer downloaded.
     """
     require_type(images.projects.get(project_id), annotation_type)
     ensure_box_type(annotation_type)

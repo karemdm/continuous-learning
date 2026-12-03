@@ -44,7 +44,7 @@ WINDOWS_VARIABLES: tuple[str, ...] = (
 
 
 def system_roots() -> list[Path]:
-    """List the system folders of this computer.
+    """List the system folders.
 
     Returns:
         The folders of ``POSIX_SYSTEM`` that exist and, on Windows, the ones the environment names.

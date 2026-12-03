@@ -608,7 +608,7 @@ shared (`data/importing/labeled_import.py`).
   `images/`) and `masks` (a sibling `masks/` tree with the name of the image and the extension of the mask, so a
   re-import pairs them). Both layouts write `labels.csv` (`image_id,file,class_id,class_name,source`, UTF-8 with BOM) and
   `manifest.json` (`format_version`, project, `type`, classes with colours and counts, scope, layout, app version, export time;
-  no path of this computer). The folder must be new or empty and outside the workspace (`export_folder_not_empty`,
+  no path). The folder must be new or empty and outside the workspace (`export_folder_not_empty`,
   `export_folder_inside_workspace`); files are created with exclusive mode, so nothing is ever overwritten. File names
   are kept (made safe for Windows, real extension, `_2`, `_3` on a clash ignoring case). The images are fixed when the
   export is queued; the project is marked busy while it runs; a cancel, a full disk or a write error removes everything

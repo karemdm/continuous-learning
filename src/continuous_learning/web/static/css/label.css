@@ -647,7 +647,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .queue-sentinel { flex: none; inline-size: 1px; block-size: auto; }
 }
 
-/* 768 to 1099 (a tablet, a small laptop): one column. The image gets the whole width and the queue and the tabs
+/* 768 to 1099 (a tablet or a small window): one column. The image gets the whole width and the queue and the tabs
    sit under it; the page grows and scrolls instead of fitting everything into the window, so the image keeps a
    floor of height and is never a sliver, upright or sideways */
 @media (min-width: 768px) and (max-width: 1099px) {

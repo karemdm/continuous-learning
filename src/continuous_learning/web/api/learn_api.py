@@ -45,7 +45,7 @@ HeadName = Literal["auto", "prototype", "ridge", "knn"]
 class LearnIn(Strict):
     """Body of ``POST .../learn``; everything has a default.
 
-    ``consent`` must be true when the weights are not on this computer yet and some images must be embedded:
+    ``consent`` must be true when the weights are not downloaded yet and some images must be embedded:
     the answer is then 409 ``weights_consent_required`` with the size (``mb``) and the licence to show
     first.
     ``no_orientation`` is for images that have no up (textures, parts, microscopy): the embedding of each

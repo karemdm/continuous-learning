@@ -647,7 +647,7 @@ class WorkerError(AppError):
 
 
 class DeviceUnavailable(AppError):
-    """The device asked for does not exist on this computer (or the ML Python cannot use it)."""
+    """The device asked for does not exist (or the ML Python cannot use it)."""
 
     def __init__(self, device: str) -> None:
         super().__init__("device_unavailable", {"device": device})
@@ -722,7 +722,7 @@ class ComponentNotInstalled(AppError):
 
 
 class WeightsConsentRequired(AppError):
-    """The weights of a component are not on this computer and downloading them needs the person's consent."""
+    """The weights of a component are not downloaded and downloading them needs the person's consent."""
 
     def __init__(self, component: str, variant: str, size: int, licence: str) -> None:
         super().__init__(

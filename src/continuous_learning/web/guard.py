@@ -3,7 +3,7 @@
 Two checks run before any route:
 
 - the ``Host`` header must be ``127.0.0.1:<port>`` or ``localhost:<port>``; otherwise a page on another
-  name that resolves to this machine (DNS rebinding) could read the API: 403 ``host_not_allowed``;
+  name that resolves to the server (DNS rebinding) could read the API: 403 ``host_not_allowed``;
 - a request that changes data (POST, PUT, PATCH, DELETE) must not carry an ``Origin`` or ``Referer`` of
   another site (cross-site request forgery): 403 ``origin_not_allowed``. A request with neither header (a
   script such as ``curl``) is allowed: browsers always send ``Origin`` on a cross-site change.

@@ -52,7 +52,7 @@ class DevicesOut(BaseModel):
 
 
 class FamilyOut(BaseModel):
-    """A family of the catalogue with what it can do on this computer.
+    """A family of the catalogue with what it can do with the available devices.
 
     ``status`` is ``installed``, ``needs_extra`` (install ``extra``; ``missing`` lists the modules),
     ``not_available`` (no detected device it runs on) or ``licence_gate``. ``defaults`` gives, per device
@@ -171,7 +171,7 @@ ComponentsDep = Annotated[Components, Depends(get_components)]
 
 
 def variant_weights(root: Path, components: Components, variant: dict[str, Any]) -> dict[str, Any] | None:
-    """Tell whether the pretrained weights of a variant of a family are on this computer.
+    """Tell whether the pretrained weights of a variant of a family are downloaded.
 
     The page reads this before it sends a training, so that it asks for the consent itself instead of getting
     the ``weights_consent_required`` answer.
@@ -342,7 +342,7 @@ def list_families(
     components: ComponentsDep,
     functionality: Annotated[str | None, Query()] = None,
 ) -> FamiliesOut:
-    """List the model families with their status on this computer and their parameters schema.
+    """List the model families with their status and their parameters schema.
 
     Args:
         request: the request (its app knows whether the screens offer the test families).

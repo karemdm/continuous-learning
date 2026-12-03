@@ -211,7 +211,7 @@ def level_out(found: FolderScan) -> list[LevelOut]:
 
 @router.post("/projects/{project_id}/labeled-import/folder/preview")
 def preview_folder(project_id: str, body: FolderTarget, projects: ProjectsDep) -> FolderPreviewOut:
-    """Read a folder of this computer and tell what an import with classes would do (nothing is copied).
+    """Read a folder and tell what an import with classes would do (nothing is copied).
 
     Args:
         project_id: the project id (its classes are matched with the names found).
@@ -362,7 +362,7 @@ def read_csv(body: CsvTarget) -> tuple[CsvScan, str]:
 
 @router.post("/projects/{project_id}/labeled-import/csv/preview")
 def preview_csv(project_id: str, body: CsvTarget, projects: ProjectsDep) -> CsvPreviewOut:
-    """Read a CSV of this computer and tell what an import with classes would do (nothing is copied).
+    """Read a CSV and tell what an import with classes would do (nothing is copied).
 
     Args:
         project_id: the project id (its classes are matched with the names found).

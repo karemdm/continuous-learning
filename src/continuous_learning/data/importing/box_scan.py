@@ -2,7 +2,7 @@
 
 Three formats are read, each by its own module: COCO (``box_coco.py``), YOLO (``box_yolo.py``) and CVAT XML
 for images (``box_cvat.py``). All turn their source into a ``BoxScan``: for each image of the dataset that was
-found on this computer, the boxes with the *name* of their class and ``bbox`` already relative to the image
+found, the boxes with the *name* of their class and ``bbox`` already relative to the image
 (``[x, y, width, height]``, 0 to 1), as in the label store. The rest of the import is shared
 (``box_import.py``).
 
@@ -73,7 +73,7 @@ class BoxScan:
 
     Attributes:
         format: ``coco``, ``yolo`` or ``cvat``.
-        images: the images listed by the file that exist on this computer, in a stable order.
+        images: the images listed by the file that exist, in a stable order.
         names: the class names the source declares (may include a class with no box).
         missing: the images the file lists whose file was not found (or is not an image), by name.
         unlisted: images found next to a YOLO label folder that have no label file (not imported).

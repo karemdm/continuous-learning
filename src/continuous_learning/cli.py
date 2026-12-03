@@ -65,7 +65,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--port", type=port_argument, default=None, help="port to listen on (default: 8095 or the settings)"
     )
     serve.add_argument("--open", dest="open_browser", action="store_true", help="open the browser when ready")
-    bench = commands.add_parser("bench", help="measure images/s and peak RAM of a backbone on this computer")
+    bench = commands.add_parser("bench", help="measure images/s and peak RAM of a backbone")
     bench.add_argument("--device", default=AUTO, help="auto, cpu, mps or cuda:N (default: auto)")
     bench.add_argument(
         "--n",
@@ -137,7 +137,7 @@ def serve(port: int | None, open_browser: bool) -> int:
 
 
 def bench(args: argparse.Namespace) -> int:
-    """Measure a backbone on this computer and record the result in the workspace.
+    """Measure a backbone and record the result in the workspace.
 
     Args:
         args: the parsed options (``device``, ``n``, ``component``, ``family``, ``images``, ``download``).

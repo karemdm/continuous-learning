@@ -153,7 +153,7 @@ def preview_out(preview: BoxPreview) -> BoxPreviewOut:
 
 @router.post("/projects/{project_id}/labeled-import/boxes/preview")
 def preview_boxes(project_id: str, body: BoxTarget, projects: ProjectsDep) -> BoxPreviewOut:
-    """Read a COCO file, a YOLO folder or a CVAT XML of this computer and tell what an import would do.
+    """Read a COCO file, a YOLO folder or a CVAT XML and tell what an import would do.
 
     Nothing is copied or hashed. The images are looked for next to the file (and under ``images`` there), or
     in ``images_folder``; the size of each is read from its header.

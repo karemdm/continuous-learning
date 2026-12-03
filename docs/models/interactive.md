@@ -18,7 +18,7 @@ commit, with `hydra-core` and `iopath`), not the third-party `sam2` package of P
 - **Weights**: only the pinned file of the catalogue is ever downloaded, and only after the person agrees. The request
   is refused with `weights_consent_required` (size, licence) until it says `consent: true`; a SHA-256 mismatch deletes
   the file. They are kept in `cache/weights/`. `GET /api/ml/sam` lists each variant with its size, licence, repository,
-  whether it is on this computer and where, the embeddings it has cached, and whether the ML Python has the packages
+  whether it is downloaded and where, the embeddings it has cached, and whether the ML Python has the packages
   (otherwise the answer carries `pip install "continuous-learning[sam]"`).
 - **Encode** (`POST /api/projects/{id}/ml/sam/encode`, job `ml_sam_encode`): the encoder runs once per image and writes
   `cache/sam/sam21/<variant>/<image id>.<f16|f32>.npz` (the image embedding and the high-resolution features; half
@@ -55,7 +55,7 @@ Parameters: `variant`, `multimask` (on: three candidates, the person picks), `ma
 On diffuse stains SAM tends to pick the whole part or an arbitrary piece, so brush, eraser and polygon stay first
 class, and "accept the region suggestion and fix with the brush" is offered next to click-to-segment.
 
-Measured by `bench` on this machine: encoder time per image and decoder time per click; an optional "clicks to reach
+Measured by `bench`: encoder time per image and decoder time per click; an optional "clicks to reach
 IoU 0.9" measure on images that already have masks.
 
 ## Networks not included

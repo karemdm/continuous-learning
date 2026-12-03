@@ -260,7 +260,7 @@ def import_folder(
     scheduler: SchedulerDep,
     tasks: TasksDep,
 ) -> JobOut:
-    """Queue the import of every image of a folder of this computer, subfolders included.
+    """Queue the import of every image of a folder, subfolders included.
 
     The new images make one new task (closed): ``task_name`` names it and ``job_size`` splits it in jobs.
 

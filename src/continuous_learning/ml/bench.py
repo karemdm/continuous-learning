@@ -1,4 +1,4 @@
-"""``continuous-learning bench``: how fast a backbone embeds on this computer, and how much memory it takes.
+"""``continuous-learning bench``: how fast a backbone embeds, and how much memory it takes.
 
 It runs the component's worker (the same ``embed`` operation as the jobs) on ``n`` images, either the first
 ``n`` images of a folder given on the command line (a real dataset, read only) or ``n`` generated noise images
@@ -241,7 +241,7 @@ def run_bench(
     echo: Echo = print,
     limits: Limits | None = None,
 ) -> JsonObject:
-    """Measure a backbone on this computer and record the result.
+    """Measure a backbone and record the result.
 
     Args:
         workspace_root: the workspace (open: its lock is held by the caller).
@@ -343,7 +343,7 @@ def run_family_bench(
     limits: Limits | None = None,
     test: Mapping[str, Any] | None = None,
 ) -> JsonObject:
-    """Measure the ``predict`` operation of a detection family on this computer and record the result.
+    """Measure the ``predict`` operation of a detection family and record the result.
 
     Args:
         workspace_root: the workspace (open: its lock is held by the caller).
