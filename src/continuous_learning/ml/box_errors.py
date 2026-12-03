@@ -22,7 +22,7 @@ from collections.abc import Collection, Mapping, Sequence
 import numpy as np
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.box_matching import ImageBoxes, iou_matrix, match_dataset
+from continuous_learning.ml.box_matching import ClassMatches, ImageBoxes, iou_matrix, match_dataset
 from continuous_learning.ml.measure_boxes import image_matches
 
 EXTRA = "extra"
@@ -170,6 +170,7 @@ def errors_page(
     sort: str = WORST,
     offset: int = 0,
     limit: int = 50,
+    matches: Sequence[ClassMatches] | None = None,
 ) -> JsonObject:
     """Give one page of the images with errors, with the counts of every kind.
 
@@ -182,6 +183,7 @@ def errors_page(
         sort: ``worst``, ``missed`` or ``extra``.
         offset: the images skipped.
         limit: the most images given.
+        matches: the matching of ``images`` when it was worked out already (the cache); None works it out.
 
     Returns:
         ``{total, counts_by_kind, images}``: ``total`` images with an error after the filters,
@@ -190,8 +192,7 @@ def errors_page(
         ``model`` (``{class, bbox, level}``, the boxes that pass the threshold, in order), ``errors`` (the
         positions in ``model`` and ``reference``) and ``counts``. No score is given.
     """
-    matches = match_dataset(images)
-    found = image_matches(images, matches, threshold)
+    found = image_matches(images, match_dataset(images) if matches is None else matches, threshold)
     totals = {kind: {"boxes": 0, "images": 0} for kind in KINDS}
     rows: list[tuple[tuple[int, int], int, JsonObject]] = []
     for index, (image, entry) in enumerate(zip(images, found, strict=True)):

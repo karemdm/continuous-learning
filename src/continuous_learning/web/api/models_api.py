@@ -8,6 +8,7 @@ suggestions; ``DELETE .../models/{n}`` removes a version that is not the current
 same reference images; a fine-tuned version is exported to ONNX with ``POST .../models/{n}/export``.
 """
 
+from functools import partial
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, status
@@ -16,9 +17,11 @@ from pydantic import BaseModel, Field
 from continuous_learning.core.errors import CompareNotAvailable, ErrorsNotAvailable, RunNotFound
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.core.workspace import now_iso
-from continuous_learning.labeling.labels import BOX_TYPES, ensure_box_type
+from continuous_learning.labeling.labels import BOX_TYPES, Labels, ensure_box_type
 from continuous_learning.ml import detect
 from continuous_learning.ml.box_errors import errors_page
+from continuous_learning.ml.box_errors_cache import CACHE, fingerprint
+from continuous_learning.ml.box_matching import ImageBoxes
 from continuous_learning.ml.box_predictions import DEFAULT_SCORE_THRESHOLD
 from continuous_learning.ml.compare import compare_versions
 from continuous_learning.ml.delete import delete_version, version_impact
@@ -296,6 +299,33 @@ def compare(
     )
 
 
+def read_view(
+    labels: Labels, project_id: str, annotation_type: str, number: int
+) -> tuple[list[ImageBoxes], dict[str, list[str]]]:
+    """Read what the errors of a version are worked out from: its answers and the reference boxes.
+
+    Args:
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type of boxes.
+        number: the version.
+
+    Returns:
+        The frozen subset of the evaluation and the level of each predicted box.
+
+    Raises:
+        ErrorsNotAvailable: if the version has no answers.
+    """
+    project_dir = labels.projects.path_of(project_id)
+    answers = read_answers(project_dir, number)
+    if answers is None:
+        raise ErrorsNotAvailable(number)
+    found = load_groups(project_dir)
+    return detect.reference_boxes(
+        labels, project_id, annotation_type, answers, {} if found is None else found.by_image
+    )
+
+
 @router.get(TYPE_PATH + "/models/{number}/errors")
 def model_errors(
     project_id: str,
@@ -345,20 +375,23 @@ def model_errors(
     ensure_box_type(annotation_type)
     project_dir = images.projects.path_of(project_id)
     card = version_card(project_dir, annotation_type, number)
-    answers = read_answers(project_dir, number)
-    if answers is None:
-        raise ErrorsNotAvailable(number)
     saved = float(
         card.get("measure", {}).get("score_threshold")
         or card.get("params", {}).get("score_threshold")
         or DEFAULT_SCORE_THRESHOLD
     )
     looking = saved if threshold is None else max(saved, threshold)
-    found = load_groups(project_dir)
-    evaluated, levels = detect.reference_boxes(
-        labels, project_id, annotation_type, answers, {} if found is None else found.by_image
+    key = (
+        str(project_dir),
+        annotation_type,
+        number,
+        fingerprint(project_dir, number, labels.evaluation_stamps(project_id, annotation_type)),
     )
-    page = errors_page(evaluated, levels, looking, class_id or (), kind or (), sort, offset, limit)
+
+    view = CACHE.get(key, partial(read_view, labels, project_id, annotation_type, number))
+    page = errors_page(
+        view.images, view.levels, looking, class_id or (), kind or (), sort, offset, limit, view.matches
+    )
     looked = record_reference_look(project_dir, number)
     return {**page, "threshold": looking, "saved_threshold": saved, "looked": looked}
 

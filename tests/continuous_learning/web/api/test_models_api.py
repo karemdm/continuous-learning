@@ -3,6 +3,7 @@ import time
 
 from continuous_learning.data.images import Candidate
 from continuous_learning.labeling.boxes import BoxInput
+from continuous_learning.web.api import models_api
 
 WAIT = 60
 TYPE = "/types/classification"
@@ -294,3 +295,25 @@ def test_measuring_a_detection_version_again_is_a_job_that_shows_the_new_numbers
         client.post(f"/api/projects/{other}/types/classification/models/1/measure", json={}).status_code
         == 422
     )
+
+
+def test_the_errors_are_cached_until_the_reference_or_the_answers_change(
+    client, tmp_path, make_image, monkeypatch
+):
+    pid, ids = boxes_project(client, tmp_path, make_image)
+    base = f"/api/projects/{pid}{BOXES}"
+    response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
+    assert poll(client, response.json()["id"])["state"] == "done"
+    reads = []
+    original = models_api.detect.reference_boxes
+    monkeypatch.setattr(models_api.detect, "reference_boxes", lambda *a: reads.append(1) or original(*a))
+    first = client.get(f"{base}/models/1/errors").json()
+    client.get(f"{base}/models/1/errors", params={"sort": "missed", "threshold": 0.9})
+    assert len(reads) == 1  # filters and sort reuse the view
+    inputs = [
+        BoxInput(None, cid, bbox)
+        for cid, bbox in zip(client.get(f"{base}/models/1").json()["classes"], SHAPES, strict=True)
+    ]
+    client.app.state.labels.import_box_reference(pid, ids[8], inputs[:1], True, "measure_all")
+    assert client.get(f"{base}/models/1/errors").json()["total"] >= 0 and len(reads) == 2
+    assert first["looked"]

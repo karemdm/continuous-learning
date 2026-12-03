@@ -1,0 +1,1 @@
+- The errors of a version of boxes are kept in memory per version, so filtering, sorting and paging do not read the reference again; they are worked out again when the reference or the answers change.

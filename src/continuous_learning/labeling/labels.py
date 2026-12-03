@@ -2592,6 +2592,24 @@ class Labels:
             entries = self._index(project_id, annotation_type).entries
             return {image_id for image_id, entry in entries.items() if entry.labeled and image_id in known}
 
+    def evaluation_stamps(self, project_id: str, annotation_type: str) -> dict[str, tuple[int, int]]:
+        """Give the stamp of the label file of every image in the evaluation (a cheap way to see a change).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+
+        Returns:
+            Image id to (modified time, size) for the images that keep a reference no person has labelled.
+        """
+        with self.projects.lock(project_id):
+            index = self._index(project_id, annotation_type)
+            return {
+                image_id: index.stamps[image_id]
+                for image_id, entry in index.entries.items()
+                if entry.in_evaluation and image_id in index.stamps
+            }
+
     def reference_ids(self, project_id: str, annotation_type: str) -> set[str]:
         """Give the ids of the images that keep a reference label no person has labelled (the evaluation set).
 
