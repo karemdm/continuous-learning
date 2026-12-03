@@ -81,10 +81,17 @@ textarea.input { resize: vertical; }
   white-space: nowrap;
   color: var(--text);
   font-size: var(--text-base);
+  line-height: 1.25rem;
   font-weight: var(--weight-medium);
 }
 .class-chip-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.class-chip .muted { font-variant-numeric: tabular-nums; }  /* the count: system face, aligned digits (mono is for ids and key badges) */
+.class-chip .muted { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: var(--weight-regular, 400); }
+/* "+N" after the first 12: a button that opens the rest of the classes */
+.chips-more { position: relative; list-style: none; }
+.chips-more-button { min-block-size: var(--hit-min); padding: 0 var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--surface); color: var(--text); font: inherit; font-size: var(--text-base); font-weight: var(--weight-medium); cursor: pointer; }
+.chips-more-button:hover { background: var(--surface-3); }
+.chips-more-pop { position: absolute; z-index: 20; inset-block-start: calc(100% + var(--space-1)); inset-inline-start: 0; inline-size: max-content; max-inline-size: min(320px, calc(100vw - 3rem)); max-block-size: 40vh; overflow: auto; padding: var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--float-bg); box-shadow: var(--elev-2); }
+.chips-more-pop[hidden] { display: none; }  /* the count: system face, aligned digits (mono is for ids and key badges) */
 /*
  * The swatch is a 10 px square (radius 2) in the class colour with a 1 px ring (--class-ring), which keeps it 3:1 on
  * the surface whatever the colour. It never stands alone: the class name is always next to it.

@@ -1,6 +1,9 @@
 /**
- * The row "Learn again on its own" at the bottom of the Learn card: a switch, the number of new examples that
- * starts a learning and one line that says what the setting is doing and why nothing is happening.
+ * The block "Learn again on its own", the one component of Label (inside the popover of the header) and Models > Train
+ * (in the card "This run"), drawn the same in both: a box with the title (13/20, weight 500, an info popover that
+ * explains it) and the switch at its right, the number of new examples that starts a learning (96 px field with a
+ * stepper, hidden while the setting is off) and one 12/16 line that says what the setting is doing and why nothing is
+ * happening.
  *
  * The setting is saved by `PUT .../auto-learn` 400 ms after the last change; the state line comes from the `auto`
  * block of `GET .../models` (the panel reads it, so there is no polling of its own) and always has words next to its
@@ -13,6 +16,7 @@ import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { createPopover } from "./popover.js";
 
 const MIN = 5;
 const MAX = 1000;
@@ -93,9 +97,10 @@ export function createAutoLearnRow({ base, signal, onSaved, onOpenVersions, onLe
   const id = `auto-${Math.random().toString(36).slice(2, 8)}`;
 
   const title = el("span", { class: "auto-title", id: `${id}-title` });
-  const help = el("p", { class: "auto-help muted", id: `${id}-help` });
-  const toggle = el("button", { type: "button", class: "auto-switch", role: "switch", "aria-checked": "false", "aria-labelledby": `${id}-title`, "aria-describedby": `${id}-help`, onclick: () => flip() }, el("span", { class: "auto-track", "aria-hidden": "true" }));
-  const on = el("span", { class: "auto-on" });
+  const help = el("div", { class: "auto-help", id: `${id}-help`, role: "dialog", hidden: true });
+  const tip = el("button", { type: "button", class: "auto-info", "aria-haspopup": "dialog", "aria-controls": help.id }, icon("info"));
+  const tipBox = el("span", { class: "auto-info-box" }, tip, help);
+  const toggle = el("button", { type: "button", class: "auto-switch", role: "switch", "aria-checked": "false", "aria-labelledby": `${id}-title`, onclick: () => flip() }, el("span", { class: "auto-track", "aria-hidden": "true" }));
   const fieldLabel = el("label", { class: "auto-field-label", for: `${id}-every` });
   const input = el("input", { id: `${id}-every`, class: "input auto-every", type: "number", inputmode: "numeric", min: MIN, max: MAX, step: "1", autocomplete: "off", "aria-describedby": `${id}-error` });
   const less = el("button", { type: "button", class: "btn btn-secondary auto-step", onclick: () => step(-1) }, icon("minus"));
@@ -107,10 +112,12 @@ export function createAutoLearnRow({ base, signal, onSaved, onOpenVersions, onLe
   const action = el("button", { type: "button", class: "btn btn-secondary btn-sm auto-action", hidden: true });
   const state = el("div", { class: "auto-state" }, stateIcon, stateWords, action);
   const live = el("p", { class: "sr-only", "aria-live": "polite" });
+  const controls = el("div", { class: "auto-controls" }, fieldLabel, el("div", { class: "auto-stepper" }, input, less, more));
   const element = el(
     "section",
     { class: "auto-row", "aria-label": t("ui.learn.auto.title"), hidden: true },
-    el("div", { class: "auto-main" }, el("div", { class: "auto-text" }, el("div", { class: "auto-head" }, title, el("span", { class: "auto-switch-box" }, on, toggle)), help), el("div", { class: "auto-controls" }, fieldLabel, el("div", { class: "auto-stepper" }, input, less, more))),
+    el("div", { class: "auto-head" }, el("span", { class: "auto-name" }, title, tipBox), toggle),
+    controls,
     error,
     state,
     status,
@@ -123,6 +130,8 @@ export function createAutoLearnRow({ base, signal, onSaved, onOpenVersions, onLe
   function paint() {
     title.textContent = t("ui.learn.auto.title");
     help.textContent = t("ui.learn.auto.help", { n: shownEvery() });
+    help.setAttribute("aria-label", t("ui.learn.auto.title"));
+    tip.setAttribute("aria-label", t("ui.learn.auto.info"));
     fieldLabel.textContent = t("ui.learn.auto.field");
     less.setAttribute("aria-label", t("ui.learn.auto.less"));
     more.setAttribute("aria-label", t("ui.learn.auto.more"));
@@ -131,7 +140,7 @@ export function createAutoLearnRow({ base, signal, onSaved, onOpenVersions, onLe
       return;
     }
     const enabled = toggle.getAttribute("aria-checked") === "true";
-    on.textContent = enabled ? t("ui.learn.auto.on") : t("ui.learn.auto.off");
+    controls.hidden = !enabled;  // the number has no meaning while the setting is off
     const kind = KINDS[auto.state] ?? KINDS.counting;
     state.className = `auto-state is-${kind.tone}`;
     stateIcon.replaceChildren(...(kind.icon ? [icon(kind.icon)] : []));
@@ -240,6 +249,18 @@ export function createAutoLearnRow({ base, signal, onSaved, onOpenVersions, onLe
     onSaved();
   }
 
+  createPopover({ wrapper: tipBox, button: tip, panel: help });
+  tip.addEventListener("click", () => {
+    if (!help.hidden) {
+      help.focus();
+    }
+  });
+  tipBox.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !help.hidden) {
+      event.stopPropagation();  // the Escape that closes the explanation does not also close the popover of Label around it
+    }
+  });
+  help.tabIndex = -1;
   input.addEventListener("input", () => changed());
   input.addEventListener("keydown", (event) => {
     if (event.key === "PageUp" || event.key === "PageDown") {

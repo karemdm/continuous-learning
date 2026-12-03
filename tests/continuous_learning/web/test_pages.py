@@ -2661,3 +2661,16 @@ def test_models_loading_has_the_shape_of_the_tab_that_opens():
     assert 'function loadingSkeleton(tab = "train")' in script and "skeleton-row" in script
     assert 'loadingSkeleton(TABS.includes(expected) ? expected : "train")' in script
     assert ".skeleton-row { block-size: 2.5rem; }" in read_static("css", "models.css")
+
+
+def test_the_auto_learn_block_is_one_box_and_long_class_lists_fold_into_a_plus_n_popover():
+    row = read_static("js", "components", "auto-learn-row.js")
+    assert "createPopover" in row and "ui.learn.auto.info" in row and "ui.learn.auto.on" not in row
+    chips = read_static("js", "components", "train-panel.js")
+    assert "MAX_CHIPS = 12" in chips and 'class: "chips-more-button"' in chips
+    label = read_static("css", "label.css")
+    assert "inline-size: 96px" in label[label.index(".auto-every {") :].splitlines()[0]
+    assert ".auto-pop .auto-row {" not in label  # one box, the same in the popover and in Models
+    for lang in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parent.parent / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        assert "ui.learn.auto.on" not in texts and "ui.models.train.more_classes.other" in texts
