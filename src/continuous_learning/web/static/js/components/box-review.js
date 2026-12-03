@@ -65,6 +65,8 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
   const reader = createSuggestions({ projectId, type });
   const surface = el("div", { class: "sg-surface" });
   host.append(surface);
+  /** The images kept to measure whose suggestions the person asked to see (the others stay blind). */
+  const revealed = new Set();
   /** The suggestions of the image on screen, in review order, with `pending` while an answer is on its way. */
   let items = [];
   let found = null;
@@ -273,7 +275,7 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
    * @returns {Promise<void>} resolves when they are drawn (nothing is drawn when the image changed meanwhile).
    */
   async function open(id) {
-    const reading = await reader.load(id);
+    const reading = await reader.load(id, revealed.has(id));
     show(id, reading);
   }
 
@@ -414,7 +416,7 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
     render();
     const run = found?.run ?? group[0].run ?? null;
     chains.set(id, (chains.get(id) ?? Promise.resolve()).then(() => sendAll(id, group, run)));
-    announce(t("ui.boxreview.accepted_all", { count: formatNumber(group.length) }));
+    announce(t("ui.boxreview.accepted_all", { count: group.length }));
     return group.length;
   }
 
@@ -439,7 +441,7 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
         items = items.filter((entry) => !gone.has(entry.id));
         render();
       }
-      showToast(t("ui.boxreview.accepted_all.done", { count: formatNumber(group.length) }), { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), onAction: () => undo(id), timeout: UNDO_TOAST_MS });
+      showToast(t("ui.boxreview.accepted_all.done", { count: group.length }), { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), onAction: () => undo(id), timeout: UNDO_TOAST_MS });
     } catch (error) {
       if (error instanceof ApiError && (error.code === "suggestion_changed" || error.code === "label_conflict")) {
         showToast(t(error.code === "suggestion_changed" ? "ui.boxreview.changed" : "ui.boxreview.conflict"), { kind: "warn" });
@@ -567,6 +569,21 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
 
   return {
     open,
+    /**
+     * Show the suggestions of an image kept to measure (they stay hidden until the person asks).
+     * @param {string} id - the image.
+     * @returns {Promise<void>} resolves when they are drawn.
+     */
+    reveal(id) {
+      revealed.add(id);
+      return open(id);
+    },
+    /**
+     * Tell whether the suggestions of an image kept to measure were asked for.
+     * @param {string} id - the image.
+     * @returns {boolean} true when they were.
+     */
+    revealed: (id) => revealed.has(id),
     /**
      * Read the suggestions of an image a moment before it is shown.
      * @param {string} id - the image.

@@ -80,7 +80,7 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch }
     const text = t("ui.boxreview.threshold.count", { shown: formatNumber(tally.shown), total: formatNumber(tally.total) });
     slider.setAttribute("aria-valuetext", text);
     const hidden = tally.total > 0 && tally.shown === 0;
-    count.textContent = hidden ? t("ui.boxreview.threshold.hidden", { count: formatNumber(tally.total) }) : text;
+    count.textContent = hidden ? t("ui.boxreview.threshold.hidden", { count: tally.total }) : text;
     more.textContent = t("ui.boxreview.threshold.more");
     more.hidden = !hidden;
     accept.textContent = t("ui.boxreview.accept_all");
@@ -107,7 +107,7 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch }
     asking = true;
     const yes = el("button", { type: "button", class: "btn btn-primary btn-sm", text: t("ui.review.accept"), onclick: () => { asking = false; paint(); onAcceptAll(); } });
     const no = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.close"), onclick: () => { asking = false; paint(); accept.focus(); } });
-    ask.replaceChildren(el("p", { class: "threshold-ask-text", text: t("ui.boxreview.accept_all.ask", { count: formatNumber(tally.acceptable) }) }), el("span", { class: "answer-buttons" }, yes, no));
+    ask.replaceChildren(el("p", { class: "threshold-ask-text", text: t("ui.boxreview.accept_all.ask", { count: tally.acceptable }) }), el("span", { class: "answer-buttons" }, yes, no));
     paint();
     yes.focus();
   }

@@ -246,6 +246,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   reviewFilter.set({ segment: filter.kind === "status" ? "labeled" : filter.kind, level: filter.level ?? null, status: filter.status?.[0] ?? null, includeReference: includeHeld });
   reviewFilter.setCounts(counts, counts?.model ?? null);
   q("#label-layout").before(reviewFilter.element);
+  const heldStrip = el("div", { class: "held-strip", role: "note", hidden: true });
+  q("#label-current").before(heldStrip);
 
   /**
    * Show the images of a segment of the review (the person changed the segment, the level, the state or the toggle).
@@ -651,6 +653,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     draw?.setClass(byId.get(currentId) ?? null);
     draw?.update({ canUndo: !q("#label-undo").disabled, complete: Boolean(currentState()?.complete), selected: box !== null });
     const count = shapes.count();
+    paintHeld(image);
     if (!image) {
       holder.replaceChildren();
       info.update(null);
@@ -828,6 +831,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     recount(state, { ...state, boxes, absent });
     session.change(image.id, { ...state, boxes, absent });
     queue.setBoxes(image.id, { boxes: boxes.length, complete: state.complete });
+    leftMeasure(image.id, boxes.length);
     if (kind === "add") {
       writeSetting(hintKey, "seen");
     }
@@ -851,6 +855,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
    */
   function saved(imageId, state) {
     queue.setBoxes(imageId, { boxes: state.boxes.length, complete: state.complete });
+    leftMeasure(imageId, state.boxes.length);
     window.clearTimeout(summaryTimer);
     summaryTimer = window.setTimeout(refreshSummary, SUMMARY_DELAY_MS);
   }
@@ -922,6 +927,36 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       paintThreshold();
     } catch (error) {
       /* the slider keeps the steps it has */
+    }
+  }
+
+  /**
+   * Remember that boxes a person made took an image kept to measure out of the measure (the band goes away).
+   * @param {string} imageId - the image.
+   * @param {number} boxes - how many boxes it has now.
+   */
+  function leftMeasure(imageId, boxes) {
+    const image = queue.current();
+    if (boxes > 0 && image?.id === imageId && image.reference && !image.reference.seen) {
+      queue.update(imageId, { reference: { ...image.reference, seen: true } });
+    }
+  }
+
+  /**
+   * Draw the band above the image when it is kept to measure and the review includes it: saving boxes takes it out of
+   * the measure, and no suggested box is drawn until the person asks, so a blind label stays possible.
+   * @param {Object|null} image - the image on screen, or null.
+   */
+  function paintHeld(image) {
+    const shown = Boolean(image && includeHeld && image.reference && !image.reference.seen);
+    heldStrip.hidden = !shown;
+    if (!shown) {
+      heldStrip.replaceChildren();
+      return;
+    }
+    heldStrip.replaceChildren(el("span", { class: "held-icon", "aria-hidden": "true" }, icon("warning")), el("span", { class: "held-text", text: t("ui.boxreview.held_strip") }));
+    if (!review.revealed(image.id)) {
+      heldStrip.append(el("button", { type: "button", class: "btn btn-secondary", text: t("ui.boxreview.show_held"), onclick: async () => { await review.reveal(image.id); paintCurrent(); } }));
     }
   }
 
