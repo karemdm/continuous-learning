@@ -2311,12 +2311,27 @@ def test_the_box_screen_registers_every_shortcut_of_the_design():
         "review_accept",
         "review_correct",
         "review_reject",
+        "review_accept_all",
+        "threshold",
+        "threshold_more",
     }
     for code in ("KeyV", "KeyB", "KeyO", "KeyT", "KeyN", "Delete", "KeyZ", "Escape"):
         assert f'"{code}"' in screen, code
     # held keys: Space pans and H hides the boxes while they are down
     assert 'event.code === "Space"' in screen and 'event.code === "KeyH"' in screen
     assert "registerScopedHotkeys(" in screen
+
+
+def test_the_box_screen_has_the_review_queue_and_the_threshold_of_the_design():
+    screen = read_static("js", "components", "box-screen.js")
+    assert 'kind: "unlabeled"' not in screen and "createBoxThreshold(" in screen
+    assert '(counts.to_review > 0 ? "review" : "labeled") : "to_label"' in screen
+    bar = read_static("js", "components", "box-threshold.js")
+    assert 'type: "range"' in bar and "aria-valuetext" in bar and "ui.boxreview.accept_all.ask" in bar
+    review = read_static("js", "components", "box-review.js")
+    assert "batch: true, ops" in review and "setThreshold(value)" in review
+    css = read_static("css", "label.css")
+    assert ".label-stage > .box-threshold { grid-row: 5;" in css
 
 
 def test_the_box_editor_follows_the_measures_of_the_design():
@@ -2417,7 +2432,8 @@ def test_the_filters_of_a_type_of_boxes_are_the_four_states():
     review = read_static("js", "components", "review-filter.js")
     assert 'STATUS_CHIPS = ["in_progress", "complete", "no_object"]' in review
     assert "boxes: BOX_TYPES.has(project.type)" in read_static("js", "components", "data-library.js")
-    assert "states: true" in read_static("js", "components", "box-screen.js")
+    screen = read_static("js", "components", "box-screen.js")
+    assert "createReviewFilter({" in screen and "boxes: true," in screen
     summary = read_static("js", "components", "project-summary.js")
     assert 't("ui.next.stat.complete")' in summary
 

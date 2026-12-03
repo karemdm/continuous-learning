@@ -26,12 +26,13 @@ import { formatNumber } from "../shell/format.js";
 import { isTypingTarget, registerScopedHotkeys } from "../shell/hotkeys.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { ALL } from "../shell/image-filter.js";
+import { ALL, takeRequestedReview, withClassIds } from "../shell/image-filter.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { anchorToasts, showToast } from "../shell/toast.js";
 import { chooseType, typePath } from "../shell/types.js";
 import { createBoxEditor, nextOpacity } from "./box-editor.js";
 import { createBoxReview } from "./box-review.js";
+import { createBoxThreshold } from "./box-threshold.js";
 import { createBoxSession } from "./box-session.js";
 import { classSwatch } from "./class-chip.js";
 import { createClassPicker } from "./class-picker.js";
@@ -42,6 +43,7 @@ import { createLabelCanvas } from "./label-canvas.js";
 import { createLabelInfo } from "./label-info.js";
 import { createLabelProgress } from "./label-progress.js";
 import { createLabelQueue } from "./label-queue.js";
+import { SEGMENTS, createReviewFilter } from "./review-filter.js";
 import { createScopeStrip, formatScope, parseScope, readScopeSummary, scopeExists } from "./label-scope.js";
 import { createLabelTabs } from "./label-tabs.js";
 import { createMenu } from "./menu.js";
@@ -154,7 +156,51 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   const fillKey = `box_fill_${project.id}`;
-  let filter = summary.unlabeled > 0 ? { kind: "unlabeled", classIds: [] } : ALL;
+  const asked = takeRequestedReview(project.id);  // "Review these in Label" of Data, or an Overview count
+  let includeHeld = Boolean(asked?.includeReference);
+  let classIds = [];
+
+  /**
+   * Read the three buckets of the scope (to label, to review, labeled), the states and the suggestions per level.
+   * @returns {Promise<Object|null>} the `suggestions` block of the summary, or null when it could not be read.
+   */
+  async function readReview() {
+    const query = new URLSearchParams(scope ? scopeQuery(scope) : {});
+    for (const id of classIds) {
+      query.append("class_id", id);
+    }
+    if (includeHeld) {
+      query.set("include_reference", "true");
+    }
+    try {
+      const out = await api(`${base}/labels/summary?${query}`, { quiet: true });
+      return { ...out.suggestions, status: out.status };
+    } catch (error) {
+      return null;
+    }
+  }
+
+  /**
+   * Build the filter of a segment of the review (the segments add up to every image of the scope).
+   * @param {"to_label"|"review"|"labeled"} segment - the segment.
+   * @param {string|null} [level] - the level of "Suggestions to review", or null for all.
+   * @param {string|null} [status] - under "Labeled": one state of the images, or null for all.
+   * @returns {Object} the filter of the queue.
+   */
+  function segmentFilter(segment, level = null, status = null) {
+    if (segment === "labeled" && status) {
+      return { kind: "status", classIds, status: [status], includeReference: includeHeld };
+    }
+    return { kind: segment, classIds, level, includeReference: includeHeld };
+  }
+
+  let counts = await readReview();
+  if (signal.aborted) {
+    return;
+  }
+  let filter = asked
+    ? segmentFilter(asked.segment, asked.level ?? null)
+    : segmentFilter(counts && counts.to_label === 0 ? (counts.to_review > 0 ? "review" : "labeled") : "to_label");
   let currentId = classes[0].id;
   let selectedId = null;
   let fill = Number(readSetting(fillKey, "0")) || 0;
@@ -168,9 +214,52 @@ export async function mountBoxes(root, project, signal, scope, restart) {
 
   const progress = createLabelProgress({ classes, legend: false });
   q("#label-progress").append(progress.element);
-  const filters = createFilterBar({ projectId: project.id, type: project.type, classes, states: true, compact: true, onChange: (next) => { filter = next; queue.reload(filter); } });
+  const filters = createFilterBar({
+    projectId: project.id,
+    type: project.type,
+    classes,
+    kinds: false,
+    onChange: (next) => {
+      filter = next;
+      classIds = next.classIds ?? [];
+      if (!SEGMENTS.includes(filter.kind) && filter.kind !== "status") {
+        reviewFilter.set({ segment: null, level: null });
+      }
+      queue.reload(filter);
+      refreshSummary();  // the counts of the segments are of the classes chosen
+    },
+  });
   filters.set(filter);
   q("#label-filters").append(filters.element);
+  const reviewFilter = createReviewFilter({
+    boxes: true,
+    onChange: applyReview,
+    onEverything: () => {
+      filter = withClassIds(ALL, classIds);
+      reviewFilter.set({ segment: null, level: null });
+      filters.set(filter);
+      queue.reload(filter);
+    },
+  });
+  reviewFilter.set({ segment: filter.kind === "status" ? "labeled" : filter.kind, level: filter.level ?? null, status: filter.status?.[0] ?? null, includeReference: includeHeld });
+  reviewFilter.setCounts(counts, counts?.model ?? null);
+  q("#label-layout").before(reviewFilter.element);
+
+  /**
+   * Show the images of a segment of the review (the person changed the segment, the level, the state or the toggle).
+   * @param {{segment: string|null, level: string|null, status: string|null, includeReference: boolean}} state - the
+   *   review filter.
+   */
+  function applyReview(state) {
+    const held = state.includeReference !== includeHeld;
+    includeHeld = state.includeReference;
+    filter = state.segment === null ? withClassIds(ALL, classIds) : segmentFilter(state.segment, state.level, state.status);
+    filters.set(filter);
+    queue.reload(filter);
+    if (held) {
+      refreshSummary();
+    }
+  }
 
   let editor = null;  // set right below; the canvas may report its zoom before
   let draw = null;  // Draw mode, made once the stage has its parts
@@ -193,6 +282,11 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     digitOf: (id) => { const place = classes.findIndex((item) => item.id === id); return place >= 0 && place < 9 ? place + 1 : null; },
   });
   editor.setFill(fill);
+  const threshold = createBoxThreshold({
+    projectId: project.id,
+    onChange: (value) => { review.setThreshold(value); paintCurrent(); },
+    onAcceptAll: () => acceptAll(),
+  });
   const review = createBoxReview({
     host: canvas.layer("suggestions"),
     projectId: project.id,
@@ -200,7 +294,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     session,
     classOf: (id) => byId.get(id),
     imageId: () => queue.current()?.id ?? null,
-    onChange: () => paintCurrent(),
+    onChange: () => { paintCurrent(); paintThreshold(); },
     onSaved: reviewSaved,
     announce: (text) => announce(text),
   });
@@ -314,6 +408,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   );
   moreMenu.after(completeButton);
   anchorToasts(q(".label-toolbar"), signal);
+  q(".label-toolbar").after(threshold.element);
 
   /**
    * Write the texts of the buttons this screen adds or renames.
@@ -784,8 +879,51 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       summary = await readSummary();
       progress.update(summary);
       picker.setCounts(summary.per_class);
+      counts = (await readReview()) ?? counts;
+      reviewFilter.setCounts(counts, counts?.model ?? null);
+      readSteps();
     } catch (error) {
       /* the numbers on screen stay */
+    }
+  }
+
+  /**
+   * Read the cutoffs of the threshold slider (placed by rank of the scores of the suggestions of the scope).
+   * @returns {Promise<void>} resolves when the slider has them (it keeps its steps when they cannot be read).
+   */
+  async function readSteps() {
+    if ((counts?.to_review ?? 0) === 0 && threshold.value() === 0) {
+      return;
+    }
+    try {
+      const query = new URLSearchParams(scope ? scopeQuery(scope) : {});
+      const out = await api(`${base}/suggestions/summary?${query}`, { quiet: true });
+      threshold.setSteps(out.thresholds);
+      review.setThreshold(threshold.value());
+      paintThreshold();
+    } catch (error) {
+      /* the slider keeps the steps it has */
+    }
+  }
+
+  /**
+   * Show how many suggested boxes of the image on screen the slider shows, and whether "Accept all" has any to take.
+   */
+  function paintThreshold() {
+    const tally = review.tally();
+    threshold.setTally({ ...tally, acceptable: review.acceptable() });
+    const image = queue.current();
+    if (image?.suggestion && tally.total === 0) {
+      queue.update(image.id, { suggestion: null });  // every suggested box of the image was answered
+    }
+  }
+
+  /**
+   * Accept every Likely suggested box of the image that is shown (one write, one Undo), and go on when none is left.
+   */
+  function acceptAll() {
+    if (review.acceptAll() > 0 && review.count() === 0 && review.tally().total === 0 && autoAdvance) {
+      queue.move(1);
     }
   }
 
@@ -960,6 +1098,9 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   // ---------- keys ----------
   registerScopedHotkeys(
     [
+      { match: (event) => review.acceptable() > 0 && event.shiftKey && event.code === "KeyA", label: "Shift + A", description: () => t("ui.boxes.keys.review_accept_all"), handler: () => threshold.askAcceptAll() },
+      { codes: ["BracketLeft"], label: "[", description: () => t("ui.boxes.keys.threshold"), handler: () => threshold.step(-1) },
+      { codes: ["BracketRight"], label: "]", description: () => t("ui.boxes.keys.threshold_more"), handler: () => threshold.step(1) },
       { match: (event) => review.active() && !event.shiftKey && (event.code === "KeyA" || (["Enter", "NumpadEnter"].includes(event.code) && editor.tool() !== "box" && !event.target.closest?.("button, a, summary"))), label: "A / Enter", description: () => t("ui.boxes.keys.review_accept"), handler: () => answerSuggestion(false) },
       { match: (event) => review.active() && event.code === "KeyE", label: "E", description: () => t("ui.boxes.keys.review_correct"), handler: () => review.setEditing(!review.editing()) },
       { match: (event) => review.active() && event.code === "KeyX", label: "X", description: () => t("ui.boxes.keys.review_reject"), handler: () => answerSuggestion(true) },
@@ -1079,5 +1220,6 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   paintButtons();
   paintZoom(1);
   paintSave("saved");
+  readSteps();
   await queue.reload(filter);
 }

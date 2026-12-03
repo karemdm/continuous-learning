@@ -524,6 +524,15 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   gives the suggestion back (or gives a rejected one back). Moving or resizing an accepted box is an edit of the
   label, which turns it into `corrected`. A box of a class marked absent is refused (`absent_has_boxes`), and an
   accepted box takes the image out of the evaluation like any label a person saves.
+  An image stays pending review (counted in *To review*, listed with `suggested=true`, in no state and not in
+  *Labeled*) while it has any suggested box nobody answered, whatever boxes it has already: a classification image
+  leaves the review with its class, a box image leaves it with its last suggestion. One write may answer several
+  boxes of an image (`ops` of the same action, up to 300, one `run` check for all, `updated.suggestions` for one
+  undo): the screen uses it for *Accept all in this image* (`batch`, so `accepted_batch`, never an example).
+  `GET .../suggestions/summary` counts boxes and images per level for the scope (a task or a job) and gives the
+  `thresholds` of the slider, score cutoffs placed by rank so each step adds a similar number of boxes;
+  `GET .../suggestions/sample?level=&n=&seed=` draws a seeded sample, class by class in turn (`labeling/box_batch.py`).
+  Neither reads a label of an image kept to measure.
 - Concurrency: `PUT` and `DELETE` require the `rev` the client saw; mismatch = 409 `label_conflict` with the current
   label in `params.current`, so the UI can show it and reload the image.
 - `label_hash` = SHA-256 (16 hex) of the canonical JSON of `image_classes + objects` without timestamps, `rev`,

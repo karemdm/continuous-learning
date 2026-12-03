@@ -9,6 +9,11 @@
  * per image; a failure puts the box back with a Retry, a newer model (409 `suggestion_changed`) or another tab (409
  * `label_conflict`) reads the image again. One toast per answer offers Undo, and Ctrl+Z takes the last answer of the
  * image back with the route of the server.
+ *
+ * The threshold (the slider of the screen) only hides: a suggestion whose score is under it is not drawn, not walked
+ * and not answered by the keys, but it stays in the label file and comes back when the slider moves down. "Accept all
+ * in this image" answers the Likely boxes that are shown, as `accepted_batch` (they stay reviewed but do not teach),
+ * in one request and one undo.
  * @module components/box-review
  */
 
@@ -50,9 +55,10 @@ export function sameBox(a, b) {
  * @param {Function} options.onChange - called when what is drawn or selected changed (the strip repaints).
  * @param {Function} options.onSaved - called with `(imageId, state)` after the server took an answer or an undo.
  * @param {Function} options.announce - says a sentence through the live strip.
- * @returns {Object} the review: `open`, `prefetch`, `clear`, `setImage`, `setZoom`, `setPeek`, `count`, `selected`,
- *   `index`, `active`, `editing`, `setEditing`, `walk`, `select`, `accept`, `reject`, `setClass`, `nudge`, `resizeBy`,
- *   `look`, `redraw`, `undo`, `canUndo`, `forgetUndo` and `refresh`.
+ * @returns {Object} the review: `open`, `prefetch`, `clear`, `setImage`, `setZoom`, `setPeek`, `setThreshold`, `tally`,
+ *   `count`, `selected`, `index`, `active`, `editing`, `setEditing`, `walk`, `select`, `accept`, `reject`,
+ *   `acceptable`, `acceptAll`, `setClass`, `nudge`, `resizeBy`, `look`, `redraw`, `undo`, `canUndo`, `forgetUndo`
+ *   and `refresh`.
  */
 export function createBoxReview({ host, projectId, type, session, classOf, imageId, onChange, onSaved, announce }) {
   const base = typePath(projectId, type);
@@ -70,10 +76,13 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
   const undoable = new Set();
   const chains = new Map();
   let gesture = null;
+  /** The score under which a suggestion is hidden by the slider (0 shows every one). */
+  let threshold = 0;
 
   const minW = () => Math.min(1, MIN_IMAGE_PX / size.width);
   const minH = () => Math.min(1, MIN_IMAGE_PX / size.height);
-  const waiting = () => items.filter((item) => !item.pending);
+  const shown = (item) => Number(item.score ?? 0) >= threshold;
+  const waiting = () => items.filter((item) => !item.pending && shown(item));
 
   /**
    * Give the box on screen of a suggestion (the one the person moved, or the suggested one).
@@ -175,8 +184,9 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
    * Draw every suggestion again (the layer holds at most a few hundred boxes) and tell the screen.
    */
   function render() {
-    surface.classList.toggle("is-dense", items.length >= DENSE_FROM);
-    surface.replaceChildren(...items.map(node));
+    const drawn = items.filter(shown);
+    surface.classList.toggle("is-dense", drawn.length >= DENSE_FROM);
+    surface.replaceChildren(...drawn.map(node));
     onChange();
   }
 
@@ -250,10 +260,10 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
     items = found ? found.boxes.map((box) => ({ ...box, pending: false })) : [];
     edits.clear();
     editing = false;
-    selectedId = items[0]?.id ?? null;
+    selectedId = waiting()[0]?.id ?? null;
     render();
     if (selectedId !== null) {
-      announce(describe(items[0]));
+      announce(describe(waiting()[0]));
     }
   }
 
@@ -374,6 +384,78 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
     const run = found?.run ?? item.run ?? null;
     chains.set(id, (chains.get(id) ?? Promise.resolve()).then(() => send(id, item, op, run)));
     return true;
+  }
+
+  /**
+   * Give the suggestions "Accept all in this image" answers: the Likely ones that are shown and not on their way.
+   * @returns {Object[]} the suggestions.
+   */
+  function acceptable() {
+    return waiting().filter((item) => item.level === "likely");
+  }
+
+  /**
+   * Accept every Likely suggestion that is shown, as they are, in one request (`accepted_batch`: reviewed, not
+   * examples), with one toast and one Undo.
+   * @returns {number} how many suggestions were sent (0 when there is none to accept).
+   */
+  function acceptAll() {
+    const id = imageId();
+    const group = acceptable();
+    if (id === null || group.length === 0) {
+      return 0;
+    }
+    for (const item of group) {
+      item.pending = true;
+      edits.delete(item.id);
+    }
+    editing = false;
+    selectedId = waiting()[0]?.id ?? null;
+    render();
+    const run = found?.run ?? group[0].run ?? null;
+    chains.set(id, (chains.get(id) ?? Promise.resolve()).then(() => sendAll(id, group, run)));
+    announce(t("ui.boxreview.accepted_all", { count: formatNumber(group.length) }));
+    return group.length;
+  }
+
+  /**
+   * Send "Accept all" for an image and take its result.
+   * @param {string} id - the image.
+   * @param {Object[]} group - the suggestions answered.
+   * @param {string|null} run - the run of the suggestions the person saw.
+   * @returns {Promise<void>} resolves when the answer is saved or was put back.
+   */
+  async function sendAll(id, group, run) {
+    try {
+      await session.flush();
+      const state = session.state(id) ?? (await session.load(id));
+      const ops = group.map((item) => ({ id: item.id, action: "accept" }));
+      const out = await api(`${base}/suggestions/${id}/review`, { method: "POST", body: { rev: state.rev, run, batch: true, ops }, quiet: true });
+      undoable.add(id);
+      reader.forget(id);
+      onSaved(id, session.adopt(id, out));
+      if (imageId() === id) {
+        const gone = new Set(group.map((item) => item.id));
+        items = items.filter((entry) => !gone.has(entry.id));
+        render();
+      }
+      showToast(t("ui.boxreview.accepted_all.done", { count: formatNumber(group.length) }), { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), onAction: () => undo(id), timeout: UNDO_TOAST_MS });
+    } catch (error) {
+      if (error instanceof ApiError && (error.code === "suggestion_changed" || error.code === "label_conflict")) {
+        showToast(t(error.code === "suggestion_changed" ? "ui.boxreview.changed" : "ui.boxreview.conflict"), { kind: "warn" });
+        await refresh(id);
+        return;
+      }
+      for (const item of group) {
+        item.pending = false;
+      }
+      if (imageId() === id) {
+        selectedId = group[0].id;
+        render();
+      }
+      const again = canRetry(error) ? { actionLabel: t("ui.retry"), onAction: () => { for (const item of group) { item.pending = true; } render(); sendAll(id, group, run); } } : {};
+      showToast(`${t("ui.review.not_saved")} ${errorText(error)}`, { kind: "error", plain: true, timeout: 0, ...again });
+    }
   }
 
   /**
@@ -525,6 +607,28 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
     setPeek(on) {
       host.classList.toggle("is-peek", on);
     },
+    /**
+     * Hide the suggestions whose score is under a threshold (the slider); the others keep their place.
+     * @param {number} value - the score from which a suggestion is shown (0 shows all).
+     */
+    setThreshold(value) {
+      threshold = value;
+      if (!waiting().some((entry) => entry.id === selectedId)) {
+        editing = false;
+        selectedId = waiting()[0]?.id ?? null;
+      }
+      render();
+    },
+    /**
+     * Count the suggestions of the image that wait for an answer.
+     * @returns {{shown: number, total: number}} those the slider shows, and all of them.
+     */
+    tally() {
+      const open = items.filter((entry) => !entry.pending);
+      return { shown: open.filter(shown).length, total: open.length };
+    },
+    acceptable: () => acceptable().length,
+    acceptAll,
     count: () => waiting().length,
     selected: () => items.find((entry) => entry.id === selectedId && !entry.pending) ?? null,
     index: () => waiting().findIndex((entry) => entry.id === selectedId),

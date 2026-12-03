@@ -1,0 +1,1 @@
+- The Label screen of a box type has the same review queue as classification (To label, To review, Labeled), keeps an image in review while one of its suggested boxes waits, and has a slider that shows fewer and surer or more and riskier boxes, with Accept all in this image (#212).

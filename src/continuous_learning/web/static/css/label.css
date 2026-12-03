@@ -1166,3 +1166,23 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-classes .picker-option, .picker[data-compact="true"] .picker-option { min-block-size: 44px; }
   .label-classes .check { min-block-size: 44px; }  /* the whole row is the label: one 44 px target */
 }
+
+/* the bar of the review of suggested boxes: the slider of which boxes to show, the live count, Accept all */
+.box-threshold { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-4); min-block-size: 40px; padding: var(--space-1) var(--space-2); }
+.box-threshold[hidden] { display: none; }
+.threshold-line { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.threshold-end { flex: none; font-size: var(--text-sm); color: var(--text-2); white-space: nowrap; }
+.threshold-range { flex: 1 1 8rem; min-inline-size: 6rem; max-inline-size: 22rem; accent-color: var(--brand); min-block-size: 24px; }
+.threshold-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.threshold-count { font-size: var(--text-base); color: var(--text); font-variant-numeric: tabular-nums; }
+.threshold-ask { position: absolute; inset-inline: 0; inset-block-end: calc(100% + var(--space-1)); z-index: 6; box-shadow: var(--elev-2, 0 4px 16px rgb(0 0 0 / 0.18)); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.threshold-ask[hidden] { display: none; }
+.threshold-ask-text { margin: 0; flex: 1 1 16rem; font-size: var(--text-base); }
+@media (max-width: 767px) {
+  .label-stage > .box-threshold { grid-row: 5; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding-inline: 0; margin-block-start: var(--space-2); }
+  .threshold-foot { justify-content: space-between; order: -1; }
+  .threshold-range { min-block-size: 44px; max-inline-size: none; }
+  .threshold-end { font-size: var(--text-xs, 0.75rem); white-space: normal; max-inline-size: 5.5rem; text-align: center; line-height: 1.2; }
+  .threshold-accept { min-block-size: 44px; }
+  .box-threshold .btn-link { min-block-size: 44px; }
+}
