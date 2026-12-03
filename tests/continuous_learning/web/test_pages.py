@@ -206,7 +206,7 @@ def test_the_data_view_has_the_menus_the_tabs_the_drop_zone_and_the_grid(client)
     for marker in ('id="data-tasks"', 'id="data-scope"'):
         assert marker in page, marker
     # the toolbar is two rows: the segments with "Review in Label" and the size, then the task and the filters
-    for marker in ('data-row-top', 'id="data-in-label"', 'data-row-filters', 'id="data-class-filters"'):
+    for marker in ("data-row-top", 'id="data-in-label"', "data-row-filters", 'id="data-class-filters"'):
         assert marker in page, marker
     assert 'id="data-type"' not in page
     # a project with two or more types says that the import and export follow the type chosen at the top
