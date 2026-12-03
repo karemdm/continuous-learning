@@ -1,0 +1,1 @@
+- Compare two versions of boxes on mAP50 with a paired group bootstrap: classes known to both, the subset of the measure, recall at the saved thresholds, the guard of discordant boxes, a disposable cache and the light job `ml_compare` (202 past 2 s).

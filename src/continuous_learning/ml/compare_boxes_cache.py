@@ -1,0 +1,221 @@
+"""The disposable cache and the light job of the comparison of two versions of boxes.
+
+``GET .../models/compare`` answers from ``models/compare/<a>-<b>.json`` when its key still matches; otherwise
+it queues the light job ``ml_compare`` and waits for it up to ``BUDGET_SECONDS``: a short comparison is
+answered at once (200), a longer one answers 202 with the job, which the client follows and then asks again.
+
+The key changes when the label file of an image of the evaluation, the answers or the card of either version,
+the near-duplicate groups or the method change, so a stale result is never given. The cache is the only thing
+the comparison writes: it never touches the current version, and deleting the folder loses nothing.
+"""
+
+import hashlib
+import json
+from collections.abc import Mapping
+from pathlib import Path
+
+from continuous_learning.core.errors import DamagedFile, ModelsNotComparable, UnsupportedFormatVersion
+from continuous_learning.core.scheduler import JobContext
+from continuous_learning.core.storage import JsonObject, read_json, write_json
+from continuous_learning.labeling.label_index import LabelEntry
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.box_matching import ImageBoxes, Reference
+from continuous_learning.ml.compare_boxes import METHOD, BoxSide, compare_boxes
+from continuous_learning.ml.finetune import open_entries, version_card
+from continuous_learning.ml.groups import GROUPS_FILE
+from continuous_learning.ml.measure import RESAMPLES, SEED
+from continuous_learning.ml.models import CARD_FILE, models_dir, version_dir
+from continuous_learning.ml.versions import ANSWERS_FILE, read_answers
+
+COMPARE_JOB = "ml_compare"
+COMPARE_FOLDER = "compare"
+BUDGET_SECONDS = 2.0
+FORMAT_VERSION = 1
+
+Stamp = list[int] | None
+
+
+def compare_path(project_dir: Path, a: int, b: int) -> Path:
+    """Give the cache file of a comparison.
+
+    Args:
+        project_dir: the project folder.
+        a: the version compared against.
+        b: the version judged.
+
+    Returns:
+        ``models/compare/<a>-<b>.json``.
+    """
+    return models_dir(project_dir) / COMPARE_FOLDER / f"{a}-{b}.json"
+
+
+def stamp_of(path: Path) -> Stamp:
+    """Give the stamp of a file: its modified time and size.
+
+    Args:
+        path: the file.
+
+    Returns:
+        ``[mtime_ns, size]``, or None when the file is missing.
+    """
+    info = path.stat() if path.is_file() else None
+    return None if info is None else [info.st_mtime_ns, info.st_size]
+
+
+def compare_key(
+    project_dir: Path,
+    annotation_type: str,
+    a: int,
+    b: int,
+    stamps: Mapping[str, tuple[int, int]],
+    resamples: int = RESAMPLES,
+    seed: int = SEED,
+) -> str:
+    """Summarise what a comparison of boxes depends on.
+
+    Args:
+        project_dir: the project folder.
+        annotation_type: the annotation type.
+        a: the version compared against.
+        b: the version judged.
+        stamps: image id to the stamp of the label file of each image of the evaluation.
+        resamples: bootstrap resamples.
+        seed: the seed.
+
+    Returns:
+        A hex digest that changes when any of them changes.
+    """
+    parts: list[object] = [METHOD, annotation_type, a, b, resamples, seed, sorted(stamps.items())]
+    parts.append(stamp_of(project_dir / GROUPS_FILE))
+    for number in (a, b):
+        parts.extend(stamp_of(version_dir(project_dir, number) / name) for name in (CARD_FILE, ANSWERS_FILE))
+    return hashlib.sha256(json.dumps(parts, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def read_cached(project_dir: Path, a: int, b: int, key: str) -> JsonObject | None:
+    """Read a comparison kept earlier, when it is still valid.
+
+    Args:
+        project_dir: the project folder.
+        a: the version compared against.
+        b: the version judged.
+        key: the key of the comparison now.
+
+    Returns:
+        The result, or None when there is none, it is damaged or its key changed.
+    """
+    path = compare_path(project_dir, a, b)
+    if not path.is_file():
+        return None
+    try:
+        data = read_json(path, FORMAT_VERSION)
+    except (DamagedFile, UnsupportedFormatVersion):
+        return None
+    result = data.get("result")
+    return result if data.get("key") == key and isinstance(result, dict) else None
+
+
+def write_cached(project_dir: Path, a: int, b: int, key: str, result: JsonObject) -> None:
+    """Keep a comparison.
+
+    Args:
+        project_dir: the project folder.
+        a: the version compared against.
+        b: the version judged.
+        key: its key.
+        result: the result.
+    """
+    write_json(
+        compare_path(project_dir, a, b), {"format_version": FORMAT_VERSION, "key": key, "result": result}
+    )
+
+
+def reference_images(
+    labels: Labels,
+    project_id: str,
+    annotation_type: str,
+    entries: Mapping[str, LabelEntry | None],
+    groups: Mapping[str, str],
+) -> list[ImageBoxes]:
+    """Read the reference boxes of the images still in the evaluation.
+
+    Args:
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type of boxes.
+        entries: image id to label index entry.
+        groups: image id to near-duplicate group.
+
+    Returns:
+        One image per reference (without predictions), in the order of the ids.
+    """
+    found: list[ImageBoxes] = []
+    for image_id, entry in sorted(entries.items()):
+        if entry is None or not entry.in_evaluation or entry.reference is None:
+            continue
+        reference = labels.get(project_id, image_id, annotation_type=annotation_type).reference
+        if reference is None:
+            continue
+        truth = [Reference(str(item["class"]), item["bbox"]) for item in reference.objects]
+        found.append(ImageBoxes(image_id, truth, [], groups.get(image_id), reference.complete))
+    return found
+
+
+def box_sides(project_dir: Path, annotation_type: str, a: int, b: int) -> tuple[BoxSide, BoxSide]:
+    """Read the two versions of a comparison of boxes.
+
+    Args:
+        project_dir: the project folder.
+        annotation_type: the annotation type of boxes.
+        a: the version compared against.
+        b: the version judged.
+
+    Returns:
+        Version A and version B.
+
+    Raises:
+        ModelNotFound: if a version does not exist.
+        ModelsNotComparable: ``answers_not_kept`` if a version kept no answers.
+    """
+    card_a = version_card(project_dir, annotation_type, a)
+    card_b = version_card(project_dir, annotation_type, b)
+    answers_a, answers_b = read_answers(project_dir, a), read_answers(project_dir, b)
+    if answers_a is None or answers_b is None:
+        raise ModelsNotComparable(a, b, "answers_not_kept")
+    return BoxSide(card_a, answers_a), BoxSide(card_b, answers_b)
+
+
+def run_compare(
+    labels: Labels,
+    project_id: str,
+    annotation_type: str,
+    a: int,
+    b: int,
+    key: str,
+    groups: Mapping[str, str],
+    context: JobContext,
+) -> JsonObject:
+    """Compare two versions of boxes and keep the result (the ``ml_compare`` job).
+
+    Args:
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type of boxes.
+        a: the version compared against.
+        b: the version judged.
+        key: the key of the comparison (``compare_key``).
+        groups: image id to near-duplicate group.
+        context: progress (one step per class) and cancel.
+
+    Returns:
+        The comparison (``compare_boxes``), or ``{"cancelled": true}`` when it was cancelled.
+    """
+    project_dir = labels.projects.path_of(project_id)
+    first, second = box_sides(project_dir, annotation_type, a, b)
+    entries = open_entries(labels, project_id, annotation_type)
+    references = reference_images(labels, project_id, annotation_type, entries, groups)
+    result = compare_boxes(first, second, references, bool(groups), context)
+    if result is None:
+        return {"cancelled": True}
+    write_cached(project_dir, a, b, key, result)
+    return result

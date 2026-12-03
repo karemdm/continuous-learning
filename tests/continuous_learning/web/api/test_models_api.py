@@ -219,19 +219,40 @@ def test_detection_learns_suggests_and_is_reviewed_box_by_box(client, tmp_path, 
     assert predicted.status_code == 202 and poll(client, predicted.json()["id"])["state"] == "done"
 
 
-def test_comparing_detection_versions_is_refused_with_a_clear_409(client, tmp_path, make_image):
+def test_detection_versions_are_compared_on_map50_from_a_job_then_from_the_cache(
+    client, tmp_path, make_image, monkeypatch
+):
     pid, _ = boxes_project(client, tmp_path, make_image)
     base = f"/api/projects/{pid}{BOXES}"
     for _ in range(2):
         response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
         assert poll(client, response.json()["id"])["state"] == "done"
-    refused = client.get(f"{base}/models/compare", params={"a": 1, "b": 2})
-    assert refused.status_code == 409
-    body = refused.json()
-    assert body["code"] == "compare_not_available" and body["params"] == {"type": "detection"}
-    assert "only classification" in body["detail"]
-    in_pt = client.get(f"{base}/models/compare", params={"a": 1, "b": 2}, headers={"Accept-Language": "pt"})
-    assert in_pt.status_code == 409 and "classificação" in in_pt.json()["detail"]
+    monkeypatch.setattr(models_api, "BUDGET_SECONDS", 0.0)
+    queued = client.get(f"{base}/models/compare", params={"a": 1, "b": 2})
+    if queued.status_code == 202:  # over the budget: the client follows the job and asks again
+        job = queued.json()["job"]
+        assert job["kind"] == "ml_compare" and job["params"]["a"] == 1 and job["params"]["b"] == 2
+        assert poll(client, job["id"])["state"] == "done"
+    monkeypatch.setattr(models_api, "BUDGET_SECONDS", 2.0)
+    answered = client.get(f"{base}/models/compare", params={"a": 1, "b": 2})
+    assert answered.status_code == 200
+    result = answered.json()
+    assert result["primary"] == "map50" and result["verdict"] in (
+        "better",
+        "worse",
+        "no_clear_difference",
+        "not_enough_data",
+    )
+    assert result["a"]["model"] == 1 and result["b"]["model"] == 2 and result["n"]["images"] > 0
+    assert {"groups", "subset", "recall", "discordant", "only_in"} <= set(result)
+    again = client.get(f"{base}/models/compare", params={"a": 1, "b": 2})
+    assert again.json() == result  # from the cache, no new job
+    jobs = [job for job in client.get("/api/jobs").json()["jobs"] if job["kind"] == "ml_compare"]
+    assert len(jobs) <= 1
+    current = client.get(f"{base}/models/current").json()
+    assert current["current"] is None or current["current"] in (1, 2)  # comparing never makes one current
+    missing = client.get(f"{base}/models/compare", params={"a": 1, "b": 9})
+    assert missing.status_code == 404 and missing.json()["code"] == "model_not_found"
 
 
 def test_the_errors_of_a_detection_version_are_read_only_and_never_go_under_the_saved_threshold(

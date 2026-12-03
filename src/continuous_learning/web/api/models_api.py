@@ -11,10 +11,11 @@ same reference images; a fine-tuned version is exported to ONNX with ``POST .../
 from functools import partial
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Response, status
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.errors import CompareNotAvailable, ErrorsNotAvailable, RunNotFound
+from continuous_learning.core.errors import AppError, ErrorsNotAvailable, RunNotFound
+from continuous_learning.core.scheduler import DONE, FAILED, LIGHT, Scheduler
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.labels import BOX_TYPES, Labels, ensure_box_type
@@ -22,8 +23,16 @@ from continuous_learning.ml import detect
 from continuous_learning.ml.box_errors import errors_page
 from continuous_learning.ml.box_errors_cache import CACHE, fingerprint
 from continuous_learning.ml.box_matching import ImageBoxes
-from continuous_learning.ml.box_predictions import DEFAULT_SCORE_THRESHOLD
 from continuous_learning.ml.compare import compare_versions
+from continuous_learning.ml.compare_boxes import saved_threshold
+from continuous_learning.ml.compare_boxes_cache import (
+    BUDGET_SECONDS,
+    COMPARE_JOB,
+    box_sides,
+    compare_key,
+    read_cached,
+    run_compare,
+)
 from continuous_learning.ml.delete import delete_version, version_impact
 from continuous_learning.ml.devices import AUTO
 from continuous_learning.ml.finetune import (
@@ -266,37 +275,92 @@ def compare(
     annotation_type: str,
     images: ImagesDep,
     labels: LabelsDep,
+    scheduler: SchedulerDep,
+    response: Response,
     a: Annotated[int, Query(ge=1)],
     b: Annotated[int, Query(ge=1)],
 ) -> dict[str, Any]:
     """Compare two versions on the reference images both answered: is B better than A?
+
+    Classification is answered at once. Boxes are answered from the cache of the pair when it is still valid,
+    else by the light job ``ml_compare`` when it ends within ``BUDGET_SECONDS``; otherwise the answer is 202
+    with the job, and the client asks again once it is done. Nothing but that cache is written.
 
     Args:
         project_id: the project.
         annotation_type: the annotation type.
         images: the image store.
         labels: the label store.
+        scheduler: the job queue.
+        response: the response (its status becomes 202 while the job runs).
         a: the version compared against.
         b: the version judged.
 
     Returns:
-        Both versions with their macro-F1 and accuracy on the common images, the difference of macro-F1
-        (B - A) with its paired group-bootstrap interval, the ``verdict`` (``better``,
-        ``no_clear_difference``, ``worse`` or ``not_enough_data``) and ``n``; 404 ``model_not_found``, 409
-        ``models_not_comparable``.
-
-    Raises:
-        CompareNotAvailable: (409) for an annotation type of boxes, until the detection comparison exists.
+        Both versions, ``primary`` (``macro_f1`` for classification, ``map50`` for boxes), the difference of
+        the primary metric (B - A) with its paired group-bootstrap interval, the ``verdict`` (``better``,
+        ``no_clear_difference``, ``worse`` or ``not_enough_data``), ``n`` and ``groups``
+        (``ml/compare.py``, ``ml/compare_boxes.py``); 202 ``{job}`` while a comparison of boxes runs; 404
+        ``model_not_found``; 409 ``models_not_comparable``.
     """
     require_type(images.projects.get(project_id), annotation_type)
-    if annotation_type in BOX_TYPES:
-        raise CompareNotAvailable(annotation_type)
     project_dir = images.projects.path_of(project_id)
     found = load_groups(project_dir)
+    groups = {} if found is None else found.by_image
+    if annotation_type in BOX_TYPES:
+        answer = compare_boxes_answer(labels, scheduler, project_id, annotation_type, a, b, groups)
+        if "job" in answer:
+            response.status_code = status.HTTP_202_ACCEPTED
+        return answer
     entries = open_entries(labels, project_id, annotation_type)
-    return compare_versions(
-        project_dir, annotation_type, a, b, entries, {} if found is None else found.by_image
+    return compare_versions(project_dir, annotation_type, a, b, entries, groups)
+
+
+def compare_boxes_answer(
+    labels: Labels,
+    scheduler: Scheduler,
+    project_id: str,
+    annotation_type: str,
+    a: int,
+    b: int,
+    groups: dict[str, str],
+) -> dict[str, Any]:
+    """Answer a comparison of boxes from the cache, from a short job, or with the job still running.
+
+    Args:
+        labels: the label store.
+        scheduler: the job queue.
+        project_id: the project.
+        annotation_type: the annotation type of boxes.
+        a: the version compared against.
+        b: the version judged.
+        groups: image id to near-duplicate group.
+
+    Returns:
+        The comparison, or ``{job}`` while it runs (or after it was cancelled).
+
+    Raises:
+        AppError: the error the job ended with (``models_not_comparable`` and others).
+    """
+    project_dir = labels.projects.path_of(project_id)
+    box_sides(project_dir, annotation_type, a, b)
+    key = compare_key(
+        project_dir, annotation_type, a, b, labels.evaluation_stamps(project_id, annotation_type)
     )
+    cached = read_cached(project_dir, a, b, key)
+    if cached is not None:
+        return cached
+    params: dict[str, Any] = {"type": annotation_type, "a": a, "b": b, "key": key}
+    job = scheduler.find_active(COMPARE_JOB, project_id, params)
+    if job is None:
+        run = partial(run_compare, labels, project_id, annotation_type, a, b, key, groups)
+        job = scheduler.submit(COMPARE_JOB, run, project_id, params, lane=LIGHT)
+    job = scheduler.wait(job.id, BUDGET_SECONDS)
+    if job.state == FAILED:
+        raise AppError(job.error_code or "unknown", job.error_params)
+    if job.state == DONE and job.result is not None and "cancelled" not in job.result:
+        return job.result
+    return {"job": job_out(job).model_dump()}
 
 
 def read_view(
@@ -375,11 +439,7 @@ def model_errors(
     ensure_box_type(annotation_type)
     project_dir = images.projects.path_of(project_id)
     card = version_card(project_dir, annotation_type, number)
-    saved = float(
-        card.get("measure", {}).get("score_threshold")
-        or card.get("params", {}).get("score_threshold")
-        or DEFAULT_SCORE_THRESHOLD
-    )
+    saved = saved_threshold(card)
     looking = saved if threshold is None else max(saved, threshold)
     key = (
         str(project_dir),
@@ -425,11 +485,7 @@ def image_errors(
     ensure_box_type(annotation_type)
     project_dir = images.projects.path_of(project_id)
     card = version_card(project_dir, annotation_type, number)
-    saved = float(
-        card.get("measure", {}).get("score_threshold")
-        or card.get("params", {}).get("score_threshold")
-        or DEFAULT_SCORE_THRESHOLD
-    )
+    saved = saved_threshold(card)
     answers = read_answers(project_dir, number) or {}
     row = detect.image_errors(labels, project_id, annotation_type, image_id, answers, saved)
     return {"available": row is not None, "saved_threshold": saved, "image": row}

@@ -178,6 +178,27 @@ two versions of a type, whatever their families, can be compared on **the same i
 - A version made before the answers were kept cannot be compared (`models_not_comparable`).
 - The verdict never promotes anything: a person makes a version current.
 
+**Boxes** (`ml/compare_boxes.py`). The same verdict on **mAP50** (IoU 0.5 only):
+
+- The common images are capped to the frozen, stratified subset of the measure (at most 300, picked by a hash of the
+  id); the result says on how many of the common images it was computed (`subset`).
+- Only the classes known to both versions count; a class one version never had is listed apart (`only_in`, "New in
+  m4"), never as an AP of 0 for the other. A class a version knows but never predicts is a valid 0.
+- One draw of the groups is shared by both versions; the per-class differences come from the same draws and are not
+  adjusted for looking at many classes (`worse_on` lists a class only when its whole interval is below 0).
+- **Not enough data** when a class has fewer than 10 common reference boxes. **Approximate** with fewer than 30
+  images or groups (the percentile bootstrap is then optimistic); `groups_computed` says whether the near-duplicate
+  groups exist (without them each image is its own group and the range may be too narrow).
+- **Discordant boxes.** Better also needs at least 6 reference boxes found by B and not by A at their saved score
+  thresholds (Worse as many the other way); otherwise the verdict is No clear difference with `blocked`.
+- **Recall** at the saved threshold of each version, with a paired interval of its difference, is shown under the
+  verdict and never decides it. mAP50-95 is not compared (it stays per version in Measure).
+- The range covers the choice of the reference images, not the variation of training or the choice of the
+  threshold. No clear difference is not the same.
+- The result is kept in `models/compare/<a>-<b>.json` (disposable) under a key of the labels of the evaluation, the
+  answers and cards of both versions and the groups; without it, the light job `ml_compare` computes it and the route
+  answers 202 with the job when it does not end within 2 s.
+
 The exact McNemar test, the counter of candidates tested on one snapshot and the check set are planned.
 
 ## 3. What is shown, and where

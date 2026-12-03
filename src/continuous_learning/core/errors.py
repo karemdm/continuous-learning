@@ -832,13 +832,6 @@ class ModelsNotComparable(AppError):
         super().__init__("models_not_comparable", {"a": a, "b": b, "reason": reason})
 
 
-class CompareNotAvailable(AppError):
-    """Two versions of an annotation type of boxes cannot be compared yet (only classification is)."""
-
-    def __init__(self, annotation_type: str) -> None:
-        super().__init__("compare_not_available", {"type": annotation_type})
-
-
 class ErrorsNotAvailable(AppError):
     """The errors of a version cannot be shown: it was made before its answers were kept."""
 
@@ -1001,7 +994,6 @@ ERROR_CODES: frozenset[str] = frozenset(
         "model_not_predictable",
         "model_not_exportable",
         "models_not_comparable",
-        "compare_not_available",
         "errors_not_available",
         "run_not_found",
         *ML_ERROR_CODES,
