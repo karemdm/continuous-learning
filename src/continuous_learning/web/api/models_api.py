@@ -396,6 +396,45 @@ def model_errors(
     return {**page, "threshold": looking, "saved_threshold": saved, "looked": looked}
 
 
+@router.get(TYPE_PATH + "/models/{number}/image-errors/{image_id}")
+def image_errors(
+    project_id: str,
+    annotation_type: str,
+    number: int,
+    image_id: str,
+    images: ImagesDep,
+    labels: LabelsDep,
+) -> dict[str, Any]:
+    """Compare what a version answered with the boxes a person drew on one image (read only; Label's layer).
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type of boxes.
+        number: the version.
+        image_id: the image.
+        images: the image store.
+        labels: the label store.
+
+    Returns:
+        ``{available, saved_threshold, image}``: ``image`` has ``reference`` (the boxes of the person),
+        ``model``, ``errors`` and ``counts`` as in Evaluate; ``available`` is false (``image`` None)
+        when the version kept no answer for the image, the person drew no box on it, or it is still kept to
+        measure (blind); 404 ``model_not_found``; 422 ``type_not_available`` for a type that is not of boxes.
+    """
+    require_type(images.projects.get(project_id), annotation_type)
+    ensure_box_type(annotation_type)
+    project_dir = images.projects.path_of(project_id)
+    card = version_card(project_dir, annotation_type, number)
+    saved = float(
+        card.get("measure", {}).get("score_threshold")
+        or card.get("params", {}).get("score_threshold")
+        or DEFAULT_SCORE_THRESHOLD
+    )
+    answers = read_answers(project_dir, number) or {}
+    row = detect.image_errors(labels, project_id, annotation_type, image_id, answers, saved)
+    return {"available": row is not None, "saved_threshold": saved, "image": row}
+
+
 @router.get(TYPE_PATH + "/models/{number}")
 def get_model(project_id: str, annotation_type: str, number: int, images: ImagesDep) -> dict[str, Any]:
     """Give the card of a version (with the history per epoch of a fine-tuned one).

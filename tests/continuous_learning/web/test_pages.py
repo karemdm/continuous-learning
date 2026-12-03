@@ -417,7 +417,7 @@ def test_the_label_stylesheet_fits_the_window_and_gives_the_phone_half_the_scree
 
 def test_the_canvas_has_the_five_layers_in_order_and_the_filter_is_view_only():
     script = read_static("js", "components", "label-canvas.js")
-    assert 'LAYERS = ["image", "labels", "suggestions", "heatmap", "handles"]' in script
+    assert 'LAYERS = ["image", "labels", "suggestions", "errors", "heatmap", "handles"]' in script
     assert 'setAttribute("type", "gamma")' in script and "setTune" in script
     css = read_static("css", "label.css")
     assert ".canvas-layer { position: absolute; inset: 0; pointer-events: none; }" in css

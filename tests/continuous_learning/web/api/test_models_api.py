@@ -317,3 +317,28 @@ def test_the_errors_are_cached_until_the_reference_or_the_answers_change(
     client.app.state.labels.import_box_reference(pid, ids[8], inputs[:1], True, "measure_all")
     assert client.get(f"{base}/models/1/errors").json()["total"] >= 0 and len(reads) == 2
     assert first["looked"]
+
+
+def test_the_errors_layer_of_label_compares_the_answer_with_the_boxes_drawn(client, tmp_path, make_image):
+    pid, ids = boxes_project(client, tmp_path, make_image)
+    base = f"/api/projects/{pid}{BOXES}"
+    response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
+    assert poll(client, response.json()["id"])["state"] == "done"
+    blind = client.get(f"{base}/models/1/image-errors/{ids[8]}").json()
+    assert blind["available"] is False and blind["image"] is None and blind["saved_threshold"] == 0.3
+    alone = ids[20]
+    assert client.get(f"{base}/models/1/image-errors/{alone}").json()["available"] is False  # drew no box
+    classes = client.get(f"{base}/models/1").json()["classes"]
+    drawn = [{"class_id": classes[0], "bbox": [0.7, 0.7, 0.2, 0.2]}]
+    body = {"rev": 0, "boxes": drawn, "complete": True}
+    assert client.put(f"{base}/labels/{alone}/boxes", json=body).status_code == 200
+    row = client.get(f"{base}/models/1/image-errors/{alone}").json()["image"]
+    assert row["reference"][0]["bbox"] == [0.7, 0.7, 0.2, 0.2] and "score" not in str(row)
+    assert {error["kind"] for error in row["errors"]} <= {
+        "extra",
+        "duplicate",
+        "wrong_class",
+        "poor_fit",
+        "missed",
+    }
+    assert client.get(f"{base}/models/9/image-errors/{alone}").status_code == 404

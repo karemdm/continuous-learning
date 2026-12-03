@@ -32,6 +32,7 @@ import { anchorToasts, showToast } from "../shell/toast.js";
 import { chooseType, typePath } from "../shell/types.js";
 import { createBoxEditor, nextOpacity } from "./box-editor.js";
 import { openBoxBatch } from "./box-batch.js";
+import { createErrorLayer } from "./box-error-layer.js";
 import { createBoxReview } from "./box-review.js";
 import { createBoxThreshold } from "./box-threshold.js";
 import { createBoxSession } from "./box-session.js";
@@ -296,6 +297,13 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     onBatch: () => openBatch(),
     onLevels: (levels) => { review.setLevels(levels); paintCurrent(); },
   });
+  const errorLayer = createErrorLayer({
+    host: canvas.layer("errors"),
+    base: typePath(project.id, project.type),
+    imageId: () => queue.current()?.id ?? null,
+    onChange: () => undefined,
+  });
+  errorLayer.setModel(loadedModel);
   const review = createBoxReview({
     host: canvas.layer("suggestions"),
     projectId: project.id,
@@ -368,7 +376,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     onPresent: (classId) => toggleAbsent(classId),
     onDuplicate: (id) => editor.duplicate(id),
     onVisibility: (hidden, isolated) => editor?.setVisibility(hidden, isolated),
-    onHideAll: (on) => { editor?.setPeek(on); review?.setPeek(on); },
+    onHideAll: (on) => { editor?.setPeek(on); review?.setPeek(on); errorLayer.setPeek(on); },
   });
   draw.save.addEventListener("click", () => retryLast?.());  // the sign of a failed save retries it
   const auto = q("#label-auto");
@@ -405,6 +413,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   q("#label-undo").after(redo);
   const fillButton = el("button", { type: "button", class: "btn btn-ghost label-fill", id: "label-fill" }, icon("layers"), el("span"));
   q("#label-fit").after(fillButton);
+  fillButton.after(errorLayer.button);
+  q(".label-toolbar").after(errorLayer.summary);
   // "Delete box" removes the selected box; removing every box of the image is a different blast radius, so it
   // lives in the "more" menu, written out with its count and undoable from a toast
   const moreMenu = createMenu({
@@ -644,6 +654,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     q("#label-zoom-out").disabled = zoom === 1;
     editor?.setZoom(zoom);
     review?.setZoom(zoom);
+    errorLayer.setZoom(zoom);
   }
 
   /**
@@ -917,6 +928,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     }
     if (loadedModel === null) {
       loadedModel = latest;
+      errorLayer.setModel(loadedModel);
       reviewFilter.setCounts(counts, loadedModel);
       if (filter.kind === "review" && queue.state().total === 0) {
         queue.reload(filter);  // the "Learn first" empty state is replaced in place by the list
@@ -941,6 +953,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       throw new Error("not loaded");
     }
     loadedModel = model;
+    errorLayer.setModel(loadedModel);
     counts = (await readReview()) ?? counts;
     reviewFilter.setCounts(counts, loadedModel);
     checkVersion();
@@ -1093,6 +1106,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     editor.setImage(image.width, image.height);
     review.setImage(image.width, image.height);
     review.open(image.id);
+    errorLayer.refresh();
     canvas.show({ thumb: `/api/images/${image.id}/thumb`, src: `/api/images/${image.id}/file`, alt: image.name, width: image.width, height: image.height });
     for (let step = 1; step <= PRELOAD_AHEAD; step += 1) {
       const next = queue.itemAt(index + step);
@@ -1250,6 +1264,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
         toolBeforeSpace = editor.tool();
         setTool("pan");
       }
+    } else if (event.code === "KeyE" && !event.repeat && !errorLayer.button.hidden) {
+      errorLayer.toggle();
     } else if (event.code === "KeyH" && !event.repeat) {
       hideKey = { was: shapes.allHidden(), at: Date.now() };
       shapes.setAllHidden(!hideKey.was);

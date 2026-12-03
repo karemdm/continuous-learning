@@ -5,7 +5,7 @@
  * replaced by the original when it has loaded, so moving through the queue feels immediate.
  *
  * The picture sits in a stack of layers that share one frame (the rectangle the fitted image covers), bottom to
- * top: `image`, `labels`, `suggestions`, `heatmap` and `handles` (docs/UX.md 4.1). Only the image layer is drawn
+ * top: `image`, `labels`, `suggestions`, `errors`, `heatmap` and `handles` (docs/UX.md 4.1). Only the image layer is drawn
  * today; the others are empty containers a later tool fills (an SVG for shapes, a canvas for masks) in image
  * coordinates, so zoom and pan move every layer together and nothing is ever painted into the picture. A view-only
  * filter (brightness, contrast, gamma) applies to the image layer alone.
@@ -27,7 +27,7 @@ const DOUBLE_TAP_MS = 400;
 const DOUBLE_TAP_PX = 40;
 const SVG_NS = "http://www.w3.org/2000/svg";
 /** The layers of the stack, bottom to top. */
-export const LAYERS = ["image", "labels", "suggestions", "heatmap", "handles"];
+export const LAYERS = ["image", "labels", "suggestions", "errors", "heatmap", "handles"];
 
 let counter = 0;
 
@@ -322,7 +322,7 @@ export function createLabelCanvas({ onZoom, onSwipe, onDoubleTap = () => false }
     zoom: () => zoom,
     /**
      * Get a layer of the stack, to draw into it.
-     * @param {"image"|"labels"|"suggestions"|"heatmap"|"handles"} name - the layer.
+     * @param {"image"|"labels"|"suggestions"|"errors"|"heatmap"|"handles"} name - the layer.
      * @returns {HTMLElement} its container, as big as the frame.
      */
     layer: (name) => layers.get(name),

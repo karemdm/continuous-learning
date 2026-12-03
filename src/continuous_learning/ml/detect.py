@@ -61,6 +61,7 @@ from continuous_learning.ml.box_data import (
     view_lines,
     write_view,
 )
+from continuous_learning.ml.box_errors import errors_page
 from continuous_learning.ml.box_levels import LEVEL_RULE, level_of, score_calibration, validation_outcomes
 from continuous_learning.ml.box_matching import Detection, ImageBoxes, Reference
 from continuous_learning.ml.box_predictions import (
@@ -106,6 +107,7 @@ from continuous_learning.ml.weights import DownloadCancelled, ensure_weights, re
 from continuous_learning.projects.projects import DETECTION, require_type
 
 BOXES = "boxes"
+BOXES_KIND = "box"
 VALIDATION_FILE = "validation.boxes.jsonl"
 WEIGHTS_FOLDER = "weights"
 MIN_CLASSES = 1
@@ -538,6 +540,51 @@ def reference_boxes(
         evaluated.append(ImageBoxes(image_id, truth, guesses, groups.get(image_id), reference.complete))
         levels[image_id] = [str(item.get("level", UNCERTAIN)) for item in boxes]
     return evaluation_subset(evaluated, SUBSET_CAP, SEED), levels
+
+
+def image_errors(
+    labels: Labels,
+    project_id: str,
+    annotation_type: str,
+    image_id: str,
+    answers: Mapping[str, JsonObject],
+    threshold: float,
+) -> JsonObject | None:
+    """Compare the answer of a version with the boxes a person drew on one image (Label's layer of errors).
+
+    Args:
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type of boxes.
+        image_id: the image.
+        answers: image id to the answer of the version.
+        threshold: the score from which a box is shown.
+
+    Returns:
+        The row of ``errors_page`` (``reference`` holds the boxes of the person);
+        None when the version kept no answer for the image, the person drew no box, or the image is still kept
+        to measure (it stays blind: its errors are in Evaluate).
+    """
+    entry = open_entries(labels, project_id, annotation_type).get(image_id)
+    if entry is None or entry.in_evaluation or image_id not in answers:
+        return None
+    label = labels.get(project_id, image_id, annotation_type=annotation_type)
+    truth = [
+        Reference(str(item["class"]), item["bbox"])
+        for item in label.objects
+        if item.get("kind") == BOXES_KIND
+    ]
+    if not truth:
+        return None
+    boxes = list(answers[image_id].get("boxes", []))
+    guesses = [Detection(str(item["class"]), item["bbox"], float(item["score"])) for item in boxes]
+    levels = {image_id: [str(item.get("level", UNCERTAIN)) for item in boxes]}
+    page = errors_page([ImageBoxes(image_id, truth, guesses, None, label.complete)], levels, threshold)
+    return (
+        page["images"][0]
+        if page["images"]
+        else {"image_id": image_id, "reference": [], "model": [], "errors": [], "counts": {}}
+    )
 
 
 def licences_of(family: Family) -> tuple[list[str], bool]:
