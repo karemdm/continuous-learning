@@ -11,7 +11,9 @@ device; the server prepares the data, follows the protocol and keeps the results
    boxes (``ml/box_data.py``). Each version learns from all of it (full replay).
 2. **Split**: training and validation by the main class of each image and by near-duplicate group
    (``ml/split.py``), with the seed of the parameters. The training images go to the worker as
-   ``dataset.jsonl``; the validation images only as images, their boxes stay in the server.
+   ``dataset.jsonl``; the validation images only as images, their boxes stay in the server, except for a
+   family that trains (``approach: finetune``), which gets them as ``validation.jsonl`` to pick its best
+   epoch (the levels are calibrated on the same images, as in classification; the measure never is).
 3. **Worker** ``fit``: learns, then writes ``validation.boxes.jsonl`` and ``boxes.jsonl`` (every image nobody
    labelled in the type, the reference images among them) and its artefact in ``weights/``.
 4. **Boxes**: read and checked by the core (``ml/box_predictions.py``), then the score threshold and NMS of
@@ -88,6 +90,7 @@ from continuous_learning.ml.components import Component, Components, Variant, va
 from continuous_learning.ml.devices import AUTO, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.families import Families, Family, check_ready, resolve_params, runnable_kinds
 from continuous_learning.ml.finetune import (
+    FINETUNE,
     MEASURE,
     PREDICT,
     TRAIN,
@@ -136,8 +139,11 @@ STEPS = (READING, FINDING, MEASURING, WRITING)
 TUNED = "auto"  # a parameter left to the family, which tunes it on the support and reports it as ``tuned``
 MATCHING_CACHE = Path("cache") / "matching"
 SEGMENTER = "segmenter"
+DETECTOR = "detector"
 SAM_ROLE = "sam"
 DINO_ROLE = "dino"
+DETECTOR_ROLE = "detector"
+VALIDATION_VIEW = "validation.jsonl"  # a family that trains: the boxes of the validation images
 DENSE_SIZE = 448  # the DINOv2 input of a matching family: a 32 x 32 grid of patch tokens
 
 
@@ -275,7 +281,8 @@ def component_specs(root: Path, choice: DetectChoice, consent: bool, context: Co
 
     Returns:
         ``{sam: {...}, dino: {...}}`` (one entry per component, keyed by its role: ``sam`` for the segmenter,
-        ``dino`` for the backbone) with the model, input size, preprocessing and the cached weights file;
+        ``dino`` for the backbone, ``detector`` for a detector) with the model, input size, preprocessing and
+        the cached weights file (a detector also gets ``config``, its architecture, and its own input size);
         empty for a family without components.
 
     Raises:
@@ -287,7 +294,7 @@ def component_specs(root: Path, choice: DetectChoice, consent: bool, context: Co
         weights = ensure_weights(root, component, variant, consent, context.progress, context.cancelled)
         preprocessing = component.preprocessing
         segmenter = component.kind == SEGMENTER
-        specs[SAM_ROLE if segmenter else DINO_ROLE] = {
+        spec: JsonObject = {
             "id": component.id,
             "variant": variant.id,
             "model": variant.model,
@@ -297,6 +304,13 @@ def component_specs(root: Path, choice: DetectChoice, consent: bool, context: Co
             "interpolation": preprocessing["interpolation"],
             "weights": None if weights is None else str(weights),
         }
+        if component.kind == DETECTOR:
+            config = component.variant_config(variant)
+            spec["size"] = int(config.pop("resolution", preprocessing["size"]))
+            spec["config"] = config
+            specs[DETECTOR_ROLE] = spec
+        else:
+            specs[SAM_ROLE if segmenter else DINO_ROLE] = spec
     return specs
 
 
@@ -754,6 +768,9 @@ def run_train(
         "validation": items_of(images, project_id, split.validation),
         "predict": items_of(images, project_id, targets),
     }
+    if family.approach == FINETUNE:  # a family that trains picks its best epoch on the validation boxes
+        write_view(folder / VALIDATION_VIEW, validation)
+        inputs["validation_dataset"] = str(folder / VALIDATION_VIEW)
     try:
         component = component_specs(root, choice, consent, context)
     except DownloadCancelled:

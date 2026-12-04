@@ -36,8 +36,8 @@ LOGGER = logging.getLogger(__name__)
 COMPONENTS_DIR = ML_DIR / "components"
 COMPONENT_VERSION = 1
 # a backbone gives one vector per image; a segmenter (SAM 2.1) gives an image embedding that a decoder turns
-# into masks from prompts
-KINDS = frozenset({"backbone", "segmenter"})
+# into masks from prompts; a detector (RF-DETR) is a whole pretrained detection network a family fine-tunes
+KINDS = frozenset({"backbone", "segmenter", "detector"})
 DECODE_MODES = frozenset(
     {"rgb8_exif"}
 )  # 8-bit RGB after the EXIF orientation (grey images repeat the channel)
@@ -45,7 +45,8 @@ RESIZES = frozenset({"squash"})  # the whole image to size x size: nothing is cr
 INTERPOLATIONS = frozenset({"bicubic", "bilinear"})
 # the class token of a ViT; the attention pooling head of a SigLIP tower; the global average pool of a CNN
 # ``features``: the image embedding and the high-resolution features of a segmenter encoder, as they are
-TOKENS = frozenset({"cls", "map", "avg", "features"})
+# ``boxes``: the boxes and class scores of a detector
+TOKENS = frozenset({"cls", "map", "avg", "features", "boxes"})
 NORMALISATIONS = frozenset({"l2", "none"})
 DTYPES = frozenset({"float32"})
 HEX40 = 40
@@ -113,6 +114,8 @@ class Variant:
         default_for: the device kinds it is the default for.
         batch: images per batch for each device kind.
         weights: the pinned weights, or None for a network without a download (test components).
+        config: what the worker needs to build the network of this variant (a detector: its architecture and
+            input resolution, over the ``config`` of the component); empty for the others.
     """
 
     id: str
@@ -124,6 +127,7 @@ class Variant:
     default_for: tuple[str, ...]
     batch: dict[str, int]
     weights: Weights | None
+    config: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -146,6 +150,7 @@ class Component:
             The threshold of the groups (``ml/groups.py``) was chosen on DINOv2 embeddings; a component whose
             embeddings are much closer to each other (SigLIP 2) sets ``"near_duplicates": false`` in its file,
             and its embed job leaves the groups of the project as they are.
+        config: what every variant shares to build the network (a detector); empty for the others.
     """
 
     id: str
@@ -160,6 +165,24 @@ class Component:
     output: dict[str, str]
     variants: tuple[Variant, ...] = field(default_factory=tuple)
     near_duplicates: bool = True
+    config: dict[str, Any] = field(default_factory=dict)
+
+    def variant_config(self, variant: Variant) -> dict[str, Any]:
+        """Give the configuration of a variant: the one of the component with the variant's over it.
+
+        A nested object (``backbone_config``) is merged one level deep.
+
+        Args:
+            variant: a variant of this component.
+
+        Returns:
+            A new dictionary; empty when neither names a configuration.
+        """
+        merged: dict[str, Any] = {key: value for key, value in self.config.items()}
+        for key, value in variant.config.items():
+            base = merged.get(key)
+            merged[key] = {**base, **value} if isinstance(base, dict) and isinstance(value, dict) else value
+        return merged
 
     def variant(self, variant_id: str) -> Variant:
         """Find a variant.
@@ -260,6 +283,25 @@ def _is_hex(text: str, length: int) -> bool:
     return len(text) == length and all(char in "0123456789abcdef" for char in text)
 
 
+def _config(data: dict[str, Any], where: str = "") -> dict[str, Any]:
+    """Check the optional ``config`` object of a component or a variant.
+
+    Args:
+        data: the component file or one of its variants.
+        where: the prefix of the field in an error.
+
+    Returns:
+        A copy of the object; empty when there is none.
+
+    Raises:
+        ComponentError: if it is not an object.
+    """
+    value = data.get("config", {})
+    if not isinstance(value, dict):
+        raise ComponentError(where + "config", "must be an object")
+    return dict(value)
+
+
 def _weights(data: Any, where: str) -> Weights | None:
     """Check the weights of a variant.
 
@@ -342,6 +384,7 @@ def _variants(data: dict[str, Any]) -> tuple[Variant, ...]:
                 default_for=default_for,
                 batch=dict(batch),
                 weights=_weights(item.get("weights"), where + "weights"),
+                config=_config(item, where),
             )
         )
     for attribute in ("id", "alias"):
@@ -456,6 +499,7 @@ def validate_component(data: Any, path: Path) -> Component:
         output={key: str(value) for key, value in output.items()},
         variants=_variants(data),
         near_duplicates=near_duplicates,
+        config=_config(data),
     )
 
 

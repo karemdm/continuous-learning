@@ -1,0 +1,104 @@
+{
+  "manifest_version": 1,
+  "id": "det-finetune-rfdetr",
+  "family_version": 1,
+  "functionality": "detection",
+  "approach": "finetune",
+  "name": {"pt": "Ajuste fino (RF-DETR)", "en": "Fine-tuning (RF-DETR)"},
+  "summary": {
+    "pt": "Treina um detector RF-DETR pré-treinado com todas as suas caixas. Para cerca de 30 caixas por classe ou mais; cada classe nova pede um novo treino. O treino é longo sem GPU.",
+    "en": "Trains a pretrained RF-DETR detector on all your boxes. For about 30 boxes per class or more; each new class needs a new training. The training is long without a GPU."
+  },
+  "extra": "rfdetr",
+  "requires": ["torch", "transformers", "scipy"],
+  "components": ["rfdetr"],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/roboflow/rf-detr",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "slow", "cpu": "slow"},
+  "needs": {"data": ["boxes"], "min_per_class": 30, "uses_normal_class": false},
+  "produces": ["boxes"],
+  "operations": {
+    "fit": {"where": "worker", "lane": "device"},
+    "predict": {"where": "worker", "lane": "device"},
+    "self_check": {"where": "worker", "lane": "device"}
+  },
+  "artefact": "weights",
+  "variants": [
+    {"id": "nano", "label": "RF-DETR Nano", "params_m": 30.5, "component_variants": ["rfdetr:nano"],
+     "default_for": ["cpu"]},
+    {"id": "small", "label": "RF-DETR Small", "params_m": 32.1, "component_variants": ["rfdetr:small"]},
+    {"id": "medium", "label": "RF-DETR Medium", "params_m": 33.7, "component_variants": ["rfdetr:medium"]},
+    {"id": "base", "label": "RF-DETR Base", "params_m": 32.2, "component_variants": ["rfdetr:base"],
+     "default_for": ["cuda", "mps"]},
+    {"id": "large", "label": "RF-DETR Large", "params_m": 33.9, "component_variants": ["rfdetr:large"]}
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "epochs": {
+        "type": "integer", "minimum": 1, "maximum": 300, "default": 50, "x-default-by-device": {"cpu": 20},
+        "x-label": {"pt": "Épocas", "en": "Epochs"},
+        "x-help": {"pt": "Quantas vezes no máximo o treino percorre as imagens.", "en": "The most passes the training makes over the images."}
+      },
+      "batch_size": {
+        "type": "integer", "minimum": 1, "maximum": 64, "default": 4, "x-default-by-device": {"cpu": 2},
+        "x-label": {"pt": "Tamanho do batch", "en": "Batch size"},
+        "x-help": {"pt": "Imagens por passo; os passos se somam até cerca de 16 imagens por atualização.", "en": "Images per step; steps add up to about 16 images per update."},
+        "x-advanced": true
+      },
+      "learning_rate": {
+        "type": "number", "minimum": 0.000001, "maximum": 0.01, "default": 0.0001,
+        "x-label": {"pt": "Taxa de aprendizado", "en": "Learning rate"},
+        "x-help": {"pt": "A do detector; o backbone usa 1,5 vez esta.", "en": "Of the detector; the backbone uses 1.5 times this."},
+        "x-advanced": true
+      },
+      "freeze_backbone": {
+        "type": "boolean", "default": false,
+        "x-label": {"pt": "Congelar o backbone", "en": "Freeze the backbone"},
+        "x-help": {"pt": "Treina só o decodificador e as cabeças: mais rápido, em geral menos preciso.", "en": "Trains only the decoder and the heads: faster, usually less accurate."},
+        "x-advanced": true
+      },
+      "resolution": {
+        "type": "string", "enum": ["auto", "384", "448", "512", "576", "640", "704", "768"], "default": "auto",
+        "x-label": {"pt": "Resolução", "en": "Resolution"},
+        "x-help": {"pt": "O lado da imagem na entrada da rede. Automática: a da variante. Maior ajuda objetos pequenos e é mais lenta.", "en": "The side of the image at the input of the network. Automatic: the one of the variant. Larger helps small objects and is slower."},
+        "x-advanced": true
+      },
+      "patience": {
+        "type": "integer", "minimum": 0, "maximum": 100, "default": 10,
+        "x-label": {"pt": "Paciência", "en": "Patience"},
+        "x-help": {"pt": "Para depois de tantas épocas sem melhorar o mAP50 da validação (0: nunca para antes).", "en": "Stops after this many epochs without a better validation mAP50 (0: never stops early)."},
+        "x-advanced": true
+      },
+      "score_threshold": {
+        "type": "number", "minimum": 0.05, "maximum": 0.95, "default": 0.3,
+        "x-label": {"pt": "Limiar de score", "en": "Score threshold"},
+        "x-help": {"pt": "Caixas com score menor não viram sugestão.", "en": "Boxes with a lower score do not become suggestions."}
+      },
+      "nms_iou": {
+        "type": "number", "minimum": 0.3, "maximum": 0.95, "default": 0.7,
+        "x-label": {"pt": "IoU do NMS", "en": "NMS IoU"},
+        "x-help": {"pt": "Uma caixa que cobre outra melhor da mesma classe a partir deste IoU é removida.", "en": "A box that overlaps a better box of its class by this IoU or more is removed."},
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number", "minimum": 0.1, "maximum": 0.5, "default": 0.2,
+        "x-label": {"pt": "Parte para validação", "en": "Validation share"}, "x-advanced": true
+      },
+      "seed": {
+        "type": "integer", "minimum": 0, "maximum": 2147483647, "default": 0,
+        "x-label": {"pt": "Semente", "en": "Seed"}, "x-advanced": true
+      }
+    }
+  },
+  "maturity": "experimental",
+  "group": "dino",
+  "worker": "../../workers/det_finetune.py"
+}

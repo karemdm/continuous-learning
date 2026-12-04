@@ -64,7 +64,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Detection | derived | Boxes from regions or anomaly map | inherits | good | | planned |
 | Detection | matching | SAM 2.1 + DINOv2 (No-Time-to-Train style) | Apache-2.0 | batch only | GPU, few boxes | available |
 | Detection | matching | OWLv2 image-conditioned | Apache-2.0 | batch only | | planned |
-| Detection | finetune | RF-DETR Nano to Large | Apache-2.0 (XL/2XL: PML 1.0, not offered) | Nano, warned | GPU and CPU once there are enough boxes | planned |
+| Detection | finetune | RF-DETR Nano to Large (`det-finetune-rfdetr`) | Apache-2.0 (XL/2XL: PML 1.0, not offered) | Nano, warned | GPU and CPU once there are enough boxes | in progress |
 | Detection | finetune | D-FINE or RT-DETR (second DETR family) | Apache-2.0 [Verify] | slow, warned | | planned |
 | Detection | matching | SAM 3 exemplars | SAM License, gated | not viable | | planned |
 | Instance seg. | derived | Detector boxes + SAM 2.1 box prompt | Apache-2.0 | batch only | GPU and CPU | planned |
@@ -115,11 +115,14 @@ src/continuous_learning/ml/
   workers/_sam_masks.py      automatic masks from a grid of points (NumPy + Pillow): filters, suppression, upscale
   workers/det_matching.py    worker of det-matching-ntt (SAM 2.1 + DINOv2 by example, no training): fit, predict, self_check
   workers/_matching.py       matching by example (NumPy): mask pooling, scores against exemplars and negatives, tuning
+  workers/det_finetune.py    worker of det-finetune-rfdetr (the loop, the validation mAP50, the files): fit, predict, self_check
+  workers/_rfdetr.py         its network: RF-DETR of transformers, pretrained weights, optimiser, queries to boxes
   workers/finetune.py        worker of the fine-tuning families (torch + timm; LoRA in plain torch): fit, predict, export, self_check
   workers/anomalydino.py     worker of ano-anomalydino (torch + timm): Normal patch bank (fit), score maps (predict), self_check
   workers/_anomaly.py        its scoring (NumPy): k-NN merge, top-1% aggregation, foreground mask and when to use it
   components.py              component files, variants, extractor fingerprint
-  components/<id>.json       a shared network (today dinov2): preprocessing, output, pinned weights per variant
+  components/<id>.json       a shared network (backbone, segmenter or detector): preprocessing, output, pinned weights
+                             per variant; a detector also its architecture (`config`, merged with the variant's)
   weights.py                 consented download, SHA-256 check, cache under the workspace
   embeddings.py              EmbeddingStore: the workspace cache keyed by (image hash, extractor_fp)
   embed.py                   the ml_embed job: weights, missing images, worker, segments, groups

@@ -1,0 +1,198 @@
+"""The worker of ``det-finetune-rfdetr`` with the NumPy engine, and with the real network (marked ``ml``):
+random weights on two images, and the pretrained weights of the component when they are in the cache."""
+
+import importlib.util
+import io
+import json
+import os
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from continuous_learning.ml.components import Components
+from continuous_learning.ml.families import Families
+from continuous_learning.ml.runner import RUN_SCRIPT
+from continuous_learning.ml.workers._protocol import Session
+
+WORKERS = Path(RUN_SCRIPT).parent
+FAKE = {"test": {"fake": True}}
+FAST = {"epochs": 3, "batch_size": 2, "patience": 0}
+
+
+def load_worker():
+    """Import the worker the way run.py does: its neighbours are on the path."""
+    sys.path.insert(0, str(WORKERS))
+    try:
+        spec = importlib.util.spec_from_file_location("det_finetune_under_test", WORKERS / "det_finetune.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(WORKERS))
+    return module
+
+
+worker = load_worker()
+
+
+def picture(path: Path, shade: int) -> dict:
+    """A flat picture of one shade, as ``{id, path}``."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.full((24, 32, 3), shade, dtype=np.uint8)).save(path)
+    return {"id": path.stem.rjust(16, "0"), "path": str(path)}
+
+
+def view(path: Path, items: list[dict], shades: list[int]) -> Path:
+    """Write a dataset view: dark images have a box of c001 on the left, bright ones of c002 on the right."""
+    lines = [
+        {
+            "image_id": item["id"],
+            "path": item["path"],
+            "w": 32,
+            "h": 24,
+            "objects": [
+                {"kind": "box", "class": "c001", "bbox": [0.1, 0.2, 0.3, 0.4]}
+                if shade < 128
+                else {"kind": "box", "class": "c002", "bbox": [0.6, 0.2, 0.3, 0.4]}
+            ],
+            "absent": [],
+            "complete": True,
+        }
+        for item, shade in zip(items, shades, strict=True)
+    ]
+    path.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
+    return path
+
+
+def spec_of(folder: Path, **params) -> dict:
+    shades = [20, 40, 220, 240]
+    train = [picture(folder / "t" / f"{n}.png", shade) for n, shade in enumerate(shades)]
+    check = [picture(folder / "v" / f"{n + 10}.png", shade) for n, shade in enumerate([30, 230])]
+    targets = [picture(folder / "p" / f"{n + 20}.png", shade) for n, shade in enumerate([25, 235])]
+    return {
+        **FAKE,
+        "seed": 3,
+        "params": {**FAST, **params},
+        "out_dir": str(folder / "out"),
+        "inputs": {
+            "classes": ["c001", "c002"],
+            "dataset": str(view(folder / "dataset.jsonl", train, shades)),
+            "validation_dataset": str(view(folder / "validation.jsonl", check, [30, 230])),
+            "validation": check,
+            "predict": targets,
+        },
+    }
+
+
+def session() -> tuple[Session, io.StringIO]:
+    out = io.StringIO()
+    return Session("j1", out), out
+
+
+def read_boxes(path: Path) -> dict[str, list[dict]]:
+    lines = [json.loads(text) for text in path.read_text(encoding="utf-8").splitlines() if text.strip()]
+    return {line["image_id"]: line["boxes"] for line in lines}
+
+
+def test_det_finetune_passes_the_detection_contract(detection_contract, tmp_path, monkeypatch):
+    detection_contract.check_family("det-finetune-rfdetr", tmp_path, monkeypatch, extra=FAKE, params=FAST)
+
+
+def test_the_manifest_declares_a_finetune_detector_on_the_rfdetr_component():
+    family = Families().get("det-finetune-rfdetr")
+    assert (family.functionality, family.approach, family.artefact) == ("detection", "finetune", "weights")
+    assert family.components == ("rfdetr",) and family.extra == "rfdetr"
+    assert [variant["id"] for variant in family.variants] == ["nano", "small", "medium", "base", "large"]
+    component = Components().get("rfdetr")
+    assert {variant.id for variant in component.variants} == {variant["id"] for variant in family.variants}
+
+
+def test_fit_reports_every_epoch_keeps_the_best_and_finds_the_class_by_shade(tmp_path):
+    spec = spec_of(tmp_path)
+    live, out = session()
+    result = worker.Family(spec).fit(live)
+    assert result["trained"] is True and result["epochs_run"] == 3
+    epochs = [json.loads(line) for line in out.getvalue().splitlines() if '"epoch"' in line]
+    assert [item["epoch"] for item in epochs] == [1, 2, 3]
+    assert all("val_map50" in item["metrics"] for item in epochs)
+    assert 1 <= result["best_epoch"] <= 3 and result["validation"]["map50"] == pytest.approx(1.0)
+    found = read_boxes(tmp_path / "out" / "boxes.jsonl")
+    dark, bright = (found[item["id"]] for item in spec["inputs"]["predict"])
+    assert max(dark, key=lambda box: box["score"])["class"] == "c001"
+    assert max(bright, key=lambda box: box["score"])["class"] == "c002"
+    description = json.loads((tmp_path / "out" / "weights" / "model.json").read_text(encoding="utf-8"))
+    assert description["classes"] == ["c001", "c002"] and description["file"] == "model.npz"
+
+
+def test_without_validation_boxes_the_last_epoch_is_kept(tmp_path):
+    spec = spec_of(tmp_path)
+    del spec["inputs"]["validation_dataset"]
+    result = worker.Family(spec).fit(session()[0])
+    assert result["trained"] is True and result["best_epoch"] == 3
+
+
+def test_patience_stops_when_the_validation_does_not_improve(tmp_path):
+    spec = spec_of(tmp_path, epochs=10, patience=1)
+    result = worker.Family(spec).fit(session()[0])
+    assert result["epochs_run"] < 10
+
+
+def test_an_unreadable_training_image_is_warned_and_skipped(tmp_path):
+    spec = spec_of(tmp_path)
+    Path(spec["inputs"]["predict"][0]["path"]).unlink()
+    lines = Path(spec["inputs"]["dataset"]).read_text(encoding="utf-8").splitlines()
+    first = json.loads(lines[0])
+    Path(first["path"]).unlink()
+    live, out = session()
+    assert worker.Family(spec).fit(live)["trained"] is True
+    assert out.getvalue().count('"bad_image"') >= 2
+
+
+def test_map50_counts_a_duplicate_as_a_false_positive():
+    truth = {"a": (np.array([[0.1, 0.1, 0.2, 0.2]], np.float32), np.array([0]))}
+    box = np.array([[0.1, 0.1, 0.2, 0.2], [0.1, 0.1, 0.2, 0.2]], np.float32)
+    found = {"a": (box, np.array([0, 0]), np.array([0.9, 0.8], np.float32))}
+    assert worker.map50(truth, found, 2) == pytest.approx(1.0)
+    assert worker.map50(truth, {}, 2) == 0.0
+    assert worker.map50({}, found, 2) == 0.0
+
+
+def test_to_centres_moves_the_corner_to_the_centre():
+    assert np.allclose(worker.to_centres(np.array([[0.1, 0.2, 0.4, 0.6]])), [[0.3, 0.5, 0.4, 0.6]])
+
+
+@pytest.mark.ml
+def test_the_real_network_with_random_weights_keeps_the_contract():
+    for name in ("torch", "transformers", "scipy"):
+        pytest.importorskip(name)
+    component = Components().get("rfdetr")
+    config = component.variant_config(component.variant("nano"))
+    config.pop("resolution")
+    spec = {
+        "test": {"random_weights": True},
+        "seed": 0,
+        "params": {"batch_size": 2},
+        "component": {"detector": {"config": config, "size": 384}},
+    }
+    assert worker.Family(spec).self_check(session()[0])["ok"] is True
+
+
+@pytest.mark.ml
+def test_the_pretrained_nano_learns_two_shades_on_a_few_epochs(tmp_path):
+    for name in ("torch", "transformers", "scipy"):
+        pytest.importorskip(name)
+    weights = os.environ.get("CL_RFDETR_NANO_WEIGHTS")  # the model.safetensors of the component, once cached
+    if not weights or not Path(weights).is_file():
+        pytest.skip("the pretrained weights of rfdetr:nano are not in the cache")
+    component = Components().get("rfdetr")
+    config = component.variant_config(component.variant("nano"))
+    spec = spec_of(tmp_path, epochs=4, batch_size=2, learning_rate=0.0002)
+    spec.pop("test")
+    spec["component"] = {"detector": {"config": config, "size": config.pop("resolution"), "weights": weights}}
+    result = worker.Family(spec).fit(session()[0])
+    assert result["trained"] is True and np.isfinite(result["history"][-1]["loss"])
+    assert set(read_boxes(tmp_path / "out" / "boxes.jsonl")) == {
+        item["id"] for item in spec["inputs"]["predict"]
+    }

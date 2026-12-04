@@ -445,6 +445,43 @@ def test_a_matching_worker_gets_both_networks_and_its_cache_folders(tmp_path, mo
     )
 
 
+def test_a_detector_worker_gets_its_architecture_and_the_input_size_of_its_variant(tmp_path, monkeypatch):
+    family = Families().get("det-finetune-rfdetr")
+    variant = next(item for item in family.variants if item["id"] == "base")
+    choice = detect.DetectChoice(family, variant, "cpu", {}, variant_parts(Components(), variant))
+    monkeypatch.setattr(detect, "ensure_weights", lambda root, component, variant, *rest: root / variant.id)
+    context = type("Context", (), {"progress": None, "cancelled": None})()
+    (spec,) = detect.component_specs(tmp_path, choice, False, context).values()
+    assert set(detect.component_specs(tmp_path, choice, False, context)) == {detect.DETECTOR_ROLE}
+    assert spec["size"] == 560 and "resolution" not in spec["config"]
+    assert spec["config"]["backbone_config"]["patch_size"] == 14 and spec["weights"] == str(tmp_path / "base")
+    assert detect.cache_inputs(tmp_path, choice) == {}
+
+
+seen_inputs: list[dict] = []  # what ``spy_on_inputs`` read when the worker spec was made
+
+
+def spy_on_inputs(job_id, family, variant, device, operation, params, component, inputs):
+    given = inputs.get("validation_dataset")
+    rows = Path(given).read_text(encoding="utf-8").splitlines() if given else []
+    seen_inputs.append({**inputs, "rows": [json.loads(row) for row in rows]})
+    return REAL_WORKER_SPEC(job_id, family, variant, device, operation, params, component, inputs)
+
+
+def test_only_a_family_that_trains_gets_the_boxes_of_the_validation_images(kit, monkeypatch):
+    kit.populate(teach=12, references=2, unlabelled=1)
+    monkeypatch.setattr(detect, "worker_spec", spy_on_inputs)
+    seen_inputs.clear()
+    monkeypatch.setattr(detect, "FINETUNE", "another approach")
+    assert kit.scheduler.wait(kit.train().id, WAIT).state == "done"
+    monkeypatch.setattr(detect, "FINETUNE", Families().get("fake-detect").approach)  # it trains
+    assert kit.scheduler.wait(kit.train().id, WAIT).state == "done"
+    plain, trained = seen_inputs
+    assert "validation_dataset" not in plain
+    assert {row["image_id"] for row in trained["rows"]} == {item["id"] for item in trained["validation"]}
+    assert all(row["objects"] for row in trained["rows"])
+
+
 def support_as_drawn(original, folder, name, classes, images, project_id, ids):
     """Stand in for ``detect.predicted``: the held-out support boxes are the boxes the person drew."""
     if name != detect.SUPPORT_FILE:

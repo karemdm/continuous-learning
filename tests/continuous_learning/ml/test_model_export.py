@@ -93,6 +93,10 @@ def test_refusals_before_queueing(train_kit, tmp_path):
     write_card(train_kit.images.projects.path_of(train_kit.pid), 2, {"type": "classification", "family": "x"})
     with pytest.raises(ModelNotExportable):  # a memory version learned before the head was kept
         export(train_kit, tmp_path / "m", train_kit.devices, number=2)
+    project_dir = train_kit.images.projects.path_of(train_kit.pid)
+    write_card(project_dir, 3, {"type": "classification", "family": "x", "approach": "finetune"})
+    with pytest.raises(ModelNotExportable):  # a detector: no component of its own on the card
+        export(train_kit, tmp_path / "m", train_kit.devices, number=3)
 
 
 def test_a_folder_filled_while_the_job_ran_is_never_overwritten(train_kit, tmp_path):

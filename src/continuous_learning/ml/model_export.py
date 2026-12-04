@@ -353,7 +353,7 @@ def submit_model_export(
         ProjectNotFound: if the project does not exist.
         TypeNotFound: if the project does not have the annotation type.
         ModelNotFound: if the version does not exist.
-        ModelNotExportable: if the version is a memory one learned before its head was kept.
+        ModelNotExportable: if the version is a memory one learned before its head was kept, or a detector.
         WeightsConsentRequired: if the weights of the backbone of a memory version are no longer cached.
         ExportFolderInsideWorkspace: if the folder is in the workspace.
         ExportFolderNotEmpty: if the folder has something in it.
@@ -367,6 +367,8 @@ def submit_model_export(
     card = version_card(project_dir, annotation_type, number)
     finetuned = card.get("approach") == FINETUNE
     if not finetuned and not (version_dir(project_dir, number) / HEAD_FILE).is_file():
+        raise ModelNotExportable(number)
+    if finetuned and "component" not in card:  # a detector: its export is not written yet
         raise ModelNotExportable(number)
     target = check_export_folder(folder, scheduler.workspace.root)
     probe = devices.get()

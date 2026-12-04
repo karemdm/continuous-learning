@@ -1,0 +1,1 @@
+- New detection family `det-finetune-rfdetr`: an RF-DETR detector (Nano, Small, Medium, Base or Large, Apache-2.0 weights pinned on the hub) fine-tuned on every box of the type, with epochs, early stop on the validation mAP50, cancel and the `rfdetr` extra installable from Models; the validation boxes now go to a family that trains, only to pick its best epoch (#218).

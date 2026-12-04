@@ -1,0 +1,331 @@
+"""The RF-DETR network of ``det-finetune-rfdetr``, through ``transformers`` (``RfDetrForObjectDetection``).
+
+Everything heavy is imported when the network is built (``torch``, ``transformers``, ``safetensors``), so the
+worker module loads in a Python without them and its tests run on the NumPy engine of ``det_finetune.py``.
+
+The network is built from the architecture the component gives (``component.detector.config``: the
+``RfDetrConfig`` of the variant, without its class names) with one output per class of the job. The pretrained
+weights are the ``model.safetensors`` the server downloaded with the person's consent (pinned revision and
+SHA-256); the tensors of the class heads, whose shape depends on the number of classes, are left out and start
+new. The worker never downloads anything. ``spec["test"]["random_weights"]`` builds the network without
+weights (the self-check and the contract tests with the real network).
+
+**Training** follows the recipe of the RF-DETR authors: AdamW with weight decay 1e-4, the backbone at 1.5
+times the learning rate of the rest (or frozen with ``freeze_backbone``), gradients clipped to a norm of 0.1,
+batches accumulated to about 16 images, a cosine schedule over the epochs. The loss is the one the model
+computes from the labels (focal classification, L1 and generalised IoU on boxes, Hungarian matching): boxes go
+in as relative ``(cx, cy, w, h)``, which a squash resize leaves unchanged.
+
+**Prediction**: the sigmoid of the class logits gives, for each of the 300 queries, its best class and its
+score; the ``MAX_BOXES`` best queries become boxes (relative ``x, y, w, h``). The core applies the threshold
+and the suppression.
+"""
+
+import importlib
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+BACKBONE_PREFIX = "model.backbone"
+BACKBONE_LR_FACTOR = 1.5
+WEIGHT_DECAY = 1e-4
+CLIP_NORM = 0.1
+EFFECTIVE_BATCH = 16  # images per optimiser step, accumulating the batches
+MAX_BOXES = 100  # the best queries kept per image
+WEIGHTS_NAME = "model.safetensors"
+
+
+def block_of(config: dict[str, Any]) -> int:
+    """Give the side every input resolution must be a multiple of: the patch size times the windows.
+
+    Args:
+        config: the architecture (its ``backbone_config``).
+
+    Returns:
+        ``patch_size * num_windows`` (32 for most variants, 56 for Base).
+    """
+    backbone: dict[str, Any] = config.get("backbone_config") or {}
+    return int(backbone.get("patch_size", 16)) * int(backbone.get("num_windows", 2))
+
+
+def fit_resolution(asked: int, block: int) -> int:
+    """Round an input resolution to the nearest multiple of the block, at least one block.
+
+    Args:
+        asked: the resolution asked for, in pixels.
+        block: the multiple.
+
+    Returns:
+        The resolution the network runs at.
+    """
+    return max(block, int(round(asked / block)) * block)
+
+
+class RfDetrEngine:
+    """RF-DETR from ``transformers``, trained and run on one device.
+
+    Args:
+        spec: the content of ``spec.json``.
+    """
+
+    def __init__(self, spec: dict[str, Any]) -> None:
+        component: dict[str, Any] = (spec.get("component") or {}).get("detector") or {}
+        params: dict[str, Any] = spec.get("params") or {}
+        self.config: dict[str, Any] = dict(component.get("config") or {})
+        self.weights = component.get("weights")
+        asked = params.get("resolution", "auto")
+        native = int(component.get("size", 384))
+        self.size = fit_resolution(native if str(asked) == "auto" else int(asked), block_of(self.config))
+        self.mean = [float(value) for value in component.get("mean", [0.485, 0.456, 0.406])]
+        self.std = [float(value) for value in component.get("std", [0.229, 0.224, 0.225])]
+        self.interpolation = str(component.get("interpolation", "bilinear"))
+        self.device = str(spec.get("device") or "cpu")
+        self.seed = int(spec.get("seed") or params.get("seed") or 0)
+        self.learning_rate = float(params.get("learning_rate", 1e-4))
+        self.freeze_backbone = bool(params.get("freeze_backbone", False))
+        self.epochs = max(1, int(params.get("epochs", 1)))
+        self.batch_size = max(1, int(params.get("batch_size", 4)))
+        self.random_weights = bool((spec.get("test") or {}).get("random_weights"))
+        self.mirror = True  # the training images are mirrored at random
+        self.torch: Any = None
+        self.model: Any = None
+        self.optimizer: Any = None
+        self.schedule: Any = None
+        self.accumulated = 0
+        self.dropped: list[str] = []
+
+    def modules(self) -> tuple[Any, Any]:
+        """Import ``torch`` and ``transformers``.
+
+        Returns:
+            The two modules.
+        """
+        self.torch = importlib.import_module("torch")
+        return self.torch, importlib.import_module("transformers")
+
+    def network_config(self, classes: list[str]) -> dict[str, Any]:
+        """Give the ``RfDetrConfig`` arguments of the variant with one output per class.
+
+        Args:
+            classes: the class ids of the job.
+
+        Returns:
+            The arguments.
+        """
+        names = {number: name for number, name in enumerate(classes)}
+        return {
+            **self.config,
+            "id2label": names,
+            "label2id": {name: number for number, name in names.items()},
+        }
+
+    def build(self, classes: list[str], pretrained: bool) -> None:
+        """Build the network, with the pretrained weights when asked, and its optimiser.
+
+        Args:
+            classes: the class ids of the job.
+            pretrained: load ``component.detector.weights`` (always false with ``random_weights``).
+
+        Raises:
+            FileNotFoundError: if the pretrained weights file is missing.
+        """
+        torch, transformers = self.modules()
+        torch.manual_seed(self.seed)
+        config = transformers.RfDetrConfig(**self.network_config(classes))
+        model = transformers.RfDetrForObjectDetection(config)
+        if pretrained and not self.random_weights:
+            if not self.weights or not Path(str(self.weights)).is_file():
+                raise FileNotFoundError(f"weights file not found: {self.weights}")
+            self.load_pretrained(model, Path(str(self.weights)))
+        if self.freeze_backbone:
+            for name, parameter in model.named_parameters():
+                if name.startswith(BACKBONE_PREFIX):
+                    parameter.requires_grad_(False)
+        self.model = model.to(self.device)
+        self.make_optimiser()
+
+    def load_pretrained(self, model: Any, path: Path) -> None:
+        """Copy the pretrained tensors whose name and shape match; the class heads start new.
+
+        Args:
+            model: the network.
+            path: the ``model.safetensors`` file.
+        """
+        load_file = importlib.import_module("safetensors.torch").load_file
+        stored: dict[str, Any] = load_file(str(path))
+        own = model.state_dict()
+        kept = {
+            name: tensor
+            for name, tensor in stored.items()
+            if name in own and tuple(own[name].shape) == tuple(tensor.shape)
+        }
+        self.dropped = sorted(set(stored) - set(kept))
+        model.load_state_dict(kept, strict=False)
+
+    def make_optimiser(self) -> None:
+        """Make AdamW (the backbone at 1.5 times the learning rate) and the cosine schedule."""
+        torch = self.torch
+        backbone = [
+            parameter
+            for name, parameter in self.model.named_parameters()
+            if parameter.requires_grad and name.startswith(BACKBONE_PREFIX)
+        ]
+        rest = [
+            parameter
+            for name, parameter in self.model.named_parameters()
+            if parameter.requires_grad and not name.startswith(BACKBONE_PREFIX)
+        ]
+        groups = [{"params": rest, "lr": self.learning_rate}]
+        if backbone:
+            groups.append({"params": backbone, "lr": self.learning_rate * BACKBONE_LR_FACTOR})
+        self.optimizer = torch.optim.AdamW(groups, weight_decay=WEIGHT_DECAY)
+        self.schedule = torch.optim.lr_scheduler.CosineAnnealingLR(self.optimizer, T_max=self.epochs)
+        self.accumulated = 0
+
+    def tensor(self, pixels: np.ndarray) -> Any:
+        """Move a batch to the device.
+
+        Args:
+            pixels: float32 ``(N, 3, size, size)``, normalised.
+
+        Returns:
+            The tensor.
+        """
+        return self.torch.from_numpy(np.ascontiguousarray(pixels)).to(self.device)
+
+    def train_step(self, pixels: np.ndarray, targets: list[tuple[np.ndarray, np.ndarray]]) -> float:
+        """Learn from one batch; the optimiser steps once about ``EFFECTIVE_BATCH`` images were seen.
+
+        Args:
+            pixels: float32 ``(N, 3, size, size)``.
+            targets: per image, its relative ``(cx, cy, w, h)`` boxes ``(n, 4)`` and class numbers ``(n,)``.
+
+        Returns:
+            The loss of the batch.
+        """
+        torch = self.torch
+        self.model.train()
+        labels = [
+            {
+                "class_labels": torch.from_numpy(classes.astype(np.int64)).to(self.device),
+                "boxes": torch.from_numpy(boxes.astype(np.float32)).to(self.device),
+            }
+            for boxes, classes in targets
+        ]
+        steps = max(1, EFFECTIVE_BATCH // self.batch_size)
+        loss = self.model(pixel_values=self.tensor(pixels), labels=labels).loss
+        (loss / steps).backward()
+        self.accumulated += 1
+        if self.accumulated >= steps:
+            self.step()
+        return float(loss.detach().cpu())
+
+    def step(self) -> None:
+        """Clip the gradients and step the optimiser."""
+        parameters = [item for item in self.model.parameters() if item.requires_grad]
+        self.torch.nn.utils.clip_grad_norm_(parameters, CLIP_NORM)
+        self.optimizer.step()
+        self.optimizer.zero_grad(set_to_none=True)
+        self.accumulated = 0
+
+    def end_epoch(self) -> None:
+        """Step what is left of the accumulation and the schedule."""
+        if self.accumulated:
+            self.step()
+        self.schedule.step()
+
+    def predict(self, pixels: np.ndarray) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+        """Find the boxes of a batch.
+
+        Args:
+            pixels: float32 ``(N, 3, size, size)``.
+
+        Returns:
+            Per image: relative ``x, y, w, h`` boxes ``(n, 4)``, class numbers ``(n,)`` and scores ``(n,)``.
+        """
+        torch = self.torch
+        self.model.eval()
+        with torch.inference_mode():
+            found = self.model(pixel_values=self.tensor(pixels))
+            probabilities = found.logits.float().sigmoid().cpu().numpy()
+            centres = found.pred_boxes.float().cpu().numpy()
+        return [decode_queries(probabilities[row], centres[row]) for row in range(probabilities.shape[0])]
+
+    def state(self) -> dict[str, Any]:
+        """Copy the weights (the best epoch so far).
+
+        Returns:
+            Name to a CPU copy of each tensor.
+        """
+        return {name: value.detach().cpu().clone() for name, value in self.model.state_dict().items()}
+
+    def load_state(self, state: dict[str, Any]) -> None:
+        """Put back weights copied with ``state``.
+
+        Args:
+            state: the copy.
+        """
+        self.model.load_state_dict(state)
+
+    def save(self, folder: Path) -> str:
+        """Write the weights.
+
+        Args:
+            folder: the ``weights`` folder.
+
+        Returns:
+            The file name.
+        """
+        save_file = importlib.import_module("safetensors.torch").save_file
+        save_file(
+            {name: value.contiguous() for name, value in self.state().items()}, str(folder / WEIGHTS_NAME)
+        )
+        return WEIGHTS_NAME
+
+    def load(self, folder: Path, classes: list[str], file: str) -> None:
+        """Build the network of a version and load its weights.
+
+        Args:
+            folder: the ``weights`` folder.
+            classes: the classes of the version.
+            file: the weights file name.
+        """
+        self.random_weights = True
+        self.build(classes, pretrained=False)
+        load_file = importlib.import_module("safetensors.torch").load_file
+        self.model.load_state_dict(load_file(str(folder / file)))
+
+    def versions(self) -> dict[str, str]:
+        """Give the versions of the libraries, for the card.
+
+        Returns:
+            ``{torch, transformers}``.
+        """
+        torch, transformers = self.modules()
+        return {"torch": str(torch.__version__), "transformers": str(transformers.__version__)}
+
+
+def decode_queries(
+    probabilities: np.ndarray, centres: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Turn the queries of one image into its best boxes.
+
+    Args:
+        probabilities: ``(queries, classes)`` sigmoid scores.
+        centres: ``(queries, 4)`` relative ``(cx, cy, w, h)``.
+
+    Returns:
+        Relative ``x, y, w, h`` boxes, class numbers and scores of the ``MAX_BOXES`` best queries, best first,
+        clipped to the image.
+    """
+    labels = probabilities.argmax(axis=1)
+    scores = probabilities[np.arange(probabilities.shape[0]), labels]
+    order = np.argsort(-scores, kind="stable")[:MAX_BOXES]
+    cx, cy, w, h = (centres[order, column] for column in range(4))
+    x0 = np.clip(cx - w / 2, 0.0, 1.0)
+    y0 = np.clip(cy - h / 2, 0.0, 1.0)
+    x1 = np.clip(cx + w / 2, 0.0, 1.0)
+    y1 = np.clip(cy + h / 2, 0.0, 1.0)
+    boxes = np.stack([x0, y0, x1 - x0, y1 - y0], axis=1).astype(np.float32)
+    return boxes, labels[order].astype(np.int64), scores[order].astype(np.float32)

@@ -1,0 +1,61 @@
+"""The NumPy parts of the RF-DETR engine: the input resolution, the queries turned into boxes, the config."""
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from continuous_learning.ml.runner import RUN_SCRIPT
+
+sys.path.insert(0, str(Path(RUN_SCRIPT).parent))
+try:
+    import _rfdetr
+finally:
+    sys.path.remove(str(Path(RUN_SCRIPT).parent))
+
+
+def test_the_block_is_the_patch_size_times_the_windows():
+    assert _rfdetr.block_of({"backbone_config": {"patch_size": 14, "num_windows": 4}}) == 56
+    assert _rfdetr.block_of({}) == 32
+
+
+def test_a_resolution_is_rounded_to_the_block_and_never_below_it():
+    assert _rfdetr.fit_resolution(560, 56) == 560
+    assert _rfdetr.fit_resolution(640, 56) == 616
+    assert _rfdetr.fit_resolution(10, 32) == 32
+
+
+def test_the_engine_reads_the_component_and_the_parameters():
+    spec = {
+        "component": {
+            "detector": {"config": {"backbone_config": {"patch_size": 14, "num_windows": 4}}, "size": 560}
+        },
+        "params": {"resolution": "640", "learning_rate": 0.0002, "freeze_backbone": True},
+    }
+    engine = _rfdetr.RfDetrEngine(spec)
+    assert engine.size == 616 and engine.learning_rate == 0.0002 and engine.freeze_backbone is True
+    assert _rfdetr.RfDetrEngine({**spec, "params": {}}).size == 560
+
+
+def test_the_config_names_one_output_per_class():
+    engine = _rfdetr.RfDetrEngine({"component": {"detector": {"config": {"d_model": 256}}}})
+    config = engine.network_config(["c001", "c002"])
+    assert config["id2label"] == {0: "c001", 1: "c002"} and config["label2id"] == {"c001": 0, "c002": 1}
+    assert config["d_model"] == 256
+
+
+def test_the_best_queries_become_clipped_corner_boxes():
+    probabilities = np.array([[0.1, 0.9], [0.7, 0.2], [0.05, 0.01]], np.float32)
+    centres = np.array([[0.5, 0.5, 0.2, 0.4], [0.05, 0.5, 0.2, 0.2], [0.5, 0.5, 0.1, 0.1]], np.float32)
+    boxes, labels, scores = _rfdetr.decode_queries(probabilities, centres)
+    assert labels.tolist() == [1, 0, 0] and scores.tolist() == pytest.approx([0.9, 0.7, 0.05])
+    assert boxes[0].tolist() == pytest.approx([0.4, 0.3, 0.2, 0.4])
+    assert boxes[1].tolist() == pytest.approx([0.0, 0.4, 0.15, 0.2])
+
+
+def test_without_its_weights_file_the_network_is_not_built(tmp_path):
+    pytest.importorskip("transformers")
+    engine = _rfdetr.RfDetrEngine({"component": {"detector": {"weights": str(tmp_path / "missing")}}})
+    with pytest.raises(FileNotFoundError):
+        engine.build(["c001"], pretrained=True)

@@ -78,6 +78,20 @@ def test_the_in_tree_cnns_are_pinned_imagenet_networks_run_by_the_backbone_worke
     assert efficientnet.variant("b0").dim == 1280
 
 
+def test_the_in_tree_rfdetr_is_a_detector_of_five_apache_variants_with_their_architecture():
+    component = Components().get("rfdetr")
+    assert component.kind == "detector" and component.extra == "rfdetr"
+    assert [variant.id for variant in component.variants] == ["nano", "small", "medium", "base", "large"]
+    for variant in component.variants:
+        assert variant.weights.repo == f"Roboflow/rf-detr-{variant.id}"
+        assert variant.weights.licence == "Apache-2.0" and variant.weights.file == "model.safetensors"
+    base = component.variant_config(component.variant("base"))
+    assert base["resolution"] == 560 and base["backbone_config"]["patch_size"] == 14
+    assert base["backbone_config"]["hidden_size"] == 384  # the component's own, kept under the variant's
+    assert component.variant_config(component.variant("nano"))["decoder_layers"] == 2
+    assert component.default_variant("cpu").id == "nano" and component.default_variant("cuda").id == "base"
+
+
 def test_dinov2_and_siglip2_embeddings_never_share_a_cache():
     dinov2, siglip2 = load_component(DINOV2), load_component(SIGLIP2)
     dino = extractor_description(dinov2, dinov2.variant("vitb14"), 224)
@@ -120,7 +134,7 @@ def test_the_catalogue_finds_by_id_variant_or_alias(fake_components):
         catalogue.get("siglip2"),
         catalogue.get("siglip2").variant("vitb16"),
     )
-    assert catalogue.requires() == ["sam2", "timm", "torch"]
+    assert catalogue.requires() == ["sam2", "scipy", "timm", "torch", "transformers"]
     with pytest.raises(ComponentNotFound):
         catalogue.find("nothing")
     with pytest.raises(ComponentNotFound):
@@ -178,6 +192,8 @@ def bad(kit, change):
         (lambda d: d["variants"][0].update(weights="x"), "variants.0.weights"),
         (lambda d: d.update(worker="../../outside.py"), "worker"),
         (lambda d: d["variants"].__setitem__(0, "x"), "variants.0"),
+        (lambda d: d.update(config=[1]), "config"),
+        (lambda d: d["variants"][0].update(config="x"), "variants.0.config"),
     ],
 )
 def test_the_validator_names_the_field_at_fault(tmp_path, component_kit, change, field):

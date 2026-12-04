@@ -80,7 +80,8 @@ the consent is a person's) and for a minute after a training on its own ended; a
    (`not_enough_examples`).
 2. Training and validation are split by the main class of each image and by near-duplicate group, with the seed
    of the parameters. The worker gets the training images as `dataset.jsonl` and the validation images without
-   their boxes.
+   their boxes; a family that trains (`approach: finetune`) also gets their boxes as `validation.jsonl`, to pick
+   its best epoch (the levels are calibrated on the same images, as in classification; the measure never is).
 3. The worker writes its artefact, the boxes of the validation images and the boxes of every image nobody
    labelled in the type (the reference images among them), all as `boxes.jsonl`; the core checks them and applies
    NMS per class and the score threshold (`score_threshold`, `nms_iou`).
@@ -139,7 +140,7 @@ keep their `answers.json`, so two versions can be compared on the same reference
 | `det-derived-regions` | Connected components of a region or anomaly map | inherits the source family | none | good / good | source map | via source | practical | planned |
 | `det-matching-ntt` | SAM 2.1 automatic masks + DINOv2 patch tokens pooled under each mask, scored against the exemplars of each class and a negative bank (No-Time-to-Train style; own implementation, [card](../../src/continuous_learning/ml/families/det-matching-ntt/README.md)) | Apache-2.0 (code of the method and both components) [Fact] | four pairs: SAM 2.1 Hiera-T + DINOv2 ViT-S/14 (CPU default, 244 MB), Hiera-S + ViT-B/14 (GPU default), Hiera-B+ + ViT-B/14, Hiera-L + ViT-B/14; 36.8 nAP COCO 30-shot and 22.4 CD-FSOD with the large ones in the paper [Fact] | batch / good | SAM 1024 px; DINOv2 448 px (32 x 32 tokens) | partial (components) | practical | available |
 | `det-matching-owlv2` | OWLv2 image-conditioned queries (no text) | Apache-2.0 [Fact] | base patch16 [Fact]; about 600 MB [Estimate] | batch / good | 960 px [Verify] | [Verify] | experimental for abstract classes | planned |
-| `det-finetune-rfdetr` | RF-DETR | Apache-2.0 for Nano to Large; XL/2XL under PML 1.0 not offered [Fact] | Nano, Small, Medium, Base, Large; sizes [Verify] | Nano slow / good | multiples of the patch size per variant [Verify] | yes [Verify] | proven on RF100-VL style data | planned |
+| `det-finetune-rfdetr` | RF-DETR (`RfDetrForObjectDetection` of `transformers`), new class heads, the whole network fine-tuned on every box ([card](../../src/continuous_learning/ml/families/det-finetune-rfdetr/README.md)) | Apache-2.0 for Nano to Large; XL/2XL under PML 1.0 not offered [Fact] | Nano, Small, Medium, Base, Large: the COCO weights of `Roboflow/rf-detr-*`, pinned [Fact] | slow / good | 384 (Nano), 512, 576, 560 (Base), 704 px (Large); `resolution` rounds to the patch size times the windows | planned | experimental until compared with `det-matching-ntt` on the same reference boxes | in progress |
 | `det-finetune-dfine` | D-FINE or RT-DETR (second DETR family, no YOLO code) | Apache-2.0 [Verify] | S, M, L, X [Verify] | slow / good | 640 px | yes [Verify] | practical | planned |
 | `det-matching-sam3` | SAM 3 with exemplars | SAM License, gated [Fact] | 0.9 B | no / good | 1008 px | [Verify] | proven (paper) | planned |
 | `det-matching-countgd` | CountGD: Grounding DINO Swin-B trained to find all instances from exemplar boxes and/or a text name (#455) | MIT code and HF weights [Fact]; trained on FSC-147, terms unread, `research_only` until read [Verify] | `countgd` paper checkpoint, 1.2 GB [Fact]; Swin-B GroundingDINO and BERT as extra downloads [Fact] | no / good (GPU only; refuses without GPU) | exemplar boxes + optional text | no [Verify] | experimental for dense, repeated objects | planned |
@@ -253,7 +254,8 @@ regions are in the cache only scores again. The result is kept in `<workspace>/b
 | `score_threshold`, `nms_iou` | all | 0.3, 0.5; tuned on the support by cross-validation when `auto` |
 | `min_area` | derived | 0.1% of the image |
 | variant (the SAM 2.1 + DINOv2 pair), `points_per_side`, `top_k_exemplars` | ntt | Hiera-S + ViT-B on GPU, Hiera-T + ViT-S on CPU; 32 (16 on CPU); 5 |
-| `variant`, `resolution`, `epochs`, `lr`, `batch`, `freeze_backbone` | finetune | Base on GPU, Nano on CPU; family default; 50 GPU, 20 CPU |
+| `variant`, `resolution`, `epochs`, `learning_rate`, `batch_size`, `freeze_backbone`, `patience` | rfdetr | Base on GPU, Nano on CPU; the input of the variant; 50 (20 on CPU); 1e-4; 4 (2 on CPU); off; 10 |
+| `score_threshold`, `nms_iou` | rfdetr | 0.3, 0.7 (fixed: no tuning on the support) |
 
 ## Recommended family
 

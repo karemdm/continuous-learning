@@ -1,4 +1,4 @@
-"""The requirements of each extra the application can install (``ml``, ``sam``, ``onnx``).
+"""The requirements of each extra the application can install (``ml``, ``sam``, ``onnx``, ``rfdetr``).
 
 One table, written here, so the installation from the interface does not depend on the metadata of the
 installed package: it works when the application runs from a source tree and when it was installed before
@@ -38,6 +38,7 @@ EXTRA_REQUIREMENTS: dict[str, tuple[str, ...]] = {
         "SAM-2 @ git+https://github.com/facebookresearch/sam2@2b90b9f5ceec907a1c18123530e92e794ad901a4",
     ),
     "onnx": ("onnx>=1.16", "onnxruntime>=1.17"),
+    "rfdetr": ("torch>=2.2", "transformers>=5.9,<6", "scipy>=1.11"),
 }
 
 
