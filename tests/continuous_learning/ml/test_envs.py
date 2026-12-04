@@ -19,15 +19,19 @@ from continuous_learning.ml.envs import (
     CREATE,
     EnvState,
     can_receive_packages,
+    choose_index,
     clean_environment,
     env_dir,
     env_kind,
+    forget_extra,
     has_pip,
     index_url,
     install_target,
     managed_python,
+    nvidia_gpu,
     read_state,
     record_extra,
+    removable_extras,
     resolve_ml_python,
     run_create,
     submit_create,
@@ -116,6 +120,27 @@ def fake_venv(folder, with_pip=True):
         (site / "pip").mkdir(parents=True)
         (site / "pip" / "__init__.py").write_text("", encoding="utf-8")
     return python
+
+
+class Smi:
+    """A stand-in for ``subprocess.run`` of ``nvidia-smi -L``."""
+
+    def __init__(self, code=0, out=b"GPU 0: Some card (UUID: GPU-1)\n", error=None):
+        self.code = code
+        self.out = out
+        self.error = error
+        self.commands = []
+
+    def __call__(self, command, **options):
+        self.commands.append(command)
+        if self.error is not None:
+            raise self.error
+        return subprocess.CompletedProcess(command, self.code, self.out, b"")
+
+
+@pytest.fixture(autouse=True)
+def no_nvidia(monkeypatch):
+    monkeypatch.setattr(envs, "nvidia_gpu", lambda: False)
 
 
 @pytest.fixture
@@ -326,3 +351,59 @@ def test_a_real_empty_venv_is_found_as_a_venv(tmp_path):
     python = venv_python(folder)
     assert python.is_file() and venv_root(python) == folder
     assert not has_pip(folder) and not can_receive_packages(python)
+
+
+def test_without_nvidia_smi_there_is_no_gpu(monkeypatch):
+    monkeypatch.setattr(envs.shutil, "which", lambda name: None)
+    assert nvidia_gpu() is False
+
+
+@pytest.mark.parametrize(
+    ("smi", "found"),
+    [
+        (Smi(), True),
+        (Smi(code=9), False),
+        (Smi(out=b"No devices were found\n"), False),
+        (Smi(error=subprocess.TimeoutExpired("nvidia-smi", 1)), False),
+        (Smi(error=OSError("x")), False),
+    ],
+)
+def test_nvidia_smi_finds_a_gpu_only_when_it_answers_with_one(monkeypatch, smi, found):
+    monkeypatch.setattr(envs.shutil, "which", lambda name: "nvidia-smi")
+    monkeypatch.setattr(envs.subprocess, "run", smi)
+    assert nvidia_gpu() is found
+    assert smi.commands == [["nvidia-smi", "-L"]]
+
+
+def test_a_gpu_without_torch_chooses_the_cuda_index(monkeypatch):
+    monkeypatch.setattr(envs, "nvidia_gpu", lambda: True)
+    without_torch = Probe(python="p", ok=True, devices=(CPU,))
+    assert choose_index(without_torch, "Windows") == "cu126"
+    assert choose_index(without_torch, "Linux") == "cu126"
+
+
+def test_torch_that_sees_no_gpu_and_a_failed_probe_keep_the_cpu_choice(monkeypatch):
+    monkeypatch.setattr(envs, "nvidia_gpu", lambda: True)
+    with_torch = Probe(python="p", ok=True, torch="2.5", devices=(CPU,))
+    failed = Probe(python="p", ok=False, devices=(CPU,))
+    assert choose_index(with_torch, "Linux") == "cpu"
+    assert choose_index(failed, "Linux") == "cpu"
+    assert choose_index(failed, "Windows") == "pypi"
+
+
+def test_no_gpu_anywhere_keeps_the_cpu_choice():
+    assert choose_index(Probe(python="p", ok=True, devices=(CPU,)), "Linux") == "cpu"
+
+
+def test_an_extra_is_forgotten_and_the_index_kept(tmp_path):
+    write_state(tmp_path, EnvState(("ml", "sam"), "cu126"))
+    forget_extra(tmp_path, "ml")
+    assert read_state(tmp_path) == EnvState(("sam",), "cu126")
+
+
+def test_only_the_managed_environment_has_removable_extras(tmp_path):
+    python = fake_venv(env_dir(tmp_path))
+    write_state(env_dir(tmp_path), EnvState(("sam",), "cpu"))
+    assert removable_extras(None, tmp_path, python) == {"sam"}
+    assert removable_extras(Path("elsewhere"), tmp_path, python) == frozenset()
+    assert removable_extras(None, tmp_path, SERVER) == frozenset()

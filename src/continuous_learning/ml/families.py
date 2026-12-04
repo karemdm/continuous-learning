@@ -599,6 +599,21 @@ def availability(family: Family, probe: Probe) -> Availability:
     return Availability(status, missing, tuple(device.id for device in usable), recommended)
 
 
+def families_to_reinstall(families: "Families", probe: Probe) -> frozenset[str]:
+    """List the families whose extra is missing from the ML Python, so their versions need it installed again.
+
+    Args:
+        families: the catalogue.
+        probe: the device probe answer.
+
+    Returns:
+        The ids of the families that name an extra and lack a module; none when the probe did not answer.
+    """
+    if not probe.ok:
+        return frozenset()
+    return frozenset(item.id for item in families.select() if item.extra and probe.missing(item.requires))
+
+
 def runnable_kinds(family: Family) -> frozenset[str]:
     """List the device kinds a family runs on.
 

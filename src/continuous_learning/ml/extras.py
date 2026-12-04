@@ -3,8 +3,29 @@
 One table, written here, so the installation from the interface does not depend on the metadata of the
 installed package: it works when the application runs from a source tree and when it was installed before
 an extra existed. ``pyproject.toml`` lists the same requirements for ``pip install ".[<extra>]"``; a test
-keeps the two equal.
+keeps the two equal, also for the core requirements (``dependencies``).
+
+Removing an extra removes only its **exclusive** packages: the names of its requirements minus those of the
+extras that stay, of the core and of the application itself, which are never removable.
 """
+
+import re
+from collections.abc import Iterable
+
+APP_PACKAGE = "continuous-learning"
+CORE_REQUIREMENTS: tuple[str, ...] = (
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.9",
+    "pydantic>=2.7",
+    "numpy>=1.26",
+    "pillow>=10",
+    "keyring>=24",
+    "psutil>=5.9",
+)
+NAME = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
+SEPARATORS = re.compile(r"[-_.]+")
 
 EXTRA_REQUIREMENTS: dict[str, tuple[str, ...]] = {
     "ml": ("torch>=2.2", "timm>=1.0"),
@@ -29,3 +50,44 @@ def extra_requirements(extra: str) -> list[str]:
         The requirement lines; empty when the application does not install that extra.
     """
     return list(EXTRA_REQUIREMENTS.get(extra, ()))
+
+
+def requirement_name(line: str) -> str:
+    """Give the normalized name of the package a requirement line names.
+
+    Args:
+        line: a requirement (``torch>=2.2``, ``SAM-2 @ git+https://...``).
+
+    Returns:
+        The name in lower case with ``-`` between its parts (``sam-2``); empty when the line names none.
+    """
+    found = NAME.match(line)
+    return SEPARATORS.sub("-", found.group(1)).lower() if found else ""
+
+
+def protected_packages() -> frozenset[str]:
+    """Give the packages no removal touches: the core requirements and the application itself.
+
+    Returns:
+        Their normalized names.
+    """
+    return frozenset({requirement_name(APP_PACKAGE), *(requirement_name(line) for line in CORE_REQUIREMENTS)})
+
+
+def removable_packages(extra: str, remaining: Iterable[str]) -> list[str]:
+    """Give the packages removing an extra uninstalls: those only it needs.
+
+    Args:
+        extra: the extra to remove (``ml``).
+        remaining: the extras that stay installed.
+
+    Returns:
+        The normalized names of its requirements that no remaining extra, no core requirement and not the
+        application itself name, sorted; empty for an unknown extra.
+    """
+    kept = set(protected_packages())
+    for other in remaining:
+        if other != extra:
+            kept.update(requirement_name(line) for line in EXTRA_REQUIREMENTS.get(other, ()))
+    names = {requirement_name(line) for line in EXTRA_REQUIREMENTS.get(extra, ())}
+    return sorted(name for name in names if name and name not in kept)

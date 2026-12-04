@@ -22,6 +22,7 @@ from continuous_learning.ml.families import (
     ManifestError,
     availability,
     check_ready,
+    families_to_reinstall,
     load_manifest,
     resolve_params,
     validate_manifest,
@@ -291,3 +292,14 @@ def test_a_family_without_a_group_is_other_and_recommended_on_no_device():
     assert (family.group, family.recommended_for) == ("other", ())
     named = validate_manifest(changed(group="dino", recommended_for=["cpu", "cuda"]), FAKE)
     assert (named.group, named.recommended_for) == ("dino", ("cpu", "cuda"))
+
+
+def test_the_families_to_reinstall_are_those_that_lost_their_extra():
+    cpu = Device("cpu", "cpu", "x86", None, 8)
+    lost_timm = Probe(
+        python="p", ok=True, devices=(cpu,), modules={"torch": "2.5", "timm": None, "sam2": "1"}
+    )
+    found = families_to_reinstall(Families(), lost_timm)
+    assert {"cls-finetune-timm", "cls-memory-timm"} <= found
+    assert "det-matching-ntt" in found and "fake-memory" not in found  # it needs timm too
+    assert families_to_reinstall(Families(), Probe(python="p", ok=False)) == frozenset()

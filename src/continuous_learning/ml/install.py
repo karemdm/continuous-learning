@@ -28,6 +28,7 @@ import subprocess
 import threading
 from collections import deque
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
@@ -45,6 +46,7 @@ from continuous_learning.ml.devices import CPU, DeviceProbe
 from continuous_learning.ml.envs import env_dir, install_target, record_extra
 from continuous_learning.ml.extras import extra_requirements
 from continuous_learning.ml.families import Family
+from continuous_learning.ml.runner import CREATION_FLAGS, mask_secrets
 
 LOGGER = logging.getLogger(__name__)
 
@@ -168,6 +170,81 @@ def failure_cause(tail: Sequence[str]) -> str:
     return ""
 
 
+@dataclass(frozen=True)
+class PipRun:
+    """How a pip command ended.
+
+    Attributes:
+        code: its exit code (None when it was killed before it ended).
+        cancelled: the job was cancelled and pip stopped with every process it started.
+        timed_out: pip ran longer than the limit and was stopped.
+        tail: the last lines it printed, for the log only.
+        total: the steps the progress counted at the end.
+    """
+
+    code: int | None
+    cancelled: bool
+    timed_out: bool
+    tail: str
+    total: int
+
+
+def follow_pip(
+    command: Sequence[str], context: JobContext, steps: int, timeout: float | None = None
+) -> PipRun:
+    """Run a pip command, report a step per ``Collecting`` line and stop it on a cancel or after ``timeout``.
+
+    Args:
+        command: the command (the Python, ``-m pip`` and its arguments).
+        context: the job context (progress and cancel).
+        steps: the steps the progress counts first.
+        timeout: the seconds pip may run; None gives ``INSTALL_TIMEOUT``.
+
+    Returns:
+        How it ended.
+
+    Raises:
+        OSError: if pip does not start.
+    """
+    limit = INSTALL_TIMEOUT if timeout is None else timeout
+    tail: deque[str] = deque(maxlen=TAIL_LINES)
+    collected: list[int] = []
+    total = steps
+    context.progress(0, total, "steps")
+    process = subprocess.Popen(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        stdin=subprocess.DEVNULL,
+        text=True,
+        bufsize=1,
+        env=pip_environment(os.environ),
+        creationflags=CREATION_FLAGS,
+    )
+    reader = threading.Thread(target=read_output, args=(process, tail, collected), daemon=True)
+    reader.start()
+    cancelled = timed_out = False
+    waited = 0.0
+    reported = 0
+    while not (cancelled or timed_out):
+        try:
+            process.wait(POLL_SECONDS)
+            break
+        except subprocess.TimeoutExpired:
+            waited += POLL_SECONDS
+        if len(collected) != reported:
+            reported = len(collected)
+            total = max(total, reported + 1)
+            context.progress(reported, total, "steps")
+        cancelled = context.cancelled()
+        timed_out = waited >= limit
+        if cancelled or timed_out:
+            kill_tree(process)
+            process.wait()
+    reader.join(KILL_WAIT)
+    return PipRun(process.returncode, cancelled, timed_out, "\n".join(tail), total)
+
+
 def run_install(
     python: Path,
     devices: DeviceProbe,
@@ -202,52 +279,19 @@ def run_install(
     cache = ["--cache-dir", str(cache_dir)] if cache_dir is not None else []
     index = ["--extra-index-url", index_url] if index_url else []
     command = [str(python), *PIP_ARGS, *cache, *index, *requirements]
-    tail: deque[str] = deque(maxlen=TAIL_LINES)
-    collected: list[int] = []
-    total = len(requirements) + 1
-    context.progress(0, total, "steps")
     try:
-        process = subprocess.Popen(
-            command,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            stdin=subprocess.DEVNULL,
-            text=True,
-            bufsize=1,
-            env=pip_environment(os.environ),
-        )
+        ran = follow_pip(command, context, len(requirements) + 1)
     except OSError as error:
         LOGGER.error("could not start pip for the extra %s: %s", family.extra, error)
         raise ExtraInstallFailed(family.extra, "pip did not start") from error
-    reader = threading.Thread(target=read_output, args=(process, tail, collected), daemon=True)
-    reader.start()
-    cancelled = timed_out = False
-    waited = 0.0
-    reported = 0
-    while not (cancelled or timed_out):
-        try:
-            process.wait(POLL_SECONDS)
-            break
-        except subprocess.TimeoutExpired:
-            waited += POLL_SECONDS
-        if len(collected) != reported:
-            reported = len(collected)
-            total = max(total, reported + 1)
-            context.progress(reported, total, "steps")
-        cancelled = context.cancelled()
-        timed_out = waited >= INSTALL_TIMEOUT
-        if cancelled or timed_out:
-            kill_tree(process)
-            process.wait()
-    reader.join(KILL_WAIT)
-    code = process.returncode
+    cancelled, timed_out, code, total = ran.cancelled, ran.timed_out, ran.code, ran.total
     if cancelled:
         devices.get(refresh=True)
         return {"extra": family.extra, "cancelled": True, "installed": False}
     if timed_out or code != 0:
-        LOGGER.error("installing the extra %s failed (%s): %s", family.extra, code, "\n".join(tail))
+        LOGGER.error("installing the extra %s failed (%s): %s", family.extra, code, mask_secrets(ran.tail))
         devices.get(refresh=True)
-        cause = "timeout" if timed_out else failure_cause(tail)
+        cause = "timeout" if timed_out else failure_cause(ran.tail.splitlines())
         raise ExtraInstallFailed(
             family.extra, "pip timed out" if timed_out else f"pip exited with {code}", cause
         )

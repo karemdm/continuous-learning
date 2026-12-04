@@ -11,7 +11,9 @@ the interface shows the command to run by hand. Nothing here ever uninstalls fro
 
 The torch index comes from the device probe of the Python in use when the environment is made: a CUDA device
 gives the CUDA index of PyTorch, Linux without a GPU the CPU index, and Windows without a GPU and macOS the
-default index (PyPI). When the probe did not answer, or found no GPU, the CPU choice is taken.
+default index (PyPI). A Python without torch cannot see a GPU, so then the NVIDIA driver is asked
+(``nvidia-smi -L`` answering with a GPU) and a GPU found there chooses the CUDA index too. When the probe did
+not answer, or nothing found a GPU, the CPU choice is taken.
 
 Workers get ``TORCH_HOME``, ``HF_HOME`` and ``HF_HUB_CACHE`` under ``<home>/cache/`` (``ml/runner.py``), so a
 library that downloads on its own never writes to the person's global caches.
@@ -21,6 +23,7 @@ import json
 import logging
 import os
 import platform
+import shutil
 import subprocess
 import sys
 from collections.abc import Collection, Mapping, Sequence
@@ -31,7 +34,7 @@ from pathlib import Path
 from continuous_learning.core.errors import InstallConsentRequired, MlEnvCreateFailed, MlEnvExternal
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.devices import CPU, CUDA, DeviceProbe
+from continuous_learning.ml.devices import CPU, CUDA, DeviceProbe, Probe
 from continuous_learning.ml.runner import CREATION_FLAGS
 
 LOGGER = logging.getLogger(__name__)
@@ -47,6 +50,8 @@ SERVER = "server"
 PYPI = "pypi"
 CPU_INDEX = "cpu"
 CUDA_INDEX = "cu126"
+NVIDIA_SMI = "nvidia-smi"
+NVIDIA_TIMEOUT = 15.0  # seconds ``nvidia-smi -L`` may take
 TORCH_INDEXES: dict[str, str] = {
     CPU_INDEX: "https://download.pytorch.org/whl/cpu",
     CUDA_INDEX: "https://download.pytorch.org/whl/cu126",
@@ -213,6 +218,50 @@ def torch_index(system: str, kinds: Collection[str]) -> str:
     return CPU_INDEX
 
 
+def nvidia_gpu() -> bool:
+    """Ask the NVIDIA driver whether the machine has a GPU, without torch.
+
+    Returns:
+        True when ``nvidia-smi -L`` is found, answers in time and lists a GPU; False on any doubt.
+    """
+    command = shutil.which(NVIDIA_SMI)
+    if command is None:
+        return False
+    try:
+        completed = subprocess.run(
+            [command, "-L"],
+            capture_output=True,
+            timeout=NVIDIA_TIMEOUT,
+            check=False,
+            stdin=subprocess.DEVNULL,
+            creationflags=CREATION_FLAGS,
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        LOGGER.info("the NVIDIA driver did not answer: %s", error)
+        return False
+    lines = completed.stdout.decode("utf-8", errors="replace").splitlines()
+    return completed.returncode == 0 and any(line.startswith("GPU ") for line in lines)
+
+
+def choose_index(probe: Probe, system: str) -> str:
+    """Choose the torch index for a new environment.
+
+    Args:
+        probe: the answer of the ML Python in use.
+        system: the system name (``Windows``, ``Linux``, ``Darwin``).
+
+    Returns:
+        The index ``torch_index`` gives for the devices found; a Python that answered without torch also
+        counts a GPU the NVIDIA driver lists. A probe that failed counts the CPU only.
+    """
+    if not probe.ok:
+        return torch_index(system, {CPU})
+    kinds = {device.kind for device in probe.devices}
+    if CUDA not in kinds and probe.torch is None and nvidia_gpu():
+        kinds.add(CUDA)
+    return torch_index(system, kinds)
+
+
 def index_url(index: str) -> str | None:
     """Give the address of a torch index.
 
@@ -265,6 +314,33 @@ def record_extra(folder: Path, extra: str) -> None:
     """
     state = read_state(folder)
     write_state(folder, EnvState(tuple(sorted({*state.extras, extra})), state.torch_index))
+
+
+def forget_extra(folder: Path, extra: str) -> None:
+    """Remove an extra from the state of the managed environment.
+
+    Args:
+        folder: the folder of the environment.
+        extra: the extra just removed.
+    """
+    state = read_state(folder)
+    write_state(folder, EnvState(tuple(item for item in state.extras if item != extra), state.torch_index))
+
+
+def removable_extras(setting: Path | None, root: Path, python: Path) -> frozenset[str]:
+    """Tell which extras the interface may remove.
+
+    Args:
+        setting: the value of ``CONTINUOUS_LEARNING_ML_PYTHON``, or None.
+        root: the home of the application.
+        python: the ML Python in use.
+
+    Returns:
+        The extras the managed environment recorded when it is the ML Python; none for any other environment.
+    """
+    if env_kind(python, setting, root) != MANAGED:
+        return frozenset()
+    return frozenset(read_state(env_dir(root)).extras)
 
 
 def install_target(python: Path, root: Path) -> InstallTarget:
@@ -365,9 +441,7 @@ def run_create(root: Path, server: Path, devices: DeviceProbe, context: JobConte
     context.progress(1, 2, "steps")
     state = read_state(folder)
     if created or not (folder / STATE_FILE).is_file():
-        probe = devices.get()
-        kinds = {device.kind for device in probe.devices} if probe.ok else {CPU}
-        state = EnvState(state.extras, torch_index(platform.system(), kinds))
+        state = EnvState(state.extras, choose_index(devices.get(), platform.system()))
         write_state(folder, state)
     devices.use(python)
     devices.get(refresh=True)

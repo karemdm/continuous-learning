@@ -974,6 +974,47 @@ class MlEnvExternal(AppError):
         super().__init__("ml_env_external")
 
 
+class UninstallConsentRequired(AppError):
+    """Removing an extra, or rebuilding or deleting the ML environment, needs the person's consent.
+
+    Args:
+        extra: the extra to remove; empty for the environment.
+        versions: how many versions of the projects use a family of the extra.
+        current: how many of them are the current version of their type.
+        projects: the names of the projects those versions belong to.
+    """
+
+    def __init__(self, extra: str, versions: int = 0, current: int = 0, projects: Sequence[str] = ()) -> None:
+        super().__init__(
+            "uninstall_consent_required",
+            {"extra": extra, "versions": versions, "current": current, "projects": list(projects)},
+        )
+
+
+class ExtraInUse(AppError):
+    """The current version of a type uses a family of the extra; removing it needs a reinforced consent.
+
+    Args:
+        extra: the extra to remove.
+        versions: how many versions use a family of the extra.
+        current: how many of them are the current version of their type.
+        projects: the names of the projects those versions belong to.
+    """
+
+    def __init__(self, extra: str, versions: int, current: int, projects: Sequence[str]) -> None:
+        super().__init__(
+            "extra_in_use",
+            {"extra": extra, "versions": versions, "current": current, "projects": list(projects)},
+        )
+
+
+class ExtraUninstallFailed(AppError):
+    """Removing the packages of an extra failed; the detail stays in the log."""
+
+    def __init__(self, extra: str) -> None:
+        super().__init__("extra_uninstall_failed", {"extra": extra})
+
+
 class WeightsDownloadFailed(AppError):
     """The weights could not be downloaded (no network, server error); nothing was kept."""
 
@@ -1037,6 +1078,9 @@ ML_ERROR_CODES: frozenset[str] = frozenset(
         "ml_env_busy",
         "ml_env_create_failed",
         "ml_env_external",
+        "uninstall_consent_required",
+        "extra_in_use",
+        "extra_uninstall_failed",
     }
 )
 

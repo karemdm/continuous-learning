@@ -3,10 +3,22 @@ import time
 import pytest
 
 from continuous_learning.ml.components import Components
+from continuous_learning.ml.devices import Device, Probe
+from continuous_learning.ml.models import card_path, write_card
 from continuous_learning.ml.versions import write_current
 
 WAIT = 60
 TYPE = "types/classification"
+
+
+class WithoutTimm:
+    """A device probe whose ML Python lost the ``ml`` extra (no timm)."""
+
+    python = "ml-python"
+
+    def get(self, refresh=False):
+        cpu = Device("cpu", "cpu", "x86", None, 8)
+        return Probe(python=self.python, ok=True, devices=(cpu,), modules={"torch": "2.5", "timm": None})
 
 
 def poll(client, job_id):
@@ -438,3 +450,14 @@ def test_the_models_answer_says_which_version_is_current(client, project, ids, t
     assert [card["number"] for card in answer["models"]] == [2, 1] and answer["current"] is None
     write_current(tmp_path / "ws" / "projects" / project, "classification", 1)  # a person chose the older one
     assert client.get(f"/api/projects/{project}/{TYPE}/models").json()["current"] == 1
+
+
+def test_a_version_whose_family_lost_its_extra_needs_reinstall(client):
+    pid = client.post("/api/projects", json={"name": "Bolts"}).json()["id"]
+    folder = client.app.state.projects.path_of(pid)
+    write_card(folder, 1, {"type": "classification", "family": "cls-finetune-timm", "support": {"n": 0}})
+    write_card(folder, 2, {"type": "classification", "family": "fake-memory", "support": {"n": 0}})
+    client.app.state.devices = WithoutTimm()
+    models = client.get(f"/api/projects/{pid}/{TYPE}/models").json()["models"]
+    assert {card["number"]: card["needs_reinstall"] for card in models} == {1: True, 2: False}
+    assert card_path(folder, 1).is_file()

@@ -59,7 +59,8 @@ processes that use the same Python by default, so installing the extra in the sa
 `CONTINUOUS_LEARNING_ML_PYTHON` points them at another environment instead. When the Python of the server cannot
 receive packages (it is not a virtual environment with pip), the app prepares an ML environment of its own inside
 its home folder the first time you install a family, and uses it from then on; the torch it installs there
-follows the GPU found (CUDA) or is the CPU build. Downloads made by the libraries go to caches inside the home
+follows the GPU found (CUDA, also when no torch is installed yet and the NVIDIA driver lists one) or is the CPU
+build. Downloads made by the libraries go to caches inside the home
 folder too. The server finds the GPUs (CUDA,
 Apple MPS) by asking that Python, and works on the CPU when there is none.
 
@@ -69,6 +70,12 @@ ML environment as a job and the family can be chosen when it ends, without resta
 source checkout too, uses a pip cache of its own and can be cancelled. It waits while another machine-learning job
 runs. When the ML Python does not answer, the card shows the command to run in the folder of the application with
 the Python of the ML environment, for example `python -m pip install ".[sam]"`.
+
+An installed family whose packages the app installed has Remove in its "⋯" menu. The confirmation says which
+families stop working and which versions of which projects use them; when the current version of a project uses
+the family, a check box confirms it. Only the packages no other installed family needs are removed; labels,
+versions and images are never deleted, and the versions of that family show "Needs reinstall" until it is
+installed again. The app never removes packages from an environment set with `CONTINUOUS_LEARNING_ML_PYTHON`.
 
 ## Run
 

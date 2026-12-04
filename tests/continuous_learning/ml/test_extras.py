@@ -1,15 +1,28 @@
 import tomllib
 from pathlib import Path
 
-from continuous_learning.ml.extras import EXTRA_REQUIREMENTS, extra_requirements
+import pytest
+
+from continuous_learning.ml import extras
+from continuous_learning.ml.extras import (
+    CORE_REQUIREMENTS,
+    EXTRA_REQUIREMENTS,
+    extra_requirements,
+    protected_packages,
+    removable_packages,
+    requirement_name,
+)
 
 PYPROJECT = Path(__file__).parents[3] / "pyproject.toml"
 NOT_INSTALLABLE = {"dev"}  # for contributors, never installed from the interface
 
 
+def pyproject():
+    return tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]
+
+
 def pyproject_extras():
-    data = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
-    return data["project"]["optional-dependencies"]
+    return pyproject()["optional-dependencies"]
 
 
 def test_the_table_and_pyproject_list_the_same_extras_and_requirements():
@@ -30,3 +43,44 @@ def test_every_extra_pins_a_minimum_and_the_vcs_requirement_pins_a_commit():
 
 def test_an_unknown_extra_has_no_requirements():
     assert extra_requirements("nope") == []
+
+
+def test_the_core_table_and_pyproject_list_the_same_requirements():
+    assert tuple(pyproject()["dependencies"]) == CORE_REQUIREMENTS
+
+
+@pytest.mark.parametrize(
+    ("line", "name"),
+    [
+        ("torch>=2.2", "torch"),
+        ("hydra-core>=1.3.2", "hydra-core"),
+        ("SAM-2 @ git+https://github.com/facebookresearch/sam2@abc", "sam-2"),
+        ("python_multipart.x>=1", "python-multipart-x"),
+        ("", ""),
+    ],
+)
+def test_the_name_of_a_requirement_is_normalized(line, name):
+    assert requirement_name(line) == name
+
+
+def test_removing_ml_while_sam_stays_keeps_torch():
+    assert removable_packages("ml", ["ml", "sam"]) == []
+    assert removable_packages("sam", ["ml", "sam"]) == ["hydra-core", "iopath", "sam-2"]
+
+
+def test_removing_the_last_extra_that_needs_torch_removes_it():
+    assert removable_packages("ml", ["ml", "onnx"]) == ["timm", "torch"]
+    assert "torch" in removable_packages("sam", ["sam"])
+
+
+def test_core_packages_and_the_application_are_never_removable(monkeypatch):
+    table = {**EXTRA_REQUIREMENTS, "odd": ("numpy>=1", "Pillow>=10", "continuous_learning>=0", "rich>=1")}
+    monkeypatch.setattr(extras, "EXTRA_REQUIREMENTS", table)
+    assert removable_packages("odd", []) == ["rich"]
+    assert {"numpy", "pillow", "psutil", "continuous-learning"} <= protected_packages()
+    for extra in EXTRA_REQUIREMENTS:
+        assert not set(removable_packages(extra, [])) & protected_packages()
+
+
+def test_an_unknown_extra_removes_nothing():
+    assert removable_packages("nope", ["ml"]) == []

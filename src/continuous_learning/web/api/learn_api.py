@@ -24,6 +24,7 @@ from continuous_learning.labeling.review import ACCEPT, ReviewOp, rejected_class
 from continuous_learning.ml.advice import finetune_advice
 from continuous_learning.ml.detect import box_learn_state
 from continuous_learning.ml.devices import AUTO
+from continuous_learning.ml.families import families_to_reinstall
 from continuous_learning.ml.finetune import open_entries
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.learn import FAMILY_ID, LearnState, learn_state, memory_family, submit_learn
@@ -427,7 +428,13 @@ def learn(
 
 @router.get(TYPE_PATH + "/models")
 def models(
-    request: Request, project_id: str, annotation_type: str, images: ImagesDep, labels: LabelsDep
+    request: Request,
+    project_id: str,
+    annotation_type: str,
+    images: ImagesDep,
+    labels: LabelsDep,
+    families: FamiliesDep,
+    devices: DevicesDep,
 ) -> ModelsOut:
     """List the models learned for a type (their cards, with what was measured) and whether it can learn.
 
@@ -437,9 +444,12 @@ def models(
         annotation_type: the annotation type.
         images: the image store.
         labels: the label store.
+        families: the family catalogue.
+        devices: the device probe (which families lack their extra).
 
     Returns:
-        The cards, newest first (each with ``run``: the ``{job, seq}`` of the run that made it), the
+        The cards, newest first (each with ``run``: the ``{job, seq}`` of the run that made it, and
+        ``needs_reinstall``: its family lost its extra, so it cannot suggest until it is installed again), the
         state (examples, per class, whether it can learn now and how many came after the newest model) and
         the number of the current version, if one was chosen. For a type of boxes the examples per class are
         boxes (``unit`` ``boxes``). For a classification type the state has ``advice``: whether
@@ -460,12 +470,20 @@ def models(
         entries = open_entries(labels, project_id, annotation_type)
         groups = {} if found is None else found.by_image
         advice = finetune_advice(project_dir, annotation_type, state.per_class, stored, entries, groups)
+    reinstall = families_to_reinstall(families, devices.get())
     cards = []
     for card in stored:
         support = read_support(project_dir, int(card["number"]))
         # how many of the images it learned from the project no longer has (None: the list was not kept)
         gone = None if support is None else sum(1 for image_id in support if image_id not in known)
-        cards.append({**card, "support_missing": gone, "run": made_by.get(int(card["number"]))})
+        cards.append(
+            {
+                **card,
+                "support_missing": gone,
+                "run": made_by.get(int(card["number"])),
+                "needs_reinstall": card.get("family") in reinstall,
+            }
+        )
     return ModelsOut(
         models=list(reversed(cards)),
         state=state_out(state).model_copy(

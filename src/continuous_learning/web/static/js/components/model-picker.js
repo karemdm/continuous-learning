@@ -11,7 +11,7 @@ import { el } from "../shell/dom.js";
 import { FINETUNE, changedParams, defaultsFor, groupNetworks, groupOf, licenceChips, localized, offered, orderNetworks, readChoice, recommendedNetwork, shouldGroup, unavailableReason } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { createInstallBox } from "./install-extra.js";
+import { createInstallBox, createRemoveMenu } from "./install-extra.js";
 import { createParamForm } from "./param-form.js";
 
 const REASON_TEXT = {
@@ -244,6 +244,16 @@ export function createModelPicker({ type, families, state, kind: startKind, onCh
   }
 
   /**
+   * Draw the name of a family card; an installed family whose extra can be removed has its "more" menu next to it.
+   * @param {Object} item - the family.
+   * @returns {HTMLElement} the name, or the name and the menu.
+   */
+  function familyName(item) {
+    const name = el("span", { class: "pick-name", id: `pick-family-${item.id}-name`, text: localized(item.name) });
+    return item.can_remove ? el("span", { class: "pick-head" }, name, createRemoveMenu({ family: item, families, onRemoved: onInstalled, signal })) : name;
+  }
+
+  /**
    * Draw what a family card says: its name, at most two badges, one line about how it learns, one muted line of facts and
    * the reason it cannot be chosen; the long description, the sizes, the cost and the advice are behind "Details".
    * @param {Object} item - the family.
@@ -253,7 +263,7 @@ export function createModelPicker({ type, families, state, kind: startKind, onCh
   function familyBody(item, reason) {
     const advised = item.id === state?.advice?.family && state.advice.recommended === true;
     const details = el("details", { class: "pick-details" }, el("summary", { text: t("ui.models.picker.details") }), el("p", { class: "muted", text: localized(item.summary) }), el("p", { class: "muted", text: networkFacts(item) }), adviceLine(item, state));
-    return el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, el("span", { class: "pick-name", id: `pick-family-${item.id}-name`, text: localized(item.name) }), familyChips(item, kind, advised), el("span", { class: "muted pick-text", text: t(LINE_TEXT[item.approach] ?? LINE_TEXT.memory) }), el("span", { class: "muted pick-meta", text: familyMeta(item) }), item.licence?.research_only && !reason ? el("span", { class: "pick-note", text: t("ui.models.picker.research_note") }) : null, reason ? el("span", { class: "pick-reason", text: reason }) : null, item.status === "needs_extra" ? createInstallBox({ family: item, onInstalled, signal }) : null, details);
+    return el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, familyName(item), familyChips(item, kind, advised), el("span", { class: "muted pick-text", text: t(LINE_TEXT[item.approach] ?? LINE_TEXT.memory) }), el("span", { class: "muted pick-meta", text: familyMeta(item) }), item.licence?.research_only && !reason ? el("span", { class: "pick-note", text: t("ui.models.picker.research_note") }) : null, reason ? el("span", { class: "pick-reason", text: reason }) : null, item.status === "needs_extra" ? createInstallBox({ family: item, onInstalled, signal }) : null, details);
   }
 
   /**

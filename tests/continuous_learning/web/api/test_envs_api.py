@@ -5,9 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.ml import envs
+from continuous_learning.ml import env_files, envs, uninstall
 from continuous_learning.ml.devices import Device, Probe
 from continuous_learning.ml.envs import EnvState, env_dir, venv_python, write_state
+from continuous_learning.ml.install import PipRun
 
 WAIT = 30
 CPU = Device("cpu", "cpu", "x", None, 4)
@@ -46,6 +47,18 @@ def fake_venv(folder):
         (site / "pip").mkdir(parents=True)
         (site / "pip" / "__init__.py").write_text("", encoding="utf-8")
     return python
+
+
+def follow_ok(command, context, steps, timeout=0):
+    return PipRun(0, False, False, "C:/secret", 1)
+
+
+def managed_env(client, extras=("ml", "sam")):
+    root = client.app.state.workspace.root
+    python = fake_venv(env_dir(root))
+    write_state(env_dir(root), EnvState(extras, "cpu"))
+    client.app.state.devices = Devices(python, modules(client, sam=True))
+    return root
 
 
 def poll(client, job_id):
@@ -143,4 +156,96 @@ def test_the_create_is_busy_while_an_ml_job_runs(client, monkeypatch):
 @pytest.mark.parametrize("origin", ["http://evil.example", "null"])
 def test_the_create_refuses_a_foreign_origin(client, origin):
     response = client.post("/api/envs/ml/create", json={"consent": True}, headers={"Origin": origin})
+    assert response.status_code == 403
+
+
+@pytest.mark.parametrize("extra", ["..", "C:/x", "/abs", "ml;rm", "m l", "ML", "", "zzz"])
+def test_a_forged_extra_is_refused_and_nothing_runs(client, extra):
+    managed_env(client)
+    response = client.post("/api/ml/uninstall", json={"extra": extra, "consent": True, "force": True})
+    assert response.status_code == 422
+    assert client.get("/api/jobs").json()["jobs"] == []
+
+
+def test_the_removal_without_consent_says_what_stops_working(client):
+    managed_env(client)
+    response = client.post("/api/ml/uninstall", json={"extra": "ml"})
+    assert response.status_code == 409
+    body = response.json()
+    assert body["code"] == "uninstall_consent_required"
+    assert body["params"] == {"extra": "ml", "versions": 0, "current": 0, "projects": []}
+    assert client.get("/api/jobs").json()["jobs"] == []
+
+
+def test_the_removal_is_refused_in_an_external_environment(client):
+    settings = client.app.state.settings
+    managed_env(client)
+    client.app.state.settings = replace(settings, ml_python=Path("elsewhere"))
+    try:
+        response = client.post("/api/ml/uninstall", json={"extra": "ml", "consent": True})
+    finally:
+        client.app.state.settings = settings
+    assert (response.status_code, response.json()["code"]) == (409, "ml_env_external")
+
+
+def test_the_removal_is_busy_while_an_ml_job_runs(client):
+    managed_env(client)
+    scheduler = client.app.state.scheduler
+    release = threading.Event()
+    busy = scheduler.submit("ml_train", lambda context: release.wait(WAIT) and {}, None, {}, lane="cpu")
+    try:
+        response = client.post("/api/ml/uninstall", json={"extra": "ml", "consent": True})
+        assert (response.status_code, response.json()["code"]) == (409, "ml_env_busy")
+    finally:
+        release.set()
+    scheduler.wait(busy.id, WAIT)
+
+
+def test_the_removal_job_forgets_the_extra_and_carries_no_path(client, monkeypatch):
+    monkeypatch.setattr(uninstall, "follow_pip", follow_ok)
+    monkeypatch.setattr(uninstall, "stop_env_processes", lambda folder: 0)
+    root = managed_env(client)
+    families = {item["id"]: item for item in client.get("/api/families").json()["families"]}
+    assert families["cls-finetune-timm"]["can_remove"] is True
+    response = client.post("/api/ml/uninstall", json={"extra": "ml", "consent": True})
+    assert response.status_code == 202
+    job = poll(client, response.json()["id"])
+    assert (job["kind"], job["state"], job["params"]) == ("ml_uninstall_extra", "done", {"extra": "ml"}), job
+    assert str(root) not in str(job) and "secret" not in str(job)
+    assert [item["id"] for item in client.get("/api/envs").json()["ml"]["extras"]] == ["sam"]
+
+
+def test_a_server_python_offers_no_removal(client):
+    families = client.get("/api/families").json()["families"]
+    assert not any(item["can_remove"] for item in families)
+
+
+@pytest.mark.parametrize(("method", "url"), [("POST", "/api/envs/ml/rebuild"), ("DELETE", "/api/envs/ml")])
+def test_rebuild_and_delete_need_consent(client, method, url):
+    response = client.request(method, url, json={})
+    assert (response.status_code, response.json()["code"]) == (409, "uninstall_consent_required")
+    assert client.get("/api/jobs").json()["jobs"] == []
+
+
+def test_the_delete_job_goes_back_to_the_server_python(client, monkeypatch):
+    monkeypatch.setattr(env_files, "stop_env_processes", lambda folder: 0)
+    root = managed_env(client)
+    response = client.request("DELETE", "/api/envs/ml", json={"consent": True})
+    assert response.status_code == 202
+    job = poll(client, response.json()["id"])
+    assert (job["kind"], job["state"], job["params"]) == ("ml_env_delete", "done", {}), job
+    assert not env_dir(root).exists() and str(root) not in str(job)
+    assert client.get("/api/envs").json()["ml"]["kind"] == "server"
+
+
+@pytest.mark.parametrize(
+    ("method", "url", "body"),
+    [
+        ("POST", "/api/ml/uninstall", {"extra": "ml", "consent": True}),
+        ("POST", "/api/envs/ml/rebuild", {"consent": True}),
+        ("DELETE", "/api/envs/ml", {"consent": True}),
+    ],
+)
+def test_the_changes_refuse_a_foreign_origin(client, method, url, body):
+    response = client.request(method, url, json=body, headers={"Origin": "http://evil.example"})
     assert response.status_code == 403
