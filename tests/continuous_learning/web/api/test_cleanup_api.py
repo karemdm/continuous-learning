@@ -84,3 +84,42 @@ def test_nothing_is_cleared_while_a_job_runs(client, tmp_path, make_image):
         release.set()
         poll(client, job.id)
     assert client.post("/api/cache/embeddings/clear", json={}).status_code == 200
+
+
+def test_the_storage_report_has_no_size_and_no_path(client):
+    data = client.get("/api/storage").json()
+    assert set(data) == {"busy", "weights", "caches"}
+    assert set(data["caches"]) == {"pip", "hub", "embeddings", "thumbs"}
+    assert "bytes" not in str(data) and str(client.app.state.workspace.root) not in str(data)
+
+
+def test_a_kind_clears_only_its_own_cache(client):
+    root = client.app.state.workspace.root
+    for name in ("pip", "thumbs"):
+        (root / "cache" / name).mkdir(parents=True)
+        (root / "cache" / name / "f.bin").write_bytes(b"x")
+    assert client.get("/api/storage").json()["caches"]["pip"] is True
+    answer = client.post("/api/storage/pip/clear")
+    assert answer.status_code == 200 and answer.json() == {"kind": "pip"}
+    assert client.get("/api/storage").json()["caches"] == {
+        "pip": False,
+        "hub": False,
+        "embeddings": False,
+        "thumbs": True,
+    }
+
+
+def test_a_kind_outside_the_allowlist_is_refused(client):
+    assert client.post("/api/storage/projects/clear").status_code == 422
+    assert client.post("/api/storage/..%2Fprojects/clear").status_code in (404, 422)
+
+
+def test_clearing_a_cache_waits_for_the_jobs(client):
+    gate = threading.Event()
+    job = client.app.state.scheduler.submit("ml_embed", lambda _context: gate.wait(WAIT) and {}, None, {})
+    try:
+        refused = client.post("/api/storage/thumbs/clear")
+        assert refused.status_code == 409 and refused.json()["code"] == "cache_busy"
+    finally:
+        gate.set()
+        poll(client, job.id)

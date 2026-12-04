@@ -156,9 +156,17 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus { outline: none; b
 .storage-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3); padding-block: var(--space-2); border-block-end: 1px solid var(--border); }
 .storage-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
 .storage-detail { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.storage-section { margin-block: var(--space-5) var(--space-1); font-size: var(--text-lg); font-weight: var(--weight-medium); }
+.storage-row details { inline-size: 100%; }
+.storage-row summary { cursor: pointer; }
+.env-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.env-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: var(--space-2) 0; }
+.env-facts dt { color: var(--text-2); }
+.env-facts dd { margin: 0; }
 @media (max-width: 40rem) {
   .storage-row { grid-template-columns: 1fr; }
-  .storage-head .btn, .storage-row .btn { inline-size: 100%; min-block-size: 2.75rem; }
+  .storage-head .btn, .storage-row .btn, .env-actions .btn { inline-size: 100%; min-block-size: 2.75rem; }
+  .env-actions { inline-size: 100%; }
 }
 
 .field-label { margin-block: var(--space-4) var(--space-1); font-size: var(--text-base); font-weight: var(--weight-medium); }

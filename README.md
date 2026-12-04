@@ -61,7 +61,10 @@ receive packages (it is not a virtual environment with pip), the app prepares an
 its home folder the first time you install a family, and uses it from then on; the torch it installs there
 follows the GPU found (CUDA, also when no torch is installed yet and the NVIDIA driver lists one) or is the CPU
 build. Downloads made by the libraries go to caches inside the home
-folder too. The server finds the GPUs (CUDA,
+folder too. App settings, in Components and caches, lists the environment of
+the models and the installed components (each can be removed or the environment rebuilt) and clears each cache
+(weights no version uses, install cache, model library caches, embeddings, thumbnails); only the home folder is
+touched, never the pip cache of your account. The server finds the GPUs (CUDA,
 Apple MPS) by asking that Python, and works on the CPU when there is none.
 
 A model family whose packages are missing shows "Not installed" in Models and in the Train step, with an Install

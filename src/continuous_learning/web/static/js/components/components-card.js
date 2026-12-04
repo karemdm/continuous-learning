@@ -1,0 +1,282 @@
+/**
+ * The first two sections of the "Components and caches" card of the application Settings: the environment of the
+ * models (managed by the app or set outside it, its Python version, Rebuild and Delete) and the installed
+ * components (one line per extra, "Used by" the families, Remove). Every action asks first and says what stops
+ * working. Nothing here shows a size, a path or a command.
+ * @module components/components-card
+ */
+
+import { ApiError, api, codeText, errorText } from "../shell/api.js";
+import { openDialog } from "../shell/dialog.js";
+import { el } from "../shell/dom.js";
+import { localized } from "../shell/families.js";
+import { t } from "../shell/i18n.js";
+import { pollJob } from "../shell/poll.js";
+import { showToast } from "../shell/toast.js";
+import { createRemover } from "./install-extra.js";
+
+const REBUILD = "rebuild";
+const DELETE = "delete";
+const ENV_JOBS = ["ml_env_rebuild", "ml_env_delete", "ml_env_create"];
+const ACTIVE = ["queued", "running"];
+/** Names of the extras for a person; an extra that is not here shows under its own id. */
+const KNOWN_EXTRAS = ["ml", "sam", "onnx"];
+/** Families shown in a line before "and N more" (the rest is in the details). */
+const SHOWN_FAMILIES = 3;
+/** The environment actions: the request, and the key prefix of their texts. */
+const ACTIONS = {
+  [REBUILD]: { method: "POST", path: "/api/envs/ml/rebuild" },
+  [DELETE]: { method: "DELETE", path: "/api/envs/ml" },
+};
+
+/**
+ * Give the name a person sees for an extra.
+ * @param {string} extra - the extra id.
+ * @returns {string} the plain name, or the id when the extra has none.
+ */
+export function componentName(extra) {
+  return KNOWN_EXTRAS.includes(extra) ? t(`ui.components.name.${extra}`) : extra;
+}
+
+/**
+ * Tell whether a component line matches what was typed.
+ * @param {{extra: string, names: Array<string>}} item - the extra and the names of its families.
+ * @param {string} query - the text of the search box.
+ * @returns {boolean} true when the query is empty or is found in the component name, the extra id or a family name.
+ */
+export function matchesComponent(item, query) {
+  const needle = query.trim().toLowerCase();
+  if (!needle) {
+    return true;
+  }
+  return [componentName(item.extra), item.extra, ...item.names].some((text) => text.toLowerCase().includes(needle));
+}
+
+/**
+ * Group the families of an extra by the group the picker shows them under, in the order of the catalogue.
+ * @param {Array<Object>} families - the families of one extra.
+ * @returns {Array<{group: string, names: Array<string>}>} the groups, each with the names of its families.
+ */
+export function groupFamilies(families) {
+  const groups = new Map();
+  for (const family of families) {
+    const key = family.group ?? "other";
+    groups.set(key, [...(groups.get(key) ?? []), localized(family.name)]);
+  }
+  return [...groups].map(([group, names]) => ({ group, names }));
+}
+
+/**
+ * Ask before rebuilding or deleting the environment, saying what stops working.
+ * @param {string} action - `rebuild` or `delete`.
+ * @returns {Promise<boolean>} true when the person agreed.
+ */
+function askEnvChange(action) {
+  return new Promise((resolve) => {
+    let answered = false;
+    openDialog({
+      title: t(`ui.components.env.${action}.title`),
+      body: el(
+        "div",
+        { class: "form" },
+        el("p", { text: t(`ui.components.env.${action}.body`) }),
+        el(
+          "ul",
+          { class: "learn-consent-facts" },
+          el("li", { text: t("ui.components.env.kept") }),
+          el("li", { text: t("ui.components.env.again") }),
+        ),
+      ),
+      actions: [{ label: t(`ui.components.env.${action}.accept`), kind: "danger", onClick: () => { answered = true; resolve(true); } }],
+      onClose: () => {
+        if (!answered) {
+          resolve(false);
+        }
+      },
+    });
+  });
+}
+
+/**
+ * Draw the environment section.
+ * @param {Object} env - the `ml` part of `GET /api/envs`.
+ * @param {Object} options - how it works.
+ * @param {Function} options.reload - read everything again.
+ * @param {AbortSignal} options.signal - stops following a job when the page is left.
+ * @returns {HTMLElement} the section.
+ */
+function envBlock(env, { reload, signal }) {
+  const status = el("p", { class: "install-status", role: "status" });
+  const managed = env.kind === "managed";
+  const buttons = [];
+
+  /**
+   * Follow a job of the environment until it ends.
+   * @param {string} id - the job id.
+   * @param {string} action - `rebuild` or `delete`, for the words.
+   */
+  async function follow(id, action) {
+    buttons.forEach((button) => { button.disabled = true; });
+    status.textContent = t(`ui.components.env.${action}.running`);
+    const job = await pollJob(id, (update) => { status.textContent = update.state === "queued" ? t("ui.models.install.queued") : t(`ui.components.env.${action}.running`); }, signal).catch(() => null);
+    if (job === null || signal.aborted) {
+      return;
+    }
+    if (job.state === "done") {
+      showToast(t(`ui.components.env.${action}.done`), { kind: "success" });
+      reload();
+      return;
+    }
+    buttons.forEach((button) => { button.disabled = false; });
+    status.textContent = job.state === "failed" ? codeText(job.error_code ?? "unknown", job.error_params ?? {}) : t("ui.components.env.cancelled");
+  }
+
+  /**
+   * Ask, then queue the change.
+   * @param {string} action - `rebuild` or `delete`.
+   */
+  async function change(action) {
+    status.textContent = "";
+    if (!(await askEnvChange(action))) {
+      return;
+    }
+    try {
+      const { method, path } = ACTIONS[action];
+      const job = await api(path, { method, body: { consent: true }, quiet: true });
+      await follow(job.id, action);
+    } catch (failure) {
+      if (!(failure instanceof ApiError)) {
+        throw failure;
+      }
+      status.textContent = errorText(failure);
+    }
+  }
+
+  const actions = el("div", { class: "env-actions" });
+  if (managed) {
+    for (const action of [REBUILD, DELETE]) {
+      const button = el("button", { type: "button", class: "btn btn-secondary", "data-env": action, text: t(`ui.components.env.${action}.button`), onclick: () => change(action) });
+      buttons.push(button);
+      actions.append(button);
+    }
+  }
+  api("/api/jobs", { quiet: true })
+    .then((answer) => answer.jobs.find((job) => ENV_JOBS.includes(job.kind) && ACTIVE.includes(job.state)))
+    .then((job) => (job && !signal.aborted && job.kind !== "ml_env_create" ? follow(job.id, job.kind === "ml_env_delete" ? DELETE : REBUILD) : undefined))
+    .catch(() => undefined);
+  return el(
+    "div",
+    { class: "storage-block", "data-storage-block": "env" },
+    el("div", { class: "storage-head" }, el("h3", { text: t("ui.components.env.title") }), actions),
+    el("p", { class: "muted", text: t("ui.components.env.help") }),
+    el(
+      "dl",
+      { class: "env-facts" },
+      el("dt", { text: t("ui.components.env.kind") }),
+      el("dd", { "data-env-kind": env.kind, text: t(`ui.components.env.kind.${env.kind}`) }),
+      el("dt", { text: t("ui.components.env.python") }),
+      el("dd", { text: env.python || t("ui.components.env.unknown") }),
+    ),
+    managed ? null : el("p", { class: "muted", text: t(`ui.components.env.note.${env.kind}`) }),
+    status,
+  );
+}
+
+/**
+ * Draw one installed component.
+ * @param {{extra: string, families: Array<Object>}} item - the extra and the families that use it.
+ * @param {Object} options - how it works.
+ * @param {boolean} options.managed - whether the app can remove it (the environment is the app's).
+ * @param {Array<Object>} options.catalogue - every family (the removal names the ones that share the extra).
+ * @param {Function} options.reload - read everything again.
+ * @param {AbortSignal} options.signal - stops following a job when the page is left.
+ * @returns {HTMLElement} the `<li>`.
+ */
+function componentRow(item, { managed, catalogue, reload, signal }) {
+  const name = componentName(item.extra);
+  const names = item.families.map((family) => localized(family.name));
+  const status = el("span", { class: "install-status", role: "status" });
+  const shown = names.slice(0, SHOWN_FAMILIES).join(", ");
+  const usedBy =
+    names.length === 0
+      ? t("ui.components.nobody")
+      : names.length > SHOWN_FAMILIES
+        ? t("ui.components.used_by_more", { names: shown, count: names.length - SHOWN_FAMILIES })
+        : t("ui.components.used_by", { names: shown });
+  const detail = el("details", { class: "muted" }, el("summary", { text: t("ui.components.details") }), el("p", { text: t("ui.components.technical", { extra: item.extra }) }));
+  for (const { group, names: inGroup } of groupFamilies(item.families)) {
+    detail.append(el("p", {}, el("strong", { text: t(`ui.models.group.${group}.name`) }), el("span", { text: `: ${inGroup.join(", ")}` })));
+  }
+  const remover = createRemover({ extra: item.extra, name, families: catalogue, status, onRemoved: reload, signal });
+  const button = managed
+    ? el("button", { type: "button", class: "btn btn-secondary", "data-component": "remove", "aria-label": t("ui.components.remove_aria", { name }), text: t("ui.models.remove.button"), onclick: remover.remove })
+    : null;
+  if (managed) {
+    remover.resume();
+  }
+  return el(
+    "li",
+    { class: "storage-row", "data-extra": item.extra },
+    el("span", { class: "storage-name" }, el("span", { text: name }), el("span", { class: "muted", text: usedBy }), detail, status),
+    button,
+  );
+}
+
+/**
+ * Draw the installed components with a search box, ready for many families.
+ * @param {Object} env - the `ml` part of `GET /api/envs`.
+ * @param {Array<Object>} catalogue - the families of the catalogue.
+ * @param {Object} options - how it works.
+ * @param {Function} options.reload - read everything again.
+ * @param {AbortSignal} options.signal - stops following a job when the page is left.
+ * @returns {HTMLElement} the section.
+ */
+function componentsBlock(env, catalogue, { reload, signal }) {
+  const items = env.extras.map((extra) => ({
+    extra: extra.id,
+    families: catalogue.filter((family) => extra.families.includes(family.id)),
+  }));
+  const list = el("ul", { class: "storage-list", "data-component-list": "" });
+  const empty = el("p", { class: "storage-empty", text: t("ui.components.empty") });
+  const none = el("p", { class: "storage-empty", hidden: true, role: "status", text: t("ui.components.no_match") });
+  const rows = items.map((item) => ({ item, node: componentRow(item, { managed: env.kind === "managed", catalogue, reload, signal }) }));
+  list.append(...rows.map((row) => row.node));
+  const search = el("input", { type: "search", class: "input", "data-component-search": "", "aria-label": t("ui.components.search"), placeholder: t("ui.components.search") });
+  search.addEventListener("input", () => {
+    let visible = 0;
+    for (const { item, node } of rows) {
+      const match = matchesComponent({ extra: item.extra, names: item.families.map((family) => localized(family.name)) }, search.value);
+      node.hidden = !match;
+      visible += match ? 1 : 0;
+    }
+    none.hidden = visible > 0;
+  });
+  const many = items.length > SHOWN_FAMILIES || items.some((item) => item.families.length > SHOWN_FAMILIES);
+  return el(
+    "div",
+    { class: "storage-block", "data-storage-block": "components" },
+    el("div", { class: "storage-head" }, el("h3", { text: t("ui.components.title") })),
+    el("p", { class: "muted", text: t("ui.components.help") }),
+    items.length === 0 ? empty : el("div", {}, many ? search : null, list, none),
+  );
+}
+
+/**
+ * Read the environment and the catalogue and draw the two sections.
+ * @param {Object} options - how it works.
+ * @param {Function} options.reload - read everything again (after a change).
+ * @param {AbortSignal} options.signal - stops following a job when the page is left.
+ * @returns {Promise<Array<HTMLElement>>} the sections; one line with the reason when they could not be read.
+ */
+export async function componentSections({ reload, signal }) {
+  try {
+    const [envs, families] = await Promise.all([api("/api/envs", { quiet: true }), api("/api/families", { quiet: true })]);
+    const catalogue = families.families ?? [];
+    return [envBlock(envs.ml, { reload, signal }), componentsBlock(envs.ml, catalogue, { reload, signal })];
+  } catch (failure) {
+    if (!(failure instanceof ApiError)) {
+      throw failure;
+    }
+    return [el("p", { class: "field-error", role: "alert", text: errorText(failure) })];
+  }
+}

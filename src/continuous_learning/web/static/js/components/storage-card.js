@@ -1,16 +1,20 @@
 /**
- * The Storage card of the application Settings: what the caches hold and the buttons that clear what the app
- * can rebuild (the embeddings cache of one project or of all, and the weights no version uses). Every clear asks
- * first, says how much it frees and is refused by the server while a job runs.
+ * The "Components and caches" card of the application Settings: the environment of the models and the installed
+ * components (`components-card.js`), then the caches and the buttons that clear what the app can rebuild (the
+ * weights no version uses, the install cache, the model library caches, the embeddings of one project or of all,
+ * the thumbnails). Every clear asks first and is refused by the server while a job runs. Nothing here shows a size.
  * @module components/storage-card
  */
 
 import { ApiError, api, errorText, reasonText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { clear, el } from "../shell/dom.js";
-import { formatBytes } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
+import { componentSections } from "./components-card.js";
+
+/** The caches that are one folder of the app, before the embeddings (`POST /api/storage/{kind}/clear`). */
+const FOLDER_CACHES = ["pip", "hub"];
 
 /**
  * Build one line of a list: the name and the numbers on the left, the action on the right (below on a phone).
@@ -31,31 +35,29 @@ function line(name, detail, action, mark = "") {
 }
 
 /**
- * Ask before clearing, then call the server and report what was freed.
+ * Ask before clearing, then call the server.
  * @param {Object} options - what to confirm.
  * @param {string} options.title - the dialog title.
  * @param {string} options.what - what goes.
- * @param {number} options.bytes - what it frees, to say so.
  * @param {string} options.label - the confirm button.
  * @param {string} options.path - the clear route.
  * @param {Object} [options.body] - the JSON body of the request.
- * @param {Function} options.done - called after a successful clear (to read the sizes again).
+ * @param {Function} options.done - called after a successful clear (to read the lists again).
  */
-function confirmClear({ title, what, bytes, label, path, body, done }) {
+function confirmClear({ title, what, label, path, body, done }) {
   const error = el("p", { class: "field-error", role: "alert" });
   const content = el(
     "div",
     {},
     el("p", { text: what }),
-    el("p", { text: t("ui.storage.confirm.frees", { size: formatBytes(bytes) }) }),
     el("p", { class: "muted", text: t("ui.storage.confirm.rebuilt") }),
     error,
   );
   /** @returns {Promise<boolean|undefined>} false keeps the dialog open after a refusal. */
   async function run() {
     try {
-      const result = await api(path, { method: "POST", body: body ?? {}, quiet: true });
-      showToast(t("ui.storage.done", { size: formatBytes(result.bytes) }), { kind: "ok" });
+      await api(path, { method: "POST", body: body ?? {}, quiet: true });
+      showToast(t("ui.storage.done"), { kind: "ok" });
     } catch (failure) {
       if (!(failure instanceof ApiError)) {
         throw failure;
@@ -73,7 +75,7 @@ function confirmClear({ title, what, bytes, label, path, body, done }) {
  * Draw the embeddings block.
  * @param {Object} data - the `embeddings` part of `GET /api/cache`.
  * @param {boolean} busy - whether a job runs (the buttons stay off).
- * @param {Function} reload - read the sizes again.
+ * @param {Function} reload - read the lists again.
  * @returns {HTMLElement} the block.
  */
 function embeddingsBlock(data, busy, reload) {
@@ -83,12 +85,11 @@ function embeddingsBlock(data, busy, reload) {
     class: "btn btn-secondary",
     "data-storage": "clear-embeddings",
     text: t("ui.storage.clear_all"),
-    disabled: busy || data.bytes === 0,
+    disabled: busy || data.vectors === 0,
     onclick: () =>
       confirmClear({
         title: t("ui.storage.embeddings.confirm_all"),
         what: t("ui.storage.embeddings.what_all", { count: data.vectors }),
-        bytes: data.bytes,
         label: t("ui.storage.clear_all"),
         path: "/api/cache/embeddings/clear",
         done: reload,
@@ -107,23 +108,22 @@ function embeddingsBlock(data, busy, reload) {
         confirmClear({
           title: t("ui.storage.embeddings.confirm_project", { name: project.name }),
           what: t("ui.storage.embeddings.what_project", { count: project.vectors, name: project.name }),
-          bytes: project.bytes,
           label: t("ui.storage.clear"),
           path: "/api/cache/embeddings/clear",
           body: { project: project.id },
           done: reload,
         }),
     });
-    list.append(line(project.name, `${t("ui.storage.vectors", { count: project.vectors })} · ${formatBytes(project.bytes)}`, button));
+    list.append(line(project.name, t("ui.storage.vectors", { count: project.vectors }), button));
   }
   return el(
     "div",
     { class: "storage-block", "data-storage-block": "embeddings" },
     el("div", { class: "storage-head" }, el("h3", { text: t("ui.storage.embeddings.title") }), all),
     el("p", { class: "muted", text: t("ui.storage.embeddings.help") }),
-    data.bytes === 0
+    data.vectors === 0
       ? el("p", { class: "storage-empty", text: t("ui.storage.empty") })
-      : el("p", { class: "storage-total", text: `${t("ui.storage.vectors", { count: data.vectors })} · ${formatBytes(data.bytes)}` }),
+      : el("p", { class: "storage-total", text: t("ui.storage.vectors", { count: data.vectors }) }),
     list,
   );
 }
@@ -132,7 +132,7 @@ function embeddingsBlock(data, busy, reload) {
  * Draw the weights block.
  * @param {Object} data - the `weights` part of `GET /api/cache`.
  * @param {boolean} busy - whether a job runs.
- * @param {Function} reload - read the sizes again.
+ * @param {Function} reload - read the lists again.
  * @returns {HTMLElement} the block.
  */
 function weightsBlock(data, busy, reload) {
@@ -141,43 +141,83 @@ function weightsBlock(data, busy, reload) {
     type: "button",
     class: "btn btn-secondary",
     "data-storage": "clear-weights",
-    text: t("ui.storage.weights.clear", { size: formatBytes(data.unused_bytes) }),
+    text: t("ui.storage.weights.clear"),
     disabled: busy || unused.length === 0,
     onclick: () =>
       confirmClear({
         title: t("ui.storage.weights.confirm"),
         what: t("ui.storage.weights.what", { count: unused.length }),
-        bytes: data.unused_bytes,
         label: t("ui.storage.weights.delete"),
-        path: "/api/cache/weights/clear",
+        path: "/api/storage/weights/clear",
         done: reload,
       }),
   });
   const list = el("ul", { class: "storage-list" });
   for (const file of data.files) {
-    list.append(line(file.network, formatBytes(file.bytes), null, file.used ? t("ui.storage.weights.used") : t("ui.storage.weights.unused")));
+    list.append(line(file.network, "", null, file.used ? t("ui.storage.weights.used") : t("ui.storage.weights.unused")));
   }
   return el(
     "div",
     { class: "storage-block", "data-storage-block": "weights" },
     el("div", { class: "storage-head" }, el("h3", { text: t("ui.storage.weights.title") }), button),
     el("p", { class: "muted", text: t("ui.storage.weights.help") }),
-    data.files.length === 0 ? el("p", { class: "storage-empty", text: t("ui.storage.weights.empty") }) : list,
+    data.files.length === 0
+      ? el("p", { class: "storage-empty", text: t("ui.storage.weights.empty") })
+      : el("p", { class: "storage-total", text: t("ui.storage.weights.counts", { used: data.files.length - unused.length, unused: unused.length }) }),
+    list,
   );
 }
 
 /**
- * Fill the Storage card: read the sizes and draw both blocks.
+ * Draw the block of a cache that is a folder of the app (install cache, model library caches, thumbnails).
+ * @param {string} kind - `pip`, `hub` or `thumbs` (the allowlist of `POST /api/storage/{kind}/clear`).
+ * @param {boolean} hasContent - whether the cache holds anything.
+ * @param {boolean} busy - whether a job runs.
+ * @param {Function} reload - read the lists again.
+ * @returns {HTMLElement} the block.
+ */
+function folderBlock(kind, hasContent, busy, reload) {
+  const button = el("button", {
+    type: "button",
+    class: "btn btn-secondary",
+    "data-storage": `clear-${kind}`,
+    "aria-label": t(`ui.storage.kind.${kind}.confirm`),
+    text: t("ui.storage.clear"),
+    disabled: busy || !hasContent,
+    onclick: () =>
+      confirmClear({
+        title: t(`ui.storage.kind.${kind}.confirm`),
+        what: t(`ui.storage.kind.${kind}.what`),
+        label: t("ui.storage.clear"),
+        path: `/api/storage/${kind}/clear`,
+        done: reload,
+      }),
+  });
+  return el(
+    "div",
+    { class: "storage-block", "data-storage-block": kind },
+    el("div", { class: "storage-head" }, el("h3", { text: t(`ui.storage.kind.${kind}.title`) }), button),
+    el("p", { class: "muted", text: t(`ui.storage.kind.${kind}.help`) }),
+    hasContent ? null : el("p", { class: "storage-empty", text: t("ui.storage.empty") }),
+  );
+}
+
+/**
+ * Fill the card: the components, then the caches.
  * @param {HTMLElement} card - the card element of the Settings page.
  * @returns {Promise<void>} resolves when drawn.
  */
 export async function showStorage(card) {
   const body = card.querySelector("[data-storage-body]");
-  /** Read the sizes and draw them again. */
+  let aborter = new AbortController();
+  /** Read everything and draw it again. */
   async function load() {
+    aborter.abort();
+    aborter = new AbortController();
     let report;
+    let storage;
     try {
-      report = await api("/api/cache", { quiet: true });
+      [report, storage] = await Promise.all([api("/api/cache", { quiet: true }), api("/api/storage", { quiet: true })]);
     } catch (failure) {
       if (!(failure instanceof ApiError)) {
         throw failure;
@@ -187,17 +227,27 @@ export async function showStorage(card) {
       return;
     }
     const busy = Boolean(report.busy);
+    const sections = await componentSections({ reload: load, signal: aborter.signal });
     clear(body);
     if (busy) {
       body.append(el("p", { class: "notice-note", role: "status", text: t("ui.storage.busy", { reason: reasonText(report.busy) }) }));
     }
-    body.append(embeddingsBlock(report.embeddings, busy, load), weightsBlock(report.weights, busy, load));
+    body.append(...sections);
+    body.append(
+      el("h3", { class: "storage-section", text: t("ui.storage.caches.title") }),
+      el("p", { class: "muted", text: t("ui.storage.caches.help") }),
+      weightsBlock(report.weights, busy, load),
+      ...FOLDER_CACHES.map((kind) => folderBlock(kind, storage.caches[kind], busy, load)),
+      embeddingsBlock(report.embeddings, busy, load),
+      folderBlock("thumbs", storage.caches.thumbs, busy, load),
+    );
   }
   /** Draw again in the new language; stop listening once the card left the page. */
   function redraw() {
     if (card.isConnected) {
       load();
     } else {
+      aborter.abort();
       document.removeEventListener("cl:language", redraw);
     }
   }

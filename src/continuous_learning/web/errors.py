@@ -68,6 +68,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "method_not_allowed": HTTPStatus.METHOD_NOT_ALLOWED,
     "project_busy": HTTPStatus.CONFLICT,
     "cache_busy": HTTPStatus.CONFLICT,
+    "cache_not_clearable": HTTPStatus.CONFLICT,
     "import_in_progress": HTTPStatus.CONFLICT,
     "name_taken": HTTPStatus.CONFLICT,
     "class_in_use": HTTPStatus.CONFLICT,

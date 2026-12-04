@@ -35,7 +35,7 @@ export function needsEnv(envs) {
 }
 
 /**
- * Ask whether the packages may be installed.
+ * Ask whether the additional components may be installed (the package names stay in the details).
  * @param {Object} family - a family of the catalogue (`needs_extra`).
  * @param {boolean} [makeEnv=false] - the application makes its own ML environment first; the consent says so.
  * @returns {Promise<boolean>} true when the person agreed.
@@ -48,7 +48,7 @@ export function askInstall(family, makeEnv = false) {
       body: el(
         "div",
         { class: "form" },
-        el("p", { text: t("ui.models.install.body", { missing: family.missing.join(", "), extra: family.extra }) }),
+        el("p", { text: t("ui.models.install.body") }),
         el(
           "ul",
           { class: "learn-consent-facts" },
@@ -56,6 +56,7 @@ export function askInstall(family, makeEnv = false) {
           el("li", { text: t("ui.models.install.licence", { licence: family.licence?.code ?? "" }) }),
           el("li", { text: t("ui.models.install.job") }),
         ),
+        el("details", { class: "muted" }, el("summary", { text: t("ui.models.install.details") }), el("p", { text: t("ui.models.install.details_body", { missing: family.missing.join(", "), extra: family.extra }) })),
       ),
       actions: [{ label: t("ui.models.install.accept"), kind: "primary", onClick: () => { answered = true; resolve(true); } }],
       onClose: () => {
@@ -171,24 +172,25 @@ export function createInstallBox({ family, onInstalled, signal = new AbortContro
 }
 
 /**
- * Ask whether the extra of a family may be removed, saying what stops working and what is kept.
- * @param {Object} family - the installed family.
+ * Ask whether an extra may be removed, saying what stops working and what is kept.
+ * @param {string} name - what the person sees (a family, or the name of the component).
+ * @param {string} extra - the extra (shown in the details only).
  * @param {Array<Object>} families - the catalogue (the families that share the extra are named).
  * @param {{versions: number, current: number, projects: Array<string>}} impact - the versions that use the extra.
  * @returns {Promise<{force: boolean}|null>} the answer (`force` when the current versions were accepted too), or null.
  */
-export function askRemove(family, families, impact) {
+export function askRemove(name, extra, families, impact) {
   return new Promise((resolve) => {
     let answered = false;
-    const users = families.filter((item) => item.extra === family.extra).map((item) => localized(item.name));
+    const users = families.filter((item) => item.extra === extra).map((item) => localized(item.name));
     const current = impact.current > 0 ? el("input", { type: "checkbox", id: "remove-current", "aria-describedby": "remove-current-help" }) : null;
     const help = el("p", { class: "muted", id: "remove-current-help", role: "status" });
     openDialog({
-      title: t("ui.models.remove.title", { name: localized(family.name) }),
+      title: t("ui.models.remove.title", { name }),
       body: el(
         "div",
         { class: "form" },
-        el("p", { text: t("ui.models.remove.body", { extra: family.extra }) }),
+        el("p", { text: t("ui.models.remove.body") }),
         el(
           "ul",
           { class: "learn-consent-facts" },
@@ -197,6 +199,7 @@ export function askRemove(family, families, impact) {
           el("li", { text: t("ui.models.remove.kept") }),
           el("li", { text: t("ui.models.remove.again") }),
         ),
+        el("details", { class: "muted" }, el("summary", { text: t("ui.models.remove.details") }), el("p", { text: t("ui.models.remove.details_body", { extra }) })),
         current ? el("label", { class: "check", for: "remove-current" }, current, el("span", { text: t("ui.models.remove.current", { count: impact.current }) })) : null,
         current ? help : null,
       ),
@@ -224,18 +227,19 @@ export function askRemove(family, families, impact) {
 }
 
 /**
- * Make the "more" menu of an installed family whose extra can be removed, with the line that follows the removal.
+ * Make the removal of an extra: read what stops working, ask, queue the job and follow it. The family menu and the
+ * Settings list both use it, so the confirmation is the same.
  * @param {Object} options - how it works.
- * @param {Object} options.family - a family of the catalogue with `can_remove`.
+ * @param {string} options.extra - the extra to remove.
+ * @param {string} options.name - what the person sees in the title and the toast.
  * @param {Array<Object>} options.families - the catalogue.
+ * @param {HTMLElement} options.status - the line that tells how far the removal is.
  * @param {Function} options.onRemoved - called with no argument when the removal ended.
  * @param {AbortSignal} [options.signal] - stops following the job when the page is left.
- * @returns {HTMLElement} the menu and its status line.
+ * @returns {{remove: Function, resume: Function}} `remove` asks and queues; `resume` follows a removal already running.
  */
-export function createRemoveMenu({ family, families, onRemoved, signal = new AbortController().signal }) {
-  const status = el("span", { class: "install-status", role: "status" });
-  const name = localized(family.name);
-  const send = (consent, force) => api("/api/ml/uninstall", { method: "POST", body: { extra: family.extra, consent, force }, quiet: true });
+export function createRemover({ extra, name, families, status, onRemoved, signal = new AbortController().signal }) {
+  const send = (consent, force) => api("/api/ml/uninstall", { method: "POST", body: { extra, consent, force }, quiet: true });
 
   /**
    * Follow the removal until it ends.
@@ -264,7 +268,7 @@ export function createRemoveMenu({ family, families, onRemoved, signal = new Abo
       status.textContent = codeText(impact?.code ?? "unknown", impact?.params ?? {});
       return;
     }
-    const answer = await askRemove(family, families, impact.params);
+    const answer = await askRemove(name, extra, families, impact.params);
     if (!answer) {
       return;
     }
@@ -276,10 +280,30 @@ export function createRemoveMenu({ family, families, onRemoved, signal = new Abo
     }
   }
 
-  const menu = createMenu({ label: t("ui.models.remove.menu", { name }), items: [{ label: t("ui.models.remove.button"), icon: "trash", danger: true, onSelect: remove }] });
-  api("/api/jobs", { quiet: true })
-    .then((answer) => answer.jobs.find((job) => job.kind === REMOVE_JOB && job.params.extra === family.extra && ["queued", "running"].includes(job.state)))
-    .then((job) => (job && !signal.aborted ? follow(job.id) : undefined))
-    .catch(() => undefined);
+  /** Follow a removal of this extra that was already queued or running when the page opened. */
+  function resume() {
+    api("/api/jobs", { quiet: true })
+      .then((answer) => answer.jobs.find((job) => job.kind === REMOVE_JOB && job.params.extra === extra && ["queued", "running"].includes(job.state)))
+      .then((job) => (job && !signal.aborted ? follow(job.id) : undefined))
+      .catch(() => undefined);
+  }
+  return { remove, resume };
+}
+
+/**
+ * Make the "more" menu of an installed family whose extra can be removed, with the line that follows the removal.
+ * @param {Object} options - how it works.
+ * @param {Object} options.family - a family of the catalogue with `can_remove`.
+ * @param {Array<Object>} options.families - the catalogue.
+ * @param {Function} options.onRemoved - called with no argument when the removal ended.
+ * @param {AbortSignal} [options.signal] - stops following the job when the page is left.
+ * @returns {HTMLElement} the menu and its status line.
+ */
+export function createRemoveMenu({ family, families, onRemoved, signal = new AbortController().signal }) {
+  const status = el("span", { class: "install-status", role: "status" });
+  const name = localized(family.name);
+  const remover = createRemover({ extra: family.extra, name, families, status, onRemoved, signal });
+  const menu = createMenu({ label: t("ui.models.remove.menu", { name }), items: [{ label: t("ui.models.remove.button"), icon: "trash", danger: true, onSelect: remover.remove }] });
+  remover.resume();
   return el("span", { class: "remove-box" }, menu, status);
 }

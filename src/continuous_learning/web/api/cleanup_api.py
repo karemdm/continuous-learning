@@ -4,19 +4,25 @@
 ``POST /api/cache/embeddings/clear`` clears the embeddings of one project or of all; ``POST
 /api/cache/weights/clear`` deletes the weights no version uses. Clearing is refused with 409 ``cache_busy``
 while a job is queued or running. Labels, images, versions and projects are never touched.
+
+``GET /api/storage`` says which caches hold something (no size, no path) and ``POST
+/api/storage/{kind}/clear`` clears one kind of an allowlist (``ml/caches.py``): the weights no version uses,
+the package cache of the installs, the caches of the hubs and of torch, the embeddings and the thumbnails.
 """
 
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Request
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml import cleanup
+from continuous_learning.ml import caches, cleanup
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import SchedulerDep
 from continuous_learning.web.api.projects_api import Strict
 
 router = APIRouter(prefix="/api/cache")
+storage_router = APIRouter(prefix="/api/storage")
 
 
 class ClearEmbeddingsIn(Strict):
@@ -84,3 +90,41 @@ def clear_weights(request: Request, scheduler: SchedulerDep, images: ImagesDep) 
         ``{"bytes": freed, "files": n}``; 409 ``cache_busy``.
     """
     return cleanup.clear_weights(scheduler, workspace_root(request), images)
+
+
+@storage_router.get("")
+def storage_report(request: Request, scheduler: SchedulerDep, images: ImagesDep) -> JsonObject:
+    """Say which caches hold something, without sizes or paths.
+
+    Args:
+        request: the request.
+        scheduler: the job queue.
+        images: the image store.
+
+    Returns:
+        ``busy``, ``weights`` (``used`` and ``unused``: how many files) and ``caches`` (whether each kind has
+        content), from ``caches.report``.
+    """
+    return caches.report(scheduler, workspace_root(request), images)
+
+
+@storage_router.post("/{kind}/clear")
+def clear_cache(
+    kind: Literal["weights", "pip", "hub", "embeddings", "thumbs"],
+    request: Request,
+    scheduler: SchedulerDep,
+    images: ImagesDep,
+) -> JsonObject:
+    """Clear one cache of the allowlist.
+
+    Args:
+        kind: the cache.
+        request: the request.
+        scheduler: the job queue.
+        images: the image store.
+
+    Returns:
+        ``{"kind": kind}``; 409 ``cache_busy`` or ``cache_not_clearable`` (a folder is a link); 422 for a
+        kind that is not in the allowlist.
+    """
+    return caches.clear(scheduler, workspace_root(request), images, kind)

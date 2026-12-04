@@ -1182,14 +1182,32 @@ Everything says what was measured on and how many, never a bare percentage. Empt
 images to measure" with the two options (reserve a random 20% or import labels as reference); too small -> a "Not
 enough data" ring and no number.
 
-**Storage** (a wide card in App settings, under Appearance and Shortcuts). It says that only what the app can rebuild is
-cleared: labels, versions, images and datasets never are. Two blocks. **Embeddings cache**: the size and the number of
-vectors, **Clear all**, and one line per project (name, vectors, size) with its own **Clear**; empty: "Nothing in the
-cache." **Network weights**: one line per downloaded file with the word In use or Unused and the size, and **Delete unused
-weights (size)**, off when none is unused. Every clear opens a dialog that says what goes, how much it frees and that the
-app computes it again when needed; after it, a toast says how much was freed. While a job is queued or running a note
-says so and every button is off (the server also refuses with 409). On a phone the lines stack and the buttons fill the
-width at 44 px.
+**Components and caches** (a wide card in App settings, under Appearance and Shortcuts; it shows no size, no total and
+no bar, and no path or command). It says that only what the app can install again or rebuild is removed: labels,
+versions, images and datasets never are. Four parts, in this order.
+
+- **Environment of the models**: the kind (Managed by the app, Set outside the app, or Same Python as the app), the
+  Python version and, only when the app manages it, **Rebuild** and **Delete environment**. Each opens a dialog that
+  says what stops working (the families that need additional components, until they are installed again; their
+  versions show "Needs reinstall") and that labels, versions and images are kept. An environment set outside the app
+  shows one line saying the app does not change it.
+- **Installed components**: one line per component with its plain name ("Image models", "Segmentation (SAM)", "Export
+  to ONNX"), "Used by:" the first three families and "and N more", **Remove** and a Details line with the technical
+  name and the families by group. It reuses the confirmation of the family menu in Models (the families, the versions
+  and projects that stop suggesting, the extra check box when a current version uses it). A search box appears when
+  there are many families; "No component matches." when it finds none. Empty: "No additional components are
+  installed." The line is read-only when the environment is not the app's.
+- **Caches**, each with a block (title, one line of help, **Clear**, off when empty or while a job runs): the
+  **network weights** (one line per file with In use or Unused, and "N in use, M unused"; Clear deletes the unused
+  ones), the **install cache** (only the one of the app, never the one of the person's account), the **model library
+  cache**, the **embeddings cache** (Clear all, and one line per project with its own Clear) and the **thumbnails**.
+- Every Clear opens a dialog that says what goes (no number of bytes) and that the app makes it again when needed;
+  after it, a toast says "Cleared." While a job is queued or running a note says so and every Clear is off (the server
+  also refuses with 409). If a cache folder is a link the server refuses, and the dialog says so.
+
+The words of the install and consent dialogs in Models are plain: "This family needs additional components. Install
+them? Nothing else is changed." The names of the packages and of the extra stay behind a **Details** disclosure. On a
+phone the lines stack and the buttons fill the width at 44 px.
 
 ---
 

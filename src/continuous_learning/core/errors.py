@@ -255,6 +255,13 @@ class CacheBusy(AppError):
         super().__init__("cache_busy", {"reason": reason})
 
 
+class CacheNotClearable(AppError):
+    """A cache folder is a link or lies outside the home of the application, so nothing is deleted."""
+
+    def __init__(self, kind: str) -> None:
+        super().__init__("cache_not_clearable", {"kind": kind})
+
+
 class ImportInProgress(AppError):
     """An import into the project is already queued or running: a project takes one import at a time."""
 
@@ -1166,6 +1173,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "model_is_current",
         "model_in_use",
         "cache_busy",
+        "cache_not_clearable",
         "model_not_predictable",
         "model_not_exportable",
         "models_not_comparable",

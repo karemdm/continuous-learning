@@ -145,6 +145,9 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.review.order.",
         "ui.review.reason.",
         "ui.status.",
+        "ui.components.name.",  # ui.components.name.<extra>
+        "ui.components.env.",  # ui.components.env.<rebuild or delete>.<text>, kind.<kind>, note.<kind>
+        "ui.storage.kind.",  # ui.storage.kind.<pip, hub or thumbs>.<text>
     )
     unused = sorted(
         key

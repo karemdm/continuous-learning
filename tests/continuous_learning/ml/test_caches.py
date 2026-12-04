@@ -1,0 +1,138 @@
+import os
+import subprocess
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+from continuous_learning.core.errors import CacheBusy, CacheNotClearable
+from continuous_learning.ml import caches
+
+
+def queue(*states):
+    return SimpleNamespace(
+        list=lambda *_: [SimpleNamespace(kind=kind, state=state) for kind, state in states]
+    )
+
+
+@pytest.fixture
+def home(tmp_path):
+    """A home with something in each cache, and a file of the person's own next to it."""
+    root = tmp_path / "ws"
+    for name in ("pip", "hf", "torch", "embeddings", "thumbs"):
+        (root / "cache" / name / "sub").mkdir(parents=True)
+        (root / "cache" / name / "sub" / "f.bin").write_bytes(b"x")
+        (root / "cache" / name / "top.bin").write_bytes(b"x")
+    (root / "projects").mkdir()
+    (root / "projects" / "keep.txt").write_text("labels")
+    return root
+
+
+IMAGES = SimpleNamespace(projects=SimpleNamespace(list_projects=lambda: []))
+IDLE = queue()
+
+
+def test_the_allowlist_is_closed(home):
+    assert caches.KINDS == ("weights", "pip", "hub", "embeddings", "thumbs")
+    with pytest.raises(ValueError):
+        caches.clear(IDLE, home, IMAGES, "projects")
+
+
+@pytest.mark.parametrize(
+    ("kind", "gone", "kept"),
+    [
+        ("pip", ["pip"], ["hf", "torch", "embeddings", "thumbs"]),
+        ("hub", ["hf", "torch"], ["pip", "embeddings", "thumbs"]),
+        ("embeddings", ["embeddings"], ["pip", "hf", "thumbs"]),
+        ("thumbs", ["thumbs"], ["pip", "hf", "embeddings"]),
+    ],
+)
+def test_one_kind_empties_its_folders_and_no_other(home, kind, gone, kept):
+    assert caches.clear(IDLE, home, IMAGES, kind) == {"kind": kind}
+    for name in gone:
+        assert (home / "cache" / name).is_dir() and not any((home / "cache" / name).iterdir())
+    for name in kept:
+        assert (home / "cache" / name / "top.bin").is_file()
+    assert (home / "projects" / "keep.txt").read_text() == "labels"
+
+
+def test_the_report_says_which_caches_hold_something_without_sizes(home):
+    first = caches.report(IDLE, home, IMAGES)
+    assert first == {
+        "busy": None,
+        "weights": {"used": 0, "unused": 0},
+        "caches": {"pip": True, "hub": True, "embeddings": True, "thumbs": True},
+    }
+    caches.clear(IDLE, home, IMAGES, "pip")
+    assert caches.report(IDLE, home, IMAGES)["caches"]["pip"] is False
+
+
+def test_a_missing_folder_is_nothing_to_clear(tmp_path):
+    root = tmp_path / "ws"
+    root.mkdir()
+    assert caches.clear(IDLE, root, IMAGES, "pip") == {"kind": "pip"}
+    assert caches.report(IDLE, root, IMAGES)["caches"]["pip"] is False
+
+
+def test_nothing_is_cleared_while_a_job_runs(home):
+    with pytest.raises(CacheBusy):
+        caches.clear(queue(("ml_embed", "running")), home, IMAGES, "thumbs")
+    assert (home / "cache" / "thumbs" / "top.bin").is_file()
+
+
+def make_link(link, target):
+    """Make a symbolic link, or a junction where the system does not allow symbolic links for the user."""
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except OSError:
+        if sys.platform != "win32":
+            raise
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True)
+
+
+def test_a_cache_folder_that_is_a_link_is_refused_and_its_target_stays(home, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "mine.txt").write_text("mine")
+    (home / "cache" / "pip").rename(home / "cache" / "pip-old")
+    make_link(home / "cache" / "pip", outside)
+    with pytest.raises(CacheNotClearable):
+        caches.clear(IDLE, home, IMAGES, "pip")
+    assert (outside / "mine.txt").read_text() == "mine"
+    assert caches.report(IDLE, home, IMAGES)["caches"]["pip"] is False
+
+
+def test_a_link_above_the_folder_is_refused(home, tmp_path):
+    outside = tmp_path / "outside"
+    (outside / "thumbs").mkdir(parents=True)
+    (outside / "thumbs" / "mine.txt").write_text("mine")
+    (home / "cache").rename(tmp_path / "moved")
+    make_link(home / "cache", outside)
+    with pytest.raises(CacheNotClearable):
+        caches.clear(IDLE, home, IMAGES, "thumbs")
+    assert (outside / "thumbs" / "mine.txt").read_text() == "mine"
+
+
+def test_a_link_inside_a_cache_is_removed_and_never_followed(home, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "mine.txt").write_text("mine")
+    make_link(home / "cache" / "thumbs" / "linked", outside)
+    caches.clear(IDLE, home, IMAGES, "thumbs")
+    assert not (home / "cache" / "thumbs" / "linked").exists()
+    assert (outside / "mine.txt").read_text() == "mine"
+
+
+def test_a_cache_that_is_a_file_is_refused(home):
+    (home / "cache" / "pip" / "sub" / "f.bin").unlink()
+    (home / "cache" / "pip" / "sub").rmdir()
+    (home / "cache" / "pip" / "top.bin").unlink()
+    (home / "cache" / "pip").rmdir()
+    (home / "cache" / "pip").write_text("file")
+    with pytest.raises(CacheNotClearable):
+        caches.clear(IDLE, home, IMAGES, "pip")
+
+
+def test_the_person_pip_cache_is_not_a_folder_of_the_allowlist():
+    assert all(relative.parts[0] == "cache" for folders in caches.FOLDERS.values() for relative in folders)
+    assert os.path.isabs(str(caches.FOLDERS["pip"][0])) is False

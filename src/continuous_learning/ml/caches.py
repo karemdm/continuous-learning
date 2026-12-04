@@ -1,0 +1,171 @@
+"""The caches the application keeps under its home, and clearing each one safely.
+
+A *kind* is one of an allowlist; the interface never names a folder:
+
+- ``weights``: the downloaded pretrained networks no version uses (``ml/cleanup.py``);
+- ``pip``: the package cache of the installs (``<home>/cache/pip``);
+- ``hub``: the caches of the model hubs and of torch (``<home>/cache/hf`` and ``<home>/cache/torch``);
+- ``embeddings``: one vector per image and extractor (``<home>/cache/embeddings``);
+- ``thumbs``: the thumbnails (``<home>/cache/thumbs``), made again when an image is shown.
+
+Only folders inside the home are cleared: each folder is resolved and must stay inside the resolved home and
+must not be a symbolic link or a junction (``CacheNotClearable``); a link found inside a folder is removed as
+a link and never followed. The cache of ``pip`` of the person (outside the home) is never touched. Nothing is
+cleared while a job is queued or running (``CacheBusy``). No answer carries a path or a size.
+"""
+
+import os
+import shutil
+from pathlib import Path
+
+from continuous_learning.core.errors import CacheNotClearable
+from continuous_learning.core.scheduler import Scheduler
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.images import THUMBS_FOLDER, Images
+from continuous_learning.ml import cleanup
+from continuous_learning.ml.embeddings import EMBEDDINGS_FOLDER
+from continuous_learning.ml.install import CACHE_FOLDER
+
+WEIGHTS = "weights"
+PIP = "pip"
+HUB = "hub"
+EMBEDDINGS = "embeddings"
+THUMBS = "thumbs"
+KINDS: tuple[str, ...] = (WEIGHTS, PIP, HUB, EMBEDDINGS, THUMBS)
+FOLDERS: dict[str, tuple[Path, ...]] = {
+    PIP: (Path(*CACHE_FOLDER),),
+    HUB: (Path("cache") / "hf", Path("cache") / "torch"),
+    EMBEDDINGS: (EMBEDDINGS_FOLDER,),
+    THUMBS: (THUMBS_FOLDER,),
+}
+
+
+def is_link(path: Path) -> bool:
+    """Tell whether a path is a symbolic link or a Windows junction.
+
+    Args:
+        path: the path.
+
+    Returns:
+        True for a link of either kind (it is not followed).
+    """
+    return path.is_symlink() or os.path.isjunction(path)
+
+
+def safe_folder(root: Path, relative: Path) -> Path | None:
+    """Resolve a cache folder of the home, refusing a link or a place outside the home.
+
+    Args:
+        root: the home of the application.
+        relative: the folder under the home.
+
+    Returns:
+        The resolved folder, or None when it does not exist.
+
+    Raises:
+        CacheNotClearable: if the folder, or a folder above it inside the home, is a link, or it resolves
+            outside the home.
+    """
+    base = root.resolve()
+    place = root
+    for part in relative.parts:
+        place = place / part
+        if is_link(place):
+            raise CacheNotClearable(relative.name)
+    if not place.exists():
+        return None
+    resolved = place.resolve()
+    if resolved == base or not resolved.is_relative_to(base) or not place.is_dir():
+        raise CacheNotClearable(relative.name)
+    return resolved
+
+
+def has_content(root: Path, kind: str) -> bool:
+    """Tell whether a folder cache holds anything.
+
+    Args:
+        root: the home of the application.
+        kind: ``pip``, ``hub``, ``embeddings`` or ``thumbs``.
+
+    Returns:
+        True when one of its folders exists, is a plain folder and is not empty.
+    """
+    for relative in FOLDERS[kind]:
+        try:
+            folder = safe_folder(root, relative)
+        except CacheNotClearable:
+            continue
+        if folder is not None and any(folder.iterdir()):
+            return True
+    return False
+
+
+def empty_folder(folder: Path) -> None:
+    """Delete what a cache folder holds and keep the folder; a link inside is removed, never followed.
+
+    Args:
+        folder: the resolved cache folder.
+    """
+    for child in folder.iterdir():
+        if is_link(child):
+            try:
+                child.unlink()
+            except OSError:
+                child.rmdir()  # a junction goes like an empty folder: its target stays
+        elif child.is_file():
+            child.unlink(missing_ok=True)
+        else:
+            shutil.rmtree(child, ignore_errors=True)
+
+
+def report(scheduler: Scheduler, root: Path, images: Images) -> JsonObject:
+    """Say which caches hold something, without sizes or paths.
+
+    Args:
+        scheduler: the job queue.
+        root: the home of the application.
+        images: the image store.
+
+    Returns:
+        ``busy`` (the kinds of the active jobs, or None); ``weights``: ``used`` and ``unused`` (how many
+        files); ``caches``: for ``pip``, ``hub``, ``embeddings`` and ``thumbs``, whether each ``has_content``.
+    """
+    files = cleanup.weights_files(root, images)
+    return {
+        "busy": cleanup.busy_reason(scheduler),
+        "weights": {
+            "used": sum(1 for item in files if item.used),
+            "unused": sum(1 for item in files if not item.used),
+        },
+        "caches": {kind: has_content(root, kind) for kind in FOLDERS},
+    }
+
+
+def clear(scheduler: Scheduler, root: Path, images: Images, kind: str) -> JsonObject:
+    """Clear one cache.
+
+    Args:
+        scheduler: the job queue.
+        root: the home of the application.
+        images: the image store.
+        kind: one of ``KINDS``.
+
+    Returns:
+        ``{"kind": kind}``.
+
+    Raises:
+        ValueError: if ``kind`` is not in ``KINDS`` (the route validates it first).
+        CacheBusy: if a job is queued or running.
+        CacheNotClearable: if a folder is a link or lies outside the home; nothing is deleted then.
+    """
+    if kind not in KINDS:
+        raise ValueError(kind)
+    cleanup.ensure_idle(scheduler)
+    if kind == WEIGHTS:
+        cleanup.clear_weights(scheduler, root, images)
+        return {"kind": kind}
+    folders = [safe_folder(root, relative) for relative in FOLDERS[kind]]  # every folder is checked first
+    for folder in folders:
+        if folder is not None:
+            empty_folder(folder)
+    return {"kind": kind}
