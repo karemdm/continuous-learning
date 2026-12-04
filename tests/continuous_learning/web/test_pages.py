@@ -2962,5 +2962,5 @@ def test_the_first_drag_on_a_box_image_draws_and_the_how_to_shows_with_no_box_ye
     """The default tool draws; the strip of an image with no box carries the one-time hint (#608)."""
     box = read_static("js", "components", "box-screen.js")
     assert 'const DEFAULT_TOOL = "box"' in box and "setTool(DEFAULT_TOOL)" in box
-    assert 'setTool("select")' not in box and "pressed: tool.id === DEFAULT_TOOL" in box
+    assert "pressed: tool.id === DEFAULT_TOOL" in box and "let toolBeforeDraw = DEFAULT_TOOL" in box
     assert "firstBoxHint(current, true)" in box and "firstBoxHint(current)" in box
