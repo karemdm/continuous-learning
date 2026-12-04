@@ -937,6 +937,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .review-status-note { margin: 0; font-size: var(--text-sm); }
 .review-levels .chip-level { min-block-size: 28px; }
 .review-include { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--text-base); }
+.review-include > span:not(.review-include-help) { flex: 1 1 0; min-inline-size: 0; }  /* the text wraps beside the checkbox instead of dropping under it */
 .review-include-help { font-size: var(--text-sm); }
 /* the line of the model: a fixed slot, so the offer of a newer version swaps its content in place and nothing moves */
 .review-source { display: flex; align-items: center; gap: var(--space-2); block-size: 32px; margin: 0; padding-inline: var(--space-2); overflow: hidden; border-radius: var(--radius-sm); color: var(--muted); font-size: var(--text-sm); }

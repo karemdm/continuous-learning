@@ -245,6 +245,10 @@ export function createTrainPanel(ctx) {
     consent.textContent = family && family.variants.length > 0 && family.licence?.weights !== "none" ? t("ui.models.train.consent", { licence: family.licence?.weights ?? "", code: family.licence?.code ?? "" }) : "";
     const blocked = !usable || family === null || queued || feed.runs().some((item) => item.state === "running");
     memoryHost.hidden = fine();
+    // a training run has its own "Learn again on its own" row: the card of the memory families (with its own row) stays out of the page
+    if (fine() === memoryHost.contains(learn.card)) {
+      memoryHost.replaceChildren(...(fine() ? [] : [learn.card]));
+    }
     start.hidden = !fine();
     learn.button.hidden = fine();
     start.disabled = blocked || total === 0;  // nothing to learn from: no weights question, the card says why

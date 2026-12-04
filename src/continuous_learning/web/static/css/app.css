@@ -144,6 +144,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus { outline: none; b
 }
 .card h2 { font-size: var(--text-lg); margin-block-end: var(--space-3); }
 .card-wide { grid-column: 1 / -1; }
+.cards-column { grid-template-columns: minmax(0, 40rem); }  /* app settings: one column of cards, not two narrow cards and an empty screen */
 
 /* ---------- storage (Settings): caches that can be cleared ---------- */
 

@@ -73,6 +73,7 @@ export function createVersionList(ctx) {
       const other = cards.find((card) => card.number === ctx.current() && card.number !== number) ?? cards.find((card) => card.number !== number);
       if (other) {
         compare.setPair(other.number, number);
+        compare.element.classList.add("is-pinned");  // tall enough for the title to reach the top of the view on a short page
         compare.element.scrollIntoView({ block: "start" });  // its title at the top of the view, not at the bottom edge
       }
     },

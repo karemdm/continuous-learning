@@ -96,6 +96,7 @@
 /* ---------- a run: header, numbers, charts, facts ---------- */
 
 .run-card { display: grid; gap: var(--space-4); }
+.run-card > .side-label { margin: var(--space-2) 0 0; }  /* the grid gap spaces it: the heading margin of the browser would add about 35 px */
 .run-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
 .run-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-inline-size: 0; }
 .run-title h3 { font-size: var(--text-lg); overflow-wrap: anywhere; }
@@ -229,6 +230,7 @@
   .versions-table .menu .btn { min-inline-size: var(--hit-min); min-block-size: var(--hit-min); }
 }
 .compare-section { scroll-margin-block-start: var(--space-4); }
+.compare-section.is-pinned { min-block-size: 100dvh; }
 .compare-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: var(--space-3) var(--space-4); margin-block: var(--space-2) var(--space-4); }
 .compare-swap { min-inline-size: var(--hit-min); min-block-size: var(--hit-min); }
 .compare-strip { display: flex; align-items: center; gap: var(--space-3); inline-size: 100%; min-block-size: 72px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); }
@@ -409,7 +411,7 @@
 .errors-slider label { display: flex; justify-content: space-between; gap: var(--space-2); }
 .errors-slider input { inline-size: 100%; accent-color: var(--brand); }
 .errors-body { display: grid; gap: var(--space-4); align-items: start; }
-@media (min-width: 1024px) { .errors-body { grid-template-columns: 240px minmax(0, 1fr); } }
+@media (min-width: 1024px) { .errors-body { grid-template-columns: 140px minmax(0, 1fr); } }  /* a narrow rail of thumbnails leaves the room to the two panes */
 .errors-list { display: grid; gap: var(--space-2); }
 .errors-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); max-block-size: 70vh; overflow-y: auto; }
 @media (max-width: 1023px) { .errors-grid { grid-auto-flow: column; grid-auto-columns: 9rem; overflow-x: auto; max-block-size: none; } }
@@ -421,7 +423,7 @@
 .errors-viewer:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .errors-stages { display: grid; gap: var(--space-3); }
 @media (min-width: 768px) { .errors-stages-side { grid-template-columns: 1fr 1fr; } }
-.errors-stages figure { margin: 0; display: grid; gap: var(--space-1); max-inline-size: 40rem; }
+.errors-stages figure { margin: 0; display: grid; gap: var(--space-1); max-inline-size: 48rem; }
 .errors-stages figcaption { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text-2); }
 .errors-stage { position: relative; background: var(--surface-3); border-radius: var(--radius-sm); overflow: hidden; }
 .errors-stage img { display: block; inline-size: 100%; block-size: auto; }
@@ -502,3 +504,9 @@
 .install-manual { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .install-command { font-family: var(--mono); overflow-wrap: anywhere; user-select: all; }
 .install-status:empty { display: none; }
+
+/* ---------- Touch: the controls that are not a .btn (it has its own 44 px hit area) reach 44 px; this file loads last ---------- */
+@media (pointer: coarse), (max-width: 767px) {
+  .segmented > button, .toolbar .segmented > button, .class-color, .class-name { min-block-size: var(--hit-min); }
+  .class-color { min-inline-size: var(--hit-min); }
+}

@@ -48,9 +48,9 @@ export function splitCounts(totals, purpose, perClass, limit = Infinity) {
     const taught = purpose === "teach_all" ? item.images : purpose === "measure_all" ? 0 : Math.min(perClass, item.images);
     return { key: item.key, name: item.name, taught, reference: item.images - taught };
   });
-  const taught = Math.min(limit, rows.reduce((sum, row) => sum + row.taught, 0));
   const all = Math.min(limit, rows.reduce((sum, row) => sum + row.taught + row.reference, 0));
-  return { rows, taught, reference: all - taught };
+  const reference = Math.min(all, rows.reduce((sum, row) => sum + row.reference, 0));  // the sum of the "Measure" column, so the line agrees with the table
+  return { rows, taught: all - reference, reference };
 }
 
 /**

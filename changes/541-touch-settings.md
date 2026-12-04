@@ -1,0 +1,1 @@
+- Touch targets of the segmented controls and the class colour and name reach 44 px, the trash icons of the classes stay muted until hover or focus, the automatic colour has a palette swatch, App settings is one column, the error view gives the panes more room, and a disabled GPU segment says why (Refs #541, #586, #589).

@@ -223,6 +223,7 @@ export function initSidebar() {
   for (const query of [WIDE, PHONE]) {
     window.matchMedia(query).addEventListener("change", () => {
       drawer = false;
+      peek = false;  // a resize or a rotation starts the sidebar over, so no drawer or peek is left half open
       syncSidebar();
     });
   }
