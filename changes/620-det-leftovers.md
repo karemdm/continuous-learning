@@ -1,0 +1,1 @@
+- In the errors view of boxes, the panes now take the height the screen leaves, with a list and a viewer that scroll inside themselves, and the batch dialog of suggested boxes offers a sample no larger than the boxes that exist (#620).

@@ -423,10 +423,12 @@
 .errors-viewer:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .errors-stages { display: grid; gap: var(--space-3); }
 @media (min-width: 768px) { .errors-stages-side { grid-template-columns: 1fr 1fr; } }
-.errors-stages figure { margin: 0; display: grid; gap: var(--space-1); max-inline-size: 48rem; }
+.errors-viewer { --errors-h: clamp(14rem, 46dvh, 40rem); }  /* narrow screens: the panes stack, each as tall as a good share of the screen */
+.errors-stages figure { margin: 0; display: grid; grid-template-rows: auto 1fr; gap: var(--space-1); min-inline-size: 0; }
+.errors-stages figure .errors-stage { justify-self: center; }
 .errors-stages figcaption { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text-2); }
-.errors-stage { position: relative; background: var(--surface-3); border-radius: var(--radius-sm); overflow: hidden; }
-.errors-stage img { display: block; inline-size: 100%; block-size: auto; }
+.errors-stage { --ratio: 4 / 3; --room: var(--errors-h); position: relative; inline-size: min(100%, calc(var(--room) * var(--ratio))); aspect-ratio: var(--ratio); background: var(--surface-3); border-radius: var(--radius-sm); overflow: hidden; }  /* as tall as the room allows, never cropped or stretched */
+.errors-stage img { display: block; inline-size: 100%; block-size: 100%; }
 .errors-layer { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
 .errors-box { fill: none; stroke-width: 2; }
 .errors-box-reference { stroke: var(--reference-on-canvas); }
@@ -438,8 +440,18 @@
 .errors-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .errors-nav .btn { min-block-size: 44px; }
 .errors-keys { font-size: var(--text-sm); }
-@media (max-width: 767px) {
-  .errors-stage img { max-block-size: 46vh; object-fit: contain; }
+/* wide screens: the list and the viewer take the height the screen leaves (never less than the minimum), the panes
+   grow into it and each side scrolls inside itself */
+@media (min-width: 1024px) {
+  .errors-body { block-size: clamp(32rem, calc(100dvh - 8rem), 90rem); align-items: stretch; }
+  .errors-list { grid-template-rows: minmax(0, 1fr) auto; min-block-size: 0; }
+  .errors-grid { max-block-size: none; min-block-size: 0; }
+  .errors-viewer { grid-template-rows: auto minmax(0, 1fr) auto auto auto; min-block-size: 0; overflow-y: auto; }
+  .errors-stages { grid-template-rows: minmax(0, 1fr); min-block-size: 0; }
+  .errors-stages figure { container-type: size; }
+  .errors-stage { align-self: center; }
+  .errors-stages figure { padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+  .errors-stage { --room: calc(100cqh - 1.75rem); }
 }
 
 /* ---------- Runs: the history of every learning, the table and the card of the selected run ---------- */

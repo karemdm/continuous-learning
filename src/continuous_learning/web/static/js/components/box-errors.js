@@ -140,7 +140,10 @@ function drawStage(imageId, boxes, side, row, classes) {
     });
   }
   const labels = el("ol", { class: "sr-only" }, ...boxes.flatMap(([kind, list]) => list.map((box) => el("li", { text: `${t(`ui.evaluate.errors.side.${kind}`)}: ${classOf(classes, box.class).name}${box.level ? ` (${t(`ui.learn.level.${box.level}`)})` : ""}` }))));
-  return el("div", { class: `errors-stage errors-stage-${side}` }, el("img", { src: `/api/images/${imageId}/file`, alt: "", decoding: "async" }), layer, labels);
+  const image = el("img", { src: `/api/images/${imageId}/file`, alt: "", decoding: "async" });
+  const stage = el("div", { class: `errors-stage errors-stage-${side}` }, image, layer, labels);
+  image.addEventListener("load", () => stage.style.setProperty("--ratio", `${image.naturalWidth} / ${image.naturalHeight}`), { once: true });
+  return stage;
 }
 
 /**

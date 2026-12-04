@@ -84,7 +84,7 @@ export function openBoxBatch({ base, scope, likely, className, onDone }) {
   const verdict = el("p", { class: "batch-verdict", role: "status", "aria-live": "polite" });
   const example = el("input", { type: "checkbox", id: "batch-example" });
   const exampleRow = el("div", { class: "batch-example" }, el("span", { class: "batch-example-line" }, example, el("label", { for: "batch-example", text: t("ui.boxbatch.example") })), el("p", { class: "muted", text: t("ui.boxbatch.example_hint") }));
-  const openSample = el("button", { type: "button", class: "btn btn-primary", text: t("ui.boxbatch.sample", { count: SAMPLE }), onclick: () => drawSample() });
+  const openSample = el("button", { type: "button", class: "btn btn-primary", text: t("ui.boxbatch.sample", { count: Math.min(SAMPLE, likely.boxes) }), onclick: () => drawSample() });
   const progress = el("div", { class: "batch-progress", hidden: true });
   const form = el(
     "div",
