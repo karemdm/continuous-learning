@@ -161,10 +161,11 @@ function errorItem(error, classes) {
  * @param {string} options.base - the type path of the API.
  * @param {number} options.number - the version.
  * @param {Array<Object>} options.classes - the classes of the type.
+ * @param {string} [options.classId] - the class to start with ("" for all of them).
  * @returns {{element: HTMLElement, open: Function}} the section and a function that reads the first page.
  */
-export function createBoxErrors({ base, number, classes }) {
-  const state = { threshold: null, saved: null, classId: "", kinds: new Set(KINDS), sort: "worst", offset: 0, mode: "side", hidden: false };
+export function createBoxErrors({ base, number, classes, classId = "" }) {
+  const state = { threshold: null, saved: null, classId, kinds: new Set(KINDS), sort: "worst", offset: 0, mode: "side", hidden: false };
   let rows = [];
   let total = 0;
   let at = 0;
@@ -177,6 +178,7 @@ export function createBoxErrors({ base, number, classes }) {
   } }));
   const kindBar = el("div", { class: "errors-kinds", role: "group", "aria-label": t("ui.evaluate.errors.kinds") });
   const classSelect = el("select", { class: "input", id: `errors-class-${number}`, onchange: () => reload({ classId: classSelect.value }) }, el("option", { value: "", text: t("ui.evaluate.errors.all_classes") }), ...classes.map((item) => el("option", { value: item.id, text: item.name })));
+  classSelect.value = classId;
   const sortSelect = el("select", { class: "input", id: `errors-sort-${number}`, onchange: () => reload({ sort: sortSelect.value }) }, ...["worst", "missed", "extra"].map((sort) => el("option", { value: sort, text: t(`ui.evaluate.errors.sort.${sort}`) })));
   const sliderValue = el("output", { class: "mono", for: `errors-threshold-${number}` });
   const slider = el("input", { type: "range", id: `errors-threshold-${number}`, min: "0", max: "1", step: "0.05", "aria-describedby": `errors-threshold-help-${number}` });

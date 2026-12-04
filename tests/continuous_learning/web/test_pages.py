@@ -2857,3 +2857,20 @@ def test_a_device_the_family_cannot_use_keeps_its_reason_for_the_keyboard_and_th
         and '"aria-describedby": item.reason ? `train-device-${item.key}-why` : null' in panel
     )
     assert "disabled: item.reason" not in panel
+
+
+def test_evaluate_and_compare_use_one_metric_face_and_see_errors_is_next_to_the_version():
+    boxes = read_static("js", "components", "evaluate-boxes.js")
+    compare = read_static("js", "components", "compare-panel.js")
+    page = read_static("js", "pages", "evaluate.js")
+    css = read_static("css", "models.css")
+    assert (
+        "metric-value mono" not in boxes and "metric-value mono" not in compare and "num mono" not in compare
+    )
+    assert "box-tile-main .metric-value" not in css and "difference-track" not in css
+    assert 'role: "img"' in compare and "chip chip-note" in compare and "chip-warn" not in compare
+    assert "errorsButton" in page and "ui.evaluate.errors.see" in boxes and "classId" in page
+    assert "errors-entry" not in boxes
+    for language in ("en", "pt"):
+        assert "ui.evaluate.errors.see" in texts(language)
+        assert texts(language)["ui.models.versions.measured_boxes"].startswith("mAP50")

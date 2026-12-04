@@ -99,7 +99,7 @@ function drawClassVerdict(result, families, cards, classes) {
   const b = result.b.model;
   const lines = [el("p", { class: "compare-help", text: t(VERDICT_HELP[result.verdict], { a: `m${a}`, b: `m${b}`, floor: result.floor }) })];
   if (result.difference) {
-    lines.unshift(el("p", { class: "compare-difference" }, el("strong", { text: t("ui.models.compare.difference", { b: `m${b}`, a: `m${a}` }) }), el("span", { class: "mono", text: ` ${signedRange(result.difference)}` })));
+    lines.unshift(el("p", { class: "compare-difference" }, el("strong", { text: t("ui.models.compare.difference", { b: `m${b}`, a: `m${a}` }) }), el("span", { text: ` ${signedRange(result.difference)}` })));
   }
   const side = (item, card) => (item.macro_f1 === null || item.accuracy === null
     ? tile(`m${item.model} · ${t("ui.evaluate.macro")}`, "–", versionName(card, families))
@@ -114,24 +114,24 @@ function drawClassVerdict(result, families, cards, classes) {
 }
 
 /**
- * Draw a difference on its scale: zero line, the 95% band with caps and the point (decoration: its text is beside it).
+ * Draw a difference on its scale: a dashed zero line, the 95% range as a 2 px line with an end tick on each side and
+ * a dot for the value (no track, so it does not read as a control). It is an image whose label has the numbers.
  * @param {{value: number, low: number, high: number}} estimate - the difference with its interval.
  * @param {number} scale - the half width of the scale (0.2, or wider when a bound goes past it).
- * @param {boolean} [ticks=true] - draw the tick labels under the bar.
+ * @param {boolean} [ticks=true] - draw the axis labels under it (the rows of a table share the axis of its header).
  * @returns {SVGSVGElement} the bar.
  */
 export function differenceBar(estimate, scale, ticks = true) {
   const height = ticks ? BAR.height : 14;
-  const root = svgNode("svg", { class: `difference-bar${ticks ? "" : " difference-bar-small"}`, viewBox: `-10 0 ${BAR.width + 20} ${height}`, "aria-hidden": "true", focusable: "false" });
+  const root = svgNode("svg", { class: `difference-bar${ticks ? "" : " difference-bar-small"}`, viewBox: `-10 0 ${BAR.width + 20} ${height}`, role: "img", "aria-label": differenceWords(estimate), focusable: "false" });
   const at = (value) => placeOnScale(value, scale) * BAR.width;
   const [low, high, point] = [at(estimate.low), at(estimate.high), at(estimate.value)];
   root.append(
-    svgNode("rect", { class: "difference-track", x: 0, y: 6, width: BAR.width, height: 2 }),
-    svgNode("rect", { class: "difference-zero", x: at(0) - 1, y: 0, width: 2, height: 14 }),
-    svgNode("rect", { class: "difference-band", x: low, y: 5, width: Math.max(1, high - low), height: 4 }),
-    svgNode("rect", { class: "difference-cap", x: low - 1, y: 3, width: 2, height: 8 }),
-    svgNode("rect", { class: "difference-cap", x: high - 1, y: 3, width: 2, height: 8 }),
-    svgNode("circle", { class: "difference-point", cx: point, cy: 7, r: 5 }),
+    svgNode("line", { class: "difference-zero", x1: at(0), x2: at(0), y1: 0, y2: 14 }),
+    svgNode("line", { class: "difference-band", x1: low, x2: high, y1: 7, y2: 7 }),
+    svgNode("line", { class: "difference-cap", x1: low, x2: low, y1: 3, y2: 11 }),
+    svgNode("line", { class: "difference-cap", x1: high, x2: high, y1: 3, y2: 11 }),
+    svgNode("circle", { class: "difference-point", cx: point, cy: 7, r: 3 }),
   );
   if (ticks) {
     for (const [value, anchor] of [[-scale, "start"], [0, "middle"], [scale, "end"]]) {
@@ -151,7 +151,8 @@ function differenceWords(estimate) {
 }
 
 /**
- * Draw the notices of a comparison of boxes as a row of chips (only those that are true).
+ * Draw the notices of a comparison of boxes as a row of neutral notes (only those that are true): each states a
+ * limit of the method, which is not a warning.
  * @param {Object} result - the comparison.
  * @returns {HTMLElement|null} the chips, or null when there is none.
  */
@@ -169,7 +170,7 @@ function noticeChips(result) {
   if (chips.length === 0) {
     return null;
   }
-  return el("ul", { class: "compare-chips", "aria-label": t("ui.models.compare.notices") }, ...chips.map(([label, help]) => el("li", { class: "chip chip-warn", tabindex: "0", title: t(help) }, el("span", { text: t(label) }), el("span", { class: "sr-only", text: `: ${t(help)}` }))));
+  return el("ul", { class: "compare-chips", "aria-label": t("ui.models.compare.notices") }, ...chips.map(([label, help]) => el("li", { class: "chip chip-note", tabindex: "0", title: t(help) }, icon("info"), el("span", { text: t(label) }), el("span", { class: "sr-only", text: `: ${t(help)}` }))));
 }
 
 /**
@@ -199,7 +200,7 @@ function boxClassRow(item, names, scale, a, b) {
     return el("tr", { class: "compare-row-short" }, ...cells, el("td", { class: "num", text: "–" }), el("td", { class: "num", text: "–" }), el("td", {}, el("span", { class: "compare-short" }, icon("status_none"), el("span", { text: t("ui.models.compare.not_enough_n", { n: formatNumber(item.instances) }) }))), el("td", { text: "" }));
   }
   const note = item.verdict === "worse" ? t("ui.models.compare.worse_on", { b, class: className(names, item.class) }) : "";
-  return el("tr", {}, ...cells, el("td", { class: "num mono", "data-label": a, text: formatDecimal(item.a) }), el("td", { class: "num mono", "data-label": b, text: formatDecimal(item.b) }), el("td", { class: "compare-cell-difference", title: differenceWords(item.difference) }, el("span", { class: "mono", text: signedRange(item.difference) }), differenceBar(item.difference, scale, false), el("span", { class: "sr-only", text: differenceWords(item.difference) })), el("td", { text: note }));
+  return el("tr", {}, ...cells, el("td", { class: "num", "data-label": a, text: formatDecimal(item.a) }), el("td", { class: "num", "data-label": b, text: formatDecimal(item.b) }), el("td", { class: "compare-cell-difference", title: differenceWords(item.difference) }, differenceBar(item.difference, scale, false), el("span", { text: signedRange(item.difference) })), el("td", { text: note }));
 }
 
 /**
@@ -213,7 +214,8 @@ function boxClassTable(result, names, scale) {
   const a = `m${result.a.model}`;
   const b = `m${result.b.model}`;
   const columns = [[t("ui.models.compare.class"), ""], [t("ui.models.compare.boxes"), "num"], [a, "num"], [b, "num"], [t("ui.models.compare.difference_short"), ""], [t("ui.models.compare.note"), ""]];
-  const head = el("thead", {}, el("tr", {}, ...columns.map(([text, cls]) => el("th", { scope: "col", class: cls, text }))));
+  const axis = el("span", { class: "compare-axis", "aria-hidden": "true" }, ...[-scale, 0, scale].map((value) => el("span", { text: signedValue(value, 1) })));
+  const head = el("thead", {}, el("tr", {}, ...columns.map(([text, cls]) => (text === t("ui.models.compare.difference_short") ? el("th", { scope: "col", class: cls }, el("span", { text }), axis) : el("th", { scope: "col", class: cls, text })))));
   const apart = [];
   for (const [side, other] of [["b", "a"], ["a", "b"]]) {
     const only = result.only_in?.[side] ?? [];
@@ -240,12 +242,12 @@ function differenceCard(result, scale) {
   const a = `m${result.a.model}`;
   const b = `m${result.b.model}`;
   const recall = result.recall?.difference;
-  const recallLine = !recall || recall.value === null ? null : el("p", { class: "compare-recall" }, el("span", { text: t("ui.models.compare.recall", { a, b, ra: formatDecimal(result.a.recall), rb: formatDecimal(result.b.recall), ta: formatDecimal(result.a.threshold), tb: formatDecimal(result.b.threshold) }) }), el("span", { class: "mono", text: ` ${signedRange(recall)}` }));
+  const recallLine = !recall || recall.value === null ? null : el("p", { class: "compare-recall" }, el("span", { text: t("ui.models.compare.recall", { a, b, ra: formatDecimal(result.a.recall), rb: formatDecimal(result.b.recall), ta: formatDecimal(result.a.threshold), tb: formatDecimal(result.b.threshold) }) }), el("span", { text: ` ${signedRange(recall)}` }));
   const label = el("figcaption", { class: "metric-label", text: t("ui.models.compare.difference_boxes", { b, a }) });
   if (!result.difference) {
     return el("figure", { class: "compare-bar-card" }, label, el("span", { class: "metric-value", text: "–" }), recallLine);
   }
-  return el("figure", { class: "compare-bar-card" }, label, el("span", { class: "metric-value mono", text: signedRange(result.difference) }), differenceBar(result.difference, scale), el("span", { class: "sr-only", text: differenceWords(result.difference) }), recallLine);
+  return el("figure", { class: "compare-bar-card" }, label, el("span", { class: "metric-value", text: signedRange(result.difference) }), differenceBar(result.difference, scale), el("span", { class: "sr-only", text: differenceWords(result.difference) }), recallLine);
 }
 
 /**

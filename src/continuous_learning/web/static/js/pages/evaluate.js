@@ -24,7 +24,7 @@ import { icon } from "../shell/icons.js";
 import { t } from "../shell/i18n.js";
 import { learnsKind, visibleFamilies } from "../shell/families.js";
 import { startLoading } from "../shell/loading.js";
-import { curvePoints } from "../shell/measure.js";
+import { curvePoints, measureStatus } from "../shell/measure.js";
 import { projectHref } from "../shell/routes.js";
 import { BOX_TYPES, typePath, withTypes } from "../shell/types.js";
 
@@ -90,6 +90,7 @@ function mountEvaluate(root, project, data, signal) {
   const subtitle = el("p", { class: "muted" });
   const boxes = BOX_TYPES.has(project.type);
   const errorsHost = el("div", { class: "errors-host" });
+  const errorsButton = el("button", { type: "button", class: "btn btn-ghost btn-sm", hidden: true }, icon("eye"), el("span", { text: t("ui.evaluate.errors.see") }));
   const dataHref = projectHref(project.id, "data");
 
   /**
@@ -105,8 +106,8 @@ function mountEvaluate(root, project, data, signal) {
     if (boxes) {
       subtitle.textContent = t("ui.evaluate.box.model_on", { model: card.number, images: formatNumber(card.measure?.n?.images ?? 0) });
       errorsHost.replaceChildren();
-      const onErrors = () => {
-        const view = createBoxErrors({ base: data.base, number: card.number, classes: project.classes });
+      const onErrors = (classId = "") => {
+        const view = createBoxErrors({ base: data.base, number: card.number, classes: project.classes, classId: typeof classId === "string" ? classId : "" });
         errorsHost.replaceChildren(view.element);
         view.open();
         view.element.scrollIntoView({ block: "start" });
@@ -119,6 +120,8 @@ function mountEvaluate(root, project, data, signal) {
           paintMeasure();
         }
       };
+      errorsButton.onclick = () => onErrors();
+      errorsButton.hidden = measureStatus(card.measure ?? { status: "none" }) === "none";
       measure.replaceChildren(drawBoxMeasure(card, project.classes, { reference: data.reference?.total ?? null, dataHref, onErrors, onMeasure }));
       return;
     }
@@ -128,10 +131,10 @@ function mountEvaluate(root, project, data, signal) {
 
   const referenceBody = boxes ? el("p", { text: t("ui.evaluate.reference.total", { count: data.reference.total, shown: formatNumber(data.reference.total) }) }) : drawReferenceSet(data.reference, project.classes, FLOOR);
   const referenceSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-reference-title" }, el("h2", { id: "evaluate-reference-title", text: t(boxes ? "ui.evaluate.box.reference_title" : "ui.evaluate.reference.title") }), referenceBody);
-  const modelSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-model-title" }, el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-model-title", text: t("ui.evaluate.measure.title") }), subtitle), cards.length > 0 ? el("div", { class: "field eval-pick" }, el("label", { class: "field-label", for: "evaluate-model", text: t("ui.evaluate.model") }), select) : null), measure);
+  const modelSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-model-title" }, el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-model-title", text: t("ui.evaluate.measure.title") }), subtitle), cards.length > 0 ? el("div", { class: "field eval-pick" }, el("label", { class: "field-label", for: "evaluate-model", text: t("ui.evaluate.model") }), select) : null, boxes ? errorsButton : null), measure);
   const points = curvePoints(cards, data.current, data.families);
   const curveSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-curve-title" }, el("h2", { id: "evaluate-curve-title", text: t("ui.evaluate.curve.heading") }), points.length > 0 ? drawLearningCurve(points, boxes ? BOX_CURVE : undefined) : el("p", { class: "muted", text: t("ui.evaluate.curve.none") }));
-  body.replaceChildren(referenceSection, modelSection, errorsHost, curveSection);
+  body.replaceChildren(...(boxes && cards.length > 0 ? [] : [referenceSection]), modelSection, errorsHost, curveSection);
   paintMeasure();
 }
 

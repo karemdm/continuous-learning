@@ -138,7 +138,7 @@ function boxTile(label, estimate, note, wide) {
   if (!estimate) {
     return el("li", { class: "metric box-tile box-tile-off" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-note", text: note }));
   }
-  return el("li", { class: `metric box-tile${wide ? " box-tile-main" : ""}` }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value mono", text: formatDecimal(estimate.value) }), el("span", { class: "metric-range", text: boxRange(estimate) }), intervalBar(estimate), el("span", { class: "metric-note muted", text: note }));
+  return el("li", { class: `metric box-tile${wide ? " box-tile-main" : ""}` }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(estimate.value) }), el("span", { class: "metric-range", text: boxRange(estimate) }), intervalBar(estimate), el("span", { class: "metric-note muted", text: note }));
 }
 
 /**
@@ -163,15 +163,16 @@ function drawTiles(measure, classes, dataHref) {
  * boxes it has of the ones it needs, with no number.
  * @param {Object} measure - the measure of the card.
  * @param {Array<Object>} classes - the classes of the type.
+ * @param {Function|null} onErrors - opens the errors view for a class id (null: no link at the end of the rows).
  * @returns {HTMLElement} the table.
  */
-function drawBoxClasses(measure, classes) {
+function drawBoxClasses(measure, classes, onErrors) {
   const rows = (measure.classes ?? []).map((row) => {
     const ap = row.ap50 ? el("td", { class: "num", text: boxRange(row.ap50) }) : el("td", { class: "num" }, el("span", { class: "short-cell" }, el("span", { class: "ring-dashed", "aria-hidden": "true" }), el("span", { text: t("ui.evaluate.box.row_short", { n: formatNumber(row.instances), floor: measure.floor }) })));
-    return el("tr", {}, el("td", {}, classChip(classOf(classes, row.class))), el("td", { class: "num", text: formatNumber(row.images) }), el("td", { class: "num", text: formatNumber(row.instances) }), ap, el("td", { class: "num", text: row.recall ? boxRange(row.recall) : "–" }));
+    return el("tr", {}, el("td", {}, classChip(classOf(classes, row.class))), el("td", { class: "num", text: formatNumber(row.images) }), el("td", { class: "num", text: formatNumber(row.instances) }), ap, el("td", { class: "num", text: row.recall ? boxRange(row.recall) : "–" }), onErrors ? el("td", { class: "num" }, el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.evaluate.errors.see"), onclick: () => onErrors(row.class) })) : null);
   });
   const head = ["ui.evaluate.class", "ui.evaluate.images", "ui.evaluate.box.boxes", "ui.evaluate.box.ap", "ui.evaluate.box.recall"];
-  return el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.box.classes_caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: index === 0 ? null : "num", text: t(key) })))), el("tbody", {}, ...rows)));
+  return el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.box.classes_caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: index === 0 ? null : "num", text: t(key) })), onErrors ? el("th", { scope: "col", class: "num" }, el("span", { class: "sr-only", text: t("ui.evaluate.errors.show") })) : null)), el("tbody", {}, ...rows)));
 }
 
 /**
@@ -221,7 +222,7 @@ function drawSource(measure) {
   const source = subset.used < subset.total ? t("ui.evaluate.box.source_sample", { total: formatNumber(subset.total), used: formatNumber(subset.used), boxes: formatNumber(measure.n.instances) }) : t("ui.evaluate.box.source", { total: formatNumber(subset.total), boxes: formatNumber(measure.n.instances) });
   const word = completeWord(measure.complete);
   const chips = el("div", { class: "box-chips" }, el("span", { class: "badge", text: source }), el("span", { class: "badge", text: t(`ui.evaluate.box.complete.${word}`) }), measure.small_sample ? el("span", { class: "badge badge-warn", title: t("ui.evaluate.box.few_tip"), tabindex: "0" }, icon("warning"), el("span", { text: t("ui.evaluate.box.few") }), el("span", { class: "sr-only", text: t("ui.evaluate.box.few_tip") })) : null);
-  const notice = el("div", { class: "notice notice-info box-notice" }, el("p", { text: word === "all" ? t("ui.evaluate.box.range_help") : `${t("ui.evaluate.box.range_help")} ${t("ui.evaluate.box.incomplete")}` }), el("details", {}, el("summary", { text: t("ui.evaluate.box.more") }), el("p", { text: t("ui.evaluate.measure.how", { groups: formatNumber(measure.groups ?? 0), resamples: formatNumber(measure.resamples ?? 0) }) }), measure.small_sample ? el("p", { text: t("ui.evaluate.box.few_tip") }) : null));
+  const notice = el("div", { class: "box-caption" }, el("p", { text: word === "all" ? t("ui.evaluate.box.range_help") : `${t("ui.evaluate.box.range_help")} ${t("ui.evaluate.box.incomplete")}` }), el("details", {}, el("summary", { text: t("ui.evaluate.box.more") }), el("p", { text: t("ui.evaluate.measure.how", { groups: formatNumber(measure.groups ?? 0), resamples: formatNumber(measure.resamples ?? 0) }) }), measure.small_sample ? el("p", { text: t("ui.evaluate.box.few_tip") }) : null));
   return el("div", { class: "box-source" }, chips, notice);
 }
 
@@ -230,7 +231,7 @@ function drawSource(measure) {
  * @param {Object} card - the version card.
  * @param {Array<Object>} classes - the classes of the type.
  * @param {{reference: number|null, dataHref: string, onErrors: Function|null, onMeasure: Function|null}} options - the
- *   reference images now, where they are reserved, what "Show errors" does and what "Measure again" does (null: no
+ *   reference images now, where they are reserved, what "See errors" does (called with a class id, or with nothing for all) and what "Measure again" does (null: no
  *   button).
  * @returns {HTMLElement} the measure, or the honest sentence when there is none.
  */
@@ -243,7 +244,6 @@ export function drawBoxMeasure(card, classes, { reference, dataHref, onErrors = 
   const changed = left ? el("div", { class: "notice notice-info", role: "status" }, el("p", { text: t("ui.evaluate.box.changed", { n: formatNumber(left.made), m: formatNumber(left.left) }) }), el("span", { class: "badge", text: t("ui.evaluate.box.as_measured") }), onMeasure ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_again"), onclick: onMeasure }) : null) : null;
   const tiles = drawTiles(measure, classes, dataHref);
   const threshold = shortClass(measure) ? null : el("p", { class: "muted", text: t("ui.evaluate.box.threshold_note") });
-  const body = el("div", { class: "box-classes" }, el("div", { class: "box-classes-table" }, el("h3", { text: t("ui.evaluate.box.classes_title") }), drawBoxClasses(measure, classes)), drawCurve(measure));
-  const errors = onErrors ? el("div", { class: "errors-entry" }, el("button", { type: "button", class: "btn btn-secondary", onclick: onErrors }, icon("eye"), el("span", { text: t("ui.evaluate.errors.show") }))) : null;
-  return el("div", { class: "eval-measure" }, drawSource(measure), changed, tiles, threshold, body, errors);
+  const body = el("div", { class: "box-classes" }, el("div", { class: "box-classes-table" }, el("h3", { text: t("ui.evaluate.box.classes_title") }), drawBoxClasses(measure, classes, onErrors)), drawCurve(measure));
+  return el("div", { class: "eval-measure" }, drawSource(measure), changed, tiles, threshold, body);
 }
