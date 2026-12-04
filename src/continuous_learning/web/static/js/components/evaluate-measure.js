@@ -11,6 +11,7 @@ import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { cellText, confusionRows, measureStatus, rangeText } from "../shell/measure.js";
 import { classChip, classSwatch } from "./class-chip.js";
+import { reserveLink } from "./reserve-link.js";
 
 /**
  * Find the name and colour of a class.
@@ -31,7 +32,7 @@ export function classOf(classes, id) {
  */
 export function drawReferenceSet(reference, classes, floor) {
   if (!reference || reference.total === 0) {
-    return el("p", { class: "muted", text: t("ui.evaluate.reference.none") });
+    return el("p", { class: "muted" }, t("ui.evaluate.reference.none"), " ", reserveLink());
   }
   const biggest = Math.max(...Object.values(reference.per_class), 1);
   const rows = classes.map((item) => {
@@ -89,7 +90,7 @@ export function drawMeasure(card, classes, view, redraw) {
   const measure = card.measure ?? { status: "none", n: 0, classes: [] };
   const status = measureStatus(measure);
   if (status === "none") {
-    return el("p", { class: "muted", text: t("ui.evaluate.measure.none") });
+    return el("p", { class: "muted" }, t("ui.evaluate.measure.none"), " ", reserveLink());
   }
   if (status === "not_enough_data") {
     const below = measure.classes.filter((item) => !item.enough);

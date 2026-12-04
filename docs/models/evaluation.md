@@ -66,8 +66,14 @@ classification type writes it.
   the block is removed, so the dataset view reads them and the reference no longer measures the image. A
   label that an import sets from the dataset's own class (teaching) also moves the reference into the label, and an
   image already taught by an earlier import is not made a reference by a later one, so an image is never both.
-- Editing a reference ("This reference is wrong") and keeping examples back as reference are planned; an
-  example never turns back into a reference silently.
+- "Keep to measure" in the Data area (`POST .../labels/reserve`, body `{image_ids}` or `{percent}`) is the reverse
+  for a person who labels by hand: the class of each image (or, for boxes, its boxes and the `complete` mark) moves into
+  a reference with `via: measure_hand`, and the image stops teaching. `percent` (1 to 90) draws that share of each class
+  at random among the labelled images that are not kept yet (for boxes an image counts for the rarest class it has),
+  reproducibly from a seed of the project, and always leaves one image of each class as an example. An image
+  without a label, or that already has a reference, is listed in `failed` with `not_reservable`. "Use as examples"
+  undoes it.
+- Editing a reference ("This reference is wrong") is planned; an example never turns into a reference silently.
 
 ### 2.1 What the labelled import asks
 

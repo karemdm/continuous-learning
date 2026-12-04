@@ -15,6 +15,7 @@ import { measureStatus, rangeText } from "../shell/measure.js";
 import { BOX_TYPES } from "../shell/types.js";
 import { createMenu } from "./menu.js";
 import { examplesList } from "./train-panel.js";
+import { reserveLink } from "./reserve-link.js";
 import { drawCurves } from "./run-chart.js";
 import { paramRows, tile } from "./run-detail.js";
 
@@ -83,7 +84,7 @@ export function boxN(n) {
 export function boxMeasureTiles(measure) {
   const status = measureStatus(measure);
   if (status === "none") {
-    return el("p", { class: "muted", text: t("ui.models.measure.none") });
+    return el("p", { class: "muted" }, t("ui.models.measure.none"), " ", reserveLink());
   }
   if (status === "not_enough_data") {
     return el("p", { class: "notice-inline", text: t("ui.models.measure.not_enough_boxes", { n: boxN(measure.n), floor: measure.floor }) });
@@ -115,7 +116,7 @@ export function measureTiles(card) {
   const measure = card.measure ?? { status: "none", n: 0 };
   const status = measureStatus(measure);
   if (status === "none") {
-    return el("p", { class: "muted", text: t("ui.models.measure.none") });
+    return el("p", { class: "muted" }, t("ui.models.measure.none"), " ", reserveLink());
   }
   if (status === "not_enough_data") {
     return el("p", { class: "notice-inline", text: t("ui.models.measure.not_enough", { n: formatNumber(measure.n), floor: measure.floor }) });

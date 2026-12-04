@@ -1737,3 +1737,73 @@ def test_the_most_useful_order_sorts_both_lists_and_keeps_the_held_images_last(l
     to_label = labels.list_images(pid, "all", 0, 50, suggested=False, useful_order=[ids[-1], ids[0]])[1]
     assert [item.id for item, _ in to_label] == [ids[5], ids[0]]  # the held image counts in To label, last
     assert labels.list_images(pid, "all", 0, 3, useful_order=[ids[2]])[1][0][0].id == ids[0]  # no suggested
+
+
+def test_reserving_moves_the_class_into_the_reference_and_promoting_gives_it_back(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.set_class(pid, ids[1], "c002", 0)
+    report = labels.reserve(pid, [ids[0], ids[0], ids[1], ids[2]])
+    assert report.updated == (ids[0], ids[1])
+    assert [(item.image_id, item.code) for item in report.failed] == [(ids[2], "not_reservable")]
+    record = labels.get(pid, ids[0])
+    assert record.class_label is None and record.rev == 2
+    assert (record.reference.class_id, record.reference.via, record.reference.seen_at) == (
+        "c001",
+        "measure_hand",
+        None,
+    )
+    summary = labels.summary(pid)
+    assert (summary.reference.total, summary.reference.per_class["c001"], summary.labeled) == (2, 1, 0)
+    assert labels.reserve(pid, [ids[0]]).failed[0].code == "not_reservable"  # already kept
+    assert labels.promote_reference(pid, [ids[0]]).updated == (ids[0],)
+    assert labels.get(pid, ids[0]).class_label.class_id == "c001"
+
+
+def test_reserving_a_box_image_keeps_its_boxes_and_the_complete_mark_as_the_reference(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_boxes(
+        pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c003", [0.5, 0.5, 0.4, 0.4])], 0, complete=True
+    )
+    labels.set_boxes(
+        pid, ids[1], [], 0, complete=True
+    )  # complete with no object: an empty image to measure on
+    report = labels.reserve(pid, [ids[0], ids[1], ids[2]], annotation_type="detection")
+    assert report.updated == (ids[0], ids[1]) and report.boxes == 2
+    assert [item.code for item in report.failed] == ["not_reservable"]
+    record = labels.get(pid, ids[0], annotation_type="detection")
+    assert record.objects == () and not record.complete and record.state == "unlabeled"
+    assert [item["class"] for item in record.reference.objects] == ["c002", "c003"]
+    assert record.reference.complete and record.reference.seen_at is None
+    assert labels.reference_ids(pid, "detection") == {ids[0], ids[1]}
+    assert labels.box_dataset(pid) == []  # a reserved image never teaches
+    assert labels.promote_reference(pid, [ids[0]], annotation_type="detection").boxes == 2
+    assert labels.get(pid, ids[0], annotation_type="detection").complete
+
+
+def test_reserving_checks_the_type(labels, boxes_project):
+    pid, ids = boxes_project
+    with pytest.raises(TypeNotFound):
+        labels.reserve(pid, ids, annotation_type="anomaly")
+
+
+def test_reserving_a_share_draws_inside_each_class_and_leaves_examples(labels, pid, ids):
+    for position, image_id in enumerate(ids):
+        labels.set_class(pid, image_id, "c001" if position < 4 else "c002", 0)
+    report = labels.reserve_share(pid, 50)
+    assert len(report.updated) == 3  # 2 of the 4 of c001, 1 of the 2 of c002
+    summary = labels.summary(pid)
+    assert (summary.reference.per_class["c001"], summary.reference.per_class["c002"]) == (2, 1)
+    assert summary.per_class == {"c001": 2, "c002": 1}  # the rest keeps teaching
+    assert len(labels.reserve_share(pid, 50).updated) == 1  # only the labelled left are drawn: c001 has two
+    assert labels.reserve_share(pid, 50).updated == ()  # one example of each class always stays
+
+
+def test_reserving_a_share_of_boxes_draws_for_the_rarest_class(labels, boxes_project):
+    pid, ids = boxes_project
+    for image_id in ids:
+        labels.set_boxes(pid, image_id, [box("c002", [0.1, 0.1, 0.5, 0.5])], 0, complete=True)
+    labels.set_boxes(
+        pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c003", [0.5, 0.5, 0.4, 0.4])], 1, complete=True
+    )
+    report = labels.reserve_share(pid, 50, annotation_type="detection")
+    assert len(report.updated) == 2 and ids[0] not in report.updated  # it counts for c003, a class of one

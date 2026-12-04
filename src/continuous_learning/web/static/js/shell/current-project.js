@@ -37,11 +37,12 @@ export function lastProjectId() {
  * @param {string} section - one of the sections, for example "data".
  * @param {number|null} [task] - for Label: limit it to this task.
  * @param {number|null} [job] - for Label: limit it to this job.
+ * @param {Object<string, string>} [query] - the query of the address (for example `{ reserve: "1" }`).
  * @returns {string} for example "#/p/p0001/data".
  */
-export function sectionHref(section, task = null, job = null) {
+export function sectionHref(section, task = null, job = null, query = {}) {
   const id = lastProjectId();
-  return id === null ? "#/projects" : projectHref(id, section, task, job);
+  return id === null ? "#/projects" : projectHref(id, section, task, job, query);
 }
 
 /**

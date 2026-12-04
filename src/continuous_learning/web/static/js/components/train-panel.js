@@ -26,6 +26,7 @@ import { classSwatch } from "./class-chip.js";
 import { askConsent, createLearnPanel } from "./learn-panel.js";
 import { createModelPicker, radioMove } from "./model-picker.js";
 import { createPopover } from "./popover.js";
+import { reserveHref, reserveLink } from "./reserve-link.js";
 import { drawRunDetail } from "./run-detail.js";
 
 const MEMORY_FIELDS = ["head", "no_orientation", "symmetries"];
@@ -230,7 +231,7 @@ export function createTrainPanel(ctx) {
       examples.children[0].after(el("p", { class: "muted", text: info.state.new_since_last > 0 ? again : t(boxes ? "ui.models.train.again_none_images" : "ui.learn.again.none", { model: info.state.latest }) }));
     }
     const ref = ctx.reference;
-    reference.textContent = ref && ref.total > 0 ? t("ui.models.train.reference", { count: ref.total, shown: formatNumber(ref.total) }) : t("ui.models.train.no_reference");
+    reference.replaceChildren(...(ref && ref.total > 0 ? [t("ui.models.train.reference", { count: ref.total, shown: formatNumber(ref.total) })] : [t("ui.models.train.no_reference"), " ", reserveLink()]));
     leftOut.hidden = !(ctx.inProgress > 0);
     leftOut.replaceChildren(t("ui.models.train.in_progress", { count: ctx.inProgress, shown: formatNumber(ctx.inProgress) }), " ", el("button", { type: "button", class: "btn btn-link btn-sm", text: t("ui.models.train.in_progress_show"), onclick: () => {
       requestFilter(project.id, { kind: "status", classIds: [], status: ["in_progress"] });
@@ -266,7 +267,7 @@ export function createTrainPanel(ctx) {
     if (found) {
       const family = ctx.families.find((item) => item.id === found.family);
       const card = found.model ? ctx.info().models.find((item) => item.number === found.model) ?? null : null;
-      run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), drawRunDetail(found, { family, now: Date.now(), view, stopping, onCancel: () => cancel(found.job), onOpenModel: ctx.openVersion, hasModel: ctx.hasVersion, card, dataHref: projectHref(project.id, "data") }));
+      run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), drawRunDetail(found, { family, now: Date.now(), view, stopping, onCancel: () => cancel(found.job), onOpenModel: ctx.openVersion, hasModel: ctx.hasVersion, card, dataHref: reserveHref() }));
     } else if (queued) {
       run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), el("p", { class: "muted", role: "status", text: t("ui.models.train.queued") }));
     } else {

@@ -741,3 +741,36 @@ def test_a_review_with_a_box_that_is_not_finite_is_refused_and_a_moved_accept_un
     client.post(f"{types}/{ids[0]}/undo", json={"rev": done.json()["rev"]})
     back = client.get(f"{types}/{ids[0]}").json()
     assert next(item for item in back["boxes"] if item["id"] == "s2")["bbox"] == [0.1, 0.1, 0.4, 0.4]
+
+
+def reserve_url(pid):
+    return f"/api/projects/{pid}/types/classification/labels/reserve"
+
+
+def test_reserving_images_moves_their_labels_into_references_and_promoting_gives_them_back(client, pid, ids):
+    assert put(client, pid, ids[0], "c001", 0).status_code == 200
+    answer = client.post(reserve_url(pid), json={"image_ids": [ids[0], ids[1]]})
+    assert answer.status_code == 200
+    body = answer.json()
+    assert body["updated"] == [ids[0]] and body["failed"][0]["code"] == "not_reservable"
+    summary = client.get(f"/api/projects/{pid}/types/classification/labels/summary").json()
+    assert summary["reference"]["total"] == 1 and summary["labeled"] == 0
+    promoted = client.post(
+        f"/api/projects/{pid}/types/classification/labels/promote", json={"image_ids": [ids[0]]}
+    )
+    assert promoted.json()["updated"] == [ids[0]]
+
+
+def test_reserving_a_share_draws_from_the_labelled_images(client, pid, ids):
+    for number, image_id in enumerate(ids):
+        put(client, pid, image_id, "c001" if number < 2 else "c002", 0)
+    answer = client.post(reserve_url(pid), json={"percent": 50}).json()
+    assert len(answer["updated"]) == 2 and answer["failed"] == []
+
+
+def test_reserving_needs_the_images_or_a_share_and_a_valid_one(client, pid, ids):
+    for body in ({}, {"image_ids": [ids[0]], "percent": 20}, {"percent": 0}, {"percent": 95}, {"other": 1}):
+        bad = client.post(reserve_url(pid), json=body)
+        assert bad.status_code == 422 and bad.json()["code"] == "invalid_request", body
+    gone = client.post(f"/api/projects/{pid}/types/anomaly/labels/reserve", json={"percent": 20})
+    assert gone.status_code == 404

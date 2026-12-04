@@ -3,9 +3,12 @@
  * person labels), how many left the evaluation because the person labelled them, how well the person's labels
  * agree with the dataset's, and the "Show reference labels" switch.
  *
+ * The "Keep some to measure" button is how a person who labels by hand gets images to measure: it is shown
+ * whenever the project has labelled images, also when no reference exists yet.
+ *
  * The switch is off by default: a reference label is the answer of the dataset, and seeing it while labelling
  * would bias the person. The Label screen has no such switch and never asks the server for the answers. The
- * line is hidden while the project has no reference labels.
+ * line is hidden while the project has neither reference labels nor labelled images.
  * @module components/reference-bar
  */
 
@@ -34,26 +37,39 @@ export function agreementText(data) {
  * @param {string} options.type - the annotation type.
  * @param {boolean} options.show - whether the reference labels are shown on the thumbnails now.
  * @param {Function} options.onToggle - called with the new value when the person flips the switch.
+ * @param {Function} options.onReserve - called when the person asks to keep some labelled images to measure.
  * @returns {Object} the line: `element`, `reload()` (read the counts again) and `refresh()` (texts again).
  */
-export function createReferenceBar({ projectId, type, show, onToggle }) {
+export function createReferenceBar({ projectId, type, show, onToggle, onReserve }) {
   let data = null;
+  let labeled = 0;
   const note = el("p", { class: "reference-note", role: "status" });
   const check = el("input", { type: "checkbox", id: "show-reference" });
   check.checked = show;
   check.addEventListener("change", () => onToggle(check.checked));
   const label = el("span");
-  const element = el("div", { class: "reference-bar", hidden: true }, note, el("label", { class: "check reference-toggle", for: "show-reference" }, check, label));
+  const reserve = el("button", { type: "button", class: "btn btn-secondary btn-sm", id: "reserve-open" });
+  reserve.addEventListener("click", onReserve);
+  const toggle = el("label", { class: "check reference-toggle", for: "show-reference" }, check, label);
+  const element = el("div", { class: "reference-bar", hidden: true }, note, reserve, toggle);
 
   /**
    * Draw the sentence and the switch.
    */
   function paint() {
-    element.hidden = data === null || data.total + data.seen === 0;
+    element.hidden = data === null || data.total + data.seen + labeled === 0;
     if (data === null) {
       return;
     }
     label.textContent = t("ui.reference.show");
+    reserve.textContent = t("ui.reference.reserve.button");
+    reserve.hidden = labeled === 0;
+    toggle.hidden = data.total + data.seen === 0;
+    if (data.total + data.seen === 0) {
+      note.textContent = t("ui.reference.none");
+      note.title = note.textContent;
+      return;
+    }
     const parts = [t("ui.reference.total", { count: data.total, images: formatNumber(data.total) })];
     if (data.seen > 0) {
       parts.push(t("ui.reference.seen", { count: data.seen, images: formatNumber(data.seen) }));
@@ -69,7 +85,9 @@ export function createReferenceBar({ projectId, type, show, onToggle }) {
    */
   async function reload() {
     try {
-      data = (await api(`${typePath(projectId, type)}/labels/summary`, { quiet: true })).reference;
+      const summary = await api(`${typePath(projectId, type)}/labels/summary`, { quiet: true });
+      data = summary.reference;
+      labeled = summary.labeled;
     } catch (error) {
       data = null;  // no line rather than a wrong one
     }

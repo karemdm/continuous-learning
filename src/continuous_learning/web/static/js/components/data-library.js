@@ -43,6 +43,7 @@ import { emptyList } from "./review-empty.js";
 import { createReviewFilter } from "./review-filter.js";
 import { createReferenceBar } from "./reference-bar.js";
 import { canPromote, startPromote } from "./reference-promote.js";
+import { canReserve, startReserveSelected, startReserveShare } from "./reserve-dialog.js";
 import { WHOLE, createScopeBar, scopeQuery } from "./scope-bar.js";
 import { addFilesDialog } from "./task-dialogs.js";
 import { createTaskList } from "./task-list.js";
@@ -73,6 +74,10 @@ export async function mountLibrary(root, project, signal) {
   const importAsked = readQuery(window.location.hash).import === "labeled";  // Evaluate asks for the import dialog, once
   if (importAsked) {
     window.history.replaceState(null, "", withQueryKey(window.location.hash, "import", ""));
+  }
+  const reserveAsked = readQuery(window.location.hash).reserve === "1";  // a "Keep some" link of Models or Evaluate, once
+  if (reserveAsked) {
+    window.history.replaceState(null, "", withQueryKey(window.location.hash, "reserve", ""));
   }
   const routed = classIdsFromRoute(window.location.hash, classes);  // `?class=c001,c004`: the view of a link or a reload
   const fromRoute = routed.length > 0 ? { kind: "class", classIds: routed } : ALL;
@@ -201,6 +206,9 @@ export async function mountLibrary(root, project, signal) {
     q("#selection-label").hidden = selected === 0;
     q("#selection-label-text").textContent = t("ui.data.selection.label_n", { count: selected });
     const promotable = grid.selectedImages().filter(canPromote).length;
+    const reservable = grid.selectedImages().filter(canReserve).length;
+    q("#selection-reserve").hidden = reservable === 0;
+    q("#selection-reserve-text").textContent = t("ui.reference.reserve.selection", { count: reservable, images: formatNumber(reservable) });
     q("#selection-promote").hidden = promotable === 0;
     q("#selection-promote-text").textContent = t("ui.reference.promote.button", { count: promotable, images: formatNumber(promotable) });
     q("#selection-remove-text").textContent = t("ui.data.selection.remove", { count: selected });
@@ -473,6 +481,24 @@ export async function mountLibrary(root, project, signal) {
   }
 
   /**
+   * Read everything again after images were kept to measure (or given back to teaching).
+   */
+  function afterReserve() {
+    grid.reload(filter);
+    referenceBar.reload();
+    taskPanel.reload();
+    learn.refresh();
+    readReview();
+  }
+
+  /**
+   * Open the dialog that keeps a share of the labelled images to measure.
+   */
+  function reserveShare() {
+    startReserveShare({ project, onDone: afterReserve });
+  }
+
+  /**
    * Build the menus again, in the current language: Import (files, folder, labeled dataset) in the page header,
    * "Add images" in the empty state on a phone, and Export.
    */
@@ -528,6 +554,7 @@ export async function mountLibrary(root, project, signal) {
       writeSetting(SHOW_REFERENCE_KEY, on ? "on" : "off");
       grid.setScope({ type: project.type, ...scopeQuery(scope), ...referenceQuery() });
     },
+    onReserve: () => reserveShare(),
   });
   q("#data-reference").append(referenceBar.element);
   referenceBar.reload();
@@ -687,6 +714,7 @@ export async function mountLibrary(root, project, signal) {
       },
     });
   });
+  q("#selection-reserve").addEventListener("click", () => startReserveSelected({ project, images: grid.selectedImages(), onDone: afterReserve }));
   q("#selection-promote").addEventListener("click", () =>
     startPromote({
       project,
@@ -873,6 +901,9 @@ export async function mountLibrary(root, project, signal) {
   }
   if (importAsked && session === null) {
     startImport("labeled");
+  }
+  if (reserveAsked) {
+    reserveShare();
   }
   await firstPage;
   // a page that was just left (the Label workspace) may still be saving: read the counts once more

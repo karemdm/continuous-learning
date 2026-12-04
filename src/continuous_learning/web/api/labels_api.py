@@ -1,4 +1,4 @@
-"""Routes of the labels of an annotation type: read, set, clear, bulk label, count and promote references.
+"""Routes of the labels of an annotation type: read, set, clear, bulk label, count, reserve and promote.
 
 The routes are ``/api/projects/{id}/types/{annotation_type}/labels...``.
 
@@ -38,6 +38,7 @@ from continuous_learning.labeling.labels import (
     LabelSummary,
     ReferenceSummary,
 )
+from continuous_learning.labeling.reserve import SHARE_MAX, SHARE_MIN
 from continuous_learning.labeling.review import ReviewCounts
 from continuous_learning.ml.versions import suggesting_version
 from continuous_learning.web.api.auto_learn_state import AfterLabelWrite
@@ -164,6 +165,13 @@ class PromoteSet(Strict):
     """Body of ``POST /api/projects/{id}/types/{annotation_type}/labels/promote``."""
 
     image_ids: list[str] = Field(max_length=BULK_MAX)
+
+
+class ReserveSet(Strict):
+    """Body of ``POST /api/projects/{id}/types/{annotation_type}/labels/reserve``: the images, or a share."""
+
+    image_ids: list[str] | None = Field(default=None, max_length=BULK_MAX)
+    percent: int | None = Field(default=None, ge=SHARE_MIN, le=SHARE_MAX)
 
 
 class ReferenceOut(BaseModel):
@@ -492,6 +500,37 @@ def type_promote_references(
         The ids that were promoted, the ones that failed with the reason and the number of boxes promoted.
     """
     report = labels.promote_reference(project_id, body.image_ids, annotation_type=annotation_type)
+    return PromoteOut(**bulk_out(report).model_dump(), boxes=report.boxes)
+
+
+@router.post(TYPE_PATH + "/labels/reserve")
+def type_reserve_labels(
+    project_id: str, annotation_type: str, body: ReserveSet, labels: LabelsDep
+) -> PromoteOut:
+    """Keep labelled images to measure the models: their labels move into references (undone by ``promote``).
+
+    Give ``image_ids`` to keep those images, or ``percent`` to keep that share of each class, drawn at random
+    among the labelled images that are not kept yet. An image without a label, or that already has a
+    reference, is listed in ``failed`` with ``not_reservable``.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        body: the images, or the share.
+        labels: the label store.
+
+    Returns:
+        The ids that were kept, the ones that failed with the reason and the number of boxes kept.
+
+    Raises:
+        InvalidRequest: if the body has both ``image_ids`` and ``percent``, or neither.
+    """
+    if (body.image_ids is None) == (body.percent is None):
+        raise InvalidRequest("image_ids,percent")
+    if body.percent is not None:
+        report = labels.reserve_share(project_id, body.percent, annotation_type=annotation_type)
+    else:
+        report = labels.reserve(project_id, body.image_ids or [], annotation_type=annotation_type)
     return PromoteOut(**bulk_out(report).model_dump(), boxes=report.boxes)
 
 

@@ -2912,3 +2912,26 @@ def test_evaluate_without_a_version_says_so_and_links_to_models():
     for lang in ("pt", "en"):
         texts = json.loads((STATIC_DIR.parent.parent / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
         assert all(texts[f"ui.evaluate.none.{key}"] for key in ("title", "text", "go"))
+
+
+def test_every_not_measured_dead_end_links_to_the_keep_to_measure_dialog():
+    """The dead ends open the Data dialog, which sends the share or the images (#608)."""
+    for parts in (
+        ("components", "train-panel.js"),
+        ("components", "version-card.js"),
+        ("components", "evaluate-measure.js"),
+        ("pages", "evaluate.js"),
+    ):
+        script = read_static("js", *parts)
+        assert "reserve-link.js" in script, parts
+    link = read_static("js", "components", "reserve-link.js")
+    assert 'reserve: "1"' in link and "ui.models.boxrun.reserve" in link
+    dialog = read_static("js", "components", "reserve-dialog.js")
+    assert "labels/reserve" in dialog and "labels/promote" in dialog and "actionLabel" in dialog
+    library = read_static("js", "components", "data-library.js")
+    assert 'readQuery(window.location.hash).reserve === "1"' in library and "startReserveShare" in library
+    page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    assert 'id="selection-reserve"' in page
+    for language in ("en", "pt"):
+        for key in ("ui.reference.reserve.button", "ui.reference.reserve.confirm", "error.not_reservable"):
+            assert key in texts(language)

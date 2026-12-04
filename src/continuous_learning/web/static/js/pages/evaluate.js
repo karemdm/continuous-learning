@@ -14,6 +14,7 @@ import { measureAgain } from "../components/measure-again.js";
 import { drawBoxMeasure } from "../components/evaluate-boxes.js";
 import { BOX_CURVE, drawLearningCurve } from "../components/learning-curve.js";
 import { drawMeasure, drawReferenceSet } from "../components/evaluate-measure.js";
+import { reserveHref } from "../components/reserve-link.js";
 import { drawTypeSoon, isTypeSoon } from "../components/type-soon.js";
 import { versionName } from "../components/version-card.js";
 import { api, errorText } from "../shell/api.js";
@@ -112,7 +113,7 @@ function mountEvaluate(root, project, data, signal) {
   const boxes = BOX_TYPES.has(project.type);
   const errorsHost = el("div", { class: "errors-host" });
   const errorsButton = el("button", { type: "button", class: "btn btn-ghost btn-sm", hidden: true }, icon("eye"), el("span", { text: t("ui.evaluate.errors.see") }));
-  const dataHref = projectHref(project.id, "data");
+  const dataHref = reserveHref();
 
   /**
    * Draw the measure of the version picked.

@@ -1154,8 +1154,14 @@ A reference label is **promoted** to an example by one explicit action: select t
 "Use N as examples". The dialog says that they will teach and leave the evaluation, and that images without a
 reference label, or that the person already labelled, are not changed. For boxes the dialog says that the
 reference boxes and the "all objects are drawn" mark become the person's boxes (shown in Label, used by the dataset),
-and the confirmation toast counts the images and the boxes. Nothing else turns a reference into an
-example, and nothing turns an example back into a reference.
+and the confirmation toast counts the images and the boxes. The other way round is also one explicit action,
+for the person who labels by hand and has no dataset to import: **Keep to measure**. The line above the grid
+(shown whenever the project has labelled images) offers "Keep some to measure...", a dialog with a share of the
+labelled images (10 to 50%, 20% by default) drawn at random inside each class, so every class is measured and at
+least one image of each class keeps teaching; the selection bar offers "Keep N images to measure" for the images
+selected. The label of each image moves into its reference label and a toast offers Undo (it uses the
+promotion above). The links "Keep some" of Train, Runs, Versions, Compare and Evaluate open this dialog on the Data
+page (`#/p/<id>/data?reserve=1`). Nothing else turns an example into a reference.
 
 **Where evaluation is shown.** Learn, after a round: one line under the result ("Measured on 1,194 images kept to measure:
 91% right (86 to 94%). [See details in Evolve]"; without a reference: "Not measured: no images kept to measure. [Reserve
