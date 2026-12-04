@@ -1,8 +1,9 @@
+import threading
 import time
 from dataclasses import replace
 from pathlib import Path
 
-from continuous_learning.ml import install
+from continuous_learning.ml import extras, install
 from continuous_learning.ml.devices import Device, Probe
 
 WAIT = 30
@@ -154,7 +155,6 @@ def test_a_variant_of_two_components_reports_their_weights_as_one_entry(client):
     assert weights["bytes"] == 156008466 + 88240510
 
 
-LINES = ['torch>=2.5.1; extra == "sam"', 'SAM-2 @ git+https://example.invalid/sam2@abc; extra == "sam"']
 MODULES = {"torch": "2.5", "timm": "1.0", "numpy": "2.0"}
 
 
@@ -184,15 +184,17 @@ class Pip:
         self.commands.append(command)
         return self
 
-    def wait(self):
+    def wait(self, timeout=None):
+        self.returncode = 0
         return 0
 
 
-def without_sam(client, monkeypatch, lines=LINES):
+def without_sam(client, monkeypatch, known=True):
     client.app.state.devices = Probes()
     pip = Pip()
     monkeypatch.setattr(install.subprocess, "Popen", pip)
-    monkeypatch.setattr(install.metadata, "requires", lambda name: lines)
+    if not known:
+        monkeypatch.delitem(extras.EXTRA_REQUIREMENTS, "sam")
     return pip
 
 
@@ -206,7 +208,7 @@ def test_the_family_that_needs_the_sam_extra_says_how_to_install_it(client, monk
     family = matching(client)
     assert (family["status"], family["missing"], family["extra"]) == ("needs_extra", ["sam2"], "sam")
     assert family["can_install"] is True and family["install_command"] == 'python -m pip install ".[sam]"'
-    monkeypatch.setattr(install.metadata, "requires", lambda name: [])
+    monkeypatch.delitem(extras.EXTRA_REQUIREMENTS, "sam")
     family = matching(client)
     assert family["can_install"] is False and family["install_command"] == 'python -m pip install ".[sam]"'
     fake = next(
@@ -242,7 +244,7 @@ def test_installing_needs_the_consent(client, monkeypatch):
 
 
 def test_installing_that_the_app_cannot_run_gives_the_command(client, monkeypatch):
-    without_sam(client, monkeypatch, lines=[])
+    without_sam(client, monkeypatch, known=False)
     response = client.post("/api/ml/install", json={"family": "det-matching-ntt", "consent": True})
     body = response.json()
     assert (response.status_code, body["code"]) == (409, "extra_install_unavailable")
@@ -255,3 +257,18 @@ def test_installing_a_family_that_needs_nothing_or_does_not_exist_is_refused(cli
     for family, status, code in cases:
         response = client.post("/api/ml/install", json={"family": family, "consent": True})
         assert (response.status_code, response.json()["code"]) == (status, code)
+
+
+def test_installing_while_another_ml_job_runs_is_busy(client, monkeypatch):
+    pip = without_sam(client, monkeypatch)
+    release = threading.Event()
+    busy = client.app.state.scheduler.submit(
+        "ml_train", lambda context: release.wait(WAIT) and {}, lane="cuda:0"
+    )
+    try:
+        response = client.post("/api/ml/install", json={"family": "det-matching-ntt", "consent": True})
+        assert (response.status_code, response.json()["code"]) == (409, "ml_env_busy")
+        assert pip.commands == []
+    finally:
+        release.set()
+        client.app.state.scheduler.wait(busy.id, WAIT)
