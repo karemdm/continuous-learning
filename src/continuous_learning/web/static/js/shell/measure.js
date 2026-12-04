@@ -1,20 +1,12 @@
 /**
  * Reading what a model measured on the reference images (the `measure` of a version card) and what a comparison says
- * (`GET .../models/compare`): how to word a number with its interval and n, which verdict it is, the points of the
+ * (`GET .../models/compare`): how to word a number with its interval and n, where a difference sits on its scale, the points of the
  * learning curve and the rows of the confusion matrix. Pure functions with no page and no request, tested alone.
  * @module shell/measure
  */
 
 import { localized } from "./families.js";
 import { formatDecimal, formatNumber } from "./format.js";
-
-/** The four verdicts of a comparison with the tone of their badge and the icon that goes with the word. */
-export const VERDICTS = {
-  better: { tone: "badge-ok", icon: "check" },
-  no_clear_difference: { tone: "", icon: "minus" },
-  worse: { tone: "badge-danger", icon: "warning" },
-  not_enough_data: { tone: "badge-warn", icon: "question" },
-};
 
 /**
  * Write a value with its 95% interval.
@@ -35,8 +27,42 @@ export function rangeText(estimate, digits = 2) {
  * @returns {string} for example "+0.04 (−0.01 to +0.07)".
  */
 export function signedRange(estimate) {
-  const sign = (value) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${formatDecimal(Math.abs(value))}`;
-  return `${sign(estimate.value)} (${sign(estimate.low)} / ${sign(estimate.high)})`;
+  return `${signedValue(estimate.value)} (${signedValue(estimate.low)} / ${signedValue(estimate.high)})`;
+}
+
+/**
+ * Write a number with its sign (a true minus sign; zero has none).
+ * @param {number} value - the number.
+ * @param {number} [digits=2] - decimals.
+ * @returns {string} for example "+0.06", "−0.01" or "0.00".
+ */
+export function signedValue(value, digits = 2) {
+  const rounded = Number(value.toFixed(digits));
+  return `${rounded > 0 ? "+" : rounded < 0 ? "−" : ""}${formatDecimal(Math.abs(value), digits)}`;
+}
+
+/** The half width of the scale of a difference: fixed, so two comparisons read side by side. */
+export const DIFFERENCE_SCALE = 0.2;
+
+/**
+ * Give the half width of the scale of differences: 0.2, widened to the next step of 0.1 when a bound goes past it, so
+ * a bar is never clipped.
+ * @param {Array<{low: number, high: number}>} estimates - the differences drawn on the scale.
+ * @returns {number} the half width (0.2, 0.3, ...).
+ */
+export function differenceScale(estimates) {
+  const reach = Math.max(DIFFERENCE_SCALE, ...estimates.flatMap((item) => [Math.abs(item.low), Math.abs(item.high)]));
+  return reach <= DIFFERENCE_SCALE ? DIFFERENCE_SCALE : Math.ceil(Math.round(reach * 1000) / 100) / 10;
+}
+
+/**
+ * Place a difference on its scale.
+ * @param {number} value - the difference.
+ * @param {number} scale - the half width of the scale.
+ * @returns {number} its position from 0 (minus the scale) to 1 (plus the scale), clamped.
+ */
+export function placeOnScale(value, scale) {
+  return Math.min(1, Math.max(0, (value + scale) / (2 * scale)));
 }
 
 /**

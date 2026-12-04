@@ -1,0 +1,1 @@
+- Compare shows two versions of boxes by mAP50: the verdict strip, the difference bar on a ±0.2 scale that widens when needed, the notices, the recall at the saved thresholds, the table per class with the classes only one version has, and the progress with Cancel while the comparison runs (#584).

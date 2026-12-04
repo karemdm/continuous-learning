@@ -1,8 +1,11 @@
 /**
  * Compare two versions: pick the one compared against (A) and the one judged (B), and read the verdict of the paired
  * group bootstrap on the reference images both answered: Better, No clear difference, Worse or Not enough data, always
- * with n, the number of near-duplicate groups and the interval of the difference. The verdict never promotes
- * anything: only a person makes a version current, and the sentence says so.
+ * with n, the number of near-duplicate groups and the interval of the difference. The panel follows `result.primary`:
+ * the macro-F1 for classification, mAP50 for boxes (with the difference bar, the table per class, the notices and the
+ * recall at the saved thresholds). A comparison of boxes that takes longer runs as a job: the strip shows its progress
+ * and Cancel, and the result replaces it in place. The verdict never promotes anything: only a person makes a version
+ * current, and the sentence says so.
  * @module components/compare-panel
  */
 
@@ -11,10 +14,13 @@ import { el } from "../shell/dom.js";
 import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { VERDICTS, classesBelowFloor, signedRange } from "../shell/measure.js";
+import { classesBelowFloor, differenceScale, placeOnScale, signedRange, signedValue } from "../shell/measure.js";
+import { FINISHED_STATES, pollJob } from "../shell/poll.js";
+import { readSetting, writeSetting } from "../shell/store.js";
 import { versionName } from "./version-card.js";
 import { tile } from "./run-detail.js";
 
+const SVG = "http://www.w3.org/2000/svg";
 const VERDICT_TEXT = {
   better: "ui.models.compare.verdict.better",
   no_clear_difference: "ui.models.compare.verdict.no_clear_difference",
@@ -27,20 +33,70 @@ const VERDICT_HELP = {
   worse: "ui.models.compare.help.worse",
   not_enough_data: "ui.models.compare.help.not_enough_data",
 };
+/** The look of the verdict strip: its tone and the icon that goes with the word (never the colour alone). */
+const STRIP = {
+  better: { tone: "compare-strip-ok", icon: "check" },
+  no_clear_difference: { tone: "", icon: "minus" },
+  worse: { tone: "compare-strip-warn", icon: "down" },
+  not_enough_data: { tone: "compare-strip-none", icon: "status_none" },
+};
+/** The width of the difference bar in its own units (the svg scales to its box). */
+const BAR = { width: 240, height: 28 };
+const SEEN_KEY = "compare_help_seen_";
 
 /**
- * Draw the verdict of a comparison.
- * @param {Object} result - the answer of `GET .../models/compare`.
+ * Make an SVG element.
+ * @param {string} name - the tag.
+ * @param {Object} [attributes] - its attributes.
+ * @param {string} [text] - its text.
+ * @returns {SVGElement} the element.
+ */
+function svgNode(name, attributes = {}, text = "") {
+  const node = document.createElementNS(SVG, name);
+  for (const [key, value] of Object.entries(attributes)) {
+    node.setAttribute(key, String(value));
+  }
+  node.textContent = text;
+  return node;
+}
+
+/**
+ * Name the class of a row.
+ * @param {Map<string, string>} names - class id to name.
+ * @param {string} id - the class id.
+ * @returns {string} its name, or the id when the class is gone.
+ */
+function className(names, id) {
+  return names.get(id) ?? id;
+}
+
+/**
+ * Draw the verdict strip: icon, word and, for boxes, why a verdict was held back.
+ * @param {Object} result - the comparison.
+ * @returns {HTMLElement} the strip.
+ */
+function verdictStrip(result) {
+  const names = { a: `m${result.a.model}`, b: `m${result.b.model}` };
+  const look = STRIP[result.verdict] ?? STRIP.no_clear_difference;
+  const words = [el("strong", { class: "compare-strip-word", text: t(VERDICT_TEXT[result.verdict], names) })];
+  if (result.blocked) {
+    const found = result.difference?.low > 0 ? result.discordant.b_only : result.discordant.a_only;
+    words.push(el("span", { class: "compare-strip-note", text: t("ui.models.compare.blocked", { found: formatNumber(found), floor: formatNumber(result.discordant.floor) }) }));
+  }
+  return el("div", { class: `compare-strip ${look.tone}`.trim(), "data-verdict": result.verdict }, icon(look.icon), el("div", { class: "compare-strip-text" }, ...words));
+}
+
+/**
+ * Draw the verdict of a comparison of classification.
+ * @param {Object} result - the answer of `GET .../models/compare` (`primary` is `macro_f1`).
  * @param {Array<Object>} families - the family catalogue (names of the two sides).
  * @param {Array<Object>} cards - the version cards (names of the two sides).
  * @param {Array<Object>} classes - the classes of the type.
  * @returns {HTMLElement} the verdict, the numbers of both sides and the classes behind the n.
  */
-export function drawVerdict(result, families, cards, classes) {
+function drawClassVerdict(result, families, cards, classes) {
   const a = result.a.model;
   const b = result.b.model;
-  const info = VERDICTS[result.verdict] ?? VERDICTS.no_clear_difference;
-  const badge = el("span", { class: `badge ${info.tone}` }, icon(info.icon), el("span", { text: t(VERDICT_TEXT[result.verdict], { a: `m${a}`, b: `m${b}` }) }));
   const lines = [el("p", { class: "compare-help", text: t(VERDICT_HELP[result.verdict], { a: `m${a}`, b: `m${b}`, floor: result.floor }) })];
   if (result.difference) {
     lines.unshift(el("p", { class: "compare-difference" }, el("strong", { text: t("ui.models.compare.difference", { b: `m${b}`, a: `m${a}` }) }), el("span", { class: "mono", text: ` ${signedRange(result.difference)}` })));
@@ -52,9 +108,213 @@ export function drawVerdict(result, families, cards, classes) {
   const tiles = el("div", { class: "metrics" }, side(result.a, cardOf(a)), side(result.b, cardOf(b)), tile(t("ui.models.compare.n"), formatNumber(result.n), t("ui.models.compare.groups", { groups: formatNumber(result.groups) })));
   const names = new Map(classes.map((item) => [item.id, item.name]));
   const below = new Set(classesBelowFloor(result.classes, result.floor));
-  const rows = result.classes.map((item) => el("tr", {}, el("td", { text: names.get(item.class) ?? item.class }), el("td", { class: "num", text: formatNumber(item.n) }), el("td", { text: below.has(item.class) ? t("ui.models.compare.below", { floor: result.floor }) : "" })));
+  const rows = result.classes.map((item) => el("tr", {}, el("td", { text: className(names, item.class) }), el("td", { class: "num", text: formatNumber(item.n) }), el("td", { text: below.has(item.class) ? t("ui.models.compare.below", { floor: result.floor }) : "" })));
   const table = el("details", { class: "run-params" }, el("summary", { text: t("ui.models.compare.classes") }), el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.classes") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.compare.class") }), el("th", { scope: "col", class: "num", text: t("ui.models.compare.images") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows))));
-  return el("div", { class: "compare-result", role: "status" }, el("div", { class: "compare-verdict" }, badge), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.n_note") }), el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
+  return el("div", { class: "compare-result", role: "status" }, verdictStrip(result), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.n_note") }), el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
+}
+
+/**
+ * Draw a difference on its scale: zero line, the 95% band with caps and the point (decoration: its text is beside it).
+ * @param {{value: number, low: number, high: number}} estimate - the difference with its interval.
+ * @param {number} scale - the half width of the scale (0.2, or wider when a bound goes past it).
+ * @param {boolean} [ticks=true] - draw the tick labels under the bar.
+ * @returns {SVGSVGElement} the bar.
+ */
+export function differenceBar(estimate, scale, ticks = true) {
+  const height = ticks ? BAR.height : 14;
+  const root = svgNode("svg", { class: `difference-bar${ticks ? "" : " difference-bar-small"}`, viewBox: `-10 0 ${BAR.width + 20} ${height}`, "aria-hidden": "true", focusable: "false" });
+  const at = (value) => placeOnScale(value, scale) * BAR.width;
+  const [low, high, point] = [at(estimate.low), at(estimate.high), at(estimate.value)];
+  root.append(
+    svgNode("rect", { class: "difference-track", x: 0, y: 6, width: BAR.width, height: 2 }),
+    svgNode("rect", { class: "difference-zero", x: at(0) - 1, y: 0, width: 2, height: 14 }),
+    svgNode("rect", { class: "difference-band", x: low, y: 5, width: Math.max(1, high - low), height: 4 }),
+    svgNode("rect", { class: "difference-cap", x: low - 1, y: 3, width: 2, height: 8 }),
+    svgNode("rect", { class: "difference-cap", x: high - 1, y: 3, width: 2, height: 8 }),
+    svgNode("circle", { class: "difference-point", cx: point, cy: 7, r: 5 }),
+  );
+  if (ticks) {
+    for (const [value, anchor] of [[-scale, "start"], [0, "middle"], [scale, "end"]]) {
+      root.append(svgNode("text", { class: "difference-tick", x: at(value), y: height - 1, "text-anchor": anchor }, signedValue(value, 1)));
+    }
+  }
+  return root;
+}
+
+/**
+ * Write a difference in words for a screen reader and the tooltip.
+ * @param {{value: number, low: number, high: number}} estimate - the difference.
+ * @returns {string} "Difference +0.06, 95% range +0.01 to +0.11".
+ */
+function differenceWords(estimate) {
+  return t("ui.models.compare.bar_text", { d: signedValue(estimate.value), lo: signedValue(estimate.low), hi: signedValue(estimate.high) });
+}
+
+/**
+ * Draw the notices of a comparison of boxes as a row of chips (only those that are true).
+ * @param {Object} result - the comparison.
+ * @returns {HTMLElement|null} the chips, or null when there is none.
+ */
+function noticeChips(result) {
+  const chips = [];
+  if (result.approximate) {
+    chips.push(["ui.models.compare.approximate", "ui.models.compare.approximate_help"]);
+  }
+  if (!result.groups_computed) {
+    chips.push(["ui.models.compare.no_groups", "ui.models.compare.no_groups_help"]);
+  }
+  if (result.small_sample) {
+    chips.push(["ui.models.compare.few_boxes", "ui.models.compare.few_boxes_help"]);
+  }
+  if (chips.length === 0) {
+    return null;
+  }
+  return el("ul", { class: "compare-chips", "aria-label": t("ui.models.compare.notices") }, ...chips.map(([label, help]) => el("li", { class: "chip chip-warn", tabindex: "0", title: t(help) }, el("span", { text: t(label) }), el("span", { class: "sr-only", text: `: ${t(help)}` }))));
+}
+
+/**
+ * Draw the disclosure of what the range does not cover: open by itself on the first verdict of a project.
+ * @param {string} projectId - the project (the browser remembers per project that it was seen).
+ * @returns {HTMLElement} the disclosure.
+ */
+function notCovered(projectId) {
+  const seen = readSetting(SEEN_KEY + projectId) === "1";
+  const details = el("details", { class: "compare-not-covered", open: !seen }, el("summary", { text: t("ui.models.compare.not_covered") }), el("p", { class: "compare-help", text: t("ui.models.compare.not_covered_text") }));
+  writeSetting(SEEN_KEY + projectId, "1");
+  return details;
+}
+
+/**
+ * Draw one row of the table of the classes of a comparison of boxes.
+ * @param {Object} item - the class of the comparison.
+ * @param {Map<string, string>} names - class id to name.
+ * @param {number} scale - the half width of the difference scale.
+ * @param {string} a - the name of the version compared against.
+ * @param {string} b - the name of the version judged.
+ * @returns {HTMLElement} the row.
+ */
+function boxClassRow(item, names, scale, a, b) {
+  const cells = [el("th", { scope: "row", text: className(names, item.class) }), el("td", { class: "num", text: formatNumber(item.instances) })];
+  if (!item.enough) {
+    return el("tr", { class: "compare-row-short" }, ...cells, el("td", { class: "num", text: "–" }), el("td", { class: "num", text: "–" }), el("td", {}, el("span", { class: "compare-short" }, icon("status_none"), el("span", { text: t("ui.models.compare.not_enough_n", { n: formatNumber(item.instances) }) }))), el("td", { text: "" }));
+  }
+  const note = item.verdict === "worse" ? t("ui.models.compare.worse_on", { b, class: className(names, item.class) }) : "";
+  return el("tr", {}, ...cells, el("td", { class: "num mono", "data-label": a, text: formatDecimal(item.a) }), el("td", { class: "num mono", "data-label": b, text: formatDecimal(item.b) }), el("td", { class: "compare-cell-difference", title: differenceWords(item.difference) }, el("span", { class: "mono", text: signedRange(item.difference) }), differenceBar(item.difference, scale, false), el("span", { class: "sr-only", text: differenceWords(item.difference) })), el("td", { text: note }));
+}
+
+/**
+ * Draw the table of the classes of a comparison of boxes, with the classes only one side has apart.
+ * @param {Object} result - the comparison.
+ * @param {Map<string, string>} names - class id to name.
+ * @param {number} scale - the half width of the difference scale.
+ * @returns {HTMLElement} the table and its caption.
+ */
+function boxClassTable(result, names, scale) {
+  const a = `m${result.a.model}`;
+  const b = `m${result.b.model}`;
+  const columns = [[t("ui.models.compare.class"), ""], [t("ui.models.compare.boxes"), "num"], [a, "num"], [b, "num"], [t("ui.models.compare.difference_short"), ""], [t("ui.models.compare.note"), ""]];
+  const head = el("thead", {}, el("tr", {}, ...columns.map(([text, cls]) => el("th", { scope: "col", class: cls, text }))));
+  const apart = [];
+  for (const [side, other] of [["b", "a"], ["a", "b"]]) {
+    const only = result.only_in?.[side] ?? [];
+    if (only.length === 0) {
+      continue;
+    }
+    const mine = `m${result[side].model}`;
+    apart.push(el("tr", { class: "compare-group" }, el("th", { scope: "rowgroup", colspan: "6", text: t("ui.models.compare.only_in", { b: mine }) })));
+    for (const id of only) {
+      apart.push(el("tr", { class: "compare-row-new" }, el("th", { scope: "row", text: className(names, id) }), el("td", { colspan: "4", text: t("ui.models.compare.new_in", { b: mine }) }), el("td", { text: t("ui.models.compare.new_note", { a: `m${result[other].model}` }) })));
+    }
+  }
+  const rows = result.classes.map((item) => boxClassRow(item, names, scale, a, b));
+  return el("div", { class: "table-frame compare-table" }, el("table", { class: "table" }, el("caption", { class: "compare-caption", text: t("ui.models.compare.looks") }), head, el("tbody", {}, ...rows, ...apart)));
+}
+
+/**
+ * Draw the card of the difference of mAP50 with its bar and, under it, the recall at the saved thresholds.
+ * @param {Object} result - the comparison of boxes.
+ * @param {number} scale - the half width of the difference scale.
+ * @returns {HTMLElement} the card.
+ */
+function differenceCard(result, scale) {
+  const a = `m${result.a.model}`;
+  const b = `m${result.b.model}`;
+  const recall = result.recall?.difference;
+  const recallLine = !recall || recall.value === null ? null : el("p", { class: "compare-recall" }, el("span", { text: t("ui.models.compare.recall", { a, b, ra: formatDecimal(result.a.recall), rb: formatDecimal(result.b.recall), ta: formatDecimal(result.a.threshold), tb: formatDecimal(result.b.threshold) }) }), el("span", { class: "mono", text: ` ${signedRange(recall)}` }));
+  const label = el("figcaption", { class: "metric-label", text: t("ui.models.compare.difference_boxes", { b, a }) });
+  if (!result.difference) {
+    return el("figure", { class: "compare-bar-card" }, label, el("span", { class: "metric-value", text: "–" }), recallLine);
+  }
+  return el("figure", { class: "compare-bar-card" }, label, el("span", { class: "metric-value mono", text: signedRange(result.difference) }), differenceBar(result.difference, scale), el("span", { class: "sr-only", text: differenceWords(result.difference) }), recallLine);
+}
+
+/**
+ * Draw the verdict of a comparison of boxes.
+ * @param {Object} result - the answer of `GET .../models/compare` (`primary` is `map50`).
+ * @param {Array<Object>} families - the family catalogue (names of the two sides).
+ * @param {Array<Object>} cards - the version cards (names of the two sides).
+ * @param {Array<Object>} classes - the classes of the type.
+ * @param {string} projectId - the project.
+ * @returns {HTMLElement} the strip, the sentence, the notices, the tiles, the bar and the table per class.
+ */
+function drawBoxVerdict(result, families, cards, classes, projectId) {
+  const b = `m${result.b.model}`;
+  const names = new Map(classes.map((item) => [item.id, item.name]));
+  const scale = differenceScale([result.difference, ...result.classes.map((item) => item.difference)].filter(Boolean));
+  const parts = [verdictStrip(result)];
+  if (result.difference) {
+    parts.push(el("p", { class: "compare-sentence", text: t("ui.models.compare.sentence_boxes", { d: signedValue(result.difference.value), lo: signedValue(result.difference.low), hi: signedValue(result.difference.high), n: formatNumber(result.n.images), g: formatNumber(result.groups) }) }));
+  } else {
+    const short = result.classes.filter((item) => !item.enough).map((item) => className(names, item.class));
+    parts.push(el("p", { class: "compare-sentence", text: t("ui.models.compare.short_boxes", { floor: result.floor, classes: short.join(", "), n: formatNumber(result.n.images), g: formatNumber(result.groups) }) }));
+  }
+  if (result.verdict !== "worse") {
+    for (const item of result.classes.filter((row) => row.verdict === "worse")) {
+      parts.push(el("p", { class: "compare-worse-on" }, icon("down"), el("span", { text: t("ui.models.compare.worse_on", { b, class: className(names, item.class) }) })));
+    }
+  }
+  if (result.subset && result.subset.used < result.subset.total) {
+    parts.push(el("p", { class: "muted compare-line", text: t("ui.models.compare.subset", { n: formatNumber(result.subset.used), m: formatNumber(result.subset.total) }) }));
+  }
+  parts.push(el("div", { class: "compare-chip-row" }, noticeChips(result), notCovered(projectId)));
+  const cardOf = (number) => cards.find((card) => card.number === number) ?? { family: "" };
+  const side = (item) => tile(`m${item.model} · mAP50`, item.map50 === null ? "–" : formatDecimal(item.map50), versionName(cardOf(item.model), families));
+  const tiles = el("div", { class: "metrics compare-tiles" }, side(result.a), side(result.b), tile(t("ui.models.compare.n"), formatNumber(result.n.images), t("ui.models.compare.n_boxes_note", { boxes: formatNumber(result.n.instances), groups: formatNumber(result.groups) })));
+  parts.push(el("div", { class: "compare-columns" }, tiles, differenceCard(result, scale)));
+  parts.push(el("p", { class: "muted compare-line", text: t("ui.models.compare.never") }));
+  parts.push(boxClassTable(result, names, scale));
+  return el("div", { class: "compare-result compare-boxes", role: "status" }, ...parts);
+}
+
+/**
+ * Draw the verdict of a comparison.
+ * @param {Object} result - the answer of `GET .../models/compare`.
+ * @param {Array<Object>} families - the family catalogue (names of the two sides).
+ * @param {Array<Object>} cards - the version cards (names of the two sides).
+ * @param {Array<Object>} classes - the classes of the type.
+ * @param {string} [projectId=""] - the project (remembers that the help was seen).
+ * @returns {HTMLElement} the verdict drawn for its primary metric.
+ */
+export function drawVerdict(result, families, cards, classes, projectId = "") {
+  if (result.primary === "map50") {
+    return drawBoxVerdict(result, families, cards, classes, projectId);
+  }
+  return drawClassVerdict(result, families, cards, classes);
+}
+
+/**
+ * Draw the strip of a comparison that is running: its progress and Cancel, in the place of the verdict.
+ * @param {Object|null} job - the job as the API gives it (null before it is queued).
+ * @param {Function|null} onCancel - called when Cancel is pressed (no button without it).
+ * @returns {HTMLElement} the working strip.
+ */
+function workingStrip(job, onCancel) {
+  const total = job?.progress?.total ?? 0;
+  const done = Math.min(job?.progress?.done ?? 0, total);
+  const text = total > 0 ? t("ui.models.compare.working_class", { i: formatNumber(Math.min(done + 1, total)), n: formatNumber(total) }) : t("ui.models.compare.working");
+  const bar = total > 0 ? el("progress", { class: "compare-progress", max: String(total), value: String(done), "aria-hidden": "true" }) : null;
+  const cancel = onCancel ? el("button", { type: "button", class: "btn btn-secondary", onclick: onCancel, text: t("ui.models.compare.cancel") }) : null;
+  return el("div", { class: "compare-strip compare-strip-working", "aria-busy": "true" }, icon("hourglass"), el("div", { class: "compare-strip-text" }, el("span", { role: "status", text }), bar), cancel);
 }
 
 /**
@@ -68,20 +328,97 @@ export function createComparePanel(ctx) {
   let b = null;
   let token = 0;
   let asked = "";  // the pair and the versions of the last request: the same one is not sent again
+  let following = null;  // stops following the job of the previous pair
   const selectA = el("select", { class: "input", id: "compare-a", onchange: () => change() });
   const selectB = el("select", { class: "input", id: "compare-b", onchange: () => change() });
+  const swap = el("button", { type: "button", class: "btn btn-ghost compare-swap", "aria-label": t("ui.models.compare.swap"), title: t("ui.models.compare.swap"), onclick: () => swapPair() }, icon("redo"));
   const result = el("div", { class: "compare-out" });
-  const element = el("section", { class: "models-section", "aria-labelledby": "compare-title" }, el("h2", { id: "compare-title", text: t("ui.models.compare.title") }), el("p", { class: "muted", text: t("ui.models.compare.intro") }), el("div", { class: "compare-pick" }, el("div", { class: "field" }, el("label", { class: "field-label", for: "compare-a", text: t("ui.models.compare.against") }), selectA), el("div", { class: "field" }, el("label", { class: "field-label", for: "compare-b", text: t("ui.models.compare.judged") }), selectB)), result);
+  const intro = el("p", { class: "muted" });
+  const element = el("section", { class: "models-section", "aria-labelledby": "compare-title", onkeydown: (event) => onKey(event) }, el("h2", { id: "compare-title", text: t("ui.models.compare.title") }), intro, el("div", { class: "compare-pick" }, el("div", { class: "field" }, el("label", { class: "field-label", for: "compare-a", text: t("ui.models.compare.against") }), selectA), swap, el("div", { class: "field" }, el("label", { class: "field-label", for: "compare-b", text: t("ui.models.compare.judged") }), selectB)), result);
+
+  /**
+   * Swap A and B with the X key when the focus is in the section (never in a text field).
+   * @param {KeyboardEvent} event - the key.
+   */
+  function onKey(event) {
+    if (event.key?.toLowerCase() === "x" && !event.ctrlKey && !event.metaKey && !event.altKey && !["INPUT", "TEXTAREA"].includes(event.target.tagName)) {
+      event.preventDefault();
+      swapPair();
+    }
+  }
+
+  /**
+   * Swap the version compared against and the one judged, and compare.
+   */
+  function swapPair() {
+    [selectA.value, selectB.value] = [selectB.value, selectA.value];
+    change();
+  }
 
   /**
    * Fill both lists with the versions.
    */
   function fill() {
     const cards = ctx.info().models;
+    const boxes = cards.some((card) => card.type && card.type !== "classification");
+    intro.textContent = t(boxes ? "ui.models.compare.intro_boxes" : "ui.models.compare.intro");
     for (const [select, value] of [[selectA, a], [selectB, b]]) {
       select.replaceChildren(...cards.map((card) => el("option", { value: String(card.number), text: `m${card.number} · ${versionName(card, ctx.families)}` })));
       select.value = String(value ?? cards[0]?.number ?? "");
     }
+  }
+
+  /**
+   * Show that a comparison could not be made, with a way to try again unless the pair can never be compared.
+   * @param {unknown} error - what went wrong.
+   */
+  function showFailure(error) {
+    const reason = error instanceof ApiError ? errorText(error) : String(error);
+    const final = error instanceof ApiError && error.code === "models_not_comparable";
+    const retry = el("button", { type: "button", class: "btn btn-secondary", text: t("ui.models.compare.retry"), onclick: () => {
+      asked = "";
+      change();
+    } });
+    result.replaceChildren(el("div", { class: "compare-failed", role: "alert" }, el("p", { class: "pick-reason", text: final ? reason : `${t("ui.models.compare.failed")} ${reason}` }), final ? null : retry));
+  }
+
+  /**
+   * Show that the comparison was cancelled, with a way to start it again.
+   */
+  function showCancelled() {
+    asked = "";
+    result.replaceChildren(el("div", { class: "compare-failed", role: "status" }, el("p", { class: "muted", text: t("ui.models.compare.cancelled") }), el("button", { type: "button", class: "btn btn-secondary", text: t("ui.models.compare.retry"), onclick: () => change() })));
+  }
+
+  /**
+   * Follow the job of a comparison of boxes to its end.
+   * @param {Object} job - the queued job.
+   * @param {number} mine - the request number (a newer one wins).
+   * @returns {Promise<boolean>} true when it is done (its result is now kept), false when the pair changed or the job
+   *   was cancelled.
+   */
+  async function followCompare(job, mine) {
+    following = new AbortController();
+    const cancel = () => {
+      api(`/api/jobs/${job.id}/cancel`, { method: "POST", quiet: true }).catch(() => undefined);
+    };
+    result.replaceChildren(workingStrip(job, cancel));
+    const ended = await pollJob(job.id, (update) => {
+      if (mine === token && !FINISHED_STATES.includes(update.state)) {
+        result.replaceChildren(workingStrip(update, cancel));
+      }
+    }, following.signal);
+    if (ended === null || mine !== token) {
+      return false;
+    }
+    if (ended.state === "cancelled" || ended.result?.cancelled) {
+      showCancelled();
+      return false;
+    }
+    if (ended.state === "failed") {
+      throw new ApiError(409, ended.error_code ?? "unknown", ended.error_params ?? {}, "");
+    }
+    return true;
   }
 
   /**
@@ -91,25 +428,30 @@ export function createComparePanel(ctx) {
   async function change() {
     a = Number(selectA.value);
     b = Number(selectB.value);
-    const key = `${a}:${b}:${ctx.info().models.map((card) => `${card.number}.${card.measure?.n ?? 0}`).join(",")}`;
+    const key = `${a}:${b}:${ctx.info().models.map((card) => `${card.number}.${card.measure?.n?.images ?? card.measure?.n ?? 0}`).join(",")}`;
     if (key === asked) {
       return;
     }
     asked = key;
     const mine = ++token;
+    following?.abort();
     if (a === b || Number.isNaN(a) || Number.isNaN(b)) {
       result.replaceChildren(el("p", { class: "muted", text: t("ui.models.compare.same") }));
       return;
     }
-    result.replaceChildren(el("p", { class: "muted", role: "status", text: t("ui.models.compare.working") }));
+    result.replaceChildren(workingStrip(null, null));
     try {
-      const answer = await api(`${ctx.base}/models/compare?a=${a}&b=${b}`, { quiet: true });
-      if (mine === token) {
-        result.replaceChildren(drawVerdict(answer, ctx.families, ctx.info().models, ctx.project.classes));
+      const url = `${ctx.base}/models/compare?a=${a}&b=${b}`;
+      let answer = await api(url, { quiet: true });
+      if (mine === token && answer?.job) {
+        answer = (await followCompare(answer.job, mine)) ? await api(url, { quiet: true }) : null;
+      }
+      if (mine === token && answer && !answer.job) {
+        result.replaceChildren(drawVerdict(answer, ctx.families, ctx.info().models, ctx.project.classes, ctx.project.id));
       }
     } catch (error) {
       if (mine === token) {
-        result.replaceChildren(el("p", { class: "pick-reason", role: "alert", text: error instanceof ApiError ? errorText(error) : String(error) }));
+        showFailure(error);
       }
     }
   }
