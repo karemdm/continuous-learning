@@ -1089,7 +1089,7 @@
   "ui.models.train.in_progress.other": "{shown} imagens em andamento ficam fora do treinamento de detecção: elas podem ter objetos sem caixa.",
   "ui.models.train.in_progress_show": "Mostrar",
   "ui.models.train.device": "Dispositivo",
-  "ui.models.train.device_help_cpu": "Roda no processador, mesmo que haja uma GPU disponível.",
+  "ui.models.train.device_help_cpu": "Roda sem a GPU, mesmo que haja uma disponível.",
   "ui.models.train.device_help_gpu": "Roda na GPU.",
   "ui.models.train.device_help": "Usa a GPU quando houver uma e a família rodar nela.",
   "ui.models.train.device_for_family": "Indisponível para esta família",

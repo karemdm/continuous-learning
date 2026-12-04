@@ -1089,7 +1089,7 @@
   "ui.models.train.in_progress.other": "{shown} images in progress are left out of detection training: they may miss objects.",
   "ui.models.train.in_progress_show": "Show them",
   "ui.models.train.device": "Device",
-  "ui.models.train.device_help_cpu": "Runs on the processor, even when a GPU is available.",
+  "ui.models.train.device_help_cpu": "Runs without the GPU, even when one is available.",
   "ui.models.train.device_help_gpu": "Runs on the GPU.",
   "ui.models.train.device_help": "Uses a GPU when there is one and the family runs on it.",
   "ui.models.train.device_for_family": "Not available for this family",
