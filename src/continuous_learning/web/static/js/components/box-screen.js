@@ -66,6 +66,8 @@ const PRELOAD_AHEAD = 2;
 const DIGIT = /^(Digit|Numpad)([1-9])$/;
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const BIG_STEP = 10;
+/** The title of the empty state of a list that is not To label. */
+const EMPTY_TITLES = { review: "ui.boxes.empty.title.review", labeled: "ui.boxes.empty.title.labeled", status: "ui.boxes.empty.title.status" };
 const HOLD_MS = 350;  // H held longer than this only peeks; a shorter tap toggles
 const AUTO_KEY = "label_auto_advance";
 const UNDO_TOAST_MS = 5000;
@@ -1245,7 +1247,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     }
     const empty = emptyList({ kind: filter.kind, hasModel: loadedModel !== null, level: filter.level ?? null, includeHeld, review: counts, waiting: summary?.unlabeled ?? 0, classNames: names, status: filter.status?.[0] ?? null });
     showEmptyState({
-      title: t(`ui.boxes.empty.title.${["review", "labeled", "status"].includes(filter.kind) ? filter.kind : "other"}`),
+      title: t(EMPTY_TITLES[filter.kind] ?? "ui.boxes.empty.title.other"),
       text: empty.text,
       action: { label: empty.label, onClick: () => (empty.next === null ? document.querySelector("#label-learn button")?.focus() : empty.next.classes ? showAllClasses() : chooseReview(empty.next)) },
       link: null,

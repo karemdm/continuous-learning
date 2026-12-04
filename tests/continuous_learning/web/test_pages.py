@@ -712,7 +712,8 @@ def test_label_keeps_the_auto_learn_setting_in_a_header_bar_with_a_popover_out_o
 
 def test_the_queue_toolbar_has_two_rows_and_the_model_line_is_a_tooltip():
     source = read_static("js", "components", "review-filter.js")
-    assert 'el("div", { class: "review-row review-row-lower" }, levels, statuses, includeRow)' in source
+    assert 'el("div", { class: "review-row review-row-lower" }, levels, statuses)' in source
+    assert "segments, orderBox, includeRow, everything" in source  # the held toggle sits in the order row
     assert 'source.classList.toggle("is-quiet", newer === null)' in source  # only "Updated by m4" is drawn
     assert 'reviewSegment.title = model === null ? "" : t("ui.review.source", { model })' in source
     css = read_static("css", "label.css")
@@ -2806,3 +2807,24 @@ def test_no_text_names_the_machine_its_speed_or_a_local_path():
         assert "CPU" not in words["ui.models.group.cnn.when"]
     for manifest in (STATIC_DIR.parents[1] / "ml" / "families").glob("cls-memory-*/manifest.json"):
         assert "Custa mais tempo" not in manifest.read_text(encoding="utf-8")
+
+
+def test_the_label_of_boxes_explains_an_empty_list_and_keeps_the_review_compact():
+    screen = read_static("js", "components", "box-screen.js")
+    assert "showListEmpty()" in screen and "ui.boxes.empty.held.action" in screen
+    assert 'holder.dataset.review = "yes"' in screen  # the held notice shares the strip of the image
+    threshold = read_static("js", "components", "box-threshold.js")
+    assert "dock()" in threshold and "is-skeleton" in threshold
+    assert "const DENSE_FROM = 3;" in read_static("js", "components", "box-review.js")
+    css = read_static("css", "label.css")
+    assert ".label-layout[data-empty] .label-rail" in css
+    assert "@media (min-width: 1100px)" in css and ".threshold-count.is-skeleton" in css
+    assert "grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }" in css
+    assert "max-block-size: 46vh" not in css
+
+
+def test_the_type_switch_stays_on_phones_as_a_row_of_the_top_bar():
+    css = read_static("css", "shell.css")
+    assert ".topbar-help { display: none; }" in css
+    assert ".topbar-type { order: 10; flex: 1 0 100%; }" in css
+    assert "min-block-size: 44px" in css[css.index(".topbar-type .type-switcher > button {") :]
