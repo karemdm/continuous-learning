@@ -212,7 +212,18 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
   .nav-toggle { display: none; }
   .topbar { padding-inline: var(--space-2); gap: var(--space-1); }
   .topbar-menu { display: inline-flex; }
-  .topbar-help, .topbar-type { display: none; }
+  .topbar-help { display: none; }
+  /* the annotation type switcher is a full-width second row of the top bar, 44 px high */
+  .topbar { flex-wrap: wrap; block-size: auto; min-block-size: 48px; row-gap: 0; }
+  .breadcrumb { min-block-size: 47px; display: flex; align-items: center; }
+  .topbar-actions { display: contents; }
+  .topbar-type { order: 10; flex: 1 0 100%; }
+  .topbar-type:empty { display: none; }
+  .topbar-type .type-switcher { flex-wrap: nowrap; gap: 0; padding-block-end: var(--space-2); }
+  .topbar-type .type-switcher > button { flex: 1 1 0; min-block-size: 44px; justify-content: center; border-radius: 0; }
+  .topbar-type .type-switcher > button + button { margin-inline-start: -1px; }
+  .topbar-type .type-switcher > button:first-child { border-start-start-radius: var(--radius-sm); border-end-start-radius: var(--radius-sm); }
+  .topbar-type .type-switcher > button:last-child { border-start-end-radius: var(--radius-sm); border-end-end-radius: var(--radius-sm); }
   .crumb:not(.crumb-keep) { display: none; }
   .crumb + .crumb::before { display: none; }
   .crumb:last-child { flex-shrink: 1; }

@@ -103,8 +103,8 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
   // one row from 1280 px (the two rows are dissolved by the CSS), two on narrow screens: the segments with the order,
   // and (when there is something to say) the levels or the states and the toggle of the images kept to measure; the
   // model line is the tooltip of the segment unless a newer one is offered
-  const lower = el("div", { class: "review-row review-row-lower" }, levels, statuses, includeRow);
-  const element = el("div", { class: "review-filter" }, el("div", { class: "review-row review-row-upper" }, segments, orderBox, everything), lower, statusNote, orderHelp, source, live);
+  const lower = el("div", { class: "review-row review-row-lower" }, levels, statuses);
+  const element = el("div", { class: "review-filter" }, el("div", { class: "review-row review-row-upper" }, segments, orderBox, includeRow, everything), lower, statusNote, orderHelp, source, live);
 
   /**
    * Apply a change the person made.

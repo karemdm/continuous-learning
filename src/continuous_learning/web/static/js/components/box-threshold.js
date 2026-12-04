@@ -35,7 +35,8 @@ const BOX_LEVELS = ["likely", "uncertain"];
  * @param {Function} options.onAcceptAll - called when the person confirms "Accept all in this image".
  * @param {Function} options.onBatch - called when the person opens "Accept the likely...".
  * @param {Function} options.onLevels - called with the Set of levels to show when the person toggles one.
- * @returns {Object} the bar: `element`, `setSteps(thresholds)`, `setTally(tally)`, `value()`, `step(direction)`,
+ * @returns {Object} the bar: `element`, `actions` (the two buttons of acceptance, which the screen may put in the strip
+ *   of the image; `dock()` brings them back under the slider), `setSteps(thresholds)`, `setTally(tally)`, `value()`, `step(direction)`,
  *   `setBatch(count)`, `askAcceptAll()`, `visible(on)` and `refresh()` (texts again).
  */
 export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, onLevels }) {
@@ -44,6 +45,7 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, 
   let place = 0;
   let tally = { shown: 0, total: 0, acceptable: 0 };
   let asking = false;
+  let ready = false;  // false until the first cutoffs arrive: the count is a skeleton and the slider waits
   let batchBoxes = 0;
   const levelsKey = `box_levels_${projectId}`;
   const saved = readSetting(levelsKey, BOX_LEVELS.join(",")).split(",").filter((level) => BOX_LEVELS.includes(level));
@@ -61,11 +63,13 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, 
   accept.setAttribute("aria-describedby", why.id);
   batch.setAttribute("aria-describedby", why.id);
   const ask = el("div", { class: "threshold-ask", role: "group", hidden: true });
+  const actions = el("span", { class: "threshold-actions" }, accept, batch);
+  const foot = el("div", { class: "threshold-foot" }, count, more, why, actions);
   const element = el(
     "div",
     { class: "box-threshold", role: "group", hidden: true },
     el("div", { class: "threshold-line" }, few, slider, many, toggles),
-    el("div", { class: "threshold-foot" }, count, more, why, accept, batch),
+    foot,
     ask,
   );
 
@@ -133,7 +137,9 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, 
     const text = t("ui.boxreview.threshold.count", { shown: formatNumber(tally.shown), total: formatNumber(tally.total) });
     slider.setAttribute("aria-valuetext", text);
     const hidden = tally.total > 0 && tally.shown === 0;
-    count.textContent = hidden ? t("ui.boxreview.threshold.hidden", { count: tally.total }) : text;
+    count.textContent = !ready ? "" : hidden ? t("ui.boxreview.threshold.hidden", { count: tally.total }) : text;
+    count.classList.toggle("is-skeleton", !ready);
+    slider.classList.toggle("is-waiting", !ready);
     more.textContent = t("ui.boxreview.threshold.more");
     more.hidden = !hidden;
     accept.textContent = t("ui.boxreview.accept_all");
@@ -147,6 +153,7 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, 
     why.textContent = (tally.total > 0 && accept.disabled) || batch.disabled ? t("ui.boxreview.accept_all.none") : "";
     why.hidden = why.textContent === "";
     element.hidden = tally.total === 0 && batchBoxes === 0;
+    actions.hidden = element.hidden;
     element.classList.toggle("is-batch-only", tally.total === 0);
     ask.hidden = !asking;
     slider.disabled = steps.length <= 1;
@@ -184,12 +191,22 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, 
   paint();
   return {
     element,
+    actions,
+    /**
+     * Bring the two buttons of acceptance back to the bar (the strip of the image has no room for them).
+     */
+    dock() {
+      if (actions.parentElement !== foot) {
+        foot.append(actions);
+      }
+    },
     /**
      * Take the cutoffs of the project (the slider keeps the place the person left it, as far as the new steps reach).
      * @param {number[]} thresholds - the cutoffs, ascending from 0.
      */
     setSteps(thresholds) {
       steps = thresholds.length > 0 ? [...thresholds] : [0];
+      ready = true;
       const saved = Number(readSetting(key, "0"));
       place = Math.max(0, Math.min(steps.length - 1, Number.isFinite(saved) ? saved : 0));
       paint();
@@ -200,6 +217,7 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, 
      */
     setBatch(count) {
       batchBoxes = count;
+      ready = true;
       paint();
     },
     /**

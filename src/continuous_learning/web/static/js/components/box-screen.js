@@ -53,6 +53,7 @@ import { suggestionChip } from "./provenance-chip.js";
 import { TOOLS, createToolRail } from "./label-tools.js";
 import { WHOLE, createScopeBar, scopeQuery } from "./scope-bar.js";
 import { readScope } from "./label-screen.js";
+import { emptyList } from "./review-empty.js";
 import { createShapeList } from "./shape-list.js";
 
 const QUEUE_KEY = "label_queue";
@@ -255,8 +256,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   reviewFilter.set({ segment: filter.kind === "status" ? "labeled" : filter.kind, level: filter.level ?? null, status: filter.status?.[0] ?? null, includeReference: includeHeld, order });
   reviewFilter.setCounts(counts, loadedModel);
   q("#label-layout").before(reviewFilter.element);
-  const heldStrip = el("div", { class: "held-strip", role: "note", hidden: true });
-  q("#label-current").before(heldStrip);
+  const wide = window.matchMedia("(min-width: 768px)");
 
   /**
    * Show the images of a segment of the review (the person changed the segment, the level, the state or the toggle).
@@ -442,6 +442,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   moreMenu.after(completeButton);
   anchorToasts(q(".label-toolbar"), signal);
   q(".label-toolbar").after(threshold.element);
+  wide.addEventListener("change", () => placeActions());
 
   /**
    * Write the texts of the buttons this screen adds or renames.
@@ -671,8 +672,31 @@ export async function mountBoxes(root, project, signal, scope, restart) {
    * Draw the strip over the image (the selected box, or how many boxes there are) and the Info tab.
    */
   function paintCurrent() {
+    paintStrip();
+    placeActions();
+  }
+
+  /**
+   * Put "Accept all in this image" and "Accept the likely..." in the strip of the image from 768 px (free space at its
+   * right), and under the slider on narrower screens, where the strip has no room.
+   */
+  function placeActions() {
+    const holder = q("#label-current");
+    if (wide.matches && holder.dataset.review === "yes") {
+      holder.append(threshold.actions);
+    } else {
+      threshold.dock();
+    }
+  }
+
+  /**
+   * Draw the strip above the image: the state and count, the selected box, the suggested box with its answers, or the
+   * image kept to measure.
+   */
+  function paintStrip() {
     const image = queue.current();
     const holder = q("#label-current");
+    holder.dataset.review = "no";  // "yes" while the strip is the one of a suggested box or of an image kept to measure
     const box = editor.selected();
     const item = box ? byId.get(box.class_id) : null;
     holder.classList.toggle("is-labeled", Boolean(item));
@@ -683,7 +707,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     draw?.setClass(byId.get(currentId) ?? null);
     draw?.update({ canUndo: !q("#label-undo").disabled, complete: Boolean(currentState()?.complete), selected: box !== null });
     const count = shapes.count();
-    paintHeld(image);
+    const held = heldPieces(image);
     if (!image) {
       holder.replaceChildren();
       info.update(null);
@@ -708,8 +732,14 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       return;
     }
     const guess = review.selected();
+    if (held && !review.revealed(image.id)) {
+      holder.dataset.review = "yes";
+      holder.replaceChildren(...held);
+      return;
+    }
     if (guess) {
-      holder.replaceChildren(...reviewStrip(guess));
+      holder.dataset.review = "yes";
+      holder.replaceChildren(...(held ? [held[0]] : []), ...reviewStrip(guess));
       return;
     }
     const current = byId.get(currentId);
@@ -1069,21 +1099,22 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
-   * Draw the band above the image when it is kept to measure and the review includes it: saving boxes takes it out of
-   * the measure, and no suggested box is drawn until the person asks, so a blind label stays possible.
+   * Build the parts of the strip for an image kept to measure while the review includes it: an amber chip (its title
+   * says why), the line "Saving boxes takes it out of the measure" and, until the person asks, "Show suggestions"
+   * (no suggested box is drawn on it, so a blind label stays possible).
    * @param {Object|null} image - the image on screen, or null.
+   * @returns {HTMLElement[]|null} the chip first, then the line and the button; null when the image is not kept to measure.
    */
-  function paintHeld(image) {
-    const shown = Boolean(image && includeHeld && image.reference && !image.reference.seen);
-    heldStrip.hidden = !shown;
-    if (!shown) {
-      heldStrip.replaceChildren();
-      return;
+  function heldPieces(image) {
+    if (!(image && includeHeld && image.reference && !image.reference.seen)) {
+      return null;
     }
-    heldStrip.replaceChildren(el("span", { class: "held-icon", "aria-hidden": "true" }, icon("warning")), el("span", { class: "held-text", text: t("ui.boxreview.held_strip") }));
-    if (!review.revealed(image.id)) {
-      heldStrip.append(el("button", { type: "button", class: "btn btn-secondary", text: t("ui.boxreview.show_held"), onclick: async () => { await review.reveal(image.id); paintCurrent(); } }));
+    const chip = el("span", { class: "chip chip-warn held-chip", title: t("ui.boxreview.held_strip") }, el("span", { class: "held-icon", "aria-hidden": "true" }, icon("warning")), el("span", { text: t("ui.boxreview.held_chip") }));
+    if (review.revealed(image.id)) {
+      return [chip];
     }
+    const reveal = el("button", { type: "button", class: "btn btn-secondary btn-sm held-show", text: t("ui.boxreview.show_held"), onclick: async () => { await review.reveal(image.id); paintCurrent(); } });
+    return [chip, el("span", { class: "muted held-text", text: t("ui.boxreview.held_note") }), reveal];
   }
 
   /**
@@ -1140,6 +1171,88 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
+   * Show the empty state of the list in place of the stage (a title, one sentence, the one button that helps and a
+   * link), or hide it; the rail, the bar and the toolbar of an image are hidden with it.
+   * @param {{title: string, text: string, action: {label: string, onClick: Function}, link: {label: string, href: string}|null}|null} content - what to
+   *   say, or null to hide the empty state.
+   */
+  function showEmptyState(content) {
+    q("#label-layout").toggleAttribute("data-empty", content !== null);
+    q("#label-empty-state").hidden = content === null;
+    if (content === null) {
+      return;
+    }
+    q("#label-empty-state-title").hidden = false;
+    q("#label-empty-state-title").textContent = content.title;
+    q("#label-empty-state-text").textContent = content.text;
+    const button = q("#label-empty-state-action");
+    button.textContent = content.action.label;
+    button.onclick = content.action.onClick;
+    const link = q("#label-empty-state-link");
+    link.hidden = content.link === null;
+    if (content.link !== null) {
+      link.textContent = content.link.label;
+      link.setAttribute("href", content.link.href);
+    }
+  }
+
+  /**
+   * Change the review filter from the screen itself (a button of the empty state) as if the person had.
+   * @param {Object} next - the parts of the review filter to change (`segment`, `level`, `status`, `includeReference`).
+   */
+  function chooseReview(next) {
+    const state = { segment: filter.kind === "status" ? "labeled" : filter.kind, level: filter.level ?? null, status: null, includeReference: includeHeld, order, ...next };
+    reviewFilter.set(state);
+    applyReview(state);
+  }
+
+  /**
+   * Take the classes out of the filter ("Show all classes" of an empty list); the segment stays.
+   */
+  function showAllClasses() {
+    classIds = [];
+    filter = withClassIds(filter, []);
+    filters.set(filter);
+    queue.reload(filter);
+    refreshSummary();
+  }
+
+  /**
+   * Say why the list is empty, with the one button that helps: images kept to measure are named as the reason, and
+   * an empty To label with nothing kept says that everything is labelled.
+   */
+  function showListEmpty() {
+    const names = classIds.map((id) => byId.get(id)?.name).filter(Boolean);
+    const held = counts?.held_back ?? 0;
+    const link = { label: t("ui.boxes.empty.import_more"), href: sectionHref("data") };
+    if (names.length === 0 && filter.kind === "to_label") {
+      if (!includeHeld && held > 0) {
+        showEmptyState({
+          title: t("ui.boxes.empty.held.title"),
+          text: t("ui.boxes.empty.held.text", { count: formatNumber(held) }),
+          action: { label: t("ui.boxes.empty.held.action"), onClick: () => chooseReview({ segment: "review", level: null, includeReference: true }) },
+          link,
+        });
+      } else {
+        showEmptyState({
+          title: t("ui.boxes.empty.done.title"),
+          text: t("ui.boxes.empty.done.text"),
+          action: { label: t("ui.boxes.empty.done.action"), onClick: () => { window.location.hash = sectionHref("data"); } },
+          link: null,
+        });
+      }
+      return;
+    }
+    const empty = emptyList({ kind: filter.kind, hasModel: loadedModel !== null, level: filter.level ?? null, includeHeld, review: counts, waiting: summary?.unlabeled ?? 0, classNames: names, status: filter.status?.[0] ?? null });
+    showEmptyState({
+      title: t(`ui.boxes.empty.title.${["review", "labeled", "status"].includes(filter.kind) ? filter.kind : "other"}`),
+      text: empty.text,
+      action: { label: empty.label, onClick: () => (empty.next === null ? document.querySelector("#label-learn button")?.focus() : empty.next.classes ? showAllClasses() : chooseReview(empty.next)) },
+      link: null,
+    });
+  }
+
+  /**
    * Open an image of the queue on screen with its boxes.
    * @param {number} index - its position (-1 when the queue is empty).
    * @param {Object|null} image - the image.
@@ -1157,9 +1270,11 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     shapes.resetView();
     paintShapes();
     paintCurrent();
+    showEmptyState(null);
     if (!image) {
       canvas.fit();
       q("#label-canvas").classList.add("is-empty");
+      showListEmpty();
       return;
     }
     q("#label-canvas").classList.remove("is-empty");

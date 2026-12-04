@@ -235,6 +235,14 @@
 .label-empty-state { flex: 1; min-inline-size: 0; display: grid; place-content: center; justify-items: center; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-sm); background: var(--surface-2); text-align: center; }
 .label-empty-state[hidden] { display: none; }
 .label-empty-state p { margin: 0; max-inline-size: 28rem; color: var(--text-2); }
+.label-empty-title { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-strong); }
+.label-empty-link { color: var(--brand); }
+.label-empty-link[hidden], .label-empty-title[hidden] { display: none; }
+/* boxes, an empty list: the stage and the panel are replaced by the one empty state (no rail, bar, toolbar or panel) */
+.label-layout[data-empty] .label-stage > :not(.label-work),
+.label-layout[data-empty] .label-rail,
+.label-layout[data-empty] .label-classes { display: none; }
+.label-layout[data-empty] .label-stage { grid-column: 1 / -1; }
 .canvas {
   position: relative;
   flex: 1;
@@ -966,6 +974,420 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .btn-link[aria-pressed="true"] { font-weight: var(--weight-strong); }
 
 /* an image kept to measure in the review: a band above the image, the suggestion only on request */
+.held-icon { display: grid; color: var(--warn); }
+.held-icon .icon { inline-size: 1rem; block-size: 1rem; }
+.held-chip { flex: none; gap: var(--space-1); }
+.held-text { flex: 1 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); }
+.held-show { flex: none; margin-inline-start: auto; }
+.data-filter-row { min-inline-size: 0; max-inline-size: 100%; }
+@media (max-width: 767px) {
+  /* one line: "+ Class" and the chips, which scroll inside their own row, never the page */
+  .class-filter { flex: 1 1 100%; flex-wrap: nowrap; max-inline-size: 100%; }
+  .class-filter .class-chips { flex: 1 1 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .class-tail { flex: none; }
+  .class-chip-item { flex: none; }
+  .class-chip-remove { inline-size: 40px; block-size: 40px; }
+  .class-chip-item { min-block-size: 36px; }
+  .class-clear, .class-more, .class-add { min-block-size: 40px; }
+  .class-multi-row { min-block-size: 44px; }
+}
+
+/* ---------- reference labels: kept to measure, never solid (solid means it teaches) ---------- */
+
+.thumb-reference {
+  position: absolute;
+  inset-inline-start: 4px;
+  inset-block-end: 4px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-inline-size: calc(100% - 8px);
+  padding: 1px var(--space-2) 1px 4px;
+  border: 1px dashed var(--reference);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  color: var(--reference);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.thumb-reference .icon { inline-size: 0.8rem; block-size: 0.8rem; flex: none; }
+.thumb.is-reference .thumb-name { inset-block: 0 auto; transform: translateY(-100%); }
+.thumb.is-reference:hover .thumb-name, .thumb.is-reference:focus-visible .thumb-name { transform: none; }
+/* the filter "kept to measure": a neutral chip (the text is --text, 12:1 or more), the teal only in the dashed line and the
+   10 px dot, so the dash keeps its meaning "not a normal label" without carrying the contrast */
+.chip-reference { font: inherit; display: inline-flex; align-items: center; gap: var(--space-1_5); border: 1px dashed var(--reference); background: var(--surface-2); color: var(--text); }
+.chip-reference::before { content: ""; flex: none; inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--reference); }
+button.chip-reference[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--reference); font-weight: var(--weight-strong); }
+.reference-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-block: var(--space-2); padding: var(--space-2) var(--space-3); border-inline-start: 6px solid var(--reference); border-radius: var(--radius-sm); background: var(--surface-2); }
+.reference-bar[hidden] { display: none; }
+.reference-note { margin: 0; flex: 1 1 24rem; }
+
+/* ---------- the class chip on a thumbnail of the Data grid ---------- */
+
+.thumb-class {
+  position: absolute;
+  inset-inline-start: 4px;
+  inset-block-end: 4px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-inline-size: calc(100% - 8px);
+  padding: 1px var(--space-2) 1px 4px;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.thumb-class-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thumb-class:has(.person-chip) { padding: 2px; background: transparent; }
+.thumb.is-labeled .thumb-name { inset-block: 0 auto; transform: translateY(-100%); }
+.thumb.is-labeled:hover .thumb-name, .thumb.is-labeled:focus-visible .thumb-name { transform: none; }
+.thumb-check, .thumb-new { z-index: 2; }
+
+/* ---------- fit the window (768 and up): the page does not scroll, the panels do ---------- */
+
+@media (min-width: 768px) {
+  body[data-workspace] .shell { block-size: 100vh; block-size: 100dvh; min-block-size: 0; grid-template-rows: minmax(0, 1fr); }
+  body[data-workspace] .content { min-block-size: 0; }
+  body[data-workspace] .page { display: flex; flex-direction: column; min-block-size: 0; overflow: hidden; overflow: clip; }
+  body[data-workspace] .page > div, body[data-workspace] .view-page { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
+  body[data-workspace] .label-app { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
+}
+body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-3); }
+
+/* ---------- narrower screens ---------- */
+
+/* 768 to 1099: a narrower tool rail (icons) and the queue as a filmstrip under the image */
+@media (max-width: 1099px) {
+  #label-keys span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }  /* icon only: the progress keeps the room */
+  .label-queue { grid-column: 1; grid-row: 2; }
+  .queue-list { display: flex; overflow-x: auto; overflow-y: hidden; padding-block: 4px; }
+  .queue-item { flex: none; inline-size: 5.5rem; }
+  .queue-sentinel { flex: none; inline-size: 1px; block-size: auto; }
+}
+
+/* 768 to 1099 (a tablet or a small window): one column. The image gets the whole width and the queue and the tabs
+   sit under it; the page grows and scrolls instead of fitting everything into the window, so the image keeps a
+   floor of height and is never a sliver, upright or sideways */
+@media (min-width: 768px) and (max-width: 1099px) {
+  body[data-workspace] .page { overflow-y: auto; }
+  body[data-workspace] .page > div:has(.label-app), body[data-workspace] .label-app, body[data-workspace] .label-layout { flex: none; }
+  .label-layout, .label-layout[data-queue="open"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; }
+  .label-stage { grid-column: 1; grid-row: 1; }
+  .label-work { min-block-size: clamp(280px, 45vh, 520px); }
+  .label-classes { grid-column: 1; grid-row: 3; block-size: clamp(11rem, 30dvh, 17rem); }
+  .label-classes .picker-list { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+}
+
+/* 768 to 1399: the bottom bar of boxes (Undo, Redo, Delete, Fill, Mark complete) does not fit one row beside the
+   classes; the secondary buttons show their icon only (the text stays for screen readers and the title), and
+   Mark complete keeps its text */
+@media (min-width: 768px) and (max-width: 1399px) {
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { padding-inline: 0; inline-size: var(--control-md); }  /* icon only: a square */
+}
+
+/* under 768: one column; the image (about half of the screen) stays on top while the classes scroll under it */
+@media (max-width: 767px) {
+  .label-layout, .label-layout[data-queue="open"] { display: flex; flex-direction: column; }
+  .label-stage { position: sticky; inset-block-start: 0; z-index: 5; order: 1; padding: var(--space-2); gap: var(--space-2); }
+  .label-classes { order: 2; block-size: auto; } /* the classes right under the image: one tap per photo */
+  .label-queue { order: 3; }
+  .label-head { flex-wrap: wrap; margin-block-end: var(--space-2); }
+  .label-head .area-title { font-size: var(--text-lg); }
+    .label-head { align-items: center; }
+  .label-scope-host { flex: 1 1 calc(100% - 7rem); min-inline-size: 0; }  /* the title and the task share the first line */
+  .label-progress { flex: 1 1 6rem; min-inline-size: 6rem; }  /* the progress and Learn again share the second */
+  .label-learn { flex: none; }
+  .label-learn .btn { padding-inline: var(--space-2); font-size: var(--text-base); }
+  .label-scope-host .scope-bar { inline-size: 100%; }  /* the two selects share the line */
+  .label-scope-host .scope-field { flex: 1 1 0; min-inline-size: 0; }
+  .label-scope-host .scope-field .input { inline-size: 100%; max-inline-size: none; }
+  .label-scope-host .label-scope { inline-size: 100%; flex-wrap: nowrap; }
+  .label-scope-host .label-scope-text { flex: 1; min-inline-size: 0; }
+  .label-progress .progress { padding-block: 0; border: 0; background: none; padding-inline: 0; }
+  .label-progress .progress { flex-wrap: wrap; }  /* the sentence and the bar go on two lines when the sentence is long */
+  .label-progress .progress-text { flex: 1 1 100%; font-size: var(--text-base); white-space: normal; }
+  /* the image is 46% of the screen height. The stage is a small grid: the name line (position and save state) and
+     the current label float over the image, the rail floats over its top left corner, and the tools sit under it */
+  .label-stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 46dvh auto auto; row-gap: 0; }
+  .label-stage > * { grid-column: 1; }
+  .label-note { grid-row: 1; margin-block-end: var(--space-2); }
+  .label-work { grid-row: 2; min-block-size: 10rem; }
+  .label-stage-head, .label-current { grid-row: 2; z-index: 3; margin: var(--space-2); background: color-mix(in srgb, var(--surface) 90%, transparent); }
+  .label-stage-head { align-self: start; justify-self: end; max-inline-size: calc(100% - var(--control-md) - var(--space-4)); padding: 0 var(--space-3); border-radius: var(--radius-md); gap: var(--space-2); }
+  .label-current { align-self: end; justify-self: start; max-inline-size: calc(100% - var(--space-4)); border-radius: var(--radius-md); }
+  .label-toolbar { grid-row: 4; margin-block-start: var(--space-2); }
+  .label-name { display: none; }  /* the file name is in the Info tab */
+  .label-rail { position: absolute; z-index: 3; inset-block-start: var(--space-2); inset-inline-start: var(--space-2); }
+  .tool-rail { inline-size: auto; overflow: visible; gap: var(--space-1); }
+  .tool-button { inline-size: var(--control-md); min-block-size: var(--control-md); padding: 0; background: color-mix(in srgb, var(--surface) 88%, transparent); }
+  .tool-button[data-tool="classify"] { display: none; }  /* the only tool is always on; nothing to switch */
+  .tool-caption { display: none; }
+  .tune { inset-inline-start: calc(var(--control-md) + var(--space-3)); inline-size: calc(100% - var(--control-md) - var(--space-4)); }
+  .tune-badge { inset-block-start: calc(var(--control-md) + var(--space-2)); }
+  .label-save { font-size: var(--text-base); }
+  .current-how { display: none; }
+  #label-zoom-out, #label-zoom-in, #label-zoom, #label-clear { display: none; }  /* a pinch zooms; Delete box is in the Shapes row and the menu, away from Mark complete */
+  .label-complete { margin-inline-start: auto; min-block-size: var(--control-lg); }  /* a pinch zooms on a phone */
+  .label-meta { flex: 0 1 auto; font-size: var(--text-base); }
+  .label-current { flex-wrap: wrap; min-block-size: 2rem; padding-block: 0; }
+  .current-chip { flex: 0 1 auto; max-inline-size: 100%; }
+  .tab { min-block-size: 2.25rem; }
+  body[data-workspace] .topbar { padding-block: var(--space-1); }
+  .label-classes { padding-inline: var(--space-2); }
+  .label-classes .picker-search { position: static; }  /* a sticky search box would slide under the sticky image */
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { padding-inline: 0; inline-size: var(--control-md); }  /* icon only: a square */
+  /* the list takes only the room its classes need, so the first ones sit right under the image */
+  .label-classes .picker { block-size: auto; max-block-size: 50dvh; flex: none; }
+  .label-classes .picker-list { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+  .label-classes .picker-option { gap: var(--space-1); padding-inline: var(--space-1) var(--space-2); font-size: var(--text-base); }
+  .label-classes .picker-count { font-size: var(--text-sm); }
+  .label-classes .picker[data-compact="true"] .picker-list { grid-template-columns: 1fr; }
+  #label-keys { display: none; }  /* keyboard shortcuts mean little on a phone */
+}
+
+
+/* ---------- learn and suggest: the button, the card, the suggestion chip (a dashed outline is a guess, never a label) ---------- */
+
+.label-learn, .data-learn { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.learn-host { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-inline-size: 0; }
+.learn-button .icon { inline-size: 1.1rem; block-size: 1.1rem; }
+.learn-reason { margin: 0; max-inline-size: 24rem; font-size: var(--text-base); }
+.learn-reason[hidden] { display: none; }
+.learn-card-host:empty { display: none; }
+.learn-card {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.learn-card[hidden], .learn-working[hidden], .learn-line[hidden], .learn-hint[hidden] { display: none; }
+.learn-working { display: grid; gap: var(--space-2); }
+.learn-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.learn-title, .learn-line, .learn-hint { margin: 0; }
+.learn-title { font-weight: var(--weight-strong); }
+.learn-line.is-error { color: var(--danger); font-weight: var(--weight-medium); }
+.learn-hint { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+/* folded (Label): one line and a disclosure; the result and the hint are inside */
+.learn-card.is-folded { padding-block: 0; }
+.learn-fold { display: grid; gap: var(--space-2); }
+.learn-fold[hidden] { display: none; }
+.learn-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-block-size: var(--control-md); cursor: pointer; font-size: var(--text-base); }
+.learn-summary-more { color: var(--brand); text-decoration: underline; }
+.learn-fold[open] > .learn-line, .learn-fold[open] > .learn-hint { margin-block-end: var(--space-2); }
+.learn-consent-facts { margin: 0; padding-inline-start: 1.2rem; }
+
+/* learn again on its own: ONE component for Label (in the popover) and Models (in the card "This run"): the same box
+   (--surface-2, 1 px --border, radius 6, padding 12), title 13/20 weight 500 with the switch at its right, a 96 px
+   field with a 32 px stepper (40 on touch), the state line 12/16 */
+.auto-row { position: relative; display: grid; gap: var(--space-2); margin: 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); font-size: var(--text-base); line-height: 1.25rem; }
+.auto-row[hidden], .auto-controls[hidden], .auto-help[hidden] { display: none; }
+.auto-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.auto-name { display: inline-flex; align-items: center; gap: var(--space-1); min-inline-size: 0; }
+.auto-title { font-weight: var(--weight-medium); }
+.auto-info-box { display: inline-flex; }
+.auto-info { display: inline-grid; place-items: center; inline-size: 16px; block-size: 16px; padding: 0; border: 0; background: none; color: var(--text-2); cursor: pointer; border-radius: 50%; }
+.auto-info .icon { inline-size: 16px; block-size: 16px; }
+.auto-info:hover { color: var(--text); }
+.auto-info { position: relative; }
+.auto-info::after { content: ""; position: absolute; inset: calc((16px - var(--hit-min)) / 2); }
+.auto-help { position: absolute; z-index: 30; inset-block-start: calc(2.25rem); inset-inline: var(--space-3); max-inline-size: 320px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--float-bg); box-shadow: var(--elev-2); color: var(--text); font-size: var(--text-base); line-height: 1.25rem; font-weight: var(--weight-regular, 400); }
+.auto-switch { display: inline-flex; align-items: center; justify-content: center; flex: none; inline-size: 44px; block-size: var(--control-lg); padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--radius-md); }
+.auto-track { position: relative; inline-size: 40px; block-size: 22px; border: 2px solid var(--control-border); border-radius: 999px; background: var(--surface); transition: background-color 120ms; }
+.auto-track::after { content: ""; position: absolute; inset-block-start: 2px; inset-inline-start: 2px; inline-size: 14px; block-size: 14px; border-radius: 50%; background: var(--control-border); transition: transform 120ms; }
+.auto-switch[aria-checked="true"] .auto-track { border-color: var(--brand); background: var(--brand); }
+.auto-switch[aria-checked="true"] .auto-track::after { background: var(--on-brand); transform: translateX(18px); }
+.auto-switch:disabled { opacity: 0.5; cursor: not-allowed; }
+.auto-controls { display: grid; gap: var(--space-1); min-inline-size: 0; }
+.auto-field-label { color: var(--text-2); font-size: var(--text-sm); line-height: 1rem; }
+.auto-stepper { display: flex; align-items: center; gap: var(--space-2); }
+.auto-every { inline-size: 96px; min-block-size: var(--control-md); }
+.auto-step { min-inline-size: var(--control-md); min-block-size: var(--control-md); padding-inline: var(--space-2); }
+.auto-error:empty { display: none; }
+.auto-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--text-sm); line-height: 1rem; color: var(--text-2); }
+.auto-state.is-warn, .auto-state.is-danger { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); color: var(--text); }
+.auto-state.is-info .auto-state-icon { color: var(--info); }
+.auto-state.is-warn { background: var(--warn-soft); }
+.auto-state.is-warn .auto-state-icon { color: var(--warn); }
+.auto-state.is-danger { background: var(--danger-soft); }
+.auto-state.is-danger .auto-state-icon { color: var(--danger); }
+.auto-state-icon { display: inline-flex; flex: none; }
+.auto-state-icon:empty { display: none; }
+.auto-state-text { min-inline-size: 0; }
+.auto-action { margin-inline-start: auto; }
+.auto-status { min-block-size: 1.2em; font-size: var(--text-sm); }
+.auto-status:empty { display: none; }
+@media (max-width: 767px) {
+  .auto-every { flex: 1 1 auto; inline-size: auto; min-block-size: var(--control-lg); }
+  .auto-step { min-block-size: var(--control-lg); min-inline-size: var(--control-lg); }
+}
+@media (pointer: coarse) { .auto-every, .auto-step { min-block-size: 40px; } .auto-step { min-inline-size: 40px; } }
+
+.suggest-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: var(--chip-h);
+  padding: 0 var(--space-1_5);
+  border: var(--suggest-dash-w) dashed var(--suggest-line);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+}
+.suggest-chip.is-dont_know { border-style: dotted; }
+.suggest-chip .class-swatch { flex: none; }
+.suggest-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.suggest-level { flex: none; display: inline-flex; align-items: center; gap: 2px; font-weight: var(--weight-medium); }
+.suggest-icon { display: inline-grid; }
+.suggest-icon .icon { inline-size: 1rem; block-size: 1rem; stroke-width: 2.5; }
+.is-likely > .suggest-level .suggest-icon, .chip-level.is-likely .suggest-icon { color: var(--conf-likely); }
+.is-uncertain > .suggest-level .suggest-icon, .chip-level.is-uncertain .suggest-icon { color: var(--conf-uncertain); }
+.is-dont_know > .suggest-level .suggest-icon, .chip-level.is-dont_know .suggest-icon { color: var(--conf-unknown); }
+.suggest-chip.is-mini { min-block-size: var(--chip-h-mini); padding: 0 var(--space-1_5); font-size: var(--text-sm); }
+.suggest-chip.is-mini .suggest-icon .icon { inline-size: 0.85rem; block-size: 0.85rem; }
+/* on a thumbnail the class name is what the reviewer checks, so it has the room: the name takes what is left, the level
+   is its icon (the whole sentence is the tooltip and the accessible name) and its word only shows in a cell wide enough
+   for both */
+.suggest-chip.is-mini .suggest-name { flex: 1 1 auto; }
+.suggest-chip.is-mini .suggest-word { display: none; }
+@container (min-width: 11rem) { .suggest-chip.is-mini .suggest-word { display: inline; } }
+
+/* over the image: only a dashed outline around it; the chip is in the answer bar, once */
+.canvas.has-suggestion { outline: 3px dashed var(--suggest-on-canvas); outline-offset: -3px; box-shadow: inset 0 0 0 4px #000000; }
+.canvas.has-suggestion[data-level="dont_know"] { outline-style: dotted; }
+
+/* the queue strip: a solid frame is a person, a dashed one a guess, none nothing yet; the selection (solid brand
+   ring) always wins. The Data grid has one solid frame on every tile: the tag at the bottom says the state */
+.queue-item.is-labeled:not([aria-selected="true"]) { border-color: var(--control-border); }
+.queue-item.is-suggested:not([aria-selected="true"]) { border-color: var(--suggest-line); border-style: dashed; }
+.queue-item.is-suggested .queue-mark { padding: 0; }
+.queue-mark .suggest-chip { border: 0; border-radius: 0; background: transparent; inline-size: 100%; }
+.queue-mark .suggest-word { display: none; }
+.thumb-suggest { position: absolute; inset-inline-start: 4px; inset-block-end: 4px; z-index: 1; display: flex; max-inline-size: calc(100% - 8px); }
+.thumb-suggest .suggest-chip { background: var(--surface); }
+.thumb.has-suggestion .thumb-name { inset-block: 0 auto; transform: translateY(-100%); }
+.thumb.has-suggestion:hover .thumb-name, .thumb.has-suggestion:focus-visible .thumb-name { transform: none; }
+.thumb.has-suggestion .thumb-reference { inset-block-end: 28px; }
+
+/* the chip of a person's label: filled with the class colour, the person glyph and the name in its on-colour */
+.person-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: var(--chip-h);
+  padding: 0 var(--space-1_5) 0 var(--space-1);
+  border-radius: var(--radius-xs);
+  background: var(--c);
+  color: var(--on-c);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+}
+.person-chip.is-mini { min-block-size: var(--chip-h-mini); font-size: var(--text-sm); box-shadow: 0 0 0 1px #ffffff, 0 0 0 2px #000000; }
+.person-glyph { position: relative; flex: none; display: inline-grid; }
+.person-glyph > .icon { inline-size: var(--person-glyph-size); block-size: var(--person-glyph-size); stroke-width: 2.5; }
+.person-mark { position: absolute; inset-inline-end: -4px; inset-block-end: -3px; display: grid; padding: 1px; border-radius: 50%; background: var(--c); }
+.person-mark .icon { inline-size: 7px; block-size: 7px; stroke-width: 4; }
+.person-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-chip.is-batch .person-glyph { opacity: 0.7; }
+.person-tag { flex: none; padding: 0 var(--space-1); border-radius: var(--radius-xs); background: var(--surface); color: var(--text-2); font-size: var(--text-sm); }
+.queue-mark .person-chip, .thumb-class .person-chip { max-inline-size: 100%; }
+.queue-item .queue-mark:has(.person-chip) { padding: 2px; background: transparent; }
+@container (max-width: 72px) { .queue-mark .person-name { display: none; } }
+
+/* the legend: a sample of each chip and its meaning, in one line */
+.provenance-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.provenance-legend[hidden] { display: none; }
+.legend-swatch { flex: none; inline-size: 0.6rem; block-size: 0.6rem; border-radius: 2px; background: var(--text-2); }
+.legend-bar { flex: none; inline-size: 1.1rem; block-size: 3px; border-radius: 2px; background: var(--text-2); }
+.legend-toggle-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }  /* the word shows from 768 px up */
+@media (min-width: 768px) {
+  .legend-toggle-label { position: static; inline-size: auto; block-size: auto; overflow: visible; clip-path: none; }
+}
+.legend-item { display: inline-flex; align-items: center; gap: var(--space-1_5); }
+.legend-fold { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); }
+
+/* the review filter: To label | Suggestions to review | Labeled, the level chips, the held-back toggle */
+.review-filter { display: grid; gap: var(--space-1_5); margin-block-end: var(--space-2); }
+.review-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.review-segments { flex-wrap: nowrap; }
+.review-segment { display: inline-flex; align-items: baseline; gap: var(--space-1_5); min-block-size: var(--control-md); }
+.review-segment[aria-checked="true"] { background: var(--brand-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--brand); }
+.review-segment:disabled { cursor: not-allowed; opacity: 0.6; }
+.review-name-short { display: none; }  /* phones: the short word, so the segment is one line */
+.review-count { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.review-levels { display: flex; flex-wrap: wrap; gap: var(--space-1_5); }
+.review-levels[hidden], .review-statuses[hidden], .review-status-note[hidden], .review-include[hidden], .review-source[hidden] { display: none; }
+.review-statuses { display: flex; flex-wrap: wrap; gap: var(--space-1_5); }
+.review-statuses .chip-status { min-block-size: 28px; }
+.review-status-note { margin: 0; font-size: var(--text-sm); }
+.review-levels .chip-level { min-block-size: 28px; }
+.review-include { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--text-base); }
+.review-include-help { font-size: var(--text-sm); }
+/* the line of the model: a fixed slot, so the offer of a newer version swaps its content in place and nothing moves */
+.review-source { display: flex; align-items: center; gap: var(--space-2); block-size: 32px; margin: 0; padding-inline: var(--space-2); overflow: hidden; border-radius: var(--radius-sm); color: var(--muted); font-size: var(--text-sm); }
+.review-source.is-newer { background: var(--info-soft); color: var(--text); }
+.review-source-icon { display: grid; flex: none; color: var(--info); }
+.review-source-icon .icon { inline-size: 1rem; block-size: 1rem; }
+.review-source-text { flex: 1 1 auto; min-inline-size: 0; line-height: 1.25; }
+.review-show { flex: none; gap: var(--space-1); min-block-size: 26px; border-color: var(--brand); background: transparent; color: var(--brand); }
+.review-show-key { font: inherit; font-size: var(--text-xs, 0.75rem); color: var(--text-2); }
+.review-show-spin { display: grid; }
+.review-show-spin .icon { inline-size: 0.9rem; block-size: 0.9rem; animation: spin 1.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .review-show-spin .icon { animation: none; }
+}
+@media (max-width: 1023px) {
+  .review-source { block-size: 40px; }
+  .review-show-key { display: none; }
+}
+.review-everything { margin-inline-start: auto; }
+/* the menu Order of To label and Suggestions to review, and the line that explains "Most useful first" */
+.review-order { display: inline-flex; align-items: center; gap: var(--space-1_5); }
+.review-order[hidden], .review-order-help[hidden] { display: none; }
+.review-order-label { color: var(--text-2); font-size: var(--text-sm); }
+.review-order-select { min-block-size: var(--control-md); inline-size: auto; }
+.review-order-help { max-inline-size: 72ch; font-size: var(--text-sm); }
+.review-order-help p { margin: 0 0 var(--space-1); }
+.review-order-help p:last-child { margin: 0; }
+.review-order-info { flex: none; }
+/* the reason of an image in the most useful order: an icon in a corner of its thumbnail, the word in its title */
+.queue-reason {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  display: grid;
+  place-items: center;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+}
+.queue-reason .icon { inline-size: 0.85rem; block-size: 0.85rem; }
+.queue-reason.is-unsure { color: var(--warn); }
+.queue-reason.is-looks_new { color: var(--muted); }
+.queue-reason.is-variety { color: var(--text-2); }
+@media (max-width: 767px) {
+  .review-order { flex: 1 1 100%; }
+  .review-order-select { flex: 1 1 auto; }
+}
+.btn-link { border: 0; background: none; color: var(--brand); text-decoration: underline; padding-inline: var(--space-1); }
+.btn-link[aria-pressed="true"] { font-weight: var(--weight-strong); }
+
+/* an image kept to measure in the review: a band above the image, the suggestion only on request */
 .held-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-block-size: 32px; margin-block-end: var(--space-1); padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--text); font-size: var(--text-base); }
 .held-strip[hidden] { display: none; }
 .held-icon { display: grid; color: var(--warn); }
@@ -1183,6 +1605,26 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .threshold-level { display: inline-flex; align-items: center; gap: var(--space-1); }
 .threshold-level[aria-pressed="true"] { background: var(--selected-soft, var(--brand-soft, var(--surface-2))); border-color: var(--brand); }
 .threshold-level[aria-pressed="false"] .threshold-level-word { display: none; }
+.threshold-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.threshold-actions[hidden] { display: none; }
+.label-current > .threshold-actions { flex: none; margin-inline-start: auto; flex-wrap: nowrap; }
+.label-current > .threshold-actions .btn { min-block-size: 28px; white-space: nowrap; }
+.threshold-count.is-skeleton { display: inline-block; inline-size: 140px; block-size: 16px; border-radius: var(--radius-xs); background: var(--surface-3); }
+.threshold-range.is-waiting { visibility: hidden; }
+/* from 768 px the bar is one 40 px row: the captions at the ends of the track, the count, the level toggles */
+@media (min-width: 768px) {
+  .box-threshold { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-3); block-size: 40px; padding-block: 0; }
+  .box-threshold .threshold-line, .box-threshold .threshold-foot { display: contents; }
+  .box-threshold .threshold-end { font-size: var(--text-xs, 0.75rem); line-height: 1.33; white-space: normal; }
+  .box-threshold .threshold-end:first-child { order: 1; inline-size: 96px; text-align: end; }
+  .box-threshold .threshold-range { order: 2; flex: 0 1 240px; min-inline-size: 120px; max-inline-size: 240px; }
+  .box-threshold .threshold-end:nth-child(3) { order: 3; inline-size: 100px; }
+  .box-threshold .threshold-count { order: 4; flex: none; font-size: var(--text-sm); color: var(--text-2); white-space: nowrap; }
+  .box-threshold .btn-link, .box-threshold .threshold-why { order: 5; flex: none; }
+  .box-threshold .threshold-levels { order: 6; margin-inline-start: auto; }
+  .box-threshold .threshold-level { min-block-size: 28px; }
+  .box-threshold .threshold-actions { order: 7; }
+}
 .box-threshold.is-batch-only { grid-template-columns: minmax(0, 1fr); }
 .box-threshold.is-batch-only .threshold-line, .box-threshold.is-batch-only .threshold-count, .box-threshold.is-batch-only .threshold-accept { display: none; }
 /* the dialog of "Accept the likely": a sample of cropped boxes to mark right or wrong, the bound, the job */

@@ -327,8 +327,10 @@
           {#- an empty list: the image is cleared and one sentence with the one button that helps takes its place -#}
           <div class="label-empty-state" id="label-empty-state" hidden>
             <span class="empty-icon" aria-hidden="true">{{ icon("label") }}</span>
+            <h3 class="label-empty-title" id="label-empty-state-title" hidden></h3>
             <p class="prose" id="label-empty-state-text" role="status"></p>
             <button type="button" class="btn btn-primary" id="label-empty-state-action"></button>
+            <a class="label-empty-link" id="label-empty-state-link" href="#/projects" hidden></a>
           </div>
         </div>
         <div class="label-toolbar" role="toolbar" aria-label="{{ t['ui.label.nav'] }}" data-i18n-aria-label="ui.label.nav">
