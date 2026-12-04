@@ -1,0 +1,1 @@
+- The card of a detection run never shows the Epoch and Loss tiles, also before its first step; the test family fake-detect can score boxes by their fit (`score_by_fit`) so Likely boxes exist to check the batch dialog (#620).

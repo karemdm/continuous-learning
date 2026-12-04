@@ -73,12 +73,13 @@ export function tile(label, value, note = "") {
 }
 
 /**
- * Tell whether a run is a detection training (its log names steps instead of epochs).
+ * Tell whether a run is a detection training (its log names steps instead of epochs). A run of the type is one
+ * before its first step too, so the card never shows the Epoch and Loss tiles of a run that has none.
  * @param {Object} run - a run of `GET .../runs`.
- * @returns {boolean} true when the run log has a `step`.
+ * @returns {boolean} true when the run is of the type detection or its log has a `step`.
  */
 export function isBoxRun(run) {
-  return typeof run.step === "string";
+  return run.type === "detection" || typeof run.step === "string";
 }
 
 /**
