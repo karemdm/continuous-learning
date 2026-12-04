@@ -304,9 +304,9 @@ def test_the_sam_extra_installs_what_its_family_imports():
     assert {"torch", "timm"} <= names
 
 
-def test_the_consent_text_names_the_extra_and_the_licence():
+def test_the_consent_text_names_the_licence_and_no_package():
     text = message("install_consent_required", {"extra": "sam", "licence": "Apache-2.0"}, "en")
-    assert "sam" in text and "Apache-2.0" in text
+    assert "Apache-2.0" in text and "sam" not in text
 
 
 @pytest.fixture
