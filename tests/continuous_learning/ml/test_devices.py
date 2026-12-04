@@ -52,6 +52,17 @@ def test_a_python_that_does_not_exist_gives_the_cpu_and_an_error(tmp_path):
     assert probe.missing(["numpy"]) == ["numpy"]
 
 
+def test_the_python_path_goes_to_the_log_and_not_to_the_message(caplog, tmp_path):
+    missing = tmp_path / "python.exe"
+    with caplog.at_level("WARNING"):
+        run_probe(missing, ["numpy"])
+    assert str(missing) in caplog.text
+    for language in ("en", "pt"):
+        text = (Path(devices.__file__).parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8")
+        line = next(row for row in text.splitlines() if '"error.ml_python_unavailable"' in row)
+        assert "{path}" not in line and "{reason}" not in line
+
+
 def test_a_probe_that_prints_nonsense_is_unavailable(monkeypatch, tmp_path):
     script = tmp_path / "probe.py"
     script.write_text("print('{\"devices\": 3}')\n", encoding="utf-8")

@@ -90,7 +90,7 @@
   "error.worker_error": "O modelo falhou ({error}): {message}",
   "error.worker_operation_unknown": "A família {family} não oferece a operação {op}.",
   "error.device_unavailable": "O dispositivo {device} não está disponível.",
-  "error.ml_python_unavailable": "Não foi possível usar o Python de ML ({path}): {reason}",
+  "error.ml_python_unavailable": "Não foi possível usar o Python de aprendizado de máquina. Confira se ele está instalado e tente de novo.",
   "error.family_not_found": "Não existe a família de modelos {family}.",
   "error.family_not_installed": "A família {family} precisa de pacotes que não estão instalados ({missing}). Instale o extra {extra} no ambiente de ML.",
   "error.family_device_not_supported": "A família {family} não roda em {device}.",

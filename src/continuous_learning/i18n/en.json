@@ -90,7 +90,7 @@
   "error.worker_error": "The model failed ({error}): {message}",
   "error.worker_operation_unknown": "The family {family} does not offer the operation {op}.",
   "error.device_unavailable": "The device {device} is not available.",
-  "error.ml_python_unavailable": "The ML Python ({path}) could not be used: {reason}",
+  "error.ml_python_unavailable": "The Python used for machine learning could not be used. Check that it is installed and try again.",
   "error.family_not_found": "There is no model family {family}.",
   "error.family_not_installed": "The family {family} needs packages that are not installed ({missing}). Install the extra {extra} in the ML environment.",
   "error.family_device_not_supported": "The family {family} does not run on {device}.",
