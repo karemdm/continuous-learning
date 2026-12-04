@@ -22,12 +22,15 @@ com CPU, em qualquer sistema operacional.
 | Rotular | Uma classe por imagem, pelo teclado (`1` a `9`), por busca ou em lote | disponível |
 | Importar e exportar dataset rotulado | Pastas com o nome da classe ou CSV; exporta em pastas de classe ou CSV | disponível |
 | Importar e exportar imagens com boxes | Bounding boxes de COCO, YOLO ou CVAT XML: prévia, mapear os nomes para classes, ensinar com algumas e guardar o resto escondido para medir, relatório com as boxes recusadas; exporta nos mesmos três formatos | disponível para detecção |
-| Aprender e sugerir | O modelo aprende na hora e sugere rótulos e as próximas 20 imagens para rotular | planejado |
-| Revisar | Aceitar, corrigir ou rejeitar sugestões | planejado |
-| Evoluir | Conferência às cegas, versões, veredito, voltar versão, curva de aprendizado | planejado |
+| Aprender e sugerir | O modelo aprende na hora e sugere um rótulo (Provável, Incerta, Não sei) para cada imagem sem rótulo, com os três exemplos mais próximos; a medida vem com n e um intervalo | disponível para classificação |
+| Próximas imagens | **Mais úteis primeiro**: as imagens menos parecidas com as já rotuladas vêm antes, uma por grupo de quase-cópias, e as reservadas para medir ficam por último | disponível |
+| Revisar | Aceitar, corrigir ou rejeitar sugestões; em caixas: caixas tracejadas com o nível em palavras, fila, controle de poucas e seguras a muitas e arriscadas, aceitar as prováveis a partir de uma amostra de 30 com o limite de erro dito, Desfazer, e caixas rejeitadas que não voltam a ser sugeridas | disponível |
+| Avaliar, Versões e Comparar | Versões do modelo, a medida nas imagens reservadas para medir com n e intervalo (mAP50 para caixas), medir uma versão de novo, os erros de uma versão sobre as imagens, comparar duas versões com bootstrap por grupos pareado, curva de aprendizado | disponível |
+| Imagens reservadas para medir | Reservar imagens (na importação ou em Dados) para que os rótulos só meçam o modelo; uma imagem reservada não mostra sugestões e sai da medida quando as caixas dela são salvas | disponível |
 | Caixas | Desenhar, selecionar, mover, redimensionar e apagar caixas com o mouse ou só com o teclado; desfazer e refazer; salvamento automático; marcar a imagem como completa ou uma classe como "não está aqui" para o modelo aprender o que é fundo | disponível para detecção |
 | Polígonos, pincel e clicar para segmentar | Editor próprio na tela de rotular | planejado |
-| Regiões, anomaly, detecção por exemplo, fine-tuning e exportação ONNX | Ver [models/](models/README.md) | planejado |
+| Detecção por exemplo | Acha caixas a partir de poucas desenhadas, sem treino (SAM 2.1 e DINOv2); limiares e nível Provável calibrados nos exemplos; aprende de novo sozinha depois de imagens novas suficientes. Famílias que faltam são instaladas pelo app, com consentimento | disponível para detecção |
+| Regiões, anomaly, fine-tuning e exportação ONNX | Ver [models/](models/README.md); o tipo anomaly já pode ser adicionado (classe reservada Normal), a família ainda não é oferecida | planejado |
 
 ## O ciclo
 

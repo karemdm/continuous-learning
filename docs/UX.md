@@ -809,9 +809,8 @@ result as examples or as reference labels (see 4.5.1). The application never upl
 
 Models (`#/p/<id>/models`) has the tabs **Train** and **Runs**. The tab that was open is remembered per project.
 
-**Train** is a picker with up to four steps, all always visible, and a column "This run" beside it (under it on a phone,
-where the Start button stays above the bottom bar). The summary of the choice is on top ("Classification > Fine-tuning
-(timm) > EfficientNet-B0") with a **Reset** that goes back to the defaults. Choosing upstream filters
+**Train** is a picker with three steps (the same for every annotation type), all always visible, and a column "This run" beside it (under it on a phone,
+where the Start button stays above the bottom bar). The summary of the choice is on top ("Classification › DINOv2 memory › ViT-S/14") with a **Reset** that goes back to the defaults. Choosing upstream filters
 downstream and the defaults are pre-selected, so the main path is one click. The taxonomy and the families are in
 [models/](models/README.md).
 The footer of the "This run" card (a 1 px rule, then the primary button at the right and the reason it is off in a 12/16
@@ -820,34 +819,33 @@ keeps its radio enabled while there are too few examples (choosing is harmless):
 footer, never on every card. The speed of a family is a neutral badge: green and amber are for ok and warning states,
 not for a property. A family card has 12 px by 16 px of padding and 8 px between cards.
 
-1. **Annotation type**: only for a project with two or more types, a segmented control with the types of the project
-   in the order of the type switcher of the top bar. It follows that switcher: choosing a type here chooses it for the
-   whole project, so the two never disagree. A project with one type skips the step (its type is in the summary on
-   top) and the other steps are numbered from 1. A type with no family yet shows the empty state "No models for ...
-   yet" instead of the picker.
-2. **Family** (only in the grouped mode) and **Network**. In the UI a *network* is a family of the catalogue (one
-   manifest) and a *family* is the group above it: DINO, CLIP-like, Distilled, Efficient CNNs, Other and Domain, in
-   that order (`group` in the manifest). The networks are shown under families only when the type offers 6 or more
-   networks (disabled ones count) and 2 or more families hold 2 or more each; otherwise there is no Family step and the
-   networks are one list. A family is a radio card with its name, one line on when to use it, how many networks it
-   holds; the family of the recommended network is marked **Recommended** and Domain is always last, never
-   preselected. Choosing a family picks its recommended network, else its first usable one. Above the networks of a
-   family that has both ways of learning, a filter **All | Learns from examples | Fine-tuning** with counts.
-   Each network row has its name, its chips read from the manifest (its maturity, its licence: *Permissive*, *Gated*,
-   *Research only*, *Licence not verified*, **Recommended**, and the neutral tag **Requires a GPU** for a family that
-   runs only on a GPU, which stays choosable), its summary and a facts line ("22 to 86 M parameters · ViT-S/14,
-   ViT-B/14 · Apache-2.0"). The rows go recommended, usable (learning from examples first), then the ones that cannot
-   be chosen, which stay in place with the reason under them: not installed, a licence to accept, the licence not
-   verified, or too few examples (boxes for a type of boxes). A research-only network stays selectable with "For research use only; the licence is shown before
-   it starts." The test families are offered only when the server runs with `CONTINUOUS_LEARNING_TEST_FAMILIES`.
-   Cards and rows are radio groups: the arrows move and choose, Home and End jump.
-3. **Size**: the variants of the network with their number of parameters, the recommended one marked.
+The annotation type is not a step: it is the one of the type switcher of the top bar (and of the switch at the top of the
+page on a phone), so the picker and the rest of the app never disagree. A type with no family yet shows the empty state
+"No models for ... yet" instead of the picker.
 
-The summary on top ("Classification › DINO › DINOv2 memory › ViT-S/14", without the family in the flat mode) has one
+1. **Family**: the families of the catalogue for the type (one manifest each; in the UI the name is the family). When the type
+   offers 6 or more of them (disabled ones count) and 2 or more groups hold 2 or more each, a filter row of groups
+   (DINO, CLIP-like, Distilled, Efficient CNNs, Other and Domain, in that order, `group` in the manifest) sits inside this
+   step; otherwise the families are one list. The recommended family is marked **Recommended**, Domain is always last and
+   never preselected, and choosing a group picks its recommended family, else its first usable one. Above the families
+   that have both ways of learning, a filter **All | Learns from examples | Fine-tuning** with counts.
+   Each row has its name, its chips read from the manifest (its maturity, its licence: *Permissive*, *Gated*,
+   *Research only*, *Licence not verified*, **Recommended**, and the neutral tag **Requires a GPU** for a family that
+   runs only on a GPU, which stays choosable), one line on when to use it, **Details** for the rest, and the facts line
+   ("22 to 86 M parameters · ViT-S/14, ViT-B/14 · Apache-2.0"). The rows go recommended, usable (learning from examples
+   first), then the ones that cannot be chosen, which stay in place with the reason under them: not installed (with
+   **Install**, or the command to run when the app cannot), a licence to accept, the licence not verified, or too few
+   examples (boxes for a type of boxes). A research-only family stays selectable with "For research use only; the licence
+   is shown before it starts." The test families are offered only when the server runs with
+   `CONTINUOUS_LEARNING_TEST_FAMILIES`. Cards and rows are radio groups: the arrows move and choose, Home and End jump.
+2. **Size**: the variants of the family as cards titled by what changes between them (for example the SAM 2.1 size), a
+   muted line for the part that does not change and the number of parameters, and a **Recommended** chip on one of them.
+
+The summary on top ("Classification › DINOv2 memory › ViT-S/14") has one
 button per part that goes to its step. The choice stays in the address (`#/p/<id>/models?tab=train&family=dino&
 network=cls-memory-dinov2&size=vits14`) without a new history entry; a value that cannot be used is dropped and the
 recommendation applies. The parameters never go in the address.
-4. **Parameters**: a form drawn from the parameter schema of the family: a number field with its limits, a choice
+3. **Parameters**: a form drawn from the parameter schema of the family: a number field with its limits, a choice
    list or a checkbox, with the label and the help in the language of the interface. The advanced parameters are
    folded in **More options**. A field that differs from its default says what that default is ("Default: 4"), and a
    wrong value is written beside the field and nothing is sent. Only the values the person changed go in the request,

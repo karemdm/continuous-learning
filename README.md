@@ -17,13 +17,14 @@ the application: what it does, how it is built, the models it uses and how to wo
 | Labelled datasets | Import folders named after the class or a CSV; export class folders or a CSV with the images and masks | available |
 | Boxes from other tools | Import images with their boxes from COCO, YOLO or CVAT XML (preview, map the names to classes, teach from a few and keep the rest hidden to measure, report with the refused boxes) and export them to the same three formats; importing an export gives the same boxes | available for detection |
 | Learn and suggest | Learn from your examples (prototype, ridge or k-NN on DINOv2 embeddings, chosen by leave-one-out) and suggest a class for each unlabeled image (Likely, Uncertain, Don't know) with the three nearest examples; measured on the reference labels with n and an interval | available for classification |
-| Next images to label | The model proposes which images to label next | planned |
-| Review | Accept, correct or reject suggestions; learn from corrections | planned |
-| Evolve | Check set, model versions, verdict against the current version, rollback, learning curve | planned |
-| Evaluation with reference labels | Keep the labels that came with a dataset hidden and use them only to measure | planned |
+| Next images to label | Most useful first: the images least like the ones already labeled come first, one per group of near-copies, and the images kept to measure last | available |
+| Review | Accept, correct or reject suggestions; for boxes: dashed boxes with the level in words, a queue, a slider from few and safe to many and risky, Likely and Uncertain toggles, accept the likely ones from a sample of 30 with a stated error bound, Undo, and rejected boxes that are not suggested again | available |
+| Evaluate, Versions and Compare | Model versions, the measure on the images kept to measure with n and an interval (mAP50 for boxes), measure a version again, errors of a version over the images, compare two versions with a paired group bootstrap, learning curve | available |
+| Images kept to measure | Reserve images (at import or in Data) so their labels only measure the model; a held image shows no suggestion and leaves the measure when its boxes are saved | available |
 | Boxes | Draw, select, move, resize and delete boxes with the mouse or with the keyboard alone; undo and redo; autosave; mark an image complete or a class "not here" so the model learns what is background | available for detection |
 | Polygons, brush, click-to-segment | Own annotation editor; exchange with CVAT, COCO and YOLO files | planned |
-| Regions, detection by example, anomaly | Amorphous regions, objects from a few boxes, defects learned from normal images | planned |
+| Detection by example | Find boxes from a few drawn ones with no training (SAM 2.1 and DINOv2); thresholds and the Likely level are calibrated on the examples; learns again on its own after enough new images | available for detection |
+| Regions and anomaly | Amorphous regions; defects learned from normal images (the anomaly type can be added with the reserved class Normal; its family is not offered yet) | planned |
 | Fine-tuning and ONNX export | Periodic fine-tuning with full replay; export a model to ONNX | planned |
 
 Key ideas: a frozen foundation backbone (DINOv2) turns each image into an embedding that is computed once and
