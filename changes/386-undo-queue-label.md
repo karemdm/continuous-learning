@@ -1,1 +1,0 @@
-- After Undo every row of the Label queue says the same total in its spoken label (#386).

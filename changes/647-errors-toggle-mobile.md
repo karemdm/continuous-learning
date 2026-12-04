@@ -1,1 +1,0 @@
-- The errors toggle of the boxes review sits in the second row of the bar at 375 px, with undo, redo, more and Mark complete, instead of alone on a row above it (#647).

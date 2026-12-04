@@ -1,1 +1,0 @@
-- The Undo message of the Label screen sits at the bottom left above the toolbar, off the class panel, and above the bottom bar on a phone, as on the boxes screen (#382).

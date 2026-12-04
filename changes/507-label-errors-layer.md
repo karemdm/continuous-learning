@@ -1,1 +1,0 @@
-- Label for boxes has a read-only layer of errors (toggle "Errors of mN" or the E key): the boxes of the model that are extra, duplicated, of the wrong class or badly fitted, and the boxes the model missed, each with an icon and a word; it never shows an image still kept to measure and writes nothing.

@@ -1,1 +1,0 @@
-- Marking an image kept to measure as complete with no boxes says it left the measure from any list; the Rejected list of the Info tab shows the class and Forget on one row with a short date, and the status chips no longer widen the page on a phone (Refs #586, Refs #589).

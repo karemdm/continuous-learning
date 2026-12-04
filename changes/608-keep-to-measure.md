@@ -1,1 +1,0 @@
-- Keep labelled images to measure (#608): in Data, "Keep some to measure..." draws a share of the labelled images at random inside each class and the selection bar keeps the images selected, for classes and for boxes, with Undo; the "Keep some" links of Train, Runs, Versions, Compare and Evaluate open that dialog, so a person who labels by hand can finally get a measure.

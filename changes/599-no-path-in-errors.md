@@ -1,1 +1,0 @@
-- No error message, error response or job failure shows a path of the file system or the raw text of a failure any more (paths, worker output and exception texts go to the log only); the damaged-file, folder, file, export and worker messages say what to do without naming the file.

@@ -1,1 +1,0 @@
-- The Label screen of boxes fits a 375 px phone: the review levels are one row, Accept / Correct / Reject stay above the bottom bar, the tool rail and the name line no longer cover the image, the bar has zoom out, zoom in and fit in one row and undo, redo and Mark complete in another, and a resize from desktop to phone closes the sidebar (#632).

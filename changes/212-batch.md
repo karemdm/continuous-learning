@@ -1,1 +1,0 @@
-- The Label screen of boxes has "Accept the likely...": a sample of 30 boxes to mark right or wrong, the sentence that says how many may still be wrong, and a job that accepts the rest as they are, never as examples unless asked (#212).

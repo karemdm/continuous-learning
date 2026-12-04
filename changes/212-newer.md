@@ -1,1 +1,0 @@
-- The Label screen of boxes offers the suggestions of a newer version with "Updated by mN" and Show (Shift+N): nothing on screen moves until Show, and an answer to a suggestion a newer version replaced is refused (#212).

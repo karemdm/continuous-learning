@@ -1,1 +1,0 @@
-- Label (detection): with the Box tool a click on a suggested box or a box selects it instead of starting a two-click box (a drag still draws, also inside a box), and an image whose suggestions wait for an answer is no longer counted as labeled when a box is drawn on it.

@@ -1,1 +1,0 @@
-- Label with boxes: while reviewing suggestions, E corrects the selected suggestion and no longer also toggles the error layer.

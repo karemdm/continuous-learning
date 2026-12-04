@@ -1,1 +1,0 @@
-- Ctrl+Enter (Nothing to find here) on an image kept to measure now gives the same notice and Undo as the button, and the button and the shortcut use one code path (Refs #601).

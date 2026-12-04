@@ -1,1 +1,0 @@
-- A family by example (`det-matching-ntt`) also calibrates the Likely level of its boxes on the support boxes it scored leaving each image out, so a few-shot support can back Likely boxes when they are precise enough (#590).

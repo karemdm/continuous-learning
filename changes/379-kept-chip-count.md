@@ -1,1 +1,0 @@
-- The "Kept to measure" chip of Data shows its count, is hidden when no image is kept, and the sentence about those images shows while it is on; the segments of the phone filter keep label and count centered (#379).

@@ -1,1 +1,0 @@
-- Detection by example (#215): the family `det-matching-ntt` finds boxes without training, with SAM 2.1 automatic masks and DINOv2 tokens scored against the exemplars of each class and the negatives of complete images; threshold and NMS are tuned on the support, regions are cached per image, one consent covers both weights, and the Train screen runs it as a background job.

@@ -1,1 +1,0 @@
-- Label for boxes has "Most useful first" (#215): a detection version by example keeps the images least like the ones drawn first, one per group of near-copies, and the ones kept to measure last; a rejected box is measured as hidden only (a negative of its class lowered the mAP50).

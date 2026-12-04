@@ -1,1 +1,0 @@
-- The Runs table fits its frame (the duration and the origin moved to the card of the run, the start shows only the day) and, for boxes, names mAP50 in the column and in the note (#589).

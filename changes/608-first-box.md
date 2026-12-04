@@ -1,1 +1,0 @@
-- Drawing the first box (#608): the default tool of a detection project draws when the person drags (V still selects and moves), and the strip of an image without boxes carries the one-time hint on how to draw.

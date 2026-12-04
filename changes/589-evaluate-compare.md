@@ -1,1 +1,0 @@
-- Evaluate, Versions and Compare draw numbers in the system face (no monospace), Evaluate shows "See errors" next to the version and in each class row, the reference section gives way to the chip of the measure, and Compare shows its limits as neutral notes with a plot that is a line with end ticks and a dot (#589).

@@ -1,1 +1,0 @@
-- Evaluate for boxes can measure a version again: a new prediction on the reference images it has now, with Cancel, kept next to the card (the card of the day it was made stays as it was).

@@ -1,1 +1,0 @@
-- The app can prepare an ML environment of its own (`<home>/envs/ml`, `POST /api/envs/ml/create`) with the torch build for the device, installs extras into it and records them, describes the ML environment in `GET /api/envs` without paths or sizes, and gives the workers caches under `<home>/cache` (#610).

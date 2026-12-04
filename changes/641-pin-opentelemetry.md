@@ -1,1 +1,0 @@
-- Web requests no longer fail with opentelemetry-api 1.46: the dependency stays below that version for now.

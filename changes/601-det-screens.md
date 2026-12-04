@@ -1,1 +1,0 @@
-- Detection screens: the import preview adds up to the table, the Versions card has no extra gap, the Compare title can reach the top, the learn-again row is drawn once, the Draw button is an icon on a phone, the levels of Runs, the split of examples and the sizes of a family are said in plain words, and a resize starts the sidebar over (Refs #601, #608).

@@ -1,1 +1,0 @@
-- "Suggestions to review" without a model stays focusable (aria-disabled) and says why in a visible line with a link to Learn; the legend of the queue shows only once there is a label or a suggestion (#381).

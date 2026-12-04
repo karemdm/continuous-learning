@@ -1,1 +1,0 @@
-- Overview and Settings in a project (#608): "Add classes" opens Settings with the cursor already in the field that adds a class, and deleting a project is explained without folders or the workspace.

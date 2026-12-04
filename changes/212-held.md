@@ -1,1 +1,0 @@
-- The Label screen of boxes shows a strip above an image kept to measure ("Saving boxes takes it out of the measure") and draws no suggested box on it until Show suggestions is pressed (#212).
