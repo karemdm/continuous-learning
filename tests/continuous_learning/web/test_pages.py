@@ -2849,6 +2849,7 @@ def test_the_runs_table_has_seven_columns_and_names_map50_for_boxes():
         assert "mAP50" in texts(language)["ui.models.runs.col_measure_map"]
         assert "macro-F1" not in texts(language)["ui.models.runs.measure_note_map"]
 
+
 def test_a_device_the_family_cannot_use_keeps_its_reason_for_the_keyboard_and_the_screen_reader():
     panel = read_static("js", "components", "train-panel.js")
     assert (
