@@ -2978,8 +2978,37 @@ def test_every_progress_counts_against_the_images_a_person_can_label():
         assert "labelableImages(task.images, task.references ?? 0)" in read_static("js", "components", name)
     assert "labelableImages(projectImages," in read_static("js", "components", "data-library.js")
     assert "progressBar(counts.labeled, work)" in read_static("js", "components", "project-summary.js")
-    assert 'title: disabled ? t("ui.review.learn_first") : segment === "labeled"' in read_static(
-        "js", "components", "review-filter.js"
+
+
+def test_the_segment_that_is_off_stays_focusable_and_says_why_in_view():
+    """Without a model the segment is aria-disabled, with a visible reason and a link to Learn (#381)."""
+    review = read_static("js", "components", "review-filter.js")
+    assert '"aria-disabled": disabled ? "true" : null' in review and "learnNote.hidden = hasModel" in review
+    assert "disabled," not in review.split("function segmentButton")[1].split("function levelChip")[0]
+    assert "paintLegend();" in read_static("js", "components", "label-screen.js")
+
+
+def test_the_label_screen_keeps_its_toasts_above_its_toolbar_and_the_queue_total_is_written_again():
+    """The Undo message is anchored here too (#382) and a restored row quotes the total (#386)."""
+    assert 'anchorToasts(q(".label-toolbar"), signal)' in read_static("js", "components", "label-screen.js")
+    queue = read_static("js", "components", "label-queue.js")
+    assert 'list.children[index].setAttribute("aria-label", describe(items[index], index))' in queue
+    assert queue.index("total += 1;") < queue.index("list.insertBefore(buildBox(image, at)")
+
+
+def test_the_kept_to_measure_chip_has_a_count_and_goes_away_at_zero():
+    """The chip of Data carries the number and the sentence shows while it is on (#379)."""
+    bar = read_static("js", "components", "filter-bar.js")
+    assert 'referenceCount !== 0 || filter.kind === "reference"' in bar and "setReferenceCount(count)" in bar
+    assert "note.hidden = data.total + data.seen > 0 && !active" in read_static(
+        "js", "components", "reference-bar.js"
+    )
+
+
+def test_a_detection_run_card_never_draws_the_epoch_and_loss_tiles():
+    """A run of the type detection has the card of steps even before its first step (#620)."""
+    assert 'run.type === "detection" || typeof run.step === "string"' in read_static(
+        "js", "components", "run-detail.js"
     )
 
 
