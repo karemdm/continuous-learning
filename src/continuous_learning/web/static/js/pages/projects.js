@@ -8,6 +8,7 @@
  * @module pages/projects
  */
 
+import { openExampleDialog } from "../components/example-dialog.js";
 import { projectCard, projectRow } from "../components/project-card.js";
 import { deleteProjectDialog, editProjectDialog, newProjectDialog } from "../components/project-dialogs.js";
 import { api, errorText } from "../shell/api.js";
@@ -108,6 +109,7 @@ function render(root, listing, actions, highlight) {
   q("#projects-error").hidden = true;
   q("#projects-count").textContent = t("ui.projects.count", { count: projects.length });
   q("#new-project").hidden = projects.length === 0;
+  q("#example-project-top").hidden = projects.length === 0;
   q("#onboarding").hidden = projects.length > 0;
   q("#projects-toolbar").hidden = projects.length === 0;
 
@@ -194,6 +196,9 @@ export async function showProjects(root) {
 
   root.querySelector("#new-project").addEventListener("click", create);
   root.querySelector("#onboarding-create").addEventListener("click", create);
+  const example = () => openExampleDialog(() => refresh(null));
+  root.querySelector("#example-project-top").addEventListener("click", example);
+  root.querySelector("#onboarding-example").addEventListener("click", example);
   const redraw = () => loaded && render(root, loaded, actions, null);
   root.querySelector("#projects-search").addEventListener("input", redraw);
   root.querySelector("#projects-sort").value = readSetting("projects_sort", "updated");

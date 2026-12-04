@@ -30,6 +30,7 @@ PRIVATE_REASON_CODES: frozenset[str] = frozenset(
     {
         "ml_python_unavailable",
         "weights_download_failed",
+        "example_download_failed",
         "extra_install_failed",
         "extra_install_offline",
         "extra_install_git_missing",
@@ -1036,6 +1037,43 @@ class WeightsChecksumMismatch(AppError):
         super().__init__(
             "weights_checksum_mismatch", {"component": component, "expected": expected, "found": found}
         )
+
+
+class ExampleNotFound(AppError):
+    """There is no example project with the id."""
+
+    def __init__(self, example: str) -> None:
+        super().__init__("example_not_found", {"example": example})
+
+
+class ExampleConsentRequired(AppError):
+    """The example project is not downloaded and downloading it needs the person's consent."""
+
+    def __init__(self, example: str, licence: str, source: str) -> None:
+        super().__init__(
+            "example_consent_required", {"example": example, "licence": licence, "source": source}
+        )
+
+
+class ExampleNotDownloaded(AppError):
+    """A project cannot be made from an example whose images were not downloaded yet."""
+
+    def __init__(self, example: str) -> None:
+        super().__init__("example_not_downloaded", {"example": example})
+
+
+class ExampleDownloadFailed(AppError):
+    """The example could not be downloaded (no network, server error); nothing was kept."""
+
+    def __init__(self, example: str, reason: str) -> None:
+        super().__init__("example_download_failed", {"example": example, "reason": reason})
+
+
+class ExampleInvalid(AppError):
+    """The downloaded file is not the pinned one or does not hold what the catalogue says; it was deleted."""
+
+    def __init__(self, example: str) -> None:
+        super().__init__("example_invalid", {"example": example})
 
 
 # Why a file of an import is refused (they appear in the import report, not as an HTTP failure).

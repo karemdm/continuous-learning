@@ -99,7 +99,9 @@ def require_consent(workspace_root: Path, component: Component, variant: Variant
     raise WeightsConsentRequired(component.id, variant.id, variant.weights.bytes, variant.weights.licence)
 
 
-def _stream(url: str, part: Path, total: int, progress: Progress, cancelled: Cancelled) -> tuple[int, str]:
+def stream_download(
+    url: str, part: Path, total: int, progress: Progress, cancelled: Cancelled
+) -> tuple[int, str]:
     """Copy a download into a file, hashing it.
 
     Args:
@@ -171,7 +173,7 @@ def ensure_weights(
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_name(path.name + PART)
     try:
-        received, sha256 = _stream(weights.url(hub), part, weights.bytes, progress, cancelled)
+        received, sha256 = stream_download(weights.url(hub), part, weights.bytes, progress, cancelled)
     except DownloadCancelled:
         part.unlink(missing_ok=True)
         raise

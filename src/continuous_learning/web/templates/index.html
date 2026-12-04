@@ -11,9 +11,14 @@
       <h1 class="area-title" tabindex="-1" data-i18n="area.projects">{{ t["area.projects"] }}</h1>
       <p class="muted" id="projects-count"></p>
     </div>
-    <button type="button" class="btn btn-primary btn-lg" id="new-project" hidden>
-      {{ icon("plus") }}<span data-i18n="ui.projects.new">{{ t["ui.projects.new"] }}</span>
-    </button>
+    <div class="page-head-buttons">
+      <button type="button" class="btn btn-secondary btn-lg" id="example-project-top" hidden>
+        <span data-i18n="ui.example.button">{{ t["ui.example.button"] }}</span>
+      </button>
+      <button type="button" class="btn btn-primary btn-lg" id="new-project" hidden>
+        {{ icon("plus") }}<span data-i18n="ui.projects.new">{{ t["ui.projects.new"] }}</span>
+      </button>
+    </div>
   </header>
 
   <p class="muted" id="projects-loading" role="status" data-i18n="ui.loading">{{ t["ui.loading"] }}</p>
@@ -35,6 +40,9 @@
         <span class="chip chip-step" data-i18n="ui.onboarding.next">{{ t["ui.onboarding.next"] }}</span>
         <button type="button" class="btn btn-primary btn-lg" id="onboarding-create">
           {{ icon("plus") }}<span data-i18n="ui.onboarding.create">{{ t["ui.onboarding.create"] }}</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-lg" id="onboarding-example">
+          <span data-i18n="ui.example.button">{{ t["ui.example.button"] }}</span>
         </button>
       </li>
       <li class="step step-upcoming" data-area="data">

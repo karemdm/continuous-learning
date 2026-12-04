@@ -58,23 +58,32 @@ export function resultLine(card) {
 }
 
 /**
- * Ask whether the weights may be downloaded (the first time the model has to read the images).
- * @param {Object} params - `{component, variant, mb, licence}` of the `weights_consent_required` error.
+ * Ask whether something may be downloaded (the weights of a model the first time it reads the images, or an example
+ * project). The same dialog serves both; the texts come from a prefix.
+ * @param {Object} params - `{licence}` and, for the weights, `{component, variant}` of the `weights_consent_required`
+ *   error or, for an example, `{source}` of the `example_consent_required` error.
  * @param {string} [accept] - the text key of the button that agrees ("Download and learn" by default).
- * @param {string} [name] - the name of the model as the person knows it (the family size label); the internal
- *   component and variant are written when it is empty.
+ * @param {string} [name] - the name of what is downloaded as the person knows it (the family size label, the name of
+ *   the example); the internal component and variant are written when it is empty.
+ * @param {string} [prefix] - the key prefix of the texts (`title`, `body`, `licence`, `where`, `private` and, when
+ *   `params.source` is given, `source`).
  * @returns {Promise<boolean>} true when the person agreed.
  */
-export function askConsent(params, accept = "ui.learn.consent.accept", name = "") {
+export function askConsent(params, accept = "ui.learn.consent.accept", name = "", prefix = "ui.learn.consent") {
   return new Promise((resolve) => {
     let answered = false;
+    const facts = [el("li", { text: t(`${prefix}.licence`, { licence: params.licence }) })];
+    if (params.source) {
+      facts.push(el("li", { text: t(`${prefix}.source`, { source: params.source }) }));
+    }
+    facts.push(el("li", { text: t(`${prefix}.where`) }), el("li", { text: t(`${prefix}.private`) }));
     openDialog({
-      title: t("ui.learn.consent.title"),
+      title: t(`${prefix}.title`),
       body: el(
         "div",
         { class: "form" },
-        el("p", { text: t("ui.learn.consent.body", { name: name || `${params.component} ${params.variant}` }) }),
-        el("ul", { class: "learn-consent-facts" }, el("li", { text: t("ui.learn.consent.licence", { licence: params.licence }) }), el("li", { text: t("ui.learn.consent.where") }), el("li", { text: t("ui.learn.consent.private") })),
+        el("p", { text: t(`${prefix}.body`, { name: name || `${params.component} ${params.variant}` }) }),
+        el("ul", { class: "learn-consent-facts" }, ...facts),
       ),
       actions: [
         {

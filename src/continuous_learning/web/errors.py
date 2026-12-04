@@ -137,6 +137,11 @@ STATUS_BY_CODE: dict[str, int] = {
     "extra_uninstall_failed": HTTPStatus.BAD_GATEWAY,
     "weights_download_failed": HTTPStatus.BAD_GATEWAY,
     "weights_checksum_mismatch": HTTPStatus.BAD_GATEWAY,
+    "example_not_found": HTTPStatus.NOT_FOUND,
+    "example_consent_required": HTTPStatus.CONFLICT,
+    "example_not_downloaded": HTTPStatus.CONFLICT,
+    "example_download_failed": HTTPStatus.BAD_GATEWAY,
+    "example_invalid": HTTPStatus.BAD_GATEWAY,
 }
 DEFAULT_STATUS = HTTPStatus.INTERNAL_SERVER_ERROR
 # Status of a framework error (unknown route, wrong method) -> error code

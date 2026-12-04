@@ -10,6 +10,7 @@ from continuous_learning import __version__
 from continuous_learning.core.config import Settings
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.examples import Examples
 from continuous_learning.data.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.auto_learn import AutoMemory
@@ -30,6 +31,7 @@ from continuous_learning.web.api import (
     cleanup_api,
     embeddings_api,
     envs_api,
+    examples_api,
     export_api,
     images_api,
     jobs_api,
@@ -88,6 +90,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.families = families
         components = Components()
         app.state.components = components
+        app.state.examples = Examples()
         modules = [*families.requires(), *components.requires(), *EXPORT_MODULES]
         python = resolve_ml_python(settings.ml_python, workspace.root, default_ml_python())
         probe = DeviceProbe(python, modules)
@@ -150,6 +153,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(auto_learn_api.router)
     app.include_router(models_api.router)
     app.include_router(unknown_api.router)
+    app.include_router(examples_api.router)
     app.include_router(cleanup_api.router)
     app.include_router(cleanup_api.storage_router)
     app.include_router(pages.router)

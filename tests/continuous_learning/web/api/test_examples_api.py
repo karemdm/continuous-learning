@@ -1,0 +1,85 @@
+import pytest
+
+WAIT = 20
+
+
+@pytest.fixture
+def kit(client, example_kit):
+    client.app.state.examples = example_kit.build()
+    client.app.state.examples_url = example_kit.url
+    return example_kit
+
+
+def wait_for(client, job_id):
+    client.app.state.scheduler.wait(job_id, WAIT)
+    return client.get(f"/api/jobs/{job_id}").json()
+
+
+def download(client, consent=True):
+    return client.post("/api/examples/tiles/download", json={"consent": consent})
+
+
+def test_the_catalogue_shows_the_source_and_the_licence_and_never_a_size(client, kit):
+    data = client.get("/api/examples").json()["examples"]
+    assert [item["id"] for item in data] == ["tiles"]
+    item = data[0]
+    assert item["licence"] == "CC BY 4.0" and item["source"].startswith("https://") and item["ready"] is False
+    assert item["name"]["pt"] == "Pisos" and item["classes"] == ["cracked", "healthy"] and item["images"] == 7
+    assert "bytes" not in item and "size" not in item
+
+
+def test_the_package_catalogue_is_served_without_any_download(client):
+    data = client.get("/api/examples").json()["examples"]
+    assert [item["id"] for item in data] == ["concrete-surface"] and data[0]["ready"] is False
+
+
+def test_a_download_without_consent_is_refused_with_the_licence_to_ask_about(client, kit):
+    answer = download(client, consent=False)
+    assert answer.status_code == 409 and answer.json()["code"] == "example_consent_required"
+    assert answer.json()["params"]["licence"] == "CC BY 4.0" and answer.json()["params"]["source"]
+    assert client.get("/api/jobs").json()["jobs"] == []
+
+
+def test_an_unknown_example_is_404(client, kit):
+    assert client.post("/api/examples/nope/download", json={"consent": True}).status_code == 404
+    assert client.post("/api/examples/nope/project", json={}).status_code == 404
+
+
+def test_a_project_needs_the_download_first(client, kit):
+    answer = client.post("/api/examples/tiles/project", json={})
+    assert answer.status_code == 409 and answer.json()["code"] == "example_not_downloaded"
+    assert client.get("/api/projects").json()["projects"] == []
+
+
+def test_download_then_project_imports_the_class_folders_as_a_classification_project(client, kit):
+    job = download(client)
+    assert job.status_code == 202 and job.json()["kind"] == "example_download"
+    assert wait_for(client, job.json()["id"])["state"] == "done"
+    assert client.get("/api/examples").json()["examples"][0]["ready"] is True
+
+    made = client.post("/api/examples/tiles/project", json={"language": "pt"})
+    assert made.status_code == 201, made.text
+    project = made.json()["project"]
+    assert project["name"] == "Pisos"
+    done = wait_for(client, made.json()["job"]["id"])
+    assert done["state"] == "done" and done["params"]["example"] == "tiles"
+    classes = client.get(f"/api/projects/{project['id']}/types/classification/classes").json()
+    assert sorted(item["name"] for item in classes) == ["cracked", "healthy"]
+    listing = client.get(f"/api/projects/{project['id']}/images?limit=1&type=classification").json()
+    assert listing["total"] == 7
+
+
+def test_a_second_project_from_the_same_example_gets_a_free_name_and_needs_no_new_download(client, kit):
+    wait_for(client, download(client).json()["id"])
+    first = client.post("/api/examples/tiles/project", json={"name": "Mine"}).json()
+    wait_for(client, first["job"]["id"])
+    second = client.post("/api/examples/tiles/project", json={"name": "mine"}).json()
+    assert first["project"]["name"] == "Mine" and second["project"]["name"] == "mine 2"
+    assert download(client, consent=False).status_code == 202  # ready: no consent asked
+
+
+def test_a_checksum_failure_ends_the_job_with_an_error_and_keeps_nothing(client, kit):
+    client.app.state.examples = kit.build(sha256="0" * 64)
+    ended = wait_for(client, download(client).json()["id"])
+    assert ended["state"] == "failed" and ended["error_code"] == "example_invalid"
+    assert client.get("/api/examples").json()["examples"][0]["ready"] is False

@@ -1,9 +1,14 @@
+import hashlib
 import importlib.util
 import json
 import shutil
 import sys
+import threading
+import zipfile
 from dataclasses import replace
 from datetime import UTC, datetime
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +17,7 @@ from PIL import Image
 
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.examples import Examples
 from continuous_learning.data.images import Candidate, Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.auto_learn import AutoLearn, AutoLearnSetting, AutoMemory, write_auto_learn
@@ -403,3 +409,66 @@ def fake_families():
 @pytest.fixture
 def colour_image():
     return write_colour_image
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+class ExampleKit:
+    """A fake publisher: a zip of class folders served from a local server, and the catalogue entry for it."""
+
+    def __init__(self, root: Path, address: str) -> None:
+        self.root = root
+        self.address = address
+        self.folder = root / "catalogue"
+        self.url = f"{address}/archive.zip"
+
+    def build(self, counts=None, bad=None, **changes) -> Examples:
+        counts = counts or {"cracked": 3, "healthy": 4}
+        served = self.root / "site"
+        served.mkdir(exist_ok=True)
+        archive = served / "archive.zip"
+        with zipfile.ZipFile(archive, "w") as bundle:
+            for index, (name, count) in enumerate(counts.items()):
+                for number in range(count):
+                    image = write_image(self.root / "one.jpg", seed=number + 100 * index)
+                    bundle.write(image, f"top/processed/{name}/{name}_{number}.jpg")
+            bundle.writestr("top/processed/notes.txt", "not an image")
+            bundle.writestr("top/other/ignored.jpg", b"never read")
+            if bad:
+                bundle.writestr(bad, b"x")
+        data = archive.read_bytes()
+        entry = {
+            "id": "tiles",
+            "type": "classification",
+            "name": {"pt": "Pisos", "en": "Tiles"},
+            "description": {"pt": "Pisos.", "en": "Tiles."},
+            "author": "Someone",
+            "source": "https://example.org/dataset",
+            "licence": "CC BY 4.0",
+            "licence_url": "https://example.org/licence",
+            "url": "https://example.org/archive.zip",
+            "file": "archive.zip",
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "bytes": len(data),
+            "folder": "top/processed",
+            "images": sum(counts.values()),
+            "classes": sorted(counts),
+            **changes,
+        }
+        self.folder.mkdir(exist_ok=True)
+        (self.folder / "tiles.json").write_text(json.dumps(entry), encoding="utf-8")
+        return Examples((self.folder,))
+
+
+@pytest.fixture
+def example_kit(tmp_path):
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(tmp_path / "site")))
+    (tmp_path / "site").mkdir()
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield ExampleKit(tmp_path, f"http://127.0.0.1:{server.server_address[1]}")
+    server.shutdown()
+    server.server_close()

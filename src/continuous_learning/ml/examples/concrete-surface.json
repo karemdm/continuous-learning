@@ -1,0 +1,20 @@
+{
+  "id": "concrete-surface",
+  "type": "classification",
+  "name": {"pt": "Superfície de concreto: com fissura ou íntegra", "en": "Concrete surface: cracked or healthy"},
+  "description": {
+    "pt": "Fotos pequenas de superfícies de concreto, com fissura ou íntegras, já separadas em uma pasta por classe.",
+    "en": "Small photos of concrete surfaces, cracked or healthy, already sorted into one folder per class."
+  },
+  "author": "Hidir Selcuk Nogay",
+  "source": "https://doi.org/10.17632/3ptz5r9c3j.2",
+  "licence": "CC BY 4.0",
+  "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+  "url": "https://data.mendeley.com/public-files/datasets/3ptz5r9c3j/files/e6b6a17f-8440-44a4-a780-36787f980600/file_downloaded",
+  "file": "Concrete_MicroSurface_Processed_Dataset.zip",
+  "sha256": "f7cac730c402f19124b3a1a86d30918e5d0ab56b4bab5aa598eda4590229b580",
+  "bytes": 12604747,
+  "folder": "databinary/processed",
+  "images": 300,
+  "classes": ["cracked", "healthy"]
+}
