@@ -119,7 +119,7 @@ class BoxIn(Strict):
 
     id: str | None = Field(default=None, min_length=1, max_length=32)
     class_id: str
-    bbox: list[float] = Field(min_length=4, max_length=4)
+    bbox: list[Annotated[float, Field(allow_inf_nan=False)]] = Field(min_length=4, max_length=4)
     source: Literal["human", "corrected", "confirmed", "accepted_batch"] = "human"
 
 

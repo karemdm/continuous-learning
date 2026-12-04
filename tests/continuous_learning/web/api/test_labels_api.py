@@ -707,3 +707,35 @@ def test_accept_likely_is_a_light_job_that_writes_a_batch_and_never_the_uncertai
     assert client.post(f"{types}/accept-likely", json={"job": 1}).status_code == 422
     flat = f"/api/projects/{pid}/types/classification/suggestions/accept-likely"
     assert client.post(flat, json={}).status_code == 422
+
+
+def test_rejected_boxes_does_not_count_a_rejection_the_person_forgot(client, pid, ids, boxes):
+    suggest(client, pid, ids[0])
+    types = f"/api/projects/{pid}/types/detection/suggestions"
+    seen = client.get(f"{types}/{ids[0]}").json()
+    rejected = client.post(
+        f"{types}/{ids[0]}/review",
+        json={"rev": seen["rev"], "run": "j9", "ops": [{"id": "s1", "action": "reject"}]},
+    )
+    assert client.get(f"{types}/{ids[0]}").json()["rejected_boxes"] == 1
+    labels = client.app.state.labels
+    labels.forget_rejection(pid, ids[0], rejected.json()["rev"], "c004", annotation_type="detection")
+    assert client.get(f"{types}/{ids[0]}").json()["rejected_boxes"] == 0
+
+
+def test_a_review_with_a_box_that_is_not_finite_is_refused_and_a_moved_accept_undoes_to_the_model_box(
+    client, pid, ids, boxes
+):
+    suggest(client, pid, ids[0])
+    types = f"/api/projects/{pid}/types/detection/suggestions"
+    seen = client.get(f"{types}/{ids[0]}").json()
+    raw = '{"rev": %d, "run": "j9", "ops": [{"id": "s2", "action": "accept", "bbox": [0.1, 0.1, NaN, 0.2]}]}'
+    bad = client.post(
+        f"{types}/{ids[0]}/review", content=raw % seen["rev"], headers={"content-type": "application/json"}
+    )
+    assert (bad.status_code, bad.json()["code"]) == (422, "invalid_request")
+    op = {"id": "s2", "action": "accept", "bbox": [0.5, 0.5, 0.1, 0.1]}
+    done = client.post(f"{types}/{ids[0]}/review", json={"rev": seen["rev"], "run": "j9", "ops": [op]})
+    client.post(f"{types}/{ids[0]}/undo", json={"rev": done.json()["rev"]})
+    back = client.get(f"{types}/{ids[0]}").json()
+    assert next(item for item in back["boxes"] if item["id"] == "s2")["bbox"] == [0.1, 0.1, 0.4, 0.4]

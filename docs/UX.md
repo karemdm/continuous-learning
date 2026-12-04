@@ -890,10 +890,10 @@ polite live region says when a run changes state. `#/p/<id>/models?run=<job>` op
 of Versions link each version to its run. Past cancelled or failed learnings left no trace and are not shown. Nothing
 in Runs makes a version current, sets a threshold or promotes. With no run the tab says so and offers **Go to Train**.
 
-For an annotation type that has no learning family yet (detection), Models and Evaluate show the standard empty state,
+For an annotation type that has no models (anomaly), Models and Evaluate show the standard empty state,
 centred (40 px muted icon, a 16 px title, one 14 px sentence, a primary **Open Label** button and an **Open Data**
-link), with no error colour: "No models for boxes yet" on Models and "Nothing to evaluate yet" on Evaluate, and the
-sentence says that labeling, importing and exporting boxes work now and that learning from them is not available yet.
+link), with no error colour: "This type has no models" on Models and "This type has nothing to evaluate" on Evaluate, and the
+sentence says that this type can be labelled, imported and exported in Label and Data.
 The page reads the family list first and does not call the models route of such a type.
 
 While Models reads its data the placeholder has the shape of the tab that opens: table rows for Runs and Versions, the picker and the side column for Train.

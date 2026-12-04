@@ -197,7 +197,7 @@ def test_detection_learns_suggests_and_is_reviewed_box_by_box(client, tmp_path, 
     )
     assert card["measure"]["status"] == "measured" and card["measure"]["n"]["instances"] == 24
     made = client.post(f"{base}/models/1/current").json()
-    assert card["suggested"]["n"] == 14  # the training wrote them: no version was current
+    assert card["suggested"]["n"] == 2  # the training wrote them: no version was current
     assert poll(client, made["job"]["id"])["result"]["suggested"] == 0
     alone = ids[20]
     label = client.get(f"{base}/labels/{alone}").json()

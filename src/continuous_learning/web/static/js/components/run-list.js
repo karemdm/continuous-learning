@@ -313,7 +313,7 @@ export function createRunList(ctx) {
       rows.push([t("ui.models.runs.backbone"), [card.extractor.component, card.extractor.variant, card.extractor.size ? `${card.extractor.size} px` : ""].filter(Boolean).join(" · ")]);
     }
     if (suggested) {
-      rows.push([t("ui.models.runs.written"), formatNumber(suggested.n ?? 0)]);
+      rows.push([t("ui.models.runs.written"), formatNumber(suggested.boxes ?? suggested.n ?? 0)]);
     }
     if (run.split?.train !== undefined) {
       rows.push([t("ui.models.run.examples"), t("ui.models.run.split", { train: run.split.train, validation: run.split.validation })]);

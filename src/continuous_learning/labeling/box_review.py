@@ -31,6 +31,7 @@ rejected suggestion comes back. A box of a class marked "not here" on the image 
 different suggestions, ``updated.suggestions`` lists them), and its undo takes them all back together.
 """
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
@@ -165,7 +166,8 @@ def origin_of(guess: JsonObject) -> JsonObject:
         guess: the suggestion.
 
     Returns:
-        ``{model, run, level, class, score, suggestion}``.
+        ``{model, run, level, class, score, bbox, suggestion}``; ``bbox`` is the box as the model made it, so
+        Undo gives it back even when the person moved it before accepting.
     """
     return {
         "model": guess.get("model"),
@@ -173,6 +175,7 @@ def origin_of(guess: JsonObject) -> JsonObject:
         "level": guess.get("level"),
         "class": guess.get("class"),
         "score": guess.get("score"),
+        "bbox": list(guess["bbox"]) if isinstance(guess.get("bbox"), (list, tuple)) else None,
         "suggestion": guess.get("id"),
     }
 
@@ -187,8 +190,10 @@ def moved_bbox(bbox: Sequence[float]) -> tuple[float, float, float, float]:
         The box clamped to the image and rounded to 1e-6 like every stored box.
 
     Raises:
-        InvalidRequest: if the box has no area once it is inside the image.
+        InvalidRequest: if a number is not finite or the box has no area once it is inside the image.
     """
+    if not all(math.isfinite(float(value)) for value in bbox):
+        raise InvalidRequest("bbox")
     left = min(max(float(bbox[0]), 0.0), 1.0)
     top = min(max(float(bbox[1]), 0.0), 1.0)
     right = min(max(float(bbox[0]) + float(bbox[2]), 0.0), 1.0)
@@ -346,11 +351,12 @@ def undo_one(block: BoxBlock, via: str, unit: str) -> BoxBlock:
     if made is None:
         raise NothingToUndo(unit)
     origin = made["from"]
+    model_box = origin.get("bbox")  # boxes accepted before this field existed fall back to the stored one
     restored = {
         "id": unit,
         "kind": KIND,
         "class": origin.get("class"),
-        "bbox": list(made["bbox"]),
+        "bbox": list(model_box if isinstance(model_box, list) else made["bbox"]),
         "score": origin.get("score"),
         "level": origin.get("level"),
         "model": origin.get("model"),

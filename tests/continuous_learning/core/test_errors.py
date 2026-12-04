@@ -127,3 +127,10 @@ def test_errors_about_something_that_is_gone_do_not_show_internal_ids():
         ):
             text = message(code, params, lang)
             assert not any(token in text for token in ("p0019", "c004", "0123456789abcdef", "j0007", "human"))
+
+
+@pytest.mark.parametrize("lang", ["en", "pt"])
+def test_type_not_available_names_the_type_and_the_ones_that_work_and_promises_nothing(lang):
+    text = message("type_not_available", {"type": "anomaly", "available": "classification"}, lang)
+    assert "anomaly" in text and "classification" in text
+    assert not any(word in text.lower() for word in ("later", "release", "yet", "ainda", "futura"))

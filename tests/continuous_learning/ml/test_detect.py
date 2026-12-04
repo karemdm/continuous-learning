@@ -20,6 +20,7 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import Candidate, Images
 from continuous_learning.labeling.boxes import BoxInput
+from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.labeling.labels import HUMAN, Labels
 from continuous_learning.ml import detect
 from continuous_learning.ml.box_predictions import DEFAULT_NMS_IOU, DEFAULT_SCORE_THRESHOLD, PredictedBox
@@ -143,7 +144,13 @@ def test_a_training_makes_a_version_with_answers_and_a_card_measured_on_the_refe
     boxes = [item for answer in answers.values() for item in answer["boxes"]]
     assert boxes and {item["level"] for item in boxes} <= {"likely", "uncertain"}
     assert all(item["score"] >= 0.3 for item in boxes)
-    assert card["suggested"]["boxes"] == len(boxes)
+    held = set(found["references"])
+    shown = [item for name, answer in answers.items() if name not in held for item in answer["boxes"]]
+    assert (
+        card["suggested"]["boxes"]
+        == len(shown)
+        == card["suggested"]["likely"] + card["suggested"]["uncertain"]
+    )
     image = found["unlabelled"][0]
     live = kit.labels.get(kit.pid, image, annotation_type="detection").suggestions  # no version made current
     assert live and {item["model"] for item in live} == {1}
@@ -324,7 +331,10 @@ def test_answers_keep_the_threshold_and_the_level():
         }
     }
     assert choice.nms_iou == 0.5
-    assert detect.level_counts(answers) == {"likely": 1, "uncertain": 0}
+    assert detect.level_counts(answers, {}) == {"likely": 1, "uncertain": 0}
+    kept = LabelEntry("a", 0, None, None, reference="box_reference")
+    assert detect.level_counts(answers, {"a": kept}) == {"likely": 0, "uncertain": 0}
+    assert detect.reviewable_images(answers, {}) == 1 and detect.reviewable_images(answers, {"a": kept}) == 0
 
 
 def test_licences_leave_out_none_and_keep_research_only():

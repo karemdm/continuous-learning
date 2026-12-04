@@ -2202,7 +2202,9 @@ def test_models_and_evaluate_of_a_type_without_models_show_a_calm_notice_with_li
         assert {"ui.type_soon.text", "ui.type_soon.label", "ui.type_soon.data"} <= set(texts)
         assert {"ui.type_soon.title.models", "ui.type_soon.title.evaluate"} <= set(texts)
         said = " ".join(value for key, value in texts.items() if key.startswith("ui.type_soon.")).lower()
-        assert not {"future", "release", "versão", "futura"} & set(said.replace(".", " ").split())
+        assert not {"future", "release", "versão", "futura", "yet", "ainda", "boxes", "caixas"} & set(
+            said.replace(".", " ").split()
+        )
 
 
 def test_models_and_evaluate_check_the_families_before_they_call_the_models_route_of_a_type():

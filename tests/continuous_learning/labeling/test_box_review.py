@@ -70,6 +70,7 @@ def test_accept_adds_a_confirmed_box_with_from_and_removes_the_suggestion():
         "level": "likely",
         "class": "c1",
         "score": 0.9,
+        "bbox": [0.1, 0.1, 0.2, 0.2],
         "suggestion": "s3",
     }
     assert [item["id"] for item in after.suggestions] == ["s1", "s2"]
@@ -246,3 +247,22 @@ def test_a_box_that_repeats_a_standing_rejection_of_its_class_is_left_out():
     ]
     assert without_rejected(boxes, rejected) == boxes[1:]
     assert without_rejected(boxes, ()) == boxes
+
+
+def test_undo_of_a_moved_accept_gives_back_the_box_the_model_made():
+    start = block()
+    moved = (0.62, 0.12, 0.2, 0.2)
+    after, updated = review_boxes(start, ReviewOp("s1", "accept", None, moved), False, STAMP)
+    back, _ = undo_boxes(after, updated, LATER)
+    assert back.suggestions == start.suggestions
+    old = dict(
+        after.objects[-1], **{"from": {k: v for k, v in after.objects[-1]["from"].items() if k != "bbox"}}
+    )
+    legacy, _ = undo_boxes(BoxBlock((*after.objects[:-1], old), after.suggestions, (), ()), updated, LATER)
+    assert [item["bbox"] for item in legacy.suggestions if item["id"] == "s1"] == [list(moved)]
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_a_moved_box_with_a_number_that_is_not_finite_is_refused(value):
+    with pytest.raises(InvalidRequest):
+        review_boxes(block(), ReviewOp("s1", "accept", None, (0.1, 0.1, value, 0.2)), False, STAMP)

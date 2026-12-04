@@ -453,17 +453,55 @@ def answers_from(
     return answers
 
 
-def level_counts(answers: Mapping[str, JsonObject]) -> dict[str, int]:
-    """Count the suggested boxes per level.
+def level_counts(
+    answers: Mapping[str, JsonObject], entries: Mapping[str, LabelEntry | None]
+) -> dict[str, int]:
+    """Count the suggested boxes per level, the ones a person can review.
+
+    The one rule of the numbers of a version (its card, Runs and a job result): the boxes of the images kept
+    to measure are left out, because Label hides them until the person has labelled the image.
 
     Args:
         answers: image id to answer.
+        entries: image id to label index entry.
 
     Returns:
         ``{likely, uncertain}``.
     """
-    levels = Counter(str(item["level"]) for answer in answers.values() for item in answer["boxes"])
+    levels = Counter(
+        str(item["level"])
+        for image_id, answer in answers.items()
+        if not held_back(entries.get(image_id))
+        for item in answer["boxes"]
+    )
     return {level: levels.get(level, 0) for level in (LIKELY, UNCERTAIN)}
+
+
+def held_back(entry: LabelEntry | None) -> bool:
+    """Tell whether an image is kept to measure, so its suggested boxes are not shown.
+
+    Args:
+        entry: the label index entry of the image, or None.
+
+    Returns:
+        True when the image is part of the reference evaluation.
+    """
+    return entry is not None and entry.in_evaluation
+
+
+def reviewable_images(answers: Mapping[str, JsonObject], entries: Mapping[str, LabelEntry | None]) -> int:
+    """Count the images with at least one suggested box that a person can review.
+
+    Args:
+        answers: image id to answer.
+        entries: image id to label index entry.
+
+    Returns:
+        How many images are not kept to measure and have a box.
+    """
+    return sum(
+        1 for image_id, answer in answers.items() if answer["boxes"] and not held_back(entries.get(image_id))
+    )
 
 
 def measure_reference(
@@ -743,7 +781,7 @@ def run_train(
         write_order(
             project_dir, number, box_order(Path(str(regions)), targets, list(by_image), entries, groups)
         )
-    levels = level_counts(answers)
+    levels = level_counts(answers, entries)
     licences, research_only = licences_of(family)
     counts = support.counts()
     predict_seconds = float(result.get("predict_seconds") or 0.0)
@@ -767,7 +805,11 @@ def run_train(
         },
         "split": split.describe(main, groups),
         "levels": {"likely_from": finite_or_none(threshold), "likely": calibration, "rule": LEVEL_RULE},
-        "suggested": {"n": len(answers), "boxes": sum(levels.values()), **levels},
+        "suggested": {
+            "n": reviewable_images(answers, entries),
+            "boxes": sum(levels.values()),
+            **levels,
+        },
         "measure": measured,
         "artefact": {
             "kind": family.artefact,
@@ -911,7 +953,8 @@ def run_predict(
     number = int(card["number"])
     classes = [str(name) for name in card["classes"]]
     weights = version_dir(project_dir, number) / str(card["artefact"]["files"][0])
-    targets = to_suggest(open_entries(labels, project_id, annotation_type))
+    entries = open_entries(labels, project_id, annotation_type)
+    targets = to_suggest(entries)
     inputs: JsonObject = {
         "classes": classes,
         "weights": str(weights),
@@ -953,7 +996,7 @@ def run_predict(
         "model": number,
         "predicted": len(answers),
         "suggested": written,
-        "levels": level_counts(answers),
+        "levels": level_counts(answers, entries),
         "current": current,
     }
 

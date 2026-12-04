@@ -18,6 +18,7 @@ from continuous_learning.core.scheduler import LIGHT
 from continuous_learning.data.images import Images
 from continuous_learning.labeling.box_accept import ACCEPT_LIKELY, run_accept_likely
 from continuous_learning.labeling.box_batch import SAMPLE_DEFAULT, SAMPLE_MAX, error_bound, sample, summarize
+from continuous_learning.labeling.box_review import standing_rejections
 from continuous_learning.labeling.labels import BOX_TYPES, SUGGESTION_ID, LabelRecord
 from continuous_learning.labeling.review import ACCEPT, ReviewOp, rejected_classes
 from continuous_learning.ml.advice import finetune_advice
@@ -174,7 +175,9 @@ class ReviewOpIn(Strict):
     id: str = Field(min_length=1, max_length=32)
     action: Literal["accept", "correct", "reject"]
     class_id: str | None = None
-    bbox: list[float] | None = Field(default=None, min_length=4, max_length=4)
+    bbox: list[Annotated[float, Field(allow_inf_nan=False)]] | None = Field(
+        default=None, min_length=4, max_length=4
+    )
 
 
 class BoxSummaryOut(BaseModel):
@@ -335,7 +338,8 @@ def box_suggestion_out(record: LabelRecord, include_reference: bool = False) -> 
 
     Returns:
         The response model: ``has_suggestion`` is true when at least one box waits for an answer, ``model``
-        and ``run`` are those of the first one; ``rejected_boxes`` counts the ones a person refused before.
+        and ``run`` are those of the first one; ``rejected_boxes`` counts the ones a person
+        refused before and did not forget.
         An image kept to measure that nobody has seen gives none unless ``include_reference``.
     """
     reference = record.reference
@@ -362,7 +366,7 @@ def box_suggestion_out(record: LabelRecord, include_reference: bool = False) -> 
             )
             for item in guesses
         ],
-        rejected_boxes=len(record.rejected_suggestions),
+        rejected_boxes=len(standing_rejections(record.rejected_suggestions)),
     )
 
 
