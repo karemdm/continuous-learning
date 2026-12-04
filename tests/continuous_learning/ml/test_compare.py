@@ -76,3 +76,31 @@ def test_the_verdict_follows_the_interval():
     assert cmp.verdict_of(0.01, 0.2) == cmp.BETTER
     assert cmp.verdict_of(-0.2, -0.01) == cmp.WORSE
     assert cmp.verdict_of(-0.1, 0.1) == cmp.NO_CLEAR_DIFFERENCE
+
+
+def test_exact_mcnemar_matches_hand_computed_values():
+    assert cmp.mcnemar_exact(0, 0) == 1.0
+    assert cmp.mcnemar_exact(6, 0) == pytest.approx(0.03125)
+    assert cmp.mcnemar_exact(5, 0) == pytest.approx(0.0625)
+    assert cmp.mcnemar_exact(3, 3) == 1.0
+    assert cmp.mcnemar_exact(2, 8) == pytest.approx(2 * 56 / 1024)
+    assert cmp.mcnemar_exact(8, 2) == cmp.mcnemar_exact(2, 8)
+
+
+def test_discordant_images_are_counted_against_the_reference():
+    found = cmp.discordant_pairs(
+        ["a", "a", "b", "b", "c"], ["a", "x", "x", "b", "c"], ["a", "a", "b", "x", "c"]
+    )
+    assert (found["b_only"], found["a_only"]) == (2, 1)
+    assert found["p_value"] == pytest.approx(1.0) and found["floor"] == cmp.DISCORDANT_FLOOR
+
+
+def test_a_comparison_carries_the_confirmation_and_few_discordant_images_hold_the_verdict_back(tmp_path):
+    truth, entries = reference(30)
+    weak, strong = version(tmp_path, wrong(truth, 0.5, 1)), version(tmp_path, wrong(truth, 0.02, 2))
+    result = cmp.compare_versions(tmp_path, "classification", weak, strong, entries, {})
+    assert result["blocked"] is False and result["discordant"]["b_only"] >= cmp.DISCORDANT_FLOOR
+    assert result["discordant"]["p_value"] < 0.001
+    assert cmp.guarded(cmp.BETTER, {"b_only": 5, "a_only": 0}) == (cmp.NO_CLEAR_DIFFERENCE, True)
+    assert cmp.guarded(cmp.WORSE, {"b_only": 0, "a_only": 5}) == (cmp.NO_CLEAR_DIFFERENCE, True)
+    assert cmp.guarded(cmp.WORSE, {"b_only": 0, "a_only": 6}) == (cmp.WORSE, False)

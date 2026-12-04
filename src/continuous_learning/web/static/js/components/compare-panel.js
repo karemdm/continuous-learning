@@ -82,9 +82,18 @@ function verdictStrip(result) {
   const words = [el("strong", { class: "compare-strip-word", text: t(VERDICT_TEXT[result.verdict], names) })];
   if (result.blocked) {
     const found = result.difference?.low > 0 ? result.discordant.b_only : result.discordant.a_only;
-    words.push(el("span", { class: "compare-strip-note", text: t("ui.models.compare.blocked", { found: formatNumber(found), floor: formatNumber(result.discordant.floor) }) }));
+    words.push(el("span", { class: "compare-strip-note", text: t(result.primary === "macro_f1" ? "ui.models.compare.blocked_images" : "ui.models.compare.blocked", { found: formatNumber(found), floor: formatNumber(result.discordant.floor) }) }));
   }
   return el("div", { class: `compare-strip ${look.tone}`.trim(), "data-verdict": result.verdict }, icon(look.icon), el("div", { class: "compare-strip-text" }, ...words));
+}
+
+/**
+ * Write the p-value of the McNemar test (never a bare zero).
+ * @param {number} value - the p-value.
+ * @returns {string} for example "p = 0.031", or "p < 0.001".
+ */
+function pValueText(value) {
+  return value < 0.001 ? t("ui.models.compare.mcnemar_small") : t("ui.models.compare.mcnemar_p", { p: formatDecimal(value, 3) });
 }
 
 /**
@@ -108,6 +117,9 @@ function drawClassVerdict(result, families, cards, classes) {
   const cardOf = (number) => cards.find((card) => card.number === number) ?? { family: "" };
   const tiles = el("div", { class: "metrics" }, side(result.a, cardOf(a)), side(result.b, cardOf(b)), tile(t("ui.models.compare.n"), formatNumber(result.n), t("ui.models.compare.groups", { groups: formatNumber(result.groups) })));
   const names = new Map(classes.map((item) => [item.id, item.name]));
+  if (result.discordant) {
+    lines.push(el("p", { class: "muted", text: t("ui.models.compare.mcnemar", { a: formatNumber(result.discordant.a_only), b: formatNumber(result.discordant.b_only), an: a, bn: b, p: pValueText(result.discordant.p_value) }) }));
+  }
   const below = new Set(classesBelowFloor(result.classes, result.floor));
   const rows = result.classes.map((item) => el("tr", {}, el("td", { text: className(names, item.class) }), el("td", { class: "num", text: formatNumber(item.n) }), el("td", { text: below.has(item.class) ? t("ui.models.compare.below", { floor: result.floor }) : "" })));
   const table = el("details", { class: "run-params" }, el("summary", { text: t("ui.models.compare.classes") }), el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.classes") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.compare.class") }), el("th", { scope: "col", class: "num", text: t("ui.models.compare.images") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows))));

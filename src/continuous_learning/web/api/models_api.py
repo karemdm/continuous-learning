@@ -14,7 +14,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Query, Response, status
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.errors import AppError, ErrorsNotAvailable, RunNotFound
+from continuous_learning.core.errors import AppError, ErrorsNotAvailable, RunNotFound, TypeNotAvailable
 from continuous_learning.core.scheduler import DONE, FAILED, LIGHT, Scheduler
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.core.workspace import now_iso
@@ -46,6 +46,7 @@ from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.model_export import submit_model_export
 from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.promote import make_current
+from continuous_learning.ml.rounds import round_stats
 from continuous_learning.ml.versions import (
     list_runs,
     read_answers,
@@ -101,6 +102,23 @@ class RunsOut(BaseModel):
     runs: list[dict[str, Any]]
     total: int = 0
     next: int | None = None
+
+
+class RoundOut(BaseModel):
+    """What a person did with the suggestions of one round (one version)."""
+
+    model: int
+    accepted: int
+    corrected: int
+    reviewed: int
+    fraction: float
+    strategy: str
+
+
+class RoundsOut(BaseModel):
+    """The rounds of a type with at least one suggestion answered one by one, oldest first."""
+
+    rounds: list[RoundOut]
 
 
 class CurrentOut(BaseModel):
@@ -267,6 +285,27 @@ def get_current(project_id: str, annotation_type: str, images: ImagesDep) -> Cur
     """
     require_type(images.projects.get(project_id), annotation_type)
     return CurrentOut(current=read_current(images.projects.path_of(project_id), annotation_type))
+
+
+@router.get(TYPE_PATH + "/review/rounds")
+def review_rounds(project_id: str, annotation_type: str, labels: LabelsDep) -> RoundsOut:
+    """Tell, for each round, the fraction of the suggestions a person accepted without edit.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        labels: the label store.
+
+    Returns:
+        ``{rounds}``: per version ``{model, accepted, corrected, reviewed, fraction, strategy}`` (the
+        strategy of the order that round suggested, ``explore`` or ``refine``); empty for a type whose label
+        is not the class of the whole image. Batch accepts and rejections are not counted (``ml/rounds.py``).
+    """
+    try:
+        origins = labels.reviewed_origins(project_id, annotation_type)
+    except TypeNotAvailable:
+        origins = []
+    return RoundsOut(rounds=[RoundOut(**item) for item in round_stats(origins)])
 
 
 @router.get(TYPE_PATH + "/models/compare")

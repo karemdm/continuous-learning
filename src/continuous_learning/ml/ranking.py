@@ -15,6 +15,12 @@ a model exists, the margin and level of its suggestions:
   near-duplicate group already has an image in the block waits for a later block. After ``SPREAD_LIMIT``
   images the rest follows the ranking alone.
 
+**Strategy by round.** The first ``EXPLORE_ROUNDS`` rounds (a round is one learning) *explore*: blocks are
+picked from the wide ``POOL`` so the labels cover the look of the dataset.
+From the third round the classes are
+covered and the labels go where the model hesitates: it *refines*, with a pool as small as the block, so a
+block is the next ``BLOCK`` images of the uncertainty ranking and only their order inside it follows spread.
+
 Each image gets a reason in words, never a number: ``unsure`` (a low margin), ``looks_new`` (Don't know) or
 ``variety`` (picked for coverage); a Likely image after the spread part has none.
 
@@ -37,6 +43,10 @@ POOL = 30  # candidates a block is picked from, in the uncertainty ranking
 SPREAD_LIMIT = 500  # images ordered with spread; the rest follows the ranking alone
 CHUNK = 1024  # rows of a similarity matrix computed at a time
 
+EXPLORE_ROUNDS = 2  # rounds that explore; from the next one the order refines
+EXPLORE = "explore"
+REFINE = "refine"
+
 UNSURE = "unsure"
 LOOKS_NEW = "looks_new"
 VARIETY = "variety"
@@ -54,6 +64,30 @@ class Order:
 
     rows: np.ndarray
     reasons: list[str | None]
+
+
+def strategy_of(round_number: int) -> str:
+    """Name the strategy of the order a round suggests.
+
+    Args:
+        round_number: the round, 1 for the first learning of a type.
+
+    Returns:
+        ``explore`` for the first ``EXPLORE_ROUNDS`` rounds, ``refine`` from the next one.
+    """
+    return EXPLORE if round_number <= EXPLORE_ROUNDS else REFINE
+
+
+def pool_of(round_number: int) -> int:
+    """Give the number of candidates a block is picked from in a round.
+
+    Args:
+        round_number: the round, 1 for the first learning of a type.
+
+    Returns:
+        ``POOL`` while exploring, ``BLOCK`` (the next images of the ranking) while refining.
+    """
+    return POOL if strategy_of(round_number) == EXPLORE else BLOCK
 
 
 def nearest_distance(vectors: np.ndarray, centres: np.ndarray, chunk: int = CHUNK) -> np.ndarray:

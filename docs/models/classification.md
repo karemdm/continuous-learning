@@ -449,6 +449,17 @@ never spends its labels on near-copies or on one confusable pair. After 500 imag
 Each image carries a reason in words: *Unsure* (low margin), *Looks new* (Don't know) or *Adds variety* (picked
 for coverage).
 
+**Strategy by round.** A round is one learning (the number of the version). In the first two rounds the order
+*explores* (blocks picked among the next 30, as above); from the third round it *refines*: a block is the next
+10 images of the uncertainty ranking, and spread only orders the images inside it, because by then the classes
+are covered and a label is worth more where the model hesitates. The switch is a pure function of the round
+(`strategy_of`), checked with a golden order in the tests.
+
+**Round indicator.** Under each version in Models, one line gives how many of the suggestions of that round a
+person answered one by one were accepted without edit (`GET .../review/rounds`, from the origin kept on each
+label). Corrected labels count as edits; a batch accept and a rejection are not counted. They are counts, not
+a measure of the model, and they decide nothing.
+
 **Measured.** An offline replay (`tools/eval_order.py`, not shipped) on the cached DINOv2 ViT-S/14 embeddings with
 the app's `heads.fit` (`auto`): 5 seeds, a random group-aware reference of 30% of the near-duplicate groups that
 is never picked from; each order starts with no label, labels 10 images per round (the true class answers) and

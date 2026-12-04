@@ -2770,6 +2770,46 @@ class Labels:
             entries = self._index(project_id, annotation_type).entries
             return {image_id for image_id, entry in entries.items() if entry.labeled and image_id in known}
 
+    def reviewed_origins(self, project_id: str, annotation_type: str) -> list[tuple[str, JsonObject]]:
+        """Give the origin of every label a person made from a suggestion, one by one (the review of a round).
+
+        Only the index is scanned; a label file is read only for the images whose label is ``confirmed`` or
+        ``corrected`` (an ``accepted_batch`` label is not a one-by-one answer and is left out).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+
+        Returns:
+            ``(source, origin)`` for each such image, ``origin`` being ``{model, run, level, class}`` of the
+            suggestion that was answered; a label file that cannot be read is left out.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        ensure_image_class_type(annotation_type)
+        known = self.images.load(project_id)
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+            ids = [
+                image_id
+                for image_id, entry in entries.items()
+                if entry.source in (CONFIRMED, CORRECTED) and image_id in known
+            ]
+            found: list[tuple[str, JsonObject]] = []
+            for image_id in ids:
+                try:
+                    item = self._read(project_id, image_id).record(annotation_type).class_label
+                except AppError:
+                    continue
+                if item is not None and item.origin is not None:
+                    found.append((item.source, item.origin))
+            return found
+
     def evaluation_stamps(self, project_id: str, annotation_type: str) -> dict[str, tuple[int, int]]:
         """Give the stamp of the label file of every image in the evaluation (a cheap way to see a change).
 

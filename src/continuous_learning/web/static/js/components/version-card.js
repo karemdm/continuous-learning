@@ -8,7 +8,7 @@
 
 import { el } from "../shell/dom.js";
 import { FINETUNE, localized } from "../shell/families.js";
-import { formatDate, formatDecimal, formatNumber } from "../shell/format.js";
+import { formatDate, formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { measureStatus, rangeText } from "../shell/measure.js";
@@ -138,9 +138,11 @@ export function measureTiles(card) {
  * @param {Object} options.actions - `{makeCurrent, predict, export, compare, remove, openRun}` handlers (`openRun(job)`
  *   opens the run that made the version in Runs).
  * @param {{text: string, busy: boolean}|null} options.predicting - the state of a prediction that runs.
+ * @param {{accepted: number, reviewed: number, fraction: number}|null} [options.review] - what a person did with the
+ *   suggestions of this round: how many were accepted without edit (a line under what the version learned).
  * @returns {HTMLElement} the card.
  */
-export function drawVersionCard(card, { families, classes, isCurrent, canCompare, view, actions, predicting }) {
+export function drawVersionCard(card, { families, classes, isCurrent, canCompare, view, actions, predicting, review = null }) {
   const finetuned = isFinetuned(card);
   const family = families.find((item) => item.id === card.family);
   const title = `m${card.number} · ${versionName(card, families)}`;
@@ -166,6 +168,9 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   const suggested = card.suggested ? suggestedLevels(card.suggested) : "";
   const boxes = isBoxCard(card);
   const examplesNote = boxes ? t("ui.models.card.box_note", { boxes: formatNumber(card.counts?.instances ?? 0) }) : "";
+  const accepted = review && review.reviewed > 0
+    ? el("p", { class: "muted version-accepted", "data-round": String(card.number), text: t("ui.models.card.accepted", { round: card.number, accepted: formatNumber(review.accepted), reviewed: formatNumber(review.reviewed), share: formatPercent(review.fraction) }) })
+    : null;
   const rejections = card.rejections > 0 ? el("p", { class: "muted version-rejections", text: t("ui.models.card.rejections", { count: card.rejections }) }) : null;
   const learned = el("div", { class: "metrics" }, tile(t(boxes ? "ui.models.card.images" : "ui.models.card.examples"), formatNumber(card.support?.n ?? 0), [examplesNote, finetuned && card.split ? t("ui.models.run.split", { train: card.split.train, validation: card.split.validation }) : "", card.support_missing > 0 ? t("ui.models.card.examples_missing", { count: card.support_missing }) : "", card.support_missing === null ? t("ui.models.card.examples_unknown") : ""].filter(Boolean).join(" · ")), finetuned && card.validation ? tile(t("ui.models.card.validation"), formatDecimal(card.validation.macro_f1), t("ui.models.card.validation_note", { n: formatNumber(card.validation.n), epoch: card.best_epoch ?? "–" })) : null, !finetuned && typeof card.head?.loo_accuracy === "number" ? tile(t("ui.models.card.own_examples"), formatDecimal(card.head.loo_accuracy), t("ui.models.versions.val_loo_help")) : null, tile(t("ui.models.card.suggestions"), formatNumber(card.suggested?.boxes ?? card.suggested?.n ?? 0), suggested));
   const perClass = el("div", { class: "side-block" }, el("h4", { class: "side-label", text: t(boxes ? "ui.models.train.boxes" : "ui.models.train.examples") }), examplesList(classes, card.support?.per_class ?? {}));
@@ -176,7 +181,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   const facts = el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]));
   const params = finetuned && Object.keys(card.params ?? {}).length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...paramRows(card, family).flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
   const curves = finetuned && (card.history?.length ?? 0) > 0 ? drawCurves({ history: card.history, epochs: card.history.length }, card.best_epoch ?? null, view) : null;
-  return el("section", { class: "run-card", "aria-label": title }, head, note, status, el("h4", { class: "side-label", text: t("ui.models.card.measure") }), measureTiles(card), el("h4", { class: "side-label", text: t("ui.models.card.learned") }), learned, rejections, perClass, curves, facts, params);
+  return el("section", { class: "run-card", "aria-label": title }, head, note, status, el("h4", { class: "side-label", text: t("ui.models.card.measure") }), measureTiles(card), el("h4", { class: "side-label", text: t("ui.models.card.learned") }), learned, accepted, rejections, perClass, curves, facts, params);
 }
 
 /**

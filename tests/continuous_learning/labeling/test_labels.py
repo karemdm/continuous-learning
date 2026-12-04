@@ -1830,3 +1830,20 @@ def test_reserving_a_share_of_boxes_draws_for_the_rarest_class(labels, boxes_pro
     )
     report = labels.reserve_share(pid, 50, annotation_type="detection")
     assert len(report.updated) == 2 and ids[0] not in report.updated  # it counts for c003, a class of one
+
+
+def test_the_origins_of_one_by_one_answers_are_listed_and_batch_accepts_and_boxes_are_not(labels, pid, ids):
+    labels.suggest_many(
+        pid, [(ids[0], guess("c002", "uncertain", model=3)), (ids[1], guess("c001", model=3))]
+    )
+    labels.suggest_many(pid, [(ids[2], guess("c001", model=4)), (ids[3], guess("c001", model=4))])
+    labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")])
+    labels.review(pid, ids[1], 0, [ReviewOp("s1", "correct", "c002")])
+    labels.review(pid, ids[2], 0, [ReviewOp("s1", "accept")], batch=True)
+    found = labels.reviewed_origins(pid, "classification")
+    assert sorted((source, origin["model"]) for source, origin in found) == [
+        ("confirmed", 3),
+        ("corrected", 3),
+    ]
+    with pytest.raises(TypeNotAvailable):
+        labels.reviewed_origins(pid, "detection")

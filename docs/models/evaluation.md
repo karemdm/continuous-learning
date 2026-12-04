@@ -179,6 +179,10 @@ two versions of a type, whatever their families, can be compared on **the same i
   same draw for both versions, and the macro-F1 of each is computed on every resample; the 95% interval of the
   difference B - A gives the verdict: **Better** (the whole interval above 0), **Worse** (below 0), **No clear
   difference** (it contains 0).
+- **Exact McNemar confirmation.** On the images only one version got right (`discordant`: `b_only`, `a_only`) the
+  exact two-sided McNemar test gives a p-value, shown with the verdict as a confirmation. Better also needs at least 6
+  such images in favour of B (Worse as many in favour of A); otherwise the verdict is No clear difference with
+  `blocked`.
 - **Not enough data** when a class has fewer than 10 common reference images; the macro-F1 and accuracy of each
   version on the common images are still given, with `n` and the number of groups.
 - A version made before the answers were kept cannot be compared (`models_not_comparable`).
@@ -205,7 +209,7 @@ two versions of a type, whatever their families, can be compared on **the same i
   answers and cards of both versions and the groups; without it, the light job `ml_compare` computes it and the route
   answers 202 with the job when it does not end within 2 s.
 
-The exact McNemar test, the counter of candidates tested on one snapshot and the check set are planned.
+The counter of candidates tested on one snapshot and the check set are planned.
 
 ## 3. What is shown, and where
 

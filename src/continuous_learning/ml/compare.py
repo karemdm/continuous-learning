@@ -13,10 +13,16 @@ same draw for both versions, seeded), the macro-F1 of each version is computed o
 - ``no_clear_difference``: the interval contains 0;
 - ``not_enough_data``: a class of the reference has fewer than ``FLOOR_PER_CLASS`` common images.
 
+**Confirmation.** The exact two-sided McNemar test on the discordant images (right for one version and
+wrong for the other) is shown with the verdict as a confirmation and never replaces it. ``better`` (or
+``worse``) also needs at least ``DISCORDANT_FLOOR`` discordant images in its favour; otherwise the verdict
+is held back as ``no_clear_difference`` with ``blocked`` true.
+
 ``n`` (images) and ``groups`` always come with the verdict.
 """
 
 from collections.abc import Sequence
+from math import comb
 from pathlib import Path
 
 import numpy as np
@@ -40,6 +46,7 @@ BETTER = "better"
 WORSE = "worse"
 NO_CLEAR_DIFFERENCE = "no_clear_difference"
 NOT_ENOUGH_DATA = "not_enough_data"
+DISCORDANT_FLOOR = 6  # images right for one version only, needed for a verdict that is not "no clear"
 
 
 def group_confusions(
@@ -119,6 +126,64 @@ def verdict_of(low: float, high: float) -> str:
     return NO_CLEAR_DIFFERENCE
 
 
+def mcnemar_exact(b_only: int, a_only: int) -> float:
+    """Give the exact two-sided p-value of the McNemar test.
+
+    Under "no difference" each discordant image is as likely to favour A as B, so the smaller count follows a
+    binomial with one half.
+
+    Args:
+        b_only: images right for B and wrong for A.
+        a_only: images right for A and wrong for B.
+
+    Returns:
+        The p-value in [0, 1]; 1.0 when no image is discordant.
+    """
+    total = b_only + a_only
+    if total == 0:
+        return 1.0
+    tail = sum(comb(total, k) for k in range(min(b_only, a_only) + 1))
+    return float(min(1.0, 2.0 * tail / 2**total))
+
+
+def discordant_pairs(truth: Sequence[str], first: Sequence[str], second: Sequence[str]) -> JsonObject:
+    """Count the images one version got right and the other got wrong, with the exact McNemar p-value.
+
+    Args:
+        truth: the reference class of each image.
+        first: the answers of version A.
+        second: the answers of version B.
+
+    Returns:
+        ``{b_only, a_only, floor, p_value}``.
+    """
+    b_only = sum(1 for t, a, b in zip(truth, first, second, strict=True) if b == t and a != t)
+    a_only = sum(1 for t, a, b in zip(truth, first, second, strict=True) if a == t and b != t)
+    return {
+        "b_only": b_only,
+        "a_only": a_only,
+        "floor": DISCORDANT_FLOOR,
+        "p_value": mcnemar_exact(b_only, a_only),
+    }
+
+
+def guarded(verdict: str, discordant: JsonObject) -> tuple[str, bool]:
+    """Hold back a verdict that too few discordant images support.
+
+    Args:
+        verdict: the verdict of the interval.
+        discordant: ``{b_only, a_only}``, the images right for one version only.
+
+    Returns:
+        The verdict (``no_clear_difference`` when held back) and whether it was held back.
+    """
+    if verdict == BETTER and int(discordant["b_only"]) < DISCORDANT_FLOOR:
+        return NO_CLEAR_DIFFERENCE, True
+    if verdict == WORSE and int(discordant["a_only"]) < DISCORDANT_FLOOR:
+        return NO_CLEAR_DIFFERENCE, True
+    return verdict, False
+
+
 def summary(card: JsonObject, measured: JsonObject) -> JsonObject:
     """Describe one side of a comparison.
 
@@ -157,7 +222,8 @@ def compare_versions(
         groups: image id to near-duplicate group.
 
     Returns:
-        ``{a, b, primary, verdict, n, groups, floor, difference, classes, resamples, seed}``; ``difference``
+        ``{a, b, primary, verdict, blocked, n, groups, floor, discordant, difference, classes, resamples,
+        seed}``; ``discordant`` is ``{b_only, a_only, floor, p_value}`` (exact McNemar); ``difference``
         (``{value, low, high}`` of the macro-F1 of B minus A) is there unless the verdict is
         ``not_enough_data``.
 
@@ -184,6 +250,7 @@ def compare_versions(
     measured_a = measure(truth, first, ["uncertain"] * len(truth), group_ids)
     measured_b = measure(truth, second, ["uncertain"] * len(truth), group_ids)
     per_class = {name: truth.count(name) for name in sorted(set(truth))}
+    discordant = discordant_pairs(truth, first, second)
     result: JsonObject = {
         "a": summary(card_a, measured_a),
         "b": summary(card_b, measured_b),
@@ -191,6 +258,8 @@ def compare_versions(
         "n": len(truth),
         "groups": len(set(group_ids)),
         "floor": FLOOR_PER_CLASS,
+        "discordant": discordant,
+        "blocked": False,
         "classes": [{"class": name, "n": count} for name, count in per_class.items()],
         "resamples": RESAMPLES,
         "seed": SEED,
@@ -198,4 +267,5 @@ def compare_versions(
     if any(count < FLOOR_PER_CLASS for count in per_class.values()):
         return {**result, "verdict": NOT_ENOUGH_DATA}
     value, low, high = paired_difference(truth, first, second, group_ids)
-    return {**result, "verdict": verdict_of(low, high), "difference": estimate(value, low, high)}
+    verdict, blocked = guarded(verdict_of(low, high), discordant)
+    return {**result, "verdict": verdict, "blocked": blocked, "difference": estimate(value, low, high)}

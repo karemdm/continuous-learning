@@ -68,7 +68,7 @@ from continuous_learning.ml.heads import (
 )
 from continuous_learning.ml.measure import measure
 from continuous_learning.ml.models import HEAD_FILE, list_cards, reserve_number, write_card, write_head
-from continuous_learning.ml.ranking import most_useful_order
+from continuous_learning.ml.ranking import most_useful_order, pool_of
 from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.versions import (
     CANCELLED,
@@ -276,6 +276,7 @@ def useful_order(
     predictions: Predictions,
     entries: dict[str, LabelEntry | None],
     groups: dict[str, str],
+    round_number: int = 1,
 ) -> list[tuple[str, str | None]]:
     """Order the images a version answered for, most useful first (``ml/ranking.py``).
 
@@ -289,6 +290,8 @@ def useful_order(
         predictions: the answers of the version for ``ids``.
         entries: the label index entry of every image.
         groups: the near-duplicate group of each image (an image without one is its own group).
+        round_number: the round of the learning (its version number): the order explores in the first rounds
+            and refines from the third (``ml/ranking.py``).
 
     Returns:
         ``(image id, reason)``, most useful first.
@@ -304,6 +307,7 @@ def useful_order(
         predictions.margin[rows],
         [predictions.level[row] for row in rows],
         [groups.get(ids[row], ids[row]) for row in rows],
+        pool=pool_of(round_number),
     )
     return [(ids[rows[int(index)]], reason) for index, reason in zip(order.rows, order.reasons, strict=True)]
 
@@ -579,7 +583,8 @@ def learn_steps(
     }
     write_card(project_dir, number, card, support_ids)
     write_answers(project_dir, number, dict(guesses))
-    write_order(project_dir, number, useful_order(ids, targets, vectors, predictions, entries, by_image))
+    ordered = useful_order(ids, targets, vectors, predictions, entries, by_image, number)
+    write_order(project_dir, number, ordered)
     written = 0
     if writes_suggestions(project_dir, annotation_type, number):
         written = labels.suggest_many(

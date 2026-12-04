@@ -5,6 +5,7 @@
  * @module components/version-list
  */
 
+import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatDate, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
@@ -24,6 +25,7 @@ import { drawVersionCard, isFinetuned, referenceCell, versionName } from "./vers
 export function createVersionList(ctx) {
   let opened = null;
   let predicting = null;
+  let rounds = new Map();
   const view = { open: false };
   const empty = el("section", { class: "empty" }, el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("queue")), el("h2", { text: t("ui.models.versions.empty_title") }), el("p", { text: t("ui.models.versions.empty_text") }), el("button", { type: "button", class: "btn btn-secondary", text: t("ui.models.runs.empty_button"), onclick: () => ctx.openTrain() }));
   const banner = el("p", { class: "versions-line", hidden: true });
@@ -80,6 +82,20 @@ export function createVersionList(ctx) {
   };
 
   /**
+   * Read what was done with the suggestions of each round (accepted without edit) and draw the card again.
+   * @returns {Promise<void>} resolves when the rounds were read (what was shown stays if they cannot be).
+   */
+  async function readRounds() {
+    try {
+      const answer = await api(`${ctx.base}/review/rounds`, { quiet: true });
+      rounds = new Map(answer.rounds.map((item) => [item.model, item]));
+      paint();
+    } catch (error) {
+      /* the line is optional */
+    }
+  }
+
+  /**
    * Draw the table, the card of the version opened and the line about the current version.
    */
   function paint() {
@@ -112,7 +128,7 @@ export function createVersionList(ctx) {
     const narrow = new Set([3]);
     table.replaceChildren(el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.versions.caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: `${narrow.has(index) ? "hide-narrow" : ""}${index === 2 ? " num" : ""}`.trim() }, index === head.length - 1 ? el("span", { class: "sr-only", text: t(key) }) : t(key))))), el("tbody", {}, ...rows)));
     const card = cards.find((item) => item.number === opened);
-    detail.replaceChildren(drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, canCompare: cards.length >= 2, view, actions, predicting: isFinetuned(card) && card.number === current ? predicting : null }));
+    detail.replaceChildren(drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, canCompare: cards.length >= 2, view, actions, predicting: isFinetuned(card) && card.number === current ? predicting : null, review: rounds.get(card.number) ?? null }));
   }
 
   /**
@@ -121,9 +137,11 @@ export function createVersionList(ctx) {
   function repaint() {
     paint();
     compare.repaint();
+    readRounds();
   }
 
   paint();
+  readRounds();
   return {
     element,
     repaint,

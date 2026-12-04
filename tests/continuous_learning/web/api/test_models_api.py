@@ -364,3 +364,8 @@ def test_the_errors_layer_of_label_compares_the_answer_with_the_boxes_drawn(clie
         "missed",
     }
     assert client.get(f"{base}/models/9/image-errors/{alone}").status_code == 404
+
+
+def test_the_review_rounds_start_empty(client, tmp_path, fake_families, fake_components, colour_image):
+    pid = project(client, tmp_path, fake_families, fake_components, colour_image)
+    assert client.get(f"/api/projects/{pid}{TYPE}/review/rounds").json() == {"rounds": []}
