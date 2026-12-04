@@ -1584,6 +1584,20 @@ def test_box_suggestions_go_only_to_images_nobody_labelled_and_never_change_rev(
         labels.suggest_boxes_many(pid, [], annotation_type="classification")
 
 
+def test_a_box_drawn_beside_a_pending_suggestion_never_makes_the_image_labeled(labels, boxes_project):
+    """Issue #646: a box drawn on an image in review made it labeled while its suggestion waited."""
+    pid, ids = boxes_project
+    labels.suggest_boxes_many(pid, [(ids[0], box_answer(LIKELY_BOX, UNSURE_BOX))])
+    labels.set_boxes(pid, ids[0], [box("c002", [0.5, 0.0, 0.5, 0.5])], 0)
+    summary = labels.summary(pid, annotation_type="detection")
+    assert (summary.labeled, summary.unlabeled) == (0, summary.total_images)
+    assert summary.per_class["c002"] == 1  # the drawn box still counts for its class
+    accepted = labels.review(pid, ids[0], 1, [ReviewOp("s2", "accept")], annotation_type="detection")
+    assert labels.summary(pid, annotation_type="detection").labeled == 0  # one suggestion still waits
+    labels.review(pid, ids[0], accepted.rev, [ReviewOp("s1", "reject")], annotation_type="detection")
+    assert labels.summary(pid, annotation_type="detection").labeled == 1  # every suggestion answered
+
+
 def test_the_stale_answer_to_a_suggested_box_names_the_suggestion_that_replaced_it(labels, boxes_project):
     pid, ids = boxes_project
     labels.suggest_boxes_many(pid, [(ids[0], box_answer(LIKELY_BOX, model=3, run="j9"))])

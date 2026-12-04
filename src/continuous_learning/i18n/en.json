@@ -838,7 +838,7 @@
   "ui.label.auto": "Go to the next image after labeling",
   "ui.label.image_failed": "The image could not be loaded.",
   "ui.label.progress.title": "Labeling progress",
-  "ui.label.progress.hint": "Images with a box, marked complete or with a class marked as not here. The tabs split the images into To label, Suggestions to review and Labeled: the images that still have suggestions to answer count here but stay under Suggestions to review.",
+  "ui.label.progress.hint": "Images with a box, marked complete or with a class marked as not here, and no suggestion left to answer: the same images as the Labeled tab. An image whose suggestions still wait for an answer stays under Suggestions to review, even with boxes drawn.",
   "ui.label.progress.text": "{labeled} of {total} labeled ({percent})",
   "ui.label.progress.done": "Everything that can be labeled is labeled.",
   "ui.label.progress.unlabeled.zero": "No image left to label",

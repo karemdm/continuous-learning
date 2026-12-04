@@ -332,6 +332,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     currentClass: () => byId.get(currentId) ?? null,
     classOf: (id) => byId.get(id),
     digitOf: (id) => { const place = classes.findIndex((item) => item.id === id); return place >= 0 && place < 9 ? place + 1 : null; },
+    suggestionAt: (point) => review.hasAt(point),  // with the Box tool a click on a suggestion selects it (issue #646)
+    pickSuggestion: (point) => review.pickAt(point),
   });
   editor.setFill(fill);
   const threshold = createBoxThreshold({
@@ -1075,13 +1077,15 @@ export async function mountBoxes(root, project, signal, scope, restart) {
 
   /**
    * Move the counters at once when a change makes an image labeled or unlabeled or adds or removes the last box of a
-   * class: the header, the tabs (To label and Labeled, unless suggestions still wait on the image, which keeps it in
-   * review) and the classes. The summary read after the save confirms them, so the numbers never trail the last action.
+   * class: the header, the tabs (To label and Labeled) and the classes. An image whose suggested boxes still wait for
+   * an answer stays in review, so a box drawn there never makes it labeled (issue #646, the rule of the server). The
+   * summary read after the save confirms them, so the numbers never trail the last action.
    * @param {Object} before - the state of the image before the change.
    * @param {Object} after - its state after the change.
    */
   function recount(before, after) {
-    const delta = Number(isLabeled(after)) - Number(isLabeled(before));
+    const waiting = review.tally().total > 0;
+    const delta = waiting ? 0 : Number(isLabeled(after)) - Number(isLabeled(before));
     const was = new Set(before.boxes.map((box) => box.class_id));
     const now = new Set(after.boxes.map((box) => box.class_id));
     const perClass = { ...summary.per_class };
@@ -1097,7 +1101,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       progress.update(summary);
       picker.setCounts(summary.per_class);
     }
-    if (delta !== 0 && counts && review.list().length === 0) {
+    if (delta !== 0 && counts) {
       counts = { ...counts, to_label: Math.max(0, counts.to_label - delta), labeled: Math.max(0, counts.labeled + delta) };
       reviewFilter.setCounts(counts, loadedModel);
     }

@@ -640,6 +640,28 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
   return {
     open,
     /**
+     * Tell whether a suggestion that waits for an answer is drawn under a point (the Box tool asks before a click
+     * begins a box, issue #646).
+     * @param {{x: number, y: number}} point - the point, relative to the image.
+     * @returns {boolean} true when one is.
+     */
+    hasAt: (point) => boxesUnder(onScreen(), point).length > 0,
+    /**
+     * Select the suggestion a click at a point takes (the Box tool, issue #646): the smallest one there, and a
+     * repeated click goes on to the next one under the pointer, as with the Select tool.
+     * @param {{x: number, y: number}} point - the point, relative to the image.
+     */
+    pickAt(point) {
+      const next = clickTarget(boxesUnder(onScreen(), point), selectedId);
+      if (next === null) {
+        return;
+      }
+      if (next !== selectedId) {
+        select(next, true);
+      }
+      onPick(next);  // a box of the person gives up the selection
+    },
+    /**
      * Drop every suggestion read so far (a newer version was chosen to be shown).
      */
     forgetAll() {

@@ -724,7 +724,7 @@ label: it changes no count of Overview, no support and no export.
   none left means no class filter. The reference does not take classes: choosing a class leaves it.
 
 **Class per image** (available; built for 5 classes and for 500)
-- **Layout**: progress on top ("43 of 120 labeled", with a tooltip that says it counts every image with a box, complete or "not here", while the tabs keep the images that still have suggestions under Suggestions to review; the count of a class is images, and its tooltip says so; after an edit the header, the tabs and the class counts move at once and the server confirms them a moment later; and a bar split in one coloured segment per class, with the biggest
+- **Layout**: progress on top ("43 of 120 labeled", with a tooltip that says it counts every image with a box, complete or "not here" and no suggestion left to answer, the same images as the Labeled tab: an image whose suggestions wait for an answer stays under Suggestions to review even with boxes drawn, so drawing a box there never makes it labeled; the count of a class is images, and its tooltip says so; after an edit the header, the tabs and the class counts move at once and the server confirms them a moment later; and a bar split in one coloured segment per class, with the biggest
   classes and their counts); then the queue (filter chips All / Unlabeled / Labeled and the class filter, thumbnails with the
   class colour and name of each labelled image, the current one with a heavier border and an inverted number), the
   big image (fits the panel; wheel or pinch zoom towards the pointer, drag to pan, double click toggles, swipe sideways
@@ -766,7 +766,11 @@ label: it changes no count of Overview, no support and no export.
 - Never fire a shortcut while a text field has focus (typing "3" in a class name must not label the image).
 
 **Boxes** (built for detection, `box-screen.js`, design of issue #202): `V` select/move, `B` box (drag, or two clicks
-one per corner; the tool stays on for the next box), `Delete`; a new box takes the **current class** (the
+one per corner; the tool stays on for the next box), `Delete`; with the Box tool, as in Label Studio and Roboflow, a
+click on a suggested box or a box of the person selects it (suggestions first, the smallest under the pointer, a
+repeated click goes on to the next one) instead of starting a box, a drag always draws (also from inside a box, for a
+part inside an object), a click on empty space places the first corner of a two-click box, and once that corner is
+placed the next click closes the box wherever it lands (issue #646); a new box takes the **current class** (the
 highlighted row of Classes; keys 1 to 9 or the search set it, and also change the class of the selected box; a class
 typed in the search is created in place). A box is a 2 px class-colour outline between a 1 px black line inside and
 a 1 px white line outside (3 px and 1.5 px on the hovered or selected box), no fill by default, with a 20 px chip

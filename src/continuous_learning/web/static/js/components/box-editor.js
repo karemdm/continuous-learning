@@ -12,7 +12,8 @@
  * are relative `[x, y, w, h]`.
  *
  * Tools: `select` (click selects, drag moves, handles resize, empty space pans when zoomed), `box` (drag draws a
- * box of the current class and keeps the tool; two clicks, one per corner, draw it without dragging) and `pan`
+ * box of the current class and keeps the tool, also from inside another box; a click on a suggestion or a box
+ * selects it, as with `select`; two clicks on empty space, one per corner, draw a box without dragging) and `pan`
  * (the canvas takes the pointer). A drag shorter than 4
  * screen pixels is a click. Overlapping boxes follow `box-pick.js`: boxes are drawn largest first, a press takes
  * the selected box when it is under the pointer and else the smallest one there, and a click on the selected box
@@ -25,7 +26,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { boxesUnder, clickTarget, drawOrder, pressTarget } from "./box-pick.js";
+import { boxesUnder, boxToolClick, clickTarget, drawOrder, pressTarget } from "./box-pick.js";
 import { keepChipsInside } from "./chip-fit.js";
 import { onColor } from "./class-chip.js";
 
@@ -180,11 +181,14 @@ export function resizeBox([x, y, w, h], handle, dx, dy, minW, minH) {
  * @param {Function} options.currentClass - gives the class a new box takes (`{id, name, color}`), or null.
  * @param {Function} options.classOf - gives the class of an id (`{id, name, color}`), or undefined.
  * @param {Function} options.digitOf - gives the shortcut digit (1 to 9) of a class id, or null.
+ * @param {Function} [options.suggestionAt] - tells whether a suggested box that waits for an answer is under a point
+ *   (relative `{x, y}`); the Box tool then hands the click to `pickSuggestion`.
+ * @param {Function} [options.pickSuggestion] - selects the suggested box a click at a point takes.
  * @returns {Object} the editor: `setImage`, `setBoxes`, `boxes`, `select`, `selected`, `setHover`, `setTool`,
  *   `tool`, `setZoom`, `setFill`, `setPeek`, `nudge`, `resizeBy`, `addAtCentre`, `deleteSelected`, `deleteAll`, `setVisibility`, `duplicate`,
  *   `deleteBox`, `setClassOfSelected`, `cancel`, `walk`, `describe`, `sizeText` and `render`.
  */
-export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf }) {
+export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf, suggestionAt = () => false, pickSuggestion = () => undefined }) {
   let boxes = [];
   let hiddenIds = new Set();
   let isolatedClass = null;
@@ -445,14 +449,16 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
     const frame = shapes.querySelector(".box-shape.is-selected")?.getBoundingClientRect();
     const handle = touch ? (frame ? pickHandle(frame, event.clientX, event.clientY) : null) : event.target.closest?.("[data-handle]")?.dataset.handle;
     // the box is found by geometry, not by the element on top, so a box inside another one can be reached
-    const under = event.target.closest?.("[data-box]") ? boxesUnder(boxes.filter((box) => !hiddenIds.has(box.id)), at) : [];
-    const picked = pressTarget(under, selectedId);
+    const reachable = boxes.filter((box) => !hiddenIds.has(box.id));
     if (tool === "box") {
       event.stopPropagation();
       surface.setPointerCapture(event.pointerId);
-      gesture = { kind: "draw", start: corner ?? at, down: at, touch, startX: event.clientX, startY: event.clientY, bbox: corner === null ? null : spanned(corner, at) };
+      // the boxes take no pointer with this tool, so the ones under a click are found by geometry (issue #646)
+      gesture = { kind: "draw", start: corner ?? at, down: at, touch, startX: event.clientX, startY: event.clientY, bbox: corner === null ? null : spanned(corner, at), under: boxesUnder(reachable, at), before: selectedId };
       return;
     }
+    const under = event.target.closest?.("[data-box]") ? boxesUnder(reachable, at) : [];
+    const picked = pressTarget(under, selectedId);
     if (handle && selectedId !== null) {
       event.stopPropagation();
       surface.setPointerCapture(event.pointerId);
@@ -527,12 +533,21 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
     readout.hidden = true;
     const moved = Math.hypot(event.clientX - done.startX, event.clientY - done.startY) >= (done.touch ? TAP_TOUCH_PX : CLICK_PX);
     if (done.kind === "draw" && event.type !== "pointercancel" && !moved) {
-      if (corner === null) {
-        corner = done.start;  // a click: the first corner of a box drawn with two clicks
+      const click = boxToolClick({ corner: corner !== null, suggestion: corner === null && suggestionAt(done.down), box: (done.under ?? []).length > 0 });
+      if (click === "suggestion") {
+        pickSuggestion(done.down);  // a click on a suggestion selects it, as with the Select tool
+        return;
+      }
+      if (click === "box") {
+        select(clickTarget(done.under, done.before));  // a repeated click goes on to the next box under the pointer
+        return;
+      }
+      if (click === "corner") {
+        corner = done.start;  // a click on empty space: the first corner of a box drawn with two clicks
         showCorner(corner);
         return;
       }
-      corner = null;  // the second click closes the box from the first corner
+      corner = null;  // the second click closes the box from the first corner, wherever it lands
       showCorner(null);
       if (done.bbox !== null && done.bbox[2] * size.width >= 1 && done.bbox[3] * size.height >= 1) {
         add(done.bbox);

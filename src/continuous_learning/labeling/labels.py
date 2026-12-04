@@ -783,7 +783,8 @@ class LabelSummary:
     Attributes:
         annotation_type: the annotation type counted.
         total_images: images of the project.
-        labeled: images with a label in the annotation type (a class, or objects).
+        labeled: images with a label in the annotation type (a class, or objects) and no suggestion
+            waiting for an answer (an image with a drawn box and a suggested box nobody answered waits).
         unlabeled: ``total_images - labeled`` (an image with a damaged label file counts here).
         per_class: images per class id, every class of the annotation type included (0 when none); for an
             annotation type of boxes, the images with at least one box of the class.
@@ -2396,7 +2397,8 @@ class Labels:
         for entry in found:
             counts.update(class_id for class_id, _ in entry.boxes)
             boxes.update(dict(entry.boxes))
-        labeled = sum(1 for entry in found if entry.labeled)
+        # an image whose suggestions wait for an answer is in review, not labeled (as in ``review_counts``)
+        labeled = sum(1 for entry in found if entry.labeled and not is_pending(entry))
         class_ids = [item.id for item in project.classes_of(annotation_type)]
         reference = reference_summary(found, class_ids)
         if any(entry.reference == BOX_REFERENCE for entry in found):

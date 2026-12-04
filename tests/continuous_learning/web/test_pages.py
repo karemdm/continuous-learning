@@ -2377,6 +2377,44 @@ def test_a_box_inside_another_can_be_selected_and_a_repeated_click_walks_the_box
     ]
 
 
+@needs_node
+def test_with_the_box_tool_a_click_on_a_suggestion_or_a_box_selects_it_and_a_drag_draws():
+    """Issue #646: with the Box tool a click on a suggestion began a two-click box instead of selecting it."""
+    expression = (
+        "[boxToolClick({corner: false, suggestion: true, box: false}),"
+        " boxToolClick({corner: false, suggestion: true, box: true}),"
+        " boxToolClick({corner: false, suggestion: false, box: true}),"
+        " boxToolClick({corner: false, suggestion: false, box: false}),"
+        " boxToolClick({corner: true, suggestion: true, box: true})]"
+    )
+    shown = node_json(("components", "box-pick.js"), "boxToolClick", expression)
+    # suggestions first (on top), then the boxes of the person, else the first corner; a placed corner closes
+    assert shown == ["suggestion", "suggestion", "box", "corner", "close"]
+    editor = read_static("js", "components", "box-editor.js")
+    finish = editor[editor.index("  const finish = (event) => {") :]
+    finish = finish[: finish.index("\n  };\n")]
+    # only a click (no move) is asked: a drag always draws, also from inside a box
+    assert 'if (done.kind === "draw" && event.type !== "pointercancel" && !moved) {' in finish
+    assert "suggestionAt(done.down)" in finish and "pickSuggestion(done.down)" in finish
+    assert "select(clickTarget(done.under, done.before))" in finish
+    screen = read_static("js", "components", "box-screen.js")
+    assert "suggestionAt: (point) => review.hasAt(point)" in screen
+    assert "pickSuggestion: (point) => review.pickAt(point)" in screen
+    review = read_static("js", "components", "box-review.js")
+    pick = review[review.index("    pickAt(point) {") :]
+    pick = pick[: pick.index("\n    },\n")]
+    assert "clickTarget(boxesUnder(onScreen(), point), selectedId)" in pick and "onPick(next)" in pick
+
+
+def test_a_box_drawn_while_suggestions_wait_never_moves_the_labeled_count():
+    """Issue #646: the header went from 5 to 6 of 12 labeled although the suggestion was still pending."""
+    screen = read_static("js", "components", "box-screen.js")
+    recount = screen[screen.index("  function recount(before, after) {") :]
+    recount = recount[: recount.index("\n  }\n")]
+    assert "const waiting = review.tally().total > 0;" in recount
+    assert "const delta = waiting ? 0 :" in recount
+
+
 def test_a_moved_suggestion_keeps_its_place_and_delete_rejects_a_suggestion():
     # issue #627: selecting another suggestion put a moved one back, and Delete did nothing on a suggestion
     review = read_static("js", "components", "box-review.js")

@@ -837,7 +837,7 @@
   "ui.label.classes": "Classes",
   "ui.label.auto": "Ir para a próxima imagem depois de rotular",
   "ui.label.image_failed": "Não foi possível carregar a imagem.",
-  "ui.label.progress.hint": "Imagens com uma caixa, marcadas como completas ou com uma classe marcada como ausente. As abas dividem as imagens em Para rotular, Sugestões para revisar e Rotuladas: as imagens que ainda têm sugestões para responder contam aqui, mas ficam em Sugestões para revisar.",
+  "ui.label.progress.hint": "Imagens com uma caixa, marcadas como completas ou com uma classe marcada como ausente, e sem sugestão para responder: as mesmas imagens da aba Rotuladas. Uma imagem cujas sugestões ainda esperam resposta fica em Sugestões para revisar, mesmo com caixas desenhadas.",
   "ui.label.progress.title": "Progresso do rótulo",
   "ui.label.progress.text": "{labeled} de {total} rotuladas ({percent})",
   "ui.label.progress.done": "Tudo o que dá para rotular está rotulado.",
