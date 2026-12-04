@@ -17,7 +17,7 @@ import { setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
 import { formatDate } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { projectHref } from "../shell/routes.js";
+import { projectHref, readQuery, withQueryKey } from "../shell/routes.js";
 import { withTypes } from "../shell/types.js";
 
 /**
@@ -83,12 +83,10 @@ export async function showProject(root, id, section) {
       {
         onAddClasses: () => {
           if (section !== "settings") {
-            window.location.hash = projectHref(project.id, "settings");  // the classes are managed in Settings
+            window.location.hash = projectHref(project.id, "settings", null, null, { focus: "classes" });  // the classes are managed in Settings, which opens on the field
             return;
           }
-          const field = q("#class-name");
-          field.scrollIntoView({ block: "center" });
-          field.focus();
+          focusClassField();
         },
         onTypeAdded: async () => {
           project = await withTypes(project);
@@ -96,6 +94,15 @@ export async function showProject(root, id, section) {
         },
       },
     );
+  }
+
+  /**
+   * Scroll to the field that adds a class and put the cursor in it.
+   */
+  function focusClassField() {
+    const field = q("#class-name");
+    field.scrollIntoView({ block: "center" });
+    field.focus();
   }
 
   /**
@@ -108,6 +115,10 @@ export async function showProject(root, id, section) {
       const panel = q("#class-panel");
       panel.hidden = false;
       mountClassPanel(panel, project, () => showSummary());
+      if (readQuery(window.location.hash).focus === "classes") {  // "Add classes" of the Overview, once
+        window.history.replaceState(null, "", withQueryKey(window.location.hash, "focus", ""));
+        focusClassField();
+      }
     }
     showSummary();
   }

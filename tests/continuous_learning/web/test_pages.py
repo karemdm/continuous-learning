@@ -2942,3 +2942,14 @@ def test_train_waits_for_examples_and_no_card_shows_what_was_measured_on_this_ma
         assert "m{a}" in texts(language)["error.models_not_comparable"]
         for key in ("ui.models.runs.col_duration", "ui.models.card.took", "ui.models.card.weights"):
             assert key not in texts(language)
+
+
+def test_add_classes_of_the_overview_opens_settings_on_the_field_and_deleting_speaks_plainly():
+    page = read_static("js", "pages", "project.js")
+    assert 'focus: "classes"' in page and 'readQuery(window.location.hash).focus === "classes"' in page
+    for language in ("en", "pt"):
+        for key in ("ui.project.danger.body", "ui.project.delete_recover"):
+            assert not re.search(r"folder|pasta|workspace", texts(language)[key], re.IGNORECASE), (
+                language,
+                key,
+            )
