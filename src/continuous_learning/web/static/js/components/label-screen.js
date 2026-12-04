@@ -955,7 +955,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     const refused = shown && byId.has(shown) ? t("ui.review.rejected_class", { name: byId.get(shown).name }) : t("ui.review.rejected");
     const said = { accept: t("ui.review.accepted", { name }), correct: t("ui.review.corrected", { name }), reject: refused }[action];
     const text = held && action !== "reject" ? `${said} ${t("ui.review.left_measure")}` : said;
-    showToast(text, { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), onAction: undo, timeout: 6000 });
+    showToast(text, { kind: "ok", plain: true, group: "review-answer", actionLabel: t("ui.label.undo"), onAction: undo, timeout: 6000 });
   }
 
   /**

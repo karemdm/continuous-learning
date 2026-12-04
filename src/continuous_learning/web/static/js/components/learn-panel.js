@@ -142,13 +142,15 @@ export function againText(newest, fresh, current) {
  *   live in the popover of `autoBar` ("Learn again on its own: Off · Set up", put it in the header), out of the page flow.
  * @param {Function} [options.onOpenVersion] - called with the number of the version a learning made when the person
  *   follows the link of the toast (Models shows it in Versions; the other screens go to Models).
+ * @param {boolean} [options.toTrain] - a type of boxes learns in a job of Models > Train, not here: the button opens
+ *   Train instead of asking for a learning (Data uses it).
  * @param {boolean} [options.autoLearn] - draw at the bottom of the card the row "Learn again on its own" (the switch,
  *   the number of new examples and what it is doing); Models and Label do.
  * @returns {{button: HTMLElement, card: HTMLElement, autoBar: HTMLElement|null, refresh: Function, busy: Function, latest: Function}} the
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
-export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = () => ({}), getBlock = () => "", primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false }) {
+export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = () => ({}), getBlock = () => "", primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false }) {
   const base = typePath(projectId, type);
   let info = null;
   let learnable = null;  // null until the families are read; false for a kind with no learning family yet
@@ -159,7 +161,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   let failureCode = "";
 
   const reason = el("span", { class: "learn-reason muted", id: `learn-reason-${projectId}` });
-  const button = el("button", { type: "button", class: `btn ${primary ? "btn-primary" : "btn-secondary"} learn-button`, onclick: () => start(false) }, icon("sparkle"), el("span", { class: "learn-label" }));
+  const button = el("button", { type: "button", class: `btn ${primary ? "btn-primary" : "btn-secondary"} learn-button`, onclick: () => (toTrain ? openTrain() : start(false)) }, icon("sparkle"), el("span", { class: "learn-label" }));
   const wrap = el("div", { class: "learn-host" }, button, reason);
   const title = el("p", { class: "learn-title" });
   const bar = el("progress", { class: "import-bar learn-bar", max: "100", hidden: true });
@@ -196,24 +198,27 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   function paint() {
     const state = info?.state;
     const newest = info?.models?.[0] ?? null;
-    button.querySelector(".learn-label").textContent = newest ? t("ui.learn.button_again", { model: newest.number + 1 }) : t("ui.learn.button");
+    button.querySelector(".learn-label").textContent = toTrain ? t("ui.learn.to_train") : newest ? t("ui.learn.button_again", { model: newest.number + 1 }) : t("ui.learn.button");
     const later = learnable === false;  // no family of this kind yet: the route is not called at all
     const choice = getBlock();
-    const blocked = later || running !== null || !state || !state.can_learn || choice !== "";
+    const blocked = later || running !== null || !state || (!toTrain && !state.can_learn) || choice !== "";
     button.disabled = blocked;
-    const why = later ? t("ui.learn.reason.later") : state && !state.can_learn ? t("ui.learn.reason.few", { ready: state.classes_ready }) : choice;
+    const why = later ? t("ui.learn.reason.later") : state && !toTrain && !state.can_learn ? t("ui.learn.reason.few", { ready: state.classes_ready }) : choice;
     button.title = why || (newest ? t("ui.learn.help_again", { model: newest.number + 1 }) : t("ui.learn.help"));
+    if (toTrain) {
+      button.title = t("ui.learn.to_train.help");
+    }
     reason.textContent = why;
     reason.hidden = !reason.textContent;
     working.hidden = running === null;
     cancel.lastElementChild.textContent = t("ui.learn.cancel");
     cancel.disabled = running?.stopping === true;
     const shown = shownModel();
-    line.textContent = shown && !compact ? resultLine(shown) : "";
+    line.textContent = shown && !compact && !toTrain ? resultLine(shown) : "";
     line.hidden = running !== null || !line.textContent || failure !== null;
     paintFailure();
     const fresh = state?.new_since_last ?? 0;
-    hint.hidden = running !== null || !newest || !state.can_learn;
+    hint.hidden = toTrain || running !== null || !newest || !state.can_learn;
     hint.querySelector(".learn-hint-text").textContent = hint.hidden ? "" : `${compact ? learnedText(newest) : ""} ${againText(newest.number, fresh, info.current ?? null)}`.trim();
     const auto = learnable && state ? state.auto ?? null : null;
     autoRow?.update(auto);
@@ -342,6 +347,14 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     } catch (error) {
       /* the job may have ended in the meantime: the polling shows the outcome */
     }
+  }
+
+  /**
+   * Open Models on Train (the place where a type of boxes learns).
+   */
+  function openTrain() {
+    writeSetting(`models_tab_${projectId}`, "train");
+    window.location.hash = `#/p/${projectId}/models`;
   }
 
   /**

@@ -374,7 +374,7 @@ def submit_model_export(
         raise MlPythonUnavailable(probe.python, str(probe.error_params.get("reason", "")))
     missing = probe.missing(REQUIRED)
     if missing:
-        raise ExportNotInstalled(EXTRA, missing, str(probe.python))
+        raise ExportNotInstalled(EXTRA, missing)
     params = {"type": annotation_type, "model": number, "folder": str(target)}
     names = {item.id: item.name for item in project.classes_of(annotation_type)}
     if not finetuned:

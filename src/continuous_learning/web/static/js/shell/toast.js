@@ -22,9 +22,11 @@ const ANCHOR_GAP = 8;
  * @param {number} [options.timeout=5000] - milliseconds on screen; 0 keeps it until it is closed.
  * @param {boolean} [options.plain=false] - no "Done"/"Error" word in front (the message is one whole sentence;
  *   the colour of the bar still says ok or error).
+ * @param {string} [options.group] - a toast of the same group that is still on screen is replaced by this one, so a
+ *   run of answers (accept, reject, accept...) leaves one message, not a stack over the controls.
  * @returns {HTMLElement} the toast element.
  */
-export function showToast(message, { kind = "info", actionLabel, onAction, timeout = DEFAULT_MS, plain = false } = {}) {
+export function showToast(message, { kind = "info", actionLabel, onAction, timeout = DEFAULT_MS, plain = false, group = "" } = {}) {
   const region = document.getElementById("toasts");
   const toast = document.createElement("div");
   toast.className = `toast toast-${kind}`;
@@ -82,6 +84,10 @@ export function showToast(message, { kind = "info", actionLabel, onAction, timeo
   toast.addEventListener("focusin", pause);
   toast.addEventListener("focusout", start);
 
+  if (group) {
+    toast.dataset.group = group;
+    region.querySelectorAll(`.toast[data-group="${group}"]`).forEach((older) => older.remove());
+  }
   region.append(toast);
   while (region.children.length > MAX_VISIBLE) {
     region.firstElementChild.remove();

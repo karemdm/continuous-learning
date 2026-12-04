@@ -1871,7 +1871,7 @@ def test_a_model_export_without_the_onnx_package_shows_the_server_message_under_
         assert (
             "-m pip install" in text and ".[{extra}]" in text
         )  # the command, not only the name of the extra
-        assert "{python}" in text and "{missing}" in text
+        assert "{python}" not in text and "{missing}" in text
 
 
 @needs_node
@@ -2753,3 +2753,54 @@ def test_the_device_control_offers_automatic_cpu_and_gpu_and_disables_what_the_f
     assert gpu[1]["reason"] == "ui.models.train.device_for_family" and gpu[2]["value"] == "cuda:0"
     assert cpu[2]["reason"] == "ui.models.train.device_for_family" and cpu[1]["reason"] is None
     assert alone[2]["reason"] == "ui.models.train.device_none" and alone[0]["reason"] is None
+
+
+def test_data_sends_a_project_of_boxes_to_train_instead_of_asking_for_a_learning():
+    panel = read_static("js", "components", "learn-panel.js")
+    data = read_static("js", "components", "data-library.js")
+    # "Learn and suggest" is the memory learning of classification; boxes learn in Models > Train
+    assert "onclick: () => (toTrain ? openTrain() : start(false))" in panel
+    assert 'writeSetting(`models_tab_${projectId}`, "train")' in panel
+    assert "toTrain: BOX_TYPES.has(project.type)" in data
+    assert "line.textContent = shown && !compact && !toTrain" in panel
+    assert 'button.title = t("ui.learn.to_train.help")' in panel
+
+
+def test_the_toast_of_a_trained_version_says_where_the_suggestions_come_from():
+    train = read_static("js", "components", "train-panel.js")
+    assert "ui.models.train.done_pinned" in train and "ctx.info().current" in train
+    for language in ("en", "pt"):
+        words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert "{current}" in words["ui.models.train.done_pinned"]
+        assert "{current}" not in words["ui.models.train.done"]
+
+
+def test_a_review_answer_replaces_the_toast_of_the_one_before():
+    toast = read_static("js", "shell", "toast.js")
+    assert 'querySelectorAll(`.toast[data-group="${group}"]`)' in toast
+    for name in ("box-review.js", "label-screen.js"):
+        assert 'group: "review-answer"' in read_static("js", "components", name)
+
+
+def test_the_buttons_of_accept_in_batch_look_off_and_say_why_in_view():
+    box = read_static("js", "components", "box-threshold.js")
+    css = read_static("css", "label.css")
+    assert 'class: "threshold-why muted"' in box and 'aria-describedby", why.id' in box
+    assert ".threshold-foot .btn:disabled { opacity: 0.55;" in css
+
+
+def test_the_phone_layouts_of_train_and_review_fit_the_width():
+    models = read_static("css", "models.css")
+    label = read_static("css", "label.css")
+    assert ".picker-top { flex-wrap: wrap; }" in models and ".picker-crumb { white-space: normal;" in models
+    assert ".review-row-lower { grid-column: 1 / -1; flex-wrap: wrap;" in label
+    assert ".review-row-lower { grid-column: 2;" not in label  # the levels no longer scroll inside a column
+
+
+def test_no_text_names_the_machine_its_speed_or_a_local_path():
+    for language in ("en", "pt"):
+        words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert "{python}" not in words["error.export_not_installed"]
+        assert "CPU" not in words["ui.models.group.cnn.when"]
+    for manifest in (STATIC_DIR.parents[1] / "ml" / "families").glob("cls-memory-*/manifest.json"):
+        assert "Custa mais tempo" not in manifest.read_text(encoding="utf-8")

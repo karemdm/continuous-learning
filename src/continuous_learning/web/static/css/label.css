@@ -1116,16 +1116,15 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .review-source.is-quiet { position: absolute; inline-size: 1px; block-size: 1px; min-block-size: 0; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .review-row-lower .review-include { margin: 0; }
 @media (max-width: 767px) {
-  /* row 1: the three segments; row 2: the order (narrow) and the levels, which scroll inside their own row */
+  /* row 1: the three segments; row 2: the order; row 3: the levels, all of them in view (they wrap, never scroll) */
   .review-filter { grid-template-columns: minmax(0, 56%) minmax(0, 1fr); column-gap: var(--space-2); }
   .review-row-upper { display: contents; }
   .review-segments { grid-column: 1 / -1; }
-  .review-order { grid-column: 1; flex: none; }
+  .review-order { grid-column: 1 / -1; flex: none; }
   .review-order-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .review-order-select { inline-size: 100%; }
-  .review-row-lower { grid-column: 2; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .review-order-select { flex: 1 1 auto; min-inline-size: 0; inline-size: auto; }
+  .review-row-lower { grid-column: 1 / -1; flex-wrap: wrap; min-inline-size: 0; }
   .review-row-lower > * { flex: none; }
-  .review-filter:has(.review-order[hidden]) .review-row-lower { grid-column: 1 / -1; }
   .review-everything { display: none; }
   .review-filter > :not(.review-row-upper):not(.review-row-lower) { grid-column: 1 / -1; }
 }
@@ -1174,6 +1173,8 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .threshold-end { flex: none; font-size: var(--text-sm); color: var(--text-2); white-space: nowrap; }
 .threshold-range { flex: 1 1 8rem; min-inline-size: 6rem; max-inline-size: 22rem; accent-color: var(--brand); min-block-size: 24px; }
 .threshold-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.threshold-why { font-size: var(--text-sm); }
+.threshold-foot .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .threshold-count { font-size: var(--text-base); color: var(--text); font-variant-numeric: tabular-nums; }
 .threshold-ask { position: absolute; inset-inline: 0; inset-block-end: calc(100% + var(--space-1)); z-index: 6; box-shadow: var(--elev-2, 0 4px 16px rgb(0 0 0 / 0.18)); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 .threshold-ask[hidden] { display: none; }

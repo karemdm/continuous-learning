@@ -1073,6 +1073,9 @@ def run_measure(
         "weights": str(weights),
         "predict": items_of(images, project_id, targets),
     }
+    root = images.projects.workspace.root
+    component = component_specs(root, choice, False, context)
+    inputs.update(cache_inputs(root, choice))
     spec = worker_spec(
         context.job_id,
         choice.family,
@@ -1080,10 +1083,10 @@ def run_measure(
         choice.device,
         "predict",
         choice.params,
-        {},
+        component,
         inputs,
     )
-    folder = run_dir(images.projects.workspace.root, context.job_id)
+    folder = run_dir(root, context.job_id)
     outcome = run_worker(python, spec, folder, context, limits)
     if outcome.cancelled:
         shutil.rmtree(folder, ignore_errors=True)
@@ -1116,6 +1119,7 @@ def submit_measure(
     model: int,
     device: str = AUTO,
     limits: Limits | None = None,
+    components: Components | None = None,
 ) -> Job:
     """Queue "Measure again" of a version of boxes: a new prediction on the reference images it has now.
 
@@ -1130,6 +1134,7 @@ def submit_measure(
         model: the version (any, not only the current one).
         device: ``auto`` or a device id.
         limits: the watchdog times.
+        components: the component catalogue; None reads the in-tree one.
 
     Returns:
         The queued ``ml_measure`` job.
@@ -1141,6 +1146,7 @@ def submit_measure(
         ModelNotFound: if the version does not exist.
         ModelNotPredictable: if the version was not made by a detector that predicts in a worker.
         FamilyNotFound: if its family is no longer in the catalogue.
+        WeightsConsentRequired: if the weights of a component of the version are no longer downloaded.
     """
     require_type(images.projects.get(project_id), annotation_type)
     ensure_box_type(annotation_type)
@@ -1151,7 +1157,14 @@ def submit_measure(
     probe = devices.get()
     resolved = resolve_device(device, probe, runnable_kinds(family))
     check_ready(family, probe, resolved)
-    choice = DetectChoice(family, {"id": card["variant"]}, resolved, dict(card["params"]))
+    variant = next(
+        (item for item in family.variants if item["id"] == card["variant"]), {"id": card["variant"]}
+    )
+    parts = variant_parts(components or Components(), variant) if family.components else ()
+    require_consent_all(scheduler.workspace.root, parts, False)
+    choice = DetectChoice(
+        family, variant, resolved, dict(card["params"]), parts, dict(card.get("tuned") or {})
+    )
     run = partial(
         run_measure, images, labels, devices.python, project_id, annotation_type, choice, card, limits
     )

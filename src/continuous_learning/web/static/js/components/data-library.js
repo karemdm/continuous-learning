@@ -651,6 +651,7 @@ export async function mountLibrary(root, project, signal) {
     projectId: project.id,
     type: project.type,
     signal,
+    toTrain: BOX_TYPES.has(project.type),  // boxes learn in Models > Train
     fold: true,  // one line "Model m7, 55 examples. Details": the second sentence is behind the disclosure
     onLearned: () => {
       grid.reload(filter);

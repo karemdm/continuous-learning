@@ -143,6 +143,11 @@
 .pick-body > * { min-inline-size: 0; }
 .param-field input.input, .param-field select.input { max-inline-size: 100%; }
 .picker-top .btn { white-space: nowrap; }
+.picker { min-inline-size: 0; }
+.picker > * { min-inline-size: 0; }
+.picker-top { flex-wrap: wrap; }  /* the summary and "Restore" go on two lines at 375 px, never past the card */
+.picker-top > * { min-inline-size: 0; }
+.picker-summary { flex: 1 1 12rem; }
 
 /* while the data is read: grey bars in the shape of the tabs and of the Train layout (the same breakpoint) */
 .models-skeleton { display: grid; gap: var(--space-4); }
@@ -487,6 +492,7 @@
 @media (prefers-reduced-motion: reduce) { .group-card { transition: none; } }
 .picker-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-1); }
 .picker-crumb { padding: 0; min-block-size: var(--hit-min); font-weight: var(--weight-medium); color: var(--text); text-decoration: none; }
+.picker-crumb { white-space: normal; justify-content: flex-start; text-align: start; max-inline-size: 100%; min-inline-size: 0; }
 .picker-crumb:hover { text-decoration: underline; }
 .picker-sep { color: var(--muted); }
 @media (pointer: coarse) { .pick-details summary { display: inline-flex; align-items: center; min-block-size: 44px; } }

@@ -852,13 +852,10 @@ class ExportNotInstalled(AppError):
     Args:
         extra: the optional dependency group that installs it (``onnx``).
         missing: the packages that are missing.
-        python: the ML Python, so the message can give the command that installs the packages into it.
     """
 
-    def __init__(self, extra: str, missing: Sequence[str], python: str = "python") -> None:
-        super().__init__(
-            "export_not_installed", {"extra": extra, "missing": ", ".join(missing), "python": python}
-        )
+    def __init__(self, extra: str, missing: Sequence[str]) -> None:
+        super().__init__("export_not_installed", {"extra": extra, "missing": ", ".join(missing)})
 
 
 class WeightsDownloadFailed(AppError):

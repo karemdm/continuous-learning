@@ -214,6 +214,29 @@ def test_measuring_again_predicts_on_the_reference_it_has_now_and_keeps_the_card
     assert set(read_answers(kit.project_dir, 1)) >= set(found["references"]) | set(found["unlabelled"])
 
 
+handed: list[object] = []  # the components given to the worker by ``spy_on_worker_spec``
+REAL_WORKER_SPEC = detect.worker_spec
+
+
+def spy_on_worker_spec(job_id, family, variant, device, operation, params, component, inputs):
+    handed.append(component)
+    return REAL_WORKER_SPEC(job_id, family, variant, device, operation, params, component, inputs)
+
+
+def test_measuring_again_hands_the_networks_of_the_version_to_the_worker(kit, monkeypatch):
+    kit.populate(teach=6, references=12, unlabelled=0)
+    kit.scheduler.wait(kit.train().id, WAIT)
+    handed.clear()
+    monkeypatch.setattr(detect, "component_specs", lambda *_: {"model": {"id": "net"}})
+    monkeypatch.setattr(detect, "worker_spec", spy_on_worker_spec)
+    job = detect.submit_measure(
+        kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, "detection", 1, "cpu", FAST
+    )
+    done = kit.scheduler.wait(job.id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    assert handed == [{"model": {"id": "net"}}]
+
+
 def test_a_cancelled_measure_again_changes_nothing(kit):
     kit.populate(teach=6, references=12, unlabelled=0)
     kit.scheduler.wait(kit.train().id, WAIT)

@@ -57,12 +57,15 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, 
   const more = el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => showMore() });
   const accept = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-accept", onclick: () => askAcceptAll() });
   const batch = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-batch", onclick: () => onBatch() });
+  const why = el("span", { class: "threshold-why muted", id: "threshold-why", hidden: true });  // the reason the buttons are off, in view (a title is not seen on touch)
+  accept.setAttribute("aria-describedby", why.id);
+  batch.setAttribute("aria-describedby", why.id);
   const ask = el("div", { class: "threshold-ask", role: "group", hidden: true });
   const element = el(
     "div",
     { class: "box-threshold", role: "group", hidden: true },
     el("div", { class: "threshold-line" }, few, slider, many, toggles),
-    el("div", { class: "threshold-foot" }, count, more, accept, batch),
+    el("div", { class: "threshold-foot" }, count, more, why, accept, batch),
     ask,
   );
 
@@ -141,6 +144,8 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, 
     batch.disabled = batchBoxes === 0;
     batch.title = batchBoxes === 0 ? t("ui.boxreview.accept_all.none") : "";
     batch.setAttribute("aria-disabled", String(batchBoxes === 0));
+    why.textContent = (tally.total > 0 && accept.disabled) || batch.disabled ? t("ui.boxreview.accept_all.none") : "";
+    why.hidden = why.textContent === "";
     element.hidden = tally.total === 0 && batchBoxes === 0;
     element.classList.toggle("is-batch-only", tally.total === 0);
     ask.hidden = !asking;

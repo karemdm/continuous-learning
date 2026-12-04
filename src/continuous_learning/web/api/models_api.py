@@ -646,6 +646,7 @@ def measure_again(
     images: ImagesDep,
     labels: LabelsDep,
     families: FamiliesDep,
+    components: ComponentsDep,
     devices: DevicesDep,
 ) -> JobOut:
     """Measure a version of boxes again on the reference images it has now (a new prediction run).
@@ -662,6 +663,7 @@ def measure_again(
         images: the image store.
         labels: the label store.
         families: the family catalogue.
+        components: the component catalogue.
         devices: the device probe.
 
     Returns:
@@ -669,7 +671,16 @@ def measure_again(
         ``type_not_available`` for a type that is not of boxes.
     """
     job = detect.submit_measure(
-        scheduler, images, labels, families, devices, project_id, annotation_type, number, body.device
+        scheduler,
+        images,
+        labels,
+        families,
+        devices,
+        project_id,
+        annotation_type,
+        number,
+        body.device,
+        components=components,
     )
     return job_out(job)
 

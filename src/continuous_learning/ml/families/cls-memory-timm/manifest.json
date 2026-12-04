@@ -53,8 +53,8 @@
         "type": "boolean", "default": false,
         "x-label": {"pt": "Imagens sem orientação", "en": "Images have no orientation"},
         "x-help": {
-          "pt": "Para texturas, peças e imagens sem \"em cima\": o embedding de cada imagem é a média das rotações. Custa mais tempo uma vez por imagem; não serve para cenas naturais.",
-          "en": "For textures, parts and pictures with no \"up\": the embedding of each image is the mean over its rotations. Costs more time once per image; not for natural scenes."
+          "pt": "Para texturas, peças e imagens sem \"em cima\": o embedding de cada imagem é a média das rotações. Não serve para cenas naturais.",
+          "en": "For textures, parts and pictures with no \"up\": the embedding of each image is the mean over its rotations. Not for natural scenes."
         }
       },
       "symmetries": {

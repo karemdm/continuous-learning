@@ -5,7 +5,8 @@
  * A family that learns from the examples (memory) starts the same "learn and suggest" job as Label and Data, with the
  * choices made here. A fine-tuning family starts `POST .../train`; the first time the weights are not downloaded
  * the server asks for consent, and the dialog says the size, the licence and where they are kept. Nothing is promoted
- * here: a trained version waits in Versions until a person makes it current.
+ * here: a version only becomes the one that keeps the suggestions when a person makes it current in Versions; until
+ * then the newest version writes them, as in the memory families.
  * @module components/train-panel
  */
 
@@ -308,7 +309,9 @@ export function createTrainPanel(ctx) {
     } else if (ended.state === "cancelled") {
       showToast(t("ui.models.train.cancelled"), { kind: "info" });
     } else if (ended.state === "done") {
-      showToast(t("ui.models.train.done", { model: ended.result?.model ?? "" }), { kind: "ok" });
+      const model = ended.result?.model ?? "";
+      const pinned = ctx.info().current ?? null;  // a version made current earlier keeps the suggestions
+      showToast(pinned === null || pinned === model ? t("ui.models.train.done", { model }) : t("ui.models.train.done_pinned", { model, current: pinned }), { kind: "ok" });
     }
     paint();
   }

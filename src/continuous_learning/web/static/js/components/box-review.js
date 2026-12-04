@@ -312,7 +312,7 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
    */
   function say(id, op, named) {
     const key = op.action === "reject" ? "ui.review.rejected" : op.action === "correct" || op.bbox ? "ui.boxreview.corrected" : "ui.review.accepted";
-    showToast(t(key, { name: named }), { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), onAction: () => undo(id), timeout: UNDO_TOAST_MS });
+    showToast(t(key, { name: named }), { kind: "ok", plain: true, group: "review-answer", actionLabel: t("ui.label.undo"), onAction: () => undo(id), timeout: UNDO_TOAST_MS });
   }
 
   /**
@@ -448,7 +448,7 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
         items = items.filter((entry) => !gone.has(entry.id));
         render();
       }
-      showToast(t("ui.boxreview.accepted_all.done", { count: group.length }), { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), onAction: () => undo(id), timeout: UNDO_TOAST_MS });
+      showToast(t("ui.boxreview.accepted_all.done", { count: group.length }), { kind: "ok", plain: true, group: "review-answer", actionLabel: t("ui.label.undo"), onAction: () => undo(id), timeout: UNDO_TOAST_MS });
     } catch (error) {
       if (error instanceof ApiError && (error.code === "suggestion_changed" || error.code === "label_conflict")) {
         showToast(t(error.code === "suggestion_changed" ? "ui.boxreview.changed" : "ui.boxreview.conflict"), { kind: "warn" });
