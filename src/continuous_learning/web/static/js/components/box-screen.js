@@ -697,10 +697,14 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   /**
    * Give the one-time hint on how to draw the first boxes of a project (it is gone after the first drawn box).
    * @param {Object|undefined} current - the class a new box gets.
+   * @param {boolean} [first=false] - true on an image with no box yet: the short sentence that stays on a narrow strip.
    * @returns {HTMLElement|null} the hint, or null once it was seen.
    */
-  function firstBoxHint(current) {
-    return readSetting(hintKey) === "seen" ? null : el("span", { class: "muted current-how", text: t("ui.boxes.hint", { name: current?.name ?? "" }) });
+  function firstBoxHint(current, first = false) {
+    if (readSetting(hintKey) === "seen") {
+      return null;
+    }
+    return first ? el("span", { class: "muted current-how current-first", text: t("ui.boxes.hint_first") }) : el("span", { class: "muted current-how", text: t("ui.boxes.hint", { name: current?.name ?? "" }) });
   }
 
   /**
@@ -764,7 +768,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       holder.replaceChildren(
         word,
         el("span", { class: "current-state", text: t("ui.boxes.count", { count }) }),
-        ...[firstBoxHint(current)].filter(Boolean),
+        ...[firstBoxHint(current, true)].filter(Boolean),
         el("button", { type: "button", class: "btn btn-secondary btn-sm label-nothing", id: "label-nothing", title: t("ui.boxes.nothing_hint"), onclick: () => toggleComplete(true) }, el("span", { text: t("ui.boxes.nothing") }), el("kbd", { text: "Ctrl+Enter" })),
       );
       return;

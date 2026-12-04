@@ -204,7 +204,7 @@
   .label-current > .suggest-note > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .label-current > .suggest-note .icon { margin-block-start: 0; }
 }
-@container (max-width: 900px) { .current-how { display: none; } }
+@container (max-width: 900px) { .current-how { display: none; } .current-how.current-first { display: inline; } }  /* the first box of a project needs its hint */
 .label-nothing { flex: none; white-space: nowrap; gap: var(--space-2); }
 .label-nothing kbd { font-size: var(--text-sm); color: var(--muted); }
 @media (max-width: 767px) { .label-nothing kbd { display: none; } }  /* a phone has no Ctrl key */

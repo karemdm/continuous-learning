@@ -2486,7 +2486,10 @@ def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_m
 def test_the_strip_over_the_image_keeps_one_height_and_one_line():
     css = read_static("css", "label.css")
     assert "block-size: 36px; min-block-size: 36px; flex-wrap: nowrap; container-type: inline-size;" in css
-    assert "@container (max-width: 900px) { .current-how { display: none; } }" in css
+    assert (
+        "@container (max-width: 900px) { .current-how { display: none; }" in css
+        and ".current-how.current-first { display: inline; }" in css
+    )
     assert ".label-nothing { flex: none; white-space: nowrap;" in css
     box = read_static("js", "components", "box-screen.js")
     # the how-to stops once the first box of the project is drawn; "Nothing to find here" shows its key
@@ -2960,4 +2963,4 @@ def test_the_first_drag_on_a_box_image_draws_and_the_how_to_shows_with_no_box_ye
     box = read_static("js", "components", "box-screen.js")
     assert 'const DEFAULT_TOOL = "box"' in box and "setTool(DEFAULT_TOOL)" in box
     assert 'setTool("select")' not in box and "pressed: tool.id === DEFAULT_TOOL" in box
-    assert box.count("firstBoxHint(current)") == 2
+    assert "firstBoxHint(current, true)" in box and "firstBoxHint(current)" in box
