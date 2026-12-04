@@ -29,7 +29,6 @@ from continuous_learning.ml.install import (
     INSTALL,
     can_install,
     failure_cause,
-    install_command,
     kill_tree,
     pip_environment,
     run_install,
@@ -133,10 +132,6 @@ def pip(monkeypatch):
 @pytest.fixture
 def matching():
     return Families().get("det-matching-ntt")
-
-
-def test_the_command_to_install_an_extra_by_hand():
-    assert install_command("sam") == 'python -m pip install ".[sam]"'
 
 
 def test_the_requirements_of_an_extra_come_from_the_table():
@@ -259,15 +254,16 @@ def test_kill_tree_stops_the_process_and_the_one_it_started():
         parent.stdout.close()
 
 
-def test_the_texts_tell_how_to_install_in_both_languages():
-    for lang, word in (("pt", "na pasta da aplicação"), ("en", "in the folder of the application")):
+def test_the_texts_point_to_the_guide_and_never_give_a_command():
+    for lang in ("pt", "en"):
         for code, params in (
             ("family_not_installed", {"family": "det", "extra": "sam", "missing": "sam2"}),
             ("component_not_installed", {"component": "sam21", "extra": "sam", "missing": "sam2"}),
+            ("export_not_installed", {"extra": "onnx", "missing": "onnx"}),
             ("extra_install_unavailable", {"extra": "sam"}),
         ):
             text = message(code, params, lang)
-            assert 'python -m pip install ".[sam]"' in text and word in text.lower()
+            assert "README" in text and "pip" not in text and "python" not in text.lower()
 
 
 def test_a_failure_text_names_only_the_general_cause_and_no_command():

@@ -501,8 +501,7 @@
 .eval-body > .evaluate-empty { margin-inline: auto; }
 
 .install-box { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.install-manual { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.install-command { font-family: var(--mono); overflow-wrap: anywhere; user-select: all; }
+.install-manual { min-width: 0; }
 .install-status:empty { display: none; }
 .pick-head { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .remove-box { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }

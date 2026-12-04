@@ -18,7 +18,7 @@ from continuous_learning.ml.families import (
     availability,
     resolve_params,
 )
-from continuous_learning.ml.install import can_install, install_command, submit_install
+from continuous_learning.ml.install import can_install, submit_install
 from continuous_learning.ml.self_check import DEFAULT_FAMILY, submit_self_check
 from continuous_learning.ml.weights import is_cached, missing_weights
 from continuous_learning.projects.projects import Projects
@@ -68,7 +68,7 @@ class FamilyOut(BaseModel):
     kind (``cpu``, ``mps``, ``cuda``), the variant and the parameter values a job gets when it names none.
     ``group`` is the group the picker shows it under and ``recommended_for`` the device kinds it is the
     recommended family on. For ``needs_extra``, ``can_install`` says whether the application installs the
-    extra itself (``POST /api/ml/install``) and ``install_command`` is the command to run by hand otherwise.
+    extra itself (``POST /api/ml/install``); the screen never shows a command to run.
     """
 
     id: str
@@ -95,7 +95,6 @@ class FamilyOut(BaseModel):
     group: str = "other"
     recommended_for: list[str] = Field(default_factory=list)
     can_install: bool = False
-    install_command: str = ""
     can_remove: bool = False
 
 
@@ -310,7 +309,6 @@ def family_out(
         group=family.group,
         recommended_for=list(family.recommended_for),
         can_install=found.status == NEEDS_EXTRA and can_install(family),
-        install_command=install_command(family.extra) if found.status == NEEDS_EXTRA else "",
         can_remove=found.status != NEEDS_EXTRA and family.extra in removable,
     )
 

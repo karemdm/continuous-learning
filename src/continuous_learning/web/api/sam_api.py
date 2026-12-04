@@ -55,15 +55,14 @@ class SamVariantOut(BaseModel):
 class SamOut(BaseModel):
     """Answer of ``GET /api/ml/sam``.
 
-    ``installed`` is whether the ML Python has the modules of the component; ``install`` is the command that
-    adds them when it has not.
+    ``installed`` is whether the ML Python has the modules of the component (``missing`` lists the ones it
+    lacks).
     """
 
     component: str
     licence: dict[str, str | bool]
     installed: bool
     missing: list[str]
-    install: str
     ml_python_ok: bool
     cache_bytes: int
     variants: list[SamVariantOut]
@@ -85,7 +84,7 @@ def sam_state(
         precision: the precision of the embeddings counted in the cache (``f16`` or ``f32``).
 
     Returns:
-        The component, its licence, whether the ML Python has what it needs and the install command, and each
+        The component, its licence, whether the ML Python has what it needs, and each
         variant with the state of its weights and the embeddings it has in the cache.
 
     Raises:
@@ -125,7 +124,6 @@ def sam_state(
         licence={key: value for key, value in component.licence.items() if isinstance(value, (str, bool))},
         installed=probe.ok and not missing,
         missing=missing,
-        install=f'pip install "continuous-learning[{component.extra}]"',
         ml_python_ok=probe.ok,
         cache_bytes=cache_bytes,
         variants=variants,

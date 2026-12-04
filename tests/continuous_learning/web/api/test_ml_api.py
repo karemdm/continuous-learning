@@ -208,14 +208,14 @@ def test_the_family_that_needs_the_sam_extra_says_how_to_install_it(client, monk
     without_sam(client, monkeypatch)
     family = matching(client)
     assert (family["status"], family["missing"], family["extra"]) == ("needs_extra", ["sam2"], "sam")
-    assert family["can_install"] is True and family["install_command"] == 'python -m pip install ".[sam]"'
+    assert family["can_install"] is True and "install_command" not in family
     monkeypatch.delitem(extras.EXTRA_REQUIREMENTS, "sam")
     family = matching(client)
-    assert family["can_install"] is False and family["install_command"] == 'python -m pip install ".[sam]"'
+    assert family["can_install"] is False
     fake = next(
         item for item in client.get("/api/families").json()["families"] if item["id"] == "fake-memory"
     )
-    assert (fake["can_install"], fake["install_command"]) == (False, "")
+    assert fake["can_install"] is False
 
 
 def test_installing_the_extra_runs_a_job_and_the_family_becomes_usable(client, monkeypatch):
@@ -232,7 +232,7 @@ def test_installing_the_extra_runs_a_job_and_the_family_becomes_usable(client, m
     )
     assert pip.commands[0][1:4] == ["-m", "pip", "install"] and "torch>=2.5.1" in pip.commands[0]
     family = matching(client)
-    assert (family["status"], family["can_install"], family["install_command"]) == ("installed", False, "")
+    assert (family["status"], family["can_install"]) == ("installed", False)
 
 
 def test_installing_needs_the_consent(client, monkeypatch):
@@ -244,12 +244,12 @@ def test_installing_needs_the_consent(client, monkeypatch):
     assert pip.commands == []
 
 
-def test_installing_that_the_app_cannot_run_gives_the_command(client, monkeypatch):
+def test_installing_that_the_app_cannot_run_points_to_the_guide(client, monkeypatch):
     without_sam(client, monkeypatch, known=False)
     response = client.post("/api/ml/install", json={"family": "det-matching-ntt", "consent": True})
     body = response.json()
     assert (response.status_code, body["code"]) == (409, "extra_install_unavailable")
-    assert 'python -m pip install ".[sam]"' in body["detail"]
+    assert "README" in body["detail"] and "pip" not in body["detail"]
 
 
 def test_installing_a_family_that_needs_nothing_or_does_not_exist_is_refused(client, monkeypatch):

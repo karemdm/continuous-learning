@@ -928,8 +928,7 @@ parameters used. No card shows how long a learning took or how big its weights a
   shows "Suggesting: 400 of 1,224". A version that learns from examples says to learn again in Train instead.
 - **Export to ONNX** (fine-tuned versions) asks for a folder, new or empty and outside the workspace. A folder the
   server refuses is written under the field. Without the `onnx` package in the ML environment the dialog stays open and
-  says which package is missing and gives the command that installs it into the ML Python
-  (`"<python>" -m pip install ".[onnx]"`, run in the folder of the application).
+  says which package is missing and points to the install guide (README); the screen never gives a command to run.
 - **Compare with...** fills the comparison below; it is disabled, with the reason "Compare needs two versions." as tooltip and description, while the type has fewer than two versions (numbers need not be contiguous after deletions).
 
 **Compare** picks the version compared against (A) and the one judged (B) and shows the verdict of the paired group

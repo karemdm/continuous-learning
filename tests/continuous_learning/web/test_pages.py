@@ -1889,9 +1889,7 @@ def test_a_model_export_without_the_onnx_package_shows_the_server_message_under_
     for lang in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
         text = texts["error.export_not_installed"]
-        assert (
-            "-m pip install" in text and ".[{extra}]" in text
-        )  # the command, not only the name of the extra
+        assert "README" in text and "pip" not in text  # the guide, never a command to run
         assert "{python}" not in text and "{missing}" in text
 
 

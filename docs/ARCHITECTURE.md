@@ -1270,9 +1270,9 @@ log are **never** removed by `gc`.
   submit are one atomic step (`Scheduler.submit_exclusive`), which also returns the job already queued for the
   same extra. Progress counts the packages pip collects; a failure is `extra_install_failed` with a fixed reason
   and no path or pip output (they go to the log). `GET /api/families` gives `can_install` (the extra is in the
-  table) and `install_command`; when the ML Python does not answer, the request is `ml_python_unavailable` and
-  the screen and the errors show `python -m pip install ".[<extra>]"` to run in the folder of the application
-  with the Python of the ML environment.
+  table); when the ML Python does not answer, the request is `ml_python_unavailable`. The screen and the errors
+  never show a command to run: without an environment the app can install into, they say that installing from
+  the interface is not available in this setup and point to the install guide (README).
 - On Linux the default torch wheel pulls CUDA (GBs): the README documents the CUDA install for GPU machines and
   `--extra-index-url https://download.pytorch.org/whl/cpu` for CPU-only ones; on Windows PyPI already ships the
   CPU wheel. CI uses the CPU index.

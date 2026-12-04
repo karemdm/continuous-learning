@@ -68,8 +68,9 @@ A model family whose packages are missing shows "Not installed" in Models and in
 button: after you agree to what is added (the packages and their licences), the app installs the extra in the
 ML environment as a job and the family can be chosen when it ends, without restarting. The install works from a
 source checkout too, uses a pip cache of its own and can be cancelled. It waits while another machine-learning job
-runs. When the ML Python does not answer, the card shows the command to run in the folder of the application with
-the Python of the ML environment, for example `python -m pip install ".[sam]"`.
+runs. When the app cannot install into the ML environment (one set outside the app, or a Python that does not
+answer), the card says so and points here: install the extra with the Python of that environment, for example
+`python -m pip install ".[sam]"` in the folder of the application.
 
 An installed family whose packages the app installed has Remove in its "⋯" menu. The confirmation says which
 families stop working and which versions of which projects use them; when the current version of a project uses

@@ -19,7 +19,7 @@ commit, with `hydra-core` and `iopath`), not the third-party `sam2` package of P
   is refused with `weights_consent_required` (size, licence) until it says `consent: true`; a SHA-256 mismatch deletes
   the file. They are kept in `cache/weights/`. `GET /api/ml/sam` lists each variant with its size, licence, repository,
   whether it is downloaded and where, the embeddings it has cached, and whether the ML Python has the packages
-  (otherwise the answer carries `pip install "continuous-learning[sam]"`).
+  (otherwise `missing` lists the modules).
 - **Encode** (`POST /api/projects/{id}/ml/sam/encode`, job `ml_sam_encode`): the encoder runs once per image and writes
   `cache/sam/sam21/<variant>/<image id>.<f16|f32>.npz` (the image embedding and the high-resolution features; half
   precision by default, about half the disk). A second run on the same images, variant and precision is all hits and

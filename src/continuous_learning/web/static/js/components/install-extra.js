@@ -89,10 +89,10 @@ export function installProgress(job) {
  * @param {Object} options.family - a family of the catalogue with `status` `needs_extra`.
  * @param {Function} options.onInstalled - called with no argument when the installation ended and the family is ready.
  * @param {AbortSignal} [options.signal] - stops following the job when the page is left.
- * @returns {HTMLElement} the box (a button, or the command when the application cannot install).
+ * @returns {HTMLElement} the box (a button, or a note pointing to the install guide when the application cannot install).
  */
 export function createInstallBox({ family, onInstalled, signal = new AbortController().signal }) {
-  const manual = () => el("span", { class: "install-manual" }, el("span", { class: "muted", text: t("ui.models.install.manual") }), el("code", { class: "install-command", text: family.install_command }));
+  const manual = () => el("span", { class: "install-manual muted", text: t("ui.models.install.manual") });
   const status = el("span", { class: "install-status", role: "status" });
   const button = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.install.button") });
   const box = el("span", { class: "install-box" }, family.can_install ? button : manual(), status);

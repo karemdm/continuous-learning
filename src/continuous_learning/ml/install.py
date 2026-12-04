@@ -81,18 +81,6 @@ PIP_ARGS: tuple[str, ...] = (
 )
 
 
-def install_command(extra: str) -> str:
-    """Give the command that installs an extra by hand.
-
-    Args:
-        extra: the extra (``sam``).
-
-    Returns:
-        The command to run in the folder of the application with the Python of the ML environment.
-    """
-    return f'python -m pip install ".[{extra}]"'
-
-
 def can_install(family: Family) -> bool:
     """Tell whether the application can install the extra of a family itself.
 

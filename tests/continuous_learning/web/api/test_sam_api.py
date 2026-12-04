@@ -10,14 +10,14 @@ def probe(client, monkeypatch, modules):
     monkeypatch.setattr(client.app.state.devices, "get", lambda refresh=False: answer)
 
 
-def test_the_state_lists_the_variants_the_install_command_and_the_cache(client, monkeypatch):
+def test_the_state_lists_the_variants_the_missing_modules_and_the_cache(client, monkeypatch):
     probe(client, monkeypatch, {"torch": True})
     root = client.app.state.projects.workspace.root
     SamCache(root, "sam21", "tiny").fetch("img", lambda image_id, target: target.write_bytes(b"x" * 10))
     body = client.get("/api/ml/sam").json()
     assert body["component"] == "sam21" and body["licence"]["code"] == "Apache-2.0"
     assert body["installed"] is False and body["missing"] == ["sam2"]
-    assert body["install"] == 'pip install "continuous-learning[sam]"'
+    assert "install" not in body
     assert [item["id"] for item in body["variants"]] == ["tiny", "small", "base_plus", "large"]
     tiny = body["variants"][0]
     assert (tiny["cached"], tiny["licence"], tiny["embeddings"], tiny["embeddings_bytes"]) == (
