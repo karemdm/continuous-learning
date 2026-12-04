@@ -336,7 +336,7 @@ export function createComparePanel(ctx) {
   const swap = el("button", { type: "button", class: "btn btn-ghost compare-swap", "aria-label": t("ui.models.compare.swap"), title: t("ui.models.compare.swap"), onclick: () => swapPair() }, icon("redo"));
   const result = el("div", { class: "compare-out" });
   const intro = el("p", { class: "muted" });
-  const element = el("section", { class: "models-section", "aria-labelledby": "compare-title", onkeydown: (event) => onKey(event) }, el("h2", { id: "compare-title", text: t("ui.models.compare.title") }), intro, el("div", { class: "compare-pick" }, el("div", { class: "field" }, el("label", { class: "field-label", for: "compare-a", text: t("ui.models.compare.against") }), selectA), swap, el("div", { class: "field" }, el("label", { class: "field-label", for: "compare-b", text: t("ui.models.compare.judged") }), selectB)), result);
+  const element = el("section", { class: "models-section compare-section", "aria-labelledby": "compare-title", onkeydown: (event) => onKey(event) }, el("h2", { id: "compare-title", text: t("ui.models.compare.title") }), intro, el("div", { class: "compare-pick" }, el("div", { class: "field" }, el("label", { class: "field-label", for: "compare-a", text: t("ui.models.compare.against") }), selectA), swap, el("div", { class: "field" }, el("label", { class: "field-label", for: "compare-b", text: t("ui.models.compare.judged") }), selectB)), result);
 
   /**
    * Swap A and B with the X key when the focus is in the section (never in a text field).

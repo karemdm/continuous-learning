@@ -127,9 +127,13 @@ export function examplesCell(run) {
  * Give how long a run took, or has been running.
  * @param {Object} run - a run (`started`, `finished`, `state`).
  * @param {number} now - the time now in milliseconds.
- * @returns {number|null} seconds, or null when the times cannot be read.
+ * @returns {number|null} seconds, or null when the times cannot be read or the app closed the run (its end is
+ *   when the app found it, not when it stopped).
  */
 export function durationOf(run, now) {
+  if (run.error === "interrupted") {
+    return null;
+  }
   const start = Date.parse(run.started);
   const end = run.state === "running" ? now : Date.parse(run.finished);
   if (Number.isNaN(start) || Number.isNaN(end)) {
@@ -313,7 +317,7 @@ export function createRunList(ctx) {
     if (suggested) {
       rows.push([t("ui.models.runs.written"), formatNumber(suggested.boxes ?? suggested.n ?? 0)]);
     }
-    if (run.split?.train !== undefined) {
+    if (run.split?.train !== undefined && run.kind === "finetune") {
       rows.push([t("ui.models.run.examples"), t("ui.models.run.split", { train: run.split.train, validation: run.split.validation })]);
     }
     const facts = el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]));

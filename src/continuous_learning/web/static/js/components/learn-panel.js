@@ -24,7 +24,7 @@ import { el } from "../shell/dom.js";
 import { formatBytes, formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { learnsKind } from "../shell/families.js";
+import { learnsKind, variantLabel } from "../shell/families.js";
 import { findActiveJob, pollJob } from "../shell/poll.js";
 import { writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
@@ -61,9 +61,11 @@ export function resultLine(card) {
  * Ask whether the weights may be downloaded (the first time the model has to read the images).
  * @param {Object} params - `{component, variant, mb, licence}` of the `weights_consent_required` error.
  * @param {string} [accept] - the text key of the button that agrees ("Download and learn" by default).
+ * @param {string} [name] - the name of the model as the person knows it (the family size label); the internal
+ *   component and variant are written when it is empty.
  * @returns {Promise<boolean>} true when the person agreed.
  */
-export function askConsent(params, accept = "ui.learn.consent.accept") {
+export function askConsent(params, accept = "ui.learn.consent.accept", name = "") {
   return new Promise((resolve) => {
     let answered = false;
     openDialog({
@@ -71,7 +73,7 @@ export function askConsent(params, accept = "ui.learn.consent.accept") {
       body: el(
         "div",
         { class: "form" },
-        el("p", { text: t("ui.learn.consent.body", { name: `${params.component} ${params.variant}`, size: formatBytes(params.bytes ?? params.mb * 1_000_000) }) }),
+        el("p", { text: t("ui.learn.consent.body", { name: name || `${params.component} ${params.variant}`, size: formatBytes(params.bytes ?? params.mb * 1_000_000) }) }),
         el("ul", { class: "learn-consent-facts" }, el("li", { text: t("ui.learn.consent.licence", { licence: params.licence }) }), el("li", { text: t("ui.learn.consent.where") }), el("li", { text: t("ui.learn.consent.private") })),
       ),
       actions: [
@@ -153,6 +155,7 @@ export function againText(newest, fresh, current) {
 export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = () => ({}), getBlock = () => "", primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false }) {
   const base = typePath(projectId, type);
   let info = null;
+  let families = [];
   let learnable = null;  // null until the families are read; false for a kind with no learning family yet
   let running = null;
   let phase = null;
@@ -308,6 +311,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     try {
       if (learnable === null) {
         const answer = await api("/api/families", { quiet: true });
+        families = answer.families;
         learnable = learnsKind(answer.families, type);
       }
       info = learnable ? await api(`${base}/models`, { quiet: true }) : { models: [], state: null };
@@ -417,7 +421,8 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
       running = null;
       if (error instanceof ApiError && error.code === "weights_consent_required") {
         paint();
-        if (await askConsent(error.params)) {
+        const chosen = getOptions();
+        if (await askConsent(error.params, "ui.learn.consent.accept", variantLabel(families, chosen.family, chosen.variant))) {
           await start(true);
         }
         return;

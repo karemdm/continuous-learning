@@ -12,7 +12,7 @@
 
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { BOXES_UNIT, deviceKind, deviceOptions, runsAsTraining, writeChoice } from "../shell/families.js";
+import { BOXES_UNIT, deviceKind, deviceOptions, runsAsTraining, variantLabel, writeChoice } from "../shell/families.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -337,7 +337,7 @@ export function createTrainPanel(ctx) {
     const choice = picker.choice();
     const weights = picker.family()?.variants.find((item) => item.id === choice.variant)?.weights ?? null;
     if (!agreed && weights && !weights.cached) {
-      if (!(await askConsent(weights, "ui.models.train.consent_accept"))) {
+      if (!(await askConsent(weights, "ui.models.train.consent_accept", variantLabel(ctx.families, choice.family, choice.variant)))) {
         return;
       }
       agreed = true;
@@ -354,7 +354,7 @@ export function createTrainPanel(ctx) {
       queued = false;
       if (cause instanceof ApiError && cause.code === "weights_consent_required") {
         paint();
-        if (await askConsent(cause.params, "ui.models.train.consent_accept")) {
+        if (await askConsent(cause.params, "ui.models.train.consent_accept", variantLabel(ctx.families, choice.family, choice.variant))) {
           await train(true);
         }
         return;

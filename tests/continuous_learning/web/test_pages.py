@@ -1721,6 +1721,28 @@ def test_a_run_row_says_its_measure_examples_and_duration_in_words():
 
 
 @needs_node
+def test_a_run_the_app_cut_short_has_no_duration_and_a_version_names_the_suggestions_that_are_left():
+    cut = "{state: 'failed', error: 'interrupted', started: '2026-12-01T10:00:00Z', finished: '2026-12-02T10:00:00Z'}"  # noqa: E501 (JavaScript)
+    assert node_json(("components", "run-list.js"), "durationOf", f"durationOf({cut}, 0)") is None
+    expression = (
+        "[suggestedLevels({boxes: 50, likely: 0, uncertain: 46}),"
+        " suggestedLevels({n: 30, likely: 29, uncertain: 1})]"
+    )
+    rest, whole = node_json(("components", "version-card.js"), "suggestedLevels", expression)
+    assert rest == "ui.models.card.suggested_rest" and whole == "ui.models.card.suggested"
+
+
+@needs_node
+def test_the_label_of_a_size_comes_from_the_catalogue():
+    families = "[{id: 'a', variants: [{id: 'x', label: 'SAM 2.1 Hiera-T'}]}]"
+    expression = (
+        f"[variantLabel({families}, 'a', 'x'), variantLabel({families}, 'a', 'y'),"
+        f" variantLabel({families}, 'b', 'x')]"
+    )
+    assert node_json(("shell", "families.js"), "variantLabel", expression) == ["SAM 2.1 Hiera-T", "", ""]
+
+
+@needs_node
 def test_a_network_row_gives_the_range_of_its_sizes_their_names_and_its_licence():
     expression = (
         "[networkFacts({variants: [{label: 'ViT-S/14', params_m: 22}, {label: 'ViT-B/14', params_m: 86}],"
@@ -2129,7 +2151,7 @@ def test_the_forms_disable_the_button_while_a_field_is_wrong_and_check_consent_b
     )  # the Start button stays enabled
     train = read_static("js", "components", "train-panel.js")
     assert "!agreed && weights && !weights.cached" in train
-    assert 'askConsent(weights, "ui.models.train.consent_accept")' in train
+    assert 'askConsent(weights, "ui.models.train.consent_accept", variantLabel(' in train
 
 
 def test_a_delete_is_refused_up_front_with_the_reason_in_words_while_a_job_uses_the_project():

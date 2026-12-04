@@ -104,6 +104,7 @@
 .metric-label { color: var(--text-2); font-size: var(--text-sm); font-weight: var(--weight-medium); }
 .metric-value { font-size: var(--text-2xl); font-weight: var(--weight-strong); line-height: 1.33; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .metric-note { font-size: var(--text-sm); overflow-wrap: anywhere; }
+.run-card .metrics .metric-value { white-space: normal; }  /* a value in words ("20 images · 37 boxes") wraps in a narrow tile instead of widening the page */
 .metric-range { font-size: var(--text-sm); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .curves { display: grid; gap: var(--space-2); justify-items: start; }
 .chart-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--space-4); inline-size: 100%; }
@@ -227,6 +228,7 @@
   .versions-table tbody td:nth-child(7) { grid-area: menu; justify-self: end; }
   .versions-table .menu .btn { min-inline-size: var(--hit-min); min-block-size: var(--hit-min); }
 }
+.compare-section { scroll-margin-block-start: var(--space-4); }
 .compare-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: var(--space-3) var(--space-4); margin-block: var(--space-2) var(--space-4); }
 .compare-swap { min-inline-size: var(--hit-min); min-block-size: var(--hit-min); }
 .compare-strip { display: flex; align-items: center; gap: var(--space-3); inline-size: 100%; min-block-size: 72px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); }
@@ -360,8 +362,10 @@
 .box-caption summary { cursor: pointer; font-weight: var(--weight-medium); }
 .box-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
 @media (max-width: 1023px) {
-  .box-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .box-tile-main { grid-column: 1 / -1; }
+  .box-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }  /* two rows of two, never one wide tile and a lone one */
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .box-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 .box-tile .metric-value { font-size: var(--text-2xl); }
 .box-tile-off .metric-note { color: var(--text-2); }

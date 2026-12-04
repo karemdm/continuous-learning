@@ -131,7 +131,7 @@ function intervalBar(estimate) {
  * @param {string} label - the name of the number.
  * @param {{value: number, low: number, high: number}|null} estimate - the number, or null when it is not available.
  * @param {string} note - the n, or why it is not available.
- * @param {boolean} wide - the tile spans two columns (mAP50, the primary number).
+ * @param {boolean} wide - the tile is the primary number (mAP50); it is marked, not drawn wider.
  * @returns {HTMLElement} the tile.
  */
 function boxTile(label, estimate, note, wide) {

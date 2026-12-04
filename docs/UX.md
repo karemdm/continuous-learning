@@ -878,13 +878,13 @@ chip for a version made before runs were kept), **Family and size**, **Examples*
 of boxes), **Duration**, **Reference measure** (value, 95% interval and n, or "Not enough data"; a muted dash with the tooltip "Not measured: no
 images are kept to measure" where it is missing, and the column is left out while no run has a measure),
 **State** (a badge with an icon and a word), **Version** (a link, or "m3 (deleted)"), **Started** (the date only for a
-rebuilt run) and **Started from** (Manual, Rebuilt, or the name of the setting "Learn again on its own" for a run that started on its own; no chip next to the name). The card of the selected run says what it learned and measured:
+rebuilt run) and **Origin** (Manual, Rebuilt, or the name of the setting "Learn again on its own" for a run that started on its own; no chip next to the name). The card of the selected run says what it learned and measured:
 the measure tile, the levels as counts ("Likely 812 · Uncertain 140 · Don't know 32"), the examples per class, the head
 and backbone of a learning from examples, the per-epoch chart only for a training with a history, the split
 and the parameters; a running run names its step and has **Cancel**; a cancelled run says that nothing changed; a
 failed one says why ("Failed: ...", or "Interrupted when the app closed"). Cancelled and failed runs stay in the list.
 The table and the card sit side by side from 1440 px; under that the card is below the table, and under 1024 px the
-Examples, Started and Started from columns are left to the card. On a phone each run is a card that opens in place.
+Examples, Started and Origin columns are left to the card. On a phone each run is a card that opens in place.
 Arrow Up and Down, Home and End move the selection between rows; 50 runs are read at a time with **Show 50 more**; a
 polite live region says when a run changes state. `#/p/<id>/models?run=<job>` opens a run, and the card and the table
 of Versions link each version to its run. Past cancelled or failed learnings left no trace and are not shown. Nothing
@@ -1084,7 +1084,7 @@ versions share the images kept to measure, so overlapping bands do not tell two 
 reference lists every object, a **Few boxes** chip when a class has under 30 reference boxes or the reference under
 100 (its tooltip: the number tends to read a little high, trust the range), and one info strip ("A range of
 variation, not a guarantee.", plus "mAP50 can read low: the reference may miss real objects." when the reference is
-not complete; the details under **More**). Then four tiles (mAP50 first and widest on a phone, mAP50-95, Recall,
+not complete; the details under **More**). Then four tiles (mAP50 first, mAP50-95, Recall, in a row from 640 px and two by two under it,
 Precision): the value, "0.41 (0.30 to 0.52)" in words and the interval drawn as a bar. Precision counts only the
 images whose reference lists every object, and says "Not available: the reference may be incomplete." when there is
 none. Under the tiles, once: "mAP50 does not depend on the score threshold. Recall and precision are at the saved

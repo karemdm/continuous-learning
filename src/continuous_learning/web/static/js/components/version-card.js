@@ -19,6 +19,20 @@ import { drawCurves } from "./run-chart.js";
 import { paramRows, tile } from "./run-detail.js";
 
 /**
+ * Say how the suggestions of a version split by level, with the ones that are neither Likely nor Uncertain
+ * counted as Don't know so the parts add up to the total.
+ * @param {Object} suggested - the `suggested` of a card (`likely`, `uncertain`, and `boxes` or `n` for the total).
+ * @returns {string} for example "4 Likely, 10 Uncertain" or, when some are left, "0 Likely, 46 Uncertain, 4 Don't know".
+ */
+export function suggestedLevels(suggested) {
+  const likely = suggested.likely ?? 0;
+  const uncertain = suggested.uncertain ?? 0;
+  const rest = (suggested.boxes ?? suggested.n ?? 0) - likely - uncertain;
+  const values = { likely: formatNumber(likely), uncertain: formatNumber(uncertain), rest: formatNumber(rest) };
+  return t(rest > 0 ? "ui.models.card.suggested_rest" : "ui.models.card.suggested", values);
+}
+
+/**
  * Give the family and size of a card as one name.
  * @param {Object} card - a version card.
  * @param {Array<Object>} families - the family catalogue.
@@ -148,7 +162,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: title }), runLink, isCurrent ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items: [{ label: t("ui.models.delete.button"), icon: "trash", danger: true, onSelect: () => actions.remove(card.number) }] })), el("div", { class: "card-actions" }, ...buttons));
   const note = isCurrent && !finetuned ? el("p", { class: "muted", text: t("ui.models.predict.memory") }) : null;
   const status = predicting ? el("p", { class: "muted", role: "status", text: predicting.text }) : null;
-  const suggested = card.suggested ? t("ui.models.card.suggested", { likely: formatNumber(card.suggested.likely ?? 0), uncertain: formatNumber(card.suggested.uncertain ?? 0) }) : "";
+  const suggested = card.suggested ? suggestedLevels(card.suggested) : "";
   const boxes = isBoxCard(card);
   const examplesNote = boxes ? t("ui.models.card.box_note", { boxes: formatNumber(card.counts?.instances ?? 0) }) : "";
   const rejections = card.rejections > 0 ? el("p", { class: "muted version-rejections", text: t("ui.models.card.rejections", { count: card.rejections }) }) : null;

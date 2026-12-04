@@ -35,6 +35,17 @@ export function localized(pair) {
 }
 
 /**
+ * Give the name of a size of a family as the catalogue writes it (for example "SAM 2.1 Hiera-T + DINOv2 ViT-S/14").
+ * @param {Array<Object>} families - the family catalogue.
+ * @param {string|undefined} family - the family id.
+ * @param {string|undefined} variant - the variant id.
+ * @returns {string} its label, or "" when the family or the variant is not in the catalogue.
+ */
+export function variantLabel(families, family, variant) {
+  return families.find((item) => item.id === family)?.variants?.find((item) => item.id === variant)?.label ?? "";
+}
+
+/**
  * Give the families of the catalogue the screens may offer: the test ones (`fake-*`) are marked `test` when the
  * server runs with `CONTINUOUS_LEARNING_TEST_FAMILIES` (`test_families`), so `offered` keeps them; otherwise they
  * stay as they are and `offered` leaves them out.

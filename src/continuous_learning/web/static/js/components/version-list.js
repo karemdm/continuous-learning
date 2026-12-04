@@ -73,7 +73,7 @@ export function createVersionList(ctx) {
       const other = cards.find((card) => card.number === ctx.current() && card.number !== number) ?? cards.find((card) => card.number !== number);
       if (other) {
         compare.setPair(other.number, number);
-        compare.element.scrollIntoView({ block: "nearest" });
+        compare.element.scrollIntoView({ block: "start" });  // its title at the top of the view, not at the bottom edge
       }
     },
   };
@@ -92,7 +92,7 @@ export function createVersionList(ctx) {
       return;
     }
     banner.textContent = current === null ? t("ui.models.versions.none_current") : t("ui.models.versions.current_is", { model: current });
-    opened = cards.some((card) => card.number === opened) ? opened : (current ?? cards[0].number);
+    opened = cards.some((card) => card.number === opened) ? opened : (current ?? Math.max(...cards.map((card) => card.number)));
     const boxes = BOX_TYPES.has(ctx.project.type);
     const rows = cards.map((card) => {
       const runLink = card.run?.job ? el("button", { type: "button", class: "btn btn-link run-back", text: t("ui.models.versions.run", { number: card.run.seq ?? "–" }), onclick: () => ctx.openRun(card.run.job) }) : null;
