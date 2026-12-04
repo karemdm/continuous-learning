@@ -523,3 +523,15 @@
   .segmented > button, .toolbar .segmented > button, .class-color, .class-name { min-block-size: var(--hit-min); }
   .class-color { min-inline-size: var(--hit-min); }
 }
+
+/* What the model does not know: groups of similar "Don't know" images and the batch alert */
+.unknown { display: grid; gap: var(--space-3); }
+.unknown > h3, .unknown > p { margin: 0; }
+.unknown-alert { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--warn-soft); color: var(--text); border-inline-start: 4px solid var(--warn); }
+.unknown-alert > p { margin: var(--space-2) 0 0; }
+.unknown-batches { margin: var(--space-2) 0 0; padding-inline-start: var(--space-4); overflow-wrap: anywhere; }
+.unknown-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); }
+.unknown-card { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); min-inline-size: 0; }
+.unknown-count { margin: 0; font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.unknown-thumbs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1); }
+.unknown-thumbs img { inline-size: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-sm); background: var(--surface-2); }

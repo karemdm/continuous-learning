@@ -13,6 +13,7 @@ import { icon } from "../shell/icons.js";
 import { BOX_TYPES } from "../shell/types.js";
 import { createComparePanel } from "./compare-panel.js";
 import { createMenu } from "./menu.js";
+import { createUnknownPanel } from "./unknown-panel.js";
 import { confirmMakeCurrent, deleteVersionDialog, makeCurrent, openModelExport, predictCurrent } from "./version-actions.js";
 import { drawVersionCard, isFinetuned, referenceCell, versionName } from "./version-card.js";
 
@@ -32,7 +33,8 @@ export function createVersionList(ctx) {
   const table = el("div", { class: "table-frame versions-table" });
   const detail = el("div", { class: "runs-detail" });
   const compare = createComparePanel(ctx);
-  const element = el("div", { class: "runs" }, empty, banner, table, detail, compare.element);
+  const unknown = BOX_TYPES.has(ctx.project.type) ? null : createUnknownPanel({ project: ctx.project });
+  const element = el("div", { class: "runs" }, empty, banner, table, detail, compare.element, ...(unknown ? [unknown.element] : []));
 
   /**
    * Ask, then make a version current.
@@ -138,6 +140,7 @@ export function createVersionList(ctx) {
     paint();
     compare.repaint();
     readRounds();
+    unknown?.refresh();
   }
 
   paint();

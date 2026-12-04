@@ -1056,17 +1056,24 @@ Three levels plus one state, each with icon, word and position:
   the help text says so. If the check set changed, the line is segmented with "check set changed". A trend note
   only when intervals separate, otherwise "within the uncertainty". "More examples stopped helping" is suggested only after
   at least 4 versions. Accessible alternative: a table with the same numbers and an `aria-label`.
-- **"What the model does not know"**: images far from every example (candidate **new class** or noise), with
-  **Create a new class from these**, **Merge into a class**, **Ignore**; clusters of similar "Don't know" images
-  ("14 images alike and unlike everything else: maybe a new class?"). A new class is allowed at any time; the
-  verdict compares only common classes and reports the new class separately.
+- **"What the model does not know"** (built, Models > Versions, classification): the groups of similar "Don't know"
+  images of the version that suggests (at least 5 images alike; the cosine that makes two images alike is the lower
+  quartile of the nearest-neighbour cosine among the "Don't know" images, so it follows the backbone), each with a
+  preview of up to 8 images, the sentence "14 images alike and unlike everything else: maybe a new class?" and three
+  choices. **Create class** asks a name, makes the class and labels the group with it as the person;
+  **Merge into a class** labels the group with a class chosen in the class dialog; **Ignore** leaves the group out of
+  the list until "Show them again" (nothing is labelled or deleted). Images kept to measure never take part. A new
+  class is allowed at any time; the verdict compares only common classes and reports the new class separately.
 - **Roll back**: "Back to v2" (secondary): "v2 becomes current. v3 and v4 stay saved. Reviewed suggestions do not
   change." "Delete version" is separate, confirmed, and never deletes the current one.
 - **Check set**: "Fixed check" badge on reserved images (never examples). Dialog "Reserve for check" with a
   preview ("6 images: 2 stain A, 2 stain B, 2 normal. They do not teach; they only measure."), random and blind. Under about 30 labelled
   images it offers cross-validation and explains it is less comparable between versions.
-- **Different batch alert**: "This batch looks different" from the fraction of "Don't know" per imported batch
-  against the baseline.
+- **Different batch alert** (built, same panel): "This batch looks different" when an import batch (the folder the
+  images came from, named by its folder and never by its path) has at least 10 suggested images and a share of
+  "Don't know" at least 20 points above the share of all the other batches together; with one batch there is no
+  baseline and no alert. The line gives the counts and the two shares, and advises looking at a few of its images
+  before labelling them.
 
 **Evaluate** (`#/p/<id>/evaluate`) has three sections, one under the other. **Kept to measure**: how many images kept to measure
 the models are measured on and how many per class, with a bar for each class and a note for the classes below the floor

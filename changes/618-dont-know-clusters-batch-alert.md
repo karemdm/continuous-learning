@@ -1,0 +1,1 @@
+- Models > Versions has "What the model does not know" for classification: groups of at least 5 similar "Don't know" images with Create class, Merge into a class and Ignore (and "Show them again"), and a "This batch looks different" alert for an import batch whose share of "Don't know" is at least 20 points above the other batches (#618).
