@@ -110,7 +110,7 @@ async function start(example, onCreated) {
         if (!(failure instanceof ApiError) || failure.code !== "example_consent_required") {
           throw failure;
         }
-        if (!(await askConsent(failure.params, "ui.example.consent.accept", localizedText(example.name), "ui.example.consent"))) {
+        if (!(await askConsent(failure.params, "ui.example.consent.accept", localizedText(example.name), "example"))) {
           return;
         }
         job = await api(`/api/examples/${example.id}/download`, { method: "POST", body: { consent: true }, quiet: true });

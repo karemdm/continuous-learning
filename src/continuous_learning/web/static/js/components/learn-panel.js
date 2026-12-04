@@ -32,6 +32,8 @@ import { typePath } from "../shell/types.js";
 
 const EMBED = "ml_embed";
 const LEARN = "learn_and_suggest";
+/** The area of the texts of the consent dialog for each thing that can be downloaded. */
+const CONSENT_AREA = { weights: "learn", example: "example" };
 const AUTO_POLL = 3000;  // ms between two reads of the state while a learning that started on its own runs
 const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn", finetune: "ui.learn.head.finetune" };
 
@@ -59,30 +61,31 @@ export function resultLine(card) {
 
 /**
  * Ask whether something may be downloaded (the weights of a model the first time it reads the images, or an example
- * project). The same dialog serves both; the texts come from a prefix.
+ * project). The same dialog serves both; the texts come from `what`.
  * @param {Object} params - `{licence}` and, for the weights, `{component, variant}` of the `weights_consent_required`
  *   error or, for an example, `{source}` of the `example_consent_required` error.
  * @param {string} [accept] - the text key of the button that agrees ("Download and learn" by default).
  * @param {string} [name] - the name of what is downloaded as the person knows it (the family size label, the name of
  *   the example); the internal component and variant are written when it is empty.
- * @param {string} [prefix] - the key prefix of the texts (`title`, `body`, `licence`, `where`, `private` and, when
- *   `params.source` is given, `source`).
+ * @param {string} [what] - what is downloaded, `weights` or `example`: it picks the texts (`ui.<area>.consent.title`,
+ *   `body`, `licence`, `where`, `private` and, when `params.source` is given, `source`).
  * @returns {Promise<boolean>} true when the person agreed.
  */
-export function askConsent(params, accept = "ui.learn.consent.accept", name = "", prefix = "ui.learn.consent") {
+export function askConsent(params, accept = "ui.learn.consent.accept", name = "", what = "weights") {
   return new Promise((resolve) => {
     let answered = false;
-    const facts = [el("li", { text: t(`${prefix}.licence`, { licence: params.licence }) })];
+    const text = (part, values = {}) => t(`ui.${CONSENT_AREA[what]}.consent.${part}`, values);
+    const facts = [el("li", { text: text("licence", { licence: params.licence }) })];
     if (params.source) {
-      facts.push(el("li", { text: t(`${prefix}.source`, { source: params.source }) }));
+      facts.push(el("li", { text: text("source", { source: params.source }) }));
     }
-    facts.push(el("li", { text: t(`${prefix}.where`) }), el("li", { text: t(`${prefix}.private`) }));
+    facts.push(el("li", { text: text("where") }), el("li", { text: text("private") }));
     openDialog({
-      title: t(`${prefix}.title`),
+      title: text("title"),
       body: el(
         "div",
         { class: "form" },
-        el("p", { text: t(`${prefix}.body`, { name: name || `${params.component} ${params.variant}` }) }),
+        el("p", { text: text("body", { name: name || `${params.component} ${params.variant}` }) }),
         el("ul", { class: "learn-consent-facts" }, ...facts),
       ),
       actions: [
