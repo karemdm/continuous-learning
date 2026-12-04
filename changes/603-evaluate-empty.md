@@ -1,0 +1,1 @@
+- Evaluate says "No version yet" with a link to Models when the type has no version, instead of an empty screen, in classification and in boxes (#603).

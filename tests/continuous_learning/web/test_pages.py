@@ -2896,3 +2896,13 @@ def test_evaluate_and_compare_use_one_metric_face_and_see_errors_is_next_to_the_
     for language in ("en", "pt"):
         assert "ui.evaluate.errors.see" in texts(language)
         assert texts(language)["ui.models.versions.measured_boxes"].startswith("mAP50")
+
+
+def test_evaluate_without_a_version_says_so_and_links_to_models():
+    evaluate = read_static("js", "pages", "evaluate.js")
+    assert "if (cards.length === 0) {" in evaluate and "drawNoVersions(project)" in evaluate
+    assert evaluate.index("if (cards.length === 0) {") < evaluate.index("if (!data.reference?.total) {")
+    assert 'projectHref(project.id, "models")' in evaluate
+    for lang in ("pt", "en"):
+        texts = json.loads((STATIC_DIR.parent.parent / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        assert all(texts[f"ui.evaluate.none.{key}"] for key in ("title", "text", "go"))

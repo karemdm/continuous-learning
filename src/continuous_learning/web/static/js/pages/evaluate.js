@@ -64,6 +64,23 @@ function drawNoReference(project) {
 }
 
 /**
+ * Draw the state of a project whose type has no version yet: there is nothing to measure, so it says so and links to
+ * Models, where a version is made.
+ * @param {Object} project - the project with its types.
+ * @returns {HTMLElement} the state, centred in the content area.
+ */
+function drawNoVersions(project) {
+  return el(
+    "section",
+    { class: "empty evaluate-empty", "aria-labelledby": "evaluate-none-title" },
+    el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("layers")),
+    el("h2", { id: "evaluate-none-title", text: t("ui.evaluate.none.title") }),
+    el("p", { text: t("ui.evaluate.none.text") }),
+    el("a", { class: "btn btn-primary", href: projectHref(project.id, "models"), text: t("ui.evaluate.none.go") }),
+  );
+}
+
+/**
  * Mount the sections.
  * @param {HTMLElement} root - the page.
  * @param {Object} project - the project with its types.
@@ -75,6 +92,10 @@ function mountEvaluate(root, project, data, signal) {
   const view = { mode: "counts" };
   let shown = cards.find((card) => card.number === data.current)?.number ?? cards[0]?.number ?? null;
   const body = root.querySelector("#evaluate-body");
+  if (cards.length === 0) {
+    body.replaceChildren(drawNoVersions(project));
+    return;
+  }
   if (!data.reference?.total) {
     body.replaceChildren(drawNoReference(project));
     return;
