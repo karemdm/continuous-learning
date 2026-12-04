@@ -118,7 +118,7 @@ function mountModels(root, project, data, signal, restart) {
   const panels = { train: el("div"), runs: el("div"), versions: el("div") };
   let tabs = null;
   const ctx = {
-    project, base, signal, feed,
+    project, base, signal, feed, restart,
     families: data.families,
     devices: data.devices,
     reference: data.reference,

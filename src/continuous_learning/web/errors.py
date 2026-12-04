@@ -121,6 +121,9 @@ STATUS_BY_CODE: dict[str, int] = {
     "model_not_exportable": HTTPStatus.CONFLICT,
     "models_not_comparable": HTTPStatus.CONFLICT,
     "export_not_installed": HTTPStatus.CONFLICT,
+    "install_consent_required": HTTPStatus.CONFLICT,
+    "extra_install_unavailable": HTTPStatus.CONFLICT,
+    "extra_install_failed": HTTPStatus.BAD_GATEWAY,
     "weights_download_failed": HTTPStatus.BAD_GATEWAY,
     "weights_checksum_mismatch": HTTPStatus.BAD_GATEWAY,
 }

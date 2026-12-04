@@ -497,3 +497,8 @@
 .evaluate-empty { align-items: center; max-inline-size: 30rem; margin: var(--space-8) auto 0; text-align: center; }
 .evaluate-empty h2 { margin: 0; }
 .eval-body > .evaluate-empty { margin-inline: auto; }
+
+.install-box { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.install-manual { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.install-command { font-family: var(--mono); overflow-wrap: anywhere; user-select: all; }
+.install-status:empty { display: none; }

@@ -8,7 +8,8 @@ damaged, with the reason, and never offered.
 Status of a family, from the device probe (``ml/devices.py``):
 
 - ``not_available``: every detected device is ``no`` in its manifest;
-- ``needs_extra``: the ML Python lacks a module of ``requires`` (install the ``extra``);
+- ``needs_extra``: the ML Python lacks a module of ``requires`` (install the ``extra``; ``ml/install.py``
+  does it after the person agrees);
 - ``licence_gate``: the licence is gated and must be accepted first;
 - ``installed``: ready.
 

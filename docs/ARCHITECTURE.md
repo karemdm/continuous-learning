@@ -1242,7 +1242,7 @@ log are **never** removed by `gc`.
 |---|---|
 | **Core** `pip install continuous-learning` | fastapi, uvicorn, jinja2, python-multipart, pydantic, numpy, pillow, keyring, psutil. No torch, no scikit-learn, no opencv. Head, k-means, margin, bootstrap, McNemar (`math.comb`), KS-free drift rule, metrics are NumPy |
 | `[ml]` | torch, timm (planned when the workers need them: torchvision, safetensors, huggingface_hub) |
-| `[sam]` | planned, not defined in `pyproject.toml` yet: SAM 2.1 runtime and weights loader |
+| `[sam]` | torch, hydra-core, iopath and the SAM 2.1 runtime pinned to a commit (`sam2`, from GitHub, so it needs git); the family Detection by example and the SAM components need it |
 | `[onnx]` | onnxruntime (an optional OpenVINO plugin EP is planned) |
 | `[dev]` | pytest, pytest-cov, httpx, mypy, ruff, pre-commit. Planned with the tests that need them: scikit-learn and scipy (test oracles only), playwright helpers |
 
@@ -1253,7 +1253,14 @@ log are **never** removed by `gc`.
   server never imports torch) and reports its version, torch, the devices (each CUDA device with name and
   memory, MPS, the CPU threads) and the installed version of each module the families `require`; the answer is
   cached until `GET /api/devices?refresh=true`. A family whose modules are missing shows `needs_extra` with the
-  extra to install (installing needs the user's or IT's approval and is never done by the app).
+  extra to install. The app installs it only when the person asks and agrees (`POST /api/ml/install` with
+  `consent: true`, `ml/install.py`): the `ml_install_extra` job runs on the `cpu` lane (one heavy job at a time),
+  calls `pip install` of the ML Python with the requirements the installed application lists for that extra, then
+  runs the probe again, so the family can be chosen without restarting. Progress counts the packages pip collects;
+  a failure is `extra_install_failed` with no path or pip output (they go to the log). When the application cannot
+  do it (no metadata for the extra) the request is `extra_install_unavailable`, and `GET /api/families` gives
+  `can_install` and `install_command` so the screen and the errors show `python -m pip install ".[<extra>]"` to run
+  in the folder of the application with the Python of the ML environment.
 - On Linux the default torch wheel pulls CUDA (GBs): the README documents the CUDA install for GPU machines and
   `--extra-index-url https://download.pytorch.org/whl/cpu` for CPU-only ones; on Windows PyPI already ships the
   CPU wheel. CI uses the CPU index.

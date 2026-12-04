@@ -120,7 +120,7 @@ export function createTrainPanel(ctx) {
   let queued = false;
   const view = { open: false };
 
-  const picker = createModelPicker({ type: project.type, families: ctx.families, state: ctx.info().state, kind: deviceKind(device, auto), onChange: () => paint(), query: readQuery(window.location.hash), onPlace: (choice) => placeChoice(project.id, choice) });
+  const picker = createModelPicker({ type: project.type, families: ctx.families, state: ctx.info().state, kind: deviceKind(device, auto), onChange: () => paint(), onInstalled: ctx.restart, signal: ctx.signal, query: readQuery(window.location.hash), onPlace: (choice) => placeChoice(project.id, choice) });
   const learn = createLearnPanel({
     projectId: project.id,
     type: project.type,

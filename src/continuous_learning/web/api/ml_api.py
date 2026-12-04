@@ -9,7 +9,15 @@ from pydantic import BaseModel, Field
 from continuous_learning.core.errors import ComponentNotFound, InvalidRequest
 from continuous_learning.ml.components import Components, variant_parts
 from continuous_learning.ml.devices import AUTO, DEVICE_KINDS, DeviceProbe, best_device, short_name
-from continuous_learning.ml.families import PREFIXES, Families, Family, availability, resolve_params
+from continuous_learning.ml.families import (
+    NEEDS_EXTRA,
+    PREFIXES,
+    Families,
+    Family,
+    availability,
+    resolve_params,
+)
+from continuous_learning.ml.install import can_install, install_command, submit_install
 from continuous_learning.ml.self_check import DEFAULT_FAMILY, submit_self_check
 from continuous_learning.ml.weights import is_cached, missing_weights
 from continuous_learning.projects.projects import Projects
@@ -58,7 +66,8 @@ class FamilyOut(BaseModel):
     ``not_available`` (no detected device it runs on) or ``licence_gate``. ``defaults`` gives, per device
     kind (``cpu``, ``mps``, ``cuda``), the variant and the parameter values a job gets when it names none.
     ``group`` is the group the picker shows it under and ``recommended_for`` the device kinds it is the
-    recommended family on.
+    recommended family on. For ``needs_extra``, ``can_install`` says whether the application installs the
+    extra itself (``POST /api/ml/install``) and ``install_command`` is the command to run by hand otherwise.
     """
 
     id: str
@@ -84,6 +93,8 @@ class FamilyOut(BaseModel):
     defaults: dict[str, dict[str, Any]]
     group: str = "other"
     recommended_for: list[str] = Field(default_factory=list)
+    can_install: bool = False
+    install_command: str = ""
 
 
 class DamagedFamilyOut(BaseModel):
@@ -100,6 +111,13 @@ class FamiliesOut(BaseModel):
     families: list[FamilyOut]
     damaged: list[DamagedFamilyOut]
     test_families: bool = False
+
+
+class InstallIn(BaseModel):
+    """Body of ``POST /api/ml/install``: the family to make usable and whether the person agreed."""
+
+    family: str
+    consent: bool = False
 
 
 class SelfCheckIn(BaseModel):
@@ -283,6 +301,8 @@ def family_out(family: Family, devices: DeviceProbe, variants: list[dict[str, An
         defaults=defaults,
         group=family.group,
         recommended_for=list(family.recommended_for),
+        can_install=found.status == NEEDS_EXTRA and can_install(family),
+        install_command=install_command(family.extra) if found.status == NEEDS_EXTRA else "",
     )
 
 
@@ -399,3 +419,33 @@ def self_check(
     projects.get(project_id)
     job = submit_self_check(scheduler, families, devices, project_id, body.family, body.device, body.params)
     return job_out(job)
+
+
+@router.post("/ml/install", status_code=ACCEPTED)
+def install_extra(
+    body: InstallIn, scheduler: SchedulerDep, families: FamiliesDep, devices: DevicesDep
+) -> JobOut:
+    """Queue the installation of the extra a family needs in the ML Python.
+
+    The job runs on the ``cpu`` lane, so it waits for the heavy job that runs there; when it ends the device
+    probe has run again and the family can be chosen without restarting the application.
+
+    Args:
+        body: the family and ``consent`` (true after the person agreed to what is installed).
+        scheduler: the job queue.
+        families: the catalogue.
+        devices: the device probe.
+
+    Returns:
+        202 with the queued ``ml_install_extra`` job (the one already waiting or running for the same extra,
+        if there is one); 404 ``family_not_found``, 409 ``install_consent_required`` or
+        ``extra_install_unavailable`` (the interface then shows the command), 422 ``invalid_request`` when the
+        family is not ``needs_extra``, 503 ``ml_python_unavailable``.
+
+    Raises:
+        InvalidRequest: if the family does not need an extra.
+    """
+    family = families.get(body.family)
+    if availability(family, devices.get()).status != NEEDS_EXTRA:
+        raise InvalidRequest("family")
+    return job_out(submit_install(scheduler, devices, family, body.consent))

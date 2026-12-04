@@ -1,0 +1,1 @@
+- A family that needs an extra (such as Detection by example) can be installed from the app: `POST /api/ml/install` queues a job that installs the extra in the ML environment after consent, and the not-installed errors give the exact command (#603).

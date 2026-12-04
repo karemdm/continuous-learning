@@ -11,6 +11,7 @@ import { el } from "../shell/dom.js";
 import { FINETUNE, changedParams, defaultsFor, groupNetworks, groupOf, licenceChips, localized, offered, orderNetworks, readChoice, recommendedNetwork, shouldGroup, unavailableReason } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { createInstallBox } from "./install-extra.js";
 import { createParamForm } from "./param-form.js";
 
 const REASON_TEXT = {
@@ -189,11 +190,13 @@ export function networkFacts(family) {
  *   choice to start from when it can be used.
  * @param {Function} [options.onPlace] - called with `{group, network, size}` after every change, to keep the choice in
  *   the address.
+ * @param {Function} [options.onInstalled] - called when the installation of a family that was not installed ended.
+ * @param {AbortSignal} [options.signal] - stops following an installation when the page is left.
  * @returns {{element: HTMLElement, choice: Function, valid: Function, setDevice: Function, family: Function}} the
  *   picker; `choice()` gives `{family, variant, params, defaults}`; `valid()` checks the parameters; `setDevice(kind)`
  *   moves the defaults to another kind of device; `family()` is the family chosen (or null when none can be used).
  */
-export function createModelPicker({ type, families, state, kind: startKind, onChange, query = {}, onPlace = () => undefined }) {
+export function createModelPicker({ type, families, state, kind: startKind, onChange, query = {}, onPlace = () => undefined, onInstalled = () => undefined, signal }) {
   const list = sortFamilies(offered(families, type));
   const asked = readChoice(query, list);
   let kind = startKind;
@@ -250,7 +253,7 @@ export function createModelPicker({ type, families, state, kind: startKind, onCh
   function familyBody(item, reason) {
     const advised = item.id === state?.advice?.family && state.advice.recommended === true;
     const details = el("details", { class: "pick-details" }, el("summary", { text: t("ui.models.picker.details") }), el("p", { class: "muted", text: localized(item.summary) }), el("p", { class: "muted", text: networkFacts(item) }), adviceLine(item, state));
-    return el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, el("span", { class: "pick-name", id: `pick-family-${item.id}-name`, text: localized(item.name) }), familyChips(item, kind, advised), el("span", { class: "muted pick-text", text: t(LINE_TEXT[item.approach] ?? LINE_TEXT.memory) }), el("span", { class: "muted pick-meta", text: familyMeta(item) }), item.licence?.research_only && !reason ? el("span", { class: "pick-note", text: t("ui.models.picker.research_note") }) : null, reason ? el("span", { class: "pick-reason", text: reason }) : null, details);
+    return el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, el("span", { class: "pick-name", id: `pick-family-${item.id}-name`, text: localized(item.name) }), familyChips(item, kind, advised), el("span", { class: "muted pick-text", text: t(LINE_TEXT[item.approach] ?? LINE_TEXT.memory) }), el("span", { class: "muted pick-meta", text: familyMeta(item) }), item.licence?.research_only && !reason ? el("span", { class: "pick-note", text: t("ui.models.picker.research_note") }) : null, reason ? el("span", { class: "pick-reason", text: reason }) : null, item.status === "needs_extra" ? createInstallBox({ family: item, onInstalled, signal }) : null, details);
   }
 
   /**

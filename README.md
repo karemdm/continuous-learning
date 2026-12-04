@@ -48,6 +48,7 @@ Then, with the environment active:
 ```
 pip install .            # from a checkout
 pip install ".[ml]"      # adds torch and timm, for the models
+pip install ".[sam]"     # adds SAM 2.1, for Detection by example (needs git)
 pip install ".[onnx]"    # adds ONNX Runtime
 pip install ".[dev]"     # tests and tools, for contributors
 ```
@@ -56,6 +57,12 @@ The core install is light (no torch); machine learning comes with the `ml` extra
 processes that use the same Python by default, so installing the extra in the same environment is enough;
 `CONTINUOUS_LEARNING_ML_PYTHON` points them at another environment instead. The server finds the GPUs (CUDA,
 Apple MPS) by asking that Python, and works on the CPU when there is none.
+
+A model family whose packages are missing shows "Not installed" in Models and in the Train step, with an Install
+button: after you agree to what is added (the packages and their licences), the app installs the extra in the
+ML environment as a job and the family can be chosen when it ends, without restarting. When the app cannot do
+it, the card shows the command to run in the folder of the application with the Python of the ML environment, for
+example `python -m pip install ".[sam]"`.
 
 ## Run
 

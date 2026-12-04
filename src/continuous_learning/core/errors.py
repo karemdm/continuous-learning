@@ -26,7 +26,9 @@ Params = dict[str, Any]
 # worker): they go to the log only, never to a response, a job or a text of the interface.
 PRIVATE_PARAMS: frozenset[str] = frozenset({"path", "parent", "stderr", "message"})
 # Codes whose ``reason`` is the text of a failure, so private too (elsewhere it is a word like ``import``).
-PRIVATE_REASON_CODES: frozenset[str] = frozenset({"ml_python_unavailable", "weights_download_failed"})
+PRIVATE_REASON_CODES: frozenset[str] = frozenset(
+    {"ml_python_unavailable", "weights_download_failed", "extra_install_failed"}
+)
 
 
 def private_keys(code: str, params: Params) -> list[str]:
@@ -906,6 +908,32 @@ class ExportNotInstalled(AppError):
         super().__init__("export_not_installed", {"extra": extra, "missing": ", ".join(missing)})
 
 
+class InstallConsentRequired(AppError):
+    """Installing the packages of an extra needs the person's consent.
+
+    Args:
+        extra: the extra to install (``sam``).
+        licence: the licence of the family that needs it.
+    """
+
+    def __init__(self, extra: str, licence: str) -> None:
+        super().__init__("install_consent_required", {"extra": extra, "licence": licence})
+
+
+class ExtraInstallUnavailable(AppError):
+    """The application cannot install the extra itself; the person runs the command in the ML environment."""
+
+    def __init__(self, extra: str) -> None:
+        super().__init__("extra_install_unavailable", {"extra": extra})
+
+
+class ExtraInstallFailed(AppError):
+    """Installing the extra failed; ``reason`` stays in the log (it can hold paths)."""
+
+    def __init__(self, extra: str, reason: str) -> None:
+        super().__init__("extra_install_failed", {"extra": extra, "reason": reason})
+
+
 class WeightsDownloadFailed(AppError):
     """The weights could not be downloaded (no network, server error); nothing was kept."""
 
@@ -960,6 +988,9 @@ ML_ERROR_CODES: frozenset[str] = frozenset(
         "family_not_trainable",
         "family_not_memory",
         "export_not_installed",
+        "install_consent_required",
+        "extra_install_unavailable",
+        "extra_install_failed",
     }
 )
 

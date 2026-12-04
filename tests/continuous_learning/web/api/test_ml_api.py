@@ -1,5 +1,9 @@
 import time
 from dataclasses import replace
+from pathlib import Path
+
+from continuous_learning.ml import install
+from continuous_learning.ml.devices import Device, Probe
 
 WAIT = 30
 
@@ -148,3 +152,106 @@ def test_a_variant_of_two_components_reports_their_weights_as_one_entry(client):
     assert (weights["component"], weights["variant"]) == ("sam21 + dinov2", "tiny + vits14")
     assert weights["cached"] is False and weights["licence"] == "Apache-2.0"
     assert weights["bytes"] == 156008466 + 88240510
+
+
+LINES = ['torch>=2.5.1; extra == "sam"', 'SAM-2 @ git+https://example.invalid/sam2@abc; extra == "sam"']
+MODULES = {"torch": "2.5", "timm": "1.0", "numpy": "2.0"}
+
+
+class Probes:
+    """A device probe whose ML Python lacks ``sam2`` until it is asked again."""
+
+    def __init__(self):
+        self.python = Path("ml-python")
+        self.modules = dict(MODULES, sam2=None)
+
+    def get(self, refresh=False):
+        if refresh:
+            self.modules = dict(MODULES, sam2="1.0")
+        return Probe(
+            python="ml-python", ok=True, devices=(Device("cpu", "cpu", "x", None, 4),), modules=self.modules
+        )
+
+
+class Pip:
+    """A stand-in for ``subprocess.Popen`` that installs nothing."""
+
+    def __init__(self):
+        self.commands = []
+        self.stdout = iter(["Collecting torch\n"])
+
+    def __call__(self, command, **options):
+        self.commands.append(command)
+        return self
+
+    def wait(self):
+        return 0
+
+
+def without_sam(client, monkeypatch, lines=LINES):
+    client.app.state.devices = Probes()
+    pip = Pip()
+    monkeypatch.setattr(install.subprocess, "Popen", pip)
+    monkeypatch.setattr(install.metadata, "requires", lambda name: lines)
+    return pip
+
+
+def matching(client):
+    families = client.get("/api/families?functionality=detection").json()["families"]
+    return next(item for item in families if item["id"] == "det-matching-ntt")
+
+
+def test_the_family_that_needs_the_sam_extra_says_how_to_install_it(client, monkeypatch):
+    without_sam(client, monkeypatch)
+    family = matching(client)
+    assert (family["status"], family["missing"], family["extra"]) == ("needs_extra", ["sam2"], "sam")
+    assert family["can_install"] is True and family["install_command"] == 'python -m pip install ".[sam]"'
+    monkeypatch.setattr(install.metadata, "requires", lambda name: [])
+    family = matching(client)
+    assert family["can_install"] is False and family["install_command"] == 'python -m pip install ".[sam]"'
+    fake = next(
+        item for item in client.get("/api/families").json()["families"] if item["id"] == "fake-memory"
+    )
+    assert (fake["can_install"], fake["install_command"]) == (False, "")
+
+
+def test_installing_the_extra_runs_a_job_and_the_family_becomes_usable(client, monkeypatch):
+    pip = without_sam(client, monkeypatch)
+    response = client.post("/api/ml/install", json={"family": "det-matching-ntt", "consent": True})
+    assert response.status_code == 202
+    job = poll(client, response.json()["id"], {"done", "failed"})
+    assert job["state"] == "done", job["error_code"]
+    assert (job["kind"], job["device"], job["project"], job["result"]["installed"]) == (
+        "ml_install_extra",
+        "cpu",
+        None,
+        True,
+    )
+    assert pip.commands[0][1:4] == ["-m", "pip", "install"] and "torch>=2.5.1" in pip.commands[0]
+    family = matching(client)
+    assert (family["status"], family["can_install"], family["install_command"]) == ("installed", False, "")
+
+
+def test_installing_needs_the_consent(client, monkeypatch):
+    pip = without_sam(client, monkeypatch)
+    for body in ({"family": "det-matching-ntt"}, {"family": "det-matching-ntt", "consent": False}):
+        response = client.post("/api/ml/install", json=body)
+        assert (response.status_code, response.json()["code"]) == (409, "install_consent_required")
+        assert response.json()["params"] == {"extra": "sam", "licence": "Apache-2.0"}
+    assert pip.commands == []
+
+
+def test_installing_that_the_app_cannot_run_gives_the_command(client, monkeypatch):
+    without_sam(client, monkeypatch, lines=[])
+    response = client.post("/api/ml/install", json={"family": "det-matching-ntt", "consent": True})
+    body = response.json()
+    assert (response.status_code, body["code"]) == (409, "extra_install_unavailable")
+    assert 'python -m pip install ".[sam]"' in body["detail"]
+
+
+def test_installing_a_family_that_needs_nothing_or_does_not_exist_is_refused(client, monkeypatch):
+    without_sam(client, monkeypatch)
+    cases = [("fake-memory", 422, "invalid_request"), ("nothing", 404, "family_not_found")]
+    for family, status, code in cases:
+        response = client.post("/api/ml/install", json={"family": family, "consent": True})
+        assert (response.status_code, response.json()["code"]) == (status, code)
