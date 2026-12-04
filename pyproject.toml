@@ -25,6 +25,8 @@ classifiers = [
 # The core stays light: no torch, scikit-learn or OpenCV here (tests/rules/test_core_light.py).
 dependencies = [
     "fastapi>=0.115",
+    # FastAPI's telemetry breaks with opentelemetry-api 1.46 (get_logger signature)
+    "opentelemetry-api<1.46",
     "uvicorn>=0.30",
     "jinja2>=3.1",
     "python-multipart>=0.0.9",

@@ -15,6 +15,7 @@ from collections.abc import Iterable
 APP_PACKAGE = "continuous-learning"
 CORE_REQUIREMENTS: tuple[str, ...] = (
     "fastapi>=0.115",
+    "opentelemetry-api<1.46",
     "uvicorn>=0.30",
     "jinja2>=3.1",
     "python-multipart>=0.0.9",
