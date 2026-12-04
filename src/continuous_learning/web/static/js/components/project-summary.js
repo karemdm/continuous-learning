@@ -26,21 +26,12 @@ import { createMenu } from "./menu.js";
 import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
 import { labelJob, progressBar } from "./task-list.js";
 import { sectionHref } from "../shell/current-project.js";
-import { progressFraction } from "../shell/progress.js";
+import { labelableImages, progressFraction } from "../shell/progress.js";
 
 /** The steps whose sentence has a version for the types of boxes (`ui.next.<step>.text_boxes`). */
 const BOX_STEP_TEXTS = new Set(["classes", "label", "ready", "done"]);
 
-/**
- * Count the images a person can still label: the images of the project less the ones that keep a hidden reference
- * label (those measure the model and are not work to be done).
- * @param {number} images - images of the project.
- * @param {number} references - images that have a reference label no person labeled.
- * @returns {number} the images to label (never below 0).
- */
-export function labelableImages(images, references = 0) {
-  return Math.max(0, images - references);
-}
+export { labelableImages };
 
 /**
  * Choose the next step of a project.
@@ -100,7 +91,7 @@ function drawNextStep(host, { counts, boxes, onAddClasses }) {
     all: formatNumber(counts.images),
     references: formatNumber(counts.references),
     left: formatNumber(Math.max(0, work - counts.labeled)),
-    percent: formatPercent(progressFraction(counts.labeled, counts.images)),
+    percent: formatPercent(progressFraction(counts.labeled, work)),
   });
   const data = el("a", { class: step === "images" ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("data") }, icon("upload"), t("ui.next.open_data"));
   const label = el("a", { class: ["label", "keep"].includes(step) ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("label") }, icon("tag"), t("ui.next.open_label"));
@@ -123,16 +114,17 @@ function drawNextStep(host, { counts, boxes, onAddClasses }) {
  * Draw the numbers of the project (four, and the complete images for a type of boxes).
  * @param {HTMLElement} host - the `dl` to fill.
  * @param {Object} counts - `images`, `labeled`, `references`, `classes`, `tasks` and `complete` (null for a type
- *   without boxes). The labeled tile counts against all the images, as Label and Data do.
+ *   without boxes). The labeled tile counts against the images a person can label, as Label, Data and the jobs do.
  */
 function drawMetrics(host, counts) {
+  const work = labelableImages(counts.images, counts.references);
   host.hidden = false;
   host.replaceChildren(
     metric(t("ui.next.stat.images"), formatNumber(counts.images)),
     metric(
       t("ui.next.stat.labeled"),
-      `${formatNumber(counts.labeled)} / ${formatNumber(counts.images)}`,
-      progressBar(counts.labeled, counts.images),
+      `${formatNumber(counts.labeled)} / ${formatNumber(work)}`,
+      progressBar(counts.labeled, work),
     ),
     metric(t("ui.next.stat.classes"), formatNumber(counts.classes)),
     metric(t("ui.next.stat.tasks"), formatNumber(counts.tasks)),
@@ -241,11 +233,11 @@ async function addOnce(button, action) {
  * @param {HTMLElement} host - the element to fill.
  * @param {Object} data - what the section needs.
  * @param {Object} data.project - the project with its `typeList` and `type`.
- * @param {number} data.images - the images of the project.
+ * @param {number} data.images - the images of the project a person can label (not those kept to measure).
  * @param {Array<{id: string, available: boolean}>} data.catalogue - every type the application knows.
  * @param {Function} data.onAdd - called with a type id to add it to the project.
  */
-function drawTypes(host, { project, images, catalogue, onAdd }) {
+function drawTypes(host, { project, images, catalogue, onAdd }) {  // `images`: the images a person can label
   const own = new Set(project.typeList.map((item) => item.id));
   const rows = project.typeList.map((item) => {
     return el(
@@ -303,6 +295,7 @@ function drawTypes(host, { project, images, catalogue, onAdd }) {
  * @returns {HTMLElement} the `<tr>`.
  */
 function taskRow(task, projectId) {
+  const work = labelableImages(task.images, task.references ?? 0);
   const show = () => {
     requestTask(projectId, task.id);
     window.location.hash = sectionHref("data");
@@ -316,8 +309,8 @@ function taskRow(task, projectId) {
     el(
       "td",
       { class: "cell-progress" },
-      progressBar(task.labeled, task.images),
-      el("span", { class: "progress-text", text: formatPercent(progressFraction(task.labeled, task.images)) }),
+      progressBar(task.labeled, work),
+      el("span", { class: "progress-text", text: formatPercent(progressFraction(task.labeled, work)) }),
     ),
     el(
       "td",
@@ -461,7 +454,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, types, ta
   if (labels) {
     drawLabels(labels, BOX_TYPES.has(project.type) ? null : (summary.suggestions ?? null), project.id);
   }
-  drawTypes(types, { project, images, catalogue, onAdd: (type) => addType(project.id, type, onTypeAdded) });
+  drawTypes(types, { project, images: labelableImages(images, references), catalogue, onAdd: (type) => addType(project.id, type, onTypeAdded) });
   drawTasks(tasks, { tasks: list, projectId: project.id });
   drawClasses(classes, { classes: project.classes, counts });
 }

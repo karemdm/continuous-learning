@@ -15,7 +15,7 @@ import { icon } from "../shell/icons.js";
 import { showToast } from "../shell/toast.js";
 import { requestFilter } from "../shell/image-filter.js";
 import { sectionHref, setCurrentProject } from "../shell/current-project.js";
-import { typePath } from "../shell/types.js";
+import { BOX_TYPES, typePath } from "../shell/types.js";
 import { chooseClassToMoveTo } from "./class-move.js";
 import { classRow } from "./class-row.js";
 import { chooseColor } from "./color-dialog.js";
@@ -411,7 +411,7 @@ export function mountClassPanel(root, project, onChange = () => {}) {
   );
   root.replaceChildren(
     el("div", { class: "section-head" }, el("h2", { class: "section-title", text: t("ui.project.classes.title") }), count),
-    el("p", { class: "muted prose", text: t("ui.project.classes.intro") }),
+    el("p", { class: "muted prose", text: t(BOX_TYPES.has(project.type) ? "ui.project.classes.intro_boxes" : "ui.project.classes.intro") }),
     form,
     empty,
     el("div", { class: "class-table" }, listHead, list),

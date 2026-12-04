@@ -192,7 +192,7 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
         "aria-checked": String(chosen),
         tabindex: chosen || (state.segment === null && segment === "to_label") ? "0" : "-1",
         disabled,
-        title: disabled ? t("ui.review.learn_first") : null,
+        title: disabled ? t("ui.review.learn_first") : segment === "labeled" ? t("ui.review.segment_hint.labeled") : null,
         "data-segment": segment,
         onclick: () => change({ segment, level: segment === "review" ? state.level : null, status: null }),
       },

@@ -191,6 +191,7 @@ export function createTrainPanel(ctx) {
       return button;
     }));
     picker.setDevice(deviceKind(device, auto));
+    deviceHelp.textContent = t(device === "auto" ? "ui.models.train.device_help" : deviceKind(device, auto) === "cpu" ? "ui.models.train.device_help_cpu" : "ui.models.train.device_help_gpu");
   }
   const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, examplesTitle, examples, reference, leftOut, el("div", { class: "field" }, el("span", { class: "field-label", id: "train-device-label", text: t("ui.models.train.device") }), deviceBar, deviceWhy, deviceHelp), consent, memoryHost, boxAuto.element, el("div", { class: "side-actions" }, start, learn.button, error));
   const run = el("section", { class: "train-run", "aria-live": "polite" });

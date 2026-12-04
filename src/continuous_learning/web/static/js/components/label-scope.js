@@ -14,7 +14,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { labelableImages } from "./project-summary.js";
+import { labelableImages } from "../shell/progress.js";
 import { scopeQuery } from "./scope-bar.js";
 
 const PAGE = 500;
@@ -66,6 +66,19 @@ export async function scopeExists(projectId, type, scope, tasks) {
   } catch (error) {
     return false;
   }
+}
+
+/**
+ * Read the numbers of the whole project in the shape of the labels summary, counted like a task or a job: against
+ * the images a person can label (those kept to measure are not work), so every screen says the same thing.
+ * @param {string} base - the path of the annotation type of the project (`/api/projects/<id>/<type>`).
+ * @returns {Promise<{total_images: number, labeled: number, unlabeled: number, per_class: Object<string, number>}>}
+ *   the summary with `total_images` and `unlabeled` counted without the images kept to measure.
+ */
+export async function readProjectSummary(base) {
+  const summary = await api(`${base}/labels/summary`, { quiet: true });
+  const work = labelableImages(summary.total_images, summary.reference?.total ?? 0);
+  return { ...summary, total_images: work, unlabeled: Math.max(0, work - summary.labeled) };
 }
 
 /**

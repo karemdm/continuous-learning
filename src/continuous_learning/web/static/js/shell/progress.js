@@ -26,3 +26,14 @@ export function progressFraction(labeled, total) {
 export function progressSentence(labeled, total) {
   return t("ui.label.progress.text", { labeled: formatNumber(labeled), total: formatNumber(total), percent: formatPercent(progressFraction(labeled, total)) });
 }
+
+/**
+ * Count the images a person can still label: the images of the project less the ones that keep a hidden reference
+ * label (those measure the model and are not work to be done).
+ * @param {number} images - images of the project.
+ * @param {number} references - images that have a reference label no person labeled.
+ * @returns {number} the images to label (never below 0).
+ */
+export function labelableImages(images, references = 0) {
+  return Math.max(0, images - references);
+}

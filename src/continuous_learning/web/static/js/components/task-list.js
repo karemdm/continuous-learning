@@ -15,7 +15,7 @@ import { el } from "../shell/dom.js";
 import { formatDate, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { progressFraction, progressSentence } from "../shell/progress.js";
+import { labelableImages, progressFraction, progressSentence } from "../shell/progress.js";
 import { showToast } from "../shell/toast.js";
 import { createMenu } from "./menu.js";
 import { deleteJobDialog, deleteTaskDialog, renameTaskDialog } from "./task-dialogs.js";
@@ -238,6 +238,7 @@ export function createTaskList({ project, signal, onShow, onExport, onChanged, o
         { label: t("ui.tasks.menu.delete"), icon: "trash", danger: true, onSelect: () => deleteTaskDialog({ projectId: project.id, task, onDeleted: changed }) },
       ],
     });
+    const work = labelableImages(task.images, task.references ?? 0);  // not the images kept to measure, as the jobs
     const size = task.job_size ? ` · ${t("ui.tasks.per_job", { size: task.job_size })}` : "";
     return el(
       "tr",
@@ -245,7 +246,7 @@ export function createTaskList({ project, signal, onShow, onExport, onChanged, o
       el("th", { scope: "row", class: "task-cell" }, toggle, ...badgesOf(task)),
       el("td", { class: "num", text: formatNumber(task.images) }),
       el("td", { class: "num", title: size.slice(3) || null, text: formatNumber(task.jobs) }),
-      progressCell(task.labeled, task.images, formatPercent(progressFraction(task.labeled, task.images))),
+      progressCell(task.labeled, work, formatPercent(progressFraction(task.labeled, work))),
       el("td", { class: "muted", text: formatDate(task.created) }),
       el(
         "td",

@@ -487,9 +487,9 @@
 .group-filter .way-filter { margin-block-end: 0; }
 .group-when { margin: 0; font-size: var(--text-sm); line-height: 16px; }
 .way-filter { margin-block-end: var(--space-2); flex-wrap: wrap; }
-.picker-summary { display: flex; flex-wrap: nowrap; min-inline-size: 0; overflow: hidden; align-items: center; gap: 0 var(--space-1); }
+.picker-summary { display: flex; flex-wrap: wrap; min-inline-size: 0; align-items: center; gap: 0 var(--space-1); }  /* a long choice goes on to the next line instead of being cut */
 .picker-crumb { padding: 0; min-block-size: var(--hit-min); font-weight: var(--weight-medium); color: var(--text); text-decoration: none; }
-.picker-crumb, .picker-crumb-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; justify-content: flex-start; text-align: start; max-inline-size: 100%; min-inline-size: 0; }
+.picker-crumb, .picker-crumb-text { white-space: normal; overflow-wrap: anywhere; justify-content: flex-start; text-align: start; max-inline-size: 100%; min-inline-size: 0; }
 .picker-crumb:hover { text-decoration: underline; }
 .picker-sep { color: var(--muted); }
 @media (pointer: coarse) { .pick-details summary { display: inline-flex; align-items: center; min-block-size: 44px; } }

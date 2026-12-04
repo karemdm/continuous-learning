@@ -483,3 +483,19 @@
 .library-nomatch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-block: var(--space-3); padding: var(--space-3); border: 1px dashed var(--border-strong); border-radius: var(--radius-md); background: var(--surface-2); }
 .library-nomatch[hidden] { display: none; }
 .library-nomatch p { margin: 0; flex: 1 1 16rem; }
+
+/* on a phone each task and job is a block (name, images, progress, then its buttons), so the primary action never needs a
+   sideways scroll; the jobs count and the date of creation are left out of the narrow view */
+@media (max-width: 600px) {
+  .tasks-table, .tasks-table tbody { display: block; }
+  .tasks-table thead { display: none; }
+  .tasks-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); padding: var(--space-2) var(--space-3); border-block-end: 1px solid var(--border); }
+  .tasks-table th, .tasks-table td { display: block; padding: 0; border: 0; white-space: normal; }
+  .tasks-table tr > :nth-child(3), .tasks-table tr > :nth-child(5) { display: none; }
+  .tasks-table .task-cell { display: block; flex: 1 1 auto; }
+  .tasks-table .job-cell { padding-inline-start: var(--space-4) !important; flex: 1 1 auto; }
+  .tasks-table .cell-progress { flex: 1 1 100%; white-space: normal; }
+  .tasks-table .cell-progress .mini-bar { inline-size: 6rem; }
+  .tasks-table .progress-text { min-inline-size: 0; }
+  .tasks-table .col-actions { flex: 1 1 100%; inline-size: auto; text-align: start; white-space: normal; }
+}

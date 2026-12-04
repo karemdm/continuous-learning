@@ -7,6 +7,8 @@
 
 import { t } from "./i18n.js";
 
+const WITH_ACTION = "toast-has-action";
+
 const DEFAULT_MS = 5000;
 const MAX_VISIBLE = 4;
 const ANCHOR_GAP = 8;
@@ -64,6 +66,7 @@ export function showToast(message, { kind = "info", actionLabel, onAction, timeo
     const action = document.createElement("button");
     action.type = "button";
     action.className = "btn btn-tertiary";
+    toast.classList.add(WITH_ACTION);
     action.textContent = actionLabel;
     action.addEventListener("click", () => {
       onAction();
@@ -97,6 +100,14 @@ export function showToast(message, { kind = "info", actionLabel, onAction, timeo
 }
 
 /**
+ * Close the toasts that offer an action (Undo): the screen they belong to went away, so the action would change
+ * something the person no longer sees.
+ */
+export function dismissActionToasts() {
+  document.querySelectorAll(`#toasts .${WITH_ACTION}`).forEach((toast) => toast.remove());
+}
+
+/**
  * Keep the toasts above a part of the page (the bottom bar of a workspace) instead of in the corner, left aligned
  * with it, so they never hide its controls.
  * @param {HTMLElement} target - the element the toasts stay above.
@@ -114,11 +125,15 @@ export function anchorToasts(target, signal) {
   window.addEventListener("resize", place);
   const observer = new ResizeObserver(place);
   observer.observe(target);
+  // the target can move without changing size (the bar below it grows a row): place again for each new toast
+  const arrivals = new MutationObserver(place);
+  arrivals.observe(region, { childList: true });
   signal.addEventListener(
     "abort",
     () => {
       window.removeEventListener("resize", place);
       observer.disconnect();
+      arrivals.disconnect();
       region.classList.remove("toasts-anchored");
       region.style.removeProperty("--toast-bottom");
       region.style.removeProperty("--toast-left");

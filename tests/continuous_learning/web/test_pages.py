@@ -2826,7 +2826,8 @@ def test_the_phone_layouts_of_train_and_review_fit_the_width():
     label = read_static("css", "label.css")
     assert (
         ".picker-top { flex-wrap: wrap; }" in models
-        and ".picker-crumb, .picker-crumb-text { white-space: nowrap;" in models
+        and ".picker-crumb, .picker-crumb-text { white-space: normal; overflow-wrap: anywhere;" in models
+        and ".picker-summary { display: flex; flex-wrap: wrap;" in models
     )
     assert ".review-row-lower { grid-column: 1 / -1; flex-wrap: wrap;" in label
     assert ".review-row-lower { grid-column: 2;" not in label  # the levels no longer scroll inside a column
@@ -2964,3 +2965,62 @@ def test_the_first_drag_on_a_box_image_draws_and_the_how_to_shows_with_no_box_ye
     assert 'const DEFAULT_TOOL = "box"' in box and "setTool(DEFAULT_TOOL)" in box
     assert "pressed: tool.id === DEFAULT_TOOL" in box and "let toolBeforeDraw = DEFAULT_TOOL" in box
     assert "firstBoxHint(current, true)" in box and "firstBoxHint(current)" in box
+
+
+def test_every_progress_counts_against_the_images_a_person_can_label():
+    # the Label header, Overview, Data, the task rows and the jobs leave out the images kept to measure
+    scope = read_static("js", "components", "label-scope.js")
+    assert "export async function readProjectSummary(base)" in scope
+    assert "labelableImages(summary.total_images, summary.reference?.total ?? 0)" in scope
+    for name in ("box-screen.js", "label-screen.js"):
+        assert "readProjectSummary(base)" in read_static("js", "components", name)
+    for name in ("task-list.js", "project-summary.js"):
+        assert "labelableImages(task.images, task.references ?? 0)" in read_static("js", "components", name)
+    assert "labelableImages(projectImages," in read_static("js", "components", "data-library.js")
+    assert "progressBar(counts.labeled, work)" in read_static("js", "components", "project-summary.js")
+    assert 'title: disabled ? t("ui.review.learn_first") : segment === "labeled"' in read_static(
+        "js", "components", "review-filter.js"
+    )
+
+
+def test_the_review_bar_wraps_and_the_toast_stays_above_the_toolbar():
+    label = read_static("css", "label.css")
+    assert ".box-threshold { display: flex; flex-wrap: wrap;" in label
+    assert (
+        "@container (max-width: 800px)" in label
+        and ".label-current > .suggest-chip { flex: 0 1 auto;" in label
+    )
+    toast = read_static("js", "shell", "toast.js")
+    assert "new MutationObserver(place)" in toast  # the toolbar can move when the bar below it grows a row
+
+
+def test_an_undo_toast_goes_away_with_its_screen():
+    toast = read_static("js", "shell", "toast.js")
+    main = read_static("js", "main.js")
+    assert "export function dismissActionToasts()" in toast and "WITH_ACTION" in toast
+    assert "dismissActionToasts();" in main and "screenOf(window.location.hash)" in main
+
+
+def test_the_tasks_table_of_a_phone_has_no_sideways_scroll():
+    css = read_static("css", "data.css")
+    assert "@media (max-width: 600px) {\n  .tasks-table, .tasks-table tbody { display: block; }" in css
+
+
+def test_the_device_hint_follows_the_device_chosen():
+    train = read_static("js", "components", "train-panel.js")
+    assert "ui.models.train.device_help_cpu" in train and "ui.models.train.device_help_gpu" in train
+
+
+def test_the_error_layer_opens_after_the_queue_exists():
+    screen = read_static("js", "components", "box-screen.js")
+    assert screen.index("const queue = createLabelQueue(") < screen.index(
+        "errorLayer.setModel(loadedModel);  // after"
+    )
+
+
+def test_the_classes_of_boxes_have_their_own_intro():
+    panel = read_static("js", "components", "class-panel.js")
+    assert 'BOX_TYPES.has(project.type) ? "ui.project.classes.intro_boxes"' in panel
+    for language in ("en", "pt"):
+        words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert "normal" not in words["ui.project.classes.intro_boxes"]

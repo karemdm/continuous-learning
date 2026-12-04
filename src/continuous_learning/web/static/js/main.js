@@ -26,7 +26,7 @@ import { initSidebar, updateSidebar } from "./shell/sidebar.js";
 import { showShortcuts } from "./shell/shortcuts-dialog.js";
 import { applyTheme, currentTheme, initTheme } from "./shell/theme.js";
 import { drawBreadcrumb, drawTypeSwitcher, initTopbar, syncMenu } from "./shell/topbar.js";
-import { showToast } from "./shell/toast.js";
+import { dismissActionToasts, showToast } from "./shell/toast.js";
 
 const view = document.getElementById("view");
 /** The key to press after `g` for the sections that have one. */
@@ -250,11 +250,26 @@ async function boot() {
       renderRoute(false);
     }
   });
+  let screenPath = screenOf(window.location.hash);
   window.addEventListener("hashchange", () => {
     closeOpenDialog();  // Back or Forward must not leave a dialog of the old page over the new one
+    const next = screenOf(window.location.hash);
+    if (next !== screenPath) {
+      dismissActionToasts();  // an Undo belongs to the screen it was offered on
+      screenPath = next;
+    }
     renderRoute(true);
   });
   renderRoute(false);
+}
+
+/**
+ * Name the screen of an address: the project and the section, without the task, the job or the query.
+ * @param {string} hash - `window.location.hash`.
+ * @returns {string} for example "#/p/p0001/label".
+ */
+function screenOf(hash) {
+  return hash.split("?")[0].split("/").slice(0, 4).join("/");
 }
 
 boot();

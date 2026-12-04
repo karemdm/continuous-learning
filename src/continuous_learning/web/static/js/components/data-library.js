@@ -20,7 +20,7 @@ import { sectionHref } from "../shell/current-project.js";
 import { ALL, classIdsFromRoute, keepClassesInRoute, requestReview, routeWithClasses, takeRequestedFilter, takeRequestedTask, withClassIds } from "../shell/image-filter.js";
 import { readQuery, withQueryKey } from "../shell/routes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
-import { progressSentence } from "../shell/progress.js";
+import { labelableImages, progressSentence } from "../shell/progress.js";
 import { showToast } from "../shell/toast.js";
 import { BOX_TYPES, loadTypes, typePath } from "../shell/types.js";
 import { startBatchLabel } from "./batch-label.js";
@@ -216,7 +216,7 @@ export async function mountLibrary(root, project, signal) {
     q("#data-project").textContent = importing ? t("ui.data.context.importing") : !settled || !tasksKnown ? "" : t("ui.data.context", {
       images: t("ui.data.count.images", { count: projectImages, number: formatNumber(projectImages) }),
       tasks: t("ui.data.count.tasks", { count: tasks.length, number: formatNumber(tasks.length) }),
-      progress: progressSentence(labeledTotal, projectImages),
+      progress: progressSentence(labeledTotal, labelableImages(projectImages, tasks.reduce((sum, task) => sum + (task.references ?? 0), 0))),
     });
     q("#drop-project").textContent = t("ui.data.drop.project", { name: project.name });
     paintTypeHint();

@@ -46,7 +46,7 @@ import { createLabelInfo } from "./label-info.js";
 import { createLabelProgress } from "./label-progress.js";
 import { createLabelQueue } from "./label-queue.js";
 import { SEGMENTS, createReviewFilter } from "./review-filter.js";
-import { createScopeStrip, formatScope, parseScope, readScopeSummary, scopeExists } from "./label-scope.js";
+import { createScopeStrip, formatScope, parseScope, readProjectSummary, readScopeSummary, scopeExists } from "./label-scope.js";
 import { createLabelTabs } from "./label-tabs.js";
 import { createMenu } from "./menu.js";
 import { suggestionChip } from "./provenance-chip.js";
@@ -136,7 +136,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
    * @returns {Promise<Object>} the summary.
    */
   function readSummary() {
-    return scope ? readScopeSummary(project.id, project.type, scope) : api(`${base}/labels/summary`, { quiet: true });
+    return scope ? readScopeSummary(project.id, project.type, scope) : readProjectSummary(base);
   }
 
   let scopeInfo = null;
@@ -315,7 +315,6 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     imageId: () => queue.current()?.id ?? null,
     onChange: () => undefined,
   });
-  errorLayer.setModel(loadedModel);
   const review = createBoxReview({
     host: canvas.layer("suggestions"),
     projectId: project.id,
@@ -377,6 +376,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   });
   const queue = createLabelQueue({ projectId: project.id, signal, classes, scope: { type: project.type, ...(scope ? scopeQuery(scope) : {}) }, onSelect: showImage, onChange: paintQueue });
   q("#label-queue").append(queue.element);
+  errorLayer.setModel(loadedModel);  // after the queue: the layer asks which image is on screen as it opens
   const info = createLabelInfo({ onForget: (classId) => forgetRejected(classId) });
   const shapes = createShapeList({
     classOf: (id) => byId.get(id),
