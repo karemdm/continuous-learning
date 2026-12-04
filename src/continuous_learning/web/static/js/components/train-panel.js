@@ -94,7 +94,6 @@ export function placeChoice(projectId, choice) {
  * @param {{id: string, type: string, typeList: Array<Object>, classes: Array<Object>}} ctx.project - the project,
  *   its types and the one worked on.
  * @param {string} ctx.base - the type path of the API.
- * @param {Function} ctx.chooseType - chooses another annotation type of the project (the page is drawn again).
  * @param {Array<Object>} ctx.families - the family catalogue.
  * @param {Object} ctx.devices - the answer of `GET /api/devices`.
  * @param {Function} ctx.info - gives the last `{models, state}` of the type.
@@ -121,7 +120,7 @@ export function createTrainPanel(ctx) {
   let queued = false;
   const view = { open: false };
 
-  const picker = createModelPicker({ types: project.typeList, type: project.type, onType: ctx.chooseType, families: ctx.families, state: ctx.info().state, kind: deviceKind(device, auto), onChange: () => paint(), query: readQuery(window.location.hash), onPlace: (choice) => placeChoice(project.id, choice) });
+  const picker = createModelPicker({ type: project.type, families: ctx.families, state: ctx.info().state, kind: deviceKind(device, auto), onChange: () => paint(), query: readQuery(window.location.hash), onPlace: (choice) => placeChoice(project.id, choice) });
   const learn = createLearnPanel({
     projectId: project.id,
     type: project.type,
@@ -267,7 +266,10 @@ export function createTrainPanel(ctx) {
     } else if (queued) {
       run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), el("p", { class: "muted", role: "status", text: t("ui.models.train.queued") }));
     } else {
-      run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), el("p", { class: "muted", text: t("ui.models.train.run_empty") }), el("button", { type: "button", class: "btn btn-link", text: t("ui.models.train.all_runs"), onclick: () => ctx.openRuns() }));
+      const runs = feed.runs();
+      const others = runs.filter((item) => item.family !== picker.family()?.id).length;
+      const text = others > 0 && others === runs.length ? t("ui.models.train.run_empty_others", { count: others, n: others }) : t("ui.models.train.run_empty");
+      run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), el("p", { class: "muted", text }), el("button", { type: "button", class: "btn btn-link", text: t("ui.models.train.all_runs"), onclick: () => ctx.openRuns() }));
     }
   }
 

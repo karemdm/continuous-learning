@@ -1021,10 +1021,8 @@
   "ui.models.tabs": "Seções de Modelos",
   "ui.models.tab.train": "Treinar",
   "ui.models.tab.runs": "Execuções",
-  "ui.models.step.type": "Tipo de anotação",
   "ui.models.step.size": "Tamanho",
   "ui.models.step.params": "Parâmetros",
-  "ui.models.step.network": "Rede",
   "ui.models.step.family": "Família",
   "ui.models.picker.reset": "Restaurar",
   "ui.models.picker.none": "Ainda não há família de modelos para esta funcionalidade.",
@@ -1950,8 +1948,6 @@
   "ui.models.group.domain.when": "Treinados para um tipo de imagem: biologia, raio-X de tórax, histologia. Use só para esse tipo.",
   "ui.models.group.other.name": "Outras",
   "ui.models.group.other.when": "Redes que não pertencem a nenhuma família acima.",
-  "ui.models.picker.networks.one": "{n} rede",
-  "ui.models.picker.networks.other": "{n} redes",
   "ui.models.picker.way": "Forma de aprender",
   "ui.models.picker.way_all": "Todas ({n})",
   "ui.models.picker.way_memory": "Aprende pelos exemplos ({n})",
@@ -2060,5 +2056,9 @@
   "ui.boxreview.show_held": "Mostrar sugestões",
   "ui.boxreview.held_chip": "Reservada para medir",
   "ui.boxreview.held_note": "Ao salvar caixas, ela sai da medida.",
-  "ui.boxreview.levels": "Níveis mostrados"
+  "ui.boxreview.levels": "Níveis mostrados",
+  "ui.models.picker.size_with": "com {name} · {millions} M de parâmetros",
+  "ui.models.picker.group": "Grupo de famílias",
+  "ui.models.train.run_empty_others.one": "Nenhuma execução desta família ainda. Há 1 de outra família.",
+  "ui.models.train.run_empty_others.other": "Nenhuma execução desta família ainda. Há {n} de outras famílias."
 }

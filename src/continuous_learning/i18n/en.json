@@ -1021,10 +1021,8 @@
   "ui.models.tabs": "Sections of Models",
   "ui.models.tab.train": "Train",
   "ui.models.tab.runs": "Runs",
-  "ui.models.step.type": "Annotation type",
   "ui.models.step.size": "Size",
   "ui.models.step.params": "Parameters",
-  "ui.models.step.network": "Network",
   "ui.models.step.family": "Family",
   "ui.models.picker.reset": "Reset",
   "ui.models.picker.none": "There is no model family for this functionality yet.",
@@ -1950,8 +1948,6 @@
   "ui.models.group.domain.when": "Trained for one kind of image: biology, chest X-ray, histology. Use only for that kind.",
   "ui.models.group.other.name": "Other",
   "ui.models.group.other.when": "Networks that belong to no family above.",
-  "ui.models.picker.networks.one": "{n} network",
-  "ui.models.picker.networks.other": "{n} networks",
   "ui.models.picker.way": "Way of learning",
   "ui.models.picker.way_all": "All ({n})",
   "ui.models.picker.way_memory": "Learns from examples ({n})",
@@ -2060,5 +2056,9 @@
   "ui.boxreview.show_held": "Show suggestions",
   "ui.boxreview.held_chip": "Held to measure",
   "ui.boxreview.held_note": "Saving boxes takes it out of the measure.",
-  "ui.boxreview.levels": "Levels shown"
+  "ui.boxreview.levels": "Levels shown",
+  "ui.models.picker.size_with": "with {name} · {millions} M parameters",
+  "ui.models.picker.group": "Group of families",
+  "ui.models.train.run_empty_others.one": "No run of this family yet. 1 run of another family exists.",
+  "ui.models.train.run_empty_others.other": "No run of this family yet. {n} runs of other families exist."
 }

@@ -1,0 +1,1 @@
+- Train has the same steps for every annotation type (Family, Size, Parameters; the groups are a filter row inside Family and the type is not chosen a second time), size cards are titled by what changes with a "Recommended" chip, the breadcrumb keeps its last two parts on one line, and an empty run card says when other families have runs (#589).

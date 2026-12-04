@@ -1,7 +1,7 @@
 /**
- * The model picker: the annotation type of the project (only when it has two or more), which family, which size and
- * which parameters, with the summary of the choice on top and a "Reset" that goes back to the defaults.
- * The type step follows the type switcher of the top bar: choosing a type here chooses it for the whole project. A
+ * The model picker: which family, which size and which parameters (the same three steps for every annotation type),
+ * with the summary of the choice on top and a "Reset" that goes back to the defaults. The annotation type is not a
+ * step: it is the one of the top bar (and of the page-level switch on a phone). A
  * family that cannot be chosen is shown disabled with the reason written beside it (not installed, licence, not
  * enough examples). A family that runs only on a GPU says so with a tag and stays choosable.
  * @module components/model-picker
@@ -70,18 +70,12 @@ export function sortFamilies(families) {
 }
 
 /**
- * Number the steps of the picker: the type step is there only when the project has two or more types, and the
- * family step (the groups of networks) only in the grouped mode; the numbers never skip.
- * @param {number} typeCount - the annotation types of the project.
- * @param {boolean} [grouped] - the networks are shown under families.
- * @returns {{type: number|null, group: number|null, family: number, size: number, params: number}} the number of
- *   each step (`type` and `group` null when skipped; `family` is the network step).
+ * Number the steps of the picker: Family, Size and Parameters, the same for every annotation type (the groups of
+ * networks are a filter row inside the family step, not a step of their own).
+ * @returns {{family: number, size: number, params: number}} the number of each step.
  */
-export function stepNumbers(typeCount, grouped = false) {
-  let at = 0;
-  const type = typeCount >= 2 ? ++at : null;
-  const group = grouped ? ++at : null;
-  return { type, group, family: at + 1, size: at + 2, params: at + 3 };
+export function stepNumbers() {
+  return { family: 1, size: 2, params: 3 };
 }
 
 /** The ways of learning the network filter offers, in order. */
@@ -116,19 +110,18 @@ export function radioMove(count, at, key) {
 }
 
 /**
- * Give the type a key moves to in the type step (the arrows go round, Home and End go to the ends).
- * @param {string[]} ids - the type ids, in order.
- * @param {string} current - the type that has the focus.
- * @param {string} key - the key pressed.
- * @returns {string|null} the type to choose, or null for a key the step does not use.
+ * Split the label of a size that names two networks ("SAM 2.1 Hiera-T + DINOv2 ViT-S/14") into the part that changes
+ * from size to size (its last word, "Hiera-T") and the partner it comes with.
+ * @param {string} label - the label of the variant.
+ * @returns {{title: string, partner: string}} the title of the card and the partner ("" when the label has one network).
  */
-export function typeAfterKey(ids, current, key) {
-  const at = ids.indexOf(current);
-  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[key];
-  if (step !== undefined) {
-    return ids[(at + step + ids.length) % ids.length];
+export function splitSize(label) {
+  const at = label.indexOf(" + ");
+  if (at < 0) {
+    return { title: label, partner: "" };
   }
-  return { Home: ids[0], End: ids[ids.length - 1] }[key] ?? null;
+  const left = label.slice(0, at);
+  return { title: left.split(" ").pop() ?? left, partner: label.slice(at + 3) };
 }
 
 /**
@@ -186,9 +179,7 @@ export function networkFacts(family) {
 /**
  * Create the picker.
  * @param {Object} options - how it works.
- * @param {Array<{id: string}>} options.types - the annotation types of the project, in the order of the type switcher.
  * @param {string} options.type - the annotation type worked on (its functionality is the one chosen).
- * @param {Function} options.onType - called with a type id when the person chooses another type in the type step.
  * @param {Array<Object>} options.families - the answer of `GET /api/families`.
  * @param {Object|null} options.state - the learn state of the type (examples per class).
  * @param {string} options.kind - the kind of device the defaults and the recommendation are read for ("cpu", "mps" or
@@ -202,7 +193,7 @@ export function networkFacts(family) {
  *   picker; `choice()` gives `{family, variant, params, defaults}`; `valid()` checks the parameters; `setDevice(kind)`
  *   moves the defaults to another kind of device; `family()` is the family chosen (or null when none can be used).
  */
-export function createModelPicker({ types, type, families, state, kind: startKind, onType, onChange, query = {}, onPlace = () => undefined }) {
+export function createModelPicker({ type, families, state, kind: startKind, onChange, query = {}, onPlace = () => undefined }) {
   const list = sortFamilies(offered(families, type));
   const asked = readChoice(query, list);
   let kind = startKind;
@@ -214,18 +205,16 @@ export function createModelPicker({ types, type, families, state, kind: startKin
   let placing = false;  // the address follows the choice once the person changes it, not at the first drawing
   let variant = family ? defaultsFor(family, kind).variant : "";
   let form = null;
-  const numbers = stepNumbers(types.length, grouped);
+  const numbers = stepNumbers();
 
   const summary = el("p", { class: "picker-summary" });
   const said = el("span", { class: "sr-only", "aria-live": "polite" });
   const reset = el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.models.picker.reset"), onclick: () => choose(family?.id ?? null, true) });
   const top = el("div", { class: "picker-top" }, summary, said, reset);
-  const stepKind = el("div", { class: "picker-step" });
-  const stepGroup = el("div", { class: "picker-step", hidden: !grouped });
   const stepFamily = el("div", { class: "picker-step" });
   const stepSize = el("div", { class: "picker-step" });
   const stepParams = el("div", { class: "picker-step" });
-  const element = el("div", { class: "picker" }, top, stepKind, stepGroup, stepFamily, stepSize, stepParams);
+  const element = el("div", { class: "picker" }, top, stepFamily, stepSize, stepParams);
 
   /**
    * Make a numbered heading of a step.
@@ -236,30 +225,6 @@ export function createModelPicker({ types, type, families, state, kind: startKin
    */
   function heading(number, key, id) {
     return el("h3", { class: "picker-heading", id }, el("span", { class: "picker-number", "aria-hidden": "true", text: String(number) }), el("span", { text: t(key) }));
-  }
-
-  /**
-   * Draw the type step: one segment per annotation type of the project, the one worked on checked. Nothing is drawn
-   * for a project with one type.
-   */
-  function drawKind() {
-    if (numbers.type === null) {
-      stepKind.hidden = true;
-      return;
-    }
-    const ids = types.map((item) => item.id);
-    const buttons = ids.map((id) => el("button", { type: "button", role: "radio", "data-type": id, "aria-checked": String(id === type), tabindex: id === type ? "0" : "-1", text: t(`ui.type.${id}.chip`), onclick: () => (id === type ? undefined : onType(id)) }));
-    const group = el("div", { class: "segmented", role: "radiogroup", "aria-labelledby": "pick-kind" }, ...buttons);
-    group.addEventListener("keydown", (event) => {
-      const next = typeAfterKey(ids, event.target.dataset.type ?? type, event.key);
-      if (next !== null) {
-        event.preventDefault();
-        if (next !== type) {
-          onType(next);
-        }
-      }
-    });
-    stepKind.replaceChildren(heading(numbers.type, "ui.models.step.type", "pick-kind"), group);
   }
 
   /**
@@ -298,30 +263,32 @@ export function createModelPicker({ types, type, families, state, kind: startKin
   }
 
   /**
-   * Draw the family step of the grouped mode: one radio card per group of networks, the recommended one first and
-   * marked, Domain last after a divider; a card with nothing usable stays selectable so its reasons can be read.
+   * Draw the group filter of the family step in the grouped mode: one chip per group of networks (the recommended
+   * one marked), Domain last; the sentence of the chosen group is under the row. A group with nothing usable stays
+   * choosable so its reasons can be read.
+   * @returns {HTMLElement|null} the filter and its sentence, or null when the networks are not grouped.
    */
-  function drawGroups() {
+  function groupFilter() {
     if (!grouped) {
-      return;
+      return null;
     }
     const groups = groupNetworks(list, reasonOf);
     const recommended = recommendedNetwork(list, reasonOf, kind);
-    const cards = groups.map((item, index) => {
+    const buttons = groups.map((item, index) => {
       const on = item.id === group;
-      const count = t("ui.models.picker.networks", { count: item.networks.length, n: item.networks.length });
-      const card = el("button", { type: "button", role: "radio", class: `group-card${item.id === "domain" ? " group-card-domain" : ""}`, "data-group": item.id, "aria-checked": String(on), tabindex: on ? "0" : "-1", onclick: () => chooseGroup(item.id) }, on ? el("span", { class: "group-check", "aria-hidden": "true" }, icon("check")) : null, el("span", { class: "group-name", text: t(`ui.models.group.${item.id}.name`) }), recommended && groupOf(recommended) === item.id ? el("span", { class: "badge badge-brand", text: t("ui.models.picker.recommended") }) : null, el("span", { class: "group-when", text: t(`ui.models.group.${item.id}.when`) }), el("span", { class: "group-count", text: count }));
+      const mark = recommended && groupOf(recommended) === item.id ? " ✓" : "";
+      const card = el("button", { type: "button", role: "radio", "data-group": item.id, "aria-checked": String(on), tabindex: on ? "0" : "-1", title: mark ? t("ui.models.picker.recommended") : null, text: `${t(`ui.models.group.${item.id}.name`)} (${item.networks.length})${mark}`, onclick: () => chooseGroup(item.id) });
       card.addEventListener("keydown", (event) => {
         const target = radioMove(groups.length, index, event.key);
         if (target !== null) {
           event.preventDefault();
           chooseGroup(groups[target].id);
-          stepGroup.querySelector(`[data-group="${groups[target].id}"]`)?.focus();
+          stepFamily.querySelector(`[data-group="${groups[target].id}"]`)?.focus();
         }
       });
       return card;
     });
-    stepGroup.replaceChildren(heading(numbers.group, "ui.models.step.family", "pick-group"), el("div", { class: "group-cards", role: "radiogroup", "aria-labelledby": "pick-group" }, ...cards));
+    return el("div", { class: "group-filter" }, el("div", { class: "segmented way-filter", role: "radiogroup", "aria-label": t("ui.models.picker.group") }, ...buttons), el("p", { class: "muted group-when", text: t(`ui.models.group.${group}.when`) }));
   }
 
   /**
@@ -354,14 +321,14 @@ export function createModelPicker({ types, type, families, state, kind: startKin
   }
 
   /**
-   * Draw the network step: one radio row per network (of the chosen family in the grouped mode, through the filter
-   * of the ways of learning), or, when the functionality has only one network and it can be used, a line that
+   * Draw the family step: one radio row per family (of the chosen group in the grouped mode, through the filters of
+   * the group and of the ways of learning), or, when the functionality has only one network and it can be used, a line that
    * names it.
    */
   function drawFamilies() {
-    drawGroups();
-    stepFamily.replaceChildren(heading(numbers.family, "ui.models.step.network", "pick-family"));
+    stepFamily.replaceChildren(heading(numbers.family, "ui.models.step.family", "pick-family"));
     if (grouped) {
+      stepFamily.append(groupFilter());
       const members = list.filter((item) => groupOf(item) === group);
       const filter = wayFilter(members);
       const shown = networksOfWay(members, filter ? way : "all");
@@ -402,7 +369,9 @@ export function createModelPicker({ types, type, families, state, kind: startKin
       onChange();
     });
     const recommended = defaultsFor(family, kind).variant === item.id;
-    return el("label", { class: "pick-row pick-row-small", for: input.id }, input, el("span", { class: "pick-body" }, el("span", { class: "pick-name", id: `pick-size-${item.id}-name`, text: item.label }), el("span", { class: "muted pick-meta", text: t("ui.models.picker.size_params", { millions: item.params_m }) }), recommended ? el("span", { class: "badge badge-brand", text: t("ui.models.picker.recommended") }) : null));
+    const { title, partner } = splitSize(item.label);
+    const meta = partner ? t("ui.models.picker.size_with", { name: partner, millions: item.params_m }) : t("ui.models.picker.size_params", { millions: item.params_m });
+    return el("label", { class: "pick-row pick-row-small", for: input.id }, input, el("span", { class: "pick-body" }, el("span", { class: "pick-title" }, el("span", { class: "pick-name", id: `pick-size-${item.id}-name`, text: title }), recommended ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.picker.recommended") })) : null), el("span", { class: "muted pick-meta", text: meta })));
   }
 
   /**
@@ -410,10 +379,12 @@ export function createModelPicker({ types, type, families, state, kind: startKin
    */
   function drawSummary() {
     const variantLabel = family?.variants.find((item) => item.id === variant)?.label;
-    const parts = [[t(`ui.type.${type}.chip`), numbers.type === null ? null : stepKind], [grouped && group ? t(`ui.models.group.${group}.name`) : null, stepGroup], [family ? localized(family.name) : null, stepFamily], [variantLabel, stepSize]].filter(([text]) => Boolean(text));
-    const items = parts.flatMap(([text, step], index) => [index > 0 ? el("span", { class: "picker-sep", "aria-hidden": "true", text: "›" }) : null, step ? el("button", { type: "button", class: "btn btn-link picker-crumb", text, onclick: () => focusStep(step) }) : el("span", { text })]).filter(Boolean);
+    const all = [[t(`ui.type.${type}.chip`), null], [grouped && group ? t(`ui.models.group.${group}.name`) : null, null], [family ? localized(family.name) : null, stepFamily], [variantLabel, stepSize]].filter(([text]) => Boolean(text));
+    const parts = all.slice(-2);
+    summary.title = all.map(([text]) => text).join(" › ");
+    const items = parts.flatMap(([text, step], index) => [index > 0 ? el("span", { class: "picker-sep", "aria-hidden": "true", text: "›" }) : null, step ? el("button", { type: "button", class: "btn btn-link picker-crumb", text, onclick: () => focusStep(step) }) : el("span", { class: "picker-crumb-text", text })]).filter(Boolean);
     summary.replaceChildren(...items);
-    said.textContent = parts.slice(1).map(([text]) => text).join(", ");
+    said.textContent = all.slice(1).map(([text]) => text).join(", ");
     if (placing) {
       onPlace({ group: grouped ? group : null, network: family?.id ?? null, size: variant || null });
     }
@@ -461,7 +432,6 @@ export function createModelPicker({ types, type, families, state, kind: startKin
     }
   }
 
-  drawKind();
   choose(family?.id ?? null, true, false, false);
   if (family && asked.size && family.id === asked.network) {
     variant = asked.size;

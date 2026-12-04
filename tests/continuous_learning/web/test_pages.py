@@ -949,7 +949,7 @@ def test_names_are_shown_and_read_out_instead_of_internal_ids():
         "id: `pick-family-${item.id}-name`" in picker
         and '"aria-labelledby": `pick-family-${item.id}-name`' in picker
     )
-    assert "text: t(`ui.type.${id}.chip`)" in picker and '"aria-disabled"' not in picker  # only usable types
+    assert "aria-disabled" not in picker  # only usable families
     dialogs = (js / "components" / "project-dialogs.js").read_text(encoding="utf-8")
     assert '"aria-labelledby": `np-type-${item.id}-title`' in dialogs
     compare = (js / "components" / "compare-panel.js").read_text(encoding="utf-8")
@@ -1734,19 +1734,17 @@ def test_a_network_row_gives_the_range_of_its_sizes_their_names_and_its_licence(
 
 
 @needs_node
-def test_the_grouped_mode_numbers_its_steps_filters_the_ways_and_moves_with_the_arrows():
-    names = "stepNumbers, networksOfWay, radioMove"
+def test_the_ways_filter_keeps_the_networks_of_one_way_and_the_radio_keys_go_round():
+    names = "networksOfWay, radioMove"
     nets = "[{id: 'a', approach: 'memory'}, {id: 'b', approach: 'finetune'}, {id: 'c', approach: 'memory'}]"
     expression = (
-        f"[stepNumbers(1, true), stepNumbers(2, true), networksOfWay({nets}, 'all').length,"
+        f"[networksOfWay({nets}, 'all').length,"
         f" networksOfWay({nets}, 'memory').map((n) => n.id), networksOfWay({nets}, 'finetune').map((n) => n.id),"  # noqa: E501 (JavaScript)
         " radioMove(5, 4, 'ArrowRight'), radioMove(5, 0, 'ArrowLeft'), radioMove(5, 2, 'End'), radioMove(5, 2, 'x')]"  # noqa: E501 (JavaScript)
     )
-    one, two, every, memory, tune, wrap, back, end, other = node_json(
+    every, memory, tune, wrap, back, end, other = node_json(
         ("components", "model-picker.js"), names, expression
     )
-    assert one == {"type": None, "group": 1, "family": 2, "size": 3, "params": 4}
-    assert two == {"type": 1, "group": 2, "family": 3, "size": 4, "params": 5}
     assert (every, memory, tune) == (3, ["a", "c"], ["b"])
     assert (wrap, back, end, other) == (0, 4, 4, None)
 
@@ -1803,18 +1801,22 @@ def test_the_chart_puts_the_first_epoch_on_the_left_the_last_on_the_right_and_hi
 
 
 @needs_node
-def test_the_type_step_is_there_only_for_two_types_and_its_keys_go_round():
-    names = "stepNumbers, typeAfterKey"
-    ids = "['classification', 'detection']"
+def test_the_steps_are_family_size_and_parameters_for_every_type_and_a_size_is_titled_by_what_changes():
+    names = "stepNumbers, splitSize"
     expression = (
-        f"[stepNumbers(1), stepNumbers(2), typeAfterKey({ids}, 'detection', 'ArrowRight'),"
-        f" typeAfterKey({ids}, 'classification', 'ArrowLeft'), typeAfterKey({ids}, 'detection', 'Home'),"
-        f" typeAfterKey({ids}, 'classification', 'Enter')]"
+        "[stepNumbers(), splitSize('SAM 2.1 Hiera-B+ + DINOv2 ViT-B/14'),"
+        " splitSize('SAM 2.1 Hiera-T + DINOv2 ViT-S/14'), splitSize('ViT-S/14')]"
     )
-    one, two, right, left, home, other = node_json(("components", "model-picker.js"), names, expression)
-    assert one == {"type": None, "group": None, "family": 1, "size": 2, "params": 3}
-    assert two == {"type": 1, "group": None, "family": 2, "size": 3, "params": 4}
-    assert (right, left, home, other) == ("classification", "detection", "classification", None)
+    steps, plus, tiny, single = node_json(("components", "model-picker.js"), names, expression)
+    assert steps == {"family": 1, "size": 2, "params": 3}
+    assert plus == {"title": "Hiera-B+", "partner": "DINOv2 ViT-B/14"}
+    assert tiny == {"title": "Hiera-T", "partner": "DINOv2 ViT-S/14"}
+    assert single == {"title": "ViT-S/14", "partner": ""}
+    picker = read_static("js", "components", "model-picker.js")
+    assert "typeAfterKey" not in picker and "ui.models.step.type" not in picker and "onType" not in picker
+    for language in ("en", "pt"):
+        assert "ui.models.step.network" not in texts(language)
+        assert "ui.models.train.run_empty_others.other" in texts(language)
 
 
 @needs_node
@@ -2795,7 +2797,10 @@ def test_the_buttons_of_accept_in_batch_look_off_and_say_why_in_view():
 def test_the_phone_layouts_of_train_and_review_fit_the_width():
     models = read_static("css", "models.css")
     label = read_static("css", "label.css")
-    assert ".picker-top { flex-wrap: wrap; }" in models and ".picker-crumb { white-space: normal;" in models
+    assert (
+        ".picker-top { flex-wrap: wrap; }" in models
+        and ".picker-crumb, .picker-crumb-text { white-space: nowrap;" in models
+    )
     assert ".review-row-lower { grid-column: 1 / -1; flex-wrap: wrap;" in label
     assert ".review-row-lower { grid-column: 2;" not in label  # the levels no longer scroll inside a column
 

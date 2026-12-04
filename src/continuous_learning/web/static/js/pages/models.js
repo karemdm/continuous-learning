@@ -21,7 +21,7 @@ import { startLoading } from "../shell/loading.js";
 import { findActiveJob } from "../shell/poll.js";
 import { readQuery } from "../shell/routes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
-import { chooseType, chosenType, loadTypes, typePath } from "../shell/types.js";
+import { chosenType, loadTypes, typePath } from "../shell/types.js";
 
 const TRAIN_JOB = "ml_train";
 const TAB_KEY = "models_tab_";
@@ -119,10 +119,6 @@ function mountModels(root, project, data, signal, restart) {
   let tabs = null;
   const ctx = {
     project, base, signal, feed,
-    chooseType: (type) => {
-      chooseType(project.id, type);
-      restart();
-    },
     families: data.families,
     devices: data.devices,
     reference: data.reference,
