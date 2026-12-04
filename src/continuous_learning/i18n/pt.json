@@ -2101,10 +2101,7 @@
   "ui.reference.reserve.none_selected": "Nenhuma das imagens selecionadas tem rótulo seu para reservar.",
   "ui.reference.reserve.undone.one": "{images} imagem voltou a ensinar.",
   "ui.reference.reserve.undone.other": "{images} imagens voltaram a ensinar.",
-<<<<<<< HEAD
   "ui.models.compare.not_measured.one": "A versão {versions} não foi medida em imagens reservadas para medir, então não dá para comparar.",
-  "ui.models.compare.not_measured.other": "As versões {first} e {second} não foram medidas em imagens reservadas para medir, então não dá para comparar."
-=======
+  "ui.models.compare.not_measured.other": "As versões {first} e {second} não foram medidas em imagens reservadas para medir, então não dá para comparar.",
   "ui.boxes.hint_first": "Arraste sobre o objeto."
->>>>>>> c4eab60 (First box hint: a short sentence that stays on a narrow strip (Refs #608))
 }

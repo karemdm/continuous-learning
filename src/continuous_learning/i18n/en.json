@@ -2101,10 +2101,7 @@
   "ui.reference.reserve.none_selected": "None of the selected images has a label of yours to keep.",
   "ui.reference.reserve.undone.one": "{images} image teaches again.",
   "ui.reference.reserve.undone.other": "{images} images teach again.",
-<<<<<<< HEAD
   "ui.models.compare.not_measured.one": "Version {versions} was not measured on images kept to measure, so it cannot be compared.",
-  "ui.models.compare.not_measured.other": "Versions {first} and {second} were not measured on images kept to measure, so they cannot be compared."
-=======
+  "ui.models.compare.not_measured.other": "Versions {first} and {second} were not measured on images kept to measure, so they cannot be compared.",
   "ui.boxes.hint_first": "Drag over the object."
->>>>>>> c4eab60 (First box hint: a short sentence that stays on a narrow strip (Refs #608))
 }
