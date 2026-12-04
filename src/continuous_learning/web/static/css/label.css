@@ -727,19 +727,18 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-progress .progress { padding-block: 0; border: 0; background: none; padding-inline: 0; }
   .label-progress .progress { flex-wrap: wrap; }  /* the sentence and the bar go on two lines when the sentence is long */
   .label-progress .progress-text { flex: 1 1 100%; font-size: var(--text-base); white-space: normal; }
-  /* the image is 46% of the screen height. The stage is a small grid: the name line (position and save state) and
-     the current label float over the image, the rail floats over its top left corner, and the tools sit under it */
-  .label-stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 46dvh auto auto; row-gap: 0; }
+  /* the image is 46% of the screen height. The stage is a small grid: the note, the name line (position and save
+     state), the image beside its tool rail (nothing floats over the photo but the current label), the answers, the
+     tools and the bar of the review */
+  .label-stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 46dvh auto auto auto; row-gap: 0; }
   .label-stage > * { grid-column: 1; }
   .label-note { grid-row: 1; margin-block-end: var(--space-2); }
-  .label-work { grid-row: 2; min-block-size: 10rem; }
-  .label-stage-head, .label-current { grid-row: 2; z-index: 3; margin: var(--space-2); background: color-mix(in srgb, var(--surface) 90%, transparent); }
-  .label-stage-head { align-self: start; justify-self: end; max-inline-size: calc(100% - var(--control-md) - var(--space-4)); padding: 0 var(--space-3); border-radius: var(--radius-md); gap: var(--space-2); }
-  .label-current { align-self: end; justify-self: start; max-inline-size: calc(100% - var(--space-4)); border-radius: var(--radius-md); }
-  .label-toolbar { grid-row: 4; margin-block-start: var(--space-2); }
+  .label-work { grid-row: 3; min-block-size: 10rem; }
+  .label-stage-head { grid-row: 2; justify-self: stretch; justify-content: space-between; margin: 0 0 var(--space-1); padding: 0; }  /* a line above the image, never over it */
+  .label-current { grid-row: 3; z-index: 3; margin: var(--space-2); background: color-mix(in srgb, var(--surface) 90%, transparent); align-self: end; justify-self: start; max-inline-size: calc(100% - var(--space-4)); border-radius: var(--radius-md); }
+  .label-toolbar { grid-row: 5; margin-block-start: var(--space-2); }
   .label-name { display: none; }  /* the file name is in the Info tab */
-  .label-rail { position: absolute; z-index: 3; inset-block-start: var(--space-2); inset-inline-start: var(--space-2); }
-  .tool-rail { inline-size: auto; overflow: visible; gap: var(--space-1); }
+  .tool-rail { inline-size: auto; overflow: visible; gap: var(--space-1); }  /* the rail is a column beside the image, so it never covers a narrow photo */
   .tool-button { inline-size: var(--control-md); min-block-size: var(--control-md); padding: 0; background: color-mix(in srgb, var(--surface) 88%, transparent); }
   .tool-button[data-tool="classify"] { display: none; }  /* the only tool is always on; nothing to switch */
   .tool-caption { display: none; }
@@ -747,8 +746,15 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .tune-badge { inset-block-start: calc(var(--control-md) + var(--space-2)); }
   .label-save { font-size: var(--text-base); }
   .current-how { display: none; }
-  #label-zoom-out, #label-zoom-in, #label-zoom, #label-clear { display: none; }  /* a pinch zooms; Delete box is in the Shapes row and the menu, away from Mark complete */
-  .label-complete { margin-inline-start: auto; min-block-size: var(--control-lg); }  /* a pinch zooms on a phone */
+  #label-zoom, #label-clear { display: none; }  /* Delete box is in the Shapes row and the menu, away from Mark complete */
+  /* two rows, no orphans: row 1 moves through the image (previous, next, zoom out, zoom in, fit, fill), row 2 acts on
+     it (undo, redo, more) with Mark complete at the right end */
+  .label-toolbar { flex-wrap: wrap; justify-content: flex-start; }
+  .label-toolbar > .toolbar-gap:not(.toolbar-break) { display: none; }
+  .label-toolbar > * { order: 1; }
+  .label-toolbar > .toolbar-break { order: 2; flex: 0 0 100%; block-size: 0; }
+  .label-toolbar > #label-undo, .label-toolbar > #label-redo, .label-toolbar > #label-clear, .label-toolbar > .label-more { order: 3; }
+  .label-toolbar > .label-complete { order: 4; margin-inline-start: auto; min-block-size: var(--control-lg); }
   .label-meta { flex: 0 1 auto; font-size: var(--text-base); }
   .label-current { flex-wrap: wrap; min-block-size: 2rem; padding-block: 0; }
   .current-chip { flex: 0 1 auto; max-inline-size: 100%; }
@@ -1047,7 +1053,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .review-segment .review-name-long:only-child { display: inline; }  /* the segments that have no short word */
   .review-levels .chip-level:not([aria-pressed="true"]):not(.is-all) .chip-level-word { display: none; }
   /* the answers are in the flow, in the row under the image (never over the photo): Accept 40 %, the others 30 % each */
-  .label-stage > .label-current:has(.answer-buttons) { grid-row: 3; align-self: stretch; justify-self: stretch; max-inline-size: none; margin: var(--space-2) 0 0; padding: 0; border: 0; background: transparent; overflow: visible; }
+  .label-stage > .label-current:has(.answer-buttons) { grid-row: 4; align-self: stretch; justify-self: stretch; max-inline-size: none; margin: var(--space-2) 0 0; padding: var(--space-1) 0; border: 0; background: var(--surface); overflow: visible; position: sticky; inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px)); z-index: 4; }  /* sticky: Accept, Correct and Reject stay above the bottom bar until the row is in its place under the image */
   .label-current:has(.answer-buttons) > .current-state, .label-current:has(.answer-buttons) > .suggest-chip, .label-current:has(.answer-buttons) > .current-how { display: none; }
   .answer-buttons { display: grid; grid-template-columns: 4fr 3fr 3fr; inline-size: 100%; margin: 0; }
   .answer-buttons:not(:has(.btn-primary)) { grid-template-columns: minmax(0, 1fr); }  /* Don't know: only "Pick a class" */
@@ -1274,7 +1280,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .batch-example-line { display: flex; align-items: center; gap: var(--space-2); }
 .batch-example p { margin: var(--space-1) 0 0; }
 @media (max-width: 767px) {
-  .label-stage > .box-threshold { grid-row: 5; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding-inline: 0; margin-block-start: var(--space-2); }
+  .label-stage > .box-threshold { grid-row: 6; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding-inline: 0; margin-block-start: var(--space-2); }
   .threshold-foot { justify-content: space-between; order: -1; }
   .threshold-range { min-block-size: 44px; max-inline-size: none; }
   .threshold-end { font-size: var(--text-xs, 0.75rem); white-space: normal; max-inline-size: 5.5rem; text-align: center; line-height: 1.2; }
@@ -1285,9 +1291,9 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 
 /* phones: every target is 44 px; the four levels are a 2 x 2 grid of chips with their word */
 @media (max-width: 767px) {
-  .review-levels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .review-levels .chip-level { min-block-size: 44px; justify-content: center; }
-  .review-levels .chip-level:not([aria-pressed="true"]):not(.is-all) .chip-level-word { display: inline; }
+  .review-levels { display: flex; flex-wrap: nowrap; gap: var(--space-1); }  /* one row: the chosen level shows its word, the others their icon and count */
+  .review-levels .chip-level { flex: 1 1 0; min-inline-size: 0; min-block-size: 44px; justify-content: center; padding-inline: var(--space-1); }
+  .review-levels .chip-level[aria-pressed="true"] { flex: 2 1 0; }
   .review-statuses .chip-status, .review-include { min-block-size: 44px; }
   .label-toolbar .btn { min-block-size: 44px; min-inline-size: 44px; }
   .label-tabs .tab { min-block-size: 44px; }

@@ -408,7 +408,8 @@ def test_the_label_stylesheet_fits_the_window_and_gives_the_phone_half_the_scree
     css = read_static("css", "label.css")
     assert "body[data-workspace] .shell { block-size: 100vh; block-size: 100dvh;" in css
     assert "overflow: clip" in css  # the page never scrolls by itself, not even for scrollIntoView
-    assert re.search(r"grid-template-rows: auto 4[5-9]dvh auto", css)  # phones: image 45 to 49% of the height
+    # phones: image 45 to 49% of the height
+    assert re.search(r"grid-template-rows: auto auto 4[5-9]dvh auto", css)
     assert '.label-layout[data-queue="open"]' in css
     screen = read_static("js", "components", "label-screen.js")
     assert 'document.body.dataset.workspace = "label"' in screen
@@ -487,8 +488,8 @@ def test_label_folds_the_model_banner_and_puts_the_answer_strip_under_the_image_
             "/* the filter chips of the levels */"
         )
     ]
-    assert "position: sticky; inset-block-end" not in phone  # the strip is in the flow, never over the photo
-    assert ".label-stage > .label-current:has(.answer-buttons) { grid-row: 3;" in phone
+    assert "position: sticky; inset-block-end: calc(3.5rem" in phone  # the answers stay above the bottom bar
+    assert ".label-stage > .label-current:has(.answer-buttons) { grid-row: 4;" in phone
 
 
 def test_an_empty_list_clears_the_image_and_offers_one_button_in_label_and_data():
@@ -678,12 +679,13 @@ def test_a_phone_answers_a_suggestion_in_a_bar_under_the_image_with_short_labels
     css = read_static("css", "label.css")
     phone = css[css.index("/* the answers are in the flow, in the row under the image") :]
     phone = phone[: phone.index("\n@media (max-width: 479px)")]
-    # in the flow (row 3 of the stage, the tools move to row 4), never sticky and never over the photo
-    assert ".label-stage > .label-current:has(.answer-buttons) { grid-row: 3;" in phone
-    assert "position: sticky" not in phone
+    # in the flow (row 4 of the stage), sticky above the bottom bar until it is in place under the image
+    assert ".label-stage > .label-current:has(.answer-buttons) { grid-row: 4;" in phone
+    assert "position: sticky; inset-block-end: calc(3.5rem" in phone
     assert "grid-template-columns: 4fr 3fr 3fr" in phone  # Accept 40 %
     assert ".answer-buttons .btn { min-block-size: 44px; white-space: nowrap;" in phone
-    assert "grid-template-rows: auto 46dvh auto auto" in css and ".label-toolbar { grid-row: 4;" in css
+    assert "grid-template-rows: auto auto 46dvh auto auto auto" in css
+    assert ".label-toolbar { grid-row: 5;" in css
     assert "@media (max-width: 479px) {\n  .answer-long { display: none; }" in css
     screen = read_static("js", "components", "label-screen.js")
     assert '"ui.review.pick_short"' in screen and '"ui.review.pick_class_short"' in screen
@@ -2341,7 +2343,7 @@ def test_the_box_screen_has_the_review_queue_and_the_threshold_of_the_design():
     review = read_static("js", "components", "box-review.js")
     assert "batch: true, ops" in review and "setThreshold(value)" in review
     css = read_static("css", "label.css")
-    assert ".label-stage > .box-threshold { grid-row: 5;" in css
+    assert ".label-stage > .box-threshold { grid-row: 6;" in css
 
 
 @needs_node
@@ -3260,3 +3262,21 @@ def test_the_errors_toggle_has_a_name_and_a_count_in_the_plural():
     layer = read_static("js", "components", "box-error-layer.js")
     assert 'icon("warning")' in layer and 'button.title = t("ui.labelerrors.hint"' in layer
     assert "count: tally.total" in read_static("js", "components", "box-threshold.js")
+
+
+def test_a_phone_keeps_the_review_levels_in_one_row_and_the_boxes_bar_in_two_rows():
+    css = read_static("css", "label.css")
+    # one row of four chips, not a 2 x 2 grid
+    assert ".review-levels { display: flex; flex-wrap: nowrap;" in css
+    # the zoom buttons are shown, only the reading is not
+    assert "#label-zoom, #label-clear { display: none; }" in css
+    assert ".label-toolbar > .toolbar-break { order: 2; flex: 0 0 100%;" in css
+    assert "toolbar-gap toolbar-break" in read_static("..", "templates", "index.html")
+    # nothing floats over the photo but the current label: the name line is above it, the rail is a column
+    assert ".label-stage-head { grid-row: 2;" in css
+    assert ".label-rail { position: absolute" not in css
+
+
+def test_a_resize_that_changes_the_layout_closes_the_drawer():
+    sidebar = read_static("js", "shell", "sidebar.js")
+    assert 'window.addEventListener("resize"' in sidebar and "layoutKey()" in sidebar

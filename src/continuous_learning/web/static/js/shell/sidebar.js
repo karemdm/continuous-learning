@@ -48,6 +48,14 @@ function autoCollapsed() {
 }
 
 /**
+ * Name the layout of the navigation (wide, medium or phone), to see when a resize changed it.
+ * @returns {string} the name.
+ */
+function layoutKey() {
+  return `${matches(WIDE)}-${matches(PHONE)}`;
+}
+
+/**
  * Give the key of the navigation item that stands for the page on screen.
  * @param {{kind: string, section: string|null}} route - the route (see `parseHash`).
  * @returns {string|null} "projects", "app-settings", a section name or null.
@@ -220,13 +228,22 @@ export function initSidebar() {
       document.getElementById("open-drawer").focus();
     }
   });
+  let layout = layoutKey();
+  const restart = () => {
+    drawer = false;
+    peek = false;  // a resize or a rotation starts the sidebar over, so no drawer or peek is left half open
+    layout = layoutKey();
+    syncSidebar();
+  };
   for (const query of [WIDE, PHONE]) {
-    window.matchMedia(query).addEventListener("change", () => {
-      drawer = false;
-      peek = false;  // a resize or a rotation starts the sidebar over, so no drawer or peek is left half open
-      syncSidebar();
-    });
+    window.matchMedia(query).addEventListener("change", restart);
   }
+  // some windows resize without a media event: the layout is checked again on every resize
+  window.addEventListener("resize", () => {
+    if (layoutKey() !== layout) {
+      restart();
+    }
+  });
   initProjectSwitcher();
   initMore();
   syncSidebar();

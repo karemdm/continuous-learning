@@ -13,7 +13,7 @@
     display: inline-flex;
     position: absolute;
     z-index: 4;
-    inset-block-start: 3.5rem;  /* under the name line, clear of the strip at the bottom of the image */
+    inset-block-start: var(--space-2);  /* the name line is above the image now */
     inset-inline-end: var(--space-2);
     min-block-size: 44px;
     padding-inline: var(--space-4);
