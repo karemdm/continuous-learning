@@ -3051,3 +3051,14 @@ def test_the_classes_of_boxes_have_their_own_intro():
     for language in ("en", "pt"):
         words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert "normal" not in words["ui.project.classes.intro_boxes"]
+
+
+def test_the_final_detection_fixes_stay_in_the_scripts():
+    """No literal null in a step, no masks option for boxes, never a version against itself (#621)."""
+    picker = read_static("js", "components", "model-picker.js")
+    assert "? [el(" in picker and "stepSize.replaceChildren(null" not in picker
+    for name in ("task-dialogs.js", "folder-dialog.js"):
+        assert "offerMasks" in read_static("js", "components", name)
+    assert "!BOX_TYPES.has(project.type)" in read_static("js", "components", "data-library.js")
+    compare = read_static("js", "components", "compare-panel.js")
+    assert "function keepApart()" in compare and "option.disabled" in compare

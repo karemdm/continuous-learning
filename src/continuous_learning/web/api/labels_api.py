@@ -203,6 +203,7 @@ class ReviewOut(BaseModel):
     dont_know: int
     held_back: int
     batch_accepted: int = 0
+    kept: int = 0
     model: int | None = None
 
 
@@ -216,6 +217,7 @@ class StatusOut(BaseModel):
     in_progress: int
     complete: int
     no_object: int
+    kept: int = 0
 
 
 class SummaryOut(BaseModel):
@@ -363,6 +365,7 @@ def review_out(counts: ReviewCounts, model: int | None = None) -> ReviewOut:
         dont_know=counts.dont_know,
         held_back=counts.held_back,
         batch_accepted=counts.batch_accepted,
+        kept=counts.kept,
         model=model,
     )
 

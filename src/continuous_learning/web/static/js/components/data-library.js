@@ -392,6 +392,7 @@ export async function mountLibrary(root, project, signal) {
       projectId: project.id,
       tasks,
       count: files.length,
+      masks: !BOX_TYPES.has(project.type),
       onStart: ({ task_name: taskName, job_size: jobSize, detect_masks: detectMasks }) => {
         const options = { onChange: progress.update, signal, detectMasks, taskName: taskName ?? null, jobSize };
         follow(uploadFiles(project.id, files, options), skipped);
@@ -406,7 +407,7 @@ export async function mountLibrary(root, project, signal) {
   function startImport(kind) {
     const started = (job) => follow(trackJob(job, { onChange: progress.update, signal }));
     if (kind === "folder") {
-      folderDialog(project.id, tasks, started);
+      folderDialog(project.id, tasks, started, !BOX_TYPES.has(project.type));
     } else if (kind === "labeled") {
       (BOX_TYPES.has(project.type) ? openBoxesImport : openLabeledImport)(project, started, null, tasks);
     } else {

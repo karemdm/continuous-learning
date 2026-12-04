@@ -431,7 +431,12 @@ export function createModelPicker({ type, families, state, kind: startKind, onCh
       variant = defaultsFor(family, kind).variant;
     }
     drawFamilies();
-    stepSize.replaceChildren(heading(numbers.size, "ui.models.step.size", "pick-size"), family ? el("p", { class: "muted", text: t("ui.models.picker.size_hint") }) : null, family ? el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-size" }, ...family.variants.map(sizeRow)) : el("p", { class: "muted", text: t("ui.models.picker.pick_family") }));
+    stepSize.replaceChildren(
+      heading(numbers.size, "ui.models.step.size", "pick-size"),
+      ...(family
+        ? [el("p", { class: "muted", text: t("ui.models.picker.size_hint") }), el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-size" }, ...family.variants.map(sizeRow))]
+        : [el("p", { class: "muted", text: t("ui.models.picker.pick_family") })]),
+    );
     if (keepForm && form && family) {
       form.reset(defaultsFor(family, kind).params);
     } else {

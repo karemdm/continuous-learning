@@ -71,12 +71,12 @@ def test_the_review_order_is_uncertain_dont_know_then_likely():
     assert review_rank(None) == UNKNOWN_LEVEL
 
 
-def test_the_three_buckets_add_up_and_a_suggestion_is_never_a_label():
+def test_the_buckets_add_up_and_a_suggestion_is_never_a_label():
     entries = [LABELED, LIKELY, UNCERTAIN, DONT_KNOW, HELD, SEEN, NOTHING, NO_LEVEL, None, BATCH]
     counts = review_counts(entries)
     assert counts == ReviewCounts(
         total=10,
-        to_label=3,
+        to_label=2,
         to_review=5,
         labeled=2,
         likely=1,
@@ -84,10 +84,12 @@ def test_the_three_buckets_add_up_and_a_suggestion_is_never_a_label():
         dont_know=1,
         held_back=1,
         batch_accepted=1,
+        kept=1,
     )
-    assert counts.to_label + counts.to_review + counts.labeled == counts.total
+    assert counts.to_label + counts.to_review + counts.labeled + counts.kept == counts.total
     included = review_counts(entries, include_reference=True)
     assert (included.to_label, included.to_review, included.likely, included.held_back) == (2, 6, 1, 1)
+    assert included.kept == 0
 
 
 def test_ten_thousand_images_are_counted_and_filtered_in_a_blink():

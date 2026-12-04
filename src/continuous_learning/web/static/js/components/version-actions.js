@@ -11,7 +11,7 @@ import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { createFolderWarning } from "../shell/folder-warning.js";
-import { formatBytes, formatNumber } from "../shell/format.js";
+import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { pollJob } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
@@ -109,12 +109,9 @@ export async function deleteVersionDialog(ctx, number) {
     return;
   }
   const facts = [t("ui.models.delete.examples", { count: impact.examples, n: formatNumber(impact.examples) }), t("ui.models.delete.answers", { count: impact.answers, n: formatNumber(impact.answers) })];
-  if (impact.weights_bytes > 0) {
-    facts.push(t("ui.models.delete.weights", { size: formatBytes(impact.weights_bytes) }));
-  }
   const refusal = impact.current ? t("error.model_is_current", { model: number }) : busyText(impact);
   const error = el("p", { class: "field-error", role: "alert", text: refusal });
-  const body = el("div", { class: "form" }, el("p", { text: t("ui.models.delete.body", { model: number, size: formatBytes(impact.bytes) }) }), el("ul", { class: "impact-list" }, ...facts.map((text) => el("li", { text }))), el("p", { class: "muted", text: t("ui.models.delete.stays", { model: number }) }), error);
+  const body = el("div", { class: "form" }, el("p", { text: t("ui.models.delete.body", { model: number }) }), el("ul", { class: "impact-list" }, ...facts.map((text) => el("li", { text }))), el("p", { class: "muted", text: t("ui.models.delete.stays", { model: number }) }), error);
 
   /**
    * Send the delete.

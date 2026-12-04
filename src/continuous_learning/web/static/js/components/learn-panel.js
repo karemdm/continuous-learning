@@ -21,7 +21,7 @@ import { createAutoLearnBar } from "./auto-learn-bar.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
-import { formatBytes, formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
+import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { learnsKind, variantLabel } from "../shell/families.js";
@@ -73,7 +73,7 @@ export function askConsent(params, accept = "ui.learn.consent.accept", name = ""
       body: el(
         "div",
         { class: "form" },
-        el("p", { text: t("ui.learn.consent.body", { name: name || `${params.component} ${params.variant}`, size: formatBytes(params.bytes ?? params.mb * 1_000_000) }) }),
+        el("p", { text: t("ui.learn.consent.body", { name: name || `${params.component} ${params.variant}` }) }),
         el("ul", { class: "learn-consent-facts" }, el("li", { text: t("ui.learn.consent.licence", { licence: params.licence }) }), el("li", { text: t("ui.learn.consent.where") }), el("li", { text: t("ui.learn.consent.private") })),
       ),
       actions: [
@@ -290,8 +290,6 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     }
     if (download && total > 0) {
       numbers.textContent = t("ui.learn.download.progress", {
-        done: formatBytes(job.progress.done),
-        total: formatBytes(total),
         percent: formatPercent(job.progress.done / total),
       });
     } else {

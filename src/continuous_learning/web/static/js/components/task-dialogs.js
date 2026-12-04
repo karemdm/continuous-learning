@@ -25,9 +25,10 @@ const MASKS_KEY = "import_folder_masks";  // shared with the folder dialog: one 
  * @param {string} options.projectId - the project.
  * @param {Array<{name: string}>} options.tasks - its tasks.
  * @param {number} options.count - how many files will be sent.
+ * @param {boolean} [options.masks=true] - offer the segmentation masks option (a project of boxes has none).
  * @param {Function} options.onStart - called with `{task_name, job_size, detect_masks}` after the dialog closed.
  */
-export function addFilesDialog({ projectId, tasks, count, onStart }) {
+export function addFilesDialog({ projectId, tasks, count, onStart, masks: offerMasks = true }) {
   const fields = createTaskFields({ projectId, tasks, images: count, idPrefix: "add-task" });
   const masks = el("input", { type: "checkbox", id: "add-masks", "aria-describedby": "add-masks-help" });
   masks.checked = readSetting(MASKS_KEY, "on") !== "off";
@@ -36,8 +37,7 @@ export function addFilesDialog({ projectId, tasks, count, onStart }) {
     { class: "form" },
     el("p", { text: t("ui.tasks.add.intro", { count }) }),
     fields.element,
-    el("label", { class: "check", for: "add-masks" }, masks, el("span", { text: t("ui.data.folder.masks") })),
-    el("p", { class: "muted", id: "add-masks-help", text: t("ui.data.folder.masks_help") }),
+    ...(offerMasks ? [el("label", { class: "check", for: "add-masks" }, masks, el("span", { text: t("ui.data.folder.masks") })), el("p", { class: "muted", id: "add-masks-help", text: t("ui.data.folder.masks_help") })] : []),
   );
   body.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
@@ -55,8 +55,10 @@ export function addFilesDialog({ projectId, tasks, count, onStart }) {
       return false;
     }
     fields.remember();
-    writeSetting(MASKS_KEY, masks.checked ? "on" : "off");
-    const values = { ...fields.values(), detect_masks: masks.checked };
+    if (offerMasks) {
+      writeSetting(MASKS_KEY, masks.checked ? "on" : "off");
+    }
+    const values = { ...fields.values(), detect_masks: offerMasks && masks.checked };
     window.setTimeout(() => onStart(values), 0);
     return undefined;
   }

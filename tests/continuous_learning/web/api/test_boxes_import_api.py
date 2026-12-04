@@ -101,7 +101,7 @@ def test_the_apply_imports_the_images_with_their_boxes_and_the_report(client, pi
     assert names == ["Crack", "Gap"]
     summary = client.get(f"/api/projects/{pid}/types/detection/labels/summary").json()
     assert summary["labeled"] == 3 and summary["boxes_per_class"] == {"c001": 2, "c002": 1}
-    assert summary["status"] == {"to_label": 0, "in_progress": 0, "complete": 2, "no_object": 1}
+    assert summary["status"] == {"to_label": 0, "in_progress": 0, "complete": 2, "no_object": 1, "kept": 0}
 
 
 def test_without_the_option_the_images_stay_in_progress(client, pid, coco):
@@ -119,7 +119,7 @@ def test_without_the_option_the_images_stay_in_progress(client, pid, coco):
         False,
     )
     summary = client.get(f"/api/projects/{pid}/types/detection/labels/summary").json()
-    assert summary["status"] == {"to_label": 1, "in_progress": 2, "complete": 0, "no_object": 0}
+    assert summary["status"] == {"to_label": 1, "in_progress": 2, "complete": 0, "no_object": 0, "kept": 0}
 
 
 def test_the_apply_keeps_a_part_as_reference_that_the_label_answer_never_shows(client, pid, coco):

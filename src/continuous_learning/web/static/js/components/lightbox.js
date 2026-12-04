@@ -9,7 +9,7 @@
  */
 
 import { el } from "../shell/dom.js";
-import { formatBytes, formatNumber } from "../shell/format.js";
+import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 
@@ -54,7 +54,6 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose }) {
     meta.textContent = [
       t("ui.data.lightbox.position", { index: formatNumber(current + 1), total: formatNumber(total()) }),
       t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }),
-      formatBytes(image.bytes),
     ].join(" · ");
     picture.alt = image.name;
     picture.classList.add("is-loading");

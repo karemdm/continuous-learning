@@ -1,0 +1,1 @@
+- Images kept to measure are no longer work to do (out of To label, its queue and the counts), the app shows no disk space anywhere, a step title never reads null, singular box counts read right, the import dialogs of boxes have no masks option, and Compare never pairs a version with itself (#621).

@@ -60,28 +60,6 @@ export function formatPercent(fraction) {
   return new Intl.NumberFormat(currentLocale(), { style: "percent", maximumFractionDigits: 0 }).format(fraction);
 }
 
-const BYTE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"];
-
-/**
- * Format a size in bytes with the unit that fits (decimal units, as `Intl` knows them).
- * @param {number} bytes - the size.
- * @returns {string} for example "1.5 MB", "820 kB" or "12 byte" (the number and the unit follow the language).
- */
-export function formatBytes(bytes) {
-  let value = Math.max(0, bytes);
-  let index = 0;
-  while (value >= 1000 && index < BYTE_UNITS.length - 1) {
-    value /= 1000;
-    index += 1;
-  }
-  return new Intl.NumberFormat(currentLocale(), {
-    style: "unit",
-    unit: BYTE_UNITS[index],
-    unitDisplay: "short",
-    maximumFractionDigits: index === 0 || value >= 100 ? 0 : 1,
-  }).format(value);
-}
-
 /**
  * Format a time span as a short, rounded phrase of the biggest fitting unit.
  * @param {number} seconds - the span.

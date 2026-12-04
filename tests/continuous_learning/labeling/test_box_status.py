@@ -72,11 +72,21 @@ def test_every_combination_is_in_exactly_one_state_and_labeled_is_everything_but
         assert sum(has_status(item, [state]) for state in STATUSES) == 1
 
 
-def test_to_label_leaves_out_the_images_pending_review_and_the_held_ones_unless_included():
+def test_to_label_leaves_out_the_images_pending_review_and_the_ones_kept_to_measure():
     pending = entry(suggested="c001", level="likely")
     held = entry(reference="boxes", suggested="c001", level="likely")
+    kept = entry(reference="boxes")
     assert not has_status(pending, [TO_LABEL]) and has_status(entry(), [TO_LABEL])
-    assert has_status(held, [TO_LABEL]) and not has_status(held, [TO_LABEL], include_reference=True)
+    assert not has_status(held, [TO_LABEL]) and not has_status(held, [TO_LABEL], include_reference=True)
+    assert not has_status(kept, [TO_LABEL]) and has_status(kept, [TO_LABEL], include_reference=True)
+
+
+def test_the_images_kept_to_measure_are_counted_apart_and_never_in_to_label():
+    entries = [entry(), entry(reference="boxes"), entry(reference="boxes", seen=True), None]
+    counts = status_counts(entries)
+    assert (counts.to_label, counts.kept) == (3, 1)  # the one a person saw left the measure
+    included = status_counts(entries, include_reference=True)
+    assert (included.to_label, included.kept) == (4, 0)
 
 
 @pytest.mark.parametrize("include_reference", [False, True])
@@ -100,6 +110,6 @@ def test_the_buckets_add_up_to_the_scope_for_random_entries(include_reference):
     states = status_counts(entries, include_reference)
     review = review_counts(entries, include_reference)
     assert states.in_progress + states.complete + states.no_object == review.labeled
-    assert states.to_label == review.to_label
-    assert states.to_label + review.to_review + review.labeled == review.total == len(entries)
+    assert states.to_label == review.to_label and states.kept == review.kept
+    assert states.to_label + review.to_review + review.labeled + review.kept == review.total == len(entries)
     assert isinstance(states, StatusCounts)

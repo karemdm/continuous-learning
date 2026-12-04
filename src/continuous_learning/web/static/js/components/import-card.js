@@ -9,7 +9,7 @@
  */
 
 import { el } from "../shell/dom.js";
-import { folderName, formatBytes, formatDuration } from "../shell/format.js";
+import { folderName, formatDuration, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 
@@ -39,11 +39,11 @@ function titleOf(state) {
 /**
  * Say where the images come from.
  * @param {Object} state - the progress state.
- * @returns {string} for example "From the folder Photos" (the last part of the path) or "From 340 files (1.2 GB)".
+ * @returns {string} for example "From the folder Photos" (the last part of the path) or "From 340 files".
  */
 function sourceOf(state) {
   if (state.source === "upload") {
-    return t("ui.data.import.from_files", { count: state.files, size: formatBytes(state.bytesTotal ?? 0) });
+    return t("ui.data.import.from_files", { count: state.files });
   }
   if (state.source === "boxes") {
     return t("ui.data.import.from_boxes", { format: String(state.format ?? "").toUpperCase(), path: folderName(state.path) });
@@ -65,7 +65,7 @@ function progressOf(state) {
     const sent = Math.min(state.bytesSent ?? 0, state.bytesTotal ?? 0);
     return {
       fraction: state.bytesTotal ? sent / state.bytesTotal : null,
-      line: t("ui.data.import.sent", { sent: formatBytes(sent), size: formatBytes(state.bytesTotal ?? 0) }),
+      line: t("ui.data.import.sent", { percent: formatPercent(state.bytesTotal ? sent / state.bytesTotal : 0) }),
     };
   }
   if (state.total === 0) {

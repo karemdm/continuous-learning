@@ -8,8 +8,9 @@ pass over the entries.
 
 **Reference rule.** An image with a reference label that no person has seen measures the model; showing it a
 guess would break the blind measure. So by default such an image is *held back*: it is not pending, its
-suggestion is not shown, and it counts in "To label". A person can include it on purpose
-(``include_reference``); labelling it then takes it out of the measure. Even then its *level* stays hidden: a
+suggestion is not shown, and it is not work to do: it is out of "To label" and its queue (it stays in the
+Reserved view). A person can include it on purpose (``include_reference``); labelling it then takes it out of
+the measure. Even then its *level* stays hidden: a
 held image matches no ``level`` filter, goes after every level in the review order and is in no per-level
 count, so no query (filter, sort or count) lets a person infer the level before "Show suggestion" on it.
 
@@ -20,9 +21,10 @@ offers no class, so it cannot be rejected). The server copies class, model, run 
 suggestion (``from``), so a client cannot forge a ``confirmed`` label. ``undo`` takes back the last review
 write of an image: the image is pending again.
 
-**Buckets.** In a scope (a project, a task or a job) every image is in exactly one of three buckets, so the
-three counts always add up to the images of the scope: *to label* (no label, not pending), *to review* (no
-label, pending) and *labeled* (has a label). A suggestion is never a label: it never counts in "labeled".
+**Buckets.** In a scope (a project, a task or a job) every image is in exactly one of four buckets, so the
+counts always add up to the images of the scope: *to label* (no label, not pending, not kept to measure),
+*to review* (no label, pending), *labeled* (has a label) and *kept* (kept to measure, not work to do).
+A suggestion is never a label: it never counts in "labeled".
 
 **Rejections.** A rejection says "not this class here" about one image; it is never a negative example and
 never enters the support or a head. The next suggestion of that image skips the classes rejected there
@@ -83,8 +85,10 @@ class ReviewCounts:
 
     Attributes:
         total: images in the scope.
-        to_label: images without a label and without a suggestion to review (held back images included while
-            they are not asked for).
+        to_label: images without a label and without a suggestion to review, and not kept to measure (unless
+            ``include_reference`` asks for those).
+        kept: images kept to measure that nobody has seen (the other buckets are the work a person can do);
+            0 when ``include_reference`` brings them back.
         to_review: images without a label that have a suggestion to review.
         labeled: images with a label in the annotation type.
         likely: images to review whose suggestion is Likely (never one kept to measure).
@@ -105,6 +109,7 @@ class ReviewCounts:
     dont_know: int = 0
     held_back: int = 0
     batch_accepted: int = 0
+    kept: int = 0
 
 
 def rejected_classes(items: Iterable[dict[str, Any]], label_class: str | None = None) -> tuple[str, ...]:
@@ -209,6 +214,19 @@ def has_suggestion(entry: LabelEntry | None) -> bool:
     )
 
 
+def is_kept(entry: LabelEntry | None, include_reference: bool = False) -> bool:
+    """Tell whether an image is kept to measure and so is not work a person can do.
+
+    Args:
+        entry: the entry of the index, or None.
+        include_reference: True when the images kept to measure are asked for (then none is kept out).
+
+    Returns:
+        True when the image has a reference nobody has seen and the request does not ask for it.
+    """
+    return not include_reference and entry is not None and entry.in_evaluation
+
+
 def is_held_back(entry: LabelEntry | None) -> bool:
     """Tell whether an image has a suggestion that the reference rule keeps out of the review.
 
@@ -282,9 +300,9 @@ def review_counts(entries: Iterable[LabelEntry | None], include_reference: bool 
         include_reference: True to count the images held back by the reference rule as to review.
 
     Returns:
-        The counts; ``to_label + to_review + labeled == total``.
+        The counts; ``to_label + to_review + labeled + kept == total``.
     """
-    total = labeled = held = pending = batch = 0
+    total = labeled = held = pending = batch = kept = 0
     per_level = dict.fromkeys(LEVELS, 0)
     for entry in entries:
         total += 1
@@ -294,13 +312,16 @@ def review_counts(entries: Iterable[LabelEntry | None], include_reference: bool 
             continue
         if is_held_back(entry):
             held += 1
+        if is_kept(entry, include_reference):
+            kept += 1
+            continue
         if entry is not None and is_pending(entry, (), include_reference):
             pending += 1
             if entry.level in per_level and not is_held_back(entry):
                 per_level[entry.level] += 1
     return ReviewCounts(
         total=total,
-        to_label=total - labeled - pending,
+        to_label=total - labeled - pending - kept,
         to_review=pending,
         labeled=labeled,
         likely=per_level[LIKELY],
@@ -308,4 +329,5 @@ def review_counts(entries: Iterable[LabelEntry | None], include_reference: bool 
         dont_know=per_level[DONT_KNOW],
         held_back=held,
         batch_accepted=batch,
+        kept=kept,
     )

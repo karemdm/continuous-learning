@@ -1065,9 +1065,9 @@ def test_an_image_kept_to_measure_is_held_back_from_the_review_unless_asked(labe
     total, page = labels.list_images(pid, "all", 0, 10, suggested=True, include_reference=True)
     assert total == 2 and page[0][0].id == ids[0]
     counts = labels.review_summary(pid)
-    assert (counts.to_review, counts.held_back, counts.to_label) == (1, 1, 5)
+    assert (counts.to_review, counts.held_back, counts.to_label, counts.kept) == (1, 1, 4, 1)
     to_label = labels.list_images(pid, "all", 0, 10, suggested=False)
-    assert to_label[0] == 5 and ids[0] in [item.id for item, _ in to_label[1]]
+    assert to_label[0] == 4 and ids[0] not in [item.id for item, _ in to_label[1]]  # not work to do
     assert labels.list_images(pid, "all", 0, 10, suggested=False, include_reference=True)[0] == 4
     assert labels.review_summary(pid, include_reference=True).to_review == 2
 
@@ -1758,7 +1758,7 @@ def test_the_most_useful_order_sorts_both_lists_and_keeps_the_held_images_last(l
     second = labels.list_images(pid, "all", 2, 2, suggested=True, useful_order=order)[1]
     assert [item.id for item, _ in first + second] == [ids[3], ids[1], ids[4], ids[2]]
     to_label = labels.list_images(pid, "all", 0, 50, suggested=False, useful_order=[ids[-1], ids[0]])[1]
-    assert [item.id for item, _ in to_label] == [ids[5], ids[0]]  # the held image counts in To label, last
+    assert [item.id for item, _ in to_label] == [ids[5]]  # the held image is not work to do
     assert labels.list_images(pid, "all", 0, 3, useful_order=[ids[2]])[1][0][0].id == ids[0]  # no suggested
 
 

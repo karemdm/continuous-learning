@@ -151,7 +151,7 @@ function boxTile(label, estimate, note, wide) {
 function drawTiles(measure, classes, dataHref) {
   const short = shortClass(measure);
   if (short) {
-    return el("div", { class: "box-short", role: "status" }, el("span", { class: "ring-dashed ring-lg", "aria-hidden": "true" }), el("p", { text: t("ui.evaluate.box.not_enough", { class: classOf(classes, short.class).name, n: formatNumber(short.instances), floor: measure.floor }) }), el("a", { class: "btn btn-secondary btn-sm", href: dataHref, text: t("ui.models.boxrun.reserve") }));
+    return el("div", { class: "box-short", role: "status" }, el("span", { class: "ring-dashed ring-lg", "aria-hidden": "true" }), el("p", { text: t("ui.evaluate.box.not_enough", { class: classOf(classes, short.class).name, count: short.instances, n: formatNumber(short.instances), floor: measure.floor }) }), el("a", { class: "btn btn-secondary btn-sm", href: dataHref, text: t("ui.models.boxrun.reserve") }));
   }
   const n = t("ui.models.measure.box_n", { images: formatNumber(measure.n.images), boxes: formatNumber(measure.n.instances) });
   const precisionNote = measure.precision ? t("ui.evaluate.box.complete_n", { images: formatNumber(measure.complete?.images ?? 0) }) : t("ui.evaluate.box.precision_off");

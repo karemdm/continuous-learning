@@ -365,9 +365,22 @@ export function createComparePanel(ctx) {
     const cards = ctx.info().models;
     const boxes = cards.some((card) => card.type && card.type !== "classification");
     intro.textContent = t(boxes ? "ui.models.compare.intro_boxes" : "ui.models.compare.intro");
-    for (const [select, value] of [[selectA, a], [selectB, b]]) {
+    const [first, second] = [a ?? cards[0]?.number, b ?? cards.find((card) => card.number !== (a ?? cards[0]?.number))?.number ?? cards[0]?.number];
+    for (const [select, value] of [[selectA, first], [selectB, second]]) {
       select.replaceChildren(...cards.map((card) => el("option", { value: String(card.number), text: `m${card.number} · ${versionName(card, ctx.families)}` })));
-      select.value = String(value ?? cards[0]?.number ?? "");
+      select.value = String(value ?? "");
+    }
+    keepApart();
+  }
+
+  /**
+   * Switch off, in each list, the version the other one has picked: a version is never compared with itself.
+   */
+  function keepApart() {
+    for (const [select, other] of [[selectA, selectB], [selectB, selectA]]) {
+      for (const option of select.options) {
+        option.disabled = option.value === other.value && select.options.length > 1;
+      }
     }
   }
 
@@ -432,6 +445,7 @@ export function createComparePanel(ctx) {
   async function change() {
     a = Number(selectA.value);
     b = Number(selectB.value);
+    keepApart();
     const key = `${a}:${b}:${ctx.info().models.map((card) => `${card.number}.${card.measure?.n?.images ?? card.measure?.n ?? 0}`).join(",")}`;
     if (key === asked) {
       return;

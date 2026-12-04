@@ -169,6 +169,7 @@ def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
             "dont_know": 0,
             "held_back": 0,
             "batch_accepted": 0,
+            "kept": 0,
             "model": None,  # no version yet
         },
         "status": None,  # only a type of boxes has the states
@@ -201,8 +202,11 @@ def test_the_review_list_and_counts_follow_suggestions_scope_and_the_reference_r
     put(client, pid, ids[0], "c001", 0)  # validated
     base = f"/api/projects/{pid}/types/classification/labels/summary"
     counts = client.get(base).json()["suggestions"]
-    assert (counts["to_label"], counts["to_review"], counts["labeled"], counts["held_back"]) == (1, 2, 1, 1)
-    assert counts["to_label"] + counts["to_review"] + counts["labeled"] == counts["total"] == 4
+    assert (counts["to_label"], counts["to_review"], counts["labeled"], counts["held_back"]) == (0, 2, 1, 1)
+    assert counts["kept"] == 1  # the image kept to measure is not work to do
+    assert (
+        counts["to_label"] + counts["to_review"] + counts["labeled"] + counts["kept"] == counts["total"] == 4
+    )
     assert client.get(base, params={"include_reference": True}).json()["suggestions"]["to_review"] == 3
     assert client.get(base, params={"job": 1}).status_code == 422
     assert client.get(base, params={"task": 1, "job": 1}).json()["suggestions"]["total"] == 4
@@ -227,7 +231,7 @@ def test_the_review_list_and_counts_follow_suggestions_scope_and_the_reference_r
     }  # it has one; the list never says which
     assert client.get(f"/api/projects/{pid}/images", params={"sort": "best"}).status_code == 422
     to_label = client.get(f"/api/projects/{pid}/images", params={"suggested": False}).json()
-    assert [item["id"] for item in to_label["items"]] == [ids[3]] and to_label["total"] == counts["to_label"]
+    assert to_label["items"] == [] and to_label["total"] == counts["to_label"] == 0  # kept to measure
 
 
 def test_the_summary_names_the_version_the_suggestions_come_from_not_the_newest(client, pid, ids):
@@ -477,11 +481,11 @@ def test_status_splits_the_images_of_boxes_into_four_states_that_add_up(client, 
     assert listed("in_progress", class_id="c003") == (1, [ids[2]])
     assert listed("in_progress", class_id="c004") == (0, [])
     summary = client.get(f"/api/projects/{pid}/types/detection/labels/summary").json()
-    assert summary["status"] == {"to_label": 1, "in_progress": 1, "complete": 1, "no_object": 1}
+    assert summary["status"] == {"to_label": 1, "in_progress": 1, "complete": 1, "no_object": 1, "kept": 0}
     counts = summary["suggestions"]
     assert sum(summary["status"].values()) + counts["to_review"] == counts["total"] == 4
     scoped = client.get(f"{boxes}/summary", params={"class_id": "c003"}).json()["status"]
-    assert scoped == {"to_label": 0, "in_progress": 1, "complete": 1, "no_object": 0}
+    assert scoped == {"to_label": 0, "in_progress": 1, "complete": 1, "no_object": 0, "kept": 0}
     # the old filter keeps its meaning for one release
     legacy = client.get(url, params={"type": "detection", "marks": "complete"}).json()["total"]
     assert legacy == 2

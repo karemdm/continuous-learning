@@ -152,6 +152,7 @@ from continuous_learning.labeling.review import (
     ReviewOp,
     apply_rejections,
     has_suggestion,
+    is_kept,
     is_pending,
     rejected_classes,
     review_counts,
@@ -2491,7 +2492,7 @@ class Labels:
                 images pending review (they are in Suggestions to review).
             suggested: True for only the images pending review (no label and a suggestion, see
                 ``review.is_pending``), of ``level`` when given; False for only the images to label (no label
-                and not pending, the held back ones included unless ``include_reference``); ``state`` and
+                and not pending, and not kept to measure unless ``include_reference``); ``state`` and
                 ``role`` are then ignored.
             include_reference: True to keep the images whose reference no person has seen in a ``suggested``
                 filter (by default they are held back, so the measure stays blind); they never match ``level``
@@ -2534,6 +2535,7 @@ class Labels:
                 for item in records
                 if not is_labeled(entries.get(item.id))
                 and not is_pending(entries.get(item.id), (), include_reference)
+                and not is_kept(entries.get(item.id), include_reference)
             ]
             if wanted_classes:
                 chosen = [item for item in chosen if has_any_class(entries.get(item.id), wanted_classes)]

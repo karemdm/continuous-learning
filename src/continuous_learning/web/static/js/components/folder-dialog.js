@@ -26,8 +26,9 @@ const MASKS_KEY = "import_folder_masks";
  * @param {string} projectId - the project that receives the images.
  * @param {Array<{name: string}>} tasks - the tasks of the project (for the suggested name and the name check).
  * @param {Function} onStarted - called with the queued job (as the API gave it) after the dialog closed.
+ * @param {boolean} [offerMasks=true] - offer the segmentation masks option (a project of boxes has none).
  */
-export function folderDialog(projectId, tasks, onStarted) {
+export function folderDialog(projectId, tasks, onStarted, offerMasks = true) {
   const fields = createTaskFields({ projectId, tasks, idPrefix: "folder-task" });
   const input = el("input", {
     class: "input",
@@ -49,8 +50,7 @@ export function folderDialog(projectId, tasks, onStarted) {
     el("p", { text: t("ui.data.folder.intro") }),
     el("div", { class: "field" }, el("label", { class: "field-label", for: "folder-path", text: t("ui.data.folder.label") }), input, error),
     el("p", { class: "muted", id: "folder-help", text: t("ui.data.folder.help") }),
-    el("label", { class: "check", for: "folder-masks" }, masks, el("span", { text: t("ui.data.folder.masks") })),
-    el("p", { class: "muted", id: "folder-masks-help", text: t("ui.data.folder.masks_help") }),
+    ...(offerMasks ? [el("label", { class: "check", for: "folder-masks" }, masks, el("span", { text: t("ui.data.folder.masks") })), el("p", { class: "muted", id: "folder-masks-help", text: t("ui.data.folder.masks_help") })] : []),
     fields.element,
   );
   const warning = createFolderWarning();
@@ -77,12 +77,14 @@ export function folderDialog(projectId, tasks, onStarted) {
     try {
       const job = await api(`/api/projects/${projectId}/images/import-folder`, {
         method: "POST",
-        body: { path, detect_masks: masks.checked, confirmed: warning.confirmed(path), ...fields.values() },
+        body: { path, detect_masks: offerMasks && masks.checked, confirmed: warning.confirmed(path), ...fields.values() },
         quiet: true,
       });
       fields.remember();
       writeSetting(STORAGE_KEY, path);
-      writeSetting(MASKS_KEY, masks.checked ? "on" : "off");
+      if (offerMasks) {
+        writeSetting(MASKS_KEY, masks.checked ? "on" : "off");
+      }
       window.setTimeout(() => onStarted(job), 0);
       return undefined;
     } catch (failure) {

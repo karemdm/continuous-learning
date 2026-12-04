@@ -493,7 +493,7 @@ def test_most_useful_first_follows_the_order_of_the_suggesting_version(client, p
     assert [item["id"] for item in page["items"]] == [ids[2], ids[1], ids[0]]  # the held image last
     assert [item["reason"] for item in page["items"]] == ["looks_new", None, None]
     to_label = client.get(url, params={"suggested": "false", "sort": "useful"}).json()
-    assert [item["id"] for item in to_label["items"]] == [ids[3], ids[0]]
+    assert [item["id"] for item in to_label["items"]] == [ids[3]]  # the held image is not work to do
     plain = client.get(url, params={"sort": "useful"}).json()
     assert plain["order"] is None and all(item["reason"] is None for item in plain["items"])
 

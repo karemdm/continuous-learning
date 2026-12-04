@@ -12,8 +12,9 @@ Each image is in exactly one state, from its entry of the light index (never a l
 Only ``complete`` turns missing boxes into background. The labelled images of the export (``entry.labeled``)
 are in_progress + complete + no_object. A class marked absent is a per-class mark, not a state of the image:
 an image with only absent marks is in progress. The review queue splits ``to_label`` further (images with a
-suggestion to review, see ``review.py``), so the five buckets To label, Suggestions to review, In progress,
-Complete and No object add up to the images in scope. The browser has the same table
+suggestion to review, see ``review.py``). An image kept to measure is not work to do: it is in no state, so
+the five buckets To label, Suggestions to review, In progress, Complete and No object, with the images kept
+to measure, add up to the images in scope. The browser has the same table
 (``shell/image-filter.js``) and a test feeds both the same cases.
 """
 
@@ -21,7 +22,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from continuous_learning.labeling.label_index import LabelEntry
-from continuous_learning.labeling.review import is_pending
+from continuous_learning.labeling.review import is_kept, is_pending
 
 TO_LABEL = "to_label"
 IN_PROGRESS = "in_progress"
@@ -39,12 +40,14 @@ class StatusCounts:
         here). in_progress: images with boxes or an absent mark, not marked complete.
         complete: images marked complete with at least one box.
         no_object: images marked complete with no box.
+        kept: images kept to measure that nobody has seen (in no state).
     """
 
     to_label: int = 0
     in_progress: int = 0
     complete: int = 0
     no_object: int = 0
+    kept: int = 0
 
 
 def box_status(entry: LabelEntry | None) -> str:
@@ -71,14 +74,15 @@ def has_status(entry: LabelEntry | None, wanted: Iterable[str], include_referenc
         entry: the entry of the index, or None.
         wanted: the states.
         include_reference: True when the images held back by the reference rule count as pending review (so
-            they have no state).
+            they have no state), and the images kept to measure are asked for.
 
     Returns:
         True when the state of the image is one of ``wanted``; an image pending review (it still has a
-        suggested box nobody answered) is in Suggestions to review, not in a state.
+        suggested box nobody answered) is in Suggestions to review, not in a state, and an image kept to
+        measure is in none unless asked for.
     """
     state = box_status(entry)
-    if state not in set(wanted):
+    if state not in set(wanted) or (state == TO_LABEL and is_kept(entry, include_reference)):
         return False
     return not is_pending(entry, (), include_reference)
 
@@ -95,9 +99,13 @@ def status_counts(entries: Iterable[LabelEntry | None], include_reference: bool 
         ``review_counts.to_review`` the four add up to the images of the scope.
     """
     found = dict.fromkeys(STATUSES, 0)
+    kept = 0
     for entry in entries:
         state = box_status(entry)
+        if state == TO_LABEL and is_kept(entry, include_reference):
+            kept += 1
+            continue
         if is_pending(entry, (), include_reference):
             continue
         found[state] += 1
-    return StatusCounts(**found)
+    return StatusCounts(**found, kept=kept)
