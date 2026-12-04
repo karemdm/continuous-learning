@@ -1,7 +1,7 @@
 /**
  * Models > Runs: the history of every learning of the type, newest first. A learning from examples and a training
- * are rows of the same table (run, family and size, examples, reference measure, state, version, started; the duration and
- * the origin are in the card of the run), so a four-second learning and a twenty-minute training are compared by the same columns; the card
+ * are rows of the same table (run, family and size, examples, reference measure, state, version, started; the origin
+ * is in the card of the run), so a short learning and a long training are compared by the same columns; the card
  * of the selected run changes (the per-epoch chart only when the run has a history). Cancelled and failed runs stay
  * in the list with the reason in words. A run is named by its number (`seq`), which never changes; a run rebuilt from
  * an old version carries a "Rebuilt" chip. Nothing here makes a version current, sets a threshold or promotes.
@@ -12,7 +12,7 @@
 import { api, codeText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { bestEpoch, localized } from "../shell/families.js";
-import { formatDate, formatDay, formatDecimal, formatDuration, formatNumber } from "../shell/format.js";
+import { formatDate, formatDay, formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { isBoxMeasure, measureStatus } from "../shell/measure.js";
@@ -121,25 +121,6 @@ export function examplesCell(run) {
     return t("ui.models.runs.images_boxes", { n: formatNumber(support.images), boxes: formatNumber(support.boxes) });
   }
   return t("ui.models.runs.images", { n: formatNumber(support.images) });
-}
-
-/**
- * Give how long a run took, or has been running.
- * @param {Object} run - a run (`started`, `finished`, `state`).
- * @param {number} now - the time now in milliseconds.
- * @returns {number|null} seconds, or null when the times cannot be read or the app closed the run (its end is
- *   when the app found it, not when it stopped).
- */
-export function durationOf(run, now) {
-  if (run.error === "interrupted") {
-    return null;
-  }
-  const start = Date.parse(run.started);
-  const end = run.state === "running" ? now : Date.parse(run.finished);
-  if (Number.isNaN(start) || Number.isNaN(end)) {
-    return null;
-  }
-  return Math.max(0, (end - start) / 1000);
 }
 
 /**
@@ -304,7 +285,7 @@ export function createRunList(ctx) {
     const reason = runReason(run);
     const steps = run.state === "running" && isBoxRun(run) ? el("ol", { class: "box-steps", "aria-label": t("ui.models.boxrun.steps") }, ...boxSteps(run).map((item) => el("li", { class: `box-step box-step-${item.state}`, "aria-current": item.state === "current" ? "step" : null }, el("span", { text: t(`ui.models.boxrun.step.${item.step}`) })))) : null;
     const primary = primaryOf(run.measure);
-    const tiles = el("div", { class: "metrics" }, tile(t(primary.key), primary.estimate ? formatDecimal(primary.estimate.value) : "–", run.model ? measureCell(run) : ""), tile(t("ui.models.runs.col_examples"), examplesCell(run)), tile(t("ui.models.runs.col_duration"), durationOf(run, Date.now()) === null ? "–" : formatDuration(durationOf(run, Date.now()))));
+    const tiles = el("div", { class: "metrics" }, tile(t(primary.key), primary.estimate ? formatDecimal(primary.estimate.value) : "–", run.model ? measureCell(run) : ""), tile(t("ui.models.runs.col_examples"), examplesCell(run)));
     const suggested = run.suggested;
     const levels = suggested ? el("p", { class: "muted", text: t("ui.models.runs.levels", { a: formatNumber(suggested.likely ?? 0), b: formatNumber(suggested.uncertain ?? 0), c: formatNumber(suggested.dont_know ?? 0) }) }) : null;
     const rows = [[t("ui.models.runs.col_origin"), originText(run)]];

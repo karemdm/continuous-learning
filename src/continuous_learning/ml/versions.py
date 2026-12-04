@@ -406,18 +406,20 @@ def rebuilt_run(card: JsonObject) -> JsonObject:
     }
 
 
-def rebuild_runs(project_dir: Path, annotation_type: str) -> int:
+def rebuild_runs(project_dir: Path, annotation_type: str, active: Collection[str] = ()) -> int:
     """Give every version of a type made before runs were kept its run, and every old log its number.
 
     Idempotent: a card whose job already has a log (or whose ``m<N>`` log exists) is skipped. Logs written
     before ``seq`` existed get one in the order of their job; the rebuilt runs follow in the order the
     versions were made. A learning that was cancelled or failed before runs were kept left nothing and is not
-    invented.
+    invented. A version whose job still runs is never rebuilt: its own log is about to be read again, and a
+    learning of today must not read as "rebuilt".
     The caller holds the project lock.
 
     Args:
         project_dir: the project folder.
         annotation_type: the annotation type.
+        active: the ids of the jobs queued or running now.
 
     Returns:
         How many logs were written.
@@ -440,7 +442,7 @@ def rebuild_runs(project_dir: Path, annotation_type: str) -> int:
         list_cards(project_dir, annotation_type), key=lambda item: str(item.get("created", ""))
     ):
         job = str(card.get("job") or f"m{card['number']}")
-        if job in known or not JOB_PATTERN.match(job):
+        if job in known or job in active or not JOB_PATTERN.match(job):
             continue
         seq += 1
         write_run(project_dir, job, {**rebuilt_run(card), "seq": seq, "history": []})

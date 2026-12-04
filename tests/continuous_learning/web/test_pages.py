@@ -1694,8 +1694,8 @@ def test_the_choice_of_the_picker_goes_in_the_address_without_values_it_cannot_u
 
 
 @needs_node
-def test_a_run_row_says_its_measure_examples_and_duration_in_words():
-    names = "runName, measureCell, examplesCell, durationOf, moveSelection, runReason, mergeRuns, primaryOf"
+def test_a_run_row_says_its_measure_and_examples_in_words():
+    names = "runName, measureCell, examplesCell, moveSelection, runReason, mergeRuns, primaryOf"
     measured = "{state: 'done', model: 2, measure: {status: 'measured', n: 240, macro_f1: {value: 0.82, low: 0.74, high: 0.89}}}"  # noqa: E501 (JavaScript)
     boxes = "{state: 'done', model: 3, measure: {status: 'measured', n: {images: 60, instances: 143}, map50: {value: 0.4, low: 0.3, high: 0.5}}}"  # noqa: E501 (JavaScript)
     expression = (
@@ -1703,27 +1703,23 @@ def test_a_run_row_says_its_measure_examples_and_duration_in_words():
         " measureCell({state: 'done', model: 2, measure: {status: 'not_enough_data'}}),"
         " measureCell({state: 'cancelled', model: null}), measureCell({state: 'done', model: 1, measure: null}),"  # noqa: E501 (JavaScript)
         " examplesCell({support: {images: 320}}), examplesCell({support: {images: 320, boxes: 1840}}), examplesCell({}),"  # noqa: E501 (JavaScript)
-        " durationOf({state: 'done', started: '2026-12-01T10:00:00Z', finished: '2026-12-01T10:00:04Z'}, 0),"
-        " durationOf({state: 'running', started: '2026-12-01T10:00:00Z'}, Date.parse('2026-12-01T10:01:00Z')),"  # noqa: E501 (JavaScript)
         " moveSelection(3, 0, 'ArrowDown'), moveSelection(3, 0, 'ArrowUp'), moveSelection(3, 1, 'End'),"
         " moveSelection(0, 0, 'Home'), runReason({state: 'failed', error: 'interrupted'}), runReason({state: 'done'}),"  # noqa: E501 (JavaScript)
         " mergeRuns([{job: 'j2'}, {job: 'j1'}], [{job: 'j1'}, {job: 'j0'}]).map((run) => run.job),"
         f" primaryOf({boxes}.measure).key]"
     )
     result = node_json(("components", "run-list.js"), names, expression)
-    name, classes, detect, short, cancelled, unmeasured, images, both, unknown, took, running = result[:11]
-    down, up, end, none, interrupted, quiet, merged, key = result[11:]
+    name, classes, detect, short, cancelled, unmeasured, images, both, unknown = result[:9]
+    down, up, end, none, interrupted, quiet, merged, key = result[9:]
     assert name == "ui.models.runs.name" or "14" in name
     assert all(isinstance(text, str) for text in (classes, detect, short, unmeasured, images, both))
-    assert cancelled == "–" and unknown == "–" and took == 4 and running == 60
+    assert cancelled == "–" and unknown == "–"
     assert (down, up, end, none) == (1, 0, 2, None) and quiet == "" and interrupted
     assert merged == ["j2", "j1", "j0"] and key == "ui.evaluate.box.map"
 
 
 @needs_node
-def test_a_run_the_app_cut_short_has_no_duration_and_a_version_names_the_suggestions_that_are_left():
-    cut = "{state: 'failed', error: 'interrupted', started: '2026-12-01T10:00:00Z', finished: '2026-12-02T10:00:00Z'}"  # noqa: E501 (JavaScript)
-    assert node_json(("components", "run-list.js"), "durationOf", f"durationOf({cut}, 0)") is None
+def test_a_version_names_the_suggestions_that_are_left():
     expression = (
         "[suggestedLevels({boxes: 50, likely: 0, uncertain: 46}),"
         " suggestedLevels({n: 30, likely: 29, uncertain: 1})]"
@@ -2864,13 +2860,9 @@ def test_the_type_switch_stays_on_phones_as_a_row_of_the_top_bar():
 
 
 def test_the_runs_table_has_seven_columns_and_names_map50_for_boxes():
-    """The duration and the origin live in the card; the start is only a day; the boxes name their measure."""
+    """The origin lives in the card, the time a run took is not shown; the start is only a day."""
     script = read_static("js", "components", "run-list.js")
-    assert (
-        '"ui.models.runs.col_duration"' in script
-        and '["duration"' not in script
-        and '["origin"' not in script
-    )
+    assert "col_duration" not in script and '["duration"' not in script and '["origin"' not in script
     assert "formatDay(" in script and "ui.models.runs.col_measure_map" in script
     assert 'boxes ? "ui.models.runs.measure_note_map"' in script
     for language in ("en", "pt"):
@@ -2935,3 +2927,18 @@ def test_every_not_measured_dead_end_links_to_the_keep_to_measure_dialog():
     for language in ("en", "pt"):
         for key in ("ui.reference.reserve.button", "ui.reference.reserve.confirm", "error.not_reservable"):
             assert key in texts(language)
+
+
+def test_train_waits_for_examples_and_no_card_shows_what_was_measured_on_this_machine():
+    """No weights question without examples, no time or size measured here, no lost compare job (#608)."""
+    train = read_static("js", "components", "train-panel.js")
+    assert "start.disabled = blocked || total === 0" in train and "start.title = total === 0" in train
+    card = read_static("js", "components", "version-card.js")
+    assert "formatBytes" not in card and "formatDuration" not in card
+    assert "durationOf" not in read_static("js", "components", "run-list.js")
+    compare = read_static("js", "components", "compare-panel.js")
+    assert "measureStatus(ctx.info().models.find" in compare and "reserveLink()" in compare
+    for language in ("en", "pt"):
+        assert "m{a}" in texts(language)["error.models_not_comparable"]
+        for key in ("ui.models.runs.col_duration", "ui.models.card.took", "ui.models.card.weights"):
+            assert key not in texts(language)

@@ -246,7 +246,8 @@ export function createTrainPanel(ctx) {
     memoryHost.hidden = fine();
     start.hidden = !fine();
     learn.button.hidden = fine();
-    start.disabled = blocked;
+    start.disabled = blocked || total === 0;  // nothing to learn from: no weights question, the card says why
+    start.title = total === 0 ? t(boxes ? "ui.models.train.no_boxes" : "ui.models.train.no_examples") : "";
     start.querySelector("span").textContent = t(boxes ? "ui.models.train.start_boxes" : "ui.models.train.start", { count: total, shown: formatNumber(total) });
     boxAuto.update(boxes && fine() ? info.state.auto ?? null : null);
     boxAuto.refreshTexts();
@@ -267,7 +268,7 @@ export function createTrainPanel(ctx) {
     if (found) {
       const family = ctx.families.find((item) => item.id === found.family);
       const card = found.model ? ctx.info().models.find((item) => item.number === found.model) ?? null : null;
-      run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), drawRunDetail(found, { family, now: Date.now(), view, stopping, onCancel: () => cancel(found.job), onOpenModel: ctx.openVersion, hasModel: ctx.hasVersion, card, dataHref: reserveHref() }));
+      run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), drawRunDetail(found, { family, now: Date.now(), view, stopping, onCancel: () => cancel(found.job), onOpenModel: ctx.openVersion, hasModel: () => found.model_exists !== false, card, dataHref: reserveHref() }));
     } else if (queued) {
       run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), el("p", { class: "muted", role: "status", text: t("ui.models.train.queued") }));
     } else {

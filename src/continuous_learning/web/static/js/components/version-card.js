@@ -8,7 +8,7 @@
 
 import { el } from "../shell/dom.js";
 import { FINETUNE, localized } from "../shell/families.js";
-import { formatBytes, formatDate, formatDecimal, formatDuration, formatNumber } from "../shell/format.js";
+import { formatDate, formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { measureStatus, rangeText } from "../shell/measure.js";
@@ -170,13 +170,6 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   const learned = el("div", { class: "metrics" }, tile(t(boxes ? "ui.models.card.images" : "ui.models.card.examples"), formatNumber(card.support?.n ?? 0), [examplesNote, finetuned && card.split ? t("ui.models.run.split", { train: card.split.train, validation: card.split.validation }) : "", card.support_missing > 0 ? t("ui.models.card.examples_missing", { count: card.support_missing }) : "", card.support_missing === null ? t("ui.models.card.examples_unknown") : ""].filter(Boolean).join(" · ")), finetuned && card.validation ? tile(t("ui.models.card.validation"), formatDecimal(card.validation.macro_f1), t("ui.models.card.validation_note", { n: formatNumber(card.validation.n), epoch: card.best_epoch ?? "–" })) : null, !finetuned && typeof card.head?.loo_accuracy === "number" ? tile(t("ui.models.card.own_examples"), formatDecimal(card.head.loo_accuracy), t("ui.models.versions.val_loo_help")) : null, tile(t("ui.models.card.suggestions"), formatNumber(card.suggested?.boxes ?? card.suggested?.n ?? 0), suggested));
   const perClass = el("div", { class: "side-block" }, el("h4", { class: "side-label", text: t(boxes ? "ui.models.train.boxes" : "ui.models.train.examples") }), examplesList(classes, card.support?.per_class ?? {}));
   const rows = [[t("ui.models.card.created"), formatDate(card.created)]];
-  const seconds = card.timing?.seconds ?? card.seconds;
-  if (seconds !== undefined && seconds !== null) {
-    rows.push([t("ui.models.card.took"), formatDuration(seconds)]);
-  }
-  if (finetuned && card.artefact?.bytes) {
-    rows.push([t("ui.models.card.weights"), formatBytes(card.artefact.bytes)]);
-  }
   if (!finetuned && card.head?.head) {
     rows.push([t("ui.models.card.head"), card.head.head]);
   }

@@ -147,6 +147,16 @@ def test_old_versions_get_a_rebuilt_run_and_old_logs_a_number(tmp_path):
     assert started_before("not a date", 5) == "not a date"
 
 
+def test_a_version_whose_job_still_runs_is_not_rebuilt(tmp_path):
+    number = reserve_number(tmp_path)
+    write_card(
+        tmp_path, number, {"type": "detection", "created": "2026-12-01T10:00:30+00:00", "job": "j0007"}
+    )
+    assert rebuild_runs(tmp_path, "detection", {"j0007"}) == 0
+    assert list_runs(tmp_path, "detection") == []
+    assert rebuild_runs(tmp_path, "detection") == 1  # once the job is gone and left no log, the card gets one
+
+
 def test_a_run_left_running_when_the_app_closed_is_failed_once(tmp_path):
     RunLog(tmp_path, "j1", {"type": "classification", "state": "running"}).write()
     RunLog(tmp_path, "j2", {"type": "classification", "state": "running"}).write()

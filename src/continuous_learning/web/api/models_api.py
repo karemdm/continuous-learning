@@ -213,7 +213,7 @@ def runs(
     project_dir = images.projects.path_of(project_id)
     active = {job.id for job in scheduler.list(project_id) if job.state in ("queued", "running")}
     with images.projects.lock(project_id):
-        rebuild_runs(project_dir, annotation_type)
+        rebuild_runs(project_dir, annotation_type, active)
         reconcile_runs(project_dir, annotation_type, active, now_iso())
     found = list_runs(project_dir, annotation_type)
     cards = {int(card["number"]): card for card in list_cards(project_dir, annotation_type)}

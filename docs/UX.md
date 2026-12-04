@@ -873,7 +873,7 @@ finished one makes a version that writes no suggestion until a person makes it c
 **Runs** is the history of every learning of the type, newest first: a learning from examples and a training are rows
 of one table, so they are compared by the same columns: **Run** (its number, which never changes, with a **Rebuilt**
 chip for a version made before runs were kept), **Family and size**, **Examples** ("320 images", with boxes for a type
-of boxes), **Duration**, **Reference measure** (value, 95% interval and n, or "Not enough data"; a muted dash with the tooltip "Not measured: no
+of boxes), **Reference measure** (value, 95% interval and n, or "Not enough data"; a muted dash with the tooltip "Not measured: no
 images are kept to measure" where it is missing, and the column is left out while no run has a measure),
 **State** (a badge with an icon and a word), **Version** (a link, or "m3 (deleted)"), **Started** (the date only for a
 rebuilt run) and **Origin** (Manual, Rebuilt, or the name of the setting "Learn again on its own" for a run that started on its own; no chip next to the name). The card of the selected run says what it learned and measured:
@@ -911,8 +911,8 @@ with a 2 px `--brand` rule at the left, and no empty block. The class chips of a
 chips (gap 4 px by 8 px, `nowrap` inside a chip, a long name is cut with an ellipsis), so no Models tab scrolls the page
 sideways at 375 px, even with 11 or more classes. A row opens the **card** of the version: what it
 measured (macro-F1, accuracy and balanced accuracy, each with its interval and n), what it learned from (examples per
-class, the split, the best epoch and the suggestions it made as Likely and Uncertain), the charts of its training, how
-long it took and the size of its weights, and the parameters used. The actions of the card:
+class, the split, the best epoch and the suggestions it made as Likely and Uncertain), the charts of its training and the
+parameters used. No card shows how long a learning took or how big its weights are: those depend on the computer. The actions of the card:
 
 - **Make current** never happens by itself: a dialog says that from then on only this version writes the suggestions,
   that the answers it kept for the images nobody labeled are written as suggestions and that no label changes; the

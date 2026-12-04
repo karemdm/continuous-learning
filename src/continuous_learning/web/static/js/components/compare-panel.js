@@ -14,9 +14,10 @@ import { el } from "../shell/dom.js";
 import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { classesBelowFloor, differenceScale, placeOnScale, signedRange, signedValue } from "../shell/measure.js";
+import { classesBelowFloor, differenceScale, measureStatus, placeOnScale, signedRange, signedValue } from "../shell/measure.js";
 import { FINISHED_STATES, pollJob } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
+import { reserveLink } from "./reserve-link.js";
 import { versionName } from "./version-card.js";
 import { tile } from "./run-detail.js";
 
@@ -381,7 +382,8 @@ export function createComparePanel(ctx) {
       asked = "";
       change();
     } });
-    result.replaceChildren(el("div", { class: "compare-failed", role: "alert" }, el("p", { class: "pick-reason", text: final ? reason : `${t("ui.models.compare.failed")} ${reason}` }), final ? null : retry));
+    const fix = final && error.params?.reason === "no_common_reference" ? reserveLink() : null;  // images kept to measure fix it
+    result.replaceChildren(el("div", { class: "compare-failed", role: "alert" }, el("p", { class: "pick-reason" }, final ? reason : `${t("ui.models.compare.failed")} ${reason}`, fix ? " " : null, fix), final ? null : retry));
   }
 
   /**
@@ -439,6 +441,11 @@ export function createComparePanel(ctx) {
     following?.abort();
     if (a === b || Number.isNaN(a) || Number.isNaN(b)) {
       result.replaceChildren(el("p", { class: "muted", text: t("ui.models.compare.same") }));
+      return;
+    }
+    const unmeasured = [a, b].filter((number) => measureStatus(ctx.info().models.find((card) => card.number === number)?.measure) === "none");
+    if (unmeasured.length > 0) {  // no job is queued for a pair that cannot be compared: say what is missing
+      result.replaceChildren(el("p", { class: "pick-reason", role: "status" }, t("ui.models.compare.not_measured", { count: unmeasured.length, versions: `m${unmeasured[0]}`, first: `m${unmeasured[0]}`, second: `m${unmeasured[1]}` }), " ", reserveLink()));
       return;
     }
     result.replaceChildren(workingStrip(null, null));

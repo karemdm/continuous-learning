@@ -186,7 +186,7 @@
 .versions-table { max-block-size: none; }
 .versions-line { margin: 0; color: var(--muted); font-size: var(--text-sm); line-height: 1rem; overflow-wrap: anywhere; }
 @media (min-width: 768px) {
-  .versions-table tbody td { block-size: 40px; padding-block: 0; white-space: nowrap; max-inline-size: 16rem; overflow: hidden; text-overflow: ellipsis; }
+  .versions-table tbody td { block-size: 40px; padding-block: 0; white-space: nowrap; max-inline-size: 12rem; overflow: hidden; text-overflow: ellipsis; }  /* narrow enough that the "Current" column stays inside the frame at 1280 px */
   .versions-table tbody td:first-child, .versions-table tbody td.row-menu { max-inline-size: none; overflow: visible; }
   .versions-table tbody td:first-child > .btn + .btn { margin-inline-start: var(--space-2); }
 }
