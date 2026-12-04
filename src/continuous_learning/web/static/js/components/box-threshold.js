@@ -1,6 +1,6 @@
 /**
  * The bar of the review of suggested boxes (docs/UX.md 4.1, design of issue #212): the slider that decides which
- * suggestions are shown, the live count and "Accept all in this image".
+ * suggestions are shown, the live count and "Accept Likely in this image".
  *
  * The slider goes from "Few and sure" (only the boxes with the highest scores) to "Many and risky" (every
  * suggestion). Its steps are the cutoffs the server places by rank of the scores of the project (`thresholds` of
@@ -11,7 +11,7 @@
  * "Accept the likely..." opens the batch dialog (`box-batch.js`) for the whole scope; the bar also shows when the
  * image on screen has no suggestion but the scope still has Likely boxes.
  *
- * "Accept all in this image" (Shift+A) asks once ("Accept the 3 boxes as they are? They stay as reviewed but are not
+ * "Accept Likely in this image" (Shift+A) asks once ("Accept the 3 boxes as they are? They stay as reviewed but are not
  * used as examples.") and is disabled, with its reason, while no Likely box is shown.
  * @module components/box-threshold
  */
@@ -32,7 +32,7 @@ const BOX_LEVELS = ["likely", "uncertain"];
  * @param {string} options.projectId - the project (the place of the slider is kept per project).
  * @param {Function} options.onChange - called with the score from which suggestions are shown when the person moves
  *   the slider.
- * @param {Function} options.onAcceptAll - called when the person confirms "Accept all in this image".
+ * @param {Function} options.onAcceptAll - called when the person confirms "Accept Likely in this image".
  * @param {Function} options.onBatch - called when the person opens "Accept the likely...".
  * @param {Function} options.onLevels - called with the Set of levels to show when the person toggles one.
  * @returns {Object} the bar: `element`, `actions` (the two buttons of acceptance, which the screen may put in the strip
@@ -160,7 +160,7 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, 
   }
 
   /**
-   * Open the question of "Accept all in this image" (nothing is sent until the person accepts).
+   * Open the question of "Accept Likely in this image" (nothing is sent until the person accepts).
    */
   function askAcceptAll() {
     if (tally.acceptable === 0) {

@@ -139,6 +139,7 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.activity.kind.",
         "ui.soon.",
         "ui.boxes.done.",
+        "ui.boxes.complete.pending.",  # ui.boxes.complete.pending.<shown or hidden>
         "ui.boxes.source.",
         "ui.label.via.",
         "ui.review.segment.",

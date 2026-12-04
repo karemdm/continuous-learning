@@ -6,7 +6,8 @@
  * The rail lists only the tools of the type: Select and move (V), Box (B) and Pan (hold Space), then the queue and
  * the image adjustments. A new box takes the current class (the one highlighted in the Classes tab; keys 1 to 9 or
  * the search set it, and also change the class of the selected box). Everything works with the keyboard alone:
- * Enter with the Box tool adds a box in the middle of the view, the arrows move the selected box (Shift: 10 px),
+ * Enter accepts the selected suggested box (as its button says), and with nothing to answer and the Box tool it adds
+ * a box in the middle of the view (`box-keys.js`); the arrows move the selected box (Shift: 10 px),
  * Ctrl and the arrows resize it, Tab walks the boxes, Delete removes (a suggested box: rejects it), Ctrl+Z and
  * Ctrl+Shift+Z undo and redo, Esc cancels. Overlapping boxes can always be reached: the smallest one under the
  * pointer takes a click, a repeated click goes to the next one, and the Shapes tab lists every box and suggestion
@@ -14,7 +15,8 @@
  *
  * Negatives are explicit (family contract 2.4): "Mark complete" (Ctrl+Enter) says every object of the image is
  * drawn, so the rest is background; N marks the current class "not here"; an image with no boxes offers "Nothing
- * to find here" (complete with no boxes, one click, undoable). Without them a missing box is unknown. The image
+ * to find here" (complete with no boxes, one click, undoable). An image whose suggested boxes wait for an answer is
+ * not marked complete: a message asks to answer them first. Without them a missing box is unknown. The image
  * state is shown with an icon and a word: Unknown, Has boxes, Complete.
  * Changes are drawn at once and saved in the background (`box-session.js`).
  * @module components/box-screen
@@ -34,6 +36,7 @@ import { anchorToasts, showToast } from "../shell/toast.js";
 import { chooseType, typePath } from "../shell/types.js";
 import { createBoxEditor, nextOpacity } from "./box-editor.js";
 import { openBoxBatch } from "./box-batch.js";
+import { completeBlocker, enterAction } from "./box-keys.js";
 import { createErrorLayer } from "./box-error-layer.js";
 import { createBoxReview } from "./box-review.js";
 import { createBoxThreshold } from "./box-threshold.js";
@@ -561,6 +564,12 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       return;
     }
     const complete = !state.complete;
+    const blocker = completeBlocker(complete, review.tally());
+    if (blocker !== null) {
+      // a suggestion nobody answered contradicts "nothing else here": answer it first (it stays in To review otherwise)
+      showToast(t(`ui.boxes.complete.pending.${blocker}`, { count: review.tally().total }), { kind: "error", plain: true, group: "complete-pending" });
+      return;
+    }
     const held = queue.current()?.reference;
     const wasHeld = Boolean(held && !held.seen);  // kept to measure, in any list: marking it leaves the measure
     changeMarks({ complete });
@@ -718,12 +727,13 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
-   * Put "Accept all in this image" and "Accept the likely..." in the strip of the image from 1100 px (free space at its
-   * right), and under the slider on narrower screens (under 1100 px), where the strip has no room.
+   * Put "Accept the likely ones in this image" and "Accept the likely..." in the strip of the image from 1100 px (free
+   * space at its right), whatever the strip shows, so the bar under the image keeps one height and the image never
+   * moves when the selection changes; under the slider on narrower screens (under 1100 px), where the strip has no room.
    */
   function placeActions() {
     const holder = q("#label-current");
-    if (wide.matches && holder.dataset.review === "yes") {
+    if (wide.matches) {
       holder.append(threshold.actions);
     } else {
       threshold.dock();
@@ -831,7 +841,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
         el("button", { type: "button", class: "btn btn-secondary", text: t("ui.boxreview.correct"), title: t("ui.boxreview.correct_key"), "aria-pressed": String(editing), onclick: () => review.setEditing(!editing) }),
         el("button", { type: "button", class: "btn btn-secondary", text: t("ui.review.reject"), title: t("ui.review.reject_key"), onclick: () => answerSuggestion(true) }),
       ),
-      el("span", { class: "muted current-how", text: t(editing ? "ui.boxreview.editing" : "ui.boxreview.hint") }),
+      el("span", { class: editing ? "muted current-how current-editing" : "muted current-how", text: t(editing ? "ui.boxreview.editing" : "ui.boxreview.hint"), title: t(editing ? "ui.boxreview.editing" : "ui.boxreview.hint") }),
     ];
   }
 
@@ -1463,6 +1473,23 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
+   * Tell whether a key is a plain Enter that the screen may take (a focused button, link or summary keeps its own).
+   * @param {KeyboardEvent} event - the key.
+   * @returns {boolean} true for Enter or the Enter of the keypad outside a button.
+   */
+  function isEnter(event) {
+    return ["Enter", "NumpadEnter"].includes(event.code) && !event.target.closest?.("button, a, summary");
+  }
+
+  /**
+   * Tell what Enter does now: accept the selected suggestion, add a box (Box tool), or nothing.
+   * @returns {"accept"|"add"|null} the action.
+   */
+  function enter() {
+    return enterAction({ suggestion: review.active(), boxSelected: editor.selected() !== null, tool: editor.tool() });
+  }
+
+  /**
    * Tell whether the keyboard focus is on the image or nowhere in particular (Tab then walks the boxes).
    * @param {EventTarget} target - where the key was pressed.
    * @returns {boolean} true on the canvas or the page body.
@@ -1490,7 +1517,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       { match: (event) => review.acceptable() > 0 && event.shiftKey && event.code === "KeyA", label: "Shift + A", description: () => t("ui.boxes.keys.review_accept_all"), handler: () => threshold.askAcceptAll() },
       { codes: ["BracketLeft"], label: "[", description: () => t("ui.boxes.keys.threshold"), handler: () => threshold.step(-1) },
       { codes: ["BracketRight"], label: "]", description: () => t("ui.boxes.keys.threshold_more"), handler: () => threshold.step(1) },
-      { match: (event) => review.active() && !event.shiftKey && (event.code === "KeyA" || (["Enter", "NumpadEnter"].includes(event.code) && editor.tool() !== "box" && !event.target.closest?.("button, a, summary"))), label: "A / Enter", description: () => t("ui.boxes.keys.review_accept"), handler: () => answerSuggestion(false) },
+      { match: (event) => review.active() && !event.shiftKey && (event.code === "KeyA" || (isEnter(event) && enter() === "accept")), label: "A / Enter", description: () => t("ui.boxes.keys.review_accept"), handler: () => answerSuggestion(false) },
       { match: (event) => review.active() && event.code === "KeyE", label: "E", description: () => t("ui.boxes.keys.review_correct"), handler: () => review.setEditing(!review.editing()) },
       { match: (event) => review.active() && event.code === "KeyX", label: "X", description: () => t("ui.boxes.keys.review_reject"), handler: () => answerSuggestion(true) },
       { codes: ["KeyV"], label: "V", description: () => t("ui.boxes.keys.select"), handler: () => setTool("select") },
@@ -1499,7 +1526,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       { codes: ["KeyH"], label: "H", description: () => t("ui.boxes.keys.hide_all"), handler: () => {} },
       { match: (event) => DIGIT.test(event.code) && !event.shiftKey, label: "1–9", description: () => t("ui.boxes.keys.class"), handler: (event) => { const item = classes[Number(event.code.slice(-1)) - 1]; if (item) { if (review.editing()) { review.setClass(item.id); } else { chooseClass(item); } } } },
       { match: (event) => event.key === "/" && !event.shiftKey, label: "/", description: () => t("ui.label.keys.search"), handler: () => picker.focusSearch() },
-      { match: (event) => event.code === "Enter" && editor.tool() === "box" && !event.target.closest?.("button, a, summary"), label: "Enter", description: () => t("ui.boxes.keys.add"), handler: () => editor.addAtCentre(visible()) },
+      { match: (event) => isEnter(event) && !event.shiftKey && enter() === "add", label: "Enter", description: () => t("ui.boxes.keys.add"), handler: () => editor.addAtCentre(visible()) },
       { match: (event) => event.code in ARROWS && !event.ctrlKey && (editor.selected() !== null || review.editing()), label: "← ↑ → ↓", description: () => t("ui.boxes.keys.nudge"), handler: (event) => { const [dx, dy] = ARROWS[event.code]; const step = event.shiftKey ? BIG_STEP : 1; if (review.editing()) { review.nudge(dx * step, dy * step); } else { editor.nudge(dx * step, dy * step); } } },
       { match: (event) => event.code in ARROWS && (editor.selected() !== null || review.editing()), mod: true, label: "Ctrl / ⌘ + ← ↑ → ↓", description: () => t("ui.boxes.keys.resize"), handler: (event) => { const [dx, dy] = ARROWS[event.code]; const step = event.shiftKey ? BIG_STEP : 1; if (review.editing()) { review.resizeBy(dx * step, dy * step); } else { editor.resizeBy(dx * step, dy * step); } } },
       { codes: ["ArrowLeft"], label: "←", description: () => t("ui.label.keys.previous"), handler: () => queue.move(-1) },

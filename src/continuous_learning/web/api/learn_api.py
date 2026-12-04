@@ -39,7 +39,7 @@ from continuous_learning.web.api.projects_api import TYPE_PATH, Strict, TasksDep
 
 router = APIRouter(prefix="/api")
 ACCEPTED = 202
-BOX_OPS_MAX = 300  # the most suggested boxes one write of "Accept all in this image" answers
+BOX_OPS_MAX = 300  # the most suggested boxes one write of "Accept Likely in this image" answers
 
 HeadName = Literal["auto", "prototype", "ridge", "knn"]
 

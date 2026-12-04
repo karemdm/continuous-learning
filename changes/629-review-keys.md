@@ -1,0 +1,1 @@
+- On Label of boxes Enter accepts the selected suggested box with any tool (also after Correct), Mark complete waits until the suggestions of the image are answered, Correct shows its keys in the strip, the bulk button is named "Accept Likely in this image" and the image no longer moves when the selection changes (#629).

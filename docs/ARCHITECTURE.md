@@ -534,7 +534,7 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   *Labeled*) while it has any suggested box nobody answered, whatever boxes it has already: a classification image
   leaves the review with its class, a box image leaves it with its last suggestion. One write may answer several
   boxes of an image (`ops` of the same action, up to 300, one `run` check for all, `updated.suggestions` for one
-  undo): the screen uses it for *Accept all in this image* (`batch`, so `accepted_batch`, never an example).
+  undo): the screen uses it for *Accept Likely in this image* (`batch`, so `accepted_batch`, never an example).
   `GET .../suggestions/summary` counts boxes and images per level for the scope (a task or a job) and gives the
   `thresholds` of the slider, score cutoffs placed by rank so each step adds a similar number of boxes;
   `GET .../suggestions/sample?level=&n=&seed=` draws a seeded sample, class by class in turn (`labeling/box_batch.py`).

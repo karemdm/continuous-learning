@@ -27,7 +27,7 @@ The write records ``updated.via`` (the answer) and ``updated.suggestion`` (the b
 rejected suggestion comes back. A box of a class marked "not here" on the image is refused
 (``absent_has_boxes``), as when a person draws one.
 
-"Accept all in this image" answers several boxes with one write (``review_many``: the same action on
+"Accept Likely in this image" answers several boxes with one write (``review_many``: the same action on
 different suggestions, ``updated.suggestions`` lists them), and its undo takes them all back together.
 """
 
@@ -281,7 +281,7 @@ def review_boxes(
 def review_many(
     block: BoxBlock, ops: Sequence[ReviewOp], batch: bool, stamp: str, use_as_example: bool = False
 ) -> tuple[BoxBlock, JsonObject]:
-    """Answer several suggested boxes of one image in one write ("Accept all in this image").
+    """Answer several suggested boxes of one image in one write ("Accept Likely in this image").
 
     Every answer is the same action on a different suggestion; the answers are applied in order, so the
     result is the one of answering them one at a time, and the image is written once.

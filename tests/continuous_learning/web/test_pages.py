@@ -2551,7 +2551,7 @@ def test_the_strip_over_the_image_keeps_one_height_and_one_line():
     assert "block-size: 36px; min-block-size: 36px; flex-wrap: nowrap; container-type: inline-size;" in css
     assert (
         "@container (max-width: 900px) { .current-how { display: none; }" in css
-        and ".current-how.current-first { display: inline; }" in css
+        and ".current-how.current-first, .current-how.current-editing { display: inline; }" in css
     )
     assert ".label-nothing { flex: none; white-space: nowrap;" in css
     box = read_static("js", "components", "box-screen.js")
@@ -3157,3 +3157,61 @@ def test_undo_toasts_replace_each_other_and_chips_stay_inside_the_image():
     assert 'keepChipsInside(surface, ".box-chip")' in read_static("js", "components", "box-editor.js")
     assert 'keepChipsInside(surface, ".sg-tag")' in read_static("js", "components", "box-review.js")
     assert ".box-chip.is-flip, .sg-tag.is-flip" in read_static("css", "overlays.css")
+
+
+@needs_node
+def test_enter_accepts_the_selected_suggestion_whatever_the_tool_and_adds_a_box_only_with_nothing_to_answer():
+    """Issue #629: with the Box tool (the default) Enter added a stray box instead of accepting."""
+    expression = (
+        "[enterAction({suggestion: true, boxSelected: false, tool: 'box'}),"
+        " enterAction({suggestion: true, boxSelected: false, tool: 'select'}),"
+        " enterAction({suggestion: false, boxSelected: false, tool: 'box'}),"
+        " enterAction({suggestion: true, boxSelected: true, tool: 'box'}),"
+        " enterAction({suggestion: false, boxSelected: false, tool: 'select'})]"
+    )
+    shown = node_json(("components", "box-keys.js"), "enterAction", expression)
+    assert shown == ["accept", "accept", "add", "add", None]
+    screen = read_static("js", "components", "box-screen.js")
+    # the Correct state keeps the suggestion active, so Enter accepts the moved box as corrected
+    assert '(isEnter(event) && enter() === "accept")' in screen and 'enter() === "add"' in screen
+    assert 'editor.tool() !== "box"' not in screen
+
+
+@needs_node
+def test_mark_complete_waits_while_a_suggestion_of_the_image_has_no_answer():
+    """Issue #629: Complete left the suggestion pending, so the image was complete and still in To review."""
+    expression = (
+        "[completeBlocker(true, {shown: 1, total: 1}), completeBlocker(true, {shown: 0, total: 2}),"
+        " completeBlocker(true, {shown: 0, total: 0}), completeBlocker(false, {shown: 1, total: 1})]"
+    )
+    shown = node_json(("components", "box-keys.js"), "completeBlocker", expression)
+    assert shown == ["shown", "hidden", None, None]
+    screen = read_static("js", "components", "box-screen.js")
+    assert "completeBlocker(complete, review.tally())" in screen
+    for language in ("en", "pt"):
+        words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        for blocker in ("shown", "hidden"):
+            for form in ("one", "other"):
+                assert "{count}" in words[f"ui.boxes.complete.pending.{blocker}.{form}"]
+
+
+def test_the_review_strip_names_what_accept_in_bulk_takes_and_hints_the_correct_keys():
+    """Issue #629: the button said "all" but takes the Likely boxes; Correct had no visible hint."""
+    for language, likely in (("en", "Likely"), ("pt", "Prováveis")):
+        words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert likely in words["ui.boxreview.accept_all"]
+        assert "Enter" in words["ui.boxreview.editing"] and "Esc" in words["ui.boxreview.editing"]
+        assert "Enter" in words["ui.boxreview.hint"]
+    screen = read_static("js", "components", "box-screen.js")
+    assert '"muted current-how current-editing"' in screen
+    css = read_static("css", "label.css")
+    assert ".label-current:has(.current-editing) > .threshold-actions { display: none; }" in css
+
+
+def test_the_bulk_accept_buttons_stay_in_the_strip_whatever_is_selected():
+    """Issue #629: they moved between the strip and the bar with the selection, so the image jumped."""
+    screen = read_static("js", "components", "box-screen.js")
+    assert "    if (wide.matches) {" in screen and "holder.append(threshold.actions);" in screen
+    assert 'wide.matches && holder.dataset.review === "yes"' not in screen
+    css = read_static("css", "label.css")
+    assert ".box-threshold .threshold-range { order: 2; flex: 1 1 120px;" in css

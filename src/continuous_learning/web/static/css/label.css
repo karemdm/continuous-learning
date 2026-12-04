@@ -204,7 +204,12 @@
   .label-current > .suggest-note > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .label-current > .suggest-note .icon { margin-block-start: 0; }
 }
-@container (max-width: 900px) { .current-how { display: none; } .current-how.current-first { display: inline; } }  /* the first box of a project needs its hint */
+/* the first box of a project and the Correct state of a suggestion need their hint (it ends in an ellipsis, full text on hover) */
+@container (max-width: 900px) { .current-how { display: none; } .current-how.current-first, .current-how.current-editing { display: inline; } }
+/* in the Correct state the keys matter more than accepting in bulk: the hint takes the room of the two buttons */
+.label-current:has(.current-editing) > .threshold-actions { display: none; }
+.label-current > .current-how.current-editing { flex-shrink: 20; }  /* the chip keeps its class name; the hint gives way */
+.label-current:has(.current-editing) .suggest-word { display: none; }  /* the icon still says the level */
 /* with the side panel the strip of a suggestion can be narrower than its parts: tighter buttons, and the chip gives way
    (it ends in an ellipsis) so the accept buttons stay inside the strip */
 @container (max-width: 800px) {
@@ -1233,7 +1238,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .box-threshold .threshold-line, .box-threshold .threshold-foot { display: contents; }
   .box-threshold .threshold-end { font-size: var(--text-xs, 0.75rem); line-height: 1.33; white-space: normal; }
   .box-threshold .threshold-end:first-child { order: 1; inline-size: 96px; text-align: end; }
-  .box-threshold .threshold-range { order: 2; flex: 0 1 240px; min-inline-size: 120px; max-inline-size: 240px; }
+  .box-threshold .threshold-range { order: 2; flex: 1 1 120px; min-inline-size: 120px; max-inline-size: 240px; }  /* grows up to 240 px: with the side panel the bar keeps one row */
   .box-threshold .threshold-end:nth-child(3) { order: 3; inline-size: 100px; }
   .box-threshold .threshold-count { order: 4; flex: none; font-size: var(--text-sm); color: var(--text-2); white-space: nowrap; }
   .box-threshold .btn-link, .box-threshold .threshold-why { order: 5; flex: none; }

@@ -764,8 +764,10 @@ when it would cover another box, and shown in full on hover and selection; no fi
 size); from 41 boxes on one image the outline takes the thin step (1.5 px and 1 px halo). The selected box has a ring
 of the same sandwich in `--selected-on-canvas` 3 px outside it and eight 12 px handles with a 24 px hit area (44 px on
 touch and phones). Dragging inside moves, a handle resizes, a drag shorter than 4 px is a click, the readout shows
-the size in pixels of the image while drawing or resizing. Keyboard only: Enter with the Box tool adds a box in the
-middle of the view, arrows move the selected box 1 px (Shift 10), Ctrl and arrows resize it from the bottom-right
+the size in pixels of the image while drawing or resizing. Keyboard only: Enter answers like the button on screen, as in
+CVAT: with a suggested box selected (and no box of the person) it accepts it, also in its Correct state (as
+`corrected`; that state says its keys in the strip: arrows move, Ctrl and arrows resize, Enter accepts, Esc
+cancels); with nothing to answer, Enter with the Box tool adds a box in the middle of the view; arrows move the selected box 1 px (Shift 10), Ctrl and arrows resize it from the bottom-right
 corner, Tab and Shift+Tab walk the boxes (on the image), Esc cancels a drawing, then deselects, then goes back to
 Select; Ctrl+Z, Ctrl+Shift+Z (or Ctrl+Y) undo and redo per image; tap `H` to hide or show every shape (the eye in the header of the Shapes tab does the same; the state resets on the next image), hold `H` to only peek, hold `Space` to
 pan. Every change is drawn at once and the whole image (boxes, `complete`, `absent`) is saved a moment later with
@@ -782,7 +784,9 @@ context menu (duplicate, copy, paste, hide, lock), Layers popover, minimap.
 unknown, never background. The image state is shown with an icon and a word in the strip over the image and in
 the Shapes footer: Unknown (nothing marked), Has boxes, Complete. **Mark complete** (bottom bar, `Ctrl+Enter`, toggles
 to "Complete (undo)") says every object of every class is drawn, so the rest of the image teaches background; with
-"Go to the next image" on, the next image opens. `N` marks the current class **not here** on the image (refused with a
+"Go to the next image" on, the next image opens. While a suggested box of the image waits for an answer the image is
+not marked: a message asks to accept (Enter or A) or reject (X) it first (or to bring it back with Show more when the
+bar hides it), because a pending suggestion contradicts "nothing else here". `N` marks the current class **not here** on the image (refused with a
 message when the class has boxes there; drawing a box of an absent class removes the mark); the Shapes footer lists
 those classes as chips with a remove button. The strip over the image is always 36 px high (state word, count, and
 for a selected box its chip), so the image never moves when the first box is drawn or the next image has boxes. An
