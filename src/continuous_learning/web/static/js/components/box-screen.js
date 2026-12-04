@@ -56,6 +56,7 @@ import { readScope } from "./label-screen.js";
 import { emptyList } from "./review-empty.js";
 import { createShapeList } from "./shape-list.js";
 
+const DEFAULT_TOOL = "box";  // a drag draws a box from the first image on: moving and selecting are the V tool
 const QUEUE_KEY = "label_queue";
 /** The order of To label and Suggestions to review, remembered per project and type (as in classification). */
 const ORDER_KEY = "label_order";
@@ -336,7 +337,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   const rail = createToolRail({
     items: [
       { id: "queue", icon: "queue", label: "ui.label.queue.show", caption: "ui.label.queue.caption", pressed: queueOpen, onClick: () => setQueueOpen(!queueOpen) },
-      ...(TOOLS[project.type] ?? []).map((tool) => ({ ...tool, pressed: tool.id === "select", onClick: () => setTool(tool.id) })),
+      ...(TOOLS[project.type] ?? []).map((tool) => ({ ...tool, pressed: tool.id === DEFAULT_TOOL, onClick: () => setTool(tool.id) })),
       { id: "tune", icon: "sliders", label: "ui.label.tune.open", caption: "ui.label.tune.caption", onClick: () => tune.toggle() },
     ],
   });
@@ -347,7 +348,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     onToggle: (open) => rail.setPressed("tune", open),
   });
   q("#label-work").append(tune.element, tune.badge);
-  let toolBeforeDraw = "select";
+  let toolBeforeDraw = DEFAULT_TOOL;
   draw = createDrawMode({
     stage: q(".label-stage"),
     work: q("#label-work"),
@@ -694,6 +695,15 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
+   * Give the one-time hint on how to draw the first boxes of a project (it is gone after the first drawn box).
+   * @param {Object|undefined} current - the class a new box gets.
+   * @returns {HTMLElement|null} the hint, or null once it was seen.
+   */
+  function firstBoxHint(current) {
+    return readSetting(hintKey) === "seen" ? null : el("span", { class: "muted current-how", text: t("ui.boxes.hint", { name: current?.name ?? "" }) });
+  }
+
+  /**
    * Draw the strip above the image: the state and count, the selected box, the suggested box with its answers, or the
    * image kept to measure.
    */
@@ -754,13 +764,13 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       holder.replaceChildren(
         word,
         el("span", { class: "current-state", text: t("ui.boxes.count", { count }) }),
+        ...[firstBoxHint(current)].filter(Boolean),
         el("button", { type: "button", class: "btn btn-secondary btn-sm label-nothing", id: "label-nothing", title: t("ui.boxes.nothing_hint"), onclick: () => toggleComplete(true) }, el("span", { text: t("ui.boxes.nothing") }), el("kbd", { text: "Ctrl+Enter" })),
       );
       return;
     }
     // the how-to is for the first boxes of a project; after the first drawn box it lives in the `?` dialog
-    const hint = readSetting(hintKey) === "seen" ? null : el("span", { class: "muted current-how", text: t("ui.boxes.hint", { name: current?.name ?? "" }) });
-    holder.replaceChildren(...[word, el("span", { class: "current-state", text: t("ui.boxes.count", { count }) }), hint].filter(Boolean));
+    holder.replaceChildren(...[word, el("span", { class: "current-state", text: t("ui.boxes.count", { count }) }), firstBoxHint(current)].filter(Boolean));
   }
 
   /**
@@ -1518,7 +1528,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   document.body.dataset.workspace = "label";
   signal.addEventListener("abort", () => delete document.body.dataset.workspace, { once: true });
   setQueueOpen(queueOpen);
-  setTool("select");
+  setTool(DEFAULT_TOOL);
   paintScope();
   paintButtons();
   paintZoom(1);
