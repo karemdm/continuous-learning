@@ -1,11 +1,15 @@
 """The levels of the boxes a detector suggests: *Likely* from a calibrated score, every other box *Uncertain*.
 
 A detector gives each box a score; a person sees a level, never a number. The threshold from which a box is
-Likely is calibrated on the validation images of the training (never on the reference images, which stay
-blind), with the rule of the classification levels (``heads.margin_calibration``): going down from the best
-score, the threshold is the lowest score at which the boxes kept so far are at least ``LIKELY_MIN_ANSWERS``
-and the Wilson lower bound of their share of right boxes is at least ``LIKELY_PRECISION``. Without such a
-score (too few boxes, or not precise enough) no box is Likely.
+Likely is calibrated on the validation images of the training and, for a family by example (no training,
+``det-matching-ntt``), on the support images it scored leaving each image out (its own exemplars and
+negatives removed, so out of sample like the leave-one-out answers of classification); never on the
+reference images, which stay blind. With few support images the validation share alone holds a handful of
+boxes, so without the support boxes no box could ever be Likely. The rule is the one of the classification
+levels (``heads.margin_calibration``): going down from the best score, the threshold is the lowest score
+at which the boxes kept so far are at least ``LIKELY_MIN_ANSWERS`` and the Wilson lower bound of their
+share of right boxes is at least ``LIKELY_PRECISION``. Without such a score (too few boxes, or not precise
+enough) no box is Likely.
 
 Whether a validation box is right follows the open world of the labels (docs/models/README.md 2.4): a box
 that matches a box of the person, same class and IoU of at least 0.5 (each person's box once, best score
@@ -40,8 +44,8 @@ from continuous_learning.ml.heads import (
 
 IOU = 0.5
 LEVEL_RULE = (
-    "likely: box score, threshold calibrated on the validation boxes "
-    "(Wilson lower bound of the share of right boxes, box_levels.score_calibration)"
+    "likely: box score, threshold calibrated on the validation boxes and the support boxes scored "
+    "leaving each image out (Wilson lower bound of the share of right boxes, box_levels.score_calibration)"
 )
 
 
@@ -75,6 +79,22 @@ def validation_outcomes(
                     scores.append(float(score))
                     right.append(int(matched >= 0))
     return np.array(scores, dtype=np.float64), np.array(right, dtype=np.int64)
+
+
+def calibration_outcomes(*parts: tuple[np.ndarray, np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
+    """Join the known outcomes of several sets of boxes (the validation and the held-out support).
+
+    Args:
+        parts: each the scores and the right flags of ``validation_outcomes``.
+
+    Returns:
+        The scores and the right flags of every part, in order.
+    """
+    if not parts:
+        return np.zeros(0, dtype=np.float64), np.zeros(0, dtype=np.int64)
+    scores = np.concatenate([part[0] for part in parts]).astype(np.float64)
+    right = np.concatenate([part[1] for part in parts]).astype(np.int64)
+    return scores, right
 
 
 def score_calibration(scores: np.ndarray, right: np.ndarray) -> tuple[float, JsonObject]:

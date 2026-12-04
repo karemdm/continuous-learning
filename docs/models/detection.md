@@ -84,7 +84,9 @@ the consent is a person's) and for a minute after a training on its own ended; a
 3. The worker writes its artefact, the boxes of the validation images and the boxes of every image nobody
    labelled in the type (the reference images among them), all as `boxes.jsonl`; the core checks them and applies
    NMS per class and the score threshold (`score_threshold`, `nms_iou`).
-4. **Levels**: a box is *Likely* from a score calibrated on the validation boxes (`ml/box_levels.py`): going down
+4. **Levels**: a box is *Likely* from a score calibrated on the validation boxes and, for a family by example,
+   on the support boxes it scored leaving each image out (`support.boxes.jsonl`; out of sample, as the
+   leave-one-out answers of classification) (`ml/box_levels.py`): going down
    from the best score, the lowest score where the boxes kept are at least 10 and the Wilson lower bound of their
    share of right boxes is at least 0.9; otherwise it is *Uncertain*. A validation box is right when it matches a
    box of the person (same class, IoU 0.5); a box that matches nothing is wrong only on an image marked complete

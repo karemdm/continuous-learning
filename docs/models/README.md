@@ -137,7 +137,7 @@ src/continuous_learning/ml/
   split.py                   training / validation split by class and near-duplicate group
   box_data.py                the dataset view of a detection training (dataset.jsonl): support boxes, paths, groups
   box_predictions.py         reads and checks boxes.jsonl; score threshold, NMS per class, at most 100 boxes per image
-  box_levels.py              Likely / Uncertain of a suggested box: score threshold calibrated on the validation boxes
+  box_levels.py              Likely / Uncertain of a suggested box: score threshold calibrated on the validation and held-out support boxes
   detect.py                  the ml_train and ml_predict jobs of the detection families: data, worker, card, measure
   model_export.py            the ml_export_model job: ONNX + model.json in a folder (fine-tuned, or memory with its head)
   bench.py                   continuous-learning bench: images/s and peak RAM

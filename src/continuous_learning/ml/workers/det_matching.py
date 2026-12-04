@@ -24,7 +24,9 @@ processed twice: a new box only scores again.
 3. ``score_threshold`` and ``nms_iou`` are tuned by leave-one-image-out on the support (``_matching.tune``);
    the check set is never seen.
 4. The references (exemplars, negatives, classes, tuned values, extractor) go to ``weights/references.json``
-   and ``weights/references.npz``; then ``inputs.validation`` is predicted into ``validation.boxes.jsonl`` and
+   and ``weights/references.npz``; the boxes of every support image, scored without its own exemplars and
+   negatives (the leave-one-image-out of the tuning), go to ``support.boxes.jsonl`` (the core calibrates the
+   levels on them too); then ``inputs.validation`` is predicted into ``validation.boxes.jsonl`` and
    ``inputs.predict`` into ``boxes.jsonl``.
 
 **predict** loads ``inputs.weights`` (the ``references.json``) and predicts ``inputs.predict``.
@@ -52,6 +54,7 @@ from PIL import Image
 REFERENCES_JSON = "weights/references.json"
 BOXES_FILE = "boxes.jsonl"
 VALIDATION_FILE = "validation.boxes.jsonl"
+SUPPORT_FILE = "support.boxes.jsonl"
 PHASE_MASKS = "masks"
 PHASE_EMBEDDINGS = "embeddings"
 PHASE_MATCHING = "matching"
@@ -441,6 +444,7 @@ class Family:
         bank, support = built
         tuned = _matching.tune(support)
         self.write_references(bank, tuned)
+        self.write_support(bank, support)
         session.log(
             f"{bank.vectors.shape[0]} exemplars, {bank.negatives.shape[0]} negatives; tuned threshold "
             f"{tuned['score_threshold']} and NMS IoU {tuned['nms_iou']} (F1 {tuned['f1']})"
@@ -461,6 +465,40 @@ class Family:
             "train_seconds": round(trained - started, 3),
             "predict_seconds": round(time.monotonic() - trained, 3),
         }
+
+    def write_support(self, bank: _matching.Bank, support: list[_matching.SupportImage]) -> None:
+        """Write the boxes of the support images, each scored without itself, into ``support.boxes.jsonl``.
+
+        Args:
+            bank: the references (their class ids).
+            support: the support images, scored leaving each one out.
+        """
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        with (self.out_dir / SUPPORT_FILE).open("w", encoding="utf-8") as out:
+            for item in support:
+                out.write(json.dumps({"image_id": item.image_id, "boxes": self.box_lines(bank, item)}) + "\n")
+
+    @staticmethod
+    def box_lines(bank: _matching.Bank, item: _matching.SupportImage) -> list[dict[str, Any]]:
+        """Give the boxes of one scored support image in the format of ``boxes.jsonl``.
+
+        Args:
+            bank: the references (their class ids).
+            item: the support image, scored without itself.
+
+        Returns:
+            ``[{bbox, class, score}]`` of the regions with a class, a score of at least ``MIN_SCORE`` and a
+            width.
+        """
+        return [
+            {
+                "bbox": [round(float(value), 6) for value in item.boxes[row]],
+                "class": bank.classes[int(item.labels[row])],
+                "score": round(float(item.scores[row]), 6),
+            }
+            for row in range(len(item.labels))
+            if item.labels[row] >= 0 and item.scores[row] >= MIN_SCORE and item.boxes[row][2] > 0
+        ]
 
     def write_references(self, bank: _matching.Bank, tuned: dict[str, float]) -> None:
         """Write the artefact: ``references.json`` (readable) and ``references.npz`` (the vectors).

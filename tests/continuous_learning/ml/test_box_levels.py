@@ -2,7 +2,12 @@ import math
 
 import numpy as np
 
-from continuous_learning.ml.box_levels import level_of, score_calibration, validation_outcomes
+from continuous_learning.ml.box_levels import (
+    calibration_outcomes,
+    level_of,
+    score_calibration,
+    validation_outcomes,
+)
 from continuous_learning.ml.box_predictions import PredictedBox
 
 
@@ -57,3 +62,21 @@ def test_calibration_says_when_no_score_is_precise_enough():
 def test_level_of():
     assert level_of(0.8, 0.7) == "likely" and level_of(0.6, 0.7) == "uncertain"
     assert level_of(0.99, float("inf")) == "uncertain"
+
+
+def test_calibration_outcomes_join_the_parts_in_order():
+    scores, right = calibration_outcomes(
+        (np.array([0.9, 0.2]), np.array([1, 0])), (np.array([0.7]), np.array([1]))
+    )
+    assert scores.tolist() == [0.9, 0.2, 0.7] and right.tolist() == [1, 0, 1]
+    assert right.dtype == np.int64 and scores.dtype == np.float64
+    empty = calibration_outcomes()
+    assert empty[0].shape == (0,) and empty[1].shape == (0,)
+
+
+def test_held_out_support_boxes_reach_likely_where_the_validation_alone_cannot():
+    validation = (np.array([0.8, 0.6, 0.4]), np.array([1, 1, 0]))
+    support = (np.linspace(0.95, 0.5, 12), np.array([1] * 11 + [0]))
+    assert math.isinf(score_calibration(*validation)[0])
+    threshold, info = score_calibration(*calibration_outcomes(validation, support))
+    assert info["status"] == "calibrated" and 0.5 <= threshold <= 0.95

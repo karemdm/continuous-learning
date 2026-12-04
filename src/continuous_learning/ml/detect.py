@@ -16,8 +16,10 @@ device; the server prepares the data, follows the protocol and keeps the results
    labelled in the type, the reference images among them) and its artefact in ``weights/``.
 4. **Boxes**: read and checked by the core (``ml/box_predictions.py``), then the score threshold and NMS of
    the parameters (``score_threshold``, ``nms_iou``).
-5. **Levels**: the score from which a box is *Likely* is calibrated on the validation boxes
-   (``ml/box_levels.py``); every other box is *Uncertain*.
+5. **Levels**: the score from which a box is *Likely* is calibrated on the validation boxes and, for a
+   family by example, on the support boxes it scored leaving each image out (``support.boxes.jsonl``:
+   out of sample, like the leave-one-out answers of classification) (``ml/box_levels.py``); every other
+   box is *Uncertain*.
 6. **Measure**: mAP50 and mAP50-95 on the reference boxes of the images still in the evaluation, with the
    group bootstrap, the floor of reference boxes per class and the frozen subset of ``ml/measure_boxes.py``
    (the boxes after NMS, before the score threshold; recall and precision at the threshold).
@@ -63,7 +65,13 @@ from continuous_learning.ml.box_data import (
     write_view,
 )
 from continuous_learning.ml.box_errors import errors_page
-from continuous_learning.ml.box_levels import LEVEL_RULE, level_of, score_calibration, validation_outcomes
+from continuous_learning.ml.box_levels import (
+    LEVEL_RULE,
+    calibration_outcomes,
+    level_of,
+    score_calibration,
+    validation_outcomes,
+)
 from continuous_learning.ml.box_matching import Detection, ImageBoxes, Reference
 from continuous_learning.ml.box_order import box_order
 from continuous_learning.ml.box_predictions import (
@@ -113,6 +121,9 @@ from continuous_learning.projects.projects import DETECTION, require_type
 BOXES = "boxes"
 BOXES_KIND = "box"
 VALIDATION_FILE = "validation.boxes.jsonl"
+SUPPORT_FILE = (
+    "support.boxes.jsonl"  # a family by example: the support boxes, each image scored without itself
+)
 WEIGHTS_FOLDER = "weights"
 MIN_CLASSES = 1
 READING = "reading"  # the steps of a detection training, written in its run log as ``step``
@@ -427,6 +438,24 @@ def predicted(
     return read_boxes(folder / name, classes, sizes)
 
 
+def clean_all(
+    boxes: Mapping[str, Sequence[PredictedBox]], choice: DetectChoice
+) -> dict[str, list[PredictedBox]]:
+    """Apply the score threshold and NMS of a training choice to the boxes of every image.
+
+    Args:
+        boxes: image id to its boxes, before threshold and NMS.
+        choice: the training choice (its tuned score threshold and NMS IoU).
+
+    Returns:
+        Image id to the boxes kept, best first.
+    """
+    return {
+        image_id: clean_boxes(found, choice.score_threshold, choice.nms_iou)
+        for image_id, found in boxes.items()
+    }
+
+
 def answers_from(
     boxes: Mapping[str, Sequence[PredictedBox]], choice: DetectChoice, threshold: float, number: int, run: str
 ) -> dict[str, JsonObject]:
@@ -711,7 +740,8 @@ def run_train(
     )
     log.write()
     folder = run_dir(root, context.job_id)
-    write_view(folder / VIEW_FILE, view_lines(images, project_id, [by_image[i] for i in split.train], groups))
+    trained_on = view_lines(images, project_id, [by_image[i] for i in split.train], groups)
+    write_view(folder / VIEW_FILE, trained_on)
     validation = view_lines(images, project_id, [by_image[i] for i in split.validation], groups)
     entries = open_entries(labels, project_id, annotation_type)
     targets = to_suggest(entries)
@@ -748,6 +778,7 @@ def run_train(
             return {"cancelled": True}
         out = folder / "out"
         checked = predicted(out, VALIDATION_FILE, support.classes, images, project_id, split.validation)
+        held_out = predicted(out, SUPPORT_FILE, support.classes, images, project_id, split.train)
         boxes = predicted(out, BOXES_FILE, support.classes, images, project_id, targets)
     except AppError as error:
         log.write(state="failed", finished=now_iso(), error=error.code)
@@ -760,11 +791,13 @@ def run_train(
             choice, tuned={key: tuned[key] for key in ("score_threshold", "nms_iou") if key in tuned}
         )
     nms = {image_id: clean_boxes(found, 0.0, choice.nms_iou) for image_id, found in boxes.items()}
-    kept = {
-        image_id: clean_boxes(found, choice.score_threshold, choice.nms_iou)
-        for image_id, found in checked.items()
-    }
-    threshold, calibration = score_calibration(*validation_outcomes(validation, kept))
+    kept = clean_all(checked, choice)
+    threshold, calibration = score_calibration(
+        *calibration_outcomes(
+            validation_outcomes(validation, kept),
+            validation_outcomes(trained_on, clean_all(held_out, choice)),
+        )
+    )
     number = reserve_number(project_dir)
     answers = answers_from(nms, choice, threshold, number, context.job_id)
     log.write(step=MEASURING)

@@ -18,6 +18,9 @@ own implementation, not their code.
    a score from 0 to 1 for its best class. One region gives one box.
 6. **Tuning.** `score_threshold` and `nms_iou` at `auto` are chosen on the support, one image left out at a time
    (best F1 at IoU 0.5); the reference images are never used.
+7. **Levels.** The support boxes scored with that image left out are written to `support.boxes.jsonl`; the core
+   calibrates *Likely* on them together with the validation boxes, so a few support images can still back a
+   Likely level when the boxes are precise enough.
 
 The regions of each image are cached per SAM variant, points and DINOv2 variant, so adding boxes only scores
 again. The artefact is `weights/references.json` (classes, counts, tuned values) and `weights/references.npz`

@@ -101,6 +101,12 @@ def test_fit_writes_references_tunes_on_the_support_and_finds_the_square(tmp_pat
     best = max(line["boxes"], key=lambda item: item["score"])
     assert best["class"] == "c001" and abs(best["bbox"][0] - 20 / 64) < 0.1
     assert len(list((tmp_path / "sam").glob("*.f16.npz"))) == 3  # the support is kept for new boxes
+    held_out = [
+        json.loads(row)
+        for row in (tmp_path / "out" / worker.SUPPORT_FILE).read_text(encoding="utf-8").splitlines()
+    ]
+    assert len(held_out) == 3 and all(line["boxes"] for line in held_out)  # each scored without itself
+    assert all(item["class"] == "c001" and item["score"] >= worker.MIN_SCORE for item in held_out[0]["boxes"])
     assert len(list((tmp_path / "cache").glob("*.npz"))) == 4
 
 

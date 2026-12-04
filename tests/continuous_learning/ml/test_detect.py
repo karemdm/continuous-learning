@@ -2,6 +2,7 @@ import json
 import sys
 import threading
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -428,3 +429,40 @@ def test_a_matching_worker_gets_both_networks_and_its_cache_folders(tmp_path, mo
         detect.cache_inputs(tmp_path, plain) == {}
         and detect.component_specs(tmp_path, plain, False, context) == {}
     )
+
+
+def support_as_drawn(original, folder, name, classes, images, project_id, ids):
+    """Stand in for ``detect.predicted``: the held-out support boxes are the boxes the person drew."""
+    if name != detect.SUPPORT_FILE:
+        return original(folder, name, classes, images, project_id, ids)
+    text = (folder.parent / detect.VIEW_FILE).read_text(encoding="utf-8")
+    lines = [json.loads(row) for row in text.splitlines() if row.strip()]
+    return {
+        line["image_id"]: [PredictedBox(item["class"], tuple(item["bbox"]), 0.99) for item in line["objects"]]
+        for line in lines
+    }
+
+
+def test_the_held_out_support_boxes_calibrate_the_levels_with_the_validation(kit, monkeypatch):
+    kit.populate(teach=12, references=4, unlabelled=2)
+    monkeypatch.setattr(detect, "predicted", partial(support_as_drawn, detect.predicted))
+    done = kit.scheduler.wait(kit.train().id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    levels = list_cards(kit.project_dir)[0]["levels"]
+    assert levels["likely"]["status"] == "calibrated" and levels["likely"]["answers"] >= 10
+    assert levels["likely_from"] is not None and "leaving each image out" in levels["rule"]
+
+
+def test_clean_all_applies_the_threshold_and_the_suppression_of_the_choice():
+    choice = detect.DetectChoice(
+        Families().get("fake-detect"), {"id": "mean"}, "cpu", {"score_threshold": 0.5, "nms_iou": 0.5}
+    )
+    boxes = {
+        "a": [
+            PredictedBox("c1", (0.1, 0.1, 0.2, 0.2), 0.9),
+            PredictedBox("c1", (0.1, 0.1, 0.2, 0.21), 0.8),
+            PredictedBox("c1", (0.6, 0.6, 0.2, 0.2), 0.4),
+        ],
+        "b": [],
+    }
+    assert detect.clean_all(boxes, choice) == {"a": [boxes["a"][0]], "b": []}
