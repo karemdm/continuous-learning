@@ -227,7 +227,7 @@ The counter of candidates tested on one snapshot and the check set are planned.
 | Detection | mAP50 | mAP50-95, recall at the chosen score threshold, per class | false positives and misses, side by side with the reference boxes |
 | Instance segmentation | mask mAP50 | per class | worst images by mask IoU |
 | Semantic segmentation | mIoU | Dice, per-class IoU | overlay of predicted and reference regions, worst images first |
-| Anomaly | image AUROC | AUPRO at FPR 30% and pixel AUROC (only with reference masks), F1 at the chosen threshold | score distribution of normal vs defective, the threshold on it |
+| Anomaly | image AUROC | AUPRO at FPR 30% and pixel AUROC (only with reference masks), F1 at the chosen threshold, share of right answers among Likely normal and Likely abnormal ([anomaly.md](anomaly.md)) | score distribution of normal vs defective, the threshold on it |
 
 Floors (see [RESEARCH.md](../RESEARCH.md)) apply to the reference as to the check set. A large reference is capped for
 expensive functionalities (detection and segmentation on CPU): a frozen, stratified evaluation subset of at most

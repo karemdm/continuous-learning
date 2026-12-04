@@ -30,6 +30,18 @@ Parameters: `variant`, `resolution` (448 default), `k` (1), `aggregation` (`top1
 `coreset_ratio` (PatchCore, 0.1), `threshold` (`auto` = chosen by cross-validation on normal images, never on the
 check set).
 
+**Levels, in words** (`ml/anomaly.py`): the threshold decides the side, normal or abnormal; the level has the same
+guarantee as in classification and for boxes. The out-of-sample answers are the leave-one-out scores of the Normal
+images and the scores of the images labelled with a defect class (never in the bank). **Likely abnormal** starts at
+the lowest score above the threshold from which the answers are at least 10 and the Wilson lower bound of their
+share of defect images is at least 0.9; **Likely normal** is the same rule from the bottom, on the share of Normal
+images (`LIKELY_MIN_ANSWERS`, `LIKELY_Z` and `LIKELY_PRECISION` of `heads.py`). Without such a score every answer on
+that side is Uncertain and Label says about how many more defect or Normal images are missing, as for boxes; with no
+image labelled with a defect class nothing is Likely abnormal. Below 5 Normal images there is no threshold and no
+suggestion. There is no "Don't know": an image unlike everything is what the type looks for. The score map is drawn
+on one scale per version, 0 at the median Normal score `m` and 1 at `t + (t - m)`, clipped, never stretched per
+image. The share of right answers among Likely on a public set is not measured yet.
+
 **Measured** (`tools/eval_anomaly.py`, not shipped): the app's own worker on MVTec AD, 1 Normal image per category
 (one seeded draw), 448 px, ViT-S/14, CPU, foreground mask `auto`. Image AUROC (%):
 

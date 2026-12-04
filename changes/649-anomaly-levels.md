@@ -1,0 +1,1 @@
+- The anomaly levels follow the guarantee of classification and boxes: Likely normal and Likely abnormal are calibrated on the out-of-sample answers (leave-one-out Normal scores and the labelled defect images), with how many more defect or Normal images are missing when a side cannot be Likely, and the score map has one fixed scale per version (#649).
