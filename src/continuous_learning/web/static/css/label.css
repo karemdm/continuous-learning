@@ -748,13 +748,15 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .current-how { display: none; }
   #label-zoom, #label-clear { display: none; }  /* Delete box is in the Shapes row and the menu, away from Mark complete */
   /* two rows, no orphans: row 1 moves through the image (previous, next, zoom out, zoom in, fit, fill), row 2 acts on
-     it (undo, redo, more) with Mark complete at the right end */
+     it (undo, redo, more, the errors toggle) with Mark complete at the right end. The errors toggle is 44 px and
+     fits in row 2 at 375 px, so it never stands alone on a row */
   .label-toolbar { flex-wrap: wrap; justify-content: flex-start; }
   .label-toolbar > .toolbar-gap:not(.toolbar-break) { display: none; }
   .label-toolbar > * { order: 1; }
   .label-toolbar > .toolbar-break { order: 2; flex: 0 0 100%; block-size: 0; }
   .label-toolbar > #label-undo, .label-toolbar > #label-redo, .label-toolbar > #label-clear, .label-toolbar > .label-more { order: 3; }
-  .label-toolbar > .label-complete { order: 4; margin-inline-start: auto; min-block-size: var(--control-lg); }
+  .label-toolbar > #label-errors { order: 4; }
+  .label-toolbar > .label-complete { order: 5; margin-inline-start: auto; min-block-size: var(--control-lg); }
   .label-meta { flex: 0 1 auto; font-size: var(--text-base); }
   .label-current { flex-wrap: wrap; min-block-size: 2rem; padding-block: 0; }
   .current-chip { flex: 0 1 auto; max-inline-size: 100%; }

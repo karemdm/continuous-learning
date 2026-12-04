@@ -3271,6 +3271,9 @@ def test_a_phone_keeps_the_review_levels_in_one_row_and_the_boxes_bar_in_two_row
     # the zoom buttons are shown, only the reading is not
     assert "#label-zoom, #label-clear { display: none; }" in css
     assert ".label-toolbar > .toolbar-break { order: 2; flex: 0 0 100%;" in css
+    # the errors toggle shares row two with undo, redo, more and Mark complete: it never stands alone on a row
+    assert ".label-toolbar > #label-errors { order: 4; }" in css
+    assert ".label-toolbar > .label-complete { order: 5;" in css
     assert "toolbar-gap toolbar-break" in read_static("..", "templates", "index.html")
     # nothing floats over the photo but the current label: the name line is above it, the rail is a column
     assert ".label-stage-head { grid-row: 2;" in css
