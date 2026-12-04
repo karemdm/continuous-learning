@@ -13,6 +13,7 @@ from continuous_learning.ml.workers.fake_detect import (
     Family,
     image_boxes,
     mean_boxes,
+    overlap,
     read_lines,
     valid_box,
 )
@@ -47,6 +48,17 @@ def test_boxes_depend_on_the_bytes_and_the_seed_and_have_a_near_copy():
     assert image_boxes(b"x", model, 0, 1) == first
     assert image_boxes(b"y", model, 0, 1) != first
     assert image_boxes(b"x", model, 1, 1) != first
+
+
+def test_scoring_by_fit_gives_the_best_score_to_the_box_that_overlaps_the_mean_box_most():
+    model = mean_boxes([{"objects": [{"kind": "box", "class": "a", "bbox": [0.2, 0.2, 0.4, 0.4]}]}], ["a"])
+    boxes = [item for number in range(30) for item in image_boxes(bytes([number]), model, 0, 1, True)]
+    assert all(valid_box(item) for item in boxes)
+    best = max(boxes, key=lambda item: item["score"])
+    worst = min(boxes, key=lambda item: item["score"])
+    assert overlap(best["bbox"], [0.2, 0.2, 0.4, 0.4]) > overlap(worst["bbox"], [0.2, 0.2, 0.4, 0.4])
+    assert overlap([0.0, 0.0, 0.1, 0.1], [0.5, 0.5, 0.1, 0.1]) == 0.0
+    assert overlap([0.1, 0.1, 0.2, 0.2], [0.1, 0.1, 0.2, 0.2]) == pytest.approx(1.0)
 
 
 def test_valid_box_refuses_a_box_out_of_the_image():

@@ -257,4 +257,5 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
   .app-menu-panel { position: fixed; inset-block-start: 52px; inset-inline: var(--space-2); inline-size: auto; max-inline-size: none; }
   .activity-panel { position: fixed; inset-block-start: 52px; inset-inline: var(--space-2); inline-size: auto; max-inline-size: none; }
   .toasts { inset-block-end: 4.5rem; }
+  .toasts.toasts-anchored { inset-block-end: 4.5rem; inset-inline: var(--space-2) auto; }  /* on a phone: left, above the bottom bar, not over the image */
 }

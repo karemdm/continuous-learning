@@ -11,6 +11,9 @@ exercised without PyTorch. It learns nothing about the pixels:
 - A prediction gives every class ``boxes_per_class`` boxes around its mean box, moved and scored by a random
   generator seeded with the SHA-256 of the image bytes and the seed: the same bytes always give the same
   boxes. Each box also gets a near copy with a lower score, which the core's NMS removes.
+- With ``score_by_fit`` the score is the overlap (IoU) of the box with the mean box, not a random number,
+  so the best boxes of a dataset whose boxes sit near the mean are also the right ones and the calibration
+  can find Likely boxes (the batch dialog of the screens needs them).
 - An image that cannot be read (missing or empty file) gives a ``bad_image`` warning and no line; the job goes
   on. The cancel request is checked between images.
 """
@@ -68,8 +71,25 @@ def mean_boxes(lines: list[dict[str, Any]], classes: list[str]) -> dict[str, dic
     return model
 
 
+def overlap(first: list[float], second: list[float]) -> float:
+    """Measure the intersection over union of two relative ``x, y, w, h`` boxes.
+
+    Args:
+        first: the first box.
+        second: the second box.
+
+    Returns:
+        The IoU, from 0 to 1.
+    """
+    width = min(first[0] + first[2], second[0] + second[2]) - max(first[0], second[0])
+    height = min(first[1] + first[3], second[1] + second[3]) - max(first[1], second[1])
+    inside = max(0.0, width) * max(0.0, height)
+    union = first[2] * first[3] + second[2] * second[3] - inside
+    return inside / union if union > 0 else 0.0
+
+
 def image_boxes(
-    data: bytes, model: dict[str, dict[str, Any]], seed: int, per_class: int
+    data: bytes, model: dict[str, dict[str, Any]], seed: int, per_class: int, by_fit: bool = False
 ) -> list[dict[str, Any]]:
     """Predict the boxes of one image from its bytes.
 
@@ -78,6 +98,7 @@ def image_boxes(
         model: class id to its mean box (``mean_boxes``).
         seed: the seed of the job.
         per_class: the boxes per class (each with a near copy).
+        by_fit: score a box by its overlap with the mean box instead of at random.
 
     Returns:
         ``[{bbox, class, score}]``, relative boxes inside the image, scores from 0 to 1.
@@ -93,6 +114,8 @@ def image_boxes(
             left = float(np.clip(x + w / 2 + rng.normal(0.0, JITTER) - width / 2, 0.0, 1.0 - width))
             top = float(np.clip(y + h / 2 + rng.normal(0.0, JITTER) - height / 2, 0.0, 1.0 - height))
             score = float(rng.uniform(0.05, 1.0))
+            if by_fit:
+                score = max(0.05, overlap([left, top, width, height], [x, y, w, h]))
             near = min(left + COPY_SHIFT, 1.0 - width)
             for bbox, value in (
                 ([left, top, width, height], score),
@@ -114,6 +137,7 @@ class Family:
         self.seed = int(spec.get("seed") or params.get("seed") or 0)
         self.per_class = int(params.get("boxes_per_class", 2))
         self.delay = int(params.get("delay_ms", 0)) / 1000.0
+        self.by_fit = bool(params.get("score_by_fit", False))
         self.inputs: dict[str, Any] = spec.get("inputs") or {}
         self.classes = [str(name) for name in self.inputs.get("classes") or []]
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
@@ -219,7 +243,7 @@ class Family:
                     skipped.append(str(item["id"]))
                     session.warning("bad_image", f"cannot read {item['id']}", {"image": item["id"]})
                     continue
-                boxes = image_boxes(data, model, self.seed, self.per_class)
+                boxes = image_boxes(data, model, self.seed, self.per_class, self.by_fit)
                 out.write(json.dumps({"image_id": item["id"], "boxes": boxes}) + "\n")
                 predicted += 1
                 session.progress("predict", number + 1, len(items))

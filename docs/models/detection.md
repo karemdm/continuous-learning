@@ -154,7 +154,8 @@ size). On a CPU it is a background job (masks, embeddings, matching phases, with
 
 `fake-detect` is a test family (hidden in the interface): it keeps the mean box of each class and predicts, for
 every class, boxes around it moved and scored by a generator seeded with the SHA-256 of the image bytes, each with
-a near copy that the core's NMS removes. It needs only NumPy, so the whole detection path (dataset view,
+a near copy that the core's NMS removes. With the parameter `score_by_fit` the score is the overlap with the mean
+box instead of a random number, so the best boxes are also the right ones and Likely boxes appear. It needs only NumPy, so the whole detection path (dataset view,
 `boxes.jsonl`, suggestions, card and measure) runs without PyTorch.
 
 Ultralytics and YOLOE (AGPL-3.0) are not integrated. GroundingDINO fine-tuning (used by the CD-FSOD challenge

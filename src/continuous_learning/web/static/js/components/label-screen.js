@@ -30,7 +30,7 @@ import { icon } from "../shell/icons.js";
 import { ALL, classIdsFromRoute, keepClassesInRoute, takeRequestedReview, withClassIds } from "../shell/image-filter.js";
 import { pushRecent, readRecent } from "../shell/recent-classes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
-import { showToast } from "../shell/toast.js";
+import { anchorToasts, showToast } from "../shell/toast.js";
 import { typePath } from "../shell/types.js";
 import { createClassPicker } from "./class-picker.js";
 import { createFilterBar } from "./filter-bar.js";
@@ -257,6 +257,7 @@ export async function mountLabel(root, project, signal, scope = null) {
   q("#label-filters").append(filters.element);
   const reviewFilter = createReviewFilter({
     ordering: true,
+    onLearn: () => learn.button.querySelector("button")?.focus(),
     onChange: applyReview,
     onShow: showNewer,
     onEverything: () => {
@@ -334,6 +335,14 @@ export async function mountLabel(root, project, signal, scope = null) {
   q("#label-queue").append(queue.element);
   const legend = createProvenanceLegend();
   q("#label-queue").append(legend.element);
+
+  /**
+   * Show the legend only when there is something to explain: a label of a person or a suggestion.
+   */
+  function paintLegend() {
+    legend.element.hidden = !review || (review.to_review ?? 0) + (review.labeled ?? 0) === 0;
+  }
+  paintLegend();
   const info = createLabelInfo({ onForget: forget });
   const suggestions = createSuggestions({ projectId: project.id, type: project.type });
   const outline = createSuggestionOutline(canvas.element);
@@ -715,6 +724,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       picker.setCounts(summary.per_class);
       review = (await readReview()) ?? review;
       reviewFilter.setCounts(review, loadedModel);
+      paintLegend();
       checkVersion();
       paintCurrent();
       learn.refresh();
@@ -738,6 +748,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       hasModel = true;
       reviewFilter.setModel(true);
       reviewFilter.setCounts(review, loadedModel);
+      paintLegend();
       if (filter.kind === "review" && queue.state().total === 0) {
         queue.reload(filter);  // the "Learn first" empty state is replaced in place by the list
       }
@@ -767,6 +778,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     loadedModel = model;
     review = (await readReview()) ?? review;
     reviewFilter.setCounts(review, loadedModel);
+    paintLegend();
     checkVersion();
   }
 
@@ -924,6 +936,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       review[level] = Math.max(0, review[level] + step);
     }
     reviewFilter.setCounts(review, loadedModel);
+    paintLegend();
   }
 
   /**
@@ -1437,6 +1450,7 @@ export async function mountLabel(root, project, signal, scope = null) {
   q("#label-app").hidden = false;
   document.body.dataset.workspace = "label";  // the stylesheet makes the page as tall as the window while it is set
   signal.addEventListener("abort", () => delete document.body.dataset.workspace, { once: true });
+  anchorToasts(q(".label-toolbar"), signal);  // the messages (and their Undo) sit above the toolbar, left, off the class panel
   setQueueOpen(queueOpen);
   paintScope();
   paintZoom(1);

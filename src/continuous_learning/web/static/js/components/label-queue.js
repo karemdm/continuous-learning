@@ -261,10 +261,14 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
   }
 
   /**
-   * Write the positions again from a box on (after a box was taken out or put back).
+   * Write the positions again from a box on (after a box was taken out or put back); the boxes before it only
+   * get their spoken label again, because the total they quote changed.
    * @param {number} from - the first position that moved.
    */
   function renumber(from) {
+    for (let index = 0; index < Math.min(from, items.length); index += 1) {
+      list.children[index].setAttribute("aria-label", describe(items[index], index));
+    }
     for (let index = from; index < items.length; index += 1) {
       const box = list.children[index];
       box.dataset.index = String(index);
@@ -479,8 +483,8 @@ export function createLabelQueue({ projectId, signal, classes: initial, onSelect
       }
       const at = Math.max(0, Math.min(index, items.length));
       items.splice(at, 0, image);
-      list.insertBefore(buildBox(image, at), list.children[at] ?? sentinel);
       total += 1;
+      list.insertBefore(buildBox(image, at), list.children[at] ?? sentinel);
       if (current >= at) {
         current += 1;
       }

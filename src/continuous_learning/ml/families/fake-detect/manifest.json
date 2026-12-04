@@ -57,6 +57,15 @@
         "type": "integer", "minimum": 0, "maximum": 2147483647, "default": 0,
         "x-label": {"pt": "Semente", "en": "Seed"}, "x-advanced": true
       },
+      "score_by_fit": {
+        "type": "boolean", "default": false,
+        "x-label": {"pt": "Score pelo encaixe", "en": "Score by fit"},
+        "x-help": {
+          "pt": "O score é a sobreposição com a caixa média, não um número aleatório: as melhores caixas são as certas e aparecem caixas Prováveis.",
+          "en": "The score is the overlap with the mean box, not a random number: the best boxes are the right ones and Likely boxes appear."
+        },
+        "x-advanced": true
+      },
       "delay_ms": {
         "type": "integer", "minimum": 0, "maximum": 5000, "default": 0,
         "x-label": {"pt": "Pausa por imagem (ms)", "en": "Pause per image (ms)"},

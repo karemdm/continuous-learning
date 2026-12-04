@@ -9,6 +9,7 @@
  */
 
 import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { ALL, withClassIds } from "../shell/image-filter.js";
 import { CLASSIFICATION } from "../shell/types.js";
@@ -40,12 +41,14 @@ const KINDS = {
  * @param {boolean} [options.levels=false] - add the chips "Suggested: Likely / Uncertain / Don't know" (the images nobody
  *   labeled whose suggestion has that level); they only make sense once a model has learned (see `setLevels`).
  * @param {Function} options.onChange - called with the new filter `{kind, classIds, level?}` when the person picks one.
- * @returns {Object} the bar: `element`, `set(filter)`, `setClasses(classes)`, `setLevels(on)` and `refresh()` (texts again).
+ * @returns {Object} the bar: `element`, `set(filter)`, `setClasses(classes)`, `setReferenceCount(count)`, `setLevels(on)` and `refresh()` (texts again).
  */
 export function createFilterBar({ projectId, type = CLASSIFICATION, classes: initial, reference = false, levels: initialLevels = false, states = false, compact = false, kinds: withKinds = true, onChange }) {
   let classes = initial;
   let levels = initialLevels;
   let filter = ALL;
+  /** How many images are kept to measure (null while unknown): the chip carries it and is not drawn at zero. */
+  let referenceCount = null;
   const element = el("div", { class: "chips filter-bar", role: "group" });
 
   const classFilter = createClassFilter({ projectId, type, classes, onChange: (ids) => change(withClassIds(filter, ids)) });
@@ -92,14 +95,15 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
         onclick: () => change(withClassIds({ kind }, filter.classIds ?? [])),
       }),
     );
-    if (reference) {
+    if (reference && (referenceCount !== 0 || filter.kind === "reference")) {
+      const word = t("ui.data.filter.reference");
       kinds.push(
         el("button", {
           type: "button",
           class: "chip-reference",
           "data-filter": "reference",
           "aria-pressed": String(filter.kind === "reference"),
-          text: t("ui.data.filter.reference"),
+          text: referenceCount === null ? word : t("ui.data.filter.reference_count", { name: word, count: formatNumber(referenceCount) }),
           onclick: () => change({ kind: "reference", classIds: [] }),
         }),
       );
@@ -157,6 +161,16 @@ export function createFilterBar({ projectId, type = CLASSIFICATION, classes: ini
       classes = next;
       classFilter.setClasses(next);
       paint();
+    },
+    /**
+     * Give the number of images kept to measure: the "Kept to measure" chip shows it and disappears at zero.
+     * @param {number|null} count - the images kept to measure, or null while it is not known.
+     */
+    setReferenceCount(count) {
+      if (count !== referenceCount) {
+        referenceCount = count;
+        paint();
+      }
     },
     /**
      * Show or hide the chips of the suggestion levels (a filter on a level is cleared when they go away).

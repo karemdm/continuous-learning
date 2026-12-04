@@ -38,10 +38,13 @@ export function agreementText(data) {
  * @param {boolean} options.show - whether the reference labels are shown on the thumbnails now.
  * @param {Function} options.onToggle - called with the new value when the person flips the switch.
  * @param {Function} options.onReserve - called when the person asks to keep some labelled images to measure.
- * @returns {Object} the line: `element`, `reload()` (read the counts again) and `refresh()` (texts again).
+ * @param {Function} [options.onCount] - called with the images kept to measure each time the counts are read.
+ * @returns {Object} the line: `element`, `reload()` (read the counts again), `setActive(on)` (the "Kept to measure"
+ *   chip is on: the sentence about them shows) and `refresh()` (texts again).
  */
-export function createReferenceBar({ projectId, type, show, onToggle, onReserve }) {
+export function createReferenceBar({ projectId, type, show, onToggle, onReserve, onCount = null }) {
   let data = null;
+  let active = false;
   let labeled = 0;
   const note = el("p", { class: "reference-note", role: "status" });
   const check = el("input", { type: "checkbox", id: "show-reference" });
@@ -65,6 +68,7 @@ export function createReferenceBar({ projectId, type, show, onToggle, onReserve 
     reserve.textContent = t("ui.reference.reserve.button");
     reserve.hidden = labeled === 0;
     toggle.hidden = data.total + data.seen === 0;
+    note.hidden = data.total + data.seen > 0 && !active;  // the sentence about them is the answer to the chip
     if (data.total + data.seen === 0) {
       note.textContent = t("ui.reference.none");
       note.title = note.textContent;
@@ -91,8 +95,21 @@ export function createReferenceBar({ projectId, type, show, onToggle, onReserve 
     } catch (error) {
       data = null;  // no line rather than a wrong one
     }
+    onCount?.(data === null ? null : data.total);
     paint();
   }
 
-  return { element, reload, refresh: paint };
+  return {
+    element,
+    reload,
+    /**
+     * Say whether the "Kept to measure" chip is on.
+     * @param {boolean} on - true while the list shows the images kept to measure.
+     */
+    setActive(on) {
+      active = on;
+      paint();
+    },
+    refresh: paint,
+  };
 }

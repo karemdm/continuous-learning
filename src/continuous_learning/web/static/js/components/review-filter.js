@@ -61,10 +61,12 @@ const ORDERED_SEGMENTS = ["to_label", "review"];
  * @param {Function} [options.onShow] - called when the person presses Show on the line of a newer version; it returns a
  *   promise that rejects when the new suggestions could not be loaded.
  * @param {boolean} [options.ordering=false] - draw the menu Order in "To label" and "Suggestions to review".
+ * @param {Function} [options.onLearn] - called when the person presses "Go to Learn" (under "Suggestions to review"
+ *   while no model has learned); the link is not drawn without it.
  * @returns {Object} the filter: `element`, `set(state)`, `state()`, `setCounts(counts, model)`, `setModel(hasModel)`,
  *   `setNewer(model)`, `setOrderReady(ready)`, `show()` (as the Show button) and `refresh()` (texts again).
  */
-export function createReviewFilter({ onChange, onEverything = null, boxes = false, onShow = null, ordering = false }) {
+export function createReviewFilter({ onChange, onEverything = null, boxes = false, onShow = null, ordering = false, onLearn = null }) {
   /** @type {ReviewState} */
   let state = { segment: "to_label", level: null, includeReference: false, status: null, order: "default" };
   /** False when the list asked for the most useful order and the version shown kept none (null: not known). */
@@ -80,6 +82,10 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
   /** The version just shown with Show: the line says so to a screen reader once. */
   let justShown = null;
   const segments = el("div", { class: "segmented review-segments", role: "radiogroup" });
+  // the reason "Suggestions to review" is off, in view (a title does not show on a phone or to the keyboard)
+  const learnText = el("span");
+  const learnLink = onLearn ? el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => onLearn() }) : null;
+  const learnNote = el("p", { class: "muted review-learn-first", id: "review-learn-first" }, learnText, " ", learnLink);
   const levels = el("div", { class: "review-levels", role: "group" });
   const statuses = el("div", { class: "review-statuses", role: "group" });
   const statusNote = el("p", { class: "muted review-status-note" });
@@ -104,7 +110,7 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
   // and (when there is something to say) the levels or the states and the toggle of the images kept to measure; the
   // model line is the tooltip of the segment unless a newer one is offered
   const lower = el("div", { class: "review-row review-row-lower" }, levels, statuses);
-  const element = el("div", { class: "review-filter" }, el("div", { class: "review-row review-row-upper" }, segments, orderBox, includeRow, everything), lower, statusNote, orderHelp, source, live);
+  const element = el("div", { class: "review-filter" }, el("div", { class: "review-row review-row-upper" }, segments, orderBox, includeRow, everything), learnNote, lower, statusNote, orderHelp, source, live);
 
   /**
    * Apply a change the person made.
@@ -190,11 +196,12 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
         role: "radio",
         class: `review-segment is-${segment}`,
         "aria-checked": String(chosen),
-        tabindex: chosen || (state.segment === null && segment === "to_label") ? "0" : "-1",
-        disabled,
-        title: disabled ? t("ui.review.learn_first") : segment === "labeled" ? t("ui.review.segment_hint.labeled") : null,
+        tabindex: chosen || disabled || (state.segment === null && segment === "to_label") ? "0" : "-1",  // the one that is off stays reachable: it says why
+        "aria-disabled": disabled ? "true" : null,
+        "aria-describedby": disabled ? "review-learn-first" : null,
+        title: disabled ? null : segment === "labeled" ? t("ui.review.segment_hint.labeled") : null,
         "data-segment": segment,
-        onclick: () => change({ segment, level: segment === "review" ? state.level : null, status: null }),
+        onclick: () => (disabled ? null : change({ segment, level: segment === "review" ? state.level : null, status: null })),
       },
       el(
         "span",
@@ -288,6 +295,11 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
     includeText.textContent = t("ui.review.include", { count: formatNumber(held) });
     includeHelp.textContent = t("ui.review.include_help");
     includeRow.title = includeHelp.textContent;
+    learnNote.hidden = hasModel;
+    learnText.textContent = t("ui.review.learn_first");
+    if (learnLink) {
+      learnLink.textContent = t("ui.review.learn_first_link");
+    }
     paintSource();
     paintOrder();
     if (everything) {
@@ -303,7 +315,7 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
     source.hidden = model === null && newer === null;
     source.classList.toggle("is-newer", newer !== null);
     source.classList.toggle("is-quiet", newer === null);  // "From model m3 (current)" is the tooltip of the segment
-    const reviewSegment = segments.querySelector(".is-review:not(:disabled)");
+    const reviewSegment = segments.querySelector(".is-review:not([aria-disabled])");
     if (reviewSegment) {
       reviewSegment.title = model === null ? "" : t("ui.review.source", { model });
     }
@@ -408,7 +420,7 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
       announced = next ? next.to_review : null;
     },
     /**
-     * Say whether a model has learned (without one, "Suggestions to review" is disabled with the reason).
+     * Say whether a model has learned (without one, "Suggestions to review" is off, with the reason and a link to Learn in view).
      * @param {boolean} on - true from the first model on.
      */
     setModel(on) {

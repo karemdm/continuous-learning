@@ -84,6 +84,7 @@ export async function mountLibrary(root, project, signal) {
   let filter = asked !== null && (segments.has(asked.kind) || asked.classIds.some((id) => classes.some((item) => item.id === id))) ? asked : fromRoute;
   keepClassesInRoute(filter, classes);
   let review = null;
+  let referenceBar = null;  // the line about the images kept to measure, once it is made
   let filterBar = null;  // the filter bar, once it is made (the grid can report before)
   let currentModel = null;  // the number of the model the suggestions come from, null while there is none
   let scope = WHOLE;
@@ -162,6 +163,7 @@ export async function mountLibrary(root, project, signal) {
     settled = settled || !loading;
     const narrowed = filter.kind !== "all" || scope.task !== null;
     const active = (filter.kind !== "all" ? 1 : 0) + (scope.task !== null ? 1 : 0);
+    referenceBar?.setActive(filter.kind === "reference");
     q("#filters-count").textContent = active > 0 ? ` (${active})` : "";  // how many filters narrow the list, on the button that hides them
     if (!narrowed && !loading) {
       projectImages = total;
@@ -545,7 +547,7 @@ export async function mountLibrary(root, project, signal) {
     startUpload(files);
   });
 
-  const referenceBar = createReferenceBar({
+  referenceBar = createReferenceBar({
     projectId: project.id,
     type: project.type,
     show: showReference,
@@ -555,6 +557,7 @@ export async function mountLibrary(root, project, signal) {
       grid.setScope({ type: project.type, ...scopeQuery(scope), ...referenceQuery() });
     },
     onReserve: () => reserveShare(),
+    onCount: (kept) => filterBar?.setReferenceCount(kept),
   });
   q("#data-reference").append(referenceBar.element);
   referenceBar.reload();
@@ -579,6 +582,7 @@ export async function mountLibrary(root, project, signal) {
   filterBar = filters;
   const reviewFilter = createReviewFilter({
     boxes: BOX_TYPES.has(project.type),
+    onLearn: () => learn.button.querySelector("button")?.focus(),
     onChange: applyReview,
     onEverything: () => {
       filter = ALL;
