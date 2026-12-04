@@ -1584,6 +1584,29 @@ def test_box_suggestions_go_only_to_images_nobody_labelled_and_never_change_rev(
         labels.suggest_boxes_many(pid, [], annotation_type="classification")
 
 
+def test_the_stale_answer_to_a_suggested_box_names_the_suggestion_that_replaced_it(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.suggest_boxes_many(pid, [(ids[0], box_answer(LIKELY_BOX, model=3, run="j9"))])
+    with pytest.raises(SuggestionChanged) as raised:
+        labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")], annotation_type="detection", run="j1")
+    assert raised.value.params["suggestion"] == {
+        "class": "c002",
+        "level": "likely",
+        "model": 3,
+        "run": "j9",
+    }
+
+
+def test_the_reference_of_boxes_counts_the_images_that_keep_a_box_of_each_class(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.import_box_reference(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5])] * 2, False, "measure_all")
+    labels.import_box_reference(pid, ids[1], [box("c003", [0.1, 0.1, 0.5, 0.5])], False, "measure_all")
+    reference = labels.summary(pid, annotation_type="detection").reference
+    assert reference.total == 2 and reference.per_class == {"c002": 1, "c003": 1}
+    labels.set_boxes(pid, ids[1], [box("c003", [0.0, 0.0, 0.5, 0.5])], 0)  # a person labelled it: it left
+    assert labels.summary(pid, annotation_type="detection").reference.per_class == {"c002": 1, "c003": 0}
+
+
 def test_a_suggested_box_is_accepted_rejected_and_undone_one_at_a_time(labels, boxes_project):
     pid, ids = boxes_project
     labels.suggest_boxes_many(pid, [(ids[0], box_answer(LIKELY_BOX, UNSURE_BOX))])

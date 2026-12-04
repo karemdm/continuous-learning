@@ -133,7 +133,8 @@ def error_bound(checked: int, wrong: int) -> int | None:
 
     With no wrong box in the sample the bound is the rule of three (``3 / checked``); with one or more it is
     the Wilson 95% upper bound of the share. The answer is the ``k`` of "up to about 1 in k may still be
-    wrong", rounded to the nearest whole number.
+    wrong", rounded down to a whole number (a tiny tolerance keeps exact results such as
+    10.0 from falling to 9), so the claim never promises a rarer error than the bound allows.
 
     Args:
         checked: how many boxes the person checked.
@@ -151,4 +152,4 @@ def error_bound(checked: int, wrong: int) -> int | None:
         z2 = WILSON_Z**2
         spread = WILSON_Z * math.sqrt(share * (1 - share) / checked + z2 / (4 * checked**2))
         upper = min(1.0, (share + z2 / (2 * checked) + spread) / (1 + z2 / checked))
-    return max(1, round(1 / upper))
+    return max(1, math.floor(1 / upper + 1e-9))

@@ -1,0 +1,1 @@
+- Learn again on its own no longer pauses while the current version is the newest; it pauses only when a person kept an older version current (#586).

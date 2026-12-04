@@ -544,11 +544,13 @@ def with_history(current: LabelRecord, by: str, via: str | None, at: str) -> tup
     return (*current.history, item)[-HISTORY_MAX:]
 
 
-def changed_guess(record: LabelRecord) -> JsonObject | None:
+def changed_guess(record: LabelRecord, guess: JsonObject | None = None) -> JsonObject | None:
     """Give what a screen may show of a suggestion that replaced the one it answered.
 
     Args:
         record: the label of the image (no class, a live suggestion).
+        guess: the stored suggestion that replaced it; the first suggestion of the record when None (an image
+            class type answers its first suggestion, boxes answer the one with the id they were given).
 
     Returns:
         ``class``, ``level``, ``model`` and ``run`` of the stored suggestion, or None for an image kept to
@@ -556,7 +558,7 @@ def changed_guess(record: LabelRecord) -> JsonObject | None:
     """
     if not record.suggestions or (record.reference is not None and record.reference.seen_at is None):
         return None
-    guess = record.suggestions[0]
+    guess = guess if guess is not None else record.suggestions[0]
     return {key: guess.get(key) for key in ("class", "level", "model", "run")}
 
 
@@ -1867,7 +1869,9 @@ class Labels:
                     (item for item in current.suggestions if item.get("id") == op.suggestion_id), None
                 )
                 if run is not None and shown is not None and shown.get("run") != run:
-                    raise SuggestionChanged(image_id, shown.get("model"), shown.get("run"), None)
+                    raise SuggestionChanged(
+                        image_id, shown.get("model"), shown.get("run"), changed_guess(current, shown)
+                    )
             block, updated = review_many(box_block(current), ops, batch, stamp, use_as_example)
             seen = (
                 current.reference
@@ -2393,6 +2397,11 @@ class Labels:
             boxes.update(dict(entry.boxes))
         labeled = sum(1 for entry in found if entry.labeled)
         class_ids = [item.id for item in project.classes_of(annotation_type)]
+        reference = reference_summary(found, class_ids)
+        if any(entry.reference == BOX_REFERENCE for entry in found):
+            reference = replace(
+                reference, per_class=self._reference_box_images(project_id, annotation_type, found, class_ids)
+            )
         return LabelSummary(
             annotation_type=annotation_type,
             total_images=len(known),
@@ -2400,10 +2409,41 @@ class Labels:
             unlabeled=len(known) - labeled,
             per_class={class_id: counts.get(class_id, 0) for class_id in class_ids},
             damaged=damaged,
-            reference=reference_summary(found, class_ids),
+            reference=reference,
             boxes_per_class={class_id: boxes.get(class_id, 0) for class_id in class_ids},
             complete=sum(1 for entry in found if entry.complete),
         )
+
+    def _reference_box_images(
+        self,
+        project_id: str,
+        annotation_type: str,
+        entries: Collection[LabelEntry],
+        class_ids: Iterable[str],
+    ) -> dict[str, int]:
+        """Count the images of the evaluation that keep a reference box of each class.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type of boxes.
+            entries: the entries of the images of the project.
+            class_ids: the class ids of the annotation type (each gets a count, 0 when none).
+
+        Returns:
+            Class id to the number of images in the evaluation with a reference box of that class; a label
+            file that cannot be read is left out (the summary also reports it as damaged).
+        """
+        counts: Counter[str] = Counter()
+        for entry in entries:
+            if entry.reference != BOX_REFERENCE or not entry.in_evaluation:
+                continue
+            try:
+                reference = self._read(project_id, entry.image_id).record(annotation_type).reference
+            except AppError:
+                continue
+            if reference is not None:
+                counts.update({str(item.get("class")) for item in reference.objects})
+        return {class_id: counts.get(class_id, 0) for class_id in class_ids}
 
     def list_images(
         self,

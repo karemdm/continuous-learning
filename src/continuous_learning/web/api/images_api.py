@@ -27,7 +27,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.review import has_suggestion, shows_suggestion
 from continuous_learning.ml.ranking import LOOKS_NEW, UNSURE, VARIETY
 from continuous_learning.ml.versions import read_order, suggesting_version
-from continuous_learning.projects.projects import CLASSIFICATION
+from continuous_learning.projects.projects import default_type
 from continuous_learning.projects.tasks import ImportTarget, Tasks, parse_job_size
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.labels_api import LabelsDep
@@ -394,7 +394,7 @@ def list_images(
     limit: Annotated[int, Query(ge=1, le=PAGE_MAX)] = PAGE_DEFAULT,
     state: Literal["all", "unlabeled", "labeled"] = "all",
     class_id: Annotated[list[str] | None, Query()] = None,
-    annotation_type: Annotated[str, Query(alias="type")] = CLASSIFICATION,
+    annotation_type: Annotated[str | None, Query(alias="type")] = None,
     task: Annotated[int | None, Query(ge=1)] = None,
     job: Annotated[int | None, Query(ge=1)] = None,
     role: Literal["reference", "support", "unlabeled"] | None = None,
@@ -425,8 +425,8 @@ def list_images(
             (AND) with ``state``, ``suggested``, ``level``, ``task`` and ``job``; ``role`` and ``marks``
             ignore it. An image kept to measure never matches by its hidden suggestion.
         annotation_type: the query parameter ``type``: the annotation type whose labels filter and go with
-            the images (``classification`` when not given); 404 ``type_not_found`` when the project does not
-            have it.
+            the images (``classification`` when not given, or the first type of a project without it); 404
+            ``type_not_found`` when the project does not have it.
         tasks: the task store.
         task: only the images of this task (404 ``task_not_found``), in the order of the task.
         job: only the images of this job of the task, from 1 (404 ``task_job_not_found``); it needs ``task``
@@ -471,6 +471,7 @@ def list_images(
     """
     if job is not None and task is None:
         raise InvalidRequest("job")
+    annotation_type = annotation_type or default_type(labels.projects.get(project_id))
     only = None if task is None else tasks.image_ids(project_id, task, job)
     useful = sort == "useful" and suggested is not None
     number, kept = useful_of(labels, project_id, annotation_type) if useful else (None, None)

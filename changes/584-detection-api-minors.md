@@ -1,0 +1,1 @@
+- Detection API minors: `GET .../images` and `POST .../export` without `type` use the first type of a project that has no classification, the bound of a checked sample rounds `k` down, a stale answer to a suggested box names the suggestion that replaced it, and the reference counts of a type of boxes are per class (#584).

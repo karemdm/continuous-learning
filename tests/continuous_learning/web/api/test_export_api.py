@@ -180,3 +180,14 @@ def test_export_of_boxes_defaults_to_coco_and_refuses_what_it_cannot_do(client, 
     assert (
         post(client, pid, tmp_path / "z", type="detection", format="coco").json()["code"] == "type_not_found"
     )
+
+
+def test_export_without_a_type_uses_the_first_type_of_a_project_without_classification(
+    client, boxes_pid, pid, tmp_path
+):
+    boxes = post(client, boxes_pid, tmp_path / "boxes")
+    assert boxes.status_code == 202 and boxes.json()["params"]["type"] == "detection"
+    assert boxes.json()["params"]["format"] == "coco"
+    wait_for(client, boxes.json()["id"])
+    classes = post(client, pid, tmp_path / "classes")
+    assert classes.json()["params"]["type"] == "classification"

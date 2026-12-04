@@ -496,3 +496,9 @@ def test_most_useful_first_follows_the_order_of_the_suggesting_version(client, p
     assert [item["id"] for item in to_label["items"]] == [ids[3], ids[0]]
     plain = client.get(url, params={"sort": "useful"}).json()
     assert plain["order"] is None and all(item["reason"] is None for item in plain["items"])
+
+
+def test_the_list_without_a_type_reads_the_first_type_of_a_project_without_classification(client):
+    boxes = client.post("/api/projects", json={"name": "Boxes", "types": ["detection"]}).json()["id"]
+    assert client.get(f"/api/projects/{boxes}/images").status_code == 200
+    assert client.get(f"/api/projects/{boxes}/images", params={"type": "classification"}).status_code == 404

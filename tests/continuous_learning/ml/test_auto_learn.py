@@ -31,7 +31,7 @@ from continuous_learning.ml.embed import EMBED
 from continuous_learning.ml.families import Families
 from continuous_learning.ml.learn import LEARN
 from continuous_learning.ml.models import list_cards
-from continuous_learning.ml.versions import list_runs, write_current
+from continuous_learning.ml.versions import list_runs, read_current, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
@@ -157,13 +157,26 @@ def test_a_learning_that_waits_or_runs_blocks_the_next_one(auto_kit):
     auto_kit.scheduler.wait(held.id, WAIT)
 
 
-def test_a_pinned_version_pauses_it(auto_kit):
+def test_an_older_version_kept_current_pauses_it(auto_kit):
     auto_kit.ready(every=5)
+    auto_kit.label(10)
+    assert auto_kit.learn().state == "done"  # version 2, the newest
     write_current(auto_kit.project_dir, TYPE, 1)
     auto_kit.label(10)
     result = auto_kit.auto().check(auto_kit.pid, TYPE)
     assert (result.state, result.current) == ("pinned", 1)
     assert auto_kit.started() == []
+
+
+def test_the_newest_version_being_current_does_not_pause_it(auto_kit):
+    auto_kit.ready(every=5)
+    write_current(auto_kit.project_dir, TYPE, 1)
+    auto_kit.label(10)
+    result = auto_kit.auto().check(auto_kit.pid, TYPE)
+    assert result.state in ("queued", "running")
+    (job,) = auto_kit.started()
+    assert auto_kit.scheduler.wait(job.id, WAIT).state == "done"
+    assert read_current(auto_kit.project_dir, TYPE) == 1  # the new version waits for a person
 
 
 def test_images_without_an_embedding_queue_no_embedding_and_pause(auto_kit):
@@ -327,17 +340,13 @@ def test_a_type_of_boxes_counts_new_complete_images_and_trains_again_with_origin
     assert box_kit.auto().check(box_kit.pid, BOXES).state == "counting"  # the cooldown, then 0 new images
 
 
-def test_a_type_of_boxes_pauses_without_the_weights_or_with_a_pinned_version(box_kit, monkeypatch):
+def test_a_type_of_boxes_pauses_without_the_weights(box_kit, monkeypatch):
     box_kit.add(MIN_BOX_SUPPORT)
     box_kit.first_version()
     write_auto_learn(box_kit.project_dir, BOXES, AutoLearnSetting(True, 5))
     box_kit.add(5)
     monkeypatch.setattr(auto_learn, "missing_weights", lambda *_: [("sam21", "tiny")])
     assert box_kit.auto().check(box_kit.pid, BOXES).state == "no_weights"
-    monkeypatch.undo()
-    card = list_cards(box_kit.project_dir, BOXES)[-1]
-    write_current(box_kit.project_dir, BOXES, int(card["number"]))
-    assert box_kit.auto().check(box_kit.pid, BOXES).state == "pinned"
     assert box_kit.started() == []
 
 

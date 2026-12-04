@@ -11,9 +11,11 @@ A type that has no entry is off and counts every ``DEFAULT_EVERY`` examples.
 ``AutoLearn.check`` runs after a label was written, and after the setting was saved as on, and
 queues a light ``learn_and_suggest`` with ``origin``
 ``auto`` when all of this holds, in this order: the setting is on; no learning (or embedding) of the project
-waits or runs; no version was made current (a pinned version keeps the suggestions, so a new version would
-change nothing); the type has at least ``MIN_SUPPORT`` examples, below which nothing is Likely, and a first
-version; the last automatic learning did not fail, or ``every`` more examples came since; every image has an
+waits or runs; no older version was made current (a person who kept an older version current keeps its
+suggestions, so a newer one would change nothing until they choose it; when the current version is the newest,
+learning goes on and the new version waits in Versions for a person to make it current); the type has at least
+``MIN_SUPPORT`` examples, below which nothing is Likely, and a first version; the last automatic learning did
+not fail, or ``every`` more examples came since; every image has an
 embedding and the weights are available (an automatic learning never queues ``ml_embed`` and never
 downloads, because the consent is a person's); ``every`` new examples came since the newest version; the last
 automatic learning ended more than ``COOLDOWN`` seconds ago. Anything else does nothing; the state says why.
@@ -352,7 +354,7 @@ class AutoLearn:
             state = replace(base, state=RUNNING_STATE if running else QUEUED, since=before, next=upcoming)
             return state, None
         current = read_current(project_dir, annotation_type)
-        if current is not None:
+        if current is not None and current != learn.latest:
             return replace(base, state=PINNED, current=current), None
         if learn.support < (MIN_BOX_SUPPORT if boxes else MIN_SUPPORT) or not learn.can_learn:
             return replace(base, state=BELOW_MIN), None

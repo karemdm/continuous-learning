@@ -283,6 +283,18 @@ def require_type(project: Project, annotation_type: str) -> None:
         raise TypeNotFound(annotation_type)
 
 
+def default_type(project: Project) -> str:
+    """Give the annotation type a request without ``type`` means.
+
+    Args:
+        project: the project.
+
+    Returns:
+        ``classification`` when the project has it, else the first annotation type of the project.
+    """
+    return CLASSIFICATION if CLASSIFICATION in project.types else project.types[0]
+
+
 def with_type(annotation_type: str, project: Project) -> Project:
     """Add an annotation type at the end of the annotation types of a project.
 

@@ -52,8 +52,10 @@ def test_a_sample_is_seeded_and_takes_the_classes_in_turn():
 
 def test_the_error_bound_is_the_rule_of_three_or_the_wilson_bound():
     assert error_bound(30, 0) == 10  # 3 / 30
-    assert error_bound(30, 1) == 6  # Wilson 95% upper bound of 1 in 30 is about 17%, not 10%
+    assert error_bound(30, 1) == 5  # Wilson 95% upper bound is about 17%: 1 in 5.8, down to 5
     assert error_bound(12, 0) == 4
+    assert error_bound(8, 0) == 2  # 3 / 8 allows 1 in 2.67: down, never up to 3
+    assert error_bound(7, 0) == 2
     assert error_bound(30, 30) == 1
     assert error_bound(1, 0) == 1
     assert error_bound(0, 0) is None
