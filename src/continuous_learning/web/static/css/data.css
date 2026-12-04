@@ -184,7 +184,7 @@
 /* ---------- library: filters, selection bar, grid ---------- */
 
 .library-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-block-end: var(--space-2); }
-.library-bar .segmented > button { min-block-size: calc(var(--control-sm) - 2px); padding-inline: 10px; }
+.library-bar .segmented > button { min-block-size: var(--control-sm); padding-inline: 10px; }
 /* the select says what it is by its first option ("All tasks"); the caption stays for screen readers */
 .library-bar .scope-field .field-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .library-bar .scope-field .input { min-block-size: var(--control-sm); font-size: var(--text-base); }

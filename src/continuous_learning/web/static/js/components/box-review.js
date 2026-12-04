@@ -29,7 +29,7 @@ import { levelText, suggestionChip } from "./provenance-chip.js";
 
 const CLICK_PX = 4;
 const MIN_IMAGE_PX = 6;
-const DENSE_FROM = 13;  // from this many suggestions only the selected or hovered one shows its tag
+const DENSE_FROM = 3;  // from this many suggestions only the selected or hovered one shows its tag; the others a small tick
 const UNDO_TOAST_MS = 5000;
 const SAME = 1e-6;
 
@@ -176,6 +176,7 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
       },
       outline(),
       el("span", { class: "sg-tag" }, suggestionChip(named ?? null, item.level)),
+      el("span", { class: "sg-tick", style: `--c: ${named?.color ?? "var(--suggest-on-canvas)"}`, "aria-hidden": "true" }),
     );
     place(box, boxOf(item));
     if (selected && !item.pending) {

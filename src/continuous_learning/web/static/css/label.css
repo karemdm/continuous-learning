@@ -601,10 +601,11 @@
 .thumb.is-reference .thumb-name { inset-block: 0 auto; transform: translateY(-100%); }
 .thumb.is-reference:hover .thumb-name, .thumb.is-reference:focus-visible .thumb-name { transform: none; }
 /* the filter "kept to measure": a neutral chip (the text is --text, 12:1 or more), the teal only in the dashed line and the
-   10 px dot, so the dash keeps its meaning "not a normal label" without carrying the contrast */
-.chip-reference { font: inherit; display: inline-flex; align-items: center; gap: var(--space-1_5); border: 1px dashed var(--reference); background: var(--surface-2); color: var(--text); }
+   10 px dot, so the dot keeps its meaning "not a normal label" without carrying the contrast */
+.chip-reference { font: inherit; display: inline-flex; align-items: center; gap: var(--space-1_5); min-block-size: var(--control-sm); padding: 0 var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); }
 .chip-reference::before { content: ""; flex: none; inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--reference); }
 button.chip-reference[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--reference); font-weight: var(--weight-strong); }
+button.chip-reference[aria-pressed="true"]::before { content: "¹3"; inline-size: auto; block-size: auto; border-radius: 0; background: none; color: var(--reference); }
 .reference-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-block: var(--space-2); padding: var(--space-2) var(--space-3); border-inline-start: 6px solid var(--reference); border-radius: var(--radius-sm); background: var(--surface-2); }
 .reference-bar[hidden] { display: none; }
 .reference-note { margin: 0; flex: 1 1 24rem; }
@@ -1015,7 +1016,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .thumb.is-reference .thumb-name { inset-block: 0 auto; transform: translateY(-100%); }
 .thumb.is-reference:hover .thumb-name, .thumb.is-reference:focus-visible .thumb-name { transform: none; }
 /* the filter "kept to measure": a neutral chip (the text is --text, 12:1 or more), the teal only in the dashed line and the
-   10 px dot, so the dash keeps its meaning "not a normal label" without carrying the contrast */
+   10 px dot, so the dot keeps its meaning "not a normal label" without carrying the contrast */
 .chip-reference { font: inherit; display: inline-flex; align-items: center; gap: var(--space-1_5); border: 1px dashed var(--reference); background: var(--surface-2); color: var(--text); }
 .chip-reference::before { content: ""; flex: none; inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--reference); }
 button.chip-reference[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--reference); font-weight: var(--weight-strong); }
@@ -1611,8 +1612,8 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .label-current > .threshold-actions .btn { min-block-size: 28px; white-space: nowrap; }
 .threshold-count.is-skeleton { display: inline-block; inline-size: 140px; block-size: 16px; border-radius: var(--radius-xs); background: var(--surface-3); }
 .threshold-range.is-waiting { visibility: hidden; }
-/* from 768 px the bar is one 40 px row: the captions at the ends of the track, the count, the level toggles */
-@media (min-width: 768px) {
+/* from 1100 px the bar is one 40 px row: the captions at the ends of the track, the count, the level toggles */
+@media (min-width: 1100px) {
   .box-threshold { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-3); block-size: 40px; padding-block: 0; }
   .box-threshold .threshold-line, .box-threshold .threshold-foot { display: contents; }
   .box-threshold .threshold-end { font-size: var(--text-xs, 0.75rem); line-height: 1.33; white-space: normal; }
@@ -1631,15 +1632,22 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .batch-dialog { display: grid; gap: var(--space-3); min-inline-size: 0; }
 .batch-form { display: grid; gap: var(--space-3); }
 .batch-form[hidden], .batch-progress[hidden], .batch-sample[hidden] { display: none; }
-.batch-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--space-2); max-block-size: 46vh; overflow: auto; }
+.batch-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+@media (max-width: 767px) { .batch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .batch-card { display: grid; gap: var(--space-1); justify-items: stretch; padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 .batch-card[data-mark="right"] { border-color: var(--ok); }
 .batch-card[data-mark="wrong"] { border-color: var(--danger); }
-.batch-crop { inline-size: 100%; block-size: auto; aspect-ratio: 1; border-radius: var(--radius-sm, 4px); background: #1b1b1b; }
+.batch-crop { inline-size: 100%; block-size: auto; aspect-ratio: 1; border-radius: var(--radius-sm, 4px); background: var(--surface-3); }
 .batch-class { font-size: var(--text-sm); color: var(--text); overflow-wrap: anywhere; }
 .batch-buttons { display: flex; gap: var(--space-1); }
-.batch-buttons .btn { flex: 1 1 0; min-block-size: 44px; }
-.batch-buttons .btn[aria-pressed="true"] { background: var(--brand); color: var(--on-brand, #fff); border-color: var(--brand); }
+.batch-buttons { gap: 0; }
+.batch-buttons .btn { flex: 1 1 0; min-block-size: 32px; border-radius: 0; }
+.batch-buttons .btn + .btn { margin-inline-start: -1px; }
+@media (max-width: 767px) { .batch-buttons .btn { min-block-size: 44px; } }
+.batch-buttons .btn[aria-pressed="true"][data-right="true"] { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.batch-buttons .btn[aria-pressed="true"][data-right="false"] { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+.batch-buttons .btn[aria-pressed="true"][data-right="true"]::before { content: "\2713\00a0"; }
+.batch-buttons .btn[aria-pressed="true"][data-right="false"]::before { content: "\2715\00a0"; }
 .batch-verdict { margin: 0; font-weight: 600; min-block-size: 1.5em; }
 .batch-example-line { display: flex; align-items: center; gap: var(--space-2); }
 .batch-example p { margin: var(--space-1) 0 0; }
@@ -1651,4 +1659,23 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .threshold-accept, .threshold-batch { min-block-size: 44px; }
   .threshold-level { min-block-size: 44px; min-inline-size: 44px; justify-content: center; }
   .box-threshold .btn-link { min-block-size: 44px; }
+}
+
+/* phones: every target is 44 px; the four levels are a 2 x 2 grid of chips with their word */
+@media (max-width: 767px) {
+  .review-levels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .review-levels .chip-level { min-block-size: 44px; justify-content: center; }
+  .review-levels .chip-level:not([aria-pressed="true"]):not(.is-all) .chip-level-word { display: inline; }
+  .review-statuses .chip-status, .review-include { min-block-size: 44px; }
+  .label-toolbar .btn { min-block-size: 44px; min-inline-size: 44px; }
+  .label-tabs .tab { min-block-size: 44px; }
+  .review-filter .chip, .review-filter .btn { min-block-size: 44px; }
+}
+
+/* 768 to 1099 px: the captions stay at the ends of the track, as at the other widths */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .threshold-line { flex-wrap: nowrap; }
+  .threshold-line .threshold-end { font-size: var(--text-xs, 0.75rem); line-height: 1.33; white-space: normal; inline-size: 96px; }
+  .threshold-line .threshold-end:first-child { text-align: end; }
+  .threshold-line .threshold-range { flex: 0 1 240px; }
 }

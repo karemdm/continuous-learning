@@ -19,7 +19,7 @@ import { pollJob } from "../shell/poll.js";
 import { scopeQuery } from "./scope-bar.js";
 
 const SAMPLE = 30;
-const PAD = 0.35;  // how much of the box size shows around it in a crop
+const PAD = 0.16;  // how much of the box size shows around it on each side in a crop
 const CROP = 144;  // the width of a crop, in CSS pixels
 
 /**
@@ -34,24 +34,18 @@ function cropOf(item) {
     const [x, y, w, h] = item.bbox;
     const width = picture.naturalWidth;
     const height = picture.naturalHeight;
-    const left = Math.max(0, (x - w * PAD) * width);
-    const top = Math.max(0, (y - h * PAD) * height);
-    const right = Math.min(width, (x + w * (1 + PAD)) * width);
-    const bottom = Math.min(height, (y + h * (1 + PAD)) * height);
-    const scale = Math.min(canvas.width / (right - left), canvas.height / (bottom - top));
+    // a square around the box with a margin, moved inside the image: the crop always fills the tile (no bars)
+    const side = Math.min(Math.min(width, height), Math.max(w * width, h * height) * (1 + 2 * PAD));
+    const left = Math.min(Math.max(0, (x + w / 2) * width - side / 2), width - side);
+    const top = Math.min(Math.max(0, (y + h / 2) * height - side / 2), height - side);
+    const scale = canvas.width / side;
     const draw = canvas.getContext("2d");
-    draw.fillStyle = "#1b1b1b";
-    draw.fillRect(0, 0, canvas.width, canvas.height);
-    const shownW = (right - left) * scale;
-    const shownH = (bottom - top) * scale;
-    const offsetX = (canvas.width - shownW) / 2;
-    const offsetY = (canvas.height - shownH) / 2;
-    draw.drawImage(picture, left, top, right - left, bottom - top, offsetX, offsetY, shownW, shownH);
-    const frame = [offsetX + (x * width - left) * scale, offsetY + (y * height - top) * scale, w * width * scale, h * height * scale];
-    draw.lineWidth = 3;
+    draw.drawImage(picture, left, top, side, side, 0, 0, canvas.width, canvas.height);
+    const frame = [(x * width - left) * scale, (y * height - top) * scale, w * width * scale, h * height * scale];
+    draw.lineWidth = 6;  // a white line of 2 px between two black ones of 1 px (the canvas is drawn at twice its size)
     draw.strokeStyle = "#000";
     draw.strokeRect(...frame);
-    draw.lineWidth = 1.5;
+    draw.lineWidth = 4;
     draw.strokeStyle = "#fff";
     draw.strokeRect(...frame);
   });
@@ -90,7 +84,7 @@ export function openBoxBatch({ base, scope, likely, className, onDone }) {
   const verdict = el("p", { class: "batch-verdict", role: "status", "aria-live": "polite" });
   const example = el("input", { type: "checkbox", id: "batch-example" });
   const exampleRow = el("div", { class: "batch-example" }, el("span", { class: "batch-example-line" }, example, el("label", { for: "batch-example", text: t("ui.boxbatch.example") })), el("p", { class: "muted", text: t("ui.boxbatch.example_hint") }));
-  const openSample = el("button", { type: "button", class: "btn btn-secondary", text: t("ui.boxbatch.sample", { count: SAMPLE }), onclick: () => drawSample() });
+  const openSample = el("button", { type: "button", class: "btn btn-primary", text: t("ui.boxbatch.sample", { count: SAMPLE }), onclick: () => drawSample() });
   const progress = el("div", { class: "batch-progress", hidden: true });
   const form = el(
     "div",
@@ -99,8 +93,8 @@ export function openBoxBatch({ base, scope, likely, className, onDone }) {
     el("p", { class: "muted", text: t("ui.boxbatch.note") }),
     openSample,
     sampleHost,
-    verdict,
     exampleRow,
+    verdict,
   );
   const body = el("div", { class: "batch-dialog" }, form, progress);
   let running = false;
@@ -131,6 +125,18 @@ export function openBoxBatch({ base, scope, likely, className, onDone }) {
   }
 
   /**
+   * Give the weight to the two buttons: opening the sample is the main step until a box is marked, then accepting is.
+   */
+  function paintWeight() {
+    const marked = marks.size > 0;
+    openSample.classList.toggle("btn-primary", !marked);
+    openSample.classList.toggle("btn-secondary", marked);
+    const accepting = dialog.element.querySelector(".dialog-foot .btn");
+    accepting?.classList.toggle("btn-primary", marked);
+    accepting?.classList.toggle("btn-secondary", !marked);
+  }
+
+  /**
    * Mark a sampled box right or wrong and say what that means for the batch.
    * @param {number} place - the position in the sample.
    * @param {boolean} right - true for right.
@@ -142,6 +148,7 @@ export function openBoxBatch({ base, scope, likely, className, onDone }) {
       button.setAttribute("aria-pressed", String((button.dataset.right === "true") === right));
     }
     card.dataset.mark = right ? "right" : "wrong";
+    paintWeight();
     window.clearTimeout(boundTimer);
     boundTimer = window.setTimeout(paintVerdict, 120);
   }
@@ -175,6 +182,7 @@ export function openBoxBatch({ base, scope, likely, className, onDone }) {
       params.set("seed", String(Math.floor(Math.random() * 1_000_000)));
       const out = await api(`${base}/suggestions/sample?${params}`, { quiet: true });
       marks.clear();
+      paintWeight();
       sampled = out.boxes.length;
       sampleHost.hidden = false;
       sampleHost.replaceChildren(
@@ -268,5 +276,6 @@ export function openBoxBatch({ base, scope, likely, className, onDone }) {
       }
     },
   });
+  paintWeight();
   return dialog;
 }

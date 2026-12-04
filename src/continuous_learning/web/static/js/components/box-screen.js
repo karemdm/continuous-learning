@@ -256,7 +256,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   reviewFilter.set({ segment: filter.kind === "status" ? "labeled" : filter.kind, level: filter.level ?? null, status: filter.status?.[0] ?? null, includeReference: includeHeld, order });
   reviewFilter.setCounts(counts, loadedModel);
   q("#label-layout").before(reviewFilter.element);
-  const wide = window.matchMedia("(min-width: 768px)");
+  const wide = window.matchMedia("(min-width: 1100px)");
 
   /**
    * Show the images of a segment of the review (the person changed the segment, the level, the state or the toggle).
@@ -677,8 +677,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
-   * Put "Accept all in this image" and "Accept the likely..." in the strip of the image from 768 px (free space at its
-   * right), and under the slider on narrower screens, where the strip has no room.
+   * Put "Accept all in this image" and "Accept the likely..." in the strip of the image from 1100 px (free space at its
+   * right), and under the slider on narrower screens (under 1100 px), where the strip has no room.
    */
   function placeActions() {
     const holder = q("#label-current");
