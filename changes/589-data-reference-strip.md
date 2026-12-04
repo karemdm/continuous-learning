@@ -1,0 +1,1 @@
+- On a phone the reference strip of Data is one compact row (the sentence and the switch side by side), the sidebar links keep their names when it is collapsed, and the app name is announced (Refs #589).

@@ -6,7 +6,7 @@
  */
 
 import { el } from "../shell/dom.js";
-import { formatDate, formatNumber } from "../shell/format.js";
+import { formatDay, formatNumber } from "../shell/format.js";
 import { classChip, classSwatch } from "./class-chip.js";
 import { t } from "../shell/i18n.js";
 import { DONT_KNOW, personChip, suggestionChip } from "./provenance-chip.js";
@@ -92,7 +92,7 @@ export function createLabelInfo({ onForget = null } = {}) {
         "li",
         { class: "info-rejected-row" },
         el("span", { class: "info-rejected-class" }, classSwatch(row.item), el("span", { text: row.count > 1 ? t("ui.label.rejected.count", { name: row.item.name, count: formatNumber(row.count) }) : row.item.name })),
-        el("span", { class: "muted", text: [row.model ? t("ui.label.rejected.from", { model: row.model }) : null, row.at ? formatDate(row.at) : null].filter(Boolean).join(" · ") }),
+        el("span", { class: "muted", text: [row.model ? t("ui.label.rejected.from", { model: row.model }) : null, row.at ? formatDay(row.at) : null].filter(Boolean).join(" · ") }),
         onForget
           ? el("button", { type: "button", class: "btn btn-ghost btn-sm info-forget", "data-class": row.item.id, "aria-label": t("ui.label.rejected.forget_label", { name: row.item.name }), title: t("ui.label.rejected.forget_title"), text: t("ui.label.rejected.forget"), onclick: () => onForget(row.item.id) })
           : null,

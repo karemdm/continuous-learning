@@ -60,6 +60,7 @@ export function createReferenceBar({ projectId, type, show, onToggle }) {
     }
     parts.push(agreementText(data));
     note.textContent = parts.filter(Boolean).join(" ");
+    note.title = note.textContent;  // the strip is clamped on a phone; the whole sentence stays reachable
   }
 
   /**

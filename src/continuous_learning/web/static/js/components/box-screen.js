@@ -527,7 +527,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       return;
     }
     const complete = !state.complete;
-    const wasHeld = heldPieces(queue.current()) !== null;
+    const held = queue.current()?.reference;
+    const wasHeld = Boolean(held && !held.seen);  // kept to measure, in any list: marking it leaves the measure
     changeMarks({ complete });
     announce(t(complete ? "ui.boxes.complete.done" : "ui.boxes.complete.undone"));
     if (complete) {

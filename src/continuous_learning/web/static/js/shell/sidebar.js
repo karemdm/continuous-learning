@@ -82,13 +82,21 @@ export function syncSidebar() {
   toggle.setAttribute("aria-expanded", String(open));
   toggle.querySelector("[data-i18n]").dataset.i18n = open ? "ui.nav.collapse" : "ui.nav.expand";
   toggle.querySelector("[data-i18n]").textContent = t(open ? "ui.nav.collapse" : "ui.nav.expand");
+  const brand = sidebar.querySelector(".brand");
+  brand.setAttribute("aria-label", t("ui.app_name"));
   for (const item of sidebar.querySelectorAll(".nav-item, .project-switcher")) {
     const text = item.querySelector(".nav-text:not(.project-chevron)");
     const label = item.classList.contains("project-switcher") ? state.name : text?.textContent;
     if (collapsed && !peek && label) {
       item.setAttribute("title", label);
+      if (item.classList.contains("nav-item")) {
+        item.setAttribute("aria-label", label);  // the text is hidden in the rail: keep the name for a screen reader
+      }
     } else {
       item.removeAttribute("title");
+      if (item.classList.contains("nav-item")) {
+        item.removeAttribute("aria-label");
+      }
     }
   }
   syncOverlay();
