@@ -2642,7 +2642,7 @@ def test_runs_hide_the_measure_column_until_a_run_has_a_measure_and_links_are_un
     assert 'key !== "measure" || showMeasure' in script and "ui.models.runs.not_measured_why" in script
     css = read_static("css", "models.css")
     assert ".run-history-table .btn-link, .versions-table .btn-link { text-decoration: none; }" in css
-    assert "max-inline-size: 220px" in css
+    assert "max-inline-size: 200px" in css
     for language in ("en", "pt"):
         assert "ui.models.runs.not_measured_why" in texts(language)
 

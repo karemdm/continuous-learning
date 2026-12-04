@@ -1132,6 +1132,8 @@
   "ui.models.runs.col_duration": "Duration",
   "ui.models.runs.col_measure": "Measure on kept images",
   "ui.models.runs.measure_note": "Measure: macro-F1 on the images kept to measure that existed when the version learned. n is the number of images measured and drops when images leave the measure (for example, when you label them).",
+  "ui.models.runs.measure_note_map": "Measure: mAP50 on the images held to measure that existed when the version learned. n is the number of images measured and shrinks when images leave the measure.",
+  "ui.models.runs.col_measure_map": "mAP50 on held images",
   "ui.models.runs.col_origin": "Started from",
   "ui.models.tab.versions": "Versions",
   "ui.models.versions.caption": "Versions of this type, newest first",

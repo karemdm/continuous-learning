@@ -20,6 +20,19 @@ export function formatDate(iso) {
 }
 
 /**
+ * Format only the day of a timestamp of the API (no time), for a narrow table column.
+ * @param {string} iso - for example "2026-11-28T14:03:11Z".
+ * @returns {string} for example "28 Nov 2026" in the language of the browser; the raw text when it is not a date.
+ */
+export function formatDay(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  return new Intl.DateTimeFormat(currentLocale(), { dateStyle: "medium" }).format(date);
+}
+
+/**
  * Format a whole number for the person reading it (thousands separator of the language).
  * @param {number} value - the number.
  * @returns {string} for example "5,000" in en and "5.000" in pt.

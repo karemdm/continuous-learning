@@ -1132,6 +1132,8 @@
   "ui.models.runs.col_duration": "Duração",
   "ui.models.runs.col_measure": "Medida nas imagens reservadas",
   "ui.models.runs.measure_note": "Medida: macro-F1 nas imagens reservadas para medir que existiam quando a versão aprendeu. n é o número de imagens medidas e diminui quando imagens saem da medida (por exemplo, ao serem rotuladas por você).",
+  "ui.models.runs.measure_note_map": "Medida: mAP50 nas imagens reservadas para medir que existiam quando a versão aprendeu. n é o número de imagens medidas e diminui quando imagens saem da medida.",
+  "ui.models.runs.col_measure_map": "mAP50 nas imagens reservadas",
   "ui.models.runs.col_origin": "Iniciado em",
   "ui.models.tab.versions": "Versões",
   "ui.models.versions.caption": "Versões deste tipo, da mais recente à mais antiga",

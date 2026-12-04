@@ -451,7 +451,7 @@
 .run-history-table .run-name { min-block-size: var(--hit-min); }
 /* a row is one 40 px line: the family ends in an ellipsis (its tooltip has the whole text), the others do not wrap */
 .run-history-table td { block-size: 40px; padding-block: 0; white-space: nowrap; }
-.run-history-table td.run-col-family { max-inline-size: 220px; overflow: hidden; text-overflow: ellipsis; }
+.run-history-table td.run-col-family { max-inline-size: 200px; overflow: hidden; text-overflow: ellipsis; }
 /* links in a table are brand colour; the underline comes with hover and focus (the table reads as plain text, not as blue noise) */
 .run-history-table .btn-link, .versions-table .btn-link { text-decoration: none; }
 .run-history-table .btn-link:hover, .run-history-table .btn-link:focus-visible, .versions-table .btn-link:hover, .versions-table .btn-link:focus-visible { text-decoration: underline; }

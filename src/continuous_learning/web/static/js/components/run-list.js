@@ -1,7 +1,7 @@
 /**
  * Models > Runs: the history of every learning of the type, newest first. A learning from examples and a training
- * are rows of the same table (run, family and size, examples, duration, reference measure, state, version, started,
- * started from), so a four-second learning and a twenty-minute training are compared by the same columns; the card
+ * are rows of the same table (run, family and size, examples, reference measure, state, version, started; the duration and
+ * the origin are in the card of the run), so a four-second learning and a twenty-minute training are compared by the same columns; the card
  * of the selected run changes (the per-epoch chart only when the run has a history). Cancelled and failed runs stay
  * in the list with the reason in words. A run is named by its number (`seq`), which never changes; a run rebuilt from
  * an old version carries a "Rebuilt" chip. Nothing here makes a version current, sets a threshold or promotes.
@@ -12,7 +12,7 @@
 import { api, codeText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { bestEpoch, localized } from "../shell/families.js";
-import { formatDate, formatDecimal, formatDuration, formatNumber } from "../shell/format.js";
+import { formatDate, formatDay, formatDecimal, formatDuration, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { isBoxMeasure, measureStatus } from "../shell/measure.js";
@@ -36,12 +36,10 @@ const COLUMNS = [
   ["run", "ui.models.runs.col_run", ""],
   ["family", "ui.models.runs.col_family", ""],
   ["examples", "ui.models.runs.col_examples", "hide-medium"],
-  ["duration", "ui.models.runs.col_duration", "num"],
   ["measure", "ui.models.runs.col_measure", "num"],
   ["state", "ui.models.runs.col_state", ""],
   ["version", "ui.models.runs.col_version", ""],
   ["started", "ui.models.runs.col_started", "hide-medium"],
-  ["origin", "ui.models.runs.col_origin", "hide-medium"],
 ];
 
 /**
@@ -370,7 +368,8 @@ export function createRunList(ctx) {
     const current = runs.find((run) => run.job === selected) ?? runs[0];
     selected = current.job;
     const showMeasure = runs.some(isMeasured);
-    const columns = COLUMNS.filter(([key]) => key !== "measure" || showMeasure);
+    const boxes = runs.some((run) => isBoxMeasure(run.measure));
+    const columns = COLUMNS.filter(([key]) => key !== "measure" || showMeasure).map(([key, label, cls]) => [key, key === "measure" && boxes ? "ui.models.runs.col_measure_map" : label, cls]);
     const rows = runs.map((run, index) => {
       const family = ctx.families.find((item) => item.id === run.family);
       const familyText = `${localized(family?.name) || run.family} · ${family?.variants.find((item) => item.id === run.variant)?.label ?? run.variant ?? ""}`;
@@ -378,12 +377,10 @@ export function createRunList(ctx) {
         run: el("td", {}, nameButton(run, index, runs), run.origin === "rebuilt" ? el("span", { class: "badge run-rebuilt", title: t("ui.models.runs.rebuilt_chip"), text: t("ui.models.runs.origin.rebuilt") }) : null),
         family: el("td", { class: "run-col-family", title: familyText, text: familyText }),
         examples: el("td", { class: "hide-medium", text: examplesCell(run) }),
-        duration: el("td", { class: "num", text: durationOf(run, Date.now()) === null ? "–" : formatDuration(durationOf(run, Date.now())) }),
         measure: measureTd(run),
         state: el("td", { class: "run-col-nowrap" }, stateBadge(run.state)),
         version: el("td", { class: "run-col-nowrap" }, versionCell(run)),
-        started: el("td", { class: "hide-medium", text: run.origin === "rebuilt" ? formatDate(run.finished).split(",")[0] : formatDate(run.started) }),
-        origin: el("td", { class: "hide-medium run-col-nowrap", text: originText(run) }),
+        started: el("td", { class: "hide-medium run-col-nowrap", text: formatDay(run.origin === "rebuilt" ? run.finished : run.started) }),
       };
       return el("tr", { "aria-selected": run.job === selected ? "true" : "false" }, ...columns.map(([key]) => cells[key]));
     });
@@ -396,7 +393,7 @@ export function createRunList(ctx) {
     }));
     const total = feed.total?.() ?? runs.length;
     const showing = el("p", { class: "muted", text: t("ui.models.runs.showing", { shown: formatNumber(runs.length), total: formatNumber(total) }) });
-    paging.replaceChildren(...[showing, showMeasure ? el("p", { class: "muted", text: t("ui.models.runs.measure_note") }) : null, runs.length < total ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.runs.more", { n: PAGE }), onclick: more }) : null].filter(Boolean));
+    paging.replaceChildren(...[showing, showMeasure ? el("p", { class: "muted", text: t(boxes ? "ui.models.runs.measure_note_map" : "ui.models.runs.measure_note") }) : null, runs.length < total ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.runs.more", { n: PAGE }), onclick: more }) : null].filter(Boolean));
     detail.replaceChildren(drawCard(current));
   }
 
