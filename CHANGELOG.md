@@ -11,6 +11,11 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.4.1 - 2026-12-04
+
+- Detection by example: a new version looks again, with its own examples, at the images where the earlier ones found no box, and an object left without a box in an image marked complete no longer hides the boxes of every other image (#657).
+- The anomaly levels follow the guarantee of classification and boxes: Likely normal and Likely abnormal are calibrated on the out-of-sample answers (leave-one-out Normal scores and the labelled defect images), with how many more defect or Normal images are missing when a side cannot be Likely, and the score map has one fixed scale per version (#649).
+
 ## 0.4.0 - 2026-12-04
 
 - The errors toggle of the boxes review sits in the second row of the bar at 375 px, with undo, redo, more and Mark complete, instead of alone on a row above it (#647).
