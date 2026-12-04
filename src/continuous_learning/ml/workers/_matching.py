@@ -11,7 +11,13 @@ the two networks, so it runs (and is tested) without torch:
    box), and a softmax between the two, with the fixed ``TEMPERATURE``, gives a score from 0 to 1
    (``class_scores``). Without negatives the bank is the constant ``BACKGROUND_COSINE``. A region keeps its
    best class only.
-3. **Tuning.** ``score_threshold`` and ``nms_iou`` are chosen on the support by leave-one-image-out: the
+3. **Guided prompts.** The automatic masks of an image never change, so a region SAM did not cut could never
+   be found, whatever the examples. The patches that look most like the exemplars (``guided_points``) also
+   prompt SAM, so every version looks again where its own examples point.
+4. **Doubtful negatives.** A region of an image marked complete that touches no box but looks like the
+   exemplars as much as they look like each other is most likely an object nobody drew; it is not used as a
+   negative (``doubtful_negatives``), so one such image cannot push every score down.
+5. **Tuning.** ``score_threshold`` and ``nms_iou`` are chosen on the support by leave-one-image-out: the
    regions of each support image are scored with the exemplars and negatives of the other images, kept above
    the threshold and after the suppression, and matched to the image's boxes at IoU 0.5; the pair with the
    best F1 wins (false positives only count on complete images, where an unmatched region is surely wrong).
@@ -32,6 +38,8 @@ NMS_CHOICES = (0.3, 0.5, 0.7)
 DEFAULT_THRESHOLD = 0.5
 DEFAULT_NMS = 0.5
 EPSILON = 1e-12
+GUIDED_POINTS = 8  # prompts placed where the patches look most like the exemplars (per image)
+GUIDED_GAP = 3  # patches between two prompts (Chebyshev distance), so they spread over several objects
 
 
 @dataclass
@@ -333,4 +341,54 @@ def negatives_of(boxes: np.ndarray, truth: np.ndarray) -> np.ndarray:
     if truth.shape[0] == 0:
         return np.ones(boxes.shape[0], dtype=bool)
     result: np.ndarray = iou_matrix(boxes, truth).max(axis=1) < NEGATIVE_IOU
+    return result
+
+
+def guided_points(grid: np.ndarray, exemplars: np.ndarray, count: int = GUIDED_POINTS) -> np.ndarray:
+    """Choose the patches that look most like the exemplars, spread over the image, as SAM prompts.
+
+    Args:
+        grid: the patch tokens ``(rows, cols, D)``.
+        exemplars: L2-normalised exemplar embeddings ``(E, D)``.
+        count: the most patches to choose.
+
+    Returns:
+        int64 ``(P, 2)`` as ``(row, col)``, most similar first; empty without exemplars of the same size.
+    """
+    rows, cols, dim = grid.shape
+    if exemplars.shape[0] == 0 or exemplars.shape[1] != dim or rows * cols == 0:
+        return np.zeros((0, 2), dtype=np.int64)
+    similarity = (normalise(grid.reshape(rows * cols, dim)) @ exemplars.T).max(axis=1)
+    picked: list[tuple[int, int]] = []
+    for flat in np.argsort(-similarity, kind="stable"):
+        row, col = divmod(int(flat), cols)
+        if all(
+            max(abs(row - other_row), abs(col - other_col)) > GUIDED_GAP for other_row, other_col in picked
+        ):
+            picked.append((row, col))
+            if len(picked) >= count:
+                break
+    return np.asarray(picked, dtype=np.int64).reshape(len(picked), 2)
+
+
+def doubtful_negatives(negatives: np.ndarray, exemplars: np.ndarray) -> np.ndarray:
+    """Tell which negatives look like the exemplars as much as the exemplars look like each other.
+
+    The reference is the median, over the exemplars, of the cosine to the nearest other exemplar; a negative
+    at least that close to an exemplar is doubtful (an object left without a box in an image marked complete).
+
+    Args:
+        negatives: L2-normalised negative embeddings ``(N, D)``.
+        exemplars: L2-normalised exemplar embeddings ``(E, D)``.
+
+    Returns:
+        boolean ``(N,)``; all False with fewer than two exemplars (no reference) or no negative.
+    """
+    count = negatives.shape[0]
+    if count == 0 or exemplars.shape[0] < 2 or negatives.shape[1] != exemplars.shape[1]:
+        return np.zeros(count, dtype=bool)
+    among = exemplars @ exemplars.T
+    np.fill_diagonal(among, -np.inf)
+    reference = float(np.median(among.max(axis=1)))
+    result: np.ndarray = (negatives @ exemplars.T).max(axis=1) >= reference
     return result

@@ -152,7 +152,10 @@ keep their `answers.json`, so two versions can be compared on the same reference
 `det-matching-ntt` learns without training. SAM 2.1 cuts every image into regions (automatic masks from a grid
 of `points_per_side` points) and DINOv2 describes each region by the mean of its patch tokens under the mask. Each
 box a person drew becomes an exemplar of its class (SAM decodes the box into a mask first); the regions of the
-images marked complete that touch no box are negatives. A region's score is the softmax between the mean of its
+images marked complete that touch no box are negatives, except those as close to the exemplars as the exemplars
+are to each other (an object left unboxed, which would otherwise push every score down). Each predicted image also
+gets guided regions: SAM prompted at the patches that look most like the exemplars, so a new example can find
+objects the automatic masks never cut (they depend on the exemplars and are not cached). A region's score is the softmax between the mean of its
 `top_k_exemplars` best cosine similarities to the exemplars of its best class and the same against the negatives,
 so it is 0 to 1. `score_threshold` and `nms_iou` left at `auto` are tuned on the support, one image left out at a
 time (best F1 at IoU 0.5; false positives only count on complete images); the card keeps the tuned values

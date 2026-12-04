@@ -324,7 +324,15 @@ export function createTrainPanel(ctx) {
     } else if (ended.state === "done") {
       const model = ended.result?.model ?? "";
       const pinned = ctx.info().current ?? null;  // a version made current earlier keeps the suggestions
-      showToast(pinned === null || pinned === model ? t("ui.models.train.done", { model }) : t("ui.models.train.done_pinned", { model, current: pinned }), { kind: "ok" });
+      const levels = ended.result?.levels ?? null;  // boxes only: the boxes it suggested, by level
+      const none = levels !== null && Object.values(levels).every((count) => count === 0);
+      if (pinned !== null && pinned !== model) {
+        showToast(t("ui.models.train.done_pinned", { model, current: pinned }), { kind: "ok" });
+      } else if (none) {
+        showToast(t("ui.models.train.done_no_boxes", { model }), { kind: "info" });
+      } else {
+        showToast(t("ui.models.train.done", { model }), { kind: "ok" });
+      }
     }
     paint();
   }

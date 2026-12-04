@@ -20,7 +20,9 @@ processed twice: a new box only scores again.
    with the box as prompt and its mask pooled on the tokens (an empty mask falls back to the rectangle). The
    SAM embedding of a support image is kept in ``inputs.sam_cache`` (the cache of #214), so a new box on it
    only decodes.
-2. The regions of the images marked complete that touch no box are the **negatives**.
+2. The regions of the images marked complete that touch no box are the **negatives**, except the doubtful
+   ones that look like the exemplars as much as they look like each other (an object nobody drew,
+   ``_matching.doubtful_negatives``).
 3. ``score_threshold`` and ``nms_iou`` are tuned by leave-one-image-out on the support (``_matching.tune``);
    the check set is never seen.
 4. The references (exemplars, negatives, classes, tuned values, extractor) go to ``weights/references.json``
@@ -30,6 +32,12 @@ processed twice: a new box only scores again.
    ``inputs.predict`` into ``boxes.jsonl``.
 
 **predict** loads ``inputs.weights`` (the ``references.json``) and predicts ``inputs.predict``.
+
+**Guided regions.** The automatic masks of an image are found once and never change, so an object SAM did not
+cut there could never be suggested, by any version. Each predicted image (validation and targets) also gets
+the masks of SAM prompted at the patches that look most like the exemplars (``_matching.guided_points``; of
+the three masks of a prompt, the most alike). They depend on the exemplars of the run, so they are not cached;
+the SAM embedding of the image is computed again for them.
 
 Each region gives one box, its best class with a score from 0 to 1 (``_matching.class_scores``); the core
 applies the threshold and the suppression. Progress phases: ``masks`` (SAM), ``embeddings`` (DINOv2),
@@ -204,6 +212,7 @@ class Family:
         )
         self.dino: FakeDino | DinoAdapter = FakeDino(spec) if fake else DinoAdapter(spec)
         self.hits = 0
+        self.doubtful = 0
         self.loaded = False
 
     def load(self) -> None:
@@ -401,7 +410,12 @@ class Family:
                 negative_sources.extend([image_id] * int(negative.sum()))
             support.append((line, regions, truth, truth_labels, complete))
         dim = next((vector.shape[0] for vector in [*vectors, *negatives]), 0)
+        stacked_vectors = np.asarray(vectors, dtype=np.float32).reshape(len(vectors), dim)
         stacked_neg = np.asarray(negatives, dtype=np.float32).reshape(len(negatives), dim)
+        trusted = ~_matching.doubtful_negatives(stacked_neg, stacked_vectors)
+        self.doubtful = int((~trusted).sum())
+        stacked_neg = stacked_neg[trusted]
+        negative_sources = [source for source, keep in zip(negative_sources, trusted, strict=True) if keep]
         if stacked_neg.shape[0] > MAX_NEGATIVES:
             picked = np.sort(
                 np.random.default_rng(self.seed).choice(stacked_neg.shape[0], MAX_NEGATIVES, False)
@@ -410,7 +424,7 @@ class Family:
             negative_sources = [negative_sources[item] for item in picked]
         bank = _matching.Bank(
             self.classes,
-            np.asarray(vectors, dtype=np.float32).reshape(len(vectors), dim),
+            stacked_vectors,
             np.asarray(labels, dtype=np.int64),
             sources,
             stacked_neg,
@@ -434,8 +448,8 @@ class Family:
             session: the protocol session.
 
         Returns:
-            ``{trained, exemplars, negatives, tuned, predicted, skipped, cache_hits, train_seconds,
-            predict_seconds}``; ``trained`` is false when the job was cancelled.
+            ``{trained, exemplars, negatives, doubtful_negatives, tuned, predicted, skipped, cache_hits,
+            train_seconds, predict_seconds}``; ``trained`` is false when the job was cancelled.
         """
         started = time.monotonic()
         built = self.build_bank(session)
@@ -447,7 +461,8 @@ class Family:
         self.write_support(bank, support)
         session.log(
             f"{bank.vectors.shape[0]} exemplars, {bank.negatives.shape[0]} negatives; tuned threshold "
-            f"{tuned['score_threshold']} and NMS IoU {tuned['nms_iou']} (F1 {tuned['f1']})"
+            f"{tuned['score_threshold']} and NMS IoU {tuned['nms_iou']} (F1 {tuned['f1']}); "
+            f"{self.doubtful} doubtful negatives left out"
         )
         trained = time.monotonic()
         validation = self.predict_file(
@@ -458,6 +473,7 @@ class Family:
             "trained": not session.cancelled(),
             "exemplars": int(bank.vectors.shape[0]),
             "negatives": int(bank.negatives.shape[0]),
+            "doubtful_negatives": self.doubtful,
             "tuned": tuned,
             "predicted": validation["predicted"] + predicted["predicted"],
             "skipped": validation["skipped"] + predicted["skipped"],
@@ -548,6 +564,82 @@ class Family:
         result = self.predict_file(bank, list(self.inputs.get("predict") or []), BOXES_FILE, session)
         return {**result, "cache_hits": self.hits, "predict_seconds": round(time.monotonic() - started, 3)}
 
+    def guided(self, item: dict[str, Any], exemplars: np.ndarray) -> dict[str, np.ndarray]:
+        """Find the masks of SAM prompted where the patches of an image look most like the exemplars.
+
+        Args:
+            item: ``{id, path}``.
+            exemplars: the exemplar embeddings ``(E, D)``.
+
+        Returns:
+            ``{boxes (G, 4) relative, vectors (G, D)}``; empty when nothing is prompted or the image cannot be
+            read (``regions`` already warned about it).
+        """
+        empty = {
+            "boxes": np.zeros((0, 4), dtype=np.float32),
+            "vectors": np.zeros((0, int(exemplars.shape[1])), dtype=np.float32),
+        }
+        if exemplars.shape[0] == 0:
+            return empty
+        try:
+            rgb = np.asarray(_embedding.decode(str(item["path"])))
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return empty
+        self.load()
+        height, width = int(rgb.shape[0]), int(rgb.shape[1])
+        grid = self.dino.patches(rgb)
+        points = _matching.guided_points(grid, exemplars)
+        if not points.shape[0]:
+            return empty
+        found = self.features(str(item["id"]), rgb, False)
+        shape = (int(grid.shape[0]), int(grid.shape[1]))
+        boxes: list[list[float]] = []
+        vectors: list[np.ndarray] = []
+        for row, col in points:
+            pixel = np.asarray(
+                [[(col + 0.5) / shape[1] * width, (row + 0.5) / shape[0] * height]], dtype=np.float32
+            )
+            masks, _ = self.sam.decode(found, (height, width), pixel, np.ones(1, np.int32), None, True)
+            kept = [mask for mask in masks if mask.any()]
+            if not kept:
+                continue
+            pooled = np.stack([_matching.pool(grid, _matching.mask_weights(mask, shape)) for mask in kept])
+            best = int(
+                np.argmax((pooled @ exemplars.T).max(axis=1))
+            )  # of the part and the whole, the most alike
+            box = np.asarray(_sam_masks.mask_box(kept[best]), dtype=np.float32)
+            boxes.append(relative_box(box, height, width))
+            vectors.append(pooled[best])
+        return {
+            "boxes": np.asarray(boxes, dtype=np.float32).reshape(len(boxes), 4),
+            # half precision, as the cached automatic regions, so both kinds score alike
+            "vectors": np.asarray(vectors, dtype=np.float16)
+            .astype(np.float32)
+            .reshape(len(vectors), int(grid.shape[2])),
+        }
+
+    def with_guided(
+        self, item: dict[str, Any], regions: dict[str, np.ndarray], exemplars: np.ndarray
+    ) -> dict[str, np.ndarray]:
+        """Add the guided regions of an image after its automatic ones.
+
+        Args:
+            item: ``{id, path}``.
+            regions: the automatic regions ``{boxes, vectors}``.
+            exemplars: the exemplar embeddings that place the prompts.
+
+        Returns:
+            ``{boxes, vectors}`` of both kinds.
+        """
+        extra = self.guided(item, exemplars)
+        if not extra["boxes"].shape[0]:
+            return regions
+        dim = int(extra["vectors"].shape[1])
+        return {
+            "boxes": np.concatenate([regions["boxes"].reshape(-1, 4), extra["boxes"]]),
+            "vectors": np.concatenate([regions["vectors"].reshape(-1, dim), extra["vectors"]]),
+        }
+
     def predict_file(
         self, bank: _matching.Bank, items: list[dict[str, Any]], name: str, session: Any
     ) -> dict[str, Any]:
@@ -574,7 +666,7 @@ class Family:
                 if found is None:
                     skipped.append(str(item["id"]))
                     continue
-                regions = found[0]
+                regions = self.with_guided(item, found[0], bank.vectors)
                 best, scores = _matching.class_scores(regions["vectors"], bank, self.top_k)
                 boxes = [
                     {

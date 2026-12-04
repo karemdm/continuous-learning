@@ -12,19 +12,27 @@ own implementation, not their code.
    of the tokens under its mask, L2-normalised.
 3. **Exemplars.** Every support box is decoded by SAM with the box as prompt and pooled the same way. The exemplar
    set grows with every box; nothing is trained.
-4. **Negatives.** Regions of images marked complete that overlap no box (IoU under 0.3).
+4. **Negatives.** Regions of images marked complete that overlap no box (IoU under 0.3), except the doubtful
+   ones: a region at least as close to an exemplar as the exemplars are to each other (the median of their
+   nearest-neighbour cosine) is most likely an object nobody drew, so it is left out. One image marked complete
+   (or "No object") with an object left unboxed cannot push every score down.
 5. **Score.** For each region, the mean of its `top_k_exemplars` best cosine similarities to the exemplars of each
    class, against the same for the negatives (0.5 without negatives), through a softmax with temperature 0.05:
    a score from 0 to 1 for its best class. One region gives one box.
-6. **Tuning.** `score_threshold` and `nms_iou` at `auto` are chosen on the support, one image left out at a time
+6. **Guided regions.** The automatic masks of an image never change, so an object they did not cut could never be
+   suggested, by any version. Every predicted image also gets the masks of SAM prompted at the 8 patches that look
+   most like the exemplars (at least 3 patches apart; of the three masks of a prompt, the most alike), scored like
+   the others. Each new example can so point to objects the earlier versions missed. They depend on the exemplars,
+   so they are not cached.
+7. **Tuning.** `score_threshold` and `nms_iou` at `auto` are chosen on the support, one image left out at a time
    (best F1 at IoU 0.5); the reference images are never used.
-7. **Levels.** The support boxes scored with that image left out are written to `support.boxes.jsonl`; the core
+8. **Levels.** The support boxes scored with that image left out are written to `support.boxes.jsonl`; the core
    calibrates *Likely* on them together with the validation boxes, so a few support images can still back a
    Likely level when the boxes are precise enough. Only the images marked complete (and the classes marked
    absent) count, where a wrong box would be seen too.
 
-The regions of each image are cached per SAM variant, points and DINOv2 variant, so adding boxes only scores
-again. The artefact is `weights/references.json` (classes, counts, tuned values) and `weights/references.npz`
+The automatic regions of each image are cached per SAM variant, points and DINOv2 variant, so adding boxes only
+scores them again; the guided regions are found again at each run. The artefact is `weights/references.json` (classes, counts, tuned values) and `weights/references.npz`
 (exemplar and negative embeddings).
 
 ## Variants

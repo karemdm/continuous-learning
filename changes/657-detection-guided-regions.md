@@ -1,0 +1,1 @@
+- Detection by example: a new version looks again, with its own examples, at the images where the earlier ones found no box, and an object left without a box in an image marked complete no longer hides the boxes of every other image (#657).

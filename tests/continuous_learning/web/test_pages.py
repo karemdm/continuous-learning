@@ -2908,6 +2908,12 @@ def test_the_toast_of_a_trained_version_says_where_the_suggestions_come_from():
         words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert "{current}" in words["ui.models.train.done_pinned"]
         assert "{current}" not in words["ui.models.train.done"]
+        assert "{model}" in words["ui.models.train.done_no_boxes"]
+
+
+def test_the_toast_of_a_version_that_suggested_no_box_says_to_draw_them():
+    train = read_static("js", "components", "train-panel.js")
+    assert "ended.result?.levels" in train and 't("ui.models.train.done_no_boxes", { model })' in train
 
 
 def test_a_review_answer_replaces_the_toast_of_the_one_before():

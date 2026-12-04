@@ -1194,6 +1194,7 @@
   "ui.models.train.cancelled": "Treinamento cancelado. As epochs concluídas foram mantidas.",
   "ui.models.train.done": "A versão m{model} foi gerada. As sugestões nas imagens vêm dela.",
   "ui.models.train.done_pinned": "A versão m{model} foi gerada. As sugestões continuam as do m{current} até você tornar a m{model} atual em Versões.",
+  "ui.models.train.done_no_boxes": "A versão m{model} foi gerada, mas não achou nenhuma caixa nas imagens que ninguém rotulou. Desenhe as caixas nelas: cada caixa desenhada vira exemplo para a próxima versão.",
   "ui.models.train.boxes": "Caixas por classe",
   "ui.models.train.no_boxes": "Ainda não há caixas. Desenhe algumas em Rotular antes.",
   "ui.models.run.preparing": "Preparando: lendo as imagens e os pesos",

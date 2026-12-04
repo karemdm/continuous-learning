@@ -128,3 +128,33 @@ def test_negatives_of_a_complete_image_touch_no_box():
     boxes = np.asarray([[0, 0, 0.4, 0.4], [0.6, 0.6, 0.3, 0.3]], dtype=np.float32)
     assert list(matching.negatives_of(boxes, boxes[:1])) == [False, True]
     assert list(matching.negatives_of(boxes, np.zeros((0, 4)))) == [True, True]
+
+
+def test_guided_points_start_at_the_most_alike_patch_and_spread_out():
+    grid = np.zeros((8, 8, 2), dtype=np.float32)
+    grid[..., 1] = 1.0
+    grid[2, 5] = [1.0, 0.0]
+    grid[2, 6] = [0.9, 0.1]
+    grid[7, 0] = [0.8, 0.2]
+    points = matching.guided_points(grid, np.asarray([unit(1.0, 0.0)]), count=2)
+    assert points.tolist() == [[2, 5], [7, 0]]  # (2, 6) is too close to the first prompt
+
+
+def test_guided_points_need_exemplars_of_the_same_size():
+    grid = np.ones((4, 4, 2), dtype=np.float32)
+    assert matching.guided_points(grid, np.zeros((0, 2), np.float32)).shape == (0, 2)
+    assert matching.guided_points(grid, np.asarray([unit(1.0, 0.0, 0.0)])).shape == (0, 2)
+
+
+def test_a_negative_as_alike_as_the_exemplars_is_doubtful():
+    exemplars = np.asarray([unit(1.0, 0.1), unit(1.0, -0.1)])
+    negatives = np.asarray([unit(1.0, 0.0), unit(0.0, 1.0)])
+    assert matching.doubtful_negatives(negatives, exemplars).tolist() == [True, False]
+
+
+def test_doubtful_negatives_need_two_exemplars():
+    negatives = np.asarray([unit(1.0, 0.0)])
+    assert not matching.doubtful_negatives(negatives, np.asarray([unit(1.0, 0.0)])).any()
+    assert matching.doubtful_negatives(np.zeros((0, 2), np.float32), np.eye(2, dtype=np.float32)).shape == (
+        0,
+    )

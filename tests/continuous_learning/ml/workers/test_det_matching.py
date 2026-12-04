@@ -151,3 +151,107 @@ def test_the_real_networks_with_random_weights_keep_the_contract(tmp_path):
         },
     }
     assert worker.Family(spec).self_check(Session("j1", io.StringIO()))["ok"] is True
+
+
+BLUE = (40, 40, 250)
+RED = (250, 40, 40)
+ONE_POINT = {"points_per_side": 1, "top_k_exemplars": 1}  # one automatic prompt, at the centre
+
+
+def coloured(path: Path, colour: tuple[int, int, int], square: tuple[int, int, int, int]) -> dict:
+    """A grey picture with a square of a colour, as ``{id, path}``."""
+    pixels = np.full((48, 64, 3), 128, dtype=np.uint8)
+    x0, y0, x1, y1 = square
+    pixels[y0:y1, x0:x1] = colour
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(pixels).save(path)
+    return {"id": path.stem.rjust(16, "0"), "path": str(path)}
+
+
+def version(folder: Path, lines: list[dict], targets: list[dict], cache: Path) -> list[dict]:
+    """Learn one version from the dataset lines and give the boxes it predicts on the targets."""
+    (folder / "dataset.jsonl").parent.mkdir(parents=True, exist_ok=True)
+    (folder / "dataset.jsonl").write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
+    spec = {
+        **FAKE,
+        "seed": 3,
+        "params": ONE_POINT,
+        "out_dir": str(folder / "out"),
+        "inputs": {
+            "classes": ["c001"],
+            "dataset": str(folder / "dataset.jsonl"),
+            "predict": targets,
+            "validation": [],
+            "cache": str(cache),
+        },
+    }
+    result = worker.Family(spec).fit(Session(folder.name, io.StringIO()))
+    assert result["trained"]
+    return [json.loads(row) for row in (folder / "out" / worker.BOXES_FILE).read_text("utf-8").splitlines()]
+
+
+def boxed(item: dict, square: tuple[int, int, int, int], complete: bool = True) -> dict:
+    """A line of the dataset view with one box of ``c001`` on the square (none when ``square`` is empty)."""
+    x0, y0, x1, y1 = square
+    objects = [{"kind": "box", "class": "c001", "bbox": [x0 / 64, y0 / 48, (x1 - x0) / 64, (y1 - y0) / 48]}]
+    return {
+        **item,
+        "image_id": item["id"],
+        "w": 64,
+        "h": 48,
+        "objects": objects,
+        "absent": [],
+        "complete": complete,
+    }
+
+
+def found_at(boxes: list[dict], square: tuple[int, int, int, int], least: float) -> bool:
+    """Tell whether a box of at least this score covers the square (IoU 0.5)."""
+    x0, y0, x1, y1 = square
+    truth = np.asarray([[x0 / 64, y0 / 48, (x1 - x0) / 64, (y1 - y0) / 48]], dtype=np.float32)
+    kept = np.asarray([item["bbox"] for item in boxes if item["score"] >= least], dtype=np.float32)
+    return bool(kept.shape[0]) and bool(worker._matching.iou_matrix(kept, truth).max() >= 0.5)
+
+
+def test_a_second_version_finds_a_box_where_the_first_found_none(tmp_path):
+    square = (4, 4, 20, 20)  # far from the centre, where the only automatic prompt falls
+    blue = [coloured(tmp_path / "b" / f"{n}.png", BLUE, (4 + n, 26, 20 + n, 42)) for n in range(3)]
+    target = coloured(tmp_path / "t" / "9.png", RED, square)
+    first_lines = [boxed(item, (4 + n, 26, 20 + n, 42)) for n, item in enumerate(blue)]
+    (first,) = version(tmp_path / "v1", first_lines, [target], tmp_path / "cache")
+    assert not found_at(first["boxes"], square, 0.5)  # nothing red was taught yet
+    red = coloured(tmp_path / "r" / "5.png", RED, (40, 20, 56, 36))
+    (second,) = version(
+        tmp_path / "v2", [*first_lines, boxed(red, (40, 20, 56, 36))], [target], tmp_path / "cache"
+    )
+    assert found_at(second["boxes"], square, 0.5)  # the red example placed a prompt on the square
+
+
+def test_without_the_guided_regions_no_version_could_find_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        worker.Family,
+        "guided",
+        lambda self, item, exemplars: {
+            "boxes": np.zeros((0, 4), np.float32),
+            "vectors": np.zeros((0, exemplars.shape[1]), np.float32),
+        },
+    )
+    square = (4, 4, 20, 20)
+    target = coloured(tmp_path / "t" / "9.png", RED, square)
+    red = [coloured(tmp_path / "r" / f"{n}.png", RED, (40 + n, 20, 56 + n, 36)) for n in range(2)]
+    lines = [boxed(item, (40 + n, 20, 56 + n, 36)) for n, item in enumerate(red)]
+    (only,) = version(tmp_path / "v", lines, [target], tmp_path / "cache")
+    assert not found_at(only["boxes"], square, worker.MIN_SCORE)  # the automatic masks never cut it
+
+
+def test_an_image_marked_complete_with_an_object_left_unboxed_does_not_hide_every_box(tmp_path):
+    square = (4, 4, 20, 20)
+    red = [coloured(tmp_path / "r" / f"{n}.png", RED, (40 + n, 20, 56 + n, 36)) for n in range(3)]
+    lines = [boxed(item, (40 + n, 20, 56 + n, 36)) for n, item in enumerate(red)]
+    forgotten = coloured(tmp_path / "f" / "7.png", RED, (24, 16, 40, 32))  # at the centre: a region
+    lines.append(
+        {**boxed(forgotten, (24, 16, 40, 32)), "objects": []}
+    )  # "No object", yet a red square is there
+    target = coloured(tmp_path / "t" / "9.png", RED, square)
+    (line,) = version(tmp_path / "v", lines, [target], tmp_path / "cache")
+    assert found_at(line["boxes"], square, 0.5)
