@@ -2828,3 +2828,18 @@ def test_the_type_switch_stays_on_phones_as_a_row_of_the_top_bar():
     assert ".topbar-help { display: none; }" in css
     assert ".topbar-type { order: 10; flex: 1 0 100%; }" in css
     assert "min-block-size: 44px" in css[css.index(".topbar-type .type-switcher > button {") :]
+
+
+def test_the_runs_table_has_seven_columns_and_names_map50_for_boxes():
+    """The duration and the origin live in the card; the start is only a day; the boxes name their measure."""
+    script = read_static("js", "components", "run-list.js")
+    assert (
+        '"ui.models.runs.col_duration"' in script
+        and '["duration"' not in script
+        and '["origin"' not in script
+    )
+    assert "formatDay(" in script and "ui.models.runs.col_measure_map" in script
+    assert 'boxes ? "ui.models.runs.measure_note_map"' in script
+    for language in ("en", "pt"):
+        assert "mAP50" in texts(language)["ui.models.runs.col_measure_map"]
+        assert "macro-F1" not in texts(language)["ui.models.runs.measure_note_map"]
