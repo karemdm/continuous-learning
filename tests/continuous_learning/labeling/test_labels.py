@@ -1845,5 +1845,9 @@ def test_the_origins_of_one_by_one_answers_are_listed_and_batch_accepts_and_boxe
         ("confirmed", 3),
         ("corrected", 3),
     ]
+
+
+def test_the_origins_of_a_type_that_labels_boxes_are_not_available(labels, boxes_project):
+    bpid, _ = boxes_project
     with pytest.raises(TypeNotAvailable):
-        labels.reviewed_origins(pid, "detection")
+        labels.reviewed_origins(bpid, "detection")
