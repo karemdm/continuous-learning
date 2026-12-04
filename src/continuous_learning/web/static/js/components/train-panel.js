@@ -172,7 +172,8 @@ export function createTrainPanel(ctx) {
   }
 
   /**
-   * Draw the three choices again for the family chosen: the ones it cannot use are disabled with a generic reason.
+   * Draw the three choices again for the family chosen: the ones it cannot use stay in the group with
+   * `aria-disabled`, the reason in a tooltip and in a description the screen reader reads.
    */
   function drawDevice() {
     const options = deviceOptions(devices.devices, picker.family());
@@ -180,10 +181,12 @@ export function createTrainPanel(ctx) {
     if (!current) {
       device = "auto";
     }
-    deviceBar.replaceChildren(...options.map((item) => {
+    deviceBar.replaceChildren(...options.flatMap((item) => {
       const label = t(`ui.models.device.${item.key}`);
       const on = item.value === device && item.reason === null;
-      return el("button", { type: "button", role: "radio", "data-device": item.key, "aria-checked": String(on), tabindex: on ? "0" : "-1", disabled: item.reason !== null, title: item.reason ? t(item.reason) : "", "aria-label": item.reason ? `${label}: ${t(item.reason)}` : label, text: label, onclick: () => (on ? undefined : chooseDevice(item.value)) });
+      const why = item.reason ? el("span", { class: "sr-only", id: `train-device-${item.key}-why`, text: t(item.reason) }) : null;
+      const button = el("button", { type: "button", role: "radio", "data-device": item.key, "aria-checked": String(on), "aria-disabled": item.reason ? "true" : null, "aria-describedby": why ? why.id : null, tabindex: on ? "0" : "-1", title: item.reason ? t(item.reason) : "", text: label, onclick: () => (on || item.reason ? undefined : chooseDevice(item.value)) });
+      return [button, why];
     }));
     picker.setDevice(deviceKind(device, auto));
   }
