@@ -2853,6 +2853,6 @@ def test_a_device_the_family_cannot_use_keeps_its_reason_for_the_keyboard_and_th
     panel = read_static("js", "components", "train-panel.js")
     assert (
         '"aria-disabled": item.reason ? "true" : null' in panel
-        and '"aria-describedby": why ? why.id : null' in panel
+        and '"aria-describedby": item.reason ? `train-device-${item.key}-why` : null' in panel
     )
     assert "disabled: item.reason" not in panel

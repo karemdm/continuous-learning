@@ -150,8 +150,9 @@ export function createTrainPanel(ctx) {
   // a type of boxes trains in a job: its "Learn again on its own" row lives here, outside the card of the memory families
   const boxAuto = createAutoLearnRow({ base: typePath(project.id, project.type), signal, onSaved: () => ctx.reload(), onOpenVersions: (number) => ctx.openVersion(number), onLearnOnce: () => train(false), images: true });
   const deviceBar = el("div", { class: "segmented", role: "radiogroup", "aria-labelledby": "train-device-label" });
+  const deviceWhy = el("div", { class: "sr-only" });
   deviceBar.addEventListener("keydown", (event) => {
-    const buttons = [...deviceBar.querySelectorAll("button:not(:disabled)")];
+    const buttons = [...deviceBar.querySelectorAll("button:not([aria-disabled='true'])")];
     const target = radioMove(buttons.length, buttons.indexOf(document.activeElement), event.key);
     if (target !== null && buttons.length > 0) {
       event.preventDefault();
@@ -181,16 +182,16 @@ export function createTrainPanel(ctx) {
     if (!current) {
       device = "auto";
     }
-    deviceBar.replaceChildren(...options.flatMap((item) => {
+    deviceWhy.replaceChildren(...options.filter((item) => item.reason).map((item) => el("span", { id: `train-device-${item.key}-why`, text: t(item.reason) })));
+    deviceBar.replaceChildren(...options.map((item) => {
       const label = t(`ui.models.device.${item.key}`);
       const on = item.value === device && item.reason === null;
-      const why = item.reason ? el("span", { class: "sr-only", id: `train-device-${item.key}-why`, text: t(item.reason) }) : null;
-      const button = el("button", { type: "button", role: "radio", "data-device": item.key, "aria-checked": String(on), "aria-disabled": item.reason ? "true" : null, "aria-describedby": why ? why.id : null, tabindex: on ? "0" : "-1", title: item.reason ? t(item.reason) : "", text: label, onclick: () => (on || item.reason ? undefined : chooseDevice(item.value)) });
-      return [button, why];
+      const button = el("button", { type: "button", role: "radio", "data-device": item.key, "aria-checked": String(on), "aria-disabled": item.reason ? "true" : null, "aria-describedby": item.reason ? `train-device-${item.key}-why` : null, tabindex: on ? "0" : "-1", title: item.reason ? t(item.reason) : "", text: label, onclick: () => (on || item.reason ? undefined : chooseDevice(item.value)) });
+      return button;
     }));
     picker.setDevice(deviceKind(device, auto));
   }
-  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, examplesTitle, examples, reference, leftOut, el("div", { class: "field" }, el("span", { class: "field-label", id: "train-device-label", text: t("ui.models.train.device") }), deviceBar, deviceHelp), consent, memoryHost, boxAuto.element, el("div", { class: "side-actions" }, start, learn.button, error));
+  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, examplesTitle, examples, reference, leftOut, el("div", { class: "field" }, el("span", { class: "field-label", id: "train-device-label", text: t("ui.models.train.device") }), deviceBar, deviceWhy, deviceHelp), consent, memoryHost, boxAuto.element, el("div", { class: "side-actions" }, start, learn.button, error));
   const run = el("section", { class: "train-run", "aria-live": "polite" });
   const element = el("div", { class: "train" }, el("div", { class: "train-layout" }, picker.element, side), run);
 

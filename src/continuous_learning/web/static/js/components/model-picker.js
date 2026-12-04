@@ -276,8 +276,7 @@ export function createModelPicker({ type, families, state, kind: startKind, onCh
     const recommended = recommendedNetwork(list, reasonOf, kind);
     const buttons = groups.map((item, index) => {
       const on = item.id === group;
-      const mark = recommended && groupOf(recommended) === item.id ? " ✓" : "";
-      const card = el("button", { type: "button", role: "radio", "data-group": item.id, "aria-checked": String(on), tabindex: on ? "0" : "-1", title: mark ? t("ui.models.picker.recommended") : null, text: `${t(`ui.models.group.${item.id}.name`)} (${item.networks.length})${mark}`, onclick: () => chooseGroup(item.id) });
+      const card = el("button", { type: "button", role: "radio", "data-group": item.id, "aria-checked": String(on), tabindex: on ? "0" : "-1", title: recommended && groupOf(recommended) === item.id ? t("ui.models.picker.recommended") : null, text: `${t(`ui.models.group.${item.id}.name`)} (${item.networks.length})`, onclick: () => chooseGroup(item.id) });
       card.addEventListener("keydown", (event) => {
         const target = radioMove(groups.length, index, event.key);
         if (target !== null) {
