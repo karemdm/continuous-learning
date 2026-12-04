@@ -17,6 +17,13 @@ clamping it to the image, as a box a person draws (``labeling/boxes.clean_bbox``
 steps change nothing on boxes that already pass them): the score threshold, non-maximum suppression per class
 (a box that overlaps a better box of its class by ``nms_iou`` or more goes) and at most ``MAX_DETECTIONS``
 boxes per image, best first.
+
+``drop_contained`` is a step of the suggestions only (``ml/detect.answers_from``), never of the measure: an
+Uncertain box that lies for the most part (``CONTAIN_SHARE`` of its own area) inside a better box of its class
+is a part of the same object (the legs or the head of a person boxed twice), so it is not suggested. NMS keeps
+it because the IoU of a small box with a large one is low whatever the containment. A Likely box always stays
+(two objects of a class can sit one in front of the other), and so does a box that scores higher than the one
+around it (a large low box around several sure ones is the doubtful one, and a person rejects it).
 """
 
 import json
@@ -35,6 +42,9 @@ from continuous_learning.ml.box_matching import MAX_DETECTIONS, iou_matrix
 BOXES_FILE = "boxes.jsonl"
 DEFAULT_SCORE_THRESHOLD = 0.3
 DEFAULT_NMS_IOU = 0.5
+CONTAIN_SHARE = (
+    0.8  # a suggestion with this share of its area inside a better box of its class is a part of it
+)
 
 
 @dataclass(frozen=True)
@@ -163,6 +173,48 @@ def suppress(boxes: Sequence[PredictedBox], nms_iou: float) -> list[PredictedBox
             if float(overlap.max()) >= nms_iou:
                 continue
         kept.append(box)
+    return kept
+
+
+def contained_share(inner: Sequence[float], outer: Sequence[float]) -> float:
+    """Give the share of the area of a box that lies inside another one.
+
+    Args:
+        inner: relative ``[x, y, w, h]`` of the box measured.
+        outer: relative ``[x, y, w, h]`` of the other box.
+
+    Returns:
+        The intersection over the area of ``inner``, from 0 to 1 (0 when ``inner`` has no area).
+    """
+    width = min(inner[0] + inner[2], outer[0] + outer[2]) - max(inner[0], outer[0])
+    height = min(inner[1] + inner[3], outer[1] + outer[3]) - max(inner[1], outer[1])
+    area = inner[2] * inner[3]
+    return max(0.0, width) * max(0.0, height) / area if area > 0 else 0.0
+
+
+def drop_contained(
+    boxes: Sequence[PredictedBox], keep_from: float, share: float = CONTAIN_SHARE
+) -> list[PredictedBox]:
+    """Leave out the boxes under ``keep_from`` that lie mostly inside a better box of their class.
+
+    Args:
+        boxes: the boxes of one image, after NMS.
+        keep_from: the score from which a box always stays (the Likely threshold).
+        share: the share of its own area inside the better box from which a box goes.
+
+    Returns:
+        The boxes kept, in the order given.
+    """
+    kept: list[PredictedBox] = []
+    for box in boxes:
+        inside = box.score < keep_from and any(
+            other.class_id == box.class_id
+            and other.score > box.score
+            and contained_share(box.bbox, other.bbox) >= share
+            for other in boxes
+        )
+        if not inside:
+            kept.append(box)
     return kept
 
 

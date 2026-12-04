@@ -357,7 +357,8 @@ class of another job, a score out of 0 to 1 or a box that is not four finite num
 `worker_protocol`; a box is clamped to the image and dropped when nothing of it is left. It then applies the
 score threshold and the non-maximum suppression per class of the parameters (`score_threshold`, `nms_iou`),
 whether or not the family did (both change nothing on boxes that already pass them), and keeps at most 100
-boxes per image. The core turns these into `suggestions` in the label files (kinds `class`, `box`, `mask`, `region`, `anomaly`), the
+boxes per image. For the suggestions only, an *Uncertain* box mostly inside a better box of its class is
+left out (`drop_contained`). The core turns these into `suggestions` in the label files (kinds `class`, `box`, `mask`, `region`, `anomaly`), the
 review queue and the uncertainty levels.
 
 ### 2.4 Data each family can use

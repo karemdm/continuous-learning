@@ -435,8 +435,14 @@
 .shape-row[aria-selected="true"] .shape-eye, .shape-row[aria-selected="true"] .shape-more,
 .shape-row.is-hidden .shape-eye, .shape-more:has([aria-expanded="true"]) { opacity: 1; }
 .shape-row.is-hidden .shape-name, .shape-row.is-hidden .class-swatch, .shape-row.is-hidden .shape-source { opacity: 0.5; }
+/* a suggestion waiting for an answer: a dashed swatch (a guess, as on the image) and its level in words */
+.shape-row.is-suggestion { grid-template-columns: 24px auto minmax(0, 1fr) auto 24px; }
+.shape-row.is-suggestion .class-swatch { background: transparent; box-shadow: none; outline: 1.5px dashed var(--c); outline-offset: -1.5px; }
+.shape-row.is-suggestion.is-edited .shape-name::after { content: " *"; color: var(--muted); }
+.shape-level { font-size: var(--text-sm); white-space: nowrap; }
 @media (pointer: coarse) {
   .shape-row { grid-template-columns: var(--hit-min) auto minmax(0, 1fr) 14px var(--hit-min); }
+  .shape-row.is-suggestion { grid-template-columns: var(--hit-min) auto minmax(0, 1fr) auto var(--hit-min); }
   .shape-eye, .shape-more { opacity: 1; }
   .shape-eye, .shape-more > .btn { inline-size: var(--hit-min); min-inline-size: var(--hit-min); }
 }

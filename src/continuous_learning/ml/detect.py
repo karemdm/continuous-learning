@@ -80,6 +80,7 @@ from continuous_learning.ml.box_predictions import (
     DEFAULT_SCORE_THRESHOLD,
     PredictedBox,
     clean_boxes,
+    drop_contained,
     read_boxes,
 )
 from continuous_learning.ml.components import Component, Components, Variant, variant_parts
@@ -469,11 +470,12 @@ def answers_from(
         run: the job that predicted.
 
     Returns:
-        Image id to ``{boxes: [{class, bbox, score, level}], model, run}``.
+        Image id to ``{boxes: [{class, bbox, score, level}], model, run}``; an Uncertain box mostly inside a
+        better box of its class is left out (``drop_contained``).
     """
     answers: dict[str, JsonObject] = {}
     for image_id, found in boxes.items():
-        kept = clean_boxes(found, choice.score_threshold, choice.nms_iou)
+        kept = drop_contained(clean_boxes(found, choice.score_threshold, choice.nms_iou), threshold)
         answers[image_id] = {
             "boxes": [{**item.to_json(), "level": level_of(item.score, threshold)} for item in kept],
             "model": number,

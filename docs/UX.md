@@ -589,8 +589,11 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   bar; hovering a row highlights its box and dims the others, and the other way round; arrows, Enter and Delete work
   in the list. The eye hides a box (not drawn, not hit-tested; the row stays, muted, with the eye-off icon) and
   `Shift`+click shows only the class of the row (the other boxes dim to `--overlay-dim`; again to show all); the "more"
-  menu has Duplicate and Delete box. The eye and the menu show on hover, on focus and on the selected row, not as a
-  column of icons (always visible on a touch screen). The tab reads "Shapes 45" (count in mono, muted); the sentence
+  menu has Duplicate and Delete box. The suggested boxes that wait for an answer follow, one row each with a dashed
+  swatch and the level in words (Likely, Uncertain) in place of the source icon; a click selects the suggestion (the
+  strip shows its answers), the eye hides it on the image (it still waits for an answer) and Delete or the "more" menu
+  (Reject) rejects it. The title adds their count ("2 boxes on this image · 2 suggestions"). The eye and the menu show on hover, on focus and on the selected row, not as a
+  column of icons (always visible on a touch screen). The tab reads "Shapes 45" (the boxes and the suggestions listed; count in mono, muted); the sentence
   "45 boxes in this image" is only the live text for screen readers. Lock, Change class and the All | Yours |
   Suggestions chips with the sort are not built yet (the chips arrive with the suggestion review). The Classes tab
   starts right under its search field; only the footer ("Go to the next image after labeling") sits at the bottom.
@@ -763,7 +766,13 @@ corner, Tab and Shift+Tab walk the boxes (on the image), Esc cancels a drawing, 
 Select; Ctrl+Z, Ctrl+Shift+Z (or Ctrl+Y) undo and redo per image; tap `H` to hide or show every shape (the eye in the header of the Shapes tab does the same; the state resets on the next image), hold `H` to only peek, hold `Space` to
 pan. Every change is drawn at once and the whole image (boxes, `complete`, `absent`) is saved a moment later with
 its `rev`; another tab that saved first opens a dialog to keep its boxes or this tab's. Zoom `+/-`/wheel, `0` or `F`
-fit. Planned: context menu (duplicate, copy, paste, hide, lock), Layers popover, minimap.
+fit. Overlapping boxes, of the person or suggested: boxes are drawn largest first (a box inside another lies on
+top), a press takes the selected box when it is under the pointer (so it can be dragged from anywhere inside it) and
+else the smallest box there, and a click that does not move goes on to the next box under the pointer, smallest first
+and round again; the Shapes tab reaches any box too. A suggested box that was moved keeps its place, marked as
+edited, while another one is selected, until it is accepted (as corrected) or rejected; Esc in its Correct state puts
+it back. Delete and Delete box reject the selected suggested box when no box of the person is selected. Planned:
+context menu (duplicate, copy, paste, hide, lock), Layers popover, minimap.
 
 **Complete and "not here"** (built for boxes; family contract 2.4): without a negative signal a missing box is
 unknown, never background. The image state is shown with an icon and a word in the strip over the image and in

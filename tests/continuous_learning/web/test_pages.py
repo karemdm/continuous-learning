@@ -2344,6 +2344,71 @@ def test_the_box_screen_has_the_review_queue_and_the_threshold_of_the_design():
     assert ".label-stage > .box-threshold { grid-row: 5;" in css
 
 
+@needs_node
+def test_a_box_inside_another_can_be_selected_and_a_repeated_click_walks_the_boxes_under_the_pointer():
+    # issue #627: the outer suggestion took every click, so the box inside it could not be selected
+    items = (
+        '[{id: "outer", bbox: [0, 0, 0.8, 0.9]}, {id: "inner", bbox: [0.1, 0.4, 0.3, 0.4]},'
+        ' {id: "far", bbox: [0.85, 0, 0.1, 0.1]}]'
+    )
+    under = f"boxesUnder({items}, {{x: 0.2, y: 0.5}})"
+    expression = (
+        f'[{under}, pressTarget({under}, null), pressTarget({under}, "outer"), clickTarget({under}, "outer"),'
+        f' clickTarget({under}, "inner"), clickTarget({under}, "far"),'
+        f" boxesUnder({items}, {{x: 0.5, y: 0.95}}), pressTarget([], null), clickTarget([], null),"
+        f" drawOrder({items}).map((item) => item.id)]"
+    )
+    shown = node_json(
+        ("components", "box-pick.js"), "boxesUnder, pressTarget, clickTarget, drawOrder", expression
+    )
+    assert shown == [
+        ["inner", "outer"],  # the smallest first
+        "inner",  # nothing selected: the smallest box under the pointer
+        "outer",  # the selected box keeps the press, so it can be dragged from inside the other one
+        "inner",  # a click on it goes on to the next box under the pointer
+        "outer",  # and round again
+        "inner",  # a box that is not under the pointer gives way to the smallest one
+        [],
+        None,
+        None,
+        ["outer", "inner", "far"],  # drawn largest first: a box inside another lies on top
+    ]
+
+
+def test_a_moved_suggestion_keeps_its_place_and_delete_rejects_a_suggestion():
+    # issue #627: selecting another suggestion put a moved one back, and Delete did nothing on a suggestion
+    review = read_static("js", "components", "box-review.js")
+    select = review[review.index("  function select(id, say = false) {") :]
+    select = select[: select.index("\n  }\n")]
+    assert "edits.delete" not in select and "editing = id !== null && edits.has(id);" in select
+    assert "pressTarget(under, selectedId)" in review and "clickTarget(was.under, was.before)" in review
+    screen = read_static("js", "components", "box-screen.js")
+    assert (
+        "handler: () => deleteSelection() }" in screen
+        and 'addEventListener("click", () => deleteSelection())' in screen
+    )
+    remove = screen[screen.index("  function deleteSelection() {") :]
+    remove = remove[: remove.index("\n  }\n")]
+    assert "editor.deleteSelected()" in remove and "answerSuggestion(true)" in remove
+    assert 'q("#label-clear").disabled = box === null && !review.active();' in screen
+    editor = read_static("js", "components", "box-editor.js")
+    assert "pressTarget(under, selectedId)" in editor and "clickTarget(done.under, done.before)" in editor
+
+
+def test_the_shapes_tab_lists_the_suggestions_with_select_hide_and_reject():
+    # issue #627: the Shapes tab listed only the boxes of the person, not the suggestions on the image
+    screen = read_static("js", "components", "box-screen.js")
+    assert "review.list(), review.selected()?.id ?? null)" in screen
+    assert "review?.setHidden(guesses, isolated)" in screen and "rejectSuggestion(id)" in screen
+    shapes = read_static("js", "components", "shape-list.js")
+    assert "onDelete(box.id, true)" in shapes and "toggleEye(box, event.shiftKey, guess)" in shapes
+    assert "onSelect(box.id, guess)" in shapes and "const split = splitKeys(hidden);" in shapes
+    review = read_static("js", "components", "box-review.js")
+    assert "const visible = (item) => shown(item) && !hiddenIds.has(item.id);" in review
+    css = read_static("css", "label.css")
+    assert ".shape-row.is-suggestion .class-swatch" in css
+
+
 def test_the_box_editor_follows_the_measures_of_the_design():
     editor = read_static("js", "components", "box-editor.js")
     assert "export const OPACITY_STEPS = [0, 20, 35, 70, 100];" in editor
@@ -2505,10 +2570,10 @@ def test_the_right_panel_of_boxes_starts_at_the_top_and_keeps_its_row_actions_qu
     assert "grid-template-columns: 24px auto minmax(0, 1fr) 14px 24px;" in css
     shapes = read_static("js", "components", "shape-list.js")
     assert 'class: "btn btn-ghost btn-icon shape-eye"' in shapes and "createMenu" in shapes
-    assert "toggleEye(box, event.shiftKey)" in shapes and "onVisibility" in shapes
+    assert "toggleEye(box, event.shiftKey, guess)" in shapes and "onVisibility" in shapes
     assert "shape-delete" not in shapes  # no permanent delete icon on every row
     screen = read_static("js", "components", "box-screen.js")
-    assert "count: () => shapes.count()" in screen  # "Shapes 45" in the tab
+    assert "count: () => shapes.total()" in screen  # "Shapes 45" in the tab: boxes and suggestions
     assert "shapes.resetView()" in screen  # the next image shows every box
     tabs = read_static("js", "components", "label-tabs.js")
     assert 'class: "tab-count"' in tabs

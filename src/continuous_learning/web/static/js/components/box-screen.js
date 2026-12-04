@@ -7,8 +7,10 @@
  * the image adjustments. A new box takes the current class (the one highlighted in the Classes tab; keys 1 to 9 or
  * the search set it, and also change the class of the selected box). Everything works with the keyboard alone:
  * Enter with the Box tool adds a box in the middle of the view, the arrows move the selected box (Shift: 10 px),
- * Ctrl and the arrows resize it, Tab walks the boxes, Delete removes, Ctrl+Z and Ctrl+Shift+Z undo and redo, Esc
- * cancels. O cycles the fill (0, 20, 35, 70, 100 %), holding H hides the boxes and T goes to the next type.
+ * Ctrl and the arrows resize it, Tab walks the boxes, Delete removes (a suggested box: rejects it), Ctrl+Z and
+ * Ctrl+Shift+Z undo and redo, Esc cancels. Overlapping boxes can always be reached: the smallest one under the
+ * pointer takes a click, a repeated click goes to the next one, and the Shapes tab lists every box and suggestion
+ * with its eye (issue #627). O cycles the fill (0, 20, 35, 70, 100 %), holding H hides the boxes and T goes to the next type.
  *
  * Negatives are explicit (family contract 2.4): "Mark complete" (Ctrl+Enter) says every object of the image is
  * drawn, so the rest is background; N marks the current class "not here"; an image with no boxes offers "Nothing
@@ -315,6 +317,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     imageId: () => queue.current()?.id ?? null,
     onChange: () => undefined,
   });
+  let panelReady = false;  // the Shapes tab is made below the review, which may draw before it
   const review = createBoxReview({
     host: canvas.layer("suggestions"),
     projectId: project.id,
@@ -322,7 +325,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     session,
     classOf: (id) => byId.get(id),
     imageId: () => queue.current()?.id ?? null,
-    onChange: () => { paintCurrent(); paintThreshold(); },
+    onChange: () => { paintCurrent(); paintThreshold(); if (panelReady) { paintShapes(); } },
     onSaved: reviewSaved,
     onChanged: (model) => {
       if (model !== null && model !== loadedModel) {
@@ -330,6 +333,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       }
     },
     announce: (text) => announce(text),
+    onPick: () => { if (editor.selected()) { editor.select(null); } },  // the strip and Delete go to the suggestion
+    onHover: (id) => shapes.setHover(id, true),
   });
 
   let queueOpen = (readSetting(QUEUE_KEY) ?? (window.matchMedia(QUEUE_OPEN_FROM).matches ? "open" : "closed")) === "open";
@@ -366,7 +371,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     onComplete: () => toggleComplete(true),
     onPeek: (on) => editor.setPeek(on),
     onDuplicate: () => { const box = editor.selected(); if (box) { editor.duplicate(box.id); } },
-    onDelete: () => editor.deleteSelected(),
+    onDelete: () => deleteSelection(),
     moreItems: () => [
       { label: t("ui.draw.previous"), icon: "back", disabled: queue.index() <= 0, onSelect: () => queue.move(-1) },
       { label: t("ui.draw.next"), icon: "open", disabled: queue.index() < 0 || queue.index() >= queue.state().total - 1, onSelect: () => queue.move(1) },
@@ -380,14 +385,14 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   const info = createLabelInfo({ onForget: (classId) => forgetRejected(classId) });
   const shapes = createShapeList({
     classOf: (id) => byId.get(id),
-    describe: (box) => editor.describe(box),
+    describe: (box, guess) => (guess ? review.describeOne(box.id) : editor.describe(box)),
     sizeOf: (box) => editor.sizeText(box),
-    onSelect: (id) => { editor.select(id); canvas.element.focus({ preventScroll: true }); },
-    onHover: (id) => editor.setHover(id),
-    onDelete: (id) => editor.deleteBox(id),
+    onSelect: (id, guess) => { selectShape(id, guess); canvas.element.focus({ preventScroll: true }); },
+    onHover: (id, guess) => { editor.setHover(guess ? null : id); review.setHover(guess ? id : null); },
+    onDelete: (id, guess) => { if (guess) { rejectSuggestion(id); } else { editor.deleteBox(id); } },
     onPresent: (classId) => toggleAbsent(classId),
     onDuplicate: (id) => editor.duplicate(id),
-    onVisibility: (hidden, isolated) => editor?.setVisibility(hidden, isolated),
+    onVisibility: (hidden, isolated, guesses) => { editor?.setVisibility(hidden, isolated); review?.setHidden(guesses, isolated); },
     onHideAll: (on) => { editor?.setPeek(on); review?.setPeek(on); errorLayer.setPeek(on); },
   });
   draw.save.addEventListener("click", () => retryLast?.());  // the sign of a failed save retries it
@@ -400,13 +405,14 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   const tabs = createLabelTabs({
     tabs: [
       { id: "classes", label: "ui.label.classes", panel: q("#label-panel-classes") },
-      { id: "shapes", label: "ui.boxes.shapes.tab", panel: shapes.element, count: () => shapes.count() },
+      { id: "shapes", label: "ui.boxes.shapes.tab", panel: shapes.element, count: () => shapes.total() },
       { id: "info", label: "ui.label.tab.info", panel: info.element },
     ],
     initial: readSetting(TAB_KEY, "classes"),
     onChange: (id) => writeSetting(TAB_KEY, id),
   });
   q("#label-panel-info").remove();
+  panelReady = true;
   q("#label-tabs").append(tabs.element);
   const picker = createClassPicker({
     classes,
@@ -719,7 +725,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     const item = box ? byId.get(box.class_id) : null;
     holder.classList.toggle("is-labeled", Boolean(item));
     holder.style.setProperty("--c", item ? item.color : "transparent");
-    q("#label-clear").disabled = box === null;
+    q("#label-clear").disabled = box === null && !review.active();
     q("#label-undo").disabled = !image || !session.canUndo(image.id);
     redo.disabled = !image || !session.canRedo(image.id);
     draw?.setClass(byId.get(currentId) ?? null);
@@ -800,6 +806,45 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
+   * Select a row of the Shapes tab: a box of the person, or a suggestion (the box is then deselected so the strip
+   * shows the answers of the suggestion).
+   * @param {string} id - the id of the box or of the suggestion.
+   * @param {boolean} guess - true for a suggestion.
+   */
+  function selectShape(id, guess) {
+    if (!guess) {
+      editor.select(id);
+      return;
+    }
+    if (editor.selected()) {
+      editor.select(null);
+    }
+    review.select(id, true);
+  }
+
+  /**
+   * Delete the selected box, or reject the selected suggestion when no box is selected (Delete, "Delete box").
+   */
+  function deleteSelection() {
+    if (editor.selected()) {
+      editor.deleteSelected();
+    } else if (review.active()) {
+      answerSuggestion(true);
+    }
+  }
+
+  /**
+   * Reject one suggestion (Delete or Reject on its row of the Shapes tab), and open the next image when it was the
+   * last one of this image.
+   * @param {string} id - the suggestion.
+   */
+  function rejectSuggestion(id) {
+    if (review.rejectOne(id) && review.count() === 0 && autoAdvance) {
+      queue.move(1);
+    }
+  }
+
+  /**
    * Answer the selected suggested box, and open the next image when it was the last one of this image.
    * @param {boolean} reject - true for Reject, false for Accept.
    */
@@ -877,7 +922,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
    */
   function paintShapes() {
     const state = currentState();
-    shapes.update(editor.boxes(), selectedId, state ? { complete: state.complete, absent: state.absent } : null);
+    shapes.update(editor.boxes(), selectedId, state ? { complete: state.complete, absent: state.absent } : null, review.list(), review.selected()?.id ?? null);
     tabs.refresh();
     paintButtons();
   }
@@ -1404,7 +1449,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   q("#label-fit").addEventListener("click", () => canvas.fit());
   q("#label-undo").addEventListener("click", () => travel(true));
   redo.addEventListener("click", () => travel(false));
-  q("#label-clear").addEventListener("click", () => editor.deleteSelected());
+  q("#label-clear").addEventListener("click", () => deleteSelection());
   fillButton.addEventListener("click", cycleFill);
   completeButton.addEventListener("click", () => toggleComplete());
   q("#label-queue-close").addEventListener("click", () => setQueueOpen(false));
@@ -1430,7 +1475,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       { codes: ["ArrowLeft"], label: "←", description: () => t("ui.label.keys.previous"), handler: () => queue.move(-1) },
       { codes: ["ArrowRight"], label: "→", description: () => t("ui.label.keys.next"), handler: () => queue.move(1) },
       { match: (event) => event.code === "Tab" && onImage(event.target), label: "Tab", description: () => t("ui.boxes.keys.walk"), handler: (event) => { if (review.count() > 0) { review.walk(event.shiftKey ? -1 : 1); return; } const box = editor.walk(event.shiftKey ? -1 : 1); if (box) { announce(editor.describe(box)); } } },
-      { codes: ["Delete", "Backspace"], label: "Delete", description: () => t("ui.boxes.keys.delete"), handler: () => editor.deleteSelected() },
+      { codes: ["Delete", "Backspace"], label: "Delete", description: () => t("ui.boxes.keys.delete"), handler: () => deleteSelection() },
       { codes: ["KeyZ"], mod: true, label: "Ctrl / ⌘ + Z", description: () => t("ui.label.keys.undo"), handler: () => travel(true) },
       { match: (event) => (event.code === "KeyZ" && event.shiftKey) || event.code === "KeyY", mod: true, label: "Ctrl / ⌘ + Shift + Z", description: () => t("ui.boxes.keys.redo"), handler: () => travel(false) },
       { codes: ["Escape"], label: "Esc", description: () => t("ui.boxes.keys.escape"), handler: () => { if (review.editing()) { review.setEditing(false); } else if (!editor.cancel()) { if (editor.selected()) { editor.select(null); } else if (draw.isOpen()) { draw.close(); } else { setTool("select"); } } } },

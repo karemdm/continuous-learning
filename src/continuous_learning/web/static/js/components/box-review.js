@@ -10,6 +10,13 @@
  * `label_conflict`) reads the image again. One toast per answer offers Undo, and Ctrl+Z takes the last answer of the
  * image back with the route of the server.
  *
+ * Overlapping boxes (issue #627): the smallest box under the pointer takes a press, the selected one keeps it while
+ * it is under the pointer (to drag it), and a click that does not move goes on to the next box under the pointer
+ * (`box-pick.js`); the boxes are drawn largest first, so a box inside another lies on top. A box the person moved
+ * keeps its place when another one is selected: it waits, marked as edited, until it is accepted (as `corrected`)
+ * or rejected; Esc in the Correct state puts it back. The Shapes list shows every suggestion that is drawn, selects
+ * it, hides it (the eye: not drawn and not clicked, still waiting for an answer) and rejects it (Delete).
+ *
  * The threshold (the slider of the screen) only hides: a suggestion whose score is under it is not drawn, not walked
  * and not answered by the keys, but it stays in the label file and comes back when the slider moves down. "Accept all
  * in this image" answers the Likely boxes that are shown, as `accepted_batch` (they stay reviewed but do not teach),
@@ -24,6 +31,7 @@ import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 import { typePath } from "../shell/types.js";
 import { clampBox, HANDLES, resizeBox } from "./box-editor.js";
+import { boxesUnder, clickTarget, drawOrder, pressTarget } from "./box-pick.js";
 import { createSuggestions } from "./label-suggestion.js";
 import { levelText, suggestionChip } from "./provenance-chip.js";
 
@@ -57,12 +65,14 @@ export function sameBox(a, b) {
  * @param {Function} options.onChanged - called with the version (or null) when the server refused an answer because a
  *   newer version replaced the suggestion: nothing was stored, and the screen offers the new version with Show.
  * @param {Function} options.announce - says a sentence through the live strip.
+ * @param {Function} [options.onPick] - called with the id of a suggestion the person pressed on the image.
+ * @param {Function} [options.onHover] - called with the id of the hovered suggestion, or null.
  * @returns {Object} the review: `open`, `prefetch`, `clear`, `setImage`, `setZoom`, `setPeek`, `setThreshold`, `setLevels`, `tally`,
  *   `count`, `selected`, `index`, `active`, `editing`, `setEditing`, `walk`, `select`, `accept`, `reject`,
- *   `acceptable`, `acceptAll`, `setClass`, `nudge`, `resizeBy`, `look`, `redraw`, `undo`, `canUndo`, `forgetUndo`
- *   and `refresh`.
+ *   `rejectOne`, `acceptable`, `acceptAll`, `setClass`, `nudge`, `resizeBy`, `look`, `list`, `setHidden`, `setHover`, `describeOne`,
+ *   `redraw`, `undo`, `canUndo`, `forgetUndo` and `refresh`.
  */
-export function createBoxReview({ host, projectId, type, session, classOf, imageId, onChange, onSaved, onChanged, announce }) {
+export function createBoxReview({ host, projectId, type, session, classOf, imageId, onChange, onSaved, onChanged, announce, onPick = () => {}, onHover = () => {} }) {
   const base = typePath(projectId, type);
   const reader = createSuggestions({ projectId, type });
   const surface = el("div", { class: "sg-surface" });
@@ -84,11 +94,19 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
   let threshold = 0;
   /** The levels the toggles of the bar show; a level that is off is hidden like a score under the slider. */
   let levels = new Set(["likely", "uncertain"]);
+  /** The suggestions the eye of the Shapes list hides (not drawn, not clicked, not walked; still waiting). */
+  let hiddenIds = new Set();
+  /** The class the Shapes list shows alone (the suggestions of the others are dimmed), or null. */
+  let isolatedClass = null;
+  let hoverId = null;
 
   const minW = () => Math.min(1, MIN_IMAGE_PX / size.width);
   const minH = () => Math.min(1, MIN_IMAGE_PX / size.height);
   const shown = (item) => Number(item.score ?? 0) >= threshold && levels.has(item.level);
   const waiting = () => items.filter((item) => !item.pending && shown(item));
+  const visible = (item) => shown(item) && !hiddenIds.has(item.id);
+  const reachable = () => waiting().filter(visible);
+  const onScreen = () => reachable().map((item) => ({ id: item.id, bbox: boxOf(item) }));
 
   /**
    * Give the box on screen of a suggestion (the one the person moved, or the suggested one).
@@ -168,7 +186,7 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
     const box = el(
       "div",
       {
-        class: `sg-box is-${item.level}${selected ? " is-selected" : ""}${item.pending ? " is-pending" : ""}${edits.has(item.id) ? " is-edited" : ""}`,
+        class: `sg-box is-${item.level}${selected ? " is-selected" : ""}${item.pending ? " is-pending" : ""}${edits.has(item.id) ? " is-edited" : ""}${item.id === hoverId ? " is-hovered" : ""}${isolatedClass !== null && classIdOf(item) !== isolatedClass ? " is-apart" : ""}`,
         "data-sg": item.id,
         role: "img",
         "aria-label": describe(item),
@@ -191,10 +209,19 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
    * Draw every suggestion again (the layer holds at most a few hundred boxes) and tell the screen.
    */
   function render() {
-    const drawn = items.filter(shown);
+    const drawn = drawOrder(items.filter(visible).map((item) => ({ id: item.id, bbox: boxOf(item), item })));
     surface.classList.toggle("is-dense", drawn.length >= DENSE_FROM);
-    surface.replaceChildren(...drawn.map(node));
+    surface.replaceChildren(...drawn.map((entry) => node(entry.item)));
     onChange();
+  }
+
+  /**
+   * Mark the hovered suggestion on the image without drawing the rest again.
+   */
+  function paintHover() {
+    for (const box of surface.children) {
+      box.classList.toggle("is-hovered", box.dataset.sg === hoverId);
+    }
   }
 
   /**
@@ -209,16 +236,15 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
   }
 
   /**
-   * Make a suggestion the selected one.
+   * Make a suggestion the selected one. A box the person moved or reclassified keeps that change (it waits for an
+   * answer), and selecting it again goes back to its Correct state.
    * @param {string|null} id - its id, or null.
    * @param {boolean} [say=false] - true to say it through the live strip (walking with the keyboard).
    */
   function select(id, say = false) {
-    if (id !== selectedId && editing) {
-      edits.delete(selectedId);
-      editing = false;
-    }
+    editing = id !== null && edits.has(id);
     selectedId = id;
+    hoverId = null;  // which box the pointer would take changed with the selection
     render();
     const item = items.find((entry) => entry.id === id);
     if (say && item) {
@@ -232,7 +258,7 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
    * @returns {string|null} its id, or null when none is left.
    */
   function following(id) {
-    const rest = waiting();
+    const rest = reachable();
     const at = rest.findIndex((item) => item.id === id);
     const next = rest[at + 1] ?? rest[at - 1] ?? null;
     return next && next.id !== id ? next.id : null;
@@ -266,11 +292,12 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
     found = reading && reading.has_suggestion ? reading : null;
     items = found ? found.boxes.map((box) => ({ ...box, pending: false })) : [];
     edits.clear();
+    hiddenIds = new Set([...hiddenIds].filter((hidden) => items.some((item) => item.id === hidden)));
     editing = false;
-    selectedId = waiting()[0]?.id ?? null;
+    selectedId = reachable()[0]?.id ?? null;
     render();
     if (selectedId !== null) {
-      announce(describe(waiting()[0]));
+      announce(describe(reachable()[0]));
     }
   }
 
@@ -384,9 +411,9 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
     }
     const op = operation(item, reject);
     item.pending = true;
-    editing = false;
     const next = following(item.id);
     selectedId = next;
+    editing = next !== null && edits.has(next);
     render();
     const nextItem = items.find((entry) => entry.id === next);
     const named = classOf(op.class_id ?? item.class_id)?.name ?? item.class_id;
@@ -420,7 +447,7 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
       edits.delete(item.id);
     }
     editing = false;
-    selectedId = waiting()[0]?.id ?? null;
+    selectedId = reachable()[0]?.id ?? null;
     render();
     const run = found?.run ?? group[0].run ?? null;
     chains.set(id, (chains.get(id) ?? Promise.resolve()).then(() => sendAll(id, group, run)));
@@ -518,7 +545,8 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
   }
 
   /**
-   * Finish a drag: leave the box where it is and enter the Correct state, or just select it when it was a click.
+   * Finish a drag: leave the box where it is and enter the Correct state. A click (no move) on a box that was
+   * already selected goes on to the next box under the pointer, so repeated clicks reach every overlapping box.
    */
   function drop() {
     window.removeEventListener("pointermove", dragged);
@@ -530,8 +558,11 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
       return;
     }
     if (!was.moved) {
-      edits.delete(was.item.id);
-      select(was.item.id);
+      const next = was.handle ? was.item.id : clickTarget(was.under, was.before) ?? was.item.id;
+      if (next !== selectedId) {
+        select(next, true);
+        onPick(next);
+      }
       return;
     }
     editing = true;
@@ -563,20 +594,46 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
     if (event.button !== 0 || !box || (event.pointerType === "touch" && !event.isPrimary)) {
       return;
     }
-    const item = items.find((entry) => entry.id === box.dataset.sg);
+    const at = toImage(event);
+    const handle = target.closest("[data-handle]")?.dataset.handle ?? null;
+    // a handle belongs to the selected box; elsewhere the box is found by geometry, not by the element on top
+    const under = boxesUnder(onScreen(), at);
+    const id = handle ? box.dataset.sg : pressTarget(under, selectedId);
+    const item = items.find((entry) => entry.id === id);
     if (!item || item.pending) {
       return;
     }
     event.stopPropagation();  // the canvas does not pan under a suggestion
+    const before = selectedId;
     if (item.id !== selectedId) {
       select(item.id, true);
+      onPick(item.id);
     }
-    gesture = { item, handle: target.closest("[data-handle]")?.dataset.handle ?? null, start: toImage(event), startX: event.clientX, startY: event.clientY, origin: [...boxOf(item)], moved: false };
+    gesture = { item, handle, under, before, start: at, startX: event.clientX, startY: event.clientY, origin: [...boxOf(item)], moved: false };
     window.addEventListener("pointermove", dragged);
     window.addEventListener("pointerup", drop);
     window.addEventListener("pointercancel", drop);
   });
   surface.addEventListener("dblclick", (event) => event.stopPropagation());  // a double click never zooms
+  surface.addEventListener("pointermove", (event) => {
+    if (gesture || event.pointerType === "touch") {
+      return;
+    }
+    const over = event.target instanceof Element && event.target.closest("[data-sg]");
+    const id = over ? pressTarget(boxesUnder(onScreen(), toImage(event)), selectedId) : null;
+    if (id !== hoverId) {
+      hoverId = id;
+      paintHover();
+      onHover(id);
+    }
+  });
+  surface.addEventListener("pointerleave", () => {
+    if (hoverId !== null && !gesture) {
+      hoverId = null;
+      paintHover();
+      onHover(null);
+    }
+  });
 
   return {
     open,
@@ -647,9 +704,9 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
      */
     setThreshold(value) {
       threshold = value;
-      if (!waiting().some((entry) => entry.id === selectedId)) {
+      if (!reachable().some((entry) => entry.id === selectedId)) {
         editing = false;
-        selectedId = waiting()[0]?.id ?? null;
+        selectedId = reachable()[0]?.id ?? null;
       }
       render();
     },
@@ -659,9 +716,9 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
      */
     setLevels(next) {
       levels = new Set(next);
-      if (!waiting().some((entry) => entry.id === selectedId)) {
+      if (!reachable().some((entry) => entry.id === selectedId)) {
         editing = false;
-        selectedId = waiting()[0]?.id ?? null;
+        selectedId = reachable()[0]?.id ?? null;
       }
       render();
     },
@@ -710,7 +767,7 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
      * @returns {boolean} true when there is a suggestion to select.
      */
     walk(step) {
-      const rest = waiting();
+      const rest = reachable();
       if (rest.length === 0) {
         return false;
       }
@@ -721,6 +778,57 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
     select,
     accept: () => answer(false),
     reject: () => answer(true),
+    /**
+     * Reject one suggestion (Delete on its row of the Shapes list).
+     * @param {string} id - the suggestion.
+     * @returns {boolean} true when it was answered.
+     */
+    rejectOne(id) {
+      if (!items.some((entry) => entry.id === id && !entry.pending)) {
+        return false;
+      }
+      selectedId = id;
+      return answer(true);
+    },
+    /**
+     * Give the suggestions the Shapes list shows: those the slider and the levels show, waiting for an answer.
+     * @returns {Array<{id: string, class_id: string, bbox: number[], level: string, edited: boolean}>} one row per
+     *   suggestion, in review order, with the class and the box on screen.
+     */
+    list() {
+      return waiting().map((item) => ({ id: item.id, class_id: classIdOf(item), bbox: [...boxOf(item)], level: item.level, edited: edits.has(item.id) }));
+    },
+    /**
+     * Hide suggestions (the eye of the Shapes list) and dim those of the other classes.
+     * @param {Set<string>} ids - the suggestions to hide.
+     * @param {string|null} classId - the class shown alone, or null.
+     */
+    setHidden(ids, classId) {
+      hiddenIds = new Set(ids);
+      isolatedClass = classId;
+      if (selectedId !== null && hiddenIds.has(selectedId)) {
+        selectedId = following(selectedId);
+        editing = selectedId !== null && edits.has(selectedId);
+      }
+      render();
+    },
+    /**
+     * Highlight a suggestion (the Shapes list hovers its row).
+     * @param {string|null} id - the suggestion, or null.
+     */
+    setHover(id) {
+      hoverId = id;
+      paintHover();
+    },
+    /**
+     * Describe one suggestion for a screen reader (its row in the Shapes list).
+     * @param {string} id - the suggestion.
+     * @returns {string} the sentence, or "" when it is not on the image.
+     */
+    describeOne(id) {
+      const item = items.find((entry) => entry.id === id);
+      return item ? describe(item) : "";
+    },
     /**
      * Give the selected suggestion another class before it is accepted (a digit in the Correct state).
      * @param {string} classId - the class.

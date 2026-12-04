@@ -361,6 +361,17 @@ def test_answers_keep_the_threshold_and_the_level():
     assert detect.reviewable_images(answers, {}) == 1 and detect.reviewable_images(answers, {"a": kept}) == 0
 
 
+def test_answers_leave_out_an_uncertain_part_of_a_better_box_of_its_class():
+    choice = detect.DetectChoice(
+        Families().get("fake-detect"), {"id": "mean"}, "cpu", {"score_threshold": 0.3}
+    )
+    person = PredictedBox("c1", (0.2, 0.1, 0.3, 0.8), 0.7)
+    legs = PredictedBox("c1", (0.22, 0.5, 0.26, 0.38), 0.4)
+    answers = detect.answers_from({"a": [person, legs]}, choice, 0.8, 3, "j1")
+    assert [item["bbox"] for item in answers["a"]["boxes"]] == [[0.2, 0.1, 0.3, 0.8]]
+    assert detect.level_counts(answers, {}) == {"likely": 0, "uncertain": 1}
+
+
 def test_licences_leave_out_none_and_keep_research_only():
     family = Families().get("fake-detect")
     assert detect.licences_of(family) == (["Apache-2.0"], False)

@@ -14,7 +14,9 @@
  * Tools: `select` (click selects, drag moves, handles resize, empty space pans when zoomed), `box` (drag draws a
  * box of the current class and keeps the tool; two clicks, one per corner, draw it without dragging) and `pan`
  * (the canvas takes the pointer). A drag shorter than 4
- * screen pixels is a click. Every finished change is handed to `onCommit` with the whole new list (the screen
+ * screen pixels is a click. Overlapping boxes follow `box-pick.js`: boxes are drawn largest first, a press takes
+ * the selected box when it is under the pointer and else the smallest one there, and a click on the selected box
+ * goes on to the next box under the pointer. Every finished change is handed to `onCommit` with the whole new list (the screen
  * keeps the undo history and saves); while dragging only the moved element is restyled, so 100 boxes stay smooth.
  * @module components/box-editor
  */
@@ -23,6 +25,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { boxesUnder, clickTarget, drawOrder, pressTarget } from "./box-pick.js";
 import { onColor } from "./class-chip.js";
 
 /** The eight handles of a selected box: corners and sides. */
@@ -286,7 +289,7 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
    */
   function render() {
     const rect = surface.getBoundingClientRect();
-    const nodes = boxes.filter((box) => !hiddenIds.has(box.id)).map((box) => {
+    const nodes = drawOrder(boxes.filter((box) => !hiddenIds.has(box.id))).map((box) => {
       const item = classOf(box.class_id);
       const selected = box.id === selectedId;
       const hovered = box.id === hoverId;
@@ -424,7 +427,9 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
     const touch = event.pointerType === "touch";
     const frame = shapes.querySelector(".box-shape.is-selected")?.getBoundingClientRect();
     const handle = touch ? (frame ? pickHandle(frame, event.clientX, event.clientY) : null) : event.target.closest?.("[data-handle]")?.dataset.handle;
-    const node = event.target.closest?.("[data-box]");
+    // the box is found by geometry, not by the element on top, so a box inside another one can be reached
+    const under = event.target.closest?.("[data-box]") ? boxesUnder(boxes.filter((box) => !hiddenIds.has(box.id)), at) : [];
+    const picked = pressTarget(under, selectedId);
     if (tool === "box") {
       event.stopPropagation();
       surface.setPointerCapture(event.pointerId);
@@ -438,14 +443,15 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
       gesture = { kind: "resize", handle, touch, start: at, startX: event.clientX, startY: event.clientY, origin: [...box.bbox], bbox: [...box.bbox], node: shapes.querySelector(`[data-box="${CSS.escape(box.id)}"]`) };
       return;
     }
-    if (node) {
+    if (picked !== null) {
       event.stopPropagation();
       surface.setPointerCapture(event.pointerId);
-      if (node.dataset.box !== selectedId) {
-        select(node.dataset.box);
+      const before = selectedId;
+      if (picked !== selectedId) {
+        select(picked);
       }
-      const box = boxes.find((item) => item.id === node.dataset.box);
-      gesture = { kind: "move", touch, start: at, startX: event.clientX, startY: event.clientY, origin: [...box.bbox], bbox: [...box.bbox], node: shapes.querySelector(`[data-box="${CSS.escape(box.id)}"]`) };
+      const box = boxes.find((item) => item.id === picked);
+      gesture = { kind: "move", under, before, touch, start: at, startX: event.clientX, startY: event.clientY, origin: [...box.bbox], bbox: [...box.bbox], node: shapes.querySelector(`[data-box="${CSS.escape(box.id)}"]`) };
       return;
     }
     if (selectedId !== null) {
@@ -518,6 +524,13 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
     }
     corner = null;
     showCorner(null);
+    if (event.type !== "pointercancel" && !moved && done.kind === "move") {
+      const next = clickTarget(done.under, done.before);
+      if (next !== null && next !== selectedId) {
+        select(next);  // a click on the selected box goes on to the next box under the pointer
+        return;
+      }
+    }
     if (event.type === "pointercancel" || !moved || done.bbox === null) {
       render();
       return;
