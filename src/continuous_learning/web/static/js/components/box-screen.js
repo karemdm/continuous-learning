@@ -63,6 +63,8 @@ const QUEUE_KEY = "label_queue";
 /** The order of To label and Suggestions to review, remembered per project and type (as in classification). */
 const ORDER_KEY = "label_order";
 const TAB_KEY = "label_box_tab";
+/** The queue tab (To label, Suggestions to review, Labeled) the person was on, remembered per project and type. */
+const SEGMENT_KEY = "label_segment";
 const QUEUE_OPEN_FROM = "(min-width: 1600px)";
 const SUMMARY_DELAY_MS = 600;
 const PRELOAD_AHEAD = 2;
@@ -74,6 +76,8 @@ const EMPTY_TITLES = { review: "ui.boxes.empty.title.review", labeled: "ui.boxes
 const HOLD_MS = 350;  // H held longer than this only peeks; a shorter tap toggles
 const AUTO_KEY = "label_auto_advance";
 const UNDO_TOAST_MS = 5000;
+/** The toasts that offer Undo replace each other: a run of images marked complete leaves one toast, not a stack over the image. */
+const UNDO_GROUP = "box-undo";
 
 /**
  * Tell whether an image counts as labeled in a type of boxes: it has a box, the complete mark or a class marked
@@ -83,6 +87,24 @@ const UNDO_TOAST_MS = 5000;
  */
 function isLabeled(state) {
   return state.boxes.length > 0 || state.complete || state.absent.length > 0;
+}
+
+/**
+ * Pick the queue tab the screen opens on: the one the person was on when it still has images, else the first that has
+ * some (To label, then Suggestions to review, then Labeled).
+ * @param {string|null} saved - the tab remembered (null when none).
+ * @param {Object|null} counts - the counts of the review (`to_label`, `to_review`, `labeled`), or null when unknown.
+ * @returns {"to_label"|"review"|"labeled"} the tab.
+ */
+export function startSegment(saved, counts) {
+  if (!counts) {
+    return SEGMENTS.includes(saved) ? saved : "to_label";
+  }
+  const size = { to_label: counts.to_label, review: counts.to_review, labeled: counts.labeled };
+  if (SEGMENTS.includes(saved) && (size[saved] ?? 0) > 0) {
+    return saved;
+  }
+  return counts.to_label === 0 ? (counts.to_review > 0 ? "review" : "labeled") : "to_label";
 }
 
 /**
@@ -210,9 +232,10 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   if (signal.aborted) {
     return;
   }
+  const segmentKey = `${SEGMENT_KEY}.${project.id}.${project.type}`;
   let filter = asked
     ? segmentFilter(asked.segment, asked.level ?? null)
-    : segmentFilter(counts && counts.to_label === 0 ? (counts.to_review > 0 ? "review" : "labeled") : "to_label");
+    : segmentFilter(startSegment(readSetting(segmentKey), counts));
   /** The version whose suggestions the list on screen shows; a newer one is offered with Show, never swapped in. */
   let loadedModel = counts?.model ?? null;
   let currentId = classes[0].id;
@@ -276,6 +299,9 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       writeSetting(orderKey, order);
     }
     filter = state.segment === null ? withClassIds(ALL, classIds) : segmentFilter(state.segment, state.level, state.status);
+    if (state.segment !== null) {
+      writeSetting(segmentKey, state.segment);  // "Show everything" is not a tab: the last tab stays remembered
+    }
     filters.set(filter);
     queue.reload(filter);
     if (held) {
@@ -283,6 +309,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     }
   }
 
+  let firstLoad = true;  // until the first list is in: the image area shows a quiet placeholder, not the empty state
   let editor = null;  // set right below; the canvas may report its zoom before
   let draw = null;  // Draw mode, made once the stage has its parts
   const canvas = createLabelCanvas({
@@ -542,7 +569,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       showHelpOnce();
       if (empty || wasHeld) {
         const imageId = queue.current().id;
-        showToast(t(wasHeld ? "ui.boxes.complete.done_held" : "ui.boxes.complete.done"), { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), onAction: () => undoOn(imageId), timeout: UNDO_TOAST_MS });
+        showToast(t(wasHeld ? "ui.boxes.complete.done_held" : "ui.boxes.complete.done"), { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), onAction: () => undoOn(imageId), timeout: UNDO_TOAST_MS, group: UNDO_GROUP });
       }
       if (autoAdvance) {
         queue.move(1);
@@ -565,6 +592,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       actionLabel: t("ui.label.undo"),
       onAction: () => undoOn(image.id),
       timeout: UNDO_TOAST_MS,
+      group: UNDO_GROUP,
     });
   }
 
@@ -656,9 +684,11 @@ export async function mountBoxes(root, project, signal, scope, restart) {
    * Show the queue count and enable the buttons that depend on the position.
    */
   function paintQueue() {
-    const { total } = queue.state();
+    const { total, loading } = queue.state();
     const index = queue.index();
-    q("#label-position").textContent = index < 0 ? t("ui.label.queue.empty") : t("ui.label.position", { index: formatNumber(index + 1), total: formatNumber(total) });
+    // while the list is being read it is not empty yet: "Loading…" instead of "No image in this list"
+    q("#label-work").dataset.loading = String(firstLoad && index < 0);
+    q("#label-position").textContent = index < 0 ? t(loading ? "ui.loading" : "ui.label.queue.empty") : t("ui.label.position", { index: formatNumber(index + 1), total: formatNumber(total) });
     draw?.setPosition(q("#label-position").textContent);
     q("#label-prev").disabled = index <= 0;
     q("#label-next").disabled = index < 0 || index >= total - 1;
@@ -914,7 +944,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       return;
     }
     info.focusRejected(index);
-    showToast(t("ui.label.rejected.forgotten"), { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), timeout: UNDO_TOAST_MS, onAction: () => forgetRejected(classId, true) });
+    showToast(t("ui.label.rejected.forgotten"), { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), timeout: UNDO_TOAST_MS, onAction: () => forgetRejected(classId, true), group: UNDO_GROUP });
   }
 
   /**
@@ -1586,4 +1616,6 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   // a version applied while the tab was away is offered with Show when the person comes back
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && refreshSummary(), { signal });
   await queue.reload(filter);
+  firstLoad = false;
+  paintQueue();
 }

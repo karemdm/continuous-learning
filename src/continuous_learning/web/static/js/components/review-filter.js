@@ -3,7 +3,7 @@
  * the images in scope, **To label | Suggestions to review | Labeled**, each with its count; under "Suggestions to
  * review" a row of level chips with counts (All, Likely, Uncertain, Don't know; icon and word, never a number
  * beside a level word), the toggle "Include images kept to measure (N)" when some are held back, and the line that
- * names the model the suggestions come from. "Show everything" leaves the segments.
+ * names the model the suggestions come from. "Show everything" leaves the segments and is a switch: pressed again it returns to the segment the person came from.
  *
  * The line of the model ("From model m3 (current)") has a fixed height and is drawn in every segment once a model
  * exists. When a newer version writes other suggestions, the same line changes in place to "Updated by m4. Show the
@@ -69,6 +69,8 @@ const ORDERED_SEGMENTS = ["to_label", "review"];
 export function createReviewFilter({ onChange, onEverything = null, boxes = false, onShow = null, ordering = false, onLearn = null }) {
   /** @type {ReviewState} */
   let state = { segment: "to_label", level: null, includeReference: false, status: null, order: "default" };
+  /** The segment (with its level and state) the person was on before "Show everything": the button goes back to it. */
+  let beforeEverything = { segment: "to_label", level: null, status: null };
   /** False when the list asked for the most useful order and the version shown kept none (null: not known). */
   let orderReady = null;
   let counts = null;
@@ -97,7 +99,7 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
   const includeHelp = el("span", { class: "muted review-include-help sr-only" });
   const includeRow = el("label", { class: "check review-include" }, include, includeText, includeHelp);
   const source = el("div", { class: "review-source", role: "status", "aria-live": "polite", "aria-atomic": "true" });
-  const everything = onEverything ? el("button", { type: "button", class: "btn btn-ghost btn-sm review-everything", onclick: () => onEverything() }) : null;
+  const everything = onEverything ? el("button", { type: "button", class: "btn btn-ghost btn-sm review-everything", onclick: () => toggleEverything() }) : null;
   const live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
   const orderSelect = el("select", { class: "input review-order-select", id: "review-order", onchange: () => chooseOrder(orderSelect.value) });
   const orderLabel = el("label", { class: "review-order-label", for: "review-order" });
@@ -120,6 +122,18 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
     state = { ...state, ...next };
     paint();
     onChange({ ...state });
+  }
+
+  /**
+   * "Show everything" is a switch: pressed again, it goes back to the segment the person came from.
+   */
+  function toggleEverything() {
+    if (state.segment === null) {
+      change({ ...beforeEverything });
+      return;
+    }
+    beforeEverything = { segment: state.segment, level: state.level, status: state.status };
+    onEverything();
   }
 
   /**

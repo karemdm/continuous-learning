@@ -237,6 +237,9 @@
 .label-rail { flex: none; display: flex; }
 .label-canvas { flex: 1; min-inline-size: 0; min-block-size: 0; display: flex; }
 .label-canvas.is-empty { display: none; }
+/* the first list is still loading: a quiet placeholder where the image will be (no black canvas, no empty message) */
+.label-work[data-loading="true"] .label-canvas { background: var(--surface-2); border-radius: var(--radius-sm); }
+.label-work[data-loading="true"] .label-canvas > * { visibility: hidden; }
 .label-save[hidden] { display: none; }
 .label-picker-host[inert] { opacity: 0.5; }  /* no class can be given while the list is empty */
 /* an empty list: icon, one sentence and one button where the image was (spec 2.3) */
@@ -965,6 +968,8 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .review-show-key { display: none; }
 }
 .review-everything { margin-inline-start: auto; }
+/* "Show everything" is a switch: lit like the selected segment while it is on */
+.review-everything[aria-pressed="true"] { background: var(--brand-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--brand); }
 /* the menu Order of To label and Suggestions to review, and the line that explains "Most useful first" */
 .review-order { display: inline-flex; align-items: center; gap: var(--space-1_5); }
 .review-order[hidden], .review-order-help[hidden] { display: none; }

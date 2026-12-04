@@ -3127,3 +3127,33 @@ def test_the_final_detection_fixes_stay_in_the_scripts():
     assert "!BOX_TYPES.has(project.type)" in read_static("js", "components", "data-library.js")
     compare = read_static("js", "components", "compare-panel.js")
     assert "function keepApart()" in compare and "option.disabled" in compare
+
+
+def test_show_everything_is_a_switch_that_goes_back_to_the_segment_it_left():
+    source = read_static("js", "components", "review-filter.js")
+    assert "onclick: () => toggleEverything()" in source
+    toggle = source[source.index("function toggleEverything()") : source.index("function chooseOrder(")]
+    assert "state.segment === null" in toggle and "change({ ...beforeEverything })" in toggle
+    assert "beforeEverything = { segment: state.segment, level: state.level, status: state.status }" in toggle
+    css = read_static("css", "label.css")
+    assert '.review-everything[aria-pressed="true"] { background: var(--brand-soft)' in css
+
+
+def test_the_box_screen_remembers_its_segment_and_shows_loading_not_empty():
+    screen = read_static("js", "components", "box-screen.js")
+    assert "export function startSegment(saved, counts)" in screen
+    assert "writeSetting(segmentKey, state.segment)" in screen
+    assert "startSegment(readSetting(segmentKey), counts)" in screen
+    assert 't(loading ? "ui.loading" : "ui.label.queue.empty")' in screen
+    assert "dataset.loading = String(firstLoad && index < 0)" in screen
+    assert '.label-work[data-loading="true"] .label-canvas' in read_static("css", "label.css")
+
+
+def test_undo_toasts_replace_each_other_and_chips_stay_inside_the_image():
+    screen = read_static("js", "components", "box-screen.js")
+    assert screen.count("group: UNDO_GROUP") == 3
+    fit = read_static("js", "components", "chip-fit.js")
+    assert 'chip.classList.add("is-flip")' in fit
+    assert 'keepChipsInside(surface, ".box-chip")' in read_static("js", "components", "box-editor.js")
+    assert 'keepChipsInside(surface, ".sg-tag")' in read_static("js", "components", "box-review.js")
+    assert ".box-chip.is-flip, .sg-tag.is-flip" in read_static("css", "overlays.css")

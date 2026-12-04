@@ -26,6 +26,7 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { boxesUnder, clickTarget, drawOrder, pressTarget } from "./box-pick.js";
+import { keepChipsInside } from "./chip-fit.js";
 import { onColor } from "./class-chip.js";
 
 /** The eight handles of a selected box: corners and sides. */
@@ -325,6 +326,7 @@ export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClas
     shapes.replaceChildren(...nodes);
     surface.classList.toggle("is-dense", boxes.length >= DENSE_FROM);
     hideCoveringChips(nodes);
+    keepChipsInside(surface, ".box-chip");
   }
 
   /**

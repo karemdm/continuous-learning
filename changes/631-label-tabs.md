@@ -1,0 +1,1 @@
+- Label (detection): "Show everything" is a switch that goes back to the segment you came from and lights up while on, the screen opens on the segment you left, shows "Loading…" instead of the empty message while the list loads, a run of Undo toasts leaves only the last one, and a box chip near the right edge stays inside the image (#631).

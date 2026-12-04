@@ -477,7 +477,11 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
 - **Suggestions to review** (built, Label): above the work area the review filter splits the images in scope
   into three exclusive segments that add up to them, `[ To label 41 | Suggestions to review 134 | Labeled 83 ]`
   (a radiogroup, arrow keys, Home and End; Shift+R opens the review), with "Show everything" at the end and "By
-  class" in the queue. "Suggestions to review" (disabled with "Learn first" until a model has learned) adds the
+  class" in the queue. "Show everything" is a switch: it lights up while it is on (no segment is selected then, and
+  the Order menu and the level chips are left out) and pressing it again goes back to the segment you came from. The
+  segment you were on is remembered per project and type: coming back to Label (after Models, say) opens it again,
+  unless it has no images left. While the first list is being read the image area is a quiet placeholder and the
+  position says "Loading…", never "No image in this list". "Suggestions to review" (disabled with "Learn first" until a model has learned) adds the
   level chips `All 134 | Likely 70 | Uncertain 52 | Don't know 12` (icon, word and count), the toggle "Include
   images kept to measure (12)" with "The numbers above do not change. Reviewing them takes them out of the measure." when some are held back,
   and the line "Suggestions from model m3", which is the tooltip of the segment (it is drawn as a line only when a newer

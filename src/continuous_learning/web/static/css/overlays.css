@@ -177,6 +177,9 @@
 .box-chip.is-covering { display: none; }  /* it would cover another box: only the selected or hovered box shows it */
 .box-chip.is-inside { bottom: auto; top: 0; left: 0; margin: calc(var(--k) * 2); transform-origin: 0 0; }
 .box-chip.is-short .box-chip-source { display: none; }
+/* a chip that would end past the right edge of the image is anchored to the right edge of its box (components/chip-fit.js) */
+.box-chip.is-flip, .sg-tag.is-flip { left: auto; right: calc(var(--k) * -3); transform-origin: 100% 100%; }
+.box-chip.is-inside.is-flip { right: 0; left: auto; transform-origin: 100% 0; }
 .box-chip-digit { font-family: var(--mono); font-weight: var(--weight-strong); }
 .box-chip-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
 .box-chip-source { display: inline-flex; }

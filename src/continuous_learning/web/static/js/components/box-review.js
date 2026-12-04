@@ -32,6 +32,7 @@ import { showToast } from "../shell/toast.js";
 import { typePath } from "../shell/types.js";
 import { clampBox, HANDLES, resizeBox } from "./box-editor.js";
 import { boxesUnder, clickTarget, drawOrder, pressTarget } from "./box-pick.js";
+import { keepChipsInside } from "./chip-fit.js";
 import { createSuggestions } from "./label-suggestion.js";
 import { levelText, suggestionChip } from "./provenance-chip.js";
 
@@ -212,6 +213,7 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
     const drawn = drawOrder(items.filter(visible).map((item) => ({ id: item.id, bbox: boxOf(item), item })));
     surface.classList.toggle("is-dense", drawn.length >= DENSE_FROM);
     surface.replaceChildren(...drawn.map((entry) => node(entry.item)));
+    keepChipsInside(surface, ".sg-tag");
     onChange();
   }
 
@@ -690,6 +692,7 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
      */
     setZoom(zoom) {
       host.style.setProperty("--zoom", String(zoom));
+      keepChipsInside(surface, ".sg-tag");
     },
     /**
      * Hide the suggestions while H is held, or show them again.
