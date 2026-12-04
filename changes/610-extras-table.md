@@ -1,0 +1,1 @@
+- The install of an extra from the interface reads one table of requirements in the package (checked against `pyproject.toml`), works from a source checkout, uses its own pip cache, cancels the whole process tree, refreshes the probe after a cancel or failure and is refused with `ml_env_busy` while any ML job is active (#610).

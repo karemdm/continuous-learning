@@ -33,6 +33,7 @@ from continuous_learning.core.errors import (
     DamagedFile,
     JobFinished,
     JobNotFound,
+    MlEnvBusy,
     Params,
     public_params,
 )
@@ -354,6 +355,32 @@ class Scheduler:
             self._save()
             self._cond.notify_all()
             return self._view(self._entries[job.id])
+
+    def submit_exclusive(self, kind: str, run: Run, params: Params, lane: str) -> Job:
+        """Add a job that needs the ML environment to itself, unless the same work is already queued.
+
+        The check and the submit happen under one lock, so two requests never both pass the check.
+
+        Args:
+            kind: what the job does.
+            run: the function to run.
+            params: what identifies the work; a job of the same ``kind`` with equal ``params`` that is
+                waiting or running is returned instead of a new one.
+            lane: the device lane to run it in.
+
+        Returns:
+            The job already waiting or running for the same work, or the new one.
+
+        Raises:
+            MlEnvBusy: if any other job is waiting or running in a device lane.
+        """
+        with self._cond:
+            same = self.find_active(kind, None, params)
+            if same is not None:
+                return same
+            if any(e.job.lane != LIGHT and e.job.state in ACTIVE_STATES for e in self._entries.values()):
+                raise MlEnvBusy
+            return self.submit(kind, run, None, params, lane=lane)
 
     def get(self, job_id: str) -> Job:
         """Read a job.

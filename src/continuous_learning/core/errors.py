@@ -934,6 +934,13 @@ class ExtraInstallFailed(AppError):
         super().__init__("extra_install_failed", {"extra": extra, "reason": reason})
 
 
+class MlEnvBusy(AppError):
+    """The ML environment cannot change while a machine-learning job is waiting or running."""
+
+    def __init__(self) -> None:
+        super().__init__("ml_env_busy")
+
+
 class WeightsDownloadFailed(AppError):
     """The weights could not be downloaded (no network, server error); nothing was kept."""
 
@@ -991,6 +998,7 @@ ML_ERROR_CODES: frozenset[str] = frozenset(
         "install_consent_required",
         "extra_install_unavailable",
         "extra_install_failed",
+        "ml_env_busy",
     }
 )
 

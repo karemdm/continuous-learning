@@ -1254,13 +1254,21 @@ log are **never** removed by `gc`.
   memory, MPS, the CPU threads) and the installed version of each module the families `require`; the answer is
   cached until `GET /api/devices?refresh=true`. A family whose modules are missing shows `needs_extra` with the
   extra to install. The app installs it only when the person asks and agrees (`POST /api/ml/install` with
-  `consent: true`, `ml/install.py`): the `ml_install_extra` job runs on the `cpu` lane (one heavy job at a time),
-  calls `pip install` of the ML Python with the requirements the installed application lists for that extra, then
-  runs the probe again, so the family can be chosen without restarting. Progress counts the packages pip collects;
-  a failure is `extra_install_failed` with no path or pip output (they go to the log). When the application cannot
-  do it (no metadata for the extra) the request is `extra_install_unavailable`, and `GET /api/families` gives
-  `can_install` and `install_command` so the screen and the errors show `python -m pip install ".[<extra>]"` to run
-  in the folder of the application with the Python of the ML environment.
+  `consent: true`, `ml/install.py`). The requirements of each extra are one table in the package
+  (`ml/extras.py`, versions pinned), and a test keeps it equal to the extras of `pyproject.toml`; so the install
+  works when the app runs from a source tree or was installed before the extra existed. The `ml_install_extra` job
+  runs on the `cpu` lane and calls `pip install` of the ML Python with those requirements, with its own cache
+  folder under the home of the app (`cache/pip`), without the `PIP_*` variables of the environment and with
+  `--no-input`, then runs the probe again, so the family can be chosen without restarting. The probe also runs
+  again after a cancel or a failure. A cancel works even when pip prints nothing and stops pip and the processes
+  it started (a `git` clone included, on every system); a job that runs longer than an hour stops. The request is
+  refused with `ml_env_busy` (409) while any ML job is waiting or running in any lane, and the check and the
+  submit are one atomic step (`Scheduler.submit_exclusive`), which also returns the job already queued for the
+  same extra. Progress counts the packages pip collects; a failure is `extra_install_failed` with a fixed reason
+  and no path or pip output (they go to the log). `GET /api/families` gives `can_install` (the extra is in the
+  table) and `install_command`; when the ML Python does not answer, the request is `ml_python_unavailable` and
+  the screen and the errors show `python -m pip install ".[<extra>]"` to run in the folder of the application
+  with the Python of the ML environment.
 - On Linux the default torch wheel pulls CUDA (GBs): the README documents the CUDA install for GPU machines and
   `--extra-index-url https://download.pytorch.org/whl/cpu` for CPU-only ones; on Windows PyPI already ships the
   CPU wheel. CI uses the CPU index.

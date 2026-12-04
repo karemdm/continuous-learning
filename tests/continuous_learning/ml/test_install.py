@@ -1,12 +1,18 @@
 import subprocess
+import sys
+import threading
+import time
+from dataclasses import replace
 from pathlib import Path
 
+import psutil
 import pytest
 
 from continuous_learning.core.errors import (
     ExtraInstallFailed,
     ExtraInstallUnavailable,
     InstallConsentRequired,
+    MlEnvBusy,
     MlPythonUnavailable,
     message,
     private_keys,
@@ -15,12 +21,14 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml import install
 from continuous_learning.ml.devices import Device, Probe
+from continuous_learning.ml.extras import extra_requirements
 from continuous_learning.ml.families import Families, availability
 from continuous_learning.ml.install import (
     INSTALL,
     can_install,
-    extra_requirements,
     install_command,
+    kill_tree,
+    pip_environment,
     run_install,
     submit_install,
 )
@@ -29,14 +37,6 @@ WAIT = 30
 CPU = Device("cpu", "cpu", "x86", None, 8)
 BASE = {"torch": "2.5", "timm": "1.0", "sam2": None}
 DONE = {"torch": "2.5", "timm": "1.0", "sam2": "1.0"}
-LINES = [
-    'torch>=2.5.1; extra == "sam"',
-    'hydra-core>=1.3.2; extra == "sam"',
-    'SAM-2 @ git+https://example.invalid/sam2@abc; extra == "sam"',
-    'old-thing>=1; python_version < "3.12" and extra == "sam"',
-    'onnx>=1.16; extra == "onnx"',
-    "numpy>=1.26",
-]
 
 
 class Probes:
@@ -75,31 +75,48 @@ class Context:
 
 
 class Pip:
-    """A stand-in for ``subprocess.Popen`` that prints the given lines and exits with ``code``."""
+    """A stand-in for ``subprocess.Popen`` that prints the given lines and exits with ``code``.
 
-    def __init__(self, lines, code=0):
+    With ``hang`` it prints nothing more and never exits until it is killed.
+    """
+
+    pid = 4242
+
+    def __init__(self, lines, code=0, hang=False):
         self.lines = lines
         self.code = code
-        self.terminated = False
+        self.hang = hang
+        self.killed = False
+        self.returncode = None
         self.commands = []
 
     def __call__(self, command, **options):
         self.commands.append((command, options))
         self.stdout = iter(self.lines)
+        self.killed = False
+        self.returncode = None
         return self
 
-    def terminate(self):
-        self.terminated = True
-
-    def wait(self):
-        return self.code
+    def wait(self, timeout=None):
+        if self.hang and not self.killed:
+            if timeout is None:
+                raise AssertionError("waiting forever for a pip that was never killed")
+            time.sleep(0.01)
+            raise subprocess.TimeoutExpired("pip", timeout)
+        self.returncode = -9 if self.killed else self.code
+        return self.returncode
 
 
 @pytest.fixture
 def pip(monkeypatch):
     fake = Pip(["Collecting torch\n", "Collecting hydra-core\n", "Successfully installed torch\n"])
     monkeypatch.setattr(install.subprocess, "Popen", fake)
-    monkeypatch.setattr(install.metadata, "requires", lambda name: LINES)
+    monkeypatch.setattr(install, "POLL_SECONDS", 0.01)
+
+    def kill(process):
+        process.killed = True
+
+    monkeypatch.setattr(install, "kill_tree", kill)
     return fake
 
 
@@ -112,35 +129,26 @@ def test_the_command_to_install_an_extra_by_hand():
     assert install_command("sam") == 'python -m pip install ".[sam]"'
 
 
-def test_the_requirements_of_an_extra_come_from_the_metadata(monkeypatch):
-    monkeypatch.setattr(install.metadata, "requires", lambda name: LINES)
-    assert extra_requirements("sam") == [
-        "torch>=2.5.1",
-        "hydra-core>=1.3.2",
-        "SAM-2 @ git+https://example.invalid/sam2@abc",
-        'old-thing>=1 ; python_version < "3.12"',
-    ]
-    assert extra_requirements("onnx") == ["onnx>=1.16"]
+def test_the_requirements_of_an_extra_come_from_the_table():
+    assert extra_requirements("onnx") == ["onnx>=1.16", "onnxruntime>=1.17"]
+    assert extra_requirements("sam")[0] == "torch>=2.5.1" and len(extra_requirements("sam")) == 4
     assert extra_requirements("none") == []
 
 
-def test_an_application_without_metadata_lists_no_requirements(monkeypatch):
-    def missing(name):
-        raise install.metadata.PackageNotFoundError(name)
-
-    monkeypatch.setattr(install.metadata, "requires", missing)
-    assert extra_requirements("sam") == []
-    monkeypatch.setattr(install.metadata, "requires", lambda name: None)
-    assert extra_requirements("sam") == []
-
-
-def test_the_real_family_that_needs_the_sam_extra_is_found_and_installable(matching, monkeypatch):
+def test_the_real_family_that_needs_the_sam_extra_is_found_and_installable(matching):
     found = availability(matching, Probes().get())
     assert (found.status, found.missing, matching.extra) == ("needs_extra", ("sam2",), "sam")
-    monkeypatch.setattr(install.metadata, "requires", lambda name: LINES)
     assert can_install(matching) is True
-    monkeypatch.setattr(install.metadata, "requires", lambda name: [])
-    assert can_install(matching) is False
+
+
+def test_a_family_without_an_extra_is_not_installable(matching):
+    assert can_install(replace(matching, extra="")) is False
+    assert can_install(replace(matching, extra="unknown")) is False
+
+
+def test_pip_does_not_inherit_the_pip_variables():
+    env = {"PIP_INDEX_URL": "x", "pip_cache_dir": "y", "PATH": "p", "HOME": "h"}
+    assert pip_environment(env) == {"PATH": "p", "HOME": "h"}
 
 
 def test_the_install_runs_pip_with_the_ml_python_and_asks_the_probe_again(pip, matching):
@@ -149,7 +157,7 @@ def test_the_install_runs_pip_with_the_ml_python_and_asks_the_probe_again(pip, m
     assert result == {"extra": "sam", "cancelled": False, "installed": True}
     ((command, options),) = pip.commands
     assert command[:4] == ["ml-python", "-m", "pip", "install"] and command[-2:] == ["torch>=2.5.1", "x"]
-    assert options["stderr"] == subprocess.STDOUT
+    assert options["stderr"] == subprocess.STDOUT and "--no-input" in command
     assert devices.refreshed == 1
     assert context.steps[0] == (0, 3, "steps") and context.steps[-1][0] == context.steps[-1][1]
     assert all(unit == "steps" for _, _, unit in context.steps)
@@ -172,20 +180,73 @@ def test_an_install_that_leaves_modules_missing_fails(pip, matching):
     assert caught.value.params["reason"] == "still missing sam2"
 
 
-def test_a_python_that_cannot_start_is_an_error(monkeypatch, matching):
+def test_a_python_that_cannot_start_is_an_error_without_the_path(monkeypatch, matching):
     def refuse(command, **options):
-        raise OSError("no such file")
+        raise OSError("no such file C:/secret/python.exe")
 
     monkeypatch.setattr(install.subprocess, "Popen", refuse)
-    with pytest.raises(ExtraInstallFailed):
+    with pytest.raises(ExtraInstallFailed) as caught:
         run_install(Path("ml-python"), Probes(), matching, ["x"], Context())
+    assert caught.value.params["reason"] == "pip did not start"
+    assert "secret" not in str(caught.value.params)
 
 
-def test_a_cancel_stops_pip_and_does_not_probe(pip, matching):
+def test_pip_gets_its_own_cache_and_a_clean_environment(pip, matching, monkeypatch, tmp_path):
+    monkeypatch.setenv("PIP_INDEX_URL", "https://example.invalid/simple")
+    cache = tmp_path / "pip-cache"
+    run_install(Path("ml-python"), Probes(), matching, ["x"], Context(), cache)
+    ((command, options),) = pip.commands
+    assert command[command.index("--cache-dir") + 1] == str(cache)
+    assert "PIP_INDEX_URL" not in options["env"] and options["stdin"] == subprocess.DEVNULL
+
+
+def test_a_cancel_stops_a_silent_pip_and_asks_the_probe_again(pip, matching):
+    pip.hang, pip.lines = True, []
     devices = Probes()
-    result = run_install(Path("ml-python"), devices, matching, ["x"], Context(cancel_after=1))
-    assert result["cancelled"] is True and result["installed"] is False
-    assert pip.terminated is True and devices.refreshed == 0
+    result = run_install(Path("ml-python"), devices, matching, ["x"], Context(cancel_after=0))
+    assert result == {"extra": "sam", "cancelled": True, "installed": False}
+    assert pip.killed is True and devices.refreshed == 1
+
+
+def test_a_pip_that_runs_too_long_is_stopped_and_fails(pip, matching, monkeypatch):
+    pip.hang, pip.lines = True, []
+    monkeypatch.setattr(install, "INSTALL_TIMEOUT", 0.05)
+    devices = Probes()
+    with pytest.raises(ExtraInstallFailed) as caught:
+        run_install(Path("ml-python"), devices, matching, ["x"], Context())
+    assert caught.value.params["reason"] == "pip timed out" and pip.killed and devices.refreshed == 1
+
+
+def test_a_failed_pip_asks_the_probe_again(pip, matching):
+    pip.code = 1
+    devices = Probes()
+    with pytest.raises(ExtraInstallFailed):
+        run_install(Path("ml-python"), devices, matching, ["x"], Context())
+    assert devices.refreshed == 1
+
+
+CHILD = (
+    "import subprocess, sys, time\n"
+    "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+    "print(child.pid, flush=True)\n"
+    "time.sleep(60)\n"
+)
+
+
+def test_kill_tree_stops_the_process_and_the_one_it_started():
+    parent = subprocess.Popen([sys.executable, "-c", CHILD], stdout=subprocess.PIPE, text=True)
+    try:
+        child_pid = int((parent.stdout.readline() or "0").strip())
+        assert psutil.pid_exists(child_pid)
+        kill_tree(parent)
+        parent.wait(10)
+        deadline = time.monotonic() + 10
+        while psutil.pid_exists(child_pid) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert not psutil.pid_exists(child_pid) or psutil.Process(child_pid).status() == psutil.STATUS_ZOMBIE
+    finally:
+        parent.kill()
+        parent.stdout.close()
 
 
 def test_the_texts_tell_how_to_install_in_both_languages():
@@ -236,12 +297,63 @@ def test_a_failed_job_reports_a_code_without_paths(queue, pip, matching):
 
 def test_the_same_extra_is_not_queued_twice(queue, pip, matching):
     devices = Probes()
-    first = queue.submit("filler", lambda context: {}, None, {}, lane="cpu")
+    pip.hang, pip.lines = True, []
     one = submit_install(queue, devices, matching, True)
     two = submit_install(queue, devices, matching, True)
     assert one.id == two.id
-    queue.wait(first.id, WAIT)
-    assert queue.wait(one.id, WAIT).state == "done"
+    queue.cancel(one.id)
+    assert queue.wait(one.id, WAIT).state in ("cancelled", "done")
+
+
+@pytest.mark.parametrize("lane", ["cpu", "cuda:0", "mps"])
+def test_the_install_is_refused_while_any_ml_job_is_active(queue, pip, matching, lane):
+    release = threading.Event()
+    busy = queue.submit("ml_train", lambda context: release.wait(WAIT) and {}, None, {}, lane=lane)
+    try:
+        with pytest.raises(MlEnvBusy) as caught:
+            submit_install(queue, Probes(), matching, True)
+        assert caught.value.code == "ml_env_busy" and pip.commands == []
+    finally:
+        release.set()
+        queue.wait(busy.id, WAIT)
+
+
+def test_a_light_job_does_not_block_the_install(queue, pip, matching):
+    release = threading.Event()
+    light = queue.submit("filler", lambda context: release.wait(WAIT) and {}, None, {})
+    try:
+        job = submit_install(queue, Probes(), matching, True)
+        assert queue.wait(job.id, WAIT).state == "done"
+    finally:
+        release.set()
+        queue.wait(light.id, WAIT)
+
+
+def test_two_requests_at_once_make_one_job(queue, pip, matching):
+    pip.hang, pip.lines = True, []
+    devices, found, errors = Probes(), [], []
+
+    def ask():
+        try:
+            found.append(submit_install(queue, devices, matching, True).id)
+        except MlEnvBusy as error:
+            errors.append(error)
+
+    threads = [threading.Thread(target=ask) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(set(found)) == 1 and not errors
+    queue.cancel(found[0])
+    queue.wait(found[0], WAIT)
+
+
+def test_the_job_gives_pip_the_cache_under_the_home_of_the_app(queue, pip, matching):
+    job = submit_install(queue, Probes(), matching, True)
+    queue.wait(job.id, WAIT)
+    ((command, _),) = pip.commands
+    assert Path(command[command.index("--cache-dir") + 1]) == queue.workspace.root / "cache" / "pip"
 
 
 def test_the_install_is_refused_without_consent(queue, pip, matching):
@@ -256,8 +368,7 @@ def test_the_install_is_refused_when_the_ml_python_does_not_answer(queue, pip, m
         submit_install(queue, Probes(ok=False), matching, True)
 
 
-def test_the_install_is_refused_when_the_app_does_not_know_the_extra(queue, pip, matching, monkeypatch):
-    monkeypatch.setattr(install.metadata, "requires", lambda name: [])
+def test_the_install_is_refused_when_the_app_does_not_know_the_extra(queue, pip, matching):
     with pytest.raises(ExtraInstallUnavailable):
-        submit_install(queue, Probes(), matching, True)
+        submit_install(queue, Probes(), replace(matching, extra="unknown"), True)
     assert pip.commands == []

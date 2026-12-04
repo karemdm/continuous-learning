@@ -2,26 +2,32 @@
 
 A family whose modules the ML Python lacks is ``needs_extra`` (``ml/families.py``). The person can install the
 extra from the Models screen, after agreeing to what is installed: the job runs ``pip install`` with the
-requirements the application declares for that extra (read from its own metadata, so what is installed is
-exactly what the extra lists) with the ML Python, then asks the device probe again so the family can be chosen
-without restarting the application. The job runs on the ``cpu`` lane (one heavy job at a time). It never reads
-or writes anything of the workspace.
+requirements the table of ``ml/extras.py`` lists for that extra (the same as ``pyproject.toml``) with the ML
+Python, then asks the device probe again so the family can be chosen without restarting the application. It
+never reads or writes anything of the workspace except the pip cache of the application.
 
-When the application cannot do it (its metadata does not list the extra, as in a source tree that was not
-installed) the request is refused with ``extra_install_unavailable`` and the interface shows the command to
-run by hand, ``python -m pip install ".[<extra>]"`` in the folder of the application, with the Python of the
-ML environment. A failed installation is ``extra_install_failed`` without the text pip printed (it can hold
-paths); that text goes to the log.
+Pip runs with its own cache folder (under the home of the application), without the ``PIP_*`` variables of the
+person's environment and without asking anything. A cancel stops pip and every process it started (a ``git``
+clone, a build), even when pip prints nothing. The probe runs again after a cancel or a failure too, since
+packages may have changed. The job is refused (``ml_env_busy``) while any machine-learning job is waiting or
+running in any lane: a training could be using the torch that pip replaces.
+
+When the ML Python does not answer the request is refused with ``ml_python_unavailable`` and the interface
+shows the command to run by hand, ``python -m pip install ".[<extra>]"`` in the folder of the application,
+with the Python of the ML environment. A failed installation is ``extra_install_failed`` with a fixed
+reason; what pip printed goes to the log only.
 """
 
 import logging
-import re
+import os
 import subprocess
+import threading
 from collections import deque
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from functools import partial
-from importlib import metadata
 from pathlib import Path
+
+import psutil
 
 from continuous_learning.core.errors import (
     ExtraInstallFailed,
@@ -32,16 +38,27 @@ from continuous_learning.core.errors import (
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.devices import CPU, DeviceProbe
+from continuous_learning.ml.extras import extra_requirements
 from continuous_learning.ml.families import Family
 
 LOGGER = logging.getLogger(__name__)
 
 INSTALL = "ml_install_extra"
-DISTRIBUTION = "continuous-learning"
 TAIL_LINES = 40  # the last lines pip printed, kept for the log
 COLLECTING = "Collecting "
-PIP_ARGS: tuple[str, ...] = ("-m", "pip", "install", "--disable-pip-version-check", "--progress-bar", "off")
-_EXTRA_CLAUSE = re.compile(r"""extra\s*==\s*['"]([^'"]+)['"]""")
+CACHE_FOLDER = ("cache", "pip")  # under the home of the application
+POLL_SECONDS = 0.25  # how often the job looks at the cancel and at pip
+INSTALL_TIMEOUT = 3600.0  # seconds pip may run before the job gives up
+KILL_WAIT = 5.0  # seconds to wait for the processes to disappear after the kill
+PIP_ARGS: tuple[str, ...] = (
+    "-m",
+    "pip",
+    "install",
+    "--disable-pip-version-check",
+    "--no-input",
+    "--progress-bar",
+    "off",
+)
 
 
 def install_command(extra: str) -> str:
@@ -56,32 +73,6 @@ def install_command(extra: str) -> str:
     return f'python -m pip install ".[{extra}]"'
 
 
-def extra_requirements(extra: str, distribution: str = DISTRIBUTION) -> list[str]:
-    """Read the requirements an extra lists in the metadata of the installed application.
-
-    Args:
-        extra: the extra.
-        distribution: the name of the installed distribution.
-
-    Returns:
-        The requirement lines for pip, without the ``extra == ...`` condition (another condition, such as a
-        Python version, stays); empty when the application is not installed or the extra lists nothing.
-    """
-    try:
-        lines = metadata.requires(distribution) or []
-    except metadata.PackageNotFoundError:
-        return []
-    found: list[str] = []
-    for line in lines:
-        requirement, _, marker = line.partition(";")
-        if extra not in _EXTRA_CLAUSE.findall(marker):
-            continue
-        rest = _EXTRA_CLAUSE.sub("", marker)
-        rest = re.sub(r"^[\s()]*(and\s+)?|(\s+and)?[\s()]*$", "", rest).strip()
-        found.append(f"{requirement.strip()} ; {rest}" if rest else requirement.strip())
-    return found
-
-
 def can_install(family: Family) -> bool:
     """Tell whether the application can install the extra of a family itself.
 
@@ -89,9 +80,56 @@ def can_install(family: Family) -> bool:
         family: the family.
 
     Returns:
-        True when the family names an extra and the application knows its requirements.
+        True when the family names an extra the table of ``ml/extras.py`` lists.
     """
     return bool(family.extra) and bool(extra_requirements(family.extra))
+
+
+def pip_environment(environ: Mapping[str, str]) -> dict[str, str]:
+    """Give the environment for pip: the given one without the ``PIP_*`` variables.
+
+    Args:
+        environ: the environment of the server.
+
+    Returns:
+        A copy without any variable that starts with ``PIP_`` (any case), so a global index, proxy or cache
+        setting of the person does not change what is installed.
+    """
+    return {name: value for name, value in environ.items() if not name.upper().startswith("PIP_")}
+
+
+def kill_tree(process: "subprocess.Popen[str]") -> None:
+    """Kill a process and every process it started (``git``, a build), on any system.
+
+    Args:
+        process: the process, usually pip.
+    """
+    try:
+        parent = psutil.Process(process.pid)
+        victims = [*parent.children(recursive=True), parent]
+    except psutil.Error:
+        process.kill()
+        return
+    for victim in victims:
+        try:
+            victim.kill()
+        except psutil.Error:
+            continue
+    psutil.wait_procs(victims, timeout=KILL_WAIT)
+
+
+def read_output(process: "subprocess.Popen[str]", tail: deque[str], collected: list[int]) -> None:
+    """Read what pip prints, in its own thread, so a silent pip never blocks the job.
+
+    Args:
+        process: pip.
+        tail: receives the last lines.
+        collected: receives one item per ``Collecting`` line.
+    """
+    for line in process.stdout or ():
+        tail.append(line.rstrip())
+        if line.startswith(COLLECTING):
+            collected.append(1)
 
 
 def run_install(
@@ -100,51 +138,74 @@ def run_install(
     family: Family,
     requirements: Sequence[str],
     context: JobContext,
+    cache_dir: Path | None = None,
 ) -> JsonObject:
     """Run the job: ``pip install`` in the ML Python, then the probe again.
 
     Args:
         python: the ML Python.
-        devices: the device probe (asked again at the end).
+        devices: the device probe (asked again at the end, also after a cancel or a failure).
         family: the family the extra is for.
         requirements: what to install.
         context: the job context (progress and cancel).
+        cache_dir: the pip cache folder of the application; None leaves pip its default.
 
     Returns:
         ``{extra, cancelled, installed}``; ``installed`` is true when the probe finds every module of the
         family.
 
     Raises:
-        ExtraInstallFailed: if pip fails or the modules are still missing afterwards.
+        ExtraInstallFailed: if pip does not start, fails or runs too long, or the modules are still missing
+            afterwards. The reason is fixed text; the detail goes to the log.
     """
-    command = [str(python), *PIP_ARGS, *requirements]
+    cache = ["--cache-dir", str(cache_dir)] if cache_dir is not None else []
+    command = [str(python), *PIP_ARGS, *cache, *requirements]
     tail: deque[str] = deque(maxlen=TAIL_LINES)
+    collected: list[int] = []
     total = len(requirements) + 1
-    done = 0
     context.progress(0, total, "steps")
     try:
         process = subprocess.Popen(
-            command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1
+            command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            text=True,
+            bufsize=1,
+            env=pip_environment(os.environ),
         )
     except OSError as error:
-        raise ExtraInstallFailed(family.extra, str(error)) from error
-    cancelled = False
-    for line in process.stdout or ():
-        tail.append(line.rstrip())
-        if line.startswith(COLLECTING):
-            done += 1
-            total = max(total, done + 1)
-            context.progress(done, total, "steps")
-        if context.cancelled():
-            cancelled = True
-            process.terminate()
+        LOGGER.error("could not start pip for the extra %s: %s", family.extra, error)
+        raise ExtraInstallFailed(family.extra, "pip did not start") from error
+    reader = threading.Thread(target=read_output, args=(process, tail, collected), daemon=True)
+    reader.start()
+    cancelled = timed_out = False
+    waited = 0.0
+    reported = 0
+    while not (cancelled or timed_out):
+        try:
+            process.wait(POLL_SECONDS)
             break
-    code = process.wait()
+        except subprocess.TimeoutExpired:
+            waited += POLL_SECONDS
+        if len(collected) != reported:
+            reported = len(collected)
+            total = max(total, reported + 1)
+            context.progress(reported, total, "steps")
+        cancelled = context.cancelled()
+        timed_out = waited >= INSTALL_TIMEOUT
+        if cancelled or timed_out:
+            kill_tree(process)
+            process.wait()
+    reader.join(KILL_WAIT)
+    code = process.returncode
     if cancelled:
+        devices.get(refresh=True)
         return {"extra": family.extra, "cancelled": True, "installed": False}
-    if code != 0:
+    if timed_out or code != 0:
         LOGGER.error("installing the extra %s failed (%s): %s", family.extra, code, "\n".join(tail))
-        raise ExtraInstallFailed(family.extra, f"pip exited with {code}")
+        devices.get(refresh=True)
+        raise ExtraInstallFailed(family.extra, "pip timed out" if timed_out else f"pip exited with {code}")
     probe = devices.get(refresh=True)
     still = probe.missing(family.requires)
     if still:
@@ -168,7 +229,7 @@ def submit_install(scheduler: Scheduler, devices: DeviceProbe, family: Family, c
     Raises:
         InstallConsentRequired: if ``consent`` is false.
         MlPythonUnavailable: if the ML Python does not answer.
-        ExtraInstallUnavailable: if the application cannot install the extra itself.
+        ExtraInstallUnavailable: if the application does not list requirements for the extra.
     """
     if not consent:
         raise InstallConsentRequired(family.extra, str(family.licence.get("code", "")))
@@ -178,9 +239,6 @@ def submit_install(scheduler: Scheduler, devices: DeviceProbe, family: Family, c
     requirements = extra_requirements(family.extra) if family.extra else []
     if not requirements:
         raise ExtraInstallUnavailable(family.extra)
-    params = {"extra": family.extra}
-    active = scheduler.find_active(INSTALL, None, params)
-    if active is not None:
-        return active
-    run = partial(run_install, devices.python, devices, family, requirements)
-    return scheduler.submit(INSTALL, run, None, params, lane=CPU)
+    cache_dir = scheduler.workspace.root.joinpath(*CACHE_FOLDER)
+    run = partial(run_install, devices.python, devices, family, requirements, cache_dir=cache_dir)
+    return scheduler.submit_exclusive(INSTALL, run, {"extra": family.extra}, lane=CPU)

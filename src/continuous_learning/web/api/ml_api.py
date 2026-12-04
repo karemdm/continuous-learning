@@ -427,7 +427,7 @@ def install_extra(
 ) -> JobOut:
     """Queue the installation of the extra a family needs in the ML Python.
 
-    The job runs on the ``cpu`` lane, so it waits for the heavy job that runs there; when it ends the device
+    The request is refused while any ML job is waiting or running; when the job ends the device
     probe has run again and the family can be chosen without restarting the application.
 
     Args:
@@ -439,8 +439,8 @@ def install_extra(
     Returns:
         202 with the queued ``ml_install_extra`` job (the one already waiting or running for the same extra,
         if there is one); 404 ``family_not_found``, 409 ``install_consent_required`` or
-        ``extra_install_unavailable`` (the interface then shows the command), 422 ``invalid_request`` when the
-        family is not ``needs_extra``, 503 ``ml_python_unavailable``.
+        ``extra_install_unavailable`` (the interface then shows the command) or ``ml_env_busy`` (another ML job is
+        waiting or running), 422 ``invalid_request`` when the family is not ``needs_extra``, 503 ``ml_python_unavailable``.
 
     Raises:
         InvalidRequest: if the family does not need an extra.

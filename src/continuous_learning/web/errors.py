@@ -124,6 +124,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "install_consent_required": HTTPStatus.CONFLICT,
     "extra_install_unavailable": HTTPStatus.CONFLICT,
     "extra_install_failed": HTTPStatus.BAD_GATEWAY,
+    "ml_env_busy": HTTPStatus.CONFLICT,
     "weights_download_failed": HTTPStatus.BAD_GATEWAY,
     "weights_checksum_mismatch": HTTPStatus.BAD_GATEWAY,
 }

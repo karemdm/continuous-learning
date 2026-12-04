@@ -61,9 +61,10 @@ Apple MPS) by asking that Python, and works on the CPU when there is none.
 
 A model family whose packages are missing shows "Not installed" in Models and in the Train step, with an Install
 button: after you agree to what is added (the packages and their licences), the app installs the extra in the
-ML environment as a job and the family can be chosen when it ends, without restarting. When the app cannot do
-it, the card shows the command to run in the folder of the application with the Python of the ML environment, for
-example `python -m pip install ".[sam]"`.
+ML environment as a job and the family can be chosen when it ends, without restarting. The install works from a
+source checkout too, uses a pip cache of its own and can be cancelled. It waits while another machine-learning job
+runs. When the ML Python does not answer, the card shows the command to run in the folder of the application with
+the Python of the ML environment, for example `python -m pip install ".[sam]"`.
 
 ## Run
 
