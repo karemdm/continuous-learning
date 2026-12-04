@@ -25,7 +25,9 @@ and the suppression.
 query and class) and ``boxes`` (relative ``cx, cy, w, h`` per query), the outputs before the threshold.
 """
 
+import functools
 import importlib
+import math
 from pathlib import Path
 from typing import Any
 
@@ -52,6 +54,21 @@ def block_of(config: dict[str, Any]) -> int:
     """
     backbone: dict[str, Any] = config.get("backbone_config") or {}
     return int(backbone.get("patch_size", 16)) * int(backbone.get("num_windows", 2))
+
+
+def smallest_resolution(config: dict[str, Any]) -> int:
+    """Give the smallest input the network runs on: enough patches for every query of the first stage.
+
+    Args:
+        config: the architecture (``num_queries`` and its ``backbone_config``).
+
+    Returns:
+        A multiple of the block whose patches are at least ``num_queries`` (288 for most variants).
+    """
+    backbone: dict[str, Any] = config.get("backbone_config") or {}
+    side = math.ceil(math.sqrt(int(config.get("num_queries", 300)))) * int(backbone.get("patch_size", 16))
+    block = block_of(config)
+    return math.ceil(side / block) * block
 
 
 def fit_resolution(asked: int, block: int) -> int:
@@ -316,7 +333,9 @@ class RfDetrEngine:
         """
         torch, _ = self.modules()
         module = type("RfDetrExport", (torch.nn.Module,), {"forward": export_forward})()
-        module.inner = self.model.eval()
+        module.inner = self.model
+        module.eval()  # the export puts back the mode of the wrapper, and of the network under it
+        fix_positions(torch, module.inner, self.size)
         tensor = torch.from_numpy(example).to(self.device)
         torch.onnx.export(
             module,
@@ -340,6 +359,42 @@ class RfDetrEngine:
         """
         torch, transformers = self.modules()
         return {"torch": str(torch.__version__), "transformers": str(transformers.__version__)}
+
+
+def fix_positions(torch: Any, model: Any, size: int) -> None:
+    """Freeze the position embeddings of the backbone at the input size, for the ONNX export.
+
+    While tracing, the backbone always resizes its position table with an antialiased bicubic interpolation
+    that ONNX has no operator for; the file has one input size, so the table is resized once here and kept.
+
+    Args:
+        torch: the ``torch`` module.
+        model: the network.
+        size: the input side of the export.
+    """
+    with torch.no_grad():
+        for part in model.modules():
+            if not (hasattr(part, "interpolate_pos_encoding") and hasattr(part, "position_embeddings")):
+                continue
+            patches = (size // int(part.patch_size)) ** 2
+            shape = (1, patches + 1, int(part.position_embeddings.shape[-1]))
+            table = part.interpolate_pos_encoding(part.position_embeddings.new_zeros(shape), size, size)
+            part.interpolate_pos_encoding = functools.partial(fixed_positions, table.detach())
+
+
+def fixed_positions(table: Any, embeddings: Any, height: int, width: int) -> Any:
+    """Give the position table resized beforehand (``fix_positions``), whatever the call asks.
+
+    Args:
+        table: the resized table.
+        embeddings: ignored.
+        height: ignored.
+        width: ignored.
+
+    Returns:
+        The table.
+    """
+    return table
 
 
 def export_forward(self: Any, image: Any) -> tuple[Any, Any]:

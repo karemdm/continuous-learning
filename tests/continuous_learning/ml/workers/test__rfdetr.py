@@ -18,6 +18,9 @@ finally:
 def test_the_block_is_the_patch_size_times_the_windows():
     assert _rfdetr.block_of({"backbone_config": {"patch_size": 14, "num_windows": 4}}) == 56
     assert _rfdetr.block_of({}) == 32
+    assert _rfdetr.smallest_resolution({"num_queries": 300}) == 288  # 18 x 18 patches of 16, a multiple of 32
+    base = {"num_queries": 300, "backbone_config": {"patch_size": 14, "num_windows": 4}}
+    assert _rfdetr.smallest_resolution(base) == 280
 
 
 def test_a_resolution_is_rounded_to_the_block_and_never_below_it():

@@ -725,7 +725,7 @@ class Family:
         """
         if isinstance(self.engine, _rfdetr.RfDetrEngine):
             self.engine.random_weights = True
-            self.engine.size = _rfdetr.block_of(self.engine.config) * 2
+            self.engine.size = _rfdetr.smallest_resolution(self.engine.config)
         self.engine.build(["a", "b"], pretrained=False)
         rng = np.random.default_rng(0)
         size = self.engine.size

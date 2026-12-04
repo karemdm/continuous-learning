@@ -249,7 +249,7 @@ def test_the_real_network_exports_scores_and_boxes_that_onnx_runtime_reproduces(
     component = Components().get("rfdetr")
     config = component.variant_config(component.variant("nano"))
     config.pop("resolution")
-    detector = {"config": config, "size": 64}
+    detector = {"config": config, "size": worker._rfdetr.smallest_resolution(config)}
     made = worker.Family(
         {
             "test": {"random_weights": True},
