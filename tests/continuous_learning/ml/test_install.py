@@ -13,14 +13,16 @@ from continuous_learning.core.errors import (
     ExtraInstallUnavailable,
     InstallConsentRequired,
     MlEnvBusy,
+    MlEnvExternal,
     MlPythonUnavailable,
     message,
     private_keys,
 )
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.ml import install
+from continuous_learning.ml import envs, install
 from continuous_learning.ml.devices import Device, Probe
+from continuous_learning.ml.envs import EnvState, env_dir, read_state, venv_python, write_state
 from continuous_learning.ml.extras import extra_requirements
 from continuous_learning.ml.families import Families, availability
 from continuous_learning.ml.install import (
@@ -112,6 +114,7 @@ def pip(monkeypatch):
     fake = Pip(["Collecting torch\n", "Collecting hydra-core\n", "Successfully installed torch\n"])
     monkeypatch.setattr(install.subprocess, "Popen", fake)
     monkeypatch.setattr(install, "POLL_SECONDS", 0.01)
+    monkeypatch.setattr(envs, "can_receive_packages", lambda python: True)
 
     def kill(process):
         process.killed = True
@@ -372,3 +375,38 @@ def test_the_install_is_refused_when_the_app_does_not_know_the_extra(queue, pip,
     with pytest.raises(ExtraInstallUnavailable):
         submit_install(queue, Probes(), replace(matching, extra="unknown"), True)
     assert pip.commands == []
+
+
+def managed_env(root):
+    folder = env_dir(root)
+    python = venv_python(folder)
+    python.parent.mkdir(parents=True)
+    python.write_bytes(b"")
+    write_state(folder, EnvState(("ml",), "cpu"))
+    return python
+
+
+def test_the_managed_environment_gets_the_torch_index_and_records_the_extra(queue, pip, matching):
+    devices = Probes()
+    devices.python = managed_env(queue.workspace.root)
+    done = queue.wait(submit_install(queue, devices, matching, True).id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    ((command, _),) = pip.commands
+    assert command[0] == str(devices.python)
+    assert command[command.index("--extra-index-url") + 1] == "https://download.pytorch.org/whl/cpu"
+    assert read_state(env_dir(queue.workspace.root)).extras == ("ml", "sam")
+
+
+def test_another_python_gets_no_torch_index_and_no_state(queue, pip, matching):
+    done = queue.wait(submit_install(queue, Probes(), matching, True).id, WAIT)
+    ((command, _),) = pip.commands
+    assert done.state == "done" and "--extra-index-url" not in command
+    assert not env_dir(queue.workspace.root).exists()
+
+
+def test_a_python_that_cannot_receive_packages_is_refused_and_nothing_runs(queue, pip, matching, monkeypatch):
+    monkeypatch.setattr(envs, "can_receive_packages", lambda python: False)
+    with pytest.raises(MlEnvExternal) as caught:
+        submit_install(queue, Probes(), matching, True)
+    assert caught.value.code == "ml_env_external" and caught.value.params == {}
+    assert pip.commands == [] and queue.list() == []

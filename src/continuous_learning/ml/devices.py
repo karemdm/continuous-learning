@@ -1,9 +1,8 @@
 """Which devices the workers can use, asked of the ML Python by a probe; the server never imports torch.
 
-The **ML Python** is the interpreter that runs the workers. By default it is the Python that runs the
-server, so installing the ``ml`` extra in the same environment is enough; the setting
-``CONTINUOUS_LEARNING_ML_PYTHON`` points at another one (an environment kept apart for heavy packages). The
-probe (``ml/workers/probe.py``) runs once in that Python and its answer is cached until a refresh.
+The **ML Python** is the interpreter that runs the workers: the setting ``CONTINUOUS_LEARNING_ML_PYTHON``,
+else the environment the application manages (``ml/envs.py``) when it was made, else the Python that runs the
+server. The probe (``ml/workers/probe.py``) runs once in that Python and its answer is cached until a refresh.
 
 Device ids are ``cpu``, ``mps`` and ``cuda:N``; each is also the name of its queue lane. ``auto`` resolves to
 the best detected device, **cuda > mps > cpu**, when a job is queued; the choice is recorded in the job, never
@@ -371,6 +370,18 @@ class DeviceProbe:
             if self._cached is None or refresh:
                 self._cached = run_probe(self.python, self.modules, self._timeout)
             return self._cached
+
+    def use(self, python: Path) -> None:
+        """Make another Python the ML Python (the managed environment once it is made).
+
+        The next ``get`` runs the probe in it; jobs queued afterwards start their workers with it.
+
+        Args:
+            python: the new ML Python.
+        """
+        with self._lock:
+            self.python = python
+            self._cached = None
 
     def warm(self) -> threading.Thread:
         """Run the probe in a background thread so the first request does not wait for it.

@@ -14,8 +14,9 @@ from continuous_learning.data.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.auto_learn import AutoMemory
 from continuous_learning.ml.components import Components
-from continuous_learning.ml.devices import DeviceProbe
+from continuous_learning.ml.devices import DeviceProbe, default_ml_python
 from continuous_learning.ml.embeddings import drop_everywhere
+from continuous_learning.ml.envs import resolve_ml_python
 from continuous_learning.ml.families import Families
 from continuous_learning.ml.model_export import MODULES as EXPORT_MODULES
 from continuous_learning.projects.annotation_types import AnnotationTypes
@@ -28,6 +29,7 @@ from continuous_learning.web.api import (
     boxes_import_api,
     cleanup_api,
     embeddings_api,
+    envs_api,
     export_api,
     images_api,
     jobs_api,
@@ -86,7 +88,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         components = Components()
         app.state.components = components
         modules = [*families.requires(), *components.requires(), *EXPORT_MODULES]
-        probe = DeviceProbe(settings.ml_python_path(), modules)
+        python = resolve_ml_python(settings.ml_python, workspace.root, default_ml_python())
+        probe = DeviceProbe(python, modules)
         app.state.devices = probe
         if app.state.warm_probe:
             probe.warm()  # the cold import of torch must not be paid by the first visit to Models
@@ -139,6 +142,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(export_api.router)
     app.include_router(jobs_api.router)
     app.include_router(ml_api.router)
+    app.include_router(envs_api.router)
     app.include_router(embeddings_api.router)
     app.include_router(sam_api.router)
     app.include_router(learn_api.router)

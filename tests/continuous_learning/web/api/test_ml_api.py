@@ -3,7 +3,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
-from continuous_learning.ml import extras, install
+from continuous_learning.ml import envs, extras, install
 from continuous_learning.ml.devices import Device, Probe
 
 WAIT = 30
@@ -193,6 +193,7 @@ def without_sam(client, monkeypatch, known=True):
     client.app.state.devices = Probes()
     pip = Pip()
     monkeypatch.setattr(install.subprocess, "Popen", pip)
+    monkeypatch.setattr(envs, "can_receive_packages", lambda python: True)
     if not known:
         monkeypatch.delitem(extras.EXTRA_REQUIREMENTS, "sam")
     return pip

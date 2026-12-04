@@ -41,6 +41,7 @@ from continuous_learning.core.errors import (
     WorkerTimeout,
 )
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.core.workspace import WORKSPACE_FILE
 from continuous_learning.ml.protocol import (
     CANCEL_FILE,
     DONE,
@@ -59,6 +60,11 @@ LOGGER = logging.getLogger(__name__)
 WORKERS_DIR = Path(__file__).resolve().parent / "workers"
 RUN_SCRIPT = WORKERS_DIR / "run.py"
 SPEC_FILE = "spec.json"
+CACHE_VARIABLES: dict[str, tuple[str, ...]] = {
+    "TORCH_HOME": ("cache", "torch"),
+    "HF_HOME": ("cache", "hf"),
+    "HF_HUB_CACHE": ("cache", "hf", "hub"),
+}
 WORKER_ERROR = "worker_error"
 LOG_FILE = "worker.log"
 STDERR_LINES = 20  # lines of the log kept in ``worker_crashed``
@@ -227,13 +233,46 @@ def write_spec(run_dir: Path, spec: JsonObject) -> Path:
     return path
 
 
-def worker_environment() -> dict[str, str]:
-    """Give the environment of a worker: the server's, with UTF-8 and unbuffered output.
+def workspace_of(folder: Path) -> Path | None:
+    """Find the workspace a run folder is in.
+
+    Args:
+        folder: the run folder (``<home>/runs/<job id>``).
+
+    Returns:
+        The nearest folder up the tree that holds ``workspace.json``, or None.
+    """
+    for place in (folder, *folder.parents):
+        if (place / WORKSPACE_FILE).is_file():
+            return place
+    return None
+
+
+def worker_caches(root: Path) -> dict[str, str]:
+    """Give the cache variables of a worker, under the home of the application.
+
+    Args:
+        root: the home of the application.
+
+    Returns:
+        ``TORCH_HOME``, ``HF_HOME`` and ``HF_HUB_CACHE`` set to folders under ``<home>/cache/``, so a library
+        that downloads on its own never writes to the global caches of the person.
+    """
+    return {name: str(root.joinpath(*parts)) for name, parts in CACHE_VARIABLES.items()}
+
+
+def worker_environment(run_dir: Path | None = None) -> dict[str, str]:
+    """Give the environment of a worker: the server's, with UTF-8, unbuffered output and the app's caches.
+
+    Args:
+        run_dir: the run folder; when it is inside a workspace the caches go under its ``cache`` folder.
 
     Returns:
         The variables.
     """
-    return {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
+    root = None if run_dir is None else workspace_of(run_dir)
+    caches = {} if root is None else worker_caches(root)
+    return {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1", **caches}
 
 
 class _Run:
@@ -393,7 +432,7 @@ def run_worker(
                 stdout=subprocess.PIPE,
                 stderr=log,
                 cwd=run_dir,
-                env=worker_environment(),
+                env=worker_environment(run_dir),
                 creationflags=CREATION_FLAGS,
             )
         except OSError as error:

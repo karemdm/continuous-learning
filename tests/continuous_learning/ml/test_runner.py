@@ -274,3 +274,23 @@ def test_kill_tree_ignores_a_process_that_is_gone():
     process = subprocess.Popen([sys.executable, "-c", "pass"])
     process.wait()
     kill_tree(process.pid, timeout=0.1)
+
+
+def test_a_worker_in_a_workspace_gets_the_caches_of_the_app(tmp_path):
+    root = tmp_path / "ws"
+    run_dir = root / "runs" / "j0001"
+    run_dir.mkdir(parents=True)
+    (root / "workspace.json").write_text("{}", encoding="utf-8")
+    environment = runner.worker_environment(run_dir)
+    assert environment["TORCH_HOME"] == str(root / "cache" / "torch")
+    assert environment["HF_HOME"] == str(root / "cache" / "hf")
+    assert environment["HF_HUB_CACHE"] == str(root / "cache" / "hf" / "hub")
+    assert environment["PYTHONIOENCODING"] == "utf-8"
+
+
+def test_a_worker_outside_a_workspace_keeps_the_caches_it_had(tmp_path, monkeypatch):
+    monkeypatch.setenv("TORCH_HOME", "kept")
+    environment = runner.worker_environment(tmp_path / "loose")
+    assert environment["TORCH_HOME"] == "kept"
+    assert runner.workspace_of(tmp_path / "loose") is None
+    assert runner.worker_environment()["TORCH_HOME"] == "kept"

@@ -181,3 +181,25 @@ def test_auto_never_falls_to_a_kind_the_family_does_not_run_on():
     assert resolve_device("auto", probe, {"cpu"}) == "cpu"
     cpu_only = parse_probe(PYTHON, answer())
     assert resolve_device("auto", cpu_only, {"cuda"}) == "cpu"
+
+
+class Answers:
+    """A stand-in for ``run_probe`` that records which Python it ran in."""
+
+    def __init__(self):
+        self.pythons = []
+
+    def __call__(self, python, modules, timeout):
+        self.pythons.append(python)
+        return Probe(python=str(python), ok=True, devices=(devices.core_cpu(),))
+
+
+def test_use_switches_the_ml_python_and_runs_the_probe_again(monkeypatch):
+    answers = Answers()
+    monkeypatch.setattr(devices, "run_probe", answers)
+    cached = DeviceProbe(PYTHON, ["numpy"])
+    cached.get()
+    other = Path("managed") / "python"
+    cached.use(other)
+    assert cached.python == other and cached.get().python == str(other)
+    assert answers.pythons == [PYTHON, other]

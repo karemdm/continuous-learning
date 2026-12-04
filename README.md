@@ -56,7 +56,11 @@ pip install ".[dev]"     # tests and tools, for contributors
 
 The core install is light (no torch); machine learning comes with the `ml` extra. The models run in worker
 processes that use the same Python by default, so installing the extra in the same environment is enough;
-`CONTINUOUS_LEARNING_ML_PYTHON` points them at another environment instead. The server finds the GPUs (CUDA,
+`CONTINUOUS_LEARNING_ML_PYTHON` points them at another environment instead. When the Python of the server cannot
+receive packages (it is not a virtual environment with pip), the app prepares an ML environment of its own inside
+its home folder the first time you install a family, and uses it from then on; the torch it installs there
+follows the GPU found (CUDA) or is the CPU build. Downloads made by the libraries go to caches inside the home
+folder too. The server finds the GPUs (CUDA,
 Apple MPS) by asking that Python, and works on the CPU when there is none.
 
 A model family whose packages are missing shows "Not installed" in Models and in the Train step, with an Install

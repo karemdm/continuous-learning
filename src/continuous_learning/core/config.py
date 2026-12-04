@@ -50,11 +50,10 @@ class Settings:
     test_families: bool = False
 
     def ml_python_path(self) -> Path:
-        """Give the Python that runs the ML workers.
+        """Give the Python that runs the ML workers when the application manages no environment.
 
-        The order is: the setting ``CONTINUOUS_LEARNING_ML_PYTHON``, else the Python running the server, so
-        that installing the ``ml`` extra in the same environment is enough. (An environment the app sets up
-        inside the workspace would come before the default here.)
+        The order is: the setting ``CONTINUOUS_LEARNING_ML_PYTHON``, else the Python running the server. The
+        environment the application manages comes between the two (``ml/envs.py``, ``resolve_ml_python``).
 
         Returns:
             The path of the interpreter.

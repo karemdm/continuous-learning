@@ -4,7 +4,12 @@ A family whose modules the ML Python lacks is ``needs_extra`` (``ml/families.py`
 extra from the Models screen, after agreeing to what is installed: the job runs ``pip install`` with the
 requirements the table of ``ml/extras.py`` lists for that extra (the same as ``pyproject.toml``) with the ML
 Python, then asks the device probe again so the family can be chosen without restarting the application. It
-never reads or writes anything of the workspace except the pip cache of the application.
+never reads or writes anything of the workspace except the pip cache of the application and, when the ML
+Python is the environment the application manages (``ml/envs.py``), its ``state.json``.
+
+In the managed environment pip also gets the torch index chosen for the device when it was made
+(``--extra-index-url``), and the extra is recorded in its state once installed. Any other ML Python must be a
+venv with pip; otherwise the request is refused with ``ml_env_external`` and nothing runs.
 
 Pip runs with its own cache folder (under the home of the application), without the ``PIP_*`` variables of the
 person's environment and without asking anything. A cancel stops pip and every process it started (a ``git``
@@ -38,6 +43,7 @@ from continuous_learning.core.errors import (
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.devices import CPU, DeviceProbe
+from continuous_learning.ml.envs import env_dir, install_target, record_extra
 from continuous_learning.ml.extras import extra_requirements
 from continuous_learning.ml.families import Family
 
@@ -139,6 +145,8 @@ def run_install(
     requirements: Sequence[str],
     context: JobContext,
     cache_dir: Path | None = None,
+    index_url: str | None = None,
+    state_dir: Path | None = None,
 ) -> JsonObject:
     """Run the job: ``pip install`` in the ML Python, then the probe again.
 
@@ -149,6 +157,9 @@ def run_install(
         requirements: what to install.
         context: the job context (progress and cancel).
         cache_dir: the pip cache folder of the application; None leaves pip its default.
+        index_url: the torch index pip also reads (``--extra-index-url``); None reads the default index only.
+        state_dir: the folder of the managed environment, whose state records the extra once installed; None
+            for any other ML Python.
 
     Returns:
         ``{extra, cancelled, installed}``; ``installed`` is true when the probe finds every module of the
@@ -159,7 +170,8 @@ def run_install(
             afterwards. The reason is fixed text; the detail goes to the log.
     """
     cache = ["--cache-dir", str(cache_dir)] if cache_dir is not None else []
-    command = [str(python), *PIP_ARGS, *cache, *requirements]
+    index = ["--extra-index-url", index_url] if index_url else []
+    command = [str(python), *PIP_ARGS, *cache, *index, *requirements]
     tail: deque[str] = deque(maxlen=TAIL_LINES)
     collected: list[int] = []
     total = len(requirements) + 1
@@ -206,6 +218,8 @@ def run_install(
         LOGGER.error("installing the extra %s failed (%s): %s", family.extra, code, "\n".join(tail))
         devices.get(refresh=True)
         raise ExtraInstallFailed(family.extra, "pip timed out" if timed_out else f"pip exited with {code}")
+    if state_dir is not None:
+        record_extra(state_dir, family.extra)
     probe = devices.get(refresh=True)
     still = probe.missing(family.requires)
     if still:
@@ -230,6 +244,7 @@ def submit_install(scheduler: Scheduler, devices: DeviceProbe, family: Family, c
         InstallConsentRequired: if ``consent`` is false.
         MlPythonUnavailable: if the ML Python does not answer.
         ExtraInstallUnavailable: if the application does not list requirements for the extra.
+        MlEnvExternal: if the ML Python is not the managed environment nor a venv with pip.
     """
     if not consent:
         raise InstallConsentRequired(family.extra, str(family.licence.get("code", "")))
@@ -239,6 +254,16 @@ def submit_install(scheduler: Scheduler, devices: DeviceProbe, family: Family, c
     requirements = extra_requirements(family.extra) if family.extra else []
     if not requirements:
         raise ExtraInstallUnavailable(family.extra)
-    cache_dir = scheduler.workspace.root.joinpath(*CACHE_FOLDER)
-    run = partial(run_install, devices.python, devices, family, requirements, cache_dir=cache_dir)
+    root = scheduler.workspace.root
+    target = install_target(devices.python, root)
+    run = partial(
+        run_install,
+        target.python,
+        devices,
+        family,
+        requirements,
+        cache_dir=root.joinpath(*CACHE_FOLDER),
+        index_url=target.index_url,
+        state_dir=env_dir(root) if target.managed else None,
+    )
     return scheduler.submit_exclusive(INSTALL, run, {"extra": family.extra}, lane=CPU)

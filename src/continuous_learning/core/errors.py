@@ -948,6 +948,20 @@ class MlEnvBusy(AppError):
         super().__init__("ml_env_busy")
 
 
+class MlEnvCreateFailed(AppError):
+    """The ML environment of the application could not be made; the detail stays in the log."""
+
+    def __init__(self) -> None:
+        super().__init__("ml_env_create_failed")
+
+
+class MlEnvExternal(AppError):
+    """The ML Python is an environment the application does not manage and cannot install packages in."""
+
+    def __init__(self) -> None:
+        super().__init__("ml_env_external")
+
+
 class WeightsDownloadFailed(AppError):
     """The weights could not be downloaded (no network, server error); nothing was kept."""
 
@@ -1006,6 +1020,8 @@ ML_ERROR_CODES: frozenset[str] = frozenset(
         "extra_install_unavailable",
         "extra_install_failed",
         "ml_env_busy",
+        "ml_env_create_failed",
+        "ml_env_external",
     }
 )
 
