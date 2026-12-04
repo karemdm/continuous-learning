@@ -27,6 +27,23 @@ import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
 const BOX_LEVELS = ["likely", "uncertain"];
 
 /**
+ * Say why no Likely box can be accepted: the version cannot call a box Likely yet (and what is missing), or the
+ * scope simply has none left.
+ * @param {?{status: string, more_images: ?number}} likely - the calibration of the version that suggests.
+ * @returns {string} the text.
+ */
+export function noLikelyText(likely) {
+  if (!likely || likely.status === "calibrated") {
+    return t("ui.boxreview.accept_all.none");
+  }
+  const more = likely.more_images;
+  if (Number.isInteger(more) && more > 0) {
+    return t("ui.boxreview.likely.more", { count: more });
+  }
+  return t(likely.status === "too_few_examples" ? "ui.boxreview.likely.too_few" : "ui.boxreview.likely.unreachable");
+}
+
+/**
  * Create the bar.
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project (the place of the slider is kept per project).
@@ -37,7 +54,7 @@ const BOX_LEVELS = ["likely", "uncertain"];
  * @param {Function} options.onLevels - called with the Set of levels to show when the person toggles one.
  * @returns {Object} the bar: `element`, `actions` (the two buttons of acceptance, which the screen may put in the strip
  *   of the image; `dock()` brings them back under the slider), `setSteps(thresholds)`, `setTally(tally)`, `value()`, `step(direction)`,
- *   `setBatch(count)`, `askAcceptAll()`, `visible(on)` and `refresh()` (texts again).
+ *   `setBatch(count, likely)`, `askAcceptAll()`, `visible(on)` and `refresh()` (texts again).
  */
 export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, onLevels }) {
   const key = `box_threshold_${projectId}`;
@@ -47,6 +64,7 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, 
   let asking = false;
   let ready = false;  // false until the first cutoffs arrive: the count is a skeleton and the slider waits
   let batchBoxes = 0;
+  let likely = null;  // the calibration of Likely of the version that suggests, when known
   const levelsKey = `box_levels_${projectId}`;
   const saved = readSetting(levelsKey, BOX_LEVELS.join(",")).split(",").filter((level) => BOX_LEVELS.includes(level));
   let shownLevels = new Set(saved.length > 0 ? saved : BOX_LEVELS);
@@ -144,14 +162,15 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, 
     more.hidden = !hidden;
     accept.textContent = t("ui.boxreview.accept_all");
     accept.disabled = tally.acceptable === 0;
-    accept.title = tally.acceptable === 0 ? t("ui.boxreview.accept_all.none") : "";
+    accept.title = tally.acceptable === 0 ? noLikelyText(likely) : "";
     accept.setAttribute("aria-disabled", String(tally.acceptable === 0));
     batch.textContent = t("ui.boxbatch.button");
     batch.disabled = batchBoxes === 0;
-    batch.title = batchBoxes === 0 ? t("ui.boxreview.accept_all.none") : "";
+    batch.title = batchBoxes === 0 ? noLikelyText(likely) : "";
     batch.setAttribute("aria-disabled", String(batchBoxes === 0));
-    why.textContent = (tally.total > 0 && accept.disabled) || batch.disabled ? t("ui.boxreview.accept_all.none") : "";
+    why.textContent = (tally.total > 0 && accept.disabled) || batch.disabled ? noLikelyText(likely) : "";
     why.hidden = why.textContent === "";
+    why.classList.toggle("is-reason", Boolean(likely) && likely.status !== "calibrated");
     element.hidden = tally.total === 0 && batchBoxes === 0;
     actions.hidden = element.hidden;
     element.classList.toggle("is-batch-only", tally.total === 0);
@@ -214,9 +233,13 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, 
     /**
      * Take the number of Likely boxes the scope has (the batch dialog needs at least one).
      * @param {number} count - the Likely suggested boxes pending review in the scope.
+     * @param {?{status: string, more_images: ?number}} [calibration] - whether the version that suggests can call
+     *   a box Likely (`likely` of `GET .../suggestions/summary`): when it cannot, the reason replaces "No Likely
+     *   boxes to accept".
      */
-    setBatch(count) {
+    setBatch(count, calibration = null) {
       batchBoxes = count;
+      likely = calibration;
       ready = true;
       paint();
     },

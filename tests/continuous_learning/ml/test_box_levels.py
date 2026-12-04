@@ -5,6 +5,8 @@ import numpy as np
 from continuous_learning.ml.box_levels import (
     calibration_outcomes,
     level_of,
+    missing_images,
+    needed_answers,
     score_calibration,
     validation_outcomes,
 )
@@ -16,7 +18,7 @@ def line(image_id, boxes, complete=False, absent=()):
     return {"image_id": image_id, "objects": objects, "absent": list(absent), "complete": complete}
 
 
-def test_outcomes_follow_the_open_world():
+def test_outcomes_count_only_where_a_wrong_box_would_be_seen():
     lines = [
         line("open", [("c1", (0.1, 0.1, 0.2, 0.2))]),
         line("whole", [("c1", (0.1, 0.1, 0.2, 0.2))], complete=True),
@@ -27,9 +29,19 @@ def test_outcomes_follow_the_open_world():
     other = PredictedBox("c2", (0.6, 0.6, 0.2, 0.2), 0.7)
     predictions = {"open": [hit, stray, other], "whole": [stray, hit], "absent": [other, stray]}
     scores, right = validation_outcomes(lines, predictions)
-    # open: the hit counts, the strays are unknown; whole: both count; absent: only the absent class counts
-    assert scores.tolist() == [0.9, 0.9, 0.8, 0.7]
-    assert right.tolist() == [1, 1, 0, 0]
+    # open: nothing counts, not even the hit (a wrong box could not be seen there); whole: both count;
+    # absent: only the absent class counts
+    assert scores.tolist() == [0.9, 0.8, 0.7]
+    assert right.tolist() == [1, 0, 0]
+
+
+def test_right_boxes_of_open_images_never_make_likely_reachable():
+    # every box matches on images nobody marked complete: they say nothing about the wrong boxes
+    lines = [line(f"i{n}", [("c1", (0.1, 0.1, 0.2, 0.2))]) for n in range(30)]
+    hit = {f"i{n}": [PredictedBox("c1", (0.1, 0.1, 0.2, 0.2), 0.9)] for n in range(30)}
+    scores, _ = validation_outcomes(lines, hit)
+    assert scores.size == 0
+    assert score_calibration(scores, np.zeros(0, dtype=np.int64))[1]["status"] == "too_few_examples"
 
 
 def test_a_box_matches_one_reference_box_only():
@@ -80,3 +92,34 @@ def test_held_out_support_boxes_reach_likely_where_the_validation_alone_cannot()
     assert math.isinf(score_calibration(*validation)[0])
     threshold, info = score_calibration(*calibration_outcomes(validation, support))
     assert info["status"] == "calibrated" and 0.5 <= threshold <= 0.95
+
+
+def test_needed_answers_grow_as_the_share_nears_the_precision():
+    assert needed_answers(1.0, 0) == 10  # never below the least number of boxes
+    assert needed_answers(1.0, 25) == 25
+    assert needed_answers(0.95, 0) > needed_answers(1.0, 0)
+    assert needed_answers(0.99, 0) < needed_answers(0.95, 0)
+    assert needed_answers(0.9, 0) is None and needed_answers(0.5, 0) is None
+    assert needed_answers(0.9000001, 0) is None  # beyond the most boxes looked at
+
+
+def test_missing_images_follow_the_rate_of_known_boxes_per_image():
+    # 4 right boxes from 8 images: 10 boxes are needed, so 6 more at half a box per image is 12 images
+    assert missing_images(np.array([0.9, 0.8, 0.7, 0.6]), np.array([1, 1, 1, 1]), 8) == 12
+    assert missing_images(np.array([0.9]), np.array([1]), 1) == 9
+
+
+def test_missing_images_count_from_the_best_scores_only():
+    # the 6 best are right; the 6 below are wrong: the best part must reach 10 boxes, so the whole 20
+    scores = np.linspace(0.95, 0.4, 12)
+    right = np.array([1] * 6 + [0] * 6)
+    assert math.isinf(score_calibration(scores, right)[0])
+    assert missing_images(scores, right, 12) == 8
+
+
+def test_missing_images_give_no_number_when_more_of_the_same_would_not_be_enough():
+    assert missing_images(np.array([0.9, 0.8, 0.7]), np.array([0, 1, 1]), 3) is None
+    assert missing_images(np.linspace(0.9, 0.1, 20), np.array([0, 1] * 10), 10) is None
+    assert missing_images(np.zeros(0), np.zeros(0, dtype=np.int64), 5) is None
+    assert missing_images(np.array([0.9]), np.array([1]), 0) is None
+    assert missing_images(np.array([0.9]), np.array([1]), 500) is None  # past the most images

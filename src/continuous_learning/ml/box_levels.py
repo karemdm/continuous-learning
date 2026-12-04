@@ -14,8 +14,13 @@ enough) no box is Likely.
 Whether a validation box is right follows the open world of the labels (docs/models/README.md 2.4): a box
 that matches a box of the person, same class and IoU of at least 0.5 (each person's box once, best score
 first, as in the COCO matching of ``ml/box_matching.py``), is right; a box that matches nothing is wrong only
-when the image is marked ``complete`` or its class is marked absent there. Otherwise nobody knows whether the
-object is there, and the box does not count.
+when the image is marked ``complete`` or its class is marked absent there. A box counts only where its
+outcome would be known whatever it is: on an image marked complete, or of a class marked absent there. On any
+other image a wrong box cannot be seen, so counting its right boxes alone would make the boxes look right more
+often than they are and the promised share of right Likely boxes would not hold.
+
+When no score qualifies, ``missing_images`` gives the screen a hint of how many more images marked complete
+would be enough if the boxes stay as they are; it never changes the rule.
 """
 
 from collections.abc import Mapping, Sequence
@@ -43,23 +48,28 @@ from continuous_learning.ml.heads import (
 )
 
 IOU = 0.5
+OUTLOOK_MAX_ANSWERS = 100_000  # the most boxes the hint of ``missing_images`` looks at
+OUTLOOK_MAX_IMAGES = 1000  # above this the hint gives no number
 LEVEL_RULE = (
     "likely: box score, threshold calibrated on the validation boxes and the support boxes scored "
-    "leaving each image out (Wilson lower bound of the share of right boxes, box_levels.score_calibration)"
+    "leaving each image out, on images marked complete or classes marked absent (Wilson lower bound of the "
+    "share of right boxes, box_levels.score_calibration)"
 )
 
 
 def validation_outcomes(
     lines: Sequence[JsonObject], predictions: Mapping[str, Sequence[PredictedBox]]
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Tell which predicted boxes of the validation images are right, where it is known.
+    """Tell which predicted boxes of the validation images are right, where a wrong box would be seen too.
 
     Args:
         lines: the dataset view lines of the validation images (``{image_id, objects, absent, complete}``).
         predictions: image id to its predicted boxes (after the threshold and NMS).
 
     Returns:
-        The scores of the boxes whose outcome is known and, for each, 1 when right and 0 when wrong.
+        The scores of the boxes of the images marked complete and of the classes marked absent and, for
+        each, 1 when right and 0 when wrong. A box of another image does not count, even when it matches:
+        only its right boxes could be seen there.
     """
     scores: list[float] = []
     right: list[int] = []
@@ -73,11 +83,11 @@ def validation_outcomes(
         negative = set(line["absent"])
         for label in sorted({item.class_id for item in boxes}):
             _, found, partner, _ = match_image_class(image, label, (IOU,), MAX_DETECTIONS)
-            known = bool(line["complete"]) or label in negative
+            if not (line["complete"] or label in negative):
+                continue  # only its right boxes could be seen: counting them would flatter the boxes
             for score, matched in zip(found, partner[0], strict=True):
-                if matched >= 0 or known:
-                    scores.append(float(score))
-                    right.append(int(matched >= 0))
+                scores.append(float(score))
+                right.append(int(matched >= 0))
     return np.array(scores, dtype=np.float64), np.array(right, dtype=np.int64)
 
 
@@ -127,6 +137,63 @@ def score_calibration(scores: np.ndarray, right: np.ndarray) -> tuple[float, Jso
         "answers": int(count[last]),
         "precision": round(float(hits[last] / count[last]), 4),
     }
+
+
+def needed_answers(share: float, least: int) -> int | None:
+    """Give how many boxes a share of right boxes needs for its Wilson lower bound to reach the precision.
+
+    Args:
+        share: the share of right boxes, kept as it is.
+        least: the boxes there are already (the count never goes below ``LIKELY_MIN_ANSWERS``).
+
+    Returns:
+        The smallest count from ``least`` whose lower bound is at least ``LIKELY_PRECISION``; None when the
+        share is not above it (no number of boxes is enough) or the count passes ``OUTLOOK_MAX_ANSWERS``.
+    """
+    if share <= LIKELY_PRECISION:
+        return None
+    totals = np.arange(max(least, LIKELY_MIN_ANSWERS), OUTLOOK_MAX_ANSWERS + 1, dtype=np.float64)
+    passing = np.flatnonzero(wilson_lower(share * totals, totals) >= LIKELY_PRECISION)
+    return int(totals[passing[0]]) if len(passing) else None
+
+
+def missing_images(scores: np.ndarray, right: np.ndarray, images: int) -> int | None:
+    """Say about how many more checked images would let Likely be calibrated, if the boxes stay as they are.
+
+    Only a hint for the screen, never part of the rule: for each score going down from the best, the boxes
+    from it up keep their share of right boxes and their share of all the boxes, and grow with the images at
+    the rate measured so far (counted boxes per image marked complete); the smallest number of
+    images that brings one of them to the rule of ``score_calibration`` wins. It is the most favourable case
+    (the best part of the ranking kept as it is), so the screen says "at least about".
+
+    Args:
+        scores: the scores of the calibration boxes whose outcome is known.
+        right: 1 for a right box, 0 for a wrong one.
+        images: the images whose boxes can count (marked complete or with a class marked absent), in the
+            validation and the support.
+
+    Returns:
+        The images to add (at least 1); None when no box is known yet, when no score has a share of right
+        boxes above ``LIKELY_PRECISION`` (more images of the same kind would not be enough) or when the
+        number passes ``OUTLOOK_MAX_IMAGES``.
+    """
+    total = len(scores)
+    if total == 0 or images <= 0:
+        return None
+    order = np.argsort(-scores, kind="stable")
+    ranked = scores[order]
+    hits = np.cumsum(right[order])
+    best: float | None = None
+    for end in np.flatnonzero(np.append(ranked[1:] < ranked[:-1], True)):
+        count = int(end) + 1
+        needed = needed_answers(float(hits[end]) / count, count)
+        if needed is not None:
+            boxes = needed * total / count  # all the boxes, so that the ones from this score up are enough
+            best = boxes if best is None else min(best, boxes)
+    if best is None:
+        return None
+    more = max(1, int(np.ceil((best - total) * images / total - 1e-9)))
+    return more if more <= OUTLOOK_MAX_IMAGES else None
 
 
 def level_of(score: float, threshold: float) -> str:

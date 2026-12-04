@@ -20,7 +20,8 @@ own implementation, not their code.
    (best F1 at IoU 0.5); the reference images are never used.
 7. **Levels.** The support boxes scored with that image left out are written to `support.boxes.jsonl`; the core
    calibrates *Likely* on them together with the validation boxes, so a few support images can still back a
-   Likely level when the boxes are precise enough.
+   Likely level when the boxes are precise enough. Only the images marked complete (and the classes marked
+   absent) count, where a wrong box would be seen too.
 
 The regions of each image are cached per SAM variant, points and DINOv2 variant, so adding boxes only scores
 again. The artefact is `weights/references.json` (classes, counts, tuned values) and `weights/references.npz`

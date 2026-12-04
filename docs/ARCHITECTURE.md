@@ -536,7 +536,10 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   boxes of an image (`ops` of the same action, up to 300, one `run` check for all, `updated.suggestions` for one
   undo): the screen uses it for *Accept all in this image* (`batch`, so `accepted_batch`, never an example).
   `GET .../suggestions/summary` counts boxes and images per level for the scope (a task or a job) and gives the
-  `thresholds` of the slider, score cutoffs placed by rank so each step adds a similar number of boxes;
+  `thresholds` of the slider, score cutoffs placed by rank so each step adds a similar number of boxes, and
+  `likely` (`{status, more_images}` of the calibration of the version that suggests, null without one: when Likely
+  is not calibrated the screen says why instead of "No Likely boxes to accept", with the hint of
+  `box_levels.missing_images` ("at least about N more images marked complete") when it has a number);
   `GET .../suggestions/sample?level=&n=&seed=` draws a seeded sample, class by class in turn (`labeling/box_batch.py`).
   Neither reads a label of an image kept to measure.
   `GET .../suggestions/bound?checked=&wrong=` gives the `k` of "up to about 1 in k may still be wrong" after a person

@@ -1240,6 +1240,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .box-threshold .threshold-levels { order: 6; margin-inline-start: auto; }
   .box-threshold .threshold-level { min-block-size: 28px; }
   .box-threshold .threshold-actions { order: 7; }
+  .box-threshold .threshold-why.is-reason { order: 8; flex: 1 1 100%; }  /* why Likely is not there yet: its own row */
 }
 .box-threshold.is-batch-only { grid-template-columns: minmax(0, 1fr); }
 .box-threshold.is-batch-only .threshold-line, .box-threshold.is-batch-only .threshold-count, .box-threshold.is-batch-only .threshold-accept { display: none; }

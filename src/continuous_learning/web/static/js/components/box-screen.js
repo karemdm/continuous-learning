@@ -1169,7 +1169,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       const query = new URLSearchParams(scope ? scopeQuery(scope) : {});
       const out = await api(`${base}/suggestions/summary?${query}`, { quiet: true });
       likelyInScope = { boxes: out.boxes.likely ?? 0, images: out.images.likely ?? 0 };
-      threshold.setBatch(likelyInScope.boxes);
+      threshold.setBatch(likelyInScope.boxes, out.likely ?? null);
       threshold.setSteps(out.thresholds);
       review.setThreshold(threshold.value());
       review.setLevels(threshold.levels());

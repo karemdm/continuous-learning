@@ -69,6 +69,7 @@ from continuous_learning.ml.box_levels import (
     LEVEL_RULE,
     calibration_outcomes,
     level_of,
+    missing_images,
     score_calibration,
     validation_outcomes,
 )
@@ -98,7 +99,7 @@ from continuous_learning.ml.finetune import (
     worker_spec,
 )
 from continuous_learning.ml.groups import load_groups
-from continuous_learning.ml.heads import LIKELY, UNCERTAIN, finite_or_none
+from continuous_learning.ml.heads import LIKELY, LIKELY_OK, UNCERTAIN, finite_or_none
 from continuous_learning.ml.learn import BOXES_UNIT, LearnState
 from continuous_learning.ml.measure import SEED
 from continuous_learning.ml.measure_boxes import REFERENCE, SUBSET_CAP, evaluation_subset, measure_boxes
@@ -794,12 +795,14 @@ def run_train(
         )
     nms = {image_id: clean_boxes(found, 0.0, choice.nms_iou) for image_id, found in boxes.items()}
     kept = clean_all(checked, choice)
-    threshold, calibration = score_calibration(
-        *calibration_outcomes(
-            validation_outcomes(validation, kept),
-            validation_outcomes(trained_on, clean_all(held_out, choice)),
-        )
+    outcomes = calibration_outcomes(
+        validation_outcomes(validation, kept),
+        validation_outcomes(trained_on, clean_all(held_out, choice)),
     )
+    threshold, calibration = score_calibration(*outcomes)
+    if calibration["status"] != LIKELY_OK:  # what is missing, as a hint for the screen
+        counted = sum(1 for line in [*trained_on, *validation] if line["complete"] or line["absent"])
+        calibration["more_images"] = missing_images(*outcomes, counted)
     number = reserve_number(project_dir)
     answers = answers_from(nms, choice, threshold, number, context.job_id)
     log.write(step=MEASURING)

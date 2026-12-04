@@ -8,12 +8,13 @@ annotation type (accept, correct or reject, with the provenance copied from the 
 """
 
 from functools import partial
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.errors import InvalidRequest
+from continuous_learning.core.errors import AppError, InvalidRequest
 from continuous_learning.core.scheduler import LIGHT
 from continuous_learning.data.images import Images
 from continuous_learning.labeling.box_accept import ACCEPT_LIKELY, run_accept_likely
@@ -28,7 +29,7 @@ from continuous_learning.ml.families import families_to_reinstall
 from continuous_learning.ml.finetune import open_entries
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.learn import FAMILY_ID, LearnState, learn_state, memory_family, submit_learn
-from continuous_learning.ml.models import list_cards, read_support
+from continuous_learning.ml.models import list_cards, read_card, read_support
 from continuous_learning.ml.versions import list_runs, read_current, run_of, suggesting_version
 from continuous_learning.web.api.auto_learn_state import AfterLabelWrite, AutoOut, auto_out
 from continuous_learning.web.api.images_api import ImagesDep
@@ -181,17 +182,54 @@ class ReviewOpIn(Strict):
     )
 
 
+class BoxLikelyOut(BaseModel):
+    """Whether the version that suggests can call a box Likely, and what is missing when it cannot.
+
+    ``status`` is the one of its calibration (``calibrated``, ``too_few_examples`` or ``unreachable``);
+    ``more_images`` is about how many more checked images would let it calibrate if its boxes stay as they
+    are (``ml/box_levels.missing_images``), null when no such number can be given.
+    """
+
+    status: str
+    more_images: int | None = None
+
+
 class BoxSummaryOut(BaseModel):
     """Answer of ``GET .../suggestions/summary``: the suggested boxes of a scope (never labels).
 
     ``boxes`` and ``images`` count per level (``likely`` and ``uncertain``); ``thresholds`` are the cutoffs of
-    the slider of the Label screen, ascending from 0 and placed by rank of the scores of the scope.
+    the slider of the Label screen, ascending from 0 and placed by rank of the scores of the scope; ``likely``
+    is the calibration of the version that suggests (null without one).
     """
 
     model: int | None
     boxes: dict[str, int]
     images: dict[str, int]
     thresholds: list[float]
+    likely: BoxLikelyOut | None = None
+
+
+def likely_of(project_dir: Path, number: int | None) -> BoxLikelyOut | None:
+    """Read the calibration of Likely of a version of boxes.
+
+    Args:
+        project_dir: the project folder.
+        number: the version, or None.
+
+    Returns:
+        Its status and what is missing; None without a version or a calibration on its card.
+    """
+    if number is None:
+        return None
+    try:
+        card = read_card(project_dir, number)
+    except AppError:
+        return None
+    found = card.get("levels", {}).get("likely")
+    if not isinstance(found, dict) or not isinstance(found.get("status"), str):
+        return None
+    more = found.get("more_images")
+    return BoxLikelyOut(status=found["status"], more_images=more if isinstance(more, int) else None)
 
 
 class BoxSampleItem(BaseModel):
@@ -548,11 +586,14 @@ def get_box_summary(
     """
     pool = scope_pool(labels, tasks, project_id, annotation_type, task, job)
     found = summarize(pool)
+    folder = labels.projects.path_of(project_id)
+    model = suggesting_version(folder, annotation_type)
     return BoxSummaryOut(
-        model=suggesting_version(labels.projects.path_of(project_id), annotation_type),
+        model=model,
         boxes=found.boxes,
         images=found.images,
         thresholds=list(found.thresholds),
+        likely=likely_of(folder, model),
     )
 
 

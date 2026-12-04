@@ -778,3 +778,17 @@ def test_reserving_needs_the_images_or_a_share_and_a_valid_one(client, pid, ids)
         assert bad.status_code == 422 and bad.json()["code"] == "invalid_request", body
     gone = client.post(f"/api/projects/{pid}/types/anomaly/labels/reserve", json={"percent": 20})
     assert gone.status_code == 404
+
+
+def test_the_summary_of_boxes_says_whether_the_version_can_call_a_box_likely(client, pid, ids, boxes):
+    types = f"/api/projects/{pid}/types/detection/suggestions"
+    assert client.get(f"{types}/summary").json()["likely"] is None  # no version yet
+    folder = client.app.state.projects.path_of(pid)
+    missing = {"status": "unreachable", "more_images": 7}
+    write_card(folder, 1, {"type": "detection", "levels": {"likely": missing}})
+    assert client.get(f"{types}/summary").json()["likely"] == {"status": "unreachable", "more_images": 7}
+    calibrated = {"status": "calibrated", "answers": 12}
+    write_card(folder, 2, {"type": "detection", "levels": {"likely": calibrated}})
+    assert client.get(f"{types}/summary").json()["likely"] == {"status": "calibrated", "more_images": None}
+    write_card(folder, 3, {"type": "detection"})
+    assert client.get(f"{types}/summary").json()["likely"] is None  # a card without levels

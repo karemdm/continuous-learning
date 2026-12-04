@@ -92,9 +92,16 @@ the consent is a person's) and for a minute after a training on its own ended; a
    inside a better box of its class (a part of the same object, such as the legs of a person boxed twice) is not
    suggested; NMS keeps such a box because its IoU with the larger one is low. A *Likely* box and a box that scores
    higher than the one around it always stay. This step is for the suggestions only, never for the measure. A validation box is right when it matches a
-   box of the person (same class, IoU 0.5); a box that matches nothing is wrong only on an image marked complete
-   or for a class marked absent there, otherwise it does not count (open world). The reference images are never
-   used for this.
+   box of the person (same class, IoU 0.5) and wrong when it matches nothing; it counts only on an image marked
+   complete or for a class marked absent there, where a wrong box would be seen too. On any other image only the
+   right boxes could be seen, and counting them alone would make the boxes look right more often than they are
+   (open world: the promised share of right Likely boxes would not hold). The reference images are never used for
+   this. On a small project the rule often finds no such score: few images are marked complete, and one wrong box
+   among the best ten already keeps the bound below 0.9. The rule is not loosened for it; the card keeps
+   `levels.likely.more_images`, at least about how many more images marked complete are needed: the boxes from
+   each score up keep their share of right boxes and grow at the rate of counted boxes per complete image so far,
+   and the most favourable score wins (none when no score has a share above 0.9 or the number passes 1000). The
+   Label screen says it where it would say "No Likely boxes to accept".
 5. **Measure**: mAP50 and mAP50-95 on the reference boxes of the images still in the evaluation (section
    Evaluation), from the boxes after NMS and before the score threshold; recall and precision at the threshold.
    A reference image the worker could not read is counted in `without_answer`.

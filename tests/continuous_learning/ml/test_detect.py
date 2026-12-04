@@ -137,6 +137,9 @@ def test_a_training_makes_a_version_with_answers_and_a_card_measured_on_the_refe
     assert measure["n"] == {"images": 12, "instances": 24} and measure["without_answer"] == 0
     assert 0.0 <= measure["map50"]["value"] <= 1.0 and "map50_95" in measure
     assert card["levels"]["rule"].startswith("likely: box score")
+    likely = card["levels"]["likely"]
+    assert likely["status"] != "calibrated" and "more_images" in likely  # the hint of what is missing
+    assert likely["more_images"] is None or likely["more_images"] >= 1
     assert card["licences"] == ["Apache-2.0"] and card["research_only"] is False
     assert card["artefact"]["files"] == ["weights/fake.json"] and card["artefact"]["bytes"] > 0
     assert card["timing"]["device"] == "cpu" and card["timing"]["fit_s"] is not None
@@ -461,6 +464,7 @@ def test_the_held_out_support_boxes_calibrate_the_levels_with_the_validation(kit
     assert done.state == "done", (done.error_code, done.error_params)
     levels = list_cards(kit.project_dir)[0]["levels"]
     assert levels["likely"]["status"] == "calibrated" and levels["likely"]["answers"] >= 10
+    assert "more_images" not in levels["likely"]
     assert levels["likely_from"] is not None and "leaving each image out" in levels["rule"]
 
 
