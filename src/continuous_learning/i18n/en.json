@@ -1194,7 +1194,7 @@
   "ui.models.train.cancelled": "Training cancelled. The epochs that finished are kept.",
   "ui.models.train.done": "Version m{model} was made. The suggestions on the images come from it.",
   "ui.models.train.done_pinned": "Version m{model} was made. The suggestions stay those of m{current} until you make m{model} current in Versions.",
-  "ui.models.train.done_no_boxes": "Version m{model} was made, but it found no box in the images nobody labelled. Draw the boxes there: each box you draw is an example for the next version.",
+  "ui.models.train.done_no_boxes": "Version m{model} was made, but it found no box in the images nobody labeled. Draw the boxes there: each box you draw is an example for the next version.",
   "ui.models.train.boxes": "Boxes per class",
   "ui.models.train.no_boxes": "No boxes yet. Draw some in Label first.",
   "ui.models.run.preparing": "Preparing: reading the images and the weights",
