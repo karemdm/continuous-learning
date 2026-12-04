@@ -363,7 +363,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     onClose: () => { setTool(toolBeforeDraw); editor.setPeek(false); },
     onTool: (tool) => setTool(tool),
     onUndo: () => travel(true),
-    onComplete: () => toggleComplete(),
+    onComplete: () => toggleComplete(true),
     onPeek: (on) => editor.setPeek(on),
     onDuplicate: () => { const box = editor.selected(); if (box) { editor.duplicate(box.id); } },
     onDelete: () => editor.deleteSelected(),
@@ -519,7 +519,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
 
   /**
    * Mark the image on screen complete, or take the mark off (Ctrl+Enter, the button, "Nothing to find here").
-   * @param {boolean} [empty=false] - true when it comes from "Nothing to find here" (a toast offers Undo).
+   * @param {boolean} [empty=false] - true for "Nothing to find here" and its Ctrl+Enter shortcut; a toast offers Undo (always when the image was kept to measure).
    */
   function toggleComplete(empty = false) {
     const state = currentState();
@@ -533,7 +533,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     announce(t(complete ? "ui.boxes.complete.done" : "ui.boxes.complete.undone"));
     if (complete) {
       showHelpOnce();
-      if (empty) {
+      if (empty || wasHeld) {
         const imageId = queue.current().id;
         showToast(t(wasHeld ? "ui.boxes.complete.done_held" : "ui.boxes.complete.done"), { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), onAction: () => undoOn(imageId), timeout: UNDO_TOAST_MS });
       }
@@ -1423,7 +1423,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       { codes: ["KeyO"], label: "O", description: () => t("ui.boxes.keys.fill"), handler: cycleFill },
       { match: (event) => event.code === "KeyN" && event.shiftKey && reviewFilter.newer() !== null, label: "Shift + N", description: () => t("ui.review.keys.newer"), handler: () => reviewFilter.show() },
       { codes: ["KeyN"], label: "N", description: () => t("ui.boxes.keys.not_here"), handler: () => toggleAbsent(currentId) },
-      { match: (event) => event.code === "Enter" || event.code === "NumpadEnter", mod: true, label: "Ctrl / ⌘ + Enter", description: () => t("ui.boxes.keys.complete"), handler: () => toggleComplete() },
+      { match: (event) => event.code === "Enter" || event.code === "NumpadEnter", mod: true, label: "Ctrl / ⌘ + Enter", description: () => t("ui.boxes.keys.complete"), handler: () => toggleComplete(true) },
       { codes: ["KeyT"], label: "T", description: () => t("ui.boxes.keys.type"), handler: nextType },
       { match: (event) => event.key === "+" || event.key === "=", label: "+", description: () => t("ui.label.keys.zoom_in"), handler: () => canvas.zoomBy(1) },
       { match: (event) => event.key === "-" || event.key === "_", label: "−", description: () => t("ui.label.keys.zoom_out"), handler: () => canvas.zoomBy(-1) },

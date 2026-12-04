@@ -2433,6 +2433,12 @@ def test_boxes_have_explicit_negatives_complete_and_not_here():
     assert 'event.code === "Enter" || event.code === "NumpadEnter", mod: true' in screen
     assert "toggleAbsent(currentId)" in screen and "toggleComplete(true)" in screen
     assert "onAction: () => undoOn(imageId)" in screen  # Undo, also after the next image opened
+    # the shortcut and the button share one path: both give the notice and Undo
+    assert (
+        "handler: () => toggleComplete(true) }" in screen
+        and "onComplete: () => toggleComplete(true)" in screen
+    )
+    assert "if (empty || wasHeld) {" in screen
     assert "helpKey = `box_help_${project.id}`" in screen  # the line of help shows once per project
     # a box drawn for a class removes its "not here" mark, so the save is never refused
     assert "state.absent.filter((classId) => !boxes.some((box) => box.class_id === classId))" in screen
