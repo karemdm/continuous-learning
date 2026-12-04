@@ -3327,3 +3327,37 @@ def test_a_phone_keeps_the_review_levels_in_one_row_and_the_boxes_bar_in_two_row
 def test_a_resize_that_changes_the_layout_closes_the_drawer():
     sidebar = read_static("js", "shell", "sidebar.js")
     assert 'window.addEventListener("resize"' in sidebar and "layoutKey()" in sidebar
+
+
+RUN_ROWS = """[
+  {state: "done", family: "f", variant: "nano", device: "cpu", started: "2026-01-01T10:00:00Z",
+   finished: "2026-01-01T10:10:00Z", epochs: 10, support: {images: 6}},
+  {state: "done", family: "f", variant: "nano", device: "cpu", started: "2026-01-01T09:00:00Z",
+   finished: "2026-01-01T09:20:00Z", epochs: 10, support: {images: 6}},
+  {state: "done", family: "f", variant: "nano", device: "cuda:0", started: "2026-01-01T08:00:00Z",
+   finished: "2026-01-01T08:01:00Z", epochs: 10, support: {images: 6}},
+  {state: "failed", family: "f", variant: "nano", device: "cpu", started: "2026-01-01T07:00:00Z",
+   finished: "2026-01-01T07:00:05Z", epochs: 1, support: {images: 6}},
+  {state: "done", family: "f", variant: "base", device: "cpu", started: "2026-01-01T06:00:00Z",
+   finished: "2026-01-01T09:00:00Z", epochs: 1, support: {images: 1}}
+]"""
+
+
+@needs_node
+def test_the_estimate_comes_from_finished_runs_of_the_same_family_variant_and_device():
+    expression = (
+        f"[pastRate({RUN_ROWS}, {{family: 'f', variant: 'nano', kind: 'cpu', auto: 'cpu'}}),"
+        f" pastRate({RUN_ROWS}, {{family: 'f', variant: 'nano', kind: 'cuda', auto: 'cpu'}}),"
+        f" pastRate({RUN_ROWS}, {{family: 'f', variant: 'small', kind: 'cpu', auto: 'cpu'}}),"
+        " estimateSeconds(15, 12, 20), estimateSeconds(null, 12, 20), estimateSeconds(15, 0, 20),"
+        " runRate({started: 'x', finished: 'y', epochs: 1, support: {images: 1}})]"
+    )
+    names = "pastRate, estimateSeconds, runRate"
+    rates = node_json(("shell", "train-estimate.js"), names, expression)
+    assert rates == [15, 1, None, 3600, None, None, None]  # the median of 10 and 20 s per image and epoch
+
+
+def test_the_train_side_says_a_slow_cpu_and_the_estimate_of_the_project():
+    panel = read_static("js", "components", "train-panel.js")
+    assert 'family?.devices?.cpu === "slow"' in panel and "pastRate(feed.runs()" in panel
+    assert "drawPace(boxes ? info.state.support : total)" in panel

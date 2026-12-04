@@ -13,11 +13,12 @@
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { BOXES_UNIT, deviceKind, deviceOptions, runsAsTraining, variantLabel, writeChoice } from "../shell/families.js";
-import { formatNumber } from "../shell/format.js";
+import { formatDuration, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { requestFilter } from "../shell/image-filter.js";
 import { pollJob } from "../shell/poll.js";
+import { estimateSeconds, pastRate } from "../shell/train-estimate.js";
 import { projectHref, readQuery } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
 import { typePath } from "../shell/types.js";
@@ -162,6 +163,7 @@ export function createTrainPanel(ctx) {
     }
   });
   const deviceHelp = el("p", { class: "muted field-help", id: "train-device-help", text: t("ui.models.train.device_help") });
+  const pace = el("p", { class: "muted field-help", id: "train-pace", hidden: true });
 
   /**
    * Choose the device the run asks for (Automatic, CPU or GPU) and move the defaults of the picker to its kind.
@@ -193,7 +195,26 @@ export function createTrainPanel(ctx) {
     picker.setDevice(deviceKind(device, auto));
     deviceHelp.textContent = t(device === "auto" ? "ui.models.train.device_help" : deviceKind(device, auto) === "cpu" ? "ui.models.train.device_help_cpu" : "ui.models.train.device_help_gpu");
   }
-  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, examplesTitle, examples, reference, leftOut, el("div", { class: "field" }, el("span", { class: "field-label", id: "train-device-label", text: t("ui.models.train.device") }), deviceBar, deviceWhy, deviceHelp), consent, memoryHost, boxAuto.element, el("div", { class: "side-actions" }, start, learn.button, error));
+
+  /**
+   * Say when a training is long on the device chosen (a family slow without a GPU) and how long it may take, from
+   * the earlier trainings of this project with the same family, variant and kind of device.
+   * @param {number} images - the images (or examples) the run will learn from.
+   */
+  function drawPace(images) {
+    const family = picker.family();
+    const kind = deviceKind(device, auto);
+    const choice = picker.choice();
+    const epochs = Number(choice.params.epochs ?? choice.defaults.epochs ?? 0);
+    const rate = fine() ? pastRate(feed.runs(), { family: family?.id ?? null, variant: choice.variant, kind, auto }) : null;
+    const seconds = estimateSeconds(rate, images, epochs);
+    const slow = fine() && kind === "cpu" && family?.devices?.cpu === "slow";
+    const parts = [slow ? t("ui.models.train.slow_cpu") : "", seconds !== null ? t("ui.models.train.estimate", { duration: formatDuration(seconds) }) : slow ? t("ui.models.train.estimate_later") : ""];
+    pace.textContent = parts.filter(Boolean).join(" ");
+    pace.hidden = pace.textContent === "";
+    pace.className = slow ? "notice-inline field-help" : "muted field-help";
+  }
+  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, examplesTitle, examples, reference, leftOut, el("div", { class: "field" }, el("span", { class: "field-label", id: "train-device-label", text: t("ui.models.train.device") }), deviceBar, deviceWhy, deviceHelp, pace), consent, memoryHost, boxAuto.element, el("div", { class: "side-actions" }, start, learn.button, error));
   const run = el("section", { class: "train-run", "aria-live": "polite" });
   const element = el("div", { class: "train" }, el("div", { class: "train-layout" }, picker.element, side), run);
 
@@ -254,6 +275,7 @@ export function createTrainPanel(ctx) {
     start.disabled = blocked || total === 0;  // nothing to learn from: no weights question, the card says why
     start.title = total === 0 ? t(boxes ? "ui.models.train.no_boxes" : "ui.models.train.no_examples") : "";
     start.querySelector("span").textContent = t(boxes ? "ui.models.train.start_boxes" : "ui.models.train.start", { count: total, shown: formatNumber(total) });
+    drawPace(boxes ? info.state.support : total);
     boxAuto.update(boxes && fine() ? info.state.auto ?? null : null);
     boxAuto.refreshTexts();
     learn.refreshTexts();
