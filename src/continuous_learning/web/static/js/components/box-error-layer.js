@@ -43,7 +43,7 @@ export function createErrorLayer({ host, base, imageId, onChange }) {
   const surface = el("div", { class: "er-surface" });
   host.append(surface);
   const label = el("span");
-  const button = el("button", { type: "button", class: "btn btn-ghost label-errors", id: "label-errors", hidden: true, "aria-pressed": "false", "aria-keyshortcuts": "E" }, icon("eye"), label);
+  const button = el("button", { type: "button", class: "btn btn-ghost label-errors", id: "label-errors", hidden: true, "aria-pressed": "false", "aria-keyshortcuts": "E" }, icon("warning"), label);
   const summary = el("p", { class: "muted er-summary", role: "status", hidden: true });
   let model = null;
   let on = false;
@@ -109,6 +109,8 @@ export function createErrorLayer({ host, base, imageId, onChange }) {
     model = number;
     button.hidden = number === null;
     label.textContent = t("ui.labelerrors.toggle", { model: number ?? "" });
+    button.title = t("ui.labelerrors.hint", { model: number ?? "" });
+    button.setAttribute("aria-label", button.title);
     refresh();
   }
 

@@ -1074,16 +1074,32 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
-   * Move the header counter at once when a change makes an image labeled or unlabeled; the summary read after the
-   * save confirms it, so the counter never trails the last action.
+   * Move the counters at once when a change makes an image labeled or unlabeled or adds or removes the last box of a
+   * class: the header, the tabs (To label and Labeled, unless suggestions still wait on the image, which keeps it in
+   * review) and the classes. The summary read after the save confirms them, so the numbers never trail the last action.
    * @param {Object} before - the state of the image before the change.
    * @param {Object} after - its state after the change.
    */
   function recount(before, after) {
     const delta = Number(isLabeled(after)) - Number(isLabeled(before));
-    if (delta !== 0) {
-      summary = { ...summary, labeled: summary.labeled + delta, unlabeled: summary.unlabeled - delta };
+    const was = new Set(before.boxes.map((box) => box.class_id));
+    const now = new Set(after.boxes.map((box) => box.class_id));
+    const perClass = { ...summary.per_class };
+    let classChanged = false;
+    for (const id of new Set([...was, ...now])) {
+      if (was.has(id) !== now.has(id)) {
+        perClass[id] = Math.max(0, (perClass[id] ?? 0) + (now.has(id) ? 1 : -1));
+        classChanged = true;
+      }
+    }
+    if (delta !== 0 || classChanged) {
+      summary = { ...summary, labeled: summary.labeled + delta, unlabeled: summary.unlabeled - delta, per_class: perClass };
       progress.update(summary);
+      picker.setCounts(summary.per_class);
+    }
+    if (delta !== 0 && counts && review.list().length === 0) {
+      counts = { ...counts, to_label: Math.max(0, counts.to_label - delta), labeled: Math.max(0, counts.labeled + delta) };
+      reviewFilter.setCounts(counts, loadedModel);
     }
   }
 

@@ -589,7 +589,7 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   suggested boxes a person rejected on the image (with how many when more than one, the model and the date), each
   with Forget and an Undo toast. **Shapes** lists the boxes of the image: 28 px
   rows (36 on a touch screen, 44 px hit) laid out as eye 24 | swatch 10 | class name | source icon 14 (you,
-  corrected, confirmed; the size is in the tooltip) | "more" 24; no tint, the selected row has a soft fill and a 2 px
+  corrected, confirmed) | "more" 24; after the class name a muted mono "#2 · 142 × 96 px" gives the number of the box in the list and its size, so rows of one class are told apart (suggestions show the size only); no tint, the selected row has a soft fill and a 2 px
   bar; hovering a row highlights its box and dims the others, and the other way round; arrows, Enter and Delete work
   in the list. The eye hides a box (not drawn, not hit-tested; the row stays, muted, with the eye-off icon) and
   `Shift`+click shows only the class of the row (the other boxes dim to `--overlay-dim`; again to show all); the "more"
@@ -713,7 +713,7 @@ label: it changes no count of Overview, no support and no export.
   none left means no class filter. The reference does not take classes: choosing a class leaves it.
 
 **Class per image** (available; built for 5 classes and for 500)
-- **Layout**: progress on top ("43 of 120 labeled" and a bar split in one coloured segment per class, with the biggest
+- **Layout**: progress on top ("43 of 120 labeled", with a tooltip that says it counts every image with a box, complete or "not here", while the tabs keep the images that still have suggestions under Suggestions to review; the count of a class is images, and its tooltip says so; after an edit the header, the tabs and the class counts move at once and the server confirms them a moment later; and a bar split in one coloured segment per class, with the biggest
   classes and their counts); then the queue (filter chips All / Unlabeled / Labeled and the class filter, thumbnails with the
   class colour and name of each labelled image, the current one with a heavier border and an inverted number), the
   big image (fits the panel; wheel or pinch zoom towards the pointer, drag to pan, double click toggles, swipe sideways
@@ -763,7 +763,7 @@ above its top edge (shortcut digit, full name, source icon; truncated from 95 px
 when it would cover another box, and shown in full on hover and selection; no first-letter badge; no minimum box
 size); from 41 boxes on one image the outline takes the thin step (1.5 px and 1 px halo). The selected box has a ring
 of the same sandwich in `--selected-on-canvas` 3 px outside it and eight 12 px handles with a 24 px hit area (44 px on
-touch and phones). Dragging inside moves, a handle resizes, a drag shorter than 4 px is a click, the readout shows
+touch and phones). Dragging inside moves, a handle resizes (a corner or side dragged past the opposite one flips the box, so it follows the pointer, and it never gets under 6 px), a drag shorter than 4 px is a click, the readout shows
 the size in pixels of the image while drawing or resizing. Keyboard only: Enter answers like the button on screen, as in
 CVAT: with a suggested box selected (and no box of the person) it accepts it, also in its Correct state (as
 `corrected`; that state says its keys in the strip: arrows move, Ctrl and arrows resize, Enter accepts, Esc

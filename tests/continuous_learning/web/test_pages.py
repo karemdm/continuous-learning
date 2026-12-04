@@ -3215,3 +3215,48 @@ def test_the_bulk_accept_buttons_stay_in_the_strip_whatever_is_selected():
     assert 'wide.matches && holder.dataset.review === "yes"' not in screen
     css = read_static("css", "label.css")
     assert ".box-threshold .threshold-range { order: 2; flex: 1 1 120px;" in css
+
+
+@needs_node
+def test_a_corner_dragged_past_the_opposite_edge_flips_the_box_and_keeps_the_minimum_size():
+    # issue #630: the box collapsed to a sliver at the edge instead of following the pointer
+    expression = (
+        '[resizeBox([0.2, 0.2, 0.2, 0.2], "se", -0.3, -0.3, 0.01, 0.01),'
+        ' resizeBox([0.2, 0.2, 0.2, 0.2], "nw", 0.3, 0.3, 0.01, 0.01),'
+        ' resizeBox([0.2, 0.2, 0.2, 0.2], "e", -0.1, 0, 0.01, 0.01),'
+        ' resizeBox([0.2, 0.2, 0.2, 0.2], "e", -0.2, 0, 0.01, 0.01),'
+        ' resizeBox([0.2, 0.2, 0.2, 0.2], "w", 0.9, 0, 0.01, 0.01),'
+        ' resizeBox([0.2, 0.2, 0.2, 0.2], "s", 0, 0.1, 0.01, 0.01)]'
+    )
+    box_editor = ("components", "box-editor.js")
+    flipped, other, same, edge, clamped, grown = node_json(box_editor, "resizeBox", expression)
+    assert [round(value, 6) for value in flipped] == [0.1, 0.1, 0.1, 0.1]
+    assert [round(value, 6) for value in other] == [0.4, 0.4, 0.1, 0.1]
+    assert [round(value, 6) for value in same] == [0.2, 0.2, 0.1, 0.2]
+    assert [round(value, 6) for value in edge] == [0.2, 0.2, 0.01, 0.2]
+    assert [round(value, 6) for value in clamped] == [0.4, 0.2, 0.6, 0.2]
+    assert [round(value, 6) for value in grown] == [0.2, 0.2, 0.2, 0.3]
+
+
+def test_the_counters_follow_an_edit_and_say_what_they_count():
+    # issue #630: the tabs and the class counters lagged a second behind the edit
+    screen = read_static("js", "components", "box-screen.js")
+    recount = screen[screen.index("  function recount(before, after) {") :]
+    recount = recount[: recount.index("\n  }\n")]
+    assert "picker.setCounts(summary.per_class)" in recount
+    assert "reviewFilter.setCounts(counts, loadedModel)" in recount
+    assert 'title = t("ui.label.progress.hint")' in read_static("js", "components", "label-progress.js")
+    assert 'title: t("ui.picker.count_hint")' in read_static("js", "components", "class-picker.js")
+
+
+def test_the_rows_of_the_shapes_list_carry_a_number_and_a_size():
+    # issue #630: rows read "pedestrian, pedestrian" with nothing to tell them apart
+    shapes = read_static("js", "components", "shape-list.js")
+    assert 'class: "shape-meta muted"' in shapes and "ui.boxes.shapes.number" in shapes
+
+
+def test_the_errors_toggle_has_a_name_and_a_count_in_the_plural():
+    # issue #630: an unlabeled eye icon, and "1 of 1 boxes"
+    layer = read_static("js", "components", "box-error-layer.js")
+    assert 'icon("warning")' in layer and 'button.title = t("ui.labelerrors.hint"' in layer
+    assert "count: tally.total" in read_static("js", "components", "box-threshold.js")

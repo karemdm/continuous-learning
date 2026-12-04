@@ -1,0 +1,1 @@
+- Label for boxes (#630): a corner dragged past the opposite edge flips the box and follows the pointer, the tabs, the header and the class counters move at once after an edit, the progress and the class counters say what they count, the Shapes rows carry a number and a size, the errors toggle has a name and a tooltip, and "Showing 1 of 1 box" is singular.

@@ -38,6 +38,7 @@ export function createLabelProgress({ classes: initial, legend: withLegend = tru
     const done = total > 0 && labeled === total;
     element.setAttribute("aria-label", t("ui.label.progress.title"));
     const sentence = progressSentence(labeled, total);
+    text.title = t("ui.label.progress.hint");
     text.replaceChildren(...[done ? el("span", { class: "progress-done" }, icon("check"), t("ui.label.progress.done")) : null, sentence].filter(Boolean));
     bar.setAttribute("aria-valuemax", String(total));
     bar.setAttribute("aria-valuenow", String(labeled));

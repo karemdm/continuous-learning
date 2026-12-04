@@ -152,7 +152,7 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, 
     slider.max = String(steps.length - 1);
     slider.value = String(steps.length - 1 - place);
     slider.setAttribute("aria-label", t("ui.boxreview.threshold.label"));
-    const text = t("ui.boxreview.threshold.count", { shown: formatNumber(tally.shown), total: formatNumber(tally.total) });
+    const text = t("ui.boxreview.threshold.count", { count: tally.total, shown: formatNumber(tally.shown), total: formatNumber(tally.total) });
     slider.setAttribute("aria-valuetext", text);
     const hidden = tally.total > 0 && tally.shown === 0;
     count.textContent = !ready ? "" : hidden ? t("ui.boxreview.threshold.hidden", { count: tally.total }) : text;

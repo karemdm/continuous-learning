@@ -125,6 +125,24 @@ export function clampBox([x, y, w, h], minW, minH) {
 }
 
 /**
+ * Place a moving edge against the fixed one on the same axis: the box follows the pointer, so an edge dragged past the
+ * fixed one flips (the dragged side becomes the opposite one) and the box never gets under the minimum size.
+ * @param {number} fixed - the edge that does not move, in `[0, 1]`.
+ * @param {number} moving - where the pointer put the other edge, before the limits.
+ * @param {number} min - the smallest size, relative.
+ * @returns {number[]} the two edges, the lower one first.
+ */
+function spanEdges(fixed, moving, min) {
+  const edge = Math.min(1, Math.max(0, moving));
+  if (edge >= fixed) {
+    const high = Math.min(1, Math.max(edge, fixed + min));
+    return [Math.min(fixed, high - min), high];
+  }
+  const low = Math.max(0, Math.min(edge, fixed - min));
+  return [low, Math.max(fixed, low + min)];
+}
+
+/**
  * Move one side or corner of a box.
  * @param {number[]} bbox - `[x, y, w, h]` before the drag.
  * @param {string} handle - one of `HANDLES`.
@@ -132,24 +150,21 @@ export function clampBox([x, y, w, h], minW, minH) {
  * @param {number} dy - vertical move, relative.
  * @param {number} minW - the smallest width, relative.
  * @param {number} minH - the smallest height, relative.
- * @returns {number[]} the new box; a side dragged past the other one stops at the minimum size.
+ * @returns {number[]} the new box; a side dragged past the opposite one flips the box (it follows the pointer, as in
+ *   CVAT) and the box never gets under the minimum size.
  */
 export function resizeBox([x, y, w, h], handle, dx, dy, minW, minH) {
-  let left = x;
-  let top = y;
-  let right = x + w;
-  let bottom = y + h;
+  let [left, right] = [x, x + w];
+  let [top, bottom] = [y, y + h];
   if (handle.includes("w")) {
-    left = Math.min(right - minW, Math.max(0, x + dx));
-  }
-  if (handle.includes("e")) {
-    right = Math.max(left + minW, Math.min(1, x + w + dx));
+    [left, right] = spanEdges(right, x + dx, minW);
+  } else if (handle.includes("e")) {
+    [left, right] = spanEdges(left, x + w + dx, minW);
   }
   if (handle.includes("n")) {
-    top = Math.min(bottom - minH, Math.max(0, y + dy));
-  }
-  if (handle.includes("s")) {
-    bottom = Math.max(top + minH, Math.min(1, y + h + dy));
+    [top, bottom] = spanEdges(bottom, y + dy, minH);
+  } else if (handle.includes("s")) {
+    [top, bottom] = spanEdges(top, y + h + dy, minH);
   }
   return [left, top, right - left, bottom - top];
 }

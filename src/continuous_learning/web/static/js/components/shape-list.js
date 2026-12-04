@@ -281,7 +281,7 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
       },
       eye,
       classSwatch(item ?? { color: "transparent" }),
-      el("span", { class: "shape-name", text: name, title: `${name}, ${sizeOf(box)}` }),
+      el("span", { class: "shape-name", title: `${name}, ${sizeOf(box)}` }, name, el("span", { class: "shape-meta muted" }, guess ? sizeOf(box) : `${t("ui.boxes.shapes.number", { number: index + 1 })} · ${sizeOf(box)}`)),
       source,
       more,
     );

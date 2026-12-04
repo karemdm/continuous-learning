@@ -131,7 +131,7 @@ export function createClassPicker({
       numbered ? el("span", { class: place < KEYED ? "picker-key" : "picker-key picker-key-slot", "aria-hidden": "true", text: place < KEYED ? String(place + 1) : "" }) : null,
       classSwatch(item),
       el("span", { class: "picker-name", text: item.name }),
-      el("span", { class: "picker-count", "aria-hidden": "true", text: formatNumber(count) }),
+      el("span", { class: "picker-count", "aria-hidden": "true", title: t("ui.picker.count_hint"), text: formatNumber(count) }),
       item.id === currentId ? el("span", { class: "picker-current", "aria-hidden": "true" }, icon("check")) : null,
     );
     if (item.id === active) {
