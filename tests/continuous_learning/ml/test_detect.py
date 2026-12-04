@@ -482,6 +482,39 @@ def test_only_a_family_that_trains_gets_the_boxes_of_the_validation_images(kit, 
     assert all(row["objects"] for row in trained["rows"])
 
 
+def test_warm_start_picks_the_current_version_of_the_same_family_variant_and_classes(kit):
+    classes = list(kit.class_ids)
+    card = {"type": "detection", "family": "fake-detect", "variant": "mean", "classes": classes}
+    write_card(kit.project_dir, 1, {**card, "artefact": {"files": ["weights/model.npz"]}})
+    family = Families().get("fake-detect")
+    asked = detect.DetectChoice(family, {"id": "mean"}, "cpu", {"warm_start": True})
+    assert detect.warm_start(kit.project_dir, "detection", asked, classes) is None  # no current version
+    write_current(kit.project_dir, "detection", 1)
+    assert detect.warm_start(kit.project_dir, "detection", asked, classes) == 1
+    assert detect.warm_start(kit.project_dir, "detection", asked, classes[::-1]) is None
+    other = detect.DetectChoice(family, {"id": "other"}, "cpu", {"warm_start": True})
+    assert detect.warm_start(kit.project_dir, "detection", other, classes) is None
+    off = detect.DetectChoice(family, {"id": "mean"}, "cpu", {})
+    assert detect.warm_start(kit.project_dir, "detection", off, classes) is None
+    write_card(kit.project_dir, 2, card)  # no weights
+    write_current(kit.project_dir, "detection", 2)
+    assert detect.warm_start(kit.project_dir, "detection", asked, classes) is None
+    write_current(kit.project_dir, "detection", 7)  # a current version that is gone
+    assert detect.warm_start(kit.project_dir, "detection", asked, classes) is None
+
+
+def test_a_warm_start_gives_the_worker_the_weights_and_the_card_its_number(kit, monkeypatch):
+    kit.populate(teach=12, references=2, unlabelled=1)
+    assert kit.scheduler.wait(kit.train().id, WAIT).state == "done"
+    monkeypatch.setattr(detect, "worker_spec", spy_on_inputs)
+    monkeypatch.setattr(detect, "warm_start", lambda *_: 1)
+    seen_inputs.clear()
+    assert kit.scheduler.wait(kit.train().id, WAIT).state == "done"
+    first = version_dir(kit.project_dir, 1)
+    assert Path(seen_inputs[0]["start_weights"]).parent == (first / "weights")
+    assert [card["warm_start"] for card in list_cards(kit.project_dir, "detection")] == [None, 1]
+
+
 def support_as_drawn(original, folder, name, classes, images, project_id, ids):
     """Stand in for ``detect.predicted``: the held-out support boxes are the boxes the person drew."""
     if name != detect.SUPPORT_FILE:

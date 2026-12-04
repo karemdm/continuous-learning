@@ -196,3 +196,74 @@ def test_the_pretrained_nano_learns_two_shades_on_a_few_epochs(tmp_path):
     assert set(read_boxes(tmp_path / "out" / "boxes.jsonl")) == {
         item["id"] for item in spec["inputs"]["predict"]
     }
+
+
+def test_a_warm_start_begins_from_an_earlier_version_with_the_same_classes(tmp_path):
+    first = spec_of(tmp_path / "a")
+    worker.Family(first).fit(session()[0])
+    earlier = tmp_path / "a" / "out" / "weights" / "model.npz"
+    spec = spec_of(tmp_path / "b", epochs=1)
+    spec["inputs"]["start_weights"] = str(earlier)
+    family = worker.Family(spec)
+    assert family.start_weights(session()[0]) == earlier
+    family.engine.build(family.classes, pretrained=True, start=earlier)
+    with np.load(earlier) as stored:
+        assert np.allclose(family.engine.boxes, stored["boxes"])
+    assert family.fit(session()[0])["trained"] is True
+
+
+def test_a_warm_start_with_other_classes_or_no_description_is_skipped_with_a_warning(tmp_path):
+    first = spec_of(tmp_path / "a")
+    worker.Family(first).fit(session()[0])
+    spec = spec_of(tmp_path / "b")
+    spec["inputs"]["classes"] = ["c002", "c001"]
+    spec["inputs"]["start_weights"] = str(tmp_path / "a" / "out" / "weights" / "model.npz")
+    live, out = session()
+    assert worker.Family(spec).start_weights(live) is None
+    spec["inputs"]["start_weights"] = str(tmp_path / "nowhere" / "model.npz")
+    assert worker.Family(spec).start_weights(live) is None
+    warned = [json.loads(line) for line in out.getvalue().splitlines() if "warm_start_skipped" in line]
+    assert [item["params"]["reason"] for item in warned] == ["classes", "unreadable"]
+    assert worker.Family(spec_of(tmp_path / "c")).start_weights(live) is None  # no warm start asked
+
+
+def test_export_writes_the_file_and_skips_the_check_with_the_numpy_engine(tmp_path):
+    worker.Family(spec_of(tmp_path / "a")).fit(session()[0])
+    spec = {
+        **FAKE,
+        "out_dir": str(tmp_path / "x"),
+        "inputs": {"weights": str(tmp_path / "a" / "out" / "weights" / "model.npz")},
+    }
+    family = worker.Family(spec)
+    result = family.export(session()[0])
+    assert (result["file"], result["size"], result["check"]) == ("model.onnx", worker.FAKE_SIZE, "skipped")
+    assert (tmp_path / "x" / "model.onnx").is_file() and result["check_reason"] == "fake engine"
+    scores, boxes = family.engine.export(tmp_path / "x" / "again.onnx", np.zeros((1, 3, 16, 16), np.float32))
+    assert scores.shape == (1, 2, 2) and boxes.shape == (1, 2, 4)
+
+
+@pytest.mark.ml
+def test_the_real_network_exports_scores_and_boxes_that_onnx_runtime_reproduces(tmp_path):
+    for name in ("torch", "transformers", "scipy", "onnx", "onnxruntime"):
+        pytest.importorskip(name)
+    component = Components().get("rfdetr")
+    config = component.variant_config(component.variant("nano"))
+    config.pop("resolution")
+    detector = {"config": config, "size": 64}
+    made = worker.Family(
+        {
+            "test": {"random_weights": True},
+            "out_dir": str(tmp_path / "v"),
+            "inputs": {"classes": ["a", "b"]},
+            "component": {"detector": detector},
+        }
+    )
+    made.engine.build(made.classes, pretrained=False)
+    made.write_model()
+    spec = {
+        "out_dir": str(tmp_path / "x"),
+        "inputs": {"weights": str(tmp_path / "v" / "weights" / "model.safetensors")},
+        "component": {"detector": detector},
+    }
+    result = worker.Family(spec).export(session()[0])
+    assert result["check"] == "passed", result

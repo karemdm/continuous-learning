@@ -1,5 +1,6 @@
 import json
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -10,9 +11,12 @@ from continuous_learning.core.errors import (
     ExportNotInstalled,
     MlPythonUnavailable,
     ModelNotExportable,
+    WeightsConsentRequired,
 )
 from continuous_learning.ml import finetune as ft
 from continuous_learning.ml import model_export as me
+from continuous_learning.ml.components import Components
+from continuous_learning.ml.families import Families
 from continuous_learning.ml.heads import fit, head_arrays
 from continuous_learning.ml.models import HEAD_FILE, version_dir, write_card, write_head
 from continuous_learning.ml.runner import Limits
@@ -94,9 +98,97 @@ def test_refusals_before_queueing(train_kit, tmp_path):
     with pytest.raises(ModelNotExportable):  # a memory version learned before the head was kept
         export(train_kit, tmp_path / "m", train_kit.devices, number=2)
     project_dir = train_kit.images.projects.path_of(train_kit.pid)
-    write_card(project_dir, 3, {"type": "classification", "family": "x", "approach": "finetune"})
-    with pytest.raises(ModelNotExportable):  # a detector: no component of its own on the card
+    detector = {"type": "classification", "approach": "finetune", "variant": "mean"}
+    write_card(project_dir, 3, {**detector, "family": "fake-detect", "artefact": {"files": ["w/a.npz"]}})
+    with pytest.raises(ModelNotExportable):  # a detector whose family does not export
         export(train_kit, tmp_path / "m", train_kit.devices, number=3)
+    write_card(project_dir, 4, {**detector, "family": "det-finetune-rfdetr", "variant": "nano"})
+    with pytest.raises(ModelNotExportable):  # a detector without weights
+        export(train_kit, tmp_path / "m", train_kit.devices, number=4)
+
+
+def test_a_detector_that_exports_is_queued_once_its_weights_are_cached(train_kit, tmp_path):
+    project_dir = train_kit.images.projects.path_of(train_kit.pid)
+    card = {"type": "classification", "approach": "finetune", "family": "det-finetune-rfdetr", "params": {}}
+    write_card(project_dir, 1, {**card, "variant": "nano", "artefact": {"files": ["weights/model.json"]}})
+    devices = ProbeWith(train_kit.devices, {"onnx": "1.17"})
+    with pytest.raises(WeightsConsentRequired):  # the architecture comes with the component
+        me.submit_model_export(
+            train_kit.scheduler,
+            train_kit.images,
+            train_kit.families,
+            Components(),
+            devices,
+            train_kit.pid,
+            "classification",
+            1,
+            str(tmp_path / "d"),
+        )
+
+
+def detector_card():
+    return {
+        "number": 2,
+        "classes": ["c1", "c2"],
+        "family": "det-finetune-rfdetr",
+        "variant": "nano",
+        "params": {"score_threshold": 0.4, "nms_iou": 0.6},
+        "levels": {"likely_from": 0.8},
+        "artefact": {"files": ["weights/model.safetensors", "weights/model.json"]},
+    }
+
+
+def test_the_choice_of_a_detector_comes_back_from_its_card():
+    choice = me.detector_choice(Families(), Components(), detector_card())
+    assert (choice.family.id, choice.variant["id"], choice.device) == ("det-finetune-rfdetr", "nano", "cpu")
+    assert [(component.id, variant.id) for component, variant in choice.parts] == [("rfdetr", "nano")]
+    with pytest.raises(ModelNotExportable):  # a family that finds by example
+        me.detector_choice(Families(), Components(), {**detector_card(), "family": "det-matching-ntt"})
+
+
+class Context:
+    """The job context the export reads: its id."""
+
+    job_id = "j1"
+
+
+seen_exports: list[dict] = []
+
+
+def finish_spy(python, spec, root, context, limits, folder, typed, number, describe):
+    """Stand in for ``finish_export``: keep the spec and describe what a worker would answer."""
+    seen_exports.append({"spec": spec, "number": number})
+    return describe({"size": 320, "opset": 17, "check": "skipped", "check_reason": "why"})
+
+
+def test_the_detector_export_runs_the_worker_and_describes_scores_and_boxes(train_kit, tmp_path, monkeypatch):
+    component = {"detector": {"size": 384, "mean": [0.5] * 3, "std": [0.2] * 3, "interpolation": "bilinear"}}
+    monkeypatch.setattr(me, "component_specs", lambda *_: component)
+    monkeypatch.setattr(me, "finish_export", finish_spy)
+    seen_exports.clear()
+    card = detector_card()
+    choice = me.detector_choice(Families(), Components(), card)
+    described = me.run_detector_export(
+        train_kit.images,
+        Path("py"),
+        train_kit.pid,
+        choice,
+        card,
+        {"c1": "Cat"},
+        tmp_path,
+        "x",
+        None,
+        Context(),
+    )
+    seen = seen_exports[0]
+    assert seen["spec"]["op"] == "export" and seen["number"] == 2
+    assert seen["spec"]["inputs"]["weights"].endswith("model.safetensors")
+    assert described["input"]["shape"] == ["N", 3, 320, 320]
+    assert [item["name"] for item in described["outputs"]] == ["scores", "boxes"]
+    assert described["outputs"][0]["shape"] == ["N", "queries", 2]
+    assert [item["name"] for item in described["classes"]] == ["Cat", "c2"]
+    assert described["postprocessing"]["score_threshold"] == 0.4
+    assert described["postprocessing"]["likely_from"] == 0.8
 
 
 def test_a_folder_filled_while_the_job_ran_is_never_overwritten(train_kit, tmp_path):

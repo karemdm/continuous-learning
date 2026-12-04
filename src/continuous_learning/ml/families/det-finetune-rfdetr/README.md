@@ -29,6 +29,10 @@ XL and 2XL are under the Roboflow Platform Model License (PML 1.0) and are not o
 - **Levels**: *Likely* from the score, calibrated on the validation boxes with the rule of the detection
   families; every other box is *Uncertain*.
 - **Classes**: a new class changes the heads, so it needs a new training of the whole family.
+- **Warm start**: with `warm_start` on, a training starts from the current version when it has this variant
+  and the same classes; otherwise from the pretrained weights.
+- **Export**: ONNX, input `image` (N, 3, size, size), outputs `scores` (N, queries, classes) and `boxes`
+  (N, queries, 4, relative cx, cy, w, h), checked against ONNX Runtime when it is installed.
 - **Limits**: a training is long on CPU; one heavy job per device.
 
 Worker: `ml/workers/det_finetune.py`, network in `ml/workers/_rfdetr.py` (the `RfDetrForObjectDetection` of

@@ -19,7 +19,15 @@ embeddings (the same component, variant, size and rotation averaging) with the h
                             examples (the "Don't know" of the app)
     <folder>/model.json     as above, with the head and the thresholds of the levels
 
-A memory version learned before the head was kept is refused with ``model_not_exportable``.
+A **detector** (``det-finetune-*``) gives every query of the network, before the threshold::
+
+    <folder>/model.onnx     input "image" float32 (N, 3, size, size); outputs "scores" (N, queries, classes),
+                            one probability per class, and "boxes" (N, queries, 4), relative (cx, cy, w, h)
+    <folder>/model.json     classes, preprocessing, the score threshold, the IoU of the suppression and the
+                            score from which a box is likely, the check and the model card
+
+A memory version learned before the head was kept, and a detector that cannot be exported (a family that
+finds by example), are refused with ``model_not_exportable``.
 
 The export needs the ``onnx`` package in the ML Python (extra ``onnx``); without it the request is refused
 with ``export_not_installed`` before anything is queued.
@@ -40,7 +48,8 @@ from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
 from continuous_learning.data.dataset_export import check_export_folder
 from continuous_learning.data.images import Images
-from continuous_learning.ml.components import Components
+from continuous_learning.ml.components import Components, variant_parts
+from continuous_learning.ml.detect import DETECTOR_ROLE, DetectChoice, component_specs, is_detector
 from continuous_learning.ml.devices import CPU, DeviceProbe
 from continuous_learning.ml.embed import Extractor, build_spec, choose_extractor
 from continuous_learning.ml.families import Families, Family
@@ -56,7 +65,7 @@ from continuous_learning.ml.heads import finite_or_none
 from continuous_learning.ml.models import HEAD_FILE, version_dir
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.self_check import run_dir
-from continuous_learning.ml.weights import require_consent, weights_path
+from continuous_learning.ml.weights import require_consent, require_consent_all, weights_path
 from continuous_learning.projects.projects import require_type
 
 EXPORT = "ml_export_model"
@@ -100,6 +109,58 @@ def model_description(
             "mean": component["mean"],
             "std": component["std"],
             "layout": "NCHW",
+        },
+        "check": {
+            "status": check.get("check"),
+            "reason": check.get("check_reason", ""),
+            "max_difference": check.get("max_difference"),
+        },
+        "card": card,
+    }
+
+
+def detector_description(
+    card: JsonObject, names: dict[str, str], choice: DetectChoice, component: JsonObject, check: JsonObject
+) -> JsonObject:
+    """Write what a program needs to use the exported file of a detector.
+
+    Args:
+        card: the card of the version.
+        names: class id to class name.
+        choice: the family, variant and parameters of the version.
+        component: the network (``component_specs``: ``detector``).
+        check: the result of the worker (``size``, ``check``, ``check_reason``, ``max_difference``,
+            ``opset``).
+
+    Returns:
+        The content of ``model.json``.
+    """
+    size = int(check.get("size") or component["size"])
+    classes = len(card["classes"])
+    return {
+        "format_version": FORMAT_VERSION,
+        "file": "model.onnx",
+        "opset": check.get("opset"),
+        "input": {"name": "image", "shape": ["N", 3, size, size], "dtype": "float32"},
+        "outputs": [
+            {"name": "scores", "shape": ["N", "queries", classes], "meaning": "probability of each class"},
+            {"name": "boxes", "shape": ["N", "queries", 4], "meaning": "relative cx, cy, w, h"},
+        ],
+        "classes": [{"id": class_id, "name": names.get(class_id, class_id)} for class_id in card["classes"]],
+        "preprocessing": {
+            "decode": "8-bit RGB after the EXIF orientation",
+            "resize": f"the whole image to size x size (squash), {component['interpolation']}",
+            "size": size,
+            "scale": "pixel / 255",
+            "mean": component["mean"],
+            "std": component["std"],
+            "layout": "NCHW",
+        },
+        "postprocessing": {
+            "box": "the best class of each query and its score; the box in pixels of the original image",
+            "score_threshold": choice.score_threshold,
+            "nms_iou": choice.nms_iou,
+            "likely_from": (card.get("levels") or {}).get("likely_from"),
         },
         "check": {
             "status": check.get("check"),
@@ -303,6 +364,83 @@ def run_model_export(
     return finish_export(python, spec, root, context, limits, folder, typed, number, describe)
 
 
+def run_detector_export(
+    images: Images,
+    python: Path,
+    project_id: str,
+    choice: DetectChoice,
+    card: JsonObject,
+    names: dict[str, str],
+    folder: Path,
+    typed: str,
+    limits: Limits | None,
+    context: JobContext,
+) -> JsonObject:
+    """Run the export of a detector version (the function the scheduler calls).
+
+    Args:
+        images: the image store.
+        python: the ML Python.
+        project_id: the project.
+        choice: the family, variant and parameters of the version (device ``cpu``).
+        card: its card.
+        names: class id to class name.
+        folder: the target folder (checked).
+        typed: the folder as typed, for the errors.
+        limits: the watchdog times.
+        context: the job context.
+
+    Returns:
+        ``{cancelled, model, folder, files, bytes, check, check_reason}``.
+    """
+    number = int(card["number"])
+    root = images.projects.workspace.root
+    weights = version_dir(images.projects.path_of(project_id), number) / str(card["artefact"]["files"][0])
+    inputs: JsonObject = {"classes": list(card["classes"]), "weights": str(weights)}
+    component = component_specs(root, choice, False, context)
+    spec = worker_spec(
+        context.job_id,
+        choice.family,
+        str(choice.variant["id"]),
+        CPU,
+        "export",
+        choice.params,
+        component,
+        inputs,
+    )
+    describe = partial(detector_description, card, names, choice, component.get(DETECTOR_ROLE) or {})
+    return finish_export(python, spec, root, context, limits, folder, typed, number, describe)
+
+
+def detector_choice(families: Families, components: Components, card: JsonObject) -> DetectChoice:
+    """Rebuild the choice of a detector version, for its export.
+
+    Args:
+        families: the family catalogue.
+        components: the component catalogue.
+        card: the card of the version.
+
+    Returns:
+        The family, variant, ``cpu`` and the parameters of the version.
+
+    Raises:
+        ModelNotExportable: if the family does not export (a family that finds by example) or the version
+            has no weights.
+    """
+    family = families.get(str(card["family"]))
+    if (
+        not is_detector(family)
+        or "export" not in family.operations
+        or not card.get("artefact", {}).get("files")
+    ):
+        raise ModelNotExportable(int(card["number"]))
+    variant = next(
+        (item for item in family.variants if item["id"] == card["variant"]), {"id": card["variant"]}
+    )
+    parts = variant_parts(components, variant) if family.components else ()
+    return DetectChoice(family, variant, CPU, dict(card["params"]), parts, dict(card.get("tuned") or {}))
+
+
 def memory_extractor(components: Components, card: JsonObject) -> Extractor:
     """Find the backbone a memory version embedded with, as its card records it.
 
@@ -353,7 +491,8 @@ def submit_model_export(
         ProjectNotFound: if the project does not exist.
         TypeNotFound: if the project does not have the annotation type.
         ModelNotFound: if the version does not exist.
-        ModelNotExportable: if the version is a memory one learned before its head was kept, or a detector.
+        ModelNotExportable: if the version is a memory one learned before its head was kept, or a detector
+            whose family does not export.
         WeightsConsentRequired: if the weights of the backbone of a memory version are no longer cached.
         ExportFolderInsideWorkspace: if the folder is in the workspace.
         ExportFolderNotEmpty: if the folder has something in it.
@@ -368,8 +507,7 @@ def submit_model_export(
     finetuned = card.get("approach") == FINETUNE
     if not finetuned and not (version_dir(project_dir, number) / HEAD_FILE).is_file():
         raise ModelNotExportable(number)
-    if finetuned and "component" not in card:  # a detector: its export is not written yet
-        raise ModelNotExportable(number)
+    detector = detector_choice(families, components, card) if finetuned and "component" not in card else None
     target = check_export_folder(folder, scheduler.workspace.root)
     probe = devices.get()
     if not probe.ok:
@@ -379,6 +517,21 @@ def submit_model_export(
         raise ExportNotInstalled(EXTRA, missing)
     params = {"type": annotation_type, "model": number, "folder": str(target)}
     names = {item.id: item.name for item in project.classes_of(annotation_type)}
+    if detector is not None:
+        require_consent_all(scheduler.workspace.root, detector.parts, False)
+        run_detector = partial(
+            run_detector_export,
+            images,
+            devices.python,
+            project_id,
+            detector,
+            card,
+            names,
+            target,
+            folder,
+            limits,
+        )
+        return scheduler.submit(EXPORT, run_detector, project_id, params, lane=CPU)
     if not finetuned:
         extractor = memory_extractor(components, card)
         require_consent(scheduler.workspace.root, extractor.component, extractor.variant, False)

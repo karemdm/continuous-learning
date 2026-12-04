@@ -18,7 +18,14 @@ contract, so the loop, the files and the protocol are tested without PyTorch.
 3. ``weights/model.json`` (classes, input size, architecture, the weights file) and the weights, then
    ``inputs.validation`` into ``validation.boxes.jsonl`` and ``inputs.predict`` into ``boxes.jsonl``.
 
+With ``inputs.start_weights`` (either file of an earlier version of the same variant) the training starts
+from that version instead of the pretrained weights, when its classes are the classes of the job (a warm
+start); otherwise a ``warm_start_skipped`` warning says why and the pretrained weights are used.
+
 **predict** loads ``inputs.weights`` (either file of the artefact) and predicts ``inputs.predict``.
+
+**export** loads ``inputs.weights`` and writes ``model.onnx`` (input ``image``, outputs ``scores`` and
+``boxes``), then runs it in ONNX Runtime, when installed, on a random batch and compares both outputs.
 
 Each line of a prediction file is ``{image_id, boxes: [{bbox, class, score}]}`` (relative ``x, y, w, h``); the
 core applies ``score_threshold`` and ``nms_iou``. An unreadable image gives a ``bad_image`` warning and no
@@ -26,6 +33,8 @@ line; the cancel is checked between batches. Progress phases: ``train``, ``valid
 seed and inputs give the same boxes on the same machine.
 """
 
+import importlib
+import importlib.util
 import json
 import time
 from pathlib import Path
@@ -46,6 +55,8 @@ MIN_SCORE = 0.01  # boxes below this score are not written
 MATCH_IOU = 0.5  # the IoU of a true box in the validation mAP50
 FAKE_SIZE = 16
 SELF_CHECK_SIZE = (40, 56)
+ONNX_TOLERANCE = 1e-3
+EXPORT_BATCH = 2
 Target = tuple[np.ndarray, np.ndarray]
 Found = tuple[np.ndarray, np.ndarray, np.ndarray]
 
@@ -59,8 +70,8 @@ class Engine(Protocol):
     std: list[float]
     interpolation: str
 
-    def build(self, classes: list[str], pretrained: bool) -> None:
-        """Build the network for the classes."""
+    def build(self, classes: list[str], pretrained: bool, start: Path | None = None) -> None:
+        """Build the network for the classes (from ``start`` on a warm start)."""
 
     def train_step(self, pixels: np.ndarray, targets: list[Target]) -> float:
         """Learn from one batch and give its loss."""
@@ -82,6 +93,9 @@ class Engine(Protocol):
 
     def load(self, folder: Path, classes: list[str], file: str) -> None:
         """Build the network of a version and load its weights."""
+
+    def export(self, target: Path, example: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Write ``model.onnx`` and give the outputs of the network on the example."""
 
     def versions(self) -> dict[str, str]:
         """Give the versions of the libraries."""
@@ -109,17 +123,21 @@ class FakeEngine:
         self.colours = np.zeros((0, 3), np.float32)
         self.seen = np.zeros(0, np.float32)
 
-    def build(self, classes: list[str], pretrained: bool) -> None:
-        """Start with no knowledge of the classes.
+    def build(self, classes: list[str], pretrained: bool, start: Path | None = None) -> None:
+        """Start with no knowledge of the classes, or with the means of an earlier version.
 
         Args:
             classes: the class ids.
             pretrained: ignored.
+            start: the ``model.npz`` of an earlier version with the same classes (a warm start).
         """
         count = len(classes)
         self.boxes = np.tile(np.asarray([[0.25, 0.25, 0.5, 0.5]], np.float32), (count, 1))
         self.colours = np.full((count, 3), 0.5, np.float32)
         self.seen = np.zeros(count, np.float32)
+        if start is not None:
+            with np.load(start, allow_pickle=False) as stored:
+                self.load_state({key: stored[key] for key in ("boxes", "colours", "seen")})
 
     def train_step(self, pixels: np.ndarray, targets: list[Target]) -> float:
         """Move the means of the classes of a batch towards it.
@@ -213,6 +231,24 @@ class FakeEngine:
             ``{numpy}``.
         """
         return {"numpy": np.__version__}
+
+    def export(self, target: Path, example: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Write a stand-in file (it is not an ONNX model) and give the outputs of the means.
+
+        Args:
+            target: the ``model.onnx`` path.
+            example: the batch.
+
+        Returns:
+            ``(scores, boxes)`` shaped like those of the network: one query per class.
+        """
+        target.write_bytes(b"fake")
+        count = len(self.boxes)
+        scores = np.zeros((len(example), count, count), np.float32)
+        for index, (_, classes, values) in enumerate(self.predict(example)):
+            scores[index, classes, classes] = values  # query i is class i
+        boxes = np.tile(to_centres(self.boxes)[None], (len(example), 1, 1)).astype(np.float32)
+        return scores, boxes
 
 
 def read_lines(path: Path) -> list[dict[str, Any]]:
@@ -516,7 +552,7 @@ class Family:
         check_items, truth = self.validation_truth()
         epochs = max(1, int(self.params.get("epochs", 1)))
         patience = int(self.params.get("patience", 0))
-        self.engine.build(self.classes, pretrained=True)
+        self.engine.build(self.classes, pretrained=True, start=self.start_weights(session))
         history: list[dict[str, Any]] = []
         best: tuple[float, int, Any] | None = None
         session.log(f"{len(samples)} training images, {len(check_items)} validation images, {epochs} epochs")
@@ -586,6 +622,77 @@ class Family:
         self.classes = [str(name) for name in description["classes"]]
         self.engine.size = int(description["size"])
         self.engine.load(folder, self.classes, str(description["file"]))
+
+    def start_weights(self, session: Any) -> Path | None:
+        """Find the weights of a warm start: the version of ``inputs.start_weights``, with the same classes.
+
+        Args:
+            session: the protocol session (a ``warm_start_skipped`` warning when the version does not fit).
+
+        Returns:
+            The weights file, or None to start from the pretrained weights.
+        """
+        given = self.inputs.get("start_weights")
+        if not given:
+            return None
+        folder = Path(str(given)).parent
+        try:
+            description = json.loads((folder / Path(MODEL_JSON).name).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            message = f"cannot read the version to start from: {folder}"
+            session.warning("warm_start_skipped", message, {"reason": "unreadable"})
+            return None
+        if [str(name) for name in description.get("classes") or []] != self.classes:
+            message = "the version to start from has other classes; starting from the pretrained weights"
+            session.warning("warm_start_skipped", message, {"reason": "classes"})
+            return None
+        return folder / str(description["file"])
+
+    def export(self, session: Any) -> dict[str, Any]:
+        """Write ``model.onnx`` from the version of ``inputs.weights`` and check it with ONNX Runtime.
+
+        Args:
+            session: the protocol session.
+
+        Returns:
+            ``{file, bytes, opset, size, check, check_reason, max_difference}``; ``check`` is ``passed``,
+            ``failed`` or ``skipped``.
+        """
+        self.load_model()
+        size = self.engine.size
+        rng = np.random.default_rng(self.seed)
+        example = rng.standard_normal((EXPORT_BATCH, 3, size, size)).astype(np.float32)
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        target = self.out_dir / "model.onnx"
+        session.progress("export", 0, 2)
+        expected = self.engine.export(target, example)
+        session.progress("export", 1, 2)
+        result: dict[str, Any] = {
+            "file": target.name,
+            "bytes": target.stat().st_size,
+            "opset": _rfdetr.ONNX_OPSET,
+            "size": size,
+        }
+        if isinstance(self.engine, FakeEngine):
+            session.progress("export", 2, 2)
+            return {**result, "check": "skipped", "check_reason": "fake engine"}
+        if importlib.util.find_spec("onnxruntime") is None:  # optional: the check is skipped without it
+            session.progress("export", 2, 2)
+            return {**result, "check": "skipped", "check_reason": "onnxruntime is not installed"}
+        onnxruntime = importlib.import_module("onnxruntime")
+        runtime = onnxruntime.InferenceSession(str(target), providers=["CPUExecutionProvider"])
+        exported = runtime.run(["scores", "boxes"], {"image": example})
+        difference = max(
+            float(np.max(np.abs(np.asarray(got) - want)))
+            for got, want in zip(exported, expected, strict=True)
+        )
+        session.progress("export", 2, 2)
+        return {
+            **result,
+            "check": "passed" if difference <= ONNX_TOLERANCE else "failed",
+            "check_reason": "",
+            "max_difference": difference,
+        }
 
     def predict(self, session: Any) -> dict[str, Any]:
         """Predict ``inputs.predict`` with the version of ``inputs.weights``.

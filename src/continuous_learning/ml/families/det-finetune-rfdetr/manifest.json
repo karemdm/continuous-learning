@@ -27,6 +27,7 @@
   "operations": {
     "fit": {"where": "worker", "lane": "device"},
     "predict": {"where": "worker", "lane": "device"},
+    "export": {"where": "worker", "lane": "cpu", "formats": ["onnx"]},
     "self_check": {"where": "worker", "lane": "device"}
   },
   "artefact": "weights",
@@ -63,6 +64,12 @@
         "type": "boolean", "default": false,
         "x-label": {"pt": "Congelar o backbone", "en": "Freeze the backbone"},
         "x-help": {"pt": "Treina só o decodificador e as cabeças: mais rápido, em geral menos preciso.", "en": "Trains only the decoder and the heads: faster, usually less accurate."},
+        "x-advanced": true
+      },
+      "warm_start": {
+        "type": "boolean", "default": true,
+        "x-label": {"pt": "Partir da versão atual", "en": "Start from the current version"},
+        "x-help": {"pt": "Quando a versão atual é deste tamanho e tem as mesmas classes, o treino continua dela em vez de recomeçar dos pesos pré-treinados.", "en": "When the current version has this size and the same classes, the training continues from it instead of starting again from the pretrained weights."},
         "x-advanced": true
       },
       "resolution": {

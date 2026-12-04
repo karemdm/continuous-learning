@@ -95,13 +95,13 @@ export function boxMeasureTiles(measure) {
 }
 
 /**
- * Tell whether a version can be exported to ONNX: a fine-tuned classifier, or a memory one that kept its head
- * (a detector has no ONNX export yet).
+ * Tell whether a version can be exported to ONNX: a fine-tuned classifier or detector, or a memory one that
+ * kept its head (a detector that finds by example has no ONNX export).
  * @param {Object} card - a version card.
  * @returns {boolean} true when the export button is offered.
  */
 export function exportable(card) {
-  return !isBoxCard(card) && (isFinetuned(card) || card.artefact?.kind === "head");
+  return isFinetuned(card) || (!isBoxCard(card) && card.artefact?.kind === "head");
 }
 
 /**

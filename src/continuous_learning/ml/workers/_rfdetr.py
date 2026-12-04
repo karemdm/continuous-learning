@@ -8,7 +8,8 @@ The network is built from the architecture the component gives (``component.dete
 weights are the ``model.safetensors`` the server downloaded with the person's consent (pinned revision and
 SHA-256); the tensors of the class heads, whose shape depends on the number of classes, are left out and start
 new. The worker never downloads anything. ``spec["test"]["random_weights"]`` builds the network without
-weights (the self-check and the contract tests with the real network).
+weights (the self-check and the contract tests with the real network). A **warm start** begins from the
+weights of an earlier version of the same variant and classes (``start``) instead of the pretrained ones.
 
 **Training** follows the recipe of the RF-DETR authors: AdamW with weight decay 1e-4, the backbone at 1.5
 times the learning rate of the rest (or frozen with ``freeze_backbone``), gradients clipped to a norm of 0.1,
@@ -19,6 +20,9 @@ in as relative ``(cx, cy, w, h)``, which a squash resize leaves unchanged.
 **Prediction**: the sigmoid of the class logits gives, for each of the 300 queries, its best class and its
 score; the ``MAX_BOXES`` best queries become boxes (relative ``x, y, w, h``). The core applies the threshold
 and the suppression.
+
+**Export**: ``model.onnx`` takes the normalised image and gives ``scores`` (the sigmoid of the logits, one per
+query and class) and ``boxes`` (relative ``cx, cy, w, h`` per query), the outputs before the threshold.
 """
 
 import importlib
@@ -34,6 +38,7 @@ CLIP_NORM = 0.1
 EFFECTIVE_BATCH = 16  # images per optimiser step, accumulating the batches
 MAX_BOXES = 100  # the best queries kept per image
 WEIGHTS_NAME = "model.safetensors"
+ONNX_OPSET = 17
 
 
 def block_of(config: dict[str, Any]) -> int:
@@ -120,12 +125,13 @@ class RfDetrEngine:
             "label2id": {name: number for number, name in names.items()},
         }
 
-    def build(self, classes: list[str], pretrained: bool) -> None:
+    def build(self, classes: list[str], pretrained: bool, start: Path | None = None) -> None:
         """Build the network, with the pretrained weights when asked, and its optimiser.
 
         Args:
             classes: the class ids of the job.
             pretrained: load ``component.detector.weights`` (always false with ``random_weights``).
+            start: the weights of an earlier version with the same classes (a warm start), loaded instead.
 
         Raises:
             FileNotFoundError: if the pretrained weights file is missing.
@@ -134,7 +140,9 @@ class RfDetrEngine:
         torch.manual_seed(self.seed)
         config = transformers.RfDetrConfig(**self.network_config(classes))
         model = transformers.RfDetrForObjectDetection(config)
-        if pretrained and not self.random_weights:
+        if start is not None:
+            self.load_pretrained(model, start)
+        elif pretrained and not self.random_weights:
             if not self.weights or not Path(str(self.weights)).is_file():
                 raise FileNotFoundError(f"weights file not found: {self.weights}")
             self.load_pretrained(model, Path(str(self.weights)))
@@ -296,6 +304,34 @@ class RfDetrEngine:
         load_file = importlib.import_module("safetensors.torch").load_file
         self.model.load_state_dict(load_file(str(folder / file)))
 
+    def export(self, target: Path, example: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Write ``model.onnx`` (input ``image``, outputs ``scores`` and ``boxes``) from the loaded version.
+
+        Args:
+            target: the ``model.onnx`` path.
+            example: a normalised batch ``(N, 3, size, size)``, float32.
+
+        Returns:
+            ``(scores, boxes)`` of the network on the example, to compare with the exported file.
+        """
+        torch, _ = self.modules()
+        module = type("RfDetrExport", (torch.nn.Module,), {"forward": export_forward})()
+        module.inner = self.model.eval()
+        tensor = torch.from_numpy(example).to(self.device)
+        torch.onnx.export(
+            module,
+            (tensor,),
+            str(target),
+            input_names=["image"],
+            output_names=["scores", "boxes"],
+            dynamic_axes={"image": {0: "batch"}, "scores": {0: "batch"}, "boxes": {0: "batch"}},
+            opset_version=ONNX_OPSET,
+            dynamo=False,
+        )
+        with torch.inference_mode():
+            scores, boxes = module(tensor)
+        return scores.float().cpu().numpy(), boxes.float().cpu().numpy()
+
     def versions(self) -> dict[str, str]:
         """Give the versions of the libraries, for the card.
 
@@ -304,6 +340,21 @@ class RfDetrEngine:
         """
         torch, transformers = self.modules()
         return {"torch": str(torch.__version__), "transformers": str(transformers.__version__)}
+
+
+def export_forward(self: Any, image: Any) -> tuple[Any, Any]:
+    """The ``forward`` of the exported module: the class scores and the boxes of every query.
+
+    Args:
+        self: the module (``inner`` is the network).
+        image: the normalised batch.
+
+    Returns:
+        ``(scores, boxes)``: the sigmoid of the logits ``(N, queries, classes)`` and the relative
+        ``(cx, cy, w, h)`` boxes ``(N, queries, 4)``.
+    """
+    output = self.inner(pixel_values=image)
+    return output.logits.sigmoid(), output.pred_boxes
 
 
 def decode_queries(

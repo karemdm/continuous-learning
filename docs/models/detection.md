@@ -140,7 +140,7 @@ keep their `answers.json`, so two versions can be compared on the same reference
 | `det-derived-regions` | Connected components of a region or anomaly map | inherits the source family | none | good / good | source map | via source | practical | planned |
 | `det-matching-ntt` | SAM 2.1 automatic masks + DINOv2 patch tokens pooled under each mask, scored against the exemplars of each class and a negative bank (No-Time-to-Train style; own implementation, [card](../../src/continuous_learning/ml/families/det-matching-ntt/README.md)) | Apache-2.0 (code of the method and both components) [Fact] | four pairs: SAM 2.1 Hiera-T + DINOv2 ViT-S/14 (CPU default, 244 MB), Hiera-S + ViT-B/14 (GPU default), Hiera-B+ + ViT-B/14, Hiera-L + ViT-B/14; 36.8 nAP COCO 30-shot and 22.4 CD-FSOD with the large ones in the paper [Fact] | batch / good | SAM 1024 px; DINOv2 448 px (32 x 32 tokens) | partial (components) | practical | available |
 | `det-matching-owlv2` | OWLv2 image-conditioned queries (no text) | Apache-2.0 [Fact] | base patch16 [Fact]; about 600 MB [Estimate] | batch / good | 960 px [Verify] | [Verify] | experimental for abstract classes | planned |
-| `det-finetune-rfdetr` | RF-DETR (`RfDetrForObjectDetection` of `transformers`), new class heads, the whole network fine-tuned on every box ([card](../../src/continuous_learning/ml/families/det-finetune-rfdetr/README.md)) | Apache-2.0 for Nano to Large; XL/2XL under PML 1.0 not offered [Fact] | Nano, Small, Medium, Base, Large: the COCO weights of `Roboflow/rf-detr-*`, pinned [Fact] | slow / good | 384 (Nano), 512, 576, 560 (Base), 704 px (Large); `resolution` rounds to the patch size times the windows | planned | experimental until compared with `det-matching-ntt` on the same reference boxes | in progress |
+| `det-finetune-rfdetr` | RF-DETR (`RfDetrForObjectDetection` of `transformers`), new class heads, the whole network fine-tuned on every box ([card](../../src/continuous_learning/ml/families/det-finetune-rfdetr/README.md)) | Apache-2.0 for Nano to Large; XL/2XL under PML 1.0 not offered [Fact] | Nano, Small, Medium, Base, Large: the COCO weights of `Roboflow/rf-detr-*`, pinned [Fact] | slow / good | 384 (Nano), 512, 576, 560 (Base), 704 px (Large); `resolution` rounds to the patch size times the windows | yes: scores and boxes of every query | experimental until compared with `det-matching-ntt` on the same reference boxes | in progress |
 | `det-finetune-dfine` | D-FINE or RT-DETR (second DETR family, no YOLO code) | Apache-2.0 [Verify] | S, M, L, X [Verify] | slow / good | 640 px | yes [Verify] | practical | planned |
 | `det-matching-sam3` | SAM 3 with exemplars | SAM License, gated [Fact] | 0.9 B | no / good | 1008 px | [Verify] | proven (paper) | planned |
 | `det-matching-countgd` | CountGD: Grounding DINO Swin-B trained to find all instances from exemplar boxes and/or a text name (#455) | MIT code and HF weights [Fact]; trained on FSC-147, terms unread, `research_only` until read [Verify] | `countgd` paper checkpoint, 1.2 GB [Fact]; Swin-B GroundingDINO and BERT as extra downloads [Fact] | no / good (GPU only; refuses without GPU) | exemplar boxes + optional text | no [Verify] | experimental for dense, repeated objects | planned |
@@ -270,7 +270,14 @@ regions are in the cache only scores again. The result is kept in `<workspace>/b
 ## Continual learning
 
 Matching: the exemplar set grows with every box; no training. Fine-tune: periodic with full replay; new classes
-extend the head and need a new fine-tune.
+extend the head and need a new fine-tune. With `warm_start` on (the default of `det-finetune-rfdetr`), a training
+starts from the weights of the current version when it is of the same family and variant and has the same classes;
+otherwise it starts from the pretrained weights. The card records the version it started from (`warm_start`).
+
+A fine-tuned detector is exported to ONNX from its version (`POST .../models/{n}/export`): `model.onnx` takes the
+normalised image and gives `scores` (N, queries, classes) and `boxes` (N, queries, 4, relative cx, cy, w, h),
+before the threshold; `model.json` gives the classes, the preprocessing, the score threshold, the IoU of the
+suppression and the score from which a box is *Likely*. A family that finds by example has no ONNX export.
 
 ## Evaluation
 

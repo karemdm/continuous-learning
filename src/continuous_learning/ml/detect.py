@@ -49,6 +49,7 @@ from continuous_learning.core.errors import (
     FamilyNotTrainable,
     FamilyParamsInvalid,
     ModelNotCurrent,
+    ModelNotFound,
     ModelNotPredictable,
     NotEnoughExamples,
 )
@@ -691,6 +692,40 @@ def licences_of(family: Family) -> tuple[list[str], bool]:
     return list(dict.fromkeys(names)), bool(licence.get("research_only"))
 
 
+def warm_start(
+    project_dir: Path, annotation_type: str, choice: DetectChoice, classes: list[str]
+) -> int | None:
+    """Pick the version a training that trains starts from: the current one, when it fits.
+
+    It fits when ``warm_start`` is on and the current version has weights of the same family, variant and
+    classes (in the same order); otherwise the training starts from the pretrained weights.
+
+    Args:
+        project_dir: the project folder.
+        annotation_type: the annotation type of boxes.
+        choice: the training choice.
+        classes: the classes of the job.
+
+    Returns:
+        The number of the version, or None.
+    """
+    if not choice.params.get("warm_start"):
+        return None
+    current = read_current(project_dir, annotation_type)
+    if current is None:
+        return None
+    try:
+        card = version_card(project_dir, annotation_type, current)
+    except ModelNotFound:
+        return None
+    same = (
+        card.get("family") == choice.family.id
+        and card.get("variant") == choice.variant["id"]
+        and [str(name) for name in card.get("classes") or []] == classes
+    )
+    return current if same and card.get("artefact", {}).get("files") else None
+
+
 def run_train(
     images: Images,
     labels: Labels,
@@ -768,9 +803,16 @@ def run_train(
         "validation": items_of(images, project_id, split.validation),
         "predict": items_of(images, project_id, targets),
     }
+    started_from = None
     if family.approach == FINETUNE:  # a family that trains picks its best epoch on the validation boxes
         write_view(folder / VALIDATION_VIEW, validation)
         inputs["validation_dataset"] = str(folder / VALIDATION_VIEW)
+        started_from = warm_start(project_dir, annotation_type, choice, support.classes)
+    if started_from is not None:
+        start_card = version_card(project_dir, annotation_type, started_from)
+        inputs["start_weights"] = str(
+            version_dir(project_dir, started_from) / start_card["artefact"]["files"][0]
+        )
     try:
         component = component_specs(root, choice, consent, context)
     except DownloadCancelled:
@@ -850,6 +892,7 @@ def run_train(
         "variant": choice.variant["id"],
         "params": choice.params,
         "tuned": dict(choice.tuned),
+        "warm_start": started_from,
         "classes": support.classes,
         "counts": {key: counts[key] for key in ("classes", "support_images", "instances")},
         "support": {

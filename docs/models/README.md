@@ -115,7 +115,7 @@ src/continuous_learning/ml/
   workers/_sam_masks.py      automatic masks from a grid of points (NumPy + Pillow): filters, suppression, upscale
   workers/det_matching.py    worker of det-matching-ntt (SAM 2.1 + DINOv2 by example, no training): fit, predict, self_check
   workers/_matching.py       matching by example (NumPy): mask pooling, scores against exemplars and negatives, tuning
-  workers/det_finetune.py    worker of det-finetune-rfdetr (the loop, the validation mAP50, the files): fit, predict, self_check
+  workers/det_finetune.py    worker of det-finetune-rfdetr (the loop, the validation mAP50, the files): fit, predict, export, self_check
   workers/_rfdetr.py         its network: RF-DETR of transformers, pretrained weights, optimiser, queries to boxes
   workers/finetune.py        worker of the fine-tuning families (torch + timm; LoRA in plain torch): fit, predict, export, self_check
   workers/anomalydino.py     worker of ano-anomalydino (torch + timm): Normal patch bank (fit), score maps (predict), self_check
@@ -142,7 +142,7 @@ src/continuous_learning/ml/
   box_predictions.py         reads and checks boxes.jsonl; score threshold, NMS per class, at most 100 boxes per image
   box_levels.py              Likely / Uncertain of a suggested box: score threshold calibrated on the validation and held-out support boxes
   detect.py                  the ml_train and ml_predict jobs of the detection families: data, worker, card, measure
-  model_export.py            the ml_export_model job: ONNX + model.json in a folder (fine-tuned, or memory with its head)
+  model_export.py            the ml_export_model job: ONNX + model.json in a folder (fine-tuned classifier or detector, or memory with its head)
   bench.py                   continuous-learning bench: images/s and peak RAM
   families/<family_id>/
     manifest.json            declaration (section 2.1)
