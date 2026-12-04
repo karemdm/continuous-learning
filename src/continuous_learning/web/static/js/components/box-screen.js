@@ -527,13 +527,14 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       return;
     }
     const complete = !state.complete;
+    const wasHeld = heldPieces(queue.current()) !== null;
     changeMarks({ complete });
     announce(t(complete ? "ui.boxes.complete.done" : "ui.boxes.complete.undone"));
     if (complete) {
       showHelpOnce();
       if (empty) {
         const imageId = queue.current().id;
-        showToast(t("ui.boxes.complete.done"), { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), onAction: () => undoOn(imageId), timeout: UNDO_TOAST_MS });
+        showToast(t(wasHeld ? "ui.boxes.complete.done_held" : "ui.boxes.complete.done"), { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), onAction: () => undoOn(imageId), timeout: UNDO_TOAST_MS });
       }
       if (autoAdvance) {
         queue.move(1);

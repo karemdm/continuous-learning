@@ -1,0 +1,1 @@
+- In Label of boxes, the rejected-classes list shows the model as m8 and its Forget button has a tooltip, and marking a held image as complete with no boxes says it left the measure (#586, #589).
