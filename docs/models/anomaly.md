@@ -40,7 +40,21 @@ that side is Uncertain and Label says about how many more defect or Normal image
 image labelled with a defect class nothing is Likely abnormal. Below 5 Normal images there is no threshold and no
 suggestion. There is no "Don't know": an image unlike everything is what the type looks for. The score map is drawn
 on one scale per version, 0 at the median Normal score `m` and 1 at `t + (t - m)`, clipped, never stretched per
-image. The share of right answers among Likely on a public set is not measured yet.
+image.
+
+**Measured** (the app's own worker, 448 px, ViT-S/14, mask `auto`, one seeded split): half of the images (by
+physical part for KolektorSDD, by image for Magnetic Tile) give the bank (a sample of their Normal images) and the
+labelled defect images the levels are calibrated on; the other half is kept to measure. Share of right answers:
+
+| Set | Kept to measure (Normal / defect) | Image AUROC | Likely abnormal | Likely normal |
+|---|---|---|---|---|
+| KolektorSDD (KSDD1), bank 100 Normal, 27 defect images | 175 / 25 | 97.6 | 20 of 28 (71%) | 157 of 157 (100%) |
+| Magnetic Tile, bank 150 Normal, 198 defect images | 300 / 194 | 92.2 | 79 of 86 (92%) | 219 of 230 (95%) |
+
+Likely normal holds the 90% aim on both sets and Likely abnormal on Magnetic Tile. On KolektorSDD Likely abnormal
+falls below it: the measured half has 7 Normal images per defect image against 3.7 in the calibrated half, and a
+Normal image of a new part scores higher than the leave-one-out score of a part already in the bank, so more
+Normal images pass the cut (8 of 175 against 1 of 100) [Estimate: the two causes, from these counts].
 
 **Measured** (`tools/eval_anomaly.py`, not shipped): the app's own worker on MVTec AD, 1 Normal image per category
 (one seeded draw), 448 px, ViT-S/14, CPU, foreground mask `auto`. Image AUROC (%):
