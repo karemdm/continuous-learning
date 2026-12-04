@@ -28,6 +28,7 @@ from continuous_learning.ml.families import Families, availability
 from continuous_learning.ml.install import (
     INSTALL,
     can_install,
+    failure_cause,
     install_command,
     kill_tree,
     pip_environment,
@@ -36,6 +37,12 @@ from continuous_learning.ml.install import (
 )
 
 WAIT = 30
+FAILURE_CODES = (
+    "extra_install_failed",
+    "extra_install_offline",
+    "extra_install_git_missing",
+    "extra_install_timeout",
+)
 CPU = Device("cpu", "cpu", "x86", None, 8)
 BASE = {"torch": "2.5", "timm": "1.0", "sam2": None}
 DONE = {"torch": "2.5", "timm": "1.0", "sam2": "1.0"}
@@ -134,7 +141,7 @@ def test_the_command_to_install_an_extra_by_hand():
 
 def test_the_requirements_of_an_extra_come_from_the_table():
     assert extra_requirements("onnx") == ["onnx>=1.16", "onnxruntime>=1.17"]
-    assert extra_requirements("sam")[0] == "torch>=2.5.1" and len(extra_requirements("sam")) == 4
+    assert extra_requirements("sam")[0] == "torch>=2.5.1" and len(extra_requirements("sam")) == 5
     assert extra_requirements("none") == []
 
 
@@ -258,10 +265,47 @@ def test_the_texts_tell_how_to_install_in_both_languages():
             ("family_not_installed", {"family": "det", "extra": "sam", "missing": "sam2"}),
             ("component_not_installed", {"component": "sam21", "extra": "sam", "missing": "sam2"}),
             ("extra_install_unavailable", {"extra": "sam"}),
-            ("extra_install_failed", {"extra": "sam"}),
         ):
             text = message(code, params, lang)
             assert 'python -m pip install ".[sam]"' in text and word in text.lower()
+
+
+def test_a_failure_text_names_only_the_general_cause_and_no_command():
+    for lang in ("pt", "en"):
+        for code in (
+            "extra_install_failed",
+            "extra_install_offline",
+            "extra_install_git_missing",
+            "extra_install_timeout",
+        ):
+            text = message(code, {"extra": "sam"}, lang)
+            assert "pip" not in text and "sam" in text
+    assert "git" in message("extra_install_git_missing", {"extra": "sam"}, "en")
+
+
+@pytest.mark.parametrize(
+    ("lines", "cause"),
+    [
+        (["ERROR: Cannot find command 'git' - do you have 'git' installed and in your PATH?"], "git_missing"),
+        (["WARNING: Failed to establish a new connection: getaddrinfo failed"], "offline"),
+        (["ERROR: something else"], ""),
+    ],
+)
+def test_the_cause_of_a_pip_failure_comes_from_its_last_lines(lines, cause):
+    assert failure_cause(lines) == cause
+
+
+def test_a_failed_pip_without_git_has_its_own_code(pip, matching):
+    pip.code, pip.lines = 1, ["ERROR: Cannot find command 'git'"]
+    with pytest.raises(ExtraInstallFailed) as caught:
+        run_install(Path("ml-python"), Probes(), matching, ["x"], Context())
+    assert caught.value.code == "extra_install_git_missing"
+    assert caught.value.public_params == {"extra": "sam"}
+
+
+def test_the_sam_extra_installs_what_its_family_imports():
+    names = {line.split(">")[0].split("@")[0].strip().lower() for line in extra_requirements("sam")}
+    assert {"torch", "timm"} <= names
 
 
 def test_the_consent_text_names_the_extra_and_the_licence():

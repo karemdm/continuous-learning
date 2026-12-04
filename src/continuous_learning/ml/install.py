@@ -17,10 +17,9 @@ clone, a build), even when pip prints nothing. The probe runs again after a canc
 packages may have changed. The job is refused (``ml_env_busy``) while any machine-learning job is waiting or
 running in any lane: a training could be using the torch that pip replaces.
 
-When the ML Python does not answer the request is refused with ``ml_python_unavailable`` and the interface
-shows the command to run by hand, ``python -m pip install ".[<extra>]"`` in the folder of the application,
-with the Python of the ML environment. A failed installation is ``extra_install_failed`` with a fixed
-reason; what pip printed goes to the log only.
+When the ML Python does not answer the request is refused with ``ml_python_unavailable``. A failed
+installation is ``extra_install_failed``, or ``extra_install_offline``, ``extra_install_git_missing`` or
+``extra_install_timeout`` when the kind of failure is known; what pip printed goes to the log only.
 """
 
 import logging
@@ -55,6 +54,19 @@ COLLECTING = "Collecting "
 CACHE_FOLDER = ("cache", "pip")  # under the home of the application
 POLL_SECONDS = 0.25  # how often the job looks at the cancel and at pip
 INSTALL_TIMEOUT = 3600.0  # seconds pip may run before the job gives up
+OFFLINE_SIGNS = (
+    "failed to establish a new connection",
+    "connection aborted",
+    "connection reset",
+    "temporary failure in name resolution",
+    "name or service not known",
+    "getaddrinfo failed",
+    "could not resolve host",
+    "could not fetch url",
+    "read timed out",
+    "connecttimeout",
+    "readtimeouterror",
+)
 KILL_WAIT = 5.0  # seconds to wait for the processes to disappear after the kill
 PIP_ARGS: tuple[str, ...] = (
     "-m",
@@ -138,6 +150,24 @@ def read_output(process: "subprocess.Popen[str]", tail: deque[str], collected: l
             collected.append(1)
 
 
+def failure_cause(tail: Sequence[str]) -> str:
+    """Tell the general kind of a pip failure from the last lines it printed.
+
+    Args:
+        tail: the last lines pip printed.
+
+    Returns:
+        ``git_missing`` when pip could not run git, ``offline`` when a download could not connect, else
+        empty (the generic failure).
+    """
+    text = "\n".join(tail).lower()
+    if "cannot find command 'git'" in text or "git: command not found" in text:
+        return "git_missing"
+    if any(sign in text for sign in OFFLINE_SIGNS):
+        return "offline"
+    return ""
+
+
 def run_install(
     python: Path,
     devices: DeviceProbe,
@@ -217,7 +247,10 @@ def run_install(
     if timed_out or code != 0:
         LOGGER.error("installing the extra %s failed (%s): %s", family.extra, code, "\n".join(tail))
         devices.get(refresh=True)
-        raise ExtraInstallFailed(family.extra, "pip timed out" if timed_out else f"pip exited with {code}")
+        cause = "timeout" if timed_out else failure_cause(tail)
+        raise ExtraInstallFailed(
+            family.extra, "pip timed out" if timed_out else f"pip exited with {code}", cause
+        )
     if state_dir is not None:
         record_extra(state_dir, family.extra)
     probe = devices.get(refresh=True)

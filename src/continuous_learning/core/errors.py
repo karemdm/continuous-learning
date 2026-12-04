@@ -27,7 +27,14 @@ Params = dict[str, Any]
 PRIVATE_PARAMS: frozenset[str] = frozenset({"path", "parent", "stderr", "message"})
 # Codes whose ``reason`` is the text of a failure, so private too (elsewhere it is a word like ``import``).
 PRIVATE_REASON_CODES: frozenset[str] = frozenset(
-    {"ml_python_unavailable", "weights_download_failed", "extra_install_failed"}
+    {
+        "ml_python_unavailable",
+        "weights_download_failed",
+        "extra_install_failed",
+        "extra_install_offline",
+        "extra_install_git_missing",
+        "extra_install_timeout",
+    }
 )
 
 
@@ -935,10 +942,15 @@ class ExtraInstallUnavailable(AppError):
 
 
 class ExtraInstallFailed(AppError):
-    """Installing the extra failed; ``reason`` stays in the log (it can hold paths)."""
+    """Installing the extra failed; ``reason`` stays in the log (it can hold paths).
 
-    def __init__(self, extra: str, reason: str) -> None:
-        super().__init__("extra_install_failed", {"extra": extra, "reason": reason})
+    ``cause`` is the general kind of the failure when known (``offline``, ``git_missing``, ``timeout``); it
+    picks the code, so the text can say it without any detail. Empty is the generic failure.
+    """
+
+    def __init__(self, extra: str, reason: str, cause: str = "") -> None:
+        code = f"extra_install_{cause}" if cause else "extra_install_failed"
+        super().__init__(code, {"extra": extra, "reason": reason})
 
 
 class MlEnvBusy(AppError):
@@ -1019,6 +1031,9 @@ ML_ERROR_CODES: frozenset[str] = frozenset(
         "install_consent_required",
         "extra_install_unavailable",
         "extra_install_failed",
+        "extra_install_offline",
+        "extra_install_git_missing",
+        "extra_install_timeout",
         "ml_env_busy",
         "ml_env_create_failed",
         "ml_env_external",

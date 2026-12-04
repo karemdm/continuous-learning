@@ -1,0 +1,1 @@
+- Installing the extra for detection by example (SAM) from Models now also installs timm, so a computer without the machine learning packages ends with the family ready; a failed installation names its general cause (no connection, git missing, too long) without any command.
