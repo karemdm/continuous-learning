@@ -34,6 +34,7 @@ from continuous_learning.core.errors import (
     JobFinished,
     JobNotFound,
     Params,
+    public_params,
 )
 from continuous_learning.core.storage import JsonObject, read_json, replace_file, write_json
 from continuous_learning.core.workspace import Workspace, now_iso
@@ -165,7 +166,7 @@ class Job:
             finished=data.get("finished"),
             result=data.get("result"),
             error_code=data.get("error_code"),
-            error_params=dict(data.get("error_params") or {}),
+            error_params=public_params(str(data.get("error_code")), dict(data.get("error_params") or {})),
             device=None if device is None else str(device),
         )
 
@@ -659,7 +660,7 @@ class Scheduler:
             if entry.run is not None:
                 result = entry.run(JobContext(self, entry))
         except AppError as error:
-            code, params = error.code, dict(error.params)
+            code, params = error.code, error.public_params
         except Exception:
             LOGGER.exception("job %s (%s) failed", entry.job.id, entry.job.kind)
             code, params = UNKNOWN_CODE, {"code": "job"}

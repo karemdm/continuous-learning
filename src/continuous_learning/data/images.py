@@ -951,7 +951,7 @@ class Images:
         try:
             return self._import_file(candidate, run)
         except ImageRefused as error:
-            run.report.refused.append(Refusal(candidate.name, error.code, dict(error.params)))
+            run.report.refused.append(Refusal(candidate.name, error.code, error.public_params))
             return None
 
     def _ingest_mask(self, candidate: Candidate, image_id: str | None, run: _Run) -> str | None:

@@ -739,7 +739,7 @@ def _copy_all(
             for partial_file in written.files[start:]:
                 partial_file.unlink(missing_ok=True)
             del written.files[start:]
-            failed.append({"name": item.record.name, "code": error.code, "params": dict(error.params)})
+            failed.append({"name": item.record.name, "code": error.code, "params": error.public_params})
         else:
             copied.append(item)
             masks += len(item.masks)

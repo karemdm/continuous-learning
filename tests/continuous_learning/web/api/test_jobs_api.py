@@ -103,7 +103,8 @@ def test_unknown_job_is_404_in_both_languages(client):
 def test_a_failed_job_carries_the_code_and_params_never_a_traceback(client, scheduler):
     job = scheduler.submit("demo", fail)
     body = poll(client, job.id, "failed")
-    assert (body["error_code"], body["error_params"]) == ("disk_full", {"path": "somewhere"})
+    assert (body["error_code"], body["error_params"]) == ("disk_full", {})
+    assert "somewhere" not in client.get(f"/api/jobs/{job.id}").text
     assert "Traceback" not in client.get(f"/api/jobs/{job.id}").text
 
 

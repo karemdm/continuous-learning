@@ -100,7 +100,7 @@ def test_folder_is_validated(client, pid, tmp_path, kind, status, code):
         target.write_text("x", encoding="utf-8")
     response = import_folder(client, pid, target)
     assert (response.status_code, response.json()["code"]) == (status, code)
-    assert response.json()["params"] == {"path": str(target)}
+    assert response.json()["params"] == {}  # the path goes to the log only
 
 
 def test_unreadable_folder_is_reported(client, pid, folder, monkeypatch):

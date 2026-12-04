@@ -15,7 +15,15 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from continuous_learning.core.config import Settings
-from continuous_learning.core.errors import LANGUAGES, UNKNOWN_CODE, AppError, InvalidRequest, Params, message
+from continuous_learning.core.errors import (
+    LANGUAGES,
+    UNKNOWN_CODE,
+    AppError,
+    InvalidRequest,
+    Params,
+    message,
+    public_params,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -173,7 +181,7 @@ def error_response(code: str, params: Params, lang: str) -> JSONResponse:
     Returns:
         A JSON response ``{detail, code, params}`` with the status of the code.
     """
-    body = {"detail": message(code, params, lang), "code": code, "params": params}
+    body = {"detail": message(code, params, lang), "code": code, "params": public_params(code, params)}
     return JSONResponse(body, status_code=status_of(code))
 
 

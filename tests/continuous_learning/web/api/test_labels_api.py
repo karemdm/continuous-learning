@@ -272,7 +272,9 @@ def test_a_damaged_label_file_is_listed_in_the_summary(client, pid, ids):
     labels._indexes.clear()  # as after a restart
     summary = client.get(f"/api/projects/{pid}/types/classification/labels/summary").json()
     assert summary["damaged"] == [ids[1]] and summary["labeled"] == 1
-    assert client.get(label_url(pid, ids[1])).json()["code"] == "damaged_file"
+    damaged = client.get(label_url(pid, ids[1])).json()
+    assert damaged["code"] == "damaged_file" and damaged["params"] == {}
+    assert str(labels.path_of(pid, ids[1]).parent) not in str(damaged) and ids[1] not in damaged["detail"]
     assert client.get(f"/api/projects/{pid}/images", params={"state": "unlabeled"}).json()["total"] == 3
 
 

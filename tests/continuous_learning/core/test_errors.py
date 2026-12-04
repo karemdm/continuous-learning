@@ -23,16 +23,20 @@ def test_texts_give_a_copy_of_all_the_texts_of_a_language():
 
 
 def test_message_fills_the_placeholders_in_each_language():
-    assert "a.json" in message("damaged_file", {"path": "a.json"}, "en")
+    assert "7" in message("unsupported_format_version", {"found": 7, "supported": 2}, "pt")
     assert "danificado" in message("damaged_file", {"path": "a.json"}, "pt")
+    assert "a.json" not in message("damaged_file", {"path": "a.json"}, "en")
 
 
 def test_message_keeps_a_missing_placeholder_as_written():
-    assert "{path}" in message("damaged_file", {}, "en")
+    assert "{found}" in message("unsupported_format_version", {}, "en")
 
 
 def test_message_falls_back_to_english_for_another_language():
     assert message("disk_full", {"path": "x"}, "fr") == message("disk_full", {"path": "x"}, "en")
+    assert message("unsupported_format_version", {"found": 1, "supported": 2}, "fr") == message(
+        "unsupported_format_version", {"found": 1, "supported": 2}, "en"
+    )
 
 
 def test_unregistered_code_gives_the_generic_text_with_the_code():
@@ -134,3 +138,25 @@ def test_type_not_available_names_the_type_and_the_ones_that_work_and_promises_n
     text = message("type_not_available", {"type": "anomaly", "available": "classification"}, lang)
     assert "anomaly" in text and "classification" in text
     assert not any(word in text.lower() for word in ("later", "release", "yet", "ainda", "futura"))
+
+
+def test_public_params_drop_paths_and_failure_texts_but_keep_the_rest():
+    params = {"path": "C:/data/x.json", "parent": "C:/data", "stderr": "log", "message": "boom", "found": 3}
+    assert errors.public_params("unsupported_format_version", params) == {"found": 3}
+    assert errors.public_params("project_busy", {"project": "p1", "reason": "import"}) == {
+        "project": "p1",
+        "reason": "import",
+    }
+    assert errors.public_params("weights_download_failed", {"component": "c", "reason": "C:/tmp/x"}) == {
+        "component": "c"
+    }
+
+
+def test_an_error_with_a_path_logs_it_and_shows_none(caplog):
+    with caplog.at_level("WARNING"):
+        raised = DamagedFile(Path("C:/secret-folder/labels/i0001.json"))
+    assert "secret-folder" in caplog.text
+    assert raised.public_params == {}
+    assert raised.params["path"].endswith("i0001.json")  # kept for the code that handles the error
+    for lang in ("en", "pt"):
+        assert "secret-folder" not in raised.translate(lang)

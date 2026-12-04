@@ -1572,7 +1572,7 @@ class Labels:
             try:
                 self._set_class(project_id, annotation_type, image_id, class_id, None, HUMAN, BATCH)
             except AppError as error:
-                failed.append(BulkFailure(image_id, error.code, dict(error.params)))
+                failed.append(BulkFailure(image_id, error.code, error.public_params))
             else:
                 updated.append(image_id)
         return BulkReport(tuple(updated), tuple(failed))
@@ -2260,7 +2260,7 @@ class Labels:
             try:
                 changed = self._promote(project_id, annotation_type, image_id)
             except AppError as error:
-                failed.append(BulkFailure(image_id, error.code, dict(error.params)))
+                failed.append(BulkFailure(image_id, error.code, error.public_params))
             else:
                 updated.append(image_id)
                 boxes += len(changed.objects)

@@ -5,11 +5,14 @@ and the texts live in ``i18n/pt.json`` and ``i18n/en.json`` under ``error.<code>
 """
 
 import json
+import logging
 from collections.abc import Sequence
 from functools import lru_cache
 from importlib import resources
 from pathlib import Path
 from typing import Any
+
+LOGGER = logging.getLogger(__name__)
 
 LANGUAGES: tuple[str, ...] = ("pt", "en")
 DEFAULT_LANGUAGE = "en"
@@ -18,6 +21,43 @@ UNKNOWN_CODE = "unknown"
 # Values for the placeholders of a text. A value may also be JSON (a dict or a list) that only the interface
 # reads, like the current label inside ``label_conflict``; the texts use plain values only.
 Params = dict[str, Any]
+
+# Values that may hold a path of the file system or the text of a failure (an exception, the last lines of a
+# worker): they go to the log only, never to a response, a job or a text of the interface.
+PRIVATE_PARAMS: frozenset[str] = frozenset({"path", "parent", "stderr", "message"})
+# Codes whose ``reason`` is the text of a failure, so private too (elsewhere it is a word like ``import``).
+PRIVATE_REASON_CODES: frozenset[str] = frozenset({"ml_python_unavailable", "weights_download_failed"})
+
+
+def private_keys(code: str, params: Params) -> list[str]:
+    """Name the values of an error that must not reach the interface.
+
+    Args:
+        code: the error code.
+        params: the values of the error.
+
+    Returns:
+        The names in ``params`` that are private for the code, in the order of ``params``.
+    """
+    return [
+        name
+        for name in params
+        if name in PRIVATE_PARAMS or (name == "reason" and code in PRIVATE_REASON_CODES)
+    ]
+
+
+def public_params(code: str, params: Params) -> Params:
+    """Drop the private values of an error (paths and failure texts).
+
+    Args:
+        code: the error code.
+        params: the values of the error.
+
+    Returns:
+        A copy of ``params`` without the names ``private_keys`` gives.
+    """
+    hidden = set(private_keys(code, params))
+    return {name: value for name, value in params.items() if name not in hidden}
 
 
 class _SafeParams(dict[str, Any]):
@@ -105,7 +145,15 @@ class AppError(Exception):
     def __init__(self, code: str, params: Params | None = None) -> None:
         self.code = code
         self.params: Params = dict(params or {})
+        hidden = private_keys(code, self.params)
+        if hidden:
+            LOGGER.warning("%s: %s", code, "; ".join(f"{name}={self.params[name]}" for name in hidden))
         super().__init__(message(code, self.params))
+
+    @property
+    def public_params(self) -> Params:
+        """The values of this error that may be shown: ``params`` without paths and failure texts."""
+        return public_params(self.code, self.params)
 
     def translate(self, lang: str = DEFAULT_LANGUAGE) -> str:
         """Translate this error.

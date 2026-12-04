@@ -191,7 +191,7 @@ class SegmentSink:
         try:
             self.committed += self.store.adopt(vectors, ids)
         except ValueError as error:
-            raise WorkerProtocol(f"bad segment: {error}") from error
+            raise WorkerProtocol("a segment cannot be read") from error
         vectors.unlink(missing_ok=True)
         ids.unlink(missing_ok=True)
 

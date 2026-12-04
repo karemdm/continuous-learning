@@ -262,7 +262,7 @@ def test_an_app_error_becomes_a_failed_job_with_its_code_and_params(queue):
     job = queue.submit("demo", partial(fail_with, DiskFull("x")))
     ended = queue.wait(job.id, WAIT)
     assert ended.state == "failed" and ended.result is None and ended.finished
-    assert ended.error_code == "disk_full" and ended.error_params == {"path": "x"}
+    assert ended.error_code == "disk_full" and ended.error_params == {}  # the path goes to the log
     after = queue.submit("demo", quick)
     assert queue.wait(after.id, WAIT).state == "done"
 

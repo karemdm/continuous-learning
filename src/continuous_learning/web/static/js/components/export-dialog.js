@@ -10,12 +10,12 @@
  * @module components/export-dialog
  */
 
-import { ApiError, api, codeText, errorText } from "../shell/api.js";
+import { ApiError, api, errorText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { isBlankPath } from "../shell/field-rules.js";
 import { createFolderWarning } from "../shell/folder-warning.js";
-import { folderName, formatNumber } from "../shell/format.js";
+import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { BOX_TYPES, CLASSIFICATION, typePath } from "../shell/types.js";
@@ -210,7 +210,7 @@ export async function openExportDialog({ project, layout, selected = [], task = 
       if (!(failure instanceof ApiError)) {
         throw failure;
       }
-      error.textContent = failure.code === "export_parent_not_found" ? codeText(failure.code, { ...failure.params, path: folderName(failure.params?.path), parent: folderName(failure.params?.parent) }) : errorText(failure);
+      error.textContent = errorText(failure);
       error.title = errorText(failure);
       warning.note(failure, typed);
       folder.setAttribute("aria-invalid", "true");

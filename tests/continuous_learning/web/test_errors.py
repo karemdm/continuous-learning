@@ -96,7 +96,7 @@ def test_each_code_has_its_http_status_and_the_contract_body(failing, code, stat
     assert set(body) == {"detail", "code", "params"}
     assert body["code"] == code
     assert isinstance(body["detail"], str) and body["detail"]
-    assert body["params"] == {"path": "x", "name": "n"}
+    assert body["params"] == {"name": "n"}  # the path goes to the log only
 
 
 def test_detail_follows_accept_language(failing):

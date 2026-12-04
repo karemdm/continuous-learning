@@ -11,7 +11,6 @@ in the project configuration. Without a GPU, or when the probe fails, the CPU is
 """
 
 import json
-import logging
 import os
 import platform
 import re
@@ -25,8 +24,6 @@ from typing import Any
 
 from continuous_learning.core.errors import AppError, DeviceUnavailable, MlPythonUnavailable
 from continuous_learning.ml.runner import CREATION_FLAGS, WORKERS_DIR, mask_secrets
-
-LOGGER = logging.getLogger(__name__)
 
 PROBE_SCRIPT = WORKERS_DIR / "probe.py"
 PROBE_TIMEOUT = 180.0  # seconds; the first import of torch on a cold disk is slow
@@ -336,13 +333,12 @@ def run_probe(python: Path, modules: Sequence[str] = (), timeout: float = PROBE_
         AppError,
     ) as error:
         failure = MlPythonUnavailable(str(python), mask_secrets(str(error)) or type(error).__name__)
-        LOGGER.warning("ML Python %s could not be used: %s", failure.params["path"], failure.params["reason"])
         return Probe(
             python=str(python),
             ok=False,
             devices=(core_cpu(),),
             error_code=failure.code,
-            error_params=failure.params,
+            error_params=failure.public_params,
         )
 
 
