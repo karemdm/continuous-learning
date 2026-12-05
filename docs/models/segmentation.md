@@ -47,6 +47,8 @@ polygon without holes is a polygon in pixels, and a polygon with holes or a mask
 are kept. YOLO-seg has only outlines: a mask is traced along the edges of its pixels (one line per part) and a hole is joined
 to the outer ring by a seam, which fills the same pixels when the file is read back. Importing an export gives the same pixels.
 
+CVAT XML writes a `<polygon>` for a polygon without holes and a `<mask>` (the runs inside its box) for a mask or a polygon with holes.
+
 Mask PNG writes pixels only: for regions `masks/<name>.png` holds the class of each pixel (0 is the background) and
 `classes.txt` names the values (`background` first), so the folder imports back as a folder of masks; for instances the PNG
 holds the id of each object (8 or 16 bits, the later object winning where two overlap) and `instances.json` gives the class

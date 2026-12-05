@@ -1,0 +1,1 @@
+- Segmentation projects export their polygons and masks to CVAT XML (#229).

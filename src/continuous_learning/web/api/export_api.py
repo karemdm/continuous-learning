@@ -55,7 +55,7 @@ def export_project(
         body: ``folder`` (new or empty, outside the workspace; nothing is ever overwritten), ``scope``
             (``all``, ``labeled`` or ``selected`` with the image ``ids``), ``layout`` (``folders`` or ``csv``)
             ``masks`` (also copy the segmentation masks), ``format`` (for a ``type`` of boxes: ``coco``,
-            ``yolo`` or ``cvat``; for polygons and masks: ``coco``, ``yolo``, ``masks`` or
+            ``yolo`` or ``cvat``; for polygons and masks: ``coco``, ``yolo``, ``cvat``, ``masks`` or
             ``mask_classes``; ``coco`` when none; ``layout``
             and ``masks`` do not apply), ``confirmed``
             (True after the person was warned that the folder is a system folder or the root of a drive) and

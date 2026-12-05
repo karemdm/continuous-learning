@@ -200,18 +200,20 @@ def yolo_yaml(classes: Sequence[ProjectClass]) -> str:
     return f"path: .\ntrain: images\nval: images\nnames:\n{names}"
 
 
-def cvat_text(images: Sequence[BoxImage], classes: Sequence[ProjectClass], project: str, stamp: str) -> str:
-    """Build ``annotations.xml`` ("CVAT for images 1.1").
+def cvat_document(
+    images: Sequence[object], classes: Sequence[ProjectClass], project: str, stamp: str, label_type: str
+) -> ElementTree.Element:
+    """Build the part of a CVAT file that does not depend on the shapes: version, task and labels.
 
     Args:
-        images: the images of the export, in order.
+        images: the images of the export (only their number is used).
         classes: the classes of the annotation type (the labels of the task).
         project: the name of the project (the name of the task).
         stamp: the time of the export, ISO 8601 UTC.
+        label_type: the type of each label: ``rectangle`` for boxes, ``polygon`` for polygons and masks.
 
     Returns:
-        The XML text (UTF-8 declaration, indented). Every image is an ``<image>``; its boxes are ``<box>``
-        with ``label``, the corners in pixels, ``occluded`` 0 and ``source`` ``manual``.
+        The ``<annotations>`` element, with ``<version>`` and ``<meta>`` and no ``<image>`` yet.
     """
     root = ElementTree.Element("annotations")
     ElementTree.SubElement(root, "version").text = CVAT_VERSION
@@ -232,9 +234,39 @@ def cvat_text(images: Sequence[BoxImage], classes: Sequence[ProjectClass], proje
         label = ElementTree.SubElement(labels, "label")
         ElementTree.SubElement(label, "name").text = item.name
         ElementTree.SubElement(label, "color").text = item.color
-        ElementTree.SubElement(label, "type").text = "rectangle"
+        ElementTree.SubElement(label, "type").text = label_type
         ElementTree.SubElement(label, "attributes")
     ElementTree.SubElement(meta, "dumped").text = stamp
+    return root
+
+
+def cvat_xml(root: ElementTree.Element) -> str:
+    """Write a CVAT document as text.
+
+    Args:
+        root: the ``<annotations>`` element.
+
+    Returns:
+        The XML text (UTF-8 declaration, indented).
+    """
+    ElementTree.indent(root)
+    return '<?xml version="1.0" encoding="utf-8"?>\n' + ElementTree.tostring(root, encoding="unicode") + "\n"
+
+
+def cvat_text(images: Sequence[BoxImage], classes: Sequence[ProjectClass], project: str, stamp: str) -> str:
+    """Build ``annotations.xml`` ("CVAT for images 1.1").
+
+    Args:
+        images: the images of the export, in order.
+        classes: the classes of the annotation type (the labels of the task).
+        project: the name of the project (the name of the task).
+        stamp: the time of the export, ISO 8601 UTC.
+
+    Returns:
+        The XML text (UTF-8 declaration, indented). Every image is an ``<image>``; its boxes are ``<box>``
+        with ``label``, the corners in pixels, ``occluded`` 0 and ``source`` ``manual``.
+    """
+    root = cvat_document(images, classes, project, stamp, "rectangle")
     for position, image in enumerate(images):
         element = ElementTree.SubElement(
             root,
@@ -257,8 +289,7 @@ def cvat_text(images: Sequence[BoxImage], classes: Sequence[ProjectClass], proje
                     "z_order": "0",
                 },
             )
-    ElementTree.indent(root)
-    return '<?xml version="1.0" encoding="utf-8"?>\n' + ElementTree.tostring(root, encoding="unicode") + "\n"
+    return cvat_xml(root)
 
 
 def label_path(image: BoxImage) -> PurePosixPath:

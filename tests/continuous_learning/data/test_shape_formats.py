@@ -6,6 +6,7 @@ run-length is decoded by hand, as the COCO API does (column-major runs, backgrou
 
 import json
 from pathlib import Path
+from xml.etree import ElementTree
 
 import numpy as np
 import pytest
@@ -26,6 +27,7 @@ from continuous_learning.data.shape_formats import (
     binary_pngs,
     class_png,
     coco_text,
+    cvat_text,
     instance_png,
     label_path,
     shape_mask,
@@ -98,7 +100,7 @@ def mask_file(tmp_path):
 
 
 def test_the_formats_of_shapes():
-    assert FORMATS == ("coco", "yolo", "masks", "mask_classes")
+    assert FORMATS == ("coco", "yolo", "cvat", "masks", "mask_classes")
 
 
 def test_a_polygon_gives_its_pixels_and_a_mask_its_file(mask_file):
@@ -432,3 +434,61 @@ def test_binary_masks_per_class_import_back_with_the_overlap_kept(stack, tmp_pat
     assert [cls for cls, _ in after["a.jpg"]] == [cls for cls, _ in before["a.jpg"]]
     for (_, first), (_, second) in zip(before["a.jpg"], after["a.jpg"], strict=True):
         assert (first == second).all()
+
+
+def test_cvat_writes_polygons_and_runs_for_holes_and_masks(mask_file):
+    image = ShapeImage(
+        "a.jpg",
+        WIDTH,
+        HEIGHT,
+        [
+            ShapeItem(0, POLYGON, SQUARE),
+            ShapeItem(1, POLYGON, SQUARE, (HOLE,)),
+            ShapeItem(1, MASK, png=mask_file),
+        ],
+        True,
+        True,
+    )
+    text = cvat_text(
+        [image, ShapeImage("b.jpg", WIDTH, HEIGHT)], CLASSES, "Cells", "2026-12-01T10:00:00+00:00"
+    )
+    root = ElementTree.fromstring(text)
+    kinds = [item.text for item in root.findall("./meta/task/labels/label/type")]
+    assert kinds == ["polygon", "polygon"]
+    first, second = root.findall("image")
+    assert second.findall("*") == []
+    polygon = first.find("polygon")
+    assert polygon.attrib["points"] == "6,8;30,8;30,24;6,24" and polygon.attrib["label"] == "Cell"
+    masks = first.findall("mask")
+    assert [item.attrib["label"] for item in masks] == ["Dust", "Dust"]
+    ring = masks[1].attrib
+    assert (ring["left"], ring["top"], ring["width"], ring["height"]) == ("44", "4", "14", "32")
+    runs = [int(item) for item in ring["rle"].split(",")]
+    assert sum(runs) == 14 * 32
+    box = np.repeat(np.arange(len(runs)) % 2 == 1, runs).reshape((32, 14))
+    assert (box == ring_mask()[4:36, 44:58]).all()
+
+
+def test_cvat_cuts_an_empty_mask_to_the_whole_image(tmp_path):
+    empty = tmp_path / "empty.png"
+    empty.write_bytes(encode_png(np.zeros((HEIGHT, WIDTH), dtype=bool)))
+    image = ShapeImage("a.jpg", WIDTH, HEIGHT, [ShapeItem(0, MASK, png=empty)])
+    mask = ElementTree.fromstring(cvat_text([image], CLASSES, "x", "now")).find("./image/mask")
+    assert mask.attrib["rle"] == str(WIDTH * HEIGHT) and mask.attrib["width"] == str(WIDTH)
+
+
+def test_exporting_cvat_and_importing_again_gives_the_same_pixels(stack, tmp_path, instances):
+    done = export(stack, instances, tmp_path / "out", annotation_type=INSTANCE, format="cvat")
+    assert done.state == "done" and done.result["counts"]["shapes"] == 3
+    root = tmp_path / "out"
+    again = stack[0].create("Again", types=[INSTANCE, SEMANTIC]).id
+    import_into(stack, again, root / "annotations.xml", "cvat", INSTANCE)
+    before, before_complete = stored(stack, instances, INSTANCE)
+    after, after_complete = stored(stack, again, INSTANCE)
+    assert (set(after), after_complete) == (set(before), before_complete)
+    for name in before:
+        assert [cls for cls, _ in after[name]] == [cls for cls, _ in before[name]]
+        for (_, first), (_, second) in zip(before[name], after[name], strict=True):
+            assert (first == second).all()
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["files"]["labels"] == "annotations.xml"

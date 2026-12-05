@@ -37,7 +37,7 @@ Only the boxes of the label are exported, never the reference boxes kept to meas
 the import give the same boxes (tested for the three).
 
 **Polygons and masks** (``instance_segmentation``, ``semantic_segmentation``) go the same way with the
-formats of ``shape_formats.py``: COCO, YOLO-seg, mask PNG (``masks``: ``masks/<stem>.png`` with
+formats of ``shape_formats.py``: COCO, YOLO-seg, CVAT XML, mask PNG (``masks``: ``masks/<stem>.png`` with
 ``classes.txt``, and ``instances.json`` for instances) and ``mask_classes`` (``masks/<class>/<stem>.png``,
 one binary PNG per class).
 """
@@ -115,6 +115,7 @@ BOX_FILES: dict[str, str] = {
 SHAPE_FILES: dict[str, str] = {
     shape_formats.COCO: shape_formats.COCO_FILE,
     shape_formats.YOLO: box_formats.YOLO_LABELS,
+    shape_formats.CVAT: shape_formats.CVAT_FILE,
     shape_formats.MASKS: shape_formats.MASKS_FOLDER,
     shape_formats.MASK_CLASSES: shape_formats.MASKS_FOLDER,
 }
@@ -1036,6 +1037,10 @@ def _write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: _Writ
     if plan.options.format == shape_formats.COCO:
         text = shape_formats.coco_text(pictures, classes, plan.project.name)
         _write_text(written, root / shape_formats.COCO_FILE, text)
+        return
+    if plan.options.format == shape_formats.CVAT:
+        text = shape_formats.cvat_text(pictures, classes, plan.project.name, now_iso())
+        _write_text(written, root / shape_formats.CVAT_FILE, text)
         return
     if plan.options.format in (shape_formats.MASKS, shape_formats.MASK_CLASSES):
         _write_mask_pngs(plan, pictures, written)

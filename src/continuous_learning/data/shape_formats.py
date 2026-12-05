@@ -1,4 +1,4 @@
-"""The files of an export with polygons and masks: COCO, YOLO-seg and mask PNG, from the shapes of each image.
+"""The files of an export with polygons and masks: COCO, YOLO-seg, CVAT XML and mask PNG.
 
 Like ``box_formats.py``, every function takes the images already placed in the export (``ShapeImage``: the
 file name, its size and its shapes) and the classes of the annotation type, and returns the text of the
@@ -10,6 +10,7 @@ Layout of an export (``images/`` holds the originals, flat, with the names they 
                                        categories (ids from 1)
     yolo   labels/<stem>.txt           one line ``class x1 y1 x2 y2 ...`` (relative) per polygon; classes.txt,
                                        data.yaml
+    cvat   annotations.xml             CVAT for images 1.1: ``<polygon>`` in pixels, ``<mask>`` otherwise
     masks  masks/<stem>.png            a type of regions: the class of each pixel (value 0 is the background);
                                        a type of instances: the id of the object of each pixel (0 is none)
            classes.txt                 ``background`` and the classes: line n names the value n (regions)
@@ -26,6 +27,10 @@ How a shape is written:
   holes of a polygon or a mask are joined to the outer ring by a seam, which fills the same pixels again when
   it is read back. Several parts of a mask become several lines.
 
+- **CVAT XML**: a polygon without holes is a ``<polygon points="x,y;...">`` in pixels; a polygon with holes
+  and a mask are a ``<mask>``: the runs of the pixels inside their bounding box, row by row, the first of
+  background (CVAT has no polygon with a hole). The shapes keep their order in the file, which is the
+  order the import paints overlapping regions in.
 - **Mask PNG** has no outlines: every shape becomes pixels. A type of regions gives one PNG per image where a
   pixel is its class (the later object wins where two overlap, as the type reads its objects); a type of
   instances gives the id of the object (``1`` to ``65535``, the later object winning where two overlap, which
@@ -43,12 +48,21 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
+from xml.etree import ElementTree
 
 import numpy as np
 from PIL import Image
 
 from continuous_learning.core.errors import AppError, DamagedFile, ShapeInvalid
-from continuous_learning.data.box_formats import RELATIVE_DIGITS, YOLO_LABELS, number, pixels
+from continuous_learning.data.box_formats import (
+    PIXEL_DIGITS,
+    RELATIVE_DIGITS,
+    YOLO_LABELS,
+    cvat_document,
+    cvat_xml,
+    number,
+    pixels,
+)
 from continuous_learning.labeling.shapes import (
     MASK,
     Mask,
@@ -64,9 +78,11 @@ from continuous_learning.projects.projects import ProjectClass
 
 COCO = "coco"
 YOLO = "yolo"
+CVAT = "cvat"
+CVAT_FILE = "annotations.xml"
 MASKS = "masks"
 MASK_CLASSES = "mask_classes"
-FORMATS: tuple[str, ...] = (COCO, YOLO, MASKS, MASK_CLASSES)
+FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, MASKS, MASK_CLASSES)
 STEM_FORMATS: frozenset[str] = frozenset({YOLO, MASKS, MASK_CLASSES})  # the files are named after the stem
 COCO_FILE = "annotations.json"
 MASKS_FOLDER = "masks"
@@ -435,3 +451,74 @@ def binary_pngs(image: ShapeImage, folders: Sequence[str]) -> list[tuple[PurePos
         (PurePosixPath(MASKS_FOLDER, folders[number], f"{mask_stem(image)}.png"), _png(unions[number] * ON))
         for number in sorted(unions)
     ]
+
+
+def _runs(mask: Mask) -> tuple[list[int], tuple[int, int, int, int]]:
+    """Cut a mask to the box around its pixels and write that box as the runs of a CVAT ``<mask>``.
+
+    Args:
+        mask: ``(height, width)`` booleans.
+
+    Returns:
+        The runs (row by row, the first of background) and ``(left, top, width, height)`` of the box in
+        pixels; the box is the whole image for a mask with no pixel.
+    """
+    rows, cols = np.nonzero(mask)
+    if not len(rows):
+        left, top, width, height = 0, 0, mask.shape[1], mask.shape[0]
+    else:
+        left, top = int(cols.min()), int(rows.min())
+        width, height = int(cols.max()) + 1 - left, int(rows.max()) + 1 - top
+    flat = mask[top : top + height, left : left + width].ravel()
+    change = np.flatnonzero(flat[1:] != flat[:-1]) + 1
+    counts = np.diff(np.concatenate(([0], change, [flat.size]))).tolist()
+    if flat[0]:
+        counts = [0, *counts]
+    return counts, (left, top, width, height)
+
+
+def cvat_text(images: Sequence[ShapeImage], classes: Sequence[ProjectClass], project: str, stamp: str) -> str:
+    """Build ``annotations.xml`` ("CVAT for images 1.1") with polygons and masks.
+
+    Args:
+        images: the images of the export, in order.
+        classes: the classes of the annotation type (the labels of the task).
+        project: the name of the project (the name of the task).
+        stamp: the time of the export, ISO 8601 UTC.
+
+    Returns:
+        The XML text. Every image is an ``<image>``; a polygon without holes is a ``<polygon>`` and any other
+        shape a ``<mask>``, each with ``label``, ``occluded`` 0, ``source`` ``manual`` and ``z_order`` 0, in
+        the order of the label.
+
+    Raises:
+        DamagedFile: if the file of a mask cannot be read.
+    """
+    root = cvat_document(images, classes, project, stamp, "polygon")
+    for position, image in enumerate(images):
+        element = ElementTree.SubElement(
+            root,
+            "image",
+            {"id": str(position), "name": image.name, "width": str(image.width), "height": str(image.height)},
+        )
+        for item in image.shapes:
+            common = {"label": classes[item.class_number].name, "source": "manual", "occluded": "0"}
+            if item.kind != MASK and not item.holes:
+                points = ";".join(
+                    f"{number(x * image.width, PIXEL_DIGITS)},{number(y * image.height, PIXEL_DIGITS)}"
+                    for x, y in item.points
+                )
+                ElementTree.SubElement(element, "polygon", {**common, "points": points, "z_order": "0"})
+                continue
+            counts, (left, top, width, height) = _runs(shape_mask(item, image.width, image.height))
+            attributes = {
+                **common,
+                "rle": ", ".join(str(run) for run in counts),
+                "left": str(left),
+                "top": str(top),
+                "width": str(width),
+                "height": str(height),
+                "z_order": "0",
+            }
+            ElementTree.SubElement(element, "mask", attributes)
+    return cvat_xml(root)
