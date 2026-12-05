@@ -76,6 +76,14 @@ const PRELOAD_AHEAD = 2;
 const DIGIT = /^(Digit|Numpad)([1-9])$/;
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const BIG_STEP = 10;
+/** The save of a segmentation type starts this long after the last change (a brush stroke, issue #226). */
+const MASK_SAVE_DELAY_MS = 800;
+/** The characters that size the brush (`{` and `}` are the same keys with Shift on a US keyboard). */
+const BRACKETS = new Set(["[", "]", "{", "}"]);
+/** A phone screen, where the first pick of the brush says that a bigger screen is easier. */
+const PHONE = "(max-width: 767px)";
+/** The group of the hints of the draw mode: a newer one replaces the one on screen. */
+const DRAW_HINT = "draw-hint";
 /** The title of the empty state of a list that is not To label. */
 const EMPTY_TITLES = { review: "ui.boxes.empty.title.review", labeled: "ui.boxes.empty.title.labeled", status: "ui.boxes.empty.title.status" };
 const HOLD_MS = 350;  // H held longer than this only peeks; a shorter tap toggles
@@ -318,6 +326,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   let firstLoad = true;  // until the first list is in: the image area shows a quiet placeholder, not the empty state
+  let brushHinted = false;
   let editor = null;  // set right below; the canvas may report its zoom before
   let draw = null;  // Draw mode, made once the stage has its parts
   const canvas = createLabelCanvas({
@@ -328,7 +337,18 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   canvas.element.tabIndex = 0;
   canvas.element.setAttribute("aria-label", say("ui.boxes.canvas"));
   q("#label-canvas").append(canvas.element);
-  const session = createBoxSession({ projectId: project.id, type: project.type, shapes: shaped, onSave: paintSave, onSaved: saved, onConflict: askConflict });
+  const maskAt = (imageId, id) => `${base}/labels/${encodeURIComponent(imageId)}/masks/${encodeURIComponent(id)}.png`;
+  const session = createBoxSession({
+    projectId: project.id,
+    type: project.type,
+    shapes: shaped,
+    onSave: paintSave,
+    onSaved: saved,
+    onConflict: askConflict,
+    // a painted mask sends its PNG, at the size of the image; the save waits a little longer after a stroke
+    maskPng: (imageId, item, before) => editor.maskPng(item, before, maskAt(imageId, item.id)),
+    delay: shaped ? MASK_SAVE_DELAY_MS : undefined,
+  });
   editor = shaped ? createPolygonEditor({
     host: canvas.layer("labels"),
     onCommit: (boxes, kind) => changed(boxes, kind),
@@ -337,7 +357,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     currentClass: () => byId.get(currentId) ?? null,
     classOf: (id) => byId.get(id),
     digitOf: (id) => { const place = classes.findIndex((item) => item.id === id); return place >= 0 && place < 9 ? place + 1 : null; },
-    maskUrl: (id) => `${base}/labels/${encodeURIComponent(queue.current()?.id ?? "")}/masks/${encodeURIComponent(id)}.png`,
+    maskUrl: (id) => maskAt(queue.current()?.id ?? "", id),
+    semantic: project.type === "semantic_segmentation",
     announce: (text) => announce(text),
   }) : createBoxEditor({
     host: canvas.layer("labels"),
@@ -420,7 +441,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       toolBeforeDraw = editor.tool();
       setTool(firstTool);
       if (draw.hint()) {
-        showToast(say("ui.draw.two_taps"), { timeout: UNDO_TOAST_MS });
+        showToast(say("ui.draw.two_taps"), { timeout: UNDO_TOAST_MS, group: DRAW_HINT });
       }
     },
     onClose: () => { setTool(toolBeforeDraw); editor.setPeek(false); },
@@ -1014,10 +1035,14 @@ export async function mountBoxes(root, project, signal, scope, restart) {
 
   /**
    * Choose a tool of the rail.
-   * @param {"select"|"box"|"pan"} tool - the tool.
+   * @param {"select"|"box"|"polygon"|"brush"|"eraser"|"pan"} tool - the tool.
    */
   function setTool(tool) {
     editor.setTool(tool);
+    if (shaped && editor.brush.active() && !brushHinted && window.matchMedia(PHONE).matches) {
+      brushHinted = true;  // once: painting works on a phone, it is only easier on a bigger screen (issue #226)
+      showToast(t("ui.brush.phone_hint"), { timeout: UNDO_TOAST_MS, group: DRAW_HINT });
+    }
     draw?.setTool(tool);
     for (const item of TOOLS[project.type] ?? []) {
       rail.setPressed(item.id, item.id === tool);
@@ -1550,6 +1575,24 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
+   * The keys of the brush and the eraser (issue #226); they come first, so `[` and `]` size the brush and Enter and
+   * the arrows drive the keyboard pen while one of them is the tool.
+   * @returns {Object[]} the shortcuts.
+   */
+  function brushKeys() {
+    const brush = editor.brush;
+    return [
+      { codes: ["KeyR"], label: "R", description: () => t("ui.brush.keys.brush"), handler: () => setTool("brush") },
+      { match: (event) => event.code === "KeyE" && !event.shiftKey && !review.active(), label: "E", description: () => t("ui.brush.keys.eraser"), handler: () => setTool(editor.tool() === "eraser" ? "brush" : "eraser") },
+      // by the character typed: on a Brazilian keyboard `[` and `]` are not where the US keys are
+      { match: (event) => BRACKETS.has(event.key) && brush.active(), label: "[ / ]", description: () => t("ui.brush.keys.size"), handler: (event) => brush.resize(event.key === "]" || event.key === "}", event.shiftKey) },
+      { match: (event) => event.code === "KeyF" && event.shiftKey, label: "Shift + F", description: () => t("ui.brush.keys.holes"), handler: () => brush.fillHoles() },
+      { match: (event) => isEnter(event) && !event.shiftKey && brush.active() && onImage(event.target), label: "Enter", description: () => t("ui.brush.keys.pen"), handler: () => brush.penToggle() },
+      { match: (event) => event.code in ARROWS && !event.ctrlKey && brush.active() && onImage(event.target), label: "← ↑ → ↓", description: () => t("ui.brush.keys.move"), handler: (event) => { const [dx, dy] = ARROWS[event.code]; const step = Math.max(1, Math.round(brush.size() / 4)) * (event.shiftKey ? 4 : 1); brush.penMove(dx * step, dy * step); } },
+    ];
+  }
+
+  /**
    * The keys of the polygon tool (issue #225): P picks the tool, M switches between adding and cutting a hole, and
    * `,` and `.` walk the vertices of the selected polygon (then the arrows move the vertex and Delete removes it).
    * @returns {Object[]} the shortcuts.
@@ -1587,7 +1630,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   // ---------- keys ----------
   registerScopedHotkeys(
     [
-      ...(shaped ? drawingKeys() : []),
+      ...(shaped ? [...brushKeys(), ...drawingKeys()] : []),
       { match: (event) => review.acceptable() > 0 && event.shiftKey && event.code === "KeyA", label: "Shift + A", description: () => say("ui.boxes.keys.review_accept_all"), handler: () => threshold.askAcceptAll() },
       { codes: ["BracketLeft"], label: "[", description: () => say("ui.boxes.keys.threshold"), handler: () => threshold.step(-1) },
       { codes: ["BracketRight"], label: "]", description: () => say("ui.boxes.keys.threshold_more"), handler: () => threshold.step(1) },
@@ -1633,7 +1676,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
         toolBeforeSpace = editor.tool();
         setTool("pan");
       }
-    } else if (event.code === "KeyE" && !event.repeat && !review.active() && !errorLayer.button.hidden) {
+    } else if (event.code === "KeyE" && !shaped && !event.repeat && !review.active() && !errorLayer.button.hidden) {
       errorLayer.toggle();
     } else if (event.code === "KeyH" && !event.repeat) {
       hideKey = { was: shapes.allHidden(), at: Date.now() };

@@ -450,7 +450,7 @@ the interface offers one at a time today.
 
 ### 4.1 Label
 
-**Workspace layout** (built; the brush and click-to-segment wait for their tools): Label is a
+**Workspace layout** (built; click-to-segment waits for its tool): Label is a
 viewport-fit workspace (`100dvh` minus the header, from 768 px up). Panels scroll inside themselves and the canvas
 takes all the remaining space, so the image is as large as the screen allows and the page does not scroll: at least 60%
 of the window width at 1280 px (queue collapsed). While the workspace shows, the sidebar keeps only its icons.
@@ -578,8 +578,8 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   left of the image): the queue button, the tools of the active type and
   the image adjustments. Tools belong to the type and the rail shows only the ones that exist (no ghosts): `Classify`
   for classification; `Select/move (V) | Box (B) | Pan (hold Space)` for detection; `Select/move (V) | Polygon (P) |
-  Pan (hold Space)` for the two segmentation types; planned `Brush (R) | Click-to-segment (S)` come in as the type
-  gains them (`TOOLS` in `label-tools.js`). Zoom is the bottom bar, the
+  Brush (R) | Eraser (E) | Pan (hold Space)` for the two segmentation types; the planned `Click-to-segment (S)` comes
+  in when the type gains it (`TOOLS` in `label-tools.js`). Zoom is the bottom bar, the
   wheel, a pinch and `+ - 0 F`. `T` goes to the next annotation type of the project (the switcher of the top bar).
 - **Canvas layers**, bottom to top (the stack is built in `label-canvas.js`; `image` and the boxes in `labels` are drawn): `image` <
   `reference` (hidden; it never reaches this screen, planned as a layer for Review) < `human labels` < `suggestions` (dashed) < `heatmap` < `selection and
@@ -838,8 +838,24 @@ at a constant screen width; the selected polygon gets the `--selected-on-canvas`
 and its holes the two-tone hatch (`--hatch-hole`). Hover and selection raise the fill by `--mask-hover-boost` and
 `--mask-select-boost`. On a phone the draw mode works the same with taps.
 
-**Brush** (planned): `R` brush/eraser (`[` `]` size, `E` toggles eraser, `O` cycles the fill like every shape);
-union, subtract, fill holes. The mask is the truth; the polygon is one way to edit it.
+**Brush and eraser** (built, `mask-brush.js`, `mask-layer.js`, `mask-pixels.js`): `R` picks the brush and `E`
+toggles the eraser; the right mouse button erases too. The size is in image pixels: a log slider 1–300, a number
+field, `[` `]` (15 %, Shift 50 %) and the presets S/M/L, kept between 4 and 400 screen pixels; no hardness, and
+"Smooth strokes" 0–10 (default 3) steadies the line (masks are saved with sharp edges). A click stamps, Shift+click
+draws a straight line from the last stamp, Alt+click fills inside a closed outline (the HUD says so only with the
+brush), `Shift+F` fills the holes of the mask and `O` and `H` work as for every shape. In instance segmentation the
+first stroke makes a mask, a stroke on the selected mask extends it, and Done or `Esc` ends the object; in semantic
+segmentation the target is the region of the current class, and painting takes the pixels of other classes unless
+"Protect other classes" is on. One undo step per stroke; the save goes 800 ms after the last stroke, as a 1-bit PNG
+at the size of the image. Masks are drawn on a canvas under the polygons, on a working grid of at most 4096 × 4096
+pixels: a bigger image paints at reduced detail (the strip says so when the grid is under half the image) and is
+saved at full size. Digits change the class between strokes, never during one; the HUD says "Brush: X" or "Selected
+mask: X" and the size. Without a mouse, with the canvas focused, the arrows move the ring and `Enter` lowers or lifts
+the pen (the first `Esc` lifts it, the second ends the object). On a phone the ring sits 56 px above the finger
+(below it near the top) with a line between them, or under the finger with "Paint under the finger"; the presets
+are 16/32/64 screen pixels, a second finger cancels the stroke, a pen ignores the palm, and the first pick of the
+brush says that painting is easier on a tablet or a computer. The mask is the truth; the polygon is one way to edit
+it.
 **Click-to-segment** (planned) `S`: left click positive, right click negative, `Enter` accepts, `Esc` discards; shows
 "Computing the image (first time about N s)" because the encoder runs once per image.
 
@@ -1507,8 +1523,9 @@ arrive.
   `.legend-scale` (low and high end labels), `.legend-note` ("score 0.0 to 1.0, not a probability"),
   `.legend-classes` (class chips with their codes) and `.legend-line` (solid for a person, `.is-suggest` dashed,
   `.is-reference`), so a later screen only fills in the text.
-- **Brush cursor** (planned): a ring in the class colour with a white and black double outline; the size in image
-  pixels in the HUD.
+- **Brush cursor** (built, `.brush-ring` in `overlays.css`): the ring is the size of the brush, 1 px white, 2 px
+  class colour and 1 px black, with a dot in the middle; the eraser ring is white and black with a minus sign; under
+  4 screen pixels it becomes a 12 px cross. The size in image pixels is in the HUD.
 
 ---
 

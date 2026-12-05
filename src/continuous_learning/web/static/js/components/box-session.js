@@ -2,7 +2,7 @@
  * The writes of the box editor: reading the boxes of an image, keeping its undo and redo history, and saving the
  * whole state of the image (`PUT .../labels/{image}/boxes`) a moment after the last change. The polygon editor of
  * the segmentation types uses the same session with `shapes`: its list holds polygons and masks and is saved with
- * `PUT .../labels/{image}/shapes` (a mask keeps its stored pixels; drawing masks comes with the brush).
+ * `PUT .../labels/{image}/shapes` (a mask painted with the brush sends its PNG; an untouched one keeps its pixels).
  *
  * One image is one state `{rev, boxes, complete, absent}`. A change is drawn at once and saved in the background;
  * quick changes are merged into one write, and a write never overlaps the previous one of the same image, so the
@@ -66,7 +66,8 @@ export function rounded(state) {
 /**
  * Turn a stored polygon or mask into an item of the editor.
  * @param {Object} item - the object as the API gives it (`kind`, `class`, `points` and `holes`, or `bbox` and `area`).
- * @returns {Object} `{id, kind, class_id, bbox, source}` with `points` and `holes` for a polygon and `area` for a mask.
+ * @returns {Object} `{id, kind, class_id, bbox, source}` with `points` and `holes` for a polygon, `area` and `png`
+ *   (the stored file) for a mask.
  */
 export function shapeItem(item) {
   const common = { id: item.id, kind: item.kind, class_id: item.class_id ?? item.class, source: item.source ?? "human" };
@@ -74,7 +75,7 @@ export function shapeItem(item) {
     const points = item.points.map((point) => [...point]);
     return { ...common, points, holes: (item.holes ?? []).map((ring) => ring.map((point) => [...point])), bbox: ringBounds(points) };
   }
-  return { ...common, bbox: [...item.bbox], area: item.area ?? null };
+  return { ...common, bbox: [...item.bbox], area: item.area ?? null, png: item.png ?? null };
 }
 
 /**
@@ -125,10 +126,13 @@ export function sameState(a, b) {
  * @param {Function} options.onSave - called with `"saving"`, `"saved"` or `"error"` (and the error).
  * @param {Function} options.onSaved - called with `(imageId, state)` after a write the server accepted.
  * @param {Function} options.onConflict - called with `(imageId, theirs, mine)` when another tab changed the image.
+ * @param {Function} [options.maskPng] - gives the PNG (base64) a save sends for a mask, `(imageId, mask, before)`,
+ *   or null when its stored pixels stay (the brush, issue #226).
+ * @param {number} [options.delay] - how long after the last change the save starts, ms.
  * @returns {Object} the session: `load`, `state`, `seen`, `change`, `adopt`, `undo`, `redo`, `canUndo`, `canRedo`,
  *   `keepMine`, `keepTheirs`, `flush` and `pending`.
  */
-export function createBoxSession({ projectId, type, shapes = false, onSave, onSaved, onConflict }) {
+export function createBoxSession({ projectId, type, shapes = false, onSave, onSaved, onConflict, maskPng = null, delay = SAVE_DELAY_MS }) {
   const base = typePath(projectId, type);
   const read = (out) => stateFrom(out, shapes);
   /** @type {Map<string, {saved: Object, current: Object, past: Object[], future: Object[], seen: Set<string>, timer: number|null, writing: Promise|null}>} */
@@ -150,6 +154,27 @@ export function createBoxSession({ projectId, type, shapes = false, onSave, onSa
   }
 
   /**
+   * Build the body of a save: the boxes, or the shapes with the PNG of each mask whose pixels changed.
+   * @param {string} imageId - the image.
+   * @param {Object} sending - the state to save.
+   * @param {Object} saved - the state of the last save.
+   * @returns {Promise<Object>} the body of the PUT.
+   */
+  async function bodyOf(imageId, sending, saved) {
+    const marks = { rev: saved.rev, complete: sending.complete, absent: sending.absent };
+    if (!shapes) {
+      return { ...marks, boxes: sending.boxes.map((box) => ({ id: box.id, class_id: box.class_id, bbox: box.bbox, source: box.source })) };
+    }
+    const before = new Map(saved.boxes.map((box) => [box.id, box]));
+    const bodies = await Promise.all(sending.boxes.map(async (box) => {
+      const body = shapeBody(box);
+      const png = box.kind === "mask" && maskPng ? await maskPng(imageId, box, before.get(box.id) ?? null) : null;
+      return png ? { ...body, png } : body;
+    }));
+    return { ...marks, shapes: bodies };
+  }
+
+  /**
    * Write the state of an image now (one write at a time per image; a newer state goes in the next one).
    * @param {string} imageId - the image.
    * @returns {Promise<void>} resolves when the image is saved or failed.
@@ -167,15 +192,9 @@ export function createBoxSession({ projectId, type, shapes = false, onSave, onSa
     }
     const sending = item.current;
     onSave("saving");
-    const body = {
-      rev: item.saved.rev,
-      ...(shapes
-        ? { shapes: sending.boxes.map(shapeBody) }
-        : { boxes: sending.boxes.map((box) => ({ id: box.id, class_id: box.class_id, bbox: box.bbox, source: box.source })) }),
-      complete: sending.complete,
-      absent: sending.absent,
-    };
-    item.writing = api(`${base}/labels/${imageId}/${shapes ? "shapes" : "boxes"}`, { method: "PUT", body, quiet: true }).then(
+    item.writing = bodyOf(imageId, sending, item.saved)
+      .then((body) => api(`${base}/labels/${imageId}/${shapes ? "shapes" : "boxes"}`, { method: "PUT", body, quiet: true }))
+      .then(
       (out) => {
         const saved = read(out);
         const untouched = item.current === sending;  // nothing changed while the write was on its way
@@ -209,7 +228,7 @@ export function createBoxSession({ projectId, type, shapes = false, onSave, onSa
   function schedule(imageId) {
     const item = images.get(imageId);
     window.clearTimeout(item.timer);
-    item.timer = window.setTimeout(() => write(imageId), SAVE_DELAY_MS);
+    item.timer = window.setTimeout(() => write(imageId), delay);
   }
 
   /**

@@ -427,11 +427,14 @@ def test_the_canvas_has_the_five_layers_in_order_and_the_filter_is_view_only():
 def test_the_tool_rail_lists_only_tools_that_exist_and_the_tabs_only_panels_that_exist():
     tools = read_static("js", "components", "label-tools.js")
     assert re.search(r"export const TOOLS = \{\s*classification: \[\{", tools)
-    # classification has one tool, detection Select, Box and Pan, segmentation Select, Polygon and Pan
-    assert tools.count('{ id: "') == 7
+    # classification has one tool, detection Select, Box and Pan,
+    # segmentation Select, Polygon, Brush, Eraser and Pan
+    assert tools.count('{ id: "') == 9
     assert re.findall(r'\{ id: "([a-z]+)", icon', tools) == [
         "select",
         "polygon",
+        "brush",
+        "eraser",
         "pan",
         "classify",
         "select",
@@ -2532,7 +2535,7 @@ def test_the_box_session_saves_the_whole_image_with_its_revision():
     assert (
         '`${base}/labels/${imageId}/${shapes ? "shapes" : "boxes"}`' in session and 'method: "PUT"' in session
     )
-    assert "rev: item.saved.rev" in session and 'error.code === "label_conflict"' in session
+    assert "rev: saved.rev" in session and 'error.code === "label_conflict"' in session
     assert "const DIGITS = 1e6;" in session  # the server rounds to 1e-6: the screen keeps the same values
 
 
@@ -2871,7 +2874,9 @@ def test_a_family_that_learns_in_a_worker_uses_the_training_job_and_its_run_card
 def test_box_screen_e_key_corrects_in_review_and_toggles_errors_only_outside_it():
     """E corrects a suggestion in review; only outside review does it toggle the error layer."""
     screen = read_static("js", "components", "box-screen.js")
-    assert 'event.code === "KeyE" && !event.repeat && !review.active() && !errorLayer.button.hidden' in screen
+    # in a segmentation type E is the eraser (issue #226): the error layer keeps it in the types of boxes
+    key_e = 'event.code === "KeyE" && !shaped && !event.repeat && !review.active()'
+    assert key_e + " && !errorLayer.button.hidden" in screen
 
 
 def test_a_run_that_started_on_its_own_names_the_setting_and_has_no_auto_chip():
@@ -3391,7 +3396,7 @@ def test_label_of_a_segmentation_type_opens_the_workspace_of_shapes_with_the_pol
     assert "editor = shaped ? createPolygonEditor({" in screen and "shapes: shaped" in screen
     # P, M and the walk of the points only in a segmentation type; B only in a type of boxes
     assert '...(shaped ? polygonKeys() : [{ codes: ["KeyB"]' in screen
-    assert "...(shaped ? drawingKeys() : [])," in screen
+    assert "...(shaped ? [...brushKeys(), ...drawingKeys()] : [])," in screen
     assert "say(known.key)" in screen and 't("ui.boxes.' not in screen
     assert "polygon:" in read_static("js", "shell", "icons.js")
     draw = read_static("js", "components", "draw-mode.js")
@@ -3548,3 +3553,115 @@ def test_a_segmentation_type_says_shapes_where_boxes_says_boxes():
     assert 'say("ui.draw.two_taps")' in read_static("js", "components", "box-screen.js")
     shapes = read_static("js", "components", "shape-list.js")
     assert "words = t }" in shapes and 't("ui.boxes.' not in shapes
+
+
+MASK_NAMES = (
+    "workSize, bitsFrom, unpack, stampSegment, fullResolution, fillHoles, fillInside, combine, bitsHas,"
+    " bitsExtent, maskChanged, stepSize, clampSize, sizeOfSlider, sliderOfSize, presetSize, smoothPoint,"
+    " ringOffset"
+)
+
+
+@needs_node
+def test_a_painted_mask_is_saved_pixel_for_pixel_as_it_is_shown():
+    expression = (
+        "(() => { const grid = workSize(40, 30); const values = new Uint8Array(grid.width * grid.height);"
+        " const box = stampSegment(values, grid, [10, 10], [25, 12], 3);"
+        " const bits = bitsFrom(values, {x: 0, y: 0, w: grid.width, h: grid.height}, grid);"
+        " const full = fullResolution(bits);"
+        " const small = workSize(40, 30, 300); const few = new Uint8Array(small.width * small.height);"
+        " stampSegment(few, small, [5, 5], [12, 6], 2);"
+        " const half = bitsFrom(few, {x: 0, y: 0, w: small.width, h: small.height}, small);"
+        " const big = fullResolution(half);"
+        " const near = (i) => few[Math.floor(Math.floor(i / 40) / 2) * 20 + Math.floor((i % 40) / 2)];"
+        " return [grid.scale, box !== null, bits.count > 0, full.every((v, i) => v === values[i]),"
+        " [small.width, small.height], big.reduce((a, b) => a + b, 0) === 4 * half.count,"
+        " big.every((v, i) => v === near(i)), bitsHas(bits, 10, 10), bitsHas(bits, 39, 29),"
+        " JSON.stringify(bits) === JSON.stringify(bits.key)]; })()"
+    )
+    shown = node_json(("components", "mask-pixels.js"), MASK_NAMES, expression)
+    # the PNG of a save is the grid at the size of the image:
+    # equal on a full grid, nearest-neighbour on a reduced one
+    assert shown == [1, True, True, True, [20, 15], True, True, True, False, True]
+
+
+@needs_node
+def test_holes_fill_and_alt_click_fills_only_inside_a_closed_outline():
+    expression = (
+        "(() => { const grid = workSize(30, 30); const values = new Uint8Array(900);"
+        " const sides = [[[5, 5], [20, 5]], [[20, 5], [20, 20]], [[20, 20], [5, 20]], [[5, 20], [5, 5]]];"
+        " for (const [a, b] of sides) { stampSegment(values, grid, a, b, 1); }"
+        " const ring = bitsFrom(values, {x: 0, y: 0, w: 30, h: 30}, grid);"
+        " const full = fillHoles(ring); const inside = fillInside(ring, 12, 12);"
+        " const gap = new Set([4 * 30 + 12, 5 * 30 + 12, 6 * 30 + 12]);"
+        " const open = bitsFrom(values.map((v, i) => (gap.has(i) ? 0 : v)), {x: 0, y: 0, w: 30, h: 30},"
+        " grid);"
+        " const cut = combine(full, ring, 'subtract'); const joined = combine(ring, cut, 'union');"
+        " return [full.count > ring.count, inside.count === full.count, fillInside(ring, 5, 5),"
+        " fillInside(ring, 25, 25), fillInside(open, 12, 12), fillHoles(cut) === cut,"
+        " joined.count === full.count, combine(ring, ring, 'subtract'),"
+        " bitsExtent(full).area === full.count / 900]; })()"
+    )
+    shown = node_json(("components", "mask-pixels.js"), MASK_NAMES, expression)
+    assert shown == [True, True, None, None, None, True, True, None, True]
+
+
+@needs_node
+def test_a_save_sends_the_pixels_of_a_mask_only_when_they_changed():
+    expression = (
+        "(() => { const grid = workSize(4, 4); const whole = {x: 0, y: 0, w: 4, h: 4};"
+        " const a = bitsFrom(new Uint8Array(16).fill(1), whole, grid);"
+        " const b = bitsFrom(new Uint8Array(16).fill(1), whole, grid);"
+        " return [maskChanged({bits: a}, null), maskChanged({bits: a}, {bits: a}),"
+        " maskChanged({bits: b}, {bits: a}), maskChanged({png: 'x.png'}, {png: 'x.png'}),"
+        " maskChanged({png: 'x.png'}, {png: 'x.png', bits: a}),"
+        " maskChanged({png: 'y.png'}, {png: 'x.png'})]; })()"
+    )
+    shown = node_json(("components", "mask-pixels.js"), MASK_NAMES, expression)
+    # an undo back to the stored mask sends the stored pixels again: the server has the painted ones
+    assert shown == [True, False, True, False, True, True]
+
+
+@needs_node
+def test_the_brush_size_steps_presets_and_ring_follow_the_design():
+    expression = (
+        "[stepSize(24, true, false), stepSize(24, true, true), stepSize(24, false, false),"
+        " stepSize(300, true, true), stepSize(1, false, false), stepSize(2, true, false),"
+        " clampSize(1, 1), clampSize(500, 1), clampSize(300, 2),"
+        " sizeOfSlider(0), sizeOfSlider(1000), sizeOfSlider(sliderOfSize(24)),"
+        " presetSize('M', 2), presetSize('L', 0.1),"
+        " smoothPoint([0, 0], [10, 0], 0), smoothPoint([0, 0], [10, 0], 2),"
+        " ringOffset(30, 0, 56), ringOffset(200, 0, 56)]"
+    )
+    shown = node_json(("components", "mask-pixels.js"), MASK_NAMES, expression)
+    assert shown == [28, 36, 21, 300, 1, 3, 4, 300, 200, 1, 300, 24, 16, 300, [10, 0], [5, 0], 56, -56]
+
+
+def test_the_brush_lives_in_the_polygon_workspace_with_its_keys_and_texts():
+    screen = read_static("js", "components", "box-screen.js")
+    assert "...(shaped ? [...brushKeys(), ...drawingKeys()] : [])" in screen
+    assert 'codes: ["KeyR"]' in screen and "brush.penToggle()" in screen and "brush.penMove(" in screen
+    assert 'event.code === "KeyE" && !shaped' in screen  # E is the eraser there, not the error layer
+    assert 'semantic: project.type === "semantic_segmentation"' in screen
+    assert "maskPng: (imageId, item, before) => editor.maskPng(" in screen
+    editor = read_static("js", "components", "polygon-editor.js")
+    assert "createMaskBrush(" in editor and "createMaskLayer(" in editor
+    brush = read_static("js", "components", "mask-brush.js")
+    assert "ringOffset(" in brush
+    assert 'showToast(t("ui.brush.phone_hint"), { timeout: UNDO_TOAST_MS, group: DRAW_HINT })' in screen
+    css = read_static("css", "overlays.css")
+    assert ".brush-ring.is-eraser" in css and ".brush-ring.is-tiny" in css
+    assert "image-rendering: pixelated" in css
+    texts = {
+        language: json.loads(
+            (STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8")
+        )
+        for language in ("en", "pt")
+    }
+    assert texts["en"]["ui.brush.protect"] == "Protect other classes"
+    assert texts["pt"]["ui.brush.protect"] == "Proteger outras classes"
+    assert texts["en"]["ui.brush.holes"] == "Fill holes"
+    assert texts["pt"]["ui.brush.holes"] == "Preencher buracos"
+    assert texts["en"]["ui.brush.alt_hint"] == "Alt+click: fill inside outline"
+    for key in re.findall(r'"(ui\.brush\.[a-z_.]+)"', brush + editor + screen):
+        assert key in texts["en"] and key in texts["pt"], key

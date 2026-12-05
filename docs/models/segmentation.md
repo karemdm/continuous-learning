@@ -35,8 +35,12 @@ to measure; a reference is never shown in Label and never teaches. "Keep to meas
 move polygons and masks between the label and the reference.
 
 Label draws and edits polygons with the polygon tool (holes with Cut, vertices snapped to other polygons and to
-the border) in the same workspace as boxes; masks show as their pixels and can be moved to another class or deleted
-(docs/UX.md, 4.1). Images come in and go out through Data.
+the border) in the same workspace as boxes, and paints masks with the brush and the eraser: in instance
+segmentation a stroke makes or extends one object, in semantic segmentation it paints the region of the current
+class (taking the pixels of other classes unless "Protect other classes" is on). A painted mask is saved as a 1-bit
+PNG at the size of the image, pixel for pixel what the screen shows; a very large image is painted on a reduced
+working grid and scaled up with nearest neighbour when saved (docs/UX.md, 4.1). Images come in and go out through
+Data.
 
 ## Semantic segmentation (regions)
 

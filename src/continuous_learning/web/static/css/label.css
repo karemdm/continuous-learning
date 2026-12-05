@@ -1354,5 +1354,24 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-stage > .poly-options { grid-row: 4; margin-block-start: var(--space-2); }
   .poly-hud { font-size: var(--text-sm); }
   .poly-hud-text { display: none; }  /* a phone has no keys: the counter and the two buttons stay */
+  .poly-hud.is-message .poly-hud-text { display: inline; }  /* a message (the brush on a phone, a refusal) still shows */
   .poly-hud:has(> .poly-hud-count[hidden]) { display: none; }  /* nothing to count: no empty pill */
+}
+
+/* ---------- the brush and the eraser in the option strip (components/mask-brush.js, issue #226) ---------- */
+.poly-group { display: contents; }
+.poly-group[hidden] { display: none; }
+.brush-options { display: contents; }
+.brush-options[hidden], .brush-options [hidden] { display: none; }
+.brush-field { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+.brush-size-slider { inline-size: clamp(6rem, 12vw, 10rem); }
+.brush-smooth-slider { inline-size: clamp(4rem, 8vw, 7rem); }
+.brush-size-field { inline-size: 4.5rem; }
+.brush-unit, .brush-smooth-value { color: var(--text-2); font-family: var(--mono); }
+.brush-reduced { color: var(--text-2); font-size: var(--text-sm); }
+.poly-hud-done { margin-inline-start: auto; }
+@media (pointer: fine) and (min-width: 768px) { .brush-finger-option { display: none; } }
+@media (max-width: 767px) {
+  .brush-smooth-slider, .brush-options .brush-field:has(.brush-smooth-slider) { display: none; }
+  .brush-size-slider { inline-size: 7rem; }
 }

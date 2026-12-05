@@ -401,3 +401,75 @@
   pointer-events: none;
 }
 .poly-snap[hidden], .poly-swatch[hidden] { display: none; }
+
+/* ---------- the brush and the eraser (components/mask-brush.js, issue #226, design of issue #203 section 3) ----------
+   The masks are a canvas of the working grid stretched to the picture, under the SVG of the polygons; the stroke
+   being painted is a second canvas above it. Pixels stay square at any zoom (no smoothing): what is shown is what
+   is saved. The ring is the size of the brush: 1 px white, 2 px class colour and 1 px black, with a dot in the
+   middle; the eraser ring is white and black with a minus sign; under 4 screen pixels it becomes a 12 px cross. */
+.mask-layer, .mask-stroke {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.poly-surface[data-tool="brush"], .poly-surface[data-tool="eraser"] { cursor: none; }
+.brush-ring {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  translate: -50% -50%;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 calc(var(--k) * 1) var(--handle-fill),
+    inset 0 0 0 calc(var(--k) * 3) var(--c),
+    inset 0 0 0 calc(var(--k) * 4) var(--handle-ring);
+  pointer-events: none;
+}
+.brush-ring::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: calc(var(--k) * 4);
+  block-size: calc(var(--k) * 4);
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 calc(var(--k) * 1) var(--handle-ring), 0 0 0 calc(var(--k) * 2) var(--handle-fill);
+}
+.brush-ring.is-eraser {
+  box-shadow:
+    inset 0 0 0 calc(var(--k) * 2) var(--handle-fill),
+    inset 0 0 0 calc(var(--k) * 4) var(--handle-ring);
+}
+.brush-ring.is-eraser::after {
+  inline-size: calc(var(--k) * 10);
+  block-size: calc(var(--k) * 2);
+  border-radius: 0;
+  background: var(--handle-ring);
+}
+.brush-ring.is-tiny {
+  inline-size: calc(var(--k) * 12) !important;
+  block-size: calc(var(--k) * 12) !important;
+  border-radius: 0;
+  box-shadow: none;
+  background:
+    linear-gradient(var(--handle-ring), var(--handle-ring)) center / 100% calc(var(--k) * 2) no-repeat,
+    linear-gradient(var(--handle-ring), var(--handle-ring)) center / calc(var(--k) * 2) 100% no-repeat;
+  filter: drop-shadow(0 0 calc(var(--k) * 1) var(--handle-fill));
+}
+.brush-ring.is-tiny::after { display: none; }
+/* on a phone the ring sits 56 px above the finger (below it near the top); a line joins them */
+.brush-leader {
+  position: absolute;
+  z-index: 3;
+  inline-size: calc(var(--k) * 1);
+  translate: -50% 0;
+  background: var(--handle-fill);
+  box-shadow: 0 0 0 calc(var(--k) * 1) var(--handle-ring);
+  pointer-events: none;
+}
+.brush-ring[hidden], .brush-leader[hidden] { display: none; }

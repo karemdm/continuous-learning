@@ -114,12 +114,14 @@ export function insideShape(shape, point) {
  * a shape inside another one can always be reached.
  * @param {Object[]} items - the shapes that can be clicked (hidden ones left out).
  * @param {{x: number, y: number}} point - the point, relative to the image.
+ * @param {Function} [hit] - tells whether a shape holds the point, `(item, point)` (the pixels of a mask, issue #226);
+ *   by default its outline, or the box of a mask.
  * @returns {string[]} the ids of the shapes that hold the point.
  */
-export function shapesUnder(items, point) {
+export function shapesUnder(items, point, hit = insideShape) {
   return items
     .map((item, order) => ({ item, order }))
-    .filter(({ item }) => insideShape(item, point))
+    .filter(({ item }) => hit(item, point))
     .sort((a, b) => shapeArea(a.item) - shapeArea(b.item) || a.order - b.order)
     .map(({ item }) => item.id);
 }
