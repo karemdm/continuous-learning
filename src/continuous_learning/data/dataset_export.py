@@ -38,8 +38,8 @@ the import give the same boxes (tested for the three).
 
 **Polygons and masks** (``instance_segmentation``, ``semantic_segmentation``) go the same way with the
 formats of ``shape_formats.py``: COCO, YOLO-seg, mask PNG (``masks``: ``masks/<stem>.png`` with
-``classes.txt``, and ``instances.json`` for instances) and ``mask_classes`` (``masks/<class>/<stem>.png``, one binary PNG per
-class).
+``classes.txt``, and ``instances.json`` for instances) and ``mask_classes`` (``masks/<class>/<stem>.png``,
+one binary PNG per class).
 """
 
 import csv
