@@ -249,7 +249,8 @@ class ReviewOut(BaseModel):
 
     Counts are of images; a suggestion is never counted as a label. ``held_back`` is the number of images with
     a suggestion that the reference rule keeps out of the review (always counted, so the screen can offer to
-    include them); ``batch_accepted`` the labelled images accepted in a batch (they do not teach).
+    include them); ``batch_accepted`` the labelled images accepted in a batch (they do not teach); ``check``
+    the images to review that a person marked as having no object (a part of ``to_review``).
     ``model`` is the version the suggestions on the images come from (the current one, else the newest), or
     None before the first: a screen that sees it change offers to show the new suggestions.
     """
@@ -264,6 +265,7 @@ class ReviewOut(BaseModel):
     held_back: int
     batch_accepted: int = 0
     kept: int = 0
+    check: int = 0
     model: int | None = None
 
 
@@ -426,6 +428,7 @@ def review_out(counts: ReviewCounts, model: int | None = None) -> ReviewOut:
         held_back=counts.held_back,
         batch_accepted=counts.batch_accepted,
         kept=counts.kept,
+        check=counts.check,
         model=model,
     )
 

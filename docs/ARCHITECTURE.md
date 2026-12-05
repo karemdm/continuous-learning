@@ -562,6 +562,14 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   gives the suggestion back (or gives a rejected one back). Moving or resizing an accepted box is an edit of the
   label, which turns it into `corrected`. A box of a class marked absent is refused (`absent_has_boxes`), and an
   accepted box takes the image out of the evaluation like any label a person saves.
+  A **check** is a suggested box with `check: true` that a version wrote on an image marked as having no object
+  (complete with no box, or a class marked absent with no box) because the box contradicts the mark
+  (`Labels.suggest_checks_many`, after a Learn). It replaces the previous checks of the image and leaves an image
+  that has other suggestions alone; a version whose check a person rejected on the image does not flag it again.
+  Accepting or correcting a check also takes the mark off (`complete`, or the absent mark of its class) in the
+  same write and keeps it in `updated.unmarked`, so `undo` puts it back; rejecting it keeps the label. The image
+  is pending review meanwhile, *to check* (`review.is_check`): `check=true` with `suggested=true` lists only those
+  images and `suggestions.check` of the summary counts them (a part of `to_review`).
   An image stays pending review (counted in *To review*, listed with `suggested=true`, in no state and not in
   *Labeled*) while it has any suggested box nobody answered, whatever boxes it has already: a classification image
   leaves the review with its class, a box image leaves it with its last suggestion. One write may answer several

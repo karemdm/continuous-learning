@@ -23,6 +23,7 @@ from continuous_learning.data.images import Candidate, Images
 from continuous_learning.labeling.boxes import BoxInput
 from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.labeling.labels import HUMAN, Labels
+from continuous_learning.labeling.review import ReviewOp
 from continuous_learning.ml import detect
 from continuous_learning.ml.box_predictions import DEFAULT_NMS_IOU, DEFAULT_SCORE_THRESHOLD, PredictedBox
 from continuous_learning.ml.components import Components, variant_parts
@@ -203,6 +204,46 @@ def test_making_the_version_current_writes_box_suggestions_and_predict_refreshes
     assert done.result["predicted"] == 3 and done.result["current"] is True
     after = kit.labels.get(kit.pid, target, annotation_type="detection").suggestions
     assert {item["run"] for item in after} == {job.id}
+
+
+def test_an_image_wrongly_marked_as_having_no_object_is_flagged_by_the_next_version(kit):
+    found = kit.populate(teach=6, references=2, unlabelled=2)
+    person, empty_class, drawn = kit.add_images(3)
+    kit.labels.set_boxes(kit.pid, person, [], 0, complete=True)  # "Nothing to find here" by mistake
+    kit.labels.set_boxes(kit.pid, empty_class, [], 0, absent=[kit.class_ids[1]])
+    kit.labels.set_boxes(kit.pid, drawn, kit.boxes(0), 0, complete=True)
+    first = kit.scheduler.wait(kit.train().id, WAIT)
+    assert first.state == "done", (first.error_code, first.error_params)
+    for image_id in found["unlabelled"]:  # the person reviews the other images
+        record = kit.labels.get(kit.pid, image_id, annotation_type="detection")
+        ops = [ReviewOp(str(item["id"]), "reject") for item in record.suggestions]
+        if ops:
+            kit.labels.review(kit.pid, image_id, record.rev, ops, annotation_type="detection")
+    second = kit.scheduler.wait(kit.train().id, WAIT)
+    assert second.state == "done", (second.error_code, second.error_params)
+    assert second.result["checked"]["images"] == 2 and second.result["checked"]["found"] >= 1
+    label = kit.labels.get(kit.pid, person, annotation_type="detection")
+    assert label.complete is True and label.objects == ()  # the label stays until a person answers
+    assert label.suggestions and all(item["check"] and item["model"] == 2 for item in label.suggestions)
+    assert all(score >= DEFAULT_SCORE_THRESHOLD for score in (item["score"] for item in label.suggestions))
+    marked = kit.labels.get(kit.pid, empty_class, annotation_type="detection").suggestions
+    assert {item["class"] for item in marked} <= {kit.class_ids[1]}
+    assert kit.labels.get(kit.pid, drawn, annotation_type="detection").suggestions == ()
+    assert person not in read_answers(kit.project_dir, 2)
+    assert list_cards(kit.project_dir)[0]["checked"] == second.result["checked"]
+
+
+def test_to_check_lists_the_images_marked_as_having_no_object_only():
+    entries = {
+        "a": LabelEntry("a", 1, None, None, complete=True),
+        "b": LabelEntry("b", 1, None, None, absent=("c001",)),
+        "c": LabelEntry("c", 1, None, None, 1, boxes=(("c001", 1),), complete=True),
+        "d": LabelEntry("d", 1, None, None, 1, boxes=(("c001", 1),), absent=("c002",)),
+        "e": None,
+    }
+    assert detect.to_check(entries) == ["a", "b"]
+    answers = {"a": {"boxes": [{"class": "c002"}]}, "b": {"boxes": [{"class": "c002"}]}}
+    assert detect.found_checks(answers, entries) == 1
 
 
 def test_measuring_again_predicts_on_the_reference_it_has_now_and_keeps_the_card_as_it_was(kit):

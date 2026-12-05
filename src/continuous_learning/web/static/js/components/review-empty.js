@@ -8,6 +8,7 @@
 
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
+import { CHECK } from "../shell/image-filter.js";
 import { levelText } from "./provenance-chip.js";
 
 /**
@@ -38,6 +39,9 @@ export function emptyList({ kind, hasModel, level, includeHeld, review, waiting,
   if (kind === "review") {
     if (!hasModel) {
       return { text: t("ui.review.empty.no_model"), label: t("ui.review.empty.go_learn"), next: null };
+    }
+    if (level === CHECK && (review?.to_review ?? 0) > 0) {
+      return { text: t("ui.review.empty.check"), label: t("ui.review.empty.all_levels"), next: { level: null } };
     }
     if (level && (review?.to_review ?? 0) > 0) {
       return { text: t("ui.review.empty.level", { level: levelText(level) }), label: t("ui.review.empty.all_levels"), next: { level: null } };

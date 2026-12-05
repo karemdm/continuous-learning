@@ -14,6 +14,12 @@ export const CLASS_FILTER_MAX = 50;
 /** The states of an image of boxes, in the order they are drawn (the same four as `labeling/box_status.py`). */
 export const STATUSES = ["to_label", "in_progress", "complete", "no_object"];
 
+/**
+ * The chip "Check" of "Suggestions to review" (a type of boxes): it takes the place of a level and lists the images a
+ * person marked as having no object where a version found a box (`check=true`).
+ */
+export const CHECK = "check";
+
 /** The key of the route query that keeps the classes of the filter (`#/p/p0001/data?class=c001,c004`). */
 export const CLASS_KEY = "class";
 
@@ -25,8 +31,8 @@ export const CLASS_KEY = "class";
  * @property {string[]} classIds - the classes to show (any of them); empty is no class filter. It combines with
  *   the other filters of the list (state, review segment, level, task, job) instead of replacing them, except
  *   `reference`, which ignores it.
- * @property {"likely"|"uncertain"|"dont_know"|null} [level] - the level of the suggestion of `level` and, optionally,
- *   of `review` (images nobody labeled).
+ * @property {"likely"|"uncertain"|"dont_know"|"check"|null} [level] - the level of the suggestion of `level` and, optionally,
+ *   of `review` (images nobody labeled); `check` (only with `review`) lists the images to check instead.
  * @property {boolean} [includeReference] - `to_label` and `review`: include the images held back because they are
  *   kept to measure (by default they are not in the review and their suggestion is hidden).
  * @property {"default"|"useful"} [order] - `to_label` and `review`: "useful" lists them most useful first (the order
@@ -71,6 +77,9 @@ export function filterQuery(filter) {
   const held = filter.includeReference ? "&include_reference=true" : "";
   const classes = classParams(filter);
   const useful = filter.order === "useful";
+  if (filter.kind === "review" && filter.level === CHECK) {
+    return `suggested=true&check=true&sort=${useful ? "useful" : "review"}${held}${classes}`;
+  }
   if (filter.kind === "review") {
     return `suggested=true&sort=${useful ? "useful" : "review"}${filter.level ? `&level=${encodeURIComponent(filter.level)}` : ""}${held}${classes}`;
   }

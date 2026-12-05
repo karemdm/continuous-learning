@@ -29,6 +29,12 @@ rejected suggestion comes back. A box of a class marked "not here" on the image 
 
 "Accept Likely in this image" answers several boxes with one write (``review_many``: the same action on
 different suggestions, ``updated.suggestions`` lists them), and its undo takes them all back together.
+
+**Check** (``check: true``): after a Learn, a version also looks at the images a person marked as having no
+object (complete with no box, or a class marked "not here") and keeps its boxes that contradict the mark as
+suggestions with ``check: true`` (``contradicting``). The label stays as it was until a person answers:
+accepting one takes the mark off (the ``complete`` mark, or the absent mark of its class) in the same write,
+and ``updated.unmarked`` keeps what it took off so the undo puts it back; rejecting keeps the label.
 """
 
 import math
@@ -51,6 +57,8 @@ USE_AS_EXAMPLE = "use_as_example"
 HISTORY_MAX = 50  # the most rejected suggestions an image keeps (the oldest go first)
 LEVEL_ORDER: dict[str, int] = {UNCERTAIN: 0, LIKELY: 1}
 MASK_IOU = 0.5  # a new suggestion that overlaps a rejected box of its class this much is left out
+CHECK = "check"  # the key of a suggested box that contradicts a "no object" mark of the image
+UNMARKED = "unmarked"  # the key of ``updated`` that keeps the marks an accepted check took off
 
 
 @dataclass(frozen=True)
@@ -62,12 +70,14 @@ class BoxBlock:
         suggestions: the live suggestions.
         rejected_suggestions: the suggestions a person refused.
         absent: the classes marked "not here".
+        complete: the ``complete`` mark of the image.
     """
 
     objects: tuple[JsonObject, ...]
     suggestions: tuple[JsonObject, ...]
     rejected_suggestions: tuple[JsonObject, ...]
     absent: tuple[str, ...] = ()
+    complete: bool = False
 
 
 def suggestion_rank(item: JsonObject) -> tuple[int, float]:
@@ -82,13 +92,16 @@ def suggestion_rank(item: JsonObject) -> tuple[int, float]:
     return LEVEL_ORDER.get(str(item.get("level")), len(LEVEL_ORDER)), -float(item.get("score") or 0.0)
 
 
-def box_suggestions(boxes: Sequence[JsonObject], model: int, run: str) -> tuple[JsonObject, ...]:
+def box_suggestions(
+    boxes: Sequence[JsonObject], model: int, run: str, check: bool = False
+) -> tuple[JsonObject, ...]:
     """Turn the answer of a model for one image into its suggestions of kind ``box``.
 
     Args:
         boxes: ``[{class, bbox, score, level}]``.
         model: the number of the version that answered.
         run: the job that computed the answer.
+        check: True for boxes that contradict a "no object" mark of the image: each gets ``check: true``.
 
     Returns:
         The suggestions in review order, with ids ``s1``, ``s2``... in that order.
@@ -104,9 +117,37 @@ def box_suggestions(boxes: Sequence[JsonObject], model: int, run: str) -> tuple[
             "level": str(item["level"]),
             "model": model,
             "run": run,
+            **({CHECK: True} if check else {}),
         }
         for number, item in enumerate(ordered, start=1)
     )
+
+
+def contradicting(boxes: Sequence[JsonObject], complete: bool, absent: Sequence[str]) -> list[JsonObject]:
+    """Keep the boxes of a model that contradict the "no object" marks of an image.
+
+    Args:
+        boxes: the answer of a model, ``[{class, bbox, ...}]``.
+        complete: the ``complete`` mark (on an image with no box it says there is nothing to find).
+        absent: the classes marked "not here".
+
+    Returns:
+        Every box when the image is marked complete, else the boxes of a class marked absent.
+    """
+    return [item for item in boxes if complete or str(item["class"]) in absent]
+
+
+def checked_by(rejected: Sequence[JsonObject], model: int) -> bool:
+    """Tell whether a person already rejected a check of a version on the image.
+
+    Args:
+        rejected: the ``rejected_suggestions`` of the image.
+        model: the version.
+
+    Returns:
+        True when one of them is a check of that version, so that version does not flag the image again.
+    """
+    return any(item.get(CHECK) and item.get("model") == model for item in rejected)
 
 
 def box_iou(first: Sequence[float], second: Sequence[float]) -> float:
@@ -166,8 +207,8 @@ def origin_of(guess: JsonObject) -> JsonObject:
         guess: the suggestion.
 
     Returns:
-        ``{model, run, level, class, score, bbox, suggestion}``; ``bbox`` is the box as the model made it, so
-        Undo gives it back even when the person moved it before accepting.
+        ``{model, run, level, class, score, bbox, suggestion}``, with ``check`` for a check; ``bbox`` is the
+        box as the model made it, so Undo gives it back even when the person moved it before accepting.
     """
     return {
         "model": guess.get("model"),
@@ -177,6 +218,7 @@ def origin_of(guess: JsonObject) -> JsonObject:
         "score": guess.get("score"),
         "bbox": list(guess["bbox"]) if isinstance(guess.get("bbox"), (list, tuple)) else None,
         "suggestion": guess.get("id"),
+        **({CHECK: True} if guess.get(CHECK) else {}),
     }
 
 
@@ -223,7 +265,9 @@ def review_boxes(
             ``use_as_example: true``, the one way an ``accepted_batch`` box teaches.
 
     Returns:
-        The block after the answer and its ``updated`` (``{by, at, via, suggestion}``).
+        The block after the answer and its ``updated`` (``{by, at, via, suggestion}``); accepting or
+        correcting a check also takes the "no object" marks off (``complete``, and the absent mark of its
+        class), and ``updated.unmarked`` keeps the ones it took off (``{complete, absent}``) for the undo.
 
     Raises:
         InvalidRequest: if the action is unknown, ``batch`` is used for anything but ``accept``,
@@ -251,7 +295,7 @@ def review_boxes(
     left = tuple(item for item in block.suggestions if item is not guess)
     if op.action == REJECT:
         rejected = (*block.rejected_suggestions, {**guess, "rejected_at": stamp})[-HISTORY_MAX:]
-        updated = {"by": HUMAN, "at": stamp, "via": REJECT, "suggestion": op.suggestion_id}
+        updated: JsonObject = {"by": HUMAN, "at": stamp, "via": REJECT, "suggestion": op.suggestion_id}
         return replace(block, suggestions=left, rejected_suggestions=rejected), updated
     suggested = str(guess.get("class") or "")
     original: tuple[float, ...] = tuple(float(value) for value in guess["bbox"])
@@ -265,6 +309,12 @@ def review_boxes(
         if not changed_class and not moved:
             raise InvalidRequest("class_id")
         class_id, source = (op.class_id if changed_class and op.class_id else suggested), CORRECTED
+    unmarked = {"complete": False, "absent": []}
+    if guess.get(CHECK):
+        unmarked = {"complete": block.complete, "absent": [name for name in block.absent if name == class_id]}
+        block = replace(
+            block, complete=False, absent=tuple(name for name in block.absent if name != class_id)
+        )
     if class_id in block.absent:
         raise AbsentHasBoxes(class_id)
     taken = {str(item["id"]) for item in block.objects if "id" in item}
@@ -275,6 +325,8 @@ def review_boxes(
             added[USE_AS_EXAMPLE] = True
     added["from"] = origin_of(guess)
     updated = {"by": source, "at": stamp, "via": op.action, "suggestion": op.suggestion_id}
+    if unmarked["complete"] or unmarked["absent"]:
+        updated[UNMARKED] = unmarked
     return replace(block, objects=(*block.objects, added), suggestions=left), updated
 
 
@@ -309,10 +361,15 @@ def review_many(
     if len(set(ids)) != len(ids):
         raise InvalidRequest("ops")
     updated: JsonObject = {}
+    complete, absent = False, []
     for item in ops:
         block, updated = review_boxes(block, item, batch, stamp, use_as_example)
+        complete = complete or bool(updated.get(UNMARKED, {}).get("complete"))
+        absent += updated.get(UNMARKED, {}).get("absent", [])
     if len(ids) > 1:
         updated = {**updated, "suggestion": ids[0], "suggestions": ids}
+        if complete or absent:
+            updated[UNMARKED] = {"complete": complete, "absent": absent}
     return block, updated
 
 
@@ -361,6 +418,7 @@ def undo_one(block: BoxBlock, via: str, unit: str) -> BoxBlock:
         "level": origin.get("level"),
         "model": origin.get("model"),
         "run": origin.get("run"),
+        **({CHECK: True} if origin.get(CHECK) else {}),
     }
     objects = tuple(item for item in block.objects if item is not made)
     suggestions = tuple(sorted((*block.suggestions, restored), key=suggestion_rank))
@@ -391,4 +449,8 @@ def undo_boxes(block: BoxBlock, updated: JsonObject | None, stamp: str) -> tuple
     units = [str(item) for item in many] if isinstance(many, list) and many else [str(unit)]
     for each in reversed(units):
         block = undo_one(block, str(via), each)
+    unmarked = (updated or {}).get(UNMARKED) or {}
+    if unmarked:  # an accepted check took the "no object" marks off: they come back
+        absent = tuple(dict.fromkeys([*block.absent, *[str(name) for name in unmarked.get("absent", [])]]))
+        block = replace(block, complete=block.complete or bool(unmarked.get("complete")), absent=absent)
     return block, after

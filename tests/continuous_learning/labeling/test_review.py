@@ -11,6 +11,7 @@ from continuous_learning.labeling.review import (
     ReviewCounts,
     apply_rejections,
     has_suggestion,
+    is_check,
     is_held_back,
     is_pending,
     rejected_classes,
@@ -181,3 +182,21 @@ def test_the_level_counts_use_the_capped_level_of_the_mask():
     counts = shown_level_counts(guesses, {"a": ("c001",), "x": ("c001",)})
     assert dict(counts) == {"uncertain": 2, "likely": 1}
     assert dict(shown_level_counts(guesses, {})) == {"likely": 2, "uncertain": 1}
+
+
+def test_an_image_marked_as_having_no_object_with_a_suggested_box_is_to_check_and_still_to_review():
+    nothing = LabelEntry("j", 2, None, None, suggested="c001", level="likely", complete=True)
+    absent = LabelEntry("k", 2, None, None, suggested="c001", level="likely", absent=("c001",))
+    drawn = LabelEntry(
+        "l", 2, None, None, 1, suggested="c001", level="likely", boxes=(("c002", 1),), complete=True
+    )
+    assert [is_check(entry) for entry in (nothing, absent, drawn, LIKELY, NOTHING, None)] == [
+        True,
+        True,
+        False,
+        False,
+        False,
+        False,
+    ]
+    counts = review_counts([nothing, absent, drawn, LIKELY])
+    assert (counts.to_review, counts.check, counts.labeled) == (4, 2, 0)

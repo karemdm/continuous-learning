@@ -5,6 +5,8 @@ from continuous_learning.labeling.box_review import (
     BoxBlock,
     box_iou,
     box_suggestions,
+    checked_by,
+    contradicting,
     review_boxes,
     review_many,
     suggestion_rank,
@@ -266,3 +268,63 @@ def test_undo_of_a_moved_accept_gives_back_the_box_the_model_made():
 def test_a_moved_box_with_a_number_that_is_not_finite_is_refused(value):
     with pytest.raises(InvalidRequest):
         review_boxes(block(), ReviewOp("s1", "accept", None, (0.1, 0.1, value, 0.2)), False, STAMP)
+
+
+def checks():
+    return box_suggestions(
+        [
+            {"class": "c1", "bbox": [0.1, 0.1, 0.2, 0.2], "score": 0.9, "level": "likely"},
+            {"class": "c2", "bbox": [0.5, 0.5, 0.2, 0.2], "score": 0.8, "level": "likely"},
+        ],
+        4,
+        "j9",
+        check=True,
+    )
+
+
+def test_a_check_is_a_box_suggestion_with_the_check_flag():
+    assert all(item["check"] is True for item in checks())
+    assert "check" not in guesses()[0]
+
+
+def test_only_the_boxes_that_contradict_a_mark_are_checks():
+    boxes = [{"class": "c1"}, {"class": "c2"}]
+    assert contradicting(boxes, True, ()) == boxes
+    assert contradicting(boxes, False, ("c2",)) == [{"class": "c2"}]
+    assert contradicting(boxes, False, ()) == []
+
+
+def test_a_rejected_check_of_a_version_stops_that_version_only():
+    rejected = ({**checks()[0], "rejected_at": STAMP},)
+    assert checked_by(rejected, 4) and not checked_by(rejected, 5)
+    assert not checked_by(({**guesses()[0], "rejected_at": STAMP},), 3)
+
+
+def test_accepting_a_check_takes_off_the_no_object_marks_and_the_undo_puts_them_back():
+    marked = BoxBlock(
+        objects=(), suggestions=checks(), rejected_suggestions=(), absent=("c1", "c3"), complete=True
+    )
+    after, updated = review_boxes(marked, ReviewOp("s1", "accept"), False, STAMP)
+    assert after.complete is False and after.absent == ("c3",)
+    assert after.objects[0]["class"] == "c1" and after.objects[0]["from"]["check"] is True
+    assert updated["unmarked"] == {"complete": True, "absent": ["c1"]}
+    back, _ = undo_boxes(after, updated, LATER)
+    assert back.complete is True and set(back.absent) == {"c1", "c3"}
+    assert back.objects == () and back.suggestions[0]["check"] is True
+
+
+def test_rejecting_a_check_keeps_the_marks():
+    marked = BoxBlock(objects=(), suggestions=checks(), rejected_suggestions=(), complete=True)
+    after, updated = review_boxes(marked, ReviewOp("s2", "reject"), False, STAMP)
+    assert after.complete is True and after.objects == () and "unmarked" not in updated
+    assert after.rejected_suggestions[0]["check"] is True
+
+
+def test_accepting_several_checks_at_once_keeps_every_mark_it_took_off():
+    marked = BoxBlock(objects=(), suggestions=checks(), rejected_suggestions=(), complete=True)
+    ops = [ReviewOp("s1", "accept"), ReviewOp("s2", "accept")]
+    after, updated = review_many(marked, ops, True, STAMP)
+    assert after.complete is False and len(after.objects) == 2
+    assert updated["unmarked"] == {"complete": True, "absent": []}
+    back, _ = undo_boxes(after, updated, LATER)
+    assert back.complete is True and len(back.suggestions) == 2

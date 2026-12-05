@@ -405,6 +405,7 @@ def list_images(
     suggested: bool | None = None,
     include_reference: bool = False,
     sort: Literal["import", "review", "useful"] = "import",
+    check: bool = False,
 ) -> ImageListOut:
     """List the images of a project, a page at a time, in import order (or the review order).
 
@@ -463,6 +464,8 @@ def list_images(
             ``reason``; images it does not hold follow in import order and the images kept to measure come
             last in import order, without a reason. Without such an order (``order.ready`` false) the list
             keeps its default: import order, or the review order with ``suggested=true``.
+        check: with ``suggested=true``, only the images to check: a person marked them as having no object
+            (complete with no box, or a class marked absent) and a version found a box there.
 
     Returns:
         The page and the total of matching images, each with its task, its label in the annotation type
@@ -492,6 +495,7 @@ def list_images(
         include_reference=include_reference,
         review_order=sort == "review" or (useful and kept is None and bool(suggested)),
         useful_order=None if kept is None else [image_id for image_id, _ in kept],
+        check=check,
     )
     member = tasks.membership(project_id)
     items = [

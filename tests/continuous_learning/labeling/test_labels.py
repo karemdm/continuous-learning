@@ -1595,6 +1595,57 @@ def test_box_suggestions_go_only_to_images_nobody_labelled_and_never_change_rev(
         labels.suggest_boxes_many(pid, [], annotation_type="classification")
 
 
+def test_a_check_flags_only_the_images_marked_as_having_no_object_and_keeps_their_label(
+    labels, boxes_project
+):
+    pid, ids = boxes_project
+    nothing = labels.set_boxes(pid, ids[0], [], 0, complete=True)
+    labels.set_boxes(pid, ids[1], [], 0, absent=["c002"])
+    labels.set_boxes(
+        pid, ids[2], [box("c002", [0.1, 0.1, 0.5, 0.5])], 0, complete=True
+    )  # boxes: never checked
+    answers = [(image_id, box_answer(LIKELY_BOX, UNSURE_BOX)) for image_id in ids[:4]]
+    assert labels.suggest_checks_many(pid, answers, annotation_type="detection") == 2
+    first = labels.get(pid, ids[0], annotation_type="detection")
+    assert (first.rev, first.complete, first.objects) == (nothing.rev, True, ())
+    assert [(item["class"], item["check"]) for item in first.suggestions] == [("c003", True), ("c002", True)]
+    absent = labels.get(pid, ids[1], annotation_type="detection")
+    assert [item["class"] for item in absent.suggestions] == ["c002"]  # only the class marked absent
+    assert labels.get(pid, ids[2], annotation_type="detection").suggestions == ()
+    assert labels.get(pid, ids[3], annotation_type="detection").suggestions == ()  # nobody labelled it
+    assert labels.review_summary(pid, annotation_type="detection").check == 2
+    total, page = labels.list_images(
+        pid, "all", 0, 10, annotation_type="detection", suggested=True, check=True
+    )
+    assert total == 2 and [record.id for record, _ in page] == ids[:2]
+    assert labels.suggest_checks_many(pid, [(ids[0], box_answer(model=3))], annotation_type="detection") == 0
+    assert labels.get(pid, ids[0], annotation_type="detection").suggestions == ()  # nothing found any more
+
+
+def test_a_rejected_check_keeps_the_label_and_the_same_version_does_not_flag_it_again(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_boxes(pid, ids[0], [], 0, complete=True)
+    labels.suggest_checks_many(pid, [(ids[0], box_answer(LIKELY_BOX))], annotation_type="detection")
+    rejected = labels.review(pid, ids[0], 1, [ReviewOp("s1", "reject")], annotation_type="detection")
+    assert rejected.complete is True and rejected.objects == () and rejected.suggestions == ()
+    moved = {**LIKELY_BOX, "bbox": [0.0, 0.6, 0.3, 0.3]}  # another box, so not a repeat of the rejection
+    assert labels.suggest_checks_many(pid, [(ids[0], box_answer(moved))], annotation_type="detection") == 0
+    newer = box_answer(moved, model=3, run="j10")
+    assert labels.suggest_checks_many(pid, [(ids[0], newer)], annotation_type="detection") == 1
+
+
+def test_accepting_a_check_takes_the_mark_off_and_undo_puts_it_back(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_boxes(pid, ids[0], [], 0, absent=["c002", "c003"])
+    labels.suggest_checks_many(pid, [(ids[0], box_answer(LIKELY_BOX))], annotation_type="detection")
+    accepted = labels.review(pid, ids[0], 1, [ReviewOp("s1", "accept")], annotation_type="detection")
+    assert accepted.absent == ("c003",) and [item["class"] for item in accepted.objects] == ["c002"]
+    assert labels.review_summary(pid, annotation_type="detection").check == 0
+    undone = labels.undo_review(pid, ids[0], accepted.rev, annotation_type="detection")
+    assert set(undone.absent) == {"c002", "c003"} and undone.objects == ()
+    assert undone.suggestions[0]["check"] is True
+
+
 def test_a_box_drawn_beside_a_pending_suggestion_never_makes_the_image_labeled(labels, boxes_project):
     """Issue #646: a box drawn on an image in review made it labeled while its suggestion waited."""
     pid, ids = boxes_project

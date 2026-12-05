@@ -24,7 +24,9 @@ write of an image: the image is pending again.
 **Buckets.** In a scope (a project, a task or a job) every image is in exactly one of four buckets, so the
 counts always add up to the images of the scope: *to label* (no label, not pending, not kept to measure),
 *to review* (no label, pending), *labeled* (has a label) and *kept* (kept to measure, not work to do).
-A suggestion is never a label: it never counts in "labeled".
+A suggestion is never a label: it never counts in "labeled". An image of boxes marked as having no object
+that still has a suggested box (a check of a version, ``box_review.py``) is pending too: it is *to check*
+(``is_check``), a part of "to review" counted apart.
 
 **Rejections.** A rejection says "not this class here" about one image; it is never a negative example and
 never enters the support or a head. The next suggestion of that image skips the classes rejected there
@@ -98,6 +100,8 @@ class ReviewCounts:
             counted, so the screen can offer to include them).
         batch_accepted: labelled images whose label was accepted in a batch (counted in ``labeled``; they do
             not teach unless the project opts in).
+        check: images to review that a person marked as having no object (``is_check``; counted in
+            ``to_review``).
     """
 
     total: int = 0
@@ -110,6 +114,7 @@ class ReviewCounts:
     held_back: int = 0
     batch_accepted: int = 0
     kept: int = 0
+    check: int = 0
 
 
 def rejected_classes(items: Iterable[dict[str, Any]], label_class: str | None = None) -> tuple[str, ...]:
@@ -262,6 +267,21 @@ def is_pending(
     return include_reference or not entry.in_evaluation
 
 
+def is_check(entry: LabelEntry | None) -> bool:
+    """Tell whether an image marked as having no object has a suggested box to check.
+
+    Args:
+        entry: the entry of the index, or None.
+
+    Returns:
+        True when the image is pending review, has no box and is marked complete or has a class marked absent
+        (a version found something where a person said there is nothing).
+    """
+    return (
+        entry is not None and is_pending(entry) and not entry.boxes and (entry.complete or bool(entry.absent))
+    )
+
+
 def shows_suggestion(entry: LabelEntry | None) -> bool:
     """Tell whether a list may show the class and the level of the suggestion of an image.
 
@@ -302,7 +322,7 @@ def review_counts(entries: Iterable[LabelEntry | None], include_reference: bool 
     Returns:
         The counts; ``to_label + to_review + labeled + kept == total``.
     """
-    total = labeled = held = pending = batch = kept = 0
+    total = labeled = held = pending = batch = kept = check = 0
     per_level = dict.fromkeys(LEVELS, 0)
     for entry in entries:
         total += 1
@@ -317,6 +337,7 @@ def review_counts(entries: Iterable[LabelEntry | None], include_reference: bool 
             continue
         if entry is not None and is_pending(entry, (), include_reference):
             pending += 1
+            check += int(is_check(entry))
             if entry.level in per_level and not is_held_back(entry):
                 per_level[entry.level] += 1
     return ReviewCounts(
@@ -330,4 +351,5 @@ def review_counts(entries: Iterable[LabelEntry | None], include_reference: bool 
         held_back=held,
         batch_accepted=batch,
         kept=kept,
+        check=check,
     )

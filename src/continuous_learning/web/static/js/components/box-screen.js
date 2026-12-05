@@ -863,6 +863,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     return [
       el("span", { class: "current-state", text: t("ui.boxreview.position", { index: formatNumber(review.index() + 1), total: formatNumber(review.count()) }) }),
       suggestionChip(byId.get(look.classId) ?? null, guess.level),
+      ...(guess.check ? [el("span", { class: "muted current-how box-check-note", text: t("ui.boxreview.check_note") })] : []),
       el(
         "span",
         { class: "answer-buttons", role: "group", "aria-label": t("ui.review.answers") },

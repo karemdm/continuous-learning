@@ -120,6 +120,8 @@ from continuous_learning.labeling.box_review import (
 from continuous_learning.labeling.box_review import (
     BoxBlock,
     box_suggestions,
+    checked_by,
+    contradicting,
     review_many,
     undo_boxes,
     without_rejected,
@@ -156,6 +158,7 @@ from continuous_learning.labeling.review import (
     ReviewOp,
     apply_rejections,
     has_suggestion,
+    is_check,
     is_kept,
     is_pending,
     rejected_classes,
@@ -1246,9 +1249,11 @@ def box_block(record: LabelRecord) -> BoxBlock:
         record: the label of the annotation type of boxes.
 
     Returns:
-        Its objects, suggestions, rejected suggestions and absent classes.
+        Its objects, suggestions, rejected suggestions, absent classes and ``complete`` mark.
     """
-    return BoxBlock(record.objects, record.suggestions, record.rejected_suggestions, record.absent)
+    return BoxBlock(
+        record.objects, record.suggestions, record.rejected_suggestions, record.absent, record.complete
+    )
 
 
 class Labels:
@@ -2434,6 +2439,8 @@ class Labels:
                 rejected_suggestions=block.rejected_suggestions,
                 updated=updated,
                 reference=seen,
+                complete=block.complete,
+                absent=block.absent,
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
@@ -2462,6 +2469,8 @@ class Labels:
                 suggestions=block.suggestions,
                 rejected_suggestions=block.rejected_suggestions,
                 updated=updated,
+                complete=block.complete,
+                absent=block.absent,
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
@@ -2689,6 +2698,68 @@ class Labels:
                 )
                 written += 1
         return written
+
+    def suggest_checks_many(
+        self,
+        project_id: str,
+        answers: Iterable[tuple[str, JsonObject]],
+        *,
+        annotation_type: str = DETECTION,
+    ) -> int:
+        """Flag the images marked as having no object where a version found boxes (suggestions to check).
+
+        An image marked complete with no box, or with a class marked absent and no box, keeps its label; the
+        boxes of the answer that contradict a mark (``box_review.contradicting``) become suggestions with
+        ``check: true``, which replace its previous checks. An image whose answer contradicts nothing loses
+        its previous checks. An image that still has other suggestions to review, or where a person already
+        rejected a check of the same version, is left alone, as is a box that repeats a rejection.
+
+        Args:
+            project_id: the project id.
+            answers: ``(image id, answer)``; an answer is ``{boxes: [{class, bbox, score, level}], model,
+                run}``. Ids the project does not list are skipped.
+            annotation_type: the annotation type; its label must be a set of boxes.
+
+        Returns:
+            How many images have checks after the write.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a set of boxes.
+            ClassNotFound: if a box names a class the annotation type does not have.
+            DamagedFile: if a label file cannot be read.
+            WriteFailed: if a file stays locked by another program.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        ensure_box_type(annotation_type)
+        known = self.images.load(project_id)
+        flagged = 0
+        for image_id, answer in answers:
+            if image_id not in known:
+                continue
+            with self.projects.lock(project_id):
+                project = self.projects.get(project_id)
+                for item in answer.get("boxes") or []:
+                    find(project, str(item["class"]), annotation_type)
+                stored = self._read(project_id, image_id)
+                current = stored.record(annotation_type)
+                model = int(answer["model"])
+                others = [item for item in current.suggestions if not item.get("check")]
+                if current.objects or not (current.complete or current.absent) or others:
+                    continue
+                if checked_by(current.rejected_suggestions, model):
+                    continue
+                found = contradicting(list(answer.get("boxes") or []), current.complete, current.absent)
+                shown = without_rejected(found, current.rejected_suggestions)
+                checks = box_suggestions(shown, model, str(answer["run"]), check=True)
+                flagged += int(bool(checks))
+                if checks == current.suggestions:
+                    continue
+                self._store(
+                    project_id, stored.with_record(replace(current, suggestions=checks)), annotation_type
+                )
+        return flagged
 
     def import_class(
         self,
@@ -3012,6 +3083,7 @@ class Labels:
         include_reference: bool = False,
         review_order: bool = False,
         useful_order: Sequence[str] | None = None,
+        check: bool = False,
     ) -> tuple[int, list[tuple[ImageRecord, LabelEntry | None]]]:
         """Give one page of the images of a project, filtered by label state or class in a type.
 
@@ -3051,6 +3123,8 @@ class Labels:
                 ``ml/ranking.py``): the images in it first in that order, then the others in import order, and
                 the images kept to measure last in import order whatever the file says, so their place reveals
                 nothing. It replaces ``review_order``; the filter and the total stay the same.
+            check: with ``suggested``, only the images to check: marked as having no object, with a suggested
+                box of a version (``review.is_check``).
 
         Returns:
             The number of matching images and the page, in import order (the order of ``only`` when given,
@@ -3095,6 +3169,8 @@ class Labels:
                 pending = [
                     item for item in pending if suggests_any_class(entries.get(item.id), wanted_classes)
                 ]
+            if check:
+                pending = [item for item in pending if is_check(entries.get(item.id))]
             if suggested and review_order:
                 pending.sort(key=lambda item: review_rank(entries.get(item.id)))
             chosen = pending

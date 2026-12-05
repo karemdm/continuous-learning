@@ -1201,6 +1201,26 @@ def test_the_image_filter_takes_several_classes_and_composes_them_with_the_other
 
 
 @needs_node
+def test_the_chip_check_lists_the_images_marked_as_having_no_object_where_a_version_found_a_box():
+    expression = """[
+  filterQuery({ kind: "review", classIds: ["c001"], level: CHECK }),
+  filterQuery({ kind: "review", classIds: [], level: CHECK, order: "useful", includeReference: true }),
+]"""
+    result = node_json(("shell", "image-filter.js"), "CHECK, filterQuery", expression)
+    assert result == [
+        "suggested=true&check=true&sort=review&class_id=c001",
+        "suggested=true&check=true&sort=useful&include_reference=true",
+    ]
+    chips = read_static("js", "components", "review-filter.js")
+    assert "function checkChip()" in chips and "...(boxes ? [checkChip()] : [])" in chips
+    assert '"ui.review.check"' in chips and '"ui.review.check_hint"' in chips and "count(CHECK)" in chips
+    empty = read_static("js", "components", "review-empty.js")
+    assert "level === CHECK" in empty and "ui.review.empty.check" in empty
+    strip = read_static("js", "components", "box-screen.js")
+    assert "guess.check ?" in strip and "ui.boxreview.check_note" in strip
+
+
+@needs_node
 def test_choosing_classes_alone_shows_the_labelled_images_and_inside_a_segment_keeps_the_segment():
     expression = """(() => ({
   alone: [withClassIds(ALL, ["c001"]), withClassIds({ kind: "class", classIds: ["c001"] }, []), withClassIds({ kind: "reference", classIds: [] }, ["c002"])],

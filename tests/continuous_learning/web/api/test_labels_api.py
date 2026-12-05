@@ -174,6 +174,7 @@ def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
             "held_back": 0,
             "batch_accepted": 0,
             "kept": 0,
+            "check": 0,
             "model": None,  # no version yet
         },
         "status": None,  # only a type of boxes has the states
@@ -544,6 +545,43 @@ def test_the_suggested_boxes_of_an_image_are_read_and_answered_one_at_a_time(cli
     assert done.status_code == 200 and done.json()["objects"][0]["source"] == "confirmed"
     assert done.json()["objects"][0]["from"]["run"] == "j9"
     assert client.get(f"{types}/{ids[0]}").json()["has_suggestion"] is False
+
+
+def test_an_image_marked_as_having_no_object_is_listed_to_check_and_answered_like_a_suggestion(
+    client, pid, ids, boxes
+):
+    for image_id in ids[:2]:
+        client.put(f"{boxes}/{image_id}/boxes", json={"rev": 0, "boxes": [], "complete": True})
+    suggest(client, pid, ids[2])  # an image nobody labelled: in the review, not to check
+    client.app.state.labels.suggest_checks_many(
+        pid,
+        [(image_id, {"boxes": SUGGESTED, "model": 2, "run": "j9"}) for image_id in ids[:2]],
+        annotation_type="detection",
+    )
+    url = f"/api/projects/{pid}/images"
+    listed = client.get(url, params={"type": "detection", "suggested": True, "check": True}).json()
+    assert listed["total"] == 2 and [item["id"] for item in listed["items"]] == ids[:2]
+    everything = client.get(url, params={"type": "detection", "suggested": True}).json()["total"]
+    assert everything == 3
+    counts = client.get(f"/api/projects/{pid}/types/detection/labels/summary").json()["suggestions"]
+    assert (counts["to_review"], counts["check"]) == (3, 2)
+    types = f"/api/projects/{pid}/types/detection/suggestions"
+    seen = client.get(f"{types}/{ids[0]}").json()
+    assert seen["has_suggestion"] and all(item["check"] for item in seen["boxes"])
+    assert client.get(f"{types}/{ids[2]}").json()["boxes"][0]["check"] is False
+    accepted = client.post(
+        f"{types}/{ids[0]}/review",
+        json={"rev": seen["rev"], "run": "j9", "ops": [{"id": "s2", "action": "accept"}]},
+    ).json()
+    assert accepted["complete"] is False and accepted["objects"][0]["class"] == "c003"
+    other = client.get(f"{types}/{ids[1]}").json()
+    ops = [{"id": item["id"], "action": "reject"} for item in other["boxes"]]
+    rejected = client.post(
+        f"{types}/{ids[1]}/review", json={"rev": other["rev"], "run": "j9", "ops": ops}
+    ).json()
+    assert rejected["complete"] is True and rejected["objects"] == []
+    after = client.get(f"/api/projects/{pid}/types/detection/labels/summary").json()["suggestions"]
+    assert after["check"] == 0
 
 
 def test_a_suggested_box_moved_before_the_answer_is_saved_as_corrected_in_one_write(client, pid, ids, boxes):

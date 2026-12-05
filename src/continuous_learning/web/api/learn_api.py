@@ -121,13 +121,18 @@ class NearOut(BaseModel):
 
 
 class BoxSuggestionOut(BaseModel):
-    """One suggested box of ``GET .../suggestions/{image_id}`` (never a label until a person answers it)."""
+    """One suggested box of ``GET .../suggestions/{image_id}`` (never a label until a person answers it).
+
+    ``check`` is true for a box a version found on an image a person marked as having no object: accepting it
+    takes that mark off.
+    """
 
     id: str
     class_id: str
     bbox: list[float]
     score: float
     level: str
+    check: bool = False
 
 
 class SuggestionOut(BaseModel):
@@ -411,6 +416,7 @@ def box_suggestion_out(record: LabelRecord, include_reference: bool = False) -> 
                 bbox=[float(value) for value in item["bbox"]],
                 score=float(item["score"]),
                 level=str(item["level"]),
+                check=bool(item.get("check")),
             )
             for item in guesses
         ],

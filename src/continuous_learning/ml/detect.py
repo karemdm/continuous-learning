@@ -15,7 +15,8 @@ device; the server prepares the data, follows the protocol and keeps the results
    family that trains (``approach: finetune``), which gets them as ``validation.jsonl`` to pick its best
    epoch (the levels are calibrated on the same images, as in classification; the measure never is).
 3. **Worker** ``fit``: learns, then writes ``validation.boxes.jsonl`` and ``boxes.jsonl`` (every image nobody
-   labelled in the type, the reference images among them) and its artefact in ``weights/``.
+   labelled in the type, the reference images among them, and the images marked as having no object, to check
+   them) and its artefact in ``weights/``.
 4. **Boxes**: read and checked by the core (``ml/box_predictions.py``), then the score threshold and NMS of
    the parameters (``score_threshold``, ``nms_iou``).
 5. **Levels**: the score from which a box is *Likely* is calibrated on the validation boxes and, for a
@@ -30,6 +31,11 @@ device; the server prepares the data, follows the protocol and keeps the results
    licences). While no version was made current (the live loop, as in classification) the answers are
    written as suggestions of kind ``box``; once a person made one current (``ml/promote.py``), only that
    version writes them.
+8. **Check**: on an image marked as having no object (complete with no box, or a class marked absent with no
+   box; ``to_check``) the boxes kept after the score threshold that contradict the mark become suggestions
+   with ``check: true`` (``Labels.suggest_checks_many``), under the same rule as the suggestions; the label
+   does not change until a person answers them. They are not part of ``answers.json`` and the card only
+   counts them (``checked``). An image with boxes and the ``complete`` mark is never predicted again.
 
 **Predict** (``submit_predict``): the current version runs again on the images nobody labelled and writes
 their suggestions; a cancel keeps what was there.
@@ -57,6 +63,7 @@ from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import Images
+from continuous_learning.labeling.box_review import contradicting
 from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels, ensure_box_type
 from continuous_learning.ml.box_data import (
@@ -438,6 +445,40 @@ def to_suggest(entries: Mapping[str, LabelEntry | None]) -> list[str]:
     return [image_id for image_id, entry in entries.items() if entry is None or not entry.labeled]
 
 
+def to_check(entries: Mapping[str, LabelEntry | None]) -> list[str]:
+    """List the images a person marked as having no object, which a new version checks.
+
+    Args:
+        entries: image id to label index entry.
+
+    Returns:
+        The ids of the images with no box that are marked complete or have a class marked absent.
+    """
+    return [
+        image_id
+        for image_id, entry in entries.items()
+        if entry is not None and not entry.boxes and (entry.complete or bool(entry.absent))
+    ]
+
+
+def found_checks(answers: Mapping[str, JsonObject], entries: Mapping[str, LabelEntry | None]) -> int:
+    """Count the images marked as having no object where a version found a box that contradicts the mark.
+
+    Args:
+        answers: image id to the answer of the version on the images to check.
+        entries: image id to label index entry.
+
+    Returns:
+        How many images have at least one such box.
+    """
+    found = 0
+    for image_id, answer in answers.items():
+        entry = entries.get(image_id)
+        if entry is not None and contradicting(answer["boxes"], entry.complete, entry.absent):
+            found += 1
+    return found
+
+
 def predicted(
     folder: Path, name: str, classes: Sequence[str], images: Images, project_id: str, ids: Sequence[str]
 ) -> dict[str, list[PredictedBox]]:
@@ -761,8 +802,9 @@ def run_train(
         origin: ``train`` (a person asked) or ``auto`` (``ml/auto_learn.py``); it goes in the run log.
 
     Returns:
-        ``{cancelled, model, type, family, variant, counts, measure, levels, seconds}``; only ``cancelled``
-        after a cancel.
+        ``{cancelled, model, type, family, variant, counts, measure, levels, checked, seconds}``; only
+        ``cancelled`` after a cancel. ``checked`` is ``{images, found}``: the images marked as having no
+        object that the version looked at, and those where it found a box that contradicts the mark.
 
     Raises:
         NotEnoughExamples: if no class has enough boxes when the job starts.
@@ -805,11 +847,12 @@ def run_train(
     validation = view_lines(images, project_id, [by_image[i] for i in split.validation], groups)
     entries = open_entries(labels, project_id, annotation_type)
     targets = to_suggest(entries)
+    checks = to_check(entries)
     inputs: JsonObject = {
         "classes": support.classes,
         "dataset": str(folder / VIEW_FILE),
         "validation": items_of(images, project_id, split.validation),
-        "predict": items_of(images, project_id, targets),
+        "predict": items_of(images, project_id, [*targets, *checks]),
     }
     started_from = None
     if family.approach == FINETUNE:  # a family that trains picks its best epoch on the validation boxes
@@ -849,7 +892,7 @@ def run_train(
         out = folder / "out"
         checked = predicted(out, VALIDATION_FILE, support.classes, images, project_id, split.validation)
         held_out = predicted(out, SUPPORT_FILE, support.classes, images, project_id, split.train)
-        boxes = predicted(out, BOXES_FILE, support.classes, images, project_id, targets)
+        boxes = predicted(out, BOXES_FILE, support.classes, images, project_id, [*targets, *checks])
     except AppError as error:
         log.write(state="failed", finished=now_iso(), error=error.code)
         raise
@@ -861,6 +904,7 @@ def run_train(
             choice, tuned={key: tuned[key] for key in ("score_threshold", "nms_iou") if key in tuned}
         )
     nms = {image_id: clean_boxes(found, 0.0, choice.nms_iou) for image_id, found in boxes.items()}
+    to_recheck = {image_id: nms.pop(image_id) for image_id in checks if image_id in nms}
     kept = clean_all(checked, choice)
     outcomes = calibration_outcomes(
         validation_outcomes(validation, kept),
@@ -872,6 +916,7 @@ def run_train(
         calibration["more_images"] = missing_images(*outcomes, counted)
     number = reserve_number(project_dir)
     answers = answers_from(nms, choice, threshold, number, context.job_id)
+    rechecked = answers_from(to_recheck, choice, threshold, number, context.job_id)
     log.write(step=MEASURING)
     measured = measure_reference(
         labels, project_id, annotation_type, entries, nms, groups, choice.score_threshold
@@ -916,6 +961,7 @@ def run_train(
             "boxes": sum(levels.values()),
             **levels,
         },
+        "checked": {"images": len(rechecked), "found": found_checks(rechecked, entries)},
         "measure": measured,
         "artefact": {
             "kind": family.artefact,
@@ -936,6 +982,7 @@ def run_train(
     write_card(project_dir, number, card, list(by_image))
     if writes_suggestions(project_dir, annotation_type, number):  # the live loop: no version was made current
         labels.suggest_boxes_many(project_id, iter(answers.items()), annotation_type=annotation_type)
+        labels.suggest_checks_many(project_id, iter(rechecked.items()), annotation_type=annotation_type)
     shutil.rmtree(folder, ignore_errors=True)
     log.write(state="done", finished=now_iso(), model=number)
     return {
@@ -947,6 +994,7 @@ def run_train(
         "counts": card["counts"],
         "measure": measured,
         "levels": levels,
+        "checked": card["checked"],
         "seconds": card["timing"]["seconds"],
     }
 

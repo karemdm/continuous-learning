@@ -23,6 +23,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { CHECK } from "../shell/image-filter.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
 
@@ -57,7 +58,8 @@ const ORDERED_SEGMENTS = ["to_label", "review"];
  * @param {Function} options.onChange - called with the new `ReviewState` when the person changes it.
  * @param {Function} [options.onEverything] - called when the person presses "Show everything" (no link without it).
  * @param {boolean} [options.boxes=false] - a type of boxes: "Labeled" opens a row of states (All, In progress, Complete,
- *   No object) with counts (`status` of the summary).
+ *   No object) with counts (`status` of the summary), and "Suggestions to review" has the chip Check after the levels
+ *   (the images marked as having no object where a version found a box, `check` of the summary).
  * @param {Function} [options.onShow] - called when the person presses Show on the line of a newer version; it returns a
  *   promise that rejects when the new suggestions could not be loaded.
  * @param {boolean} [options.ordering=false] - draw the menu Order in "To label" and "Suggestions to review".
@@ -252,6 +254,30 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
   }
 
   /**
+   * Build the chip "Check" of a type of boxes: the images marked as having no object where a version found a box.
+   * @returns {HTMLElement} the chip.
+   */
+  function checkChip() {
+    const value = count(CHECK);
+    const word = t("ui.review.check");
+    return el(
+      "button",
+      {
+        type: "button",
+        class: "chip chip-level is-check",
+        "aria-pressed": String(state.level === CHECK),
+        "aria-label": value === null ? word : t("ui.review.level_count", { level: word, count: formatNumber(value) }),
+        title: t("ui.review.check_hint"),
+        "data-level": CHECK,
+        onclick: () => change({ level: CHECK }),
+      },
+      el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon("warning")),
+      el("span", { class: "chip-level-word", text: word, "aria-hidden": "true" }),
+      el("span", { class: "review-count", text: value === null ? "" : formatNumber(value), "aria-hidden": "true" }),
+    );
+  }
+
+  /**
    * Hide the note about what the states teach, for good in this browser.
    */
   function dismissNote() {
@@ -295,7 +321,7 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
     const reviewing = state.segment === "review";
     levels.hidden = !reviewing;
     levels.setAttribute("aria-label", t("ui.review.levels"));
-    levels.replaceChildren(...(reviewing ? [levelChip(null), ...LEVEL_CHIPS.map(levelChip)] : []));
+    levels.replaceChildren(...(reviewing ? [levelChip(null), ...LEVEL_CHIPS.map(levelChip), ...(boxes ? [checkChip()] : [])] : []));
     const states = boxes && state.segment === "labeled";
     statuses.hidden = !states;
     statuses.setAttribute("aria-label", t("ui.status.group"));

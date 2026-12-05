@@ -493,7 +493,10 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   segment you were on is remembered per project and type: coming back to Label (after Models, say) opens it again,
   unless it has no images left. While the first list is being read the image area is a quiet placeholder and the
   position says "Loading…", never "No image in this list". "Suggestions to review" (disabled with "Learn first" until a model has learned) adds the
-  level chips `All 134 | Likely 70 | Uncertain 52 | Don't know 12` (icon, word and count), the toggle "Include
+  level chips `All 134 | Likely 70 | Uncertain 52 | Don't know 12` (icon, word and count; for a type of boxes also
+  the chip **Check** with its count: the images marked as having no object where a version found a box; opened in
+  Label, each such box says "Marked as having no object, but the model found this. Accept takes the mark off; Reject
+  keeps it."), the toggle "Include
   images kept to measure (12)" with "The numbers above do not change. Reviewing them takes them out of the measure." when some are held back,
   and the line "Suggestions from model m3", which is the tooltip of the segment (it is drawn as a line only when a newer
   version offers other suggestions: "Updated by m4. Show the new suggestions"). From 1280 px the toolbar is

@@ -126,6 +126,15 @@ version writes nothing until it is made current.
 `POST .../predict` runs the current version again on the images nobody labelled (new images included). Versions
 keep their `answers.json`, so two versions can be compared on the same reference images.
 
+**Check.** A Learn also predicts on the images marked as having no object: complete with no box, or with a class
+marked absent and no box (never on a complete image with boxes). When a box kept after the score threshold of the
+version contradicts the mark (any box on a complete image, a box of the absent class otherwise), the image is
+flagged: those boxes become suggestions with `check: true` (`Labels.suggest_checks_many`), under the same rule as
+the other suggestions (only while no version was made current, or by the current one). The label does not change:
+accepting a check takes the mark off (the complete mark, or the absent mark of its class) and its undo puts it
+back; rejecting it keeps the label, and the same version never flags that image again. The checks are not in
+`answers.json`; the card and the job result count them in `checked` (`{images, found}`).
+
 ## Approaches
 
 | Approach | When | Cost |
