@@ -11,6 +11,8 @@ from continuous_learning.labeling.shapes import (
     POLYGON,
     Polygon,
     ShapeInput,
+    as_imported,
+    as_reference,
     class_map,
     clean_ring,
     decode_png,
@@ -30,6 +32,7 @@ from continuous_learning.labeling.shapes import (
     rle_decode,
     rle_encode,
     shape_counts,
+    shape_signature,
     simplify,
     trace,
 )
@@ -333,3 +336,31 @@ def test_merge_shapes_keeps_a_mask_id_only_for_a_stored_mask():
     polygon = {"id": "o1", "kind": POLYGON, "class": "c1", "points": TRIANGLE}
     with pytest.raises(ShapeInvalid):
         merge_shapes((polygon,), [ShapeInput("o1", "c1", MASK)], "i", WIDTH, HEIGHT, STAMP)
+
+
+def test_signature_reference_and_import_of_stored_shapes():
+    polygon = {
+        "id": "o1",
+        "kind": "polygon",
+        "class": "c1",
+        "points": [[0, 0], [1, 0], [0, 1]],
+        "source": "human",
+    }
+    mask = {
+        "id": "o2",
+        "kind": "mask",
+        "class": "c2",
+        "png": "masks/i/o2-abcd1234.png",
+        "at": "t",
+        "via": "import",
+    }
+    box = {"id": "o3", "kind": "box", "class": "c1", "bbox": [0, 0, 1, 1]}
+    renamed = {**mask, "id": "o9", "png": "masks/i/o9-abcd1234.png"}
+    assert shape_signature([polygon, mask, box]) == shape_signature([renamed, polygon])
+    kept = as_reference([polygon, mask, box])
+    assert [sorted(item) for item in kept] == [
+        ["class", "id", "kind", "points"],
+        ["class", "id", "kind", "png"],
+    ]
+    imported = as_imported(kept, "now")
+    assert {(item["source"], item["via"], item["at"]) for item in imported} == {("human", "import", "now")}

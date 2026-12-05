@@ -2061,3 +2061,69 @@ def test_set_shapes_checks_the_type_the_classes_and_absent(labels, shapes_projec
     absent = labels.set_shapes(spid, sids[0], [], 0, annotation_type=INSTANCE, absent=["c003"])
     assert absent.absent == ("c003",) and absent.state == "labeled"
     assert labels.status_summary(spid, annotation_type=INSTANCE).in_progress == 1
+
+
+def test_imported_shapes_teach_and_a_second_import_changes_nothing(labels, shapes_project):
+    pid, ids = shapes_project
+    pixels = block_mask(5, 5, 15, 25)
+    shapes = [ShapeInput(None, "c002", MASK, mask=pixels), ShapeInput(None, "c003", POLYGON, points=TRIANGLE)]
+    first = labels.import_shapes(pid, ids[0], shapes, True, False, annotation_type=INSTANCE)
+    assert (first.outcome, first.previous, first.boxes) == ("set", 0, 2)
+    label = labels.get(pid, ids[0], annotation_type=INSTANCE)
+    assert label.complete and {item["via"] for item in label.objects} == {"import"}
+    assert {item["source"] for item in label.objects} == {"human"}
+    assert labels.import_shapes(pid, ids[0], shapes, True, False, annotation_type=INSTANCE).outcome == "same"
+    other = [ShapeInput(None, "c002", MASK, mask=block_mask(0, 0, 5, 5))]
+    assert labels.import_shapes(pid, ids[0], other, True, False, annotation_type=INSTANCE).outcome == "kept"
+    replaced = labels.import_shapes(pid, ids[0], other, True, True, annotation_type=INSTANCE)
+    assert (replaced.outcome, replaced.previous, replaced.boxes) == ("replaced", 2, 1)
+    assert len(mask_files_of(labels, pid, ids[0])) == 1  # the file of the replaced mask is gone
+
+
+def test_imported_shapes_kept_to_measure_stay_hidden_then_promote_and_reserve(labels, shapes_project):
+    pid, ids = shapes_project
+    pixels = block_mask(5, 5, 15, 25)
+    shapes = [ShapeInput(None, "c004", MASK, mask=pixels)]
+    kept = labels.import_shape_reference(pid, ids[1], shapes, True, "measure_some", annotation_type=SEMANTIC)
+    assert (kept.outcome, kept.boxes) == ("set", 1)
+    again = labels.import_shape_reference(pid, ids[1], shapes, True, "measure_some", annotation_type=SEMANTIC)
+    assert again.outcome == "same"
+    label = labels.get(pid, ids[1], annotation_type=SEMANTIC)
+    assert (label.objects, label.state, label.rev) == ((), "unlabeled", 0)  # hidden from Label
+    assert len(mask_files_of(labels, pid, ids[1])) == 1  # the reference keeps its file
+    summary = labels.summary(pid, annotation_type=SEMANTIC)
+    assert summary.reference.total == 1 and summary.reference.per_class["c004"] == 1
+    assert labels.regions(pid, ids[1], annotation_type=SEMANTIC) == {}
+    promoted = labels.promote_reference(pid, [ids[1]], annotation_type=SEMANTIC)
+    assert promoted.updated == (ids[1],)
+    label = labels.get(pid, ids[1], annotation_type=SEMANTIC)
+    assert label.complete and [item["via"] for item in label.objects] == ["import"]
+    assert labels.mask_file(pid, ids[1], label.objects[0]["id"], annotation_type=SEMANTIC).is_file()
+    reserved = labels.reserve(pid, [ids[1]], annotation_type=SEMANTIC)
+    assert (reserved.updated, reserved.boxes) == ((ids[1],), 1)
+    assert labels.get(pid, ids[1], annotation_type=SEMANTIC).objects == ()
+    assert len(mask_files_of(labels, pid, ids[1])) == 1
+    assert labels.reserve(pid, [ids[2]], annotation_type=SEMANTIC).failed[0].code == "not_reservable"
+    assert labels.promote_reference(pid, [ids[2]], annotation_type=SEMANTIC).failed[0].code == "no_reference"
+
+
+def test_a_reference_of_shapes_on_a_labelled_image_counts_as_seen(labels, shapes_project):
+    pid, ids = shapes_project
+    triangle = [ShapeInput(None, "c002", POLYGON, points=TRIANGLE)]
+    labels.set_shapes(pid, ids[0], triangle, 0, annotation_type=INSTANCE)
+    labels.import_shape_reference(pid, ids[0], triangle, False, "measure_all", annotation_type=INSTANCE)
+    stored = labels._read(pid, ids[0]).record(INSTANCE).reference
+    assert stored is not None and stored.seen_at is not None and "source" not in stored.objects[0]
+    imported = [ShapeInput(None, "c003", POLYGON, points=TRIANGLE)]
+    labels.import_shapes(pid, ids[1], imported, False, False, annotation_type=INSTANCE)
+    same = labels.import_shape_reference(
+        pid, ids[1], imported, False, "measure_all", annotation_type=INSTANCE
+    )
+    assert same.outcome == "same"  # already an example from the import: not also a reference
+    assert labels.reserve(pid, [ids[1]], annotation_type=INSTANCE).boxes == 1
+    with pytest.raises(ClassNotFound):
+        labels.import_shapes(
+            pid, ids[2], [ShapeInput(None, "c004", MASK)], False, False, annotation_type=INSTANCE
+        )
+    with pytest.raises(ImageNotFound):
+        labels.import_shape_reference(pid, image_id(9), [], False, "measure_all", annotation_type=INSTANCE)

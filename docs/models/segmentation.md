@@ -29,6 +29,11 @@ semantic type reads its regions as the union of every object of each class, the 
 classes overlap. Mask files are written before the label, under a name that changes with the content, and the
 files no label points to are removed after each write.
 
+The masks an import paired with the images become labels once each pixel value is given a class: one mask
+per class for regions, one per part for instances. As for boxes, some images teach and the rest can be kept
+to measure; a reference is never shown in Label and never teaches. "Keep to measure" and "use as examples"
+move polygons and masks between the label and the reference.
+
 The Label page shows a notice for these types until the drawing tools arrive; their images come in and go out
 through Data.
 

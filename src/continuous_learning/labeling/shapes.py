@@ -44,6 +44,7 @@ from continuous_learning.labeling.boxes import CORRECTED, FROM_MODEL, next_id
 from continuous_learning.labeling.mask_files import relative_path
 
 HUMAN = "human"
+IMPORT = "import"  # ``via`` of an object that came with an imported dataset
 POLYGON = "polygon"
 MASK = "mask"
 SHAPE_KINDS: frozenset[str] = frozenset({POLYGON, MASK})
@@ -780,3 +781,56 @@ def kept_shape(item: JsonObject) -> ShapeInput:
             str(item["id"]), str(item["class"]), kind, points=item.get("points"), holes=item.get("holes", ())
         )
     return ShapeInput(str(item["id"]), str(item["class"]), kind)
+
+
+def shape_signature(objects: Sequence[JsonObject]) -> tuple[tuple[str, str, str], ...]:
+    """Make the polygons and masks among some objects comparable, whatever their ids and provenance.
+
+    Args:
+        objects: stored objects (a label or a reference).
+
+    Returns:
+        ``(class, kind, geometry)`` of each polygon and mask, sorted: the vertices and holes of a polygon, the
+        content hash in the file name of a mask.
+    """
+    found: list[tuple[str, str, str]] = []
+    for item in objects:
+        kind = item.get("kind")
+        if kind == POLYGON:
+            geometry = repr((item.get("points"), item.get("holes", [])))
+        elif kind == MASK:
+            geometry = str(item.get("png", "")).rsplit("-", 1)[-1]
+        else:
+            continue
+        found.append((str(item.get("class")), str(kind), geometry))
+    return tuple(sorted(found))
+
+
+def as_reference(objects: Sequence[JsonObject]) -> tuple[JsonObject, ...]:
+    """Keep the polygons and masks of some objects as a reference: what the dataset says, no provenance.
+
+    Args:
+        objects: stored objects.
+
+    Returns:
+        Each polygon and mask without ``source``, ``at``, ``via`` and ``from`` (its mask file stays the same).
+    """
+    dropped = {"source", "at", "via", "from"}
+    return tuple(
+        {key: value for key, value in item.items() if key not in dropped}
+        for item in objects
+        if item.get("kind") in SHAPE_KINDS
+    )
+
+
+def as_imported(objects: Sequence[JsonObject], stamp: str) -> tuple[JsonObject, ...]:
+    """Turn the polygons and masks of a reference into objects of a label that came with an import.
+
+    Args:
+        objects: the objects of a reference.
+        stamp: the time of the change.
+
+    Returns:
+        Each polygon and mask with ``source: human``, ``via: import`` and the time.
+    """
+    return tuple({**item, "source": HUMAN, "at": stamp, "via": IMPORT} for item in as_reference(objects))
