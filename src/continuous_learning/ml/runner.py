@@ -7,6 +7,10 @@ time. stderr goes to a log file. Outcomes:
 - ``done`` -> the result (``cancelled`` is true when the worker stopped early after a cancel).
 - ``error`` with ``fatal`` -> the ``AppError`` of its code when the code is registered, else ``worker_error``.
 - no line for ``Limits.heartbeat`` seconds -> the process tree is stopped and ``worker_timeout`` is raised.
+  The worker writes a ``heartbeat`` line every ``Limits.beat`` seconds from a thread of its own, so a long
+  step (one forward pass on a slow CPU) does not count as silence.
+- only ``heartbeat`` lines for ``Limits.stall`` seconds -> the worker is alive but stuck: the process tree is
+  stopped and ``worker_stalled`` is raised.
 - a malformed line -> the process tree is stopped and ``worker_protocol`` is raised
   (``worker_protocol_mismatch`` when ``hello`` names another protocol version).
 - the process ends without ``done`` or ``error`` -> ``worker_crashed`` with the last log lines, tokens masked.
@@ -38,6 +42,7 @@ from continuous_learning.core.errors import (
     WorkerError,
     WorkerProtocol,
     WorkerProtocolMismatch,
+    WorkerStalled,
     WorkerTimeout,
 )
 from continuous_learning.core.storage import JsonObject
@@ -46,6 +51,7 @@ from continuous_learning.ml.protocol import (
     CANCEL_FILE,
     DONE,
     ERROR,
+    HEARTBEAT,
     HELLO,
     PROGRESS,
     PROTOCOL_VERSION,
@@ -98,7 +104,10 @@ class Limits:
     """Times of the watchdog, in seconds.
 
     Attributes:
-        heartbeat: the longest silence allowed (any line counts, ``progress`` doubles as a heartbeat).
+        heartbeat: the longest silence allowed (any line counts, ``heartbeat`` included).
+        beat: the seconds between two ``heartbeat`` lines the worker is asked to write (0 asks for none); well
+            under ``heartbeat``.
+        stall: the longest time allowed with only ``heartbeat`` lines (no progress, log or other line).
         cancel_grace: how long a worker has to end after ``cancel`` before its tree is stopped.
         exit_grace: how long a worker has to exit after its final line.
         poll: how often the loop checks the clock and the cancel flag.
@@ -106,6 +115,8 @@ class Limits:
     """
 
     heartbeat: float = 120.0
+    beat: float = 30.0
+    stall: float = 3600.0
     cancel_grace: float = 5.0
     exit_grace: float = 10.0
     poll: float = 0.1
@@ -307,17 +318,18 @@ class _Run:
         self.cancel_sent_at: float | None = None
 
     def follow(self) -> bool:
-        """Read lines until the final one, the end of the output, a silence or a cancel past its grace.
+        """Read lines until the final line, the end of the output, a silence, a stall or a late cancel.
 
         Returns:
             True when the worker had to be stopped after a cancel; False otherwise.
 
         Raises:
             WorkerTimeout: on a silence longer than the heartbeat.
+            WorkerStalled: on heartbeats alone for longer than the stall limit.
             WorkerProtocol: on a malformed line.
             WorkerProtocolMismatch: when ``hello`` names another protocol version.
         """
-        last_line = self.limits.clock()
+        last_line = last_activity = self.limits.clock()
         while True:
             try:
                 raw = self.lines.get(timeout=self.limits.poll)
@@ -328,7 +340,8 @@ class _Run:
                     return False
                 last_line = self.limits.clock()
             if raw.strip():
-                self.handle(raw)
+                if self.handle(raw).type != HEARTBEAT:
+                    last_activity = last_line
                 if self.result is not None or self.fatal is not None:
                     return False
             now = self.limits.clock()
@@ -339,12 +352,17 @@ class _Run:
                 return True
             if now - last_line > self.limits.heartbeat:
                 raise WorkerTimeout(self.limits.heartbeat)
+            if now - last_activity > self.limits.stall:
+                raise WorkerStalled(self.limits.stall)
 
-    def handle(self, raw: bytes) -> None:
+    def handle(self, raw: bytes) -> Message:
         """Validate one line and act on it.
 
         Args:
             raw: the line.
+
+        Returns:
+            The message of the line.
 
         Raises:
             WorkerProtocol: if the line is malformed or the first line is not ``hello``.
@@ -354,7 +372,7 @@ class _Run:
             message = parse_line(raw)
         except ProtocolError as error:
             raise WorkerProtocol(error.reason) from error
-        if not self.hello and message.type not in (HELLO, ERROR):
+        if not self.hello and message.type not in (HELLO, ERROR, HEARTBEAT):
             raise WorkerProtocol(f"first line is {message.type}, expected hello")
         if message.type == HELLO:
             if message.fields["protocol"] != PROTOCOL_VERSION:
@@ -370,6 +388,7 @@ class _Run:
             self.result = dict(message.fields["result"])
         if self.on_message is not None:
             self.on_message(message)
+        return message
 
     def send_cancel(self) -> None:
         """Create the cancel file the worker checks; a failure only shortens the wait to the grace time."""
@@ -416,13 +435,16 @@ def run_worker(
     Raises:
         AppError: the error the worker reported (its own code, or ``worker_error``).
         WorkerTimeout: the worker was silent too long; its process tree was stopped.
+        WorkerStalled: the worker sent only heartbeats too long; its process tree was stopped.
         WorkerProtocol: a malformed line; the worker was stopped.
         WorkerProtocolMismatch: the worker speaks another protocol version.
         WorkerCrashed: the process ended without a final line, or could not be started.
     """
     limits = limits or Limits()
     cancel_file = run_dir / CANCEL_FILE
-    spec_path = write_spec(run_dir, {**spec, "cancel_file": str(cancel_file)})
+    spec_path = write_spec(
+        run_dir, {**spec, "cancel_file": str(cancel_file), "heartbeat_interval": limits.beat}
+    )
     log_path = run_dir / LOG_FILE
     with log_path.open("wb") as log:
         try:

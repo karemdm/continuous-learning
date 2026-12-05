@@ -90,6 +90,7 @@
   "error.interrupted": "The job was interrupted because the app was closed or stopped. Nothing was run again; start it again if you still need it.",
   "error.worker_crashed": "The worker process stopped unexpectedly (exit code {exit_code}). The log has its last lines.",
   "error.worker_timeout": "The worker gave no sign of life for {seconds} s, so it was stopped.",
+  "error.worker_stalled": "The worker made no progress for {seconds} s, so it was stopped.",
   "error.worker_protocol": "The worker sent a message the app does not understand ({reason}), so it was stopped.",
   "error.worker_protocol_mismatch": "The worker speaks protocol version {found}, but the app expects {supported}. Update the ML environment.",
   "error.worker_error": "The model failed ({error}). The log has the details.",

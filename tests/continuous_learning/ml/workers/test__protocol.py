@@ -1,5 +1,6 @@
 import io
 import json
+import threading
 
 import pytest
 
@@ -28,6 +29,41 @@ def test_a_session_writes_one_line_per_message():
     assert types == ["log", "warning", "segment", "epoch", "done"]
     assert lines(out)[3]["metrics"] == {"loss": 0.25, "val_macro_f1": 0.5} and lines(out)[3]["epochs"] == 3
     assert all(line["v"] == _protocol.PROTOCOL_VERSION and line["job"] == "j1" for line in lines(out))
+
+
+class Waiting(io.StringIO):
+    """A stream that tells when it has received a number of lines."""
+
+    def __init__(self, lines_wanted):
+        super().__init__()
+        self.wanted = lines_wanted
+        self.ready = threading.Event()
+
+    def write(self, text):
+        written = super().write(text)
+        if self.getvalue().count("\n") >= self.wanted:
+            self.ready.set()
+        return written
+
+
+def test_the_heartbeat_writes_lines_until_it_is_stopped():
+    out = Waiting(3)
+    session = Session("j1", out)
+    session.start_heartbeat(0.01)
+    assert out.ready.wait(30)
+    session.stop_heartbeat()
+    session.send(_protocol.DONE, result={})
+    written = lines(out)
+    assert {line["type"] for line in written[:-1]} == {"heartbeat"}
+    assert written[-1]["type"] == "done"  # nothing comes after the final line
+
+
+def test_a_heartbeat_interval_of_zero_writes_nothing():
+    out = io.StringIO()
+    session = Session("j1", out)
+    session.start_heartbeat(0)
+    session.stop_heartbeat()
+    assert out.getvalue() == ""
 
 
 def test_progress_is_throttled_but_the_last_one_always_goes():

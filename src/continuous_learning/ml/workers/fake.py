@@ -5,7 +5,8 @@ interface can be exercised before PyTorch is installed. The vector of an input i
 stretched to ``dim`` numbers in [-1, 1] and normalised: the same bytes always give the same vector.
 
 ``spec["test"]`` holds knobs that only the tests set (never the API): ``crash_at`` (exit without a final
-line at that step), ``hang_at`` (stop writing at that step), ``garbage_at`` (write a line that is not JSON),
+line at that step), ``hang_at`` (stop writing at that step), ``slow_at`` (one step
+of ``slow_seconds`` that writes nothing, then go on), ``garbage_at`` (write a line that is not JSON),
 ``ignore_cancel`` (never look at the cancel request) and ``spawn_child`` (start a sleeping child process, to
 check that the whole process tree is stopped).
 """
@@ -141,5 +142,7 @@ class Family:
         if self.test.get("garbage_at") == step:
             sys.stdout.write("this is not json\n")
             sys.stdout.flush()
+        if self.test.get("slow_at") == step:
+            time.sleep(float(self.test.get("slow_seconds", 1.0)))
         if self.test.get("hang_at") == step:
             time.sleep(HANG_SECONDS)

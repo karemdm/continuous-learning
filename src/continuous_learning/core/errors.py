@@ -732,6 +732,13 @@ class WorkerTimeout(AppError):
         super().__init__("worker_timeout", {"seconds": round(seconds)})
 
 
+class WorkerStalled(AppError):
+    """A worker sent only heartbeats for longer than the watchdog allows: stuck, so it was stopped."""
+
+    def __init__(self, seconds: float) -> None:
+        super().__init__("worker_stalled", {"seconds": round(seconds)})
+
+
 class WorkerProtocol(AppError):
     """A worker wrote a line that does not follow the protocol, so it was stopped."""
 
@@ -1143,6 +1150,7 @@ ML_ERROR_CODES: frozenset[str] = frozenset(
     {
         "worker_crashed",
         "worker_timeout",
+        "worker_stalled",
         "worker_protocol",
         "worker_protocol_mismatch",
         "worker_error",

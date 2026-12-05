@@ -3,7 +3,8 @@
 It runs in the ML Python as a script, so it never imports the server package: only the standard library and
 the neighbour ``_protocol``. It reads the spec, loads the worker module of the family named there (by file
 path), says ``hello``, calls the operation and ends with exactly one ``done`` or ``error`` line. The exit code
-is 0 after ``done`` and 1 after ``error``.
+is 0 after ``done`` and 1 after ``error``. From the start to the final line the session writes a ``heartbeat``
+line every ``spec["heartbeat_interval"]`` seconds (``HEARTBEAT_INTERVAL`` when the spec has none).
 
 The family module defines a class ``Family`` built with ``Family(spec)`` and one method per operation
 (``self_check``, ``embed``, ...) that takes the session and returns the JSON result.
@@ -24,6 +25,7 @@ import _protocol
 EXIT_OK = 0
 EXIT_ERROR = 1
 EXIT_USAGE = 2
+HEARTBEAT_INTERVAL = 30.0  # seconds between two heartbeat lines when the spec does not say
 
 
 class WorkerFailure(Exception):
@@ -127,15 +129,19 @@ def main(argv: list[str]) -> int:
         return EXIT_USAGE
     spec: dict[str, Any] = json.loads(Path(argv[0]).read_text(encoding="utf-8"))
     session = _protocol.stdout_session(str(spec.get("job", "")), spec.get("cancel_file"))
+    interval = spec.get("heartbeat_interval")
+    session.start_heartbeat(HEARTBEAT_INTERVAL if interval is None else float(interval))
     try:
         result = run(spec, session)
     except WorkerFailure as failure:
+        session.stop_heartbeat()
         session.send(
             _protocol.ERROR, code=failure.code, params=failure.params, message=str(failure), fatal=True
         )
         return EXIT_ERROR
     except Exception as error:  # any failure of a family becomes one error line; the traceback goes to stderr
         traceback.print_exc()
+        session.stop_heartbeat()
         session.send(
             _protocol.ERROR,
             code="worker_error",
@@ -144,6 +150,7 @@ def main(argv: list[str]) -> int:
             fatal=True,
         )
         return EXIT_ERROR
+    session.stop_heartbeat()
     session.send(_protocol.DONE, result={**result, "cancelled": session.cancelled()})
     return EXIT_OK
 

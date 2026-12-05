@@ -33,3 +33,22 @@ def test_a_spec_runs_to_one_final_line(tmp_path):
     assert lines[0]["type"] == "hello"
     assert lines[-1]["type"] == "done"
     assert lines[-1]["result"]["ok"] is True
+
+
+def test_a_long_step_is_covered_by_heartbeat_lines(tmp_path):
+    spec = {
+        "protocol": 1,
+        "job": "j1",
+        "op": "self_check",
+        "family": "fake-memory",
+        "worker": str(runner.WORKERS_DIR / "fake.py"),
+        "heartbeat_interval": 0.05,
+        "test": {"slow_at": 2, "slow_seconds": 0.5},
+    }
+    path = tmp_path / "spec.json"
+    path.write_text(json.dumps(spec), encoding="utf-8")
+    completed = run_script(str(path), cwd=tmp_path)
+    assert completed.returncode == 0
+    types = [json.loads(line)["type"] for line in completed.stdout.splitlines()]
+    assert "heartbeat" in types
+    assert types[-1] == "done" and types.count("done") == 1

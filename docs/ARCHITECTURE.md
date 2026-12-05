@@ -1034,10 +1034,11 @@ and `ml/protocol.py` validates each one on the server side:
 
 | `type` | Fields | When |
 |---|---|---|
-| `hello` | `protocol`, `pid`, `device` (required); `python`, `threads`, `family`, `family_version`, `worker_sha256` | first line (only an `error` may come before it); a mismatch is `worker_protocol_mismatch` |
+| `hello` | `protocol`, `pid`, `device` (required); `python`, `threads`, `family`, `family_version`, `worker_sha256` | first line (only an `error` or a `heartbeat` may come before it); a mismatch is `worker_protocol_mismatch` |
 | `log` | `message` | informative |
 | `warning` | `code`, `message`, `params` | does not stop the job (`bad_image`) |
-| `progress` | `phase`, `done`, `total` | at most 2 per second (the last one always goes); doubles as heartbeat |
+| `progress` | `phase`, `done`, `total` | at most 2 per second (the last one always goes) |
+| `heartbeat` | none | every `spec.heartbeat_interval` seconds (30 s), from a thread of the session, from the start of the worker until its final line |
 | `segment` | `path`, `ids_path`, `count` | an embedding segment written and committed |
 | `epoch` | `epoch`, `epochs`, `metrics{}` (`loss`, `val_macro_f1`, `val_accuracy`, `seconds`) | end of a training epoch; the server keeps the history in the run log of the training |
 | `done` | `result{}` (with `cancelled`) | exactly one, last line |
@@ -1059,7 +1060,10 @@ Rules:
 2. Cancel: the worker checks the cancel file between batches, commits the current segment and exits with
    `done{cancelled: true}`; the job ends `cancelled`. A worker that ignores it is stopped after 5 s.
 3. Watchdog: the server stops the process tree (`psutil`: terminate, wait, kill) if no line arrives in 120 s
-   (`worker_timeout`); 300 s during `setup:download` is planned with `setup`.
+   (`worker_timeout`). The `heartbeat` lines count, so one long step (a forward pass on a slow or shared CPU)
+   is not a silence; a worker that sends only `heartbeat` lines for 1 hour is alive but stuck and is stopped
+   the same way (`worker_stalled`). The session writes every line under one lock, so a heartbeat never cuts
+   another line.
 4. A line that is not valid protocol stops the worker (`worker_protocol`, with the reason).
 5. The process ends without `done` or `error` = `worker_crashed` with the exit code and the last 20 stderr lines,
    any `hf_` token masked.
@@ -1137,7 +1141,7 @@ language of the settings) and an unexpected failure is `unknown` with no traceba
 | 507 | `disk_full` |
 | 500 | `damaged_file`, `unsupported_format_version`, `unknown` and any other code |
 
-A job that runs a worker fails with `worker_crashed`, `worker_timeout`, `worker_protocol`,
+A job that runs a worker fails with `worker_crashed`, `worker_timeout`, `worker_stalled`, `worker_protocol`,
 `worker_protocol_mismatch`, `worker_error`, `worker_operation_unknown` or the code the worker reported; these
 reach the interface through the job, not as an HTTP status.
 

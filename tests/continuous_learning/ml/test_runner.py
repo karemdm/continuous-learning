@@ -13,6 +13,7 @@ from continuous_learning.core.errors import (
     WorkerError,
     WorkerProtocol,
     WorkerProtocolMismatch,
+    WorkerStalled,
     WorkerTimeout,
 )
 from continuous_learning.ml import runner
@@ -161,7 +162,7 @@ def test_cancel_stops_a_worker_that_does_not_listen(tmp_path):
 
 def test_the_watchdog_stops_a_silent_worker_and_its_children(tmp_path):
     clock = Clock()
-    limits = Limits(heartbeat=1.0, cancel_grace=1.0, exit_grace=60.0, poll=0.02, clock=clock)
+    limits = Limits(heartbeat=1.0, beat=0.0, cancel_grace=1.0, exit_grace=60.0, poll=0.02, clock=clock)
     # the worker has said all it will say once the child is told: let the silence pass
     seen = Seen("log", partial(clock.advance, limits.heartbeat + 1))
     with pytest.raises(WorkerTimeout) as caught:
@@ -170,6 +171,51 @@ def test_the_watchdog_stops_a_silent_worker_and_its_children(tmp_path):
         )
     assert caught.value.code == "worker_timeout"
     assert len(seen.pids) == 2 and all(gone(pid) for pid in seen.pids)
+
+
+class Beats:
+    """Moves the watchdog clock ``seconds`` at every heartbeat line, as if each one came after a long wait."""
+
+    def __init__(self, clock, seconds):
+        self.clock = clock
+        self.seconds = seconds
+        self.count = 0
+
+    def __call__(self, message):
+        if message.type == "heartbeat":
+            self.count += 1
+            self.clock.advance(self.seconds)
+
+
+def test_a_long_step_with_heartbeats_is_not_a_silence(tmp_path):
+    clock = Clock()
+    limits = Limits(
+        heartbeat=1.0, beat=0.05, stall=1e6, cancel_grace=60.0, exit_grace=60.0, poll=0.02, clock=clock
+    )
+    beats = Beats(clock, limits.heartbeat * 0.9)
+    test = {"slow_at": 3, "slow_seconds": 1.0}
+    outcome = run_worker(PYTHON, spec(test=test), tmp_path / "run", Context(), limits, beats)
+    assert outcome.result["ok"] is True
+    assert beats.count * beats.seconds > limits.heartbeat  # far longer than the silence allowed
+
+
+def test_a_worker_that_only_sends_heartbeats_is_stalled(tmp_path):
+    clock = Clock()
+    limits = Limits(
+        heartbeat=1.0, beat=0.05, stall=3.0, cancel_grace=60.0, exit_grace=60.0, poll=0.02, clock=clock
+    )
+    with pytest.raises(WorkerStalled) as caught:
+        run_worker(PYTHON, spec(test={"hang_at": 2}), tmp_path / "run", Context(), limits, Beats(clock, 0.5))
+    assert caught.value.code == "worker_stalled"
+    assert caught.value.params == {"seconds": 3}
+
+
+def test_a_heartbeat_may_come_before_hello():
+    beat = '{"v":1,"type":"heartbeat","job":"j","ts":"t"}'
+    hello = '{"v":1,"type":"hello","job":"j","ts":"t","protocol":1,"pid":1,"device":"cpu"}'
+    run = make_run([beat, hello, '{"v":1,"type":"done","job":"j","ts":"t","result":{}}'])
+    assert run.follow() is False
+    assert run.result == {}
 
 
 def test_a_crash_becomes_worker_crashed_with_the_log_masked(tmp_path):

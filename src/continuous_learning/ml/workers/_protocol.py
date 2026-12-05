@@ -25,7 +25,8 @@ SEGMENT = "segment"
 EPOCH = "epoch"
 DONE = "done"
 ERROR = "error"
-MESSAGE_TYPES: tuple[str, ...] = (HELLO, PROGRESS, LOG, WARNING, SEGMENT, EPOCH, DONE, ERROR)
+HEARTBEAT = "heartbeat"
+MESSAGE_TYPES: tuple[str, ...] = (HELLO, PROGRESS, LOG, WARNING, SEGMENT, EPOCH, DONE, ERROR, HEARTBEAT)
 
 CANCEL_FILE = "cancel"  # created in the run folder to ask the worker to stop
 
@@ -64,6 +65,10 @@ def encode(kind: str, job: str, fields: dict[str, Any]) -> str:
 class Session:
     """What a family gets: progress, logs and the cancel check, written as protocol lines.
 
+    ``start_heartbeat`` adds a daemon thread that writes a ``heartbeat`` line at a fixed interval, so the
+    server knows the process is alive while one long step (a forward pass on a slow CPU) writes nothing else.
+    Every write, from any thread, goes through one lock.
+
     Args:
         job: the job id written in every line.
         out: where the lines go (stdout).
@@ -77,6 +82,40 @@ class Session:
         self._lock = threading.Lock()
         self._cancel = threading.Event()
         self._last_progress = 0.0
+        self._heart_stopped = threading.Event()
+        self._heart: threading.Thread | None = None
+
+    def start_heartbeat(self, interval: float) -> None:
+        """Write a ``heartbeat`` line every ``interval`` seconds on a daemon thread until ``stop_heartbeat``.
+
+        Args:
+            interval: seconds between two heartbeat lines; 0 or less writes none.
+        """
+        if interval <= 0 or self._heart is not None:
+            return
+        self._heart = threading.Thread(target=self._beat, args=(interval,), name="heartbeat", daemon=True)
+        self._heart.start()
+
+    def stop_heartbeat(self) -> None:
+        """Stop the heartbeat lines; none is written after this returns (the final line comes last)."""
+        with self._lock:
+            self._heart_stopped.set()
+
+    def _beat(self, interval: float) -> None:
+        """Write heartbeat lines until the heartbeat is stopped or the output is closed.
+
+        Args:
+            interval: seconds between two lines.
+        """
+        while not self._heart_stopped.wait(interval):
+            with self._lock:
+                if self._heart_stopped.is_set():
+                    return
+                try:
+                    self._out.write(encode(HEARTBEAT, self.job, {}) + "\n")
+                    self._out.flush()
+                except (OSError, ValueError):  # the server closed the pipe: nothing left to tell
+                    return
 
     def send(self, kind: str, **fields: Any) -> None:
         """Write one line and flush it.
