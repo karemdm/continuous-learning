@@ -1,5 +1,6 @@
 import threading
 import time
+from dataclasses import replace
 
 from continuous_learning.data.images import Candidate
 from continuous_learning.labeling.boxes import BoxInput
@@ -52,7 +53,7 @@ def train(client, pid, **body):
 
 
 def test_train_follow_make_current_predict_compare_and_export(
-    client, tmp_path, fake_families, fake_components, colour_image
+    client, tmp_path, fake_families, fake_components, colour_image, monkeypatch
 ):
     pid = project(client, tmp_path, fake_families, fake_components, colour_image)
     base = f"/api/projects/{pid}{TYPE}"
@@ -74,6 +75,10 @@ def test_train_follow_make_current_predict_compare_and_export(
     compared = client.get(f"{base}/models/compare?a=1&b=2").json()
     assert compared["n"] == 20 and compared["verdict"] == "no_clear_difference"
     assert compared["a"]["model"] == 1 and compared["b"]["variant"] == "other"
+    devices = client.app.state.devices
+    probe = devices.get()
+    lacking = replace(probe, modules={**probe.modules, "onnx": None})
+    monkeypatch.setattr(devices, "get", lambda refresh=False: lacking)
     refused = client.post(f"{base}/models/1/export", json={"folder": str(tmp_path / "onnx")})
     assert refused.status_code == 409 and refused.json()["code"] == "export_not_installed"
     assert "README" in refused.json()["detail"] and "pip" not in refused.json()["detail"]
