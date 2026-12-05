@@ -31,6 +31,7 @@ import hashlib
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 import numpy as np
 
@@ -71,11 +72,45 @@ __all__ = [
     "CONFIDENCE",
     "SUBSET_CAP",
     "BoxMeasure",
+    "Grouped",
+    "Referenced",
     "evaluation_subset",
     "precision_recall_curve",
     "image_matches",
     "measure_boxes",
 ]
+
+
+class Labelled(Protocol):
+    """Anything with a class."""
+
+    @property
+    def label(self) -> str:
+        """Give the class."""
+
+
+class Grouped(Protocol):
+    """An image of an evaluation that may belong to a near-duplicate group."""
+
+    @property
+    def image_id(self) -> str:
+        """Give the image id."""
+
+    @property
+    def group(self) -> str | None:
+        """Give the near-duplicate group, or None when the image is its own group."""
+
+
+class Referenced(Protocol):
+    """An image of an evaluation with its reference objects (boxes, masks...)."""
+
+    @property
+    def image_id(self) -> str:
+        """Give the image id."""
+
+    @property
+    def references(self) -> Sequence[Labelled]:
+        """Give the reference objects."""
 
 
 @dataclass(frozen=True)
@@ -91,7 +126,7 @@ class BoxMeasure:
     images: list[JsonObject]
 
 
-def stratum_of(image: ImageBoxes, counts: Counter[str]) -> str:
+def stratum_of(image: Referenced, counts: Counter[str]) -> str:
     """Give the stratum of an image: its rarest class (the empty string for an image without boxes).
 
     Args:
@@ -130,9 +165,9 @@ def quotas(sizes: dict[str, int], cap: int) -> dict[str, int]:
     return share
 
 
-def evaluation_subset(
-    images: Sequence[ImageBoxes], cap: int | None = SUBSET_CAP, seed: int = SEED
-) -> list[ImageBoxes]:
+def evaluation_subset[Image: Referenced](
+    images: Sequence[Image], cap: int | None = SUBSET_CAP, seed: int = SEED
+) -> list[Image]:
     """Pick the frozen, stratified evaluation subset of a large reference.
 
     The subset depends only on the ids of the images (and on the seed), never on their order, so measuring
@@ -150,7 +185,7 @@ def evaluation_subset(
     if cap is None or len(images) <= cap:
         return list(images)
     counts = Counter(item.label for image in images for item in image.references)
-    strata: dict[str, list[ImageBoxes]] = {}
+    strata: dict[str, list[Image]] = {}
     for image in images:
         strata.setdefault(stratum_of(image, counts), []).append(image)
     share = quotas({name: len(items) for name, items in strata.items()}, cap)
@@ -163,7 +198,7 @@ def evaluation_subset(
     return [image for image in images if image.image_id in chosen]
 
 
-def bootstrap_weights(images: Sequence[ImageBoxes], resamples: int, seed: int) -> tuple[np.ndarray, int]:
+def bootstrap_weights(images: Sequence[Grouped], resamples: int, seed: int) -> tuple[np.ndarray, int]:
     """Draw how many times each image enters each resample, resampling whole groups.
 
     Args:

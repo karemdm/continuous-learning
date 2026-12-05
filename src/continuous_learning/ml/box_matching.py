@@ -219,6 +219,42 @@ def match_image_class(
     return kept, scores[order], sentinel[partner], len(own)
 
 
+def gather_class(
+    label: str,
+    parts: Sequence[tuple[np.ndarray, np.ndarray, np.ndarray, int]],
+    steps: int = len(IOU_THRESHOLDS),
+) -> ClassMatches:
+    """Gather the matched predictions of one class over all images, in score order (best first).
+
+    Args:
+        label: the class.
+        parts: for each image, in order, what ``match_image_class`` gave: the kept predictions, their scores,
+            the matched reference positions ``(T, P)`` and the number of reference boxes of the class.
+        steps: the number of IoU thresholds (``T``).
+
+    Returns:
+        The ``ClassMatches`` of the class.
+    """
+    positions = [part[0] for part in parts]
+    scores = [part[1] for part in parts]
+    partners = [part[2] for part in parts]
+    owners = [np.full(len(part[0]), number, dtype=np.int64) for number, part in enumerate(parts)]
+    score_all = np.concatenate(scores) if scores else np.zeros(0)
+    best_first = np.argsort(-score_all, kind="mergesort")
+    return ClassMatches(
+        label=label,
+        image=np.concatenate(owners)[best_first] if owners else np.zeros(0, dtype=np.int64),
+        prediction=np.concatenate(positions)[best_first] if positions else np.zeros(0, dtype=np.int64),
+        score=score_all[best_first],
+        reference=(
+            np.concatenate(partners, axis=1)[:, best_first]
+            if partners
+            else np.zeros((steps, 0), dtype=np.int64)
+        ),
+        references=np.array([part[3] for part in parts], dtype=np.int64),
+    )
+
+
 def match_dataset(
     images: Sequence[ImageBoxes],
     thresholds: Sequence[float] = IOU_THRESHOLDS,
@@ -238,40 +274,14 @@ def match_dataset(
         {item.label for image in images for item in image.references}
         | {item.label for image in images for item in image.predictions}
     )
-    result: list[ClassMatches] = []
-    for label in labels:
-        positions: list[np.ndarray] = []
-        scores: list[np.ndarray] = []
-        partners: list[np.ndarray] = []
-        owners: list[np.ndarray] = []
-        references = np.zeros(len(images), dtype=np.int64)
-        for number, image in enumerate(images):
-            kept, score, partner, references[number] = match_image_class(
-                image, label, thresholds, max_detections
-            )
-            positions.append(kept)
-            scores.append(score)
-            partners.append(partner)
-            owners.append(np.full(len(kept), number, dtype=np.int64))
-        score_all = np.concatenate(scores) if scores else np.zeros(0)
-        best_first = np.argsort(-score_all, kind="mergesort")
-        result.append(
-            ClassMatches(
-                label=label,
-                image=np.concatenate(owners)[best_first] if owners else np.zeros(0, dtype=np.int64),
-                prediction=np.concatenate(positions)[best_first]
-                if positions
-                else np.zeros(0, dtype=np.int64),
-                score=score_all[best_first],
-                reference=(
-                    np.concatenate(partners, axis=1)[:, best_first]
-                    if partners
-                    else np.zeros((len(thresholds), 0), dtype=np.int64)
-                ),
-                references=references,
-            )
+    return [
+        gather_class(
+            label,
+            [match_image_class(image, label, thresholds, max_detections) for image in images],
+            len(thresholds),
         )
-    return result
+        for label in labels
+    ]
 
 
 def interpolated_ap(matched: np.ndarray, n_reference: int) -> np.ndarray:

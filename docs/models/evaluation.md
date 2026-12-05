@@ -171,6 +171,25 @@ A detector is measured on the reference boxes (`ml/measure_boxes.py`, NumPy only
   reference lists every object) and **Missed** (a reference box left). `GET .../models/{n}/errors` works them out on
   demand from the answers of the version and the frozen subset, never under the saved threshold, and writes nothing.
 
+#### Instance segmentation
+
+An instance segmentation model is measured on the reference masks (`ml/measure_masks.py`, NumPy only, the same rules as
+detection):
+
+- **Matching and AP** are those of boxes with the IoU of the pixels (`ml/mask_matching.py`): per image and class the
+  predictions are taken from the best score down (at most 100) and each takes the free reference mask with the highest
+  mask IoU if it reaches 0.5, so a mask is matched once. **Mask mAP50** (primary) is the mean over classes of the AP
+  (101 recall points, the precision envelope). Every reference mask is one object; there are no crowd regions.
+- **Recall and precision** are given at one score threshold (IoU 0.5), all masks together and per class, each with its
+  interval; precision counts only the images whose reference lists every object.
+- The interval is the same seeded **group bootstrap**, the floor is 10 reference **masks** per class (below it:
+  **Not enough data**, no mAP), and n is given as images and masks with the source.
+- A large reference is measured on the same **frozen, stratified subset** of at most 300 images. The images are read
+  **one at a time**, so only the masks of one image are in memory.
+- For the "worst images" view the measure gives, for every image, its **IoU** (the mean over its reference masks of the
+  best IoU with a prediction of the class that passes the score threshold, 0 for a missed object), its matches, its
+  false positives and its misses, with the images listed from the worst.
+
 ### 2.4 Comparing two versions
 
 Every version keeps what it answered for every image nobody labelled when it was made (`answers.json`), so any
