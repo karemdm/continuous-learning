@@ -190,6 +190,29 @@ detection):
   best IoU with a prediction of the class that passes the score threshold, 0 for a missed object), its matches, its
   false positives and its misses, with the images listed from the worst.
 
+#### Semantic segmentation
+
+The measure follows the **output of the model**, not the type of the project: a model that answers `instance_masks` is
+measured as above, one that answers `region_probs` is measured on regions (`ml/measure_regions.py`, NumPy only). A
+project of objects (polygons and masks) gives the reference of regions as the union of the objects of each class
+(`reference_from_objects`; where two classes overlap, the later class takes the pixel).
+
+- The answer becomes a **class map**: the argmax of the probabilities, or background where the best probability is under
+  the threshold. Only the confusion matrix of each image is kept, so images are streamed and memory does not grow with
+  their number.
+- **Per-class IoU** is `tp / (tp + fp + fn)` and **Dice** `2 tp / (2 tp + fp + fn)` over all the pixels of the evaluation.
+  **mIoU** (primary) and **mean Dice** are means over classes; a class with no pixel in the reference or in the answer is
+  left out of the mean. **Pixel accuracy** (background included) is secondary: a large background makes it high.
+- On an image whose reference is not complete, its background pixels are ignored (the model may have found a real region
+  nobody drew); the measure says on how many images the background counted.
+- The interval is the seeded **group bootstrap**; the floor is 10 reference **images** that show the class (below it:
+  **Not enough data**, no mIoU; the classes that have enough keep their IoU and Dice); n is images and pixels.
+  Diffuse borders give a modest IoU even between people, so the interval and n always show.
+- The same measure with the class map of a person as the answer gives the **agreement** of a person with the reference.
+- For the views, every image has its IoU and its true positive, false positive and false negative pixels per class (worst
+  first), and `agreement_map` gives the pixels of the overlay of the answer over the reference (same class, only in the
+  answer, only in the reference, wrong class).
+
 ### 2.4 Comparing two versions
 
 Every version keeps what it answered for every image nobody labelled when it was made (`answers.json`), so any
