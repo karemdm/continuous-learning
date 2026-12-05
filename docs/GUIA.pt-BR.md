@@ -29,8 +29,9 @@ com CPU, em qualquer sistema operacional.
 | Imagens reservadas para medir | Reservar imagens (na importação ou em Dados) para que os rótulos só meçam o modelo; uma imagem reservada não mostra sugestões e sai da medida quando as caixas dela são salvas | disponível |
 | Caixas | Desenhar, selecionar, mover, redimensionar e apagar caixas com o mouse ou só com o teclado; desfazer e refazer; salvamento automático; marcar a imagem como completa ou uma classe como "não está aqui" para o modelo aprender o que é fundo | disponível para detecção |
 | Polígonos, pincel e clicar para segmentar | Editor próprio na tela de rotular | planejado |
-| Detecção por exemplo | Acha caixas a partir de poucas desenhadas, sem treino (SAM 2.1 e DINOv2); limiares e nível Provável calibrados nos exemplos; aprende de novo sozinha depois de imagens novas suficientes. Famílias que faltam são instaladas pelo app, com consentimento | disponível para detecção |
-| Regiões, anomaly, fine-tuning e exportação ONNX | Ver [models/](models/README.md); o tipo anomaly já pode ser adicionado (classe reservada Normal), a família ainda não é oferecida | planejado |
+| Detecção por exemplo | Acha caixas a partir de poucas desenhadas, sem treino: SAM 2.1 e DINOv2 (`det-matching-ntt`) ou OWLv2 (`det-matching-owlv2`, experimental); limiares e nível Provável calibrados nos exemplos; aprende de novo sozinha depois de imagens novas suficientes. Famílias que faltam são instaladas pelo app, com consentimento | disponível para detecção |
+| Fine-tuning e exportação ONNX | Detecção: fine-tuning de RF-DETR (`det-finetune-rfdetr`) ou D-FINE (`det-finetune-dfine`), ambos experimentais, com todas as caixas e full replay, warm start da versão anterior e exportação do modelo para ONNX | disponível para detecção; planejado para os outros tipos |
+| Regiões e anomaly | Ver [models/](models/README.md); o tipo anomaly já pode ser adicionado (classe reservada Normal), a família ainda não é oferecida | planejado |
 
 ## O ciclo
 
@@ -70,7 +71,7 @@ continuous-learning serve --open
 ```
 
 O servidor escuta só em `127.0.0.1` (porta 8095 por padrão) e guarda os dados em `~/.continuous-learning`. Para
-treinar e inferir modelos, instale também o extra `[ml]`. Veja o [README](../README.md) para o passo a passo.
+treinar e inferir modelos, instale também o extra `[ml]` e os extras das famílias que for usar: `[sam]`, `[owl]`, `[rfdetr]`, `[dfine]` e `[onnx]` (exportação). Veja o [README](../README.md) para o passo a passo.
 
 ## Modelos
 

@@ -23,9 +23,9 @@ the application: what it does, how it is built, the models it uses and how to wo
 | Images kept to measure | Reserve images (at import or in Data) so their labels only measure the model; a held image shows no suggestion and leaves the measure when its boxes are saved | available |
 | Boxes | Draw, select, move, resize and delete boxes with the mouse or with the keyboard alone; undo and redo; autosave; mark an image complete or a class "not here" so the model learns what is background | available for detection |
 | Polygons, brush, click-to-segment | Own annotation editor; exchange with CVAT, COCO and YOLO files | planned |
-| Detection by example | Find boxes from a few drawn ones with no training (SAM 2.1 and DINOv2); thresholds and the Likely level are calibrated on the examples; learns again on its own after enough new images | available for detection |
+| Detection by example | Find boxes from a few drawn ones with no training: SAM 2.1 and DINOv2 (`det-matching-ntt`) or OWLv2 (`det-matching-owlv2`, experimental); thresholds and the Likely level are calibrated on the examples; learns again on its own after enough new images | available for detection |
 | Regions and anomaly | Amorphous regions; defects learned from normal images (the anomaly type can be added with the reserved class Normal; its family is not offered yet) | planned |
-| Fine-tuning and ONNX export | Periodic fine-tuning with full replay; export a model to ONNX | planned |
+| Fine-tuning and ONNX export | Detection: fine-tune RF-DETR (`det-finetune-rfdetr`) or D-FINE (`det-finetune-dfine`), both experimental, on all your boxes with full replay, warm start from the previous version, and export of the model to ONNX; other annotation types | available for detection; planned for other types |
 
 Key ideas: a frozen foundation backbone (DINOv2) turns each image into an embedding that is computed once and
 cached, and a light head refits in milliseconds, so every labelled image is kept and nothing is forgotten;
@@ -49,8 +49,11 @@ Then, with the environment active:
 ```
 pip install .            # from a checkout
 pip install ".[ml]"      # adds torch and timm, for the models
-pip install ".[sam]"     # adds SAM 2.1, for Detection by example (needs git)
-pip install ".[onnx]"    # adds ONNX Runtime
+pip install ".[sam]"     # adds SAM 2.1, for Detection by example with SAM 2.1 + DINOv2 (needs git)
+pip install ".[owl]"     # adds transformers, for Detection by example with OWLv2 (experimental)
+pip install ".[rfdetr]"  # adds transformers and scipy, for fine-tuning with RF-DETR (experimental)
+pip install ".[dfine]"   # adds transformers and scipy, for fine-tuning with D-FINE (experimental)
+pip install ".[onnx]"    # adds ONNX Runtime, for exporting fine-tuned models to ONNX
 pip install ".[dev]"     # tests and tools, for contributors
 ```
 
