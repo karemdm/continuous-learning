@@ -1,0 +1,1 @@
+- On a narrow screen the reason next to Learn wraps under the button instead of running past the screen (#650).

@@ -717,7 +717,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
     .label-head { align-items: center; }
   .label-scope-host { flex: 1 1 calc(100% - 7rem); min-inline-size: 0; }  /* the title and the task share the first line */
   .label-progress { flex: 1 1 6rem; min-inline-size: 6rem; }  /* the progress and Learn again share the second */
-  .label-learn { flex: none; }
+  .label-learn { flex: 0 1 auto; max-inline-size: 100%; }  /* a long reason wraps under the button, never past the screen */
   .label-learn .btn { padding-inline: var(--space-2); font-size: var(--text-base); }
   .label-scope-host .scope-bar { inline-size: 100%; }  /* the two selects share the line */
   .label-scope-host .scope-field { flex: 1 1 0; min-inline-size: 0; }
