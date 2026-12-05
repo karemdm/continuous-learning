@@ -1,0 +1,1 @@
+- The anomaly guide gives the levels measured on a second split of KolektorSDD and Magnetic Tile (#668).

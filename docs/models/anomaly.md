@@ -71,13 +71,17 @@ the share of right answers below. "Labelled mix" is the rule without the weighti
 |---|---|---|---|---|
 | KolektorSDD (KSDD1), seed 0: bank 100 Normal of 25 parts, 26 defect images | 174 / 26 | 99.0 | Uncertain only (`unreachable`) | 163 of 164 (99%) |
 | Magnetic Tile, seed 0: bank 150 Normal, 193 defect images | 473 / 199 | 95.1 | 85 of 90 (94%); labelled mix 104 of 117 (89%) | 222 of 223 (100%) |
+| KolektorSDD (KSDD1), seed 1: bank 100 Normal of 25 parts, 27 defect images | 175 / 25 | 96.0 | Uncertain only (`unreachable`) | 166 of 172 (97%) |
+| Magnetic Tile, seed 1: bank 150 Normal, 186 defect images | 466 / 206 | 92.3 | Uncertain only (`unreachable`); labelled mix 104 of 113 (92%) | 220 of 223 (99%) |
 
 On KolektorSDD the calibrated half has 26 defect images: one-sided 95% needs at least 25 defects beyond the cut
 with no wrong answer, and the 100 Normal images cannot rule out that a few percent of new Normal images pass it,
 which at the expected mix (about 1 defect for 5 Normal images) is too many; so Likely abnormal is honestly
 unreachable there and every abnormal answer is Uncertain. On Magnetic Tile the calibrated half has more than half
 defect images while the images to predict have less than a third: weighting by the expected share moves the cut up
-and keeps the 90% aim where the labelled mix falls below it.
+and keeps the 90% aim where the labelled mix falls below it (seed 0). On the second split no cut passes both
+bounds and Likely abnormal is Uncertain only, although the labelled mix would have held 92% there: the rule gives
+up some Likely answers rather than promise a share it cannot back. Likely normal holds the aim on every split.
 
 **Measured** (`tools/eval_anomaly.py`, not shipped): the app's own worker on MVTec AD, 1 Normal image per category
 (one seeded draw), 448 px, ViT-S/14, CPU, foreground mask `auto`. Image AUROC (%):
