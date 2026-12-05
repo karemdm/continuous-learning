@@ -26,6 +26,8 @@ runs in a warm worker in `serve` mode while the annotation view is open.
   with the last two embeddings in memory. It stops when the annotation view closes (`POST /api/ml/sam/close`),
   after 10 minutes without a click, and when the server stops; a worker that died is started again by the next
   click. It runs outside the job queue: a decode is light, the encoder stays a job on the device lane.
+- **Screen**: the Click-to-segment tool (S) of Label uses these routes; markers, candidates and keys are in
+  [docs/UX.md](../UX.md) 4.1.
 
 ## The SAM 2.1 component (`sam21`)
 
@@ -56,7 +58,7 @@ commit, with `hydra-core` and `iopath`), not the third-party `sam2` package of P
 
 | Family id | Network | Licence | Size | CPU / GPU | ONNX | Notes | Status |
 |---|---|---|---|---|---|---|---|
-| `int-sam21` | SAM 2.1 tiny, small, base+, large | Apache-2.0 code and weights [Fact] | tiny 38.9 M [Fact] | tiny, small / all | encoder and decoder separately; official OpenVINO notebook [Fact] | default; [card](../../src/continuous_learning/ml/families/int-sam21/README.md) | available (API) |
+| `int-sam21` | SAM 2.1 tiny, small, base+, large | Apache-2.0 code and weights [Fact] | tiny 38.9 M [Fact] | tiny, small / all | encoder and decoder separately; official OpenVINO notebook [Fact] | default; [card](../../src/continuous_learning/ml/families/int-sam21/README.md) | available |
 | `int-mobilesam` | MobileSAM | Code Apache-2.0; weights [Verify] | 9.66 M [Fact] | good / good | export script [Fact] | fast mode; COCO mask AP 39.4 vs 46.1 for SAM [Fact] | planned |
 | `int-efficientsam` | EfficientSAM Ti, S | Apache-2.0; weights [Verify] | [Verify] | good / good | official ONNX [Fact] | | planned |
 | `int-efficientvitsam` | EfficientViT-SAM L0 | Apache-2.0 [Fact] | 34.8 M [Fact] | unmeasured / good | [Verify] | | planned |

@@ -62,6 +62,7 @@ import { emptyList } from "./review-empty.js";
 import { createShapeList } from "./shape-list.js";
 import { wordsFor } from "./shape-words.js";
 import { createPolygonEditor } from "./polygon-editor.js";
+import { askConsent } from "./learn-panel.js";
 
 const DEFAULT_TOOL = "box";  // a drag draws a box from the first image on: moving and selecting are the V tool
 const QUEUE_KEY = "label_queue";
@@ -360,6 +361,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     maskUrl: (id) => maskAt(queue.current()?.id ?? "", id),
     semantic: project.type === "semantic_segmentation",
     announce: (text) => announce(text),
+    segment: segmentService(),
   }) : createBoxEditor({
     host: canvas.layer("labels"),
     onCommit: (boxes, kind) => changed(boxes, kind),
@@ -1047,7 +1049,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
 
   /**
    * Choose a tool of the rail.
-   * @param {"select"|"box"|"polygon"|"brush"|"eraser"|"pan"} tool - the tool.
+   * @param {"select"|"box"|"polygon"|"brush"|"eraser"|"segment"|"pan"} tool - the tool.
    */
   function setTool(tool) {
     editor.setTool(tool);
@@ -1467,6 +1469,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     }
     q("#label-canvas").classList.remove("is-empty");
     editor.setImage(image.width, image.height);
+    editor.segmentImage?.(image.id, queue.itemAt(index + 1)?.id ?? null);
     review.setImage(image.width, image.height);
     review.open(image.id);
     errorLayer.refresh();
@@ -1588,6 +1591,38 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
+   * The keys of click-to-segment (issue #227); they come first, so Enter accepts, Backspace removes the last prompt
+   * and `,` and `.` walk the candidates while it is the tool.
+   * @returns {Object[]} the shortcuts.
+   */
+  function segmentKeys() {
+    const sam = editor.sam;
+    return [
+      { match: (event) => event.code === "KeyS" && !event.shiftKey, label: "S", description: () => t("ui.sam.keys.tool"), handler: () => setTool("segment") },
+      { match: (event) => isEnter(event) && !event.shiftKey && sam.hasCandidates() && !isTypingTarget(event.target), label: "Enter", description: () => t("ui.sam.keys.accept"), handler: () => sam.accept() },
+      { match: (event) => event.code === "Backspace" && sam.busy(), label: "Backspace", description: () => t("ui.sam.keys.remove_last"), handler: () => sam.removeLast() },
+      { match: (event) => (event.code === "Comma" || event.code === "Period") && !event.shiftKey && sam.active(), label: ", / .", description: () => t("ui.sam.keys.candidates"), handler: (event) => sam.walk(event.code === "Period" ? 1 : -1) },
+    ];
+  }
+
+  /**
+   * The calls of click-to-segment to the server (issue #227): prepare the images, decode the prompts, follow and
+   * cancel the encoder, ask the consent to download the weights and stop the warm worker when the view closes.
+   * @returns {Object} the service `mask-sam.js` takes.
+   */
+  function segmentService() {
+    const path = `/api/projects/${encodeURIComponent(project.id)}/ml/sam`;
+    return {
+      prepare: (imageIds, consent) => api(`${path}/prepare`, { method: "POST", body: { image_ids: imageIds, consent }, quiet: true }),
+      decode: (body) => api(`${path}/decode`, { method: "POST", body, quiet: true }),
+      job: (id) => api(`/api/jobs/${encodeURIComponent(id)}`, { quiet: true }),
+      cancel: (id) => api(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST", quiet: true }),
+      consent: (error) => askConsent(error.params, "ui.sam.consent_accept", `SAM 2.1 ${error.params?.variant ?? ""}`.trim()),
+      close: () => navigator.sendBeacon?.("/api/ml/sam/close"),
+    };
+  }
+
+  /**
    * The keys of the brush and the eraser (issue #226); they come first, so `[` and `]` size the brush and Enter and
    * the arrows drive the keyboard pen while one of them is the tool.
    * @returns {Object[]} the shortcuts.
@@ -1643,7 +1678,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   // ---------- keys ----------
   registerScopedHotkeys(
     [
-      ...(shaped ? [...brushKeys(), ...drawingKeys()] : []),
+      ...(shaped ? [...segmentKeys(), ...brushKeys(), ...drawingKeys()] : []),
       { match: (event) => review.acceptable() > 0 && event.shiftKey && event.code === "KeyA", label: "Shift + A", description: () => say("ui.boxes.keys.review_accept_all"), handler: () => threshold.askAcceptAll() },
       { codes: ["BracketLeft"], label: "[", description: () => say("ui.boxes.keys.threshold"), handler: () => threshold.step(-1) },
       { codes: ["BracketRight"], label: "]", description: () => say("ui.boxes.keys.threshold_more"), handler: () => threshold.step(1) },
@@ -1720,6 +1755,12 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     }
   }, { signal });
   signal.addEventListener("abort", () => session.flush(), { once: true });
+  if (shaped) {
+    // the warm worker of click-to-segment stops when the view closes or the page goes away
+    const closeSegment = () => editor.sam.close();
+    window.addEventListener("pagehide", closeSegment, { signal });
+    signal.addEventListener("abort", closeSegment, { once: true });
+  }
 
   const scopeBar = createScopeBar({ projectId: project.id, type: project.type, onChange: (next) => { writeSetting(scopeMemory, formatScope(next)); window.location.hash = sectionHref("label", next.task, next.job); } });
   scopeBar.setTasks(tasks);

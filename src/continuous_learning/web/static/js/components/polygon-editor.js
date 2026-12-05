@@ -10,7 +10,8 @@
  * selected one adds a 2 px `--selected-on-canvas` ring in the same black and white sandwich outside it, and its
  * holes get the two-tone hatch `--hatch-hole`. A mask (painted with the brush or imported) is its pixels in the class
  * colour on the canvas layer below the SVG (`mask-layer.js`); it is hit by its pixels, and the selected one gets the
- * same ring around its box. The brush and the eraser (`mask-brush.js`, issue #226) paint the masks.
+ * same ring around its box. The brush and the eraser (`mask-brush.js`, issue #226) paint the masks; click-to-segment
+ * (`mask-sam.js`, issue #227) makes them from clicks and a box.
  *
  * Tools: `polygon` (a click adds a vertex; the first vertex, Enter or a double click closes, Backspace removes the
  * last vertex, Esc cancels; the polygon just closed stays selected with its handles), `select` (a click selects the
@@ -33,6 +34,7 @@ import { keepChipsInside } from "./chip-fit.js";
 import { onColor } from "./class-chip.js";
 import { createMaskBrush } from "./mask-brush.js";
 import { createMaskLayer } from "./mask-layer.js";
+import { createMaskSam } from "./mask-sam.js";
 import { bitsHas, maskChanged } from "./mask-pixels.js";
 import {
   MIN_POINTS,
@@ -160,15 +162,16 @@ export function polygonClick({ count, onFirst, double }) {
  * @param {Function} options.maskUrl - gives the address of the PNG of a mask from its id.
  * @param {boolean} [options.semantic=false] - a semantic type: the brush paints one region per class.
  * @param {Function} [options.announce] - says a sentence to a screen reader.
+ * @param {Object|null} [options.segment=null] - the calls of click-to-segment to the server (`mask-sam.js`), or null.
  * @returns {Object} the editor, with the methods of the box editor (`setImage`, `setBoxes`, `boxes`, `select`,
  *   `selected`, `setHover`, `setTool`, `tool`, `setZoom`, `setFill`, `setPeek`, `nudge`, `resizeBy`, `addAtCentre`,
  *   `deleteSelected`, `deleteAll`, `setVisibility`, `duplicate`, `deleteBox`, `setClassOfSelected`, `cancel`, `walk`,
  *   `describe`, `sizeText`, `render`), the ones of polygons (`drawing`, `closeDraft`, `removeLastPoint`,
  *   `walkPoint`, `insertPoint`, `pickedPoints`, `mode`, `setMode`, `toggleMode`, `refresh`), the ones of masks
- *   (`brush`, the brush and the eraser, and `maskPng`, the pixels a save sends), plus `hud` and `options`, the
+ *   (`brush`, the brush and the eraser, `sam`, click-to-segment, `segmentImage`, and `maskPng`, the pixels a save sends), plus `hud` and `options`, the
  *   elements the screen places.
  */
-export function createPolygonEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf, maskUrl, semantic = false, announce = () => {} }) {
+export function createPolygonEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf, maskUrl, semantic = false, announce = () => {}, segment = null }) {
   const uid = (editors += 1);
   let shapes = [];
   let hiddenIds = new Set();
@@ -260,7 +263,35 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
     coarse,
     rasterize,
   });
-  const options = el("div", { class: "poly-options" }, polygonOptions, brush.options);  // always shown: no jump of the image on a change of tool
+  const sam = createMaskSam({
+    surface,
+    frame: canvasElement,
+    layer,
+    semantic,
+    service: segment,
+    shapes: () => shapes,
+    visible,
+    currentClass,
+    classOf,
+    pixels: (shape) => layer.stored(shape, maskUrl(shape.id)),
+    toImage,
+    newId: () => nextBoxId(taken),
+    commit: (next, kind, id) => {
+      const before = selectedId;
+      selectedId = id ?? null;
+      picked = new Set();
+      commit(next, kind);
+      if (selectedId !== before) {
+        onSelect(selectedId);
+      }
+    },
+    paintHud: () => paintHud(),
+    say: (key, params) => say(key, params),
+    coarse,
+    rasterize,
+    picture: () => canvasElement?.querySelector(".canvas-img") ?? null,
+  });
+  const options = el("div", { class: "poly-options" }, polygonOptions, brush.options, sam.options);  // always shown: no jump of the image on a change of tool
   addButton.addEventListener("click", () => setMode("add"));
   cutButton.addEventListener("click", () => setMode("cut"));
   snapBox.addEventListener("change", () => { snapEdges = snapBox.checked; });
@@ -614,9 +645,20 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
    * polygon and remove its last vertex (the ways without a keyboard or a double click).
    */
   function paintHud() {
-    const show = tool === "polygon" || brush.active() || (tool === "select" && selectedId !== null);
+    const show = tool === "polygon" || brush.active() || sam.active() || (tool === "select" && selectedId !== null);
     hud.hidden = !show;
     if (!show) {
+      return;
+    }
+    if (sam.active()) {
+      const now = sam.hud();
+      hudText.textContent = message !== null ? t(message.key, message.params) : t(now.key, now.params);
+      hud.classList.toggle("is-message", message !== null);
+      hudCount.hidden = now.count === "";
+      hudCount.textContent = now.count;
+      removeButton.hidden = true;
+      closeButton.hidden = true;
+      doneButton.hidden = true;
       return;
     }
     doneButton.hidden = !brush.active() || semantic || selectedId === null;
@@ -893,8 +935,8 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
   }
 
   surface.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0 || tool === "pan" || brush.active()) {
-      return;  // the brush and the eraser have their own listeners
+    if (event.button !== 0 || tool === "pan" || brush.active() || sam.active()) {
+      return;  // the brush, the eraser and click-to-segment have their own listeners
     }
     if (event.pointerType === "touch") {
       if (event.isPrimary) {
@@ -957,7 +999,7 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
   });
 
   surface.addEventListener("pointermove", (event) => {
-    if (brush.active()) {
+    if (brush.active() || sam.active()) {
       return;
     }
     const point = toImage(event);
@@ -1200,7 +1242,8 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
       swatch.hidden = true;
       showSnap(null);
       brush.setTool(next);
-      polygonOptions.hidden = brush.active();
+      sam.setTool(next);
+      polygonOptions.hidden = brush.active() || sam.active();
       surface.dataset.tool = next;
       render();
     },
@@ -1381,6 +1424,15 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
         return false;  // a digit during a stroke waits: one stroke is never split in two classes
       }
       const name = classOf(classId)?.name ?? "";
+      if (sam.active()) {
+        // click-to-segment: a digit chooses the class of the next mask, never the class of a mask already kept
+        if (selectedId !== null) {
+          select(null);
+        }
+        say("ui.sam.class", { name });
+        sam.refresh();
+        return false;
+      }
       if (brush.active() && semantic) {
         // in semantic segmentation the brush paints the region of the current class: a digit changes the
         // region the next stroke goes to, never the class of the region selected
@@ -1413,7 +1465,7 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
      * @returns {boolean} true when there was something to stop.
      */
     cancel() {
-      if (brush.escape()) {
+      if (sam.escape() || brush.escape()) {
         return true;
       }
       if (gesture !== null) {
@@ -1524,6 +1576,13 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
     sizeText,
     render,
     brush,
+    sam,
+    /**
+     * Give click-to-segment the image on screen and the next one (it prepares them).
+     * @param {string|null} id - the image.
+     * @param {string|null} next - the next image, or null.
+     */
+    segmentImage: (id, next) => sam.setImage(id, next),
     /**
      * Give the PNG a save sends for a mask: none when its pixels are the stored ones.
      * @param {Object} item - the mask as saved now.

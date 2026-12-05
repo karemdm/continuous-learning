@@ -50,7 +50,7 @@ function base64Of(blob) {
  * @param {Object} options - where it lives.
  * @param {HTMLElement} options.host - the surface of the shapes (the layer goes first, under the SVG).
  * @returns {Object} the layer: `element`, `stroke` (the canvas of the stroke being painted, above the masks),
- *   `setImage`, `grid`, `render`, `tinted`, `load`, `stored`, `pixelsOf` and `encode`.
+ *   `setImage`, `grid`, `decode`, `render`, `tinted`, `load`, `stored`, `pixelsOf` and `encode`.
  */
 export function createMaskLayer({ host }) {
   const element = el("canvas", { class: "mask-layer", "aria-hidden": "true" });
@@ -141,6 +141,12 @@ export function createMaskLayer({ host }) {
       tints = new Map();
     },
     grid: () => grid,
+    /**
+     * Read a PNG (a candidate of click-to-segment, as a `data:` address) into bits on the grid of the image now.
+     * @param {string} url - its address.
+     * @returns {Promise<Object|null>} the bits, or null when it cannot be read or is empty.
+     */
+    decode: (url) => read(url, grid),
     /**
      * Draw the masks, in order, each in its colour at its opacity; pictures of masks no longer drawn are let go.
      * @param {Array<{bits: Object, color: string, alpha: number}>} items - what to draw.

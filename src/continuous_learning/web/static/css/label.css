@@ -1358,6 +1358,13 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .poly-hud:has(> .poly-hud-count[hidden]) { display: none; }  /* nothing to count: no empty pill */
 }
 
+/* ---------- click-to-segment in the option strip (components/mask-sam.js, issue #227) ---------- */
+.sam-options { display: contents; }
+.sam-options[hidden], .sam-options [hidden] { display: none; }
+.sam-strip { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); font-size: var(--text-sm); }
+.sam-strip.is-error { color: var(--text); font-weight: var(--weight-strong); }
+@media (pointer: fine) and (min-width: 768px) { .sam-sign { display: none; } }
+
 /* ---------- the brush and the eraser in the option strip (components/mask-brush.js, issue #226) ---------- */
 .poly-group { display: contents; }
 .poly-group[hidden] { display: none; }

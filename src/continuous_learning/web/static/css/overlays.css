@@ -473,3 +473,118 @@
   pointer-events: none;
 }
 .brush-ring[hidden], .brush-leader[hidden] { display: none; }
+
+/* ---------- click-to-segment (components/mask-sam.js, issue #227; design of #203 section 4) ---------- */
+/* the markers: a black glyph on white, 2 px black ring and 1 px white halo, never a colour accent; a circle adds,
+   a diamond removes; hollow while the image is prepared */
+.sam-markers { position: absolute; inset: 0; pointer-events: none; }
+.sam-marker {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  inline-size: calc(var(--k) * 24);
+  block-size: calc(var(--k) * 24);
+  padding: 0;
+  translate: -50% -50%;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.sam-marker::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--k) * 4);
+  border-radius: 50%;
+  background: var(--handle-fill);
+  box-shadow: inset 0 0 0 calc(var(--k) * 2) var(--handle-ring), 0 0 0 calc(var(--k) * 1) var(--handle-fill);
+}
+.sam-marker.is-negative::before { border-radius: 0; rotate: 45deg; inset: calc(var(--k) * 5); }
+.sam-glyph { position: relative; color: var(--handle-ring); font: 700 calc(var(--k) * 14) / 1 var(--mono); }
+.sam-marker.is-waiting::before { background: transparent; box-shadow: inset 0 0 0 calc(var(--k) * 2) var(--handle-ring), 0 0 0 calc(var(--k) * 1) var(--handle-fill), inset 0 0 0 calc(var(--k) * 3) var(--handle-fill); }
+.sam-marker.is-waiting .sam-glyph { color: var(--handle-fill); text-shadow: 0 0 calc(var(--k) * 1) var(--handle-ring), 0 0 calc(var(--k) * 1) var(--handle-ring); }
+.sam-marker:focus-visible { outline: calc(var(--k) * 2) solid var(--selected-on-canvas); outline-offset: calc(var(--k) * 2); }
+@media (pointer: coarse) { .sam-marker { inline-size: calc(var(--k) * 44); block-size: calc(var(--k) * 44); } .sam-marker::before { inset: calc(var(--k) * 14); } .sam-marker.is-negative::before { inset: calc(var(--k) * 15); } }
+/* the box prompt: a solid 2 px --prompt-box line between a black line inside and a white one outside */
+.sam-box {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  box-shadow:
+    inset 0 0 0 calc(var(--k) * 1) var(--handle-ring),
+    0 0 0 calc(var(--k) * 2) var(--prompt-box),
+    0 0 0 calc(var(--k) * 3) var(--handle-fill);
+  pointer-events: none;
+}
+/* the preview of the current candidate: the class colour at 50 % with a solid edge and a white and black halo */
+.sam-preview {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  z-index: 2;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 1px var(--handle-fill)) drop-shadow(0 0 1px var(--handle-ring));
+  pointer-events: none;
+}
+/* the pill of the encoder: 28 px, bottom centre of the canvas */
+.sam-pill {
+  position: absolute;
+  inset-block-end: var(--space-3);
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-inline-size: calc(100% - 2 * var(--space-3));
+  min-block-size: 28px;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: var(--text-sm);
+}
+.sam-pill[hidden] { display: none; }
+.sam-pill-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the popover of the candidates: three thumbnails next to the last point */
+.sam-candidates {
+  position: absolute;
+  z-index: 6;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.sam-candidates[hidden] { display: none; }
+.sam-candidate-list { display: flex; gap: var(--space-2); }
+.sam-candidate {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.sam-candidate[aria-checked="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); font-weight: var(--weight-strong); }
+.sam-thumb { inline-size: var(--candidate-thumb); block-size: var(--candidate-thumb); border-radius: 2px; background: var(--surface-2); }
+.sam-best { font-size: var(--text-xs, 0.75rem); color: var(--text-2); }
+.sam-candidate-hint { color: var(--text-2); font-size: var(--text-sm); }
+@media (max-width: 767px) {
+  /* a phone: a strip of three thumbnails above the bar, not a popover by the point */
+  .sam-candidates { inset-inline: var(--space-2) !important; inset-block: auto var(--space-2) !important; justify-items: center; }
+  .sam-candidate-hint { display: none; }
+  .sam-pill { inset-block-end: auto; inset-block-start: var(--space-2); }
+}
+.sam-spin { display: grid; }
+.sam-spin .icon { inline-size: 0.9rem; block-size: 0.9rem; animation: spin 1.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .sam-spin .icon { animation: none; } }

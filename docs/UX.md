@@ -450,7 +450,7 @@ the interface offers one at a time today.
 
 ### 4.1 Label
 
-**Workspace layout** (built; click-to-segment waits for its tool): Label is a
+**Workspace layout** (built): Label is a
 viewport-fit workspace (`100dvh` minus the header, from 768 px up). Panels scroll inside themselves and the canvas
 takes all the remaining space, so the image is as large as the screen allows and the page does not scroll: at least 60%
 of the window width at 1280 px (queue collapsed). While the workspace shows, the sidebar keeps only its icons.
@@ -581,8 +581,8 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   left of the image): the queue button, the tools of the active type and
   the image adjustments. Tools belong to the type and the rail shows only the ones that exist (no ghosts): `Classify`
   for classification; `Select/move (V) | Box (B) | Pan (hold Space)` for detection; `Select/move (V) | Polygon (P) |
-  Brush (R) | Eraser (E) | Pan (hold Space)` for the two segmentation types; the planned `Click-to-segment (S)` comes
-  in when the type gains it (`TOOLS` in `label-tools.js`). Zoom is the bottom bar, the
+  Brush (R) | Eraser (E) | Click-to-segment (S) | Pan (hold Space)` for the two segmentation types (`TOOLS` in
+  `label-tools.js`). Zoom is the bottom bar, the
   wheel, a pinch and `+ - 0 F`. `T` goes to the next annotation type of the project (the switcher of the top bar).
 - **Canvas layers**, bottom to top (the stack is built in `label-canvas.js`; `image` and the boxes in `labels` are drawn): `image` <
   `reference` (hidden; it never reaches this screen, planned as a layer for Review) < `human labels` < `suggestions` (dashed) < `heatmap` < `selection and
@@ -859,8 +859,20 @@ the pen (the first `Esc` lifts it, the second ends the object). On a phone the r
 are 16/32/64 screen pixels, a second finger cancels the stroke, a pen ignores the palm, and the first pick of the
 brush says that painting is easier on a tablet or a computer. The mask is the truth; the polygon is one way to edit
 it.
-**Click-to-segment** (planned) `S`: left click positive, right click negative, `Enter` accepts, `Esc` discards; shows
-"Computing the image (first time about N s)" because the encoder runs once per image.
+**Click-to-segment** (built) `S`: a click adds a positive point (a black `+` in a white circle), a right click or
+Alt+click a negative one (a `−` in a diamond); the markers use the black and white ring, never the colours of
+success or danger, and a click on a marker removes it. Dragging more than 4 px draws a box prompt (2 px
+`--prompt-box` line in the same sandwich); "Points | Box" in the option strip picks what a drag means and a phone
+gets a "+/-" toggle for the next tap, back to "+" after each mask. The candidates (Part, Piece, Whole) show as 64 px
+thumbnails beside the prompts (a strip at the bottom on a phone); `,` and `.` walk them and "Best guess" marks one only
+when every candidate has a predicted IoU, never the number. `Enter` or Accept keeps the mask as a label of the
+person (a new instance, or added to the class region in semantic segmentation without touching other classes),
+`Esc` or Discard drops the prompts, `Backspace` removes the last prompt and the tool stays for the next object. A
+mask over 80% of the image shows a strip that suggests a negative click or the brush. The image is encoded once
+(a job on the device lane): a pill says "Computing the image (first time, about N s)" or "a few seconds" before it
+was measured, with Cancel, and the markers stay hollow until it is ready; the next image is encoded ahead. A slow
+first click says "Computing the mask…"; a failure shows a strip with Try again. Nothing is suggested on images kept
+to measure, and a label of the person is never overwritten.
 
 Keyboard alternatives for drawing: arrow keys move a vertex or box 1 px (Shift 10 px); click-click instead of
 drag (WCAG 2.5.7).

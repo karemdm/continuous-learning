@@ -1,0 +1,1 @@
+- Segmentation types gain click-to-segment (S) in the Label workspace: positive and negative clicks or a box prompt, three candidate masks with thumbnails and "Best guess", Enter to keep the mask as a label of the person, Esc to discard, Backspace for the last prompt; the image is encoded once with a pill and Cancel, the next one ahead; a +/- toggle on a phone (#227).

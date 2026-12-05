@@ -436,13 +436,14 @@ def test_the_tool_rail_lists_only_tools_that_exist_and_the_tabs_only_panels_that
     tools = read_static("js", "components", "label-tools.js")
     assert re.search(r"export const TOOLS = \{\s*classification: \[\{", tools)
     # classification has one tool, detection Select, Box and Pan,
-    # segmentation Select, Polygon, Brush, Eraser and Pan
-    assert tools.count('{ id: "') == 9
+    # segmentation Select, Polygon, Brush, Eraser, Click-to-segment and Pan
+    assert tools.count('{ id: "') == 10
     assert re.findall(r'\{ id: "([a-z]+)", icon', tools) == [
         "select",
         "polygon",
         "brush",
         "eraser",
+        "segment",
         "pan",
         "classify",
         "select",
@@ -3424,7 +3425,7 @@ def test_label_of_a_segmentation_type_opens_the_workspace_of_shapes_with_the_pol
     assert "editor = shaped ? createPolygonEditor({" in screen and "shapes: shaped" in screen
     # P, M and the walk of the points only in a segmentation type; B only in a type of boxes
     assert '...(shaped ? polygonKeys() : [{ codes: ["KeyB"]' in screen
-    assert "...(shaped ? [...brushKeys(), ...drawingKeys()] : [])," in screen
+    assert "...(shaped ? [...segmentKeys(), ...brushKeys(), ...drawingKeys()] : [])," in screen
     assert "say(known.key)" in screen and 't("ui.boxes.' not in screen
     assert "polygon:" in read_static("js", "shell", "icons.js")
     draw = read_static("js", "components", "draw-mode.js")
@@ -3667,7 +3668,7 @@ def test_the_brush_size_steps_presets_and_ring_follow_the_design():
 
 def test_the_brush_lives_in_the_polygon_workspace_with_its_keys_and_texts():
     screen = read_static("js", "components", "box-screen.js")
-    assert "...(shaped ? [...brushKeys(), ...drawingKeys()] : [])" in screen
+    assert "...(shaped ? [...segmentKeys(), ...brushKeys(), ...drawingKeys()] : [])" in screen
     assert 'codes: ["KeyR"]' in screen and "brush.penToggle()" in screen and "brush.penMove(" in screen
     assert 'event.code === "KeyE" && !shaped' in screen  # E is the eraser there, not the error layer
     assert 'semantic: project.type === "semantic_segmentation"' in screen
@@ -3705,3 +3706,80 @@ def test_answering_the_last_suggestion_keeps_the_image_open_until_it_is_marked_c
         body = screen[screen.index(name) :]
         body = body[: body.index("\n  }\n")]
         assert "sayAllAnswered()" in body and "queue.move(1)" not in body, name
+
+
+SAM_NAMES = "candidateKey, decodeBody, isDrag, isWide, preparingText, relativeBox, stepCandidate"
+
+
+@needs_node
+def test_click_to_segment_names_the_candidates_and_walks_them():
+    expression = (
+        "[[0, 1, 2].map((index) => candidateKey(index, 3)), candidateKey(0, 1),"
+        " stepCandidate(2, 1, 3), stepCandidate(0, -1, 3), stepCandidate(0, 1, 0)]"
+    )
+    shown = node_json(("components", "mask-sam.js"), SAM_NAMES, expression)
+    assert shown == [
+        ["ui.sam.candidate.part", "ui.sam.candidate.piece", "ui.sam.candidate.whole"],
+        "ui.sam.candidate.single",
+        0,
+        2,
+        0,
+    ]
+
+
+@needs_node
+def test_click_to_segment_tells_a_click_from_a_box_and_writes_the_prompts():
+    expression = (
+        "[isDrag([0, 0], [3, 2]), isDrag([0, 0], [4, 3]), relativeBox([0.8, -0.2], [0.2, 0.5]),"
+        " decodeBody('i1', [{point: [0.1, 0.2], positive: true},"
+        " {point: [0.3, 0.4], positive: false}], null),"
+        " decodeBody('i1', [], [0, 0, 1, 1])]"
+    )
+    shown = node_json(("components", "mask-sam.js"), SAM_NAMES, expression)
+    assert shown == [
+        False,
+        True,
+        [0.2, 0, 0.8, 0.5],
+        {"image_id": "i1", "points": [[0.1, 0.2, 1], [0.3, 0.4, 0]]},
+        {"image_id": "i1", "points": [], "box": [0, 0, 1, 1]},
+    ]
+
+
+@needs_node
+def test_click_to_segment_says_about_n_seconds_only_when_measured_and_warns_on_a_wide_mask():
+    expression = "[preparingText(null), preparingText(0), preparingText(7.6).key, isWide(0.81), isWide(0.8)]"
+    shown = node_json(("components", "mask-sam.js"), SAM_NAMES, expression)
+    assert shown[0] == {"key": "ui.sam.preparing.unknown", "params": {}} and shown[1] == shown[0]
+    assert shown[2:] == ["ui.sam.preparing.about", True, False]
+
+
+def test_click_to_segment_is_a_tool_of_the_segmentation_types_with_its_keys_and_texts():
+    sam = read_static("js", "components", "mask-sam.js")
+    editor = read_static("js", "components", "polygon-editor.js")
+    screen = read_static("js", "components", "box-screen.js")
+    assert "createMaskSam(" in editor and "segment: segmentService()," in screen
+    assert "editor.segmentImage?.(image.id, queue.itemAt(index + 1)?.id ?? null);" in screen
+    assert 'window.addEventListener("pagehide", closeSegment, { signal });' in screen
+    assert 'navigator.sendBeacon?.("/api/ml/sam/close")' in screen
+    # a label of the person is never changed: in a semantic type the other classes are taken out of the mask
+    assert 'added = combine(added, host.pixels(shape), "subtract");' in sam
+    assert 'source: "human"' in sam
+    # "Best guess" only when the server rated every candidate (best is null otherwise)
+    assert "if (index === best) {" in sam
+    draw = read_static("js", "components", "draw-mode.js")
+    assert 'segment: "ui.label.tool.segment_short"' in draw and 'segment: "segment"' in draw
+    assert "segment:" in read_static("js", "shell", "icons.js")
+    css = read_static("css", "overlays.css")
+    assert ".sam-marker.is-negative::before" in css and "var(--prompt-box)" in css
+    assert "--ok" not in css.split("click-to-segment (components/mask-sam.js")[1]
+    assert "--danger" not in css.split("click-to-segment (components/mask-sam.js")[1]
+    texts = {
+        language: json.loads(
+            (STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8")
+        )
+        for language in ("en", "pt")
+    }
+    assert texts["en"]["ui.sam.best"] == "Best guess" and texts["pt"]["ui.sam.best"] == "Melhor palpite"
+    assert texts["en"]["ui.sam.hud.alt"] == "Alt+click: add −"
+    for key in re.findall(r'"(ui\.(?:sam|label\.tool\.segment)[a-z_.]*)"', sam + editor + screen + draw):
+        assert all(key in found or f"{key}.other" in found for found in texts.values()), key
