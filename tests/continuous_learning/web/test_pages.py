@@ -432,6 +432,17 @@ def test_the_canvas_has_the_five_layers_in_order_and_the_filter_is_view_only():
     assert ".canvas-layer { position: absolute; inset: 0; pointer-events: none; }" in css
 
 
+def test_the_canvas_fits_the_image_again_when_the_strips_around_it_settle():
+    script = read_static("js", "components", "label-canvas.js")
+    # the frame remembers the panel size it was placed for and checks it on the next animation frame, since the
+    # resize observer stays silent when the panel goes back to its size after a passing redraw of the strips (#682)
+    assert "placedFor = `${box.width}x${box.height}`;" in script
+    assert "settling = requestAnimationFrame(() => {" in script
+    assert "if (`${box.width}x${box.height}` !== placedFor) {" in script
+    assert "    onZoom(zoom);\n    settle();\n  }" in script
+    assert "new ResizeObserver(apply).observe(element);" in script
+
+
 def test_the_tool_rail_lists_only_tools_that_exist_and_the_tabs_only_panels_that_exist():
     tools = read_static("js", "components", "label-tools.js")
     assert re.search(r"export const TOOLS = \{\s*classification: \[\{", tools)

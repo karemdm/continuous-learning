@@ -54,6 +54,8 @@ export function createLabelCanvas({ onZoom, onSwipe, onDoubleTap = () => false }
   let lastTap = null;  // where and when the last tap of a finger ended
   let tapUsedAt = 0;
   let tapStart = null;
+  let placedFor = "";  // the panel size the frame was last placed for
+  let settling = 0;  // the animation frame that checks the frame again
 
   const picture = el("img", { class: "canvas-img", alt: "", decoding: "async", draggable: "false" });
   const layers = new Map(LAYERS.map((name) => [name, el("div", { class: "canvas-layer", "data-layer": name })]));
@@ -88,6 +90,7 @@ export function createLabelCanvas({ onZoom, onSwipe, onDoubleTap = () => false }
    */
   function placeFrame() {
     const box = element.getBoundingClientRect();
+    placedFor = `${box.width}x${box.height}`;
     if (!size || box.width === 0 || box.height === 0) {
       Object.assign(frame.style, { inset: "0", inlineSize: "", blockSize: "" });
       return;
@@ -101,6 +104,25 @@ export function createLabelCanvas({ onZoom, onSwipe, onDoubleTap = () => false }
       insetBlockStart: `${(box.height - height) / 2}px`,
       inlineSize: `${width}px`,
       blockSize: `${height}px`,
+    });
+  }
+
+  /**
+   * Place the frame again on the next animation frame when the panel has another size by then. A new image is
+   * shown while the strips around the panel are being redrawn (the review strip, the slider row): the panel is
+   * measured in that passing state, and when it is back to its size before the change the resize observer never
+   * fires, so the image would stay fitted to a height it does not have (#682).
+   */
+  function settle() {
+    if (settling) {
+      return;
+    }
+    settling = requestAnimationFrame(() => {
+      settling = 0;
+      const box = element.getBoundingClientRect();
+      if (`${box.width}x${box.height}` !== placedFor) {
+        apply();
+      }
     });
   }
 
@@ -126,6 +148,7 @@ export function createLabelCanvas({ onZoom, onSwipe, onDoubleTap = () => false }
     stage.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
     element.classList.toggle("is-zoomed", zoom > 1);
     onZoom(zoom);
+    settle();
   }
 
   /**

@@ -587,7 +587,9 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
 - **Canvas layers**, bottom to top (the stack is built in `label-canvas.js`; `image` and the boxes in `labels` are drawn): `image` <
   `reference` (hidden; it never reaches this screen, planned as a layer for Review) < `human labels` < `suggestions` (dashed) < `heatmap` < `selection and
   handles` < `HUD` (planned). All layers share one frame, the rectangle the fitted image covers, in image
-  coordinates, so zoom and pan move them together; `canvas.layer(name)` gives the container a tool draws into. A small
+  coordinates, so zoom and pan move them together; the frame follows the free height of the panel between the strips
+  above it and the bottom bar, and is placed again on the next animation frame when a strip appears or goes while an
+  image opens, so the bottom rows of a short window are never under the bottom bar; `canvas.layer(name)` gives the container a tool draws into. A small
   **Layers** popover in the canvas corner (eye icon and opacity slider per layer) is planned for when there is more
   than one layer to show; until then the fill of the boxes is the `Fill` button of the bottom bar and `O`. Boxes and
   their handles are elements placed in percent of the frame (`box-editor.js`), masks will be a second canvas; labels
