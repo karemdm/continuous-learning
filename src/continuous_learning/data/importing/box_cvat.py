@@ -69,7 +69,7 @@ def _refuse(path: Path, *_: object) -> None:
     raise BoxFileUnsafe(str(path))
 
 
-def _parse(path: Path) -> ElementTree.Element:
+def parse_xml(path: Path) -> ElementTree.Element:
     """Read an XML file into a tree, refusing a DOCTYPE and any entity declaration.
 
     The parser of the standard library expands entities, so a file that declares them (a "billion laughs"
@@ -99,7 +99,7 @@ def _parse(path: Path) -> ElementTree.Element:
     return builder.close()
 
 
-def _declared(root: ElementTree.Element) -> list[str]:
+def declared_labels(root: ElementTree.Element) -> list[str]:
     """Read the label names the ``<meta>`` declares.
 
     Args:
@@ -131,7 +131,7 @@ def scan_cvat(path: Path, images_folder: Path | None = None) -> BoxScan:
     try:
         if path.stat().st_size > FILE_MAX:
             raise BoxFileNotReadable(str(path))
-        root = _parse(path)
+        root = parse_xml(path)
     except (OSError, expat.ExpatError) as error:
         raise BoxFileNotReadable(str(path)) from error
     if root.tag != "annotations":
@@ -162,4 +162,4 @@ def scan_cvat(path: Path, images_folder: Path | None = None) -> BoxScan:
                 else:
                     entry.boxes.append(made)
     ordered = sorted(by_file.values(), key=lambda entry: str(entry.candidate.path))
-    return BoxScan(CVAT, ordered, _declared(root), missing, ambiguous=ambiguous)
+    return BoxScan(CVAT, ordered, declared_labels(root), missing, ambiguous=ambiguous)

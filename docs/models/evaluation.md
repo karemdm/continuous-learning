@@ -92,7 +92,9 @@ teaches with all of them. The examples are spread over groups: an image's group 
 embedding when the project has one for it (section 5), else its import folder. Embeddings come after an import, so
 the first import of a dataset spreads over folders; an image already embedded in the project (an import into a
 project whose images were embedded) is drawn by its near-duplicate group. Images without a class name are imported unlabelled. The choice
-concerns the classes of the classification type; masks found next to the images are kept as masks as before.
+concerns the classes of the classification type; masks found next to the images are kept as masks as before. The
+imports with boxes and with polygons and masks (COCO, YOLO or YOLO-seg, CVAT XML, mask PNG) ask the same question; an
+image is drawn by the rarest class it has in the import.
 
 ### 2.2 Simulated learning curve
 

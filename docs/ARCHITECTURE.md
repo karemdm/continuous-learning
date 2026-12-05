@@ -112,7 +112,7 @@ The code under `src/continuous_learning/` is organised by functionality:
 | `core/` | `config`, `errors`, `storage` (atomic JSON), `workspace`, `system_folders`, `scheduler` (the job queue) |
 | `projects/` | `projects`, `classes`, `annotation_types`, `tasks` |
 | `data/` | `images`, `thumbnails`, `masks`, `dataset_export`, `box_formats` (the COCO, YOLO and CVAT XML files of an export) |
-| `data/importing/` | `jobs` (the `import_images` job), `labeled_import`, `labeled_folder`, `labeled_csv`, `reference_split`, and for boxes `box_import`, `box_scan`, `box_coco`, `box_yolo`, `box_cvat` |
+| `data/importing/` | `jobs` (the `import_images` job), `labeled_import`, `labeled_folder`, `labeled_csv`, `reference_split`, and for boxes `box_import`, `box_scan`, `box_coco`, `box_yolo`, `box_cvat`; for polygons and masks `shape_import`, `shape_scan`, `shape_coco`, `shape_yolo`, `shape_cvat`, `shape_masks`, `mask_import` |
 | `labeling/` | `labels`, `label_index` |
 | `ml/` | embeddings, heads, learning, the most useful order (`ranking`), fine-tuning (`finetune`, `split`), model versions (`models`, `versions`, `promote`, `compare`, `compare_boxes`, `model_export`), the anomaly threshold, levels and measure (`anomaly`), the learning of the anomaly type (`anomaly_learn`), device probe, families and components, and `workers/` (the only code that imports torch) |
 | `web/` | `app`, `pages`, `guard`, `errors`, `api/` (one router per resource), `templates/`, `static/` |
@@ -713,6 +713,42 @@ a `BoxScan`: the images the file lists that exist, with the boxes of each, alrea
   (`set`, `replaced`, `kept`, `same`, `unlabeled`, `in_import`, `taught`, `reference`, `boxes`, `reference_boxes`,
   `complete`, `refused`, `refused_items`, `skipped`, `classes_created`, `conflicts` with box counts, `missing`,
   `unlisted`, `purpose`, `per_class`, `seed`, `format`).
+
+#### Polygons and masks: import from COCO, YOLO-seg, CVAT XML and mask PNG
+
+The segmentation types follow the same steps as boxes (`data/importing/shape_import.py`; the readers are
+`shape_coco.py`, `shape_yolo.py`, `shape_cvat.py` and `shape_masks.py`, which turn a source into a `ShapeScan`: the
+images found, with the shapes of each by class name in the order of the source; `shape_scan.py` turns a shape into
+pixels only when it is needed, so a large file is never held as masks in memory).
+
+- **Sources.** COCO: `segmentation` as polygons in pixels (the parts of one object are joined), uncompressed or
+  compressed RLE (the string of the COCO API is decoded here), `iscrowd` read. YOLO-seg: a folder as for YOLO, each line
+  `class x1 y1 x2 y2 ...` relative (a box line is refused). CVAT XML 1.1: `<polygon>` and `<mask>` (runs inside its box,
+  row by row); other shapes are refused, `<tag>` ignored; the same XML safety as for boxes. Mask PNG: a folder whose
+  masks are paired with the images as an import pairs them (3.1); each pixel value other than 0 is a region named by
+  `classes.txt`, `obj.names` or a `data.yaml` (value 0 first) or by its number; an image with no mask is `unlisted`.
+- **What is stored.** `instance_segmentation` keeps each object: a polygon of one ring stays a polygon (clamped; one
+  with more than 10,000 vertices becomes a mask), a polygon in several parts, a run-length and a region of a mask file
+  become masks (a region of a mask file gives one object per part); a crowd region is refused (`shape_crowd`).
+  `semantic_segmentation` keeps one mask per class: the shapes are painted in source order (CVAT `z_order` then
+  document order, COCO annotation id, YOLO-seg line order), the later one winning where two overlap, even-odd inside one
+  polygon. Overlapping instances are kept.
+- **Refused shapes**: `shape_kind` (a box, line, points or another shape that is not a region), `shape_invalid` (too
+  few points, values that are not numbers, a run-length or mask file that does not fit the image), `shape_crowd`,
+  `shape_empty` (no pixel inside the image, checked on apply). They are counted and the first 200 listed with their
+  image; `complete` and `all_listed` work as for boxes.
+- **Preview** (`POST .../labeled-import/shapes/preview`, `format` and a segmentation `type` required): the names with
+  their shapes and images and whether the source declares them (`known`: a value or class number with no name is
+  unknown), the images with and without shapes, `polygons` and `masks`, `stored_as` (`masks` or `as_found`), the
+  refused shapes by reason and, for a semantic type, `overlaps` (images where shapes of different names overlap, "the
+  later one is kept") with their names.
+- **Apply** (`POST .../labeled-import/shapes`): the body of the import with boxes. The job (`params.source: shapes`)
+  writes examples with `Labels.import_shapes` and references with `Labels.import_shape_reference`; the result `labels`
+  has the counts of boxes with `objects` and `reference_objects` instead of boxes, `shapes: true`, and `overlaps` (up to
+  200 images, each `{image, pairs: [{under, over, pixels}]}` with class names), `overlaps_omitted` and
+  `overlap_images`. A second import of the same source changes nothing (`same`). Round trip (tested for the four
+  formats): the IoU of each class or object with what was written is above 0.99, measured outside the overlapped
+  pixels for a semantic type.
 
 ### 3.3 Embedding cache
 

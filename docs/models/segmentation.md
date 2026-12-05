@@ -29,6 +29,17 @@ semantic type reads its regions as the union of every object of each class, the 
 classes overlap. Mask files are written before the label, under a name that changes with the content, and the
 files no label points to are removed after each write.
 
+Labels come in from files with Data > Import with labels: COCO (polygons, uncompressed and compressed RLE,
+`iscrowd`), YOLO-seg, CVAT XML 1.1 (`<polygon>`, `<mask>`) and a folder of mask PNG files next to the images (a
+class per pixel value, named by a `classes.txt` or `data.yaml` when there is one). The preview counts the masks and
+polygons found, lists each class name (or pixel value) to map to a class, and says how they are stored: for
+instances a polygon stays a polygon and the rest become masks; for regions everything becomes one mask per class,
+painted in the order of the file (CVAT z-order then document order, COCO annotation id, YOLO-seg line order), the
+later shape winning where two classes overlap. The preview says how many images have overlapping regions and the
+report lists them with the overlapped pixels for each pair of classes; overlapping instances are kept. Shapes that
+are not regions (boxes, lines, points), crowd regions for instances and shapes with no pixel inside the image are
+refused and counted with their reason ([ARCHITECTURE.md 3.2](../ARCHITECTURE.md)).
+
 The masks an import paired with the images become labels once each pixel value is given a class: one mask
 per class for regions, one per part for instances. As for boxes, some images teach and the rest can be kept
 to measure; a reference is never shown in Label and never teaches. "Keep to measure" and "use as examples"

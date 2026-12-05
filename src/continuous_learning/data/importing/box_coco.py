@@ -33,7 +33,7 @@ from continuous_learning.data.importing.box_scan import (
 FILE_MAX = 1024 * 1024 * 1024  # a COCO file larger than this is refused instead of read whole
 
 
-def _number(value: Any) -> float | None:
+def finite_number(value: Any) -> float | None:
     """Read a finite number.
 
     Args:
@@ -47,7 +47,7 @@ def _number(value: Any) -> float | None:
     return float(value)
 
 
-def _load(path: Path) -> dict[str, Any]:
+def load_coco(path: Path) -> dict[str, Any]:
     """Read the JSON of a COCO file.
 
     Args:
@@ -73,7 +73,7 @@ def _load(path: Path) -> dict[str, Any]:
     return data
 
 
-def _categories(data: dict[str, Any]) -> dict[Any, str]:
+def coco_categories(data: dict[str, Any]) -> dict[Any, str]:
     """Map the ``category_id`` of the file to its name.
 
     Args:
@@ -107,7 +107,7 @@ def _box(annotation: dict[str, Any], name: str, size: tuple[int, int]) -> RawBox
         return SHAPE
     if not isinstance(raw, list) or len(raw) != 4:
         return INVALID
-    values = [_number(item) for item in raw]
+    values = [finite_number(item) for item in raw]
     if any(item is None for item in values):
         return INVALID
     x, y, width, height = (float(item) for item in values if item is not None)
@@ -128,8 +128,8 @@ def scan_coco(path: Path, images_folder: Path | None = None) -> BoxScan:
     Raises:
         BoxFileNotReadable: if the file is not a COCO file.
     """
-    data = _load(path)
-    names = _categories(data)
+    data = load_coco(path)
+    names = coco_categories(data)
     index = ImageIndex([*([images_folder] if images_folder is not None else []), path.parent])
     found: dict[Any, ImageBoxes] = {}
     sizes: dict[Any, tuple[int, int]] = {}

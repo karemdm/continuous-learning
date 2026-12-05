@@ -136,7 +136,7 @@ def label_path(image: Path, root: Path) -> list[Path]:
     return found
 
 
-def _read_lines(file: Path) -> list[str]:
+def read_lines(file: Path) -> list[str]:
     """Read the non-empty lines of a label file.
 
     Args:
@@ -210,7 +210,7 @@ def scan_yolo(root: Path) -> BoxScan:
             if label is None:
                 unlisted += 1
                 continue
-            lines = _read_lines(label)
+            lines = read_lines(label)
             entry = ImageBoxes(Candidate(image, image.name, str(image.parent)))
             for line in lines:
                 made = parse_line(line, names)
