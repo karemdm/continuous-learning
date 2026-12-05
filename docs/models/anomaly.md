@@ -9,7 +9,7 @@ chosen threshold also reported; pixel metrics need defect masks on check images)
 
 | Family id | Method | Licence | Variants and weights | CPU / GPU | Input | ONNX | Maturity | Status |
 |---|---|---|---|---|---|---|---|---|
-| `ano-anomalydino` | k-NN of DINOv2 patches against a bank of normal patches; top-1% aggregation; foreground mask | Apache-2.0 (method repo and DINOv2) [Fact]; own implementation validated against Anomalib | DINOv2 ViT-S/14 (best on simple scenes), ViT-B/14 (complex scenes) | good at 448 / good | 448 or 672 | backbone; bank stays NumPy | proven: MVTec AD 1-shot I-AUROC 96.5 / 96.6 at 448 / 672 [Fact]; ours 94.8 at 448 (below) | family and worker in place; the anomaly type comes next |
+| `ano-anomalydino` | k-NN of DINOv2 patches against a bank of normal patches; top-1% aggregation; foreground mask | Apache-2.0 (method repo and DINOv2) [Fact]; own implementation validated against Anomalib | DINOv2 ViT-S/14 (best on simple scenes), ViT-B/14 (complex scenes) | good at 448 / good | 448 or 672 | backbone; bank stays NumPy | proven: MVTec AD 1-shot I-AUROC 96.5 / 96.6 at 448 / 672 [Fact]; ours 94.8 at 448 (below) | learns in the anomaly type |
 | `ano-patchcore` | Memory bank of mid-level CNN patches with coreset subsampling | Apache-2.0 (Anomalib) [Fact] | WideResNet-50 [Estimate: about 270 MB] | fair / good | 256 to 320 | yes (Anomalib OpenVINO and ONNX) | proven with many normals (up to 99.6); 83.4 at 1 shot [Fact] | planned (#492) |
 | `ano-padim` | Gaussian per patch position | Apache-2.0 (Anomalib) | ResNet-18 / WideResNet-50 | good / good | 256 | yes | practical; needs aligned images | planned (#493) |
 | `ano-efficientad` | Student-teacher + autoencoder (trained) | Anomalib Apache-2.0; pretrained teacher weights [Verify] | S, M | slow / good | 256 | yes | practical | planned (#494) |
@@ -42,19 +42,26 @@ suggestion. There is no "Don't know": an image unlike everything is what the typ
 on one scale per version, 0 at the median Normal score `m` and 1 at `t + (t - m)`, clipped, never stretched per
 image.
 
+**Leave-one-out by physical part** (`ml/anomaly_learn.py`): the leave-one-out score of a Normal image leaves out
+every image of the same physical part, not only the image itself. The part is the import folder when the Normal
+images span at least 5 folders and no folder holds half of them, joined with the near-duplicate groups; otherwise the
+near-duplicate group; otherwise the image alone. The version card says which rule was used (`bank.left_out`).
+
 **Measured** (the app's own worker, 448 px, ViT-S/14, mask `auto`, one seeded split): half of the images (by
-physical part for KolektorSDD, by image for Magnetic Tile) give the bank (a sample of their Normal images) and the
-labelled defect images the levels are calibrated on; the other half is kept to measure. Share of right answers:
+physical part for KolektorSDD, by image for Magnetic Tile) give the bank (a sample of their Normal images, left out
+by part on KolektorSDD; Magnetic Tile keeps its Normal images in one folder, so by image) and the labelled defect
+images the levels are calibrated on; the other half is kept to measure. Share of right answers:
 
 | Set | Kept to measure (Normal / defect) | Image AUROC | Likely abnormal | Likely normal |
 |---|---|---|---|---|
-| KolektorSDD (KSDD1), bank 100 Normal, 27 defect images | 175 / 25 | 97.6 | 20 of 28 (71%) | 157 of 157 (100%) |
-| Magnetic Tile, bank 150 Normal, 198 defect images | 300 / 194 | 92.2 | 79 of 86 (92%) | 219 of 230 (95%) |
+| KolektorSDD (KSDD1), bank 100 Normal of 25 parts, 27 defect images | 175 / 25 | 97.9 | 14 of 19 (74%) | 165 of 167 (99%) |
+| Magnetic Tile, bank 150 Normal, 191 defect images | 471 / 201 | 93.3 | 100 of 109 (92%) | 366 of 374 (98%) |
 
 Likely normal holds the 90% aim on both sets and Likely abnormal on Magnetic Tile. On KolektorSDD Likely abnormal
-falls below it: the measured half has 7 Normal images per defect image against 3.7 in the calibrated half, and a
-Normal image of a new part scores higher than the leave-one-out score of a part already in the bank, so more
-Normal images pass the cut (8 of 175 against 1 of 100) [Estimate: the two causes, from these counts].
+stays below it, and leaving out the whole part gives the same levels as leaving out the image: the views of a part
+are different sections, not copies, so the leave-one-out scores were not optimistic. The cut of Likely abnormal rests
+on 17 answers of the calibrated half, all defect images, while the measured half has 7 Normal images per defect image
+against 3.7, so 5 Normal images pass the cut [Estimate: the cause, from these counts].
 
 **Measured** (`tools/eval_anomaly.py`, not shipped): the app's own worker on MVTec AD, 1 Normal image per category
 (one seeded draw), 448 px, ViT-S/14, CPU, foreground mask `auto`. Image AUROC (%):

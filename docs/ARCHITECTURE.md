@@ -114,7 +114,7 @@ The code under `src/continuous_learning/` is organised by functionality:
 | `data/` | `images`, `thumbnails`, `masks`, `dataset_export`, `box_formats` (the COCO, YOLO and CVAT XML files of an export) |
 | `data/importing/` | `jobs` (the `import_images` job), `labeled_import`, `labeled_folder`, `labeled_csv`, `reference_split`, and for boxes `box_import`, `box_scan`, `box_coco`, `box_yolo`, `box_cvat` |
 | `labeling/` | `labels`, `label_index` |
-| `ml/` | embeddings, heads, learning, the most useful order (`ranking`), fine-tuning (`finetune`, `split`), model versions (`models`, `versions`, `promote`, `compare`, `compare_boxes`, `model_export`), the anomaly threshold, levels and measure (`anomaly`), device probe, families and components, and `workers/` (the only code that imports torch) |
+| `ml/` | embeddings, heads, learning, the most useful order (`ranking`), fine-tuning (`finetune`, `split`), model versions (`models`, `versions`, `promote`, `compare`, `compare_boxes`, `model_export`), the anomaly threshold, levels and measure (`anomaly`), the learning of the anomaly type (`anomaly_learn`), device probe, families and components, and `workers/` (the only code that imports torch) |
 | `web/` | `app`, `pages`, `guard`, `errors`, `api/` (one router per resource), `templates/`, `static/` |
 | `i18n/` | the pt and en texts |
 | top level | `cli.py` and `__main__.py` |
@@ -157,7 +157,7 @@ A project is a dataset: its images are imported once and shared. What is annotat
 - **`classification`, `detection` and `anomaly` are available**: `GET /api/types` lists every kind with `available`;
   adding or creating with another gives `type_not_available` (422). The data model, the label files, the index
   and the API are already per type, so masks plug in without a migration.
-- **The anomaly type is an image-class type** (one class per image, the same label files, review bar and `suggestion_changed` guard as classification). Adding it (or creating a project with it) creates the reserved class **Normal** (fixed name, first, cannot be renamed, deleted or moved: `class_reserved`, 409; its colour can change) and a first defect class **Defect**, free to rename; more defect classes can be added, and every class but Normal means abnormal. The class JSON carries `reserved`. Learning for the type arrives with its family; until then Learn gives `type_not_available`.
+- **The anomaly type is an image-class type** (one class per image, the same label files, review bar and `suggestion_changed` guard as classification). Adding it (or creating a project with it) creates the reserved class **Normal** (fixed name, first, cannot be renamed, deleted or moved: `class_reserved`, 409; its colour can change) and a first defect class **Defect**, free to rename; more defect classes can be added, and every class but Normal means abnormal. The class JSON carries `reserved`. Learn (`ml/anomaly_learn.py`) needs 1 Normal image and suggests from 5 (`GET .../models` gives `reason` `need_normal` or `need_normal_for_suggestions` and `needed`; below 1 Learn gives `not_enough_normal`, 409). The job runs the worker of `ano-anomalydino` twice: `fit` builds the bank of the Normal images and scores each one leaving out its whole physical part (the import folder, when the Normal images span at least 5 folders and no folder holds half of them, joined with its near-duplicates; else the near-duplicates; else the image alone), then `predict` scores the defect images, the images kept to measure and the images nobody labelled. The levels are calibrated on the leave-one-out scores and the defect scores; the measure is the image AUROC with the shares at the threshold. Only the images nobody labelled get a suggestion (side and level; with several defect classes an abnormal one takes the class of its nearest labelled defect image, else the first, and is never Likely) and a score map in `models/m<N>/maps/<id>.npy`; `GET .../maps/{image_id}` gives it read only, on the fixed scale of the version, and refuses an image kept to measure (`no_anomaly_map`, 404, `reason` `kept_to_measure`).
 - **Compatibility, no migration.** The workspaces of the released versions are read as they are:
   - `project.json`: the types are in `types`. Format 1 kept the (only) type in `tasks: ["classification"]`; that
     key is read as `types` and never written again, because *task* is the name of the image packages (3.0.1)
@@ -826,7 +826,7 @@ lambda are chosen by cross-validation **on the support**, never on the check set
 ```
 
 `status`: `candidate -> current -> archived`, `candidate -> rejected`. Artefacts: `examples` (kB to MB), `finetune`
-(+ `weights/`), `anomaly` (patch bank). Same card for all; the registry does not care about the family. The card of
+(+ `weights/`), `bank` (the patch bank of the anomaly type, with its score maps). Same card for all; the registry does not care about the family. The card of
 a version made by a pluggable family adds the family id, version and variant
 ([models/README.md](models/README.md#3-model-versions-across-families)). A model
 built on a test backbone carries `fake` in its card and can never be promoted.
@@ -911,9 +911,9 @@ Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background`
 | `fit` | build the head, save candidate, evaluate on check | light | interactive | yes |
 | `round` | rank candidates, build the review queue | light | interactive | yes |
 | `verdict` | candidate vs current | light (examples) or device | normal | yes |
-| `suggest_dense` | boxes or masks by example | device | normal | no (`interrupted`) |
+| `suggest_dense` | boxes or masks by example | device | normal | yes (cancel; nothing is written) |
 | `finetune` | periodic fine-tuning with replay and checkpoint | device | normal | no (`interrupted`, manual resume) |
-| `anomaly_bank`, `anomaly_score` | patch bank, scoring | device | normal | no |
+| `learn_and_suggest` (anomaly type) | patch bank (`fit`), scores, levels, measure, suggestions and maps (`predict`) | device | normal | no (`interrupted`) |
 | `export_onnx` | backbone + head to ONNX | cpu | normal | yes |
 | `gc` | clean cache, merge segments | light | background | yes |
 | `ml_env_create`, `ml_install_extra`, `ml_uninstall_extra`, `ml_env_rebuild`, `ml_env_delete` | make the ML environment of the app; `pip install` an extra in the ML Python; remove an extra, rebuild or delete the managed environment (section 10) | cpu | normal | no (one at a time, refused with `ml_env_busy` while any ML job is waiting or running) |
