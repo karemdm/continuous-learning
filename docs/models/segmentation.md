@@ -46,6 +46,12 @@ polygon without holes is a polygon in pixels, and a polygon with holes or a mask
 are kept. YOLO-seg has only outlines: a mask is traced along the edges of its pixels (one line per part) and a hole is joined
 to the outer ring by a seam, which fills the same pixels when the file is read back. Importing an export gives the same pixels.
 
+Mask PNG writes pixels only: for regions `masks/<name>.png` holds the class of each pixel (0 is the background) and
+`classes.txt` names the values (`background` first), so the folder imports back as a folder of masks; for instances the PNG
+holds the id of each object (8 or 16 bits, the later object winning where two overlap) and `instances.json` gives the class
+of each id. One binary mask per class (`masks/<class>/<name>.png`, 0 and 255, the union of the objects of the class) is a
+second layout, which keeps no overlap between classes either way.
+
 The masks an import paired with the images become labels once each pixel value is given a class: one mask
 per class for regions, one per part for instances. As for boxes, some images teach and the rest can be kept
 to measure; a reference is never shown in Label and never teaches. "Keep to measure" and "use as examples"

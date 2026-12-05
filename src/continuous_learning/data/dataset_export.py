@@ -35,6 +35,11 @@ their stems are unique, because the label file is named after the stem), the ann
 
 Only the boxes of the label are exported, never the reference boxes kept to measure. The formats read back by
 the import give the same boxes (tested for the three).
+
+**Polygons and masks** (``instance_segmentation``, ``semantic_segmentation``) go the same way with the
+formats of ``shape_formats.py``: COCO, YOLO-seg, mask PNG (``masks``: ``masks/<stem>.png`` with
+``classes.txt``, and ``instances.json`` for instances) and ``mask_classes`` (``masks/<class>/<stem>.png``, one binary PNG per
+class).
 """
 
 import csv
@@ -79,7 +84,13 @@ from continuous_learning.labeling.labels import (
 )
 from continuous_learning.labeling.mask_files import resolve
 from continuous_learning.labeling.shapes import MASK, POLYGON, polygon_of
-from continuous_learning.projects.projects import CLASSIFICATION, Project, ProjectClass, require_type
+from continuous_learning.projects.projects import (
+    CLASSIFICATION,
+    SEMANTIC_SEGMENTATION,
+    Project,
+    ProjectClass,
+    require_type,
+)
 from continuous_learning.projects.tasks import Tasks
 
 EXPORT_DATASET = "export_dataset"
@@ -104,6 +115,8 @@ BOX_FILES: dict[str, str] = {
 SHAPE_FILES: dict[str, str] = {
     shape_formats.COCO: shape_formats.COCO_FILE,
     shape_formats.YOLO: box_formats.YOLO_LABELS,
+    shape_formats.MASKS: shape_formats.MASKS_FOLDER,
+    shape_formats.MASK_CLASSES: shape_formats.MASKS_FOLDER,
 }
 CSV_COLUMNS: tuple[str, ...] = ("image_id", "file", "class_id", "class_name", "source")
 FAILED_KEPT = 200  # images that could not be copied listed in the result; the count covers all
@@ -499,7 +512,7 @@ def _plan_objects(
                 if box.get("kind") == "box" and str(box.get("class")) in numbers
             )
         name = image_file_name(record)
-        if options.format == box_formats.YOLO:  # the label file is named after the stem: keep stems apart
+        if options.format in (box_formats.YOLO, *shape_formats.STEM_FORMATS):  # named after the stem
             path = PurePosixPath(name)
             name = f"{namer.unique(IMAGES_FOLDER, path.stem)}{path.suffix}"
         else:
@@ -929,6 +942,28 @@ def _write_text(written: _Written, target: Path, content: str) -> None:
         raise _write_error(target, error) from error
 
 
+def _write_bytes(written: _Written, target: Path, content: bytes) -> None:
+    """Write a binary file of the export (never over an existing file) and remember it.
+
+    Args:
+        written: what the job has created.
+        target: the file to create.
+        content: its bytes.
+
+    Raises:
+        DiskFull: if the disk has no space left.
+        ExportFolderNotWritable: if this program may not write there (permissions).
+        WriteFailed: if the target cannot be written.
+    """
+    try:
+        _make_folder(written, target.parent)
+        with target.open("xb") as handle:
+            written.files.append(target)
+            handle.write(content)
+    except OSError as error:
+        raise _write_error(target, error) from error
+
+
 def _write_boxes(plan: ExportPlan, copied: Sequence[ExportItem], written: _Written) -> None:
     """Write the annotation files of an export of boxes.
 
@@ -1002,12 +1037,54 @@ def _write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: _Writ
         text = shape_formats.coco_text(pictures, classes, plan.project.name)
         _write_text(written, root / shape_formats.COCO_FILE, text)
         return
+    if plan.options.format in (shape_formats.MASKS, shape_formats.MASK_CLASSES):
+        _write_mask_pngs(plan, pictures, written)
+        return
     for picture in pictures:
         label = shape_formats.yolo_label(picture)
         if label is not None:
             _write_text(written, root / shape_formats.label_path(picture), label)
     _write_text(written, root / box_formats.YOLO_CLASSES, box_formats.yolo_classes(classes))
     _write_text(written, root / box_formats.YOLO_YAML, box_formats.yolo_yaml(classes))
+
+
+def _write_mask_pngs(
+    plan: ExportPlan, pictures: Sequence[shape_formats.ShapeImage], written: _Written
+) -> None:
+    """Write the mask PNG files of an export of polygons and masks, and the files that explain them.
+
+    Args:
+        plan: the plan (its options say the format and the type).
+        pictures: the images that were copied, with their shapes.
+        written: what the job has created.
+
+    Raises:
+        DamagedFile: if the file of a mask cannot be read.
+        DiskFull: if the disk has no space left.
+        ExportFolderNotWritable: if this program may not write there (permissions).
+        WriteFailed: if a file cannot be written.
+    """
+    classes = plan.project.classes_of(plan.options.annotation_type)
+    root = written.root
+    namer = Namer()
+    folders = [namer.unique(MASKS_FOLDER, safe_name(item.name, item.id)) for item in classes]
+    instances: dict[str, list[str]] = {}
+    for picture in pictures:
+        if plan.options.format == shape_formats.MASK_CLASSES:
+            for path, data in shape_formats.binary_pngs(picture, folders):
+                _write_bytes(written, root / path, data)
+        elif plan.options.annotation_type == SEMANTIC_SEGMENTATION:
+            found = shape_formats.class_png(picture)
+            if found is not None:
+                _write_bytes(written, root / found[0], found[1])
+        else:
+            made = shape_formats.instance_png(picture)
+            if made is not None:
+                _write_bytes(written, root / made[0], made[1])
+                instances[made[0].as_posix()] = [classes[number].name for number in made[2]]
+    _write_text(written, root / shape_formats.CLASSES_FILE, shape_formats.classes_text(classes))
+    if instances:
+        _write_text(written, root / shape_formats.INSTANCES_FILE, shape_formats.instances_text(instances))
 
 
 def _label_cells(plan: ExportPlan, item: ExportItem) -> list[str]:

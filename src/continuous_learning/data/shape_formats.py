@@ -1,4 +1,4 @@
-"""The files of an export with polygons and masks: COCO and YOLO-seg, built from the shapes of each image.
+"""The files of an export with polygons and masks: COCO, YOLO-seg and mask PNG, from the shapes of each image.
 
 Like ``box_formats.py``, every function takes the images already placed in the export (``ShapeImage``: the
 file name, its size and its shapes) and the classes of the annotation type, and returns the text of the
@@ -10,6 +10,12 @@ Layout of an export (``images/`` holds the originals, flat, with the names they 
                                        categories (ids from 1)
     yolo   labels/<stem>.txt           one line ``class x1 y1 x2 y2 ...`` (relative) per polygon; classes.txt,
                                        data.yaml
+    masks  masks/<stem>.png            a type of regions: the class of each pixel (value 0 is the background);
+                                       a type of instances: the id of the object of each pixel (0 is none)
+           classes.txt                 ``background`` and the classes: line n names the value n (regions)
+           instances.json              instances only: the class of each id of each PNG
+    mask_classes  masks/<class>/<stem>.png   one binary PNG (0 and 255) per class and image: the pixels of
+                                       all its objects; classes.txt as above
 
 How a shape is written:
 
@@ -20,24 +26,34 @@ How a shape is written:
   holes of a polygon or a mask are joined to the outer ring by a seam, which fills the same pixels again when
   it is read back. Several parts of a mask become several lines.
 
+- **Mask PNG** has no outlines: every shape becomes pixels. A type of regions gives one PNG per image where a
+  pixel is its class (the later object wins where two overlap, as the type reads its objects); a type of
+  instances gives the id of the object (``1`` to ``65535``, the later object winning where two overlap, which
+  is why ``mask_classes`` or COCO keep overlaps better) and ``instances.json`` says the class of each id. The
+  PNG is 8 bits, or 16 when a value does not fit. ``mask_classes`` writes the union of the pixels of each
+  class in a folder of its own, the layout of one binary mask per class.
+
 The formats read back by the import (``importing/shape_*.py``): exporting and importing again gives the same
 pixels. Shapes kept as a reference to measure are never exported: they are not the labels of the project. An
 image nobody labelled has no label file in YOLO, no annotation in COCO.
 """
 
+import io
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 import numpy as np
+from PIL import Image
 
-from continuous_learning.core.errors import AppError, DamagedFile
+from continuous_learning.core.errors import AppError, DamagedFile, ShapeInvalid
 from continuous_learning.data.box_formats import RELATIVE_DIGITS, YOLO_LABELS, number, pixels
 from continuous_learning.labeling.shapes import (
     MASK,
     Mask,
     Ring,
+    class_map,
     decode_png,
     mask_to_polygons,
     rasterize,
@@ -48,8 +64,18 @@ from continuous_learning.projects.projects import ProjectClass
 
 COCO = "coco"
 YOLO = "yolo"
-FORMATS: tuple[str, ...] = (COCO, YOLO)
+MASKS = "masks"
+MASK_CLASSES = "mask_classes"
+FORMATS: tuple[str, ...] = (COCO, YOLO, MASKS, MASK_CLASSES)
+STEM_FORMATS: frozenset[str] = frozenset({YOLO, MASKS, MASK_CLASSES})  # the files are named after the stem
 COCO_FILE = "annotations.json"
+MASKS_FOLDER = "masks"
+CLASSES_FILE = "classes.txt"
+INSTANCES_FILE = "instances.json"
+BACKGROUND = "background"
+BYTE_MAX = 255
+WORD_MAX = 65_535
+ON = 255
 
 
 @dataclass(frozen=True)
@@ -283,3 +309,129 @@ def label_path(image: ShapeImage) -> PurePosixPath:
         ``labels/<stem>.txt`` (the stem of the image file).
     """
     return PurePosixPath(YOLO_LABELS, f"{PurePosixPath(image.name).stem}.txt")
+
+
+def classes_text(classes: Sequence[ProjectClass]) -> str:
+    """Build ``classes.txt`` of a mask export: the background first, so line ``n`` names the value ``n``.
+
+    Args:
+        classes: the classes of the annotation type.
+
+    Returns:
+        ``background`` and then one name per line.
+    """
+    return "".join(f"{name}\n" for name in (BACKGROUND, *(item.name for item in classes)))
+
+
+def _png(values: np.ndarray) -> bytes:
+    """Write integers as a grey PNG, 8 bits when they fit and 16 otherwise.
+
+    Args:
+        values: ``(height, width)`` non-negative integers.
+
+    Returns:
+        The bytes of the file.
+    """
+    wide = int(values.max(initial=0)) > BYTE_MAX
+    buffer = io.BytesIO()
+    Image.fromarray(values.astype(np.uint16 if wide else np.uint8)).save(buffer, format="PNG", optimize=True)
+    return buffer.getvalue()
+
+
+def mask_stem(image: ShapeImage) -> str:
+    """Give the stem the files of an image are named after.
+
+    Args:
+        image: the image.
+
+    Returns:
+        The stem of its file name.
+    """
+    return PurePosixPath(image.name).stem
+
+
+def class_png(image: ShapeImage) -> tuple[PurePosixPath, bytes] | None:
+    """Build the PNG of a type of regions: the class of each pixel.
+
+    Args:
+        image: the image.
+
+    Returns:
+        ``masks/<stem>.png`` and its bytes (value 0 is the background, ``n`` the class at position ``n - 1``),
+        or None for an image nobody labelled.
+
+    Raises:
+        DamagedFile: if the file of a mask cannot be read.
+    """
+    if not (image.shapes or image.labeled):
+        return None
+    layers = [(item.class_number + 1, shape_mask(item, image.width, image.height)) for item in image.shapes]
+    painted = class_map(layers, image.width, image.height)
+    return PurePosixPath(MASKS_FOLDER, f"{mask_stem(image)}.png"), _png(painted)
+
+
+def instance_png(image: ShapeImage) -> tuple[PurePosixPath, bytes, list[int]] | None:
+    """Build the PNG of a type of instances: the id of the object of each pixel.
+
+    Args:
+        image: the image.
+
+    Returns:
+        ``masks/<stem>.png``, its bytes and the class number of each id (id ``n`` is the object at position
+        ``n - 1``); None for an image nobody labelled.
+
+    Raises:
+        DamagedFile: if the file of a mask cannot be read.
+        ShapeInvalid: if the image has more objects than a 16-bit PNG can number.
+    """
+    if not (image.shapes or image.labeled):
+        return None
+    if len(image.shapes) > WORD_MAX:
+        raise ShapeInvalid(WORD_MAX)
+    layers = [
+        (number, shape_mask(item, image.width, image.height)) for number, item in enumerate(image.shapes, 1)
+    ]
+    painted = class_map(layers, image.width, image.height)
+    path = PurePosixPath(MASKS_FOLDER, f"{mask_stem(image)}.png")
+    return path, _png(painted), [item.class_number for item in image.shapes]
+
+
+def instances_text(tables: dict[str, list[str]]) -> str:
+    """Build ``instances.json``: the class of each id of each instance PNG.
+
+    Args:
+        tables: for each PNG (its path from the folder), the class name of each id in order (id ``n`` is the
+            item at position ``n - 1``).
+
+    Returns:
+        The JSON text: ``{"masks/a.png": [{"id": 1, "class": "Cell"}, ...]}``.
+    """
+    data = {
+        path: [{"id": number, "class": name} for number, name in enumerate(names, 1)]
+        for path, names in tables.items()
+    }
+    return json.dumps(data, ensure_ascii=False, indent=1) + "\n"
+
+
+def binary_pngs(image: ShapeImage, folders: Sequence[str]) -> list[tuple[PurePosixPath, bytes]]:
+    """Build the binary PNG of each class of an image: the union of the pixels of its objects.
+
+    Args:
+        image: the image.
+        folders: the folder name of each class, by class number.
+
+    Returns:
+        ``masks/<folder>/<stem>.png`` and its bytes (0 and 255) for each class that has an object, in the
+        order of the classes; empty for an image with no object.
+
+    Raises:
+        DamagedFile: if the file of a mask cannot be read.
+    """
+    unions: dict[int, np.ndarray] = {}
+    for item in image.shapes:
+        mask = shape_mask(item, image.width, image.height)
+        unions[item.class_number] = unions[item.class_number] | mask if item.class_number in unions else mask
+    return [
+        (PurePosixPath(MASKS_FOLDER, folders[number], f"{mask_stem(image)}.png"), _png(unions[number] * ON))
+        for number in sorted(unions)
+    ]

@@ -23,7 +23,10 @@ from continuous_learning.data.shape_formats import (
     FORMATS,
     ShapeImage,
     ShapeItem,
+    binary_pngs,
+    class_png,
     coco_text,
+    instance_png,
     label_path,
     shape_mask,
     yolo_label,
@@ -94,8 +97,8 @@ def mask_file(tmp_path):
     return path
 
 
-def test_formats_are_the_two_of_this_step():
-    assert FORMATS == ("coco", "yolo")
+def test_the_formats_of_shapes():
+    assert FORMATS == ("coco", "yolo", "masks", "mask_classes")
 
 
 def test_a_polygon_gives_its_pixels_and_a_mask_its_file(mask_file):
@@ -339,3 +342,68 @@ def test_a_failed_write_leaves_nothing_of_a_shape_export(stack, tmp_path, instan
     monkeypatch.setattr(module.shape_formats, "coco_text", explode)
     done = export(stack, instances, tmp_path / "out", annotation_type=INSTANCE, format="coco")
     assert done.state == "failed" and not (tmp_path / "out").exists()
+
+
+def read_png(path):
+    with Image.open(path) as image:
+        return np.asarray(image).astype(int)
+
+
+def test_a_semantic_export_writes_the_class_of_each_pixel_and_imports_back(stack, tmp_path, source):
+    pid = stack[0].create("Regions", types=[SEMANTIC]).id
+    import_into(stack, pid, source / "ann.json", "coco", SEMANTIC)
+    done = export(stack, pid, tmp_path / "out", annotation_type=SEMANTIC, format="masks")
+    assert done.state == "done" and done.result["layout"] == "masks"
+    root = tmp_path / "out"
+    assert (root / "classes.txt").read_text(encoding="utf-8") == "background\nCell\nDust\n"
+    assert not (root / "instances.json").exists()
+    values = read_png(root / "masks" / "a.png")
+    assert set(np.unique(values)) == {0, 1, 2} and (values[10:12, 17:20] == 2).all()  # Dust wins the overlap
+    assert (read_png(root / "masks" / "b.png") == 0).all()  # No object
+    again = stack[0].create("Again", types=[SEMANTIC]).id
+    import_into(stack, again, root, "masks", SEMANTIC)
+    before, before_complete = stored(stack, pid, SEMANTIC)
+    after, after_complete = stored(stack, again, SEMANTIC)
+    assert after_complete == before_complete and set(after) == set(before)
+    for name in before:
+        assert [cls for cls, _ in after[name]] == [cls for cls, _ in before[name]]
+        for (_, first), (_, second) in zip(before[name], after[name], strict=True):
+            assert (first == second).all()
+
+
+def test_an_instance_export_writes_object_ids_and_the_class_of_each(stack, tmp_path, instances):
+    done = export(stack, instances, tmp_path / "out", annotation_type=INSTANCE, format="masks")
+    assert done.state == "done" and done.result["counts"]["shapes"] == 3
+    root = tmp_path / "out"
+    values = read_png(root / "masks" / "a.png")
+    assert set(np.unique(values)) == {0, 1, 2, 3}
+    table = json.loads((root / "instances.json").read_text(encoding="utf-8"))
+    assert table["masks/a.png"] == [
+        {"id": 1, "class": "Cell"},
+        {"id": 2, "class": "Dust"},
+        {"id": 3, "class": "Cell"},
+    ]
+    assert (values == 3).sum() == int(ring_mask().sum())
+
+
+def test_one_binary_mask_per_class_and_image(stack, tmp_path, instances):
+    done = export(stack, instances, tmp_path / "out", annotation_type=INSTANCE, format="mask_classes")
+    assert done.state == "done"
+    root = tmp_path / "out"
+    cell = read_png(root / "masks" / "Cell" / "a.png")
+    assert set(np.unique(cell)) == {0, 255} and ((cell == 255) >= ring_mask()).all()
+    assert (read_png(root / "masks" / "Dust" / "a.png") == 255).sum() == 24 * 20
+    assert not (root / "masks" / "Cell" / "b.png").exists()  # no object: no file
+    assert (root / "classes.txt").is_file()
+
+
+def test_more_than_255_objects_make_a_16_bit_png(tmp_path):
+    items = [ShapeItem(0, POLYGON, ((0.0, 0.0), (0.2, 0.0), (0.2, 0.2)))] * 300
+    made = instance_png(ShapeImage("a.jpg", WIDTH, HEIGHT, items, True, True))
+    path = tmp_path / "wide.png"
+    path.write_bytes(made[1])
+    with Image.open(path) as image:
+        assert image.mode in ("I;16", "I")
+    assert len(made[2]) == 300 and instance_png(ShapeImage("c.jpg", WIDTH, HEIGHT)) is None
+    assert class_png(ShapeImage("c.jpg", WIDTH, HEIGHT)) is None
+    assert binary_pngs(ShapeImage("c.jpg", WIDTH, HEIGHT), ["Cell"]) == []
