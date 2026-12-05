@@ -1381,7 +1381,7 @@ export async function mountLabel(root, project, signal, scope = null) {
   q("#label-undo").addEventListener("click", undo);
   q("#label-clear").addEventListener("click", clearLabel);
   q("#label-queue-close").addEventListener("click", () => setQueueOpen(false));
-  const auto = q("#label-auto");
+  const auto = q("#label-advance");
   auto.checked = autoAdvance;
   auto.addEventListener("change", () => {
     autoAdvance = auto.checked;

@@ -455,7 +455,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     onHideAll: (on) => { editor?.setPeek(on); review?.setPeek(on); errorLayer.setPeek(on); },
   });
   draw.save.addEventListener("click", () => retryLast?.());  // the sign of a failed save retries it
-  const auto = q("#label-auto");
+  const auto = q("#label-advance");
   auto.checked = autoAdvance;
   auto.addEventListener("change", () => {
     autoAdvance = auto.checked;
@@ -903,24 +903,35 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
-   * Reject one suggestion (Delete or Reject on its row of the Shapes tab), and open the next image when it was the
-   * last one of this image.
+   * Reject one suggestion (Delete or Reject on its row of the Shapes tab); after the last one of the image, say how
+   * it starts to teach.
    * @param {string} id - the suggestion.
    */
   function rejectSuggestion(id) {
-    if (review.rejectOne(id) && review.count() === 0 && autoAdvance) {
-      queue.move(1);
+    if (review.rejectOne(id) && review.count() === 0) {
+      sayAllAnswered();
     }
   }
 
   /**
-   * Answer the selected suggested box, and open the next image when it was the last one of this image.
+   * Answer the selected suggested box; after the last one of the image, say how it starts to teach.
    * @param {boolean} reject - true for Reject, false for Accept.
    */
   function answerSuggestion(reject) {
-    if ((reject ? review.reject() : review.accept()) && review.count() === 0 && autoAdvance) {
-      queue.move(1);
+    if ((reject ? review.reject() : review.accept()) && review.count() === 0) {
+      sayAllAnswered();
     }
+  }
+
+  /**
+   * Keep the image on screen once its last suggested box is answered: boxes may still be missing, and only an image
+   * marked complete teaches the model (Mark complete then opens the next image when auto-advance is on).
+   */
+  function sayAllAnswered() {
+    if (currentState()?.complete) {
+      return;
+    }
+    showToast(t("ui.boxreview.all_answered"), { kind: "info", plain: true, group: "complete-pending" });
   }
 
   /**
@@ -1280,11 +1291,12 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
-   * Accept every Likely suggested box of the image that is shown (one write, one Undo), and go on when none is left.
+   * Accept every Likely suggested box of the image that is shown (one write, one Undo); when none is left, say how
+   * the image starts to teach.
    */
   function acceptAll() {
-    if (review.acceptAll() > 0 && review.count() === 0 && review.tally().total === 0 && autoAdvance) {
-      queue.move(1);
+    if (review.acceptAll() > 0 && review.count() === 0 && review.tally().total === 0) {
+      sayAllAnswered();
     }
   }
 

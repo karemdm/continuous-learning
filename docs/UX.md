@@ -802,7 +802,7 @@ the Shapes footer: Unknown (nothing marked), Has boxes, Complete. **Mark complet
 to "Complete (undo)") says every object of every class is drawn, so the rest of the image teaches background; with
 "Go to the next image" on, the next image opens. While a suggested box of the image waits for an answer the image is
 not marked: a message asks to accept (Enter or A) or reject (X) it first (or to bring it back with Show more when the
-bar hides it), because a pending suggestion contradicts "nothing else here". `N` marks the current class **not here** on the image (refused with a
+bar hides it), because a pending suggestion contradicts "nothing else here". Answering the last suggested box keeps the image open with a message to draw what is still missing and Mark complete; only Mark complete opens the next image. `N` marks the current class **not here** on the image (refused with a
 message when the class has boxes there; drawing a box of an absent class removes the mark); the Shapes footer lists
 those classes as chips with a remove button. The strip over the image is always 36 px high (state word, count, and
 for a selected box its chip), so the image never moves when the first box is drawn or the next image has boxes. An

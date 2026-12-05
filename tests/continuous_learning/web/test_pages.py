@@ -332,6 +332,7 @@ def test_the_label_view_has_the_three_panels_the_progress_and_the_tools(client):
         'id="label-current"',
         'id="label-save"',
         'id="label-auto"',
+        'id="label-advance"',
         'id="label-undo"',
         'id="label-clear"',
         'id="label-keys"',
@@ -339,6 +340,7 @@ def test_the_label_view_has_the_three_panels_the_progress_and_the_tools(client):
         assert marker in page, marker
     # the three panels are landmarks with a name; the save state is announced
     assert page.count('class="label-queue"') == 1 and page.count('class="label-classes"') == 1
+    assert page.count('id="label-auto"') == 1  # the auto-learn bar; the advance checkbox has its own id
     assert re.search(r'id="label-save" role="status"', page)
     assert "/static/css/label.css" in page
 
@@ -3554,3 +3556,15 @@ def test_a_segmentation_type_says_shapes_where_boxes_says_boxes():
     assert 'say("ui.draw.two_taps")' in read_static("js", "components", "box-screen.js")
     shapes = read_static("js", "components", "shape-list.js")
     assert "words = t }" in shapes and 't("ui.boxes.' not in shapes
+
+
+def test_answering_the_last_suggestion_keeps_the_image_open_until_it_is_marked_complete():
+    screen = read_static("js", "components", "box-screen.js")
+    assert 'q("#label-advance")' in screen
+    assert 'q("#label-advance")' in read_static("js", "components", "label-screen.js")
+    said = screen[screen.index("function sayAllAnswered") :]
+    assert '"ui.boxreview.all_answered"' in said[: said.index("\n  }\n")]
+    for name in ("function rejectSuggestion", "function answerSuggestion", "function acceptAll"):
+        body = screen[screen.index(name) :]
+        body = body[: body.index("\n  }\n")]
+        assert "sayAllAnswered()" in body and "queue.move(1)" not in body, name
