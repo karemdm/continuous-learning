@@ -46,7 +46,7 @@
         "type": "integer", "minimum": 8, "maximum": 64, "default": 32, "x-default-by-device": {"cpu": 16},
         "x-label": {"pt": "Pontos por lado", "en": "Points per side"},
         "x-help": {
-          "pt": "O SAM 2.1 procura regiões a partir de uma grade com este número de pontos em cada lado. Menos pontos: mais rápido, mas objetos pequenos podem ficar de fora. No processador o padrão é 16 (quatro vezes menos decodificações).",
+          "pt": "O SAM 2.1 procura regiões a partir de um grid com este número de pontos em cada lado. Menos pontos: mais rápido, mas objetos pequenos podem ficar de fora. Na CPU o padrão é 16 (quatro vezes menos decodificações).",
           "en": "SAM 2.1 looks for regions from a grid with this many points on each side. Fewer points: faster, but small objects may be missed. On a processor the default is 16 (four times fewer decodes)."
         },
         "x-fingerprint": "extractor",
