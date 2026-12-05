@@ -19,7 +19,7 @@ com CPU, em qualquer sistema operacional.
 |---|---|---|
 | Projetos e classes | Criar projetos, criar classes com cor, renomear, reordenar | disponível |
 | Importar imagens | Escolher arquivos, soltar uma pasta ou digitar o caminho; duplicados e arquivos recusados aparecem em um relatório; máscaras ao lado das imagens são reconhecidas | disponível |
-| Rotular | Uma classe por imagem, pelo teclado (`1` a `9`), por busca ou em lote | disponível |
+| Rotular | Uma classe por imagem, pelo teclado (`1` a `9`), por busca ou em batch | disponível |
 | Importar e exportar dataset rotulado | Pastas com o nome da classe ou CSV; exporta em pastas de classe ou CSV | disponível |
 | Importar e exportar imagens com boxes | Bounding boxes de COCO, YOLO ou CVAT XML: prévia, mapear os nomes para classes, ensinar com algumas e guardar o resto escondido para medir, relatório com as boxes recusadas; exporta nos mesmos três formatos | disponível para detecção |
 | Aprender e sugerir | O modelo aprende na hora e sugere um rótulo (Provável, Incerta, Não sei) para cada imagem sem rótulo, com os três exemplos mais próximos; a medida vem com n e um intervalo | disponível para classificação |
@@ -42,7 +42,7 @@ com CPU, em qualquer sistema operacional.
    aquelas em que o modelo tem menos certeza e as que parecem diferentes dos seus exemplos, sem quase-cópias seguidas
    (**Incertas primeiro** só põe antes as imagens em que o modelo mais hesita; o botão **?** ao lado do menu explica
    as duas ordens). Escolher a mesma classe que a sugestão aponta conta como aceitar.
-4. **Revisar**: você aceita, corrige ou rejeita. Aceitar em lote é rápido, mas essas sugestões não viram exemplos
+4. **Revisar**: você aceita, corrige ou rejeita. Aceitar em batch é rápido, mas essas sugestões não viram exemplos
    (o modelo não aprende com os próprios palpites), a menos que você escolha.
 5. **Evoluir**: uma parte das imagens fica reservada para medir, às cegas. Cada versão do modelo é comparada
    com a outra versão e recebe um veredito. **O modelo nunca vira o atual sozinho** (a versão atual é a que você fixou; a mais recente é a última que aprendeu): a decisão é sua, e dá para voltar a
