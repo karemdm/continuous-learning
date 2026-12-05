@@ -82,6 +82,9 @@ the consent is a person's) and for a minute after a training on its own ended; a
    of the parameters. The worker gets the training images as `dataset.jsonl` and the validation images without
    their boxes; a family that trains (`approach: finetune`) also gets their boxes as `validation.jsonl`, to pick
    its best epoch (the levels are calibrated on the same images, as in classification; the measure never is).
+   Fine-tuning steps the optimiser a few times an epoch on a small set (batches accumulated to about 16
+   images on a large one) and makes at least 300 steps, so a small project runs more epochs than asked; early
+   stopping waits for that minimum.
 3. The worker writes its artefact, the boxes of the validation images and the boxes of every image nobody
    labelled in the type (the reference images among them), all as `boxes.jsonl`; the core checks them and applies
    NMS per class and the score threshold (`score_threshold`, `nms_iou`).

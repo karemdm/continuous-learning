@@ -13,7 +13,10 @@ contract, so the loop, the files and the protocol are tested without PyTorch.
 
 1. The training images (the dataset view: every box a person drew, corrected or confirmed; full replay) are
    decoded batch by batch, squashed to the input size and mirrored at random; nothing is kept in memory
-   between batches, so a large project does not fill the RAM.
+   between batches, so a large project does not fill the RAM. The optimiser steps after about
+   ``EFFECTIVE_BATCH`` images, fewer on a small set (``accumulation``), and a training makes at least
+   ``MIN_STEPS`` steps: on a small project it runs more epochs than asked (``planned_epochs``), and it never
+   stops early before that minimum.
 2. After every epoch the validation images are predicted and their mAP50 (IoU 0.5, every class with a box)
    is reported in an ``epoch`` line; the weights of the best epoch are kept and the training stops after
    ``patience`` epochs without a better one. The validation only picks the epoch (and, in the core,
@@ -61,9 +64,48 @@ FAKE_SIZE = 16
 SELF_CHECK_SIZE = (40, 56)
 ONNX_TOLERANCE = 1e-3
 EXPORT_BATCH = 2
+EFFECTIVE_BATCH = 16  # images per optimiser step on a large set, accumulating the batches
+STEPS_PER_EPOCH = 4  # a small set still gets at least about this many optimiser steps an epoch
+MIN_STEPS = 300  # optimiser steps a training makes at least: a new class head needs hundreds
 ENGINES: dict[str, type[_rfdetr.RfDetrEngine]] = {"rfdetr": _rfdetr.RfDetrEngine, "dfine": _dfine.DFineEngine}
 Target = tuple[np.ndarray, np.ndarray]
 Found = tuple[np.ndarray, np.ndarray, np.ndarray]
+
+
+def accumulation(images: int, batch_size: int) -> int:
+    """Give how many batches go into one optimiser step.
+
+    About ``EFFECTIVE_BATCH`` images on a large set; on a small one fewer, so that an epoch still makes about
+    ``STEPS_PER_EPOCH`` steps (with 14 images, 16 images a step would be one step an epoch).
+
+    Args:
+        images: the training images.
+        batch_size: the images of a batch.
+
+    Returns:
+        The batches per step, at least 1.
+    """
+    per_step = min(EFFECTIVE_BATCH, max(batch_size, images // STEPS_PER_EPOCH))
+    return max(1, per_step // batch_size)
+
+
+def planned_epochs(asked: int, images: int, batch_size: int, min_steps: int = MIN_STEPS) -> tuple[int, int]:
+    """Give the epochs a training runs, so that it makes at least ``min_steps`` optimiser steps.
+
+    Args:
+        asked: the epochs of the parameters.
+        images: the training images.
+        batch_size: the images of a batch.
+        min_steps: the optimiser steps to make at least.
+
+    Returns:
+        ``(epochs, floor)``: the epochs to run (``asked`` or more) and the first epoch at which the minimum of
+        steps is reached (no early stop before it).
+    """
+    batches = max(1, -(-images // batch_size))
+    steps = max(1, -(-batches // accumulation(images, batch_size)))
+    floor = -(-min_steps // steps)
+    return max(asked, floor), floor
 
 
 class Engine(Protocol):
@@ -74,6 +116,9 @@ class Engine(Protocol):
     mean: list[float]
     std: list[float]
     interpolation: str
+
+    def plan(self, accumulate: int, epochs: int) -> None:
+        """Set the batches per optimiser step and the epochs of the schedule, before ``build``."""
 
     def build(self, classes: list[str], pretrained: bool, start: Path | None = None) -> None:
         """Build the network for the classes (from ``start`` on a warm start)."""
@@ -127,6 +172,7 @@ class FakeEngine:
         self.boxes = np.zeros((0, 4), np.float32)
         self.colours = np.zeros((0, 3), np.float32)
         self.seen = np.zeros(0, np.float32)
+        self.planned = (1, 1)
 
     def build(self, classes: list[str], pretrained: bool, start: Path | None = None) -> None:
         """Start with no knowledge of the classes, or with the means of an earlier version.
@@ -164,6 +210,15 @@ class FakeEngine:
                 self.colours[number] += self.rate * (colour - self.colours[number])
                 self.seen[number] = 1.0
         return float(np.mean(losses)) if losses else 0.0
+
+    def plan(self, accumulate: int, epochs: int) -> None:
+        """Keep the plan of the training (the fake steps at every batch).
+
+        Args:
+            accumulate: the batches per optimiser step.
+            epochs: the epochs of the schedule.
+        """
+        self.planned = (accumulate, epochs)
 
     def end_epoch(self) -> None:
         """Slow the learning down, like a schedule."""
@@ -389,6 +444,8 @@ class Family:
         self.batch_size = max(1, int(params.get("batch_size", 4)))
         fake = bool((spec.get("test") or {}).get("fake"))
         self.engine: Engine = FakeEngine(spec) if fake else engine_class(spec)(spec)
+        # the stand-in needs no minimum of steps; ``test.min_steps`` sets one to test the plan
+        self.min_steps = int((spec.get("test") or {}).get("min_steps", 0 if fake else MIN_STEPS))
 
     def pixels(self, path: str, mirror: bool = False) -> np.ndarray:
         """Decode an image into the input of the network.
@@ -569,12 +626,16 @@ class Family:
         started = time.monotonic()
         samples = self.samples(read_lines(Path(str(self.inputs["dataset"]))))
         check_items, truth = self.validation_truth()
-        epochs = max(1, int(self.params.get("epochs", 1)))
+        asked = max(1, int(self.params.get("epochs", 1)))
         patience = int(self.params.get("patience", 0))
+        epochs, floor = planned_epochs(asked, len(samples), self.batch_size, self.min_steps)
+        self.engine.plan(accumulation(len(samples), self.batch_size), epochs)
         self.engine.build(self.classes, pretrained=True, start=self.start_weights(session))
         history: list[dict[str, Any]] = []
         best: tuple[float, int, Any] | None = None
         session.log(f"{len(samples)} training images, {len(check_items)} validation images, {epochs} epochs")
+        if epochs > asked:
+            session.log(f"{asked} epochs asked, {epochs} run: at least {self.min_steps} optimiser steps")
         for epoch in range(1, epochs + 1):
             if session.cancelled():
                 break
@@ -593,7 +654,7 @@ class Family:
             session.epoch(epoch, epochs, metrics)
             if best is None or value > best[0] or not truth:
                 best = (value, epoch, self.engine.state())
-            if patience and truth and epoch - best[1] >= patience:
+            if patience and truth and epoch >= floor and epoch - best[1] >= patience:
                 session.log(f"early stop at epoch {epoch}: no better validation mAP50 since epoch {best[1]}")
                 break
         if best is None or session.cancelled():

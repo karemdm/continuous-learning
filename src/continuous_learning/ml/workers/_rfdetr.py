@@ -13,9 +13,10 @@ weights of an earlier version of the same variant and classes (``start``) instea
 
 **Training** follows the recipe of the RF-DETR authors: AdamW with weight decay 1e-4, the backbone at 1.5
 times the learning rate of the rest (or frozen with ``freeze_backbone``), gradients clipped to a norm of 0.1,
-batches accumulated to about 16 images, a cosine schedule over the epochs. The loss is the one the model
-computes from the labels (focal classification, L1 and generalised IoU on boxes, Hungarian matching): boxes go
-in as relative ``(cx, cy, w, h)``, which a squash resize leaves unchanged.
+batches accumulated to about 16 images (fewer on a small set, ``plan``), a cosine schedule over the
+epochs. The loss is the one the model computes from the labels (focal classification, L1 and
+generalised IoU on boxes, Hungarian matching): boxes go in as relative ``(cx, cy, w, h)``, which a
+squash resize leaves unchanged.
 
 **Prediction**: the sigmoid of the class logits gives, for each of the 300 queries, its best class and its
 score; the ``MAX_BOXES`` best queries become boxes (relative ``x, y, w, h``). The core applies the threshold
@@ -37,7 +38,6 @@ BACKBONE_PREFIX = "model.backbone"
 BACKBONE_LR_FACTOR = 1.5
 WEIGHT_DECAY = 1e-4
 CLIP_NORM = 0.1
-EFFECTIVE_BATCH = 16  # images per optimiser step, accumulating the batches
 MAX_BOXES = 100  # the best queries kept per image
 WEIGHTS_NAME = "model.safetensors"
 ONNX_OPSET = 17
@@ -122,6 +122,7 @@ class RfDetrEngine:
         self.optimizer: Any = None
         self.schedule: Any = None
         self.accumulated = 0
+        self.accumulate = 1  # batches per optimiser step (``plan``)
         self.dropped: list[str] = []
 
     def fit_size(self, asked: int) -> int:
@@ -214,6 +215,16 @@ class RfDetrEngine:
         self.dropped = sorted(set(stored) - set(kept))
         model.load_state_dict(kept, strict=False)
 
+    def plan(self, accumulate: int, epochs: int) -> None:
+        """Set the batches per optimiser step and the epochs of the cosine schedule, before ``build``.
+
+        Args:
+            accumulate: the batches per optimiser step.
+            epochs: the epochs the training runs.
+        """
+        self.accumulate = max(1, accumulate)
+        self.epochs = max(1, epochs)
+
     def make_optimiser(self) -> None:
         """Make AdamW (the backbone at 1.5 times the learning rate) and the cosine schedule."""
         torch = self.torch
@@ -246,7 +257,7 @@ class RfDetrEngine:
         return self.torch.from_numpy(np.ascontiguousarray(pixels)).to(self.device)
 
     def train_step(self, pixels: np.ndarray, targets: list[tuple[np.ndarray, np.ndarray]]) -> float:
-        """Learn from one batch; the optimiser steps once about ``EFFECTIVE_BATCH`` images were seen.
+        """Learn from one batch; the optimiser steps once ``accumulate`` batches were seen.
 
         Args:
             pixels: float32 ``(N, 3, size, size)``.
@@ -264,7 +275,7 @@ class RfDetrEngine:
             }
             for boxes, classes in targets
         ]
-        steps = max(1, EFFECTIVE_BATCH // self.batch_size)
+        steps = self.accumulate
         loss = self.model(pixel_values=self.tensor(pixels), labels=labels).loss
         (loss / steps).backward()
         self.accumulated += 1

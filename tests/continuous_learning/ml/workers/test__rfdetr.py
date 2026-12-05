@@ -62,3 +62,12 @@ def test_without_its_weights_file_the_network_is_not_built(tmp_path):
     engine = _rfdetr.RfDetrEngine({"component": {"detector": {"weights": str(tmp_path / "missing")}}})
     with pytest.raises(FileNotFoundError):
         engine.build(["c001"], pretrained=True)
+
+
+def test_the_plan_sets_the_batches_per_step_and_the_epochs_of_the_schedule():
+    engine = _rfdetr.RfDetrEngine({"params": {"epochs": 20, "batch_size": 2}})
+    assert (engine.accumulate, engine.epochs) == (1, 20)
+    engine.plan(3, 43)
+    assert (engine.accumulate, engine.epochs) == (3, 43)
+    engine.plan(0, 0)
+    assert (engine.accumulate, engine.epochs) == (1, 1)

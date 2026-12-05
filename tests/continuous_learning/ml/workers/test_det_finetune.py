@@ -350,3 +350,25 @@ def test_the_real_dfine_exports_scores_and_boxes_that_onnx_runtime_reproduces(tm
     }
     result = worker.Family(spec).export(session()[0])
     assert result["check"] == "passed", result
+
+
+def test_a_small_set_steps_the_optimiser_several_times_an_epoch_and_a_large_one_every_16_images():
+    assert worker.accumulation(14, 2) == 1  # 14 images: a step every batch, 7 steps an epoch
+    assert worker.accumulation(40, 2) == 5  # 10 images a step: 4 steps an epoch
+    assert worker.accumulation(1000, 2) == 8 and worker.accumulation(1000, 4) == 4  # 16 images a step
+    assert worker.accumulation(3, 4) == 1
+
+
+def test_a_training_runs_more_epochs_than_asked_to_make_the_minimum_of_steps():
+    assert worker.planned_epochs(20, 14, 2, 300) == (43, 43)  # 7 steps an epoch
+    assert worker.planned_epochs(20, 1000, 2, 300) == (20, 5)  # 63 steps an epoch: as asked
+    assert worker.planned_epochs(3, 4, 2, 0) == (3, 0)
+
+
+def test_fit_raises_the_epochs_to_the_minimum_of_steps_and_does_not_stop_early_before_it(tmp_path):
+    spec = spec_of(tmp_path, epochs=2, patience=1)
+    spec["test"] = {**spec["test"], "min_steps": 10}  # 4 images, batches of 2: 2 steps an epoch, 5 epochs
+    family = worker.Family(spec)
+    result = family.fit(session()[0])
+    assert result["epochs_run"] == 5
+    assert family.engine.planned == (1, 5)
