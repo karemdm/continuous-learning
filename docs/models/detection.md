@@ -103,7 +103,10 @@ the consent is a person's) and for a minute after a training on its own ended; a
    `levels.likely.more_images`, at least about how many more images marked complete are needed: the boxes from
    each score up keep their share of right boxes and grow at the rate of counted boxes per complete image so far,
    and the most favourable score wins (none when no score has a share above 0.9 or the number passes 1000). The
-   Label screen says it where it would say "No Likely boxes to accept".
+   Label screen says it where it would say "No Likely boxes to accept". The number is an estimate over the ranking of the version that
+   suggests, not a floor that only goes down: a new version ranks its boxes differently, so it can grow after
+   more labels. When the scores do not separate right boxes from wrong ones (scores close to 1 for both, as
+   matching often gives), more images alone may not make Likely reachable and every box stays *Uncertain*.
 5. **Measure**: mAP50 and mAP50-95 on the reference boxes of the images still in the evaluation (section
    Evaluation), from the boxes after NMS and before the score threshold; recall and precision at the threshold.
    A reference image the worker could not read is counted in `without_answer`.
@@ -161,7 +164,8 @@ objects the automatic masks never cut (they depend on the exemplars and are not 
 `top_k_exemplars` best cosine similarities to the exemplars of its best class and the same against the negatives,
 so it is 0 to 1. `score_threshold` and `nms_iou` left at `auto` are tuned on the support, one image left out at a
 time (best F1 at IoU 0.5; false positives only count on complete images); the card keeps the tuned values
-(`tuned`) and the next predictions use them. The regions of an image are kept in `cache/matching/<SAM variant>_p
+(`tuned`) and the next predictions use them. On a support of a few images the F1 curve is often flat, so the tuned threshold can move a
+lot between versions (0.5 one time, 0.9 the next) while the suggestions change little. The regions of an image are kept in `cache/matching/<SAM variant>_p
 <points>_<DINOv2 variant>-448/`, so a new box only scores again; the SAM embeddings of the support images stay in
 the SAM cache (`cache/sam/`, under its disk ceiling) for the next boxes on them. The training asks once for the
 consent to download both weights files (`weights_consent_required` names both components and gives the summed
@@ -292,3 +296,7 @@ suppression and the score from which a box is *Likely*. A family that finds by e
 ## Evaluation
 
 Measured by the core from standard prediction files, with the primary metric above, on the reference labels or the check set. mAP is computed with the COCO rules (101-point AP, IoU 0.5 and 0.5 to 0.95) and comes with a 95% group-bootstrap interval, recall and precision at the chosen score threshold, AP per class with its number of images and boxes, and "Not enough data" for a class with fewer than 10 reference boxes (the classes that have enough keep their numbers); precision only on the images whose reference lists every object, the precision-recall curve and the errors view (Extra box, Duplicate, Wrong class, Poor fit, Missed); a large reference is measured on a frozen subset of at most 300 images (details in [evaluation.md](evaluation.md#23-what-is-measured-now)). See [evaluation.md](evaluation.md) and [the family contract](README.md#2-family-contract).
+
+On a small reference (about 20 images and 50 boxes) the interval of mAP50 is about ±0.15 wide, so two versions a
+few labels apart often read "no clear difference", and a lower point estimate after more labels is within the
+noise. Reserve more images to measure when the difference between versions matters.
