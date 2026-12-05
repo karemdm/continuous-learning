@@ -1,9 +1,9 @@
 /**
  * The "Export" dialog: where to write (a folder, new or empty), what to export (all images,
  * only the labelled ones, or the selection of the grid) and in which layout (class folders, or one folder of
- * images with a CSV), with the masks as an option. For boxes the format is the one chosen in the Export menu: it
- * is the title of the dialog ("Export as COCO") and only a link ("Choose another format") shows the three
- * formats again; one quiet line says what is written and the rest is under "What is written". The server refuses a
+ * images with a CSV), with the masks as an option. For boxes, polygons and masks the format is the one chosen in
+ * the Export menu: it is the title of the dialog ("Export as COCO") and only a link ("Choose another format")
+ * shows the formats again; one quiet line says what is written and the rest is under "What is written". The server refuses a
  * folder that has anything in it, so nothing is ever overwritten; that refusal is written under the field (with
  * the names of the folders, the whole path is the tooltip) and the dialog stays open. The button that starts the
  * export is always enabled: an empty path is answered under the field, with no request.
@@ -18,7 +18,7 @@ import { createFolderWarning } from "../shell/folder-warning.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
-import { BOX_TYPES, CLASSIFICATION, typePath } from "../shell/types.js";
+import { BOX_TYPES, CLASSIFICATION, SHAPE_TYPES, typePath } from "../shell/types.js";
 
 const FOLDER_KEY = "export_folder";
 const LAYOUT_KEY = "export_layout";
@@ -28,11 +28,46 @@ const LAYOUT_TEXT = { folders: "ui.export.layout.folders", csv: "ui.export.layou
 const LAYOUT_HELP = { folders: "ui.export.layout.folders_help", csv: "ui.export.layout.csv_help" };
 /** The formats of an export of boxes, in the order of the buttons; the first is the default. */
 export const BOX_FORMATS = ["coco", "yolo", "cvat"];
+/** The formats of an export of polygons and masks, in the order of the buttons; the first is the default. */
+export const SHAPE_FORMATS = ["coco", "yolo", "cvat", "masks", "mask_classes"];
 const FORMAT_KEY = "export_format";
-const FORMAT_HELP = { coco: "ui.export.format.coco_help", yolo: "ui.export.format.yolo_help", cvat: "ui.export.format.cvat_help" };
-const FORMAT_LINE = { coco: "ui.export.format.coco_line", yolo: "ui.export.format.yolo_line", cvat: "ui.export.format.cvat_line" };
-const FORMAT_TITLE = { coco: "ui.export.title.coco", yolo: "ui.export.title.yolo", cvat: "ui.export.title.cvat" };
-const FORMAT_SHORT = { coco: "ui.export.card.format.coco", yolo: "ui.export.card.format.yolo", cvat: "ui.export.card.format.cvat" };
+const FORMAT_HELP = {
+  boxes: { coco: "ui.export.format.coco_help", yolo: "ui.export.format.yolo_help", cvat: "ui.export.format.cvat_help" },
+  shapes: {
+    coco: "ui.export.format.coco_help_shapes",
+    yolo: "ui.export.format.yolo_help_shapes",
+    cvat: "ui.export.format.cvat_help_shapes",
+    masks: "ui.export.format.masks_help",
+    mask_classes: "ui.export.format.mask_classes_help",
+  },
+};
+const FORMAT_LINE = {
+  boxes: { coco: "ui.export.format.coco_line", yolo: "ui.export.format.yolo_line", cvat: "ui.export.format.cvat_line" },
+  shapes: {
+    coco: "ui.export.format.coco_line_shapes",
+    yolo: "ui.export.format.yolo_line_shapes",
+    cvat: "ui.export.format.cvat_line_shapes",
+    masks: "ui.export.format.masks_line",
+    mask_classes: "ui.export.format.mask_classes_line",
+  },
+};
+const FORMAT_TITLE = {
+  coco: "ui.export.title.coco",
+  yolo: "ui.export.title.yolo",
+  cvat: "ui.export.title.cvat",
+  masks: "ui.export.title.masks",
+  mask_classes: "ui.export.title.mask_classes",
+};
+const FORMAT_SHORT = {
+  coco: "ui.export.card.format.coco",
+  yolo: "ui.export.card.format.yolo",
+  cvat: "ui.export.card.format.cvat",
+  masks: "ui.export.card.format.masks",
+  mask_classes: "ui.export.card.format.mask_classes",
+};
+const INTRO = { boxes: "ui.export.intro_boxes", shapes: "ui.export.intro_shapes" };
+const INTRO_TASK = { boxes: "ui.export.intro_task_boxes", shapes: "ui.export.intro_task_shapes" };
+const NEVER = { boxes: "ui.export.never_boxes", shapes: "ui.export.never_shapes" };
 
 /**
  * Build the body of an export request.
@@ -45,7 +80,7 @@ const FORMAT_SHORT = { coco: "ui.export.card.format.coco", yolo: "ui.export.card
  * @param {boolean} [form.confirmed] - the person was warned about a system folder and went on.
  * @param {string} [form.type] - the annotation type whose labels are exported.
  * @param {number|null} [form.task] - the id of the task to export (all of the project when null).
- * @param {string|null} [form.format] - `coco`, `yolo` or `cvat` for a type of boxes (then `layout` and `masks` do not apply).
+ * @param {string|null} [form.format] - `coco`, `yolo` or `cvat` for a type of boxes, and also `masks` or `mask_classes` for polygons and masks (then `layout` and `masks` do not apply).
  * @returns {Object} the body for `POST /api/projects/{id}/export`.
  */
 export function exportBody({ folder, scope, layout, masks, ids, confirmed = false, type = CLASSIFICATION, task = null, format = null }) {
@@ -67,7 +102,7 @@ export function exportBody({ folder, scope, layout, masks, ids, confirmed = fals
  * @param {Object} options - what to show.
  * @param {{id: string, name: string, type: string}} options.project - the project to export and the annotation type worked on.
  * @param {{id: number, name: string, images: number, labeled: number}|null} [options.task] - export only this task.
- * @param {string} [options.layout] - the layout to start with (default: the last one used); for a type of boxes, the format.
+ * @param {string} [options.layout] - the layout to start with (default: the last one used); for boxes, polygons and masks, the format.
  * @param {string[]} [options.selected] - ids of the images selected in the grid (the third scope needs some).
  * @param {Function} options.onStarted - called with the queued job after the dialog closed.
  */
@@ -83,14 +118,17 @@ export async function openExportDialog({ project, layout, selected = [], task = 
     ["labeled", counts ? counts.labeled : null],
     ["selected", selected.length],
   ];
-  const boxes = BOX_TYPES.has(project.type);
-  const remembered = boxes ? readSetting(FORMAT_KEY, BOX_FORMATS[0]) : readSetting(LAYOUT_KEY, "folders");
+  const shapes = SHAPE_TYPES.has(project.type);
+  const boxes = BOX_TYPES.has(project.type) || shapes;  // an export in a format of annotation files
+  const kind = shapes ? "shapes" : "boxes";
+  const formats = shapes ? SHAPE_FORMATS : BOX_FORMATS;
+  const remembered = boxes ? readSetting(FORMAT_KEY, formats[0]) : readSetting(LAYOUT_KEY, "folders");
   const chosen = { scope: selected.length > 0 ? "selected" : "all", layout: layout ?? remembered };
-  if (boxes && !BOX_FORMATS.includes(chosen.layout)) {
-    chosen.layout = BOX_FORMATS[0];
+  if (boxes && !formats.includes(chosen.layout)) {
+    chosen.layout = formats[0];
   }
   const layoutText = LAYOUT_TEXT;
-  const layoutHelpText = boxes ? FORMAT_HELP : LAYOUT_HELP;
+  const layoutHelpText = boxes ? FORMAT_HELP[kind] : LAYOUT_HELP;
   const radios = (name, items, current, onChange) =>
     items.map(([value, text, hint, disabled]) => {
       const input = el("input", { type: "radio", name, id: `export-${name}-${value}`, value, disabled });
@@ -111,7 +149,7 @@ export async function openExportDialog({ project, layout, selected = [], task = 
     switcher.querySelector("button").focus();
   } });
   const paintLayout = () => {
-    layoutHelp.textContent = t(boxes ? FORMAT_LINE[chosen.layout] : layoutHelpText[chosen.layout]);
+    layoutHelp.textContent = t(boxes ? FORMAT_LINE[kind][chosen.layout] : layoutHelpText[chosen.layout]);
     layoutDetail.textContent = boxes ? t(layoutHelpText[chosen.layout]) : "";
     for (const button of switcher.children) {
       button.setAttribute("aria-pressed", String(button.dataset.format === chosen.layout));
@@ -121,7 +159,7 @@ export async function openExportDialog({ project, layout, selected = [], task = 
       heading.textContent = t(FORMAT_TITLE[chosen.layout]);
     }
   };
-  switcher.append(...BOX_FORMATS.map((value) => el("button", { type: "button", "data-format": value, text: t(FORMAT_SHORT[value]), onclick: () => {
+  switcher.append(...formats.map((value) => el("button", { type: "button", "data-format": value, text: t(FORMAT_SHORT[value]), onclick: () => {
     chosen.layout = value;
     paintLayout();
   } })));
@@ -132,7 +170,7 @@ export async function openExportDialog({ project, layout, selected = [], task = 
         layoutHelp,
         otherFormat,
         switcher,
-        el("details", { class: "export-written" }, el("summary", { text: t("ui.export.written") }), layoutDetail, el("p", { class: "muted", text: t("ui.export.never_boxes") })),
+        el("details", { class: "export-written" }, el("summary", { text: t("ui.export.written") }), layoutDetail, el("p", { class: "muted", text: t(NEVER[kind]) })),
       )
     : el(
         "fieldset",
@@ -152,7 +190,7 @@ export async function openExportDialog({ project, layout, selected = [], task = 
   const body = el(
     "div",
     { class: "form" },
-    el("p", { text: task ? t(boxes ? "ui.export.intro_task_boxes" : "ui.export.intro_task", { name: task.name }) : t(boxes ? "ui.export.intro_boxes" : "ui.export.intro", { name: project.name }) }),
+    el("p", { text: task ? t(boxes ? INTRO_TASK[kind] : "ui.export.intro_task", { name: task.name }) : t(boxes ? INTRO[kind] : "ui.export.intro", { name: project.name }) }),
     el("div", { class: "field" }, el("label", { class: "field-label", for: "export-folder", text: t("ui.export.folder.label") }), folder, error),
     el("p", { class: "muted", id: "export-folder-help", text: t("ui.export.folder.help") }),
     el(

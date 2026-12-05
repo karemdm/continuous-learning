@@ -1,0 +1,1 @@
+- The Export menu of segmentation projects offers COCO, YOLO-seg, CVAT XML and mask PNG, with the same dialog and result card as boxes (#229).

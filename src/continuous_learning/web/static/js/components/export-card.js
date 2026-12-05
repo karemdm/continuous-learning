@@ -16,8 +16,8 @@ import { showToast } from "../shell/toast.js";
 
 /** The kind of job this card follows. */
 export const EXPORT_KIND = "export_dataset";
-const FORMAT_TEXT = { folders: "ui.export.card.format.folders", csv: "ui.export.card.format.csv", coco: "ui.export.card.format.coco", yolo: "ui.export.card.format.yolo", cvat: "ui.export.card.format.cvat" };
-const LAYOUT_TEXT = { folders: "ui.export.layout.folders", csv: "ui.export.layout.csv", coco: "ui.export.layout.coco", yolo: "ui.export.layout.yolo", cvat: "ui.export.layout.cvat" };
+const FORMAT_TEXT = { folders: "ui.export.card.format.folders", csv: "ui.export.card.format.csv", coco: "ui.export.card.format.coco", yolo: "ui.export.card.format.yolo", cvat: "ui.export.card.format.cvat", masks: "ui.export.card.format.masks", mask_classes: "ui.export.card.format.mask_classes" };
+const LAYOUT_TEXT = { folders: "ui.export.layout.folders", csv: "ui.export.layout.csv", coco: "ui.export.layout.coco", yolo: "ui.export.layout.yolo", cvat: "ui.export.layout.cvat", masks: "ui.export.layout.masks", mask_classes: "ui.export.layout.mask_classes" };
 
 /**
  * Find the export of a project that should be on screen: one still running, else the newest that ended.
@@ -83,6 +83,9 @@ function countsLine(counts) {
   const parts = [t("ui.export.card.sum.images", { count: counts.images ?? 0 })];
   if (counts.boxes !== undefined) {
     parts.push(t("ui.export.card.sum.boxes", { count: counts.boxes }));
+  }
+  if (counts.shapes !== undefined) {
+    parts.push(t("ui.export.card.sum.shapes", { count: counts.shapes }));
   }
   if (counts.masks > 0) {
     parts.push(t("ui.export.card.sum.masks", { count: counts.masks }));
@@ -227,15 +230,24 @@ export function createExportCard({ onCancel, onDismiss }) {
         "ul",
         { class: "figures" },
         figure(counts.images ?? 0, t("ui.export.card.images", { count: counts.images ?? 0 })),
-        ...(counts.boxes === undefined
+        ...(counts.boxes === undefined && counts.shapes === undefined
           ? [
               figure(counts.labeled ?? 0, t("ui.export.card.labeled", { count: counts.labeled ?? 0 })),
               figure(counts.unlabeled ?? 0, t("ui.export.card.unlabeled", { count: counts.unlabeled ?? 0 })),
             ]
           : [
-              figure(counts.boxes, t("ui.export.card.boxes", { count: counts.boxes })),
-              figure(counts.labeled ?? 0, t("ui.export.card.labeled_boxes", { count: counts.labeled ?? 0 })),
-              figure(counts.unlabeled ?? 0, t("ui.export.card.unlabeled_boxes", { count: counts.unlabeled ?? 0 })),
+              counts.shapes === undefined
+                ? figure(counts.boxes, t("ui.export.card.boxes", { count: counts.boxes }))
+                : figure(counts.shapes, t("ui.export.card.shapes", { count: counts.shapes })),
+              ...(counts.shapes === undefined
+                ? [
+                    figure(counts.labeled ?? 0, t("ui.export.card.labeled_boxes", { count: counts.labeled ?? 0 })),
+                    figure(counts.unlabeled ?? 0, t("ui.export.card.unlabeled_boxes", { count: counts.unlabeled ?? 0 })),
+                  ]
+                : [
+                    figure(counts.labeled ?? 0, t("ui.export.card.labeled_shapes", { count: counts.labeled ?? 0 })),
+                    figure(counts.unlabeled ?? 0, t("ui.export.card.unlabeled_shapes", { count: counts.unlabeled ?? 0 })),
+                  ]),
             ]),
         ...(counts.masks > 0 ? [figure(counts.masks, t("ui.export.card.masks", { count: counts.masks }))] : []),
       ),

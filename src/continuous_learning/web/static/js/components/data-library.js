@@ -533,11 +533,17 @@ export async function mountLibrary(root, project, signal) {
           text: t("ui.export.menu"),
           iconName: "download",
           size: "md",
-          items: BOX_TYPES.has(project.type)
+          items: BOX_TYPES.has(project.type) || SHAPE_TYPES.has(project.type)
             ? [
                 { label: t("ui.export.menu.coco"), icon: "download", onSelect: () => openExport("coco") },
                 { label: t("ui.export.menu.yolo"), icon: "download", onSelect: () => openExport("yolo") },
                 { label: t("ui.export.menu.cvat"), icon: "download", onSelect: () => openExport("cvat") },
+                ...(SHAPE_TYPES.has(project.type)
+                  ? [
+                      { label: t("ui.export.menu.masks"), icon: "download", onSelect: () => openExport("masks") },
+                      { label: t("ui.export.menu.mask_classes"), icon: "download", onSelect: () => openExport("mask_classes") },
+                    ]
+                  : []),
               ]
             : [
                 { label: t("ui.export.menu.folders"), icon: "download", onSelect: () => openExport("folders") },

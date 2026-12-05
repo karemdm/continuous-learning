@@ -422,7 +422,7 @@
 
 .export-folder { margin: 0; min-inline-size: 0; }
 .export-folder code { font-family: var(--mono); font-size: var(--text-sm); }
-.export-title { margin: 0; flex: none; }
+.export-title { margin: 0; flex: 0 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
 .export-card .report-text { flex-wrap: nowrap; min-inline-size: min(12rem, 100%); }
 .export-folder { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 767px) { .export-card .report-text { flex-wrap: wrap; } .export-folder { flex-basis: 100%; } }
