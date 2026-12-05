@@ -92,6 +92,25 @@ def test_the_in_tree_rfdetr_is_a_detector_of_five_apache_variants_with_their_arc
     assert component.default_variant("cpu").id == "nano" and component.default_variant("cuda").id == "base"
 
 
+def test_the_in_tree_dfine_is_a_detector_of_five_apache_coco_variants_at_640():
+    component = Components().get("dfine")
+    assert component.kind == "detector" and component.extra == "dfine"
+    assert [variant.id for variant in component.variants] == ["nano", "small", "medium", "large", "xlarge"]
+    for variant in component.variants:
+        assert variant.weights.repo == f"ustc-community/dfine-{variant.id}-coco"
+        assert variant.weights.licence == "Apache-2.0" and variant.weights.file == "model.safetensors"
+        assert component.variant_config(variant)["resolution"] == 640
+    nano = component.variant_config(component.variant("nano"))
+    assert nano["feat_strides"] == [16, 32] and nano["backbone_config"]["model_type"] == "hgnet_v2"
+    assert component.variant_config(component.variant("xlarge"))["encoder_hidden_dim"] == 384
+    assert component.preprocessing["mean"] == [0.0, 0.0, 0.0] and component.preprocessing["std"] == [
+        1.0,
+        1.0,
+        1.0,
+    ]
+    assert component.default_variant("cpu").id == "nano" and component.default_variant("cuda").id == "medium"
+
+
 def test_dinov2_and_siglip2_embeddings_never_share_a_cache():
     dinov2, siglip2 = load_component(DINOV2), load_component(SIGLIP2)
     dino = extractor_description(dinov2, dinov2.variant("vitb14"), 224)

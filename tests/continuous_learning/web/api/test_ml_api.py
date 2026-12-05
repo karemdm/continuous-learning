@@ -65,7 +65,12 @@ def test_families_lists_the_fake_family_with_its_schema(client):
     assert family["recommended_device"]
     assert body["damaged"] == []
     detection = client.get("/api/families?functionality=detection").json()["families"]
-    assert [item["id"] for item in detection] == ["det-finetune-rfdetr", "det-matching-ntt", "fake-detect"]
+    assert [item["id"] for item in detection] == [
+        "det-finetune-dfine",
+        "det-finetune-rfdetr",
+        "det-matching-ntt",
+        "fake-detect",
+    ]
     assert len(client.get("/api/families").json()["families"]) >= 1
     assert body["test_families"] is False  # the screens hide them unless CONTINUOUS_LEARNING_TEST_FAMILIES
     finetune = next(item for item in body["families"] if item["id"] == "cls-finetune-timm")

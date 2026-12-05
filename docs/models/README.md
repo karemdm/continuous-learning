@@ -65,7 +65,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Detection | matching | SAM 2.1 + DINOv2 (No-Time-to-Train style) | Apache-2.0 | batch only | GPU, few boxes | available |
 | Detection | matching | OWLv2 image-conditioned | Apache-2.0 | batch only | | planned |
 | Detection | finetune | RF-DETR Nano to Large (`det-finetune-rfdetr`) | Apache-2.0 (XL/2XL: PML 1.0, not offered) | Nano, warned | GPU and CPU once there are enough boxes | in progress |
-| Detection | finetune | D-FINE or RT-DETR (second DETR family) | Apache-2.0 [Verify] | slow, warned | | planned |
+| Detection | finetune | D-FINE Nano to X-Large (`det-finetune-dfine`) | Apache-2.0 (COCO weights only) | Nano, warned | GPU and CPU once there are enough boxes | in progress |
 | Detection | matching | SAM 3 exemplars | SAM License, gated | not viable | | planned |
 | Instance seg. | derived | Detector boxes + SAM 2.1 box prompt | Apache-2.0 | batch only | GPU and CPU | planned |
 | Instance seg. | matching | SAM 2.1 + DINOv2 (No-Time-to-Train style) | Apache-2.0 | batch only | | planned |
@@ -115,8 +115,9 @@ src/continuous_learning/ml/
   workers/_sam_masks.py      automatic masks from a grid of points (NumPy + Pillow): filters, suppression, upscale
   workers/det_matching.py    worker of det-matching-ntt (SAM 2.1 + DINOv2 by example, no training): fit, predict, self_check
   workers/_matching.py       matching by example (NumPy): mask pooling, scores against exemplars and negatives, tuning
-  workers/det_finetune.py    worker of det-finetune-rfdetr (the loop, the validation mAP50, the files): fit, predict, export, self_check
+  workers/det_finetune.py    worker of det-finetune-rfdetr and det-finetune-dfine (the loop, the validation mAP50, the files): fit, predict, export, self_check
   workers/_rfdetr.py         its network: RF-DETR of transformers, pretrained weights, optimiser, queries to boxes
+  workers/_dfine.py          the D-FINE network, over the RF-DETR one: other classes, input side and backbone rate
   workers/finetune.py        worker of the fine-tuning families (torch + timm; LoRA in plain torch): fit, predict, export, self_check
   workers/anomalydino.py     worker of ano-anomalydino (torch + timm): Normal patch bank (fit), score maps (predict), self_check
   workers/_anomaly.py        its scoring (NumPy): k-NN merge, top-1% aggregation, foreground mask and when to use it
@@ -204,7 +205,7 @@ components and the shared contract tests of the other functionalities (section 2
 | `id` | `<functionality prefix>-<approach>-<network>`, lower case, stable forever, equal to the folder name. Prefixes: `cls`, `det`, `ins`, `sem`, `ano`, `int`; `fake` is reserved for test families |
 | `name`, `summary` | Texts in pt and en carried by the manifest, so a family brings its own texts |
 | `family_version` | Integer bumped when the family's behaviour changes for the same parameters (new preprocessing, fixed bug). Part of `config_fp`, so a new version never compares as "the same model" |
-| `extra` | The pip extra that installs its dependencies (`ml`, `sam`, `rfdetr`, `owl`, `anomalib`, `segtrain`); empty when the core install is enough. Families with conflicting pins may name a separate ML Python (section 2.5) |
+| `extra` | The pip extra that installs its dependencies (`ml`, `sam`, `rfdetr`, `dfine`, `owl`, `anomalib`, `segtrain`); empty when the core install is enough. Families with conflicting pins may name a separate ML Python (section 2.5) |
 | `requires` | Import names the probe checks in the ML Python. Missing = "not installed", with the install command shown |
 | `components` | Shared networks it uses (by id); their weights and preprocessing live in `components/<id>.json` |
 | `licence.kind` | `permissive`, `custom`, `research_only` or `copyleft`. `copyleft` is refused by the manifest validator. `gated: true` needs a recorded licence acceptance and a keyring token |

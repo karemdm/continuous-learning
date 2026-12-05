@@ -1,0 +1,1 @@
+- New detection family `det-finetune-dfine`: a D-FINE detector (Nano, Small, Medium, Large or X-Large, Apache-2.0 COCO weights pinned on the hub) fine-tuned on every box of the type, with the loop, the warm start, the ONNX export and the slow CPU note of the RF-DETR family, and the `dfine` extra installable from Models (#220).

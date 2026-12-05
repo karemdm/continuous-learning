@@ -141,7 +141,7 @@ keep their `answers.json`, so two versions can be compared on the same reference
 | `det-matching-ntt` | SAM 2.1 automatic masks + DINOv2 patch tokens pooled under each mask, scored against the exemplars of each class and a negative bank (No-Time-to-Train style; own implementation, [card](../../src/continuous_learning/ml/families/det-matching-ntt/README.md)) | Apache-2.0 (code of the method and both components) [Fact] | four pairs: SAM 2.1 Hiera-T + DINOv2 ViT-S/14 (CPU default, 244 MB), Hiera-S + ViT-B/14 (GPU default), Hiera-B+ + ViT-B/14, Hiera-L + ViT-B/14; 36.8 nAP COCO 30-shot and 22.4 CD-FSOD with the large ones in the paper [Fact] | batch / good | SAM 1024 px; DINOv2 448 px (32 x 32 tokens) | partial (components) | practical | available |
 | `det-matching-owlv2` | OWLv2 image-conditioned queries (no text) | Apache-2.0 [Fact] | base patch16 [Fact]; about 600 MB [Estimate] | batch / good | 960 px [Verify] | [Verify] | experimental for abstract classes | planned |
 | `det-finetune-rfdetr` | RF-DETR (`RfDetrForObjectDetection` of `transformers`), new class heads, the whole network fine-tuned on every box ([card](../../src/continuous_learning/ml/families/det-finetune-rfdetr/README.md)) | Apache-2.0 for Nano to Large; XL/2XL under PML 1.0 not offered [Fact] | Nano, Small, Medium, Base, Large: the COCO weights of `Roboflow/rf-detr-*`, pinned [Fact] | slow / good | 384 (Nano), 512, 576, 560 (Base), 704 px (Large); `resolution` rounds to the patch size times the windows | yes: scores and boxes of every query | experimental until compared with `det-matching-ntt` on the same reference boxes | in progress |
-| `det-finetune-dfine` | D-FINE or RT-DETR (second DETR family, no YOLO code) | Apache-2.0 [Verify] | S, M, L, X [Verify] | slow / good | 640 px | yes [Verify] | practical | planned |
+| `det-finetune-dfine` | D-FINE (`DFineForObjectDetection` of `transformers`), the second DETR family (HGNetV2 backbone, no YOLO code), new class heads, the whole network fine-tuned on every box ([card](../../src/continuous_learning/ml/families/det-finetune-dfine/README.md)) | Apache-2.0 code and weights [Fact]; chosen over RT-DETR for the finer boxes at the same sizes | Nano, Small, Medium, Large, X-Large: the COCO weights of `ustc-community/dfine-*-coco`, pinned (the Objects365 ones are not offered) [Fact] | slow / good | 640 px; `resolution` rounds to 32 | yes: scores and boxes of every query | experimental until compared with `det-finetune-rfdetr` on the same reference images | in progress |
 | `det-matching-sam3` | SAM 3 with exemplars | SAM License, gated [Fact] | 0.9 B | no / good | 1008 px | [Verify] | proven (paper) | planned |
 | `det-matching-countgd` | CountGD: Grounding DINO Swin-B trained to find all instances from exemplar boxes and/or a text name (#455) | MIT code and HF weights [Fact]; trained on FSC-147, terms unread, `research_only` until read [Verify] | `countgd` paper checkpoint, 1.2 GB [Fact]; Swin-B GroundingDINO and BERT as extra downloads [Fact] | no / good (GPU only; refuses without GPU) | exemplar boxes + optional text | no [Verify] | experimental for dense, repeated objects | planned |
 | `det-finetune-yolox` | YOLOX Nano / Tiny / S / M (#457) | Apache-2.0 code [Fact]; weights: GitHub release, no separate licence stated [Verify] | Nano 0.91 M and Tiny 5.06 M parameters, 25.8 and 32.8 mAP at 416 px [Fact] | good / good | 416 px [Fact] | yes, ONNX Runtime demo in the repo [Fact] | proven (2021) | planned |
@@ -259,6 +259,8 @@ regions are in the cache only scores again. The result is kept in `<workspace>/b
 | variant (the SAM 2.1 + DINOv2 pair), `points_per_side`, `top_k_exemplars` | ntt | Hiera-S + ViT-B on GPU, Hiera-T + ViT-S on CPU; 32 (16 on CPU); 5 |
 | `variant`, `resolution`, `epochs`, `learning_rate`, `batch_size`, `freeze_backbone`, `patience` | rfdetr | Base on GPU, Nano on CPU; the input of the variant; 50 (20 on CPU); 1e-4; 4 (2 on CPU); off; 10 |
 | `score_threshold`, `nms_iou` | rfdetr | 0.3, 0.7 (fixed: no tuning on the support) |
+| `variant`, `resolution`, `epochs`, `learning_rate`, `batch_size`, `freeze_backbone`, `patience` | dfine | Medium on GPU, Nano on CPU; 640; 50 (20 on CPU); 2e-4 (backbone at a tenth); 4 (2 on CPU); off; 10 |
+| `score_threshold`, `nms_iou` | dfine | 0.3, 0.7 (fixed: no tuning on the support) |
 
 ## Recommended family
 
@@ -270,7 +272,7 @@ regions are in the cache only scores again. The result is kept in `<workspace>/b
 ## Continual learning
 
 Matching: the exemplar set grows with every box; no training. Fine-tune: periodic with full replay; new classes
-extend the head and need a new fine-tune. With `warm_start` on (the default of `det-finetune-rfdetr`), a training
+extend the head and need a new fine-tune. With `warm_start` on (the default of the `det-finetune-*` families), a training
 starts from the weights of the current version when it is of the same family and variant and has the same classes;
 otherwise it starts from the pretrained weights. The card records the version it started from (`warm_start`).
 

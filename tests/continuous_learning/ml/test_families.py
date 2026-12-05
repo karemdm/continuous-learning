@@ -164,6 +164,7 @@ def test_list_get_and_requires():
     assert (finetune.approach, finetune.artefact, finetune.devices["cpu"]) == ("finetune", "weights", "slow")
     assert [item["component_variant"] for item in finetune.variants] == ["efficientnet:b0", "dinov2:vits14"]
     assert [family.id for family in catalogue.select("detection")] == [
+        "det-finetune-dfine",
         "det-finetune-rfdetr",
         "det-matching-ntt",
         "fake-detect",

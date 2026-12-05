@@ -1,8 +1,11 @@
-"""The worker of ``det-finetune-rfdetr``: a pretrained RF-DETR detector fine-tuned on the boxes of a project.
+"""The worker of the DETR fine-tuning families (``det-finetune-rfdetr``, ``det-finetune-dfine``).
+
+A pretrained detector is fine-tuned on the boxes of a project.
 
 ``run.py`` loads this module by path and builds ``Family(spec)``. The spec holds ``component.detector`` (the
 architecture of the variant, its input size, preprocessing and the cached weights file the server downloaded
-with the person's consent; the worker never downloads anything). The network is ``_rfdetr.RfDetrEngine``;
+with the person's consent; the worker never downloads anything). The network is ``_rfdetr.RfDetrEngine`` or,
+for the ``dfine`` component, ``_dfine.DFineEngine`` (``ENGINES``);
 ``spec["test"]["fake"]`` (tests only) swaps it for ``FakeEngine``, a tiny NumPy detector with the same
 contract, so the loop, the files and the protocol are tested without PyTorch.
 
@@ -40,6 +43,7 @@ import time
 from pathlib import Path
 from typing import Any, Protocol
 
+import _dfine
 import _embedding
 import _rfdetr
 import numpy as np
@@ -57,6 +61,7 @@ FAKE_SIZE = 16
 SELF_CHECK_SIZE = (40, 56)
 ONNX_TOLERANCE = 1e-3
 EXPORT_BATCH = 2
+ENGINES: dict[str, type[_rfdetr.RfDetrEngine]] = {"rfdetr": _rfdetr.RfDetrEngine, "dfine": _dfine.DFineEngine}
 Target = tuple[np.ndarray, np.ndarray]
 Found = tuple[np.ndarray, np.ndarray, np.ndarray]
 
@@ -251,6 +256,20 @@ class FakeEngine:
         return scores, boxes
 
 
+def engine_class(spec: dict[str, Any]) -> type[_rfdetr.RfDetrEngine]:
+    """Give the network of the component of a job.
+
+    Args:
+        spec: the content of ``spec.json`` (``component.detector.id``).
+
+    Returns:
+        The engine of ``ENGINES`` for that component; RF-DETR when the spec names none.
+    """
+    detector: dict[str, Any] = (spec.get("component") or {}).get("detector") or {}
+    chosen: type[_rfdetr.RfDetrEngine] = ENGINES.get(str(detector.get("id") or "rfdetr"), ENGINES["rfdetr"])
+    return chosen
+
+
 def read_lines(path: Path) -> list[dict[str, Any]]:
     """Read a JSON lines file.
 
@@ -354,7 +373,7 @@ def to_centres(boxes: np.ndarray) -> np.ndarray:
 
 
 class Family:
-    """The worker of ``det-finetune-rfdetr``.
+    """The worker of the DETR fine-tuning families.
 
     Args:
         spec: the content of ``spec.json``.
@@ -369,7 +388,7 @@ class Family:
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
         self.batch_size = max(1, int(params.get("batch_size", 4)))
         fake = bool((spec.get("test") or {}).get("fake"))
-        self.engine: Engine = FakeEngine(spec) if fake else _rfdetr.RfDetrEngine(spec)
+        self.engine: Engine = FakeEngine(spec) if fake else engine_class(spec)(spec)
 
     def pixels(self, path: str, mirror: bool = False) -> np.ndarray:
         """Decode an image into the input of the network.
@@ -725,7 +744,7 @@ class Family:
         """
         if isinstance(self.engine, _rfdetr.RfDetrEngine):
             self.engine.random_weights = True
-            self.engine.size = _rfdetr.smallest_resolution(self.engine.config)
+            self.engine.size = self.engine.check_size()
         self.engine.build(["a", "b"], pretrained=False)
         rng = np.random.default_rng(0)
         size = self.engine.size

@@ -87,9 +87,16 @@ def fit_resolution(asked: int, block: int) -> int:
 class RfDetrEngine:
     """RF-DETR from ``transformers``, trained and run on one device.
 
+    Another DETR of ``transformers`` with the same loss and outputs (``_dfine.DFineEngine``) changes only the
+    class attributes and the hooks of the input size and the export.
+
     Args:
         spec: the content of ``spec.json``.
     """
+
+    CONFIG_CLASS = "RfDetrConfig"
+    MODEL_CLASS = "RfDetrForObjectDetection"
+    BACKBONE_FACTOR = BACKBONE_LR_FACTOR
 
     def __init__(self, spec: dict[str, Any]) -> None:
         component: dict[str, Any] = (spec.get("component") or {}).get("detector") or {}
@@ -98,7 +105,7 @@ class RfDetrEngine:
         self.weights = component.get("weights")
         asked = params.get("resolution", "auto")
         native = int(component.get("size", 384))
-        self.size = fit_resolution(native if str(asked) == "auto" else int(asked), block_of(self.config))
+        self.size = self.fit_size(native if str(asked) == "auto" else int(asked))
         self.mean = [float(value) for value in component.get("mean", [0.485, 0.456, 0.406])]
         self.std = [float(value) for value in component.get("std", [0.229, 0.224, 0.225])]
         self.interpolation = str(component.get("interpolation", "bilinear"))
@@ -117,6 +124,25 @@ class RfDetrEngine:
         self.accumulated = 0
         self.dropped: list[str] = []
 
+    def fit_size(self, asked: int) -> int:
+        """Give the input side the network runs at for a resolution asked for.
+
+        Args:
+            asked: the resolution, in pixels.
+
+        Returns:
+            The nearest multiple of the block of the variant.
+        """
+        return fit_resolution(asked, block_of(self.config))
+
+    def check_size(self) -> int:
+        """Give the input side of the self-check: the smallest the network runs on.
+
+        Returns:
+            The side, in pixels.
+        """
+        return smallest_resolution(self.config)
+
     def modules(self) -> tuple[Any, Any]:
         """Import ``torch`` and ``transformers``.
 
@@ -127,7 +153,7 @@ class RfDetrEngine:
         return self.torch, importlib.import_module("transformers")
 
     def network_config(self, classes: list[str]) -> dict[str, Any]:
-        """Give the ``RfDetrConfig`` arguments of the variant with one output per class.
+        """Give the configuration arguments of the variant with one output per class.
 
         Args:
             classes: the class ids of the job.
@@ -155,8 +181,8 @@ class RfDetrEngine:
         """
         torch, transformers = self.modules()
         torch.manual_seed(self.seed)
-        config = transformers.RfDetrConfig(**self.network_config(classes))
-        model = transformers.RfDetrForObjectDetection(config)
+        config = getattr(transformers, self.CONFIG_CLASS)(**self.network_config(classes))
+        model = getattr(transformers, self.MODEL_CLASS)(config)
         if start is not None:
             self.load_pretrained(model, start)
         elif pretrained and not self.random_weights:
@@ -203,7 +229,7 @@ class RfDetrEngine:
         ]
         groups = [{"params": rest, "lr": self.learning_rate}]
         if backbone:
-            groups.append({"params": backbone, "lr": self.learning_rate * BACKBONE_LR_FACTOR})
+            groups.append({"params": backbone, "lr": self.learning_rate * self.BACKBONE_FACTOR})
         self.optimizer = torch.optim.AdamW(groups, weight_decay=WEIGHT_DECAY)
         self.schedule = torch.optim.lr_scheduler.CosineAnnealingLR(self.optimizer, T_max=self.epochs)
         self.accumulated = 0
@@ -332,10 +358,10 @@ class RfDetrEngine:
             ``(scores, boxes)`` of the network on the example, to compare with the exported file.
         """
         torch, _ = self.modules()
-        module = type("RfDetrExport", (torch.nn.Module,), {"forward": export_forward})()
+        module = type("DetrExport", (torch.nn.Module,), {"forward": export_forward})()
         module.inner = self.model
         module.eval()  # the export puts back the mode of the wrapper, and of the network under it
-        fix_positions(torch, module.inner, self.size)
+        self.prepare_export(torch)
         tensor = torch.from_numpy(example).to(self.device)
         torch.onnx.export(
             module,
@@ -350,6 +376,14 @@ class RfDetrEngine:
         with torch.inference_mode():
             scores, boxes = module(tensor)
         return scores.float().cpu().numpy(), boxes.float().cpu().numpy()
+
+    def prepare_export(self, torch: Any) -> None:
+        """Make the network traceable at the input size (the position table of the backbone).
+
+        Args:
+            torch: the ``torch`` module.
+        """
+        fix_positions(torch, self.model, self.size)
 
     def versions(self) -> dict[str, str]:
         """Give the versions of the libraries, for the card.

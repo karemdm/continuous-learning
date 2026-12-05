@@ -551,3 +551,14 @@ def test_clean_all_applies_the_threshold_and_the_suppression_of_the_choice():
         "b": [],
     }
     assert detect.clean_all(boxes, choice) == {"a": [boxes["a"][0]], "b": []}
+
+
+def test_a_dfine_worker_gets_its_component_id_and_640_px(tmp_path, monkeypatch):
+    family = Families().get("det-finetune-dfine")
+    variant = next(item for item in family.variants if item["id"] == "nano")
+    choice = detect.DetectChoice(family, variant, "cpu", {}, variant_parts(Components(), variant))
+    monkeypatch.setattr(detect, "ensure_weights", lambda root, component, variant, *rest: root / variant.id)
+    context = type("Context", (), {"progress": None, "cancelled": None})()
+    spec = detect.component_specs(tmp_path, choice, False, context)[detect.DETECTOR_ROLE]
+    assert (spec["id"], spec["size"], spec["std"]) == ("dfine", 640, [1.0, 1.0, 1.0])
+    assert spec["config"]["feat_strides"] == [16, 32] and "resolution" not in spec["config"]

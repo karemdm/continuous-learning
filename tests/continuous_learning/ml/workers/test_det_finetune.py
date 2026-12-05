@@ -1,4 +1,4 @@
-"""The worker of ``det-finetune-rfdetr`` with the NumPy engine, and with the real network (marked ``ml``):
+"""The worker of the DETR fine-tuning families with the NumPy engine and the real networks (marked ``ml``):
 random weights on two images, and the pretrained weights of the component when they are in the cache."""
 
 import importlib.util
@@ -250,6 +250,89 @@ def test_the_real_network_exports_scores_and_boxes_that_onnx_runtime_reproduces(
     config = component.variant_config(component.variant("nano"))
     config.pop("resolution")
     detector = {"config": config, "size": worker._rfdetr.smallest_resolution(config)}
+    made = worker.Family(
+        {
+            "test": {"random_weights": True},
+            "out_dir": str(tmp_path / "v"),
+            "inputs": {"classes": ["a", "b"]},
+            "component": {"detector": detector},
+        }
+    )
+    made.engine.build(made.classes, pretrained=False)
+    made.write_model()
+    spec = {
+        "out_dir": str(tmp_path / "x"),
+        "inputs": {"weights": str(tmp_path / "v" / "weights" / "model.safetensors")},
+        "component": {"detector": detector},
+    }
+    result = worker.Family(spec).export(session()[0])
+    assert result["check"] == "passed", result
+
+
+def test_dfine_passes_the_detection_contract(detection_contract, tmp_path, monkeypatch):
+    detection_contract.check_family("det-finetune-dfine", tmp_path, monkeypatch, extra=FAKE, params=FAST)
+
+
+def test_the_manifest_declares_a_finetune_detector_on_the_dfine_component():
+    family = Families().get("det-finetune-dfine")
+    assert (family.functionality, family.approach, family.artefact) == ("detection", "finetune", "weights")
+    assert family.components == ("dfine",) and family.extra == "dfine" and family.devices["cpu"] == "slow"
+    assert [variant["id"] for variant in family.variants] == ["nano", "small", "medium", "large", "xlarge"]
+    component = Components().get("dfine")
+    assert {variant.id for variant in component.variants} == {variant["id"] for variant in family.variants}
+
+
+def test_the_engine_follows_the_component_of_the_job():
+    assert worker.engine_class({"component": {"detector": {"id": "dfine"}}}) is worker._dfine.DFineEngine
+    assert worker.engine_class({"component": {"detector": {"id": "rfdetr"}}}) is worker._rfdetr.RfDetrEngine
+    assert worker.engine_class({}) is worker._rfdetr.RfDetrEngine
+    made = worker.Family({"component": {"detector": {"id": "dfine", "config": {}, "size": 640}}})
+    assert isinstance(made.engine, worker._dfine.DFineEngine) and made.engine.size == 640
+
+
+def dfine_detector(size: int) -> dict:
+    """The ``component.detector`` of the D-FINE Nano for a spec, at an input side."""
+    component = Components().get("dfine")
+    config = component.variant_config(component.variant("nano"))
+    config.pop("resolution")
+    return {"id": "dfine", "config": config, "size": size, "mean": [0.0] * 3, "std": [1.0] * 3}
+
+
+@pytest.mark.ml
+def test_the_real_dfine_with_random_weights_keeps_the_contract():
+    for name in ("torch", "transformers", "scipy"):
+        pytest.importorskip(name)
+    spec = {
+        "test": {"random_weights": True},
+        "seed": 0,
+        "params": {"batch_size": 2},
+        "component": {"detector": dfine_detector(640)},
+    }
+    assert worker.Family(spec).self_check(session()[0])["ok"] is True
+
+
+@pytest.mark.ml
+def test_the_pretrained_dfine_nano_learns_two_shades_on_a_few_epochs(tmp_path):
+    for name in ("torch", "transformers", "scipy"):
+        pytest.importorskip(name)
+    weights = os.environ.get("CL_DFINE_NANO_WEIGHTS")  # the model.safetensors of the component, once cached
+    if not weights or not Path(weights).is_file():
+        pytest.skip("the pretrained weights of dfine:nano are not in the cache")
+    spec = spec_of(tmp_path, epochs=3, batch_size=2, resolution="320")
+    spec.pop("test")
+    spec["component"] = {"detector": {**dfine_detector(640), "weights": weights}}
+    result = worker.Family(spec).fit(session()[0])
+    assert result["trained"] is True and np.isfinite(result["history"][-1]["loss"])
+    assert set(read_boxes(tmp_path / "out" / "boxes.jsonl")) == {
+        item["id"] for item in spec["inputs"]["predict"]
+    }
+
+
+@pytest.mark.ml
+def test_the_real_dfine_exports_scores_and_boxes_that_onnx_runtime_reproduces(tmp_path):
+    for name in ("torch", "transformers", "scipy", "onnx", "onnxruntime"):
+        pytest.importorskip(name)
+    detector = dfine_detector(320)
     made = worker.Family(
         {
             "test": {"random_weights": True},

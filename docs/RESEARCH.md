@@ -402,6 +402,7 @@ the model card for a possible future commercial use.
 | No-Time-to-Train | Code Apache-2.0 (paper CC BY-NC-SA) | Permissive | OK (code) | [repo](https://github.com/miquel-espinosa/no-time-to-train) |
 | INSID3 | Code Apache-2.0; DINOv3 weights | Mixed | Depends on DINOv3 | [repo](https://github.com/visinf/INSID3) |
 | RF-DETR | Apache-2.0 (Nano to L); PML 1.0 (XL/2XL) | Permissive / custom | OK for Nano to L only | [docs](https://rfdetr.roboflow.com/latest/) |
+| D-FINE | Apache-2.0 (code and COCO weights) | Permissive | OK; the Objects365 weights are not offered | [GitHub](https://github.com/Peterande/D-FINE) |
 | MobileSAM, EfficientSAM, SlimSAM, SAM-HQ | Code Apache-2.0; weight terms [Verify] | n/a | [Verify] | repos |
 | EdgeSAM | NTU S-Lab License 1.0 | Non-permissive | No | [repo](https://github.com/chongzhou96/EdgeSAM) |
 | Matcher | BSD-2, academic use only | **Research only** | No | [repo](https://github.com/aim-uofa/Matcher) |
