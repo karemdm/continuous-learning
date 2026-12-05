@@ -407,3 +407,28 @@ def test_more_than_255_objects_make_a_16_bit_png(tmp_path):
     assert len(made[2]) == 300 and instance_png(ShapeImage("c.jpg", WIDTH, HEIGHT)) is None
     assert class_png(ShapeImage("c.jpg", WIDTH, HEIGHT)) is None
     assert binary_pngs(ShapeImage("c.jpg", WIDTH, HEIGHT), ["Cell"]) == []
+
+
+def test_instance_ids_import_back_as_the_objects_that_were_painted(stack, tmp_path, instances):
+    export(stack, instances, tmp_path / "out", annotation_type=INSTANCE, format="masks")
+    root = tmp_path / "out"
+    painted = read_png(root / "masks" / "a.png")
+    table = json.loads((root / "instances.json").read_text(encoding="utf-8"))["masks/a.png"]
+    expected = sorted((row["class"], int((painted == row["id"]).sum())) for row in table)
+    again = stack[0].create("Again", types=[INSTANCE, SEMANTIC]).id
+    import_into(stack, again, root, "masks", INSTANCE)
+    after, after_complete = stored(stack, again, INSTANCE)
+    assert after_complete == {"a.jpg", "b.jpg"} and after["b.jpg"] == []
+    assert sorted((cls, int(mask.sum())) for cls, mask in after["a.jpg"]) == expected
+
+
+def test_binary_masks_per_class_import_back_with_the_overlap_kept(stack, tmp_path, instances):
+    export(stack, instances, tmp_path / "out", annotation_type=INSTANCE, format="mask_classes")
+    again = stack[0].create("Again", types=[INSTANCE, SEMANTIC]).id
+    import_into(stack, again, tmp_path / "out", "masks", INSTANCE)
+    before, _ = stored(stack, instances, INSTANCE)
+    after, _ = stored(stack, again, INSTANCE)
+    assert set(after) == {"a.jpg"}  # b has no object: no file, so no image to import
+    assert [cls for cls, _ in after["a.jpg"]] == [cls for cls, _ in before["a.jpg"]]
+    for (_, first), (_, second) in zip(before["a.jpg"], after["a.jpg"], strict=True):
+        assert (first == second).all()

@@ -12,8 +12,20 @@ for the other formats, and a value the names file does not have is shown as unkn
 imported with no shape. One mask file holds one class per pixel, so its regions never overlap. A folder of
 0/255 masks whose edges were smoothed by a resize (``is_smoothed``) is read as 0/255: the pixels from 128 on
 are the region of 255.
+
+Two more layouts are read (the ones the export writes, ``data.shape_formats``):
+
+- **Instance ids.** When the folder has an ``instances.json`` (``{"masks/a.png": [{"id": 1, "class":
+  "Cell"}]}``, the path from the folder), the mask files it lists hold the id of an object in each pixel:
+  every id is one region named by its class, and the file is trusted without the content check that tells a
+  mask from a photo (a mask with many ids is not a few-valued mask).
+- **One binary mask per class.** A file ``masks/<class>/<image>.png`` (or ``masks/<image>_<class>.png``) next
+  to the image in ``images/`` (the folders of ``data.masks``) is the region of that class: the union of its
+  pixels other than 0. An image can have one file per class; the folder name (or the ending) names the
+  class.
 """
 
+import json
 import os
 from pathlib import Path
 
@@ -32,15 +44,20 @@ from continuous_learning.data.importing.shape_scan import (
     ShapeScan,
 )
 from continuous_learning.data.masks import (
+    IMAGE_FOLDERS,
     MASK_EXTENSIONS,
     MASK_FOLDERS,
     MAX_VALUES,
+    Pairs,
     confirm_pairs,
     find_pairs,
 )
 
 SMOOTHED = 255  # the value a smoothed 0/255 mask is read as
 SMOOTHED_SPLIT = 128  # its pixels from this value on are the region
+INSTANCES_FILE = "instances.json"
+INSTANCES_MAX = 5_000_000  # bytes of ``instances.json`` that are read
+SUFFIX_NOT_CLASS = frozenset({"mask", "gt"})  # endings of a mask of the image itself, not of a class
 
 
 def _files(root: Path) -> list[Path]:
@@ -126,6 +143,133 @@ def value_shapes(path: Path, values: list[int], names: list[str], smoothed: bool
     return shapes
 
 
+def read_instances(root: Path) -> dict[str, dict[int, str]]:
+    """Read ``instances.json``: the class of each object id of each mask file.
+
+    Args:
+        root: the folder that holds it.
+
+    Returns:
+        For each mask file (its path from ``root``, with ``/``), the class name of each id; empty when
+        there is no file or it is not what the export writes.
+    """
+    path = root / INSTANCES_FILE
+    try:
+        if not path.is_file() or path.stat().st_size > INSTANCES_MAX:
+            return {}
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+    table: dict[str, dict[int, str]] = {}
+    if not isinstance(data, dict):
+        return table
+    for key, rows in data.items():
+        if not isinstance(rows, list):
+            continue
+        found = {
+            row["id"]: row["class"]
+            for row in rows
+            if isinstance(row, dict)
+            and isinstance(row.get("id"), int)
+            and not isinstance(row.get("id"), bool)
+            and isinstance(row.get("class"), str)
+            and row["class"].strip()
+        }
+        table[str(key)] = found
+    return table
+
+
+def instance_shapes(path: Path, counts: dict[int, int], classes: dict[int, str]) -> list[RawShape]:
+    """Make the objects of an instance-id mask: one region per id that shows and has a class.
+
+    Args:
+        path: the mask file.
+        counts: the pixels of each value of the file (``mask_counts``).
+        classes: the class name of each id (``read_instances``).
+
+    Returns:
+        The shapes, smallest id first; the order of the ids is the order objects overlap in.
+    """
+    return [
+        RawShape(classes[value], VALUES, (path, (value,)), (float(value),))
+        for value in sorted(counts)
+        if value and value in classes
+    ]
+
+
+def _under(
+    files: list[Path], root: Path, taken: set[int]
+) -> tuple[dict[int, list[tuple[int, str]]], set[int]]:
+    """Pair the binary masks of one class with their image.
+
+    Args:
+        files: the images and candidate masks (``_files``).
+        root: the folder.
+        taken: the positions already used as masks of another layout.
+
+    Returns:
+        For each image position, ``(mask position, class name)`` of its class masks in file order, and the
+        positions of the masks used.
+    """
+    images: dict[tuple[str, str], list[int]] = {}
+    for place, path in enumerate(files):
+        if place not in taken and path.suffix.lower() in EXTENSIONS:
+            images.setdefault((str(path.parent).lower(), path.stem.lower()), []).append(place)
+    found: dict[int, list[tuple[int, str]]] = {}
+    used: set[int] = set()
+    for place, path in enumerate(files):
+        if place in taken or path.suffix.lower() not in MASK_EXTENSIONS:
+            continue
+        parts = path.relative_to(root).parts
+        stem = path.stem.lower()
+        choice: tuple[int, str] | None = None
+        if len(parts) >= 3 and parts[-3].lower() in MASK_FOLDERS:  # masks/<class>/<image>.png
+            base = root.joinpath(*parts[:-3])
+            matches = [
+                image
+                for folder in (base, *(base / name for name in IMAGE_FOLDERS))
+                for image in images.get((str(folder).lower(), stem), [])
+            ]
+            if len(matches) == 1:
+                choice = (matches[0], parts[-2])
+        elif len(parts) >= 2 and parts[-2].lower() in MASK_FOLDERS:  # masks/<image>_<class>.png
+            base = root.joinpath(*parts[:-2])
+            wanted = [
+                (image_stem, image)
+                for folder in (base, *(base / name for name in IMAGE_FOLDERS))
+                for (where, image_stem), places in images.items()
+                if where == str(folder).lower() and stem.startswith(f"{image_stem}_")
+                for image in places
+            ]
+            if wanted:
+                longest = max(len(item[0]) for item in wanted)
+                best = [item for item in wanted if len(item[0]) == longest]
+                name = path.stem[longest + 1 :]
+                if len(best) == 1 and name.lower() not in SUFFIX_NOT_CLASS:
+                    choice = (best[0][1], name)
+        if choice is not None:
+            found.setdefault(choice[0], []).append((place, choice[1]))
+            used.add(place)
+    return found, used
+
+
+def _class_shapes(entry: ImageShapes, masks: list[tuple[Path, str]]) -> None:
+    """Add the region of each binary class mask of an image.
+
+    Args:
+        entry: the image.
+        masks: each mask file and the name of its class.
+    """
+    for order, (path, name) in enumerate(masks):
+        try:
+            values = [value for value in mask_counts(path) if value]
+        except (OSError, ValueError, SyntaxError):
+            entry.refused.append(SHAPE_INVALID)
+            continue
+        if values:
+            entry.shapes.append(RawShape(name, VALUES, (path, tuple(values)), (float(order),)))
+
+
 def scan_mask_folder(root: Path) -> ShapeScan:
     """Read a folder of images and mask files: the images that have a mask, with the regions of each value.
 
@@ -138,28 +282,48 @@ def scan_mask_folder(root: Path) -> ShapeScan:
     """
     names, names_file = read_names([root, *(root / folder for folder in sorted(MASK_FOLDERS)), root.parent])
     files = _files(root)
-    pairs, _ = confirm_pairs(find_pairs([(str(path.parent), path.name) for path in files]), files)
+    named = find_pairs([(str(path.parent), path.name) for path in files])
+    table = read_instances(root)
+    pairs, _ = confirm_pairs(named, files)
+    listed = {
+        mask: image
+        for mask, image in named.masks.items()
+        if files[mask].relative_to(root).as_posix() in table
+    }
+    pairs = Pairs({**pairs.masks, **listed}, pairs.ambiguous - set(listed))
     by_image = pairs.of_image()
     masks = set(pairs.masks) | set(pairs.ambiguous)
+    by_class, class_masks = _under(files, root, masks)
+    masks |= class_masks
     found: list[tuple[ImageShapes, Path, dict[int, int]]] = []
     unlisted = 0
     for position, path in enumerate(files):
         if position in masks or path.suffix.lower() not in EXTENSIONS:
             continue
         size = image_size(path)
-        if position not in by_image or size is None:
+        if (position not in by_image and position not in by_class) or size is None:
             unlisted += 1
             continue
         entry = ImageShapes(Candidate(path, path.name, str(path.parent)), size)
+        if position in by_class and position not in by_image:
+            _class_shapes(entry, [(files[place], name) for place, name in by_class[position]])
+            found.append((entry, path, {}))
+            continue
         mask = files[by_image[position][0]]
         try:
             counts = mask_counts(mask)
         except (OSError, ValueError, SyntaxError):
             entry.refused.append(SHAPE_INVALID)
             counts = {}
+        classes = table.get(mask.relative_to(root).as_posix())
+        if classes is not None:
+            entry.shapes.extend(instance_shapes(mask, counts, classes))
+            found.append((entry, mask, {}))
+            continue
         found.append((entry, mask, counts))
-    smoothed = is_smoothed([counts for _, _, counts in found], names)
+    smoothed = is_smoothed([counts for _, _, counts in found if counts], names)
     for entry, mask, counts in found:
-        entry.shapes.extend(value_shapes(mask, list(counts), names, smoothed))
+        if counts:
+            entry.shapes.extend(value_shapes(mask, list(counts), names, smoothed))
     items = [entry for entry, _, _ in found]
     return ShapeScan(MASKS, items, names, [], unlisted, names_file, orphans=len(pairs.ambiguous))

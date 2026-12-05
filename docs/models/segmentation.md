@@ -31,7 +31,8 @@ files no label points to are removed after each write.
 
 Labels come in from files with Data > Import with labels: COCO (polygons, uncompressed and compressed RLE,
 `iscrowd`), YOLO-seg, CVAT XML 1.1 (`<polygon>`, `<mask>`) and a folder of mask PNG files next to the images (a
-class per pixel value, named by a `classes.txt` or `data.yaml` when there is one). The preview counts the masks and
+class per pixel value, named by a `classes.txt` or `data.yaml` when there is one; the id of an object per pixel when an
+`instances.json` gives the class of each id; or one binary mask per class in `masks/<class>/<image>.png`). The preview counts the masks and
 polygons found, lists each class name (or pixel value) to map to a class, and says how they are stored: for
 instances a polygon stays a polygon and the rest become masks; for regions everything becomes one mask per class,
 painted in the order of the file (CVAT z-order then document order, COCO annotation id, YOLO-seg line order), the

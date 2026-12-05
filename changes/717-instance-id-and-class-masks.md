@@ -1,0 +1,1 @@
+- The import of mask PNG files also reads instance-id masks (with an `instances.json` that gives the class of each id) and one binary mask per class (`masks/<class>/<image>.png` or `masks/<image>_<class>.png`), the layouts the export writes (#717).
