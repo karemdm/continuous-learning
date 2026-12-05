@@ -191,3 +191,49 @@ def test_export_without_a_type_uses_the_first_type_of_a_project_without_classifi
     wait_for(client, boxes.json()["id"])
     classes = post(client, pid, tmp_path / "classes")
     assert classes.json()["params"]["type"] == "classification"
+
+
+@pytest.fixture
+def shapes_pid(client, tmp_path, make_image):
+    project = client.post("/api/projects", json={"name": "Cells", "types": ["instance_segmentation"]}).json()[
+        "id"
+    ]
+    root = tmp_path / "cocoseg"
+    make_image(root / "a.jpg", seed=1, size=(60, 40))
+    data = {
+        "images": [{"id": 1, "file_name": "a.jpg"}],
+        "categories": [{"id": 1, "name": "Cell"}],
+        "annotations": [
+            {"id": 1, "image_id": 1, "category_id": 1, "segmentation": [[4, 4, 24, 4, 24, 24, 4, 24]]}
+        ],
+    }
+    (root / "annotations.json").write_text(json.dumps(data), encoding="utf-8")
+    body = {
+        "path": str(root / "annotations.json"),
+        "format": "coco",
+        "type": "instance_segmentation",
+        "choices": [{"name": "Cell", "action": "new"}],
+        "purpose": "teach_all",
+    }
+    queued = client.post(f"/api/projects/{project}/labeled-import/shapes", json=body)
+    assert wait_for(client, queued.json()["id"])["state"] == "done"
+    return project
+
+
+@pytest.mark.parametrize(
+    ("annotation_format", "name"), [("coco", "annotations.json"), ("yolo", "classes.txt")]
+)
+def test_export_of_polygons_and_masks_takes_a_format_and_defaults_to_coco(
+    client, shapes_pid, tmp_path, annotation_format, name
+):
+    out = tmp_path / f"out_{annotation_format}"
+    response = post(client, shapes_pid, out, type="instance_segmentation", format=annotation_format)
+    assert response.status_code == 202, response.text
+    done = wait_for(client, response.json()["id"])
+    assert done["state"] == "done" and done["result"]["counts"]["shapes"] == 1
+    assert (out / name).is_file() and (out / "images" / "a.jpg").is_file()
+    plain = post(client, shapes_pid, tmp_path / "plain", type="instance_segmentation")
+    assert plain.json()["params"]["format"] == "coco"
+    wait_for(client, plain.json()["id"])
+    refused = post(client, shapes_pid, tmp_path / "bad", type="instance_segmentation", format="cvat")
+    assert refused.status_code == 422

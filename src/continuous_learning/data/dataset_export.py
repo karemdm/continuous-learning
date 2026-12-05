@@ -65,16 +65,20 @@ from continuous_learning.core.errors import (
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
 from continuous_learning.core.workspace import now_iso
-from continuous_learning.data import box_formats
+from continuous_learning.data import box_formats, shape_formats
 from continuous_learning.data.images import CHUNK, EXTENSIONS, ImageRecord, Images
 from continuous_learning.data.importing.labeled_import import UNLABELED_NAME
 from continuous_learning.labeling.labels import (
     BOX_TYPES,
+    SHAPE_TYPES,
     Labels,
     LabelState,
     ensure_box_type,
     ensure_image_class_type,
+    ensure_shape_type,
 )
+from continuous_learning.labeling.mask_files import resolve
+from continuous_learning.labeling.shapes import MASK, POLYGON, polygon_of
 from continuous_learning.projects.projects import CLASSIFICATION, Project, ProjectClass, require_type
 from continuous_learning.projects.tasks import Tasks
 
@@ -96,6 +100,10 @@ BOX_FILES: dict[str, str] = {
     box_formats.COCO: box_formats.COCO_FILE,
     box_formats.YOLO: box_formats.YOLO_LABELS,
     box_formats.CVAT: box_formats.CVAT_FILE,
+}
+SHAPE_FILES: dict[str, str] = {
+    shape_formats.COCO: shape_formats.COCO_FILE,
+    shape_formats.YOLO: box_formats.YOLO_LABELS,
 }
 CSV_COLUMNS: tuple[str, ...] = ("image_id", "file", "class_id", "class_name", "source")
 FAILED_KEPT = 200  # images that could not be copied listed in the result; the count covers all
@@ -177,8 +185,10 @@ class ExportItem:
         masks: where its masks go.
         task: the id of its task, or None.
         boxes: its boxes as ``(class number, bbox)`` (annotation types of boxes only).
-        labeled: True when an image of a type of boxes has a label (a box, ``complete`` or ``absent``).
-        complete: True when every object of the image is drawn (boxes only).
+        labeled: True when an image of a type of boxes or shapes has a label (an object, ``complete`` or
+            ``absent``).
+        complete: True when every object of the image is drawn (boxes and shapes only).
+        shapes: its polygons and masks (annotation types of segmentation only).
     """
 
     record: ImageRecord
@@ -190,6 +200,16 @@ class ExportItem:
     boxes: tuple[box_formats.Box, ...] = ()
     labeled: bool = False
     complete: bool = False
+    shapes: tuple[shape_formats.ShapeItem, ...] = ()
+
+    @property
+    def class_numbers(self) -> list[int]:
+        """Give the class number of each box or shape of the image.
+
+        Returns:
+            The numbers (positions among the classes of the type), one per object, in order.
+        """
+        return [number for number, _ in self.boxes] + [shape.class_number for shape in self.shapes]
 
 
 @dataclass(frozen=True)
@@ -368,17 +388,22 @@ def plan_export(
         TaskNotFound: if ``options.task`` is not a task of the project.
         TypeNotFound: if the project does not have the annotation type.
         TypeNotAvailable: if the label of the annotation type is not the class of the whole image (or, for a
-            ``format``, is not a set of boxes).
-        BoxFormatUnknown: if an annotation type of boxes is exported with a format that is not one of
-            ``box_formats.FORMATS``.
+            ``format``, is not a set of boxes, polygons and masks).
+        BoxFormatUnknown: if an annotation type of boxes (or of polygons and masks) is exported with a format
+            that is not one of ``box_formats.FORMATS`` (``shape_formats.FORMATS``).
         NothingToExport: if no image matches.
     """
     project = images.projects.get(project_id)
     require_type(project, options.annotation_type)
     boxes = options.annotation_type in BOX_TYPES
+    shapes = options.annotation_type in SHAPE_TYPES
     if boxes:
         ensure_box_type(options.annotation_type)
         if options.format not in box_formats.FORMATS:
+            raise BoxFormatUnknown(options.format)
+    elif shapes:
+        ensure_shape_type(options.annotation_type)
+        if options.format not in shape_formats.FORMATS:
             raise BoxFormatUnknown(options.format)
     else:
         ensure_image_class_type(options.annotation_type)
@@ -386,8 +411,8 @@ def plan_export(
     chosen = _select(images, labels, project_id, options, only)
     if not chosen:
         raise NothingToExport
-    if boxes:
-        return _plan_boxes(images, labels, project, options, chosen, tasks)
+    if boxes or shapes:
+        return _plan_objects(images, labels, project, options, chosen, tasks)
     member = {} if tasks is None else tasks.membership(project_id)
     namer = Namer()
     folders: dict[str | None, str] = {}
@@ -412,7 +437,25 @@ def plan_export(
     return ExportPlan(project, options, items, tuple(ExportTask(t.id, t.name, t.job_size) for t in listed))
 
 
-def _plan_boxes(
+def _shape_item(item: JsonObject, number: int, folder: Path, image_id: str) -> shape_formats.ShapeItem:
+    """Read a polygon or mask of a label as an item of the export.
+
+    Args:
+        item: the stored object.
+        number: the position of its class among the classes of the type.
+        folder: the folder of the project (the mask files are inside).
+        image_id: the id of the image.
+
+    Returns:
+        The item; a mask carries the path of its file (None when the stored path is not a valid one).
+    """
+    if item.get("kind") == MASK:
+        return shape_formats.ShapeItem(number, MASK, png=resolve(folder, image_id, str(item.get("png", ""))))
+    polygon = polygon_of(item)
+    return shape_formats.ShapeItem(number, POLYGON, polygon.points, polygon.holes)
+
+
+def _plan_objects(
     images: Images,
     labels: Labels,
     project: Project,
@@ -420,18 +463,19 @@ def _plan_boxes(
     chosen: Sequence[tuple[ImageRecord, str | None, str | None]],
     tasks: Tasks | None,
 ) -> ExportPlan:
-    """Decide which files go where for an export of boxes, reading the boxes of each labelled image.
+    """Decide which files go where for an export of boxes or shapes, reading the objects of each image.
 
     Args:
         images: the image store.
         labels: the label store.
         project: the project.
-        options: what to export (``annotation_type`` is a type of boxes and ``format`` a known one).
+        options: what to export (``annotation_type`` is a type of boxes or of shapes, ``format`` a known one).
         chosen: the images picked, in import order.
         tasks: the task store, or None.
 
     Returns:
-        The plan: the images are flat in ``images/`` (their stems are unique for YOLO) and carry their boxes.
+        The plan: the images are flat in ``images/`` (their stems are unique for YOLO) and carry their boxes
+        or shapes.
     """
     numbers = {item.id: position for position, item in enumerate(project.classes_of(options.annotation_type))}
     member = {} if tasks is None else tasks.membership(project.id)
@@ -439,11 +483,21 @@ def _plan_boxes(
     items: list[ExportItem] = []
     for record, _, _ in chosen:
         label = labels.get(project.id, record.id, annotation_type=options.annotation_type)
-        found = tuple(
-            (numbers[str(box["class"])], (box["bbox"][0], box["bbox"][1], box["bbox"][2], box["bbox"][3]))
-            for box in label.objects
-            if box.get("kind") == "box" and str(box.get("class")) in numbers
-        )
+        found: tuple[box_formats.Box, ...] = ()
+        drawn: tuple[shape_formats.ShapeItem, ...] = ()
+        if options.annotation_type in SHAPE_TYPES:
+            folder = images.projects.path_of(project.id)
+            drawn = tuple(
+                _shape_item(item, numbers[str(item["class"])], folder, record.id)
+                for item in label.objects
+                if item.get("kind") in (POLYGON, MASK) and str(item.get("class")) in numbers
+            )
+        else:
+            found = tuple(
+                (numbers[str(box["class"])], (box["bbox"][0], box["bbox"][1], box["bbox"][2], box["bbox"][3]))
+                for box in label.objects
+                if box.get("kind") == "box" and str(box.get("class")) in numbers
+            )
         name = image_file_name(record)
         if options.format == box_formats.YOLO:  # the label file is named after the stem: keep stems apart
             path = PurePosixPath(name)
@@ -453,9 +507,11 @@ def _plan_boxes(
         image = ExportFile(
             images.original_path(record.id, record.extension), PurePosixPath(IMAGES_FOLDER, name)
         )
-        labeled = bool(found) or label.complete or bool(label.absent)
+        labeled = bool(found or drawn) or label.complete or bool(label.absent)
         items.append(
-            ExportItem(record, None, None, image, (), member.get(record.id), found, labeled, label.complete)
+            ExportItem(
+                record, None, None, image, (), member.get(record.id), found, labeled, label.complete, drawn
+            )
         )
     used = {item.task for item in items}
     listed = () if tasks is None else tuple(t for t in tasks.load(project.id) if t.id in used)
@@ -627,10 +683,10 @@ def _manifest(plan: ExportPlan, written: Sequence[ExportItem], masks: int) -> Js
     for item in written:
         if item.class_id is not None:
             per_class[item.class_id] = per_class.get(item.class_id, 0) + 1
-        for class_number, _ in item.boxes:
+        for class_number in item.class_numbers:
             class_id = classes[class_number].id
             box_counts[class_id] = box_counts.get(class_id, 0) + 1
-        for class_id in {classes[class_number].id for class_number, _ in item.boxes}:
+        for class_id in {classes[class_number].id for class_number in item.class_numbers}:
             per_class[class_id] = per_class.get(class_id, 0) + 1
     labeled = sum(1 for item in written if item.labeled) if plan.options.format else sum(per_class.values())
     in_task = Counter(item.task for item in written)
@@ -653,9 +709,34 @@ def _manifest(plan: ExportPlan, written: Sequence[ExportItem], masks: int) -> Js
         "files": {
             "images": IMAGES_FOLDER,
             "masks": MASKS_FOLDER if plan.options.include_masks else None,
-            "labels": BOX_FILES.get(plan.options.format, CSV_FILE),
+            "labels": _label_file(plan),
         },
     }
+
+
+def _objects_key(plan: ExportPlan) -> str:
+    """Name what an export of objects counts.
+
+    Args:
+        plan: the plan.
+
+    Returns:
+        ``shapes`` for polygons and masks, ``boxes`` for boxes.
+    """
+    return "shapes" if plan.options.annotation_type in SHAPE_TYPES else "boxes"
+
+
+def _label_file(plan: ExportPlan) -> str:
+    """Name the annotation file (or folder) of an export.
+
+    Args:
+        plan: the plan.
+
+    Returns:
+        The file of the format (``annotations.json``, ``labels``...), ``labels.csv`` for classes.
+    """
+    files = SHAPE_FILES if plan.options.annotation_type in SHAPE_TYPES else BOX_FILES
+    return files.get(plan.options.format, CSV_FILE)
 
 
 def _manifest_class(
@@ -665,12 +746,12 @@ def _manifest_class(
 
     Args:
         item: the class.
-        per_class: the images of each class (with a box of it, for boxes).
-        box_counts: the boxes of each class (boxes only).
+        per_class: the images of each class (with a box or shape of it, for objects).
+        box_counts: the boxes or shapes of each class (objects only).
         plan: the plan.
 
     Returns:
-        ``id``, ``name``, ``color``, ``images`` and, for an export of boxes, ``boxes``.
+        ``id``, ``name``, ``color``, ``images`` and, for an export of objects, ``boxes`` or ``shapes``.
     """
     data: JsonObject = {
         "id": item.id,
@@ -679,7 +760,7 @@ def _manifest_class(
         "images": per_class.get(item.id, 0),
     }
     if plan.options.format:
-        data["boxes"] = box_counts.get(item.id, 0)
+        data[_objects_key(plan)] = box_counts.get(item.id, 0)
     return data
 
 
@@ -696,7 +777,8 @@ def _manifest_counts(
         box_counts: the boxes of each class (boxes only).
 
     Returns:
-        ``images``, ``labeled``, ``unlabeled``, ``masks`` and, for an export of boxes, ``boxes``.
+        ``images``, ``labeled``, ``unlabeled``, ``masks`` and, for an export of objects, ``boxes`` or
+        ``shapes``.
     """
     counts: JsonObject = {
         "images": len(written),
@@ -705,7 +787,7 @@ def _manifest_counts(
         "masks": masks,
     }
     if plan.options.format:
-        counts["boxes"] = sum(box_counts.values())
+        counts[_objects_key(plan)] = sum(box_counts.values())
     return counts
 
 
@@ -808,7 +890,9 @@ def _export(plan: ExportPlan, folder: Path, context: JobContext) -> JsonObject:
         if stopped:
             _rollback(written)
             return _result(plan, folder, [], 0, failed, True)
-        if plan.options.format:
+        if plan.options.annotation_type in SHAPE_TYPES:
+            _write_shapes(plan, copied, written)
+        elif plan.options.format:
             _write_boxes(plan, copied, written)
         else:
             rows = [
@@ -887,6 +971,45 @@ def _write_boxes(plan: ExportPlan, copied: Sequence[ExportItem], written: _Writt
         _write_text(written, root / box_formats.YOLO_YAML, box_formats.yolo_yaml(classes))
 
 
+def _write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: _Written) -> None:
+    """Write the annotation files of an export of polygons and masks.
+
+    Args:
+        plan: the plan (its options say the format).
+        copied: the items that were copied (the images left out are not listed).
+        written: what the job has created.
+
+    Raises:
+        DamagedFile: if the file of a mask cannot be read.
+        DiskFull: if the disk has no space left.
+        ExportFolderNotWritable: if this program may not write there (permissions).
+        WriteFailed: if a file cannot be written.
+    """
+    classes = plan.project.classes_of(plan.options.annotation_type)
+    pictures = [
+        shape_formats.ShapeImage(
+            item.image.target.name,
+            item.record.width,
+            item.record.height,
+            item.shapes,
+            item.labeled,
+            item.complete,
+        )
+        for item in copied
+    ]
+    root = written.root
+    if plan.options.format == shape_formats.COCO:
+        text = shape_formats.coco_text(pictures, classes, plan.project.name)
+        _write_text(written, root / shape_formats.COCO_FILE, text)
+        return
+    for picture in pictures:
+        label = shape_formats.yolo_label(picture)
+        if label is not None:
+            _write_text(written, root / shape_formats.label_path(picture), label)
+    _write_text(written, root / box_formats.YOLO_CLASSES, box_formats.yolo_classes(classes))
+    _write_text(written, root / box_formats.YOLO_YAML, box_formats.yolo_yaml(classes))
+
+
 def _label_cells(plan: ExportPlan, item: ExportItem) -> list[str]:
     """Give the class and provenance cells of a row of ``labels.csv``.
 
@@ -931,13 +1054,13 @@ def _result(
         "labeled": len(labeled),
         "unlabeled": len(copied) - len(labeled),
         "masks": masks,
-        "classes": len({class_number for item in copied for class_number, _ in item.boxes})
+        "classes": len({class_number for item in copied for class_number in item.class_numbers})
         if boxes
         else len({item.class_id for item in labeled}),
         "failed": len(failed),
     }
     if boxes:
-        counts["boxes"] = sum(len(item.boxes) for item in copied)
+        counts[_objects_key(plan)] = sum(len(item.class_numbers) for item in copied)
     return {
         "folder": str(folder),
         "layout": plan.options.format or plan.options.layout,

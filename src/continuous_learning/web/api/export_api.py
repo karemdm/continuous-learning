@@ -11,7 +11,7 @@ from pydantic import Field
 
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.data.dataset_export import ExportOptions, check_export_folder, submit_export
-from continuous_learning.labeling.labels import BOX_TYPES
+from continuous_learning.labeling.labels import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.projects.projects import default_type
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
@@ -48,14 +48,15 @@ def export_project(
     scheduler: SchedulerDep,
     tasks: TasksDep,
 ) -> JobOut:
-    """Queue the export of a project as class folders, a CSV with images, or boxes (COCO, YOLO, CVAT XML).
+    """Queue the export of a project as class folders, a CSV with images, boxes or polygons and masks.
 
     Args:
         project_id: the project id.
         body: ``folder`` (new or empty, outside the workspace; nothing is ever overwritten), ``scope``
             (``all``, ``labeled`` or ``selected`` with the image ``ids``), ``layout`` (``folders`` or ``csv``)
             ``masks`` (also copy the segmentation masks), ``format`` (for a ``type`` of boxes: ``coco``,
-            ``yolo`` or ``cvat``, ``coco`` when none; ``layout`` and ``masks`` do not apply), ``confirmed``
+            ``yolo`` or ``cvat``; for polygons and masks: ``coco`` or ``yolo``; ``coco`` when none; ``layout``
+            and ``masks`` do not apply), ``confirmed``
             (True after the person was warned that the folder is a system folder or the root of a drive) and
             ``type`` (whose classes and labels are exported; ``classification`` when not given, or the first
             type of a project that has no classification) and ``task`` (only the images of this task).
@@ -81,6 +82,6 @@ def export_project(
         tuple(body.ids),
         annotation_type,
         body.task,
-        body.format or (DEFAULT_BOX_FORMAT if annotation_type in BOX_TYPES else ""),
+        body.format or (DEFAULT_BOX_FORMAT if annotation_type in BOX_TYPES | SHAPE_TYPES else ""),
     )
     return job_out(submit_export(scheduler, images, labels, project_id, folder, options, tasks))

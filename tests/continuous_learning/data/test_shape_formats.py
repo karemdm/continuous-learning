@@ -1,0 +1,341 @@
+"""The files of an export with polygons and masks, and the round trip through the import.
+
+The readers used to check the files do not share code with the writers: a polygon is drawn with Pillow and a
+run-length is decoded by hand, as the COCO API does (column-major runs, background first).
+"""
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+from PIL import Image, ImageDraw
+
+from continuous_learning.core.errors import BoxFormatUnknown, DamagedFile
+from continuous_learning.core.scheduler import Scheduler
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.data import dataset_export as module
+from continuous_learning.data.dataset_export import ExportOptions, plan_export, submit_export
+from continuous_learning.data.images import Images
+from continuous_learning.data.importing.labeled_import import NEW, ClassChoice
+from continuous_learning.data.importing.shape_import import scan_shapes, submit_import_shapes
+from continuous_learning.data.shape_formats import (
+    FORMATS,
+    ShapeImage,
+    ShapeItem,
+    coco_text,
+    label_path,
+    shape_mask,
+    yolo_label,
+    yolo_lines,
+)
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.labeling.mask_files import resolve
+from continuous_learning.labeling.shapes import (
+    MASK,
+    POLYGON,
+    decode_png,
+    encode_png,
+    iou,
+    polygon_of,
+    polygon_to_mask,
+    rasterize,
+    rle_encode,
+)
+from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.projects import ProjectClass, Projects
+
+WAIT = 30
+WIDTH, HEIGHT = 60, 40
+INSTANCE = "instance_segmentation"
+SEMANTIC = "semantic_segmentation"
+CLASSES = [
+    ProjectClass("c001", "Cell", "#ff0000", INSTANCE),
+    ProjectClass("c002", "Dust", "#00ff00", INSTANCE),
+]
+SQUARE = ((0.1, 0.2), (0.5, 0.2), (0.5, 0.6), (0.1, 0.6))
+HOLE = ((0.2, 0.3), (0.4, 0.3), (0.4, 0.5), (0.2, 0.5))
+
+
+def rect_mask(x0, y0, x1, y1):
+    mask = np.zeros((HEIGHT, WIDTH), dtype=bool)
+    mask[y0:y1, x0:x1] = True
+    return mask
+
+
+SQUARE_PIXELS = rect_mask(6, 8, 30, 24) & ~rect_mask(12, 12, 24, 20)  # SQUARE without HOLE
+
+
+def ring_mask():
+    mask = rect_mask(44, 4, 58, 36)
+    mask[10:30, 48:54] = False
+    return mask
+
+
+def corners(x0, y0, x1, y1):
+    return [x0, y0, x1, y0, x1, y1, x0, y1]
+
+
+def decoded(rle):
+    """Decode an uncompressed COCO run-length by hand."""
+    height, width = rle["size"]
+    flat = np.zeros(height * width, dtype=bool)
+    at, value = 0, False
+    for run in rle["counts"]:
+        flat[at : at + run] = value
+        at, value = at + run, not value
+    return flat.reshape((width, height)).T
+
+
+@pytest.fixture
+def mask_file(tmp_path):
+    path = tmp_path / "ring.png"
+    path.write_bytes(encode_png(ring_mask()))
+    return path
+
+
+def test_formats_are_the_two_of_this_step():
+    assert FORMATS == ("coco", "yolo")
+
+
+def test_a_polygon_gives_its_pixels_and_a_mask_its_file(mask_file):
+    polygon = ShapeItem(0, POLYGON, SQUARE, (HOLE,))
+    assert (shape_mask(polygon, WIDTH, HEIGHT) == SQUARE_PIXELS).all()
+    assert (shape_mask(ShapeItem(1, MASK, png=mask_file), WIDTH, HEIGHT) == ring_mask()).all()
+
+
+def test_a_mask_that_cannot_be_read_is_a_damaged_file(tmp_path):
+    for item in (ShapeItem(0, MASK), ShapeItem(0, MASK, png=tmp_path / "gone.png")):
+        with pytest.raises(DamagedFile):
+            shape_mask(item, WIDTH, HEIGHT)
+
+
+def test_coco_writes_polygons_in_pixels_and_runs_for_holes_and_masks(mask_file):
+    images = [
+        ShapeImage(
+            "a.jpg",
+            WIDTH,
+            HEIGHT,
+            [
+                ShapeItem(0, POLYGON, SQUARE),
+                ShapeItem(1, POLYGON, SQUARE, (HOLE,)),
+                ShapeItem(1, MASK, png=mask_file),
+            ],
+            True,
+            True,
+        ),
+        ShapeImage("b.jpg", WIDTH, HEIGHT, (), True, True),
+    ]
+    data = json.loads(coco_text(images, CLASSES, "Cells"))
+    assert [item["file_name"] for item in data["images"]] == ["a.jpg", "b.jpg"]
+    assert data["categories"] == [{"id": 1, "name": "Cell"}, {"id": 2, "name": "Dust"}]
+    plain, holed, masked = data["annotations"]
+    assert plain["segmentation"] == [[6.0, 8.0, 30.0, 8.0, 30.0, 24.0, 6.0, 24.0]]
+    assert plain["bbox"] == [6.0, 8.0, 24.0, 16.0] and plain["area"] == 384.0 and plain["iscrowd"] == 0
+    assert holed["category_id"] == 2 and isinstance(holed["segmentation"], dict)
+    assert (decoded(holed["segmentation"]) == SQUARE_PIXELS).all()
+    assert holed["area"] == int(decoded(holed["segmentation"]).sum())
+    assert holed["bbox"] == [6, 8, 24, 16]
+    assert (decoded(masked["segmentation"]) == ring_mask()).all()
+    assert masked["bbox"] == [44, 4, 14, 32] and masked["area"] == int(ring_mask().sum())
+    assert [item["id"] for item in data["annotations"]] == [1, 2, 3]
+
+
+def test_coco_bbox_of_an_empty_mask_is_zero(tmp_path):
+    empty = tmp_path / "empty.png"
+    empty.write_bytes(encode_png(np.zeros((HEIGHT, WIDTH), dtype=bool)))
+    data = json.loads(
+        coco_text([ShapeImage("a.jpg", WIDTH, HEIGHT, [ShapeItem(0, MASK, png=empty)])], CLASSES, "x")
+    )
+    assert data["annotations"][0]["bbox"] == [0, 0, 0, 0] and data["annotations"][0]["area"] == 0
+
+
+def test_yolo_writes_the_outline_and_a_seam_for_each_hole(mask_file):
+    flat = ShapeItem(1, POLYGON, SQUARE)
+    (line,) = yolo_lines(flat, WIDTH, HEIGHT)
+    assert line == "1 0.1 0.2 0.5 0.2 0.5 0.6 0.1 0.6"
+    holed = yolo_lines(ShapeItem(0, POLYGON, SQUARE, (HOLE,)), WIDTH, HEIGHT)
+    assert len(holed) == 1
+    numbers = [float(value) for value in holed[0].split()[1:]]
+    ring = list(zip(numbers[0::2], numbers[1::2], strict=True))
+    assert len(ring) == 10  # 4 + 4 + the two ends of the seam
+    seamed = rasterize([[(x * WIDTH, y * HEIGHT) for x, y in ring]], WIDTH, HEIGHT)
+    assert (seamed == SQUARE_PIXELS).all()  # the seam fills the same pixels as the hole
+    masked = yolo_lines(ShapeItem(1, MASK, png=mask_file), WIDTH, HEIGHT)
+    assert len(masked) == 1 and masked[0].startswith("1 ")
+
+
+def test_yolo_writes_a_line_per_part_of_a_mask_and_an_empty_file_only_for_a_complete_image(tmp_path):
+    two = rect_mask(2, 2, 10, 10) | rect_mask(30, 20, 40, 30)
+    path = tmp_path / "two.png"
+    path.write_bytes(encode_png(two))
+    parts = yolo_label(ShapeImage("a.jpg", WIDTH, HEIGHT, [ShapeItem(0, MASK, png=path)], True, True))
+    assert parts is not None and len(parts.splitlines()) == 2 and parts.endswith("\n")
+    assert yolo_label(ShapeImage("b.jpg", WIDTH, HEIGHT, (), True, True)) == ""
+    assert yolo_label(ShapeImage("c.jpg", WIDTH, HEIGHT, (), False, False)) is None
+    assert label_path(ShapeImage("a.b.jpg", WIDTH, HEIGHT)).as_posix() == "labels/a.b.txt"
+
+
+# ---------- the job, and the round trip through the import ----------
+
+
+@pytest.fixture
+def stack(tmp_path):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        projects = Projects(workspace)
+        images = Images(projects)
+        labels = Labels(projects, images)
+        images.add_removal_listener(labels.discard)
+        classes = Classes(projects, labels.count_class)
+        scheduler = Scheduler(workspace)
+        scheduler.start()
+        yield projects, images, labels, classes, scheduler
+        scheduler.shutdown()
+
+
+@pytest.fixture
+def source(tmp_path, make_image):
+    """A COCO folder: image a with two polygons and a ring (a mask), image b complete with no object."""
+    root = tmp_path / "set"
+    for name, seed in (("a.jpg", 1), ("b.jpg", 2)):
+        make_image(root / name, seed=seed, size=(WIDTH, HEIGHT))
+    box = [4, 4, 24, 24]
+    dust = [16, 10, 40, 30]
+    data = {
+        "images": [{"id": 1, "file_name": "a.jpg"}, {"id": 2, "file_name": "b.jpg"}],
+        "annotations": [
+            {"id": 1, "image_id": 1, "category_id": 1, "segmentation": [corners(*box)]},
+            {"id": 2, "image_id": 1, "category_id": 2, "segmentation": [corners(*dust)]},
+            {"id": 3, "image_id": 1, "category_id": 1, "segmentation": rle_encode(ring_mask())},
+        ],
+        "categories": [{"id": 1, "name": "Cell"}, {"id": 2, "name": "Dust"}],
+    }
+    (root / "ann.json").write_text(json.dumps(data), encoding="utf-8")
+    return root
+
+
+def import_into(stack, pid, source_path, fmt, annotation_type):
+    _, images, labels, classes, scheduler = stack
+    scan = scan_shapes(source_path, fmt)
+    choices = [ClassChoice("Cell", NEW), ClassChoice("Dust", NEW)]
+    job = submit_import_shapes(
+        scheduler, images, labels, classes, pid, scan, choices, False, {"source": "shapes"}, annotation_type
+    )
+    assert scheduler.wait(job.id, WAIT).state == "done"
+
+
+def export(stack, pid, folder, **options):
+    _, images, labels, _, scheduler = stack
+    job = submit_export(scheduler, images, labels, pid, folder, ExportOptions(**options))
+    return scheduler.wait(job.id, WAIT)
+
+
+def stored(stack, pid, annotation_type):
+    """``{image name: sorted [(class name, mask)]}`` of the labelled images and the names marked complete."""
+    projects, images, labels, _, _ = stack
+    names = {item.id: item.name for item in projects.get(pid).classes_of(annotation_type)}
+    found, complete = {}, set()
+    for image_id, record in images.load(pid).items():
+        label = labels.get(pid, image_id, annotation_type=annotation_type)
+        if label.state == "unlabeled":
+            continue
+        masks = []
+        for item in label.objects:
+            if item["kind"] == POLYGON:
+                mask = polygon_to_mask(polygon_of(item), WIDTH, HEIGHT)
+            else:
+                path = resolve(projects.path_of(pid), image_id, item["png"])
+                mask = decode_png(path.read_bytes(), WIDTH, HEIGHT)
+            masks.append((names[item["class"]], mask))
+        found[record.name] = sorted(masks, key=lambda pair: (pair[0], int(pair[1].sum())))
+        if label.complete:
+            complete.add(record.name)
+    return found, complete
+
+
+@pytest.fixture
+def instances(stack, source):
+    pid = stack[0].create("Cells", types=[INSTANCE, SEMANTIC]).id
+    import_into(stack, pid, source / "ann.json", "coco", INSTANCE)
+    return pid
+
+
+@pytest.mark.parametrize("fmt", ["coco", "yolo"])
+def test_exporting_and_importing_again_gives_the_same_pixels(stack, tmp_path, instances, fmt):
+    done = export(stack, instances, tmp_path / "out", annotation_type=INSTANCE, format=fmt)
+    assert done.state == "done" and done.result["layout"] == fmt
+    assert done.result["counts"]["images"] == 2 and done.result["counts"]["shapes"] == 3
+    again = stack[0].create("Again", types=[INSTANCE, SEMANTIC]).id
+    root = tmp_path / "out"
+    import_into(stack, again, root / "annotations.json" if fmt == "coco" else root, fmt, INSTANCE)
+    before, before_complete = stored(stack, instances, INSTANCE)
+    after, after_complete = stored(stack, again, INSTANCE)
+    assert set(before) == {"a.jpg", "b.jpg"} and before["b.jpg"] == []
+    assert (set(after), after_complete) == (set(before), before_complete)
+    for name in before:
+        assert [cls for cls, _ in after[name]] == [cls for cls, _ in before[name]]
+        for (_, first), (_, second) in zip(before[name], after[name], strict=True):
+            assert iou(first, second) > 0.99
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["format"] == fmt and manifest["type"] == INSTANCE
+    assert manifest["counts"]["shapes"] == 3 and "boxes" not in manifest["counts"]
+    assert sum(item["shapes"] for item in manifest["classes"]) == 3
+    assert manifest["files"]["labels"] == ("annotations.json" if fmt == "coco" else "labels")
+
+
+def test_the_coco_file_of_an_export_is_read_by_an_independent_decoder(stack, tmp_path, instances):
+    export(stack, instances, tmp_path / "out", annotation_type=INSTANCE, format="coco")
+    data = json.loads((tmp_path / "out" / "annotations.json").read_text(encoding="utf-8"))
+    pictures = {item["id"]: item for item in data["images"]}
+    by_image: dict[int, list[np.ndarray]] = {}
+    for item in data["annotations"]:
+        segmentation = item["segmentation"]
+        if isinstance(segmentation, dict):
+            mask = decoded(segmentation)
+        else:
+            canvas = Image.new("1", (WIDTH, HEIGHT), 0)
+            for part in segmentation:
+                ImageDraw.Draw(canvas).polygon(list(zip(part[0::2], part[1::2], strict=True)), fill=1)
+            mask = np.asarray(canvas, dtype=bool)
+        by_image.setdefault(item["image_id"], []).append(mask)
+    assert pictures[1]["file_name"] == "a.jpg" and len(by_image[1]) == 3 and 2 not in by_image
+    assert any((mask == ring_mask()).all() for mask in by_image[1])
+    assert any(iou(mask, rect_mask(4, 4, 24, 24)) > 0.9 for mask in by_image[1])  # Pillow draws the edge too
+
+
+def test_the_images_are_flat_and_an_export_can_be_limited_to_the_labelled_ones(stack, tmp_path, instances):
+    done = export(
+        stack, instances, tmp_path / "out", annotation_type=INSTANCE, format="yolo", scope="labeled"
+    )
+    assert done.state == "done"
+    root = tmp_path / "out"
+    assert sorted(path.name for path in (root / "images").iterdir()) == ["a.jpg", "b.jpg"]
+    assert (root / "labels" / "b.txt").read_text(encoding="utf-8") == ""  # complete: No object
+    assert (root / "classes.txt").read_text(encoding="utf-8") == "Cell\nDust\n"
+    assert "names:" in (root / "data.yaml").read_text(encoding="utf-8")
+
+
+def test_a_semantic_project_exports_its_regions(stack, tmp_path, source):
+    pid = stack[0].create("Regions", types=[SEMANTIC]).id
+    import_into(stack, pid, source / "ann.json", "coco", SEMANTIC)
+    done = export(stack, pid, tmp_path / "out", annotation_type=SEMANTIC, format="coco")
+    assert done.state == "done" and done.result["counts"]["shapes"] == 2  # a region per class
+    manifest = json.loads((tmp_path / "out" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["type"] == SEMANTIC
+
+
+def test_an_unknown_format_for_shapes_is_refused(stack, instances):
+    _, images, labels, _, _ = stack
+    for wanted in ("", "voc"):
+        with pytest.raises(BoxFormatUnknown):
+            plan_export(images, labels, instances, ExportOptions(annotation_type=INSTANCE, format=wanted))
+
+
+def explode(*args, **kwargs):
+    raise DamagedFile(Path("gone.png"))
+
+
+def test_a_failed_write_leaves_nothing_of_a_shape_export(stack, tmp_path, instances, monkeypatch):
+    monkeypatch.setattr(module.shape_formats, "coco_text", explode)
+    done = export(stack, instances, tmp_path / "out", annotation_type=INSTANCE, format="coco")
+    assert done.state == "failed" and not (tmp_path / "out").exists()

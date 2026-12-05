@@ -40,6 +40,12 @@ report lists them with the overlapped pixels for each pair of classes; overlappi
 are not regions (boxes, lines, points), crowd regions for instances and shapes with no pixel inside the image are
 refused and counted with their reason ([ARCHITECTURE.md 3.2](../ARCHITECTURE.md)).
 
+**Export** (the same Export menu and subsets as boxes) writes the polygons and masks of the label, never the reference, to COCO
+(`annotations.json`) or YOLO-seg (`labels/*.txt`, `classes.txt`, `data.yaml`); the images are flat in `images/`. In COCO a
+polygon without holes is a polygon in pixels, and a polygon with holes or a mask is an uncompressed run-length, so the holes
+are kept. YOLO-seg has only outlines: a mask is traced along the edges of its pixels (one line per part) and a hole is joined
+to the outer ring by a seam, which fills the same pixels when the file is read back. Importing an export gives the same pixels.
+
 The masks an import paired with the images become labels once each pixel value is given a class: one mask
 per class for regions, one per part for instances. As for boxes, some images teach and the rest can be kept
 to measure; a reference is never shown in Label and never teaches. "Keep to measure" and "use as examples"
