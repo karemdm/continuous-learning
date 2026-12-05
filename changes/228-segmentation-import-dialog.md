@@ -1,0 +1,1 @@
+- Segmentation projects import images with polygons or masks from the Data page: COCO, YOLO-seg, CVAT XML or a folder of mask PNG files, with the regions found, how they are stored, the unknown names and the overlapping regions in the preview and the report (#228).

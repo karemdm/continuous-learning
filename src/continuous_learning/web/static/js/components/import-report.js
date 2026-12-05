@@ -62,8 +62,8 @@ function sourceOf(report) {
   const from =
     report.source === "upload"
       ? t("ui.data.report.from_files")
-      : report.source === "boxes"
-        ? t("ui.data.report.from_boxes", { format: String(report.format ?? "").toUpperCase(), path: folderName(report.path) })
+      : report.source === "boxes" || report.source === "shapes"
+        ? t("ui.data.report.from_boxes", { format: String(report.format === "masks" ? "png" : (report.format ?? "")).toUpperCase(), path: folderName(report.path) })
         : t(report.source === "csv" ? "ui.data.report.from_csv" : "ui.data.report.from_folder", { path: folderName(report.path) });
   return report.finished ? `${from} · ${formatDate(report.finished)}` : from;
 }

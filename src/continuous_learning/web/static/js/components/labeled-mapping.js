@@ -147,11 +147,14 @@ function describe(choice, byId) {
  * @param {Function} options.onChange - called after any choice changes.
  * @param {boolean} [options.boxes=false] - the table of an import with boxes: a column with the number of boxes of each
  *   name instead of the masks, no "no label" choice, and `summary()` counts boxes.
+ * @param {string} [options.unit="boxes"] - with `boxes`, what the column counts: `boxes`, or `shapes` for an import
+ *   with polygons and masks (a name the names file does not have is then marked unknown).
  * @returns {Object} the table: `element`, `setGroups(groups)`, `choices()`, `summary()`, `classTotals()`, `groups()` and
  *   `refresh()`.
  */
-export function createMappingTable({ classes, onChange, boxes = false }) {
+export function createMappingTable({ classes, onChange, boxes = false, unit = "boxes" }) {
   const actions = boxes ? BOX_ACTIONS : ACTIONS;
+  const counted = boxes ? unit : "masks";  // the third column
   let groups = [];
   /** @type {Map<string, {action: string, classId: string|null, newName: string}>} */
   let choices = new Map();
@@ -162,7 +165,7 @@ export function createMappingTable({ classes, onChange, boxes = false }) {
   const byId = new Map(classes.map((item) => [item.id, item]));
 
   const filter = el("input", { type: "search", class: "input map-filter", autocomplete: "off", spellcheck: "false" });
-  const head = el("tr", {}, ...["name", "images", boxes ? "boxes" : "masks", "class"].map((key) => el("th", { scope: "col", "data-col": key })));
+  const head = el("tr", {}, ...["name", "images", counted, "class"].map((key) => el("th", { scope: "col", "data-col": key })));
   const body = el("tbody");
   const empty = el("p", { class: "muted", hidden: true });
   const table = el("table", { class: "table map-table" }, el("thead", {}, head), body);
@@ -177,6 +180,7 @@ export function createMappingTable({ classes, onChange, boxes = false }) {
       images: t("ui.labeled.col.images"),
       masks: t("ui.labeled.col.masks"),
       boxes: t("ui.boximport.col.boxes"),
+      shapes: t("ui.shapeimport.col.shapes"),
       class: t("ui.labeled.col.class"),
     };
     for (const cell of head.children) {
@@ -353,10 +357,10 @@ export function createMappingTable({ classes, onChange, boxes = false }) {
         const row = el(
           "tr",
           { class: "map-row" },
-          el("th", { scope: "row", class: "map-name", "data-label": t("ui.labeled.col.name") }, el("code", { text: group.name }), group.example ? el("span", { class: "muted map-example", text: t("ui.labeled.example", { file: group.example }) }) : null),
+          el("th", { scope: "row", class: "map-name", "data-label": t("ui.labeled.col.name") }, el("code", { text: group.name }), group.known === false ? el("span", { class: "muted map-example", text: t("ui.shapeimport.unknown_tag") }) : null, group.example ? el("span", { class: "muted map-example", text: t("ui.labeled.example", { file: group.example }) }) : null),
           el("td", { class: "map-num", "data-label": t("ui.labeled.col.images"), text: formatNumber(group.images) }),
           boxes
-            ? el("td", { class: "map-num", "data-label": t("ui.boximport.col.boxes"), text: formatNumber(group.boxes) })
+            ? el("td", { class: "map-num", "data-label": t(counted === "shapes" ? "ui.shapeimport.col.shapes" : "ui.boximport.col.boxes"), text: formatNumber(group[counted]) })
             : group.masks > 0 || next.some((item) => item.masks > 0)
               ? el("td", { class: "map-num", "data-label": t("ui.labeled.col.masks"), text: formatNumber(group.masks) })
               : null,
@@ -372,7 +376,7 @@ export function createMappingTable({ classes, onChange, boxes = false }) {
     },
     choices: () => choicesBody(groups, choices),
     groups: () => groups,
-    summary: () => summarize(groups, choices, classes, boxes ? "boxes" : "images"),
+    summary: () => summarize(groups, choices, classes, boxes ? counted : "images"),
     classTotals: () => classTotals(groups, choices, classes),
     /**
      * Write the texts again (after a language change).

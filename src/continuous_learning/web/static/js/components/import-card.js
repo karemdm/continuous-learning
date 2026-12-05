@@ -45,8 +45,8 @@ function sourceOf(state) {
   if (state.source === "upload") {
     return t("ui.data.import.from_files", { count: state.files });
   }
-  if (state.source === "boxes") {
-    return t("ui.data.import.from_boxes", { format: String(state.format ?? "").toUpperCase(), path: folderName(state.path) });
+  if (state.source === "boxes" || state.source === "shapes") {
+    return t("ui.data.import.from_boxes", { format: String(state.format === "masks" ? "png" : (state.format ?? "")).toUpperCase(), path: folderName(state.path) });
   }
   if (state.source === "csv") {
     return t("ui.data.import.from_csv", { path: folderName(state.path) });

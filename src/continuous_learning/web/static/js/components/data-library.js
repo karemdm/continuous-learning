@@ -22,7 +22,7 @@ import { readQuery, withQueryKey } from "../shell/routes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { labelableImages, progressSentence } from "../shell/progress.js";
 import { showToast } from "../shell/toast.js";
-import { BOX_TYPES, loadTypes, typePath } from "../shell/types.js";
+import { BOX_TYPES, SHAPE_TYPES, loadTypes, typePath } from "../shell/types.js";
 import { startBatchLabel } from "./batch-label.js";
 import { filesFromDrop, hasFiles } from "./dropped-files.js";
 import { createFilterBar } from "./filter-bar.js";
@@ -34,7 +34,7 @@ import { createImportCard } from "./import-card.js";
 import { createLearnPanel } from "./learn-panel.js";
 import { createImportReport } from "./import-report.js";
 import { findImports, reportOfLast, trackJob, uploadFiles } from "./import-session.js";
-import { openBoxesImport } from "./boxes-dialog.js";
+import { openBoxesImport, openShapesImport } from "./boxes-dialog.js";
 import { openLabeledImport } from "./labeled-dialog.js";
 import { openLightbox } from "./lightbox.js";
 import { createMenu } from "./menu.js";
@@ -402,6 +402,14 @@ export async function mountLibrary(root, project, signal) {
   }
 
   /**
+   * Give the text of the import of labelled images for the annotation type of the project.
+   * @returns {string} the key: images with boxes, with polygons and masks, or with classes.
+   */
+  function labeledEntry() {
+    return BOX_TYPES.has(project.type) ? "ui.boximport.entry" : SHAPE_TYPES.has(project.type) ? "ui.shapeimport.entry" : "ui.labeled.entry";
+  }
+
+  /**
    * Start one of the ways to add images (the buttons and the phone menu both end here).
    * @param {string} kind - "files", "folder" or "labeled".
    */
@@ -410,7 +418,7 @@ export async function mountLibrary(root, project, signal) {
     if (kind === "folder") {
       folderDialog(project.id, tasks, started, !BOX_TYPES.has(project.type));
     } else if (kind === "labeled") {
-      (BOX_TYPES.has(project.type) ? openBoxesImport : openLabeledImport)(project, started, null, tasks);
+      (BOX_TYPES.has(project.type) ? openBoxesImport : SHAPE_TYPES.has(project.type) ? openShapesImport : openLabeledImport)(project, started, null, tasks);
     } else {
       fileInput.click();
     }
@@ -477,10 +485,10 @@ export async function mountLibrary(root, project, signal) {
   const fileInput = q("#file-input");
   for (const button of importButtons) {
     button.addEventListener("click", () => startImport(button.dataset.import));
-    const caption = button.dataset.import === "labeled" && BOX_TYPES.has(project.type) ? button.querySelector("[data-i18n]") : null;
+    const caption = button.dataset.import === "labeled" && labeledEntry() !== "ui.labeled.entry" ? button.querySelector("[data-i18n]") : null;
     if (caption) {
-      caption.dataset.i18n = "ui.boximport.entry"; // a project of boxes imports images with boxes
-      caption.textContent = t("ui.boximport.entry");
+      caption.dataset.i18n = labeledEntry(); // a project of boxes imports images with boxes, one of segmentation with regions
+      caption.textContent = t(labeledEntry());
     }
   }
 
@@ -510,7 +518,7 @@ export async function mountLibrary(root, project, signal) {
     const items = [
       { label: t("ui.data.choose_files"), icon: "upload", onSelect: () => startImport("files") },
       { label: t("ui.data.import_folder"), icon: "folder", onSelect: () => startImport("folder") },
-      { label: t(BOX_TYPES.has(project.type) ? "ui.boximport.entry" : "ui.labeled.entry"), icon: "tag", onSelect: () => startImport("labeled") },
+      { label: t(labeledEntry()), icon: "tag", onSelect: () => startImport("labeled") },
     ];
     for (const holder of root.querySelectorAll("[data-import-menu]")) {
       holder.replaceChildren(createMenu({ label: t("ui.data.import"), text: t("ui.data.import"), iconName: "upload", variant: "primary", size: "md", items }));

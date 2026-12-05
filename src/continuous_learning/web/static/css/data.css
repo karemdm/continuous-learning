@@ -18,6 +18,7 @@
   .data-actions { inline-size: 100%; }
   .data-actions > * { flex: 1 1 auto; }
   .data-actions .menu, .data-actions .menu > .btn, .data-actions .btn { inline-size: 100%; }
+  .data-actions [data-import-menu] .menu-list { inset-inline: 0 auto; max-inline-size: calc(100vw - 2 * var(--space-4)); }  /* from the left edge of Import, inside the screen */
 }
 @media (max-width: 899px) {
   .add-buttons { display: none; }

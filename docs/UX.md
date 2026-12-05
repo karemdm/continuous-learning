@@ -329,6 +329,18 @@ and why: no area, outside the image, polygon...), the ones that kept their boxes
 checked in the dialog beyond what the preview shows; a box with no area or outside the image is clamped or refused when
 the import runs and is listed in the report.
 
+**Import images with polygons or masks** (the same button in a segmentation project): the same two dialogs, with a fourth
+format, **Mask PNG files** (a folder: each image with its mask of the same name, a `_mask` or `_gt` ending, or `images/` and
+`masks/` side by side; each pixel value other than 0 is a class, named by `classes.txt` or `data.yaml`, value 0 first).
+YOLO is **YOLO-seg** (a polygon per line). The preview counts "8 images found (8 with regions, 0 without): 0 masks and 30
+polygons of 12 class names" and says in words how they will be stored ("Polygons will be stored as masks" in semantic
+segmentation; polygons stay polygons in instance segmentation). A value the names file does not have is named by its
+number, marked *not in the names file* in the table and listed in a note. In semantic segmentation the regions are painted
+in file order and the later one is kept: the note "5 images have overlapping regions, the later one is kept" opens the list
+of those images. The table counts **Regions**; the refused ones say why (a box or point, a crowd region, no area, not
+readable). The report counts the regions imported and kept to measure, and lists the images with overlapping regions with
+the pixels of each pair ("50 over 45: 49,521 px").
+
 **Export** (a menu next to the imports: *Class folders (ImageFolder)* or *CSV with the images*; and **Export N selected**
 in the selection bar). One dialog: the destination folder (new or empty; a refusal is written under the field), what to
 export (all, only the labelled, the current selection, each with its count), the layout, the masks checkbox and a note
