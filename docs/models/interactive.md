@@ -7,6 +7,26 @@ The image encoder runs once per image and its embedding is cached (`cache/sam/`,
 each click or box runs only the prompt encoder and mask decoder (tens of ms on CPU [Estimate]). The `decode` step
 runs in a warm worker in `serve` mode while the annotation view is open.
 
+## Click-to-segment (`int-sam21`)
+
+- **Prepare** (`POST /api/projects/{id}/ml/sam/prepare`, body `{image_ids, device, consent}`): the image on screen
+  first, then the next one. Each image says whether its embedding is cached; the missing ones are encoded by one
+  `ml_sam_encode` job on the lane of the device (an encoding already queued or running for them is followed,
+  never queued twice). The answer carries `encode_seconds`, the encoder time per image `bench` measured for the
+  variant and device, or null before it was measured. The weights follow the consent rule above.
+- **Decode** (`POST /api/projects/{id}/ml/sam/decode`, body `{image_id, points: [[x, y, label]], box, device,
+  multimask}`, coordinates relative to the image, label 1 adds and 0 removes): the warm worker turns the prompts
+  into candidates, smallest first, each a PNG mask at the size of the image with its share of the image and the
+  IoU the network predicts (`iou_pred`, null when it gives none). `best` is the index of the highest `iou_pred`,
+  null as soon as one is missing. Three candidates for one or two prompts, one after. Nothing is saved: a
+  candidate is a suggestion until the person accepts it, and the screen saves it as a label of the person.
+  An image not encoded yet is refused with `sam_not_prepared` (409); a decode that fails with
+  `sam_decode_failed` (422).
+- **Warm worker**: one per variant and device, started by the first decode (the network loads once) and kept
+  with the last two embeddings in memory. It stops when the annotation view closes (`POST /api/ml/sam/close`),
+  after 10 minutes without a click, and when the server stops; a worker that died is started again by the next
+  click. It runs outside the job queue: a decode is light, the encoder stays a job on the device lane.
+
 ## The SAM 2.1 component (`sam21`)
 
 The network is the shared component `sam21` (kind `segmenter`, extra `sam`), pinned like the backbones: variants tiny,
@@ -36,7 +56,7 @@ commit, with `hydra-core` and `iopath`), not the third-party `sam2` package of P
 
 | Family id | Network | Licence | Size | CPU / GPU | ONNX | Notes | Status |
 |---|---|---|---|---|---|---|---|
-| `int-sam21` | SAM 2.1 tiny, small, base+, large | Apache-2.0 code and weights [Fact] | tiny 38.9 M [Fact] | tiny, small / all | encoder and decoder separately; official OpenVINO notebook [Fact] | default | planned |
+| `int-sam21` | SAM 2.1 tiny, small, base+, large | Apache-2.0 code and weights [Fact] | tiny 38.9 M [Fact] | tiny, small / all | encoder and decoder separately; official OpenVINO notebook [Fact] | default; [card](../../src/continuous_learning/ml/families/int-sam21/README.md) | available (API) |
 | `int-mobilesam` | MobileSAM | Code Apache-2.0; weights [Verify] | 9.66 M [Fact] | good / good | export script [Fact] | fast mode; COCO mask AP 39.4 vs 46.1 for SAM [Fact] | planned |
 | `int-efficientsam` | EfficientSAM Ti, S | Apache-2.0; weights [Verify] | [Verify] | good / good | official ONNX [Fact] | | planned |
 | `int-efficientvitsam` | EfficientViT-SAM L0 | Apache-2.0 [Fact] | 34.8 M [Fact] | unmeasured / good | [Verify] | | planned |
@@ -48,15 +68,17 @@ commit, with `hydra-core` and `iopath`), not the third-party `sam2` package of P
 | `int-efficienttam` | EfficientTAM Tiny, Small | Apache-2.0 code and weights, not gated [Fact] | [Verify] | good / good | [Verify] | SAM 2 style; keep only if `bench` beats `int-edgetam` | planned (#478) |
 | `int-sam3` | SAM 3 | SAM License, gated [Fact] | 0.9 B | no (about 8.5 s per image [Verify]) / good | [Verify] | | planned |
 
-Parameters: `variant`, `multimask` (on: three candidates, the person picks), `mask_to_polygon_tolerance`.
+Parameters: `variant`, `multimask` (on: three candidates, the person picks). An accepted mask stays a mask; the
+labels API converts a mask to a polygon with a tolerance when one is needed.
 
 **Recommended**: GPU `int-sam21` small; CPU `int-sam21` tiny, with `int-mobilesam` offered as "fast mode".
 
 On diffuse stains SAM tends to pick the whole part or an arbitrary piece, so brush, eraser and polygon (the
 polygon tool of Label, docs/UX.md 4.1) stay first class, and "accept the region suggestion and fix with the brush" is offered next to click-to-segment.
 
-Measured by `bench`: encoder time per image and decoder time per click; an optional "clicks to reach
-IoU 0.9" measure on images that already have masks.
+Measured by `bench --family int-sam21`: encoder time per image and decoder time per click; "clicks to reach
+IoU 0.9" on images that already have one mask next to them (`workers/_sam_clicks.py`: each click goes to the
+middle of the largest error, positive on a miss and negative on a spill; at most 20 clicks).
 
 ## Networks not included
 

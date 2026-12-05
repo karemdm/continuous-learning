@@ -13,13 +13,16 @@ import uvicorn
 from continuous_learning import __version__
 from continuous_learning.core.config import load_settings, parse_port
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.bench import (
     DEFAULT_COMPONENT,
     DEFAULT_FAMILY_N,
     DEFAULT_N,
+    INTERACTIVE_FAMILY,
     run_bench,
     run_family_bench,
+    run_interactive_bench,
 )
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import AUTO, DeviceProbe
@@ -77,7 +80,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--component", default=DEFAULT_COMPONENT, help=f"dinov2-s, dinov2-b... (default: {DEFAULT_COMPONENT})"
     )
     bench.add_argument(
-        "--family", default=None, help="a detection family to measure instead, such as det-matching-ntt"
+        "--family",
+        default=None,
+        help="a family to measure instead: a detection family such as det-matching-ntt, or int-sam21",
     )
     bench.add_argument("--images", type=Path, default=None, help="a folder of images (default: generated)")
     bench.add_argument(
@@ -136,6 +141,26 @@ def serve(port: int | None, open_browser: bool) -> int:
     return 0
 
 
+def interactive_line(result: JsonObject) -> str:
+    """Write the result of the click-to-segment bench in one line.
+
+    Args:
+        result: what ``run_interactive_bench`` returned.
+
+    Returns:
+        The line: encoder seconds per image, decoder milliseconds per click, clicks to IoU 0.9 when measured.
+    """
+    encode = result["encode_seconds"]
+    decode = result["decode_seconds"]
+    line = (
+        f"encoder {'-' if encode is None else f'{encode:.2f}'} s/image ({result['encoded']} images,"
+        f" {result['source']}), decoder {'-' if decode is None else f'{decode * 1000:.0f}'} ms/click"
+    )
+    if result["clicks_to_90"] is not None:
+        line += f", {result['clicks_to_90']} clicks to IoU 0.9 ({result['reached_90']} reached)"
+    return f"{line}, peak RAM {result['peak_ram_mb']} MB"
+
+
 def bench(args: argparse.Namespace) -> int:
     """Measure a backbone and record the result in the workspace.
 
@@ -150,7 +175,17 @@ def bench(args: argparse.Namespace) -> int:
         components = Components()
         with Workspace.open(settings.workspace) as workspace:
             devices = DeviceProbe(settings.ml_python_path(), components.requires())
-            if args.family:
+            if args.family == INTERACTIVE_FAMILY:
+                result = run_interactive_bench(
+                    workspace.root,
+                    components,
+                    devices,
+                    args.device,
+                    args.n or DEFAULT_FAMILY_N,
+                    args.images,
+                    args.download,
+                )
+            elif args.family:
                 families = Families()
                 devices = DeviceProbe(
                     settings.ml_python_path(), [*families.requires(), *components.requires()]
@@ -180,6 +215,9 @@ def bench(args: argparse.Namespace) -> int:
     except AppError as error:
         print(error.translate(), file=sys.stderr)
         return 1
+    if args.family == INTERACTIVE_FAMILY:
+        print(interactive_line(result))
+        return 0
     if args.family:
         print(
             f"{result['images_per_second']:.2f} images/s ({result['predicted']} images, {result['source']}), "

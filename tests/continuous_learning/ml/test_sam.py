@@ -86,6 +86,17 @@ def test_the_job_encodes_only_what_is_not_cached_and_a_second_run_is_all_hits(st
     assert arrays["image_embed"].dtype == np.float16
 
 
+def test_a_job_can_encode_only_some_images_in_the_order_given(stack, tmp_path, make_image):
+    scheduler, images, _, _, project = stack
+    add_images(images, project, tmp_path / "src", make_image, 3)
+    first, second, third = list(images.load(project))
+    done = encode(stack, image_ids=[third, "unknown", first, third])
+    assert done.params["images"] == f"{third},unknown,{first}"
+    assert (done.result["images"], done.result["encoded"]) == (2, 2)
+    cache = SamCache(scheduler.workspace.root, "sam21", "tiny")
+    assert cache.missing([first, second, third]) == [second]
+
+
 def test_a_precision_is_its_own_cache_and_a_ceiling_evicts(stack, tmp_path, make_image):
     scheduler, images, _, _, project = stack
     add_images(images, project, tmp_path / "src", make_image, 2)

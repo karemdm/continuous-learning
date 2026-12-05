@@ -40,7 +40,8 @@ but not built. Six families are available, `cls-memory-dinov2`, `cls-memory-sigl
 [classification.md](classification.md#the-family-cls-finetune-timm-available)), `cls-finetune-dinov2`
 (fine-tuning DINOv2 ViT-B/14 with LoRA or its last blocks,
 [classification.md](classification.md#the-family-cls-finetune-dinov2-available)) and `det-matching-ntt` (detection
-by example with SAM 2.1 and DINOv2, no training, [detection.md](detection.md#families)); the others are what the next
+by example with SAM 2.1 and DINOv2, no training, [detection.md](detection.md#families)), and the helper
+`int-sam21` (click-to-segment with SAM 2.1, [interactive.md](interactive.md#click-to-segment-int-sam21)); the others are what the next
 model features will use. What exists
 is the plumbing they run on (section 2): manifests and their validator, the catalogue with a status per
 computer, the device probe, one queue lane per device, the worker protocol and runner, the test family
@@ -111,7 +112,8 @@ src/continuous_learning/ml/
   workers/fake_detect.py     worker of the test family fake-detect (NumPy only): fit, predict, self_check
   workers/_embedding.py      the embedding loop of the backbone workers (NumPy + Pillow): decode, batches, segments
   workers/backbone.py        worker of the backbone components (torch + timm; ViTs and CNNs): embed, export, self_check
-  workers/sam.py             worker of the SAM 2.1 component (the `sam2` package): encode, decode, masks, self_check
+  workers/sam.py             worker of the SAM 2.1 component (the `sam2` package): encode, decode, serve, clicks, masks, self_check
+  workers/_sam_clicks.py     clicks to reach an IoU on a reference mask (NumPy + Pillow), for bench
   workers/_sam_masks.py      automatic masks from a grid of points (NumPy + Pillow): filters, suppression, upscale
   workers/det_matching.py    worker of det-matching-ntt (SAM 2.1 + DINOv2 by example, no training): fit, predict, self_check
   workers/_matching.py       matching by example (NumPy): mask pooling, scores against exemplars and negatives, tuning
@@ -127,6 +129,7 @@ src/continuous_learning/ml/
   components/<id>.json       a shared network (backbone, segmenter or detector): preprocessing, output, pinned weights
                              per variant; a detector also its architecture (`config`, merged with the variant's)
   weights.py                 consented download, SHA-256 check, cache under the workspace
+  sam_helper.py              the warm SAM 2.1 workers of click-to-segment: start, decode, idle stop
   embeddings.py              EmbeddingStore: the workspace cache keyed by (image hash, extractor_fp)
   embed.py                   the ml_embed job: weights, missing images, worker, segments, groups
   groups.py                  near-duplicate groups (connected components of cosine)

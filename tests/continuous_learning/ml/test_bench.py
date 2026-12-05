@@ -13,12 +13,16 @@ from continuous_learning.ml.bench import (
     BenchContext,
     PeakMemory,
     bench_images,
+    bench_masks,
     bench_references,
+    click_prompts,
+    measured,
     record,
     run_bench,
     run_family_bench,
+    run_interactive_bench,
 )
-from continuous_learning.ml.components import Components, variant_parts
+from continuous_learning.ml.components import COMPONENTS_DIR, Components, variant_parts
 from continuous_learning.ml.detect import DetectChoice
 from continuous_learning.ml.devices import DeviceProbe
 from continuous_learning.ml.families import Families, resolve_params
@@ -149,3 +153,61 @@ def test_the_references_of_a_family_bench_have_one_class_and_no_exemplar(tmp_pat
     assert json.loads(target.read_text(encoding="utf-8")) == {"classes": ["object"]}
     with np.load(target.with_suffix(".npz")) as stored:
         assert stored["vectors"].shape == (0, 0) and stored["labels"].shape == (0,)
+
+
+def sam_catalogue(folder):
+    """The real ``sam21.json`` with one variant, no weights to download and no required module."""
+    data = json.loads((COMPONENTS_DIR / "sam21.json").read_text(encoding="utf-8"))
+    data["requires"] = []
+    data["worker"] = str((COMPONENTS_DIR / data["worker"]).resolve())
+    data["variants"] = [{**data["variants"][0], "weights": None}]
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "sam21.json").write_text(json.dumps(data), encoding="utf-8")
+    return Components((folder,))
+
+
+def test_the_click_to_segment_bench_measures_the_encoder_and_the_decoder(tmp_path, devices):
+    echoed = []
+    components = sam_catalogue(tmp_path / "c")
+    result = run_interactive_bench(
+        tmp_path, components, devices, "cpu", 2, echo=echoed.append, limits=FAST, test={"fake": True}
+    )
+    assert (result["family"], result["variant"], result["device"]) == ("int-sam21", "tiny", "cpu")
+    assert (result["n"], result["encoded"], result["source"], result["clicks"]) == (2, 2, "generated", 10)
+    assert result["encode_seconds"] > 0 and result["decode_seconds"] > 0
+    assert result["clicks_to_90"] is None and result["reached_90"] is None
+    assert echoed[0].startswith("int-sam21 ") and measured(tmp_path, "int-sam21:tiny:cpu") == result
+    assert not (tmp_path / "runs" / "bench").exists()
+
+
+def test_the_click_to_segment_bench_counts_clicks_on_reference_masks(tmp_path, devices, dataset):
+    folder = dataset.build(tmp_path / "data", {"a": 2}, masks=True)
+    result = run_interactive_bench(
+        tmp_path, sam_catalogue(tmp_path / "c"), devices, "cpu", 2, folder, limits=FAST, test={"fake": True}
+    )
+    assert result["source"] != "generated" and result["reached_90"].endswith("/2")
+
+
+def test_measured_reads_a_kept_result_or_none(tmp_path):
+    assert measured(tmp_path, "int-sam21:tiny:cpu") is None
+    record(tmp_path, "int-sam21:tiny:cpu", {"encode_seconds": 2.0})
+    assert measured(tmp_path, "int-sam21:tiny:cpu") == {"encode_seconds": 2.0}
+    assert measured(tmp_path, "other") is None
+    (tmp_path / BENCH_FILE).write_text("{", encoding="utf-8")
+    assert measured(tmp_path, "int-sam21:tiny:cpu") is None
+
+
+def test_the_reference_masks_are_found_next_to_their_images(tmp_path, dataset):
+    folder = dataset.build(tmp_path / "data", {"a": 2}, masks=True)
+    images = [
+        {"id": "x", "path": str(folder / "a" / "0.jpg")},
+        {"id": "y", "path": str(tmp_path / "none.jpg")},
+    ]
+    assert bench_masks(None, images) == {}
+    assert bench_masks(folder, images) == {"x": str(folder / "a" / "0.png")}
+
+
+def test_the_bench_clicks_are_inside_the_image_and_repeatable():
+    clicks = click_prompts(5, seed=3)
+    assert clicks == click_prompts(5, seed=3) and len(clicks) == 5
+    assert all(0.1 <= value <= 0.9 for point in clicks for value in point)

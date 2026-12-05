@@ -1210,8 +1210,11 @@ network; loading the network is reported apart) and the peak resident memory of 
 detection family instead (20 images by default): its worker runs `predict` with the networks of the default
 variant for the device, without the region cache and against references with no exemplar, so the figure is
 the cost of the regions of a new image (SAM 2.1 automatic masks and DINOv2 tokens pooled per mask); it is
-recorded under `<family>:<variant>:<device>`. Fit latency and the SAM encoder alone will be measured the same
-way when they are needed. Numbers marked [Estimate] are orders of
+recorded under `<family>:<variant>:<device>`. `--family int-sam21` measures click-to-segment: the SAM 2.1
+encoder per image (the time the annotation view announces while an image is prepared), the decoder per click
+(five random clicks per image) and, when the images have one mask next to them, the clicks a simulated person
+needs to reach IoU 0.9 (each click on the middle of the largest error). Fit latency will be measured the same
+way when it is needed. Numbers marked [Estimate] are orders of
 magnitude still to be replaced by a measure.
 
 ### 9.1 Throughput

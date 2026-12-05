@@ -1,0 +1,468 @@
+"""The warm worker of click-to-segment: SAM 2.1 kept loaded while the annotation view is open.
+
+The image encoder is heavy and runs as an ``ml_sam_encode`` job on the lane of its device (``ml/sam.py``), so
+one heavy job per device still holds. Each click only runs the prompt encoder and the mask decoder on the
+cached embedding: that is light, and it must answer at once, so it does not queue. The first click starts the
+worker of the ``sam21`` component in ``serve`` mode (``<ml_python> run.py spec.json``, stdin kept open); each
+click is one request line on its stdin and one ``reply`` line on its stdout (``workers/sam.py``). The masks
+travel as PNG files in the run folder, read back and removed at once.
+
+The worker stops when the view closes (``close``), when it has been idle for ``IDLE_SECONDS`` (``reap``, run
+by a timer thread, so a tab closed without saying so leaves nothing behind), and when the server stops. A
+worker that dies or answers nothing is stopped with its process tree; the next click starts a new one.
+"""
+
+import base64
+import json
+import queue
+import shutil
+import subprocess
+import threading
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import IO, Any
+
+import numpy as np
+from PIL import Image
+
+from continuous_learning.core.errors import SamDecodeFailed, WorkerCrashed, WorkerProtocol, WorkerTimeout
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.ml.protocol import ERROR, HELLO, PROGRESS, REPLY, ProtocolError, parse_line
+from continuous_learning.ml.runner import (
+    CREATION_FLAGS,
+    LOG_FILE,
+    RUN_SCRIPT,
+    failure,
+    kill_tree,
+    log_tail,
+    mask_secrets,
+    pump,
+    worker_environment,
+    write_spec,
+)
+from continuous_learning.ml.sam import SamChoice, build_spec
+
+SERVE = "serve"
+HELPER_JOB = "sam-helper"
+IDLE_SECONDS = 600.0  # a worker unused this long is stopped
+START_SECONDS = 300.0  # the longest wait for the network to load
+REPLY_SECONDS = 60.0  # the longest wait for one answer
+REAP_EVERY = 30.0  # seconds between two looks for idle workers
+STOP_GRACE = 5.0  # seconds a worker has to end after ``stop`` before its tree is stopped
+MULTIMASK_PROMPTS = 2  # up to this many prompts the decoder gives three candidates, then one
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """One mask the decoder proposes.
+
+    Attributes:
+        png: the mask, a PNG at the size of the image (255 inside, 0 outside).
+        area: the share of the image it covers, 0 to 1.
+        iou: the IoU the network predicts for it, or None when it gave none.
+    """
+
+    png: bytes
+    area: float
+    iou: float | None
+
+    def to_json(self) -> JsonObject:
+        """Give the candidate as the API sends it.
+
+        Returns:
+            ``{png (base64), area, iou_pred}``.
+        """
+        return {
+            "png": base64.b64encode(self.png).decode("ascii"),
+            "area": round(self.area, 6),
+            "iou_pred": self.iou,
+        }
+
+
+def multimask_for(prompt: Mapping[str, Any]) -> bool:
+    """Tell whether a prompt asks for three candidates: while it holds one or two prompts (points or a box).
+
+    Args:
+        prompt: ``{points, box}``.
+
+    Returns:
+        True for one or two prompts.
+    """
+    count = len(prompt.get("points") or []) + (1 if prompt.get("box") else 0)
+    return count <= MULTIMASK_PROMPTS
+
+
+def read_candidates(folder: Path, names: list[str], scores: list[Any]) -> list[Candidate]:
+    """Read the masks a reply names, smallest first.
+
+    Args:
+        folder: where the worker wrote them.
+        names: their file names.
+        scores: their predicted IoU, in the same order (may be shorter or empty).
+
+    Returns:
+        The candidates, ordered by area (small to large); ``iou`` is None for a mask without a score.
+    """
+    found: list[Candidate] = []
+    for number, name in enumerate(names):
+        data = (folder / name).read_bytes()
+        with Image.open(folder / name) as picture:
+            pixels = np.asarray(picture.convert("L")) > 0
+        score = scores[number] if number < len(scores) else None
+        iou = float(score) if isinstance(score, (int, float)) and not isinstance(score, bool) else None
+        found.append(Candidate(data, float(pixels.mean()) if pixels.size else 0.0, iou))
+    return sorted(found, key=lambda item: item.area)
+
+
+def best_index(candidates: list[Candidate]) -> int | None:
+    """Find the candidate the network thinks best (the "Best guess" of the screen).
+
+    Args:
+        candidates: the candidates.
+
+    Returns:
+        The index of the highest predicted IoU, or None when a candidate has none (no marker is drawn then).
+    """
+    if not candidates or any(item.iou is None for item in candidates):
+        return None
+    return max(range(len(candidates)), key=lambda index: candidates[index].iou or 0.0)
+
+
+class SamHelper:
+    """One warm worker of the ``sam21`` component.
+
+    Args:
+        python: the ML Python.
+        folder: its run folder (``spec.json``, ``worker.log`` and the masks of each reply).
+        spec: the spec of the ``serve`` operation.
+        clock: the monotonic clock in seconds.
+    """
+
+    def __init__(
+        self, python: Path, folder: Path, spec: JsonObject, clock: Callable[[], float] = time.monotonic
+    ) -> None:
+        self.python = python
+        self.folder = folder
+        self.spec = spec
+        self.clock = clock
+        self.lock = threading.Lock()
+        self.lines: queue.Queue[bytes | None] = queue.Queue()
+        self.process: subprocess.Popen[bytes] | None = None
+        self.log: IO[bytes] | None = None
+        self.number = 0
+        self.used = clock()
+
+    def alive(self) -> bool:
+        """Tell whether the worker process runs.
+
+        Returns:
+            True while it runs.
+        """
+        return self.process is not None and self.process.poll() is None
+
+    def start(self, timeout: float = START_SECONDS) -> None:
+        """Start the worker and wait until the network is loaded.
+
+        Args:
+            timeout: the longest wait, seconds.
+
+        Raises:
+            WorkerCrashed: if it cannot start or ends while loading.
+            WorkerTimeout: if it does not get ready in time.
+            AppError: the error the worker reported while loading.
+        """
+        spec_path = write_spec(self.folder, self.spec)
+        self.log = (self.folder / LOG_FILE).open("wb")
+        try:
+            self.process = subprocess.Popen(
+                [str(self.python), "-u", str(RUN_SCRIPT), str(spec_path)],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=self.log,
+                cwd=self.folder,
+                env=worker_environment(self.folder),
+                creationflags=CREATION_FLAGS,
+            )
+        except OSError as error:
+            self.log.close()
+            raise WorkerCrashed(None, mask_secrets(str(error))) from error
+        assert self.process.stdout is not None
+        threading.Thread(target=pump, args=(self.process.stdout, self.lines), daemon=True).start()
+        hello = False
+        deadline = self.clock() + timeout
+        while True:
+            message = self._next(deadline, timeout)
+            if message.type == HELLO:
+                hello = True
+            elif message.type == ERROR and message.fields["fatal"]:
+                self.stop()
+                raise failure(message)
+            elif hello and message.type == PROGRESS:  # the first progress line: the network is loaded
+                self.used = self.clock()
+                return
+
+    def _next(self, deadline: float, timeout: float) -> Any:
+        """Wait for the next valid line.
+
+        Args:
+            deadline: the clock value at which to give up.
+            timeout: the wait the deadline came from (for the error).
+
+        Returns:
+            The message.
+
+        Raises:
+            WorkerTimeout: past the deadline (the worker is stopped).
+            WorkerCrashed: if the worker ended (it is stopped).
+            WorkerProtocol: on a malformed line (it is stopped).
+        """
+        while True:
+            left = deadline - self.clock()
+            try:
+                raw = self.lines.get(timeout=max(0.0, left)) if left > 0 else self.lines.get_nowait()
+            except queue.Empty:
+                self.stop()
+                raise WorkerTimeout(int(timeout)) from None
+            if raw is None:
+                code = self.process.poll() if self.process else None
+                self.stop()
+                raise WorkerCrashed(code, log_tail(self.folder / LOG_FILE))
+            try:
+                return parse_line(raw)
+            except ProtocolError as error:
+                self.stop()
+                raise WorkerProtocol(error.reason) from error
+
+    def decode(
+        self, embedding: Path, prompt: Mapping[str, Any], multimask: bool, timeout: float = REPLY_SECONDS
+    ) -> list[Candidate]:
+        """Decode one prompt on a cached embedding.
+
+        Args:
+            embedding: the embedding file of the image.
+            prompt: ``{points: [[x, y, label]], box: [x0, y0, x1, y1]}`` in pixels of the image.
+            multimask: three candidates instead of one.
+            timeout: the longest wait for the answer, seconds.
+
+        Returns:
+            The candidates, smallest first.
+
+        Raises:
+            SamDecodeFailed: if the worker could not decode this request.
+            WorkerTimeout: if it did not answer in time (it is stopped).
+            WorkerCrashed: if it ended (it is stopped).
+        """
+        with self.lock:
+            self.number += 1
+            out = self.folder / f"r{self.number}"
+            request = {
+                "request": self.number,
+                "op": "decode",
+                "embedding": str(embedding),
+                "out_dir": str(out),
+                "prompt": dict(prompt),
+                "multimask": multimask,
+            }
+            try:
+                assert self.process is not None and self.process.stdin is not None
+                self.process.stdin.write((json.dumps(request) + "\n").encode("utf-8"))
+                self.process.stdin.flush()
+            except (OSError, ValueError, AssertionError) as error:
+                self.stop()
+                raise WorkerCrashed(None, mask_secrets(str(error))) from error
+            deadline = self.clock() + timeout
+            while True:
+                message = self._next(deadline, timeout)
+                if message.type == REPLY and message.fields["request"] == self.number:
+                    break
+                if message.type == ERROR and message.fields["fatal"]:
+                    self.stop()
+                    raise failure(message)
+            self.used = self.clock()
+            result: JsonObject = dict(message.fields["result"])
+            try:
+                if "error" in result:
+                    raise SamDecodeFailed(str(result["error"]))
+                return read_candidates(out, list(result.get("masks", [])), list(result.get("iou", [])))
+            finally:
+                shutil.rmtree(out, ignore_errors=True)
+
+    def idle(self) -> float:
+        """Tell how long the worker has waited since its last answer.
+
+        Returns:
+            Seconds.
+        """
+        return self.clock() - self.used
+
+    def stop(self) -> None:
+        """Ask the worker to end, then stop its process tree if it does not; remove the run folder."""
+        process = self.process
+        if process is not None and process.poll() is None:
+            try:
+                assert process.stdin is not None
+                process.stdin.write(b'{"op": "stop"}\n')
+                process.stdin.close()
+                process.wait(STOP_GRACE)
+            except (OSError, ValueError, AssertionError, subprocess.TimeoutExpired):
+                kill_tree(process.pid)
+                process.wait()
+        if process is not None:
+            for stream in (process.stdin, process.stdout):
+                if stream is not None and not stream.closed:
+                    stream.close()
+        if self.log is not None and not self.log.closed:
+            self.log.close()
+        self.process = None
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+
+class SamHelpers:
+    """The warm workers of the server, at most one per component, variant, precision and device.
+
+    Args:
+        root: the workspace (the run folders go under ``runs/``).
+        idle: seconds after which an unused worker is stopped.
+        clock: the monotonic clock in seconds.
+        test: knobs only the tests set (``{"fake": true}`` swaps the network).
+    """
+
+    def __init__(
+        self,
+        root: Path,
+        idle: float = IDLE_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
+        test: Mapping[str, Any] | None = None,
+    ) -> None:
+        self.root = root
+        self.idle = idle
+        self.clock = clock
+        self.test = dict(test) if test else None
+        self.lock = threading.Lock()
+        self.helpers: dict[tuple[str, str, str, str], SamHelper] = {}
+        self.stopping = threading.Event()
+        self.reaper: threading.Thread | None = None
+
+    def helper(self, python: Path, choice: SamChoice, device: str, weights: Path | None) -> SamHelper:
+        """Give the running worker of a choice, starting it when there is none.
+
+        Args:
+            python: the ML Python.
+            choice: the component, variant and precision.
+            device: the device id.
+            weights: the cached weights file.
+
+        Returns:
+            The worker, loaded.
+
+        Raises:
+            WorkerCrashed: if it cannot start.
+            WorkerTimeout: if it does not get ready in time.
+        """
+        key = (str(python), choice.component.id, choice.variant.id, device)
+        with self.lock:
+            found = self.helpers.get(key)
+            if found is not None and found.alive():
+                return found
+            if found is not None:
+                found.stop()
+            folder = self.root / "runs" / f"{HELPER_JOB}-{choice.variant.id}-{device.replace(':', '')}"
+            shutil.rmtree(folder, ignore_errors=True)
+            spec = build_spec(HELPER_JOB, choice, device, weights, [], self.test)
+            spec["op"] = SERVE
+            helper = SamHelper(python, folder, spec, self.clock)
+            helper.start()
+            self.helpers[key] = helper
+            self._watch()
+            return helper
+
+    def decode(
+        self,
+        python: Path,
+        choice: SamChoice,
+        device: str,
+        weights: Path | None,
+        embedding: Path,
+        prompt: Mapping[str, Any],
+        multimask: bool | None = None,
+    ) -> list[Candidate]:
+        """Decode a prompt in the warm worker of a choice.
+
+        Args:
+            python: the ML Python.
+            choice: the component, variant and precision.
+            device: the device id.
+            weights: the cached weights file.
+            embedding: the embedding file of the image.
+            prompt: ``{points, box}`` in pixels of the image.
+            multimask: three candidates; None decides by the number of prompts (``multimask_for``).
+
+        Returns:
+            The candidates, smallest first.
+
+        Raises:
+            SamDecodeFailed: if the worker could not decode this request.
+            WorkerCrashed: if the worker cannot start or ended.
+            WorkerTimeout: if it did not answer in time.
+        """
+        self.reap()
+        helper = self.helper(python, choice, device, weights)
+        wanted = multimask_for(prompt) if multimask is None else multimask
+        return helper.decode(embedding, prompt, wanted)
+
+    def running(self) -> int:
+        """Count the workers running.
+
+        Returns:
+            How many are alive.
+        """
+        with self.lock:
+            return sum(1 for helper in self.helpers.values() if helper.alive())
+
+    def reap(self) -> int:
+        """Stop the workers idle for longer than ``idle`` and forget the dead ones.
+
+        Returns:
+            How many were stopped or forgotten.
+        """
+        with self.lock:
+            gone = [
+                key
+                for key, helper in self.helpers.items()
+                if not helper.alive() or (not helper.lock.locked() and helper.idle() > self.idle)
+            ]
+            for key in gone:
+                self.helpers.pop(key).stop()
+            return len(gone)
+
+    def close(self) -> int:
+        """Stop every worker (the view closed, or the server stops).
+
+        Returns:
+            How many were running.
+        """
+        with self.lock:
+            helpers = list(self.helpers.values())
+            self.helpers.clear()
+        count = sum(1 for helper in helpers if helper.alive())
+        for helper in helpers:
+            helper.stop()
+        return count
+
+    def shutdown(self) -> None:
+        """Stop every worker and the timer thread."""
+        self.stopping.set()
+        self.close()
+
+    def _watch(self) -> None:
+        """Start the timer thread that stops the idle workers, once (called with the lock held)."""
+        if self.reaper is None or not self.reaper.is_alive():
+            self.reaper = threading.Thread(target=self._reap_loop, name="sam-helper-reaper", daemon=True)
+            self.reaper.start()
+
+    def _reap_loop(self) -> None:
+        """Look for idle workers every ``REAP_EVERY`` seconds until the server stops."""
+        while not self.stopping.wait(REAP_EVERY):
+            self.reap()

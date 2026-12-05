@@ -14,6 +14,7 @@ and ``ts`` plus the fields of its type:
 | ``epoch`` | ``epoch`` int, ``epochs`` int, ``metrics`` object (``loss``, ``val_macro_f1``...) |
 | ``done`` | ``result`` object |
 | ``error`` | ``code`` str, ``params`` object, ``message`` str, ``fatal`` bool |
+| ``reply`` | ``request`` int, ``result`` object (the answer to one request of a worker in ``serve`` mode) |
 """
 
 import json
@@ -30,6 +31,7 @@ from continuous_learning.ml.workers._protocol import (
     MESSAGE_TYPES,
     PROGRESS,
     PROTOCOL_VERSION,
+    REPLY,
     SEGMENT,
     WARNING,
 )
@@ -45,6 +47,7 @@ __all__ = [
     "MESSAGE_TYPES",
     "PROGRESS",
     "PROTOCOL_VERSION",
+    "REPLY",
     "SEGMENT",
     "WARNING",
     "Message",
@@ -64,6 +67,7 @@ REQUIRED: dict[str, dict[str, type]] = {
     EPOCH: {"epoch": int, "epochs": int, "metrics": dict},
     DONE: {"result": dict},
     ERROR: {"code": str, "params": dict, "message": str, "fatal": bool},
+    REPLY: {"request": int, "result": dict},
 }
 
 

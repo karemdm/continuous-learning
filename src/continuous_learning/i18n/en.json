@@ -133,6 +133,8 @@
   "error.extra_in_use": "The current version of a type uses a family of these components. Confirm that it stops suggesting until they are installed again.",
   "error.extra_uninstall_failed": "The removal of the extra {extra} did not finish. Nothing else is affected. Try again.",
   "error.weights_consent_required": "The weights of {component} {variant} (licence {licence}) are not downloaded yet. Confirm the download to go on.",
+  "error.sam_not_prepared": "The image is still being computed for click-to-segment. Try again in a moment.",
+  "error.sam_decode_failed": "Click-to-segment could not make a mask from these clicks ({reason}).",
   "error.weights_download_failed": "The weights of {component} could not be downloaded. Nothing was kept; check the connection and try again later.",
   "error.weights_checksum_mismatch": "The weights downloaded for {component} are not the expected file (expected {expected}, got {found}), so they were deleted.",
   "error.empty_file": "The file is empty (0 bytes).",

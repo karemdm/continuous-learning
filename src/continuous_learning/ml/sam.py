@@ -7,11 +7,10 @@ One job, on the lane of its device (one heavy job per device):
    carries the size and the licence). See ``ml/weights.py``: only the pinned file of the component catalogue
    can be downloaded, and a SHA-256 mismatch deletes it.
 2. **Missing images.** Only the images without an embedding in the cache (``ml/sam_cache.py``) go to the
-worker,
-   so the second request on the same images and variant is a hit and runs no encoder.
+   worker, so the second request on the same images and variant is a hit and runs no encoder. A job may name
+   some images only (click-to-segment prepares the image on screen and the next one), encoded in that order.
 3. **Worker.** ``<ml_python> run.py spec.json`` runs ``workers/sam.py`` (``encode``); each embedding is
-written
-   straight into the cache.
+   written straight into the cache.
 4. **Ceiling.** The least recently used embeddings go until the cache is under its disk ceiling.
 
 The run folder is ``<workspace>/runs/<job id>/``; it is removed when the job ends and kept after a failure for
@@ -20,7 +19,7 @@ its ``worker.log``.
 
 import os
 import shutil
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -133,6 +132,24 @@ def build_spec(
     return spec
 
 
+def chosen_inputs(images: Images, project_id: str, image_ids: Sequence[str] | None) -> list[dict[str, str]]:
+    """List the images a job encodes.
+
+    Args:
+        images: the image store.
+        project_id: the project.
+        image_ids: only these images, in this order (unknown ids are left out); None for every image.
+
+    Returns:
+        ``[{id, path}]``.
+    """
+    inputs = project_inputs(images, project_id)
+    if image_ids is None:
+        return inputs
+    by_id = {item["id"]: item for item in inputs}
+    return [by_id[image_id] for image_id in dict.fromkeys(image_ids) if image_id in by_id]
+
+
 def run_encode(
     images: Images,
     python: Path,
@@ -143,6 +160,7 @@ def run_encode(
     ceiling: int,
     limits: Limits | None,
     test: Mapping[str, Any] | None,
+    image_ids: Sequence[str] | None,
     context: JobContext,
 ) -> JsonObject:
     """Run the job (the function the scheduler calls).
@@ -157,6 +175,7 @@ def run_encode(
         ceiling: the disk ceiling of the embedding cache, in bytes.
         limits: the watchdog times; None uses the defaults.
         test: knobs only the tests set.
+        image_ids: only these images, in this order; None for every image of the project.
         context: the job context.
 
     Returns:
@@ -186,7 +205,7 @@ def run_encode(
         )
     except DownloadCancelled:
         return {**result, "cancelled": True}
-    inputs = project_inputs(images, project_id)
+    inputs = chosen_inputs(images, project_id, image_ids)
     missing = set(cache.missing(item["id"] for item in inputs))
     todo = [{**item, "out": str(cache.path_of(item["id"]))} for item in inputs if item["id"] in missing]
     for item in inputs:
@@ -227,6 +246,7 @@ def submit_encode(
     ceiling: int = DEFAULT_CEILING,
     limits: Limits | None = None,
     test: Mapping[str, Any] | None = None,
+    image_ids: Sequence[str] | None = None,
 ) -> Job:
     """Queue the encoding of a project on the lane of its device.
 
@@ -244,6 +264,7 @@ def submit_encode(
         ceiling: the disk ceiling of the embedding cache, in bytes.
         limits: the watchdog times; None uses the defaults.
         test: knobs only the tests set.
+        image_ids: only these images, in this order; None for every image of the project.
 
     Returns:
         The queued job; its ``device`` is the resolved device.
@@ -267,13 +288,25 @@ def submit_encode(
     root = scheduler.workspace.root
     require_consent(root, component, choice.variant, consent)
     run = partial(
-        run_encode, images, devices.python, project_id, choice, resolved, consent, ceiling, limits, test
+        run_encode,
+        images,
+        devices.python,
+        project_id,
+        choice,
+        resolved,
+        consent,
+        ceiling,
+        limits,
+        test,
+        image_ids,
     )
-    params = {
+    params: dict[str, Any] = {
         "component": component.id,
         "variant": choice.variant.id,
         "device": resolved,
         "precision": choice.precision,
         "download": not is_cached(root, component, choice.variant),
     }
+    if image_ids is not None:
+        params["images"] = ",".join(dict.fromkeys(image_ids))
     return scheduler.submit(SAM_ENCODE, run, project_id, params, lane=resolved)
