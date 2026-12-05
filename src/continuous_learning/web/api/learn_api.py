@@ -11,26 +11,31 @@ from functools import partial
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
+import numpy as np
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.errors import AppError, InvalidRequest
+from continuous_learning.core.errors import AppError, InvalidRequest, NoAnomalyMap, TypeNotAvailable
 from continuous_learning.core.scheduler import LIGHT
 from continuous_learning.data.images import Images
 from continuous_learning.labeling.box_accept import ACCEPT_LIKELY, run_accept_likely
 from continuous_learning.labeling.box_batch import SAMPLE_DEFAULT, SAMPLE_MAX, error_bound, sample, summarize
 from continuous_learning.labeling.box_review import standing_rejections
-from continuous_learning.labeling.labels import BOX_TYPES, SUGGESTION_ID, LabelRecord
+from continuous_learning.labeling.labels import BOX_TYPES, CLASSIFIER_TYPES, SUGGESTION_ID, LabelRecord
 from continuous_learning.labeling.review import ACCEPT, ReviewOp, rejected_classes
+from continuous_learning.ml import anomaly_learn
 from continuous_learning.ml.advice import finetune_advice
+from continuous_learning.ml.anomaly import Threshold, map_values
+from continuous_learning.ml.anomaly_learn import ANOMALY_FAMILY, MAPS_FOLDER
 from continuous_learning.ml.detect import box_learn_state
 from continuous_learning.ml.devices import AUTO
 from continuous_learning.ml.families import families_to_reinstall
 from continuous_learning.ml.finetune import open_entries
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.learn import FAMILY_ID, LearnState, learn_state, memory_family, submit_learn
-from continuous_learning.ml.models import list_cards, read_card, read_support
+from continuous_learning.ml.models import list_cards, read_card, read_support, version_dir
 from continuous_learning.ml.versions import list_runs, read_current, run_of, suggesting_version
+from continuous_learning.projects.projects import ANOMALY
 from continuous_learning.web.api.auto_learn_state import AfterLabelWrite, AutoOut, auto_out
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
@@ -82,6 +87,8 @@ class LearnStateOut(BaseModel):
     new_since_last: int
     unit: str
     min_classes: int
+    reason: str | None = None
+    needed: int | None = None
     advice: dict[str, Any] | None = None
     auto: AutoOut | None = None
 
@@ -299,6 +306,8 @@ def state_out(state: LearnState) -> LearnStateOut:
         new_since_last=state.new_since_last,
         unit=state.unit,
         min_classes=state.min_classes,
+        reason=state.reason,
+        needed=state.needed,
     )
 
 
@@ -442,7 +451,26 @@ def learn(
         ``family_not_found`` or ``component_not_found``, 409 ``not_enough_examples``,
         ``weights_consent_required``, ``component_not_installed`` or ``device_unavailable``, 422
         ``family_not_memory``, ``type_not_available`` or ``invalid_request``, 503 ``ml_python_unavailable``.
+        The anomaly type learns its bank (``ml/anomaly_learn.py``; ``family`` defaults to ``ano-anomalydino``,
+        ``head`` and the orientation do not apply): 409 ``not_enough_normal`` without a Normal image, 422
+        ``family_not_trainable`` for a family that is not an anomaly family.
     """
+    if annotation_type == ANOMALY:
+        anomaly_job = anomaly_learn.submit_learn(
+            scheduler,
+            images,
+            labels,
+            families,
+            devices,
+            components,
+            project_id,
+            annotation_type,
+            ANOMALY_FAMILY if body.family == FAMILY_ID else body.family,
+            body.variant,
+            body.device,
+            consent=body.consent,
+        )
+        return job_out(anomaly_job)
     family = memory_family(families, body.family, body.component, body.variant)
     job = submit_learn(
         scheduler,
@@ -490,12 +518,16 @@ def models(
         ``needs_reinstall``: its family lost its extra, so it cannot suggest until it is installed again), the
         state (examples, per class, whether it can learn now and how many came after the newest model) and
         the number of the current version, if one was chosen. For a type of boxes the examples per class are
-        boxes (``unit`` ``boxes``). For a classification type the state has ``advice``: whether
+        boxes (``unit`` ``boxes``); for the anomaly type the state says what is missing (``reason``
+        ``need_normal`` or ``need_normal_for_suggestions``, with ``needed`` Normal images more). For a
+        classification type the state has ``advice``: whether
         fine-tuning is recommended now (``ml/advice.py``), and ``auto``: what learning again on its own
         is doing (``off``, ``counting``, ``queued``, ... see ``AutoOut``; None for boxes).
     """
     if annotation_type in BOX_TYPES:
         state = box_learn_state(images, labels, project_id, annotation_type)
+    elif annotation_type == ANOMALY:
+        state = anomaly_learn.learn_state(images, labels, project_id, annotation_type)
     else:
         state = learn_state(images, labels, project_id, annotation_type)
     project_dir = images.projects.path_of(project_id)
@@ -503,7 +535,7 @@ def models(
     made_by = run_of(list_runs(project_dir, annotation_type))
     stored = list_cards(project_dir, annotation_type)
     advice = None
-    if annotation_type not in BOX_TYPES:
+    if annotation_type in CLASSIFIER_TYPES:
         found = load_groups(project_dir)
         entries = open_entries(labels, project_id, annotation_type)
         groups = {} if found is None else found.by_image
@@ -844,4 +876,59 @@ def accept_suggestion(
     ops = [ReviewOp(SUGGESTION_ID, ACCEPT)]
     return label_out(
         labels.review(project_id, image_id, body.rev, ops, annotation_type=annotation_type, run=body.run)
+    )
+
+
+class AnomalyMapOut(BaseModel):
+    """Answer of ``GET .../maps/{image_id}``: the score map of an image on the fixed scale of its version.
+
+    ``values`` are the patch grid row by row, from 0 (like the median Normal image) to 1 (most different),
+    never stretched per image; ``grid`` is ``[rows, columns]``.
+    """
+
+    image_id: str
+    model: int
+    grid: list[int]
+    values: list[float]
+
+
+@router.get(TYPE_PATH + "/maps/{image_id}")
+def get_anomaly_map(project_id: str, annotation_type: str, image_id: str, labels: LabelsDep) -> AnomalyMapOut:
+    """Give the score map of an image of the anomaly type, from the version that suggests (read only).
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type (``anomaly``).
+        image_id: the image.
+        labels: the label store.
+
+    Returns:
+        The map; 404 ``no_anomaly_map`` with ``reason`` ``kept_to_measure`` for an image kept to measure (it
+        never shows a map), ``no_version`` before the first version, ``no_map`` when the version did not
+        suggest for the image; 422 ``type_not_available`` for another type.
+    """
+    if annotation_type != ANOMALY:
+        raise TypeNotAvailable(annotation_type, ANOMALY)
+    record = labels.get(project_id, image_id, annotation_type=annotation_type)
+    reference = record.reference
+    if reference is not None and reference.seen_at is None and record.class_label is None:
+        raise NoAnomalyMap(image_id, "kept_to_measure")
+    project_dir = labels.projects.path_of(project_id)
+    number = suggesting_version(project_dir, annotation_type)
+    if number is None:
+        raise NoAnomalyMap(image_id, "no_version")
+    path = version_dir(project_dir, number) / MAPS_FOLDER / f"{image_id}.npy"
+    if not path.is_file():
+        raise NoAnomalyMap(image_id, "no_map")
+    levels = read_card(project_dir, number).get("levels") or {}
+    threshold = Threshold(
+        levels.get("threshold"), levels.get("median"), int(levels.get("normal_images") or 0)
+    )
+    patches = np.load(path).astype(np.float64)
+    values = map_values(patches, threshold)
+    return AnomalyMapOut(
+        image_id=image_id,
+        model=number,
+        grid=[int(size) for size in patches.shape],
+        values=[round(float(value), 3) for value in values.reshape(-1)],
     )

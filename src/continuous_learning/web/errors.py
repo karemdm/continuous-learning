@@ -109,6 +109,8 @@ STATUS_BY_CODE: dict[str, int] = {
     "component_not_installed": HTTPStatus.CONFLICT,
     "weights_consent_required": HTTPStatus.CONFLICT,
     "not_enough_examples": HTTPStatus.CONFLICT,
+    "not_enough_normal": HTTPStatus.CONFLICT,
+    "no_anomaly_map": HTTPStatus.NOT_FOUND,
     "no_suggestion": HTTPStatus.CONFLICT,
     "suggestion_changed": HTTPStatus.CONFLICT,
     "nothing_to_undo": HTTPStatus.CONFLICT,

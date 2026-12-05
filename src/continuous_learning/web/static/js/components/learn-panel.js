@@ -36,6 +36,11 @@ const LEARN = "learn_and_suggest";
 const CONSENT_AREA = { weights: "learn", example: "example" };
 const AUTO_POLL = 3000;  // ms between two reads of the state while a learning that started on its own runs
 const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn", finetune: "ui.learn.head.finetune" };
+// what the learning still misses, by the reason of the learn state (the anomaly type: Normal images)
+const REASON_KEYS = {
+  need_normal: "ui.learn.reason.need_normal",
+  need_normal_for_suggestions: "ui.learn.reason.need_normal_for_suggestions",
+};
 
 /**
  * Write the sentence that tells what a model measured, always with the number of images behind it.
@@ -218,12 +223,15 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     const choice = getBlock();
     const blocked = later || running !== null || !state || (!toTrain && !state.can_learn) || choice !== "";
     button.disabled = blocked;
-    const why = later ? t("ui.learn.reason.later") : state && !toTrain && !state.can_learn ? t("ui.learn.reason.few", { ready: state.classes_ready }) : choice;
+    // what the type still misses, in its own words (the anomaly type: Normal images to learn, or to suggest)
+    const missingKey = state && !toTrain ? REASON_KEYS[state.reason] : undefined;
+    const missing = missingKey ? t(missingKey, { n: state.needed }) : "";
+    const why = later ? t("ui.learn.reason.later") : state && !toTrain && !state.can_learn ? missing || t("ui.learn.reason.few", { ready: state.classes_ready }) : choice;
     button.title = why || (newest ? t("ui.learn.help_again", { model: newest.number + 1 }) : t("ui.learn.help"));
     if (toTrain) {
       button.title = t("ui.learn.to_train.help");
     }
-    reason.textContent = why;
+    reason.textContent = why || missing;
     reason.hidden = !reason.textContent;
     working.hidden = running === null;
     cancel.lastElementChild.textContent = t("ui.learn.cancel");

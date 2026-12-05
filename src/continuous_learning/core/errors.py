@@ -818,6 +818,20 @@ class NotEnoughExamples(AppError):
         )
 
 
+class NotEnoughNormal(AppError):
+    """The anomaly type has too few images labelled Normal to learn what Normal looks like."""
+
+    def __init__(self, normal: int, minimum: int) -> None:
+        super().__init__("not_enough_normal", {"normal": normal, "minimum": minimum})
+
+
+class NoAnomalyMap(AppError):
+    """An image has no score map to show: ``reason`` is ``kept_to_measure``, ``no_version`` or ``no_map``."""
+
+    def __init__(self, image_id: str, reason: str) -> None:
+        super().__init__("no_anomaly_map", {"image": image_id, "reason": reason})
+
+
 class NoSuggestion(AppError):
     """An image has no suggestion to accept (none, "Don't know", or a person already labelled it)."""
 
@@ -1203,6 +1217,8 @@ ERROR_CODES: frozenset[str] = frozenset(
         "job_not_empty_confirm",
         "interrupted",
         "not_enough_examples",
+        "not_enough_normal",
+        "no_anomaly_map",
         "no_suggestion",
         "suggestion_changed",
         "nothing_to_undo",

@@ -1,14 +1,22 @@
 import time
+from dataclasses import replace
+from pathlib import Path
 
+import numpy as np
 import pytest
+from PIL import Image
 
+from continuous_learning.ml.anomaly_learn import NEED_NORMAL, NEED_NORMAL_FOR_SUGGESTIONS
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import Device, Probe
+from continuous_learning.ml.families import Families
 from continuous_learning.ml.models import card_path, write_card
 from continuous_learning.ml.versions import write_current
 
 WAIT = 60
 TYPE = "types/classification"
+ANOMALY_TYPE = "types/anomaly"
+FAKE_ANOMALY = Path(__file__).parents[2] / "ml" / "fake_anomaly.py"
 
 
 class WithoutTimm:
@@ -461,3 +469,108 @@ def test_a_version_whose_family_lost_its_extra_needs_reinstall(client):
     models = client.get(f"/api/projects/{pid}/{TYPE}/models").json()["models"]
     assert {card["number"]: card["needs_reinstall"] for card in models} == {1: True, 2: False}
     assert card_path(folder, 1).is_file()
+
+
+def anomaly_families():
+    """The in-tree catalogue where ``ano-anomalydino`` runs the fake anomaly worker on the fake component."""
+    families = Families()
+    real = families.families["ano-anomalydino"]
+    families.families[real.id] = replace(
+        real,
+        worker=FAKE_ANOMALY,
+        requires=(),
+        components=("fakenet",),
+        variants=({"id": "tiny", "label": "Tiny", "default_for": ["cpu"]},),
+    )
+    return families
+
+
+def write_part(path, seed, defect=False):
+    rng = np.random.default_rng(seed)
+    pixels = np.full((32, 32, 3), 120.0) + rng.normal(0, 4, size=(32, 32, 3))
+    if defect:
+        pixels[8:24, 8:24] = (240, 20, 20)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8)).save(path)
+
+
+@pytest.fixture
+def parts(client, tmp_path, fake_components):
+    """An anomaly project: ten Normal views in five parts, three defects and four images nobody labelled."""
+    client.app.state.components = fake_components
+    client.app.state.families = anomaly_families()
+    pid = client.post("/api/projects", json={"name": "Parts"}).json()["id"]
+    classes = client.post(f"/api/projects/{pid}/types", json={"type": "anomaly"}).json()["classes"]
+    for number in range(10):
+        write_part(tmp_path / "parts" / f"p{number // 2}" / f"n{number}.png", number)
+    for number in range(3):
+        write_part(tmp_path / "parts" / f"d{number}" / f"d{number}.png", 100 + number, defect=True)
+    for number in range(4):
+        write_part(tmp_path / "parts" / f"u{number}" / f"u{number}.png", 200 + number, defect=number % 2 == 1)
+    job = client.post(
+        f"/api/projects/{pid}/images/import-folder", json={"path": str(tmp_path / "parts")}
+    ).json()
+    assert poll(client, job["id"])["state"] == "done"
+    by_name = {item["name"]: item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]}
+    return pid, by_name, classes[0]["id"], classes[1]["id"]
+
+
+def label_anomaly(client, pid, image_ids, class_id):
+    done = client.post(
+        f"/api/projects/{pid}/{ANOMALY_TYPE}/labels/bulk", json={"image_ids": image_ids, "class_id": class_id}
+    )
+    assert done.status_code == 200 and done.json()["failed"] == []
+
+
+def test_the_anomaly_models_say_how_many_normal_images_are_missing(client, parts):
+    pid, by_name, normal, _ = parts
+    state = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/models").json()["state"]
+    assert (state["can_learn"], state["reason"]) == (False, NEED_NORMAL)
+    label_anomaly(client, pid, [by_name["n0.png"], by_name["n1.png"]], normal)
+    state = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/models").json()["state"]
+    assert (state["can_learn"], state["reason"], state["needed"]) == (True, NEED_NORMAL_FOR_SUGGESTIONS, 3)
+
+
+def test_the_anomaly_learn_is_refused_without_normal_images(client, parts):
+    pid, _, _, _ = parts
+    refused = client.post(f"/api/projects/{pid}/{ANOMALY_TYPE}/learn", json={"component": "fakenet"})
+    assert (refused.status_code, refused.json()["code"]) == (409, "not_enough_normal")
+
+
+def test_the_anomaly_learn_writes_a_version_and_the_maps_of_the_images_nobody_labelled(client, parts):
+    pid, by_name, normal, defect = parts
+    label_anomaly(client, pid, [by_name[f"n{number}.png"] for number in range(10)], normal)
+    label_anomaly(client, pid, [by_name[f"d{number}.png"] for number in range(3)], defect)
+    response = client.post(f"/api/projects/{pid}/{ANOMALY_TYPE}/learn", json={"component": "fakenet"})
+    assert response.status_code == 202, response.json()
+    job = poll(client, response.json()["id"])
+    assert (job["kind"], job["state"]) == ("learn_and_suggest", "done"), job
+    models = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/models").json()
+    assert models["models"][0]["artefact"]["kind"] == "bank" and models["state"]["reason"] is None
+    shown = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/maps/{by_name['u1.png']}")
+    assert shown.status_code == 200
+    answer = shown.json()
+    rows, columns = answer["grid"]
+    assert answer["image_id"] == by_name["u1.png"] and len(answer["values"]) == rows * columns
+    assert all(0.0 <= value <= 1.0 for value in answer["values"])
+    gone = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/maps/{by_name['n0.png']}")
+    assert (gone.status_code, gone.json()["code"]) == (404, "no_anomaly_map")
+
+
+def test_the_map_of_an_image_kept_to_measure_is_never_shown(client, parts):
+    pid, by_name, _, defect = parts
+    client.app.state.labels.import_reference(
+        pid, by_name["u1.png"], defect, "measure_some", annotation_type="anomaly"
+    )
+    refused = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/maps/{by_name['u1.png']}")
+    assert (refused.status_code, refused.json()["code"]) == (404, "no_anomaly_map")
+    assert refused.json()["params"]["reason"] == "kept_to_measure"
+
+
+def test_the_map_route_needs_a_version_and_the_anomaly_type(client, parts):
+    pid, by_name, _, _ = parts
+    none = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/maps/{by_name['u0.png']}")
+    assert (none.status_code, none.json()["params"]["reason"]) == (404, "no_version")
+    client.post(f"/api/projects/{pid}/types", json={"type": "classification"})
+    wrong = client.get(f"/api/projects/{pid}/{TYPE}/maps/{by_name['u0.png']}")
+    assert wrong.status_code == 422

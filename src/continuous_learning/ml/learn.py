@@ -112,6 +112,9 @@ class LearnState:
         new_since_last: examples more than the newest model learned from (0 without a model).
         unit: what one example of ``per_class`` is: ``images`` (classification) or ``boxes`` (detection).
         min_classes: the least classes that must be ready to learn.
+        reason: what is missing, as a code the screens put in words (the anomaly type: ``need_normal``
+            before it can learn, ``need_normal_for_suggestions`` before it can suggest), or None.
+        needed: how many more images ``reason`` asks for (None without a reason).
     """
 
     support: int
@@ -122,6 +125,8 @@ class LearnState:
     new_since_last: int
     unit: str = IMAGES_UNIT
     min_classes: int = MIN_CLASSES
+    reason: str | None = None
+    needed: int | None = None
 
 
 def learn_state(images: Images, labels: Labels, project_id: str, annotation_type: str) -> LearnState:
