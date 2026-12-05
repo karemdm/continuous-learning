@@ -1,0 +1,95 @@
+{
+  "component_version": 1,
+  "id": "owlv2",
+  "kind": "detector",
+  "name": {
+    "pt": "OWLv2",
+    "en": "OWLv2"
+  },
+  "extra": "owl",
+  "requires": ["torch", "transformers"],
+  "worker": "../workers/det_owl.py",
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "source": "https://github.com/google-research/scenic/tree/main/scenic/projects/owl_vit",
+    "verified": true
+  },
+  "preprocessing": {
+    "decode_mode": "rgb8_exif",
+    "resize": "pad",
+    "interpolation": "bilinear",
+    "size": 960,
+    "sizes": [960, 1008],
+    "multiple_of": 16,
+    "mean": [0.48145466, 0.4578275, 0.40821073],
+    "std": [0.26862954, 0.26130258, 0.27577711]
+  },
+  "output": {
+    "token": "boxes",
+    "normalise": "l2",
+    "dtype": "float32"
+  },
+  "near_duplicates": false,
+  "config": {
+    "initializer_factor": 1.0,
+    "logit_scale_init_value": 2.6592
+  },
+  "variants": [
+    {
+      "id": "base",
+      "alias": "owlv2-b16",
+      "label": "OWLv2 B/16",
+      "model": "owlv2",
+      "dim": 512,
+      "params_m": 155,
+      "default_for": ["cpu", "mps", "cuda"],
+      "batch": {"cpu": 1, "mps": 1, "cuda": 4},
+      "config": {
+        "resolution": 960,
+        "projection_dim": 512,
+        "text_config": {},
+        "vision_config": {"image_size": 960, "patch_size": 16}
+      },
+      "weights": {
+        "file": "model.safetensors",
+        "repo": "google/owlv2-base-patch16-ensemble",
+        "revision": "cfd3195ba4ea9592eec887ded089f4c08eff231d",
+        "sha256": "e1e130b9e404cf91a75ad45644c1da9d7fa5284085eecc864266a6923efb99e7",
+        "bytes": 619918824,
+        "licence": "Apache-2.0"
+      }
+    },
+    {
+      "id": "large",
+      "alias": "owlv2-l14",
+      "label": "OWLv2 L/14",
+      "model": "owlv2",
+      "dim": 768,
+      "params_m": 438,
+      "default_for": [],
+      "batch": {"cpu": 1, "mps": 1, "cuda": 2},
+      "config": {
+        "resolution": 1008,
+        "projection_dim": 768,
+        "text_config": {"hidden_size": 768, "intermediate_size": 3072, "num_attention_heads": 12},
+        "vision_config": {
+          "hidden_size": 1024,
+          "image_size": 1008,
+          "intermediate_size": 4096,
+          "num_attention_heads": 16,
+          "num_hidden_layers": 24,
+          "patch_size": 14
+        }
+      },
+      "weights": {
+        "file": "model.safetensors",
+        "repo": "google/owlv2-large-patch14-ensemble",
+        "revision": "95e26936e865f87db1742128404b3c035d47d89d",
+        "sha256": "d1c2261503c55aaf400667a843a54a5167e3c696334674c4093d6d10f7f40075",
+        "bytes": 1750520144,
+        "licence": "Apache-2.0"
+      }
+    }
+  ]
+}

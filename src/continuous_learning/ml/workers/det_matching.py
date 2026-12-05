@@ -330,15 +330,27 @@ class Family:
                 result = {"boxes": stored["boxes"], "vectors": stored["vectors"].astype(np.float32)}
         else:
             result = self.compute_regions(rgb, found, grid, session)
-            if target is not None and not session.cancelled():
-                target.parent.mkdir(parents=True, exist_ok=True)
-                part = target.with_name(target.name + ".part")
-                with part.open("wb") as handle:
-                    np.savez(handle, boxes=result["boxes"], vectors=result["vectors"].astype(np.float16))
-                part.replace(target)
+            self.store(target, result, session)
         exemplars = [self.exemplar(found, grid, box, height, width) for box in boxes or []]
         vectors = np.asarray(exemplars, dtype=np.float32).reshape(len(exemplars), grid.shape[2])
         return result, vectors
+
+    @staticmethod
+    def store(target: Path | None, result: dict[str, np.ndarray], session: Any) -> None:
+        """Keep the regions of an image in the cache, unless there is no cache folder or the job is cancelled.
+
+        Args:
+            target: the cache file, or None.
+            result: ``{boxes, vectors}``.
+            session: the protocol session.
+        """
+        if target is None or session.cancelled():
+            return
+        target.parent.mkdir(parents=True, exist_ok=True)
+        part = target.with_name(target.name + ".part")
+        with part.open("wb") as handle:
+            np.savez(handle, boxes=result["boxes"], vectors=result["vectors"].astype(np.float16))
+        part.replace(target)
 
     def exemplar(
         self, found: dict[str, np.ndarray], grid: np.ndarray, box: list[float], height: int, width: int
@@ -537,10 +549,17 @@ class Family:
             "exemplars": counts,
             "negatives": int(bank.negatives.shape[0]),
             "tuned": tuned,
-            "points_per_side": self.points_per_side,
-            "top_k_exemplars": self.top_k,
+            **self.settings(),
         }
         target.write_text(json.dumps(description, indent=2), encoding="utf-8")
+
+    def settings(self) -> dict[str, int]:
+        """Give the settings the references record besides the tuned values.
+
+        Returns:
+            ``{points_per_side, top_k_exemplars}``.
+        """
+        return {"points_per_side": self.points_per_side, "top_k_exemplars": self.top_k}
 
     def predict(self, session: Any) -> dict[str, Any]:
         """Predict ``inputs.predict`` with the references of ``inputs.weights`` (its ``.json`` or ``.npz``).

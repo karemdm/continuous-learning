@@ -139,7 +139,7 @@ keep their `answers.json`, so two versions can be compared on the same reference
 |---|---|---|---|---|---|---|---|---|
 | `det-derived-regions` | Connected components of a region or anomaly map | inherits the source family | none | good / good | source map | via source | practical | planned |
 | `det-matching-ntt` | SAM 2.1 automatic masks + DINOv2 patch tokens pooled under each mask, scored against the exemplars of each class and a negative bank (No-Time-to-Train style; own implementation, [card](../../src/continuous_learning/ml/families/det-matching-ntt/README.md)) | Apache-2.0 (code of the method and both components) [Fact] | four pairs: SAM 2.1 Hiera-T + DINOv2 ViT-S/14 (CPU default, 244 MB), Hiera-S + ViT-B/14 (GPU default), Hiera-B+ + ViT-B/14, Hiera-L + ViT-B/14; 36.8 nAP COCO 30-shot and 22.4 CD-FSOD with the large ones in the paper [Fact] | batch / good | SAM 1024 px; DINOv2 448 px (32 x 32 tokens) | partial (components) | practical | available |
-| `det-matching-owlv2` | OWLv2 image-conditioned queries (no text) | Apache-2.0 [Fact] | base patch16 [Fact]; about 600 MB [Estimate] | batch / good | 960 px [Verify] | [Verify] | experimental for abstract classes | planned |
+| `det-matching-owlv2` | OWLv2 image-conditioned queries (no text): one box and class embedding per patch, the 300 of highest objectness scored against the exemplars with the matching of `det-matching-ntt` ([card](../../src/continuous_learning/ml/families/det-matching-owlv2/README.md)) | Apache-2.0 code and weights, not gated [Fact] | B/16 and L/14: the ensemble weights of `google/owlv2-*-ensemble`, pinned [Fact] | batch / good | 960 px (B/16), 1008 px (L/14), padded to a square | no: a version is its references | experimental for abstract classes, until compared with `det-matching-ntt` on the same reference images | in progress |
 | `det-finetune-rfdetr` | RF-DETR (`RfDetrForObjectDetection` of `transformers`), new class heads, the whole network fine-tuned on every box ([card](../../src/continuous_learning/ml/families/det-finetune-rfdetr/README.md)) | Apache-2.0 for Nano to Large; XL/2XL under PML 1.0 not offered [Fact] | Nano, Small, Medium, Base, Large: the COCO weights of `Roboflow/rf-detr-*`, pinned [Fact] | slow / good | 384 (Nano), 512, 576, 560 (Base), 704 px (Large); `resolution` rounds to the patch size times the windows | yes: scores and boxes of every query | experimental until compared with `det-matching-ntt` on the same reference boxes | in progress |
 | `det-finetune-dfine` | D-FINE (`DFineForObjectDetection` of `transformers`), the second DETR family (HGNetV2 backbone, no YOLO code), new class heads, the whole network fine-tuned on every box ([card](../../src/continuous_learning/ml/families/det-finetune-dfine/README.md)) | Apache-2.0 code and weights [Fact]; chosen over RT-DETR for the finer boxes at the same sizes | Nano, Small, Medium, Large, X-Large: the COCO weights of `ustc-community/dfine-*-coco`, pinned (the Objects365 ones are not offered) [Fact] | slow / good | 640 px; `resolution` rounds to 32 | yes: scores and boxes of every query | experimental until compared with `det-finetune-rfdetr` on the same reference images | in progress |
 | `det-matching-sam3` | SAM 3 with exemplars | SAM License, gated [Fact] | 0.9 B | no / good | 1008 px | [Verify] | proven (paper) | planned |
@@ -166,6 +166,13 @@ the SAM cache (`cache/sam/`, under its disk ceiling) for the next boxes on them.
 consent to download both weights files (`weights_consent_required` names both components and gives the summed
 size). On a CPU it is a background job (masks, embeddings, matching phases, with the time left).
 
+`det-matching-owlv2` keeps everything after the regions from `det-matching-ntt` (exemplars and negatives, the
+doubtful negatives, the score, the tuning, the support boxes) and changes the regions: OWLv2 runs once per image
+(padded to a square, 960 or 1008 px) and its 300 patches of highest objectness, each with its box and class
+embedding, are the regions, cached in `cache/matching/owlv2-<variant>-<input size>/`. A box a person drew becomes
+the class embedding of the patch whose box overlaps it best. No text query is used, and no guided regions are
+needed, since every patch already predicts a box. The weights are downloaded once with consent (extra `owl`).
+
 `fake-detect` is a test family (hidden in the interface): it keeps the mean box of each class and predicts, for
 every class, boxes around it moved and scored by a generator seeded with the SHA-256 of the image bytes, each with
 a near copy that the core's NMS removes. With the parameter `score_by_fit` the score is the overlap with the mean
@@ -191,7 +198,6 @@ Networks checked in the detection search and left out. `[Fact]` was read at the 
 | LW-DETR | [GitHub](https://github.com/Atten4Vis/LW-DETR), [HF](https://huggingface.co/xbsu/LW-DETR) | Apache-2.0, weights not gated [Fact]; RF-DETR (#218) is built on it [Verify], so duplicate of #218 |
 | D-FINE, RT-DETR, RT-DETRv2 | [GitHub](https://github.com/Peterande/D-FINE), [GitHub](https://github.com/lyuwenyu/RT-DETR) | Apache-2.0 [Fact]; duplicate of #220 |
 | DEIM (v1) | [GitHub](https://github.com/Intellindust-AI-Lab/DEIM) | Apache-2.0 [Fact]; same decoder lineage as D-FINE, so duplicate of #220; DEIMv2 (#459) is the new part |
-| OWLv2 | [HF](https://huggingface.co/google/owlv2-base-patch16-ensemble) | Apache-2.0, not gated [Fact]; duplicate of #219 |
 | SAM 3 | [docs/models/README.md](README.md) | Gated [Fact]; already #221 |
 | T-Rex2, DINO-X, Grounding DINO 1.5 / 1.6 | [GitHub](https://github.com/IDEA-Research/T-Rex) | Cloud API with a key [Fact, README]; data would leave the machine |
 | Co-DETR | [GitHub](https://github.com/Sense-X/Co-DETR) | MIT [Fact]; Swin-L / ViT-L only, very heavy GPU and no gain over RF-DETR Large for box suggestions [Estimate]; HF gating not checked [Verify] |
@@ -259,6 +265,7 @@ regions are in the cache only scores again. The result is kept in `<workspace>/b
 | variant (the SAM 2.1 + DINOv2 pair), `points_per_side`, `top_k_exemplars` | ntt | Hiera-S + ViT-B on GPU, Hiera-T + ViT-S on CPU; 32 (16 on CPU); 5 |
 | `variant`, `resolution`, `epochs`, `learning_rate`, `batch_size`, `freeze_backbone`, `patience` | rfdetr | Base on GPU, Nano on CPU; the input of the variant; 50 (20 on CPU); 1e-4; 4 (2 on CPU); off; 10 |
 | `score_threshold`, `nms_iou` | rfdetr | 0.3, 0.7 (fixed: no tuning on the support) |
+| variant, `top_k_exemplars` | owlv2 | B/16 on every device; 5 |
 | `variant`, `resolution`, `epochs`, `learning_rate`, `batch_size`, `freeze_backbone`, `patience` | dfine | Medium on GPU, Nano on CPU; 640; 50 (20 on CPU); 2e-4 (backbone at a tenth); 4 (2 on CPU); off; 10 |
 | `score_threshold`, `nms_iou` | dfine | 0.3, 0.7 (fixed: no tuning on the support) |
 

@@ -36,12 +36,15 @@ LOGGER = logging.getLogger(__name__)
 COMPONENTS_DIR = ML_DIR / "components"
 COMPONENT_VERSION = 1
 # a backbone gives one vector per image; a segmenter (SAM 2.1) gives an image embedding that a decoder turns
-# into masks from prompts; a detector (RF-DETR) is a whole pretrained detection network a family fine-tunes
+# into masks from prompts; a detector is a whole pretrained detection network a family fine-tunes (RF-DETR) or
+# matches by example (OWLv2)
 KINDS = frozenset({"backbone", "segmenter", "detector"})
 DECODE_MODES = frozenset(
     {"rgb8_exif"}
 )  # 8-bit RGB after the EXIF orientation (grey images repeat the channel)
-RESIZES = frozenset({"squash"})  # the whole image to size x size: nothing is cropped away
+# ``squash``: the whole image to size x size; ``pad``: padded at the bottom and right to a square first
+# (OWLv2), so the shape is kept; nothing is cropped away by either
+RESIZES = frozenset({"squash", "pad"})
 INTERPOLATIONS = frozenset({"bicubic", "bilinear"})
 # the class token of a ViT; the attention pooling head of a SigLIP tower; the global average pool of a CNN
 # ``features``: the image embedding and the high-resolution features of a segmenter encoder, as they are

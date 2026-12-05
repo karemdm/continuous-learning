@@ -40,6 +40,7 @@ EXTRA_REQUIREMENTS: dict[str, tuple[str, ...]] = {
     "onnx": ("onnx>=1.16", "onnxruntime>=1.17"),
     "rfdetr": ("torch>=2.2", "transformers>=5.9,<6", "scipy>=1.11"),
     "dfine": ("torch>=2.2", "transformers>=5.9,<6", "scipy>=1.11"),
+    "owl": ("torch>=2.2", "transformers>=5.9,<6"),
 }
 
 

@@ -63,7 +63,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Classification | finetune | DINOv2 ViT-B/14, LoRA or last blocks + linear head | Apache-2.0 | slow, warned | LoRA, rank 8 | available |
 | Detection | derived | Boxes from regions or anomaly map | inherits | good | | planned |
 | Detection | matching | SAM 2.1 + DINOv2 (No-Time-to-Train style) | Apache-2.0 | batch only | GPU, few boxes | available |
-| Detection | matching | OWLv2 image-conditioned | Apache-2.0 | batch only | | planned |
+| Detection | matching | OWLv2 B/16 or L/14 image-conditioned, no text (`det-matching-owlv2`) | Apache-2.0 | batch only | GPU, experimental | in progress |
 | Detection | finetune | RF-DETR Nano to Large (`det-finetune-rfdetr`) | Apache-2.0 (XL/2XL: PML 1.0, not offered) | Nano, warned | GPU and CPU once there are enough boxes | in progress |
 | Detection | finetune | D-FINE Nano to X-Large (`det-finetune-dfine`) | Apache-2.0 (COCO weights only) | Nano, warned | GPU and CPU once there are enough boxes | in progress |
 | Detection | matching | SAM 3 exemplars | SAM License, gated | not viable | | planned |
@@ -115,6 +115,8 @@ src/continuous_learning/ml/
   workers/_sam_masks.py      automatic masks from a grid of points (NumPy + Pillow): filters, suppression, upscale
   workers/det_matching.py    worker of det-matching-ntt (SAM 2.1 + DINOv2 by example, no training): fit, predict, self_check
   workers/_matching.py       matching by example (NumPy): mask pooling, scores against exemplars and negatives, tuning
+  workers/det_owl.py         worker of det-matching-owlv2 (OWLv2 by example, over det_matching.py): fit, predict, self_check
+  workers/_owl.py            its network: OWLv2 of transformers, a box, objectness and class embedding per patch
   workers/det_finetune.py    worker of det-finetune-rfdetr and det-finetune-dfine (the loop, the validation mAP50, the files): fit, predict, export, self_check
   workers/_rfdetr.py         its network: RF-DETR of transformers, pretrained weights, optimiser, queries to boxes
   workers/_dfine.py          the D-FINE network, over the RF-DETR one: other classes, input side and backbone rate

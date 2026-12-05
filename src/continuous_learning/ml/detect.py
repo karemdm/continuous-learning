@@ -141,6 +141,7 @@ TUNED = "auto"  # a parameter left to the family, which tunes it on the support 
 MATCHING_CACHE = Path("cache") / "matching"
 SEGMENTER = "segmenter"
 DETECTOR = "detector"
+MATCHING = "matching"  # the approach of a family that finds by example
 SAM_ROLE = "sam"
 DINO_ROLE = "dino"
 DETECTOR_ROLE = "detector"
@@ -319,18 +320,25 @@ def cache_inputs(root: Path, choice: DetectChoice) -> JsonObject:
     """Give a matching worker its cache folders: the regions per image and the SAM embeddings of the support.
 
     The regions folder is named after everything that changes them (SAM variant, points per side, DINOv2
-    variant and input size), so another choice never reads them.
+    variant and input size; for a detector that matches by example, its variant and input size), so another
+    choice never reads them.
 
     Args:
         root: the workspace.
         choice: the training choice.
 
     Returns:
-        ``{cache, sam_cache}``; empty for a family without a segmenter.
+        ``{cache, sam_cache}`` for a family with a segmenter, ``{cache}`` for a detector that matches by
+        example (OWLv2); empty for the others.
     """
     roles = {component.kind: (component, variant) for component, variant in choice.parts}
     if SEGMENTER not in roles:
-        return {}
+        if choice.family.approach != MATCHING or DETECTOR not in roles:
+            return {}
+        detector, detector_variant = roles[DETECTOR]
+        config = detector.variant_config(detector_variant)
+        size = int(config.get("resolution", detector.preprocessing["size"]))
+        return {"cache": str(root / MATCHING_CACHE / f"{detector.id}-{detector_variant.id}-{size}")}
     sam, sam_variant = roles[SEGMENTER]
     names = [f"{sam.id}-{sam_variant.id}", f"p{int(choice.params.get('points_per_side', 32))}"]
     names += [

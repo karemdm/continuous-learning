@@ -562,3 +562,19 @@ def test_a_dfine_worker_gets_its_component_id_and_640_px(tmp_path, monkeypatch):
     spec = detect.component_specs(tmp_path, choice, False, context)[detect.DETECTOR_ROLE]
     assert (spec["id"], spec["size"], spec["std"]) == ("dfine", 640, [1.0, 1.0, 1.0])
     assert spec["config"]["feat_strides"] == [16, 32] and "resolution" not in spec["config"]
+
+
+def test_an_owlv2_worker_gets_its_architecture_and_a_region_cache_named_after_variant_and_size(
+    tmp_path, monkeypatch
+):
+    family = Families().get("det-matching-owlv2")
+    variant = next(item for item in family.variants if item["id"] == "large")
+    choice = detect.DetectChoice(family, variant, "cpu", {}, variant_parts(Components(), variant))
+    monkeypatch.setattr(detect, "ensure_weights", lambda root, component, variant, *rest: root / variant.id)
+    context = type("Context", (), {"progress": None, "cancelled": None})()
+    spec = detect.component_specs(tmp_path, choice, False, context)[detect.DETECTOR_ROLE]
+    assert (spec["id"], spec["size"], spec["weights"]) == ("owlv2", 1008, str(tmp_path / "large"))
+    assert spec["config"]["vision_config"]["patch_size"] == 14 and "resolution" not in spec["config"]
+    assert detect.cache_inputs(tmp_path, choice) == {
+        "cache": str(tmp_path / detect.MATCHING_CACHE / "owlv2-large-1008")
+    }

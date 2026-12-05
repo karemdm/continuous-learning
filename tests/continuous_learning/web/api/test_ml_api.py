@@ -69,6 +69,7 @@ def test_families_lists_the_fake_family_with_its_schema(client):
         "det-finetune-dfine",
         "det-finetune-rfdetr",
         "det-matching-ntt",
+        "det-matching-owlv2",
         "fake-detect",
     ]
     assert len(client.get("/api/families").json()["families"]) >= 1

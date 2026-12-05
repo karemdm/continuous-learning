@@ -54,6 +54,8 @@ onnx = ["onnx>=1.16", "onnxruntime>=1.17"]
 # RF-DETR (detector component): the network of transformers, and scipy for the matching of its training loss
 rfdetr = ["torch>=2.2", "transformers>=5.9,<6", "scipy>=1.11"]
 dfine = ["torch>=2.2", "transformers>=5.9,<6", "scipy>=1.11"]
+# OWLv2 (detector component that matches by example): the network of transformers, no text tower used
+owl = ["torch>=2.2", "transformers>=5.9,<6"]
 dev = [
     "pytest>=8",
     "pytest-cov>=5",

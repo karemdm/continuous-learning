@@ -1,0 +1,170 @@
+{
+  "manifest_version": 1,
+  "id": "det-matching-owlv2",
+  "family_version": 1,
+  "functionality": "detection",
+  "approach": "matching",
+  "name": {
+    "pt": "Detecção por exemplo (OWLv2)",
+    "en": "Detection by example (OWLv2)"
+  },
+  "summary": {
+    "pt": "Encontra objetos parecidos com as suas caixas, sem treinar a rede: o OWLv2 propõe uma caixa por patch de cada imagem e compara o embedding de cada caixa com os exemplos de cada classe, só por imagem, sem texto. Cada caixa nova entra nos exemplos. Experimental: fraco em classes abstratas.",
+    "en": "Finds objects that look like your boxes; the network is not trained: OWLv2 proposes one box per patch of each image and compares the embedding of each box with the examples of each class, by image only, with no text. Every new box joins the examples. Experimental: weak on abstract classes."
+  },
+  "extra": "owl",
+  "requires": [
+    "torch",
+    "transformers"
+  ],
+  "components": [
+    "owlv2"
+  ],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/google-research/scenic/tree/main/scenic/projects/owl_vit",
+    "verified": true
+  },
+  "devices": {
+    "cuda": "good",
+    "mps": "slow",
+    "cpu": "batch"
+  },
+  "needs": {
+    "data": [
+      "boxes"
+    ],
+    "min_per_class": 1,
+    "uses_normal_class": false
+  },
+  "produces": [
+    "boxes"
+  ],
+  "operations": {
+    "fit": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "predict": {
+      "where": "worker",
+      "lane": "device"
+    }
+  },
+  "artefact": "references",
+  "variants": [
+    {
+      "id": "base",
+      "label": "OWLv2 B/16 (960 px)",
+      "params_m": 155,
+      "component_variants": [
+        "owlv2:base"
+      ],
+      "default_for": [
+        "cpu",
+        "cuda",
+        "mps"
+      ]
+    },
+    {
+      "id": "large",
+      "label": "OWLv2 L/14 (1008 px)",
+      "params_m": 438,
+      "component_variants": [
+        "owlv2:large"
+      ]
+    }
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "top_k_exemplars": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20,
+        "default": 5,
+        "x-label": {
+          "pt": "Exemplos comparados",
+          "en": "Examples compared"
+        },
+        "x-help": {
+          "pt": "Cada região é comparada com os exemplos mais parecidos de cada classe: a média destes N melhores dá o score.",
+          "en": "Each region is compared with the most similar examples of each class: the mean of these N best gives the score."
+        },
+        "x-advanced": true
+      },
+      "score_threshold": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "0.2",
+          "0.3",
+          "0.4",
+          "0.5",
+          "0.6",
+          "0.7",
+          "0.8"
+        ],
+        "default": "auto",
+        "x-label": {
+          "pt": "Limiar de score",
+          "en": "Score threshold"
+        },
+        "x-help": {
+          "pt": "Caixas com score menor não viram sugestão. Automático: escolhido nas suas próprias caixas, deixando uma imagem de fora de cada vez; nunca nas imagens de referência.",
+          "en": "Boxes with a lower score do not become suggestions. Automatic: chosen on your own boxes, leaving one image out at a time; never on the reference images."
+        },
+        "x-tuned": true
+      },
+      "nms_iou": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "0.3",
+          "0.5",
+          "0.7"
+        ],
+        "default": "auto",
+        "x-label": {
+          "pt": "IoU do NMS",
+          "en": "NMS IoU"
+        },
+        "x-help": {
+          "pt": "Uma caixa que cobre outra melhor da mesma classe a partir deste IoU é removida. Automático: escolhido como o limiar de score.",
+          "en": "A box that overlaps a better box of its class by this IoU or more is removed. Automatic: chosen as the score threshold is."
+        },
+        "x-tuned": true,
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number",
+        "minimum": 0.1,
+        "maximum": 0.5,
+        "default": 0.2,
+        "x-label": {
+          "pt": "Parte para validação",
+          "en": "Validation share"
+        },
+        "x-advanced": true
+      },
+      "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647,
+        "default": 0,
+        "x-label": {
+          "pt": "Semente",
+          "en": "Seed"
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "experimental",
+  "group": "clip",
+  "recommended_for": [],
+  "worker": "../../workers/det_owl.py"
+}

@@ -92,6 +92,22 @@ def test_the_in_tree_rfdetr_is_a_detector_of_five_apache_variants_with_their_arc
     assert component.default_variant("cpu").id == "nano" and component.default_variant("cuda").id == "base"
 
 
+def test_the_in_tree_owlv2_is_a_padded_detector_of_two_apache_ensemble_variants():
+    component = Components().get("owlv2")
+    assert component.kind == "detector" and component.extra == "owl"
+    assert component.preprocessing["resize"] == "pad" and component.preprocessing["size"] == 960
+    assert [variant.id for variant in component.variants] == ["base", "large"]
+    for variant in component.variants:
+        assert variant.weights.repo.startswith("google/owlv2-") and variant.weights.repo.endswith("-ensemble")
+        assert variant.weights.licence == "Apache-2.0" and variant.weights.file == "model.safetensors"
+    base = component.variant_config(component.variant("base"))
+    large = component.variant_config(component.variant("large"))
+    assert (base["resolution"], base["vision_config"]["patch_size"]) == (960, 16)
+    assert (large["resolution"], large["vision_config"]["patch_size"]) == (1008, 14)
+    assert base["logit_scale_init_value"] == large["logit_scale_init_value"]  # the component's, kept
+    assert component.default_variant("cpu").id == "base" and component.default_variant("cuda").id == "base"
+
+
 def test_the_in_tree_dfine_is_a_detector_of_five_apache_coco_variants_at_640():
     component = Components().get("dfine")
     assert component.kind == "detector" and component.extra == "dfine"
