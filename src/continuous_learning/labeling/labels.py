@@ -90,8 +90,11 @@ from itertools import islice
 from pathlib import Path
 from typing import Literal
 
+import numpy as np
+
 from continuous_learning.core.errors import (
     AbsentHasBoxes,
+    AbsentHasShapes,
     AppError,
     DamagedFile,
     ImageNotFound,
@@ -140,6 +143,7 @@ from continuous_learning.labeling.label_index import (
     save_cache,
     scan,
 )
+from continuous_learning.labeling.mask_files import prune, remove_image, resolve, write_mask
 from continuous_learning.labeling.reserve import NO_CLASS, choose_reserved, default_seed
 from continuous_learning.labeling.review import (
     ACCEPT,
@@ -159,11 +163,30 @@ from continuous_learning.labeling.review import (
     review_rank,
     shows_suggestion,
 )
+from continuous_learning.labeling.shapes import (
+    MASK,
+    MASK_TO_POLYGON_TOLERANCE,
+    POLYGON,
+    SHAPE_KINDS,
+    Mask,
+    ShapeInput,
+    class_map,
+    decode_png,
+    kept_shape,
+    mask_paths,
+    mask_to_polygons,
+    merge_shapes,
+    polygon_of,
+    polygon_to_mask,
+    shape_counts,
+)
 from continuous_learning.projects.classes import find
 from continuous_learning.projects.projects import (
     ANOMALY,
     CLASSIFICATION,
     DETECTION,
+    INSTANCE_SEGMENTATION,
+    SEMANTIC_SEGMENTATION,
     Project,
     Projects,
     require_type,
@@ -185,6 +208,10 @@ IMAGE_CLASS_TYPES: frozenset[str] = frozenset({CLASSIFICATION, ANOMALY})
 CLASSIFIER_TYPES: frozenset[str] = frozenset({CLASSIFICATION})
 # Annotation types whose label is a set of boxes: only they take boxes, ``complete`` and ``absent``.
 BOX_TYPES: frozenset[str] = frozenset({DETECTION})
+# Annotation types whose label is a set of polygons and masks, with ``complete`` and ``absent``.
+SHAPE_TYPES: frozenset[str] = frozenset({INSTANCE_SEGMENTATION, SEMANTIC_SEGMENTATION})
+# Annotation types whose label is a set of objects: they have the states of boxes (``box_status``).
+OBJECT_TYPES: frozenset[str] = BOX_TYPES | SHAPE_TYPES
 
 HUMAN = "human"
 CORRECTED = "corrected"
@@ -443,7 +470,7 @@ class LabelRecord:
             reference is not None and reference.seen_at is not None,
             guess.get("class"),
             guess.get("level"),
-            box_counts(self.objects),
+            shape_counts(self.objects) if self.annotation_type in SHAPE_TYPES else box_counts(self.objects),
             self.complete,
             self.absent,
             rejected_classes(self.rejected_suggestions, None if item is None else item.class_id),
@@ -935,6 +962,54 @@ def ensure_box_type(annotation_type: str) -> None:
         raise TypeNotAvailable(annotation_type, ", ".join(sorted(BOX_TYPES)))
 
 
+def ensure_shape_type(annotation_type: str) -> None:
+    """Check that the label of an annotation type is a set of polygons and masks.
+
+    Args:
+        annotation_type: the annotation type id.
+
+    Raises:
+        TypeNotAvailable: if the annotation type labels something else (the class of the image, boxes, ...).
+    """
+    if annotation_type not in SHAPE_TYPES:
+        raise TypeNotAvailable(annotation_type, ", ".join(sorted(SHAPE_TYPES)))
+
+
+def object_kinds(annotation_type: str) -> frozenset[str]:
+    """Give the kinds of objects the label of an annotation type holds.
+
+    Args:
+        annotation_type: the annotation type id.
+
+    Returns:
+        ``box`` for boxes, ``polygon`` and ``mask`` for segmentation, nothing for the class of an image.
+    """
+    if annotation_type in BOX_TYPES:
+        return frozenset({BOX})
+    if annotation_type in SHAPE_TYPES:
+        return SHAPE_KINDS
+    return frozenset()
+
+
+def file_masks(stored: "LabelFile") -> set[str]:
+    """Collect every mask file a label file points at (labels, suggestions, rejections and references).
+
+    Args:
+        stored: the label file.
+
+    Returns:
+        The ``png`` paths.
+    """
+    found: set[str] = set()
+    for record in stored.records.values():
+        found |= mask_paths(record.objects)
+        found |= mask_paths(record.suggestions)
+        found |= mask_paths(record.rejected_suggestions)
+        if record.reference is not None:
+            found |= mask_paths(record.reference.objects)
+    return found
+
+
 def has_class(entry: LabelEntry | None, class_id: str) -> bool:
     """Tell whether an image is labelled with a class: as its class, or with a box of that class.
 
@@ -980,11 +1055,11 @@ def status_filter(status: Collection[str] | None, annotation_type: str) -> tuple
         The states, in order; empty when there is no filter.
 
     Raises:
-        InvalidRequest: if a state is not known, or the annotation type is not of boxes.
+        InvalidRequest: if a state is not known, or the label of the annotation type is not a set of objects.
     """
     if status is None:
         return ()
-    if annotation_type not in BOX_TYPES or any(item not in STATUSES for item in status):
+    if annotation_type not in OBJECT_TYPES or any(item not in STATUSES for item in status):
         raise InvalidRequest("status")
     return tuple(dict.fromkeys(status))
 
@@ -1281,8 +1356,8 @@ class Labels:
     ) -> LabelRecord:
         """Remove the label of an image in an annotation type (the file, its revision and suggestions stay).
 
-        The class of the image is removed; for an annotation type of boxes, the boxes, ``complete`` and
-        ``absent`` too.
+        The class of the image is removed; for an annotation type of boxes (or of polygons and masks), the
+        boxes (the polygons and masks, whose files go), ``complete`` and ``absent`` too.
 
         Args:
             project_id: the project id.
@@ -1311,17 +1386,15 @@ class Labels:
             stored, current = self._checked(project_id, image_id, annotation_type, rev)
             if not stored.has(annotation_type):
                 return current
-            boxes = annotation_type in BOX_TYPES
+            kinds = object_kinds(annotation_type)
             stamp = now_iso()
             changed = replace(
                 current,
                 rev=current.rev + 1,
                 image_classes=(),
-                objects=tuple(item for item in current.objects if item.get("kind") != BOX)
-                if boxes
-                else current.objects,
-                complete=False if boxes else current.complete,
-                absent=() if boxes else current.absent,
+                objects=tuple(item for item in current.objects if item.get("kind") not in kinds),
+                complete=False if kinds else current.complete,
+                absent=() if kinds else current.absent,
                 updated=stamp_of(HUMAN, stamp, how),
                 history=with_history(current, HUMAN, how, stamp),
             )
@@ -1407,6 +1480,303 @@ class Labels:
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
+
+    def set_shapes(
+        self,
+        project_id: str,
+        image_id: str,
+        shapes: Sequence[ShapeInput],
+        rev: int,
+        *,
+        annotation_type: str,
+        complete: bool = False,
+        absent: Sequence[str] = (),
+    ) -> LabelRecord:
+        """Save the polygons and masks of an image with its ``complete`` mark and the classes marked absent.
+
+        The request carries the whole state of the image after an edit, in paint order (see
+        ``shapes.merge_shapes`` for how each object keeps its provenance); a mask sent without pixels keeps
+        its stored file. The new mask files are written before the label file, and the files the label no
+        longer points at are removed after it. The classes of the image, its suggestions and its reference
+        are not touched.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            shapes: every polygon and mask of the image, in display order (a later one is painted on top).
+            rev: the revision of the label in the annotation type that the client saw (0 when it had none).
+            annotation_type: the annotation type; its label must be a set of polygons and masks.
+            complete: True when every object (every region, in a semantic type) of every class is drawn.
+            absent: class ids marked "not here"; none of them may have a shape on the image.
+
+        Returns:
+            The label as written, with the next revision; when nothing changed it is returned as it is (no
+            write, same revision).
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a set of polygons and masks.
+            ImageNotFound: if the project does not list the image.
+            ClassNotFound: if a shape or an absent class is not a class of the annotation type.
+            InvalidProvenance: if a new shape has a provenance that cannot be a label.
+            ShapeInvalid: if a shape is not valid or an id is used twice.
+            ShapeDegenerate: if a shape has no area.
+            MaskInvalid: if a mask is not of the size of the image.
+            AbsentHasShapes: if a class marked absent has a shape on the image.
+            LabelConflict: if ``rev`` is not the current revision; the error carries the current label.
+            DamagedFile: if the label file cannot be read.
+            WriteFailed: if a file stays locked by another program.
+            DiskFull: if the disk has no space left.
+        """
+        with self.projects.lock(project_id):
+            return self._write_shapes(project_id, image_id, shapes, rev, annotation_type, complete, absent)
+
+    def convert_shape(
+        self,
+        project_id: str,
+        image_id: str,
+        object_id: str,
+        rev: int,
+        to: str,
+        *,
+        annotation_type: str,
+        tolerance: float = MASK_TO_POLYGON_TOLERANCE,
+    ) -> LabelRecord:
+        """Turn a polygon into a mask, or a mask into polygons, keeping its class, place and provenance rule.
+
+        A mask of several parts (pixels joined by a side) gives one polygon per part: the largest keeps the
+        id, the others are new objects right after it. The change is an edit of the geometry (``confirmed`` or
+        ``accepted_batch`` becomes ``corrected``).
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            object_id: the id of the polygon or mask.
+            rev: the revision of the label in the annotation type that the client saw.
+            to: ``mask`` or ``polygon``.
+            annotation_type: the annotation type; its label must be a set of polygons and masks.
+            tolerance: for a mask, how far (in pixels) a vertex may be left out of the outline.
+
+        Returns:
+            The label as written; the same label when the object is already of that kind.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a set of polygons and masks.
+            ImageNotFound: if the project does not list the image.
+            InvalidRequest: if ``to`` is not a kind of shape, or the image has no such object.
+            LabelConflict: if ``rev`` is not the current revision.
+            DamagedFile: if the label file or the mask file cannot be read.
+            WriteFailed: if a file stays locked by another program.
+            DiskFull: if the disk has no space left.
+        """
+        if to not in SHAPE_KINDS:
+            raise InvalidRequest("to")
+        with self.projects.lock(project_id):
+            require_type(self.projects.get(project_id), annotation_type)
+            ensure_shape_type(annotation_type)
+            record = self.images.load(project_id).get(image_id)
+            if record is None:
+                raise ImageNotFound(image_id)
+            _, current = self._checked(project_id, image_id, annotation_type, rev)
+            shapes = [item for item in current.objects if item.get("kind") in SHAPE_KINDS]
+            target = next((item for item in shapes if item.get("id") == object_id), None)
+            if target is None:
+                raise InvalidRequest("object_id")
+            if target.get("kind") == to:
+                return current
+            incoming: list[ShapeInput] = []
+            for item in shapes:
+                if item is not target:
+                    incoming.append(kept_shape(item))
+                elif to == MASK:
+                    pixels = polygon_to_mask(polygon_of(item), record.width, record.height)
+                    incoming.append(ShapeInput(object_id, str(item["class"]), MASK, mask=pixels))
+                else:
+                    pixels = self._mask_pixels(project_id, image_id, item, record.width, record.height)
+                    for number, polygon in enumerate(mask_to_polygons(pixels, tolerance)):
+                        incoming.append(
+                            ShapeInput(
+                                object_id if number == 0 else None,
+                                str(item["class"]),
+                                POLYGON,
+                                points=polygon.points,
+                                holes=polygon.holes,
+                            )
+                        )
+            return self._write_shapes(
+                project_id, image_id, incoming, rev, annotation_type, current.complete, current.absent
+            )
+
+    def mask_file(self, project_id: str, image_id: str, object_id: str, *, annotation_type: str) -> Path:
+        """Give the PNG file of a mask of the label of an image (a reference is never served).
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            object_id: the id of the mask.
+            annotation_type: the annotation type.
+
+        Returns:
+            The file.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            ImageNotFound: if the project does not list the image.
+            InvalidRequest: if the label has no mask with that id.
+            DamagedFile: if the label file cannot be read or the mask file is missing.
+        """
+        current = self.get(project_id, image_id, annotation_type=annotation_type)
+        found = next(
+            (item for item in current.objects if item.get("kind") == MASK and item.get("id") == object_id),
+            None,
+        )
+        path = (
+            None if found is None else resolve(self.projects.path_of(project_id), image_id, str(found["png"]))
+        )
+        if path is None:
+            raise InvalidRequest("object_id")
+        if not path.is_file():
+            raise DamagedFile(path)
+        return path
+
+    def regions(self, project_id: str, image_id: str, *, annotation_type: str) -> dict[str, float]:
+        """Read the regions of an image: the union of the polygons and masks of each class, one class a pixel.
+
+        Objects are painted in the order of the label, so where two overlap the later one wins.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            annotation_type: the annotation type; its label must be a set of polygons and masks.
+
+        Returns:
+            Class id to the share of the image its region covers (0 to 1, rounded to 1e-6), for each class
+            that has a pixel, in the order of the classes of the type.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a set of polygons and masks.
+            ImageNotFound: if the project does not list the image.
+            DamagedFile: if the label file or a mask file cannot be read.
+        """
+        project = self.projects.get(project_id)
+        require_type(project, annotation_type)
+        ensure_shape_type(annotation_type)
+        record = self.images.load(project_id).get(image_id)
+        if record is None:
+            raise ImageNotFound(image_id)
+        current = self._read(project_id, image_id).record(annotation_type)
+        numbers = {
+            item.id: number for number, item in enumerate(project.classes_of(annotation_type), start=1)
+        }
+        layers = []
+        for item in current.objects:
+            number = numbers.get(str(item.get("class")))
+            if number is None or item.get("kind") not in SHAPE_KINDS:
+                continue
+            if item.get("kind") == POLYGON:
+                pixels = polygon_to_mask(polygon_of(item), record.width, record.height)
+            else:
+                pixels = self._mask_pixels(project_id, image_id, item, record.width, record.height)
+            layers.append((number, pixels))
+        painted = class_map(layers, record.width, record.height)
+        counts = np.bincount(painted.ravel(), minlength=len(numbers) + 1)
+        size = max(painted.size, 1)
+        return {
+            class_id: round(int(counts[number]) / size, 6)
+            for class_id, number in numbers.items()
+            if counts[number]
+        }
+
+    def _write_shapes(
+        self,
+        project_id: str,
+        image_id: str,
+        shapes: Sequence[ShapeInput],
+        rev: int,
+        annotation_type: str,
+        complete: bool,
+        absent: Sequence[str],
+    ) -> LabelRecord:
+        """Save the polygons and masks of an image (see ``set_shapes``); the caller holds the project lock.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            shapes: every polygon and mask of the image, in display order.
+            rev: the revision the client saw.
+            annotation_type: the annotation type.
+            complete: the ``complete`` mark.
+            absent: the classes marked absent.
+
+        Returns:
+            The label as written, or as it was when nothing changed.
+        """
+        project = self.projects.get(project_id)
+        require_type(project, annotation_type)
+        ensure_shape_type(annotation_type)
+        for item in shapes:
+            find(project, item.class_id, annotation_type)
+            clean_source(item.source)
+        wanted_absent = tuple(dict.fromkeys(absent))
+        for class_id in wanted_absent:
+            find(project, class_id, annotation_type)
+        record = self.images.load(project_id).get(image_id)
+        if record is None:
+            raise ImageNotFound(image_id)
+        stored, current = self._checked(project_id, image_id, annotation_type, rev)
+        stamp = now_iso()
+        merged = merge_shapes(current.objects, shapes, image_id, record.width, record.height, stamp)
+        drawn = {str(item.get("class")) for item in merged.objects if item.get("kind") in SHAPE_KINDS}
+        for class_id in wanted_absent:
+            if class_id in drawn:
+                raise AbsentHasShapes(class_id)
+        if (merged.objects, complete, wanted_absent) == (current.objects, current.complete, current.absent):
+            return current  # nothing changed: no write
+        folder = self.projects.path_of(project_id)
+        for name, data in merged.files.items():
+            write_mask(folder, image_id, name, data)
+        changed = replace(
+            current,
+            rev=current.rev + 1,
+            objects=merged.objects,
+            complete=complete,
+            absent=wanted_absent,
+            updated={"by": HUMAN, "at": stamp},
+            reference=self._after_label(current.reference, None, stamp),
+        )
+        self._store(project_id, stored.with_record(changed), annotation_type)
+        return changed
+
+    def _mask_pixels(self, project_id: str, image_id: str, item: JsonObject, width: int, height: int) -> Mask:
+        """Read the pixels of a stored mask.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            item: the stored object of kind ``mask``.
+            width: the width of the image in pixels.
+            height: the height of the image in pixels.
+
+        Returns:
+            ``(height, width)`` booleans.
+
+        Raises:
+            DamagedFile: if the file is missing, outside the folder of the image or not a mask of its size.
+        """
+        folder = self.projects.path_of(project_id)
+        path = resolve(folder, image_id, str(item.get("png", "")))
+        if path is None:
+            raise DamagedFile(folder / LABELS_FOLDER / f"{image_id}{LABEL_SUFFIX}")
+        try:
+            return decode_png(path.read_bytes(), width, height)
+        except (OSError, AppError) as error:
+            raise DamagedFile(path) from error
 
     def import_boxes(
         self,
@@ -2669,7 +3039,7 @@ class Labels:
         Raises:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have the annotation type.
-            InvalidRequest: if the annotation type is not of boxes.
+            InvalidRequest: if the label of the annotation type is not a set of objects.
             DamagedFile: if ``images.json`` cannot be read.
         """
         require_type(self.projects.get(project_id), annotation_type)
@@ -2975,7 +3345,7 @@ class Labels:
         return changed
 
     def discard(self, project_id: str, image_ids: Iterable[str]) -> None:
-        """Delete the labels of images that left the project (the whole file: every annotation type).
+        """Delete the labels of images that left the project (the whole file, every type, and its masks).
 
         Args:
             project_id: the project id.
@@ -2994,6 +3364,7 @@ class Labels:
                     path.unlink(missing_ok=True)
                 except PermissionError as error:
                     raise WriteFailed(path) from error
+                remove_image(self.projects.path_of(project_id), image_id)
                 for index in indexes:
                     if image_id in index.stamps:
                         index.drop(image_id)
@@ -3302,7 +3673,7 @@ class Labels:
         return Labels._read_path(path, path.name.removesuffix(LABEL_SUFFIX)).record(annotation_type).entry()
 
     def _store(self, project_id: str, stored: LabelFile, annotation_type: str) -> None:
-        """Write a label file and update the indexes of the project that are loaded (the stamp is shared).
+        """Write a label file, remove the mask files it no longer points at and update the loaded indexes.
 
         The index of the annotation type that changed is built first when it is not loaded yet, so it is saved
         on ``flush`` and a restart does not read the files again.
@@ -3320,6 +3691,7 @@ class Labels:
         path = self.path_of(project_id, stored.image_id)
         write_json(path, stored.to_json())
         info = path.stat()
+        prune(self.projects.path_of(project_id), stored.image_id, file_masks(stored))
         for (owner, other_type), index in list(self._indexes.items()):
             if owner != project_id:
                 continue

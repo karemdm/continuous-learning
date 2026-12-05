@@ -16,6 +16,8 @@ import { readSetting, writeSetting } from "./store.js";
 export const CLASSIFICATION = "classification";
 /** The annotation types whose label is a set of boxes: they get the box editor and the filters of boxes. */
 export const BOX_TYPES = new Set(["detection"]);
+/** The annotation types whose label is a set of polygons and masks (instances, or regions of a class). */
+export const SHAPE_TYPES = new Set(["instance_segmentation", "semantic_segmentation"]);
 
 const STORAGE_PREFIX = "type_";
 

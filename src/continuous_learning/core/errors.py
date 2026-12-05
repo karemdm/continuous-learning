@@ -427,6 +427,41 @@ class AbsentHasBoxes(AppError):
         super().__init__("absent_has_boxes", {"class": class_id})
 
 
+class ShapeInvalid(AppError):
+    """A polygon or mask of a label does not have the expected shape (pairs of numbers, a kind, one id)."""
+
+    def __init__(self, index: int) -> None:
+        super().__init__("shape_invalid", {"index": index})
+
+
+class ShapeDegenerate(AppError):
+    """A polygon or mask of a label has no area (under three vertices or one pixel, an empty mask)."""
+
+    def __init__(self, index: int) -> None:
+        super().__init__("shape_degenerate", {"index": index})
+
+
+class MaskInvalid(AppError):
+    """A mask sent for a label is not a PNG or run-length of the size of the image."""
+
+    def __init__(self, index: int) -> None:
+        super().__init__("mask_invalid", {"index": index})
+
+
+class MaskTooLarge(AppError):
+    """A PNG sent for one mask is larger than the server takes."""
+
+    def __init__(self, index: int) -> None:
+        super().__init__("mask_too_large", {"index": index})
+
+
+class AbsentHasShapes(AppError):
+    """A class marked "not here" on an image has polygons or masks on that image."""
+
+    def __init__(self, class_id: str) -> None:
+        super().__init__("absent_has_shapes", {"class": class_id})
+
+
 class InvalidColor(AppError):
     """A colour is not a ``#rrggbb`` hex value."""
 

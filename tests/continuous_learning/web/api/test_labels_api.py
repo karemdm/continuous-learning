@@ -1,5 +1,9 @@
+import base64
+
+import numpy as np
 import pytest
 
+from continuous_learning.labeling.shapes import decode_png, encode_png, rle_encode
 from continuous_learning.ml.models import write_card
 from continuous_learning.ml.versions import write_current
 
@@ -792,3 +796,110 @@ def test_the_summary_of_boxes_says_whether_the_version_can_call_a_box_likely(cli
     assert client.get(f"{types}/summary").json()["likely"] == {"status": "calibrated", "more_images": None}
     write_card(folder, 3, {"type": "detection"})
     assert client.get(f"{types}/summary").json()["likely"] is None  # a card without levels
+
+
+@pytest.fixture
+def masks(client, pid):
+    """Add both segmentation types with two classes each; give the base URLs of their labels."""
+    urls = {}
+    for kind, names in (
+        ("instance_segmentation", ("Cell", "Dust")),
+        ("semantic_segmentation", ("Stain", "Rust")),
+    ):
+        assert client.post(f"/api/projects/{pid}/types", json={"type": kind}).status_code == 201
+        for name in names:
+            assert (
+                client.post(f"/api/projects/{pid}/types/{kind}/classes", json={"name": name}).status_code
+                == 201
+            )
+        urls[kind] = f"/api/projects/{pid}/types/{kind}/labels"
+    return urls
+
+
+def png_text(pixels):
+    return base64.b64encode(encode_png(pixels)).decode()
+
+
+def test_polygons_and_masks_are_saved_served_counted_and_converted(client, pid, ids, masks):
+    url = masks["instance_segmentation"]
+    pixels = np.zeros((60, 80), dtype=bool)
+    pixels[10:30, 20:60] = True
+    body = {
+        "rev": 0,
+        "complete": True,
+        "shapes": [
+            {"class_id": "c003", "kind": "polygon", "points": [[0.1, 0.1], [0.5, 0.1], [0.3, 0.6]]},
+            {"class_id": "c004", "kind": "mask", "png": png_text(pixels)},
+            {"class_id": "c004", "kind": "mask", "rle": rle_encode(pixels)},
+        ],
+    }
+    saved = client.put(f"{url}/{ids[0]}/shapes", json=body)
+    assert saved.status_code == 200
+    label = saved.json()
+    assert (label["rev"], label["type"], label["complete"]) == (1, "instance_segmentation", True)
+    assert [item["kind"] for item in label["objects"]] == ["polygon", "mask", "mask"]
+    served = client.get(f"{url}/{ids[0]}/masks/o2.png")
+    assert served.status_code == 200 and served.headers["content-type"] == "image/png"
+    assert np.array_equal(decode_png(served.content, 80, 60), pixels)
+    assert client.get(f"{url}/{ids[0]}/masks/o1.png").status_code == 422  # a polygon has no file
+    kept = {"rev": 1, "complete": True, "shapes": [{"id": "o2", "class_id": "c004", "kind": "mask"}]}
+    assert client.put(f"{url}/{ids[0]}/shapes", json=kept).json()["rev"] == 2
+    summary = client.get(f"{url}/summary").json()
+    assert summary["boxes_per_class"] == {"c003": 0, "c004": 1} and summary["status"]["complete"] == 1
+    converted = client.post(f"{url}/{ids[0]}/shapes/o2/convert", json={"rev": 2, "to": "polygon"})
+    assert converted.status_code == 200 and converted.json()["objects"][0]["kind"] == "polygon"
+    stale = client.post(f"{url}/{ids[0]}/shapes/o2/convert", json={"rev": 2, "to": "mask"})
+    assert stale.status_code == 409 and stale.json()["params"]["current"]["type"] == "instance_segmentation"
+    too_far = client.post(f"{url}/{ids[0]}/shapes/o2/convert", json={"rev": 3, "to": "mask", "tolerance": 99})
+    assert too_far.status_code == 422
+
+
+def test_semantic_regions_are_read_per_class(client, pid, ids, masks):
+    url = masks["semantic_segmentation"]
+    whole = {"class_id": "c005", "kind": "polygon", "points": [[0, 0], [1, 0], [1, 1], [0, 1]]}
+    left = {"class_id": "c006", "kind": "polygon", "points": [[0, 0], [0.5, 0], [0.5, 1], [0, 1]]}
+    assert client.put(f"{url}/{ids[0]}/shapes", json={"rev": 0, "shapes": [whole, left]}).status_code == 200
+    regions = client.get(f"{url}/{ids[0]}/regions").json()
+    assert regions == {"image_id": ids[0], "regions": {"c005": 0.5, "c006": 0.5}}
+    assert client.get(f"/api/projects/{pid}/types/classification/labels/{ids[0]}/regions").status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("shape", "code"),
+    [
+        ({"class_id": "c003", "kind": "polygon", "points": [[0.1, 0.1], [0.2, 0.2]]}, "shape_degenerate"),
+        ({"class_id": "c003", "kind": "polygon"}, "shape_invalid"),
+        (
+            {"class_id": "c003", "kind": "polygon", "points": [[0, 0], [1, 0], [1, 1]], "png": "x"},
+            "shape_invalid",
+        ),
+        ({"class_id": "c003", "kind": "mask", "points": [[0, 0], [1, 0], [1, 1]]}, "shape_invalid"),
+        (
+            {"class_id": "c003", "kind": "mask", "rle": {"size": [1, 1], "counts": [1]}, "png": "x"},
+            "shape_invalid",
+        ),
+        ({"class_id": "c003", "kind": "mask"}, "shape_invalid"),
+        ({"class_id": "c003", "kind": "mask", "png": "%%%"}, "mask_invalid"),
+        ({"class_id": "c003", "kind": "mask", "rle": {"size": [1, 1], "counts": [1]}}, "mask_invalid"),
+    ],
+)
+def test_a_bad_shape_is_refused_with_a_code(client, pid, ids, masks, shape, code):
+    answer = client.put(
+        f"{masks['instance_segmentation']}/{ids[0]}/shapes", json={"rev": 0, "shapes": [shape]}
+    )
+    assert (answer.status_code, answer.json()["code"]) == (422, code)
+
+
+def test_shapes_on_another_type_or_image_are_refused(client, pid, ids, masks):
+    triangle = {"class_id": "c003", "kind": "polygon", "points": [[0.1, 0.1], [0.5, 0.1], [0.3, 0.6]]}
+    other = client.put(
+        f"/api/projects/{pid}/types/classification/labels/{ids[0]}/shapes", json={"rev": 0, "shapes": []}
+    )
+    assert (other.status_code, other.json()["code"]) == (422, "type_not_available")
+    missing = client.put(
+        f"{masks['instance_segmentation']}/{MISSING}/shapes", json={"rev": 0, "shapes": [triangle]}
+    )
+    assert missing.status_code == 404
+    absent = {"rev": 0, "shapes": [triangle], "absent": ["c003"]}
+    refused = client.put(f"{masks['instance_segmentation']}/{ids[0]}/shapes", json=absent)
+    assert (refused.status_code, refused.json()["code"]) == (422, "absent_has_shapes")

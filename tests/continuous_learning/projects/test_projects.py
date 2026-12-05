@@ -62,14 +62,14 @@ def test_create_writes_the_project_file(projects, workspace):
     assert projects.get("p0001") == project
 
 
-@pytest.mark.parametrize(
-    "annotation_type", ["instance_segmentation", "segmentation", "", "semantic_segmentation"]
-)
+@pytest.mark.parametrize("annotation_type", ["keypoints", "segmentation", "", "panoptic_segmentation"])
 def test_other_types_are_rejected_with_a_clear_code(projects, annotation_type):
     with pytest.raises(TypeNotAvailable) as caught:
         projects.create("A", annotation_type=annotation_type)
     assert caught.value.code == "type_not_available"
-    assert caught.value.params["available"] == "classification, detection, anomaly"
+    assert caught.value.params["available"] == (
+        "classification, detection, instance_segmentation, semantic_segmentation, anomaly"
+    )
     assert projects.list_projects() == []
 
 
@@ -373,7 +373,7 @@ def test_create_needs_a_type_and_only_available_ones(projects):
         projects.create("A", types=[])
     assert caught.value.code == "type_required"
     with pytest.raises(TypeNotAvailable):
-        projects.create("A", types=["classification", "semantic_segmentation"])
+        projects.create("A", types=["classification", "keypoints"])
     assert projects.list_projects() == []
     assert KNOWN_TYPES[0] == "classification" and set(AVAILABLE_TYPES) <= set(KNOWN_TYPES)
 
@@ -381,7 +381,7 @@ def test_create_needs_a_type_and_only_available_ones(projects):
 def test_add_type_appends_it_once_and_refuses_the_rest(projects, with_detection):
     project = projects.create("A")
     with pytest.raises(TypeNotAvailable):
-        projects.add_type(project.id, "semantic_segmentation")
+        projects.add_type(project.id, "keypoints")
     assert projects.add_type(project.id, "detection").types == ("classification", "detection")
     with pytest.raises(TypeExists) as caught:
         projects.add_type(project.id, "detection")

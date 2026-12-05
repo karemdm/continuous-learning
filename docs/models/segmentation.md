@@ -10,6 +10,28 @@ Two functionalities share the mask tools.
 Diffuse borders give modest IoU even between people; region suggestions are a coarse pre-annotation that the
 person fixes with brush and eraser [Estimate, RESEARCH.md].
 
+## Labels: polygons and masks
+
+Both types can be chosen for a project. Each keeps its own block `types.<type>` in the label file of the image,
+with its own `rev`, `complete` and `absent`, as detection does ([ARCHITECTURE.md 3.2](../ARCHITECTURE.md)).
+An object is either:
+
+- a **polygon**: `{"kind": "polygon", "points": [[x, y], ...], "holes": [[[x, y], ...], ...]}`, vertices relative
+  to the image (0 to 1), at least three, rounded to 1e-6; or
+- a **mask**: `{"kind": "mask", "png": "masks/<image_id>/<object_id>-<hash>.png", "bbox": [x, y, w, h], "area": a}`, a 1-bit PNG of the size of
+  the image, one file per object, sent as a PNG (base64) or as a COCO run-length (`{"size": [h, w], "counts":
+  [...]}`, column-major, starting with background).
+
+Each object also has its class id and provenance; `bbox` and `area` of a mask are relative to the image. The server converts a
+polygon to a mask (pixel centres, even-odd rule) and a mask to polygons (outer border and holes, simplified with a
+tolerance in pixels, 0.5 by default, at most 20); a mask in several parts gives one polygon per part. The
+semantic type reads its regions as the union of every object of each class, the later object winning where two
+classes overlap. Mask files are written before the label, under a name that changes with the content, and the
+files no label points to are removed after each write.
+
+The Label page shows a notice for these types until the drawing tools arrive; their images come in and go out
+through Data.
+
 ## Semantic segmentation (regions)
 
 | Family id | Network | Licence | Variants and weights | CPU / GPU | Input | ONNX | Maturity | Status |

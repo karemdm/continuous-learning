@@ -3361,3 +3361,15 @@ def test_the_train_side_says_a_slow_cpu_and_the_estimate_of_the_project():
     panel = read_static("js", "components", "train-panel.js")
     assert 'family?.devices?.cpu === "slow"' in panel and "pastRate(feed.runs()" in panel
     assert "drawPace(boxes ? info.state.support : total)" in panel
+
+
+def test_label_of_a_segmentation_type_shows_the_calm_notice_with_data_as_the_only_button():
+    page = read_static("js", "pages", "label.js")
+    assert "SHAPE_TYPES.has(project.type)" in page and 'drawTypeSoon(project.id, "label")' in page
+    types = read_static("js", "shell", "types.js")
+    assert 'SHAPE_TYPES = new Set(["instance_segmentation", "semantic_segmentation"])' in types
+    notice = read_static("js", "components", "type-soon.js")
+    assert 'page === "label" ? null' in notice and 'label: "ui.type_soon.text.label"' in notice
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert {"ui.type_soon.title.label", "ui.type_soon.text.label"} <= set(texts)

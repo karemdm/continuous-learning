@@ -67,7 +67,7 @@ def test_the_catalogue_lists_every_kind_with_its_availability():
         "semantic_segmentation",
         "anomaly",
     ]
-    assert [kind.id for kind in kinds if kind.available] == ["classification", "detection", "anomaly"]
+    assert all(kind.available for kind in kinds)
 
 
 def test_list_and_info_give_the_classes_and_the_labelled_images(store, projects, classes, labels):

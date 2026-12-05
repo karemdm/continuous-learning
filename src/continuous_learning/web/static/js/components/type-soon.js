@@ -15,7 +15,9 @@ import { projectHref } from "../shell/routes.js";
 export const TYPE_NOT_AVAILABLE = "type_not_available";
 
 /** The title of each page that can show the empty state. */
-const TITLE = { models: "ui.type_soon.title.models", evaluate: "ui.type_soon.title.evaluate" };
+const TITLE = { models: "ui.type_soon.title.models", evaluate: "ui.type_soon.title.evaluate", label: "ui.type_soon.title.label" };
+/** The sentence of each page that does not say the generic one. */
+const TEXT = { label: "ui.type_soon.text.label" };
 
 /**
  * Tell whether an error only means that the annotation type has no models yet.
@@ -29,8 +31,9 @@ export function isTypeSoon(error) {
 /**
  * Draw the empty state of the page.
  * @param {string} projectId - the project.
- * @param {string} page - "models" or "evaluate": the page that has nothing to show (it names the title).
- * @returns {HTMLElement} the empty state: icon, title, one sentence, a primary button to Label and a link to Data.
+ * @param {string} page - "models", "evaluate" or "label": the page that has nothing to show (it names the title).
+ * @returns {HTMLElement} the empty state: icon, title, one sentence, a primary button to Label and a link to Data (on
+ *   Label itself, only a primary button to Data).
  */
 export function drawTypeSoon(projectId, page) {
   return el(
@@ -38,8 +41,8 @@ export function drawTypeSoon(projectId, page) {
     { class: "empty type-soon-state", "aria-labelledby": "type-soon-title" },
     el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("box")),
     el("h2", { id: "type-soon-title", text: t(TITLE[page]) }),
-    el("p", { text: t("ui.type_soon.text") }),
-    el("a", { class: "btn btn-primary", href: projectHref(projectId, "label"), text: t("ui.type_soon.label") }),
-    el("a", { class: "btn-link", href: projectHref(projectId, "data"), text: t("ui.type_soon.data") }),
+    el("p", { text: t(TEXT[page] ?? "ui.type_soon.text") }),
+    page === "label" ? null : el("a", { class: "btn btn-primary", href: projectHref(projectId, "label"), text: t("ui.type_soon.label") }),
+    el("a", { class: page === "label" ? "btn btn-primary" : "btn-link", href: projectHref(projectId, "data"), text: t("ui.type_soon.data") }),
   );
 }

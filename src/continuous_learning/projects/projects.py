@@ -65,6 +65,8 @@ DESCRIPTION_MAX = 500
 CLASSIFICATION = "classification"
 DETECTION = "detection"
 ANOMALY = "anomaly"
+INSTANCE_SEGMENTATION = "instance_segmentation"
+SEMANTIC_SEGMENTATION = "semantic_segmentation"
 # The classes an anomaly type starts with: the reserved **Normal** (the images that look right; fixed name, it
 # cannot be renamed or deleted and is always first) and a first defect class. Every class but Normal means
 # "abnormal". Colours are two of the palette of ``classes.py``.
@@ -77,12 +79,18 @@ DEFECT_COLOR = "#d9480f"
 KNOWN_TYPES: tuple[str, ...] = (
     CLASSIFICATION,
     DETECTION,
-    "instance_segmentation",
-    "semantic_segmentation",
+    INSTANCE_SEGMENTATION,
+    SEMANTIC_SEGMENTATION,
     ANOMALY,
 )
 # The annotation types that can be added to a project now; the others give ``type_not_available``.
-AVAILABLE_TYPES: tuple[str, ...] = (CLASSIFICATION, DETECTION, ANOMALY)
+AVAILABLE_TYPES: tuple[str, ...] = (
+    CLASSIFICATION,
+    DETECTION,
+    INSTANCE_SEGMENTATION,
+    SEMANTIC_SEGMENTATION,
+    ANOMALY,
+)
 
 
 @dataclass(frozen=True)

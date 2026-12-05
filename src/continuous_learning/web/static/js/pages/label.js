@@ -8,10 +8,11 @@
 import { mountBoxes } from "../components/box-screen.js";
 import { mountLabel } from "../components/label-screen.js";
 import { mountSplitter } from "../components/label-splitter.js";
+import { drawTypeSoon } from "../components/type-soon.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { startLoading } from "../shell/loading.js";
-import { BOX_TYPES, withTypes } from "../shell/types.js";
+import { BOX_TYPES, SHAPE_TYPES, withTypes } from "../shell/types.js";
 import { showShortcuts } from "../shell/shortcuts-dialog.js";
 
 /**
@@ -44,6 +45,12 @@ export function showLabel(root, restart, scope = null) {
   api(`/api/projects/${shown.id}`, { quiet: true }).then(withTypes).then(
     (project) => {
       if (signal.aborted) {
+        return undefined;
+      }
+      if (SHAPE_TYPES.has(project.type)) {  // polygons and masks have no drawing tools on this screen: a calm notice
+        stopLoading();
+        root.querySelector("#label-loading").hidden = true;
+        root.querySelector("#label-app").before(drawTypeSoon(project.id, "label"));
         return undefined;
       }
       return BOX_TYPES.has(project.type) ? mountBoxes(root, project, signal, scope, restart) : mountLabel(root, project, signal, scope);

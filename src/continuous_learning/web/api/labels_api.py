@@ -18,19 +18,22 @@ here: ``has_reference`` only says that there is one, so the screen where a perso
 count of references is in the summary and the class of each one in the list of images (see ``images_api``).
 """
 
+import base64
+import binascii
 from dataclasses import asdict
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.errors import InvalidRequest
+from continuous_learning.core.errors import ImageNotFound, InvalidRequest, MaskInvalid, ShapeInvalid
 from continuous_learning.labeling.box_status import StatusCounts
 from continuous_learning.labeling.boxes import BoxInput
 from continuous_learning.labeling.labels import (
-    BOX_TYPES,
     CONFIRMED,
     CORRECTED,
+    OBJECT_TYPES,
     BulkReport,
     ClassLabel,
     LabelRecord,
@@ -40,6 +43,18 @@ from continuous_learning.labeling.labels import (
 )
 from continuous_learning.labeling.reserve import SHARE_MAX, SHARE_MIN
 from continuous_learning.labeling.review import ReviewCounts
+from continuous_learning.labeling.shapes import (
+    HOLES_MAX,
+    MASK_BYTES_MAX,
+    MASK_TO_POLYGON_TOLERANCE,
+    POINTS_MAX,
+    POLYGON,
+    TOLERANCE_MAX,
+    Mask,
+    ShapeInput,
+    decode_png,
+    rle_decode,
+)
 from continuous_learning.ml.versions import suggesting_version
 from continuous_learning.web.api.auto_learn_state import AfterLabelWrite
 from continuous_learning.web.api.projects_api import TYPE_PATH, Strict, TasksDep
@@ -48,6 +63,9 @@ router = APIRouter(prefix="/api")
 
 BULK_MAX = 10_000
 BOXES_MAX = 2_000  # boxes of one image in one request
+SHAPES_MAX = 2_000  # polygons and masks of one image in one request
+PNG_TEXT_MAX = (MASK_BYTES_MAX * 4) // 3 + 4  # base64 of the largest PNG of a mask
+Coordinate = Annotated[float, Field(allow_inf_nan=False)]
 
 
 class ClassLabelOut(BaseModel):
@@ -131,6 +149,48 @@ class BoxesSet(Strict):
     boxes: list[BoxIn] = Field(max_length=BOXES_MAX)
     complete: bool = False
     absent: list[str] = Field(default_factory=list, max_length=BOXES_MAX)
+
+
+class ShapeIn(Strict):
+    """A polygon or mask of ``PUT .../labels/{image_id}/shapes``: no ``id`` for a new one.
+
+    A polygon has ``points`` (and ``holes``), relative to the image. A mask has its pixels as ``rle`` (the
+    uncompressed run-length of COCO, ``{"size": [height, width], "counts": [...]}``) or ``png`` (a PNG of the
+    size of the image in base64); a mask with an ``id`` and neither keeps its stored pixels.
+    """
+
+    id: str | None = Field(default=None, min_length=1, max_length=32)
+    class_id: str
+    kind: Literal["polygon", "mask"]
+    points: list[list[Coordinate]] | None = Field(default=None, max_length=POINTS_MAX)
+    holes: list[list[list[Coordinate]]] = Field(default_factory=list, max_length=HOLES_MAX)
+    rle: dict[str, Any] | None = None
+    png: str | None = Field(default=None, max_length=PNG_TEXT_MAX)
+    source: Literal["human", "corrected", "confirmed", "accepted_batch"] = "human"
+
+
+class ShapesSet(Strict):
+    """Body of ``PUT /api/projects/{id}/types/{annotation_type}/labels/{image_id}/shapes``."""
+
+    rev: int = Field(ge=0)
+    shapes: list[ShapeIn] = Field(max_length=SHAPES_MAX)
+    complete: bool = False
+    absent: list[str] = Field(default_factory=list, max_length=SHAPES_MAX)
+
+
+class ShapeConvert(Strict):
+    """Body of ``POST .../labels/{image_id}/shapes/{object_id}/convert``."""
+
+    rev: int = Field(ge=0)
+    to: Literal["polygon", "mask"]
+    tolerance: float = Field(default=MASK_TO_POLYGON_TOLERANCE, ge=0, le=TOLERANCE_MAX)
+
+
+class RegionsOut(BaseModel):
+    """The regions of an image: for each class with a pixel, the share of the image it covers (0 to 1)."""
+
+    image_id: str
+    regions: dict[str, float]
 
 
 class BulkSet(Strict):
@@ -456,7 +516,7 @@ def type_labels_summary(
             include_reference=include_reference,
             class_id=class_id,
         )
-        if annotation_type in BOX_TYPES
+        if annotation_type in OBJECT_TYPES
         else None
     )
     model = suggesting_version(labels.projects.path_of(project_id), annotation_type)
@@ -624,6 +684,164 @@ def put_type_boxes(
             absent=body.absent,
             annotation_type=annotation_type,
         )
+    )
+
+
+def shape_pixels(item: ShapeIn, index: int, width: int, height: int) -> Mask | None:
+    """Read the pixels a client sent for a mask.
+
+    Args:
+        item: the shape as sent.
+        index: its position in the request.
+        width: the width of the image in pixels.
+        height: the height of the image in pixels.
+
+    Returns:
+        The pixels, or None for a polygon or a mask that keeps its stored file.
+
+    Raises:
+        ShapeInvalid: if a polygon carries pixels or a mask carries vertices or both ``rle`` and ``png``.
+        MaskInvalid: if the pixels cannot be read or are not of the size of the image.
+        MaskTooLarge: if the PNG is too large.
+    """
+    if item.kind == POLYGON:
+        if item.rle is not None or item.png is not None or item.points is None:
+            raise ShapeInvalid(index)
+        return None
+    if item.points is not None or item.holes or (item.rle is not None and item.png is not None):
+        raise ShapeInvalid(index)
+    if item.rle is not None:
+        return rle_decode(item.rle, width, height, index)
+    if item.png is None:
+        return None
+    try:
+        data = base64.b64decode(item.png, validate=True)
+    except (binascii.Error, ValueError) as error:
+        raise MaskInvalid(index) from error
+    return decode_png(data, width, height, index)
+
+
+@router.put(TYPE_PATH + "/labels/{image_id}/shapes", dependencies=[AfterLabelWrite])
+def put_type_shapes(
+    project_id: str, annotation_type: str, image_id: str, body: ShapesSet, labels: LabelsDep
+) -> LabelOut:
+    """Save every polygon and mask of an image in a segmentation type, with ``complete`` and ``absent``.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id (its label must be a set of polygons and masks).
+        image_id: the image id.
+        body: the shapes after the edit (paint order), ``complete``, ``absent`` and the ``rev`` seen.
+        labels: the label store.
+
+    Returns:
+        The label with its new ``rev`` (the same when nothing changed); 409 ``label_conflict`` carries the
+        current label of the annotation type when ``rev`` is old; 422 ``shape_invalid``, ``shape_degenerate``,
+        ``mask_invalid``, ``absent_has_shapes`` or ``type_not_available``; 413 ``mask_too_large``.
+
+    Raises:
+        ImageNotFound: if the project does not list the image.
+    """
+    record = labels.images.load(project_id).get(image_id)
+    if record is None:
+        labels.get(project_id, image_id, annotation_type=annotation_type)  # names the project or type first
+        raise ImageNotFound(image_id)
+    shapes = [
+        ShapeInput(
+            item.id,
+            item.class_id,
+            item.kind,
+            points=item.points,
+            holes=item.holes,
+            mask=shape_pixels(item, index, record.width, record.height),
+            source=item.source,
+        )
+        for index, item in enumerate(body.shapes)
+    ]
+    return label_out(
+        labels.set_shapes(
+            project_id,
+            image_id,
+            shapes,
+            body.rev,
+            annotation_type=annotation_type,
+            complete=body.complete,
+            absent=body.absent,
+        )
+    )
+
+
+@router.post(TYPE_PATH + "/labels/{image_id}/shapes/{object_id}/convert", dependencies=[AfterLabelWrite])
+def convert_type_shape(
+    project_id: str,
+    annotation_type: str,
+    image_id: str,
+    object_id: str,
+    body: ShapeConvert,
+    labels: LabelsDep,
+) -> LabelOut:
+    """Turn a polygon into a mask or a mask into polygons (one per part, with the tolerance in pixels).
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id (its label must be a set of polygons and masks).
+        image_id: the image id.
+        object_id: the id of the polygon or mask.
+        body: the kind to turn it into, the tolerance and the ``rev`` the client saw.
+        labels: the label store.
+
+    Returns:
+        The label with its new ``rev``; 409 ``label_conflict`` when ``rev`` is old; 422 ``invalid_request``
+        when the image has no such object.
+    """
+    return label_out(
+        labels.convert_shape(
+            project_id,
+            image_id,
+            object_id,
+            body.rev,
+            body.to,
+            annotation_type=annotation_type,
+            tolerance=body.tolerance,
+        )
+    )
+
+
+@router.get(TYPE_PATH + "/labels/{image_id}/masks/{object_id}.png")
+def get_type_mask(
+    project_id: str, annotation_type: str, image_id: str, object_id: str, labels: LabelsDep
+) -> FileResponse:
+    """Send the 1-bit PNG of a mask of the label of an image (a reference mask is never sent).
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        image_id: the image id.
+        object_id: the id of the mask.
+        labels: the label store.
+
+    Returns:
+        The PNG, the size of the image; 422 ``invalid_request`` when the label has no such mask.
+    """
+    path = labels.mask_file(project_id, image_id, object_id, annotation_type=annotation_type)
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-cache"})
+
+
+@router.get(TYPE_PATH + "/labels/{image_id}/regions")
+def get_type_regions(project_id: str, annotation_type: str, image_id: str, labels: LabelsDep) -> RegionsOut:
+    """Read the regions of an image: the union of the polygons and masks of each class (a later one wins).
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id (its label must be a set of polygons and masks).
+        image_id: the image id.
+        labels: the label store.
+
+    Returns:
+        The share of the image each class covers.
+    """
+    return RegionsOut(
+        image_id=image_id, regions=labels.regions(project_id, image_id, annotation_type=annotation_type)
     )
 
 

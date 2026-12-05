@@ -38,7 +38,8 @@ def test_the_catalogue_says_which_types_can_be_added(client):
     assert (
         available["detection"] is True
         and available["anomaly"] is True
-        and available["semantic_segmentation"] is False
+        and available["semantic_segmentation"] is True
+        and available["instance_segmentation"] is True
     )
 
 
@@ -53,7 +54,7 @@ def test_a_new_project_has_the_classification_type(client, pid):
 
 
 def test_adding_a_type_that_is_not_available_is_422(client, pid):
-    answer = client.post(f"/api/projects/{pid}/types", json={"type": "semantic_segmentation"})
+    answer = client.post(f"/api/projects/{pid}/types", json={"type": "keypoints"})
     assert (answer.status_code, answer.json()["code"]) == (422, "type_not_available")
     again = client.post(f"/api/projects/{pid}/types", json={"type": "classification"})
     assert (again.status_code, again.json()["code"]) == (409, "type_exists")

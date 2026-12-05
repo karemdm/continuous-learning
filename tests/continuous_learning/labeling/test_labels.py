@@ -3,10 +3,12 @@ import os
 import time
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from continuous_learning.core.errors import (
     AbsentHasBoxes,
+    AbsentHasShapes,
     BoxDegenerate,
     BoxOutside,
     ClassInUse,
@@ -48,6 +50,15 @@ from continuous_learning.labeling.labels import (
     is_image_id,
 )
 from continuous_learning.labeling.review import ReviewOp
+from continuous_learning.labeling.shapes import (
+    MASK,
+    POLYGON,
+    ShapeInput,
+    iou,
+    mask_name,
+    polygon_of,
+    polygon_to_mask,
+)
 from continuous_learning.projects import projects as projects_module
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
@@ -1865,3 +1876,188 @@ def test_the_origins_of_a_type_that_labels_boxes_are_not_available(labels, boxes
     bpid, _ = boxes_project
     with pytest.raises(TypeNotAvailable):
         labels.reviewed_origins(bpid, "detection")
+
+
+@pytest.fixture
+def shapes_project(projects, classes):
+    """A project with classification (A), instance (Cell, Dust) and semantic (Stain, Rust), 40 x 30 px."""
+    project = projects.create("Masks", types=["classification", INSTANCE, SEMANTIC])
+    classes.add(project.id, "A")
+    classes.add(project.id, "Cell", annotation_type=INSTANCE)
+    classes.add(project.id, "Dust", annotation_type=INSTANCE)
+    classes.add(project.id, "Stain", annotation_type=SEMANTIC)
+    classes.add(project.id, "Rust", annotation_type=SEMANTIC)
+    records = {
+        image_id(n): ImageRecord(image_id(n), f"{n}.png", (), ".png", "x", 10, 40, 30, "2026-01-01", "g")
+        for n in range(1, 5)
+    }
+    data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
+    write_json(projects.path_of(project.id) / "images.json", data)
+    return project.id, list(records)
+
+
+INSTANCE = "instance_segmentation"
+SEMANTIC = "semantic_segmentation"
+TRIANGLE = [[0.1, 0.1], [0.6, 0.1], [0.3, 0.7]]
+
+
+def block_mask(top, left, bottom, right):
+    pixels = np.zeros((30, 40), dtype=bool)
+    pixels[top:bottom, left:right] = True
+    return pixels
+
+
+def mask_files_of(labels, pid, iid):
+    folder = labels.projects.path_of(pid) / "masks" / iid
+    return sorted(item.name for item in folder.iterdir()) if folder.is_dir() else []
+
+
+def test_shapes_have_their_own_revision_files_and_counts(labels, shapes_project):
+    pid, ids = shapes_project
+    labels.set_class(pid, ids[0], "c001", 0)
+    pixels = block_mask(5, 5, 15, 25)
+    saved = labels.set_shapes(
+        pid,
+        ids[0],
+        [ShapeInput(None, "c002", POLYGON, points=TRIANGLE), ShapeInput(None, "c003", MASK, mask=pixels)],
+        0,
+        annotation_type=INSTANCE,
+        complete=True,
+    )
+    assert (saved.rev, saved.state, saved.annotation_type, saved.complete) == (1, "labeled", INSTANCE, True)
+    polygon, mask = saved.objects
+    assert polygon["kind"] == "polygon"
+    assert mask["png"] == f"masks/{ids[0]}/" + mask_name("o2", pixels)
+    assert mask_files_of(labels, pid, ids[0]) == [mask_name("o2", pixels)]
+    assert labels.get(pid, ids[0]).rev == 1  # the class keeps its revision
+    assert labels.get(pid, ids[0], annotation_type=SEMANTIC).rev == 0
+    with pytest.raises(LabelConflict) as caught:
+        labels.set_shapes(pid, ids[0], [], 0, annotation_type=INSTANCE)
+    assert caught.value.params["current"]["type"] == INSTANCE
+    data = json.loads(labels.path_of(pid, ids[0]).read_text(encoding="utf-8"))
+    assert data["format_version"] == 2 and data["types"][INSTANCE]["objects"][1]["area"] == mask["area"]
+    summary = labels.summary(pid, annotation_type=INSTANCE)
+    assert summary.boxes_per_class == {"c002": 1, "c003": 1} and summary.complete == 1
+    assert labels.status_summary(pid, annotation_type=INSTANCE).complete == 1
+    total, page = labels.list_images(pid, "all", 0, 10, "c003", annotation_type=INSTANCE, status=["complete"])
+    assert total == 1 and page[0][1].boxes == (("c002", 1), ("c003", 1))
+    assert labels.count_class(pid, "c003", INSTANCE) == 1
+    assert labels.mask_file(pid, ids[0], "o2", annotation_type=INSTANCE).name == mask_name("o2", pixels)
+
+
+def test_a_changed_mask_replaces_its_file_and_clear_removes_it(labels, shapes_project):
+    pid, ids = shapes_project
+    first = block_mask(0, 0, 10, 10)
+    labels.set_shapes(pid, ids[0], [ShapeInput(None, "c002", MASK, mask=first)], 0, annotation_type=INSTANCE)
+    same = labels.set_shapes(pid, ids[0], [ShapeInput("o1", "c002", MASK)], 1, annotation_type=INSTANCE)
+    assert same.rev == 1  # nothing changed: no write
+    second = block_mask(0, 0, 20, 20)
+    labels.set_shapes(pid, ids[0], [ShapeInput("o1", "c002", MASK, mask=second)], 1, annotation_type=INSTANCE)
+    assert mask_files_of(labels, pid, ids[0]) == [mask_name("o1", second)]
+    cleared = labels.clear(pid, ids[0], 2, annotation_type=INSTANCE)
+    assert (cleared.objects, cleared.state) == ((), "unlabeled")
+    assert mask_files_of(labels, pid, ids[0]) == []
+
+
+def test_a_removed_image_takes_its_masks_and_another_type_keeps_its_files(labels, shapes_project):
+    pid, ids = shapes_project
+    pixels = block_mask(0, 0, 10, 10)
+    labels.set_shapes(pid, ids[1], [ShapeInput(None, "c002", MASK, mask=pixels)], 0, annotation_type=INSTANCE)
+    labels.set_shapes(pid, ids[1], [ShapeInput(None, "c004", MASK, mask=pixels)], 0, annotation_type=SEMANTIC)
+    labels.set_shapes(pid, ids[1], [], 1, annotation_type=INSTANCE)
+    assert mask_files_of(labels, pid, ids[1]) == [mask_name("o1", pixels)]  # the semantic mask still uses it
+    labels.discard(pid, [ids[1]])
+    assert not (labels.projects.path_of(pid) / "masks" / ids[1]).exists()
+
+
+def test_convert_turns_a_polygon_into_a_mask_and_back(labels, shapes_project):
+    pid, ids = shapes_project
+    made = [ShapeInput(None, "c002", POLYGON, points=TRIANGLE, source="confirmed")]
+    polygon = labels.set_shapes(pid, ids[0], made, 0, annotation_type=INSTANCE).objects[0]
+    as_mask = labels.convert_shape(pid, ids[0], "o1", 1, "mask", annotation_type=INSTANCE)
+    assert as_mask.objects[0]["kind"] == "mask" and as_mask.objects[0]["source"] == "corrected"
+    assert labels.convert_shape(pid, ids[0], "o1", 2, "mask", annotation_type=INSTANCE) == as_mask
+    back = labels.convert_shape(pid, ids[0], "o1", 2, "polygon", annotation_type=INSTANCE, tolerance=0)
+    painted = polygon_to_mask(polygon_of(back.objects[0]), 40, 30)
+    assert iou(painted, polygon_to_mask(polygon_of(polygon), 40, 30)) > 0.98
+    assert mask_files_of(labels, pid, ids[0]) == []
+    with pytest.raises(InvalidRequest):
+        labels.convert_shape(pid, ids[0], "o9", 3, "mask", annotation_type=INSTANCE)
+    with pytest.raises(InvalidRequest):
+        labels.convert_shape(pid, ids[0], "o1", 3, "box", annotation_type=INSTANCE)
+    with pytest.raises(ImageNotFound):
+        labels.convert_shape(pid, "f" * 16, "o1", 3, "mask", annotation_type=INSTANCE)
+
+
+def test_a_mask_of_two_parts_becomes_two_polygons(labels, shapes_project):
+    pid, ids = shapes_project
+    pixels = block_mask(0, 0, 5, 5) | block_mask(10, 10, 25, 30)
+    labels.set_shapes(pid, ids[0], [ShapeInput(None, "c004", MASK, mask=pixels)], 0, annotation_type=SEMANTIC)
+    split = labels.convert_shape(pid, ids[0], "o1", 1, "polygon", annotation_type=SEMANTIC)
+    assert [item["id"] for item in split.objects] == ["o1", "o2"]
+    assert [item["kind"] for item in split.objects] == ["polygon", "polygon"]
+
+
+def test_semantic_regions_are_the_union_per_class_with_the_later_one_on_top(labels, shapes_project):
+    pid, ids = shapes_project
+    left = block_mask(0, 0, 30, 20)
+    middle = block_mask(0, 10, 30, 30)
+    shapes = [ShapeInput(None, "c004", MASK, mask=left), ShapeInput(None, "c005", MASK, mask=middle)]
+    labels.set_shapes(pid, ids[0], shapes, 0, annotation_type=SEMANTIC)
+    assert labels.regions(pid, ids[0], annotation_type=SEMANTIC) == {"c004": 0.25, "c005": 0.5}
+    whole = [ShapeInput(None, "c004", POLYGON, points=[[0, 0], [1, 0], [1, 1], [0, 1]])]
+    labels.set_shapes(pid, ids[1], whole, 0, annotation_type=SEMANTIC)
+    assert labels.regions(pid, ids[1], annotation_type=SEMANTIC) == {"c004": 1.0}
+    assert labels.regions(pid, ids[2], annotation_type=SEMANTIC) == {}
+    with pytest.raises(TypeNotAvailable):
+        labels.regions(pid, ids[0], annotation_type="classification")
+    with pytest.raises(ImageNotFound):
+        labels.regions(pid, "f" * 16, annotation_type=SEMANTIC)
+
+
+def test_a_missing_mask_file_is_a_damaged_file(labels, shapes_project):
+    pid, ids = shapes_project
+    shapes = [ShapeInput(None, "c004", MASK, mask=block_mask(0, 0, 5, 5))]
+    labels.set_shapes(pid, ids[0], shapes, 0, annotation_type=SEMANTIC)
+    folder = labels.projects.path_of(pid) / "masks" / ids[0]
+    for item in folder.iterdir():
+        item.unlink()
+    with pytest.raises(DamagedFile):
+        labels.regions(pid, ids[0], annotation_type=SEMANTIC)
+    with pytest.raises(DamagedFile):
+        labels.mask_file(pid, ids[0], "o1", annotation_type=SEMANTIC)
+    with pytest.raises(InvalidRequest):
+        labels.mask_file(pid, ids[0], "o9", annotation_type=SEMANTIC)
+    stored = labels.path_of(pid, ids[0])
+    data = json.loads(stored.read_text(encoding="utf-8"))
+    data["types"][SEMANTIC]["objects"][0]["png"] = "../outside.png"
+    stored.write_text(json.dumps(data), encoding="utf-8")
+    fresh = Labels(labels.projects, labels.images)
+    with pytest.raises(DamagedFile):
+        fresh.regions(pid, ids[0], annotation_type=SEMANTIC)
+
+
+def test_set_shapes_checks_the_type_the_classes_and_absent(labels, shapes_project, pid, ids):
+    spid, sids = shapes_project
+    good = [ShapeInput(None, "c002", POLYGON, points=TRIANGLE)]
+    with pytest.raises(TypeNotAvailable):
+        labels.set_shapes(spid, sids[0], [], 0, annotation_type="classification")
+    with pytest.raises(ClassNotFound):
+        labels.set_shapes(
+            spid, sids[0], [ShapeInput(None, "c004", POLYGON, points=TRIANGLE)], 0, annotation_type=INSTANCE
+        )
+    with pytest.raises(ClassNotFound):
+        labels.set_shapes(spid, sids[0], [], 0, annotation_type=INSTANCE, absent=["c099"])
+    with pytest.raises(InvalidProvenance):
+        model = [ShapeInput(None, "c002", POLYGON, points=TRIANGLE, source="model")]
+        labels.set_shapes(spid, sids[0], model, 0, annotation_type=INSTANCE)
+    with pytest.raises(ImageNotFound):
+        labels.set_shapes(spid, "f" * 16, [], 0, annotation_type=INSTANCE)
+    with pytest.raises(AbsentHasShapes):
+        labels.set_shapes(spid, sids[0], good, 0, annotation_type=INSTANCE, absent=["c002"])
+    with pytest.raises(TypeNotFound):
+        labels.set_shapes(pid, ids[0], [], 0, annotation_type=INSTANCE)
+    assert not labels.path_of(spid, sids[0]).exists()
+    absent = labels.set_shapes(spid, sids[0], [], 0, annotation_type=INSTANCE, absent=["c003"])
+    assert absent.absent == ("c003",) and absent.state == "labeled"
+    assert labels.status_summary(spid, annotation_type=INSTANCE).in_progress == 1
