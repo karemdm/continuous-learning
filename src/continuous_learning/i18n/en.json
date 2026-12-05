@@ -105,7 +105,7 @@
   "error.family_params_invalid": "The parameter {field} of the family {family} is unknown or out of range.",
   "error.component_not_found": "There is no shared network {component}.",
   "error.component_not_installed": "The network {component} needs additional components that are not installed. In Models, choose Install on the family that uses it. If the option does not show, the install guide (README, Install section) explains how.",
-  "error.not_enough_examples": "Not enough examples to learn: at least {minimum} classes need {per_class} examples each ({classes} so far).",
+  "error.not_enough_examples": "Not enough examples to learn: this family needs at least {per_class} examples per class. Classes that reached it: {classes} (minimum: {minimum}).",
   "error.not_enough_normal": "Label at least {minimum} image as Normal to learn ({normal} so far).",
   "error.no_anomaly_map": "This image has no map to show.",
   "error.no_suggestion": "This image has no suggestion to answer.",

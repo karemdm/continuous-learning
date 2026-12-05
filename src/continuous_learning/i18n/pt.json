@@ -105,7 +105,7 @@
   "error.family_params_invalid": "O parâmetro {field} da família {family} é desconhecido ou está fora do intervalo.",
   "error.component_not_found": "Não existe a rede compartilhada {component}.",
   "error.component_not_installed": "A rede {component} precisa de componentes adicionais que não estão instalados. Em Modelos, escolha Instalar na família que a usa. Se a opção não aparecer, o guia de instalação (README, seção Install) explica como fazer.",
-  "error.not_enough_examples": "Poucos exemplos para aprender: pelo menos {minimum} classes precisam de {per_class} exemplos cada ({classes} até agora).",
+  "error.not_enough_examples": "Poucos exemplos para aprender: esta família pede pelo menos {per_class} exemplos por classe. Classes que já chegaram lá: {classes} (mínimo: {minimum}).",
   "error.not_enough_normal": "Marque ao menos {minimum} imagem como Normal para aprender ({normal} até agora).",
   "error.no_anomaly_map": "Esta imagem não tem mapa para mostrar.",
   "error.no_suggestion": "Esta imagem não tem sugestão para responder.",
