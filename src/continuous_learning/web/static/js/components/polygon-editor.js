@@ -8,8 +8,9 @@
  * is a constant number of screen pixels (`--u` is one screen pixel in pixels of the image). A polygon is its class
  * colour at the fill of the layer (`O`), outlined by a 3 px class line between a black and a white line; the
  * selected one adds a 2 px `--selected-on-canvas` ring in the same black and white sandwich outside it, and its
- * holes get the two-tone hatch `--hatch-hole`. A mask (drawn by the brush or imported) is its pixels in the class
- * colour; it can be selected, given another class and deleted here.
+ * holes get the two-tone hatch `--hatch-hole`. A mask (painted with the brush or imported) is its pixels in the class
+ * colour on the canvas layer below the SVG (`mask-layer.js`); it is hit by its pixels, and the selected one gets the
+ * same ring around its box. The brush and the eraser (`mask-brush.js`, issue #226) paint the masks.
  *
  * Tools: `polygon` (a click adds a vertex; the first vertex, Enter or a double click closes, Backspace removes the
  * last vertex, Esc cancels; the polygon just closed stays selected with its handles), `select` (a click selects the
@@ -17,7 +18,8 @@
  * polygon) and `pan`. On the selected polygon a vertex is dragged by its 12 px handle (24 px hit area, 44 px on touch),
  * Shift+click picks more vertices, and a click on the hollow handle of an edge adds a vertex there. With `Cut` (`M`)
  * the next polygon becomes a hole of the selected one. A new vertex snaps to a vertex of another shape within 8 px
- * (16 px on touch), or to an edge with "Snap to edges"; Ctrl suspends snapping. Vertices stay on the image.
+ * (16 px on touch), or to an edge with "Snap to edges"; Ctrl suspends snapping. Vertices stay on the image. With
+ * `brush` and `eraser` the brush takes the pointer.
  * @module components/polygon-editor
  */
 
@@ -29,11 +31,15 @@ import { nextBoxId, TAP_TOUCH_PX, TOUCH_HIT_PX } from "./box-editor.js";
 import { clickTarget, pressTarget } from "./box-pick.js";
 import { keepChipsInside } from "./chip-fit.js";
 import { onColor } from "./class-chip.js";
+import { createMaskBrush } from "./mask-brush.js";
+import { createMaskLayer } from "./mask-layer.js";
+import { bitsHas, maskChanged } from "./mask-pixels.js";
 import {
   MIN_POINTS,
   canCut,
   clampPoint,
   edgeMiddle,
+  insideShape,
   moveRings,
   moveVertices,
   nearestEdge,
@@ -73,6 +79,11 @@ const RING_ROOM = 13;
 const OUTLINE = { white: 7, black: 5, line: 3 };
 /** The selected ring: a 2 px `--selected-on-canvas` band between a black line inside and a white line outside. */
 const RING = { white: 15, selected: 13, black: 9 };
+/** The fill added to a hovered or a selected mask (`--mask-hover-boost`, `--mask-select-boost`), and the opacity of
+ * a dimmed one (`--overlay-dim`). */
+const HOVER_BOOST = 0.15;
+const SELECT_BOOST = 0.2;
+const DIM = 0.4;
 let editors = 0;  // a number per editor, so the ids of its SVG patterns never meet another one's
 
 /**
@@ -147,15 +158,17 @@ export function polygonClick({ count, onFirst, double }) {
  * @param {Function} options.classOf - gives the class of an id (`{id, name, color}`), or undefined.
  * @param {Function} options.digitOf - gives the shortcut digit (1 to 9) of a class id, or null.
  * @param {Function} options.maskUrl - gives the address of the PNG of a mask from its id.
+ * @param {boolean} [options.semantic=false] - a semantic type: the brush paints one region per class.
  * @param {Function} [options.announce] - says a sentence to a screen reader.
  * @returns {Object} the editor, with the methods of the box editor (`setImage`, `setBoxes`, `boxes`, `select`,
  *   `selected`, `setHover`, `setTool`, `tool`, `setZoom`, `setFill`, `setPeek`, `nudge`, `resizeBy`, `addAtCentre`,
  *   `deleteSelected`, `deleteAll`, `setVisibility`, `duplicate`, `deleteBox`, `setClassOfSelected`, `cancel`, `walk`,
- *   `describe`, `sizeText`, `render`) and the ones of polygons (`drawing`, `closeDraft`, `removeLastPoint`,
- *   `walkPoint`, `insertPoint`, `pickedPoints`, `mode`, `setMode`, `toggleMode`, `refresh`), plus `hud` and `options`,
- *   the elements the screen places.
+ *   `describe`, `sizeText`, `render`), the ones of polygons (`drawing`, `closeDraft`, `removeLastPoint`,
+ *   `walkPoint`, `insertPoint`, `pickedPoints`, `mode`, `setMode`, `toggleMode`, `refresh`), the ones of masks
+ *   (`brush`, the brush and the eraser, and `maskPng`, the pixels a save sends), plus `hud` and `options`, the
+ *   elements the screen places.
  */
-export function createPolygonEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf, maskUrl, announce = () => {} }) {
+export function createPolygonEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf, maskUrl, semantic = false, announce = () => {} }) {
   const uid = (editors += 1);
   let shapes = [];
   let hiddenIds = new Set();
@@ -177,6 +190,7 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
   let message = null;
   let messageTimer = 0;
   let taken = new Set();
+  let fillShare = 0.2;
   const fingers = new Set();
 
   const hatch = svg("pattern", { id: `poly-hatch-${uid}`, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
@@ -201,15 +215,52 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
   const removeButton = el("button", { type: "button", class: "btn btn-secondary btn-sm poly-hud-remove" }, icon("undo"), el("span"));
   const closeButton = el("button", { type: "button", class: "btn btn-primary btn-sm poly-hud-close" }, icon("check"), el("span"));
   const hud = el("div", { class: "poly-hud", hidden: true }, hudText, hudCount, removeButton, closeButton);
+  const doneButton = el("button", { type: "button", class: "btn btn-primary btn-sm poly-hud-done" }, icon("check"), el("span"));
+  hud.append(doneButton);
   removeButton.addEventListener("click", () => removeLastPoint());
   closeButton.addEventListener("click", () => close());
+  doneButton.addEventListener("click", () => select(null));  // done with this object: the next stroke starts a new one
 
   const addButton = el("button", { type: "button", class: "segmented-btn poly-mode", "data-mode": "add", "aria-pressed": "true" });
   const cutButton = el("button", { type: "button", class: "segmented-btn poly-mode", "data-mode": "cut", "aria-pressed": "false" });
   const modes = el("div", { class: "segmented poly-modes", role: "group" }, addButton, cutButton);
   const snapBox = el("input", { type: "checkbox", class: "poly-snap-edges" });
   const snapLabel = el("label", { class: "poly-option" }, snapBox, el("span"));
-  const options = el("div", { class: "poly-options" }, modes, snapLabel);  // always shown: no jump of the image on a change of tool
+  const polygonOptions = el("div", { class: "poly-group" }, modes, snapLabel);
+  const layer = createMaskLayer({ host: surface });
+  const canvasElement = host.closest(".canvas");
+  const brush = createMaskBrush({
+    surface,
+    layer,
+    semantic,
+    shapes: () => shapes,
+    visible,
+    selected: () => shapes.find((shape) => shape.id === selectedId) ?? null,
+    currentClass,
+    classOf,
+    digitOf,
+    pixels: (shape) => layer.stored(shape, maskUrl(shape.id)),
+    image: () => size,
+    scale,
+    toImage,
+    newId: () => nextBoxId(taken),
+    commit: (next, kind, id) => {
+      const before = selectedId;
+      selectedId = id ?? null;
+      picked = new Set();
+      commit(next, kind);
+      if (selectedId !== before) {
+        onSelect(selectedId);
+      }
+    },
+    alpha: () => Math.min(1, fillShare + SELECT_BOOST),
+    drawMasks: () => drawMasks(),
+    paintHud: () => paintHud(),
+    say: (key) => say(key),
+    coarse,
+    rasterize,
+  });
+  const options = el("div", { class: "poly-options" }, polygonOptions, brush.options);  // always shown: no jump of the image on a change of tool
   addButton.addEventListener("click", () => setMode("add"));
   cutButton.addEventListener("click", () => setMode("cut"));
   snapBox.addEventListener("change", () => { snapEdges = snapBox.checked; });
@@ -271,13 +322,14 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
   /**
    * Show a short sentence in the HUD for a moment, and say it.
    * @param {string} key - the text key.
+   * @param {Object} [params] - its values.
    */
-  function say(key) {
-    message = key;
+  function say(key, params = {}) {
+    message = { key, params };
     window.clearTimeout(messageTimer);
     messageTimer = window.setTimeout(() => { message = null; paintHud(); }, MESSAGE_MS);
     paintHud();
-    announce(t(key));
+    announce(t(key, params));
   }
 
   /**
@@ -359,12 +411,7 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
       }
       return group;
     }
-    const maskId = `poly-mask-${uid}-${shape.id}`;
-    const mask = svg("mask", { id: maskId, maskUnits: "userSpaceOnUse", x: 0, y: 0, width: size.width, height: size.height });
-    const picture = svg("image", { width: size.width, height: size.height, preserveAspectRatio: "none", href: maskUrl(shape.id) });
-    mask.append(picture);
-    group.append(mask, svg("rect", { class: "poly-mask-fill", x: 0, y: 0, width: size.width, height: size.height, mask: `url(#${maskId})` }));
-    if (selected || hovered) {
+    if (selected || hovered) {  // the pixels are on the mask layer; the SVG has the lines around the box
       const [x, y, w, h] = shape.bbox;
       const box = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
       const d = ringPath(box, size);
@@ -392,6 +439,79 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
     }
     hatchBlack.setAttribute("x", String(1.5 * unit));
     shapesGroup.replaceChildren(...shapeDrawOrder(visible()).map(drawShape));
+    drawMasks();
+  }
+
+  /**
+   * Draw the masks on their layer: the class colour at the fill of the layer, more when hovered or selected, less
+   * when dimmed; the mask a stroke is painting is on the stroke canvas instead.
+   */
+  function drawMasks() {
+    const hide = brush.hidden();
+    const items = [];
+    for (const shape of shapeDrawOrder(visible())) {
+      if (shape.kind !== "mask" || shape.id === hide) {
+        continue;
+      }
+      const bits = layer.stored(shape, maskUrl(shape.id));
+      if (!bits) {
+        continue;
+      }
+      const selected = shape.id === selectedId;
+      const hovered = shape.id === hoverId;
+      const apart = isolatedClass !== null && shape.class_id !== isolatedClass;
+      const dimmed = (hoverId !== null && !hovered && !selected) || (apart && !selected && !hovered);
+      const alpha = (fillShare + (selected ? SELECT_BOOST : hovered ? HOVER_BOOST : 0)) * (dimmed ? DIM : 1);
+      items.push({ bits, color: classOf(shape.class_id)?.color ?? "#808080", alpha });
+    }
+    layer.render(items);
+  }
+
+  /**
+   * Draw polygons onto values of the working grid (the pixels Protect other classes keeps).
+   * @param {Object[]} polygons - the polygons.
+   * @param {Uint8Array} values - the values of the grid, set to 1 inside the polygons.
+   * @param {{width: number, height: number}} grid - the grid.
+   */
+  function rasterize(polygons, values, grid) {
+    if (polygons.length === 0) {
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = grid.width;
+    canvas.height = grid.height;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.fillStyle = "#ffffff";
+    for (const polygon of polygons) {
+      const path = new Path2D();
+      for (const ring of ringsOf(polygon)) {
+        ring.forEach(([x, y], index) => (index === 0 ? path.moveTo(x * grid.width, y * grid.height) : path.lineTo(x * grid.width, y * grid.height)));
+        path.closePath();
+      }
+      context.fill(path, "evenodd");
+    }
+    const data = context.getImageData(0, 0, grid.width, grid.height).data;
+    for (let index = 0; index < values.length; index += 1) {
+      if (data[index * 4 + 3] >= 128) {
+        values[index] = 1;
+      }
+    }
+  }
+
+  /**
+   * Tell whether a point is on a shape: a mask by its pixels once they are read, a polygon by its rings.
+   * @param {Object} shape - the shape.
+   * @param {{x: number, y: number}} point - the point, relative.
+   * @returns {boolean} true when a click there takes the shape.
+   */
+  function covers(shape, point) {
+    if (shape.kind === "mask") {
+      const bits = layer.stored(shape, maskUrl(shape.id));
+      if (bits) {
+        return bitsHas(bits, point.x * bits.grid.width, point.y * bits.grid.height);
+      }
+    }
+    return insideShape(shape, point);
   }
 
   /**
@@ -494,14 +614,25 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
    * polygon and remove its last vertex (the ways without a keyboard or a double click).
    */
   function paintHud() {
-    const show = tool === "polygon" || (tool === "select" && selectedId !== null);
+    const show = tool === "polygon" || brush.active() || (tool === "select" && selectedId !== null);
     hud.hidden = !show;
     if (!show) {
       return;
     }
+    doneButton.hidden = !brush.active() || semantic || selectedId === null;
+    if (brush.active()) {
+      const now = brush.hud(canvasElement?.matches(":focus-visible") ?? false);  // the keyboard pen: only when the keys brought the focus
+      hudText.textContent = message !== null ? t(message.key, message.params) : t(now.key, now.params);
+      hud.classList.toggle("is-message", message !== null);
+      hudCount.hidden = false;
+      hudCount.textContent = now.count;
+      removeButton.hidden = true;
+      closeButton.hidden = true;
+      return;
+    }
     let key;
     if (message !== null) {
-      key = message;
+      key = message.key;
     } else if (draft !== null) {
       key = "ui.shapes.hud.drawing";
     } else if (tool === "polygon") {
@@ -509,7 +640,7 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
     } else {
       key = selectedPolygon() ? "ui.shapes.hud.edit" : "ui.shapes.hud.select";
     }
-    hudText.textContent = t(key, { name: currentClass()?.name ?? "" });
+    hudText.textContent = t(key, { name: currentClass()?.name ?? "", ...(message?.params ?? {}) });
     hud.classList.toggle("is-message", message !== null);
     const counting = draft !== null;
     hudCount.hidden = !counting && snapped === null;
@@ -762,8 +893,8 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
   }
 
   surface.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0 || tool === "pan") {
-      return;
+    if (event.button !== 0 || tool === "pan" || brush.active()) {
+      return;  // the brush and the eraser have their own listeners
     }
     if (event.pointerType === "touch") {
       if (event.isPrimary) {
@@ -807,7 +938,7 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
       gesture = { kind: "tap", touch, start: point, startX: event.clientX, startY: event.clientY };
       return;
     }
-    const under = shapesUnder(visible(), { x: point[0], y: point[1] });
+    const under = shapesUnder(visible(), { x: point[0], y: point[1] }, covers);
     const target = event.altKey ? clickTarget(under, selectedId) : pressTarget(under, selectedId);
     if (target !== null) {
       event.stopPropagation();
@@ -826,6 +957,9 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
   });
 
   surface.addEventListener("pointermove", (event) => {
+    if (brush.active()) {
+      return;
+    }
     const point = toImage(event);
     if (gesture === null) {
       if (event.pointerType === "touch") {
@@ -849,7 +983,7 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
         drawHandles();
       }
       if (tool === "select") {
-        const [id = null] = shapesUnder(visible(), { x: point[0], y: point[1] });
+        const [id = null] = shapesUnder(visible(), { x: point[0], y: point[1] }, covers);
         if (id !== hoverId) {
           hoverId = id;
           drawShapes();
@@ -980,6 +1114,9 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
     modes.setAttribute("aria-label", t("ui.shapes.mode"));
     snapLabel.querySelector("span").textContent = t("ui.shapes.snap_edges");
     options.setAttribute("aria-label", t("ui.shapes.options"));
+    doneButton.querySelector("span").textContent = t("ui.brush.done");
+    doneButton.title = t("ui.brush.done_hint");
+    brush.refresh();
     render();
   }
 
@@ -993,6 +1130,9 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
     commit(shapes.map((shape) => (shape.id === polygon.id ? withRings(shape, rings) : shape)), kind);
   }
 
+  // the keyboard pen: with the canvas focused the ring shows and the HUD says "Pen down" or "Pen up"
+  canvasElement?.addEventListener("focus", () => brush.setFocus(true));
+  canvasElement?.addEventListener("blur", () => brush.setFocus(false));
   refresh();
   return {
     hud,
@@ -1004,6 +1144,8 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
      */
     setImage(width, height) {
       size = { width: Math.max(1, width), height: Math.max(1, height) };
+      brush.cancel();
+      layer.setImage(size.width, size.height);
     },
     /**
      * Show the shapes of an image (after loading it, an undo or a redo); the selection stays when its shape does.
@@ -1024,6 +1166,12 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
       draft = null;
       edgeHover = null;
       showSnap(null);
+      brush.cancel();
+      for (const shape of shapes) {
+        if (shape.kind === "mask" && !shape.bits) {
+          layer.load(shape, maskUrl(shape.id), drawMasks);  // the stored pixels, read once
+        }
+      }
       render();
     },
     boxes: () => shapes.map(copy),
@@ -1040,7 +1188,7 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
     },
     /**
      * Change the tool; a polygon being drawn is dropped.
-     * @param {"select"|"polygon"|"pan"} next - the tool.
+     * @param {"select"|"polygon"|"brush"|"eraser"|"pan"} next - the tool.
      */
     setTool(next) {
       if (next !== tool && next !== "pan") {
@@ -1051,6 +1199,8 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
       edgeHover = null;
       swatch.hidden = true;
       showSnap(null);
+      brush.setTool(next);
+      polygonOptions.hidden = brush.active();
       surface.dataset.tool = next;
       render();
     },
@@ -1062,6 +1212,7 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
     setZoom(zoom) {
       host.style.setProperty("--zoom", String(zoom));
       render();
+      brush.setZoom();
     },
     /**
      * Set the fill of the shapes.
@@ -1069,6 +1220,8 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
      */
     setFill(percent) {
       host.style.setProperty("--box-fill", String(percent));
+      fillShare = percent / 100;
+      drawMasks();
     },
     /**
      * Hide every overlay while H is held, to see the raw pixels.
@@ -1224,15 +1377,35 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
      * @returns {boolean} true when a shape changed.
      */
     setClassOfSelected(classId) {
+      if (brush.painting()) {
+        return false;  // a digit during a stroke waits: one stroke is never split in two classes
+      }
+      const name = classOf(classId)?.name ?? "";
+      if (brush.active() && semantic) {
+        // in semantic segmentation the brush paints the region of the current class: a digit changes the
+        // region the next stroke goes to, never the class of the region selected
+        if (selectedId !== null) {
+          select(null);
+        }
+        say("ui.brush.class.brush", { name });
+        paintHud();
+        return false;
+      }
       const shape = shapes.find((item) => item.id === selectedId);
       if (!shape || shape.class_id === classId) {
         if (draft !== null) {
           drawDraft();
         }
+        if (brush.active()) {
+          say("ui.brush.class.brush", { name });
+        }
         paintHud();
         return false;
       }
       commit(shapes.map((item) => (item.id === shape.id ? { ...item, class_id: classId } : item)), "class");
+      if (brush.active()) {
+        say(shape.kind === "mask" ? "ui.brush.class.selected" : "ui.brush.class.brush", { name });
+      }
       return true;
     },
     /**
@@ -1240,6 +1413,9 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
      * @returns {boolean} true when there was something to stop.
      */
     cancel() {
+      if (brush.escape()) {
+        return true;
+      }
       if (gesture !== null) {
         if (gesture.base) {
           shapes = gesture.base;
@@ -1347,5 +1523,20 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
     describe,
     sizeText,
     render,
+    brush,
+    /**
+     * Give the PNG a save sends for a mask: none when its pixels are the stored ones.
+     * @param {Object} item - the mask as saved now.
+     * @param {Object|null} before - the same mask at the last save, or null when it is new.
+     * @param {string} url - the address of its stored PNG (its image may no longer be on screen).
+     * @returns {Promise<string|null>} the PNG in base64, or null.
+     */
+    async maskPng(item, before, url) {
+      if (!maskChanged(item, before)) {
+        return null;
+      }
+      const bits = await layer.pixelsOf(item, url);
+      return bits ? layer.encode(bits) : null;
+    },
   };
 }
