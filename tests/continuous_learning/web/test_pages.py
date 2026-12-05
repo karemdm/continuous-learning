@@ -217,6 +217,12 @@ def test_the_data_view_has_the_menus_the_tabs_the_drop_zone_and_the_grid(client)
     assert page.count("data-add-menu") == 1 and page.count('class="add-buttons"') == 1
 
 
+def test_the_data_page_reads_the_counts_of_the_segments_again_when_an_import_ends():
+    library = read_static("js", "components", "data-library.js")
+    follow = library[library.index("function follow(") : library.index("function refreshClasses(")]
+    assert "readReview();" in follow
+
+
 def test_the_data_page_remembers_its_tab_and_size_and_draws_its_menus_again_on_a_language_change():
     library = read_static("js", "components", "data-library.js")
     assert 'readSetting(TAB_KEY, "images")' in library and "writeSetting(TAB_KEY, next)" in library

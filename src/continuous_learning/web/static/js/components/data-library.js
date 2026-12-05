@@ -300,6 +300,7 @@ export async function mountLibrary(root, project, signal) {
       await taskPanel.reload();
       await grid.reload(filter);
       referenceBar.reload();
+      readReview();  // the segments count the images just added
       learn.refresh();
       if (report.counts.added > 0 && info.total > report.counts.added) {  // all new = nothing to tell apart
         await grid.markNew(Math.max(0, info.total - report.counts.added), false);
