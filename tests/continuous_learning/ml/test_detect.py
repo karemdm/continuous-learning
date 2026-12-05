@@ -528,7 +528,7 @@ def support_as_drawn(original, folder, name, classes, images, project_id, ids):
 
 
 def test_the_held_out_support_boxes_calibrate_the_levels_with_the_validation(kit, monkeypatch):
-    kit.populate(teach=12, references=4, unlabelled=2)
+    kit.populate(teach=30, references=4, unlabelled=2)
     monkeypatch.setattr(detect, "predicted", partial(support_as_drawn, detect.predicted))
     done = kit.scheduler.wait(kit.train().id, WAIT)
     assert done.state == "done", (done.error_code, done.error_params)

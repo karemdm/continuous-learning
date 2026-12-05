@@ -15,8 +15,10 @@ needs the network. Its steps, written in the run log (kind ``memory``: the bank 
    views would make its score low and the threshold and the levels too optimistic for a part never seen.
 3. **Measuring**: the worker ``predict`` scores the images nobody labelled (those kept to measure among them)
    and the defect images; ``ml/anomaly.py`` chooses the threshold and the levels from the out-of-sample
-   answers and measures the image AUROC on the images kept to measure, with the shares at the threshold
-   (defects found, Normal images flagged) and their Wilson intervals.
+   answers, weighted by the share of defect images expected among the images to predict (estimated from
+   their scores, never from those kept to measure), and measures the image AUROC on the images kept to
+   measure, with the shares at the threshold (defects found, Normal images flagged) and their Wilson
+   intervals.
 4. **Writing** the suggestions: every image nobody labelled, but the ones kept to measure, gets the side and
    the level of ``ml/anomaly.py`` and a class (``defect_class_of``); its score map is kept with the version
    (``maps/<image id>.npy``, float16 patch grid). The images kept to measure get no suggestion, no level and
@@ -727,8 +729,13 @@ def learn_steps(
     if worker_op(python, choice, "predict", component, inputs, folder, context, limits) is None:
         return {"cancelled": True}
     scores = read_scores(out, "image_scores.npy", "ids.json")
+    to_predict = [
+        image_id for image_id in todo if not kept_to_measure(entries.get(image_id)) and image_id in scores
+    ]
     levels = calibrate_levels(
-        list(leave_one_out.values()), [scores[image_id] for image_id in defects if image_id in scores]
+        list(leave_one_out.values()),
+        [scores[image_id] for image_id in defects if image_id in scores],
+        [scores[image_id] for image_id in to_predict],
     )
     threshold = levels.threshold.value
     measured = measure_kept(entries, todo, scores, normal, near, threshold)
@@ -736,13 +743,7 @@ def learn_steps(
     number = reserve_number(project_dir)
     target = version_dir(project_dir, number)
     shutil.copyfile(out / BANK_FILE, target / BANK_FILE)
-    suggested_ids = (
-        []
-        if threshold is None
-        else [
-            image_id for image_id in todo if not kept_to_measure(entries.get(image_id)) and image_id in scores
-        ]
-    )
+    suggested_ids = [] if threshold is None else to_predict
     defect_classes = [item.id for item in project.classes_of(annotation_type) if not item.reserved]
     nearest = nearest_defects(root, suggested_ids, defects) if len(defect_classes) > 1 else {}
     guesses = [

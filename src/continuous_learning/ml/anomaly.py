@@ -15,7 +15,9 @@ measures them:
   scores of the Normal images and the scores of the images labelled with a defect class (never in the bank).
   **Likely abnormal** from the lowest score above the threshold from which the answers are at least
   ``LIKELY_MIN_ANSWERS`` and the Wilson lower bound (``LIKELY_Z``) of their share of defect images is at least
-  ``LIKELY_PRECISION``; **Likely normal** up to the highest score at or below the threshold from which down
+  ``LIKELY_PRECISION``, and the same share at the mix of images expected in use (``expected_precision``,
+  weighted by ``expected_defect_share`` of the images to predict) is at least ``LIKELY_PRECISION`` too;
+  **Likely normal** up to the highest score at or below the threshold from which down
   the same holds for the share of Normal images. Without such a score every answer on that side is Uncertain
   and ``missing_defect_images`` or ``missing_normal_images`` says about how many more labelled images would be
   enough (a hint, as ``box_levels.missing_images``); with no defect image labelled nothing is Likely abnormal.
@@ -32,12 +34,14 @@ from dataclasses import dataclass
 import numpy as np
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.box_levels import OUTLOOK_MAX_IMAGES, score_calibration
+from continuous_learning.ml.box_levels import OUTLOOK_MAX_IMAGES
 from continuous_learning.ml.heads import (
     LIKELY,
     LIKELY_MIN_ANSWERS,
     LIKELY_OK,
     LIKELY_PRECISION,
+    LIKELY_TOO_FEW,
+    LIKELY_UNREACHABLE,
     UNCERTAIN,
     wilson_lower,
 )
@@ -59,6 +63,10 @@ NORMAL = "normal"  # the side of an answer
 ABNORMAL = "abnormal"
 NO_THRESHOLD = "no_threshold"  # status of both sides below ``MIN_NORMAL`` Normal scores
 NO_DEFECT = "no_defect_images"  # status of the abnormal side with no image labelled with a defect class
+MIN_PREDICTED = 10  # images to predict below which the expected share of defects is the labelled one
+PREDICTED = "predicted"  # the expected share of defect images was estimated on the images to predict
+LABELLED = "labelled"  # it is the share among the labelled images
+MIN_SEPARATION = 0.1  # least gap of the shares above the threshold (defect minus Normal) to estimate it
 
 
 @dataclass(frozen=True)
@@ -105,6 +113,10 @@ class Levels:
         normal: the same for the normal side.
         missing_defect_images: about how many more defect images would let some answer be Likely abnormal.
         missing_normal_images: the same in Normal images for Likely normal (or for a threshold at all).
+        defect_share: the expected share of defect images the levels were weighted by (None without a
+            threshold).
+        share_from: where that share comes from: ``predicted`` (estimated on the images to predict) or
+            ``labelled`` (the labelled images); None without a threshold.
     """
 
     threshold: Threshold
@@ -114,13 +126,15 @@ class Levels:
     normal: JsonObject
     missing_defect_images: int | None
     missing_normal_images: int | None
+    defect_share: float | None = None
+    share_from: str | None = None
 
     def to_json(self) -> JsonObject:
         """Give the levels as a version card can store them (cut points null when no answer is Likely).
 
         Returns:
             ``{threshold, median, normal_images, likely_abnormal, likely_normal, abnormal, normal,
-            missing_images: {defect, normal}}``.
+            missing_images: {defect, normal}, defect_share: {value, from}}``.
         """
         return {
             "threshold": self.threshold.value,
@@ -131,6 +145,10 @@ class Levels:
             "abnormal": self.abnormal,
             "normal": self.normal,
             "missing_images": {"defect": self.missing_defect_images, "normal": self.missing_normal_images},
+            "defect_share": {
+                "value": None if self.defect_share is None else round(self.defect_share, 4),
+                "from": self.share_from,
+            },
         }
 
 
@@ -147,19 +165,24 @@ def _finite(scores: Sequence[float]) -> np.ndarray:
     return values[np.isfinite(values)]
 
 
-def missing_answers(hits: np.ndarray, others: np.ndarray, total: int) -> int | None:
+def missing_answers(
+    hits: np.ndarray, others: np.ndarray, total: int, other_total: int, share: float | None
+) -> int | None:
     """Say about how many more images of one side would let a cut on it reach the rule of Likely.
 
     Only a hint for the screen, never part of the rule. Each cut keeps ``hits`` of the ``total`` images of the
     side and ``others`` images of the other side beyond it; the new images land beyond each cut in the share
     measured so far (``hits / total``) while the others stay as they are, the most favourable case of the cut,
     so the screen says "at least about". With no image of the side yet (``total`` 0) the new images are taken
-    beyond every answer. The smallest number over the cuts wins.
+    beyond every answer. The smallest number over the cuts wins; each is checked with the rule of ``_side``.
 
     Args:
         hits: per cut, the images of the side beyond it.
         others: per cut, the images of the other side beyond it.
         total: the images of the side in all.
+        other_total: the images of the other side in all.
+        share: the expected share of the side's images among the images to predict; None for the share of
+            the labelled images once the new ones are added.
 
     Returns:
         The images to add (at least 1); None when no number up to ``OUTLOOK_MAX_IMAGES`` is enough.
@@ -167,44 +190,147 @@ def missing_answers(hits: np.ndarray, others: np.ndarray, total: int) -> int | N
     more = np.arange(1, OUTLOOK_MAX_IMAGES + 1, dtype=np.float64)[:, None]
     if total > 0:
         kept = hits.astype(np.float64)[None, :] * (total + more) / total
-        rest = others.astype(np.float64)[None, :]
+        rest = np.broadcast_to(others.astype(np.float64)[None, :], kept.shape)
     else:
-        kept, rest = more, np.zeros((1, 1))
+        kept, rest = more, np.zeros(more.shape)
     count = kept + rest
-    enough = count >= LIKELY_MIN_ANSWERS
-    bound = wilson_lower(np.where(enough, kept, 0.0), np.where(enough, count, 1.0))
-    rows = np.flatnonzero((enough & (bound >= LIKELY_PRECISION)).any(axis=1))
+    expected = (total + more) / (total + more + other_total) if share is None else np.full(more.shape, share)
+    bound = np.minimum(
+        expected_precision(kept, rest, expected, total + more, other_total),
+        wilson_lower(kept, np.maximum(count, 1.0)),
+    )
+    rows = np.flatnonzero(((count >= LIKELY_MIN_ANSWERS) & (bound >= LIKELY_PRECISION)).any(axis=1))
     return int(more[rows[0], 0]) if len(rows) else None
 
 
-def _side(scores: np.ndarray, right: np.ndarray, total: int) -> tuple[float, JsonObject, int | None]:
+def expected_defect_share(
+    normal: np.ndarray, defect: np.ndarray, predicted: np.ndarray, threshold: float
+) -> float | None:
+    """Estimate the share of defect images among the images to predict.
+
+    The share above the threshold of the images to predict mixes the share of defect images found there
+    (``found``, from the labelled defect images) and of Normal images flagged there (``false``, from the
+    leave-one-out Normal scores); solving the mix gives the share of defect images (adjusted count). With
+    fewer than ``MIN_PREDICTED`` images to predict, no defect image or the two shares closer than
+    ``MIN_SEPARATION`` there is no estimate (the levels then use the share of the labelled images).
+
+    Args:
+        normal: the leave-one-out Normal scores.
+        defect: the scores of the images labelled with a defect class.
+        predicted: the scores of the images to predict.
+        threshold: the threshold.
+
+    Returns:
+        The expected share of defect images, from 0 to 1; None without an estimate.
+    """
+    if predicted.size < MIN_PREDICTED or not defect.size or not normal.size:
+        return None
+    found, false = float(np.mean(defect > threshold)), float(np.mean(normal > threshold))
+    if found - false < MIN_SEPARATION:
+        return None
+    return float(np.clip((float(np.mean(predicted > threshold)) - false) / (found - false), 0.0, 1.0))
+
+
+def expected_precision(
+    hits: np.ndarray,
+    wrong: np.ndarray,
+    share: float | np.ndarray,
+    side_total: int | np.ndarray,
+    other_total: int,
+) -> np.ndarray:
+    """Give a lower bound of the share of right answers beyond each cut, at the expected mix of images.
+
+    The answers beyond a cut are right in the share of the side's images found there and wrong in the share
+    of the other side's images there, each weighted by its expected share among the images to predict
+    (``share`` and ``1 - share``), not by the mix of the labelled images. Both shares are taken at their
+    Wilson bound (``LIKELY_Z``), the lower one for the side and the upper one for the other side, so a cut
+    with no wrong answer out of few images of the other side is not taken as perfect.
+
+    Args:
+        hits: per cut, the images of the side beyond it.
+        wrong: per cut, the images of the other side beyond it.
+        share: the expected share of the side's images among the images to predict (or one per row).
+        side_total: the images of the side in all (or one per row).
+        other_total: the images of the other side in all (0: its share beyond any cut is taken as 1).
+
+    Returns:
+        The bound per cut.
+    """
+    sides = np.broadcast_to(np.maximum(np.asarray(side_total, np.float64), 1.0), hits.shape)
+    found = wilson_lower(hits.astype(np.float64), sides)
+    if other_total:
+        kept = np.full(wrong.shape, float(other_total))
+        false = 1.0 - wilson_lower(kept - wrong.astype(np.float64), kept)
+    else:
+        false = np.ones(wrong.shape)
+    right = share * found
+    total = right + (1.0 - share) * false
+    return np.asarray(np.where(total > 0, right / np.where(total > 0, total, 1.0), 0.0))
+
+
+def _side(
+    scores: np.ndarray, right: np.ndarray, total: int, other_total: int, share: float | None
+) -> tuple[float, JsonObject, int | None]:
     """Calibrate one side, its answers ranked from the most typical of it (the largest score).
+
+    The cut is the lowest score from which the answers beyond it are at least ``LIKELY_MIN_ANSWERS`` and both
+    the Wilson lower bound of their share of right answers (the rule of classification and boxes) and the
+    bound of ``expected_precision`` (the same at the mix expected among the images to predict) are at least
+    ``LIKELY_PRECISION``.
 
     Args:
         scores: the answers on the side, larger meaning more typical of the side.
         right: 1 for an image of the side, 0 for one of the other.
         total: the images of the side in all (on both sides of the threshold).
+        other_total: the images of the other side in all.
+        share: the expected share of the side's images among the images to predict; None for their share
+            among the labelled images.
 
     Returns:
-        The cut (infinity when no answer is Likely), what ``box_levels.score_calibration`` found and, without
-        a cut, the hint of ``missing_answers``.
+        The cut (infinity when no answer is Likely), what the calibration found (``status``, ``answers``,
+        ``precision`` of the labelled answers beyond the cut and its ``expected`` bound) and, without a cut,
+        the hint of ``missing_answers``.
     """
-    cut, found = score_calibration(scores, right)
-    if found["status"] == LIKELY_OK:
-        return cut, found, None
     order = np.argsort(-scores, kind="stable")
     ranked = scores[order]
-    ends = np.flatnonzero(np.append(ranked[1:] < ranked[:-1], True)) if ranked.size else np.zeros(0, np.int64)
-    hits = np.cumsum(right[order])[ends]
-    return cut, found, missing_answers(hits, ends + 1 - hits, total)
+    count = np.arange(1, len(scores) + 1)
+    hits = np.cumsum(right[order])
+    ends = np.append(ranked[1:] < ranked[:-1], True) if ranked.size else np.zeros(0, dtype=bool)
+    found: JsonObject = {"status": LIKELY_TOO_FEW, "answers": int(len(scores)), "precision": None}
+    if len(scores) >= LIKELY_MIN_ANSWERS:
+        weight = total / (total + other_total) if share is None else share
+        bound = expected_precision(hits, count - hits, weight, total, other_total)
+        plain = wilson_lower(hits.astype(np.float64), count.astype(np.float64))
+        valid = np.flatnonzero(
+            ends & (count >= LIKELY_MIN_ANSWERS) & (plain >= LIKELY_PRECISION) & (bound >= LIKELY_PRECISION)
+        )
+        if len(valid):
+            last = int(valid[-1])
+            return (
+                float(ranked[last]),
+                {
+                    "status": LIKELY_OK,
+                    "answers": int(count[last]),
+                    "precision": round(float(hits[last] / count[last]), 4),
+                    "expected": round(float(bound[last]), 4),
+                },
+                None,
+            )
+        found = {"status": LIKELY_UNREACHABLE, "answers": 0, "precision": None}
+    at = np.flatnonzero(ends)
+    return float("inf"), found, missing_answers(hits[at], at + 1 - hits[at], total, other_total, share)
 
 
-def calibrate_levels(normal_scores: Sequence[float], defect_scores: Sequence[float]) -> Levels:
+def calibrate_levels(
+    normal_scores: Sequence[float], defect_scores: Sequence[float], predicted_scores: Sequence[float] = ()
+) -> Levels:
     """Choose the threshold and calibrate both levels on the out-of-sample answers.
 
     Args:
         normal_scores: the leave-one-out score of each Normal image (never one kept to measure).
         defect_scores: the score of each image labelled with a defect class (never one kept to measure).
+        predicted_scores: the scores of the images to predict, only to estimate their share of defect images
+            (``expected_defect_share``).
 
     Returns:
         The levels. Below ``MIN_NORMAL`` Normal scores both sides are ``no_threshold`` and
@@ -217,16 +343,34 @@ def calibrate_levels(normal_scores: Sequence[float], defect_scores: Sequence[flo
         empty: JsonObject = {"status": NO_THRESHOLD, "answers": 0, "precision": None}
         missing = MIN_NORMAL - threshold.normal_images
         return Levels(threshold, float("inf"), float("-inf"), empty, dict(empty), None, missing)
+    share = expected_defect_share(normal, defect, _finite(predicted_scores), threshold.value)
+    normal_share = None if share is None else 1.0 - share
     scores = np.concatenate([normal, defect])
     is_defect = np.concatenate([np.zeros(normal.size, np.int64), np.ones(defect.size, np.int64)])
     above = scores > threshold.value
     if defect.size:
-        likely_abnormal, abnormal, missing_defect = _side(scores[above], is_defect[above], int(defect.size))
+        likely_abnormal, abnormal, missing_defect = _side(
+            scores[above], is_defect[above], int(defect.size), int(normal.size), share
+        )
     else:
-        likely_abnormal, missing_defect = float("inf"), missing_answers(np.zeros(0), np.zeros(0), 0)
+        likely_abnormal = float("inf")
+        missing_defect = missing_answers(np.zeros(0), np.zeros(0), 0, int(normal.size), None)
         abnormal = {"status": NO_DEFECT, "answers": int(above.sum()), "precision": None}
-    low, normal_found, missing_normal = _side(-scores[~above], 1 - is_defect[~above], int(normal.size))
-    return Levels(threshold, likely_abnormal, -low, abnormal, normal_found, missing_defect, missing_normal)
+    low, normal_found, missing_normal = _side(
+        -scores[~above], 1 - is_defect[~above], int(normal.size), int(defect.size), normal_share
+    )
+    weighted = defect.size / (normal.size + defect.size) if share is None else share
+    return Levels(
+        threshold,
+        likely_abnormal,
+        -low,
+        abnormal,
+        normal_found,
+        missing_defect,
+        missing_normal,
+        float(weighted),
+        PREDICTED if share is not None else LABELLED,
+    )
 
 
 def level_of(score: float, levels: Levels) -> tuple[str, str]:

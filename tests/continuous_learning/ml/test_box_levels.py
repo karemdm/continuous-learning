@@ -88,15 +88,15 @@ def test_calibration_outcomes_join_the_parts_in_order():
 
 def test_held_out_support_boxes_reach_likely_where_the_validation_alone_cannot():
     validation = (np.array([0.8, 0.6, 0.4]), np.array([1, 1, 0]))
-    support = (np.linspace(0.95, 0.5, 12), np.array([1] * 11 + [0]))
+    support = (np.linspace(0.95, 0.5, 45), np.array([1] * 44 + [0]))  # one wrong: 42 boxes needed at least
     assert math.isinf(score_calibration(*validation)[0])
     threshold, info = score_calibration(*calibration_outcomes(validation, support))
     assert info["status"] == "calibrated" and 0.5 <= threshold <= 0.95
 
 
 def test_needed_answers_grow_as_the_share_nears_the_precision():
-    assert needed_answers(1.0, 0) == 10  # never below the least number of boxes
-    assert needed_answers(1.0, 25) == 25
+    assert needed_answers(1.0, 0) == 25  # all right: the one-sided 95% bound needs 25 boxes
+    assert needed_answers(1.0, 30) == 30  # never below the boxes there are
     assert needed_answers(0.95, 0) > needed_answers(1.0, 0)
     assert needed_answers(0.99, 0) < needed_answers(0.95, 0)
     assert needed_answers(0.9, 0) is None and needed_answers(0.5, 0) is None
@@ -104,17 +104,17 @@ def test_needed_answers_grow_as_the_share_nears_the_precision():
 
 
 def test_missing_images_follow_the_rate_of_known_boxes_per_image():
-    # 4 right boxes from 8 images: 10 boxes are needed, so 6 more at half a box per image is 12 images
-    assert missing_images(np.array([0.9, 0.8, 0.7, 0.6]), np.array([1, 1, 1, 1]), 8) == 12
-    assert missing_images(np.array([0.9]), np.array([1]), 1) == 9
+    # 4 right boxes from 8 images: 25 boxes are needed, so 21 more at half a box per image is 42 images
+    assert missing_images(np.array([0.9, 0.8, 0.7, 0.6]), np.array([1, 1, 1, 1]), 8) == 42
+    assert missing_images(np.array([0.9]), np.array([1]), 1) == 24
 
 
 def test_missing_images_count_from_the_best_scores_only():
-    # the 6 best are right; the 6 below are wrong: the best part must reach 10 boxes, so the whole 20
+    # the 6 best are right; the 6 below are wrong: the best part must reach 25 boxes, so the whole 50
     scores = np.linspace(0.95, 0.4, 12)
     right = np.array([1] * 6 + [0] * 6)
     assert math.isinf(score_calibration(scores, right)[0])
-    assert missing_images(scores, right, 12) == 8
+    assert missing_images(scores, right, 12) == 38
 
 
 def test_missing_images_give_no_number_when_more_of_the_same_would_not_be_enough():

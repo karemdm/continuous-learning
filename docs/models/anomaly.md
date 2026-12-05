@@ -33,35 +33,51 @@ check set).
 **Levels, in words** (`ml/anomaly.py`): the threshold decides the side, normal or abnormal; the level has the same
 guarantee as in classification and for boxes. The out-of-sample answers are the leave-one-out scores of the Normal
 images and the scores of the images labelled with a defect class (never in the bank). **Likely abnormal** starts at
-the lowest score above the threshold from which the answers are at least 10 and the Wilson lower bound of their
-share of defect images is at least 0.9; **Likely normal** is the same rule from the bottom, on the share of Normal
-images (`LIKELY_MIN_ANSWERS`, `LIKELY_Z` and `LIKELY_PRECISION` of `heads.py`). Without such a score every answer on
-that side is Uncertain and Label says about how many more defect or Normal images are missing, as for boxes; with no
-image labelled with a defect class nothing is Likely abnormal. Below 5 Normal images there is no threshold and no
-suggestion. There is no "Don't know": an image unlike everything is what the type looks for. The score map is drawn
-on one scale per version, 0 at the median Normal score `m` and 1 at `t + (t - m)`, clipped, never stretched per
-image.
+the lowest score above the threshold from which the answers are at least 10 and two bounds reach 0.9:
+
+- the Wilson lower bound (one-sided 95%) of their share of defect images, the rule of classification and boxes;
+- the same share at the mix of images expected in use: the share of defect images found beyond the cut (its Wilson
+  lower bound) and the share of Normal images flagged there (its Wilson upper bound) are weighted by the share of
+  defect images expected among the images to predict, not by the mix of the labelled images. That share is
+  estimated from the scores of the images to predict (the share above the threshold, corrected by how many defects
+  and Normal images pass it, an adjusted count); with fewer than 10 images to predict, or when the threshold does
+  not separate the labelled images, it is the share among the labelled images. The images kept to measure never
+  enter it.
+
+The upper bound of the Normal images flagged is what keeps a cut with no wrong answer out of few Normal images from
+looking perfect: when defects are rare among the images to predict, Likely abnormal needs many Normal images that
+all stay below the cut, and without them it is Uncertain. **Likely normal** is the same rule from the bottom, on
+the share of Normal images (`LIKELY_MIN_ANSWERS`, `LIKELY_Z` and `LIKELY_PRECISION` of `heads.py`). The card keeps
+the share used (`levels.defect_share`: `value`, and `from` `predicted` or `labelled`) and, per side, the share of
+right labelled answers beyond the cut (`precision`) and the weighted bound (`expected`). Without such a score every
+answer on that side is Uncertain and Label says about how many more defect or Normal images are missing, as for
+boxes; with no image labelled with a defect class nothing is Likely abnormal. Below 5 Normal images there is no
+threshold and no suggestion. There is no "Don't know": an image unlike everything is what the type looks for.
+The score map is drawn on one scale per version, 0 at the median Normal score `m` and 1 at `t + (t - m)`, clipped,
+never stretched per image.
 
 **Leave-one-out by physical part** (`ml/anomaly_learn.py`): the leave-one-out score of a Normal image leaves out
 every image of the same physical part, not only the image itself. The part is the import folder when the Normal
 images span at least 5 folders and no folder holds half of them, joined with the near-duplicate groups; otherwise the
 near-duplicate group; otherwise the image alone. The version card says which rule was used (`bank.left_out`).
 
-**Measured** (the app's own worker, 448 px, ViT-S/14, mask `auto`, one seeded split): half of the images (by
-physical part for KolektorSDD, by image for Magnetic Tile) give the bank (a sample of their Normal images, left out
-by part on KolektorSDD; Magnetic Tile keeps its Normal images in one folder, so by image) and the labelled defect
-images the levels are calibrated on; the other half is kept to measure. Share of right answers:
+**Measured** (the app's own worker, 448 px, ViT-S/14, mask `auto`; seeded splits in halves, by physical part for
+KolektorSDD and by image for Magnetic Tile): one half gives the bank (a sample of its Normal images, left out by
+part on KolektorSDD, by image on Magnetic Tile) and the labelled defect images the levels are calibrated on; the
+other half is the images to predict, whose scores give the expected share of defect images and whose labels give
+the share of right answers below. "Labelled mix" is the rule without the weighting.
 
-| Set | Kept to measure (Normal / defect) | Image AUROC | Likely abnormal | Likely normal |
+| Set, split | To predict (Normal / defect) | Image AUROC | Likely abnormal | Likely normal |
 |---|---|---|---|---|
-| KolektorSDD (KSDD1), bank 100 Normal of 25 parts, 27 defect images | 175 / 25 | 97.9 | 14 of 19 (74%) | 165 of 167 (99%) |
-| Magnetic Tile, bank 150 Normal, 191 defect images | 471 / 201 | 93.3 | 100 of 109 (92%) | 366 of 374 (98%) |
+| KolektorSDD (KSDD1), seed 0: bank 100 Normal of 25 parts, 26 defect images | 174 / 26 | 99.0 | Uncertain only (`unreachable`) | 163 of 164 (99%) |
+| Magnetic Tile, seed 0: bank 150 Normal, 193 defect images | 473 / 199 | 95.1 | 85 of 90 (94%); labelled mix 104 of 117 (89%) | 222 of 223 (100%) |
 
-Likely normal holds the 90% aim on both sets and Likely abnormal on Magnetic Tile. On KolektorSDD Likely abnormal
-stays below it, and leaving out the whole part gives the same levels as leaving out the image: the views of a part
-are different sections, not copies, so the leave-one-out scores were not optimistic. The cut of Likely abnormal rests
-on 17 answers of the calibrated half, all defect images, while the measured half has 7 Normal images per defect image
-against 3.7, so 5 Normal images pass the cut [Estimate: the cause, from these counts].
+On KolektorSDD the calibrated half has 26 defect images: one-sided 95% needs at least 25 defects beyond the cut
+with no wrong answer, and the 100 Normal images cannot rule out that a few percent of new Normal images pass it,
+which at the expected mix (about 1 defect for 5 Normal images) is too many; so Likely abnormal is honestly
+unreachable there and every abnormal answer is Uncertain. On Magnetic Tile the calibrated half has more than half
+defect images while the images to predict have less than a third: weighting by the expected share moves the cut up
+and keeps the 90% aim where the labelled mix falls below it.
 
 **Measured** (`tools/eval_anomaly.py`, not shipped): the app's own worker on MVTec AD, 1 Normal image per category
 (one seeded draw), 448 px, ViT-S/14, CPU, foreground mask `auto`. Image AUROC (%):

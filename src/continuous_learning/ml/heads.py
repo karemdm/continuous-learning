@@ -35,7 +35,9 @@ Levels of one answer (never a percentage):
   margin from which the *lower confidence bound* (Wilson, ``LIKELY_Z``) of the share of right answers, counted
   from the largest margins down, is still at least 90%, with at least ``LIKELY_MIN_ANSWERS`` answers above it.
   The bound, not the raw share, is used because picking the point where a noisy curve last touches 90% would
-  pick a lucky one and deliver less than 90% on new images. With fewer than ``LIKELY_MIN_SUPPORT`` examples
+  pick a lucky one and deliver less than 90% on new images. ``LIKELY_Z`` is 1.645, the one-sided 95% bound:
+  at least 25 answers, all right, or 42 with one wrong, back a Likely threshold. The same constants hold for
+  boxes (``box_levels.py``) and anomaly (``anomaly.py``). With fewer than ``LIKELY_MIN_SUPPORT`` examples
   the calibration is not trusted: nothing is Likely and the card says so (``likely.status``). The real share
   of right answers among the Likely ones is always measured on the reference labels (``ml/measure.py``).
 - ``uncertain``: everything else. Without a leave-one-out (a class with a single example) every answer is
@@ -68,7 +70,7 @@ DISTANCE_QUANTILE = 0.95
 DISTANCE_HEADROOM = 1.1
 DONT_KNOW_FROM = 5  # examples per class from which "Don't know" exists
 LIKELY_PRECISION = 0.9
-LIKELY_Z = 0.75  # standard errors of the Wilson lower bound of the precision of Likely (tuned, see docs)
+LIKELY_Z = 1.645  # one-sided 95% Wilson lower bound of the precision of Likely (see docs)
 LIKELY_MIN_ANSWERS = 10  # leave-one-out answers a Likely threshold must be backed by
 LIKELY_MIN_SUPPORT = 30  # examples below which no Likely exists
 COMPARE_FROM = 10  # examples per class from which the automatic head compares prototype, ridge and k-NN

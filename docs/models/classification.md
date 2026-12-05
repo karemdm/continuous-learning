@@ -77,18 +77,18 @@ in the cache and switching never recomputes the other one. The card records it a
   only when every class has at least 5 examples.
 - *Likely*: the margin is at least a threshold calibrated by leave-one-out on the support so that the Likely answers
   are right about 90% of the time. The leave-one-out answers are ordered by margin and the threshold is the smallest
-  margin from which the lower confidence bound (Wilson, 0.75 standard errors) of the share of right answers, counted
+  margin from which the lower confidence bound (Wilson, one-sided 95%, z = 1.645) of the share of right answers, counted
   from the largest margins down, is still at least 90%, with at least 10 answers above it. The bound is used, not
   the raw share, because the point where a noisy curve last touches 90% is a lucky one that would deliver less on
   new images. With fewer than 30 examples nothing is Likely and the card says why (`head.likely.status`:
   `calibrated`, `too_few_examples` or `unreachable`; with `loo_answers` and `loo_precision`). The real share of
   right answers among the Likely ones is measured on the reference images (`measure.likely.accuracy`) and is what to
   trust, not the leave-one-out figure.
-  The 0.75 was chosen on a texture dataset (Magnetic Tile, 5 classes, 40 random supports at 10, 20 and 30 examples
-  per class, the rest of the images as the reference): the share of right answers among the Likely ones was 0.91,
-  0.92 and 0.90, against 0.88, 0.89 and 0.88 for the raw share of the leave-one-out answers. It is a target, not a
-  guarantee: a class that has no example yet is answered with confidence by the classes that exist, so the real
-  precision of Likely falls while a class is still missing.
+  The one-sided 95% bound means that a threshold rests on at least 25 leave-one-out answers when all of them
+  are right, 42 with one wrong and 58 with two. A weaker bound would let 10 right answers out of 10 make a
+  threshold, which on small or shifted data delivers less than 90% on new images. The same constants (`LIKELY_PRECISION`, `LIKELY_Z`, `LIKELY_MIN_ANSWERS`) hold for boxes and for the
+  anomaly type. It is a target, not a guarantee: a class that has no example yet is answered with confidence by
+  the classes that exist, so the real precision of Likely falls while a class is still missing.
 - *Uncertain*: everything else, and every answer while a class has a single example.
 
 **What the job writes.** The embeddings are read first (the job `ml_embed` queues the learning when it finishes, and

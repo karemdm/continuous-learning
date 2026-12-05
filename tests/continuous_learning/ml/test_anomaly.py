@@ -26,11 +26,13 @@ def least_count_all_right() -> int:
 
 
 def holds(scores: np.ndarray, is_defect: np.ndarray, cut: float) -> bool:
-    """Whether the answers from a cut up keep the guarantee of Likely abnormal."""
+    """Whether the answers from a cut up keep the guarantee of Likely abnormal, at the labelled mix."""
     kept = scores >= cut
-    count = float(kept.sum())
-    bound = float(wilson_lower(np.array(float(is_defect[kept].sum())), np.array(max(count, 1.0))))
-    return count >= LIKELY_MIN_ANSWERS and bound >= LIKELY_PRECISION
+    defects, normal = int(is_defect.sum()), int((1 - is_defect).sum())
+    hits = np.array([float(is_defect[kept].sum())])
+    wrong = np.array([float(kept.sum()) - hits[0]])
+    bound = anomaly.expected_precision(hits, wrong, defects / (defects + normal), defects, normal)
+    return kept.sum() >= LIKELY_MIN_ANSWERS and float(bound[0]) >= LIKELY_PRECISION
 
 
 def test_no_threshold_below_five_normal_scores():
@@ -52,13 +54,19 @@ def test_threshold_is_the_95th_percentile_times_the_headroom():
 
 
 def test_both_sides_calibrated_when_defects_score_above_every_normal_image():
-    defects = np.linspace(0.5, 0.9, 20)
+    defects = np.linspace(0.5, 0.9, 30)
     levels = anomaly.calibrate_levels(NORMAL_SCORES, defects)
     assert levels.threshold.value == pytest.approx(0.195 * 1.1)
-    assert levels.abnormal == {"status": LIKELY_OK, "answers": 20, "precision": 1.0}
+    assert {key: levels.abnormal[key] for key in ("status", "answers", "precision")} == {
+        "status": LIKELY_OK,
+        "answers": 30,
+        "precision": 1.0,
+    }
+    assert LIKELY_PRECISION <= levels.abnormal["expected"] < 1.0  # no wrong answer, but only 40 Normal images
     assert levels.likely_abnormal == pytest.approx(0.5)
-    assert levels.normal == {"status": LIKELY_OK, "answers": 40, "precision": 1.0}
+    assert levels.normal["status"] == LIKELY_OK and levels.normal["answers"] == 40
     assert levels.likely_normal == pytest.approx(0.2)
+    assert levels.defect_share == pytest.approx(30 / 70) and levels.share_from == anomaly.LABELLED
     assert levels.missing_defect_images is None and levels.missing_normal_images is None
     assert anomaly.level_of(0.1, levels) == (anomaly.NORMAL, LIKELY)
     assert anomaly.level_of(0.21, levels) == (anomaly.NORMAL, UNCERTAIN)
@@ -92,19 +100,54 @@ def test_the_cut_of_likely_abnormal_is_the_lowest_score_that_keeps_the_guarantee
 def test_no_defect_image_means_no_likely_abnormal_and_a_hint():
     levels = anomaly.calibrate_levels(NORMAL_SCORES, [])
     assert levels.abnormal["status"] == anomaly.NO_DEFECT and levels.likely_abnormal == float("inf")
-    assert levels.missing_defect_images == least_count_all_right()
+    missing = levels.missing_defect_images
+    assert missing is not None and missing >= least_count_all_right()
     assert levels.normal["status"] == LIKELY_OK
     assert anomaly.level_of(0.9, levels) == (anomaly.ABNORMAL, UNCERTAIN)
-    assert levels.to_json()["missing_images"] == {"defect": least_count_all_right(), "normal": None}
+    assert levels.to_json()["missing_images"] == {"defect": missing, "normal": None}
+    enough = anomaly.calibrate_levels(NORMAL_SCORES, np.linspace(0.5, 0.8, missing))
+    assert enough.abnormal["status"] == LIKELY_OK
 
 
 def test_few_defect_images_say_how_many_more_are_missing():
     levels = anomaly.calibrate_levels(NORMAL_SCORES, [0.5, 0.6, 0.7, 0.8])
     assert levels.abnormal == {"status": LIKELY_TOO_FEW, "answers": 4, "precision": None}
-    assert levels.missing_defect_images == least_count_all_right() - 4
+    missing = levels.missing_defect_images
+    assert missing is not None and missing >= least_count_all_right() - 4
     assert anomaly.level_of(0.8, levels) == (anomaly.ABNORMAL, UNCERTAIN)
-    more = anomaly.calibrate_levels(NORMAL_SCORES, np.linspace(0.5, 0.8, least_count_all_right()))
+    more = anomaly.calibrate_levels(NORMAL_SCORES, np.linspace(0.5, 0.8, 4 + missing))
     assert more.abnormal["status"] == LIKELY_OK
+    fewer = anomaly.calibrate_levels(NORMAL_SCORES, np.linspace(0.5, 0.8, 4 + missing - 1))
+    assert fewer.abnormal["status"] != LIKELY_OK
+
+
+def test_seventeen_right_answers_of_seventeen_are_not_enough_for_likely():
+    levels = anomaly.calibrate_levels(np.linspace(0.1, 0.2, 100), np.linspace(0.5, 0.8, 17))
+    assert levels.abnormal["status"] == LIKELY_UNREACHABLE
+
+
+def test_the_expected_share_of_defects_comes_from_the_images_to_predict():
+    defects = np.linspace(0.5, 0.9, 30)
+    predicted = np.concatenate([np.full(90, 0.15), np.full(10, 0.6)])
+    threshold = 0.195 * 1.1
+    share = anomaly.expected_defect_share(NORMAL_SCORES, defects, predicted, threshold)
+    assert share == pytest.approx(0.1)
+    assert anomaly.expected_defect_share(NORMAL_SCORES, defects, predicted[:9], threshold) is None
+    assert anomaly.expected_defect_share(NORMAL_SCORES, np.zeros(0), predicted, threshold) is None
+    assert anomaly.expected_defect_share(NORMAL_SCORES, np.full(5, 0.1), predicted, threshold) is None
+    assert anomaly.expected_defect_share(NORMAL_SCORES, defects, np.full(20, 0.1), threshold) == 0.0
+
+
+def test_fewer_defects_to_predict_make_likely_abnormal_harder_and_likely_normal_easier():
+    defects = np.linspace(0.5, 0.9, 30)
+    labelled = anomaly.calibrate_levels(NORMAL_SCORES, defects)
+    assert labelled.abnormal["status"] == LIKELY_OK
+    rare = anomaly.calibrate_levels(NORMAL_SCORES, defects, np.concatenate([np.full(195, 0.15), [0.6] * 5]))
+    assert rare.share_from == anomaly.PREDICTED and rare.defect_share == pytest.approx(0.025)
+    assert rare.abnormal["status"] == LIKELY_UNREACHABLE and rare.likely_abnormal == float("inf")
+    assert rare.normal["expected"] > labelled.normal["expected"]
+    assert rare.to_json()["defect_share"] == {"value": 0.025, "from": anomaly.PREDICTED}
+    assert labelled.to_json()["defect_share"] == {"value": round(30 / 70, 4), "from": anomaly.LABELLED}
 
 
 def test_mixed_scores_above_the_threshold_leave_abnormal_uncertain():
@@ -124,9 +167,11 @@ def test_all_ties_give_no_likely_and_no_endless_hint():
 
 
 def test_missing_answers_edge_cases():
-    assert anomaly.missing_answers(np.array([0]), np.array([5]), 3) is None  # none of the side beyond it
-    assert anomaly.missing_answers(np.array([2]), np.array([0]), 2) == least_count_all_right() - 2
-    assert anomaly.missing_answers(np.zeros(0), np.zeros(0), 0) == least_count_all_right()
+    assert anomaly.missing_answers(np.array([0]), np.array([5]), 3, 40, None) is None  # none of it beyond
+    two = anomaly.missing_answers(np.array([2]), np.array([0]), 2, 0, None)
+    assert two == least_count_all_right() - 2  # nothing on the other side: the plain bound
+    assert anomaly.missing_answers(np.zeros(0), np.zeros(0), 0, 0, None) == least_count_all_right()
+    assert anomaly.missing_answers(np.array([2]), np.array([0]), 2, 40, 0.0) is None  # nothing of it expected
 
 
 def test_the_score_map_has_one_fixed_scale():

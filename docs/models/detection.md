@@ -88,8 +88,9 @@ the consent is a person's) and for a minute after a training on its own ended; a
 4. **Levels**: a box is *Likely* from a score calibrated on the validation boxes and, for a family by example,
    on the support boxes it scored leaving each image out (`support.boxes.jsonl`; out of sample, as the
    leave-one-out answers of classification) (`ml/box_levels.py`): going down
-   from the best score, the lowest score where the boxes kept are at least 10 and the Wilson lower bound of their
-   share of right boxes is at least 0.9; otherwise it is *Uncertain*. An *Uncertain* box with at least 80 % of its area
+   from the best score, the lowest score where the boxes kept are at least 10 and the Wilson lower bound
+   (one-sided 95%, as in classification: at least 25 boxes when all are right) of their share of right boxes is
+   at least 0.9; otherwise it is *Uncertain*. An *Uncertain* box with at least 80 % of its area
    inside a better box of its class (a part of the same object, such as the legs of a person boxed twice) is not
    suggested; NMS keeps such a box because its IoU with the larger one is low. A *Likely* box and a box that scores
    higher than the one around it always stay. This step is for the suggestions only, never for the measure. A validation box is right when it matches a
