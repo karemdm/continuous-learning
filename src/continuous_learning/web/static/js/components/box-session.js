@@ -1,6 +1,8 @@
 /**
  * The writes of the box editor: reading the boxes of an image, keeping its undo and redo history, and saving the
- * whole state of the image (`PUT .../labels/{image}/boxes`) a moment after the last change.
+ * whole state of the image (`PUT .../labels/{image}/boxes`) a moment after the last change. The polygon editor of
+ * the segmentation types uses the same session with `shapes`: its list holds polygons and masks and is saved with
+ * `PUT .../labels/{image}/shapes` (a mask keeps its stored pixels; drawing masks comes with the brush).
  *
  * One image is one state `{rev, boxes, complete, absent}`. A change is drawn at once and saved in the background;
  * quick changes are merged into one write, and a write never overlaps the previous one of the same image, so the
@@ -12,30 +14,92 @@
 
 import { ApiError, api } from "../shell/api.js";
 import { typePath } from "../shell/types.js";
+import { ringBounds } from "./polygon-geometry.js";
 
 const SAVE_DELAY_MS = 300;
 const HISTORY_MAX = 100;
 const DIGITS = 1e6;  // the server rounds coordinates to 1e-6: the screen keeps the same values
 
+/** The kinds of shape of a segmentation type. */
+const SHAPE_KINDS = new Set(["polygon", "mask"]);
+
+/**
+ * Round a coordinate the way the server stores it.
+ * @param {number} value - the coordinate, relative.
+ * @returns {number} the value rounded to 1e-6.
+ */
+function roundOne(value) {
+  return Math.round(value * DIGITS) / DIGITS;
+}
+
+/**
+ * Round the vertices of a ring.
+ * @param {number[][]} ring - the vertices.
+ * @returns {number[][]} the vertices rounded to 1e-6.
+ */
+function roundRing(ring) {
+  return ring.map((point) => point.map(roundOne));
+}
+
+/**
+ * Round the coordinates of one item of a state: the box of a box or a mask, the rings of a polygon.
+ * @param {Object} item - a box, a polygon or a mask.
+ * @returns {Object} the same item rounded to 1e-6 (the box of a polygon follows its rounded vertices).
+ */
+function roundItem(item) {
+  if (item.kind !== "polygon") {
+    return { ...item, bbox: item.bbox.map(roundOne) };
+  }
+  const points = roundRing(item.points);
+  return { ...item, points, holes: (item.holes ?? []).map(roundRing), bbox: ringBounds(points) };
+}
+
 /**
  * Round the coordinates of the boxes of a state the way the server stores them.
  * @param {{boxes: Object[]}} state - a state.
- * @returns {Object} the same state with each `bbox` rounded to 1e-6.
+ * @returns {Object} the same state with each `bbox` (and the vertices of each polygon) rounded to 1e-6.
  */
 export function rounded(state) {
-  return { ...state, boxes: state.boxes.map((box) => ({ ...box, bbox: box.bbox.map((value) => Math.round(value * DIGITS) / DIGITS) })) };
+  return { ...state, boxes: state.boxes.map(roundItem) };
+}
+
+/**
+ * Turn a stored polygon or mask into an item of the editor.
+ * @param {Object} item - the object as the API gives it (`kind`, `class`, `points` and `holes`, or `bbox` and `area`).
+ * @returns {Object} `{id, kind, class_id, bbox, source}` with `points` and `holes` for a polygon and `area` for a mask.
+ */
+export function shapeItem(item) {
+  const common = { id: item.id, kind: item.kind, class_id: item.class_id ?? item.class, source: item.source ?? "human" };
+  if (item.kind === "polygon") {
+    const points = item.points.map((point) => [...point]);
+    return { ...common, points, holes: (item.holes ?? []).map((ring) => ring.map((point) => [...point])), bbox: ringBounds(points) };
+  }
+  return { ...common, bbox: [...item.bbox], area: item.area ?? null };
+}
+
+/**
+ * Write an item of the editor the way `PUT .../shapes` takes it.
+ * @param {Object} item - a polygon or a mask of the editor.
+ * @returns {Object} the shape to send: the rings of a polygon, nothing more for a mask (its pixels stay).
+ */
+export function shapeBody(item) {
+  const common = { id: item.id, class_id: item.class_id, kind: item.kind, source: item.source };
+  return item.kind === "polygon" ? { ...common, points: item.points, holes: item.holes ?? [] } : common;
 }
 
 /**
  * Turn the label the API gives into the state of an image.
  * @param {Object} out - the label (`rev`, `objects`, `complete`, `absent`, `rejected`), from a read or a conflict.
+ * @param {boolean} [shapes=false] - true in a segmentation type: the list holds its polygons and masks.
  * @returns {{rev: number, boxes: Object[], complete: boolean, absent: string[], rejected: Object[]}} the state;
  *   `rejected` lists the suggested boxes a person rejected (`{class_id, model, at, forgotten_at}`), oldest first.
  */
-export function stateFrom(out) {
-  const boxes = (out.objects ?? [])
-    .filter((item) => item.kind === "box")
-    .map((item) => ({ id: item.id, class_id: item.class_id ?? item.class, bbox: [...item.bbox], source: item.source ?? "human" }));
+export function stateFrom(out, shapes = false) {
+  const boxes = shapes
+    ? (out.objects ?? []).filter((item) => SHAPE_KINDS.has(item.kind)).map(shapeItem)
+    : (out.objects ?? [])
+      .filter((item) => item.kind === "box")
+      .map((item) => ({ id: item.id, class_id: item.class_id ?? item.class, bbox: [...item.bbox], source: item.source ?? "human" }));
   const rejected = (out.rejected ?? [])
     .filter((row) => Array.isArray(row.bbox))
     .map((row) => ({ class_id: row.class_id, model: row.model ?? null, at: row.at ?? null, forgotten_at: row.forgotten_at ?? null }));
@@ -56,15 +120,17 @@ export function sameState(a, b) {
  * Create the session.
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project.
- * @param {string} options.type - the annotation type (one whose label is a set of boxes).
+ * @param {string} options.type - the annotation type (one whose label is a set of boxes, or of shapes).
+ * @param {boolean} [options.shapes=false] - true in a segmentation type: polygons and masks, saved with `.../shapes`.
  * @param {Function} options.onSave - called with `"saving"`, `"saved"` or `"error"` (and the error).
  * @param {Function} options.onSaved - called with `(imageId, state)` after a write the server accepted.
  * @param {Function} options.onConflict - called with `(imageId, theirs, mine)` when another tab changed the image.
  * @returns {Object} the session: `load`, `state`, `seen`, `change`, `adopt`, `undo`, `redo`, `canUndo`, `canRedo`,
  *   `keepMine`, `keepTheirs`, `flush` and `pending`.
  */
-export function createBoxSession({ projectId, type, onSave, onSaved, onConflict }) {
+export function createBoxSession({ projectId, type, shapes = false, onSave, onSaved, onConflict }) {
   const base = typePath(projectId, type);
+  const read = (out) => stateFrom(out, shapes);
   /** @type {Map<string, {saved: Object, current: Object, past: Object[], future: Object[], seen: Set<string>, timer: number|null, writing: Promise|null}>} */
   const images = new Map();
 
@@ -103,13 +169,15 @@ export function createBoxSession({ projectId, type, onSave, onSaved, onConflict 
     onSave("saving");
     const body = {
       rev: item.saved.rev,
-      boxes: sending.boxes.map((box) => ({ id: box.id, class_id: box.class_id, bbox: box.bbox, source: box.source })),
+      ...(shapes
+        ? { shapes: sending.boxes.map(shapeBody) }
+        : { boxes: sending.boxes.map((box) => ({ id: box.id, class_id: box.class_id, bbox: box.bbox, source: box.source })) }),
       complete: sending.complete,
       absent: sending.absent,
     };
-    item.writing = api(`${base}/labels/${imageId}/boxes`, { method: "PUT", body, quiet: true }).then(
+    item.writing = api(`${base}/labels/${imageId}/${shapes ? "shapes" : "boxes"}`, { method: "PUT", body, quiet: true }).then(
       (out) => {
-        const saved = stateFrom(out);
+        const saved = read(out);
         const untouched = item.current === sending;  // nothing changed while the write was on its way
         item.saved = { ...sending, rev: saved.rev };
         item.current = untouched ? item.saved : { ...item.current, rev: saved.rev };
@@ -125,7 +193,7 @@ export function createBoxSession({ projectId, type, onSave, onSaved, onConflict 
         item.writing = null;
         if (error instanceof ApiError && error.code === "label_conflict") {
           onSave("saved");
-          onConflict(imageId, stateFrom(error.params.current ?? {}), sending);
+          onConflict(imageId, read(error.params.current ?? {}), sending);
           return;
         }
         onSave("error", error);
@@ -171,7 +239,7 @@ export function createBoxSession({ projectId, type, onSave, onSaved, onConflict 
     async load(imageId) {
       if (!images.has(imageId)) {
         const out = await api(`${base}/labels/${imageId}`, { quiet: true });
-        record(imageId, stateFrom(out));
+        record(imageId, read(out));
       }
       return images.get(imageId).current;
     },
@@ -201,8 +269,8 @@ export function createBoxSession({ projectId, type, onSave, onSaved, onConflict 
      * @returns {Object} the state now.
      */
     adopt(imageId, out) {
-      const item = images.get(imageId) ?? record(imageId, stateFrom(out));
-      const state = stateFrom(out);
+      const item = images.get(imageId) ?? record(imageId, read(out));
+      const state = read(out);
       window.clearTimeout(item.timer);
       item.timer = null;
       item.saved = state;

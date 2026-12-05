@@ -283,3 +283,121 @@
 @media (prefers-reduced-motion: no-preference) {
   .sg-box { transition: opacity 150ms; }
 }
+
+/* ---------- the polygon editor (components/polygon-editor.js, issue #225, design of issue #203 sections 1 and 2) ----------
+   The shapes are an SVG in pixels of the image; --u is one screen pixel in those units, so every line keeps its
+   width in screen pixels at any zoom. A line is the class colour between a black and a white line (the outline
+   sandwich); the selected ring is --selected-on-canvas in the same sandwich, outside the outline. */
+
+.poly-surface {
+  --k: calc(1px / var(--zoom, 1));
+  --handle-hit-px: 24;
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+@media (pointer: coarse), (max-width: 767px) { .poly-surface { --handle-hit-px: 44; } }
+.poly-surface[data-tool="pan"] { pointer-events: none; }
+.poly-surface[data-tool="polygon"] { cursor: crosshair; }
+.canvas-layer.is-peek .poly-surface > * { visibility: hidden; }
+.poly-svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; pointer-events: none; }
+.poly-svg path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.poly-svg path.poly-fill { fill: var(--c); fill-opacity: calc(var(--box-fill, 20) / 100); stroke: none; }
+.poly-white { stroke: var(--handle-fill); stroke-width: calc(var(--u) * 7); }
+.poly-black { stroke: var(--handle-ring); stroke-width: calc(var(--u) * 5); }
+.poly-line { stroke: var(--c); stroke-width: calc(var(--u) * 3); }
+.poly-ring-white { stroke: var(--handle-fill); stroke-width: calc(var(--u) * 15); }
+.poly-ring-selected { stroke: var(--selected-on-canvas); stroke-width: calc(var(--u) * 13); }
+.poly-ring-black { stroke: var(--handle-ring); stroke-width: calc(var(--u) * 9); }
+.poly-shape.is-hovered path.poly-fill { fill-opacity: calc(var(--box-fill, 20) / 100 + var(--mask-hover-boost)); }
+.poly-shape.is-selected path.poly-fill { fill-opacity: calc(var(--box-fill, 20) / 100 + var(--mask-select-boost)); }
+.poly-shape.is-dimmed { opacity: var(--overlay-dim); }
+.poly-svg path.poly-hole { stroke: none; }
+.poly-hatch-white { fill: var(--handle-fill); }
+.poly-hatch-black { fill: var(--handle-ring); }
+.poly-mask-fill { fill: var(--c); fill-opacity: calc(var(--box-fill, 20) / 100); }
+.poly-shape.is-hovered .poly-mask-fill { fill-opacity: calc(var(--box-fill, 20) / 100 + var(--mask-hover-boost)); }
+.poly-shape.is-selected .poly-mask-fill { fill-opacity: calc(var(--box-fill, 20) / 100 + var(--mask-select-boost)); }
+/* the polygon being drawn: solid 2 px class line with the halo, the rubber band at 60 %, a 1 px ghost edge back */
+.poly-draft .poly-white { stroke-width: calc(var(--u) * 4); }
+.poly-draft-line { stroke: var(--c); stroke-width: calc(var(--u) * 2); }
+.poly-band { stroke: color-mix(in srgb, var(--c) 60%, transparent); stroke-width: calc(var(--u) * 2); }
+.poly-ghost { stroke: var(--handle-fill); stroke-width: var(--u); stroke-opacity: 0.8; }
+
+.poly-chips, .poly-handles { position: absolute; inset: 0; pointer-events: none; }
+.poly-anchor { position: absolute; pointer-events: none; }
+.poly-anchor.is-dimmed { opacity: var(--overlay-dim); }
+.poly-anchor.is-selected > .box-chip:not(.is-inside) { margin-block-end: calc(var(--k) * 13); }  /* above the ring */
+/* a vertex: 12 px white circle with a 1.5 px black ring and a 1 px white halo; hit area 24 px (44 on touch) */
+.poly-vertex {
+  position: absolute;
+  z-index: 2;
+  inline-size: calc(var(--k) * 12);
+  block-size: calc(var(--k) * 12);
+  box-sizing: border-box;
+  translate: -50% -50%;
+  border: calc(var(--k) * 1.5) solid var(--handle-ring);
+  border-radius: 50%;
+  background: var(--handle-fill);
+  box-shadow: 0 0 0 calc(var(--k) * 1) var(--handle-fill);
+  pointer-events: auto;
+  cursor: move;
+}
+.poly-vertex::before {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  inline-size: calc(var(--k) * var(--handle-hit-px));
+  block-size: calc(var(--k) * var(--handle-hit-px));
+  translate: -50% -50%;
+  border-radius: 50%;
+}
+.poly-vertex.is-picked { background: var(--selected-on-canvas); box-shadow: 0 0 0 calc(var(--k) * 1) var(--handle-fill), 0 0 0 calc(var(--k) * 3) var(--handle-ring); }
+.poly-vertex.is-draft { pointer-events: none; }
+/* the first vertex while drawing: 16 px, a ring of --selected-on-canvas when the pointer can close the polygon there */
+.poly-vertex.is-first { inline-size: calc(var(--k) * 16); block-size: calc(var(--k) * 16); }
+.poly-vertex.is-first.is-ready { box-shadow: 0 0 0 calc(var(--k) * 1) var(--handle-fill), 0 0 0 calc(var(--k) * 3) var(--selected-on-canvas), 0 0 0 calc(var(--k) * 4) var(--handle-ring); }
+/* the handle of an edge: a hollow 8 px circle at the nearest point of the edge; a click or a drag adds a vertex */
+.poly-edge {
+  position: absolute;
+  z-index: 1;
+  inline-size: calc(var(--k) * 8);
+  block-size: calc(var(--k) * 8);
+  box-sizing: border-box;
+  translate: -50% -50%;
+  border: calc(var(--k) * 2) solid var(--handle-fill);
+  border-radius: 50%;
+  box-shadow: 0 0 0 calc(var(--k) * 1) var(--handle-ring), inset 0 0 0 calc(var(--k) * 1) var(--handle-ring);
+  pointer-events: auto;
+  cursor: copy;
+}
+.poly-edge::before { content: ""; position: absolute; inset: 50% auto auto 50%; inline-size: calc(var(--k) * 16); block-size: calc(var(--k) * 16); translate: -50% -50%; }
+/* where the pointer snaps: a ring of --selected-on-canvas around the vertex or edge point it found */
+.poly-snap {
+  position: absolute;
+  z-index: 3;
+  inline-size: calc(var(--k) * 18);
+  block-size: calc(var(--k) * 18);
+  box-sizing: border-box;
+  translate: -50% -50%;
+  border: calc(var(--k) * 2) solid var(--selected-on-canvas);
+  border-radius: 50%;
+  box-shadow: 0 0 0 calc(var(--k) * 1) var(--handle-ring), inset 0 0 0 calc(var(--k) * 1) var(--handle-ring);
+  pointer-events: none;
+}
+/* the 12 px class swatch beside the crosshair */
+.poly-swatch {
+  position: absolute;
+  z-index: 3;
+  inline-size: calc(var(--k) * 12);
+  block-size: calc(var(--k) * 12);
+  box-sizing: border-box;
+  translate: calc(var(--k) * 10) calc(var(--k) * 10);
+  background: var(--c);
+  border: calc(var(--k) * 1) solid var(--handle-ring);
+  box-shadow: 0 0 0 calc(var(--k) * 1) var(--handle-fill);
+  pointer-events: none;
+}
+.poly-snap[hidden], .poly-swatch[hidden] { display: none; }

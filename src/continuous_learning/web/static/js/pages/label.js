@@ -1,14 +1,13 @@
 /**
  * The Label page (`#/p/<id>/label[/<task>/<job>]`): labelling the images of the project one by one. The router makes
  * the project of the address the current one before it draws the page; the real work is in
- * `components/label-screen.js` (classes of the whole image) and `components/box-screen.js` (boxes).
+ * `components/label-screen.js` (classes of the whole image) and `components/box-screen.js` (boxes, polygons and masks).
  * @module pages/label
  */
 
 import { mountBoxes } from "../components/box-screen.js";
 import { mountLabel } from "../components/label-screen.js";
 import { mountSplitter } from "../components/label-splitter.js";
-import { drawTypeSoon } from "../components/type-soon.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { startLoading } from "../shell/loading.js";
@@ -47,13 +46,9 @@ export function showLabel(root, restart, scope = null) {
       if (signal.aborted) {
         return undefined;
       }
-      if (SHAPE_TYPES.has(project.type)) {  // polygons and masks have no drawing tools on this screen: a calm notice
-        stopLoading();
-        root.querySelector("#label-loading").hidden = true;
-        root.querySelector("#label-app").before(drawTypeSoon(project.id, "label"));
-        return undefined;
-      }
-      return BOX_TYPES.has(project.type) ? mountBoxes(root, project, signal, scope, restart) : mountLabel(root, project, signal, scope);
+      // boxes, and the polygons and masks of segmentation (issue #225), share the workspace of shapes
+      const drawn = BOX_TYPES.has(project.type) || SHAPE_TYPES.has(project.type);
+      return drawn ? mountBoxes(root, project, signal, scope, restart) : mountLabel(root, project, signal, scope);
     },
     (error) => {
       if (signal.aborted) {

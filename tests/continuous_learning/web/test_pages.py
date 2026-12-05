@@ -427,9 +427,18 @@ def test_the_canvas_has_the_five_layers_in_order_and_the_filter_is_view_only():
 def test_the_tool_rail_lists_only_tools_that_exist_and_the_tabs_only_panels_that_exist():
     tools = read_static("js", "components", "label-tools.js")
     assert re.search(r"export const TOOLS = \{\s*classification: \[\{", tools)
-    # classification has one tool, detection Select, Box and Pan; polygons and the brush join later
-    assert tools.count('{ id: "') == 4
-    assert re.findall(r'\{ id: "([a-z]+)", icon', tools) == ["classify", "select", "box", "pan"]
+    # classification has one tool, detection Select, Box and Pan, segmentation Select, Polygon and Pan
+    assert tools.count('{ id: "') == 7
+    assert re.findall(r'\{ id: "([a-z]+)", icon', tools) == [
+        "select",
+        "polygon",
+        "pan",
+        "classify",
+        "select",
+        "box",
+        "pan",
+    ]
+    assert "instance_segmentation: SHAPE_TOOLS" in tools and "semantic_segmentation: SHAPE_TOOLS" in tools
     screen = read_static("js", "components", "label-screen.js")
     ids = re.findall(r'\{ id: "([a-z]+)", label: "ui\.label\.(?:classes|tab\.[a-z]+)"', screen)
     assert ids == ["classes", "info"]
@@ -2303,7 +2312,7 @@ def test_a_type_of_boxes_opens_the_box_editor_with_its_three_tabs():
 
 def test_the_box_screen_registers_every_shortcut_of_the_design():
     screen = read_static("js", "components", "box-screen.js")
-    described = set(re.findall(r't\("ui\.boxes\.keys\.([a-z_]+)"\)', screen))
+    described = set(re.findall(r'(?:t|say)\("ui\.boxes\.keys\.([a-z_]+)"\)', screen))
     assert described == {
         "select",
         "box",
@@ -2520,7 +2529,9 @@ def test_the_class_sheet_of_draw_mode_has_three_detents_and_reuses_the_picker():
 
 def test_the_box_session_saves_the_whole_image_with_its_revision():
     session = read_static("js", "components", "box-session.js")
-    assert "`${base}/labels/${imageId}/boxes`" in session and 'method: "PUT"' in session
+    assert (
+        '`${base}/labels/${imageId}/${shapes ? "shapes" : "boxes"}`' in session and 'method: "PUT"' in session
+    )
     assert "rev: item.saved.rev" in session and 'error.code === "label_conflict"' in session
     assert "const DIGITS = 1e6;" in session  # the server rounds to 1e-6: the screen keeps the same values
 
@@ -2575,7 +2586,7 @@ def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_m
     # the icon-only buttons keep a title
     assert 'data-i18n-title="ui.label.undo"' in page and 'data-i18n-title="ui.label.clear"' in page
     box = read_static("js", "components", "box-screen.js")
-    assert 'redo.title = t("ui.boxes.redo");' in box
+    assert 'redo.title = say("ui.boxes.redo");' in box
     assert 'class: "btn btn-secondary label-complete"' in box
     # the fill step stays visible next to the Layers icon
     assert "`${formatNumber(fill)}%`" in box
@@ -3071,8 +3082,11 @@ def test_add_classes_of_the_overview_opens_settings_on_the_field_and_deleting_sp
 def test_the_first_drag_on_a_box_image_draws_and_the_how_to_shows_with_no_box_yet():
     """The default tool draws; the strip of an image with no box carries the one-time hint (#608)."""
     box = read_static("js", "components", "box-screen.js")
-    assert 'const DEFAULT_TOOL = "box"' in box and "setTool(DEFAULT_TOOL)" in box
-    assert "pressed: tool.id === DEFAULT_TOOL" in box and "let toolBeforeDraw = DEFAULT_TOOL" in box
+    assert (
+        'const DEFAULT_TOOL = "box"' in box and 'const firstTool = shaped ? "polygon" : DEFAULT_TOOL;' in box
+    )
+    assert "setTool(firstTool)" in box
+    assert "pressed: tool.id === firstTool" in box and "let toolBeforeDraw = firstTool" in box
     assert "firstBoxHint(current, true)" in box and "firstBoxHint(current)" in box
 
 
@@ -3363,13 +3377,174 @@ def test_the_train_side_says_a_slow_cpu_and_the_estimate_of_the_project():
     assert "drawPace(boxes ? info.state.support : total)" in panel
 
 
-def test_label_of_a_segmentation_type_shows_the_calm_notice_with_data_as_the_only_button():
+def test_label_of_a_segmentation_type_opens_the_workspace_of_shapes_with_the_polygon_tool():
     page = read_static("js", "pages", "label.js")
-    assert "SHAPE_TYPES.has(project.type)" in page and 'drawTypeSoon(project.id, "label")' in page
-    types = read_static("js", "shell", "types.js")
-    assert 'SHAPE_TYPES = new Set(["instance_segmentation", "semantic_segmentation"])' in types
+    assert "BOX_TYPES.has(project.type) || SHAPE_TYPES.has(project.type)" in page
+    assert "drawTypeSoon" not in page
     notice = read_static("js", "components", "type-soon.js")
-    assert 'page === "label" ? null' in notice and 'label: "ui.type_soon.text.label"' in notice
+    assert 'page === "label"' not in notice and "ui.type_soon.text.label" not in notice
+    tools = read_static("js", "components", "label-tools.js")
+    assert "instance_segmentation: SHAPE_TOOLS" in tools and "semantic_segmentation: SHAPE_TOOLS" in tools
+    assert '{ id: "polygon", icon: "polygon", label: "ui.label.tool.polygon"' in tools
+    screen = read_static("js", "components", "box-screen.js")
+    assert 'const firstTool = shaped ? "polygon" : DEFAULT_TOOL;' in screen
+    assert "editor = shaped ? createPolygonEditor({" in screen and "shapes: shaped" in screen
+    # P, M and the walk of the points only in a segmentation type; B only in a type of boxes
+    assert '...(shaped ? polygonKeys() : [{ codes: ["KeyB"]' in screen
+    assert "...(shaped ? drawingKeys() : [])," in screen
+    assert "say(known.key)" in screen and 't("ui.boxes.' not in screen
+    assert "polygon:" in read_static("js", "shell", "icons.js")
+    draw = read_static("js", "components", "draw-mode.js")
+    assert 'polygon: "ui.label.tool.polygon_short"' in draw and 'polygon: "polygon"' in draw
     for language in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
-        assert {"ui.type_soon.title.label", "ui.type_soon.text.label"} <= set(texts)
+        assert not {"ui.type_soon.title.label", "ui.type_soon.text.label"} & set(texts)
+
+
+@needs_node
+def test_the_geometry_of_polygons_finds_rings_edges_snaps_and_holes():
+    square = "[[0.1, 0.1], [0.5, 0.1], [0.5, 0.5], [0.1, 0.5]]"
+    hole = "[[0.2, 0.2], [0.3, 0.2], [0.3, 0.3], [0.2, 0.3]]"
+    scale = "{width: 1000, height: 1000}"
+    expression = (
+        f"[ringBounds({square}).map((v) => Math.round(v * 100) / 100),"
+        f" Math.round(ringArea({square}) * 100) / 100,"
+        f" insideShape({{points: {square}, holes: [{hole}]}}, {{x: 0.25, y: 0.25}}),"
+        f" insideShape({{points: {square}, holes: [{hole}]}}, {{x: 0.4, y: 0.4}}),"
+        f' shapesUnder([{{id: "big", points: {square}, holes: []}},'
+        f' {{id: "small", points: {hole}, holes: []}}], {{x: 0.25, y: 0.25}}),'
+        f" nearestEdge({square}, [0.3, 0.105], {scale}).index,"
+        f" snapPoint([0.503, 0.104], [{{points: {square}}}], {scale}, 8, false),"
+        f" snapPoint([0.3, 0.104], [{{points: {square}}}], {scale}, 8, false),"
+        f" snapPoint([0.3, 0.104], [{{points: {square}}}], {scale}, 8, true).kind,"
+        f" clampPoint([0.003, 1.2], {scale}, 6), clampPoint([0.5, 0.5], {scale}, 6),"
+        f" withoutVertex({square}, 0).length, withoutVertex({hole}.slice(0, 3), 0),"
+        f" withVertex({square}, 0, [0.3, 0.1]).length, edgeMiddle({square}, 0),"
+        f" moveRings([{square}], 0.9, 0)[0][1][0],"
+        f" canCut({{points: {square}, holes: []}}, {hole}),"
+        f" canCut({{points: {square}, holes: [{hole}]}}, {hole}),"
+        f" canCut({{points: {square}, holes: []}}, [[0.4, 0.4], [0.9, 0.4], [0.9, 0.9]]),"
+        f" ringPath([[0, 0], [0.5, 0], [0.5, 0.5]], {{width: 200, height: 100}})]"
+    )
+    names = (
+        "ringBounds, ringArea, insideShape, shapesUnder, nearestEdge, snapPoint, clampPoint, withoutVertex,"
+        " withVertex, edgeMiddle, moveRings, canCut, ringPath"
+    )
+    shown = node_json(("components", "polygon-geometry.js"), names, expression)
+    assert shown == [
+        [0.1, 0.1, 0.4, 0.4],
+        0.16,
+        False,  # inside the hole: not on the polygon
+        True,
+        ["small", "big"],  # the smallest shape under the pointer first
+        0,  # the top edge
+        {"point": [0.5, 0.1], "kind": "vertex"},  # within 8 px of a vertex
+        None,  # near an edge, but edges do not snap unless asked
+        "edge",
+        [0, 1],  # on the border within 6 px, and kept on the image
+        [0.5, 0.5],
+        3,
+        None,  # never under three vertices
+        5,
+        [0.3, 0.1],
+        1,  # the move stops at the right edge of the image
+        True,
+        False,  # a hole on another hole
+        False,  # a hole that leaves the polygon
+        "M0 0L100 0L100 50Z",
+    ]
+
+
+@needs_node
+def test_the_polygon_tool_closes_on_the_first_vertex_or_a_double_click_and_never_under_three_points():
+    expression = (
+        "[polygonClick({count: 4, onFirst: true, double: false}),"
+        " polygonClick({count: 2, onFirst: true, double: false}),"
+        " polygonClick({count: 3, onFirst: false, double: true}),"
+        " polygonClick({count: 1, onFirst: false, double: true}),"
+        " polygonClick({count: 0, onFirst: false, double: false}), vertexKey(1, 4), readVertexKey('2:7'),"
+        ' shapeDrawOrder([{id: "a", kind: "mask", bbox: [0, 0, 0.1, 0.1]}, {id: "b", kind: "polygon",'
+        " points: [[0, 0], [1, 0], [1, 1]], holes: []}]).map((item) => item.id)]"
+    )
+    shown = node_json(
+        ("components", "polygon-editor.js"),
+        "polygonClick, vertexKey, readVertexKey, shapeDrawOrder",
+        expression,
+    )
+    assert shown == ["close", "short", "close", "add", "add", "1:4", [2, 7], ["b", "a"]]
+    editor = read_static("js", "components", "polygon-editor.js")
+    # the rubber band is solid at 60 %, the first vertex closes, Ctrl suspends the snap, a finger has 44 px
+    assert 'svg("path", { class: "poly-band", d: band })' in editor
+    assert "place(point, event.ctrlKey || event.metaKey)" in editor and "TOUCH_HIT_PX / 2" in editor
+    css = read_static("css", "overlays.css")
+    assert ".poly-band { stroke: color-mix(in srgb, var(--c) 60%, transparent);" in css
+    assert ".poly-ring-selected { stroke: var(--selected-on-canvas);" in css
+    assert (
+        ".poly-hatch-white { fill: var(--handle-fill); }" in css
+        and ".poly-hatch-black { fill: var(--handle-ring); }" in css
+    )
+
+
+@needs_node
+def test_a_segmentation_session_reads_and_writes_polygons_and_keeps_masks_untouched():
+    out = (
+        '{rev: 3, complete: false, absent: [], objects: [{id: "o1", kind: "polygon", class: "c1",'
+        ' points: [[0.1, 0.2], [0.4, 0.2], [0.3, 0.6]], holes: [], source: "human"},'
+        ' {id: "o2", kind: "mask", class: "c2", bbox: [0.5, 0.1, 0.2, 0.3], area: 0.03, png: "masks/x.png"},'
+        ' {id: "o3", kind: "box", class: "c1", bbox: [0, 0, 0.1, 0.1]}]}'
+    )
+    expression = (
+        f"[stateFrom({out}, true).boxes.map((item) => [item.id, item.kind, item.class_id,"
+        " item.bbox.map((v) => Math.round(v * 10) / 10)]),"
+        f" stateFrom({out}).boxes.map((item) => item.id),"
+        f" stateFrom({out}, true).boxes.map(shapeBody),"
+        " rounded({boxes: [{kind: 'polygon', points: [[0.1234567, 0.5]],"
+        " holes: [[[0.3333333, 0.1]]]}]}).boxes[0].points[0][0]]"
+    )
+    shown = node_json(("components", "box-session.js"), "stateFrom, shapeBody, rounded", expression)
+    assert shown[0] == [
+        ["o1", "polygon", "c1", [0.1, 0.2, 0.3, 0.4]],
+        ["o2", "mask", "c2", [0.5, 0.1, 0.2, 0.3]],
+    ]
+    assert shown[1] == ["o3"]  # a type of boxes reads only boxes
+    assert shown[2] == [
+        {
+            "id": "o1",
+            "class_id": "c1",
+            "kind": "polygon",
+            "source": "human",
+            "points": [[0.1, 0.2], [0.4, 0.2], [0.3, 0.6]],
+            "holes": [],
+        },
+        {"id": "o2", "class_id": "c2", "kind": "mask", "source": "human"},  # no pixels: the stored mask stays
+    ]
+    assert shown[3] == 0.123457
+    session = read_static("js", "components", "box-session.js")
+    assert '`${base}/labels/${imageId}/${shapes ? "shapes" : "boxes"}`' in session
+
+
+@needs_node
+def test_a_segmentation_type_says_shapes_where_boxes_says_boxes():
+    expression = (
+        '[shapeKey("ui.boxes.delete"), shapeKey("ui.boxes.count"), shapeKey("ui.boxes.redo"),'
+        ' shapeKey("ui.close"), shapeKey("ui.draw.peek")]'
+    )
+    shown = node_json(("components", "shape-words.js"), "shapeKey", expression)
+    # without the texts loaded no key has a text: every key stays itself (the browser loads them)
+    assert shown == ["ui.boxes.delete", "ui.boxes.count", "ui.boxes.redo", "ui.close", "ui.draw.peek"]
+    words = read_static("js", "components", "shape-words.js")
+    assert "hasText(other) || hasText(`${other}.other`)" in words
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        for key, text in texts.items():
+            box_key = key.replace("ui.shapes.", "ui.boxes.", 1)
+            draw_key = (
+                key.replace("ui.shapes.draw.", "ui.draw.", 1) if key.startswith("ui.shapes.draw.") else ""
+            )
+            if key.startswith("ui.shapes.") and (box_key in texts or draw_key in texts):
+                assert "box" not in text.lower() and "caixa" not in text.lower(), key
+    draw = read_static("js", "components", "draw-mode.js")
+    assert "moreItems, words = t })" in draw and 'words("ui.draw.enter_hint")' in draw
+    assert 'say("ui.draw.two_taps")' in read_static("js", "components", "box-screen.js")
+    shapes = read_static("js", "components", "shape-list.js")
+    assert "words = t }" in shapes and 't("ui.boxes.' not in shapes

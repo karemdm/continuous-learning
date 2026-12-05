@@ -1309,3 +1309,50 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .threshold-line .threshold-end:first-child { text-align: end; }
   .threshold-line .threshold-range { flex: 0 1 240px; }
 }
+
+/* ---------- the polygon tool (components/polygon-editor.js, issue #225) ---------- */
+/* the HUD: one line at the bottom left of the image, what the keys do now, the number of points and, while drawing,
+   Remove last and Close (the ways without a keyboard or a double click) */
+.label-canvas { position: relative; }
+.poly-hud {
+  position: absolute;
+  inset-block-end: var(--space-2);
+  inset-inline-start: var(--space-2);
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-inline-size: calc(100% - var(--space-4));
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--float-bg);
+  color: var(--text);
+  box-shadow: var(--elev-2);
+  font-size: var(--text-base);
+}
+.poly-hud[hidden], .poly-hud [hidden] { display: none; }
+.poly-hud.is-message .poly-hud-text { font-weight: var(--weight-strong); }
+.poly-hud-text { min-inline-size: 0; }
+.poly-hud-count { font-family: var(--mono); color: var(--text-2); white-space: nowrap; }
+/* the option strip: a 28 px band under the header while the polygon tool is on */
+.poly-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--control-sm);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: var(--text-base);
+}
+.poly-options[hidden] { display: none; }
+.poly-options .segmented > button { min-block-size: calc(var(--control-sm) - 2px); }
+.poly-option { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: var(--control-sm); cursor: pointer; }
+@media (max-width: 767px) {
+  .label-stage > .poly-options { grid-row: 4; margin-block-start: var(--space-2); }
+  .poly-hud { font-size: var(--text-sm); }
+  .poly-hud-text { display: none; }  /* a phone has no keys: the counter and the two buttons stay */
+  .poly-hud:has(> .poly-hud-count[hidden]) { display: none; }  /* nothing to count: no empty pill */
+}

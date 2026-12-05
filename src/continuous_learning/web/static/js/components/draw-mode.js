@@ -17,8 +17,8 @@ import { createPopover } from "./popover.js";
 
 /** Where Draw mode is offered: a phone, or a coarse pointer up to a tablet (a mouse at 768 px and up keeps the page). */
 export const DRAW_QUERY = "(max-width: 767px), (pointer: coarse) and (max-width: 1099px)";
-const TOOL_CAPTIONS = { select: "ui.label.tool.select_short", box: "ui.label.tool.box_short", pan: "ui.label.tool.pan_short" };
-const TOOL_ICONS = { select: "pointer", box: "box", pan: "hand" };
+const TOOL_CAPTIONS = { select: "ui.label.tool.select_short", box: "ui.label.tool.box_short", polygon: "ui.label.tool.polygon_short", pan: "ui.label.tool.pan_short" };
+const TOOL_ICONS = { select: "pointer", box: "box", polygon: "polygon", pan: "hand" };
 
 /**
  * Make a 44 px button of the bars.
@@ -46,10 +46,12 @@ function barButton(iconName, className) {
  * @param {Function} options.onDuplicate - called by Duplicate in the action bar of the selected box.
  * @param {Function} options.onDelete - called by Delete in the action bar of the selected box.
  * @param {Function} options.moreItems - gives the items of the "more" menu, `{label, icon, onSelect, disabled?}`.
+ * @param {Function} [options.words] - translates the texts that name the boxes (`t`, or the words of a
+ *   segmentation type from `components/shape-words.js`).
  * @returns {Object} the mode: `open`, `close`, `isOpen`, `enter` (the button), `save` (the holder of the save
  *   state), `setPosition`, `setTool`, `setClass`, `setPicker`, `openSheet`, `closeSheet`, `update` and `refresh`.
  */
-export function createDrawMode({ stage, work, signal, tools, onOpen, onClose, onTool, onUndo, onComplete, onPeek, onDuplicate, onDelete, moreItems }) {
+export function createDrawMode({ stage, work, signal, tools, onOpen, onClose, onTool, onUndo, onComplete, onPeek, onDuplicate, onDelete, moreItems, words = t }) {
   const query = window.matchMedia(DRAW_QUERY);
   let opened = false;
   let tool = "select";
@@ -114,19 +116,19 @@ export function createDrawMode({ stage, work, signal, tools, onOpen, onClose, on
    */
   function refresh() {
     enter.querySelector(".draw-enter-text").textContent = t("ui.draw.enter");
-    enter.title = t("ui.draw.enter_hint");
-    enter.setAttribute("aria-label", t("ui.draw.enter_hint"));
+    enter.title = words("ui.draw.enter_hint");
+    enter.setAttribute("aria-label", words("ui.draw.enter_hint"));
     const names = [[closeButton, "ui.draw.close"], [peek, "ui.draw.peek"], [moreButton, "ui.draw.more"], [undoButton, "ui.label.undo"], [completeButton, "ui.boxes.complete.short"], [doneButton, "ui.draw.done"]];
     for (const [button, key] of names) {
-      button.setAttribute("aria-label", t(key));
-      button.title = t(key);
-      button.querySelector(".draw-button-text").textContent = t(key);
+      button.setAttribute("aria-label", words(key));
+      button.title = words(key);
+      button.querySelector(".draw-button-text").textContent = words(key);
     }
     for (const [button, key] of [[classAction, "ui.draw.class"], [duplicateAction, "ui.draw.duplicate"], [deleteAction, "ui.draw.delete"]]) {
-      button.setAttribute("aria-label", t(key));
+      button.setAttribute("aria-label", words(key));
       button.querySelector(".draw-button-text").textContent = t(key);
     }
-    actions.setAttribute("aria-label", t("ui.draw.actions"));
+    actions.setAttribute("aria-label", words("ui.draw.actions"));
     sheet.refresh();
     undoButton.setAttribute("aria-label", t("ui.label.undo"));
     toolButton.setAttribute("aria-label", `${t("ui.draw.tool")}: ${t(TOOL_CAPTIONS[tool])}`);

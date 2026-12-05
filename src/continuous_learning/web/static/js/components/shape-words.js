@@ -1,0 +1,37 @@
+/**
+ * The words of the Label screen of boxes when it labels polygons and masks (issue #225): the screen and the Shapes
+ * list read their texts through `wordsFor`, which gives the `ui.shapes.*` text of a `ui.boxes.*` key (and the
+ * `ui.shapes.draw.*` text of a `ui.draw.*` key of the phone's draw mode) in a segmentation type ("Delete shape"
+ * instead of "Delete box") and the box text everywhere else.
+ * @module components/shape-words
+ */
+
+import { hasText, t } from "../shell/i18n.js";
+
+const BOXES = "ui.boxes.";
+const DRAW = "ui.draw.";
+const SHAPES = "ui.shapes.";
+
+/**
+ * Give the key a segmentation type reads instead of a key of boxes.
+ * @param {string} key - a text key, for example `ui.boxes.delete`.
+ * @returns {string} `ui.shapes.delete` (or `ui.shapes.draw.peek` for `ui.draw.peek`) when that text (or its
+ *   plural forms) exists, else the key itself.
+ */
+export function shapeKey(key) {
+  const tail = key.startsWith(BOXES) ? key.slice(BOXES.length) : key.startsWith(DRAW) ? key.slice("ui.".length) : null;
+  if (tail === null) {
+    return key;
+  }
+  const other = SHAPES + tail;
+  return hasText(other) || hasText(`${other}.other`) ? other : key;
+}
+
+/**
+ * Make the translate function of a type.
+ * @param {boolean} shapes - true in a segmentation type (polygons and masks).
+ * @returns {Function} `(key, params) => text`, like `t`.
+ */
+export function wordsFor(shapes) {
+  return shapes ? (key, params = {}) => t(shapeKey(key), params) : t;
+}

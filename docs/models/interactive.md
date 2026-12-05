@@ -52,8 +52,8 @@ Parameters: `variant`, `multimask` (on: three candidates, the person picks), `ma
 
 **Recommended**: GPU `int-sam21` small; CPU `int-sam21` tiny, with `int-mobilesam` offered as "fast mode".
 
-On diffuse stains SAM tends to pick the whole part or an arbitrary piece, so brush, eraser and polygon stay first
-class, and "accept the region suggestion and fix with the brush" is offered next to click-to-segment.
+On diffuse stains SAM tends to pick the whole part or an arbitrary piece, so brush, eraser and polygon (the
+polygon tool of Label, docs/UX.md 4.1) stay first class, and "accept the region suggestion and fix with the brush" is offered next to click-to-segment.
 
 Measured by `bench`: encoder time per image and decoder time per click; an optional "clicks to reach
 IoU 0.9" measure on images that already have masks.

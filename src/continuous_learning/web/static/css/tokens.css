@@ -120,6 +120,22 @@
   --overlay-outline-width-thin-px: 1.5;
   --overlay-halo-width-thin-px: 1;
   --overlay-dim: 0.4;
+  /* segmentation (design of issue #203 section 9): mask and region fills, the two-tone hatches (a coloured line
+     next to its companion, so it reads on its own fill and on any photo), the brush, click markers, snapping */
+  --fill-region: 0.35;
+  --mask-select-boost: 0.20;
+  --mask-hover-boost: 0.15;
+  --hatch-extra: repeating-linear-gradient(45deg, var(--suggest-on-canvas) 0 1.5px, var(--handle-ring) 1.5px 3px, transparent 3px 6px);
+  --hatch-missed: repeating-linear-gradient(135deg, var(--reference-on-canvas) 0 1.5px, var(--handle-ring) 1.5px 3px, transparent 3px 6px);
+  --hatch-hole: repeating-linear-gradient(45deg, var(--handle-fill) 0 1.5px, var(--handle-ring) 1.5px 3px, transparent 3px 6px);
+  --brush-ring-white: 1px;
+  --brush-ring-black: 1px;
+  --brush-ring-class: 2px;
+  --brush-offset-touch: 56px;
+  --marker-size: 16px;
+  --prompt-box: var(--selected-on-canvas);
+  --candidate-thumb: 64px;
+  --snap-radius: 8px;
 
   /* heatmap ramp (viridis-like, colour-blind safe, dark to bright) and its opacity */
   --heat-1: #440154;  --heat-2: #443983;  --heat-3: #31688e;  --heat-4: #21918c;
@@ -172,8 +188,8 @@
 :root[data-theme="dark"]  { color-scheme: dark; }
 
 /* fingers: 40 px controls with a 44 px hit area (also on every phone-sized window) */
-@media (pointer: coarse) { :root { --control-sm: 36px; --control-md: 40px; --control-lg: 44px; --hit-min: 44px; } }
-@media (max-width: 767px) { :root { --control-sm: 36px; --control-md: 40px; --control-lg: 44px; --hit-min: 44px; } }
+@media (pointer: coarse) { :root { --control-sm: 36px; --control-md: 40px; --control-lg: 44px; --hit-min: 44px; --snap-radius: 16px; } }
+@media (max-width: 767px) { :root { --control-sm: 36px; --control-md: 40px; --control-lg: 44px; --hit-min: 44px; --snap-radius: 16px; } }
 @media (prefers-reduced-motion: reduce) { :root { --area-fade: 0s; } }
 
 [data-area="projects"], [data-area="overview"] { --area: var(--area-overview); }

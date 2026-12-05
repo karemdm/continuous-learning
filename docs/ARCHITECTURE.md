@@ -1183,7 +1183,11 @@ i18n/pt.json en.json   (in the package root, not under web/)
   and `components/box-screen.js` for a type of boxes. The box screen keeps the same workspace (queue, rail, canvas,
   tabs) and adds `box-editor.js` (draws the boxes in the `labels` layer of the canvas and handles pointer and
   keyboard editing), `box-session.js` (one state per image, undo and redo, a debounced `PUT .../boxes` with the
-  `rev`, one write at a time per image, 409 handed to the page) and `shape-list.js` (the Shapes tab).
+  `rev`, one write at a time per image, 409 handed to the page) and `shape-list.js` (the Shapes tab). A
+  segmentation type opens the same box screen with `polygon-editor.js` in place of `box-editor.js` (the same
+  interface, plus drawing, holes and vertices; pure geometry in `polygon-geometry.js`), the session in shapes mode
+  (`PUT .../shapes`, a mask sent without its pixels keeps its file) and the words of `shape-words.js` ("shape"
+  where boxes say "box").
 - **Hotkeys**: captured only in `shell/hotkeys.js`, by `event.code` (works on ABNT2 and other layouts), disabled
   while a text field has focus, one-key shortcuts can be turned off or remapped (`settings.hotkeys`).
 - **Responsive**: breakpoints below 480, 480 to 767, 768 to 1023, 1024 to 1439, 1440 to 1919, 1920 and up; touch

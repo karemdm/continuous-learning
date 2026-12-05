@@ -464,3 +464,25 @@ def test_every_class_swatch_is_drawn_by_the_shared_component_next_to_a_name():
     assert re.search(
         r"\.class-swatch\s*\{[^}]*inline-size: 10px;[^}]*box-shadow: 0 0 0 1px var\(--class-ring\)", css, re.S
     )
+
+
+def test_every_two_tone_hatch_pairs_its_line_with_black_at_3_to_1():
+    # a hatch of segmentation (extra, missed, hole) is a coloured line beside a black one:
+    # it reads on any image
+    css = TOKENS.read_text(encoding="utf-8")
+    for name, line in {
+        "extra": "suggest-on-canvas",
+        "missed": "reference-on-canvas",
+        "hole": "handle-fill",
+    }.items():
+        found = re.search(rf"--hatch-{name}:\s*repeating-linear-gradient\(([^;]*)\);", css)
+        assert found and f"var(--{line})" in found.group(1) and "var(--handle-ring)" in found.group(1), name
+        assert ratio(COLOURS[line][0], COLOURS["handle-ring"][0]) >= 3, name
+    # the polygon editor draws the hole with the same pair and the selected ring between black and white
+    overlays = (CSS_DIR / "overlays.css").read_text(encoding="utf-8")
+    assert ".poly-hatch-white { fill: var(--handle-fill); }" in overlays
+    assert ".poly-ring-selected { stroke: var(--selected-on-canvas);" in overlays
+    selected = COLOURS["selected-on-canvas"][0]
+    assert ratio(selected, COLOURS["handle-ring"][0]) >= 3
+    # the class line of a polygon has 3:1 against the black or the white of its sandwich
+    assert not [c for c in PALETTE if max(ratio(c, "#000000"), ratio(c, "#ffffff")) < 3]

@@ -14,14 +14,14 @@
  * @param {Object} state - what the screen has.
  * @param {boolean} state.suggestion - a suggested box is selected and waits for an answer.
  * @param {boolean} state.boxSelected - a box of the person is selected.
- * @param {string} state.tool - the active tool (`select`, `box`, `pan`).
- * @returns {"accept"|"add"|null} accept the suggestion, add a box, or nothing.
+ * @param {string} state.tool - the active tool (`select`, `box`, `polygon`, `pan`).
+ * @returns {"accept"|"add"|null} accept the suggestion, add a box (or a polygon), or nothing.
  */
 export function enterAction({ suggestion, boxSelected, tool }) {
   if (suggestion && !boxSelected) {
     return "accept";
   }
-  return tool === "box" ? "add" : null;
+  return tool === "box" || tool === "polygon" ? "add" : null;
 }
 
 /**

@@ -34,8 +34,9 @@ per class for regions, one per part for instances. As for boxes, some images tea
 to measure; a reference is never shown in Label and never teaches. "Keep to measure" and "use as examples"
 move polygons and masks between the label and the reference.
 
-The Label page shows a notice for these types until the drawing tools arrive; their images come in and go out
-through Data.
+Label draws and edits polygons with the polygon tool (holes with Cut, vertices snapped to other polygons and to
+the border) in the same workspace as boxes; masks show as their pixels and can be moved to another class or deleted
+(docs/UX.md, 4.1). Images come in and go out through Data.
 
 ## Semantic segmentation (regions)
 

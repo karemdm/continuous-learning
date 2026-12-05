@@ -61,6 +61,8 @@ export function splitKeys(keys) {
  * @param {Function} options.classOf - gives the class of an id (`{id, name, color}`), or undefined.
  * @param {Function} options.describe - gives the accessible name of a row: `(box, guess)`.
  * @param {Function} options.sizeOf - gives the size of a box in pixels of the image, as text.
+ * @param {Function} [options.words] - translates a text key (`wordsFor` of `shape-words.js`: the words of polygons
+ *   in a segmentation type); `t` by default.
  * @param {Function} options.onSelect - called with `(id, guess)` when a row is chosen (guess: a suggestion).
  * @param {Function} options.onHover - called with `(id, guess)` of the hovered row, or `(null, false)`.
  * @param {Function} options.onDelete - called with `(id, guess)`: delete the box, or reject the suggestion.
@@ -74,7 +76,7 @@ export function splitKeys(keys) {
  *   `count()`, `total()`, `refresh()`, `allHidden()`, `setAllHidden(on)` and `resetView()` (every box shown again, for the next
  *   image).
  */
-export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onVisibility, onHideAll = () => {} }) {
+export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onVisibility, onHideAll = () => {}, words = t }) {
   let boxes = [];
   /** The suggestions waiting for an answer: `{id, class_id, bbox, level, edited}`. */
   let guesses = [];
@@ -180,8 +182,8 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
         class: "btn btn-ghost btn-icon shape-eye",
         tabindex: tab,
         "aria-pressed": String(off),
-        "aria-label": t("ui.boxes.hide_one", { name }),
-        title: t("ui.boxes.hide_hint"),
+        "aria-label": words("ui.boxes.hide_one", { name }),
+        title: words("ui.boxes.hide_hint"),
         onclick: (event) => {
           event.stopPropagation();
           toggleEye(box, event.shiftKey, guess);
@@ -190,12 +192,12 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
       icon(off ? "eye_off" : "eye"),
     );
     const more = createMenu({
-      label: t("ui.boxes.more_one", { name }),
+      label: words("ui.boxes.more_one", { name }),
       items: guess
         ? [{ label: t("ui.review.reject"), icon: "close", danger: true, onSelect: () => onDelete(box.id, true) }]
         : [
-          { label: t("ui.boxes.duplicate"), icon: "copy", onSelect: () => onDuplicate(box.id) },
-          { label: t("ui.boxes.delete"), icon: "trash", danger: true, onSelect: () => onDelete(box.id, false) },
+          { label: words("ui.boxes.duplicate"), icon: "copy", onSelect: () => onDuplicate(box.id) },
+          { label: words("ui.boxes.delete"), icon: "trash", danger: true, onSelect: () => onDelete(box.id, false) },
         ],
     });
     more.classList.add("shape-more");
@@ -223,13 +225,13 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
         "li",
         { class: "chip shape-absent" },
         item ? classSwatch(item) : null,
-        el("span", { text: t("ui.boxes.absent.chip", { name }) }),
-        el("button", { type: "button", class: "btn btn-ghost btn-icon", "aria-label": t("ui.boxes.absent.remove", { name }), title: t("ui.boxes.absent.remove", { name }), onclick: () => onPresent(classId) }, icon("close")),
+        el("span", { text: words("ui.boxes.absent.chip", { name }) }),
+        el("button", { type: "button", class: "btn btn-ghost btn-icon", "aria-label": words("ui.boxes.absent.remove", { name }), title: words("ui.boxes.absent.remove", { name }), onclick: () => onPresent(classId) }, icon("close")),
       );
     });
     footer.replaceChildren(
       el("p", { class: "shape-state" }, icon(marks.complete ? "check" : "question"), el("span", { text: t(marks.complete ? "ui.boxes.footer.complete" : "ui.boxes.footer.not_complete") })),
-      ...(absent.length ? [el("ul", { class: "shape-absent-list", "aria-label": t("ui.boxes.absent.title") }, ...absent)] : []),
+      ...(absent.length ? [el("ul", { class: "shape-absent-list", "aria-label": words("ui.boxes.absent.title") }, ...absent)] : []),
     );
   }
 
@@ -238,13 +240,13 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
    */
   function paint() {
     title.textContent = guesses.length
-      ? `${t("ui.boxes.shapes.count", { count: boxes.length })} · ${t("ui.boxes.shapes.suggestions", { count: guesses.length })}`
-      : t("ui.boxes.shapes.count", { count: boxes.length });
+      ? `${words("ui.boxes.shapes.count", { count: boxes.length })} · ${words("ui.boxes.shapes.suggestions", { count: guesses.length })}`
+      : words("ui.boxes.shapes.count", { count: boxes.length });
     paintEyeAll();
     const total = boxes.length + guesses.length;
     empty.hidden = total > 0;
-    empty.textContent = t("ui.boxes.shapes.empty");
-    list.setAttribute("aria-label", t("ui.boxes.shapes.title"));
+    empty.textContent = words("ui.boxes.shapes.empty");
+    list.setAttribute("aria-label", words("ui.boxes.shapes.title"));
     list.hidden = total === 0;
     const selectedKey = selectedId ?? (guessId === null ? null : rowKey(guessId, true));
     const rows = [...boxes.map((box) => ({ box, guess: false })), ...guesses.map((box) => ({ box, guess: true }))];
@@ -266,8 +268,8 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
     const tab = key === selectedKey || (selectedKey === null && index === 0) ? "0" : "-1";
     const [eye, more] = actionsOf(box, name, tab, guess);
     const source = guess
-      ? el("span", { class: "shape-source shape-level muted", text: levelText(box.level), title: t("ui.boxes.shapes.suggested") })
-      : el("span", { class: "shape-source muted", title: t(`ui.boxes.source.${box.source ?? "human"}`) }, icon(SOURCE_ICON[box.source ?? "human"] ?? "check"));
+      ? el("span", { class: "shape-source shape-level muted", text: levelText(box.level), title: words("ui.boxes.shapes.suggested") })
+      : el("span", { class: "shape-source muted", title: words(`ui.boxes.source.${box.source ?? "human"}`) }, icon(SOURCE_ICON[box.source ?? "human"] ?? "check"));
     const row = el(
       "li",
       {
@@ -281,7 +283,7 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
       },
       eye,
       classSwatch(item ?? { color: "transparent" }),
-      el("span", { class: "shape-name", title: `${name}, ${sizeOf(box)}` }, name, el("span", { class: "shape-meta muted" }, guess ? sizeOf(box) : `${t("ui.boxes.shapes.number", { number: index + 1 })} · ${sizeOf(box)}`)),
+      el("span", { class: "shape-name", title: `${name}, ${sizeOf(box)}` }, name, el("span", { class: "shape-meta muted" }, guess ? sizeOf(box) : `${words("ui.boxes.shapes.number", { number: index + 1 })} · ${sizeOf(box)}`)),
       source,
       more,
     );

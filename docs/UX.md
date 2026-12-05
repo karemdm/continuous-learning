@@ -450,7 +450,7 @@ the interface offers one at a time today.
 
 ### 4.1 Label
 
-**Workspace layout** (built; the type switcher and the boxes, polygons and brush wait for their tools): Label is a
+**Workspace layout** (built; the brush and click-to-segment wait for their tools): Label is a
 viewport-fit workspace (`100dvh` minus the header, from 768 px up). Panels scroll inside themselves and the canvas
 takes all the remaining space, so the image is as large as the screen allows and the page does not scroll: at least 60%
 of the window width at 1280 px (queue collapsed). While the workspace shows, the sidebar keeps only its icons.
@@ -577,8 +577,9 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   accessible name, and the active tool has a soft fill with a 2 px bar; on phones a small strip floating over the top
   left of the image): the queue button, the tools of the active type and
   the image adjustments. Tools belong to the type and the rail shows only the ones that exist (no ghosts): `Classify`
-  for classification; `Select/move (V) | Box (B) | Pan (hold Space)` for detection; planned `Polygon (P) | Brush (R) |
-  Click-to-segment (S)` come in as the type gains them (`TOOLS` in `label-tools.js`). Zoom is the bottom bar, the
+  for classification; `Select/move (V) | Box (B) | Pan (hold Space)` for detection; `Select/move (V) | Polygon (P) |
+  Pan (hold Space)` for the two segmentation types; planned `Brush (R) | Click-to-segment (S)` come in as the type
+  gains them (`TOOLS` in `label-tools.js`). Zoom is the bottom bar, the
   wheel, a pinch and `+ - 0 F`. `T` goes to the next annotation type of the project (the switcher of the top bar).
 - **Canvas layers**, bottom to top (the stack is built in `label-canvas.js`; `image` and the boxes in `labels` are drawn): `image` <
   `reference` (hidden; it never reaches this screen, planned as a layer for Review) < `human labels` < `suggestions` (dashed) < `heatmap` < `selection and
@@ -814,9 +815,31 @@ image, so undo, redo and the `rev` rules apply. One line of help shows once per 
 teach the model what is background. Unmarked images are never used as background." Queue thumbnails show a check
 for complete images and the number of boxes; the filters of a type of boxes are the states In progress, Complete and No object, in Label and in Data; the project overview counts the complete images.
 
-**Polygon and brush** (planned): `P` polygon (click adds a vertex, Enter or double-click closes, Backspace removes the
-last vertex, drag to edit, click an edge to add); `R` brush/eraser (`[` `]` size, `E` toggles eraser, `O` cycles
-the fill like every shape); union, subtract, fill holes. The mask is the truth; the polygon is one way to edit it.
+**Polygon** (built, `components/polygon-editor.js`): a segmentation type opens the same workspace as boxes, with
+the Shapes tab and the words "shape" and "shapes" instead of "box". The polygon tool is the first tool. A click adds a
+vertex; a click on the first vertex (its ring turns `--selected-on-canvas` when the pointer is close enough), `Enter`
+or a double click closes; fewer than three vertices never close ("A polygon needs at least 3 points").
+`Backspace` removes the last vertex and `Esc` drops the polygon being drawn. A vertex near a vertex of
+another polygon snaps to it (a ring shows where); with **Snap to edges** on, it also snaps to the nearest point of an
+edge; `Ctrl` held turns snapping off. A vertex within a few screen pixels of the border goes onto the border. A HUD at
+the bottom left of the image says what the keys do, counts the points and, while drawing, offers **Remove last** and
+**Close** (the ways without a keyboard or a double click; on a phone only the counter and the two buttons show).
+The option strip under the header has **Add | Cut** (`M`) and **Snap to edges**: in Cut, the next polygon drawn
+inside the selected polygon becomes a hole of it (a hole that crosses the outline or another hole is refused with a
+message), then the mode goes back to Add. With Select (`V`): a click picks the smallest shape under the pointer and
+`Alt`+click the next one there; a drag moves the polygon (kept on the image); a vertex drags on its own, `Shift`+click
+picks more vertices; the hollow handle on the nearest edge adds a vertex by click or drag; `,` and `.` walk the
+vertices, the arrows move the picked ones, `Enter` adds a vertex after the picked one and `Delete` removes the picked
+vertices (a hole under three goes; the outline keeps three) or the polygon. Undo and redo, the autosave with its
+revision, the class keys, Duplicate, Hide and Delete all work as for boxes; the label is written with
+`PUT .../labels/{image}/shapes`. A mask (imported) shows as its pixels in the class colour and can be selected, moved
+to another class or deleted; its pixels are not edited here. Every line is the outline sandwich (white, black, class)
+at a constant screen width; the selected polygon gets the `--selected-on-canvas` ring in the black and white sandwich
+and its holes the two-tone hatch (`--hatch-hole`). Hover and selection raise the fill by `--mask-hover-boost` and
+`--mask-select-boost`. On a phone the draw mode works the same with taps.
+
+**Brush** (planned): `R` brush/eraser (`[` `]` size, `E` toggles eraser, `O` cycles the fill like every shape);
+union, subtract, fill holes. The mask is the truth; the polygon is one way to edit it.
 **Click-to-segment** (planned) `S`: left click positive, right click negative, `Enter` accepts, `Esc` discards; shows
 "Computing the image (first time about N s)" because the encoder runs once per image.
 
