@@ -221,7 +221,13 @@ def shapes_pid(client, tmp_path, make_image):
 
 
 @pytest.mark.parametrize(
-    ("annotation_format", "name"), [("coco", "annotations.json"), ("yolo", "classes.txt")]
+    ("annotation_format", "name"),
+    [
+        ("coco", "annotations.json"),
+        ("yolo", "classes.txt"),
+        ("cvat", "annotations.xml"),
+        ("masks", "classes.txt"),
+    ],
 )
 def test_export_of_polygons_and_masks_takes_a_format_and_defaults_to_coco(
     client, shapes_pid, tmp_path, annotation_format, name
@@ -235,5 +241,5 @@ def test_export_of_polygons_and_masks_takes_a_format_and_defaults_to_coco(
     plain = post(client, shapes_pid, tmp_path / "plain", type="instance_segmentation")
     assert plain.json()["params"]["format"] == "coco"
     wait_for(client, plain.json()["id"])
-    refused = post(client, shapes_pid, tmp_path / "bad", type="instance_segmentation", format="cvat")
+    refused = post(client, shapes_pid, tmp_path / "bad", type="instance_segmentation", format="pascal")
     assert refused.status_code == 422

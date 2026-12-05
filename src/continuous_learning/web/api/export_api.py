@@ -32,7 +32,7 @@ class ExportBody(Strict):
     ids: list[str] = Field(default_factory=list, max_length=IDS_MAX)
     layout: Literal["folders", "csv"] = "folders"
     masks: bool = False
-    format: Literal["coco", "yolo", "cvat"] | None = None
+    format: Literal["coco", "yolo", "cvat", "masks", "mask_classes"] | None = None
     confirmed: bool = False
     type: str | None = None
     task: int | None = Field(default=None, ge=1)
