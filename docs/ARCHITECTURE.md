@@ -1195,7 +1195,11 @@ i18n/pt.json en.json   (in the package root, not under web/)
   segmentation type opens the same box screen with `polygon-editor.js` in place of `box-editor.js` (the same
   interface, plus drawing, holes and vertices; pure geometry in `polygon-geometry.js`), the session in shapes mode
   (`PUT .../shapes`, a mask sent without its pixels keeps its file) and the words of `shape-words.js` ("shape"
-  where boxes say "box").
+  where boxes say "box"). The brush and the eraser live in the same editor: `mask-brush.js` (strokes, the ring,
+  the keyboard pen, the option strip), `mask-layer.js` (the masks drawn on a canvas under the SVG, the stored PNGs
+  read into bits, the PNG of a save) and the pure `mask-pixels.js` (bits on a working grid of at most 4096 × 4096,
+  stamping, hole and outline fills, the full-size PNG pixels). The session asks the editor for the PNG of each mask
+  whose pixels changed since the last save and waits 800 ms after the last stroke.
 - **Hotkeys**: captured only in `shell/hotkeys.js`, by `event.code` (works on ABNT2 and other layouts), disabled
   while a text field has focus, one-key shortcuts can be turned off or remapped (`settings.hotkeys`).
 - **Responsive**: breakpoints below 480, 480 to 767, 768 to 1023, 1024 to 1439, 1440 to 1919, 1920 and up; touch

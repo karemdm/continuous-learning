@@ -17,8 +17,8 @@ import { createPopover } from "./popover.js";
 
 /** Where Draw mode is offered: a phone, or a coarse pointer up to a tablet (a mouse at 768 px and up keeps the page). */
 export const DRAW_QUERY = "(max-width: 767px), (pointer: coarse) and (max-width: 1099px)";
-const TOOL_CAPTIONS = { select: "ui.label.tool.select_short", box: "ui.label.tool.box_short", polygon: "ui.label.tool.polygon_short", pan: "ui.label.tool.pan_short" };
-const TOOL_ICONS = { select: "pointer", box: "box", polygon: "polygon", pan: "hand" };
+const TOOL_CAPTIONS = { select: "ui.label.tool.select_short", box: "ui.label.tool.box_short", polygon: "ui.label.tool.polygon_short", pan: "ui.label.tool.pan_short", brush: "ui.label.tool.brush_short", eraser: "ui.label.tool.eraser_short" };
+const TOOL_ICONS = { select: "pointer", box: "box", polygon: "polygon", pan: "hand", brush: "brush", eraser: "eraser" };
 
 /**
  * Make a 44 px button of the bars.

@@ -2,8 +2,8 @@
  * The tool rail of the Label workspace: a vertical strip of big buttons left of the image (a small floating strip
  * on a phone). It holds the tools of the annotation type being labelled and a few view buttons (the queue of
  * images, the image adjustments). Only what exists is listed: classification has one tool, detection has Select
- * and move (V), Box (B) and Pan (hold Space), the segmentation types have Select, Polygon (P) and Pan, and the
- * brush adds its entries when it is built (docs/UX.md 4.1), with no ghost buttons.
+ * and move (V), Box (B) and Pan (hold Space), the segmentation types have Select, Polygon (P), Brush (R), Eraser (E)
+ * and Pan (docs/UX.md 4.1), with no ghost buttons.
  * @module components/label-tools
  */
 
@@ -11,10 +11,12 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 
-/** The tools of the segmentation types (issue #225): Select (V), Polygon (P) and Pan; the brush comes with #226. */
+/** The tools of the segmentation types: Select (V), Polygon (P), Brush (R), Eraser (E) and Pan (issues #225 and #226). */
 const SHAPE_TOOLS = [
   { id: "select", icon: "pointer", label: "ui.label.tool.select", caption: "ui.label.tool.select_short" },
   { id: "polygon", icon: "polygon", label: "ui.label.tool.polygon", caption: "ui.label.tool.polygon_short" },
+  { id: "brush", icon: "brush", label: "ui.label.tool.brush", caption: "ui.label.tool.brush_short" },
+  { id: "eraser", icon: "eraser", label: "ui.label.tool.eraser", caption: "ui.label.tool.eraser_short" },
   { id: "pan", icon: "hand", label: "ui.label.tool.pan", caption: "ui.label.tool.pan_short" },
 ];
 
