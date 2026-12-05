@@ -4,8 +4,9 @@ It runs through ``run.py`` like the real one. Each image becomes a 4 x 4 grid of
 colour of each cell of a 16 px thumbnail; a patch scores its distance to the nearest patch of the bank and an
 image its largest patch. It writes the same files: ``bank.npz``, ``normal_scores.npy`` with
 ``normal_ids.json`` (leave one out, the group of each image left out), ``anomaly/<id>.npy``,
-``image_scores.npy`` with ``ids.json``. ``params`` knob of the tests: ``delay_ms`` (pause per image of
-``predict``, to cancel).
+``image_scores.npy`` with ``ids.json``, and a global embedding per image (``normal_vectors.npy`` and
+``vectors.npy``, the cells flattened and normalised). ``params`` knob of the tests: ``delay_ms`` (pause per
+image of ``predict``, to cancel).
 """
 
 import json
@@ -24,6 +25,11 @@ def tokens(path):
     step = SIDE // CELLS
     cells = pixels.reshape(3, CELLS, step, CELLS, step).mean(axis=(2, 4))
     return cells.reshape(3, -1).T.astype(np.float32)
+
+
+def vector(row):
+    flat = row.reshape(-1)
+    return flat / max(float(np.linalg.norm(flat)), 1e-6)
 
 
 def nearest(query, bank):
@@ -56,6 +62,9 @@ class Family:
         ids = [str(item["id"]) for item in read]
         groups = [str(item.get("group") or item["id"]) for item in read]
         np.savez(self.out_dir / "bank.npz", tokens=np.concatenate(rows), ids=np.asarray(ids))
+        np.save(
+            self.out_dir / "normal_vectors.npy", np.asarray([vector(row) for row in rows], dtype=np.float16)
+        )
         scores = []
         if len(set(groups)) >= 2:
             for index, row in enumerate(rows):
@@ -81,6 +90,8 @@ class Family:
             scores.append(float(heat.max()))
             session.progress("score", done + 1, len(read))
         np.save(self.out_dir / "image_scores.npy", np.asarray(scores, dtype=np.float32))
+        vectors = [vector(row) for row in rows[: len(scores)]]
+        np.save(self.out_dir / "vectors.npy", np.asarray(vectors, dtype=np.float16).reshape(len(scores), -1))
         written = [item["id"] for item in read[: len(scores)]]
         (self.out_dir / "ids.json").write_text(json.dumps(written), encoding="utf-8")
         return {"scored": len(scores), "total": len(self.images)}

@@ -20,10 +20,12 @@ from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.labels import BOX_TYPES, Labels, ensure_box_type
 from continuous_learning.ml import detect
+from continuous_learning.ml.anomaly_learn import normal_class
 from continuous_learning.ml.box_errors import errors_page
 from continuous_learning.ml.box_errors_cache import CACHE, fingerprint
 from continuous_learning.ml.box_matching import ImageBoxes
 from continuous_learning.ml.compare import compare_versions
+from continuous_learning.ml.compare_anomaly import compare_anomaly
 from continuous_learning.ml.compare_boxes import saved_threshold
 from continuous_learning.ml.compare_boxes_cache import (
     BUDGET_SECONDS,
@@ -58,7 +60,7 @@ from continuous_learning.ml.versions import (
     run_summary,
     runs_page,
 )
-from continuous_learning.projects.projects import require_type
+from continuous_learning.projects.projects import ANOMALY, require_type
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.labels_api import LabelsDep
@@ -336,7 +338,8 @@ def compare(
         b: the version judged.
 
     Returns:
-        Both versions, ``primary`` (``macro_f1`` for classification, ``map50`` for boxes), the difference of
+        Both versions, ``primary`` (``macro_f1`` for classification, ``map50`` for boxes, ``auroc`` for the
+        anomaly type, ``ml/compare_anomaly.py``), the difference of
         the primary metric (B - A) with its paired group-bootstrap interval, the ``verdict`` (``better``,
         ``no_clear_difference``, ``worse`` or ``not_enough_data``), ``n`` and ``groups``
         (``ml/compare.py``, ``ml/compare_boxes.py``); 202 ``{job}`` while a comparison of boxes runs; 404
@@ -352,6 +355,9 @@ def compare(
             response.status_code = status.HTTP_202_ACCEPTED
         return answer
     entries = open_entries(labels, project_id, annotation_type)
+    if annotation_type == ANOMALY:
+        normal = normal_class(images.projects.get(project_id), annotation_type)
+        return compare_anomaly(project_dir, annotation_type, a, b, entries, groups, normal)
     return compare_versions(project_dir, annotation_type, a, b, entries, groups)
 
 

@@ -16,8 +16,11 @@ optional), ``inputs.bank`` (``predict``: the ``bank.npz`` of a ``fit``), ``devic
   comes from, the patch grid and whether the foreground mask is used). Each Normal image is also scored
   against the bank without itself and without its near-duplicate group (leave one out):
   ``out/normal_scores.npy`` and ``out/normal_ids.json``, which is what the server chooses the threshold from.
+  ``out/normal_vectors.npy`` (float16) is the global embedding of each Normal image (its L2-normalised class
+  token), in the order of the ``ids`` of the bank.
 - ``predict``: every image gets its patch score map ``out/anomaly/<image id>.npy`` (float16, the patch grid)
-  and its image score in ``out/image_scores.npy`` (float32, in the order of ``out/ids.json``).
+  and its image score in ``out/image_scores.npy`` (float32, in the order of ``out/ids.json``), and its global
+  embedding in ``out/vectors.npy`` (float16, same order), which the server orders the images with.
 
 The scoring itself (k-NN, top-1% aggregation, foreground mask) is ``_anomaly.py``.
 """
@@ -40,6 +43,10 @@ FIT_PHASE = "bank"
 LOO_PHASE = "normal_scores"
 PREDICT_PHASE = "score"
 BANK_FILE = "bank.npz"
+VECTORS_FILE = "vectors.npy"  # ``predict``: the global embedding of each image, in the order of ``ids.json``
+NORMAL_VECTORS_FILE = (
+    "normal_vectors.npy"  # ``fit``: the same for the Normal images, in the order of the bank ids
+)
 SELF_CHECK_SIZE = 56  # four patches a side
 
 
@@ -105,12 +112,25 @@ class Family:
         Returns:
             float32 ``(B, patches, dim)``.
         """
+        return self.encode(batch)[0]
+
+    def encode(self, batch: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Give the L2-normalised patch tokens and class token of the last block (after its norm).
+
+        Args:
+            batch: float32 ``(B, 3, size, size)``.
+
+        Returns:
+            float32 ``(B, patches, dim)`` and float32 ``(B, dim)``, the global embedding of each image.
+        """
         with torch.inference_mode():
             features = self.model.forward_features(torch.from_numpy(batch).to(self.device))
             patches = features[:, int(getattr(self.model, "num_prefix_tokens", 1)) :, :].float()
             patches = torch.nn.functional.normalize(patches, dim=2)
-        result: np.ndarray = np.ascontiguousarray(patches.cpu().numpy(), dtype=np.float32)
-        return result
+            whole = torch.nn.functional.normalize(features[:, 0, :].float(), dim=1)
+        tokens: np.ndarray = np.ascontiguousarray(patches.cpu().numpy(), dtype=np.float32)
+        vectors: np.ndarray = np.ascontiguousarray(whole.cpu().numpy(), dtype=np.float32)
+        return tokens, vectors
 
     def grid(self) -> tuple[int, int]:
         """Give the patch grid of the input size.
@@ -122,7 +142,9 @@ class Family:
         side = patch[0] if isinstance(patch, tuple | list) else int(patch)
         return self.size // side, self.size // side
 
-    def read(self, session: Any, phase: str) -> tuple[list[dict[str, Any]], list[np.ndarray]]:
+    def read(
+        self, session: Any, phase: str
+    ) -> tuple[list[dict[str, Any]], list[np.ndarray], list[np.ndarray]]:
         """Decode the images of the spec and give their patch tokens; an unreadable image is skipped.
 
         Args:
@@ -130,10 +152,12 @@ class Family:
             phase: the progress phase.
 
         Returns:
-            ``(images read, tokens of each)``, tokens float32 ``(patches, dim)``.
+            ``(images read, tokens of each, global embedding of each)``, tokens float32 ``(patches, dim)``,
+            embeddings float32 ``(dim,)``.
         """
         read: list[dict[str, Any]] = []
         tokens: list[np.ndarray] = []
+        vectors: list[np.ndarray] = []
         total = len(self.images)
         session.progress(phase, 0, total)
         for start in range(0, total, self.batch_size):
@@ -152,10 +176,12 @@ class Family:
                         "bad_image", f"cannot read {image['id']}: {error}", {"image": image["id"]}
                     )
             if arrays:
-                tokens.extend(self.tokens(np.stack(arrays)))
+                found, whole = self.encode(np.stack(arrays))
+                tokens.extend(found)
+                vectors.extend(whole)
                 read.extend(chunk)
             session.progress(phase, min(total, start + self.batch_size), total)
-        return read, tokens
+        return read, tokens, vectors
 
     def nearest(self, query: np.ndarray, bank: Any, keep: Any = None) -> np.ndarray:
         """Give the patch scores of one image against the bank.
@@ -215,7 +241,7 @@ class Family:
         started = time.perf_counter()
         self.load()
         shape = self.grid()
-        read, tokens = self.read(session, FIT_PHASE)
+        read, tokens, vectors = self.read(session, FIT_PHASE)
         if not read:
             raise ValueError("no Normal image could be read")
         shares = [_anomaly.mask_shares(_anomaly.foreground_mask(item, shape)) for item in tokens]
@@ -232,6 +258,9 @@ class Family:
             ids=np.asarray(ids),
             grid=np.asarray(shape, dtype=np.int32),
             masked=np.asarray(masked),
+        )
+        np.save(
+            self.out_dir / NORMAL_VECTORS_FILE, np.asarray(vectors, dtype=np.float16).reshape(len(read), -1)
         )
         normal_scores = self.leave_one_out(session, tokens, groups, owners, stacked, shape, masked)
         np.save(self.out_dir / "normal_scores.npy", normal_scores)
@@ -302,7 +331,7 @@ class Family:
         maps_dir = self.out_dir / "anomaly"
         maps_dir.mkdir(parents=True, exist_ok=True)
         started = time.perf_counter()
-        read, tokens = self.read(session, PREDICT_PHASE)
+        read, tokens, vectors = self.read(session, PREDICT_PHASE)
         scores = np.zeros(len(read), dtype=np.float32)
         for index, (image, item) in enumerate(zip(read, tokens, strict=True)):
             if session.cancelled():
@@ -310,6 +339,7 @@ class Family:
             heat, scores[index] = self.score(item, shape, masked, bank)
             np.save(maps_dir / f"{image['id']}.npy", heat.astype(np.float16))
         np.save(self.out_dir / "image_scores.npy", scores)
+        np.save(self.out_dir / VECTORS_FILE, np.asarray(vectors, dtype=np.float16).reshape(len(read), -1))
         (self.out_dir / "ids.json").write_text(json.dumps([image["id"] for image in read]), encoding="utf-8")
         seconds = time.perf_counter() - started
         return {

@@ -2,7 +2,7 @@
  * Compare two versions: pick the one compared against (A) and the one judged (B), and read the verdict of the paired
  * group bootstrap on the reference images both answered: Better, No clear difference, Worse or Not enough data, always
  * with n, the number of near-duplicate groups and the interval of the difference. The panel follows `result.primary`:
- * the macro-F1 for classification, mAP50 for boxes (with the difference bar, the table per class, the notices and the
+ * the macro-F1 for classification, the image AUROC for the anomaly type, mAP50 for boxes (with the difference bar, the table per class, the notices and the
  * recall at the saved thresholds). A comparison of boxes that takes longer runs as a job: the strip shows its progress
  * and Cancel, and the result replaces it in place. The verdict never promotes anything: only a person makes a version
  * current, and the sentence says so.
@@ -34,6 +34,8 @@ const VERDICT_HELP = {
   worse: "ui.models.compare.help.worse",
   not_enough_data: "ui.models.compare.help.not_enough_data",
 };
+/** The name of each side of a comparison of the anomaly type. */
+const SIDE_TEXT = { normal: "ui.models.compare.side_normal", abnormal: "ui.models.compare.side_abnormal" };
 /** The look of the verdict strip: its tone and the icon that goes with the word (never the colour alone). */
 const STRIP = {
   better: { tone: "compare-strip-ok", icon: "check" },
@@ -123,6 +125,30 @@ function drawClassVerdict(result, families, cards, classes) {
   const below = new Set(classesBelowFloor(result.classes, result.floor));
   const rows = result.classes.map((item) => el("tr", {}, el("td", { text: className(names, item.class) }), el("td", { class: "num", text: formatNumber(item.n) }), el("td", { text: below.has(item.class) ? t("ui.models.compare.below", { floor: result.floor }) : "" })));
   const table = el("details", { class: "run-params" }, el("summary", { text: t("ui.models.compare.classes") }), el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.classes") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.compare.class") }), el("th", { scope: "col", class: "num", text: t("ui.models.compare.images") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows))));
+  return el("div", { class: "compare-result", role: "status" }, verdictStrip(result), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.n_note") }), el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
+}
+
+/**
+ * Draw the verdict of a comparison of the anomaly type: the image AUROC of both versions on the images kept to
+ * measure both scored, the difference with its interval, and the images of each side (Normal, defect).
+ * @param {Object} result - the answer of `GET .../models/compare` (`primary` is `auroc`).
+ * @param {Array<Object>} families - the family catalogue (names of the two sides).
+ * @param {Array<Object>} cards - the version cards (names of the two sides).
+ * @returns {HTMLElement} the verdict, the numbers of both versions and the sides behind the n.
+ */
+function drawAnomalyVerdict(result, families, cards) {
+  const a = result.a.model;
+  const b = result.b.model;
+  const help = result.verdict === "not_enough_data" ? "ui.models.compare.help.not_enough_sides" : VERDICT_HELP[result.verdict];
+  const lines = [el("p", { class: "compare-help", text: t(help, { a: `m${a}`, b: `m${b}`, floor: result.floor }) })];
+  if (result.difference) {
+    lines.unshift(el("p", { class: "compare-difference" }, el("strong", { text: t("ui.models.compare.difference_auroc", { b: `m${b}`, a: `m${a}` }) }), el("span", { text: ` ${signedRange(result.difference)}` })));
+  }
+  const cardOf = (number) => cards.find((card) => card.number === number) ?? { family: "" };
+  const side = (item) => tile(`m${item.model} · ${t("ui.models.compare.auroc")}`, item.auroc === null ? "–" : formatDecimal(item.auroc), versionName(cardOf(item.model), families));
+  const tiles = el("div", { class: "metrics" }, side(result.a), side(result.b), tile(t("ui.models.compare.n"), formatNumber(result.n), t("ui.models.compare.groups", { groups: formatNumber(result.groups) })));
+  const rows = result.sides.map((item) => el("tr", {}, el("td", { text: t(SIDE_TEXT[item.side]) }), el("td", { class: "num", text: formatNumber(item.n) }), el("td", { text: item.n < result.floor ? t("ui.models.compare.below", { floor: result.floor }) : "" })));
+  const table = el("details", { class: "run-params" }, el("summary", { text: t("ui.models.compare.sides") }), el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.sides") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.compare.side") }), el("th", { scope: "col", class: "num", text: t("ui.models.compare.images") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows))));
   return el("div", { class: "compare-result", role: "status" }, verdictStrip(result), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.n_note") }), el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
 }
 
@@ -313,6 +339,9 @@ function drawBoxVerdict(result, families, cards, classes, projectId) {
 export function drawVerdict(result, families, cards, classes, projectId = "") {
   if (result.primary === "map50") {
     return drawBoxVerdict(result, families, cards, classes, projectId);
+  }
+  if (result.primary === "auroc") {
+    return drawAnomalyVerdict(result, families, cards);
   }
   return drawClassVerdict(result, families, cards, classes);
 }

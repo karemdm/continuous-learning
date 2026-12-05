@@ -22,7 +22,11 @@ needs the network. Its steps, written in the run log (kind ``memory``: the bank 
 4. **Writing** the suggestions: every image nobody labelled, but the ones kept to measure, gets the side and
    the level of ``ml/anomaly.py`` and a class (``defect_class_of``); its score map is kept with the version
    (``maps/<image id>.npy``, float16 patch grid). The images kept to measure get no suggestion, no level and
-   no map. A person's label is never touched (``Labels.suggest_many`` skips a labelled image).
+   no map. A person's label is never touched (``Labels.suggest_many`` skips a labelled image). The version
+   also keeps the score of each image kept to measure (``reference_scores.json``, never shown), which Compare
+   reads (``ml/compare_anomaly.py``). The most useful order (``ml/anomaly_order.py``, on the global
+   embeddings the worker wrote with the scores, never with an image kept to measure) is kept only while
+   ``WRITES_ORDER`` is on; it is off because the replay found no saving against random order.
 
 The card (``models/m<N>/card.json``) has the artefact ``bank`` (``bank.npz``), the levels (cut points, the
 leave-one-out scores' median and threshold), the measure and the Normal images whose leave-one-out score is
@@ -58,11 +62,11 @@ from continuous_learning.ml.anomaly import (
     map_values,
     measure_auroc,
 )
+from continuous_learning.ml.anomaly_order import anomaly_order
+from continuous_learning.ml.compare_anomaly import write_reference_scores
 from continuous_learning.ml.components import Component, Components, Variant
 from continuous_learning.ml.detect import licences_of
-from continuous_learning.ml.devices import AUTO, CPU, DeviceProbe, device_kind, resolve_device
-from continuous_learning.ml.embed import DEFAULT_COMPONENT, choose_extractor
-from continuous_learning.ml.embeddings import EmbeddingStore
+from continuous_learning.ml.devices import AUTO, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.families import Families, Family, check_ready, resolve_params, runnable_kinds
 from continuous_learning.ml.finetune import data_fingerprint, items_of, open_entries, worker_spec
 from continuous_learning.ml.groups import load_groups
@@ -70,6 +74,7 @@ from continuous_learning.ml.heads import LEVELS, UNCERTAIN, wilson_lower
 from continuous_learning.ml.learn import IMAGES_UNIT, LEARN, LEARNING, MEASURING, READING, WRITING, LearnState
 from continuous_learning.ml.measure import MEASURED
 from continuous_learning.ml.models import list_cards, reserve_number, version_dir, write_card
+from continuous_learning.ml.ranking import pool_of
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.versions import (
@@ -81,6 +86,7 @@ from continuous_learning.ml.versions import (
     TRAIN_ORIGIN,
     RunLog,
     write_answers,
+    write_order,
     writes_suggestions,
 )
 from continuous_learning.ml.weights import DownloadCancelled, ensure_weights, require_consent_all
@@ -92,6 +98,11 @@ MIN_NORMAL_TO_LEARN = 1  # Normal images the bank needs
 NEED_NORMAL = "need_normal"  # reasons of ``learn_state``
 NEED_NORMAL_FOR_SUGGESTIONS = "need_normal_for_suggestions"
 BANK_FILE = "bank.npz"
+VECTORS_FILE = "vectors.npy"  # the global embeddings the worker writes with the scores (``predict``)
+NORMAL_VECTORS_FILE = "normal_vectors.npy"  # the same for the Normal images of the bank (``fit``)
+# The most useful order is kept only when it saves labels against random order; the replay of
+# tools/eval_ano_order.py did not, so the version keeps none (docs/models/anomaly.md)
+WRITES_ORDER = False
 MAPS_FOLDER = "maps"  # in the version folder: the score map of every image it suggested for
 OUT = "out"
 SHARE_Z = (
@@ -410,28 +421,43 @@ def measure_anomaly(
     return result
 
 
-def nearest_defects(root: Path, asked: Sequence[str], defects: Mapping[str, str]) -> dict[str, str]:
+def nearest_defects(
+    vectors: Mapping[str, np.ndarray], asked: Sequence[str], defects: Mapping[str, str]
+) -> dict[str, str]:
     """Find, for each image, the class of the nearest labelled defect image on the global DINOv2 embedding.
 
-    Uses the embeddings already in the shared cache (``ml/embeddings.py``, the default extractor); an image or
-    a defect image without one is left out.
+    Uses the global embeddings the worker wrote with the scores (``read_vectors``); an image or a defect image
+    without one is left out.
 
     Args:
-        root: the workspace.
+        vectors: image id to its L2-normalised global embedding.
         asked: the images.
         defects: the labelled defect images and their class.
 
     Returns:
         Image id to the class of its nearest defect image (only the images that have one).
     """
-    extractor = choose_extractor(Components().get(DEFAULT_COMPONENT), None, CPU, None, 1)
-    store = EmbeddingStore(root, extractor.fingerprint)
-    defect_ids, defect_vectors = store.load(list(defects))
-    ids, vectors = store.load(list(asked))
+    defect_ids = [image_id for image_id in defects if image_id in vectors]
+    ids = [image_id for image_id in asked if image_id in vectors]
     if not defect_ids or not ids:
         return {}
-    nearest = np.argmax(vectors @ defect_vectors.T, axis=1)
+    nearest = np.argmax(stack(vectors, ids) @ stack(vectors, defect_ids).T, axis=1)
     return {image_id: defects[defect_ids[int(row)]] for image_id, row in zip(ids, nearest, strict=True)}
+
+
+def stack(vectors: Mapping[str, np.ndarray], ids: Sequence[str]) -> np.ndarray:
+    """Stack the global embeddings of some images.
+
+    Args:
+        vectors: image id to its global embedding.
+        ids: the images (each one has an embedding).
+
+    Returns:
+        float32 ``(len(ids), dim)``; ``(0, 0)`` without an image.
+    """
+    if not ids:
+        return np.zeros((0, 0), dtype=np.float32)
+    return np.stack([np.asarray(vectors[image_id], dtype=np.float32) for image_id in ids])
 
 
 def defect_class_of(
@@ -528,6 +554,89 @@ def read_scores(folder: Path, scores_file: str, ids_file: str) -> dict[str, floa
     if not isinstance(ids, list):
         return {}
     return {str(image_id): float(value) for image_id, value in zip(ids, values, strict=False)}
+
+
+def read_vectors(folder: Path, vectors_file: str, ids: Sequence[str]) -> dict[str, np.ndarray]:
+    """Read the global embeddings a worker wrote, with the ids they belong to.
+
+    Args:
+        folder: the output folder.
+        vectors_file: the ``.npy`` of the embeddings, one row per id.
+        ids: the ids, in the order of the rows.
+
+    Returns:
+        Image id to its float32 L2-normalised embedding (empty when the file is missing or does not match).
+    """
+    path = folder / vectors_file
+    if not path.is_file():
+        return {}
+    rows = np.load(path).astype(np.float32)
+    if rows.ndim != 2 or len(rows) != len(ids):
+        return {}
+    norms = np.linalg.norm(rows, axis=1, keepdims=True)
+    rows = rows / np.where(norms > 0, norms, 1.0)
+    return {str(image_id): row for image_id, row in zip(ids, rows, strict=True)}
+
+
+def bank_ids(folder: Path) -> list[str]:
+    """Read the ids of the Normal images a ``fit`` kept in its bank.
+
+    Args:
+        folder: the output folder.
+
+    Returns:
+        The ids, in the order of the bank (empty without a bank).
+    """
+    path = folder / BANK_FILE
+    if not path.is_file():
+        return []
+    with np.load(path, allow_pickle=False) as stored:
+        return [str(image_id) for image_id in stored["ids"]] if "ids" in stored.files else []
+
+
+def order_of(
+    candidates: Sequence[str],
+    scores: Mapping[str, float],
+    guesses: Mapping[str, JsonObject],
+    levels: Levels,
+    vectors: Mapping[str, np.ndarray],
+    labelled: tuple[Sequence[str], Sequence[str]],
+    near: Mapping[str, str],
+    number: int,
+) -> list[tuple[str, str | None]]:
+    """Give the most useful order of the images a version scored (``ml/anomaly_order.py``).
+
+    Args:
+        candidates: the images nobody labelled that are not kept to measure (the caller left those out).
+        scores: their image scores.
+        guesses: the suggestion of each one (none without a threshold).
+        levels: the levels of the version (its threshold).
+        vectors: image id to its global embedding.
+        labelled: the images labelled Normal and the images labelled with a defect class.
+        near: the near-duplicate group of each image.
+        number: the version (the round of the order, ``ranking.pool_of``).
+
+    Returns:
+        ``(image id, reason)``, most useful first; an image without an embedding is left out (it follows in
+        import order).
+    """
+    ids = [image_id for image_id in candidates if image_id in vectors and image_id in scores]
+    if not ids:
+        return []
+    normal_ids = [image_id for image_id in labelled[0] if image_id in vectors]
+    support_ids = normal_ids + [image_id for image_id in labelled[1] if image_id in vectors]
+    data = stack(vectors, ids)
+    return anomaly_order(
+        ids,
+        data,
+        np.asarray([scores[image_id] for image_id in ids]),
+        [str(guesses[image_id]["level"]) if image_id in guesses else UNCERTAIN for image_id in ids],
+        levels.threshold,
+        stack(vectors, normal_ids).reshape(-1, data.shape[1]),
+        stack(vectors, support_ids).reshape(-1, data.shape[1]),
+        [near.get(image_id, image_id) for image_id in ids],
+        pool=pool_of(number),
+    )
 
 
 def anomaly_run(annotation_type: str, choice: AnomalyChoice, support: int, origin: str) -> JsonObject:
@@ -721,6 +830,7 @@ def learn_steps(
         return {"cancelled": True}
     out = folder / OUT
     leave_one_out = read_scores(out, "normal_scores.npy", "normal_ids.json")
+    vectors = read_vectors(out, NORMAL_VECTORS_FILE, bank_ids(out))
     log.write(step=MEASURING)
     inputs: JsonObject = {
         "images": items_of(images, project_id, [*todo, *defects]),
@@ -729,6 +839,7 @@ def learn_steps(
     if worker_op(python, choice, "predict", component, inputs, folder, context, limits) is None:
         return {"cancelled": True}
     scores = read_scores(out, "image_scores.npy", "ids.json")
+    vectors.update(read_vectors(out, VECTORS_FILE, list(scores)))
     to_predict = [
         image_id for image_id in todo if not kept_to_measure(entries.get(image_id)) and image_id in scores
     ]
@@ -738,14 +849,15 @@ def learn_steps(
         [scores[image_id] for image_id in to_predict],
     )
     threshold = levels.threshold.value
-    measured = measure_kept(entries, todo, scores, normal, near, threshold)
+    measured_ids = kept_ids(entries, todo, scores)
+    measured = measure_kept(entries, measured_ids, scores, normal, near, threshold)
     log.write(step=WRITING)
     number = reserve_number(project_dir)
     target = version_dir(project_dir, number)
     shutil.copyfile(out / BANK_FILE, target / BANK_FILE)
     suggested_ids = [] if threshold is None else to_predict
     defect_classes = [item.id for item in project.classes_of(annotation_type) if not item.reserved]
-    nearest = nearest_defects(root, suggested_ids, defects) if len(defect_classes) > 1 else {}
+    nearest = nearest_defects(vectors, suggested_ids, defects) if len(defect_classes) > 1 else {}
     guesses = [
         (
             image_id,
@@ -805,6 +917,13 @@ def learn_steps(
     }
     write_card(project_dir, number, card, list(support))
     write_answers(project_dir, number, dict(guesses))
+    write_reference_scores(project_dir, number, {image_id: scores[image_id] for image_id in measured_ids})
+    if WRITES_ORDER:
+        ordered = order_of(
+            to_predict, scores, dict(guesses), levels, vectors, (normal_ids, list(defects)), near, number
+        )
+        if ordered:
+            write_order(project_dir, number, ordered)
     written = 0
     if writes_suggestions(project_dir, annotation_type, number):
         written = labels.suggest_many(project_id, iter(guesses), annotation_type=annotation_type)
@@ -821,9 +940,25 @@ def learn_steps(
     }
 
 
+def kept_ids(
+    entries: Mapping[str, LabelEntry | None], todo: Sequence[str], scores: Mapping[str, float]
+) -> list[str]:
+    """List the images kept to measure that the worker scored.
+
+    Args:
+        entries: the label index entry of every image.
+        todo: the images nobody labelled.
+        scores: the image scores of the version.
+
+    Returns:
+        Their ids, in the order of ``todo``.
+    """
+    return [image_id for image_id in todo if kept_to_measure(entries.get(image_id)) and image_id in scores]
+
+
 def measure_kept(
     entries: Mapping[str, LabelEntry | None],
-    todo: Sequence[str],
+    ids: Sequence[str],
     scores: Mapping[str, float],
     normal: str,
     near: Mapping[str, str],
@@ -833,7 +968,7 @@ def measure_kept(
 
     Args:
         entries: the label index entry of every image.
-        todo: the images nobody labelled.
+        ids: the images kept to measure the worker scored (``kept_ids``).
         scores: the image scores of the version.
         normal: the id of the Normal class.
         near: the near-duplicate group of each image.
@@ -842,7 +977,6 @@ def measure_kept(
     Returns:
         The measure, with ``without_score``: the images kept to measure the worker could not read.
     """
-    ids = [image_id for image_id in todo if kept_to_measure(entries.get(image_id)) and image_id in scores]
     abnormal = [getattr(entries.get(image_id), "reference", None) != normal for image_id in ids]
     measured = measure_anomaly(
         [scores[image_id] for image_id in ids],

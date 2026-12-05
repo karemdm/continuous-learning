@@ -4,6 +4,10 @@ from dataclasses import replace
 
 from continuous_learning.data.images import Candidate
 from continuous_learning.labeling.boxes import BoxInput
+from continuous_learning.ml.anomaly_learn import normal_class
+from continuous_learning.ml.compare_anomaly import write_reference_scores
+from continuous_learning.ml.models import reserve_number, write_card
+from continuous_learning.projects.projects import ANOMALY
 from continuous_learning.web.api import models_api
 
 WAIT = 60
@@ -374,3 +378,32 @@ def test_the_errors_layer_of_label_compares_the_answer_with_the_boxes_drawn(clie
 def test_the_review_rounds_start_empty(client, tmp_path, fake_families, fake_components, colour_image):
     pid = project(client, tmp_path, fake_families, fake_components, colour_image)
     assert client.get(f"/api/projects/{pid}{TYPE}/review/rounds").json() == {"rounds": []}
+
+
+def test_anomaly_versions_are_compared_on_the_image_auroc(client, tmp_path, colour_image):
+    state = client.app.state
+    pid = client.post("/api/projects", json={"name": "Parts"}).json()["id"]
+    state.projects.add_type(pid, ANOMALY)
+    classes = state.projects.get(pid).classes_of(ANOMALY)
+    normal = normal_class(state.projects.get(pid))
+    defect = next(item.id for item in classes if not item.reserved)
+    paths = [colour_image(tmp_path / "src" / f"{n}.png", n % 2, n) for n in range(24)]
+    state.images.ingest(
+        pid, [Candidate(path, path.name, "src") for path in paths], lambda *_: None, lambda: False
+    )
+    ids = sorted(state.images.load(pid))
+    for index, image_id in enumerate(ids):
+        state.labels.import_reference(
+            pid, image_id, defect if index % 2 else normal, "measure_some", annotation_type=ANOMALY
+        )
+    project_dir = state.projects.path_of(pid)
+    for scale in (0.0, 1.0):
+        number = reserve_number(project_dir)
+        write_card(project_dir, number, {"type": ANOMALY, "family": "ano-anomalydino"})
+        scores = {image_id: (index % 2) * scale + 0.01 * index for index, image_id in enumerate(ids)}
+        write_reference_scores(project_dir, number, scores)
+    answer = client.get(f"/api/projects/{pid}/types/{ANOMALY}/models/compare", params={"a": 1, "b": 2})
+    assert answer.status_code == 200, answer.json()
+    result = answer.json()
+    assert result["primary"] == "auroc" and result["verdict"] == "better" and result["n"] == 24
+    assert result["b"]["auroc"] == 1.0 and [side["n"] for side in result["sides"]] == [12, 12]

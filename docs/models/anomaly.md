@@ -129,3 +129,31 @@ unclear. `PatchCore`, `PaDiM`, `EfficientAD` and `AnomalyDINO` are already in th
 ## Evaluation
 
 Measured by the core from standard prediction files, with the primary metric above, on the reference labels or the check set. See [evaluation.md](evaluation.md) and [the family contract](README.md#2-family-contract).
+
+### Comparing two versions
+
+Compare (`ml/compare_anomaly.py`) works on the images kept to measure that both versions scored: each version
+keeps the score of every such image (`reference_scores.json`, never shown). The difference is the image AUROC
+of B minus that of A, with a paired group bootstrap (images of one group are drawn together, 1000 resamples,
+fixed seed), and the verdict follows the rule of every type ([evaluation.md](evaluation.md#24-comparing-two-versions)):
+better, no clear difference, worse, or not enough data. Not enough data also comes when the Normal side or the
+defect side has fewer than 10 images. The answer lists both sides with their images and groups. A version made
+before the scores were kept cannot be compared (`answers_not_kept`).
+
+### Most useful first
+
+`ml/anomaly_order.py` ranks the images nobody labelled by how close their score is to the threshold, in units of
+the distance between the threshold and the median Normal score (reason `unsure`); an image whose global embedding
+is farther from every labelled Normal image than the Normal images are from each other comes first (`looks_new`,
+from 5 Normal images); the ranking is mixed in blocks with farthest-first variety on the global embeddings
+(`variety`, `ml/ranking.py`). Without a threshold the order is variety only. The images kept to measure never
+enter it.
+
+The order is **off**: a version of the anomaly type keeps no order (`WRITES_ORDER` in `ml/anomaly_learn.py`), so
+the useful sort shows the default order. The offline replay `tools/eval_ano_order.py` labels rounds of 10
+images up to 100 with four orders (random, unsure, farthest first, the mix), 5 seeds, and measures the image
+AUROC on 50 images per set kept apart. The goal was at least 15% fewer labels than random order to reach the
+AUROC random reaches with 50 labels, on 2 of 3 public sets. On KolektorSDD (399 images, 50 groups) and
+Magnetic Tile (1344 images) neither the unsure order nor the mix reached it; MVTec AD, the third set, was not
+available, so the goal could not be met. Labelling near the threshold finds more defect images per round,
+but it does not make the bank or the threshold better sooner than random order.

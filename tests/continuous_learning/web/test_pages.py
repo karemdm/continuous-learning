@@ -3794,3 +3794,10 @@ def test_click_to_segment_is_a_tool_of_the_segmentation_types_with_its_keys_and_
     assert texts["en"]["ui.sam.hud.alt"] == "Alt+click: add −"
     for key in re.findall(r'"(ui\.(?:sam|label\.tool\.segment)[a-z_.]*)"', sam + editor + screen + draw):
         assert all(key in found or f"{key}.other" in found for found in texts.values()), key
+
+
+def test_compare_of_the_anomaly_type_draws_the_image_auroc_and_the_two_sides():
+    panel = read_static("js", "components", "compare-panel.js")
+    assert 'result.primary === "auroc"' in panel and "drawAnomalyVerdict(result, families, cards)" in panel
+    assert "ui.models.compare.difference_auroc" in panel and "result.sides.map" in panel
+    assert "ui.models.compare.help.not_enough_sides" in panel

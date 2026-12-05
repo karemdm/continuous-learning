@@ -95,6 +95,8 @@ def test_fit_writes_the_bank_and_the_leave_one_out_scores(python, tmp_path):
     scores = np.load(tmp_path / "out" / "normal_scores.npy")
     assert scores.shape == (3,) and (scores > 0).all()
     assert json.loads((tmp_path / "out" / "normal_ids.json").read_text()) == ["i0", "i1", "i2"]
+    vectors = np.load(tmp_path / "out" / "normal_vectors.npy").astype(np.float32)
+    assert vectors.shape == (3, 384) and np.allclose(np.linalg.norm(vectors, axis=1), 1.0, atol=1e-2)
 
 
 def test_fit_with_one_group_has_no_leave_one_out(python, tmp_path):
@@ -128,6 +130,8 @@ def test_predict_scores_a_normal_image_zero_and_others_above(python, tmp_path):
     assert scores[0] == pytest.approx(0.0, abs=1e-3)
     assert (scores[1:] > scores[0]).all()
     assert json.loads((predict_dir / "out" / "ids.json").read_text()) == ["i0", "i10", "i11"]
+    vectors = np.load(predict_dir / "out" / "vectors.npy")
+    assert vectors.shape == (3, 384) and vectors.dtype == np.float16
     heat = np.load(predict_dir / "out" / "anomaly" / "i10.npy")
     assert heat.shape == (4, 4) and heat.dtype == np.float16
 

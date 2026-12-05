@@ -34,11 +34,12 @@ from continuous_learning.ml.anomaly_learn import (
     share,
     submit_learn,
 )
+from continuous_learning.ml.compare_anomaly import read_reference_scores
 from continuous_learning.ml.devices import DeviceProbe
 from continuous_learning.ml.families import Families
 from continuous_learning.ml.models import list_cards, version_dir
 from continuous_learning.ml.runner import RUN_SCRIPT
-from continuous_learning.ml.versions import list_runs, read_answers
+from continuous_learning.ml.versions import list_runs, read_answers, read_order
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import ANOMALY, Projects
 
@@ -268,6 +269,9 @@ def test_learn_writes_a_bank_version_with_its_run_suggestions_and_maps(kit):
         assert not kit.labels.get(kit.pid, image_id, annotation_type=TYPE).suggestions
     flagged = [answers[image_id]["class"] for image_id in made["open"][4:]]
     assert flagged == [kit.defect] * 3
+    assert read_order(kit.project_dir, number) is None  # the order did not save labels: none is kept
+    kept_scores = read_reference_scores(kit.project_dir, number)
+    assert set(kept_scores) == set(made["kept"])
     for image_id, record in before.items():
         after = kit.labels.get(kit.pid, image_id, annotation_type=TYPE)
         assert (after.class_label, after.rev) == (record.class_label, record.rev)
@@ -276,13 +280,17 @@ def test_learn_writes_a_bank_version_with_its_run_suggestions_and_maps(kit):
     assert runs[0]["kind"] == "memory" and runs[0]["step"] == "writing"
 
 
-def test_below_five_normal_images_the_bank_is_learned_but_nothing_is_suggested(kit):
+def test_below_five_normal_images_the_bank_is_learned_but_nothing_is_suggested(kit, monkeypatch):
+    monkeypatch.setattr(anomaly_learn, "WRITES_ORDER", True)
     made = populate(kit, normal=3, defects=1, kept=0)
     assert kit.learn().state == "done"
     card = list_cards(kit.project_dir, TYPE)[-1]
     assert card["levels"]["threshold"] is None and card["suggested"]["n"] == 0
     assert read_answers(kit.project_dir, card["number"]) == {}
     assert not kit.labels.get(kit.pid, made["open"][0], annotation_type=TYPE).suggestions
+    order = read_order(kit.project_dir, card["number"])
+    assert sorted(image_id for image_id, _ in order) == sorted(made["open"])
+    assert {reason for _, reason in order} == {"variety"}  # no threshold: farthest first only
 
 
 def test_a_learning_already_queued_is_followed_not_queued_twice(kit):
@@ -316,20 +324,48 @@ def test_a_learning_already_queued_is_followed_not_queued_twice(kit):
         assert list_runs(kit.project_dir, TYPE)[0]["state"] == "cancelled"
 
 
-def test_nearest_defects_reads_the_cached_embeddings(kit, monkeypatch, tmp_path):
-    class Store:
-        def __init__(self, root, fingerprint):
-            pass
-
-        def load(self, ids):
-            vectors = {"a": [1.0, 0.0], "b": [0.0, 1.0], "x": [0.9, 0.1], "y": [0.1, 0.9]}
-            found = [image_id for image_id in ids if image_id in vectors]
-            return found, np.asarray([vectors[image_id] for image_id in found], dtype=np.float32)
-
-    monkeypatch.setattr(anomaly_learn, "EmbeddingStore", Store)
-    found = anomaly_learn.nearest_defects(tmp_path, ["x", "y", "z"], {"a": "d1", "b": "d2"})
+def test_nearest_defects_uses_the_global_embeddings_of_the_worker():
+    vectors = {
+        name: np.asarray(row, dtype=np.float32)
+        for name, row in {"a": [1.0, 0.0], "b": [0.0, 1.0], "x": [0.9, 0.1], "y": [0.1, 0.9]}.items()
+    }
+    found = anomaly_learn.nearest_defects(vectors, ["x", "y", "z"], {"a": "d1", "b": "d2"})
     assert found == {"x": "d1", "y": "d2"}
-    assert anomaly_learn.nearest_defects(tmp_path, ["z"], {"a": "d1"}) == {}
+    assert anomaly_learn.nearest_defects(vectors, ["z"], {"a": "d1"}) == {}
+    assert anomaly_learn.stack(vectors, []).shape == (0, 0)
+
+
+def test_read_vectors_normalises_and_refuses_a_file_that_does_not_match(tmp_path):
+    assert anomaly_learn.read_vectors(tmp_path, "v.npy", ["a"]) == {}
+    np.save(tmp_path / "v.npy", np.asarray([[3.0, 4.0], [0.0, 0.0]], dtype=np.float16))
+    found = anomaly_learn.read_vectors(tmp_path, "v.npy", ["a", "b"])
+    assert np.allclose(found["a"], [0.6, 0.8]) and np.allclose(found["b"], [0.0, 0.0])
+    assert anomaly_learn.read_vectors(tmp_path, "v.npy", ["a"]) == {}
+
+
+def test_bank_ids_reads_the_ids_of_the_bank(tmp_path):
+    assert anomaly_learn.bank_ids(tmp_path) == []
+    np.savez(tmp_path / "bank.npz", tokens=np.zeros((2, 3)), ids=np.asarray(["n1", "n2"]))
+    assert anomaly_learn.bank_ids(tmp_path) == ["n1", "n2"]
+    np.savez(tmp_path / "bank.npz", tokens=np.zeros((2, 3)))
+    assert anomaly_learn.bank_ids(tmp_path) == []
+
+
+def test_order_of_leaves_out_images_without_an_embedding_and_gives_reasons():
+    rng = np.random.default_rng(0)
+    rows = rng.standard_normal((12, 4)).astype(np.float32)
+    rows /= np.linalg.norm(rows, axis=1, keepdims=True)
+    vectors = {f"i{index}": row for index, row in enumerate(rows)}
+    candidates = [f"i{index}" for index in range(6, 12)] + ["no_vector"]
+    scores = {image_id: 0.1 * index for index, image_id in enumerate(candidates)}
+    levels = Levels(Threshold(0.3, 0.1, 6), 0.5, 0.05, {}, {}, None, None)
+    guesses = {image_id: {"level": "uncertain"} for image_id in candidates}
+    order = anomaly_learn.order_of(
+        candidates, scores, guesses, levels, vectors, (["i0", "i1", "i2"], ["i3"]), {}, 1
+    )
+    assert sorted(image_id for image_id, _ in order) == sorted(candidates[:-1])
+    assert {reason for _, reason in order} <= {"unsure", "variety", "looks_new"}
+    assert anomaly_learn.order_of(["no_vector"], scores, {}, levels, vectors, ([], []), {}, 1) == []
 
 
 def test_read_scores_without_the_files_is_empty(tmp_path):

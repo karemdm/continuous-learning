@@ -1,0 +1,1 @@
+- Anomaly versions can be compared: Compare runs a paired group bootstrap of the image AUROC on the images kept to measure that both versions scored, with the Normal and defect sides shown and at least 10 of each. A most useful order for the anomaly type was measured offline and stays off, because it did not save labels against random order (#651).

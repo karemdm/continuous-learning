@@ -3,7 +3,8 @@
 The order a learning keeps (``learn.useful_order``) leaves the images kept to measure out before ranking: they
 are neither candidates nor examples. So whatever their embeddings, levels and margins are, the order of every
 other image is the same, and the list puts them last in import order without a reason, so their place says
-nothing about their suggestion.
+nothing about their suggestion. The order of the anomaly type (``anomaly_learn.order_of``) follows the same
+rule: its candidates are the images nobody labelled but those kept to measure.
 """
 
 from dataclasses import replace
@@ -11,6 +12,8 @@ from dataclasses import replace
 import numpy as np
 
 from continuous_learning.labeling.label_index import LabelEntry
+from continuous_learning.ml.anomaly import Levels, Threshold
+from continuous_learning.ml.anomaly_learn import kept_to_measure, order_of
 from continuous_learning.ml.heads import fit
 from continuous_learning.ml.learn import useful_order
 from continuous_learning.web.api.images_api import reason_out
@@ -52,3 +55,26 @@ def test_a_held_image_never_gets_a_reason_even_if_a_file_names_one():
     assert reason_out(held[0], entries[held[0]], {held[0]: "unsure"}) is None
     assert reason_out("other", None, {"other": "unsure"}) == "unsure"
     assert reason_out("other", None, None) is None
+
+
+def anomaly_order_with(held_seed):
+    """Order 20 anomaly candidates; the vectors of 6 images kept to measure come from ``held_seed``."""
+    ids = [f"a{index:02d}" for index in range(20)]
+    held = [f"k{index}" for index in range(6)]
+    found = vectors(26, 7)
+    found[20:] = vectors(6, held_seed)
+    by_id = dict(zip(ids + held, found, strict=True))
+    entries = {image_id: LabelEntry(image_id, 0, None, None, reference="n") for image_id in held}
+    candidates = [image_id for image_id in ids + held if not kept_to_measure(entries.get(image_id))]
+    scores = {image_id: float(index) / 25 for index, image_id in enumerate(ids + held)}
+    levels = Levels(Threshold(0.4, 0.2, 10), 0.8, 0.1, {}, {}, None, None)
+    guesses = {image_id: {"level": "uncertain"} for image_id in candidates}
+    order = order_of(candidates, scores, guesses, levels, by_id, (ids[:5], []), {}, 1)
+    return order, held
+
+
+def test_the_anomaly_order_never_holds_or_depends_on_the_images_kept_to_measure():
+    first, held = anomaly_order_with(8)
+    second, _ = anomaly_order_with(9)
+    assert first == second
+    assert not set(held) & {image_id for image_id, _ in first}
