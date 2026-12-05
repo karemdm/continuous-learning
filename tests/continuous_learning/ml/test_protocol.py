@@ -59,6 +59,7 @@ def test_every_type_parses_with_its_fields():
         "segment": {"path": "a.npy", "ids_path": "a.json", "count": 2},
         "epoch": {"epoch": 1, "epochs": 5, "metrics": {"loss": 0.5}},
         "done": {"result": {}},
+        "reply": {"request": 3, "result": {"masks": []}},
         "error": {"code": "c", "params": {}, "message": "m", "fatal": True},
     }
     for kind, fields in samples.items():

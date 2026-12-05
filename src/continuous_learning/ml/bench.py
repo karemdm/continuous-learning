@@ -18,6 +18,11 @@ the worker of the family, with the networks of its default variant for the devic
 image (SAM 2.1 automatic masks, DINOv2 tokens pooled per mask) without a region cache, against references with
 one class and no exemplar, so nothing is suggested and matching costs nothing; images/s is the images
 predicted divided by the time of the predict loop. It is recorded under ``<family>:<variant>:<device>``.
+
+**Click-to-segment** (``--family int-sam21``): the SAM 2.1 encoder time per image, the decoder time per click
+(random single clicks on the cached embeddings) and, when the images of the folder have masks next to them,
+the mean number of clicks to reach IoU 0.9. The screen of click-to-segment announces "about N s" for an image
+only once the encoder time was measured here.
 """
 
 import json
@@ -33,7 +38,7 @@ import numpy as np
 import psutil
 from PIL import Image
 
-from continuous_learning.core.errors import FolderNotFound
+from continuous_learning.core.errors import AppError, FolderNotFound
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import collect
@@ -46,6 +51,9 @@ from continuous_learning.ml.families import Families
 from continuous_learning.ml.finetune import worker_spec
 from continuous_learning.ml.protocol import HELLO, SEGMENT, Message
 from continuous_learning.ml.runner import Limits, run_worker
+from continuous_learning.ml.sam import DEFAULT_COMPONENT as SAM_COMPONENT
+from continuous_learning.ml.sam import build_spec as sam_spec
+from continuous_learning.ml.sam import choose as sam_choose
 from continuous_learning.ml.weights import ensure_weights, require_consent, require_consent_all
 
 FORMAT_VERSION = 1
@@ -59,6 +67,8 @@ REFERENCES = "references/references.json"
 SAMPLE_SECONDS = 0.1
 GENERATED_SIZE = (512, 384)
 MIB = 1024 * 1024
+INTERACTIVE_FAMILY = "int-sam21"
+CLICKS_PER_IMAGE = 5  # random single clicks decoded per image to time the decoder
 
 Echo = Callable[[str], None]
 
@@ -417,4 +427,212 @@ def run_family_bench(
         "at": now_iso(),
     }
     record(workspace_root, f"{choice.family.id}:{variant}:{choice.device}", result)
+    return result
+
+
+def measured(workspace_root: Path, key: str) -> JsonObject | None:
+    """Read a bench result kept in the workspace.
+
+    Args:
+        workspace_root: the workspace.
+        key: ``<component or family>:<variant>:<device>``.
+
+    Returns:
+        The result, or None when it was never measured (or the file cannot be read).
+    """
+    path = workspace_root / BENCH_FILE
+    try:
+        data = read_json(path, FORMAT_VERSION) if path.exists() else {}
+    except (OSError, ValueError, AppError):
+        return None
+    found = data.get("results")
+    result = found.get(key) if isinstance(found, dict) else None
+    return dict(result) if isinstance(result, dict) else None
+
+
+def bench_masks(folder: Path | None, images: list[dict[str, str]]) -> dict[str, str]:
+    """Find the reference masks next to the images of a bench run (for the clicks to reach the IoU).
+
+    Args:
+        folder: the folder of the images, or None for generated ones.
+        images: ``[{id, path}]`` of the run.
+
+    Returns:
+        For each image id that has one mask, the path of that mask.
+    """
+    if folder is None:
+        return {}
+    candidates = collect([folder]).candidates
+    pairs = find_pairs([(item.group, item.name) for item in candidates]).of_image()
+    by_path = {str(candidates[image].path): masks for image, masks in pairs.items() if len(masks) == 1}
+    return {
+        item["id"]: str(candidates[by_path[item["path"]][0]].path)
+        for item in images
+        if item["path"] in by_path
+    }
+
+
+def image_size(path: str) -> tuple[int, int]:
+    """Read the size of an image.
+
+    Args:
+        path: the file.
+
+    Returns:
+        Its width and height in pixels.
+    """
+    with Image.open(path) as picture:
+        return picture.size
+
+
+def click_prompts(count: int, seed: int = 0) -> list[list[float]]:
+    """Place the random clicks of the decoder measure, in relative coordinates.
+
+    Args:
+        count: how many clicks.
+        seed: the seed.
+
+    Returns:
+        ``[[x, y]]`` between 0.1 and 0.9.
+    """
+    generator = np.random.default_rng(seed)
+    return [[float(x), float(y)] for x, y in generator.uniform(0.1, 0.9, (count, 2))]
+
+
+def run_interactive_bench(
+    workspace_root: Path,
+    components: Components,
+    devices: DeviceProbe,
+    device: str = "auto",
+    count: int = DEFAULT_FAMILY_N,
+    folder: Path | None = None,
+    consent: bool = False,
+    echo: Echo = print,
+    limits: Limits | None = None,
+    test: Mapping[str, Any] | None = None,
+) -> JsonObject:
+    """Measure click-to-segment (``int-sam21``): encoder per image, decoder per click, clicks to IoU 0.9.
+
+    The encoder runs on the images (its time per image is what the screen announces while an image is
+    prepared); then ``CLICKS_PER_IMAGE`` random clicks per image are decoded one by one; when the images have
+    reference masks next to them, the clicks to reach IoU 0.9 are counted (``workers/_sam_clicks.py``).
+
+    Args:
+        workspace_root: the workspace (open: its lock is held by the caller).
+        components: the component catalogue.
+        devices: the device probe of the ML Python.
+        device: ``auto`` or a device id.
+        count: how many images.
+        folder: a folder of real images (with masks or not), or None to generate them.
+        consent: whether the weights may be downloaded.
+        echo: where the progress lines go.
+        limits: the watchdog times; None uses the defaults.
+        test: the ``test`` block of the spec (tests only: ``{"fake": true}`` swaps the network).
+
+    Returns:
+        ``{family, variant, device, n, encoded, source, encode_seconds, decode_seconds, clicks, clicks_to_90,
+        reached_90, peak_ram_mb, python, machine, at}``; the click fields are None without reference masks.
+
+    Raises:
+        DeviceUnavailable: if the device was not detected.
+        MlPythonUnavailable: if the ML Python does not answer.
+        ComponentNotInstalled: if a module is missing.
+        WeightsConsentRequired: if the weights must be downloaded without ``consent``.
+        FolderNotFound: if the folder does not exist.
+    """
+    component = components.get(SAM_COMPONENT)
+    probe = devices.get()
+    resolved = resolve_device(device, probe)
+    check_installed(component, probe)
+    choice = sam_choose(component, None, resolved)
+    require_consent(workspace_root, component, choice.variant, consent)
+    run_folder = workspace_root / "runs" / BENCH_RUN
+    shutil.rmtree(run_folder, ignore_errors=True)
+    context = BenchContext(echo)
+    echo(f"{INTERACTIVE_FAMILY} {choice.variant.label} on {resolved}")
+    weights = ensure_weights(
+        workspace_root, component, choice.variant, consent, context.progress, context.cancelled
+    )
+    images, source = bench_images(folder, count, run_folder / "images")
+    embeddings = run_folder / "embeddings"
+    todo = [{**item, "out": str(embeddings / f"{item['id']}.npz")} for item in images]
+    memory = PeakMemory()
+    try:
+        spec = sam_spec(BENCH_RUN, choice, resolved, weights, todo, test)
+        encoded = run_worker(
+            devices.python, spec, run_folder / "encode", context, limits, BenchMessages(memory, run_folder)
+        )
+        done = [item for item in todo if Path(item["out"]).is_file()]
+        sizes = {item["id"]: image_size(item["path"]) for item in done}
+        items = [
+            {
+                "embedding": item["out"],
+                "out_dir": str(run_folder / "masks"),
+                "prompt": {"points": [[x * width, y * height, 1]]},
+            }
+            for item in done
+            for width, height in [sizes[item["id"]]]
+            for x, y in click_prompts(CLICKS_PER_IMAGE)
+        ]
+        decoded = None
+        if items:
+            spec = {
+                **sam_spec(BENCH_RUN, choice, resolved, weights, [], test),
+                "op": "decode",
+                "inputs": {"items": items},
+            }
+            decoded = run_worker(
+                devices.python,
+                spec,
+                run_folder / "decode",
+                context,
+                limits,
+                BenchMessages(memory, run_folder),
+            )
+        masks = bench_masks(folder, done)
+        clicked = None
+        if masks:
+            pairs = [
+                {"embedding": item["out"], "mask": masks[item["id"]]} for item in done if item["id"] in masks
+            ]
+            spec = {
+                **sam_spec(BENCH_RUN, choice, resolved, weights, [], test),
+                "op": "clicks",
+                "inputs": {"items": pairs},
+            }
+            clicked = run_worker(
+                devices.python,
+                spec,
+                run_folder / "clicks",
+                context,
+                limits,
+                BenchMessages(memory, run_folder),
+            )
+    finally:
+        peak = memory.stop()
+    shutil.rmtree(run_folder, ignore_errors=True)
+    encode = encoded.result
+    count_encoded = int(encode.get("encoded", 0))
+    encode_seconds = float(encode.get("seconds", 0.0))
+    decode_seconds = float(decoded.result.get("seconds", 0.0)) if decoded else 0.0
+    counts = [item.get("clicks") for item in clicked.result.get("items", [])] if clicked else []
+    reached = [int(found) for found in counts if isinstance(found, int)]
+    result: JsonObject = {
+        "family": INTERACTIVE_FAMILY,
+        "variant": choice.variant.id,
+        "device": resolved,
+        "n": len(images),
+        "encoded": count_encoded,
+        "source": source,
+        "encode_seconds": round(encode_seconds / count_encoded, 3) if count_encoded else None,
+        "decode_seconds": round(decode_seconds / len(items), 4) if items and decode_seconds else None,
+        "clicks": len(items),
+        "clicks_to_90": round(sum(reached) / len(reached), 2) if reached else None,
+        "reached_90": f"{len(reached)}/{len(counts)}" if counts else None,
+        "peak_ram_mb": round(peak / MIB),
+        "python": str(encoded.hello.get("python", "")),
+        "machine": platform.machine(),
+        "at": now_iso(),
+    }
+    record(workspace_root, f"{INTERACTIVE_FAMILY}:{choice.variant.id}:{resolved}", result)
     return result

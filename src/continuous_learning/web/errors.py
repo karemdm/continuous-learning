@@ -113,6 +113,8 @@ STATUS_BY_CODE: dict[str, int] = {
     "component_not_found": HTTPStatus.NOT_FOUND,
     "component_not_installed": HTTPStatus.CONFLICT,
     "weights_consent_required": HTTPStatus.CONFLICT,
+    "sam_not_prepared": HTTPStatus.CONFLICT,
+    "sam_decode_failed": HTTPStatus.UNPROCESSABLE_ENTITY,
     "not_enough_examples": HTTPStatus.CONFLICT,
     "not_enough_normal": HTTPStatus.CONFLICT,
     "no_anomaly_map": HTTPStatus.NOT_FOUND,

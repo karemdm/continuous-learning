@@ -134,6 +134,8 @@
   "error.extra_in_use": "A versão atual de um tipo usa uma família destes componentes. Confirme que ela deixa de sugerir até eles serem instalados de novo.",
   "error.extra_uninstall_failed": "A remoção do extra {extra} não terminou. Nada mais é afetado. Tente de novo.",
   "error.weights_consent_required": "Os pesos de {component} {variant} (licença {licence}) ainda não foram baixados. Confirme o download para continuar.",
+  "error.sam_not_prepared": "A imagem ainda está sendo calculada para o clique para segmentar. Tente de novo em instantes.",
+  "error.sam_decode_failed": "O clique para segmentar não conseguiu fazer uma mask com estes cliques ({reason}).",
   "error.weights_download_failed": "Não foi possível baixar os pesos de {component}. Nada foi mantido; confira a conexão e tente de novo mais tarde.",
   "error.weights_checksum_mismatch": "Os pesos baixados para {component} não são o arquivo esperado (esperado {expected}, recebido {found}), então foram apagados.",
   "error.empty_file": "O arquivo está vazio (0 bytes).",

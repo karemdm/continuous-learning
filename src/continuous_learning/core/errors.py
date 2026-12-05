@@ -725,6 +725,20 @@ class WorkerCrashed(AppError):
         )
 
 
+class SamNotPrepared(AppError):
+    """Click-to-segment was asked for masks on an image whose embedding is not computed yet."""
+
+    def __init__(self, image_id: str) -> None:
+        super().__init__("sam_not_prepared", {"image": image_id})
+
+
+class SamDecodeFailed(AppError):
+    """The warm worker of click-to-segment could not turn the prompt into masks (``reason`` says why)."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__("sam_decode_failed", {"reason": reason})
+
+
 class WorkerTimeout(AppError):
     """A worker wrote nothing for longer than the watchdog allows, so its process tree was stopped."""
 
@@ -1183,6 +1197,8 @@ ML_ERROR_CODES: frozenset[str] = frozenset(
         "uninstall_consent_required",
         "extra_in_use",
         "extra_uninstall_failed",
+        "sam_not_prepared",
+        "sam_decode_failed",
     }
 )
 

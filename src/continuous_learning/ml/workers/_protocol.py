@@ -25,8 +25,20 @@ SEGMENT = "segment"
 EPOCH = "epoch"
 DONE = "done"
 ERROR = "error"
+REPLY = "reply"  # the answer to one request of a worker in ``serve`` mode
 HEARTBEAT = "heartbeat"
-MESSAGE_TYPES: tuple[str, ...] = (HELLO, PROGRESS, LOG, WARNING, SEGMENT, EPOCH, DONE, ERROR, HEARTBEAT)
+MESSAGE_TYPES: tuple[str, ...] = (
+    HELLO,
+    PROGRESS,
+    LOG,
+    WARNING,
+    SEGMENT,
+    EPOCH,
+    DONE,
+    ERROR,
+    REPLY,
+    HEARTBEAT,
+)
 
 CANCEL_FILE = "cancel"  # created in the run folder to ask the worker to stop
 

@@ -1,4 +1,4 @@
-"""The worker of the ``sam21`` component (SAM 2.1): ``encode``, ``decode``, ``masks`` and ``self_check``.
+"""The worker of the ``sam21`` component (SAM 2.1): encode, decode, serve, clicks, masks and self_check.
 
 ``run.py`` loads this module by path and builds ``Family(spec)``. The spec the server wrote holds
 ``component`` (the config name of the variant, the input size, the path of the cached weights file),
@@ -8,36 +8,49 @@ anything: the server downloaded and verified the weights before, with the person
 same contract, and ``spec["test"]["random_weights"]`` builds the real network without weights.
 
 **encode.** ``inputs.images`` is ``[{id, path, out}]``. The image encoder runs once per image and its output
-(the
-image embedding and the high resolution features the decoder reads) is written to ``out`` as an ``.npz`` (the
-file the server cache, ``ml/sam_cache.py``, names), in half precision when ``params.precision`` is ``f16``.
-The
-file is written next to its name with ``.part`` and replaced in one step, so a cancel or a crash leaves no
-half file. An unreadable image gives a ``bad_image`` warning and the job goes on.
+(the image embedding and the high resolution features the decoder reads) is written to ``out`` as an
+``.npz`` (the file the server cache, ``ml/sam_cache.py``, names), in half precision when
+``params.precision`` is ``f16``. The file is written next to its name with ``.part`` and replaced in one
+step, so a cancel or a crash leaves no half file. An unreadable image gives a ``bad_image`` warning and the
+job goes on.
 
 **decode.** ``inputs.items`` is ``[{embedding, out_dir, prompt}]`` where ``prompt`` is ``{points: [[x, y,
 label]], box: [x0, y0, x1, y1]}`` in pixels of the image (label 1 inside, 0 outside). The decoder reads the
-cached
-embedding only (no encoder) and writes ``mask-<k>.png`` (0 or 255) for each of the masks it proposes, best
-first; the result lists their predicted IoU. ``params.multimask`` asks for three masks of different extent.
+cached embedding only (no encoder) and writes ``mask-<k>.png`` (0 or 255) for each of the masks it proposes,
+in the order of the network; the result lists their predicted IoU. ``params.multimask`` asks for three masks
+of different extent.
+
+**serve.** The warm worker of click-to-segment: the network is loaded once, then each line of stdin is one
+request ``{request, op, ...}`` and each answer is one ``reply`` line with the same ``request`` number. ``op:
+decode`` takes ``embedding``, ``out_dir``, ``prompt`` and ``multimask`` (as one item of ``decode``) and
+answers ``{masks, iou, seconds}``, or ``{error, message}`` when the embedding cannot be read or the prompt
+is empty; ``op: stop`` or the end of stdin ends the worker with ``done``. The last embeddings read stay in
+memory, so the clicks on one image read its file once.
+
+**clicks.** ``inputs.items`` is ``[{embedding, mask}]`` (a reference mask PNG of the image). For ``bench``:
+the clicks the decoder needs to reach ``params.target`` IoU, by the protocol of ``_sam_clicks``.
 
 **masks.** ``inputs.items`` is ``[{embedding, out}]``. Automatic mask generation for the matching families:
-a grid
-of ``params.points_per_side`` points is decoded on the cached embedding (``_sam_masks.generate``) and the
-masks go to ``out`` as an ``.npz`` (``masks``, ``boxes``, ``iou``, ``stability``, ``areas``).
+a grid of ``params.points_per_side`` points is decoded on the cached embedding (``_sam_masks.generate``) and
+the masks go to ``out`` as an ``.npz`` (``masks``, ``boxes``, ``iou``, ``stability``, ``areas``).
 
 The real network is the reference implementation of Meta (the ``sam2`` package, the ``sam`` extra), loaded
 lazily so this module imports with NumPy and Pillow alone.
 """
 
 import importlib
+import json
 import os
+import sys
 import time
+from collections import OrderedDict
 from functools import partial
 from pathlib import Path
 from typing import Any
 
 import _embedding
+import _protocol
+import _sam_clicks
 import _sam_masks
 import numpy as np
 from PIL import Image
@@ -48,6 +61,10 @@ SELF_CHECK_SIZE = (96, 128)
 PHASE_ENCODE = "encode"
 PHASE_DECODE = "decode"
 PHASE_MASKS = "masks"
+PHASE_CLICKS = "clicks"
+OP_DECODE = "decode"
+OP_STOP = "stop"
+KEPT_EMBEDDINGS = 2  # embeddings a warm worker keeps in memory (the image on screen and the one before)
 ORIG_HW = "orig_hw"
 PRECISION = "precision"
 HALF = "f16"
@@ -347,6 +364,39 @@ def read_embedding(path: Path) -> tuple[dict[str, np.ndarray], tuple[int, int]]:
     return arrays, (height, width)
 
 
+class DecodeTimer:
+    """Decode clicks with the adapter and add up the time the decoder took (``clicks``).
+
+    Args:
+        adapter: the network.
+    """
+
+    def __init__(self, adapter: FakeAdapter | Sam2Adapter) -> None:
+        self.adapter = adapter
+        self.count = 0
+        self.seconds = 0.0
+
+    def decode(self, features: dict[str, np.ndarray], hw: tuple[int, int], points: np.ndarray) -> np.ndarray:
+        """Decode the clicks so far into one mask.
+
+        Args:
+            features: the embedding.
+            hw: image height and width.
+            points: ``(P, 3)`` as ``(x, y, label)`` in pixels.
+
+        Returns:
+            Boolean ``(H, W)``: the best of three masks for the first click, the single mask after.
+        """
+        started = time.perf_counter()
+        multimask = points.shape[0] == 1
+        masks, scores = self.adapter.decode(
+            features, hw, points[:, :2], points[:, 2].astype(np.int32), None, multimask
+        )
+        self.seconds += time.perf_counter() - started
+        self.count += 1
+        return np.asarray(masks[int(np.argmax(scores))], dtype=bool)
+
+
 class Family:
     """The ``sam21`` worker.
 
@@ -369,6 +419,11 @@ class Family:
         self.inputs: dict[str, Any] = spec.get("inputs") or {}
         fake = bool((spec.get("test") or {}).get("fake"))
         self.adapter: FakeAdapter | Sam2Adapter = FakeAdapter(spec) if fake else Sam2Adapter(spec)
+        self.spec = spec
+        self.embeddings: OrderedDict[tuple[str, int], tuple[dict[str, np.ndarray], tuple[int, int]]] = (
+            OrderedDict()
+        )
+        self.requests: Any = sys.stdin  # the lines of the warm worker (tests give a list)
 
     def load(self) -> float:
         """Build the network.
@@ -424,6 +479,62 @@ class Family:
             "bytes": size,
         }
 
+    def embedding(self, path: str) -> tuple[dict[str, np.ndarray], tuple[int, int]]:
+        """Read an embedding file, from memory when it was read lately.
+
+        Args:
+            path: the file.
+
+        Returns:
+            The arrays and the height and width of the image.
+
+        Raises:
+            OSError: if the file cannot be read.
+            ValueError: if it is not an embedding file.
+        """
+        key = (path, os.stat(path).st_mtime_ns)
+        found = self.embeddings.get(key)
+        if found is None:
+            found = read_embedding(Path(path))
+            self.embeddings[key] = found
+            while len(self.embeddings) > KEPT_EMBEDDINGS:
+                self.embeddings.popitem(last=False)
+        else:
+            self.embeddings.move_to_end(key)
+        return found
+
+    def decode_item(self, item: dict[str, Any], multimask: bool) -> dict[str, Any]:
+        """Turn one prompt into masks on a cached embedding and write them as PNG.
+
+        Args:
+            item: ``{embedding, out_dir, prompt}``.
+            multimask: three masks instead of one.
+
+        Returns:
+            ``{masks: [file names], iou: [...]}``, in the order of the network.
+
+        Raises:
+            ValueError: if the prompt has no point and no box, or the file is not an embedding.
+            OSError: if the embedding cannot be read.
+        """
+        features, hw = self.embedding(str(item["embedding"]))
+        prompt: dict[str, Any] = item.get("prompt") or {}
+        rows = np.asarray(prompt.get("points") or [], dtype=np.float32).reshape(-1, 3)
+        box = np.asarray(prompt["box"], dtype=np.float32) if prompt.get("box") else None
+        if rows.shape[0] == 0 and box is None:
+            raise ValueError("a prompt needs a point or a box")
+        masks, scores = self.adapter.decode(
+            features, hw, rows[:, :2], rows[:, 2].astype(np.int32), box, multimask
+        )
+        folder = Path(item["out_dir"])
+        folder.mkdir(parents=True, exist_ok=True)
+        names = []
+        for index, mask in enumerate(masks):
+            name = f"mask-{index}.png"
+            Image.fromarray(mask.astype(np.uint8) * MASK_VALUE).save(folder / name)
+            names.append(name)
+        return {"masks": names, "iou": [round(float(score), 4) for score in scores]}
+
     def decode(self, session: Any) -> dict[str, Any]:
         """Turn prompts into masks on cached embeddings.
 
@@ -439,27 +550,93 @@ class Family:
         session.progress(PHASE_DECODE, 0, len(items))
         results: list[dict[str, Any]] = []
         for number, item in enumerate(items):
-            features, hw = read_embedding(Path(item["embedding"]))
-            prompt: dict[str, Any] = item.get("prompt") or {}
-            rows = np.asarray(prompt.get("points") or [], dtype=np.float32).reshape(-1, 3)
-            box = np.asarray(prompt["box"], dtype=np.float32) if prompt.get("box") else None
-            if rows.shape[0] == 0 and box is None:
-                raise ValueError("a prompt needs a point or a box")
-            masks, scores = self.adapter.decode(
-                features, hw, rows[:, :2], rows[:, 2].astype(np.int32), box, self.multimask
-            )
-            folder = Path(item["out_dir"])
-            folder.mkdir(parents=True, exist_ok=True)
-            names = []
-            for index, mask in enumerate(masks):
-                name = f"mask-{index}.png"
-                Image.fromarray(mask.astype(np.uint8) * MASK_VALUE).save(folder / name)
-                names.append(name)
-            results.append({"masks": names, "iou": [round(float(score), 4) for score in scores]})
+            results.append(self.decode_item(item, self.multimask))
             session.progress(PHASE_DECODE, number + 1, len(items))
         return {
             "items": results,
             "seconds": round(time.perf_counter() - started, 3),
+            "load_seconds": round(load_seconds, 3),
+            "device": self.device,
+        }
+
+    def answer(self, request: dict[str, Any]) -> dict[str, Any]:
+        """Answer one request of the warm worker.
+
+        Args:
+            request: ``{op: decode, embedding, out_dir, prompt, multimask}``.
+
+        Returns:
+            ``{masks, iou, seconds}``, or ``{error, message}`` with ``unknown_op``, ``bad_prompt`` or
+            ``embedding_unreadable``.
+        """
+        if request.get("op") != OP_DECODE:
+            return {"error": "unknown_op", "message": str(request.get("op"))}
+        started = time.perf_counter()
+        try:
+            found = self.decode_item(request, bool(request.get("multimask", self.multimask)))
+        except OSError as error:
+            return {"error": "embedding_unreadable", "message": type(error).__name__}
+        except ValueError as error:
+            code = "bad_prompt" if "prompt" in str(error) else "embedding_unreadable"
+            return {"error": code, "message": str(error)}
+        return {**found, "seconds": round(time.perf_counter() - started, 4)}
+
+    def serve(self, session: Any) -> dict[str, Any]:
+        """Stay loaded and answer the requests read on stdin, one ``reply`` line each, until ``stop``.
+
+        Args:
+            session: the protocol session.
+
+        Returns:
+            ``{served, load_seconds, device}``.
+        """
+        load_seconds = self.load()
+        session.progress(PHASE_DECODE, 0, 0)  # loaded: the server may send requests
+        served = 0
+        for line in self.requests:
+            if not line.strip():
+                continue
+            request = json.loads(line)
+            if request.get("op") == OP_STOP:
+                break
+            session.send(_protocol.REPLY, request=int(request.get("request", 0)), result=self.answer(request))
+            served += 1
+        return {"served": served, "load_seconds": round(load_seconds, 3), "device": self.device}
+
+    def clicks(self, session: Any) -> dict[str, Any]:
+        """Count the clicks to reach the target IoU on reference masks (``bench``).
+
+        Args:
+            session: the protocol session.
+
+        Returns:
+            ``{items: [{clicks, iou}], decodes, decode_seconds, load_seconds, device}``; ``clicks`` is None
+            when the target was not reached within ``params.max_clicks``.
+        """
+        load_seconds = self.load()
+        params: dict[str, Any] = self.spec.get("params") or {}
+        target = float(params.get("target", _sam_clicks.DEFAULT_TARGET))
+        most = int(params.get("max_clicks", _sam_clicks.DEFAULT_MAX_CLICKS))
+        items: list[dict[str, Any]] = list(self.inputs.get("items") or [])
+        session.progress(PHASE_CLICKS, 0, len(items))
+        results: list[dict[str, Any]] = []
+        timer = DecodeTimer(self.adapter)
+        for number, item in enumerate(items):
+            if session.cancelled():
+                break
+            features, hw = self.embedding(str(item["embedding"]))
+            with Image.open(item["mask"]) as picture:
+                reference = np.asarray(picture.convert("L").resize((hw[1], hw[0]))) > 0
+            if reference.any():
+                found, best = _sam_clicks.clicks_to_reach(
+                    partial(timer.decode, features, hw), reference, target, most
+                )
+                results.append({"clicks": found, "iou": round(best, 4)})
+            session.progress(PHASE_CLICKS, number + 1, len(items))
+        return {
+            "items": results,
+            "decodes": timer.count,
+            "decode_seconds": round(timer.seconds, 4),
             "load_seconds": round(load_seconds, 3),
             "device": self.device,
         }

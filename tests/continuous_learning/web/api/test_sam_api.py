@@ -1,8 +1,28 @@
+import base64
+import io
+import json
 import sys
 from pathlib import Path
 
+from PIL import Image
+
+from continuous_learning.data.images import Candidate
+from continuous_learning.ml.bench import record
+from continuous_learning.ml.components import COMPONENTS_DIR, Components
 from continuous_learning.ml.devices import Probe, core_cpu
 from continuous_learning.ml.sam_cache import SamCache
+
+WAIT = 60
+
+
+def write_catalogue(folder):
+    """The real ``sam21.json`` with one variant and no weights to download."""
+    data = json.loads((COMPONENTS_DIR / "sam21.json").read_text(encoding="utf-8"))
+    data["worker"] = str((COMPONENTS_DIR / data["worker"]).resolve())
+    data["variants"] = [{**data["variants"][0], "weights": None}]
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "sam21.json").write_text(json.dumps(data), encoding="utf-8")
+    return Components((folder,))
 
 
 def probe(client, monkeypatch, modules):
@@ -50,3 +70,75 @@ def test_encode_asks_for_the_consent_before_a_download(client, monkeypatch):
     refused = client.post(f"/api/projects/{project}/ml/sam/encode", json={})
     assert refused.status_code == 409 and refused.json()["code"] == "weights_consent_required"
     assert refused.json()["params"]["licence"] == "Apache-2.0" and refused.json()["params"]["mb"] == 156
+
+
+def ready_app(client, monkeypatch, tmp_path, make_image, count=2):
+    """A project with images, a catalogue without weights to download and the fake network."""
+    probe(client, monkeypatch, {"torch": True, "sam2": True})
+    client.app.state.components = write_catalogue(tmp_path / "catalogue")
+    client.app.state.sam_helpers.test = {"fake": True}
+    project = client.post("/api/projects", json={"name": "P"}).json()["id"]
+    paths = [make_image(tmp_path / "src" / f"{n}.jpg", seed=n, size=(60, 40)) for n in range(count)]
+    images = client.app.state.images
+    images.ingest(
+        project,
+        [Candidate(path, path.name, str(path.parent)) for path in paths],
+        lambda *_: None,
+        lambda: False,
+    )
+    return project, list(images.load(project))
+
+
+def prepare(client, project, image_ids):
+    return client.post(f"/api/projects/{project}/ml/sam/prepare", json={"image_ids": image_ids})
+
+
+def test_prepare_queues_the_missing_images_once_and_then_they_are_ready(
+    client, monkeypatch, tmp_path, make_image
+):
+    project, (first, second) = ready_app(client, monkeypatch, tmp_path, make_image)
+    assert prepare(client, "p9999", [first]).status_code == 404
+    assert prepare(client, project, []).status_code == 422
+    answer = prepare(client, project, [first]).json()
+    assert (
+        answer["ready"] == {first: False} and answer["variant"] == "tiny" and answer["encode_seconds"] is None
+    )
+    job = answer["job"]["id"]
+    again = prepare(client, project, [first]).json()
+    assert again["job"] is None or again["job"]["id"] == job  # followed, never queued twice
+    assert client.app.state.scheduler.wait(job, WAIT).state == "done"
+    done = prepare(client, project, [first]).json()
+    assert done == {**done, "ready": {first: True}, "job": None}
+    other = prepare(client, project, [first, second]).json()
+    assert other["ready"] == {first: True, second: False} and other["job"]["id"] != job
+    client.app.state.scheduler.wait(other["job"]["id"], WAIT)
+    record(client.app.state.workspace.root, "int-sam21:tiny:cpu", {"encode_seconds": 1.5})
+    assert prepare(client, project, [second]).json()["encode_seconds"] == 1.5
+
+
+def test_decode_turns_clicks_into_candidates_without_saving_anything(
+    client, monkeypatch, tmp_path, make_image
+):
+    project, (first, second) = ready_app(client, monkeypatch, tmp_path, make_image)
+    url = f"/api/projects/{project}/ml/sam/decode"
+    assert client.post(url, json={"image_id": "nope", "points": [[0.5, 0.5, 1]]}).status_code == 404
+    for wrong in ({"points": []}, {"points": [[0.5, 0.5, 2]]}, {"points": [[1.5, 0.5, 1]]}):
+        assert client.post(url, json={"image_id": first, **wrong}).json()["code"] == "invalid_request"
+    early = client.post(url, json={"image_id": first, "points": [[0.5, 0.5, 1]]})
+    assert early.status_code == 409 and early.json()["code"] == "sam_not_prepared"
+    client.app.state.scheduler.wait(prepare(client, project, [first]).json()["job"]["id"], WAIT)
+    try:
+        three = client.post(url, json={"image_id": first, "points": [[0.25, 0.5, 1]]}).json()
+        assert len(three["candidates"]) == 3 and three["best"] is not None
+        areas = [item["area"] for item in three["candidates"]]
+        assert areas == sorted(areas)
+        png = base64.b64decode(three["candidates"][0]["png"])
+        assert Image.open(io.BytesIO(png)).size == (60, 40)
+        boxed = client.post(
+            url,
+            json={"image_id": first, "points": [[0.2, 0.5, 1], [0.8, 0.5, 0]], "box": [0.9, 0.9, 0.1, 0.1]},
+        ).json()
+        assert len(boxed["candidates"]) == 1
+    finally:
+        assert client.post("/api/ml/sam/close").json() == {"stopped": 1}
+    assert client.post("/api/ml/sam/close").json() == {"stopped": 0}

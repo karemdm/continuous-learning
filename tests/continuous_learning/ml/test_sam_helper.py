@@ -1,0 +1,160 @@
+import base64
+import importlib.util
+import io
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from continuous_learning.core.errors import SamDecodeFailed, WorkerCrashed, WorkerTimeout
+from continuous_learning.ml.components import Components
+from continuous_learning.ml.runner import RUN_SCRIPT
+from continuous_learning.ml.sam import build_spec, choose
+from continuous_learning.ml.sam_helper import (
+    SERVE,
+    Candidate,
+    SamHelper,
+    SamHelpers,
+    best_index,
+    multimask_for,
+    read_candidates,
+)
+
+FAKE = {"fake": True}
+PYTHON = Path(sys.executable)
+WORKERS = RUN_SCRIPT.parent
+
+
+def load_worker():
+    """Import the worker module the way run.py does: its neighbours are on the path."""
+    sys.path.insert(0, str(WORKERS))
+    try:
+        spec = importlib.util.spec_from_file_location("sam_worker_for_helper", WORKERS / "sam.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(WORKERS))
+    return module
+
+
+worker = load_worker()
+
+
+@pytest.fixture
+def choice():
+    return choose(Components().get("sam21"), None, "cpu")
+
+
+@pytest.fixture
+def embedding(tmp_path):
+    """The fake embedding of a 60 x 40 picture: a dark left half and a bright right half."""
+    pixels = np.zeros((40, 60, 3), dtype=np.uint8)
+    pixels[:, 30:] = 230
+    path = tmp_path / "emb.npz"
+    worker.write_embedding(path, worker.FakeAdapter({}).encode(pixels), (40, 60), "f16")
+    return path
+
+
+class Clock:
+    """A clock the test moves by hand."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+def test_three_candidates_for_one_or_two_prompts_and_one_after():
+    assert multimask_for({"points": [[1, 1, 1]]}) and multimask_for(
+        {"points": [[1, 1, 1]], "box": [0, 0, 2, 2]}
+    )
+    assert not multimask_for({"points": [[1, 1, 1], [2, 2, 0]], "box": [0, 0, 2, 2]})
+    assert not multimask_for({"points": [[1, 1, 1]] * 3})
+
+
+def test_candidates_come_smallest_first_and_the_best_guess_needs_every_score(tmp_path):
+    for name, width in (("a.png", 6), ("b.png", 2), ("c.png", 4)):
+        pixels = np.zeros((4, 8), dtype=np.uint8)
+        pixels[:, :width] = 255
+        Image.fromarray(pixels).save(tmp_path / name)
+    found = read_candidates(tmp_path, ["a.png", "b.png", "c.png"], [0.7, 0.9, 0.8])
+    assert [item.area for item in found] == [0.25, 0.5, 0.75] and [item.iou for item in found] == [
+        0.9,
+        0.8,
+        0.7,
+    ]
+    assert best_index(found) == 0
+    unscored = read_candidates(tmp_path, ["a.png", "b.png"], [0.5])
+    assert unscored[0].iou is None and best_index(unscored) is None and best_index([]) is None
+    out = found[0].to_json()
+    assert base64.b64decode(out["png"]) == (tmp_path / "b.png").read_bytes()
+    assert out["iou_pred"] == 0.9 and out["area"] == 0.25
+    assert Candidate(b"", 0.1, None).to_json()["iou_pred"] is None
+
+
+def test_the_warm_worker_decodes_clicks_and_stops_cleanly(tmp_path, choice, embedding):
+    helpers = SamHelpers(tmp_path, test=FAKE)
+    try:
+        found = helpers.decode(PYTHON, choice, "cpu", None, embedding, {"points": [[10, 20, 1]]})
+        assert len(found) == 3 and [item.area for item in found] == sorted(item.area for item in found)
+        assert best_index(found) is not None
+        mask = np.asarray(Image.open(io.BytesIO(found[0].png)))
+        assert mask.shape == (40, 60) and mask[:, :25].all() and not mask[:, 35:].any()
+        assert helpers.running() == 1
+        helper = next(iter(helpers.helpers.values()))
+        one = helpers.decode(PYTHON, choice, "cpu", None, embedding, {"points": [[10, 20, 1]] * 3})
+        assert len(one) == 1 and next(iter(helpers.helpers.values())) is helper  # the same worker
+        assert not list(helper.folder.glob("r*"))  # the masks of each reply are removed
+        with pytest.raises(SamDecodeFailed):
+            helpers.decode(PYTHON, choice, "cpu", None, tmp_path / "none.npz", {"points": [[1, 1, 1]]})
+        assert helpers.close() == 1 and helpers.running() == 0 and not helper.folder.exists()
+    finally:
+        helpers.shutdown()
+
+
+def test_an_idle_or_dead_worker_is_stopped_and_the_next_click_starts_another(tmp_path, choice, embedding):
+    clock = Clock()
+    helpers = SamHelpers(tmp_path, idle=60, clock=clock, test=FAKE)
+    try:
+        helpers.decode(PYTHON, choice, "cpu", None, embedding, {"points": [[10, 20, 1]]})
+        assert helpers.reap() == 0
+        clock.now = 61
+        assert helpers.reap() == 1 and helpers.running() == 0
+        helpers.decode(PYTHON, choice, "cpu", None, embedding, {"points": [[10, 20, 1]]})
+        helper = next(iter(helpers.helpers.values()))
+        assert helper.process is not None
+        helper.process.kill()
+        helper.process.wait()
+        assert helpers.decode(PYTHON, choice, "cpu", None, embedding, {"points": [[10, 20, 1]]})
+        assert next(iter(helpers.helpers.values())) is not helper
+        helper = next(iter(helpers.helpers.values()))
+        helper.process.kill()
+        helper.process.wait()
+        assert helpers.reap() == 1  # a dead worker is forgotten
+    finally:
+        helpers.shutdown()
+
+
+def test_a_worker_that_cannot_start_or_answer_is_an_error(tmp_path, choice, embedding):
+    spec = {**build_spec("sam-helper", choice, "cpu", None, [], FAKE), "op": SERVE}
+    missing = SamHelper(tmp_path / "missing" / "python.exe", tmp_path / "a", spec)
+    with pytest.raises(WorkerCrashed):
+        missing.start()
+    broken = SamHelper(PYTHON, tmp_path / "b", {**spec, "worker": str(tmp_path / "none.py")})
+    with pytest.raises(Exception, match="sam21"):
+        broken.start()
+    assert not broken.alive()
+    silent = SamHelper(PYTHON, tmp_path / "c", spec)
+    with pytest.raises(WorkerTimeout):
+        silent.start(timeout=0)
+    assert not silent.alive() and not (tmp_path / "c").exists()
+    slow = SamHelper(PYTHON, tmp_path / "d", spec)
+    slow.start()
+    with pytest.raises(WorkerTimeout):
+        slow.decode(embedding, {"points": [[1, 1, 1]]}, True, timeout=0)
+    assert not slow.alive()
+    with pytest.raises(WorkerCrashed):
+        slow.decode(embedding, {"points": [[1, 1, 1]]}, True)

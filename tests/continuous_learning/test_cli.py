@@ -178,6 +178,39 @@ def test_bench_of_a_family_prints_its_result(tmp_path, monkeypatch, capsys):
     assert FAMILY_CALLS[0][4:7] == ("det-matching-ntt", "cpu", 20)
 
 
+def measured_clicks(*args):
+    """Stand in for the click-to-segment bench: keep the arguments, give a result."""
+    FAMILY_CALLS.append(args)
+    return {
+        "encode_seconds": 1.25,
+        "decode_seconds": 0.05,
+        "encoded": 20,
+        "source": "generated",
+        "clicks_to_90": None,
+        "reached_90": None,
+        "peak_ram_mb": 800,
+    }
+
+
+def test_bench_of_click_to_segment_prints_the_encoder_and_the_decoder(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("CONTINUOUS_LEARNING_HOME", str(tmp_path / "ws"))
+    monkeypatch.delenv("CONTINUOUS_LEARNING_ML_PYTHON", raising=False)
+    FAMILY_CALLS.clear()
+    monkeypatch.setattr(cli, "run_interactive_bench", measured_clicks)
+    assert main(["bench", "--family", "int-sam21", "--device", "cpu"]) == 0
+    out = capsys.readouterr().out
+    assert "encoder 1.25 s/image (20 images, generated), decoder 50 ms/click, peak RAM 800 MB" in out
+    assert FAMILY_CALLS[0][3:5] == ("cpu", 20)
+
+
+def test_the_click_to_segment_line_names_the_clicks_when_measured():
+    result = {**measured_clicks(), "encode_seconds": None, "clicks_to_90": 2.5, "reached_90": "3/4"}
+    assert cli.interactive_line(result) == (
+        "encoder - s/image (20 images, generated), decoder 50 ms/click, 2.5 clicks to IoU 0.9 (3/4 reached),"
+        " peak RAM 800 MB"
+    )
+
+
 def test_bench_explains_why_it_cannot_run(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("CONTINUOUS_LEARNING_HOME", str(tmp_path / "ws"))
     monkeypatch.setenv("CONTINUOUS_LEARNING_ML_PYTHON", sys.executable)

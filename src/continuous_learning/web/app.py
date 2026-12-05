@@ -20,6 +20,7 @@ from continuous_learning.ml.embeddings import drop_everywhere
 from continuous_learning.ml.envs import resolve_ml_python
 from continuous_learning.ml.families import Families
 from continuous_learning.ml.model_export import MODULES as EXPORT_MODULES
+from continuous_learning.ml.sam_helper import SamHelpers
 from continuous_learning.projects.annotation_types import AnnotationTypes
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
@@ -56,7 +57,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     The state of the app then holds ``workspace``, ``projects``, ``classes``, ``images``, ``labels``,
     ``tasks``, ``types``, ``families`` (the model family catalogue), ``components`` (the shared networks),
-    ``auto_memory`` (what learning again on its own remembers), ``devices`` (the probe of the ML Python,
+    ``auto_memory`` (what learning again on its own remembers), ``sam_helpers`` (the warm workers of
+    click-to-segment, stopped on shutdown), ``devices`` (the probe of the ML Python,
     run on first use, or at start when the server is served) and ``scheduler``. On shutdown the running
     job is asked to cancel, the queue stops, and the label index is saved before the lock is released.
 
@@ -105,9 +107,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             scheduler.busy_reasons
         )  # a queued or running job keeps its project from being emptied
         scheduler.start()
+        app.state.sam_helpers = SamHelpers(workspace.root)
         try:
             yield
         finally:
+            app.state.sam_helpers.shutdown()  # the warm workers of click-to-segment
             scheduler.shutdown()
             labels.flush()
     finally:
