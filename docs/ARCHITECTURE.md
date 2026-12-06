@@ -144,8 +144,7 @@ Settings come from the environment (`core/config.py`): `CONTINUOUS_LEARNING_HOME
 
 A project is a dataset: its images are imported once and shared. What is annotated on them is chosen by
 **annotation types** (*Type* in the interface, *Tipo* in Portuguese), the functionalities of
-[models/](models/README.md): `classification`, `detection`, `instance_segmentation`, `semantic_segmentation`,
-`anomaly`. Classes, labels and (later) models and their versions belong to a type. Decisions:
+[models/](models/README.md): `classification`, `detection`, `segmentation`, `anomaly`. Classes, labels and (later) models and their versions belong to a type. Decisions:
 
 - **The type id is the name of the functionality**, and a project has at most one type of each kind
   (`type_exists`). Two classification types on the same images would be two label sets with nothing to tell
@@ -154,7 +153,7 @@ A project is a dataset: its images are imported once and shared. What is annotat
 - **Class ids are unique in the project**, from one counter shared by the types, so a class id alone names one
   class of one type (labels, exports and model cards never need the pair). Names are unique inside a type
   (`Crack` may exist in two types); the palette is assigned per type.
-- **`classification`, `detection`, `instance_segmentation`, `semantic_segmentation` and `anomaly` are available**: `GET /api/types` lists every kind with `available`;
+- **`classification`, `detection`, `segmentation` and `anomaly` are available**: `GET /api/types` lists every kind with `available`;
   adding or creating with another gives `type_not_available` (422). The data model, the label files, the index
   and the API are already per type, so masks plug in without a migration.
 - **The anomaly type is an image-class type** (one class per image, the same label files, review bar and `suggestion_changed` guard as classification). Adding it (or creating a project with it) creates the reserved class **Normal** (fixed name, first, cannot be renamed, deleted or moved: `class_reserved`, 409; its colour can change) and a first defect class **Defect**, free to rename; more defect classes can be added, and every class but Normal means abnormal. The class JSON carries `reserved`. Learn (`ml/anomaly_learn.py`) needs 1 Normal image and suggests from 5 (`GET .../models` gives `reason` `need_normal` or `need_normal_for_suggestions` and `needed`; below 1 Learn gives `not_enough_normal`, 409). The job runs the worker of `ano-anomalydino` twice: `fit` builds the bank of the Normal images and scores each one leaving out its whole physical part (the import folder, when the Normal images span at least 5 folders and no folder holds half of them, joined with its near-duplicates; else the near-duplicates; else the image alone), then `predict` scores the defect images, the images kept to measure and the images nobody labelled. The levels are calibrated on the leave-one-out scores and the defect scores; the measure is the image AUROC with the shares at the threshold. Only the images nobody labelled get a suggestion (side and level; with several defect classes an abnormal one takes the class of its nearest labelled defect image on the global embedding the worker writes (`vectors.npy`, `normal_vectors.npy`), else the first, and is never Likely) and a score map in `models/m<N>/maps/<id>.npy`; `GET .../maps/{image_id}` gives it read only, on the fixed scale of the version, and refuses an image kept to measure (`no_anomaly_map`, 404, `reason` `kept_to_measure`).
@@ -363,7 +362,7 @@ them without touching the index. A mask is attached to the existing image when i
 (size mismatch, too many values, an ambiguous or refused photo, an unreadable file, a copy that failed) the file is
 imported as an ordinary image, so nothing is lost, and counted in `masks_unsure`. The job result `counts` carry
 `masks` (recognised and kept, those already kept included) and `masks_unsure`; `total` still counts images only.
-Masks are not in the grid or in the image list; the segmentation types (planned) read them from `masks` and
+Masks are not in the grid or in the image list; the segmentation type reads them from `masks` and
 turns them into `objects` of the labels.
 
 **Removing images** edits only the project index (and takes the images out of their task, 3.0.1; a task left empty goes too). The original stays in `store/` (another project may use
@@ -435,7 +434,7 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   time and `from` while it does not change; an edit by a person keeps `human` (and `corrected`) and turns
   `confirmed` or `accepted_batch` into `corrected`; a new box takes the provenance sent (`human` by default,
   one of the four label provenances). Objects of another kind are kept as they are.
-- **Polygons and masks** (`instance_segmentation`, `semantic_segmentation`, `labeling/shapes.py`). An object is
+- **Polygons and masks** (`segmentation`, `labeling/shapes.py`). An object is
   a polygon (`{"kind": "polygon", "points": [[x, y], ...], "holes": [...]}`, relative vertices rounded to 1e-6)
   or a mask (`{"kind": "mask", "png": "masks/<iid>/<object id>-<hash>.png", "bbox", "area"}`), with the class
   id and provenance. The client saves every object of the image at a time (`PUT .../labels/{iid}/shapes` with
@@ -447,8 +446,8 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   (fewer than three vertices left after clamping to the image, under one pixel of area, or a mask with no pixel), `mask_invalid` (a PNG or run-length that does not
   decode to the image size), 413 `mask_too_large`, `absent_has_shapes`. Provenance, `complete` and `absent`
   follow the boxes. `POST .../shapes/{oid}/convert` turns a polygon into a mask or a mask into polygons with a
-  tolerance in pixels (one polygon per part, the largest keeps the id); the semantic type reads its regions as
-  the union per class (the later object wins an overlap). The summary counts objects per class in
+  tolerance in pixels (one polygon per part, the largest keeps the id); the regions of a class are
+  the union of its objects (the later object wins an overlap). The summary counts objects per class in
   `boxes_per_class` and the status of the image as for boxes.
 - **Negatives of boxes** (family contract, [models/README.md 2.4](models/README.md#24-data-each-family-can-use)).
   The detection block also holds `complete` (every object of every class is drawn: the rest of the image is
@@ -495,8 +494,8 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   pixel values (palette index, grey level, or `r<<16 | g<<8 | b` in colour) with the number of images that
   have each; `POST` the same path with the class of each value (`values: [{value, class_id}]`, the other
   values are background) and the choice of an import (`purpose`, `per_class`, `seed`, `conflicts`) queues an
-  `import_images` job (`params.source: masks`). For `semantic_segmentation` each class gets one mask, the
-  union of its values; for `instance_segmentation` one mask per part (pixels joined by a side). Every image
+  `import_images` job (`params.source: masks`). Each connected part of a value (pixels joined by a side) is
+  one object of its class. Every image
   with a mask file is complete, so one without a mapped value is No object. The images drawn to teach
   (`reference_split`, stratified by the class with the most pixels) get examples, the others a reference;
   the result counts `set`, `replaced`, `kept`, `same`, `taught`, `reference`, `objects`, `reference_objects`
@@ -717,7 +716,7 @@ a `BoxScan`: the images the file lists that exist, with the boxes of each, alrea
 
 #### Polygons and masks: import from COCO, YOLO-seg, CVAT XML and mask PNG
 
-The segmentation types follow the same steps as boxes (`data/importing/shape_import.py`; the readers are
+The segmentation type follows the same steps as boxes (`data/importing/shape_import.py`; the readers are
 `shape_coco.py`, `shape_yolo.py`, `shape_cvat.py` and `shape_masks.py`, which turn a source into a `ShapeScan`: the
 images found, with the shapes of each by class name in the order of the source; `shape_scan.py` turns a shape into
 pixels only when it is needed, so a large file is never held as masks in memory).
@@ -728,28 +727,23 @@ pixels only when it is needed, so a large file is never held as masks in memory)
   row by row); other shapes are refused, `<tag>` ignored; the same XML safety as for boxes. Mask PNG: a folder whose
   masks are paired with the images as an import pairs them (3.1); each pixel value other than 0 is a region named by
   `classes.txt`, `obj.names` or a `data.yaml` (value 0 first) or by its number; an image with no mask is `unlisted`.
-- **What is stored.** `instance_segmentation` keeps each object: a polygon of one ring stays a polygon (clamped; one
+- **What is stored.** Each object is kept: a polygon of one ring stays a polygon (clamped; one
   with more than 10,000 vertices becomes a mask), a polygon in several parts, a run-length and a region of a mask file
   become masks (a region of a mask file gives one object per part); a crowd region is refused (`shape_crowd`).
-  `semantic_segmentation` keeps one mask per class: the shapes are painted in source order (CVAT `z_order` then
-  document order, COCO annotation id, YOLO-seg line order), the later one winning where two overlap, even-odd inside one
-  polygon. Overlapping instances are kept.
+  Overlapping objects are kept; the source order (CVAT `z_order` then document order, COCO annotation id, YOLO-seg
+  line order) is the order of the objects of the image.
 - **Refused shapes**: `shape_kind` (a box, line, points or another shape that is not a region), `shape_invalid` (too
   few points, values that are not numbers, a run-length or mask file that does not fit the image), `shape_crowd`,
   `shape_empty` (no pixel inside the image, checked on apply). They are counted and the first 200 listed with their
   image; `complete` and `all_listed` work as for boxes.
 - **Preview** (`POST .../labeled-import/shapes/preview`, `format` and a segmentation `type` required): the names with
   their shapes and images and whether the source declares them (`known`: a value or class number with no name is
-  unknown), the images with and without shapes, `polygons` and `masks`, `stored_as` (`masks` or `as_found`), the
-  refused shapes by reason and, for a semantic type, `overlaps` (images where shapes of different names overlap, "the
-  later one is kept") with their names.
+  unknown), the images with and without shapes, `polygons` and `masks` and the
+  refused shapes by reason.
 - **Apply** (`POST .../labeled-import/shapes`): the body of the import with boxes. The job (`params.source: shapes`)
   writes examples with `Labels.import_shapes` and references with `Labels.import_shape_reference`; the result `labels`
-  has the counts of boxes with `objects` and `reference_objects` instead of boxes, `shapes: true`, and `overlaps` (up to
-  200 images, each `{image, pairs: [{under, over, pixels}]}` with class names), `overlaps_omitted` and
-  `overlap_images`. A second import of the same source changes nothing (`same`). Round trip (tested for the four
-  formats): the IoU of each class or object with what was written is above 0.99, measured outside the overlapped
-  pixels for a semantic type.
+  has the counts of boxes with `objects` and `reference_objects` instead of boxes, and `shapes: true`. A second import of the same source changes nothing (`same`). Round trip (tested for the four
+  formats): the IoU of each object with what was written is above 0.99.
 
 ### 3.3 Embedding cache
 

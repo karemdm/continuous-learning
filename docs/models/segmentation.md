@@ -1,20 +1,27 @@
 # Segmentation
 
-Two functionalities share the mask tools.
+One annotation type, `segmentation`, holds the polygons and masks of a project: each polygon or mask is one object
+of its class. Whether a model gives separate objects or the class of each pixel is the **output of the model**,
+declared by its family (`produces`), not a property of the project; both kinds of family are offered in a
+segmentation project.
 
-| Functionality | Output | Data | Primary metric |
-|---|---|---|---|
-| `instance_segmentation` | one mask per object | `objects` with `kind: mask` or `polygon`, each object separate | mask mAP50 |
-| `semantic_segmentation` (regions) | a class per pixel; amorphous findings (stains, corrosion, opacities) | the union of masks and polygons of each class; imported masks; images marked complete give negative pixels | mIoU (Dice and per-class IoU also reported) |
+| Model output | Families | Output file | What it gives | Primary metric |
+|---|---|---|---|---|
+| Separate objects | `ins-*` | `instance_masks` | one mask per object | mask mAP50 |
+| Class of each pixel | `sem-*` | `region_probs` | a class per pixel; amorphous findings (stains, corrosion, opacities) | mIoU (Dice and per-class IoU also reported) |
+
+A family of the segmentation functionality must declare the output of its prefix, or the manifest is refused. A
+model of separate objects learns from each object; a model of the class of each pixel learns from the union of the
+objects of each class, the later object winning where two classes overlap, and images marked complete give
+negative pixels.
 
 Diffuse borders give modest IoU even between people; region suggestions are a coarse pre-annotation that the
 person fixes with brush and eraser [Estimate, RESEARCH.md].
 
 ## Labels: polygons and masks
 
-Both types can be chosen for a project. Each keeps its own block `types.<type>` in the label file of the image,
-with its own `rev`, `complete` and `absent`, as detection does ([ARCHITECTURE.md 3.2](../ARCHITECTURE.md)).
-An object is either:
+The type keeps its block `types.segmentation` in the label file of the image, with its own `rev`, `complete` and
+`absent`, as detection does ([ARCHITECTURE.md 3.2](../ARCHITECTURE.md)). An object is either:
 
 - a **polygon**: `{"kind": "polygon", "points": [[x, y], ...], "holes": [[[x, y], ...], ...]}`, vertices relative
   to the image (0 to 1), at least three, rounded to 1e-6; or
@@ -24,51 +31,64 @@ An object is either:
 
 Each object also has its class id and provenance; `bbox` and `area` of a mask are relative to the image. The server converts a
 polygon to a mask (pixel centres, even-odd rule) and a mask to polygons (outer border and holes, simplified with a
-tolerance in pixels, 0.5 by default, at most 20); a mask in several parts gives one polygon per part. The
-semantic type reads its regions as the union of every object of each class, the later object winning where two
-classes overlap. Mask files are written before the label, under a name that changes with the content, and the
+tolerance in pixels, 0.5 by default, at most 20); a mask in several parts gives one polygon per part. The regions
+of a class are read as the union of every object of the class, the later object winning where two classes
+overlap. Mask files are written before the label, under a name that changes with the content, and the
 files no label points to are removed after each write.
+
+**Projects of the earlier types.** A project made with the earlier `instance_segmentation` or
+`semantic_segmentation` types is migrated the first time it is opened: the type becomes `segmentation` and every
+label keeps its objects. A project that had both joins the classes by name (the classes of the second type take
+the class of the same name, or keep their own), keeps the objects of both types and writes the merge to
+`project.log`.
 
 Labels come in from files with Data > Import with labels: COCO (polygons, uncompressed and compressed RLE,
 `iscrowd`), YOLO-seg, CVAT XML 1.1 (`<polygon>`, `<mask>`) and a folder of mask PNG files next to the images (a
 class per pixel value, named by a `classes.txt` or `data.yaml` when there is one; the id of an object per pixel when an
 `instances.json` gives the class of each id; or one binary mask per class in `masks/<class>/<image>.png`). The preview counts the masks and
-polygons found, lists each class name (or pixel value) to map to a class, and says how they are stored: for
-instances a polygon stays a polygon and the rest become masks; for regions everything becomes one mask per class,
-painted in the order of the file (CVAT z-order then document order, COCO annotation id, YOLO-seg line order), the
-later shape winning where two classes overlap. The preview says how many images have overlapping regions and the
-report lists them with the overlapped pixels for each pair of classes; overlapping instances are kept. Shapes that
-are not regions (boxes, lines, points), crowd regions for instances and shapes with no pixel inside the image are
-refused and counted with their reason ([ARCHITECTURE.md 3.2](../ARCHITECTURE.md)).
+polygons found, lists each class name (or pixel value) to map to a class, and says that every object is kept: a
+polygon stays a polygon and the rest become masks; in a mask file each connected part of a value is one object.
+Overlapping objects are kept as they are. Shapes that are not regions (boxes, lines, points), crowd regions (COCO
+`iscrowd`, many objects in one) and shapes with no pixel inside the image are refused and counted with their
+reason ([ARCHITECTURE.md 3.2](../ARCHITECTURE.md)).
 
-**Export** (the same Export menu and subsets as boxes) writes the polygons and masks of the label, never the reference, to COCO
-(`annotations.json`) or YOLO-seg (`labels/*.txt`, `classes.txt`, `data.yaml`); the images are flat in `images/`. In COCO a
+**Export** (the same Export menu and subsets as boxes) writes the polygons and masks of the label, never the
+reference. The person chooses the output, and the formats follow it:
+
+| Output | Formats |
+|---|---|
+| Separate objects | COCO, YOLO-seg, CVAT XML, mask PNG of object ids |
+| Class of each pixel | mask PNG of classes, one binary mask per class |
+
+A format that does not write the chosen output is refused (`export_output_format`); the manifest records the
+output. COCO (`annotations.json`) and YOLO-seg (`labels/*.txt`, `classes.txt`, `data.yaml`) put the images flat in
+`images/`. In COCO a
 polygon without holes is a polygon in pixels, and a polygon with holes or a mask is an uncompressed run-length, so the holes
 are kept. YOLO-seg has only outlines: a mask is traced along the edges of its pixels (one line per part) and a hole is joined
 to the outer ring by a seam, which fills the same pixels when the file is read back. Importing an export gives the same pixels.
 
 CVAT XML writes a `<polygon>` for a polygon without holes and a `<mask>` (the runs inside its box) for a mask or a polygon with holes.
 
-Mask PNG writes pixels only: for regions `masks/<name>.png` holds the class of each pixel (0 is the background) and
-`classes.txt` names the values (`background` first), so the folder imports back as a folder of masks; for instances the PNG
-holds the id of each object (8 or 16 bits, the later object winning where two overlap) and `instances.json` gives the class
-of each id. One binary mask per class (`masks/<class>/<name>.png`, 0 and 255, the union of the objects of the class) is a
-second layout, which keeps no overlap between classes either way.
+Mask PNG writes pixels only. For the class of each pixel `masks/<name>.png` holds the class of each pixel (0 is the
+background, the later object winning where two overlap) and `classes.txt` names the values (`background` first),
+so the folder imports back as a folder of masks; for separate objects the PNG holds the id of each object (8 or 16
+bits, the later object winning where two overlap) and `instances.json` gives the class of each id. One binary mask
+per class (`masks/<class>/<name>.png`, 0 and 255, the union of the objects of the class) is a second layout of the
+class of each pixel.
 
-The masks an import paired with the images become labels once each pixel value is given a class: one mask
-per class for regions, one per part for instances. As for boxes, some images teach and the rest can be kept
+The masks an import paired with the images become labels once each pixel value is given a class: one object per
+connected part of each value. As for boxes, some images teach and the rest can be kept
 to measure; a reference is never shown in Label and never teaches. "Keep to measure" and "use as examples"
 move polygons and masks between the label and the reference.
 
 Label draws and edits polygons with the polygon tool (holes with Cut, vertices snapped to other polygons and to
-the border) in the same workspace as boxes, and paints masks with the brush and the eraser: in instance
-segmentation a stroke makes or extends one object, in semantic segmentation it paints the region of the current
-class (taking the pixels of other classes unless "Protect other classes" is on). A painted mask is saved as a 1-bit
+the border) in the same workspace as boxes, and paints masks with the brush and the eraser: a stroke makes or
+extends one object. A painted mask is saved as a 1-bit
 PNG at the size of the image, pixel for pixel what the screen shows; a very large image is painted on a reduced
 working grid and scaled up with nearest neighbour when saved (docs/UX.md, 4.1). Images come in and go out through
 Data.
 
-## Semantic segmentation (regions)
+## Class of each pixel (`sem-*`)
 
 | Family id | Network | Licence | Variants and weights | CPU / GPU | Input | ONNX | Maturity | Status |
 |---|---|---|---|---|---|---|---|---|
@@ -99,7 +119,7 @@ at 448 px. Fine-tuning (`sem-finetune-unet`) recommended on GPU from about 50 im
 **Continual learning**: patches of new masks join the training set and the head is refitted (seconds); patch grids
 are cached (fp16, opt-in, with a disk ceiling).
 
-## Instance segmentation
+## Separate objects (`ins-*`)
 
 | Family id | Network | Licence | Variants and weights | CPU / GPU | ONNX | Maturity | Status |
 |---|---|---|---|---|---|---|---|

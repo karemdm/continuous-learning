@@ -18,7 +18,7 @@ flowchart LR
 
 | Level | Meaning | Examples |
 |---|---|---|
-| **Functionality** | The output the person gets. Equals an annotation type of a project (*Type* in the interface). | `classification`, `detection`, `instance_segmentation`, `semantic_segmentation`, `anomaly`; plus `interactive`, an annotation helper that is not an annotation type and produces no model versions |
+| **Functionality** | The output the person gets. Equals an annotation type of a project (*Type* in the interface). | `classification`, `detection`, `segmentation`, `anomaly`; plus `interactive`, an annotation helper that is not an annotation type and produces no model versions |
 | **Approach** | How the family learns from the project's data. Decides cost, continual-learning behaviour and the data it needs. | `memory` (frozen embeddings + light head), `matching` (training-free, reference examples matched at prediction), `finetune` (weights updated with full replay), `normal_only` (learns "normal" from images without defects), `derived` (output computed from another functionality's output, no new network) |
 | **Family** | One network family implementing one approach for one functionality. Unique id. | `cls-memory-dinov2`, `det-finetune-rfdetr`, `ano-anomalydino` |
 | **Variant** | A size or weight set of the family. | DINOv2 ViT-S/14 or ViT-B/14; SAM 2.1 tiny, small, base+, large; RF-DETR Nano to Large |

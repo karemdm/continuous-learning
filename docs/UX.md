@@ -178,8 +178,9 @@ with their classes like any import with classes and opens its Data page. An exam
 shows **Create project** and needs no new download; a name that is already taken gets a number. No size is shown.
 The catalogue is `ml/examples/<id>.json` (address, `sha256`, `bytes`, `licence`, `source`, folder of the classes).
 
-**New project** is one dialog: Name, Description (optional) and the annotation types (*Type*) as a compact list with a checkbox on each line. Classification, detection and anomaly can be chosen; segmentation is shown disabled with "Arrives in a later
-version" (to be replaced by type checkboxes, see 3.4). Errors come from the API codes (`name_empty`, `name_taken`, `name_too_long`) and are written next to the
+**New project** is one dialog: Name, Description (optional) and the annotation types (*Type*) as a compact list with a checkbox on each line. Classification, detection, segmentation and anomaly can be chosen. Segmentation is one
+type, "Outline objects and regions": the person draws each object, and whether a model gives separate objects or the
+class of each pixel is chosen when training or exporting. Errors come from the API codes (`name_empty`, `name_taken`, `name_too_long`) and are written next to the
 field that caused them; Enter in the name field sends; the focus starts in the name field. There is no image
 folder field: images are imported in Data.
 
@@ -333,13 +334,11 @@ the import runs and is listed in the report.
 format, **Mask PNG files** (a folder: each image with its mask of the same name, a `_mask` or `_gt` ending, or `images/` and
 `masks/` side by side; each pixel value other than 0 is a class, named by `classes.txt` or `data.yaml`, value 0 first).
 YOLO is **YOLO-seg** (a polygon per line). The preview counts "8 images found (8 with regions, 0 without): 0 masks and 30
-polygons of 12 class names" and says in words how they will be stored ("Polygons will be stored as masks" in semantic
-segmentation; polygons stay polygons in instance segmentation). A value the names file does not have is named by its
-number, marked *not in the names file* in the table and listed in a note. In semantic segmentation the regions are painted
-in file order and the later one is kept: the note "5 images have overlapping regions, the later one is kept" opens the list
-of those images. The table counts **Regions**; the refused ones say why (a box or point, a crowd region, no area, not
-readable). The report counts the regions imported and kept to measure, and lists the images with overlapping regions with
-the pixels of each pair ("50 over 45: 49,521 px").
+polygons of 12 class names" and says in words how they will be stored ("Polygons are kept as polygons and masks as
+masks"; in a mask file each connected part of a value is one object). A value the names file does not have is named by
+its number, marked *not in the names file* in the table and listed in a note. Overlapping objects are kept as they are.
+The table counts **Regions**; the refused ones say why (a box or point, a crowd region, no area, not readable). The
+report counts the objects imported and kept to measure.
 
 **Export** (a menu next to the imports: *Class folders (ImageFolder)* or *CSV with the images*; and **Export N selected**
 in the selection bar). One dialog: the destination folder (new or empty; a refusal is written under the field), what to
@@ -357,6 +356,12 @@ always written, boxes kept to measure are not exported, nothing is overwritten).
 empty folder is answered under the field ("Choose a folder for the export."), and the refusal of a folder that does not
 exist names the two folders by their last part (the whole path is the tooltip). The result is the strip described under
 the import report. Importing the folder again gives the same boxes.
+
+**Export of polygons and masks** (a segmentation project) works the same way, with one more choice in the dialog: the
+**output**, two radios with a line each, *Separate objects* (COCO, YOLO-seg, CVAT XML or a mask PNG of object ids) and
+*Class of each pixel* (a mask PNG of classes or one binary mask per class). The format control shows only the formats
+of the chosen output; changing the output moves to its first format when the current one does not write it. The
+choice is remembered for the next export.
 
 **Grid**: boxes of a fixed square shape (`aspect-ratio`), `object-fit: contain`, `alt` = file name, the name appears on
 hover and focus, the thumbnail size is a small segmented control **S | M | L** (kept in the browser; 2 to 3 per row on phones, about 8 on a
@@ -593,7 +598,7 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   left of the image): the queue button, the tools of the active type and
   the image adjustments. Tools belong to the type and the rail shows only the ones that exist (no ghosts): `Classify`
   for classification; `Select/move (V) | Box (B) | Pan (hold Space)` for detection; `Select/move (V) | Polygon (P) |
-  Brush (R) | Eraser (E) | Click-to-segment (S) | Pan (hold Space)` for the two segmentation types (`TOOLS` in
+  Brush (R) | Eraser (E) | Click-to-segment (S) | Pan (hold Space)` for segmentation (`TOOLS` in
   `label-tools.js`). Zoom is the bottom bar, the
   wheel, a pinch and `+ - 0 F`. `T` goes to the next annotation type of the project (the switcher of the top bar).
 - **Canvas layers**, bottom to top (the stack is built in `label-canvas.js`; `image` and the boxes in `labels` are drawn): `image` <
@@ -860,10 +865,8 @@ toggles the eraser; the right mouse button erases too. The size is in image pixe
 field, `[` `]` (15 %, Shift 50 %) and the presets S/M/L, kept between 4 and 400 screen pixels; no hardness, and
 "Smooth strokes" 0–10 (default 3) steadies the line (masks are saved with sharp edges). A click stamps, Shift+click
 draws a straight line from the last stamp, Alt+click fills inside a closed outline (the HUD says so only with the
-brush), `Shift+F` fills the holes of the mask and `O` and `H` work as for every shape. In instance segmentation the
-first stroke makes a mask, a stroke on the selected mask extends it, and Done or `Esc` ends the object; in semantic
-segmentation the target is the region of the current class, and painting takes the pixels of other classes unless
-"Protect other classes" is on. One undo step per stroke; the save goes 800 ms after the last stroke, as a 1-bit PNG
+brush), `Shift+F` fills the holes of the mask and `O` and `H` work as for every shape. The first stroke makes a
+mask, a stroke on the selected mask extends it, and Done or `Esc` ends the object. One undo step per stroke; the save goes 800 ms after the last stroke, as a 1-bit PNG
 at the size of the image. Masks are drawn on a canvas under the polygons, on a working grid of at most 4096 × 4096
 pixels: a bigger image paints at reduced detail (the strip says so when the grid is under half the image) and is
 saved at full size. Digits change the class between strokes, never during one; the HUD says "Brush: X" or "Selected
@@ -880,7 +883,7 @@ success or danger, and a click on a marker removes it. Dragging more than 4 px d
 gets a "+/-" toggle for the next tap, back to "+" after each mask. The candidates (Part, Piece, Whole) show as 64 px
 thumbnails beside the prompts (a strip at the bottom on a phone); `,` and `.` walk them and "Best guess" marks one only
 when every candidate has a predicted IoU, never the number. `Enter` or Accept keeps the mask as a label of the
-person (a new instance, or added to the class region in semantic segmentation without touching other classes),
+person (a new object, without touching the others),
 `Esc` or Discard drops the prompts, `Backspace` removes the last prompt and the tool stays for the next object. A
 mask over 80% of the image shows a strip that suggests a negative click or the brush. The image is encoded once
 (a job on the device lane): a pill says "Computing the image (first time, about N s)" or "a few seconds" before it
