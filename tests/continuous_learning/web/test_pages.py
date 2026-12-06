@@ -3872,3 +3872,20 @@ def test_show_where_is_off_by_default_remembered_and_says_why_it_is_disabled():
     screen = read_static("js", "components", "label-screen.js")
     assert 'event.code === "KeyM"' in screen and 'canvas.layer("heatmap")' in screen
     assert "rail.setDisabled" in screen
+
+
+@needs_node
+def test_the_anomaly_card_says_how_the_threshold_was_chosen_and_when_no_answer_is_likely():
+    expression = (
+        "(() => { const n = anomalyLevelNotes; const key = (items) => items.map((x) => x.split(' ')[0]);"
+        " return [n(null), key(n({threshold: null, normal_images: 3})),"
+        " key(n({threshold: 0.2, normal_images: 12, likely_abnormal: 0.4})),"
+        " key(n({threshold: 0.2, normal_images: 12, likely_abnormal: null, missing_images: {defect: 22}})),"
+        " key(n({threshold: 0.2, normal_images: 12, likely_abnormal: null}))]; })()"
+    )
+    found = node_json(("shell", "measure.js"), "anomalyLevelNotes", expression)
+    assert found[0] == []
+    assert found[1] == ["ui.models.card.anomaly_no_threshold"]
+    assert found[2] == ["ui.models.card.anomaly_threshold"]
+    assert found[3] == ["ui.models.card.anomaly_threshold", "ui.models.card.anomaly_no_likely_missing"]
+    assert found[4] == ["ui.models.card.anomaly_threshold", "ui.models.card.anomaly_no_likely"]

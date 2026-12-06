@@ -7,6 +7,10 @@
 
 import { localized } from "./families.js";
 import { formatDecimal, formatNumber } from "./format.js";
+import { t } from "./i18n.js";
+
+/** The Normal images a threshold of the anomaly type needs (`MIN_NORMAL` of `ml/anomaly.py`). */
+export const MIN_NORMAL_IMAGES = 5;
 
 /**
  * Write a value with its 95% interval.
@@ -155,4 +159,25 @@ export function cellText(cell, mode) {
  */
 export function classesBelowFloor(classes, floor) {
   return classes.filter((item) => item.n < floor).map((item) => item.class);
+}
+
+/**
+ * Say in words how an anomaly version chose its threshold and what is missing for a Likely level (never a score).
+ * @param {{threshold: number|null, normal_images: number, likely_abnormal: number|null, missing_images?: {defect: number|null}}|null|undefined} levels - the `levels` of the card.
+ * @returns {string[]} the lines: the threshold (automatic from N Normal images, or why there is none) and, when no
+ *   answer can be Likely abnormal, "No Likely yet" with about how many defect images are missing; empty without levels.
+ */
+export function anomalyLevelNotes(levels) {
+  if (!levels) {
+    return [];
+  }
+  if (levels.threshold === null || levels.threshold === undefined) {
+    return [t("ui.models.card.anomaly_no_threshold", { needed: formatNumber(MIN_NORMAL_IMAGES) })];
+  }
+  const notes = [t("ui.models.card.anomaly_threshold", { n: formatNumber(levels.normal_images ?? 0) })];
+  if (levels.likely_abnormal === null || levels.likely_abnormal === undefined) {
+    const missing = levels.missing_images?.defect ?? null;
+    notes.push(missing ? t("ui.models.card.anomaly_no_likely_missing", { n: formatNumber(missing) }) : t("ui.models.card.anomaly_no_likely"));
+  }
+  return notes;
 }
