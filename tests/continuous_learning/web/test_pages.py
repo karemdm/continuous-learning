@@ -4080,3 +4080,20 @@ def test_the_segmentation_hud_stays_on_one_line_and_clear_of_the_card_and_the_to
     assert ".poly-hud { inset-block: var(--space-2) auto;" in label
     draw = read_static("css", "draw.css")
     assert "body.is-drawing:has(.draw-tool-panel:not([hidden])) .toasts { visibility: hidden; }" in draw
+
+
+def test_an_anomaly_version_is_named_by_its_bank_in_the_train_panel():
+    """Issue #806: a version without a head said "prototype"; it is the bank of Normal patches."""
+    panel = read_static("js", "components", "learn-panel.js")
+    text = panel[panel.index("export function learnedText(card) {") :]
+    assert "NAMES[headKind(card)]" in text[: text.index("\n}\n")]
+    assert "card.head?.head] ??" not in text[: text.index("\n}\n")]
+
+
+def test_an_anomaly_version_without_enough_data_says_how_many_images_each_side_needs():
+    """Issue #807: the row said "Not enough data (35)", a bare count of the reserved images."""
+    card = read_static("js", "components", "version-card.js")
+    cell = card[card.index("export function referenceCell(card) {") :]
+    cell = cell[: cell.index("\n}\n")]
+    assert 'status === "not_enough_data" && isAnomalyCard(card)' in cell
+    assert "ui.models.versions.not_enough_anomaly" in cell and "floor: formatNumber(measure.floor" in cell
