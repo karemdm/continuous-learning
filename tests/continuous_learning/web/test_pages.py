@@ -2386,9 +2386,20 @@ def test_the_box_screen_registers_every_shortcut_of_the_design():
     assert "registerScopedHotkeys(" in screen
 
 
+def test_the_segmentation_screen_reviews_masks_with_a_bar_that_needs_real_scores():
+    screen = read_static("js", "components", "box-screen.js")
+    assert "shaped ? createMaskReview : createBoxReview" in screen
+    assert "shaped ? createMaskThreshold : createBoxThreshold" in screen
+    review = read_static("js", "components", "mask-review.js")
+    assert "provides_scores === true" in review and "/suggestions/${id}/review" in review
+    assert '"correct"' in review and "accepted_all" in review and "batch: true" in review
+    bar = read_static("js", "components", "mask-threshold.js")
+    assert "line.hidden = !scored" in bar and "ui.maskreview.no_scores" in bar and 'type: "range"' in bar
+
+
 def test_the_box_screen_has_the_review_queue_and_the_threshold_of_the_design():
     screen = read_static("js", "components", "box-screen.js")
-    assert 'kind: "unlabeled"' not in screen and "createBoxThreshold(" in screen
+    assert 'kind: "unlabeled"' not in screen and "createBoxThreshold" in screen
     assert '(counts.to_review > 0 ? "review" : "labeled") : "to_label"' in screen
     bar = read_static("js", "components", "box-threshold.js")
     assert 'type: "range"' in bar and "aria-valuetext" in bar and "ui.boxreview.accept_all.ask" in bar
