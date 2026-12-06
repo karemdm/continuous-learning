@@ -14,6 +14,8 @@ import { readSetting, writeSetting } from "./store.js";
 
 /** The annotation type a project has first when nothing else is said. */
 export const CLASSIFICATION = "classification";
+/** The anomaly type: Normal images and defect images; the model suggests a side and a score map. */
+export const ANOMALY = "anomaly";
 /** The annotation types whose label is a set of boxes: they get the box editor and the filters of boxes. */
 export const BOX_TYPES = new Set(["detection"]);
 /** The annotation types whose label is a set of polygons and masks, one object each. */

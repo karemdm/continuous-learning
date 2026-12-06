@@ -31,7 +31,7 @@ import { ALL, classIdsFromRoute, keepClassesInRoute, takeRequestedReview, withCl
 import { pushRecent, readRecent } from "../shell/recent-classes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { anchorToasts, showToast } from "../shell/toast.js";
-import { typePath } from "../shell/types.js";
+import { ANOMALY, typePath } from "../shell/types.js";
 import { createClassPicker } from "./class-picker.js";
 import { createFilterBar } from "./filter-bar.js";
 import { createImageTune } from "./image-tune.js";
@@ -493,6 +493,7 @@ export async function mountLabel(root, project, signal, scope = null) {
         ? {
             item: guessed,
             level: guess.level,
+            anomaly: project.type === ANOMALY,
             second: byId.get(guess.top[1]?.class_id) ?? null,
             model: guess.model,
             near: guess.near.filter((example) => byId.has(example.class_id)).map((example) => ({ imageId: example.image_id, item: byId.get(example.class_id) })),
@@ -520,7 +521,7 @@ export async function mountLabel(root, project, signal, scope = null) {
    * @returns {HTMLElement} the chip.
    */
   function strip(guess, guessed) {
-    const chip = suggestionChip(guessed, guess.level, "", rejectedItems(guess));
+    const chip = suggestionChip(guessed, guess.level, "", rejectedItems(guess), project.type === ANOMALY);
     if (rejectedItems(guess).length > 0) {
       chip.setAttribute("aria-describedby", "label-suggest-note");
     }

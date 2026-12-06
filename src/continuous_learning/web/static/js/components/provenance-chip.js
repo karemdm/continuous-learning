@@ -36,13 +36,26 @@ export function levelText(level) {
 }
 
 /**
+ * Give the name a suggestion shows for a class. In the anomaly type a defect class is said with its side first
+ * ("Abnormal · Crack"); Normal is the reserved class and says only "Normal".
+ * @param {{name: string, reserved?: boolean}} item - the suggested class.
+ * @param {boolean} anomaly - the suggestion is of the anomaly type.
+ * @returns {string} the class name, or "Abnormal · name" for a defect class of the anomaly type.
+ */
+export function suggestedName(item, anomaly) {
+  return anomaly && !item.reserved ? t("ui.learn.suggestion.abnormal", { name: item.name }) : item.name;
+}
+
+/**
  * Say in a sentence what a suggestion is, for a screen reader and for the tooltip.
  * @param {{name: string}|null} item - the suggested class (null for Don't know).
  * @param {string} level - the level.
+ * @param {Array<{name: string}>} [rejected] - the classes a person rejected on the image.
+ * @param {boolean} [anomaly] - the suggestion is of the anomaly type (the side is said first).
  * @returns {string} for example "Suggestion: Crack, Likely. Not a label yet" or "Suggestion: Don't know. Not a label yet".
  */
-export function suggestionText(item, level, rejected = []) {
-  const said = item && level !== DONT_KNOW ? t("ui.learn.suggestion.is", { name: item.name, level: levelText(level) }) : t("ui.learn.suggestion.none", { level: levelText(level) });
+export function suggestionText(item, level, rejected = [], anomaly = false) {
+  const said = item && level !== DONT_KNOW ? t("ui.learn.suggestion.is", { name: suggestedName(item, anomaly), level: levelText(level) }) : t("ui.learn.suggestion.none", { level: levelText(level) });
   const note = rejectedNote(rejected, !item);
   return note ? `${said} ${note}` : said;
 }
@@ -70,16 +83,17 @@ export function rejectedNote(rejected, none = false) {
  * @param {string} level - the level.
  * @param {string} [extra] - extra CSS classes (`is-mini` for the small version on thumbnails).
  * @param {Array<{name: string}>} [rejected] - the classes a person rejected on the image (the tooltip says so).
+ * @param {boolean} [anomaly] - the suggestion is of the anomaly type: "Abnormal · Crack · Likely", "Normal · Uncertain".
  * @returns {HTMLElement} the chip, a `<span>` with the whole sentence as its tooltip.
  */
-export function suggestionChip(item, level, extra = "", rejected = []) {
+export function suggestionChip(item, level, extra = "", rejected = [], anomaly = false) {
   const named = item && level !== DONT_KNOW ? item : null;
-  const said = suggestionText(item, level, rejected);
+  const said = suggestionText(item, level, rejected, anomaly);
   return el(
     "span",
     { class: `suggest-chip is-${level} ${extra}`.trim(), title: said, role: "img", "aria-label": said },
     named ? classSwatch(named) : null,
-    named ? el("span", { class: "suggest-name", text: named.name }) : null,
+    named ? el("span", { class: "suggest-name", text: suggestedName(named, anomaly) }) : null,
     el("span", { class: "suggest-level" }, el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])), el("span", { class: "suggest-word", text: levelText(level) })),
   );
 }

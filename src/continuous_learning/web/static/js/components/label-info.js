@@ -115,10 +115,10 @@ export function createLabelInfo({ onForget = null } = {}) {
 
   /**
    * Add the suggestion of a model: the class and the level, the second option and the strip "Looks like these".
-   * @param {Object} suggestion - `{item, level, second, model, near: [{imageId, item}]}`.
+   * @param {Object} suggestion - `{item, level, anomaly, second, model, near: [{imageId, item}]}`.
    */
   function paintSuggestion(suggestion) {
-    row("ui.learn.info.suggestion", suggestionChip(suggestion.item, suggestion.level));
+    row("ui.learn.info.suggestion", suggestionChip(suggestion.item, suggestion.level, "", [], suggestion.anomaly === true));
     if (suggestion.second && suggestion.level !== DONT_KNOW) {
       row("ui.learn.info.second", classChip(suggestion.second));
     }

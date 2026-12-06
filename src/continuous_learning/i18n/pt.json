@@ -1177,6 +1177,7 @@
   "ui.learn.level.dont_know": "Não sei",
   "ui.learn.suggestion.is": "Sugestão: {name}, {level}. Ainda não é rótulo",
   "ui.learn.suggestion.none": "Sugestão: {level}. Ainda não é rótulo",
+  "ui.learn.suggestion.abnormal": "Anormal · {name}",
   "ui.learn.rejected_single": "Você rejeitou {name} antes.",
   "ui.learn.rejected_several": "Você rejeitou {names} e {last} antes.",
   "ui.learn.rejected_every": "Você rejeitou todas as classes que o modelo podia oferecer.",
