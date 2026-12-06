@@ -182,6 +182,14 @@ def test_export_of_boxes_defaults_to_coco_and_refuses_what_it_cannot_do(client, 
     )
 
 
+def test_export_of_boxes_can_take_the_boxes_kept_to_measure(client, boxes_pid, tmp_path):
+    # A body with an unknown field is refused: this one proves the route carries the choice to the plan.
+    response = post(client, boxes_pid, tmp_path / "asked", type="detection", reference=True)
+    assert response.status_code == 202, response.text
+    done = wait_for(client, response.json()["id"])
+    assert done["state"] == "done" and done["result"]["counts"]["boxes"] == 2
+
+
 def test_export_without_a_type_uses_the_first_type_of_a_project_without_classification(
     client, boxes_pid, pid, tmp_path
 ):

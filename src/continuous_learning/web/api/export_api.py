@@ -32,6 +32,7 @@ class ExportBody(Strict):
     ids: list[str] = Field(default_factory=list, max_length=IDS_MAX)
     layout: Literal["folders", "csv"] = "folders"
     masks: bool = False
+    reference: bool = False
     format: Literal["coco", "yolo", "cvat", "masks", "mask_classes"] | None = None
     output: Literal["instance", "semantic"] = "instance"
     confirmed: bool = False
@@ -55,7 +56,8 @@ def export_project(
         project_id: the project id.
         body: ``folder`` (new or empty, outside the workspace; nothing is ever overwritten), ``scope``
             (``all``, ``labeled`` or ``selected`` with the image ``ids``), ``layout`` (``folders`` or ``csv``)
-            ``masks`` (also copy the segmentation masks), ``format`` (for a ``type`` of boxes: ``coco``,
+            ``masks`` (also copy the segmentation masks), ``reference`` (for a ``type`` of boxes: also
+            export the boxes an import kept to measure), ``format`` (for a ``type`` of boxes: ``coco``,
             ``yolo`` or ``cvat``; for polygons and masks: ``coco``, ``yolo``, ``cvat``, ``masks`` or
             ``mask_classes``; ``coco`` when none; ``layout``
             and ``masks`` do not apply), ``output`` (for polygons and masks: ``instance``, each object, the
@@ -89,5 +91,6 @@ def export_project(
         body.task,
         body.format or (DEFAULT_BOX_FORMAT if annotation_type in BOX_TYPES | SHAPE_TYPES else ""),
         body.output,
+        include_reference=body.reference,
     )
     return job_out(submit_export(scheduler, images, labels, project_id, folder, options, tasks))

@@ -856,6 +856,35 @@ def test_reference_boxes_are_never_exported(stack, tmp_path, make_image):
     )
 
 
+def test_the_boxes_kept_to_measure_are_exported_when_asked(stack, tmp_path, make_image):
+    root = tmp_path / "src"
+    expected = build_yolo(root, make_image, 4)
+    pid = new_project(stack, "Reference asked")
+    projects, images, labels, classes, scheduler = stack
+    scan = scan_boxes(root, "yolo")
+    choices = [ClassChoice(name, NEW) for name in NAMES]
+    job = submit_import_boxes(
+        scheduler, images, labels, classes, pid, scan, choices, False, {}, purpose="measure_all"
+    )
+    assert scheduler.wait(job.id, WAIT).state == "done"
+    total = sum(len(boxes) for boxes in expected.values())
+    done = export(
+        stack, pid, tmp_path / "coco", annotation_type="detection", format="coco", include_reference=True
+    )
+    assert done.result["counts"]["boxes"] == total
+    assert done.result["counts"]["labeled"] == len(expected)
+    data = json.loads((tmp_path / "coco" / "annotations.json").read_text(encoding="utf-8"))
+    assert len(data["annotations"]) == total
+    assert sorted(item["file_name"] for item in data["images"]) == sorted(expected)
+    as_yolo = export(
+        stack, pid, tmp_path / "yolo", annotation_type="detection", format="yolo", include_reference=True
+    )
+    assert as_yolo.result["counts"]["boxes"] == total
+    labels_on_disk = sorted(item.name for item in (tmp_path / "yolo" / "labels").iterdir())
+    assert labels_on_disk == ["img0.txt", "img1.txt", "img2.txt", "img3.txt"]
+    assert (tmp_path / "yolo" / "labels" / "img0.txt").read_text(encoding="utf-8") != ""
+
+
 def test_an_export_of_boxes_needs_a_known_format_and_a_type_of_boxes(stack, tmp_path, boxes_source):
     pid, _ = boxes_source
     _, images, labels, _, _ = stack

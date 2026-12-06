@@ -34,8 +34,10 @@ their stems are unique, because the label file is named after the stem), the ann
     <out>/labels/<stem>.txt, classes.txt, data.yaml     yolo (an empty label file is an image marked complete)
     <out>/annotations.xml                 cvat
 
-Only the boxes of the label are exported, never the reference boxes kept to measure. The formats read back by
-the import give the same boxes (tested for the three).
+Only the boxes of the label are exported, never the reference boxes kept to measure, unless
+``ExportOptions.include_reference`` asks for them: the images kept to measure then leave with the boxes the
+import gave them, so a dataset can leave the app whole (#692). The formats read back by the import give the
+same boxes (tested for the three).
 
 **Polygons and masks** (``segmentation``) go the same way with the formats of ``shape_formats.py``, for the
 output chosen: ``instance`` (each object) writes COCO, YOLO-seg, CVAT XML or mask PNG (``masks``:
@@ -155,6 +157,8 @@ class ExportOptions:
         format: for a type of boxes, ``coco``, ``yolo`` or ``cvat`` (``box_formats.py``); empty for classes.
         output: for polygons and masks, what the files describe: ``instance`` (each object) or ``semantic``
             (the class of each pixel).
+        include_reference: also export the boxes an import kept to measure (the reference of a type of
+            boxes), so a dataset leaves the app whole; an image whose label has boxes keeps them.
     """
 
     scope: str = ALL
@@ -165,6 +169,7 @@ class ExportOptions:
     task: int | None = None
     format: str = ""
     output: str = shape_formats.INSTANCE
+    include_reference: bool = False
 
 
 @dataclass(frozen=True)
@@ -523,6 +528,12 @@ def _plan_objects(
         label = labels.get(project.id, record.id, annotation_type=options.annotation_type)
         found: tuple[box_formats.Box, ...] = ()
         drawn: tuple[shape_formats.ShapeItem, ...] = ()
+        label_boxes = label.objects
+        complete = label.complete
+        if options.include_reference and not label_boxes and label.reference is not None:
+            # Kept to measure: exported only when asked, otherwise the image leaves with no box at all.
+            label_boxes = label.reference.objects
+            complete = complete or label.reference.complete
         if options.annotation_type in SHAPE_TYPES:
             folder = images.projects.path_of(project.id)
             drawn = tuple(
@@ -533,7 +544,7 @@ def _plan_objects(
         else:
             found = tuple(
                 (numbers[str(box["class"])], (box["bbox"][0], box["bbox"][1], box["bbox"][2], box["bbox"][3]))
-                for box in label.objects
+                for box in label_boxes
                 if box.get("kind") == "box" and str(box.get("class")) in numbers
             )
         name = image_file_name(record)
@@ -545,11 +556,9 @@ def _plan_objects(
         image = ExportFile(
             images.original_path(record.id, record.extension), PurePosixPath(IMAGES_FOLDER, name)
         )
-        labeled = bool(found or drawn) or label.complete or bool(label.absent)
+        labeled = bool(found or drawn) or complete or bool(label.absent)
         items.append(
-            ExportItem(
-                record, None, None, image, (), member.get(record.id), found, labeled, label.complete, drawn
-            )
+            ExportItem(record, None, None, image, (), member.get(record.id), found, labeled, complete, drawn)
         )
     used = {item.task for item in items}
     listed = () if tasks is None else tuple(t for t in tasks.load(project.id) if t.id in used)

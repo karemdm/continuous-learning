@@ -83,6 +83,7 @@ const NEVER = { boxes: "ui.export.never_boxes", shapes: "ui.export.never_shapes"
  * @param {string} form.scope - `all`, `labeled` or `selected`.
  * @param {string} form.layout - `folders` or `csv`.
  * @param {boolean} form.masks - copy the masks too.
+ * @param {boolean} [form.reference] - also export the boxes an import kept to measure (a type of boxes).
  * @param {string[]} form.ids - the selected image ids.
  * @param {boolean} [form.confirmed] - the person was warned about a system folder and went on.
  * @param {string} [form.type] - the annotation type whose labels are exported.
@@ -91,8 +92,11 @@ const NEVER = { boxes: "ui.export.never_boxes", shapes: "ui.export.never_shapes"
  * @param {string|null} [form.output] - for polygons and masks, `instance` (separate objects) or `semantic` (the class of each pixel).
  * @returns {Object} the body for `POST /api/projects/{id}/export`.
  */
-export function exportBody({ folder, scope, layout, masks, ids, confirmed = false, type = CLASSIFICATION, task = null, format = null, output = null }) {
+export function exportBody({ folder, scope, layout, masks, ids, confirmed = false, type = CLASSIFICATION, task = null, format = null, output = null, reference = false }) {
   const body = { folder, scope, layout, masks, confirmed, type };
+  if (reference) {
+    body.reference = true;
+  }
   if (format !== null) {
     body.format = format;
   }
@@ -168,6 +172,7 @@ export async function openExportDialog({ project, layout, selected = [], task = 
   const error = el("p", { class: "field-error", id: "export-folder-error", role: "alert" });
   const masks = el("input", { type: "checkbox", id: "export-masks" });
   masks.checked = readSetting(MASKS_KEY, "off") === "on";
+  const reference = el("input", { type: "checkbox", id: "export-reference" });
   const layoutHelp = el("p", { class: "muted" });
   const layoutDetail = el("p", { class: "muted" });
   const switcher = el("div", { class: "segmented", role: "group", "aria-label": t("ui.export.format.title"), hidden: true });
@@ -257,6 +262,7 @@ export async function openExportDialog({ project, layout, selected = [], task = 
       boxes && counts?.status ? el("p", { class: "muted export-states", text: t("ui.export.states", { progress: formatNumber(counts.status.in_progress), complete: formatNumber(counts.status.complete), none: formatNumber(counts.status.no_object) }) }) : null,
     ),
     layoutBlock,
+    boxes && !shapes ? el("label", { class: "check", for: "export-reference" }, reference, el("span", { text: t("ui.export.reference") })) : null,
     el("label", { class: "check", for: "export-masks", hidden: boxes }, masks, el("span", { text: t("ui.export.masks") })),
     boxes ? null : el("p", { class: "muted", text: t("ui.export.never") }),
   );
@@ -283,7 +289,7 @@ export async function openExportDialog({ project, layout, selected = [], task = 
     try {
       const job = await api(`/api/projects/${project.id}/export`, {
         method: "POST",
-        body: exportBody({ folder: typed, scope: chosen.scope, layout: boxes ? "folders" : chosen.layout, masks: boxes ? false : masks.checked, ids: selected, confirmed: warning.confirmed(typed), type: project.type, task: task?.id ?? null, format: boxes ? chosen.layout : null, output: chosen.output }),
+        body: exportBody({ folder: typed, scope: chosen.scope, layout: boxes ? "folders" : chosen.layout, masks: boxes ? false : masks.checked, ids: selected, confirmed: warning.confirmed(typed), type: project.type, task: task?.id ?? null, format: boxes ? chosen.layout : null, output: chosen.output, reference: !shapes && reference.checked }),
         quiet: true,
       });
       writeSetting(FOLDER_KEY, typed);
