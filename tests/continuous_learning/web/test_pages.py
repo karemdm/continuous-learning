@@ -3925,3 +3925,12 @@ def test_the_info_of_an_anomaly_suggestion_says_what_it_looks_like_and_why():
     for side in ("normal", "abnormal"):
         for level in ("likely", "uncertain"):
             assert f'"ui.learn.why.{side}_{level}"' in texts_en
+
+
+def test_the_label_header_wraps_below_1100_px_with_a_valid_rule():
+    css = read_static("css", "label.css")
+    assert ".label-head:has(.label-scope-host:not([hidden])) @media" not in css
+    rule = (
+        "@media (max-width: 1099px) { .label-head:has(.label-scope-host:not([hidden])) { flex-wrap: wrap; }"
+    )
+    assert rule in css

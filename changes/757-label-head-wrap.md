@@ -1,0 +1,1 @@
+- Label header: with a task open, the title, the scope, the Learn button and the progress wrap instead of overlapping below 1100 px (a broken CSS rule).
