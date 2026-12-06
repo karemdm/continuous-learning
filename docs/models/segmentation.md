@@ -140,6 +140,32 @@ the DINOv2 matching or the detector.
 
 **Continual learning**: as detection (exemplars grow; fine-tune periodic with replay).
 
+## From the files to the suggestions
+
+A training reads the dataset view of masks (docs/models/README.md 2.4) and the family writes one `.npz` per image
+(2.3.2). The core reads them one image at a time, so the memory of a job does not depend on the number of images.
+
+- **Separate objects**: the masks at or above `score_threshold`, at most 100 per image, with the non-maximum
+  suppression per class by mask IoU (`nms_iou`). Each mask is a suggestion of kind `mask`.
+- **Class of each pixel**: the probabilities are stretched to the image (bilinear) and each pixel takes the class of
+  the highest probability among the classes that reach their threshold (`region_threshold`, or one threshold per
+  class); the pixels of a class are one suggestion of kind `region`, scored by the mean probability of its cells.
+  The manifest declares `provides_scores`: it is `true` when the probabilities are real, so the review may show the
+  threshold slider and the region levels; with hard masks (`false`) every region is Uncertain.
+
+The pixels of a suggestion are PNG files under `masks/<image id>/`, never inline in the label, and the files no label
+points to are removed with each write. The level of a suggestion is *Likely* from a score calibrated on the
+validation images with the rule of classification and detection, counted only on the images marked complete and
+the classes marked absent (a mask is right when it overlaps a reference mask of its class by IoU 0.5; a region when
+its pixels overlap the union of the objects of the class by IoU 0.5); every other suggestion is *Uncertain*. A
+rejected suggestion is kept, and a later guess of the same class that overlaps it by IoU 0.5 is left out until the
+rejection is forgotten.
+
+A version has its card (family, output, parameters, counts, split, levels, artefact, timing), its `answers.json` (per
+image the class, score, level, box and area of each suggestion, without pixels) and, while no version was made
+current, writes the suggestions; once a person made one current only that version does. Predict runs the current
+version again on the images nobody labelled.
+
 ## Test families
 
 `fake-instance` and `fake-semantic` are test families (hidden in the interface). Both keep the mean box of each
