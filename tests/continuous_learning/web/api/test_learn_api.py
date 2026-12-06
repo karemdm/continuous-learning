@@ -538,6 +538,21 @@ def test_the_anomaly_learn_is_refused_without_normal_images(client, parts):
     assert (refused.status_code, refused.json()["code"]) == (409, "not_enough_normal")
 
 
+def test_the_anomaly_learn_runs_at_the_size_asked_for_and_refuses_one_the_family_does_not_have(client, parts):
+    pid, by_name, normal, _ = parts
+    label_anomaly(client, pid, [by_name[f"n{number}.png"] for number in range(10)], normal)
+    url = f"/api/projects/{pid}/{ANOMALY_TYPE}/learn"
+    refused = client.post(url, json={"component": "fakenet", "size": 300})
+    assert (refused.status_code, refused.json()["code"]) == (422, "family_params_invalid")
+    asked = client.post(url, json={"component": "fakenet", "size": 224})
+    assert asked.status_code == 202, asked.json()
+    assert asked.json()["params"]["resolution"] == "224"
+    poll(client, asked.json()["id"])
+    default = client.post(url, json={"component": "fakenet"})
+    assert default.json()["params"]["resolution"] == "448"
+    poll(client, default.json()["id"])
+
+
 def test_the_anomaly_learn_writes_a_version_and_the_maps_of_the_images_nobody_labelled(client, parts):
     pid, by_name, normal, defect = parts
     label_anomaly(client, pid, [by_name[f"n{number}.png"] for number in range(10)], normal)

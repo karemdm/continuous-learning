@@ -1,0 +1,1 @@
+- Anomaly learn: the size asked for reaches the family as its resolution (it was dropped and the learning ran at the default), and 224 is a size AnomalyDINO accepts.

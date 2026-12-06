@@ -37,7 +37,7 @@
     "type": "object",
     "properties": {
       "resolution": {
-        "type": "integer", "enum": [448, 672], "default": 448,
+        "type": "integer", "enum": [224, 448, 672], "default": 448,
         "x-label": {"pt": "Tamanho", "en": "Size"},
         "x-help": {
           "pt": "Lado da imagem que a rede vê. 672 acha defeitos menores e custa cerca de o dobro do tempo.",

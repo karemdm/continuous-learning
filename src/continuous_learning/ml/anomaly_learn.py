@@ -1082,6 +1082,7 @@ def submit_learn(
         "family": choice.family.id,
         "variant": str(choice.variant["id"]),
         "device": choice.device,
+        "resolution": str(choice.params.get("resolution", "")),
     }
     if origin != TRAIN_ORIGIN:
         job_params["origin"] = origin

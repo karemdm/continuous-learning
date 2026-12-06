@@ -465,8 +465,9 @@ def learn(
         ``weights_consent_required``, ``component_not_installed`` or ``device_unavailable``, 422
         ``family_not_memory``, ``type_not_available`` or ``invalid_request``, 503 ``ml_python_unavailable``.
         The anomaly type learns its bank (``ml/anomaly_learn.py``; ``family`` defaults to ``ano-anomalydino``,
-        ``head`` and the orientation do not apply): 409 ``not_enough_normal`` without a Normal image, 422
-        ``family_not_trainable`` for a family that is not an anomaly family.
+        ``size`` is the ``resolution`` of the family; ``head`` and the orientation do not apply): 409
+        ``not_enough_normal`` without a Normal image, 422 ``family_not_trainable`` for a family that is not an
+        anomaly family and ``family_params_invalid`` for a size it does not have.
     """
     if annotation_type == ANOMALY:
         anomaly_job = anomaly_learn.submit_learn(
@@ -481,6 +482,7 @@ def learn(
             ANOMALY_FAMILY if body.family == FAMILY_ID else body.family,
             body.variant,
             body.device,
+            None if body.size is None else {"resolution": body.size},
             consent=body.consent,
         )
         return job_out(anomaly_job)
