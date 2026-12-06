@@ -9,9 +9,9 @@
  */
 
 /** Extensions of a candidate mask (the same list as `masks.MASK_EXTENSIONS`). */
-const MASK_EXTENSIONS = [".png", ".tif", ".tiff"];
+const MASK_EXTENSIONS = [".png", ".tif", ".tiff", ".bmp"];
 /** Endings of a mask name (`masks.MASK_SUFFIXES`). */
-const MASK_SUFFIXES = ["_mask", "-mask", "_gt", "-gt"];
+const MASK_SUFFIXES = ["_mask", "-mask", "_gt", "-gt", "_label", "-label", "_segmentation", "-segmentation"];
 /** Folders of masks and of images (`masks.MASK_FOLDERS`, `masks.IMAGE_FOLDERS`). */
 const MASK_FOLDERS = ["masks", "mask"];
 const IMAGE_FOLDERS = ["images", "imgs", "image", "img"];

@@ -65,13 +65,25 @@ def test_masks_folder_without_a_matching_image_is_not_a_pair():
 
 
 def test_a_mask_with_several_candidate_images_is_ambiguous():
-    pairs = find_pairs([("d", "a.jpg"), ("d", "a.bmp"), ("d", "a.png")])
+    pairs = find_pairs([("d", "a.jpg"), ("d", "a.webp"), ("d", "a.png")])
     assert pairs.masks == {} and pairs.ambiguous == {2}
 
 
 def test_other_extensions_are_never_masks():
-    assert find_pairs([("d", "a.jpg"), ("d", "a.bmp")]).masks == {}
+    assert find_pairs([("d", "a.jpg"), ("d", "a.webp")]).masks == {}
     assert find_pairs([]).masks == {}
+
+
+def test_a_bmp_and_the_label_endings_of_kolektor_are_masks_by_name():
+    assert find_pairs([("d", "Part0.jpg"), ("d", "Part0.bmp")]).masks == {1: 0}
+    assert find_pairs([("d", "Part0.jpg"), ("d", "Part0_label.bmp")]).masks == {1: 0}
+    assert find_pairs([("d", "a.jpg"), ("d", "a-segmentation.png")]).masks == {1: 0}
+    assert find_pairs([("d", "a.jpg"), ("d", "a_label.png"), ("d", "_label.png")]).masks == {1: 0}
+
+
+def test_a_bmp_mask_is_read_for_storing_as_a_png(tmp_path):
+    bmp = save(tmp_path / "m.bmp", "L", fmt="BMP")
+    assert read_mask(bmp, *SIZE) == ".png"
 
 
 @pytest.mark.parametrize("mode", ["L", "1", "P", "RGB"])
