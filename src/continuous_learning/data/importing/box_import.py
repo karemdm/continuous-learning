@@ -319,13 +319,19 @@ def detect_format(path: Path, requested: str | None = None) -> str:
     return found
 
 
-def scan_boxes(path: Path, annotation_format: str, images_folder: Path | None = None) -> BoxScan:
+def scan_boxes(
+    path: Path,
+    annotation_format: str,
+    images_folder: Path | None = None,
+    polygons_as_boxes: bool = False,
+) -> BoxScan:
     """Read a source of boxes with the reader of its format.
 
     Args:
         path: the COCO JSON or CVAT XML file, or the YOLO folder.
         annotation_format: ``coco``, ``yolo`` or ``cvat``.
         images_folder: the folder of the images when they are not next to the file (COCO and CVAT).
+        polygons_as_boxes: read a YOLO-seg polygon as the box around it; COCO and CVAT ignore it.
 
     Returns:
         The scan.
@@ -341,7 +347,7 @@ def scan_boxes(path: Path, annotation_format: str, images_folder: Path | None = 
     if annotation_format not in FORMATS or folder != (annotation_format == YOLO):
         raise BoxFormatUnknown(str(path))
     if annotation_format == YOLO:
-        return scan_yolo(path)
+        return scan_yolo(path, polygons_as_boxes)
     if annotation_format == COCO:
         return scan_coco(path, images_folder)
     return scan_cvat(path, images_folder)

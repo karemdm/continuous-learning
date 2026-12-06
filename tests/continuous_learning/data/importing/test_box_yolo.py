@@ -33,6 +33,31 @@ def test_a_line_is_a_box_a_box_with_confidence_a_polygon_or_wrong():
         assert parse_line(line, names) == "box_invalid"
 
 
+def test_a_polygon_becomes_the_box_around_it_when_the_import_asks_for_that():
+    names = ["Crack", "Free"]
+    line = "1 0.10 0.20 0.90 0.20 0.90 0.80 0.10 0.80"
+    assert parse_line(line, names) == "box_shape"  # a detection import does not guess unless asked
+    made = parse_line(line, names, polygons_as_boxes=True)
+    assert isinstance(made, RawBox) and made.name == "Free"
+    assert made.bbox == pytest.approx((0.1, 0.2, 0.8, 0.6))
+    assert parse_line("0 0.1 0.2 0.3 0.4 0.5 0.6 0.7", names, polygons_as_boxes=True) == "box_invalid"
+    assert parse_line("0 0.1 0.2 nan 0.9 0.9 0.9 0.1 0.5", names, polygons_as_boxes=True) == "box_invalid"
+
+
+def test_a_yolo_seg_folder_is_read_as_boxes_only_when_asked(tmp_path, make_image):
+    root = tmp_path / "seg"
+    root.mkdir()
+    make_image(root / "a.jpg", seed=1, size=SIZE)
+    (root / "a.txt").write_text("0 0.10 0.10 0.90 0.10 0.90 0.90 0.10 0.90\n", encoding="utf-8")
+    (root / "classes.txt").write_text("Crack\n", encoding="utf-8")
+    refused = scan_yolo(root)
+    assert refused.images[0].boxes == [] and refused.images[0].refused == ["box_shape"]
+    read = scan_yolo(root, polygons_as_boxes=True)
+    assert [box.name for box in read.images[0].boxes] == ["Crack"]
+    assert read.images[0].boxes[0].bbox == pytest.approx((0.1, 0.1, 0.8, 0.8))
+    assert read.images[0].refused == []
+
+
 def test_the_label_is_next_to_the_image_or_in_the_mirrored_labels_folder(tmp_path):
     root = tmp_path / "set"
     assert label_path(root / "a.jpg", root) == [root / "a.txt"]

@@ -162,6 +162,9 @@ function kindOf(data) {
  */
 export function boxesBody(state) {
   const body = { path: state.path, format: state.format, strip_prefix: state.stripPrefix, confirmed: Boolean(state.confirmed), type: state.type };
+  if (state.polygonsAsBoxes) {
+    body.polygons_as_boxes = true;
+  }
   if (!FOLDER_FORMATS.has(state.format) && state.imagesFolder) {
     body.images_folder = state.imagesFolder;
   }
@@ -216,7 +219,7 @@ function openSource(kind, project, onStarted, previous, tasks) {
   const formatKey = `${kind}_format`;
   const imagesKey = `${kind}_images_folder`;
   const stored = readSetting(formatKey, "coco");
-  const state = previous ?? { kind, type: project.type, format: kindFormats.includes(stored) ? stored : "coco", path: "", imagesFolder: "", stripPrefix: false };
+  const state = previous ?? { kind, type: project.type, format: kindFormats.includes(stored) ? stored : "coco", path: "", imagesFolder: "", stripPrefix: false, polygonsAsBoxes: false };
   const text = (key, params) => t(textKey(kind, key), params);
   const warning = createFolderWarning();
   const formats = kindFormats.map((format) => {
@@ -459,6 +462,21 @@ function openPreview(project, state, first, onStarted, tasks) {
     });
     return el("label", { class: "check", for: input.id }, input, el("span", { text: text(`conflicts.${value}`) }));
   });
+  const polygons = el("input", { type: "checkbox", id: "boxes-polygons", "aria-describedby": "boxes-polygons-hint" });
+  polygons.checked = Boolean(state.polygonsAsBoxes);
+  polygons.addEventListener("change", () => {
+    state.polygonsAsBoxes = polygons.checked;
+    reload();
+  });
+  const polygonsField =
+    kind === "boxes" && state.format === "yolo"
+      ? el(
+          "div",
+          { class: "labeled-listed" },
+          el("label", { class: "check", for: polygons.id }, polygons, el("span", { text: t("ui.boximport.polygons") })),
+          el("p", { class: "muted", id: "boxes-polygons-hint", text: t("ui.boximport.polygons.hint") }),
+        )
+      : null;
   const listed = el("input", { type: "checkbox", id: "boxes-all-listed", "aria-describedby": "boxes-all-listed-hint" });
   listed.checked = options.allListed;
   listed.addEventListener("change", () => {
@@ -488,6 +506,7 @@ function openPreview(project, state, first, onStarted, tasks) {
     table.element,
     summary,
     listedField,
+    polygonsField,
     purpose.element,
     missing,
     advanced,
@@ -560,7 +579,9 @@ function openPreview(project, state, first, onStarted, tasks) {
         ? t("ui.shapeimport.facts", { images: formatNumber(data.images), withShapes: formatNumber(data.with_shapes), withoutShapes: formatNumber(data.without_shapes), masks: formatNumber(data.masks), polygons: formatNumber(data.polygons), count: data.groups.length })
         : t("ui.boximport.facts", { images: formatNumber(data.images), withBoxes: formatNumber(data.with_boxes), withoutBoxes: formatNumber(data.without_boxes), boxes: formatNumber(data.boxes), count: data.groups.length });
     paintNotes();
-    handle.element.querySelector(".dialog-foot .btn-primary").disabled = data.images === 0;  // nothing would be imported
+    // Nothing would be imported: no image, or no box and no image the files mark complete (#331, #825).
+    handle.element.querySelector(".dialog-foot .btn-primary").disabled =
+      data.images === 0 || (data.boxes === 0 && data.complete === 0);
     for (const part of [table.element, summary, advanced, listedField]) {
       part.hidden = data.images === 0;  // nothing to map or to set
     }
@@ -589,7 +610,7 @@ function openPreview(project, state, first, onStarted, tasks) {
    */
   async function apply() {
     failure.textContent = "";
-    if (current.images === 0) {
+    if (current.images === 0 || (current.boxes === 0 && current.complete === 0)) {
       failure.textContent = t("ui.boximport.nothing");
       return false;
     }

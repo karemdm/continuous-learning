@@ -635,6 +635,8 @@
   "ui.boximport.missing.one": "{count} image listed in the file was not found",
   "ui.boximport.missing.other": "{count} images listed in the file were not found",
   "ui.boximport.nothing": "There is nothing to import: the source lists no image that was found.",
+  "ui.boximport.polygons": "Turn the polygons into their boxes",
+  "ui.boximport.polygons.hint": "A YOLO-seg label file has one polygon per object. Ticked, each polygon enters this detection project as the smallest box that holds it; left off, the polygons stay out, or import the folder into a Segmentation project to keep them whole.",
   "ui.boximport.conflicts.title": "If an image already has boxes",
   "ui.boximport.conflicts.keep": "Keep the boxes it already has (recommended)",
   "ui.boximport.conflicts.replace": "Replace them with the imported boxes",

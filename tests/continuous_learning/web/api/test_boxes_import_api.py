@@ -36,6 +36,17 @@ def coco(tmp_path, make_image):
     return file
 
 
+@pytest.fixture
+def yolo_seg(tmp_path, make_image):
+    root = tmp_path / "seg"
+    root.mkdir()
+    for number, name in enumerate(("a", "b"), start=1):
+        make_image(root / f"{name}.jpg", seed=number, size=SIZE)
+        (root / f"{name}.txt").write_text("0 0.10 0.10 0.90 0.10 0.90 0.90 0.10 0.90\n", encoding="utf-8")
+    (root / "classes.txt").write_text("Crack\n", encoding="utf-8")
+    return root
+
+
 def preview(client, pid, path, **body):
     return client.post(f"/api/projects/{pid}/labeled-import/boxes/preview", json={"path": str(path), **body})
 
@@ -120,6 +131,33 @@ def test_without_the_option_the_images_stay_in_progress(client, pid, coco):
     )
     summary = client.get(f"/api/projects/{pid}/types/detection/labels/summary").json()
     assert summary["status"] == {"to_label": 1, "in_progress": 2, "complete": 0, "no_object": 0, "kept": 0}
+
+
+def test_the_preview_of_a_yolo_seg_folder_offers_the_box_around_each_polygon(client, pid, yolo_seg):
+    refused = preview(client, pid, yolo_seg, format="yolo").json()
+    assert (refused["images"], refused["boxes"], refused["with_boxes"]) == (2, 0, 0)
+    assert refused["refused"] == {"box_shape": 2}
+    asked = preview(client, pid, yolo_seg, format="yolo", polygons_as_boxes=True).json()
+    assert (asked["images"], asked["boxes"], asked["with_boxes"], asked["refused"]) == (2, 2, 2, {})
+    assert [(item["name"], item["boxes"]) for item in asked["groups"]] == [("Crack", 2)]
+
+
+def test_importing_a_yolo_seg_folder_as_boxes_keeps_the_box_around_each_polygon(client, pid, yolo_seg):
+    response = client.post(
+        f"/api/projects/{pid}/labeled-import/boxes",
+        json={
+            "path": str(yolo_seg),
+            "format": "yolo",
+            "type": "detection",
+            "polygons_as_boxes": True,
+            "choices": [{"name": "Crack", "action": "new"}],
+            "purpose": "teach_all",
+        },
+    )
+    assert response.status_code == 202, response.text
+    job = wait_for(client, response.json()["id"])
+    report = job["result"]["labels"]
+    assert (job["state"], report["taught"], report["boxes"], report["refused"]) == ("done", 2, 2, {})
 
 
 def test_the_apply_keeps_a_part_as_reference_that_the_label_answer_never_shows(client, pid, coco):

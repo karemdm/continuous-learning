@@ -10,12 +10,14 @@ the import says the files list every object).
 The class names come from ``classes.txt`` or ``obj.names`` (one name per line) or from the ``names`` of a
 ``data.yaml`` or ``dataset.yaml``, looked for in the folder, its ``labels`` folder and its parent; without
 any, a class is named by its number. A line has five numbers (``class cx cy w h``) or six when a confidence
-follows; more numbers is a polygon, refused as ``box_shape``; anything else is ``box_invalid``.
+follows; more numbers is a polygon, refused as ``box_shape``, or read as the box around it when the import
+asked for that (a YOLO-seg label file, ``polygons_as_boxes``); anything else is ``box_invalid``.
 """
 
 import math
 import os
 import re
+from collections.abc import Sequence
 from pathlib import Path
 
 from continuous_learning.core.errors import BoxFileNotReadable
@@ -28,6 +30,7 @@ IMAGES = "images"
 LABEL_MAX = 64 * 1024 * 1024  # a label file larger than this is refused
 BOX_VALUES = 5  # class cx cy w h
 WITH_CONFIDENCE = 6
+MIN_POLYGON_VALUES = 6  # three points, x and y of each
 KEY_LINE = re.compile(r"^names\s*:\s*(.*)$")
 ITEM_LINE = re.compile(r"^\s+(?:-\s*(?P<item>.+)|(?P<index>\d+)\s*:\s*(?P<name>.+))$")
 
@@ -157,19 +160,47 @@ def read_lines(file: Path) -> list[str]:
     return [line.strip() for line in text.splitlines() if line.strip()]
 
 
-def parse_line(line: str, names: list[str]) -> RawBox | str:
+def polygon_box(tokens: Sequence[str], names: Sequence[str]) -> RawBox | str:
+    """Read the box around a polygon: the smallest one that holds all of its points.
+
+    Args:
+        tokens: ``class x1 y1 x2 y2 ...``, all relative, as a YOLO-seg label file writes it.
+        names: the class names by number.
+
+    Returns:
+        The box around the polygon, or ``box_invalid`` when the line is not a polygon of three points or more,
+        or holds a value that is not a finite number.
+    """
+    points = tokens[1:]
+    if not tokens[0].isdigit() or len(points) < MIN_POLYGON_VALUES or len(points) % 2:
+        return INVALID
+    try:
+        values = [float(item) for item in points]
+    except ValueError:
+        return INVALID
+    if not all(math.isfinite(value) for value in values):
+        return INVALID
+    left, top = min(values[0::2]), min(values[1::2])
+    number = int(tokens[0])
+    name = names[number] if number < len(names) else tokens[0]
+    return RawBox(name, (left, top, max(values[0::2]) - left, max(values[1::2]) - top))
+
+
+def parse_line(line: str, names: list[str], polygons_as_boxes: bool = False) -> RawBox | str:
     """Read one line of a label file.
 
     Args:
         line: ``class cx cy w h`` (and optionally a confidence).
         names: the class names by number.
+        polygons_as_boxes: read a polygon (a YOLO-seg line) as the box around it instead of refusing it.
 
     Returns:
-        The box, or the reason it was refused (``box_shape`` for a polygon, ``box_invalid`` otherwise).
+        The box, or the reason it was refused (``box_shape`` for a polygon that was not asked for,
+        ``box_invalid`` otherwise).
     """
     tokens = line.split()
     if len(tokens) > WITH_CONFIDENCE:
-        return SHAPE
+        return polygon_box(tokens, names) if polygons_as_boxes else SHAPE
     if len(tokens) not in (BOX_VALUES, WITH_CONFIDENCE) or not tokens[0].isdigit():
         return INVALID
     try:
@@ -183,11 +214,14 @@ def parse_line(line: str, names: list[str]) -> RawBox | str:
     return RawBox(name, (cx - width / 2, cy - height / 2, width, height))
 
 
-def scan_yolo(root: Path) -> BoxScan:
+def scan_yolo(root: Path, polygons_as_boxes: bool = False) -> BoxScan:
     """Read a YOLO folder: the images that have a label file, with their boxes.
 
     Args:
         root: the folder (it holds the images and labels, or ``images`` and ``labels``).
+        polygons_as_boxes: read a YOLO-seg polygon as the box around it (a detection project), instead of
+            counting it as a refused shape; nothing else changes, a polygon of fewer than three points is
+            still refused.
 
     Returns:
         The scan, with the class names found and the file they came from.
@@ -213,7 +247,7 @@ def scan_yolo(root: Path) -> BoxScan:
             lines = read_lines(label)
             entry = ImageBoxes(Candidate(image, image.name, str(image.parent)))
             for line in lines:
-                made = parse_line(line, names)
+                made = parse_line(line, names, polygons_as_boxes)
                 if isinstance(made, str):
                     entry.refused.append(made)
                 else:

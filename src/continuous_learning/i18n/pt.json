@@ -635,6 +635,8 @@
   "ui.boximport.missing.one": "{count} imagem listada no arquivo não foi encontrada",
   "ui.boximport.missing.other": "{count} imagens listadas no arquivo não foram encontradas",
   "ui.boximport.nothing": "Não há nada para importar: a origem não lista nenhuma imagem que tenha sido encontrada.",
+  "ui.boximport.polygons": "Converter os polígonos nas suas caixas",
+  "ui.boximport.polygons.hint": "Um arquivo de rótulos YOLO-seg tem um polígono por objeto. Marcado, cada polígono entra neste projeto de detecção como a menor caixa que o contém; desmarcado, os polígonos ficam de fora, ou importe a pasta num projeto de Segmentação para os manter inteiros.",
   "ui.boximport.conflicts.title": "Se uma imagem já tiver caixas",
   "ui.boximport.conflicts.keep": "Manter as caixas que ela já tem (recomendado)",
   "ui.boximport.conflicts.replace": "Trocar pelas caixas importadas",

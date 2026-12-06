@@ -88,6 +88,7 @@ class BoxTarget(Strict):
     task_name: str | None = None
     job_size: int | None = None
     all_listed: bool = True
+    polygons_as_boxes: bool = False
 
 
 class BoxApply(BoxTarget, Purpose):
@@ -163,7 +164,8 @@ def preview_boxes(project_id: str, body: BoxTarget, projects: ProjectsDep) -> Bo
         body: the path, the format (none tells it from the path: ``.json`` is COCO, ``.xml`` is CVAT, a folder
             is YOLO), ``images_folder``, ``strip_prefix`` (use the suggested shared prefix for the
             suggestions), ``confirmed`` (after the person was warned that the path is in a system folder),
-            ``all_listed`` (false: no image would be marked complete) and ``type``.
+            ``all_listed`` (false: no image would be marked complete), ``polygons_as_boxes`` (read a YOLO-seg
+            polygon as the smallest box that holds it, instead of refusing it) and ``type``.
         projects: the project store.
 
     Returns:
@@ -185,6 +187,7 @@ def preview_boxes(project_id: str, body: BoxTarget, projects: ProjectsDep) -> Bo
         source,
         detect_format(source, body.format),
         check_folder(body.images_folder) if body.images_folder else None,
+        body.polygons_as_boxes,
     )
     classes = project.classes_of(body.type)
     return preview_out(build_box_preview(found, classes, body.strip_prefix, body.all_listed))
@@ -211,7 +214,8 @@ def import_boxes(
             every other labelled image is kept as a hidden reference to measure; ``measure_all``;
             ``teach_all``) with ``per_class`` and ``seed``; ``all_listed`` (true by default: the files list
             every object of each image, so the images are marked complete, or No object with no box; false
-            leaves them In progress); ``task_name`` and ``job_size`` name and split the new task.
+            leaves them In progress); ``polygons_as_boxes`` (read a YOLO-seg polygon as the smallest box that
+            holds it); ``task_name`` and ``job_size`` name and split the new task.
         images: the image store.
         labels: the label store.
         classes: the classes of the workspace.
@@ -230,7 +234,10 @@ def import_boxes(
     ensure_confirmed(str(source), body.confirmed)
     annotation_format = detect_format(source, body.format)
     found = scan_boxes(
-        source, annotation_format, check_folder(body.images_folder) if body.images_folder else None
+        source,
+        annotation_format,
+        check_folder(body.images_folder) if body.images_folder else None,
+        body.polygons_as_boxes,
     )
     params: dict[str, str | int] = {"source": "boxes", "format": annotation_format, "path": str(source)}
     job = submit_import_boxes(
