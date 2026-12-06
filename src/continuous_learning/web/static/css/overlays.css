@@ -244,6 +244,10 @@
 .canvas-layer.is-peek .sg-surface > * { visibility: hidden; }
 .sg-box { position: absolute; box-sizing: border-box; pointer-events: auto; cursor: move; touch-action: none; }
 .sg-box.is-pending { opacity: 0.45; pointer-events: none; }
+/* a suggested mask or region: its pixels are the fill (the colour of its class); the dashed box only frames them */
+.sg-fill { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; pointer-events: none; image-rendering: pixelated; }
+.sg-box.sg-mask { cursor: pointer; }
+.sg-box.sg-mask.is-selected { background: transparent; }
 /* white line, black line and the dashed line of the level between them, each a constant number of screen pixels */
 .sg-line { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; pointer-events: none; }
 .sg-line rect { fill: none; }

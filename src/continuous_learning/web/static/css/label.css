@@ -1240,10 +1240,13 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .box-threshold { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-4); min-block-size: 40px; padding: var(--space-1) var(--space-2); }
 .box-threshold[hidden] { display: none; }
 .threshold-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-inline-size: 0; }
+.threshold-line[hidden] { display: none; }
 .threshold-end { flex: none; font-size: var(--text-sm); color: var(--text-2); white-space: nowrap; }
 .threshold-range { flex: 1 1 8rem; min-inline-size: 6rem; max-inline-size: 22rem; accent-color: var(--brand); min-block-size: 24px; }
 .threshold-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .threshold-why { font-size: var(--text-sm); }
+.threshold-note { grid-column: 1 / -1; margin: 0; font-size: var(--text-sm); }
+.threshold-note[hidden] { display: none; }
 .threshold-foot .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .threshold-count { font-size: var(--text-base); color: var(--text); font-variant-numeric: tabular-nums; }
 .threshold-ask { position: absolute; inset-inline: 0; inset-block-end: calc(100% + var(--space-1)); z-index: 6; box-shadow: var(--elev-2, 0 4px 16px rgb(0 0 0 / 0.18)); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }

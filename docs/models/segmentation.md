@@ -171,6 +171,8 @@ the model made it, even when the pixels were edited. A class marked "not here" o
 class (`absent_has_shapes`), and an answer to a suggestion that a newer version replaced is refused
 (`suggestion_changed`) with nothing written. *Forget* on a class takes back its rejected masks and regions.
 
+On the Label screen the suggestions of the image are drawn as a translucent fill in the colour of the class inside a dashed box (long dash Likely, short dash Uncertain), with a tag that names the class and the level in words. Enter or A accepts, E then a digit corrects the class, X rejects, Tab walks them, Ctrl+Z undoes, and "Accept Likely in this image" (Shift+A) asks once. The level toggles and the slider of the bar show only for a version with `provides_scores: true`; for hard masks the bar says that every suggestion is Uncertain.
+
 A version has its card (family, output, parameters, counts, split, levels, artefact, timing), its `answers.json` (per
 image the class, score, level, box and area of each suggestion, without pixels) and, while no version was made
 current, writes the suggestions; once a person made one current only that version does. Predict runs the current

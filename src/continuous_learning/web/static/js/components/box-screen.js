@@ -40,6 +40,8 @@ import { completeBlocker, enterAction } from "./box-keys.js";
 import { createErrorLayer } from "./box-error-layer.js";
 import { createBoxReview } from "./box-review.js";
 import { createBoxThreshold } from "./box-threshold.js";
+import { KIND_WORDS, createMaskReview } from "./mask-review.js";
+import { createMaskThreshold } from "./mask-threshold.js";
 import { createBoxSession } from "./box-session.js";
 import { classSwatch } from "./class-chip.js";
 import { createClassPicker } from "./class-picker.js";
@@ -383,13 +385,14 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       }
     }, { signal });
   }
-  const threshold = createBoxThreshold({
+  const threshold = (shaped ? createMaskThreshold : createBoxThreshold)({
     projectId: project.id,
     onChange: (value) => { review.setThreshold(value); paintCurrent(); },
     onAcceptAll: () => acceptAll(),
     onBatch: () => openBatch(),
     onLevels: (levels) => { review.setLevels(levels); paintCurrent(); },
   });
+  let appliedThreshold = 0;  // the cutoff the review of masks applies now (the steps come from each image)
   const errorLayer = createErrorLayer({
     host: canvas.layer("errors"),
     base: typePath(project.id, project.type),
@@ -397,7 +400,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     onChange: () => undefined,
   });
   let panelReady = false;  // the Shapes tab is made below the review, which may draw before it
-  const review = createBoxReview({
+  const review = (shaped ? createMaskReview : createBoxReview)({
+    levels: shaped ? threshold.levels() : undefined,  // the levels the person kept for this project (they filter only with real scores)
     host: canvas.layer("suggestions"),
     projectId: project.id,
     type: project.type,
@@ -883,17 +887,17 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     const look = review.look(guess);
     const editing = review.editing();
     return [
-      el("span", { class: "current-state", text: t("ui.boxreview.position", { index: formatNumber(review.index() + 1), total: formatNumber(review.count()) }) }),
+      el("span", { class: "current-state", text: t(shaped ? "ui.maskreview.position" : "ui.boxreview.position", { kind: shaped ? t(KIND_WORDS[guess.kind]) : "", index: formatNumber(review.index() + 1), total: formatNumber(review.count()) }) }),
       suggestionChip(byId.get(look.classId) ?? null, guess.level),
       ...(guess.check ? [el("span", { class: "muted current-how box-check-note", text: t("ui.boxreview.check_note") })] : []),
       el(
         "span",
         { class: "answer-buttons", role: "group", "aria-label": t("ui.review.answers") },
         el("button", { type: "button", class: "btn btn-primary", text: t("ui.review.accept"), title: t("ui.review.accept_key"), onclick: () => answerSuggestion(false) }),
-        el("button", { type: "button", class: "btn btn-secondary", text: t("ui.boxreview.correct"), title: t("ui.boxreview.correct_key"), "aria-pressed": String(editing), onclick: () => review.setEditing(!editing) }),
+        el("button", { type: "button", class: "btn btn-secondary", text: t("ui.boxreview.correct"), title: t(shaped ? "ui.maskreview.correct_key" : "ui.boxreview.correct_key"), "aria-pressed": String(editing), onclick: () => review.setEditing(!editing) }),
         el("button", { type: "button", class: "btn btn-secondary", text: t("ui.review.reject"), title: t("ui.review.reject_key"), onclick: () => answerSuggestion(true) }),
       ),
-      el("span", { class: editing ? "muted current-how current-editing" : "muted current-how", text: t(editing ? "ui.boxreview.editing" : "ui.boxreview.hint"), title: t(editing ? "ui.boxreview.editing" : "ui.boxreview.hint") }),
+      el("span", { class: editing ? "muted current-how current-editing" : "muted current-how", text: t(editing ? (shaped ? "ui.maskreview.editing" : "ui.boxreview.editing") : (shaped ? "ui.maskreview.hint" : "ui.boxreview.hint")), title: t(editing ? (shaped ? "ui.maskreview.editing" : "ui.boxreview.editing") : (shaped ? "ui.maskreview.hint" : "ui.boxreview.hint")) }),
     ];
   }
 
@@ -954,7 +958,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     if (currentState()?.complete) {
       return;
     }
-    showToast(t("ui.boxreview.all_answered"), { kind: "info", plain: true, group: "complete-pending" });
+    showToast(t(shaped ? "ui.maskreview.all_answered" : "ui.boxreview.all_answered"), { kind: "info", plain: true, group: "complete-pending" });
   }
 
   /**
@@ -1256,6 +1260,9 @@ export async function mountBoxes(root, project, signal, scope, restart) {
    * @returns {Promise<void>} resolves when the slider has them (it keeps its steps when they cannot be read).
    */
   async function readSteps() {
+    if (shaped) {
+      return;  // the slider of masks takes its steps from the scores of the image on screen
+    }
     if ((counts?.to_review ?? 0) === 0 && threshold.value() === 0) {
       threshold.setBatch(0);
       return;
@@ -1309,6 +1316,14 @@ export async function mountBoxes(root, project, signal, scope, restart) {
    * Show how many suggested boxes of the image on screen the slider shows, and whether "Accept all" has any to take.
    */
   function paintThreshold() {
+    if (shaped) {
+      threshold.setScored(review.scored());
+      threshold.setScores(review.scores());
+      if (threshold.value() !== appliedThreshold) {
+        appliedThreshold = threshold.value();
+        review.setThreshold(appliedThreshold);
+      }
+    }
     const tally = review.tally();
     threshold.setTally({ ...tally, acceptable: review.acceptable() });
     const image = queue.current();
