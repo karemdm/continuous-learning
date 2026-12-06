@@ -518,9 +518,12 @@ export async function mountLabel(root, project, signal, scope = null) {
         : null,
     });
     if (!item) {
+      // the sentence "no label yet" is dropped next to a suggestion: the chip and the answers already say it, and the
+      // room goes to the chip and the note of the rejected classes
       holder.replaceChildren(
-        el("span", { class: "current-state", text: t("ui.label.current.none") }),
-        ...(guess ? [strip(guess, guessed), answerButtons(guessed), rejectedLine(guess, guessed)].filter(Boolean) : []),
+        ...(guess
+          ? [strip(guess, guessed), answerButtons(guessed), rejectedLine(guess, guessed)].filter(Boolean)
+          : [el("span", { class: "current-state", text: t("ui.label.current.none") })]),
       );
       return;
     }

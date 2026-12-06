@@ -4070,3 +4070,10 @@ def test_the_check_note_has_its_own_line_at_any_width():
     screen = read_static("js", "components", "box-screen.js")
     assert "paintCheckNote(" in screen and "box-check-note" not in screen
     assert "note.dataset.kind = CHECK_NOTE" in screen
+
+
+def test_the_strip_of_a_suggestion_drops_the_no_label_sentence_to_give_room_to_the_chip_and_the_note():
+    # issue #829: at 900 px the sentence took the room and the chip and the rejection note were cut
+    screen = read_static("js", "components", "label-screen.js")
+    assert "strip(guess, guessed), answerButtons(guessed), rejectedLine(guess, guessed)" in screen
+    assert ': [el("span", { class: "current-state", text: t("ui.label.current.none") })]' in screen
