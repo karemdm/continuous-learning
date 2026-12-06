@@ -166,6 +166,14 @@ image the class, score, level, box and area of each suggestion, without pixels) 
 current, writes the suggestions; once a person made one current only that version does. Predict runs the current
 version again on the images nobody labelled.
 
+**Routes.** The type has the routes of the other model types under `/api/projects/{id}/types/segmentation`: `POST
+.../train` (a family that produces `instance_masks` or `region_probs`; any other family is refused with
+`family_not_trainable`), `GET .../models` (the cards, with `output` and `provides_scores`, and the state, whose
+examples are polygons and masks: `unit` is `objects`), `POST .../models/{n}/current` and `POST .../predict`. Making a
+version current queues its prediction, because the answers keep no pixels: the job writes the suggestions of the
+images nobody labelled with that version, replacing the ones of the version before. A version whose family can
+no longer predict becomes current without a job.
+
 ## Test families
 
 `fake-instance` and `fake-semantic` are test families (hidden in the interface). Both keep the mean box of each

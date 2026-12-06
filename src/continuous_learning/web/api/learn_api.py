@@ -21,7 +21,13 @@ from continuous_learning.data.images import Images
 from continuous_learning.labeling.box_accept import ACCEPT_LIKELY, run_accept_likely
 from continuous_learning.labeling.box_batch import SAMPLE_DEFAULT, SAMPLE_MAX, error_bound, sample, summarize
 from continuous_learning.labeling.box_review import standing_rejections
-from continuous_learning.labeling.labels import BOX_TYPES, CLASSIFIER_TYPES, SUGGESTION_ID, LabelRecord
+from continuous_learning.labeling.labels import (
+    BOX_TYPES,
+    CLASSIFIER_TYPES,
+    SHAPE_TYPES,
+    SUGGESTION_ID,
+    LabelRecord,
+)
 from continuous_learning.labeling.review import ACCEPT, ReviewOp, rejected_classes
 from continuous_learning.ml import anomaly_learn
 from continuous_learning.ml.advice import finetune_advice
@@ -34,6 +40,7 @@ from continuous_learning.ml.finetune import open_entries
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.learn import FAMILY_ID, LearnState, learn_state, memory_family, submit_learn
 from continuous_learning.ml.models import list_cards, read_card, read_support, version_dir
+from continuous_learning.ml.segment import segment_learn_state
 from continuous_learning.ml.versions import list_runs, read_current, run_of, suggesting_version
 from continuous_learning.projects.projects import ANOMALY
 from continuous_learning.web.api.auto_learn_state import AfterLabelWrite, AutoOut, auto_out
@@ -524,14 +531,16 @@ def models(
         ``needs_reinstall``: its family lost its extra, so it cannot suggest until it is installed again), the
         state (examples, per class, whether it can learn now and how many came after the newest model) and
         the number of the current version, if one was chosen. For a type of boxes the examples per class are
-        boxes (``unit`` ``boxes``); for the anomaly type the state says what is missing (``reason``
-        ``need_normal`` or ``need_normal_for_suggestions``, with ``needed`` Normal images more). For a
-        classification type the state has ``advice``: whether
+        boxes (``unit`` ``boxes``), for polygons and masks objects (``unit`` ``objects``); for anomaly
+        the state says what is missing (``reason`` ``need_normal`` or ``need_normal_for_suggestions``, with
+        ``needed`` Normal images more). For a classification type the state has ``advice``: whether
         fine-tuning is recommended now (``ml/advice.py``), and ``auto``: what learning again on its own
         is doing (``off``, ``counting``, ``queued``, ... see ``AutoOut``; None for boxes).
     """
     if annotation_type in BOX_TYPES:
         state = box_learn_state(images, labels, project_id, annotation_type)
+    elif annotation_type in SHAPE_TYPES:
+        state = segment_learn_state(images, labels, project_id, annotation_type)
     elif annotation_type == ANOMALY:
         state = anomaly_learn.learn_state(images, labels, project_id, annotation_type)
     else:

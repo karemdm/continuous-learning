@@ -4,6 +4,7 @@ from dataclasses import replace
 
 from continuous_learning.data.images import Candidate
 from continuous_learning.labeling.boxes import BoxInput
+from continuous_learning.labeling.shapes import POLYGON, ShapeInput
 from continuous_learning.ml.anomaly_learn import normal_class
 from continuous_learning.ml.compare_anomaly import write_reference_scores
 from continuous_learning.ml.models import reserve_number, write_card
@@ -226,6 +227,59 @@ def test_detection_learns_suggests_and_is_reviewed_box_by_box(client, tmp_path, 
     assert held["held_back"] == 12  # the reference images stay blind
     predicted = client.post(f"{base}/predict", json={"device": "cpu"})
     assert predicted.status_code == 202 and poll(client, predicted.json()["id"])["state"] == "done"
+
+
+MASKS = "/types/segmentation"
+TRIANGLE = ((0.1, 0.1), (0.5, 0.1), (0.3, 0.5))
+
+
+def masks_project(client, tmp_path, make_image):
+    """A segmentation project: 6 images with a polygon of each class (complete), 2 alone."""
+    state = client.app.state
+    pid = client.post("/api/projects", json={"name": "Masks", "types": ["segmentation"]}).json()["id"]
+    classes = [
+        state.classes.add(pid, name, annotation_type="segmentation").id for name in ("Scratch", "Dent")
+    ]
+    paths = [make_image(tmp_path / "src" / f"{n}.jpg", seed=n, size=(80, 60)) for n in range(8)]
+    state.images.ingest(
+        pid, [Candidate(path, path.name, "src") for path in paths], lambda *_: None, lambda: False
+    )
+    names = {record.name: image_id for image_id, record in state.images.load(pid).items()}
+    ids = [names[f"{n}.jpg"] for n in range(8)]
+    shapes = [ShapeInput(None, class_id, POLYGON, points=TRIANGLE) for class_id in classes]
+    for image_id in ids[:6]:
+        state.labels.set_shapes(pid, image_id, shapes, 0, annotation_type="segmentation", complete=True)
+    return pid, ids
+
+
+def test_segmentation_learns_is_made_current_and_predicts_through_the_routes(client, tmp_path, make_image):
+    pid, ids = masks_project(client, tmp_path, make_image)
+    base = f"/api/projects/{pid}{MASKS}"
+    before = client.get(f"{base}/models").json()
+    assert before["models"] == [] and before["state"]["unit"] == "objects" and before["state"]["can_learn"]
+    refused = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
+    assert refused.status_code == 422 and refused.json()["code"] == "family_not_trainable"
+    response = client.post(f"{base}/train", json={"family": "fake-instance", "device": "cpu"})
+    assert response.status_code == 202, response.json()
+    assert poll(client, response.json()["id"])["state"] == "done"
+    listed = client.get(f"{base}/models").json()
+    card = listed["models"][0]
+    assert (card["output"], card["provides_scores"], card["type"]) == (
+        "instance_masks",
+        False,
+        "segmentation",
+    )
+    assert listed["state"]["latest"] == 1 and listed["state"]["per_class"] == dict.fromkeys(
+        card["classes"], 6
+    )
+    made = client.post(f"{base}/models/1/current").json()
+    assert made["current"] == 1 and made["job"]["kind"] == "ml_predict"
+    assert poll(client, made["job"]["id"])["result"]["suggested"] == 2
+    label = client.get(f"{base}/labels/{ids[7]}").json()
+    assert label["suggestions"] and {item["kind"] for item in label["suggestions"]} == {"mask"}
+    predicted = client.post(f"{base}/predict", json={"device": "cpu"})
+    assert predicted.status_code == 202 and poll(client, predicted.json()["id"])["state"] == "done"
+    assert client.get(f"{base}/models/current").json()["current"] == 1
 
 
 def test_detection_versions_are_compared_on_map50_from_a_job_then_from_the_cache(

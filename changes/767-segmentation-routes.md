@@ -1,0 +1,1 @@
+- Segmentation: training, prediction, the list of versions and making a version current work through the API for polygons and masks; the Learn state counts objects, and a version made current writes its mask or region suggestions (#767).

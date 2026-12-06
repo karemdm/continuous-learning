@@ -97,6 +97,7 @@ MEASURING = "measuring"
 WRITING = "writing"
 IMAGES_UNIT = "images"  # an example of classification is an image
 BOXES_UNIT = "boxes"  # an example of detection is a box
+OBJECTS_UNIT = "objects"  # an example of segmentation is a polygon or a mask
 
 
 @dataclass(frozen=True)
@@ -110,7 +111,8 @@ class LearnState:
         can_learn: True when at least ``MIN_CLASSES`` classes are ready.
         latest: the number of the newest model, or None.
         new_since_last: examples more than the newest model learned from (0 without a model).
-        unit: what one example of ``per_class`` is: ``images`` (classification) or ``boxes`` (detection).
+        unit: what one example of ``per_class`` is: ``images`` (classification), ``boxes`` (detection) or
+            ``objects`` (segmentation).
         min_classes: the least classes that must be ready to learn.
         reason: what is missing, as a code the screens put in words (the anomaly type: ``need_normal``
             before it can learn, ``need_normal_for_suggestions`` before it can suggest), or None.

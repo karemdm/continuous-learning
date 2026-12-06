@@ -23,8 +23,9 @@ from continuous_learning.ml.devices import DeviceProbe
 from continuous_learning.ml.families import Families
 from continuous_learning.ml.mask_predictions import REGIONS_FOLDER
 from continuous_learning.ml.models import list_cards
+from continuous_learning.ml.promote import make_current
 from continuous_learning.ml.runner import Limits
-from continuous_learning.ml.versions import list_runs, read_answers, write_current
+from continuous_learning.ml.versions import list_runs, read_answers, read_current, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
@@ -285,3 +286,54 @@ def test_the_summary_of_an_answer_keeps_the_box_and_the_area_but_no_pixels():
         "model": 3,
         "run": "j1",
     }
+
+
+def test_the_learn_state_counts_the_objects_of_the_images_marked_complete(kit):
+    empty = segment.segment_learn_state(kit.images, kit.labels, kit.pid, SEGMENTATION)
+    assert (empty.unit, empty.can_learn, empty.support, empty.latest) == ("objects", False, 0, None)
+    kit.populate(teach=3, unlabelled=1)
+    state = segment.segment_learn_state(kit.images, kit.labels, kit.pid, SEGMENTATION)
+    assert state.per_class == dict.fromkeys(kit.class_ids, 3)
+    assert (state.support, state.classes_ready, state.can_learn, state.new_since_last) == (3, 2, True, 0)
+    kit.scheduler.wait(kit.train().id, WAIT)
+    kit.populate(teach=2, unlabelled=0)
+    later = segment.segment_learn_state(kit.images, kit.labels, kit.pid, SEGMENTATION)
+    assert (later.latest, later.support, later.new_since_last) == (1, 5, 2)
+    with pytest.raises(TypeNotAvailable):
+        segment.segment_learn_state(kit.images, kit.labels, kit.pid, "classification")
+
+
+def test_making_a_version_current_queues_its_prediction_that_writes_the_suggestions(kit):
+    found = kit.populate(teach=6, unlabelled=2)
+    kit.scheduler.wait(kit.train().id, WAIT)
+    kit.scheduler.wait(kit.train(family_id="fake-semantic").id, WAIT)
+    job = make_current(
+        kit.scheduler, kit.images, kit.labels, kit.pid, SEGMENTATION, 1, kit.families, kit.devices
+    )
+    assert job is not None and job.kind == "ml_predict" and job.params["model"] == 1
+    done = kit.scheduler.wait(job.id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    assert done.result["current"] is True and done.result["suggested"] == 2
+    assert read_current(kit.project_dir, SEGMENTATION) == 1
+    first = kit.labels.get(kit.pid, found["unlabelled"][0], annotation_type=SEGMENTATION).suggestions
+    assert first and {item["kind"] for item in first} == {"mask"}
+    second = make_current(
+        kit.scheduler, kit.images, kit.labels, kit.pid, SEGMENTATION, 2, kit.families, kit.devices
+    )
+    assert second is not None and kit.scheduler.wait(second.id, WAIT).state == "done"
+    after = kit.labels.get(kit.pid, found["unlabelled"][0], annotation_type=SEGMENTATION).suggestions
+    assert {item["kind"] for item in after} == {"region"}  # the new current version replaced the old ones
+
+
+def test_a_version_that_cannot_predict_still_becomes_current_without_a_job(kit):
+    kit.populate(teach=4, unlabelled=1)
+    kit.scheduler.wait(kit.train().id, WAIT)
+    assert make_current(kit.scheduler, kit.images, kit.labels, kit.pid, SEGMENTATION, 1) is None
+    assert read_current(kit.project_dir, SEGMENTATION) == 1
+    card_path = kit.project_dir / "models" / "m1" / "card.json"
+    text = card_path.read_text(encoding="utf-8").replace('"fake-instance"', '"fake-detect"')
+    card_path.write_text(text, encoding="utf-8")
+    refused = make_current(
+        kit.scheduler, kit.images, kit.labels, kit.pid, SEGMENTATION, 1, kit.families, kit.devices
+    )
+    assert refused is None and read_current(kit.project_dir, SEGMENTATION) == 1

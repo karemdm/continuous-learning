@@ -75,6 +75,7 @@ from continuous_learning.ml.finetune import (
 )
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.heads import LIKELY, UNCERTAIN, finite_or_none
+from continuous_learning.ml.learn import OBJECTS_UNIT, LearnState
 from continuous_learning.ml.mask_data import rasterise, rasterised, trainable_masks
 from continuous_learning.ml.mask_matching import ImageMasks, MaskPrediction, MaskReference, match_image_masks
 from continuous_learning.ml.mask_predictions import (
@@ -89,7 +90,7 @@ from continuous_learning.ml.mask_predictions import (
     region_class_map,
     suppress_masks,
 )
-from continuous_learning.ml.models import reserve_number, version_dir, write_card
+from continuous_learning.ml.models import list_cards, reserve_number, version_dir, write_card
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.split import split_support
@@ -115,7 +116,7 @@ FINDING = "finding"
 WRITING = "writing"
 IOU = 0.5  # the overlap from which a mask or a region is right
 
-__all__ = ["OUTPUTS", "is_segmenter", "output_of", "submit_predict", "submit_train"]
+__all__ = ["OUTPUTS", "is_segmenter", "output_of", "segment_learn_state", "submit_predict", "submit_train"]
 
 
 @dataclass(frozen=True)
@@ -181,6 +182,47 @@ def is_segmenter(family: Family) -> bool:
         and "masks" in family.needs.get("data", [])
         and operations.get("fit", {}).get("where") == "worker"
         and operations.get("predict", {}).get("where") == "worker"
+    )
+
+
+def segment_learn_state(images: Images, labels: Labels, project_id: str, annotation_type: str) -> LearnState:
+    """Say whether a segmentation type can learn: its objects per class and how far it is from its version.
+
+    A class is ready with one object (the least of any segmentation family: each family asks for more with
+    ``needs.min_per_class``, which the picker checks); one ready class is enough to learn.
+
+    Args:
+        images: the image store (it knows the project folder).
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type of polygons and masks.
+
+    Returns:
+        The state, with ``unit`` ``objects``: ``per_class`` counts the polygons and masks of the support and
+        ``support`` its images (the ones marked complete).
+
+    Raises:
+        ProjectNotFound: if the project does not exist.
+        TypeNotFound: if the project does not have the annotation type.
+        TypeNotAvailable: if the label of the annotation type is not a set of polygons and masks.
+    """
+    view = labels.shape_dataset(project_id, annotation_type=annotation_type)
+    project = images.projects.get(project_id)
+    counts = Counter(str(item["class"]) for line in view for item in line["objects"])
+    per_class = {item.id: counts.get(item.id, 0) for item in project.classes_of(annotation_type)}
+    ready = sum(1 for count in per_class.values() if count > 0)
+    cards = list_cards(images.projects.path_of(project_id), annotation_type)
+    last = cards[-1] if cards else None
+    learned = 0 if last is None else int(last["support"]["n"])
+    return LearnState(
+        support=len(view),
+        per_class=per_class,
+        classes_ready=ready,
+        can_learn=ready >= MIN_CLASSES,
+        latest=None if last is None else int(last["number"]),
+        new_since_last=0 if last is None else max(0, len(view) - learned),
+        unit=OBJECTS_UNIT,
+        min_classes=MIN_CLASSES,
     )
 
 

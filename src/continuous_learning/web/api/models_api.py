@@ -18,8 +18,8 @@ from continuous_learning.core.errors import AppError, ErrorsNotAvailable, RunNot
 from continuous_learning.core.scheduler import DONE, FAILED, LIGHT, Scheduler
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.core.workspace import now_iso
-from continuous_learning.labeling.labels import BOX_TYPES, Labels, ensure_box_type
-from continuous_learning.ml import detect
+from continuous_learning.labeling.labels import BOX_TYPES, SHAPE_TYPES, Labels, ensure_box_type
+from continuous_learning.ml import detect, segment
 from continuous_learning.ml.anomaly_learn import normal_class
 from continuous_learning.ml.box_errors import errors_page
 from continuous_learning.ml.box_errors_cache import CACHE, fingerprint
@@ -145,7 +145,9 @@ def train(
     """Train a new version with a fine-tuning family on every example of the type.
 
     For a type of boxes the family is a detector (``produces: boxes``) and the job is the detection training
-    of ``ml/detect.py``: its version answers with boxes and is measured on the reference boxes.
+    of ``ml/detect.py``: its version answers with boxes and is measured on the reference boxes. For polygons
+    and masks the family is a segmenter (``produces: instance_masks`` or ``region_probs``) and the job is the
+    segmentation training of ``ml/segment.py``.
 
     Args:
         project_id: the project.
@@ -165,6 +167,23 @@ def train(
         ``device_unavailable``; 422 ``family_not_trainable``, ``family_params_invalid`` or
         ``type_not_available``; 503 ``ml_python_unavailable``.
     """
+    if annotation_type in SHAPE_TYPES:
+        return job_out(
+            segment.submit_train(
+                scheduler,
+                images,
+                labels,
+                families,
+                devices,
+                project_id,
+                annotation_type,
+                body.family,
+                body.variant,
+                body.device,
+                body.params,
+                consent=body.consent,
+            )
+        )
     if annotation_type in BOX_TYPES:
         job = detect.submit_train(
             scheduler,
@@ -604,6 +623,8 @@ def set_current(
     scheduler: SchedulerDep,
     images: ImagesDep,
     labels: LabelsDep,
+    families: FamiliesDep,
+    devices: DevicesDep,
 ) -> CurrentOut:
     """Make a version the current one: from now on only it writes the suggestions of the type.
 
@@ -614,12 +635,15 @@ def set_current(
         scheduler: the job queue.
         images: the image store.
         labels: the label store.
+        families: the family catalogue (polygons and masks: their prediction job needs it).
+        devices: the device probe (polygons and masks: their prediction job needs it).
 
     Returns:
         The current version and the queued ``ml_apply_model`` job that writes its answers as suggestions
-        (None for a version that kept no answers); 404 ``model_not_found``.
+        (for polygons and masks the ``ml_predict`` job, which answers again; None for a version that kept no
+        answers or cannot predict); 404 ``model_not_found``.
     """
-    job = make_current(scheduler, images, labels, project_id, annotation_type, number)
+    job = make_current(scheduler, images, labels, project_id, annotation_type, number, families, devices)
     return CurrentOut(current=number, job=None if job is None else job_out(job))
 
 
@@ -635,7 +659,7 @@ def predict(
     components: ComponentsDep,
     devices: DevicesDep,
 ) -> JobOut:
-    """Run the current fine-tuned or detection version on the images nobody labelled and write suggestions.
+    """Run the current fine-tuned, detection or segmentation version on the images nobody labelled.
 
     Args:
         project_id: the project.
@@ -652,6 +676,20 @@ def predict(
         202 with the queued ``ml_predict`` job; 404 ``model_not_found``; 409 ``model_not_current`` or
         ``model_not_predictable`` (a version of the memory family: learn again instead).
     """
+    if annotation_type in SHAPE_TYPES:
+        return job_out(
+            segment.submit_predict(
+                scheduler,
+                images,
+                labels,
+                families,
+                devices,
+                project_id,
+                annotation_type,
+                body.model,
+                body.device,
+            )
+        )
     if annotation_type in BOX_TYPES:
         job = detect.submit_predict(
             scheduler,

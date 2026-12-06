@@ -6,16 +6,24 @@ labelled since keeps its label: ``Labels.suggest_many`` never touches one; for b
 ``Labels.suggest_boxes_many`` writes suggestions of kind ``box``). Images added after the version
 was made get no answer from it; for a fine-tuned version the prediction job (``ml/finetune.py``) answers
 for them.
+
+A version of polygons and masks keeps no pixels in its answers (``ml/segment.py`` writes the masks as files of
+suggestions while its version is the live one), so making it current queues its prediction job, which writes
+the suggestions of the images nobody labelled; a version whose family cannot predict only becomes current.
 """
 
 from collections.abc import Iterator
 from functools import partial
 
+from continuous_learning.core.errors import AppError
 from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.images import Images
-from continuous_learning.labeling.labels import BOX_TYPES, Labels
+from continuous_learning.labeling.labels import BOX_TYPES, SHAPE_TYPES, Labels
+from continuous_learning.ml.devices import DeviceProbe
+from continuous_learning.ml.families import Families
 from continuous_learning.ml.finetune import version_card
+from continuous_learning.ml.segment import submit_predict
 from continuous_learning.ml.versions import read_answers, write_current, writes_suggestions
 from continuous_learning.projects.projects import require_type
 
@@ -65,8 +73,51 @@ def run_apply(
     return {"model": number, "suggested": written, "cancelled": context.cancelled()}
 
 
+def predict_masks(
+    scheduler: Scheduler,
+    images: Images,
+    labels: Labels,
+    families: Families | None,
+    devices: DeviceProbe | None,
+    project_id: str,
+    annotation_type: str,
+    number: int,
+) -> Job | None:
+    """Queue the prediction that writes the suggestions of a version of polygons and masks made current.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        families: the family catalogue; None queues nothing.
+        devices: the device probe; None queues nothing.
+        project_id: the project.
+        annotation_type: the annotation type of polygons and masks.
+        number: the version (already current).
+
+    Returns:
+        The queued ``ml_predict`` job, or None when the version cannot predict now (its family is gone or not
+        installed, or no device runs it): the person is told when asking for the prediction again.
+    """
+    if families is None or devices is None:
+        return None
+    try:
+        return submit_predict(
+            scheduler, images, labels, families, devices, project_id, annotation_type, number
+        )
+    except AppError:
+        return None
+
+
 def make_current(
-    scheduler: Scheduler, images: Images, labels: Labels, project_id: str, annotation_type: str, number: int
+    scheduler: Scheduler,
+    images: Images,
+    labels: Labels,
+    project_id: str,
+    annotation_type: str,
+    number: int,
+    families: Families | None = None,
+    devices: DeviceProbe | None = None,
 ) -> Job | None:
     """Make a version the current one of its annotation type and queue the writing of its suggestions.
 
@@ -77,9 +128,12 @@ def make_current(
         project_id: the project.
         annotation_type: the annotation type.
         number: the version.
+        families: the family catalogue (polygons and masks: the prediction job needs it).
+        devices: the device probe (polygons and masks: the prediction job needs it).
 
     Returns:
-        The queued ``ml_apply_model`` job, or None for a version that kept no answers.
+        The queued ``ml_apply_model`` job (``ml_predict`` for polygons and masks), or None for a version that
+        kept no answers or cannot predict.
 
     Raises:
         ProjectNotFound: if the project does not exist.
@@ -91,6 +145,10 @@ def make_current(
     version_card(project_dir, annotation_type, number)
     with images.projects.lock(project_id):
         write_current(project_dir, annotation_type, number)
+    if annotation_type in SHAPE_TYPES:
+        return predict_masks(
+            scheduler, images, labels, families, devices, project_id, annotation_type, number
+        )
     if read_answers(project_dir, number) is None:
         return None
     run = partial(run_apply, images, labels, project_id, annotation_type, number)
