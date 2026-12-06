@@ -238,6 +238,25 @@ def test_the_export_copies_originals_and_writes_the_csv_and_the_manifest(stack, 
     assert len(list((out / "masks").rglob("*.png"))) == 5
 
 
+def test_the_class_kept_to_measure_has_its_own_column_in_the_csv(stack, source, tmp_path):
+    """Issue #804: an image with only a reference class went to _unlabeled with no class at all."""
+    projects, images, labels, *_ = stack
+    loose = next(record.id for record, entry in labels.list_images(source, "all", 0, 10)[1] if entry is None)
+    trinca = next(item.id for item in projects.get(source).classes if item.name == "Trinca")
+    labels.import_reference(source, loose, trinca, "measure_some")
+    out = tmp_path / "out"
+    assert export(stack, source, out).state == "done"
+    raw = (out / "labels.csv").read_bytes().splitlines()[0][3:]
+    assert raw == b"image_id,file,class_id,class_name,source,reference_class"
+    rows = {
+        row["image_id"]: row
+        for row in csv.DictReader((out / "labels.csv").open(encoding="utf-8-sig", newline=""))
+    }
+    assert rows[loose]["class_name"] == "" and rows[loose]["reference_class"] == "Trinca"
+    assert sum(1 for row in rows.values() if row["reference_class"]) == 1
+    assert (out / rows[loose]["file"]).is_file()
+
+
 def test_a_csv_export_has_one_folder_of_images_and_no_masks_unless_asked(stack, source, tmp_path):
     out = tmp_path / "flat"
     ended = export(stack, source, out, layout="csv", scope="labeled")

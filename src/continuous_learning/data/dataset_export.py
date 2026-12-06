@@ -11,7 +11,8 @@ Layouts (``folders`` and ``csv``); both write ``labels.csv`` and ``manifest.json
     <out>/masks/<class name>/<file>       the masks, when asked: the same tree as the images, the name of the
                                           image with the extension of the mask (so a re-import pairs them)
     <out>/labels.csv                      image_id,file,class_id,class_name,source (UTF-8 with a BOM, which
-                                          Excel needs for accents; this app reads it with or without)
+                                          Excel needs for accents; this app reads it with or without), and
+                                          reference_class (the class kept to measure) when an image has one
     <out>/manifest.json                   format_version, project, type (the annotation type), classes
                                           with colours, counts, scope, tasks (name, images per job and the
                                           number of exported images of each), app version and export time
@@ -76,6 +77,7 @@ from continuous_learning.core.workspace import now_iso
 from continuous_learning.data import box_formats, shape_formats
 from continuous_learning.data.images import CHUNK, EXTENSIONS, ImageRecord, Images
 from continuous_learning.data.importing.labeled_import import UNLABELED_NAME
+from continuous_learning.labeling.label_index import BOX_REFERENCE
 from continuous_learning.labeling.labels import (
     BOX_TYPES,
     SHAPE_TYPES,
@@ -122,6 +124,7 @@ SHAPE_FILES: dict[str, str] = {
     shape_formats.MASK_CLASSES: shape_formats.MASKS_FOLDER,
 }
 CSV_COLUMNS: tuple[str, ...] = ("image_id", "file", "class_id", "class_name", "source")
+REFERENCE_COLUMN = "reference_class"  # added to the CSV when an image has a class kept to measure
 FAILED_KEPT = 200  # images that could not be copied listed in the result; the count covers all
 NAME_LIMIT = 120  # characters of a class folder or of a file stem
 BUSY_REASON = "export"
@@ -200,6 +203,7 @@ class ExportItem:
         record: the image.
         class_id: its class id, or None.
         source: the provenance of its label, or None.
+        reference: the id of the class kept to measure for it (a reference label), or None.
         image: where its original goes.
         masks: where its masks go.
         task: the id of its task, or None.
@@ -220,6 +224,7 @@ class ExportItem:
     labeled: bool = False
     complete: bool = False
     shapes: tuple[shape_formats.ShapeItem, ...] = ()
+    reference: str | None = None
 
     @property
     def class_numbers(self) -> list[int]:
@@ -356,7 +361,7 @@ def _folder_of(class_id: str | None, project: Project, namer: Namer, cache: dict
 
 def _select(
     images: Images, labels: Labels, project_id: str, options: ExportOptions, only: Sequence[str] | None = None
-) -> list[tuple[ImageRecord, str | None, str | None]]:
+) -> list[tuple[ImageRecord, str | None, str | None, str | None]]:
     """Pick the images to export with their label.
 
     Args:
@@ -367,7 +372,8 @@ def _select(
         only: when given, the ids of the task to export (the images of nothing else are picked).
 
     Returns:
-        ``(image, class id, provenance)`` in import order.
+        ``(image, class id, provenance, reference class id)`` in import order; the reference is None for an
+        image without one (and for the reference of boxes, which has no class).
     """
     state: LabelState = "labeled" if options.scope == LABELED else "all"
     total = max(1, len(images.load(project_id)))
@@ -376,7 +382,12 @@ def _select(
     )
     wanted = set(options.ids)
     return [
-        (record, None if entry is None else entry.class_id, None if entry is None else entry.source)
+        (
+            record,
+            None if entry is None else entry.class_id,
+            None if entry is None else entry.source,
+            None if entry is None or entry.reference in (None, BOX_REFERENCE) else entry.reference,
+        )
         for record, entry in page
         if options.scope != SELECTED or record.id in wanted
     ]
@@ -440,7 +451,7 @@ def plan_export(
     namer = Namer()
     folders: dict[str | None, str] = {}
     items: list[ExportItem] = []
-    for record, class_id, source in chosen:
+    for record, class_id, source, reference in chosen:
         sub = _folder_of(class_id, project, namer, folders) if options.layout == FOLDERS else ""
         name = namer.unique(f"{IMAGES_FOLDER}/{sub}", image_file_name(record))
         image = ExportFile(
@@ -454,7 +465,11 @@ def plan_export(
             masks.append(
                 ExportFile(images.mask_path(mask.id, mask.ext), PurePosixPath(MASKS_FOLDER, sub, target))
             )
-        items.append(ExportItem(record, class_id, source, image, tuple(masks), member.get(record.id)))
+        items.append(
+            ExportItem(
+                record, class_id, source, image, tuple(masks), member.get(record.id), reference=reference
+            )
+        )
     used = {item.task for item in items}
     listed = () if tasks is None else tuple(t for t in tasks.load(project_id) if t.id in used)
     return ExportPlan(project, options, items, tuple(ExportTask(t.id, t.name, t.job_size) for t in listed))
@@ -483,7 +498,7 @@ def _plan_objects(
     labels: Labels,
     project: Project,
     options: ExportOptions,
-    chosen: Sequence[tuple[ImageRecord, str | None, str | None]],
+    chosen: Sequence[tuple[ImageRecord, str | None, str | None, str | None]],
     tasks: Tasks | None,
 ) -> ExportPlan:
     """Decide which files go where for an export of boxes or shapes, reading the objects of each image.
@@ -504,7 +519,7 @@ def _plan_objects(
     member = {} if tasks is None else tasks.membership(project.id)
     namer = Namer()
     items: list[ExportItem] = []
-    for record, _, _ in chosen:
+    for record, _, _, _ in chosen:
         label = labels.get(project.id, record.id, annotation_type=options.annotation_type)
         found: tuple[box_formats.Box, ...] = ()
         drawn: tuple[shape_formats.ShapeItem, ...] = ()
@@ -676,16 +691,17 @@ def _rollback(written: _Written) -> None:
             return
 
 
-def _write_csv(path: Path, rows: Sequence[Sequence[str]]) -> None:
+def _write_csv(path: Path, rows: Sequence[Sequence[str]], with_reference: bool = False) -> None:
     """Write ``labels.csv`` (UTF-8 with a BOM) without overwriting.
 
     Args:
         path: the file to create.
         rows: the data rows (the header is written first).
+        with_reference: True to add the column of the class kept to measure.
     """
     with path.open("x", encoding="utf-8-sig", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(CSV_COLUMNS)
+        writer.writerow((*CSV_COLUMNS, REFERENCE_COLUMN) if with_reference else CSV_COLUMNS)
         writer.writerows(rows)
 
 
@@ -919,10 +935,12 @@ def _export(plan: ExportPlan, folder: Path, context: JobContext) -> JsonObject:
         elif plan.options.format:
             _write_boxes(plan, copied, written)
         else:
+            with_reference = any(item.reference is not None for item in copied)
             rows = [
-                [item.record.id, item.image.target.as_posix(), *_label_cells(plan, item)] for item in copied
+                [item.record.id, item.image.target.as_posix(), *_label_cells(plan, item, with_reference)]
+                for item in copied
             ]
-            _write_csv(folder / CSV_FILE, rows)
+            _write_csv(folder / CSV_FILE, rows, with_reference)
             written.files.append(folder / CSV_FILE)
         write_json(folder / MANIFEST_FILE, _manifest(plan, copied, masks))
     except BaseException:
@@ -1102,20 +1120,27 @@ def _write_mask_pngs(
         _write_text(written, root / shape_formats.INSTANCES_FILE, shape_formats.instances_text(instances))
 
 
-def _label_cells(plan: ExportPlan, item: ExportItem) -> list[str]:
+def _label_cells(plan: ExportPlan, item: ExportItem, with_reference: bool = False) -> list[str]:
     """Give the class and provenance cells of a row of ``labels.csv``.
 
     Args:
         plan: the plan.
         item: the image.
+        with_reference: True when the file has the column of the class kept to measure.
 
     Returns:
-        ``class_id``, ``class_name`` and ``source`` (empty texts for an image without a class).
+        ``class_id``, ``class_name`` and ``source`` (empty texts for an image without a class), then the name
+        of the reference class (empty for an image without one) when the file has that column.
     """
-    if item.class_id is None:
-        return ["", "", ""]
     names = {entry.id: entry.name for entry in plan.project.classes}
-    return [item.class_id, names.get(item.class_id, ""), item.source or ""]
+    cells = (
+        ["", "", ""]
+        if item.class_id is None
+        else [item.class_id, names.get(item.class_id, ""), item.source or ""]
+    )
+    if with_reference:
+        cells.append("" if item.reference is None else names.get(item.reference, ""))
+    return cells
 
 
 def _result(
