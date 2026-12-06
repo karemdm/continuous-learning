@@ -735,6 +735,9 @@ def test_label_keeps_the_auto_learn_setting_in_a_header_bar_with_a_popover_out_o
     css = read_static("css", "label.css")
     popover = css[css.index(".auto-pop {") :]
     assert "position: absolute" in popover[: popover.index("}")]  # not part of the page flow
+    # opens towards the right of its button: never cut off at the left of the window (#812)
+    assert "inset-inline-start: 0;" in popover[: popover.index("}")]
+    assert "inset-inline-end" not in popover[: popover.index("}")]
     # under 768 px the popover is a sheet above the bottom bar
     assert ".auto-pop { position: fixed; inset-inline: 0;" in css
     for lang in ("en", "pt"):

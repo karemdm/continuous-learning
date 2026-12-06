@@ -1160,7 +1160,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   position: absolute;
   z-index: 20;
   inset-block-start: calc(100% + var(--space-1));
-  inset-inline-end: 0;
+  inset-inline-start: 0;  /* the bar sits at the left edge below 1400 px: opening towards the right keeps the popover inside the window (#812) */
   display: grid;
   gap: var(--space-3);
   inline-size: min(26rem, calc(100vw - 2rem));

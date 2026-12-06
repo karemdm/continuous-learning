@@ -1,0 +1,1 @@
+- Label: the popover of "Learn again on its own" opens towards the right of its button, so it is no longer cut off at the left edge of the window below 1400 px (#812).
