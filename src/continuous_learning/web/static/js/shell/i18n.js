@@ -51,7 +51,8 @@ export function hasText(key) {
  * @returns {string} the key to read.
  */
 function pluralKey(key, count) {
-  const candidates = [`${key}.${plurals.select(count)}`, `${key}.other`];
+  // zero takes the plural in both languages ("0 imagens"), although the rules of pt-BR put 0 with one
+  const candidates = [`${key}.${count === 0 ? "other" : plurals.select(count)}`, `${key}.other`];
   if (count === 0) {
     candidates.unshift(`${key}.zero`);
   }

@@ -94,6 +94,7 @@ const AUTO_KEY = "label_auto_advance";
 const UNDO_TOAST_MS = 5000;
 /** The toasts that offer Undo replace each other: a run of images marked complete leaves one toast, not a stack over the image. */
 const UNDO_GROUP = "box-undo";
+const HELP_NOTE = "help";  // `data-kind` of the note that says once per project what complete images are for
 const CHECK_NOTE = "check";  // `data-kind` of the line under the strip that explains a flagged box
 const IMAGE_TOAST_GROUPS = ["review-answer", "review-notice", "complete-pending"];  // toasts that belong to the image they were raised on
 
@@ -716,8 +717,16 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     }
     writeSetting(helpKey, "seen");
     const note = q("#label-note");
-    delete note.dataset.kind;
     note.hidden = false;
+    note.dataset.kind = HELP_NOTE;
+    paintHelp();
+  }
+
+  /**
+   * Write the sentence of the help note and its button again (also when the language changes).
+   */
+  function paintHelp() {
+    const note = q("#label-note");
     note.replaceChildren(el("span", { text: say("ui.boxes.help") }), el("button", { type: "button", class: "btn btn-secondary", text: t("ui.close"), onclick: () => { note.hidden = true; } }));
   }
 
@@ -1833,6 +1842,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       paintScope();
       progress.refresh();
       filters.refresh();
+      reviewFilter.refresh();
+      threshold.refresh();
       picker.refresh();
       queue.refresh();
       rail.refresh();
@@ -1845,6 +1856,10 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       paintZoom(canvas.zoom());
       paintSave(q("#label-save").dataset.state ?? "saved");
       review.redraw();
+      paintStrip();
+      if (!q("#label-note").hidden && q("#label-note").dataset.kind === HELP_NOTE) {
+        paintHelp();
+      }
     },
     { signal },
   );

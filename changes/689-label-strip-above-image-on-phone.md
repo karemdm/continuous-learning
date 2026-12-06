@@ -1,0 +1,1 @@
+- Label on a phone: the state strip is a row above the image instead of lying over it (#689).

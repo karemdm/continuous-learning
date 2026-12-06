@@ -741,15 +741,15 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-progress .progress { flex-wrap: wrap; }  /* the sentence and the bar go on two lines when the sentence is long */
   .label-progress .progress-text { flex: 1 1 100%; font-size: var(--text-base); white-space: normal; }
   /* the image is 46% of the screen height. The stage is a small grid: the note, the name line (position and save
-     state), the image beside its tool rail (nothing floats over the photo but the current label), the answers, the
+     state), the state strip, the image beside its tool rail (nothing floats over the photo), the answers, the
      tools and the bar of the review */
-  .label-stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 46dvh auto auto auto; row-gap: 0; }
+  .label-stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto 46dvh auto auto auto; row-gap: 0; }
   .label-stage > * { grid-column: 1; }
   .label-note { grid-row: 1; margin-block-end: var(--space-2); }
-  .label-work { grid-row: 3; min-block-size: 10rem; }
+  .label-work { grid-row: 4; min-block-size: 10rem; }
   .label-stage-head { grid-row: 2; justify-self: stretch; justify-content: space-between; margin: 0 0 var(--space-1); padding: 0; }  /* a line above the image, never over it */
-  .label-current { grid-row: 3; z-index: 3; margin: var(--space-2); background: color-mix(in srgb, var(--surface) 90%, transparent); align-self: end; justify-self: start; max-inline-size: calc(100% - var(--space-4)); border-radius: var(--radius-md); }
-  .label-toolbar { grid-row: 5; margin-block-start: var(--space-2); }
+  .label-current { grid-row: 3; margin: 0 0 var(--space-2); justify-self: stretch; }  /* the state strip is a row above the image, never over it */
+  .label-toolbar { grid-row: 6; margin-block-start: var(--space-2); }
   .label-name { display: none; }  /* the file name is in the Info tab */
   .tool-rail { inline-size: auto; overflow: visible; gap: var(--space-1); }  /* the rail is a column beside the image, so it never covers a narrow photo */
   .tool-button { inline-size: var(--hit-min); min-block-size: var(--hit-min); padding: 0; background: color-mix(in srgb, var(--surface) 88%, transparent); }
@@ -1071,7 +1071,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .review-segment .review-name-long:only-child { display: inline; }  /* the segments that have no short word */
   .review-levels .chip-level:not([aria-pressed="true"]):not(.is-all) .chip-level-word { display: none; }
   /* the answers are in the flow, in the row under the image (never over the photo): Accept 40 %, the others 30 % each */
-  .label-stage > .label-current:has(.answer-buttons) { grid-row: 4; align-self: stretch; justify-self: stretch; max-inline-size: none; margin: var(--space-2) 0 0; padding: var(--space-1) 0; border: 0; background: var(--surface); overflow: visible; position: sticky; inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px)); z-index: 4; }  /* sticky: Accept, Correct and Reject stay above the bottom bar until the row is in its place under the image */
+  .label-stage > .label-current:has(.answer-buttons) { grid-row: 5; align-self: stretch; justify-self: stretch; max-inline-size: none; margin: var(--space-2) 0 0; padding: var(--space-1) 0; border: 0; background: var(--surface); overflow: visible; position: sticky; inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px)); z-index: 4; }  /* sticky: Accept, Correct and Reject stay above the bottom bar until the row is in its place under the image */
   .label-current:has(.answer-buttons) > .current-state, .label-current:has(.answer-buttons) > .current-how { display: none; }
   .label-current:has(.answer-buttons) { flex-wrap: wrap; justify-content: center; }  /* the chip says what Accept accepts: it sits above the three answers */
   .label-current:has(.answer-buttons) > .suggest-chip { max-inline-size: 100%; }
@@ -1306,7 +1306,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .batch-example-line { display: flex; align-items: center; gap: var(--space-2); }
 .batch-example p { margin: var(--space-1) 0 0; }
 @media (max-width: 767px) {
-  .label-stage > .box-threshold { grid-row: 6; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding-inline: 0; margin-block-start: var(--space-2); }
+  .label-stage > .box-threshold { grid-row: 7; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding-inline: 0; margin-block-start: var(--space-2); }
   .threshold-foot { justify-content: space-between; order: -1; }
   .threshold-range { min-block-size: 44px; max-inline-size: none; }
   .threshold-end { font-size: var(--text-xs, 0.75rem); white-space: normal; max-inline-size: 5.5rem; text-align: center; line-height: 1.2; }
@@ -1382,7 +1382,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .poly-options .segmented > button { min-block-size: calc(var(--control-sm) - 2px); }
 .poly-option { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: var(--control-sm); cursor: pointer; }
 @media (max-width: 767px) {
-  .label-stage > .poly-options { grid-row: 4; margin-block-start: var(--space-2); }
+  .label-stage > .poly-options { grid-row: 5; margin-block-start: var(--space-2); }
   .poly-hud { font-size: var(--text-sm); }
   /* the HUD sits at the top of the image, left of the Fit button: the bottom belongs to the image status card (#711) */
   .poly-hud { inset-block: var(--space-2) auto; max-inline-size: calc(100% - var(--hit-min) - var(--space-4)); }

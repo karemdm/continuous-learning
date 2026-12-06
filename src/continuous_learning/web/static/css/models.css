@@ -58,7 +58,7 @@
 .pick-only { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--brand); border-radius: var(--radius-sm); background: var(--brand-soft); }
 .pick-only-line { margin: 0; font-weight: var(--weight-medium); }
 .segmented > button[aria-checked="true"] { background: var(--surface-3); color: var(--text); font-weight: var(--weight-strong); }
-.segmented > button[aria-disabled="true"] { color: var(--muted); cursor: not-allowed; text-decoration: line-through; text-decoration-thickness: 1px; }
+.segmented > button[aria-disabled="true"] { color: var(--muted); cursor: not-allowed; }  /* muted, never struck through: a line through the text reads as an error */
 .segmented > button[aria-disabled="true"]:hover { background: transparent; color: var(--muted); }
 
 .param-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3) var(--space-4); align-items: start; }
@@ -503,7 +503,7 @@
 .way-filter { margin-block-end: var(--space-2); flex-wrap: wrap; }
 .picker-summary { display: flex; flex-wrap: wrap; min-inline-size: 0; align-items: center; gap: 0 var(--space-1); }  /* a long choice goes on to the next line instead of being cut */
 .picker-crumb { padding: 0; min-block-size: var(--hit-min); font-weight: var(--weight-medium); color: var(--text); text-decoration: none; }
-.picker-crumb, .picker-crumb-text { white-space: normal; overflow-wrap: anywhere; justify-content: flex-start; text-align: start; max-inline-size: 100%; min-inline-size: 0; }
+.btn.picker-crumb, .picker-crumb, .picker-crumb-text { white-space: normal; overflow-wrap: anywhere; justify-content: flex-start; text-align: start; max-inline-size: 100%; min-inline-size: 0; }
 .picker-crumb:hover { text-decoration: underline; }
 .picker-sep { color: var(--muted); }
 @media (pointer: coarse) { .pick-details summary { display: inline-flex; align-items: center; min-block-size: 44px; } }

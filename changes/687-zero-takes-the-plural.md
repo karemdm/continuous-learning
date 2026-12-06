@@ -1,0 +1,1 @@
+- Zero takes the plural form in counts of both languages, for example "0 imagens · 0 tasks" (#687).

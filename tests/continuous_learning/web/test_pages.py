@@ -417,7 +417,7 @@ def test_the_label_stylesheet_fits_the_window_and_gives_the_phone_half_the_scree
     assert "body[data-workspace] .shell { block-size: 100vh; block-size: 100dvh;" in css
     assert "overflow: clip" in css  # the page never scrolls by itself, not even for scrollIntoView
     # phones: image 45 to 49% of the height
-    assert re.search(r"grid-template-rows: auto auto 4[5-9]dvh auto", css)
+    assert re.search(r"grid-template-rows: auto auto auto 4[5-9]dvh auto", css)
     assert '.label-layout[data-queue="open"]' in css
     screen = read_static("js", "components", "label-screen.js")
     assert 'document.body.dataset.workspace = "label"' in screen
@@ -521,7 +521,7 @@ def test_label_folds_the_model_banner_and_puts_the_answer_strip_under_the_image_
         )
     ]
     assert "position: sticky; inset-block-end: calc(3.5rem" in phone  # the answers stay above the bottom bar
-    assert ".label-stage > .label-current:has(.answer-buttons) { grid-row: 4;" in phone
+    assert ".label-stage > .label-current:has(.answer-buttons) { grid-row: 5;" in phone
 
 
 def test_an_empty_list_clears_the_image_and_offers_one_button_in_label_and_data():
@@ -712,12 +712,12 @@ def test_a_phone_answers_a_suggestion_in_a_bar_under_the_image_with_short_labels
     phone = css[css.index("/* the answers are in the flow, in the row under the image") :]
     phone = phone[: phone.index("\n@media (max-width: 479px)")]
     # in the flow (row 4 of the stage), sticky above the bottom bar until it is in place under the image
-    assert ".label-stage > .label-current:has(.answer-buttons) { grid-row: 4;" in phone
+    assert ".label-stage > .label-current:has(.answer-buttons) { grid-row: 5;" in phone
     assert "position: sticky; inset-block-end: calc(3.5rem" in phone
     assert "grid-template-columns: 4fr 3fr 3fr" in phone  # Accept 40 %
     assert ".answer-buttons .btn { min-block-size: 44px; white-space: nowrap;" in phone
-    assert "grid-template-rows: auto auto 46dvh auto auto auto" in css
-    assert ".label-toolbar { grid-row: 5;" in css
+    assert "grid-template-rows: auto auto auto 46dvh auto auto auto" in css
+    assert ".label-toolbar { grid-row: 6;" in css
     assert "@media (max-width: 479px) {\n  .answer-long { display: none; }" in css
     screen = read_static("js", "components", "label-screen.js")
     assert '"ui.review.pick_short"' in screen and '"ui.review.pick_class_short"' in screen
@@ -2409,7 +2409,7 @@ def test_the_box_screen_has_the_review_queue_and_the_threshold_of_the_design():
     review = read_static("js", "components", "box-review.js")
     assert "batch: true, ops" in review and "setThreshold(value)" in review
     css = read_static("css", "label.css")
-    assert ".label-stage > .box-threshold { grid-row: 6;" in css
+    assert ".label-stage > .box-threshold { grid-row: 7;" in css
 
 
 @needs_node
@@ -4087,6 +4087,38 @@ def test_the_segmentation_hud_stays_on_one_line_and_clear_of_the_card_and_the_to
     assert ".poly-hud { inset-block: var(--space-2) auto;" in label
     draw = read_static("css", "draw.css")
     assert "body.is-drawing:has(.draw-tool-panel:not([hidden])) .toasts { visibility: hidden; }" in draw
+
+
+def test_the_state_strip_of_the_label_screen_is_a_row_above_the_image_on_a_phone():
+    # issue #689: the strip lay over the bottom of the photo
+    css = read_static("css", "label.css")
+    assert ".label-current { grid-row: 3; margin: 0 0 var(--space-2); justify-self: stretch; }" in css
+    assert ".label-work { grid-row: 4;" in css
+
+
+def test_zero_takes_the_plural_form_of_a_count_in_both_languages():
+    # issue #687: pt-BR puts 0 with one, so the task line read "0 imagem · 0 task"
+    script = read_static("js", "shell", "i18n.js")
+    assert 'count === 0 ? "other" : plurals.select(count)' in script
+
+
+def test_a_disabled_choice_of_a_segmented_control_is_muted_and_never_struck_through():
+    # issue #688: the GPU option had a line through it, which reads as an error
+    css = read_static("css", "models.css")
+    assert '.segmented > button[aria-disabled="true"] { color: var(--muted); cursor: not-allowed; }' in css
+    assert ".btn.picker-crumb, .picker-crumb, .picker-crumb-text { white-space: normal;" in css
+
+
+def test_the_box_screen_repaints_every_text_when_the_language_changes():
+    # issue #821: the queue chips, "Show everything" and the dismiss button kept the old language
+    screen = read_static("js", "components", "box-screen.js")
+    handler = screen[screen.rindex('"cl:language"') :]
+    assert (
+        "reviewFilter.refresh();" in handler
+        and "threshold.refresh();" in handler
+        and "paintStrip();" in handler
+    )
+    assert "function paintHelp()" in screen
 
 
 def test_an_anomaly_version_is_named_by_its_bank_in_the_train_panel():
