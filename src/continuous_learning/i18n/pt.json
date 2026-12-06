@@ -1465,6 +1465,7 @@
   "ui.models.card.anomaly_no_threshold": "Poucas imagens Normal para escolher um limite (são necessárias {needed}): toda sugestão é Incerta.",
   "ui.models.card.anomaly_no_likely": "Ainda sem Provável: toda sugestão desta versão é Incerta.",
   "ui.models.card.anomaly_no_likely_missing": "Ainda sem Provável: toda sugestão é Incerta. Cerca de {n} imagens a mais com defeito deixariam algumas Prováveis.",
+  "ui.models.card.anomaly_at_threshold": "No limite: defeitos encontrados {found} de {defects}; imagens Normal sinalizadas {flagged} de {normal}.",
   "ui.unknown.title": "O que o modelo não conhece",
   "ui.unknown.intro": "Imagens longe de todo exemplo com que o m{model} aprendeu. Um grupo de imagens parecidas pode ser uma classe que ele ainda não viu. Nada aqui vira rótulo até você escolher.",
   "ui.unknown.cluster.one": "{count} imagem, parecida entre si e diferente de tudo: talvez uma classe nova?",

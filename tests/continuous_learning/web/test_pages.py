@@ -3935,3 +3935,10 @@ def test_the_label_header_wraps_below_1100_px_with_a_valid_rule():
         "@media (max-width: 1099px) { .label-head:has(.label-scope-host:not([hidden])) { flex-wrap: wrap; }"
     )
     assert rule in css
+
+
+def test_the_anomaly_card_gives_the_shares_at_the_threshold_as_counts():
+    card = read_static("js", "components", "version-card.js")
+    assert "measure.at_threshold" in card
+    assert '"ui.models.card.anomaly_at_threshold"' in card
+    assert "shares.defects_found.hits" in card and "shares.normal_flagged.n" in card

@@ -1465,6 +1465,7 @@
   "ui.models.card.anomaly_no_threshold": "Not enough Normal images to choose a threshold ({needed} needed): every suggestion is Uncertain.",
   "ui.models.card.anomaly_no_likely": "No Likely yet: every suggestion of this version is Uncertain.",
   "ui.models.card.anomaly_no_likely_missing": "No Likely yet: every suggestion is Uncertain. About {n} more images with a defect would let some be Likely.",
+  "ui.models.card.anomaly_at_threshold": "At the threshold: defects found {found} of {defects}; Normal images flagged {flagged} of {normal}.",
   "ui.unknown.title": "What the model does not know",
   "ui.unknown.intro": "Images far from every example that m{model} learned from. A group of images alike may be a class it has not seen yet. Nothing here is labeled until you choose.",
   "ui.unknown.cluster.one": "{count} image, alike and unlike everything else: maybe a new class?",
