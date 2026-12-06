@@ -1,0 +1,1 @@
+- Label: a letter typed while the Info tab is in front opens the Classes tab and goes into the class search.

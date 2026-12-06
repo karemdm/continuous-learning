@@ -1385,10 +1385,14 @@ export async function mountLabel(root, project, signal, scope = null) {
   }
 
   /**
-   * Put the cursor in the class search (optionally with a letter already typed).
+   * Put the cursor in the class search (optionally with a letter already typed); the Classes tab opens first when
+   * another tab is in front, so the search is never typed into a hidden panel.
    * @param {string} [seed=""] - the first typed character.
    */
   function openSearch(seed = "") {
+    if (tabs.current() !== "classes") {
+      tabs.show("classes");
+    }
     picker.focusSearch(seed);
   }
 
