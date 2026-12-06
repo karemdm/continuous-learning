@@ -52,11 +52,10 @@ from continuous_learning.projects.projects import ProjectClass, Projects
 
 WAIT = 30
 WIDTH, HEIGHT = 60, 40
-INSTANCE = "instance_segmentation"
-SEMANTIC = "semantic_segmentation"
+SEGMENTATION = "segmentation"
 CLASSES = [
-    ProjectClass("c001", "Cell", "#ff0000", INSTANCE),
-    ProjectClass("c002", "Dust", "#00ff00", INSTANCE),
+    ProjectClass("c001", "Cell", "#ff0000", SEGMENTATION),
+    ProjectClass("c002", "Dust", "#00ff00", SEGMENTATION),
 ]
 SQUARE = ((0.1, 0.2), (0.5, 0.2), (0.5, 0.6), (0.1, 0.6))
 HOLE = ((0.2, 0.3), (0.4, 0.3), (0.4, 0.5), (0.2, 0.5))
@@ -260,21 +259,21 @@ def stored(stack, pid, annotation_type):
 
 @pytest.fixture
 def instances(stack, source):
-    pid = stack[0].create("Cells", types=[INSTANCE, SEMANTIC]).id
-    import_into(stack, pid, source / "ann.json", "coco", INSTANCE)
+    pid = stack[0].create("Cells", types=[SEGMENTATION]).id
+    import_into(stack, pid, source / "ann.json", "coco", SEGMENTATION)
     return pid
 
 
 @pytest.mark.parametrize("fmt", ["coco", "yolo"])
 def test_exporting_and_importing_again_gives_the_same_pixels(stack, tmp_path, instances, fmt):
-    done = export(stack, instances, tmp_path / "out", annotation_type=INSTANCE, format=fmt)
+    done = export(stack, instances, tmp_path / "out", annotation_type=SEGMENTATION, format=fmt)
     assert done.state == "done" and done.result["layout"] == fmt
     assert done.result["counts"]["images"] == 2 and done.result["counts"]["shapes"] == 3
-    again = stack[0].create("Again", types=[INSTANCE, SEMANTIC]).id
+    again = stack[0].create("Again", types=[SEGMENTATION]).id
     root = tmp_path / "out"
-    import_into(stack, again, root / "annotations.json" if fmt == "coco" else root, fmt, INSTANCE)
-    before, before_complete = stored(stack, instances, INSTANCE)
-    after, after_complete = stored(stack, again, INSTANCE)
+    import_into(stack, again, root / "annotations.json" if fmt == "coco" else root, fmt, SEGMENTATION)
+    before, before_complete = stored(stack, instances, SEGMENTATION)
+    after, after_complete = stored(stack, again, SEGMENTATION)
     assert set(before) == {"a.jpg", "b.jpg"} and before["b.jpg"] == []
     assert (set(after), after_complete) == (set(before), before_complete)
     for name in before:
@@ -282,14 +281,14 @@ def test_exporting_and_importing_again_gives_the_same_pixels(stack, tmp_path, in
         for (_, first), (_, second) in zip(before[name], after[name], strict=True):
             assert iou(first, second) > 0.99
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["format"] == fmt and manifest["type"] == INSTANCE
+    assert manifest["format"] == fmt and manifest["type"] == SEGMENTATION
     assert manifest["counts"]["shapes"] == 3 and "boxes" not in manifest["counts"]
     assert sum(item["shapes"] for item in manifest["classes"]) == 3
     assert manifest["files"]["labels"] == ("annotations.json" if fmt == "coco" else "labels")
 
 
 def test_the_coco_file_of_an_export_is_read_by_an_independent_decoder(stack, tmp_path, instances):
-    export(stack, instances, tmp_path / "out", annotation_type=INSTANCE, format="coco")
+    export(stack, instances, tmp_path / "out", annotation_type=SEGMENTATION, format="coco")
     data = json.loads((tmp_path / "out" / "annotations.json").read_text(encoding="utf-8"))
     pictures = {item["id"]: item for item in data["images"]}
     by_image: dict[int, list[np.ndarray]] = {}
@@ -310,7 +309,7 @@ def test_the_coco_file_of_an_export_is_read_by_an_independent_decoder(stack, tmp
 
 def test_the_images_are_flat_and_an_export_can_be_limited_to_the_labelled_ones(stack, tmp_path, instances):
     done = export(
-        stack, instances, tmp_path / "out", annotation_type=INSTANCE, format="yolo", scope="labeled"
+        stack, instances, tmp_path / "out", annotation_type=SEGMENTATION, format="yolo", scope="labeled"
     )
     assert done.state == "done"
     root = tmp_path / "out"
@@ -320,20 +319,11 @@ def test_the_images_are_flat_and_an_export_can_be_limited_to_the_labelled_ones(s
     assert "names:" in (root / "data.yaml").read_text(encoding="utf-8")
 
 
-def test_a_semantic_project_exports_its_regions(stack, tmp_path, source):
-    pid = stack[0].create("Regions", types=[SEMANTIC]).id
-    import_into(stack, pid, source / "ann.json", "coco", SEMANTIC)
-    done = export(stack, pid, tmp_path / "out", annotation_type=SEMANTIC, format="coco")
-    assert done.state == "done" and done.result["counts"]["shapes"] == 2  # a region per class
-    manifest = json.loads((tmp_path / "out" / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["type"] == SEMANTIC
-
-
 def test_an_unknown_format_for_shapes_is_refused(stack, instances):
     _, images, labels, _, _ = stack
     for wanted in ("", "voc"):
         with pytest.raises(BoxFormatUnknown):
-            plan_export(images, labels, instances, ExportOptions(annotation_type=INSTANCE, format=wanted))
+            plan_export(images, labels, instances, ExportOptions(annotation_type=SEGMENTATION, format=wanted))
 
 
 def explode(*args, **kwargs):
@@ -342,7 +332,7 @@ def explode(*args, **kwargs):
 
 def test_a_failed_write_leaves_nothing_of_a_shape_export(stack, tmp_path, instances, monkeypatch):
     monkeypatch.setattr(module.shape_formats, "coco_text", explode)
-    done = export(stack, instances, tmp_path / "out", annotation_type=INSTANCE, format="coco")
+    done = export(stack, instances, tmp_path / "out", annotation_type=SEGMENTATION, format="coco")
     assert done.state == "failed" and not (tmp_path / "out").exists()
 
 
@@ -352,9 +342,11 @@ def read_png(path):
 
 
 def test_a_semantic_export_writes_the_class_of_each_pixel_and_imports_back(stack, tmp_path, source):
-    pid = stack[0].create("Regions", types=[SEMANTIC]).id
-    import_into(stack, pid, source / "ann.json", "coco", SEMANTIC)
-    done = export(stack, pid, tmp_path / "out", annotation_type=SEMANTIC, format="masks")
+    pid = stack[0].create("Regions", types=[SEGMENTATION]).id
+    import_into(stack, pid, source / "ann.json", "coco", SEGMENTATION)
+    done = export(
+        stack, pid, tmp_path / "out", annotation_type=SEGMENTATION, format="masks", output="semantic"
+    )
     assert done.state == "done" and done.result["layout"] == "masks"
     root = tmp_path / "out"
     assert (root / "classes.txt").read_text(encoding="utf-8") == "background\nCell\nDust\n"
@@ -362,19 +354,19 @@ def test_a_semantic_export_writes_the_class_of_each_pixel_and_imports_back(stack
     values = read_png(root / "masks" / "a.png")
     assert set(np.unique(values)) == {0, 1, 2} and (values[10:12, 17:20] == 2).all()  # Dust wins the overlap
     assert (read_png(root / "masks" / "b.png") == 0).all()  # No object
-    again = stack[0].create("Again", types=[SEMANTIC]).id
-    import_into(stack, again, root, "masks", SEMANTIC)
-    before, before_complete = stored(stack, pid, SEMANTIC)
-    after, after_complete = stored(stack, again, SEMANTIC)
-    assert after_complete == before_complete and set(after) == set(before)
-    for name in before:
-        assert [cls for cls, _ in after[name]] == [cls for cls, _ in before[name]]
-        for (_, first), (_, second) in zip(before[name], after[name], strict=True):
-            assert (first == second).all()
+    again = stack[0].create("Again", types=[SEGMENTATION]).id
+    import_into(stack, again, root, "masks", SEGMENTATION)
+    after, after_complete = stored(stack, again, SEGMENTATION)
+    assert after_complete == {"a.jpg", "b.jpg"}
+    for number, name in ((1, "Cell"), (2, "Dust")):
+        union = np.zeros(values.shape, dtype=bool)
+        for cls, mask in after["a.jpg"]:
+            union |= mask if cls == name else False
+        assert (union == (values == number)).all()  # each class comes back as its pixels, one object per part
 
 
 def test_an_instance_export_writes_object_ids_and_the_class_of_each(stack, tmp_path, instances):
-    done = export(stack, instances, tmp_path / "out", annotation_type=INSTANCE, format="masks")
+    done = export(stack, instances, tmp_path / "out", annotation_type=SEGMENTATION, format="masks")
     assert done.state == "done" and done.result["counts"]["shapes"] == 3
     root = tmp_path / "out"
     values = read_png(root / "masks" / "a.png")
@@ -389,7 +381,7 @@ def test_an_instance_export_writes_object_ids_and_the_class_of_each(stack, tmp_p
 
 
 def test_one_binary_mask_per_class_and_image(stack, tmp_path, instances):
-    done = export(stack, instances, tmp_path / "out", annotation_type=INSTANCE, format="mask_classes")
+    done = export(stack, instances, tmp_path / "out", annotation_type=SEGMENTATION, format="mask_classes")
     assert done.state == "done"
     root = tmp_path / "out"
     cell = read_png(root / "masks" / "Cell" / "a.png")
@@ -412,24 +404,24 @@ def test_more_than_255_objects_make_a_16_bit_png(tmp_path):
 
 
 def test_instance_ids_import_back_as_the_objects_that_were_painted(stack, tmp_path, instances):
-    export(stack, instances, tmp_path / "out", annotation_type=INSTANCE, format="masks")
+    export(stack, instances, tmp_path / "out", annotation_type=SEGMENTATION, format="masks")
     root = tmp_path / "out"
     painted = read_png(root / "masks" / "a.png")
     table = json.loads((root / "instances.json").read_text(encoding="utf-8"))["masks/a.png"]
     expected = sorted((row["class"], int((painted == row["id"]).sum())) for row in table)
-    again = stack[0].create("Again", types=[INSTANCE, SEMANTIC]).id
-    import_into(stack, again, root, "masks", INSTANCE)
-    after, after_complete = stored(stack, again, INSTANCE)
+    again = stack[0].create("Again", types=[SEGMENTATION]).id
+    import_into(stack, again, root, "masks", SEGMENTATION)
+    after, after_complete = stored(stack, again, SEGMENTATION)
     assert after_complete == {"a.jpg", "b.jpg"} and after["b.jpg"] == []
     assert sorted((cls, int(mask.sum())) for cls, mask in after["a.jpg"]) == expected
 
 
 def test_binary_masks_per_class_import_back_with_the_overlap_kept(stack, tmp_path, instances):
-    export(stack, instances, tmp_path / "out", annotation_type=INSTANCE, format="mask_classes")
-    again = stack[0].create("Again", types=[INSTANCE, SEMANTIC]).id
-    import_into(stack, again, tmp_path / "out", "masks", INSTANCE)
-    before, _ = stored(stack, instances, INSTANCE)
-    after, _ = stored(stack, again, INSTANCE)
+    export(stack, instances, tmp_path / "out", annotation_type=SEGMENTATION, format="mask_classes")
+    again = stack[0].create("Again", types=[SEGMENTATION]).id
+    import_into(stack, again, tmp_path / "out", "masks", SEGMENTATION)
+    before, _ = stored(stack, instances, SEGMENTATION)
+    after, _ = stored(stack, again, SEGMENTATION)
     assert set(after) == {"a.jpg"}  # b has no object: no file, so no image to import
     assert [cls for cls, _ in after["a.jpg"]] == [cls for cls, _ in before["a.jpg"]]
     for (_, first), (_, second) in zip(before["a.jpg"], after["a.jpg"], strict=True):
@@ -478,13 +470,13 @@ def test_cvat_cuts_an_empty_mask_to_the_whole_image(tmp_path):
 
 
 def test_exporting_cvat_and_importing_again_gives_the_same_pixels(stack, tmp_path, instances):
-    done = export(stack, instances, tmp_path / "out", annotation_type=INSTANCE, format="cvat")
+    done = export(stack, instances, tmp_path / "out", annotation_type=SEGMENTATION, format="cvat")
     assert done.state == "done" and done.result["counts"]["shapes"] == 3
     root = tmp_path / "out"
-    again = stack[0].create("Again", types=[INSTANCE, SEMANTIC]).id
-    import_into(stack, again, root / "annotations.xml", "cvat", INSTANCE)
-    before, before_complete = stored(stack, instances, INSTANCE)
-    after, after_complete = stored(stack, again, INSTANCE)
+    again = stack[0].create("Again", types=[SEGMENTATION]).id
+    import_into(stack, again, root / "annotations.xml", "cvat", SEGMENTATION)
+    before, before_complete = stored(stack, instances, SEGMENTATION)
+    after, after_complete = stored(stack, again, SEGMENTATION)
     assert (set(after), after_complete) == (set(before), before_complete)
     for name in before:
         assert [cls for cls, _ in after[name]] == [cls for cls, _ in before[name]]

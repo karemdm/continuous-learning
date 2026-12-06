@@ -113,7 +113,7 @@ from continuous_learning.labeling.shapes import (
 )
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.projects import INSTANCE_SEGMENTATION, ProjectClass
+from continuous_learning.projects.projects import SEGMENTATION, ProjectClass
 from continuous_learning.projects.tasks import ImportTarget
 
 REFUSED_KEPT = 200  # refused shapes and overlapped images listed in the result; the counts cover all
@@ -453,7 +453,7 @@ def build_objects(
     layers: list[tuple[str, Mask]] = []
     for class_id, shape in shapes:
         try:
-            if annotation_type == INSTANCE_SEGMENTATION:
+            if annotation_type == SEGMENTATION:
                 made = _instance(class_id, shape, width, height, files)
                 if isinstance(made, str):
                     refused.append(made)
@@ -468,7 +468,7 @@ def build_objects(
             layers.append((class_id, mask))
         else:
             refused.append(SHAPE_EMPTY)
-    if annotation_type == INSTANCE_SEGMENTATION:
+    if annotation_type == SEGMENTATION:
         return Objects(found, refused, Counter())
     painted, overlaps = paint(layers, width, height)
     regions = [ShapeInput(None, class_id, MASK, mask=mask, via=IMPORT) for class_id, mask in painted.items()]
@@ -531,7 +531,7 @@ def build_shape_preview(
     Returns:
         The preview.
     """
-    instances = annotation_type == INSTANCE_SEGMENTATION
+    instances = annotation_type == SEGMENTATION
     names: dict[str, list[str | int]] = {}
     first: dict[str, str] = {}
     refused: Counter[str] = Counter()
@@ -620,7 +620,7 @@ def build_shape_plan(
         The plan: every image of the scan with the shapes of the names that were not ignored; a crowd region
         of a type of instances is refused, and the shapes of an ignored name are counted as skipped.
     """
-    instances = annotation_type == INSTANCE_SEGMENTATION
+    instances = annotation_type == SEGMENTATION
     skipped = 0
     planned: list[PlannedShapes] = []
     for entry in scan.images:

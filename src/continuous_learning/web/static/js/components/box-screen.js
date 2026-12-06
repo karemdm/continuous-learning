@@ -359,7 +359,6 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     classOf: (id) => byId.get(id),
     digitOf: (id) => { const place = classes.findIndex((item) => item.id === id); return place >= 0 && place < 9 ? place + 1 : null; },
     maskUrl: (id) => maskAt(queue.current()?.id ?? "", id),
-    semantic: project.type === "semantic_segmentation",
     announce: (text) => announce(text),
     segment: segmentService(),
   }) : createBoxEditor({

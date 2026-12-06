@@ -20,7 +20,7 @@ import { busyText, impactList, readImpact } from "./delete-impact.js";
 
 /** The annotation types the dialog knows how to describe, in the order to show them (used when the catalogue
  *  cannot be read; the server's catalogue says which ones can be chosen). */
-const KNOWN_TYPES = [CLASSIFICATION, "detection", "instance_segmentation", "semantic_segmentation", "anomaly"];
+const KNOWN_TYPES = [CLASSIFICATION, "detection", "segmentation", "anomaly"];
 
 /**
  * Build a labelled field with room for its error text.

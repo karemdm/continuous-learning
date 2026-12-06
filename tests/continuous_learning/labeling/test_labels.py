@@ -879,7 +879,7 @@ def test_a_type_without_image_classes_takes_no_class(labels, projects, classes, 
     with pytest.raises(TypeNotFound):
         labels.get(pid, ids[0])  # this project has no classification type
     with pytest.raises(TypeNotAvailable):
-        ensure_image_class_type("instance_segmentation")
+        ensure_image_class_type("segmentation")
     assert cache_name("classification") == "labels.index.json"
     assert cache_name("anomaly") == "labels.anomaly.index.json"
 
@@ -1931,13 +1931,13 @@ def test_the_origins_of_a_type_that_labels_boxes_are_not_available(labels, boxes
 
 @pytest.fixture
 def shapes_project(projects, classes):
-    """A project with classification (A), instance (Cell, Dust) and semantic (Stain, Rust), 40 x 30 px."""
-    project = projects.create("Masks", types=["classification", INSTANCE, SEMANTIC])
+    """A project with classification (A) and segmentation (Cell, Dust, Stain, Rust), 40 x 30 px."""
+    project = projects.create("Masks", types=["classification", SEGMENTATION])
     classes.add(project.id, "A")
-    classes.add(project.id, "Cell", annotation_type=INSTANCE)
-    classes.add(project.id, "Dust", annotation_type=INSTANCE)
-    classes.add(project.id, "Stain", annotation_type=SEMANTIC)
-    classes.add(project.id, "Rust", annotation_type=SEMANTIC)
+    classes.add(project.id, "Cell", annotation_type=SEGMENTATION)
+    classes.add(project.id, "Dust", annotation_type=SEGMENTATION)
+    classes.add(project.id, "Stain", annotation_type=SEGMENTATION)
+    classes.add(project.id, "Rust", annotation_type=SEGMENTATION)
     records = {
         image_id(n): ImageRecord(image_id(n), f"{n}.png", (), ".png", "x", 10, 40, 30, "2026-01-01", "g")
         for n in range(1, 5)
@@ -1947,8 +1947,7 @@ def shapes_project(projects, classes):
     return project.id, list(records)
 
 
-INSTANCE = "instance_segmentation"
-SEMANTIC = "semantic_segmentation"
+SEGMENTATION = "segmentation"
 TRIANGLE = [[0.1, 0.1], [0.6, 0.1], [0.3, 0.7]]
 
 
@@ -1972,51 +1971,60 @@ def test_shapes_have_their_own_revision_files_and_counts(labels, shapes_project)
         ids[0],
         [ShapeInput(None, "c002", POLYGON, points=TRIANGLE), ShapeInput(None, "c003", MASK, mask=pixels)],
         0,
-        annotation_type=INSTANCE,
+        annotation_type=SEGMENTATION,
         complete=True,
     )
-    assert (saved.rev, saved.state, saved.annotation_type, saved.complete) == (1, "labeled", INSTANCE, True)
+    assert (saved.rev, saved.state, saved.annotation_type, saved.complete) == (
+        1,
+        "labeled",
+        SEGMENTATION,
+        True,
+    )
     polygon, mask = saved.objects
     assert polygon["kind"] == "polygon"
     assert mask["png"] == f"masks/{ids[0]}/" + mask_name("o2", pixels)
     assert mask_files_of(labels, pid, ids[0]) == [mask_name("o2", pixels)]
     assert labels.get(pid, ids[0]).rev == 1  # the class keeps its revision
-    assert labels.get(pid, ids[0], annotation_type=SEMANTIC).rev == 0
     with pytest.raises(LabelConflict) as caught:
-        labels.set_shapes(pid, ids[0], [], 0, annotation_type=INSTANCE)
-    assert caught.value.params["current"]["type"] == INSTANCE
+        labels.set_shapes(pid, ids[0], [], 0, annotation_type=SEGMENTATION)
+    assert caught.value.params["current"]["type"] == SEGMENTATION
     data = json.loads(labels.path_of(pid, ids[0]).read_text(encoding="utf-8"))
-    assert data["format_version"] == 2 and data["types"][INSTANCE]["objects"][1]["area"] == mask["area"]
-    summary = labels.summary(pid, annotation_type=INSTANCE)
-    assert summary.boxes_per_class == {"c002": 1, "c003": 1} and summary.complete == 1
-    assert labels.status_summary(pid, annotation_type=INSTANCE).complete == 1
-    total, page = labels.list_images(pid, "all", 0, 10, "c003", annotation_type=INSTANCE, status=["complete"])
+    assert data["format_version"] == 2 and data["types"][SEGMENTATION]["objects"][1]["area"] == mask["area"]
+    summary = labels.summary(pid, annotation_type=SEGMENTATION)
+    assert summary.boxes_per_class == {"c002": 1, "c003": 1, "c004": 0, "c005": 0} and summary.complete == 1
+    assert labels.status_summary(pid, annotation_type=SEGMENTATION).complete == 1
+    total, page = labels.list_images(
+        pid, "all", 0, 10, "c003", annotation_type=SEGMENTATION, status=["complete"]
+    )
     assert total == 1 and page[0][1].boxes == (("c002", 1), ("c003", 1))
-    assert labels.count_class(pid, "c003", INSTANCE) == 1
-    assert labels.mask_file(pid, ids[0], "o2", annotation_type=INSTANCE).name == mask_name("o2", pixels)
+    assert labels.count_class(pid, "c003", SEGMENTATION) == 1
+    assert labels.mask_file(pid, ids[0], "o2", annotation_type=SEGMENTATION).name == mask_name("o2", pixels)
 
 
 def test_a_changed_mask_replaces_its_file_and_clear_removes_it(labels, shapes_project):
     pid, ids = shapes_project
     first = block_mask(0, 0, 10, 10)
-    labels.set_shapes(pid, ids[0], [ShapeInput(None, "c002", MASK, mask=first)], 0, annotation_type=INSTANCE)
-    same = labels.set_shapes(pid, ids[0], [ShapeInput("o1", "c002", MASK)], 1, annotation_type=INSTANCE)
+    labels.set_shapes(
+        pid, ids[0], [ShapeInput(None, "c002", MASK, mask=first)], 0, annotation_type=SEGMENTATION
+    )
+    same = labels.set_shapes(pid, ids[0], [ShapeInput("o1", "c002", MASK)], 1, annotation_type=SEGMENTATION)
     assert same.rev == 1  # nothing changed: no write
     second = block_mask(0, 0, 20, 20)
-    labels.set_shapes(pid, ids[0], [ShapeInput("o1", "c002", MASK, mask=second)], 1, annotation_type=INSTANCE)
+    labels.set_shapes(
+        pid, ids[0], [ShapeInput("o1", "c002", MASK, mask=second)], 1, annotation_type=SEGMENTATION
+    )
     assert mask_files_of(labels, pid, ids[0]) == [mask_name("o1", second)]
-    cleared = labels.clear(pid, ids[0], 2, annotation_type=INSTANCE)
+    cleared = labels.clear(pid, ids[0], 2, annotation_type=SEGMENTATION)
     assert (cleared.objects, cleared.state) == ((), "unlabeled")
     assert mask_files_of(labels, pid, ids[0]) == []
 
 
-def test_a_removed_image_takes_its_masks_and_another_type_keeps_its_files(labels, shapes_project):
+def test_a_removed_image_takes_its_masks(labels, shapes_project):
     pid, ids = shapes_project
     pixels = block_mask(0, 0, 10, 10)
-    labels.set_shapes(pid, ids[1], [ShapeInput(None, "c002", MASK, mask=pixels)], 0, annotation_type=INSTANCE)
-    labels.set_shapes(pid, ids[1], [ShapeInput(None, "c004", MASK, mask=pixels)], 0, annotation_type=SEMANTIC)
-    labels.set_shapes(pid, ids[1], [], 1, annotation_type=INSTANCE)
-    assert mask_files_of(labels, pid, ids[1]) == [mask_name("o1", pixels)]  # the semantic mask still uses it
+    shapes = [ShapeInput(None, "c002", MASK, mask=pixels), ShapeInput(None, "c004", MASK, mask=pixels)]
+    labels.set_shapes(pid, ids[1], shapes, 0, annotation_type=SEGMENTATION)
+    assert mask_files_of(labels, pid, ids[1]) == [mask_name("o1", pixels), mask_name("o2", pixels)]
     labels.discard(pid, [ids[1]])
     assert not (labels.projects.path_of(pid) / "masks" / ids[1]).exists()
 
@@ -2024,27 +2032,29 @@ def test_a_removed_image_takes_its_masks_and_another_type_keeps_its_files(labels
 def test_convert_turns_a_polygon_into_a_mask_and_back(labels, shapes_project):
     pid, ids = shapes_project
     made = [ShapeInput(None, "c002", POLYGON, points=TRIANGLE, source="confirmed")]
-    polygon = labels.set_shapes(pid, ids[0], made, 0, annotation_type=INSTANCE).objects[0]
-    as_mask = labels.convert_shape(pid, ids[0], "o1", 1, "mask", annotation_type=INSTANCE)
+    polygon = labels.set_shapes(pid, ids[0], made, 0, annotation_type=SEGMENTATION).objects[0]
+    as_mask = labels.convert_shape(pid, ids[0], "o1", 1, "mask", annotation_type=SEGMENTATION)
     assert as_mask.objects[0]["kind"] == "mask" and as_mask.objects[0]["source"] == "corrected"
-    assert labels.convert_shape(pid, ids[0], "o1", 2, "mask", annotation_type=INSTANCE) == as_mask
-    back = labels.convert_shape(pid, ids[0], "o1", 2, "polygon", annotation_type=INSTANCE, tolerance=0)
+    assert labels.convert_shape(pid, ids[0], "o1", 2, "mask", annotation_type=SEGMENTATION) == as_mask
+    back = labels.convert_shape(pid, ids[0], "o1", 2, "polygon", annotation_type=SEGMENTATION, tolerance=0)
     painted = polygon_to_mask(polygon_of(back.objects[0]), 40, 30)
     assert iou(painted, polygon_to_mask(polygon_of(polygon), 40, 30)) > 0.98
     assert mask_files_of(labels, pid, ids[0]) == []
     with pytest.raises(InvalidRequest):
-        labels.convert_shape(pid, ids[0], "o9", 3, "mask", annotation_type=INSTANCE)
+        labels.convert_shape(pid, ids[0], "o9", 3, "mask", annotation_type=SEGMENTATION)
     with pytest.raises(InvalidRequest):
-        labels.convert_shape(pid, ids[0], "o1", 3, "box", annotation_type=INSTANCE)
+        labels.convert_shape(pid, ids[0], "o1", 3, "box", annotation_type=SEGMENTATION)
     with pytest.raises(ImageNotFound):
-        labels.convert_shape(pid, "f" * 16, "o1", 3, "mask", annotation_type=INSTANCE)
+        labels.convert_shape(pid, "f" * 16, "o1", 3, "mask", annotation_type=SEGMENTATION)
 
 
 def test_a_mask_of_two_parts_becomes_two_polygons(labels, shapes_project):
     pid, ids = shapes_project
     pixels = block_mask(0, 0, 5, 5) | block_mask(10, 10, 25, 30)
-    labels.set_shapes(pid, ids[0], [ShapeInput(None, "c004", MASK, mask=pixels)], 0, annotation_type=SEMANTIC)
-    split = labels.convert_shape(pid, ids[0], "o1", 1, "polygon", annotation_type=SEMANTIC)
+    labels.set_shapes(
+        pid, ids[0], [ShapeInput(None, "c004", MASK, mask=pixels)], 0, annotation_type=SEGMENTATION
+    )
+    split = labels.convert_shape(pid, ids[0], "o1", 1, "polygon", annotation_type=SEGMENTATION)
     assert [item["id"] for item in split.objects] == ["o1", "o2"]
     assert [item["kind"] for item in split.objects] == ["polygon", "polygon"]
 
@@ -2054,38 +2064,38 @@ def test_semantic_regions_are_the_union_per_class_with_the_later_one_on_top(labe
     left = block_mask(0, 0, 30, 20)
     middle = block_mask(0, 10, 30, 30)
     shapes = [ShapeInput(None, "c004", MASK, mask=left), ShapeInput(None, "c005", MASK, mask=middle)]
-    labels.set_shapes(pid, ids[0], shapes, 0, annotation_type=SEMANTIC)
-    assert labels.regions(pid, ids[0], annotation_type=SEMANTIC) == {"c004": 0.25, "c005": 0.5}
+    labels.set_shapes(pid, ids[0], shapes, 0, annotation_type=SEGMENTATION)
+    assert labels.regions(pid, ids[0], annotation_type=SEGMENTATION) == {"c004": 0.25, "c005": 0.5}
     whole = [ShapeInput(None, "c004", POLYGON, points=[[0, 0], [1, 0], [1, 1], [0, 1]])]
-    labels.set_shapes(pid, ids[1], whole, 0, annotation_type=SEMANTIC)
-    assert labels.regions(pid, ids[1], annotation_type=SEMANTIC) == {"c004": 1.0}
-    assert labels.regions(pid, ids[2], annotation_type=SEMANTIC) == {}
+    labels.set_shapes(pid, ids[1], whole, 0, annotation_type=SEGMENTATION)
+    assert labels.regions(pid, ids[1], annotation_type=SEGMENTATION) == {"c004": 1.0}
+    assert labels.regions(pid, ids[2], annotation_type=SEGMENTATION) == {}
     with pytest.raises(TypeNotAvailable):
         labels.regions(pid, ids[0], annotation_type="classification")
     with pytest.raises(ImageNotFound):
-        labels.regions(pid, "f" * 16, annotation_type=SEMANTIC)
+        labels.regions(pid, "f" * 16, annotation_type=SEGMENTATION)
 
 
 def test_a_missing_mask_file_is_a_damaged_file(labels, shapes_project):
     pid, ids = shapes_project
     shapes = [ShapeInput(None, "c004", MASK, mask=block_mask(0, 0, 5, 5))]
-    labels.set_shapes(pid, ids[0], shapes, 0, annotation_type=SEMANTIC)
+    labels.set_shapes(pid, ids[0], shapes, 0, annotation_type=SEGMENTATION)
     folder = labels.projects.path_of(pid) / "masks" / ids[0]
     for item in folder.iterdir():
         item.unlink()
     with pytest.raises(DamagedFile):
-        labels.regions(pid, ids[0], annotation_type=SEMANTIC)
+        labels.regions(pid, ids[0], annotation_type=SEGMENTATION)
     with pytest.raises(DamagedFile):
-        labels.mask_file(pid, ids[0], "o1", annotation_type=SEMANTIC)
+        labels.mask_file(pid, ids[0], "o1", annotation_type=SEGMENTATION)
     with pytest.raises(InvalidRequest):
-        labels.mask_file(pid, ids[0], "o9", annotation_type=SEMANTIC)
+        labels.mask_file(pid, ids[0], "o9", annotation_type=SEGMENTATION)
     stored = labels.path_of(pid, ids[0])
     data = json.loads(stored.read_text(encoding="utf-8"))
-    data["types"][SEMANTIC]["objects"][0]["png"] = "../outside.png"
+    data["types"][SEGMENTATION]["objects"][0]["png"] = "../outside.png"
     stored.write_text(json.dumps(data), encoding="utf-8")
     fresh = Labels(labels.projects, labels.images)
     with pytest.raises(DamagedFile):
-        fresh.regions(pid, ids[0], annotation_type=SEMANTIC)
+        fresh.regions(pid, ids[0], annotation_type=SEGMENTATION)
 
 
 def test_set_shapes_checks_the_type_the_classes_and_absent(labels, shapes_project, pid, ids):
@@ -2095,38 +2105,46 @@ def test_set_shapes_checks_the_type_the_classes_and_absent(labels, shapes_projec
         labels.set_shapes(spid, sids[0], [], 0, annotation_type="classification")
     with pytest.raises(ClassNotFound):
         labels.set_shapes(
-            spid, sids[0], [ShapeInput(None, "c004", POLYGON, points=TRIANGLE)], 0, annotation_type=INSTANCE
+            spid,
+            sids[0],
+            [ShapeInput(None, "c001", POLYGON, points=TRIANGLE)],
+            0,
+            annotation_type=SEGMENTATION,
         )
     with pytest.raises(ClassNotFound):
-        labels.set_shapes(spid, sids[0], [], 0, annotation_type=INSTANCE, absent=["c099"])
+        labels.set_shapes(spid, sids[0], [], 0, annotation_type=SEGMENTATION, absent=["c099"])
     with pytest.raises(InvalidProvenance):
         model = [ShapeInput(None, "c002", POLYGON, points=TRIANGLE, source="model")]
-        labels.set_shapes(spid, sids[0], model, 0, annotation_type=INSTANCE)
+        labels.set_shapes(spid, sids[0], model, 0, annotation_type=SEGMENTATION)
     with pytest.raises(ImageNotFound):
-        labels.set_shapes(spid, "f" * 16, [], 0, annotation_type=INSTANCE)
+        labels.set_shapes(spid, "f" * 16, [], 0, annotation_type=SEGMENTATION)
     with pytest.raises(AbsentHasShapes):
-        labels.set_shapes(spid, sids[0], good, 0, annotation_type=INSTANCE, absent=["c002"])
+        labels.set_shapes(spid, sids[0], good, 0, annotation_type=SEGMENTATION, absent=["c002"])
     with pytest.raises(TypeNotFound):
-        labels.set_shapes(pid, ids[0], [], 0, annotation_type=INSTANCE)
+        labels.set_shapes(pid, ids[0], [], 0, annotation_type=SEGMENTATION)
     assert not labels.path_of(spid, sids[0]).exists()
-    absent = labels.set_shapes(spid, sids[0], [], 0, annotation_type=INSTANCE, absent=["c003"])
+    absent = labels.set_shapes(spid, sids[0], [], 0, annotation_type=SEGMENTATION, absent=["c003"])
     assert absent.absent == ("c003",) and absent.state == "labeled"
-    assert labels.status_summary(spid, annotation_type=INSTANCE).in_progress == 1
+    assert labels.status_summary(spid, annotation_type=SEGMENTATION).in_progress == 1
 
 
 def test_imported_shapes_teach_and_a_second_import_changes_nothing(labels, shapes_project):
     pid, ids = shapes_project
     pixels = block_mask(5, 5, 15, 25)
     shapes = [ShapeInput(None, "c002", MASK, mask=pixels), ShapeInput(None, "c003", POLYGON, points=TRIANGLE)]
-    first = labels.import_shapes(pid, ids[0], shapes, True, False, annotation_type=INSTANCE)
+    first = labels.import_shapes(pid, ids[0], shapes, True, False, annotation_type=SEGMENTATION)
     assert (first.outcome, first.previous, first.boxes) == ("set", 0, 2)
-    label = labels.get(pid, ids[0], annotation_type=INSTANCE)
+    label = labels.get(pid, ids[0], annotation_type=SEGMENTATION)
     assert label.complete and {item["via"] for item in label.objects} == {"import"}
     assert {item["source"] for item in label.objects} == {"human"}
-    assert labels.import_shapes(pid, ids[0], shapes, True, False, annotation_type=INSTANCE).outcome == "same"
+    assert (
+        labels.import_shapes(pid, ids[0], shapes, True, False, annotation_type=SEGMENTATION).outcome == "same"
+    )
     other = [ShapeInput(None, "c002", MASK, mask=block_mask(0, 0, 5, 5))]
-    assert labels.import_shapes(pid, ids[0], other, True, False, annotation_type=INSTANCE).outcome == "kept"
-    replaced = labels.import_shapes(pid, ids[0], other, True, True, annotation_type=INSTANCE)
+    assert (
+        labels.import_shapes(pid, ids[0], other, True, False, annotation_type=SEGMENTATION).outcome == "kept"
+    )
+    replaced = labels.import_shapes(pid, ids[0], other, True, True, annotation_type=SEGMENTATION)
     assert (replaced.outcome, replaced.previous, replaced.boxes) == ("replaced", 2, 1)
     assert len(mask_files_of(labels, pid, ids[0])) == 1  # the file of the replaced mask is gone
 
@@ -2135,46 +2153,54 @@ def test_imported_shapes_kept_to_measure_stay_hidden_then_promote_and_reserve(la
     pid, ids = shapes_project
     pixels = block_mask(5, 5, 15, 25)
     shapes = [ShapeInput(None, "c004", MASK, mask=pixels)]
-    kept = labels.import_shape_reference(pid, ids[1], shapes, True, "measure_some", annotation_type=SEMANTIC)
+    kept = labels.import_shape_reference(
+        pid, ids[1], shapes, True, "measure_some", annotation_type=SEGMENTATION
+    )
     assert (kept.outcome, kept.boxes) == ("set", 1)
-    again = labels.import_shape_reference(pid, ids[1], shapes, True, "measure_some", annotation_type=SEMANTIC)
+    again = labels.import_shape_reference(
+        pid, ids[1], shapes, True, "measure_some", annotation_type=SEGMENTATION
+    )
     assert again.outcome == "same"
-    label = labels.get(pid, ids[1], annotation_type=SEMANTIC)
+    label = labels.get(pid, ids[1], annotation_type=SEGMENTATION)
     assert (label.objects, label.state, label.rev) == ((), "unlabeled", 0)  # hidden from Label
     assert len(mask_files_of(labels, pid, ids[1])) == 1  # the reference keeps its file
-    summary = labels.summary(pid, annotation_type=SEMANTIC)
+    summary = labels.summary(pid, annotation_type=SEGMENTATION)
     assert summary.reference.total == 1 and summary.reference.per_class["c004"] == 1
-    assert labels.regions(pid, ids[1], annotation_type=SEMANTIC) == {}
-    promoted = labels.promote_reference(pid, [ids[1]], annotation_type=SEMANTIC)
+    assert labels.regions(pid, ids[1], annotation_type=SEGMENTATION) == {}
+    promoted = labels.promote_reference(pid, [ids[1]], annotation_type=SEGMENTATION)
     assert promoted.updated == (ids[1],)
-    label = labels.get(pid, ids[1], annotation_type=SEMANTIC)
+    label = labels.get(pid, ids[1], annotation_type=SEGMENTATION)
     assert label.complete and [item["via"] for item in label.objects] == ["import"]
-    assert labels.mask_file(pid, ids[1], label.objects[0]["id"], annotation_type=SEMANTIC).is_file()
-    reserved = labels.reserve(pid, [ids[1]], annotation_type=SEMANTIC)
+    assert labels.mask_file(pid, ids[1], label.objects[0]["id"], annotation_type=SEGMENTATION).is_file()
+    reserved = labels.reserve(pid, [ids[1]], annotation_type=SEGMENTATION)
     assert (reserved.updated, reserved.boxes) == ((ids[1],), 1)
-    assert labels.get(pid, ids[1], annotation_type=SEMANTIC).objects == ()
+    assert labels.get(pid, ids[1], annotation_type=SEGMENTATION).objects == ()
     assert len(mask_files_of(labels, pid, ids[1])) == 1
-    assert labels.reserve(pid, [ids[2]], annotation_type=SEMANTIC).failed[0].code == "not_reservable"
-    assert labels.promote_reference(pid, [ids[2]], annotation_type=SEMANTIC).failed[0].code == "no_reference"
+    assert labels.reserve(pid, [ids[2]], annotation_type=SEGMENTATION).failed[0].code == "not_reservable"
+    assert (
+        labels.promote_reference(pid, [ids[2]], annotation_type=SEGMENTATION).failed[0].code == "no_reference"
+    )
 
 
 def test_a_reference_of_shapes_on_a_labelled_image_counts_as_seen(labels, shapes_project):
     pid, ids = shapes_project
     triangle = [ShapeInput(None, "c002", POLYGON, points=TRIANGLE)]
-    labels.set_shapes(pid, ids[0], triangle, 0, annotation_type=INSTANCE)
-    labels.import_shape_reference(pid, ids[0], triangle, False, "measure_all", annotation_type=INSTANCE)
-    stored = labels._read(pid, ids[0]).record(INSTANCE).reference
+    labels.set_shapes(pid, ids[0], triangle, 0, annotation_type=SEGMENTATION)
+    labels.import_shape_reference(pid, ids[0], triangle, False, "measure_all", annotation_type=SEGMENTATION)
+    stored = labels._read(pid, ids[0]).record(SEGMENTATION).reference
     assert stored is not None and stored.seen_at is not None and "source" not in stored.objects[0]
     imported = [ShapeInput(None, "c003", POLYGON, points=TRIANGLE)]
-    labels.import_shapes(pid, ids[1], imported, False, False, annotation_type=INSTANCE)
+    labels.import_shapes(pid, ids[1], imported, False, False, annotation_type=SEGMENTATION)
     same = labels.import_shape_reference(
-        pid, ids[1], imported, False, "measure_all", annotation_type=INSTANCE
+        pid, ids[1], imported, False, "measure_all", annotation_type=SEGMENTATION
     )
     assert same.outcome == "same"  # already an example from the import: not also a reference
-    assert labels.reserve(pid, [ids[1]], annotation_type=INSTANCE).boxes == 1
+    assert labels.reserve(pid, [ids[1]], annotation_type=SEGMENTATION).boxes == 1
     with pytest.raises(ClassNotFound):
         labels.import_shapes(
-            pid, ids[2], [ShapeInput(None, "c004", MASK)], False, False, annotation_type=INSTANCE
+            pid, ids[2], [ShapeInput(None, "c001", MASK)], False, False, annotation_type=SEGMENTATION
         )
     with pytest.raises(ImageNotFound):
-        labels.import_shape_reference(pid, image_id(9), [], False, "measure_all", annotation_type=INSTANCE)
+        labels.import_shape_reference(
+            pid, image_id(9), [], False, "measure_all", annotation_type=SEGMENTATION
+        )

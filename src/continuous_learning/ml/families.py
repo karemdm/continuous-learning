@@ -47,15 +47,18 @@ MANIFEST_FILE = "manifest.json"
 MANIFEST_VERSION = 1
 DEFAULT_WORKER = "worker.py"
 
-# functionality -> prefix of the family ids; ``fake`` is the prefix of test families
-PREFIXES: dict[str, str] = {
-    "classification": "cls",
-    "detection": "det",
-    "instance_segmentation": "ins",
-    "semantic_segmentation": "sem",
-    "anomaly": "ano",
-    "interactive": "int",
+# functionality -> prefixes of the family ids; ``fake`` is the prefix of test families. Segmentation has two:
+# ``ins`` (the model gives each object) and ``sem`` (the model gives the class of each pixel), both available
+# in a segmentation type.
+PREFIXES: dict[str, tuple[str, ...]] = {
+    "classification": ("cls",),
+    "detection": ("det",),
+    "segmentation": ("ins", "sem"),
+    "anomaly": ("ano",),
+    "interactive": ("int",),
 }
+# prefix -> the prediction type a family of that prefix must produce: its output (#231)
+OUTPUTS: dict[str, str] = {"ins": "instance_masks", "sem": "region_probs"}
 TEST_PREFIX = "fake"
 APPROACHES = frozenset({"memory", "matching", "finetune", "normal_only", "derived", "none"})
 LICENCE_KINDS = frozenset({"permissive", "custom", "research_only"})
@@ -489,8 +492,9 @@ def validate_manifest(data: Any, folder: Path) -> Family:
     functionality = _require(data, "functionality", str)
     _subset([functionality], frozenset(PREFIXES), "functionality")
     prefix = family_id.split("-")[0]
-    if not ID_PATTERN.match(family_id) or prefix not in (PREFIXES[functionality], TEST_PREFIX):
-        raise ManifestError("id", f"must be <{PREFIXES[functionality]}>-<approach>-<network> in lower case")
+    if not ID_PATTERN.match(family_id) or prefix not in (*PREFIXES[functionality], TEST_PREFIX):
+        wanted = "|".join(PREFIXES[functionality])
+        raise ManifestError("id", f"must be <{wanted}>-<approach>-<network> in lower case")
     if family_id != folder.name:
         raise ManifestError("id", f"differs from the folder name {folder.name}")
     version = _require(data, "family_version", int)
@@ -505,6 +509,9 @@ def validate_manifest(data: Any, folder: Path) -> Family:
     requires = _require(data, "requires", list)
     if not all(isinstance(name, str) and name for name in requires):
         raise ManifestError("requires", "must list import names")
+    produces = _subset(_require(data, "produces", list), PRODUCES, "produces")
+    if prefix in OUTPUTS and OUTPUTS[prefix] not in produces:
+        raise ManifestError("produces", f"must have {OUTPUTS[prefix]} for a family {prefix}-*")
     return Family(
         id=family_id,
         version=version,
@@ -517,7 +524,7 @@ def validate_manifest(data: Any, folder: Path) -> Family:
         licence=_licence(data),
         devices=dict(devices),
         needs=dict(needs),
-        produces=_subset(_require(data, "produces", list), PRODUCES, "produces"),
+        produces=produces,
         operations=_operations(data),
         artefact=_subset([_require(data, "artefact", str)], ARTEFACTS, "artefact")[0],
         variants=_variants(data),

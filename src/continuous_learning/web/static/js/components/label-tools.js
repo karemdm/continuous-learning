@@ -34,8 +34,7 @@ export const TOOLS = {
     { id: "box", icon: "box", label: "ui.label.tool.box", caption: "ui.label.tool.box_short" },
     { id: "pan", icon: "hand", label: "ui.label.tool.pan", caption: "ui.label.tool.pan_short" },
   ],
-  instance_segmentation: SHAPE_TOOLS,
-  semantic_segmentation: SHAPE_TOOLS,
+  segmentation: SHAPE_TOOLS,
 };
 
 /**

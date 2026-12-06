@@ -20,8 +20,7 @@ from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
 WAIT = 20
-INSTANCE = "instance_segmentation"
-SEMANTIC = "semantic_segmentation"
+SEGMENTATION = "segmentation"
 WIDTH, HEIGHT = 40, 30
 
 
@@ -49,12 +48,11 @@ def two_blocks(value_a=1, value_b=2):
 
 @pytest.fixture
 def masked(stack):
-    """A project with both segmentation types and four images; three have a paired mask, one is unreadable."""
+    """A segmentation project (Cell, Dust) and four images; three have a paired mask, one is unreadable."""
     projects, images, _, classes, _ = stack
-    project = projects.create("Cells", types=[INSTANCE, SEMANTIC])
-    for kind in (INSTANCE, SEMANTIC):
-        classes.add(project.id, "Cell", annotation_type=kind)
-        classes.add(project.id, "Dust", annotation_type=kind)
+    project = projects.create("Cells", types=[SEGMENTATION])
+    classes.add(project.id, "Cell", annotation_type=SEGMENTATION)
+    classes.add(project.id, "Dust", annotation_type=SEGMENTATION)
     records = {}
     for number in range(1, 5):
         image_id = f"{number:016x}"
@@ -96,17 +94,18 @@ def test_parts_split_a_mask_and_keep_its_holes():
     assert not found[0][23, 5] and not found[1][23, 5]
 
 
-def test_shapes_of_give_parts_for_instances_and_one_region_per_class():
+def test_shapes_of_give_one_object_per_part_of_each_class():
     values = two_blocks()
-    instances = shapes_of(values, {1: "c001", 2: "c002", 9: "c002"}, INSTANCE)
+    instances = shapes_of(values, {1: "c001", 2: "c002", 9: "c002"}, SEGMENTATION)
     assert [(item.class_id, item.kind) for item in instances] == [
         ("c001", MASK),
         ("c001", MASK),
         ("c002", MASK),
     ]
-    regions = shapes_of(values, {1: "c001", 2: "c001"}, SEMANTIC)
-    assert len(regions) == 1 and regions[0].mask is not None and regions[0].mask.sum() == 48 + 64 + 150
-    assert shapes_of(values, {7: "c001"}, SEMANTIC) == []
+    joined = shapes_of(values, {1: "c001", 2: "c001"}, SEGMENTATION)
+    assert {item.class_id for item in joined} == {"c001"}
+    assert sum(int(item.mask.sum()) for item in joined if item.mask is not None) == 48 + 64 + 150
+    assert shapes_of(values, {7: "c001"}, SEGMENTATION) == []
 
 
 def test_values_found_counts_the_images_of_each_value(stack, masked):
@@ -119,26 +118,34 @@ def test_the_job_teaches_some_images_and_keeps_the_rest_to_measure(stack, masked
     projects, images, labels, _, scheduler = stack
     pid, ids = masked
     job = submit_label_masks(
-        scheduler, images, labels, pid, INSTANCE, {1: "c001", 2: "c002"}, "teach_some", per_class=1, seed=3
+        scheduler,
+        images,
+        labels,
+        pid,
+        SEGMENTATION,
+        {1: "c001", 2: "c002"},
+        "teach_some",
+        per_class=1,
+        seed=3,
     )
     done = scheduler.wait(job.id, WAIT)
     assert done.state == "done"
     counts = done.result["labels"]
     assert (counts["taught"], counts["reference"], counts["unreadable"]) == (2, 1, 1)
     assert counts["set"] == 3 and done.params["source"] == "masks"
-    states = {iid: labels.get(pid, iid, annotation_type=INSTANCE) for iid in ids[:3]}
+    states = {iid: labels.get(pid, iid, annotation_type=SEGMENTATION) for iid in ids[:3]}
     taught = [label for label in states.values() if label.objects]
     assert len(taught) == 1 and len(taught[0].objects) == 3 and taught[0].complete
     empty = [label for label in states.values() if not label.objects and label.complete]
     assert len(empty) == 1  # a mask with only background: No object
-    assert labels.summary(pid, annotation_type=INSTANCE).reference.total == 1
+    assert labels.summary(pid, annotation_type=SEGMENTATION).reference.total == 1
     again = scheduler.wait(
         submit_label_masks(
             scheduler,
             images,
             labels,
             pid,
-            INSTANCE,
+            SEGMENTATION,
             {1: "c001", 2: "c002"},
             "teach_some",
             per_class=1,
@@ -152,11 +159,13 @@ def test_the_job_teaches_some_images_and_keeps_the_rest_to_measure(stack, masked
 def test_the_job_can_teach_all_or_measure_all(stack, masked):
     _, images, labels, _, scheduler = stack
     pid, ids = masked
-    job = submit_label_masks(scheduler, images, labels, pid, SEMANTIC, {1: "c003", 2: "c004"}, "measure_all")
+    job = submit_label_masks(
+        scheduler, images, labels, pid, SEGMENTATION, {1: "c001", 2: "c002"}, "measure_all"
+    )
     counts = scheduler.wait(job.id, WAIT).result["labels"]
-    assert (counts["taught"], counts["reference"], counts["reference_objects"]) == (0, 3, 4)
-    assert all(labels.get(pid, iid, annotation_type=SEMANTIC).objects == () for iid in ids)
-    job = submit_label_masks(scheduler, images, labels, pid, INSTANCE, {1: "c001"}, "teach_all")
+    assert (counts["taught"], counts["reference"], counts["reference_objects"]) == (0, 3, 6)
+    assert all(labels.get(pid, iid, annotation_type=SEGMENTATION).objects == () for iid in ids)
+    job = submit_label_masks(scheduler, images, labels, pid, SEGMENTATION, {1: "c001"}, "teach_all")
     counts = scheduler.wait(job.id, WAIT).result["labels"]
     assert (counts["taught"], counts["objects"]) == (3, 4)
 
@@ -165,13 +174,13 @@ def test_a_bad_choice_is_refused_before_the_job(stack, masked):
     projects, images, labels, _, scheduler = stack
     pid, _ = masked
     with pytest.raises(InvalidRequest):
-        submit_label_masks(scheduler, images, labels, pid, INSTANCE, {})
+        submit_label_masks(scheduler, images, labels, pid, SEGMENTATION, {})
     with pytest.raises(InvalidRequest):
-        submit_label_masks(scheduler, images, labels, pid, INSTANCE, {1: "c001"}, "teach_most")
+        submit_label_masks(scheduler, images, labels, pid, SEGMENTATION, {1: "c001"}, "teach_most")
     with pytest.raises(InvalidRequest):
-        submit_label_masks(scheduler, images, labels, pid, INSTANCE, {1: "c001"}, per_class=0)
+        submit_label_masks(scheduler, images, labels, pid, SEGMENTATION, {1: "c001"}, per_class=0)
     with pytest.raises(ClassNotFound):
-        submit_label_masks(scheduler, images, labels, pid, INSTANCE, {1: "c003"})
+        submit_label_masks(scheduler, images, labels, pid, SEGMENTATION, {1: "c003"})
     other = projects.create("Boxes", types=["detection"]).id
     with pytest.raises(TypeNotAvailable):
         submit_label_masks(scheduler, images, labels, other, "detection", {1: "c001"})

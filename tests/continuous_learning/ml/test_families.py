@@ -122,6 +122,22 @@ def test_manifests_that_break_the_contract_are_refused(fields, field):
     assert caught.value.field == field
 
 
+@pytest.mark.parametrize(("prefix", "output"), [("ins", "instance_masks"), ("sem", "region_probs")])
+def test_a_segmentation_family_is_ins_or_sem_and_declares_its_output(tmp_path, monkeypatch, prefix, output):
+    folder = tmp_path / f"{prefix}-memory-x"
+    shutil.copytree(FAKE, folder)
+    (folder / "worker.py").write_text("", encoding="utf-8")
+    monkeypatch.setattr(families_module, "ML_DIR", tmp_path)
+    data = changed(id=folder.name, functionality="segmentation", produces=[output], worker="worker.py")
+    assert validate_manifest(data, folder).produces == (output,)
+    with pytest.raises(ManifestError) as caught:
+        validate_manifest(changed(id=folder.name, functionality="segmentation", produces=["boxes"]), folder)
+    assert caught.value.field == "produces"
+    with pytest.raises(ManifestError) as wrong:
+        validate_manifest(changed(id=folder.name, functionality="detection", produces=[output]), folder)
+    assert wrong.value.field == "id" and "<det>" in str(wrong.value)
+
+
 def test_a_manifest_must_be_an_object_and_match_its_folder(tmp_path):
     with pytest.raises(ManifestError):
         validate_manifest([], FAKE)

@@ -20,7 +20,6 @@ from continuous_learning.data.images import Candidate, Images
 from continuous_learning.data.importing.labeled_import import IGNORE, NEW, ClassChoice
 from continuous_learning.data.importing.shape_import import (
     AS_FOUND,
-    MASKS_STORED,
     build_objects,
     build_shape_plan,
     build_shape_preview,
@@ -56,8 +55,7 @@ from continuous_learning.projects.projects import Projects
 
 WAIT = 30
 WIDTH, HEIGHT = 60, 40
-INSTANCE = "instance_segmentation"
-SEMANTIC = "semantic_segmentation"
+SEGMENTATION = "segmentation"
 CELL_RECT = (4, 4, 24, 24)
 DUST_RECT = (16, 10, 40, 30)
 
@@ -95,7 +93,7 @@ def stack(tmp_path):
 
 @pytest.fixture
 def pid(stack):
-    return stack[0].create("Cells", types=[INSTANCE, SEMANTIC, "detection"]).id
+    return stack[0].create("Cells", types=[SEGMENTATION, "detection"]).id
 
 
 @pytest.fixture
@@ -170,14 +168,6 @@ def write_masks(root):
 WRITERS = {"coco": write_coco, "yolo": write_yolo, "cvat": write_cvat, "masks": write_masks}
 
 
-def expected_semantic(fmt):
-    """The class of each pixel the source means, and the pixels where two classes overlap."""
-    cell = rect_mask(*CELL_RECT) | (ring_mask() if fmt != "yolo" else False)
-    dust = rect_mask(*DUST_RECT)
-    overlap = rect_mask(*CELL_RECT) & dust
-    return {"Cell": cell & ~dust, "Dust": dust}, overlap
-
-
 def stored_masks(stack, pid, image_id, annotation_type, reference=False):
     projects, _, labels, _, _ = stack
     label = labels.get(pid, image_id, annotation_type=annotation_type)
@@ -221,38 +211,12 @@ def run(stack, pid, fmt, source, annotation_type, purpose="teach_all", choices=N
     return done
 
 
-@pytest.mark.parametrize("fmt", ["coco", "yolo", "cvat", "masks"])
-def test_round_trip_semantic_is_lossless_outside_the_overlap(stack, pid, pictures, fmt):
-    source = WRITERS[fmt](pictures)
-    done = run(stack, pid, fmt, source, SEMANTIC)
-    counts = done.result["labels"]
-    assert counts["shapes"] and counts["set"] == 2 and counts["complete"] == 2
-    ids = ids_by_name(stack, pid)
-    found, label = stored_masks(stack, pid, ids["a.jpg"], SEMANTIC)
-    wanted, overlap = expected_semantic(fmt)
-    assert sorted(name for name, _, _ in found) == ["Cell", "Dust"] and label.complete
-    for name, kind, mask in found:
-        assert kind == MASK
-        assert iou(mask & ~overlap, wanted[name] & ~overlap) > 0.99  # measured outside the overlapped pixels
-    by_name = {name: mask for name, _, mask in found}
-    assert by_name["Dust"][overlap].all()  # the later shape (Dust) keeps the overlapped pixels
-    empty, label_b = stored_masks(stack, pid, ids["b.jpg"], SEMANTIC)
-    assert empty == [] and label_b.complete  # No object
-    if fmt != "masks":  # one mask file holds one class per pixel: it never overlaps
-        assert counts["overlap_images"] == 1
-        (entry,) = counts["overlaps"]
-        assert entry == {
-            "image": "a.jpg",
-            "pairs": [{"under": "Cell", "over": "Dust", "pixels": int(overlap.sum())}],
-        }
-
-
 @pytest.mark.parametrize("fmt", ["coco", "yolo", "cvat"])
 def test_round_trip_instances_keeps_every_object_and_its_kind(stack, pid, pictures, fmt):
     source = WRITERS[fmt](pictures)
-    done = run(stack, pid, fmt, source, INSTANCE)
+    done = run(stack, pid, fmt, source, SEGMENTATION)
     assert done.result["labels"]["overlap_images"] == 0  # instances keep their overlaps
-    found, _ = stored_masks(stack, pid, ids_by_name(stack, pid)["a.jpg"], INSTANCE)
+    found, _ = stored_masks(stack, pid, ids_by_name(stack, pid)["a.jpg"], SEGMENTATION)
     wanted = [("Cell", POLYGON, rect_mask(*CELL_RECT)), ("Dust", POLYGON, rect_mask(*DUST_RECT))]
     if fmt != "yolo":
         wanted.append(("Cell", MASK, ring_mask()))
@@ -265,32 +229,32 @@ def test_round_trip_instances_keeps_every_object_and_its_kind(stack, pid, pictur
 
 
 def test_a_mask_folder_gives_one_instance_per_part_of_a_value(stack, pid, pictures):
-    run(stack, pid, "masks", write_masks(pictures), INSTANCE)
-    found, _ = stored_masks(stack, pid, ids_by_name(stack, pid)["a.jpg"], INSTANCE)
+    run(stack, pid, "masks", write_masks(pictures), SEGMENTATION)
+    found, _ = stored_masks(stack, pid, ids_by_name(stack, pid)["a.jpg"], SEGMENTATION)
     assert sorted(name for name, _, _ in found) == ["Cell", "Cell", "Dust"]
 
 
-def test_the_preview_counts_polygons_masks_overlaps_and_unknown_names(stack, pid, pictures):
-    classes = stack[0].get(pid).classes_of(SEMANTIC)
+def test_the_preview_counts_polygons_masks_and_unknown_names(stack, pid, pictures):
+    classes = stack[0].get(pid).classes_of(SEGMENTATION)
     source = write_coco(pictures)
-    preview = build_shape_preview(scan_shapes(source, "coco"), classes, SEMANTIC)
+    preview = build_shape_preview(scan_shapes(source, "coco"), classes, SEGMENTATION)
     assert (preview.images, preview.with_shapes, preview.without_shapes, preview.complete) == (2, 1, 1, 2)
     assert (preview.shapes, preview.polygons, preview.masks) == (3, 2, 1)
-    assert preview.stored_as == MASKS_STORED and preview.overlaps == 1 and preview.overlap_images == ["a.jpg"]
+    assert preview.stored_as == AS_FOUND and preview.overlaps == 0 and preview.overlap_images == []
     assert [(group.name, group.shapes, group.images, group.known) for group in preview.groups] == [
         ("Cell", 2, 1, True),
         ("Dust", 1, 1, True),
     ]
-    instances = build_shape_preview(scan_shapes(source, "coco"), classes, INSTANCE, all_listed=False)
-    assert instances.stored_as == AS_FOUND and instances.overlaps == 0 and instances.complete == 0
-    masks = build_shape_preview(scan_shapes(write_masks(pictures), "masks"), classes, SEMANTIC)
+    unlisted = build_shape_preview(scan_shapes(source, "coco"), classes, SEGMENTATION, all_listed=False)
+    assert unlisted.complete == 0
+    masks = build_shape_preview(scan_shapes(write_masks(pictures), "masks"), classes, SEGMENTATION)
     assert masks.names_file is not None and all(group.known for group in masks.groups)
 
 
 def test_a_value_the_names_file_does_not_have_is_unknown(stack, pid, pictures):
     write_masks(pictures)
     (pictures / "classes.txt").write_text("background\nCell\n", encoding="utf-8")
-    preview = build_shape_preview(scan_shapes(pictures, "masks"), [], SEMANTIC)
+    preview = build_shape_preview(scan_shapes(pictures, "masks"), [], SEGMENTATION)
     assert [(group.name, group.known) for group in preview.groups] == [("Cell", True), ("2", False)]
 
 
@@ -301,17 +265,15 @@ def crowd_scan(tmp_path):
     return ShapeScan("coco", [ImageShapes(candidate, (WIDTH, HEIGHT), [crowd, plain], [SHAPE_KIND])])
 
 
-def test_a_crowd_region_is_refused_by_instances_and_kept_by_semantic_types(tmp_path):
+def test_a_crowd_region_is_refused(tmp_path):
     scan = crowd_scan(tmp_path)
     by_name = {"cell": "c1", "dust": "c2"}
-    (instance,) = build_shape_plan(scan, by_name, (), False, INSTANCE).images
+    (instance,) = build_shape_plan(scan, by_name, (), False, SEGMENTATION).images
     assert instance.refused == [SHAPE_KIND, SHAPE_CROWD] and len(instance.shapes) == 1
     assert not instance.complete  # a refused shape: objects of it are missing
-    (semantic,) = build_shape_plan(scan, by_name, (), False, SEMANTIC).images
-    assert len(semantic.shapes) == 2
-    ignored = build_shape_plan(scan, {"cell": "c1", "dust": None}, (), False, SEMANTIC)
+    ignored = build_shape_plan(scan, {"cell": "c1", "dust": None}, (), False, SEGMENTATION)
     assert ignored.skipped == 1
-    preview = build_shape_preview(scan, [], INSTANCE)
+    preview = build_shape_preview(scan, [], SEGMENTATION)
     assert preview.refused == {SHAPE_KIND: 1, SHAPE_CROWD: 1} and preview.shapes == 1
 
 
@@ -326,14 +288,12 @@ def test_objects_refuse_empty_and_unfit_shapes_and_store_long_polygons_as_masks(
     empty_rle = RawShape("x", COCO_RLE, rle_encode(np.zeros((HEIGHT, WIDTH), dtype=bool)))
     made = build_objects(
         [("c", outside), ("c", unfit), ("c", crowd), ("c", long_ring), ("c", empty_rle)],
-        INSTANCE,
+        SEGMENTATION,
         WIDTH,
         HEIGHT,
     )
     assert made.refused == [SHAPE_EMPTY, SHAPE_INVALID, SHAPE_CROWD, SHAPE_EMPTY]
     assert [item.kind for item in made.shapes] == [MASK]
-    semantic = build_objects([("c", outside), ("c", unfit)], SEMANTIC, WIDTH, HEIGHT)
-    assert semantic.refused == [SHAPE_EMPTY, SHAPE_INVALID] and semantic.shapes == []
 
 
 def test_paint_lets_the_later_shape_win_and_counts_only_other_classes():
@@ -347,21 +307,28 @@ def test_paint_lets_the_later_shape_win_and_counts_only_other_classes():
 
 def test_teach_some_keeps_the_rest_as_reference_and_a_second_run_changes_nothing(stack, pid, pictures):
     source = write_coco(pictures)
-    done = run(stack, pid, "coco", source, SEMANTIC, purpose="measure_all")
+    done = run(stack, pid, "coco", source, SEGMENTATION, purpose="measure_all")
     counts = done.result["labels"]
-    assert (counts["taught"], counts["reference"], counts["reference_objects"]) == (0, 2, 2)
-    found, _ = stored_masks(stack, pid, ids_by_name(stack, pid)["a.jpg"], SEMANTIC, reference=True)
-    assert sorted(name for name, _, _ in found) == ["Cell", "Dust"]
-    again = run(stack, pid, "coco", source, SEMANTIC, purpose="teach_all")
+    assert (counts["taught"], counts["reference"], counts["reference_objects"]) == (0, 2, 3)
+    found, _ = stored_masks(stack, pid, ids_by_name(stack, pid)["a.jpg"], SEGMENTATION, reference=True)
+    assert sorted(name for name, _, _ in found) == ["Cell", "Cell", "Dust"]
+    again = run(stack, pid, "coco", source, SEGMENTATION, purpose="teach_all")
     assert again.result["labels"]["set"] == 2
-    third = run(stack, pid, "coco", source, SEMANTIC, purpose="teach_all")
+    third = run(stack, pid, "coco", source, SEGMENTATION, purpose="teach_all")
     assert third.result["labels"]["same"] == 2  # idempotent
 
 
 def test_an_ignored_name_and_a_label_kept_are_reported(stack, pid, pictures):
     source = write_coco(pictures)
-    run(stack, pid, "coco", source, INSTANCE, choices=[ClassChoice("Cell", NEW), ClassChoice("Dust", IGNORE)])
-    done = run(stack, pid, "coco", source, INSTANCE)
+    run(
+        stack,
+        pid,
+        "coco",
+        source,
+        SEGMENTATION,
+        choices=[ClassChoice("Cell", NEW), ClassChoice("Dust", IGNORE)],
+    )
+    done = run(stack, pid, "coco", source, SEGMENTATION)
     counts = done.result["labels"]
     assert counts["kept"] == 1 and counts["conflicts"][0]["kept"] and counts["skipped"] == 0
 
@@ -371,11 +338,11 @@ def test_bad_requests_are_refused_before_the_job(stack, pid, pictures):
     scan = scan_shapes(write_coco(pictures), "coco")
     with pytest.raises(InvalidRequest):
         submit_import_shapes(
-            scheduler, images, labels, classes, pid, scan, [], False, {}, SEMANTIC, purpose="x"
+            scheduler, images, labels, classes, pid, scan, [], False, {}, SEGMENTATION, purpose="x"
         )
     with pytest.raises(InvalidRequest):
         submit_import_shapes(
-            scheduler, images, labels, classes, pid, scan, [], False, {}, SEMANTIC, per_class=0
+            scheduler, images, labels, classes, pid, scan, [], False, {}, SEGMENTATION, per_class=0
         )
     with pytest.raises(TypeNotAvailable):
         submit_import_shapes(scheduler, images, labels, classes, pid, scan, [], False, {}, "detection")
@@ -409,7 +376,7 @@ def test_the_job_can_be_cancelled_while_labelling(stack, pid, pictures, make_ima
         full = np.full((HEIGHT, WIDTH), 1, dtype=np.uint8)
         Image.fromarray(full).save(pictures / "images" / f"c{number}.png")
     _, images, labels, classes, _ = stack
-    cell = classes.add(pid, "Cell", annotation_type=SEMANTIC).id
-    plan = build_shape_plan(scan_shapes(pictures, "masks"), {"cell": cell}, (), False, SEMANTIC)
+    cell = classes.add(pid, "Cell", annotation_type=SEGMENTATION).id
+    plan = build_shape_plan(scan_shapes(pictures, "masks"), {"cell": cell}, (), False, SEGMENTATION)
     result = run_import_shapes(images, labels, pid, plan, StopWhileLabelling())
     assert result["cancelled"] and result["labels"]["set"] == 2  # of the 5 images

@@ -55,7 +55,7 @@ from continuous_learning.labeling.labels import (
 from continuous_learning.labeling.shapes import MASK, Mask, ShapeInput, mask_to_polygons, rasterize
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.projects import INSTANCE_SEGMENTATION, require_type
+from continuous_learning.projects.projects import SEGMENTATION, require_type
 
 BACKGROUND = "background"  # stratum of an image where no mapped value shows
 UNIT = "labels"  # unit of the progress while the images are labelled
@@ -175,7 +175,7 @@ def shapes_of(values: np.ndarray, classes: Mapping[int, str], annotation_type: s
         mask = np.isin(values, wanted)
         if not mask.any():
             continue
-        pieces = parts(mask) if annotation_type == INSTANCE_SEGMENTATION else [mask]
+        pieces = parts(mask) if annotation_type == SEGMENTATION else [mask]
         shapes.extend(ShapeInput(None, class_id, MASK, mask=piece) for piece in pieces)
     return shapes
 

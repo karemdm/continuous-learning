@@ -6,16 +6,16 @@ from continuous_learning.core.storage import write_json
 from continuous_learning.data.images import ImageRecord, MaskRef
 
 WAIT = 20
-INSTANCE = "instance_segmentation"
+SEGMENTATION = "segmentation"
 WIDTH, HEIGHT = 40, 30
 
 
 @pytest.fixture
 def pid(client):
     """A project of instances (Cell, Dust) with two images whose paired masks have values 0, 1 and 2."""
-    created = client.post("/api/projects", json={"name": "Cells", "types": [INSTANCE]}).json()
+    created = client.post("/api/projects", json={"name": "Cells", "types": [SEGMENTATION]}).json()
     for name in ("Cell", "Dust"):
-        client.post(f"/api/projects/{created['id']}/types/{INSTANCE}/classes", json={"name": name})
+        client.post(f"/api/projects/{created['id']}/types/{SEGMENTATION}/classes", json={"name": name})
     state = client.app.state
     records = {}
     for number in (1, 2):
@@ -46,11 +46,11 @@ def pid(client):
 
 
 def test_the_values_are_listed_then_the_masks_become_labels(client, pid):
-    url = f"/api/projects/{pid}/types/{INSTANCE}/paired-masks"
+    url = f"/api/projects/{pid}/types/{SEGMENTATION}/paired-masks"
     listed = client.get(url)
     assert listed.status_code == 200
     assert listed.json() == {
-        "type": INSTANCE,
+        "type": SEGMENTATION,
         "values": [{"value": 0, "images": 2}, {"value": 1, "images": 2}, {"value": 2, "images": 1}],
     }
     body = {
@@ -62,12 +62,12 @@ def test_the_values_are_listed_then_the_masks_become_labels(client, pid):
     client.app.state.scheduler.wait(queued.json()["id"], WAIT)
     job = client.get(f"/api/jobs/{queued.json()['id']}").json()
     assert job["state"] == "done" and job["result"]["labels"]["taught"] == 2
-    summary = client.get(f"/api/projects/{pid}/types/{INSTANCE}/labels/summary").json()
+    summary = client.get(f"/api/projects/{pid}/types/{SEGMENTATION}/labels/summary").json()
     assert summary["boxes_per_class"] == {"c001": 3, "c002": 1} and summary["status"]["complete"] == 2
 
 
 def test_a_bad_mapping_or_type_is_refused(client, pid):
-    url = f"/api/projects/{pid}/types/{INSTANCE}/paired-masks"
+    url = f"/api/projects/{pid}/types/{SEGMENTATION}/paired-masks"
     twice = {"values": [{"value": 1, "class_id": "c001"}, {"value": 1, "class_id": "c002"}]}
     assert client.post(url, json=twice).json()["code"] == "invalid_request"
     assert client.post(url, json={"values": []}).status_code == 422

@@ -461,7 +461,7 @@ def test_the_tool_rail_lists_only_tools_that_exist_and_the_tabs_only_panels_that
         "box",
         "pan",
     ]
-    assert "instance_segmentation: SHAPE_TOOLS" in tools and "semantic_segmentation: SHAPE_TOOLS" in tools
+    assert "segmentation: SHAPE_TOOLS" in tools and "instance_segmentation" not in tools
     screen = read_static("js", "components", "label-screen.js")
     ids = re.findall(r'\{ id: "([a-z]+)", label: "ui\.label\.(?:classes|tab\.[a-z]+)"', screen)
     assert ids == ["classes", "info"]
@@ -3429,7 +3429,7 @@ def test_label_of_a_segmentation_type_opens_the_workspace_of_shapes_with_the_pol
     notice = read_static("js", "components", "type-soon.js")
     assert 'page === "label"' not in notice and "ui.type_soon.text.label" not in notice
     tools = read_static("js", "components", "label-tools.js")
-    assert "instance_segmentation: SHAPE_TOOLS" in tools and "semantic_segmentation: SHAPE_TOOLS" in tools
+    assert "segmentation: SHAPE_TOOLS" in tools and "instance_segmentation" not in tools
     assert '{ id: "polygon", icon: "polygon", label: "ui.label.tool.polygon"' in tools
     screen = read_static("js", "components", "box-screen.js")
     assert 'const firstTool = shaped ? "polygon" : DEFAULT_TOOL;' in screen
@@ -3682,7 +3682,7 @@ def test_the_brush_lives_in_the_polygon_workspace_with_its_keys_and_texts():
     assert "...(shaped ? [...segmentKeys(), ...brushKeys(), ...drawingKeys()] : [])" in screen
     assert 'codes: ["KeyR"]' in screen and "brush.penToggle()" in screen and "brush.penMove(" in screen
     assert 'event.code === "KeyE" && !shaped' in screen  # E is the eraser there, not the error layer
-    assert 'semantic: project.type === "semantic_segmentation"' in screen
+    assert "semantic:" not in screen  # one segmentation type: the brush paints each object
     assert "maskPng: (imageId, item, before) => editor.maskPng(" in screen
     editor = read_static("js", "components", "polygon-editor.js")
     assert "createMaskBrush(" in editor and "createMaskLayer(" in editor

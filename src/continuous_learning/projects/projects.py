@@ -6,8 +6,8 @@ Every change of a project runs under the lock of that project; a delete is refus
 busy (the job queue marks a project while a job uses it) and moves the folder to ``trash/``, not removing it.
 
 A project is a dataset (its images are shared) with one or more **annotation types**. An annotation type id is
-the name of its functionality (``classification``, ``detection``, ``instance_segmentation``,
-``semantic_segmentation``, ``anomaly``), so a project has at most one annotation type of each kind. Classes
+the name of its functionality (``classification``, ``detection``, ``segmentation``, ``anomaly``), so a
+project has at most one annotation type of each kind. Classes
 belong to an annotation type; class ids come from one counter of the project, so a class id names one class of
 one annotation type.
 
@@ -17,7 +17,10 @@ first versions wrote the types as ``tasks`` (always ``["classification"]``): tha
 never written again (a *task* is a package of images added together, planned). A file is written as format 2
 only when it holds something an older version would misread (any list of types other than ``classification``
 alone); a project with only classification is written as format 1, which the released versions read (they
-take a missing ``tasks`` as classification), so nothing is ever migrated.
+take a missing ``tasks`` as classification), so nothing is ever migrated for that.
+
+Up to v0.4.1 segmentation was two annotation types, ``instance_segmentation`` and ``semantic_segmentation``; a
+project that still names one is migrated on disk the first time it is read (``segmentation_merge.py``).
 """
 
 import os
@@ -48,6 +51,7 @@ from continuous_learning.core.errors import (
 )
 from continuous_learning.core.storage import JsonObject, Migration, read_json, write_json
 from continuous_learning.core.workspace import Workspace, now_iso
+from continuous_learning.projects.segmentation_merge import migrate, needs_merge
 
 FORMAT_VERSION = 2
 LEGACY_VERSION = 1  # written while the project has only the classification type (readable by older versions)
@@ -65,8 +69,9 @@ DESCRIPTION_MAX = 500
 CLASSIFICATION = "classification"
 DETECTION = "detection"
 ANOMALY = "anomaly"
-INSTANCE_SEGMENTATION = "instance_segmentation"
-SEMANTIC_SEGMENTATION = "semantic_segmentation"
+# One annotation type of polygons and masks, one object each; instance or semantic is the output of the model
+# (the same id as ``segmentation_merge.SEGMENTATION``)
+SEGMENTATION = "segmentation"
 # The classes an anomaly type starts with: the reserved **Normal** (the images that look right; fixed name, it
 # cannot be renamed or deleted and is always first) and a first defect class. Every class but Normal means
 # "abnormal". Colours are two of the palette of ``classes.py``.
@@ -79,16 +84,14 @@ DEFECT_COLOR = "#d9480f"
 KNOWN_TYPES: tuple[str, ...] = (
     CLASSIFICATION,
     DETECTION,
-    INSTANCE_SEGMENTATION,
-    SEMANTIC_SEGMENTATION,
+    SEGMENTATION,
     ANOMALY,
 )
 # The annotation types that can be added to a project now; the others give ``type_not_available``.
 AVAILABLE_TYPES: tuple[str, ...] = (
     CLASSIFICATION,
     DETECTION,
-    INSTANCE_SEGMENTATION,
-    SEMANTIC_SEGMENTATION,
+    SEGMENTATION,
     ANOMALY,
 )
 
@@ -572,9 +575,30 @@ class Projects:
         if not path.is_file():
             raise ProjectNotFound(project_id)
         try:
-            return from_json(read_json(path, FORMAT_VERSION, MIGRATIONS))
+            data = read_json(path, FORMAT_VERSION, MIGRATIONS)
+            if needs_merge(data):
+                data = self._merge_segmentation(project_id)
+            return from_json(data)
         except (KeyError, TypeError, ValueError) as error:
             raise DamagedFile(path) from error
+
+    def _merge_segmentation(self, project_id: str) -> JsonObject:
+        """Migrate a project of the old segmentation types to ``segmentation``, under its lock.
+
+        Args:
+            project_id: the project id.
+
+        Returns:
+            The content of its ``project.json``, migrated and written (or as another thread already wrote it).
+        """
+        path = self.path_of(project_id) / PROJECT_FILE
+        with self.lock(project_id):
+            data = read_json(path, FORMAT_VERSION, MIGRATIONS)
+            if not needs_merge(data):
+                return data
+            merged = migrate(self.path_of(project_id), data)
+            write_json(path, {**merged, "format_version": FORMAT_VERSION})
+            return merged
 
     def edit(self, project_id: str, name: str | None = None, description: str | None = None) -> Project:
         """Change the name and/or the description of a project in one write.

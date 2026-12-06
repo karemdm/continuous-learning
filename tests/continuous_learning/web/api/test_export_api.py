@@ -195,9 +195,7 @@ def test_export_without_a_type_uses_the_first_type_of_a_project_without_classifi
 
 @pytest.fixture
 def shapes_pid(client, tmp_path, make_image):
-    project = client.post("/api/projects", json={"name": "Cells", "types": ["instance_segmentation"]}).json()[
-        "id"
-    ]
+    project = client.post("/api/projects", json={"name": "Cells", "types": ["segmentation"]}).json()["id"]
     root = tmp_path / "cocoseg"
     make_image(root / "a.jpg", seed=1, size=(60, 40))
     data = {
@@ -211,7 +209,7 @@ def shapes_pid(client, tmp_path, make_image):
     body = {
         "path": str(root / "annotations.json"),
         "format": "coco",
-        "type": "instance_segmentation",
+        "type": "segmentation",
         "choices": [{"name": "Cell", "action": "new"}],
         "purpose": "teach_all",
     }
@@ -233,13 +231,13 @@ def test_export_of_polygons_and_masks_takes_a_format_and_defaults_to_coco(
     client, shapes_pid, tmp_path, annotation_format, name
 ):
     out = tmp_path / f"out_{annotation_format}"
-    response = post(client, shapes_pid, out, type="instance_segmentation", format=annotation_format)
+    response = post(client, shapes_pid, out, type="segmentation", format=annotation_format)
     assert response.status_code == 202, response.text
     done = wait_for(client, response.json()["id"])
     assert done["state"] == "done" and done["result"]["counts"]["shapes"] == 1
     assert (out / name).is_file() and (out / "images" / "a.jpg").is_file()
-    plain = post(client, shapes_pid, tmp_path / "plain", type="instance_segmentation")
+    plain = post(client, shapes_pid, tmp_path / "plain", type="segmentation")
     assert plain.json()["params"]["format"] == "coco"
     wait_for(client, plain.json()["id"])
-    refused = post(client, shapes_pid, tmp_path / "bad", type="instance_segmentation", format="pascal")
+    refused = post(client, shapes_pid, tmp_path / "bad", type="segmentation", format="pascal")
     assert refused.status_code == 422

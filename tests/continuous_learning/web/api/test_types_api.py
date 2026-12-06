@@ -38,8 +38,8 @@ def test_the_catalogue_says_which_types_can_be_added(client):
     assert (
         available["detection"] is True
         and available["anomaly"] is True
-        and available["semantic_segmentation"] is True
-        and available["instance_segmentation"] is True
+        and available["segmentation"] is True
+        and available["segmentation"] is True
     )
 
 

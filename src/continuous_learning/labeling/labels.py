@@ -191,8 +191,7 @@ from continuous_learning.projects.projects import (
     ANOMALY,
     CLASSIFICATION,
     DETECTION,
-    INSTANCE_SEGMENTATION,
-    SEMANTIC_SEGMENTATION,
+    SEGMENTATION,
     Project,
     Projects,
     require_type,
@@ -215,7 +214,7 @@ CLASSIFIER_TYPES: frozenset[str] = frozenset({CLASSIFICATION})
 # Annotation types whose label is a set of boxes: only they take boxes, ``complete`` and ``absent``.
 BOX_TYPES: frozenset[str] = frozenset({DETECTION})
 # Annotation types whose label is a set of polygons and masks, with ``complete`` and ``absent``.
-SHAPE_TYPES: frozenset[str] = frozenset({INSTANCE_SEGMENTATION, SEMANTIC_SEGMENTATION})
+SHAPE_TYPES: frozenset[str] = frozenset({SEGMENTATION})
 # Annotation types whose label is a set of objects: they have the states of boxes (``box_status``).
 OBJECT_TYPES: frozenset[str] = BOX_TYPES | SHAPE_TYPES
 

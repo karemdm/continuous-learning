@@ -62,14 +62,14 @@ def test_create_writes_the_project_file(projects, workspace):
     assert projects.get("p0001") == project
 
 
-@pytest.mark.parametrize("annotation_type", ["keypoints", "segmentation", "", "panoptic_segmentation"])
+@pytest.mark.parametrize(
+    "annotation_type", ["keypoints", "instance_segmentation", "", "semantic_segmentation"]
+)
 def test_other_types_are_rejected_with_a_clear_code(projects, annotation_type):
     with pytest.raises(TypeNotAvailable) as caught:
         projects.create("A", annotation_type=annotation_type)
     assert caught.value.code == "type_not_available"
-    assert caught.value.params["available"] == (
-        "classification, detection, instance_segmentation, semantic_segmentation, anomaly"
-    )
+    assert caught.value.params["available"] == ("classification, detection, segmentation, anomaly")
     assert projects.list_projects() == []
 
 
@@ -407,8 +407,8 @@ def test_remove_type_drops_its_classes_and_goes_back_to_format_1(projects, with_
 def test_remove_type_refuses_an_unknown_the_last_and_a_busy_one(projects, with_detection):
     project = projects.create("A", types=["classification", "detection"])
     with pytest.raises(TypeNotFound) as caught:
-        projects.remove_type(project.id, "semantic_segmentation")
-    assert (caught.value.code, caught.value.params) == ("type_not_found", {"type": "semantic_segmentation"})
+        projects.remove_type(project.id, "segmentation")
+    assert (caught.value.code, caught.value.params) == ("type_not_found", {"type": "segmentation"})
     projects.mark_busy(project.id, "import")
     with pytest.raises(ProjectBusy):
         projects.remove_type(project.id, "detection")

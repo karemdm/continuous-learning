@@ -86,7 +86,6 @@ from continuous_learning.labeling.mask_files import resolve
 from continuous_learning.labeling.shapes import MASK, POLYGON, polygon_of
 from continuous_learning.projects.projects import (
     CLASSIFICATION,
-    SEMANTIC_SEGMENTATION,
     Project,
     ProjectClass,
     require_type,
@@ -104,6 +103,9 @@ SELECTED = "selected"
 SCOPES: tuple[str, ...] = (ALL, LABELED, SELECTED)
 IMAGES_FOLDER = "images"
 MASKS_FOLDER = "masks"
+# The outputs of an export of polygons and masks: each object, or the class of each pixel
+INSTANCE = "instance"
+SEMANTIC = "semantic"
 UNLABELED_FOLDER = UNLABELED_NAME
 CSV_FILE = "labels.csv"
 MANIFEST_FILE = "manifest.json"
@@ -148,6 +150,8 @@ class ExportOptions:
         annotation_type: the annotation type whose classes and labels are exported.
         task: when given, only the images of this task (the scope applies inside it).
         format: for a type of boxes, ``coco``, ``yolo`` or ``cvat`` (``box_formats.py``); empty for classes.
+        output: for polygons and masks, what the files describe: ``instance`` (each object) or ``semantic``
+            (the class of each pixel).
     """
 
     scope: str = ALL
@@ -157,6 +161,7 @@ class ExportOptions:
     annotation_type: str = CLASSIFICATION
     task: int | None = None
     format: str = ""
+    output: str = INSTANCE
 
 
 @dataclass(frozen=True)
@@ -1078,7 +1083,7 @@ def _write_mask_pngs(
         if plan.options.format == shape_formats.MASK_CLASSES:
             for path, data in shape_formats.binary_pngs(picture, folders):
                 _write_bytes(written, root / path, data)
-        elif plan.options.annotation_type == SEMANTIC_SEGMENTATION:
+        elif plan.options.output == SEMANTIC:
             found = shape_formats.class_png(picture)
             if found is not None:
                 _write_bytes(written, root / found[0], found[1])

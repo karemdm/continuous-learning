@@ -4,13 +4,12 @@ import pytest
 
 WAIT = 20
 SIZE = (60, 40)
-SEMANTIC = "semantic_segmentation"
-INSTANCE = "instance_segmentation"
+SEGMENTATION = "segmentation"
 
 
 @pytest.fixture
 def pid(client):
-    body = {"name": "Cells", "types": [SEMANTIC, INSTANCE, "detection"]}
+    body = {"name": "Cells", "types": [SEGMENTATION, "detection"]}
     response = client.post("/api/projects", json=body)
     assert response.status_code == 201, response.text
     return response.json()["id"]
@@ -35,22 +34,21 @@ def coco(tmp_path, make_image):
 
 
 def preview(client, pid, path, **body):
-    payload = {"path": str(path), "format": "coco", "type": SEMANTIC, **body}
+    payload = {"path": str(path), "format": "coco", "type": SEGMENTATION, **body}
     return client.post(f"/api/projects/{pid}/labeled-import/shapes/preview", json=payload)
 
 
-def test_the_preview_counts_shapes_overlaps_and_refused(client, pid, coco):
+def test_the_preview_counts_shapes_and_refused(client, pid, coco):
     response = preview(client, pid, coco)
     assert response.status_code == 200, response.text
     body = response.json()
     assert (body["images"], body["with_shapes"], body["polygons"], body["masks"]) == (2, 1, 2, 0)
-    assert body["overlaps"] == 1 and body["overlap_images"] == ["a.jpg"] and body["stored_as"] == "masks"
+    assert body["overlaps"] == 0 and body["overlap_images"] == [] and body["stored_as"] == "as_found"
     assert body["refused"] == {"shape_kind": 1}
     assert [(group["name"], group["shapes"], group["known"]) for group in body["groups"]] == [
         ("Cell", 1, True),
         ("Dust", 1, True),
     ]
-    assert preview(client, pid, coco, type=INSTANCE).json()["stored_as"] == "as_found"
 
 
 def test_the_preview_refuses_a_type_of_boxes_and_a_format_that_does_not_fit(client, pid, coco):
@@ -62,7 +60,13 @@ def test_the_preview_refuses_a_type_of_boxes_and_a_format_that_does_not_fit(clie
 
 def test_the_apply_imports_the_images_with_their_masks(client, pid, coco):
     choices = [{"name": "Cell", "action": "new"}, {"name": "Dust", "action": "new"}]
-    body = {"path": str(coco), "format": "coco", "type": SEMANTIC, "choices": choices, "purpose": "teach_all"}
+    body = {
+        "path": str(coco),
+        "format": "coco",
+        "type": SEGMENTATION,
+        "choices": choices,
+        "purpose": "teach_all",
+    }
     response = client.post(f"/api/projects/{pid}/labeled-import/shapes", json=body)
     assert response.status_code == 202, response.text
     job_id = response.json()["id"]
@@ -70,5 +74,5 @@ def test_the_apply_imports_the_images_with_their_masks(client, pid, coco):
     job = client.get(f"/api/jobs/{job_id}").json()
     labels = job["result"]["labels"]
     assert job["params"]["source"] == "shapes" and labels["shapes"] and labels["objects"] == 2
-    assert labels["overlap_images"] == 1 and labels["overlaps"][0]["pairs"][0]["over"] == "Dust"
+    assert labels["overlap_images"] == 0 and labels["overlaps"] == []  # each object is kept
     assert labels["classes_created"] == ["Cell", "Dust"] and labels["refused"] == {"shape_kind": 1}
