@@ -10,7 +10,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, StrictBool, StrictInt
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.labeling.labels import BOX_TYPES, ensure_image_class_type
+from continuous_learning.labeling.labels import OBJECT_TYPES, ensure_image_class_type
 from continuous_learning.ml.auto_learn import (
     DEFAULT_EVERY,
     MAX_EVERY,
@@ -45,15 +45,15 @@ class AutoLearnOut(BaseModel):
 
 
 def ensure_learning_type(annotation_type: str) -> None:
-    """Check that an annotation type can learn again on its own: classes of whole images or boxes.
+    """Check that an annotation type can learn again on its own: images, boxes, polygons or masks.
 
     Args:
         annotation_type: the annotation type id.
 
     Raises:
-        TypeNotAvailable: if the label of the annotation type is neither.
+        TypeNotAvailable: if the label of the annotation type is none of them.
     """
-    if annotation_type not in BOX_TYPES:
+    if annotation_type not in OBJECT_TYPES:
         ensure_image_class_type(annotation_type)
 
 

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from tests.continuous_learning.ml.test_anomaly_learn import AnomalyKit
+from tests.continuous_learning.ml.test_segment import SegmentKit
 
 from continuous_learning.core.errors import DamagedFile, NotEnoughExamples, ProjectNotFound
 from continuous_learning.core.scheduler import FINISHED_STATES, Scheduler
@@ -363,6 +364,75 @@ def test_a_type_of_boxes_whose_family_is_gone_says_so(box_kit, monkeypatch):
     monkeypatch.setattr(auto_learn, "submit_train", partial(refuse, [], origin=None))
     failed = box_kit.auto().check(box_kit.pid, BOXES)
     assert (failed.state, failed.reason) == ("error", "not_enough_examples")
+
+
+SEGMENTATION = "segmentation"
+
+
+@pytest.fixture
+def seg_kit(tmp_path, make_image):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        kit = SegmentKit(workspace, tmp_path / "src", make_image)
+        kit.memory = AutoMemory()
+        yield kit
+        kit.scheduler.shutdown()
+
+
+def seg_auto(kit):
+    return AutoLearn(
+        kit.memory, kit.scheduler, kit.images, kit.labels, Components(), kit.devices, families=kit.families
+    )
+
+
+def seg_started(kit):
+    return [job for job in kit.scheduler.list(kit.pid) if job.params.get("origin") == "auto"]
+
+
+def test_a_segmentation_type_counts_new_complete_images_and_trains_again_with_origin_auto(seg_kit):
+    seg_kit.populate(MIN_BOX_SUPPORT - 1, 0)
+    write_auto_learn(seg_kit.project_dir, SEGMENTATION, AutoLearnSetting(True, 5))
+    assert seg_auto(seg_kit).check(seg_kit.pid, SEGMENTATION).state == "below_min"
+    seg_kit.populate(1, 0)
+    assert seg_auto(seg_kit).check(seg_kit.pid, SEGMENTATION).state == "no_version"
+    assert seg_kit.scheduler.wait(seg_kit.train().id, WAIT).state == "done"
+    seg_kit.populate(4, 0)
+    counting = seg_auto(seg_kit).check(seg_kit.pid, SEGMENTATION)
+    assert (counting.state, counting.count, counting.support) == ("counting", 4, MIN_BOX_SUPPORT + 4)
+    seg_kit.populate(1, 0)
+    assert seg_auto(seg_kit).check(seg_kit.pid, SEGMENTATION).state == "queued"
+    (job,) = seg_started(seg_kit)
+    assert (job.kind, job.params["family"], job.params["type"]) == ("ml_train", "fake-instance", SEGMENTATION)
+    assert seg_kit.scheduler.wait(job.id, WAIT).state == "done"
+    origins = sorted(run["origin"] for run in list_runs(seg_kit.project_dir, SEGMENTATION))
+    assert origins == ["auto", "train"]
+
+
+def test_a_segmentation_type_whose_family_is_not_a_segmenter_says_so(seg_kit):
+    seg_kit.populate(MIN_BOX_SUPPORT, 0)
+    assert seg_kit.scheduler.wait(seg_kit.train().id, WAIT).state == "done"
+    write_auto_learn(seg_kit.project_dir, SEGMENTATION, AutoLearnSetting(True, 5))
+    seg_kit.populate(5, 0)
+    card_path = seg_kit.project_dir / "models" / "m1" / "card.json"
+    card_path.write_text(
+        card_path.read_text(encoding="utf-8").replace('"fake-instance"', '"fake-detect"'), encoding="utf-8"
+    )
+    found = seg_auto(seg_kit).check(seg_kit.pid, SEGMENTATION)
+    assert (found.state, found.reason) == ("error", "family_not_trainable")
+    assert seg_started(seg_kit) == []
+
+
+def test_a_segmentation_type_pauses_without_the_weights_and_a_refused_job_is_an_error(seg_kit, monkeypatch):
+    seg_kit.populate(MIN_BOX_SUPPORT, 0)
+    assert seg_kit.scheduler.wait(seg_kit.train().id, WAIT).state == "done"
+    write_auto_learn(seg_kit.project_dir, SEGMENTATION, AutoLearnSetting(True, 5))
+    seg_kit.populate(5, 0)
+    monkeypatch.setattr(auto_learn, "missing_weights", lambda *_: [("sam21", "tiny")])
+    assert seg_auto(seg_kit).check(seg_kit.pid, SEGMENTATION).state == "no_weights"
+    monkeypatch.undo()
+    monkeypatch.setattr(auto_learn.segment, "submit_train", partial(refuse, [], origin=None))
+    failed = seg_auto(seg_kit).check(seg_kit.pid, SEGMENTATION)
+    assert (failed.state, failed.reason) == ("error", "not_enough_examples")
+    assert seg_started(seg_kit) == []
 
 
 @pytest.fixture
