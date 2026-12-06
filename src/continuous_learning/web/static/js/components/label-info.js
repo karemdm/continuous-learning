@@ -11,6 +11,14 @@ import { classChip, classSwatch } from "./class-chip.js";
 import { t } from "../shell/i18n.js";
 import { DONT_KNOW, personChip, suggestionChip } from "./provenance-chip.js";
 
+/** The one sentence of why, by side and level (the keys are written out so a text is never left unused). */
+const WHY = {
+  normal_likely: "ui.learn.why.normal_likely",
+  normal_uncertain: "ui.learn.why.normal_uncertain",
+  abnormal_likely: "ui.learn.why.abnormal_likely",
+  abnormal_uncertain: "ui.learn.why.abnormal_uncertain",
+};
+
 /**
  * Create the Info panel.
  * @param {Object} [options] - how it works.
@@ -114,6 +122,21 @@ export function createLabelInfo({ onForget = null } = {}) {
   }
 
   /**
+   * Add what an anomaly suggestion looks like and one sentence of why: the side and the level, in words.
+   * @param {Object} suggestion - `{item, level}`; the item of the Normal side is the reserved class.
+   */
+  function paintWhy(suggestion) {
+    const side = suggestion.item.reserved === true ? "normal" : "abnormal";
+    const level = suggestion.level === "likely" ? "likely" : "uncertain";
+    const why = WHY[`${side}_${level}`];
+    near.hidden = false;
+    near.append(
+      el("h3", { class: "looks-like-title", text: t("ui.learn.looks_like_side") }),
+      el("p", { class: "looks-like-why", text: t(why) }),
+    );
+  }
+
+  /**
    * Add the suggestion of a model: the class and the level, the second option and the strip "Looks like these".
    * @param {Object} suggestion - `{item, level, anomaly, second, model, near: [{imageId, item}]}`.
    */
@@ -123,6 +146,10 @@ export function createLabelInfo({ onForget = null } = {}) {
       row("ui.learn.info.second", classChip(suggestion.second));
     }
     row("ui.learn.info.model", t("ui.learn.info.model_name", { model: suggestion.model }));
+    if (suggestion.anomaly === true) {
+      paintWhy(suggestion);
+      return;
+    }
     if (suggestion.near.length === 0) {
       return;
     }

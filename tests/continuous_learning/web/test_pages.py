@@ -3906,3 +3906,22 @@ def test_the_label_workspace_keeps_44_px_touch_targets_between_768_and_1099_px()
     assert "inline-size: var(--hit-min)" in block
     shell = read_static("css", "shell.css")
     assert ".topbar .btn, .topbar-type .chip { min-block-size: var(--hit-min)" in shell
+
+
+def test_the_learn_button_of_the_anomaly_type_counts_its_normal_images():
+    panel = read_static("js", "components", "learn-panel.js")
+    assert 'type === "anomaly" && state' in panel
+    assert "item.reserved === true" in panel
+    assert 't("ui.learn.button_normal", { count, shown: formatNumber(count) })' in panel
+    assert 't("ui.learn.button_again_normal"' in panel
+    assert "learnLabel(newest, state)" in panel
+
+
+def test_the_info_of_an_anomaly_suggestion_says_what_it_looks_like_and_why():
+    info = read_static("js", "components", "label-info.js")
+    texts_en = (STATIC_DIR.parents[1] / "i18n" / "en.json").read_text(encoding="utf-8")
+    assert "paintWhy(suggestion)" in info
+    assert "WHY[`${side}_${level}`]" in info
+    for side in ("normal", "abnormal"):
+        for level in ("likely", "uncertain"):
+            assert f'"ui.learn.why.{side}_{level}"' in texts_en

@@ -1,0 +1,1 @@
+- Anomaly: the Learn button counts the Normal images it learns from, and Info says what a suggestion looks like and why in one sentence (#653).

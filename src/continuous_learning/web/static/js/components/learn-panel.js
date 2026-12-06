@@ -19,6 +19,7 @@
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { createAutoLearnBar } from "./auto-learn-bar.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
+import { currentProject } from "../shell/current-project.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
@@ -230,12 +231,29 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   }
 
   /**
+   * Write the label of the button; the anomaly type says how many Normal images it learns from.
+   * @param {Object|null} newest - the newest model card, or null before the first learning.
+   * @param {Object|undefined} state - the learn state of the type, when it is read.
+   * @returns {string} the text of the button.
+   */
+  function learnLabel(newest, state) {
+    if (type === "anomaly" && state) {
+      const normal = (currentProject()?.classes ?? []).find((item) => item.reserved === true);
+      const count = normal ? (state.per_class[normal.id] ?? 0) : 0;
+      return newest
+        ? t("ui.learn.button_again_normal", { count, shown: formatNumber(count), model: newest.number + 1 })
+        : t("ui.learn.button_normal", { count, shown: formatNumber(count) });
+    }
+    return newest ? t("ui.learn.button_again", { model: newest.number + 1 }) : t("ui.learn.button");
+  }
+
+  /**
    * Show what the panel knows: the button and its reason, the result line and the hint to learn again.
    */
   function paint() {
     const state = info?.state;
     const newest = info?.models?.[0] ?? null;
-    button.querySelector(".learn-label").textContent = toTrain ? t("ui.learn.to_train") : newest ? t("ui.learn.button_again", { model: newest.number + 1 }) : t("ui.learn.button");
+    button.querySelector(".learn-label").textContent = toTrain ? t("ui.learn.to_train") : learnLabel(newest, state);
     const later = learnable === false;  // no family of this kind yet: the route is not called at all
     const choice = getBlock();
     const blocked = later || running !== null || !state || (!toTrain && !state.can_learn) || choice !== "";
