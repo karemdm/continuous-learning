@@ -1,2 +1,0 @@
-- Fine-tuning (RF-DETR): the backbone learns with the layer-wise decay of the authors (each ViT block at 0.8 times the rate of the next, the patch and position embeddings the lowest); without it the first optimiser steps moved the embeddings so much that the pretrained features were lost and RF-DETR learnt almost nothing on a small set (#734).
-- Fine-tuning (RF-DETR): each class head of the job starts from the pretrained class that scores its boxes highest on a few training images; the first pretrained row, used before, is a class that never fires (#734).

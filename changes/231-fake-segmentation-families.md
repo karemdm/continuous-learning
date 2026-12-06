@@ -1,1 +1,0 @@
-- Test families fake-instance and fake-semantic (NumPy only) follow the segmentation contract: they learn a mean box per class from the masks and write instances/ and regions/ files, with shared contract tests (#231).

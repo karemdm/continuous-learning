@@ -174,6 +174,10 @@ version current queues its prediction, because the answers keep no pixels: the j
 images nobody labelled with that version, replacing the ones of the version before. A version whose family can
 no longer predict becomes current without a job.
 
+**Learning again on its own** (off by default, `.../auto-learn`) works as for boxes: it counts the new images marked
+complete, starts at 10 of them and then every `every` new ones, and queues the training of the family, variant and
+parameters of the newest version. It never makes a version current.
+
 ## Test families
 
 `fake-instance` and `fake-semantic` are test families (hidden in the interface). Both keep the mean box of each

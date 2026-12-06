@@ -1,1 +1,0 @@
-- Tests: an image kept to measure gets no chip, level or map after learning, and the map is on the scale of the version that suggests (#653).

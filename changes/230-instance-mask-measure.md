@@ -1,1 +1,0 @@
-- Instance segmentation measure: mask mAP50 by mask IoU matching with a seeded group bootstrap interval, floor per class, evaluation subset cap, images streamed one at a time, and the data of the worst-images view (#230).

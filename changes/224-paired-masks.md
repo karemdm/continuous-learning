@@ -1,1 +1,0 @@
-- Segmentation types: the masks paired with the images become polygons and masks of a class per pixel value (one per class for regions, one per part for instances), teaching from a few and keeping the rest to measure as for boxes; keep to measure and use as examples also move polygons and masks (#224).

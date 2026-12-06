@@ -1,0 +1,1 @@
+- Label: the header strip wraps to a second row below 1400 px so the progress text never meets the Learn button, and the suggestion chip of Info wraps its name instead of cutting it.

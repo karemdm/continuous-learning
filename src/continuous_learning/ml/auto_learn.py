@@ -33,6 +33,10 @@ boxes of a validation share of them), the job is the ``ml_train`` of the family 
 version (``ml/detect.py``) with its variant and parameters on the best device, and "the weights are on this
 computer" means every component of the variant; there is no embedding to wait for.
 
+A segmentation type (#767) follows the rule of boxes: an example is an image of the support (marked complete),
+the minimum is ``MIN_BOX_SUPPORT`` such images, the job is the ``ml_train`` of the segmenter of the newest
+version (``ml/segment.py``) with its variant and parameters.
+
 The learning is the one a person starts, with the family, variant, size, views and head of the newest version.
 It waits in the queue behind what runs, never cancels or reorders a job, never touches a label and never
 makes a version current: a person chooses that, looking at the measure on the reference.
@@ -48,10 +52,16 @@ from continuous_learning.core.errors import UNKNOWN_CODE, AppError, DamagedFile
 from continuous_learning.core.scheduler import ACTIVE_STATES, FAILED, FINISHED_STATES, RUNNING, Job, Scheduler
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.images import Images
-from continuous_learning.labeling.labels import BOX_TYPES, CLASSIFIER_TYPES, Labels, ensure_classifier_type
-from continuous_learning.ml import anomaly_learn
+from continuous_learning.labeling.labels import (
+    CLASSIFIER_TYPES,
+    OBJECT_TYPES,
+    SHAPE_TYPES,
+    Labels,
+    ensure_classifier_type,
+)
+from continuous_learning.ml import anomaly_learn, segment
 from continuous_learning.ml.components import Components
-from continuous_learning.ml.detect import box_learn_state, choose, submit_train
+from continuous_learning.ml.detect import box_learn_state, choose, is_detector, submit_train
 from continuous_learning.ml.devices import AUTO, DeviceProbe
 from continuous_learning.ml.embed import EMBED, Extractor, choose_extractor
 from continuous_learning.ml.embeddings import EmbeddingStore
@@ -71,8 +81,8 @@ MIN_EVERY = 5
 MAX_EVERY = 1000
 MIN_SUPPORT = LIKELY_MIN_SUPPORT  # examples a type needs before it learns on its own
 MIN_BOX_SUPPORT = 10  # Complete or No object images a type of boxes needs before it learns on its own
-# The annotation types that learn again on their own: classes of whole images, boxes and anomaly
-AUTO_TYPES: frozenset[str] = CLASSIFIER_TYPES | BOX_TYPES | {ANOMALY}
+# The types that learn again on their own: classes of whole images, boxes, polygons and masks, anomaly
+AUTO_TYPES: frozenset[str] = CLASSIFIER_TYPES | OBJECT_TYPES | {ANOMALY}
 COOLDOWN = 60.0  # seconds between the end of an automatic learning and the start of the next
 AUTO_ORIGIN = "auto"  # the ``origin`` of a learning started here
 DAMAGED = "damaged_file"
@@ -243,7 +253,7 @@ def below_min(annotation_type: str, learn: LearnState) -> bool:
     """
     if not learn.can_learn:
         return True
-    if annotation_type in BOX_TYPES:
+    if annotation_type in OBJECT_TYPES:
         return learn.support < MIN_BOX_SUPPORT
     if annotation_type == ANOMALY:
         return learn.reason is not None
@@ -365,9 +375,9 @@ class AutoLearn:
             TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
         """
         require_type(self.images.projects.get(project_id), annotation_type)
-        boxes = annotation_type in BOX_TYPES
+        objects = annotation_type in OBJECT_TYPES
         anomaly = annotation_type == ANOMALY
-        if not boxes and not anomaly:
+        if not objects and not anomaly:
             ensure_classifier_type(annotation_type)
         project_dir = self.images.projects.path_of(project_id)
         setting = read_auto_learn(project_dir, annotation_type)
@@ -375,7 +385,15 @@ class AutoLearn:
             return AutoState(False, setting.every, OFF), None
         every = setting.every
         busy = self.active(project_id, annotation_type)
-        state_of = box_learn_state if boxes else anomaly_learn.learn_state if anomaly else learn_state
+        state_of = (
+            segment.segment_learn_state
+            if annotation_type in SHAPE_TYPES
+            else box_learn_state
+            if objects
+            else anomaly_learn.learn_state
+            if anomaly
+            else learn_state
+        )
         learn = state_of(self.images, self.labels, project_id, annotation_type)
         base = AutoState(True, every, COUNTING, learn.new_since_last, learn.latest, learn.support)
         if busy is not None:
@@ -472,7 +490,7 @@ class AutoLearn:
         Returns:
             The state and, when it is ``ready``, the card.
         """
-        if annotation_type in BOX_TYPES:
+        if annotation_type in OBJECT_TYPES:
             return self.box_conditions(project_id, annotation_type, base, card)
         if annotation_type == ANOMALY:
             return self.anomaly_conditions(project_id, annotation_type, base, card)
@@ -495,11 +513,11 @@ class AutoLearn:
     def box_conditions(
         self, project_id: str, annotation_type: str, base: AutoState, card: JsonObject
     ) -> tuple[AutoState, JsonObject | None]:
-        """Check what a training of boxes needs: its family, the weights of its components, enough new images.
+        """Check what a training of objects needs: its family, its weights and enough new images.
 
         Args:
             project_id: the project.
-            annotation_type: the annotation type of boxes.
+            annotation_type: the annotation type of boxes, polygons and masks.
             base: the state so far.
             card: the card of the newest version (its family, variant and parameters are used again).
 
@@ -515,6 +533,7 @@ class AutoLearn:
                 AUTO,
                 dict(card.get("params") or {}),
                 self.components,
+                segment.is_segmenter if annotation_type in SHAPE_TYPES else is_detector,
             )
         except (AppError, ValueError, KeyError, TypeError) as error:
             return replace(
@@ -613,7 +632,7 @@ class AutoLearn:
             ``queued``, or ``error`` with the code when the job could not be queued (it is tried again after
             ``every`` more examples).
         """
-        if annotation_type in BOX_TYPES:
+        if annotation_type in OBJECT_TYPES:
             return self.start_boxes(project_id, annotation_type, state, card)
         if annotation_type == ANOMALY:
             return self.start_anomaly(project_id, annotation_type, state, card)
@@ -653,11 +672,11 @@ class AutoLearn:
     def start_boxes(
         self, project_id: str, annotation_type: str, state: AutoState, card: JsonObject
     ) -> AutoState:
-        """Queue the training of an automatic version of boxes, as the newest version was trained.
+        """Queue the training of an automatic version of boxes, polygons or masks, as the newest was trained.
 
         Args:
             project_id: the project.
-            annotation_type: the annotation type of boxes.
+            annotation_type: the annotation type of boxes, polygons and masks.
             state: the state that said ``ready``.
             card: the card of the newest version.
 
@@ -666,23 +685,21 @@ class AutoLearn:
             ``every`` more examples).
         """
         key = (project_id, annotation_type)
+        shared = (self.scheduler, self.images, self.labels, self.families, self.devices, project_id)
+        found = (
+            annotation_type,
+            str(card["family"]),
+            str(card["variant"]),
+            AUTO,
+            dict(card.get("params") or {}),
+        )
         try:
-            job = submit_train(
-                self.scheduler,
-                self.images,
-                self.labels,
-                self.families,
-                self.devices,
-                project_id,
-                annotation_type,
-                str(card["family"]),
-                str(card["variant"]),
-                AUTO,
-                dict(card.get("params") or {}),
-                components=self.components,
-                consent=False,
-                origin=AUTO_ORIGIN,
-            )
+            if annotation_type in SHAPE_TYPES:
+                job = segment.submit_train(*shared, *found, consent=False, origin=AUTO_ORIGIN)
+            else:
+                job = submit_train(
+                    *shared, *found, components=self.components, consent=False, origin=AUTO_ORIGIN
+                )
         except AppError as error:
             self.memory.errors[key] = (error.code, state.support)
             return replace(state, state=ERROR, reason=error.code)

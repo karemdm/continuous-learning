@@ -1,0 +1,1 @@
+- UX.md: the Learn button count, Info Looks like and why, and the shares at the threshold of the anomaly card (#653).

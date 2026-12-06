@@ -61,7 +61,7 @@ export function runName(run) {
 }
 
 /**
- * Pick the primary number of a measure: macro-F1, or mAP50 for a version of boxes.
+ * Pick the primary number of a measure: macro-F1, mAP50 for a version of boxes, or the image AUROC of the anomaly type.
  * @param {Object|null} measure - the measure of the version of a run.
  * @returns {{estimate: Object|null, n: number, key: string}} the value with its interval, its n (images) and the key
  *   of its name.
@@ -69,6 +69,9 @@ export function runName(run) {
 export function primaryOf(measure) {
   if (isBoxMeasure(measure)) {
     return { estimate: measure.map50 ?? null, n: measure.n?.images ?? 0, key: "ui.evaluate.box.map" };
+  }
+  if (measure?.auroc) {
+    return { estimate: measure.auroc, n: measure.n ?? 0, key: "ui.models.compare.auroc" };
   }
   return { estimate: measure?.macro_f1 ?? null, n: measure?.n ?? 0, key: "ui.evaluate.macro" };
 }

@@ -1,0 +1,1 @@
+- Runs of the anomaly type show the image AUROC of the version instead of the macro-F1 (#653).

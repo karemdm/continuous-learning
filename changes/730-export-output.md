@@ -1,1 +1,0 @@
-- Export of a segmentation project: the dialog chooses the output, separate objects (COCO, YOLO-seg, CVAT XML or mask PNG with the id of each object) or the class of each pixel (mask PNG with the class of each pixel, or one mask PNG per class); `manifest.json` records it and a format that does not write the output is refused (`export_output_format`) (#730).
