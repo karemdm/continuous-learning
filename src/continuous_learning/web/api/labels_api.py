@@ -66,6 +66,7 @@ BOXES_MAX = 2_000  # boxes of one image in one request
 SHAPES_MAX = 2_000  # polygons and masks of one image in one request
 PNG_TEXT_MAX = (MASK_BYTES_MAX * 4) // 3 + 4  # base64 of the largest PNG of a mask
 Coordinate = Annotated[float, Field(allow_inf_nan=False)]
+SHAPED_KINDS = ("box", "mask", "region")  # the rejected suggestions that have a box around them
 
 
 class ClassLabelOut(BaseModel):
@@ -85,10 +86,12 @@ class ClassLabelOut(BaseModel):
 class RejectionOut(BaseModel):
     """A class a person rejected as the suggestion of an image (``forgotten_at`` once they took it back).
 
-    In a type of boxes each rejected box is one item, with its relative ``bbox``.
+    In a type of boxes each rejected box is one item, with its relative ``bbox``; in segmentation each
+    rejected mask or region is one item (``kind`` ``mask`` or ``region``) with the ``bbox`` around its pixels.
     """
 
     class_id: str
+    kind: str = "class"
     model: int | None = None
     at: str | None = None
     forgotten_at: str | None = None
@@ -366,10 +369,12 @@ def label_out(record: LabelRecord) -> LabelOut:
                 model=item.get("model"),
                 at=item.get("rejected_at"),
                 forgotten_at=item.get("forgotten_at"),
-                bbox=[float(value) for value in item["bbox"]] if item.get("kind") == "box" else None,
+                kind=str(item.get("kind", "class")),
+                bbox=[float(value) for value in item["bbox"]] if item.get("kind") in SHAPED_KINDS else None,
             )
             for item in record.rejected_suggestions
-            if item.get("kind", "class") in ("class", "box") and isinstance(item.get("class"), str)
+            if item.get("kind", "class") in ("class", "box", *SHAPED_KINDS)
+            and isinstance(item.get("class"), str)
         ],
     )
 

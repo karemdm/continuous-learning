@@ -184,6 +184,14 @@ version current queues its prediction, because the answers keep no pixels: the j
 images nobody labelled with that version, replacing the ones of the version before. A version whose family can
 no longer predict becomes current without a job.
 
+The review uses the generic suggestion routes: `GET .../suggestions/{image id}` gives `masks` (id, kind, class, box,
+area and level, never pixels or scores), `rejected_masks` and `provides_scores` of the version that wrote them;
+`GET .../suggestions/{image id}/masks/{suggestion id}.png` gives the pixels of one suggestion (an image kept to
+measure that nobody has seen gives none); `POST .../review` answers one or several suggestions in one write (`ops`
+with `accept`, `correct` or `reject`; `png`, a base64 PNG of the size of the image, carries edited pixels in a
+`correct`); `POST .../undo` and `POST .../forget` work as for boxes. The threshold slider and the region levels of
+the review show only when `provides_scores` is true: for hard masks every region is Uncertain and the screen says so.
+
 **Learning again on its own** (off by default, `.../auto-learn`) works as for boxes: it counts the new images marked
 complete, starts at 10 of them and then every `every` new ones, and queues the training of the family, variant and
 parameters of the newest version. It never makes a version current.

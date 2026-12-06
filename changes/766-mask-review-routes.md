@@ -1,0 +1,1 @@
+- Segmentation review, routes: the suggestions of an image list their masks and regions (no pixels, no scores) with the rejections and whether the version gives scores, the pixels of a suggestion have a route, and `review` takes edited pixels in a correction; an answer to a suggestion that a newer version replaced is refused (#766).

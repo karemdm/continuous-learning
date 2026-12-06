@@ -13,9 +13,16 @@ from typing import Annotated, Any, Literal
 
 import numpy as np
 from fastapi import APIRouter, Query, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.errors import AppError, InvalidRequest, NoAnomalyMap, TypeNotAvailable
+from continuous_learning.core.errors import (
+    AppError,
+    ImageNotFound,
+    InvalidRequest,
+    NoAnomalyMap,
+    TypeNotAvailable,
+)
 from continuous_learning.core.scheduler import LIGHT
 from continuous_learning.data.images import Images
 from continuous_learning.labeling.box_accept import ACCEPT_LIKELY, run_accept_likely
@@ -27,6 +34,7 @@ from continuous_learning.labeling.labels import (
     SHAPE_TYPES,
     SUGGESTION_ID,
     LabelRecord,
+    Labels,
 )
 from continuous_learning.labeling.review import ACCEPT, ReviewOp, rejected_classes
 from continuous_learning.ml import anomaly_learn
@@ -46,7 +54,15 @@ from continuous_learning.projects.projects import ANOMALY
 from continuous_learning.web.api.auto_learn_state import AfterLabelWrite, AutoOut, auto_out
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
-from continuous_learning.web.api.labels_api import LabelOut, LabelsDep, label_out
+from continuous_learning.web.api.labels_api import PNG_TEXT_MAX, LabelOut, LabelsDep, label_out
+from continuous_learning.web.api.mask_suggestions import (
+    MaskSuggestionOut,
+    decoded_pixels,
+    live_masks,
+    provides_scores_of,
+    rejected_count,
+    suggestion_png,
+)
 from continuous_learning.web.api.ml_api import ComponentsDep, DevicesDep, FamiliesDep
 from continuous_learning.web.api.projects_api import TYPE_PATH, Strict, TasksDep
 
@@ -164,6 +180,9 @@ class SuggestionOut(BaseModel):
     rejected: list[str] = []
     boxes: list[BoxSuggestionOut] = []
     rejected_boxes: int = 0
+    masks: list[MaskSuggestionOut] = []
+    rejected_masks: int = 0
+    provides_scores: bool | None = None
 
 
 class AcceptSet(Strict):
@@ -190,7 +209,8 @@ class ReviewOpIn(Strict):
     """One answer of ``POST .../suggestions/{image_id}/review``: ``class_id`` only for ``correct``.
 
     ``bbox`` (boxes only, relative ``[x, y, w, h]``) is the box after the person moved or resized the
-    suggestion: the answer is then ``corrected``.
+    suggestion: the answer is then ``corrected``. ``png`` (segmentation only, with ``correct``) is the
+    pixels after the person edited the suggestion: a PNG of the size of the image in base64.
     """
 
     id: str = Field(min_length=1, max_length=32)
@@ -199,6 +219,7 @@ class ReviewOpIn(Strict):
     bbox: list[Annotated[float, Field(allow_inf_nan=False)]] | None = Field(
         default=None, min_length=4, max_length=4
     )
+    png: str | None = Field(default=None, max_length=PNG_TEXT_MAX)
 
 
 class BoxLikelyOut(BaseModel):
@@ -428,6 +449,40 @@ def box_suggestion_out(record: LabelRecord, include_reference: bool = False) -> 
             for item in guesses
         ],
         rejected_boxes=len(standing_rejections(record.rejected_suggestions)),
+    )
+
+
+def mask_suggestion_out(
+    record: LabelRecord, project_dir: Path, include_reference: bool = False
+) -> SuggestionOut:
+    """Turn the suggested masks and regions of an image into their JSON shape (``masks``, in review order).
+
+    Args:
+        record: the label of the image in the segmentation type.
+        project_dir: the project folder (the card of the version says whether it gives real scores).
+        include_reference: True to give the suggestions of an image whose reference no person has seen.
+
+    Returns:
+        The response model: ``has_suggestion`` is true when at least one suggestion waits for an answer,
+        ``model`` and ``run`` are those of the first one; ``provides_scores`` says whether that version gives
+        real scores (a screen shows its threshold slider and region levels only when it is true);
+        ``rejected_masks`` counts the rejections that were not forgotten. No pixels and no scores are sent.
+    """
+    shown = live_masks(record, include_reference)
+    first = next((item for item in record.suggestions if item.get("id") == shown[0].id), {}) if shown else {}
+    return SuggestionOut(
+        image_id=record.image_id,
+        has_suggestion=bool(shown),
+        model=first.get("model"),
+        class_id=None,
+        level=first.get("level"),
+        top=[],
+        near=[],
+        rev=record.rev,
+        run=first.get("run"),
+        masks=shown,
+        rejected_masks=rejected_count(record),
+        provides_scores=provides_scores_of(project_dir, record) if shown else None,
     )
 
 
@@ -766,12 +821,74 @@ def get_suggestion(
     record = labels.get(project_id, image_id, annotation_type=annotation_type)
     if annotation_type in BOX_TYPES:
         return box_suggestion_out(record, include_reference)
+    if annotation_type in SHAPE_TYPES:
+        return mask_suggestion_out(record, labels.projects.path_of(project_id), include_reference)
     return suggestion_out(
         record,
         images,
         project_id,
         include_reference,
     )
+
+
+def edited_size(
+    labels: Labels, project_id: str, image_id: str, annotation_type: str, body: ReviewSet
+) -> tuple[int, int] | None:
+    """Give the size in pixels of an image when an answer carries edited pixels (only the segmentation type).
+
+    Args:
+        labels: the label store.
+        project_id: the project.
+        image_id: the image.
+        annotation_type: the annotation type.
+        body: the answers.
+
+    Returns:
+        The width and height, or None when no answer carries pixels.
+
+    Raises:
+        InvalidRequest: if an answer carries ``png`` in a type without masks.
+        ImageNotFound: if the project does not list the image.
+    """
+    if not any(item.png is not None for item in body.ops):
+        return None
+    if annotation_type not in SHAPE_TYPES:
+        raise InvalidRequest("png")
+    record = labels.images.load(project_id).get(image_id)
+    if record is None:
+        raise ImageNotFound(image_id)
+    return record.width, record.height
+
+
+@router.get(TYPE_PATH + "/suggestions/{image_id}/masks/{suggestion_id}.png")
+def get_suggestion_mask(
+    project_id: str,
+    annotation_type: str,
+    image_id: str,
+    suggestion_id: str,
+    labels: LabelsDep,
+    include_reference: bool = False,
+) -> FileResponse:
+    """Send the 1-bit PNG of a suggested mask or region of an image (the size of the image).
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type (of polygons and masks).
+        image_id: the image.
+        suggestion_id: the suggestion.
+        labels: the label store.
+        include_reference: True to send the pixels of an image kept to measure that nobody has seen (by
+            default they are held back, so the measure stays blind).
+
+    Returns:
+        The PNG; 409 ``no_suggestion`` when the image has no such suggestion, a person answered it or it is
+        held back; 422 ``type_not_available`` for a type without masks.
+    """
+    if annotation_type not in SHAPE_TYPES:
+        raise TypeNotAvailable(annotation_type, "segmentation")
+    record = labels.get(project_id, image_id, annotation_type=annotation_type)
+    path = suggestion_png(labels.projects.path_of(project_id), record, suggestion_id, include_reference)
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-cache"})
 
 
 @router.post(TYPE_PATH + "/suggestions/{image_id}/review", dependencies=[AfterLabelWrite])
@@ -800,12 +917,14 @@ def review_suggestion(
         ``invalid_request`` for a correction to the suggested class or without a class, or ``batch`` with
         anything but accept.
     """
+    size = edited_size(labels, project_id, image_id, annotation_type, body)
     ops = [
         ReviewOp(
             item.id,
             item.action,
             item.class_id,
             None if item.bbox is None else (item.bbox[0], item.bbox[1], item.bbox[2], item.bbox[3]),
+            None if item.png is None or size is None else decoded_pixels(item.png, *size),
         )
         for item in body.ops
     ]
