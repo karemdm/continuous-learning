@@ -497,6 +497,8 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   digit); its tooltip says "Suggestion: Crack, Likely. Not a label yet". Thumbnails of the Label queue and the
   Data grid have a solid frame for a person's label, a dashed one for a suggestion and none for nothing yet; the
   selection ring always wins. The legend line (a sample of each chip and its meaning) sits under the queue.
+  In the anomaly type the chip says the side first: "Abnormal · Crack · Likely" for a defect class, "Normal · Uncertain"
+  for the reserved class (the answer bar and the Info tab); the side is never a score.
 - **Suggestions to review** (built, Label): above the work area the review filter splits the images in scope
   into three exclusive segments that add up to them, `[ To label 41 | Suggestions to review 134 | Labeled 83 ]`
   (a radiogroup, arrow keys, Home and End; Shift+R opens the review), with "Show everything" at the end and "By
@@ -988,7 +990,15 @@ polite live region says when a run changes state. `#/p/<id>/models?run=<job>` op
 of Versions link each version to its run. Past cancelled or failed learnings left no trace and are not shown. Nothing
 in Runs makes a version current, sets a threshold or promotes. With no run the tab says so and offers **Go to Train**.
 
-For an annotation type that has no models (anomaly), Models and Evaluate show the standard empty state,
+The anomaly type has models: it uses these same tabs. **Train** shows the Learn card of the type (a family that
+builds its bank from Normal images is learned with **Learn**, never trained, so the tab never posts to the training
+route), with the reason when Learn is not available ("Label at least 1 image as Normal to learn; 5 for suggestions").
+**Versions** lists the image AUROC with its interval and n per side (Normal and abnormal images) in the measure
+column; the card of a version adds two muted lines under its measure: "Threshold: automatic, from N Normal images" (or
+"Not enough Normal images to choose a threshold (5 needed)") and, when no suggestion can be Likely yet, "No Likely yet"
+with about how many defect images are missing. Compare and Runs are those of classification.
+
+For an annotation type that has no models (segmentation until its families arrive), Models and Evaluate show the standard empty state,
 centred (40 px muted icon, a 16 px title, one 14 px sentence, a primary **Open Label** button and an **Open Data**
 link), with no error colour: "This type has no models" on Models and "This type has nothing to evaluate" on Evaluate, and the
 sentence says that this type can be labelled, imported and exported in Label and Data.
@@ -1548,6 +1558,13 @@ arrive.
   (viridis-like: `#440154`, `#443983`, `#31688e`, `#21918c`, `#35b779`, `#90d743`, `#fde725`), `--heat-opacity` 0.55
   (45% on colour images) with a slider and a legend. The test requires lightness to rise at every stop and each
   step to be at least 12 apart under normal vision and the three simulations (13.7 at worst). No red-green.
+- **Score map of the anomaly type** ("Show where"): a button of the tool rail of Label (key `M`, 44 px on a phone) draws
+  the map of the image in the `heatmap` layer of the canvas, one pixel per patch smoothed by the browser, with the ramp
+  above at `--heat-opacity`. The values are already on the fixed scale of the version (0 like Normal, 1 most
+  different), so a colour means the same on every image. Its legend ("Where it differs", "like Normal" to "most
+  different") sits at the bottom of the image, and at the top on a phone. It is off by default and remembered per
+  project; when there is no map the button stays, `aria-disabled`, and says why in its name (the image is kept to
+  measure, no version yet, the version did not score it).
 - **Legend component** (`.legend`, in `overlays.css`): a titled box with `.legend-ramp` (the ramp bar),
   `.legend-scale` (low and high end labels), `.legend-note` ("score 0.0 to 1.0, not a probability"),
   `.legend-classes` (class chips with their codes) and `.legend-line` (solid for a person, `.is-suggest` dashed,
