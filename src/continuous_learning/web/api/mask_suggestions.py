@@ -1,7 +1,7 @@
 """The suggested masks and regions of an image as the review screen reads them, and the pixels of an answer.
 
 ``GET .../suggestions/{image_id}`` gives, for the segmentation type, ``masks`` (one entry per suggestion, in
-review order, without pixels or scores) and the PNG of each suggestion is served by
+review order, without pixels) and the PNG of each suggestion is served by
 ``GET .../suggestions/{image_id}/masks/{suggestion_id}.png``. A person who edits the pixels of a suggestion
 sends them back as a base64 PNG in the answer (``decoded_pixels``).
 """
@@ -24,7 +24,8 @@ class MaskSuggestionOut(BaseModel):
     """One suggested mask or region of ``GET .../suggestions/{image_id}`` (never a label until answered).
 
     ``kind`` is ``mask`` (one object) or ``region`` (the pixels of a class, one unit). ``bbox`` and
-    ``area`` are relative to the image; the level is a word, never a number.
+    ``area`` are relative to the image; the level is a word, never a number (``score`` only orders and
+    filters).
     """
 
     id: str
@@ -32,6 +33,7 @@ class MaskSuggestionOut(BaseModel):
     class_id: str
     bbox: list[float]
     area: float
+    score: float
     level: str
 
 
@@ -68,6 +70,7 @@ def live_masks(record: LabelRecord, include_reference: bool = False) -> list[Mas
             class_id=str(item["class"]),
             bbox=[float(value) for value in item["bbox"]],
             area=float(item["area"]),
+            score=float(item["score"]),
             level=str(item["level"]),
         )
         for item in record.suggestions

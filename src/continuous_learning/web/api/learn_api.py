@@ -466,7 +466,7 @@ def mask_suggestion_out(
         The response model: ``has_suggestion`` is true when at least one suggestion waits for an answer,
         ``model`` and ``run`` are those of the first one; ``provides_scores`` says whether that version gives
         real scores (a screen shows its threshold slider and region levels only when it is true);
-        ``rejected_masks`` counts the rejections that were not forgotten. No pixels and no scores are sent.
+        ``rejected_masks`` counts the rejections that were not forgotten. No pixels are sent.
     """
     shown = live_masks(record, include_reference)
     first = next((item for item in record.suggestions if item.get("id") == shown[0].id), {}) if shown else {}

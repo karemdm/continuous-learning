@@ -31,9 +31,7 @@ def paths(pid, image_id):
     return f"/api/projects/{pid}{BASE}/suggestions/{image_id}"
 
 
-def test_the_suggestions_of_an_image_are_listed_in_review_order_without_pixels_or_scores(
-    client, tmp_path, make_image
-):
+def test_the_suggestions_of_an_image_are_listed_in_review_order_without_pixels(client, tmp_path, make_image):
     pid, ids = masks_with_reference(client, tmp_path, make_image)
     train(client, pid, "fake-semantic")
     suggest(client, pid, ids[24])
@@ -44,7 +42,9 @@ def test_the_suggestions_of_an_image_are_listed_in_review_order_without_pixels_o
         ("s2", "mask", "c001"),
     ]
     assert {item["level"] for item in shown["masks"]} <= LEVEL_WORDS
-    assert all(set(item) == {"id", "kind", "class_id", "bbox", "area", "level"} for item in shown["masks"])
+    assert all(
+        set(item) == {"id", "kind", "class_id", "bbox", "area", "score", "level"} for item in shown["masks"]
+    )
     assert shown["provides_scores"] is True and shown["rejected_masks"] == 0
 
 

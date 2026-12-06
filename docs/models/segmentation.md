@@ -185,7 +185,7 @@ images nobody labelled with that version, replacing the ones of the version befo
 no longer predict becomes current without a job.
 
 The review uses the generic suggestion routes: `GET .../suggestions/{image id}` gives `masks` (id, kind, class, box,
-area and level, never pixels or scores), `rejected_masks` and `provides_scores` of the version that wrote them;
+area, score and level, never pixels), `rejected_masks` and `provides_scores` of the version that wrote them;
 `GET .../suggestions/{image id}/masks/{suggestion id}.png` gives the pixels of one suggestion (an image kept to
 measure that nobody has seen gives none); `POST .../review` answers one or several suggestions in one write (`ops`
 with `accept`, `correct` or `reject`; `png`, a base64 PNG of the size of the image, carries edited pixels in a
