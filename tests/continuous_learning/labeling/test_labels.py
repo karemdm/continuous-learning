@@ -383,6 +383,33 @@ def test_the_list_filters_by_class(labels, pid, ids):
     assert labels.list_images(pid, "all", 0, 10, "c099") == (0, [])
 
 
+def test_the_list_filters_by_part_of_the_file_name_and_composes_with_the_rest(labels, pid, ids):
+    labels.set_class(pid, ids[2], "c001", 0)
+    labels.set_class(pid, ids[4], "c001", 0)
+    total, page = labels.list_images(pid, "all", 0, 10, name="3.jpg")
+    assert total == 1 and [item.id for item, _ in page] == [ids[2]]
+    total, page = labels.list_images(
+        pid, "all", 0, 10, name="  .JPG "
+    )  # case and surrounding spaces do not matter
+    assert total == 6 and len(page) == 6
+    assert (
+        labels.list_images(pid, "all", 0, 10, name="   ")[0] == 6
+        and labels.list_images(pid, "all", 0, 10, name="")[0] == 6
+    )
+    assert labels.list_images(pid, "all", 0, 10, name="nothing") == (0, [])
+    assert labels.list_images(pid, "unlabeled", 0, 10, name="3") == (
+        0,
+        [],
+    )  # the name composes with the state
+    total, page = labels.list_images(pid, "labeled", 0, 10, class_id="c001", name="5")
+    assert total == 1 and [item.id for item, _ in page] == [ids[4]]
+    total, page = labels.list_images(pid, "all", 0, 10, only=[ids[4], ids[2], ids[0]], name="jpg")
+    assert [item.id for item, _ in page] == [ids[4], ids[2], ids[0]]  # the order of the scope stays
+    assert labels.list_images(pid, "all", 0, 10, only=[ids[0]], name="3") == (0, [])
+    total, page = labels.list_images(pid, "all", 1, 1, name="jpg")
+    assert total == 6 and [item.id for item, _ in page] == [ids[1]]
+
+
 def test_summary_of_a_project_without_images_or_labels(labels, projects, pid):
     summary = labels.summary(pid)
     assert (summary.total_images, summary.labeled, summary.unlabeled) == (0, 0, 0)

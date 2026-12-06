@@ -201,9 +201,23 @@ def test_list_defaults_and_state_filter(client, pid, folder):
     assert (body["total"], body["offset"], body["limit"], len(body["items"])) == (4, 0, 200, 4)
 
 
+def test_list_filters_by_part_of_the_file_name(client, pid, folder):
+    import_done(client, pid, folder)
+    url = f"/api/projects/{pid}/images"
+    body = client.get(url, params={"q": "2.JPG"}).json()
+    assert body["total"] == 1 and [item["name"] for item in body["items"]] == ["2.jpg"]
+    assert client.get(url, params={"q": "jpg", "limit": 2}).json()["total"] == 4
+    assert client.get(url, params={"q": "   "}).json()["total"] == 4  # blank is no filter
+    assert client.get(url, params={"q": "nothing"}).json()["total"] == 0
+    assert (
+        client.get(url, params={"q": "2", "state": "labeled"}).json()["total"] == 0
+    )  # composes with the state
+
+
 @pytest.mark.parametrize(
     ("params", "field"),
     [
+        ({"q": "x" * 201}, "q"),
         ({"offset": -1}, "offset"),
         ({"limit": 0}, "limit"),
         ({"limit": 501}, "limit"),

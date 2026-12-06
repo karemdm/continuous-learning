@@ -40,6 +40,7 @@ StatusName = Literal["to_label", "in_progress", "complete", "no_object"]
 ReasonName = Literal["unsure", "looks_new", "variety"]
 PAGE_DEFAULT = 200
 PAGE_MAX = 500
+NAME_QUERY_MAX = 200  # the longest text of the file name filter
 REMOVE_MAX = 10_000
 CACHE_FOREVER = "public, max-age=31536000, immutable"  # the id is the hash of the bytes: it never changes
 NOT_MODIFIED = 304
@@ -406,6 +407,7 @@ def list_images(
     include_reference: bool = False,
     sort: Literal["import", "review", "useful"] = "import",
     check: bool = False,
+    q: Annotated[str | None, Query(max_length=NAME_QUERY_MAX)] = None,
 ) -> ImageListOut:
     """List the images of a project, a page at a time, in import order (or the review order).
 
@@ -466,6 +468,9 @@ def list_images(
             keeps its default: import order, or the review order with ``suggested=true``.
         check: with ``suggested=true``, only the images to check: a person marked them as having no object
             (complete with no box, or a class marked absent) and a version found a box there.
+        q: only the images whose file name contains this text, ignoring case (and surrounding spaces); blank
+            is no filter; 422 ``invalid_request`` above 200 characters. It composes (AND) with every other
+            filter.
 
     Returns:
         The page and the total of matching images, each with its task, its label in the annotation type
@@ -496,6 +501,7 @@ def list_images(
         review_order=sort == "review" or (useful and kept is None and bool(suggested)),
         useful_order=None if kept is None else [image_id for image_id, _ in kept],
         check=check,
+        name=q,
     )
     member = tasks.membership(project_id)
     items = [

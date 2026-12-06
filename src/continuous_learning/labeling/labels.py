@@ -3271,6 +3271,7 @@ class Labels:
         review_order: bool = False,
         useful_order: Sequence[str] | None = None,
         check: bool = False,
+        name: str | None = None,
     ) -> tuple[int, list[tuple[ImageRecord, LabelEntry | None]]]:
         """Give one page of the images of a project, filtered by label state or class in a type.
 
@@ -3312,6 +3313,8 @@ class Labels:
                 nothing. It replaces ``review_order``; the filter and the total stay the same.
             check: with ``suggested``, only the images to check: marked as having no object, with a suggested
                 box of a version (``review.is_check``).
+            name: when given (and not blank), only the images whose file name contains this text, ignoring
+                case; it composes (AND) with every other filter, ``role`` and ``marks`` included.
 
         Returns:
             The number of matching images and the page, in import order (the order of ``only`` when given,
@@ -3330,6 +3333,9 @@ class Labels:
         records: Collection[ImageRecord] = (
             known.values() if only is None else [known[item] for item in only if item in known]
         )
+        part = (name or "").strip().casefold()
+        if part:
+            records = [item for item in records if part in item.name.casefold()]
         entries = self._index(project_id, annotation_type).entries
         chosen: Sequence[ImageRecord] | Iterable[ImageRecord]
         levels = () if level is None else (level,) if isinstance(level, str) else tuple(level)
