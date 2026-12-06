@@ -3175,6 +3175,30 @@ def test_add_classes_of_the_overview_opens_settings_on_the_field_and_deleting_sp
             )
 
 
+def test_delete_project_texts_do_not_promise_a_trash_the_app_cannot_open():
+    """No text of the delete flow says the project goes to a trash or can be restored (#828)."""
+    for language in ("en", "pt"):
+        data = texts(language)
+        for key in (
+            "ui.project.menu.delete",
+            "ui.project.delete_confirm",
+            "ui.project.deleted",
+            "ui.project.danger.body",
+            "ui.project.delete_recover",
+        ):
+            assert not re.search(r"trash|lixeira", data[key], re.IGNORECASE), (language, key)
+
+
+def test_the_mask_option_follows_the_types_of_the_project_not_the_one_on_view():
+    """Detection first in a project that also has Segmentation still offers the masks (#827)."""
+    library = read_static("js", "components", "data-library.js")
+    assert "function offersMasks()" in library and "types.some((type) => !BOX_TYPES.has(type))" in library
+    assert (
+        "masks: offersMasks()" in library
+        and "folderDialog(project.id, tasks, started, offersMasks())" in library
+    )
+
+
 def test_the_first_drag_on_a_box_image_draws_and_the_how_to_shows_with_no_box_yet():
     """The default tool draws; the strip of an image with no box carries the one-time hint (#608)."""
     box = read_static("js", "components", "box-screen.js")
@@ -3280,7 +3304,7 @@ def test_the_final_detection_fixes_stay_in_the_scripts():
     assert "? [el(" in picker and "stepSize.replaceChildren(null" not in picker
     for name in ("task-dialogs.js", "folder-dialog.js"):
         assert "offerMasks" in read_static("js", "components", name)
-    assert "!BOX_TYPES.has(project.type)" in read_static("js", "components", "data-library.js")
+    assert "!BOX_TYPES.has(type)" in read_static("js", "components", "data-library.js")
     compare = read_static("js", "components", "compare-panel.js")
     assert "function keepApart()" in compare and "option.disabled" in compare
 

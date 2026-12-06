@@ -339,17 +339,17 @@ shrink) before the resize. The `group` of an image is the folder it came from (a
 Defect keep the mask of `expX.jpg` in `expX.png` in the same folder; imported as images they would fill the grid, and
 the black ones would be duplicates of each other. The import therefore pairs, conservatively, in two steps:
 
-1. By name (`find_pairs`, pure, one decision per candidate): a `.png`, `.tif` or `.tiff` file is a candidate mask of
+1. By name (`find_pairs`, pure, one decision per candidate): a `.png`, `.tif`, `.tiff` or `.bmp` file is a candidate mask of
    the image that has, with exactly one match and in this order, (a) the same base name in the same folder and another
-   extension that is not a mask extension (`a.jpg`, `a.png`), (b) the base name without a `_mask`, `-mask`, `_gt` or
-   `-gt` ending (`a.jpg`, `a_mask.png`; the image may be a PNG), (c) the same relative name in a parallel folder: the
+   extension that is not a mask extension (`a.jpg`, `a.png`), (b) the base name without a `_mask`, `-mask`, `_gt`,
+   `-gt`, `_label`, `-label`, `_segmentation` or `-segmentation` ending (`a.jpg`, `a_mask.png`, `Part0.jpg`, `Part0_label.bmp`; the image may be a PNG), (c) the same relative name in a parallel folder: the
    mask in a folder called `masks` or `mask`, the image at the same place in `images`, `imgs`, `image` or `img`.
    Names are compared ignoring case; several possible images make the mask ambiguous (not paired); a file matched as
    the mask of an image is never the image of another. An upload pairs only files of the same request, by the relative path the browser sent in the `paths` form field
    (one per file, same order; folders without `..`; the bare name when absent). The browser therefore groups a photo
    and its masks with the same rules (`upload-units.js`) and never splits them between batches.
 2. By content (`read_mask`), after the image is stored and its displayed size is known: the file must really be a
-   PNG or TIFF (any extension is checked against the format), have exactly the image's width and height, and either at
+   PNG, TIFF or BMP (any extension is checked against the format; a BMP is stored as a PNG with the same pixels), have exactly the image's width and height, and either at
    most 8 distinct values (binary, palette, 0/255 in RGB, a few class numbers; one value, a black mask, is fine) or
    up to 256 values of which the two most frequent hold at least 95% of the pixels (a binary mask whose edges were
    smoothed by a resize, as in the real dataset). Photographs have far more values and no dominant pair.

@@ -5,18 +5,20 @@ Datasets of segmentation keep the mask of a photo in a file of its own, often a 
 ones would be duplicates of each other. The import therefore pairs each candidate mask with an image in two
 steps, and is conservative in both: when in doubt a file is imported as an image (and counted in the report).
 
-1. **By name** (``find_pairs``): a file with the extension ``.png``, ``.tif`` or ``.tiff`` is a candidate mask
-   of the image that, in this order of rules and with exactly one match, has
+1. **By name** (``find_pairs``): a file with the extension ``.png``, ``.tif``, ``.tiff`` or ``.bmp`` is a
+   candidate mask of the image that, in this order of rules and with exactly one match, has
 
    - the same base name in the same folder and another extension (``a.jpg`` and ``a.png``; two files that
      both have a mask extension are not paired);
-   - the base name without a ``_mask``, ``-mask``, ``_gt`` or ``-gt`` ending (``a.jpg`` and ``a_mask.png``);
+   - the base name without a ``_mask``, ``-mask``, ``_gt``, ``-gt``, ``_label``, ``-label``, ``_segmentation``
+     or ``-segmentation`` ending (``a.jpg`` and ``a_mask.png``, or ``Part0.jpg`` and ``Part0_label.bmp``);
    - the same relative name in a parallel folder: the mask is inside a folder called ``masks`` (or ``mask``)
      and the image in the folder at the same place called ``images``, ``imgs``, ``image`` or ``img``
      (``set/masks/a.png`` and ``set/images/a.jpg``).
 
    Names are compared ignoring case. A mask that matches several images is ambiguous and is not paired.
-2. **By content** (``read_mask``), once the image is known: the file must be a PNG or TIFF of the same size as
+2. **By content** (``read_mask``), once the image is known: the file must be a PNG, TIFF or BMP (a BMP is kept
+   as a PNG with the same pixels) of the same size as
    the image (as displayed, EXIF orientation applied) and either at most ``MAX_VALUES`` distinct pixel
    values (binary, palette, 0/255 in RGB, a few class numbers) or, for a binary mask whose edges were smoothed
    by a resize, up to ``MAX_SPREAD`` values of which the two most frequent hold at least 95% of the pixels.
@@ -36,8 +38,9 @@ from PIL import Image, UnidentifiedImageError
 from continuous_learning.core.errors import ImageRefused
 from continuous_learning.data.thumbnails import read_image
 
-MASK_EXTENSIONS = frozenset({".png", ".tif", ".tiff"})
-MASK_SUFFIXES = ("_mask", "-mask", "_gt", "-gt")
+MASK_EXTENSIONS = frozenset({".png", ".tif", ".tiff", ".bmp"})
+MASK_SUFFIXES = ("_mask", "-mask", "_gt", "-gt", "_label", "-label", "_segmentation", "-segmentation")
+BMP_SUFFIX = ".bmp"
 MASK_FOLDERS = frozenset({"masks", "mask"})
 IMAGE_FOLDERS = ("images", "imgs", "image", "img")
 MAX_VALUES = 8  # most distinct pixel values of a mask
@@ -45,7 +48,7 @@ CONFIRMED_CACHE = 20_000  # pairs whose content check is remembered (a preview i
 MAX_SPREAD = 256  # most distinct values counted, for a mask with smoothed edges
 DOMINANT = 0.95  # share of the pixels the two main values hold in such a mask
 # Pillow format name -> extension kept in the store
-MASK_FORMATS = {"PNG": ".png", "TIFF": ".tiff"}
+MASK_FORMATS = {"PNG": ".png", "TIFF": ".tiff", "BMP": ".png"}  # a BMP is stored as a PNG
 INDEXED_MODES = frozenset({"1", "L", "P", "LA", "PA", "RGB", "RGBA"})  # counted by Pillow's colour table
 WIDE_MODES = frozenset({"I", "I;16", "I;16L", "I;16B", "I;16N", "F"})  # counted with NumPy
 
@@ -315,6 +318,30 @@ def _looks_like_mask(counts: list[int] | None) -> bool:
     return len(counts) <= MAX_VALUES or sum(counts[:2]) >= DOMINANT * sum(counts)
 
 
+def convert_bmp(source: Path, target: Path) -> None:
+    """Write a BMP mask as a PNG with the same pixels.
+
+    Args:
+        source: the BMP file.
+        target: where the PNG goes.
+
+    Raises:
+        ImageRefused: ``unreadable_file`` if the BMP cannot be read or the PNG cannot be written.
+    """
+    try:
+        with Image.open(source) as image:
+            image.save(target, format="PNG")
+    except (
+        OSError,
+        SyntaxError,
+        ValueError,
+        EOFError,
+        UnidentifiedImageError,
+        Image.DecompressionBombError,
+    ) as error:
+        raise ImageRefused("unreadable_file") from error
+
+
 def read_mask(path: Path, width: int, height: int) -> str | None:
     """Check by content that a file is the mask of an image of the given size.
 
@@ -324,8 +351,8 @@ def read_mask(path: Path, width: int, height: int) -> str | None:
         height: height of the image in pixels (as displayed).
 
     Returns:
-        The extension to store it with (``.png`` or ``.tiff``), or None when it is not a mask: not a PNG or
-        TIFF, another size, pixels that are not those of a mask, or a file that cannot be read.
+        The extension to store it with (``.png`` or ``.tiff``; ``.png`` for a BMP), or None when it is not a
+        mask: not a PNG, TIFF or BMP, another size, pixels that are not a mask's, or an unreadable file.
     """
     try:
         with Image.open(path) as image:

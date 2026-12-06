@@ -744,6 +744,20 @@ def test_suffix_names_and_masks_folders_are_recognised(store, pid, src, make_ima
     assert (names(report.added), report.masks, report.masks_unsure) == (["a.jpg", "b.jpg", "c.jpg"], 3, 0)
 
 
+def test_a_label_bmp_mask_is_kept_with_its_image_as_a_png(store, projects, pid, src, make_image):
+    """The KolektorSDD pair PartN.jpg and PartN_label.bmp is an image and its mask, not two images (#827)."""
+    make_image(src / "Part0.jpg", seed=1)
+    mask = write_mask(src / "Part0_label.bmp")
+    report = import_files(store, pid, src)
+    assert (names(report.added), report.masks, report.masks_unsure) == (["Part0.jpg"], 1, 0)
+    (record,) = store.load(pid).values()
+    (reference,) = record.masks
+    assert reference.ext == ".png" and reference.id == hash_file(mask)
+    with Image.open(store.mask_path(reference.id, reference.ext)) as stored, Image.open(mask) as original:
+        assert stored.format == "PNG" and stored.size == original.size
+        assert stored.convert("L").tobytes() == original.convert("L").tobytes()
+
+
 def test_two_masks_of_one_image_and_equal_masks_are_kept_by_content(store, pid, src, make_image):
     make_image(src / "a.jpg", seed=1)
     make_image(src / "b.jpg", seed=2)
@@ -797,7 +811,7 @@ def test_detection_can_be_turned_off(store, pid, src, make_image):
 
 def test_a_mask_that_matches_two_images_is_imported_as_an_image_and_counted(store, pid, src, make_image):
     make_image(src / "a.jpg", seed=1)
-    make_image(src / "a.bmp", seed=2)
+    make_image(src / "a.webp", seed=2)
     write_mask(src / "a.png")
     report = import_files(store, pid, src)
     assert (len(report.added), report.masks, report.masks_unsure) == (3, 0, 1)

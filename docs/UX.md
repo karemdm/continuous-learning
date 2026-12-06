@@ -154,7 +154,7 @@ Empty state pattern: icon + one sentence + one primary button + one link.
 **Projects** (`#/projects`): a table by default with the columns name (a link, with the description under it),
 type, classes (a row of small swatches, the names in their titles and in the text read by screen readers, and the
 number), images, labeled (count and percentage of the type worked on), updated and an actions menu (open, rename,
-edit description, **Delete project (goes to the trash)**). Above it, a search (name and description, all words),
+edit description, **Delete project**). Above it, a search (name and description, all words),
 a sort (updated, name, images; remembered) and a **List | Tiles** switch (remembered in the browser). A tile is
 280 px wide: name, two lines of description, type badge, swatches, counts and the update date; the whole tile
 opens the project. 40 projects fit in two screens at 1440 x 900. On phones a row becomes three lines (name; type and
@@ -209,8 +209,8 @@ measure the model and the suggestions of a model (lines with nothing are left ou
 job also says that a file another project uses stays on disk for that project, and that the model versions
 already made stay as they are (each one that kept the list of its training images says, in its card, how many of them no longer exist; a version made before the list was kept says so). A
 **job** delete adds that the later jobs move up by one number. A **project** delete (Projects row menu and Settings
-danger zone) keeps its button off until the person types the name of the project, and says the folder moves to the
-`trash` folder of the workspace, where it can be recovered by hand (its files stay in the store). While a job of the
+danger zone) keeps its button off until the person types the name of the project, and says the app cannot bring the
+project back: a copy of its data stays on disk (in the `trash` folder of the workspace) and can only be recovered by hand (its files stay in the store). While a job of the
 queue (an import, learning, a training, a prediction) uses the project, the dialog opens with the reason
 in words ("a training is running", never a job id) and the button off, before anything is asked or sent, and nothing
 is deleted; the same holds for a task or a job. The button of a delete is disabled while it runs, so a double
@@ -253,8 +253,8 @@ file chooser, many files), **drag and drop** anywhere on the page (a veil says "
 them" and names the project; the images inside a dropped folder are found, the other files in it are only counted
 in the report), and **Import a folder**, a dialog with one path field. The dialog says the folder is read from the
 computer where the app runs and nothing is uploaded; a path the server refuses is written under the field and the
-dialog stays open. Under the field a checkbox, **Detect segmentation masks** (on by default, remembered), keeps a PNG
-or TIFF that is the mask of a photo next to it (same name, `_mask` or `_gt` ending, or `masks` and `images`
+dialog stays open. Under the field a checkbox, **Detect segmentation masks** (on by default, remembered), keeps a PNG,
+TIFF or BMP that is the mask of a photo next to it (same name, `_mask`, `_gt`, `_label` or `_segmentation` ending, or `masks` and `images`
 folders; same size and only a few pixel values) with the photo instead of importing it as an image; its help text says
 that when in doubt the file is imported as an image. With no images the page is one large dashed drop zone with the three buttons (one **Add images** menu on phones); once there are images
 the **Import** menu sits at the top right (full width on phones).

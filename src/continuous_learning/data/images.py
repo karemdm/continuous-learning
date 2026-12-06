@@ -52,7 +52,7 @@ from continuous_learning.core.errors import (
 )
 from continuous_learning.core.storage import JsonObject, read_json, replace_file, write_json
 from continuous_learning.core.workspace import now_iso
-from continuous_learning.data.masks import Pairs, find_pairs, read_mask
+from continuous_learning.data.masks import BMP_SUFFIX, Pairs, convert_bmp, find_pairs, read_mask
 from continuous_learning.data.thumbnails import FORMATS, ImageInfo, read_image, thumb_name
 from continuous_learning.projects.projects import TRASH_FOLDER, Projects
 
@@ -999,7 +999,7 @@ class Images:
         """Copy a mask into the store when it is not there yet.
 
         Args:
-            path: the mask file.
+            path: the mask file (a BMP is converted to a PNG).
             mask_id: its id.
             extension: the extension to store it with.
 
@@ -1012,6 +1012,13 @@ class Images:
             return
         temp, _ = self._copy(path, mask_id, final.parent)
         try:
+            if path.suffix.lower() == BMP_SUFFIX:  # kept as a PNG: the store serves PNG and TIFF masks
+                converted = temp.with_name(f"{temp.name}.png")
+                try:
+                    convert_bmp(temp, converted)
+                finally:
+                    temp.unlink(missing_ok=True)
+                temp = converted
             replace_file(temp, final)
         except BaseException:
             temp.unlink(missing_ok=True)
