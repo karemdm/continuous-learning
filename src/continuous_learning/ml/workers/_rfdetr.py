@@ -183,13 +183,14 @@ class RfDetrEngine:
         torch, transformers = self.modules()
         torch.manual_seed(self.seed)
         config = getattr(transformers, self.CONFIG_CLASS)(**self.network_config(classes))
-        model = getattr(transformers, self.MODEL_CLASS)(config)
         if start is not None:
-            self.load_pretrained(model, start)
+            model = self.load_pretrained(transformers, config, start)
         elif pretrained and not self.random_weights:
             if not self.weights or not Path(str(self.weights)).is_file():
                 raise FileNotFoundError(f"weights file not found: {self.weights}")
-            self.load_pretrained(model, Path(str(self.weights)))
+            model = self.load_pretrained(transformers, config, Path(str(self.weights)))
+        else:
+            model = getattr(transformers, self.MODEL_CLASS)(config)
         if self.freeze_backbone:
             for name, parameter in model.named_parameters():
                 if name.startswith(BACKBONE_PREFIX):
@@ -197,23 +198,33 @@ class RfDetrEngine:
         self.model = model.to(self.device)
         self.make_optimiser()
 
-    def load_pretrained(self, model: Any, path: Path) -> None:
-        """Copy the pretrained tensors whose name and shape match; the class heads start new.
+    def load_pretrained(self, transformers: Any, config: Any, path: Path) -> Any:
+        """Build the network from a weights file; the class heads of another size start new.
+
+        ``from_pretrained`` renames the tensors of a checkpoint in the layout of the original authors (the
+        published RF-DETR weights) to the names of ``transformers``; copying the tensors by name would keep
+        almost none of them and train from random weights.
 
         Args:
-            model: the network.
-            path: the ``model.safetensors`` file.
+            transformers: the ``transformers`` module.
+            config: the configuration of the network.
+            path: the ``model.safetensors`` file (pretrained, or of an earlier version).
+
+        Returns:
+            The network.
         """
         load_file = importlib.import_module("safetensors.torch").load_file
-        stored: dict[str, Any] = load_file(str(path))
-        own = model.state_dict()
-        kept = {
-            name: tensor
-            for name, tensor in stored.items()
-            if name in own and tuple(own[name].shape) == tuple(tensor.shape)
-        }
-        self.dropped = sorted(set(stored) - set(kept))
-        model.load_state_dict(kept, strict=False)
+        model, info = getattr(transformers, self.MODEL_CLASS).from_pretrained(
+            None,
+            config=config,
+            state_dict=load_file(str(path)),
+            ignore_mismatched_sizes=True,
+            output_loading_info=True,
+            dtype=self.torch.float32,
+        )
+        mismatched = [key[0] if isinstance(key, tuple) else key for key in info.get("mismatched_keys", [])]
+        self.dropped = sorted({*info.get("unexpected_keys", []), *mismatched})
+        return model
 
     def plan(self, accumulate: int, epochs: int) -> None:
         """Set the batches per optimiser step and the epochs of the cosine schedule, before ``build``.

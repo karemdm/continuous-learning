@@ -1,0 +1,1 @@
+- Fine-tuning (RF-DETR, D-FINE): the pretrained weights load through the key renaming of `transformers`; the published RF-DETR weights are in the layout of their authors, so before almost none of them loaded and RF-DETR trained from random weights (#734).

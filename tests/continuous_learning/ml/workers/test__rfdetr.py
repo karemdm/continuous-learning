@@ -1,4 +1,4 @@
-"""The NumPy parts of the RF-DETR engine: the input resolution, the queries turned into boxes, the config."""
+"""The RF-DETR engine: the input resolution, the queries turned into boxes, the config, the weights."""
 
 import sys
 from pathlib import Path
@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from continuous_learning.ml.components import Components
 from continuous_learning.ml.runner import RUN_SCRIPT
 
 sys.path.insert(0, str(Path(RUN_SCRIPT).parent))
@@ -71,3 +72,29 @@ def test_the_plan_sets_the_batches_per_step_and_the_epochs_of_the_schedule():
     assert (engine.accumulate, engine.epochs) == (3, 43)
     engine.plan(0, 0)
     assert (engine.accumulate, engine.epochs) == (1, 1)
+
+
+@pytest.mark.ml
+def test_a_checkpoint_in_the_layout_of_the_authors_loads_with_new_class_heads(tmp_path):
+    torch = pytest.importorskip("torch")
+    transformers = pytest.importorskip("transformers")
+    save_file = pytest.importorskip("safetensors.torch").save_file
+    revert_weight_conversion = pytest.importorskip("transformers.core_model_loading").revert_weight_conversion
+    component = Components().get("rfdetr")
+    config = component.variant_config(component.variant("nano"))
+    size = config.pop("resolution")
+    torch.manual_seed(1)
+    source = transformers.RfDetrForObjectDetection(transformers.RfDetrConfig(**config, num_labels=3))
+    stored = revert_weight_conversion(source, source.state_dict())
+    assert any(name.startswith("backbone.0.") for name in stored)  # the published layout, not the model's
+    save_file(
+        {name: value.contiguous() for name, value in stored.items()}, str(tmp_path / "model.safetensors")
+    )
+    detector = {"config": config, "size": size, "weights": str(tmp_path / "model.safetensors")}
+    engine = _rfdetr.RfDetrEngine({"component": {"detector": detector}})
+    engine.build(["c001"], pretrained=True)
+    loaded = engine.model.state_dict()
+    expected = source.state_dict()
+    same = [name for name in loaded if torch.equal(loaded[name], expected[name])]
+    assert len(same) > 0.9 * len(loaded)
+    assert "class_embed.weight" not in same and "class_embed.weight" in engine.dropped
