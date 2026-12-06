@@ -145,6 +145,7 @@ from continuous_learning.labeling.label_index import (
     save_cache,
     scan,
 )
+from continuous_learning.labeling.mask_answer import review_many_masks, undo_masks
 from continuous_learning.labeling.mask_files import prune, remove_image, resolve, write_mask
 from continuous_learning.labeling.mask_review import (
     KINDS as MASK_SUGGESTION_KINDS,
@@ -2214,6 +2215,10 @@ class Labels:
             return self._review_box(
                 project_id, image_id, rev, ops, batch, annotation_type, run, use_as_example
             )
+        if annotation_type in SHAPE_TYPES:
+            if use_as_example:
+                raise InvalidRequest("use_as_example")
+            return self._review_mask(project_id, image_id, rev, ops, batch, annotation_type, run)
         if len(ops) != 1:
             raise InvalidRequest("ops")
         (op,) = ops
@@ -2283,6 +2288,8 @@ class Labels:
         """
         if annotation_type in BOX_TYPES:
             return self._undo_box(project_id, image_id, rev, annotation_type)
+        if annotation_type in SHAPE_TYPES:
+            return self._undo_mask(project_id, image_id, rev, annotation_type)
         ensure_image_class_type(annotation_type)
         with self.projects.lock(project_id):
             require_type(self.projects.get(project_id), annotation_type)
@@ -2330,7 +2337,8 @@ class Labels:
         The rejections stay in ``rejected_suggestions`` with ``forgotten_at``, so the history still says what
         happened; a forgotten one no longer changes the next suggestion. The suggestion on the image now is
         not rewritten: the next version (or the version made current) offers the class again. In a type of
-        boxes the rejected boxes of the class are forgotten: the next suggestions may offer them again.
+        boxes the rejected boxes of the class are forgotten: the next suggestions may offer them again; in the
+        segmentation type the rejected masks and regions of the class.
 
         Args:
             project_id: the project id.
@@ -2356,9 +2364,15 @@ class Labels:
             WriteFailed: if the file stays locked by another program.
             DiskFull: if the disk has no space left.
         """
-        if annotation_type not in BOX_TYPES:
+        if annotation_type not in OBJECT_TYPES:
             ensure_image_class_type(annotation_type)
-        kind = BOX_KIND if annotation_type in BOX_TYPES else SUGGESTION_KIND
+        kinds = (
+            {BOX_KIND}
+            if annotation_type in BOX_TYPES
+            else set(MASK_SUGGESTION_KINDS)
+            if annotation_type in SHAPE_TYPES
+            else {SUGGESTION_KIND}
+        )
         with self.projects.lock(project_id):
             require_type(self.projects.get(project_id), annotation_type)
             self._ensure_image(project_id, image_id)
@@ -2367,7 +2381,7 @@ class Labels:
             items: list[JsonObject] = []
             touched = False
             for item in current.rejected_suggestions:
-                same = item.get("class") == class_id and item.get("kind", SUGGESTION_KIND) == kind
+                same = item.get("class") == class_id and item.get("kind", SUGGESTION_KIND) in kinds
                 if same and restore and item.get("forgotten_at") is not None:
                     item = {key: value for key, value in item.items() if key != "forgotten_at"}
                     touched = True
@@ -2476,6 +2490,104 @@ class Labels:
                 updated=updated,
                 complete=block.complete,
                 absent=block.absent,
+            )
+            self._store(project_id, stored.with_record(changed), annotation_type)
+            return changed
+
+    def _review_mask(
+        self,
+        project_id: str,
+        image_id: str,
+        rev: int,
+        ops: Sequence[ReviewOp],
+        batch: bool,
+        annotation_type: str,
+        run: str | None = None,
+    ) -> LabelRecord:
+        """Answer suggested masks or regions of an image (``Labels.review`` for the segmentation type).
+
+        The PNG files of new objects are written before the label, and the files nothing points at are
+        removed after it (``_store``). The answer is one write whatever the number of objects it adds.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            rev: the revision of the label in the annotation type that the client saw.
+            ops: the answers: the same action on one or more suggestions, written together.
+            batch: True for the batch action.
+            annotation_type: the annotation type of polygons and masks.
+            run: the run of the suggestion the screen showed; another run stored under that id means a newer
+                version replaced it (``SuggestionChanged``). None skips the check.
+
+        Returns:
+            The label as written, with the next revision.
+        """
+        with self.projects.lock(project_id):
+            project = self.projects.get(project_id)
+            require_type(project, annotation_type)
+            for op in ops:
+                if op.action == CORRECT and op.class_id is not None:
+                    find(project, op.class_id, annotation_type)
+            record = self.images.load(project_id).get(image_id)
+            if record is None:
+                raise ImageNotFound(image_id)
+            stored, current = self._checked(project_id, image_id, annotation_type, rev)
+            stamp = now_iso()
+            for op in ops:
+                shown = next(
+                    (item for item in current.suggestions if item.get("id") == op.suggestion_id), None
+                )
+                if run is not None and shown is not None and shown.get("run") != run:
+                    raise SuggestionChanged(
+                        image_id, shown.get("model"), shown.get("run"), changed_guess(current, shown)
+                    )
+            load = partial(self._mask_pixels, project_id, image_id, width=record.width, height=record.height)
+            answer = review_many_masks(box_block(current), ops, batch, stamp, image_id, load)
+            folder = self.projects.path_of(project_id)
+            for name, data in answer.files.items():
+                write_mask(folder, image_id, name, data)
+            block = answer.block
+            seen = (
+                current.reference
+                if ops[0].action == REJECT
+                else self._after_label(current.reference, None, stamp)
+            )
+            changed = replace(
+                current,
+                rev=current.rev + 1,
+                objects=block.objects,
+                suggestions=block.suggestions,
+                rejected_suggestions=block.rejected_suggestions,
+                updated=answer.updated,
+                reference=seen,
+            )
+            self._store(project_id, stored.with_record(changed), annotation_type)
+            return changed
+
+    def _undo_mask(self, project_id: str, image_id: str, rev: int, annotation_type: str) -> LabelRecord:
+        """Take back the last answer to a suggested mask or region (``Labels.undo_review`` for segmentation).
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            rev: the revision of the label in the annotation type that the client saw.
+            annotation_type: the annotation type of polygons and masks.
+
+        Returns:
+            The label as written, with the next revision.
+        """
+        with self.projects.lock(project_id):
+            require_type(self.projects.get(project_id), annotation_type)
+            self._ensure_image(project_id, image_id)
+            stored, current = self._checked(project_id, image_id, annotation_type, rev)
+            block, updated = undo_masks(box_block(current), current.updated, now_iso())
+            changed = replace(
+                current,
+                rev=current.rev + 1,
+                objects=block.objects,
+                suggestions=block.suggestions,
+                rejected_suggestions=block.rejected_suggestions,
+                updated=updated,
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed

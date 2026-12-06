@@ -3,9 +3,11 @@
 A new version can land while a person reviews (by a click or by learning on its own): it replaces the stored
 suggestion under the same id ``s1`` and does not change ``rev``. An answer carries the run of the suggestion
 the screen showed; when the stored one comes from another run, the answer is refused and nothing is written,
-so the label never holds a class that the person did not see. The anomaly type shares the guard.
+so the label never holds a class that the person did not see. The anomaly and segmentation types share the
+guard.
 """
 
+import numpy as np
 import pytest
 
 from continuous_learning.core.errors import SuggestionChanged
@@ -13,6 +15,7 @@ from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import ImageRecord, Images
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.labeling.mask_review import MaskGuess
 from continuous_learning.labeling.review import ACTIONS, CORRECT, ReviewOp
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
@@ -70,3 +73,20 @@ def test_an_answer_to_a_replaced_anomaly_suggestion_writes_nothing(setup, action
     after = labels.get(pid, IMAGE, annotation_type="anomaly")
     assert after == before
     assert after.class_label is None and after.rejected_suggestions == ()
+
+
+@pytest.mark.parametrize("action", ACTIONS)
+def test_an_answer_to_a_replaced_mask_suggestion_writes_nothing(setup, action):
+    labels, pid = setup
+    labels.projects.add_type(pid, "segmentation")
+    Classes(labels.projects).add(pid, "Cell", annotation_type="segmentation")
+    first = [MaskGuess("c004", np.ones((1, 1), dtype=bool), 0.9, "likely")]
+    labels.suggest_masks_many(pid, [(IMAGE, first, 2, "j0002")], kind="mask", annotation_type="segmentation")
+    labels.suggest_masks_many(pid, [(IMAGE, first, 3, "j0003")], kind="mask", annotation_type="segmentation")
+    before = labels.get(pid, IMAGE, annotation_type="segmentation")
+    op = ReviewOp("s1", action, "c004" if action == CORRECT else None)
+    with pytest.raises(SuggestionChanged):
+        labels.review(pid, IMAGE, before.rev, [op], annotation_type="segmentation", run="j0002")
+    after = labels.get(pid, IMAGE, annotation_type="segmentation")
+    assert after == before
+    assert after.objects == () and after.rejected_suggestions == ()

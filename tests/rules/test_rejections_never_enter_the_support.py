@@ -3,13 +3,16 @@
 In the anomaly type the support is what builds the bank of Normal images, so a rejection never enters it.
 """
 
+import numpy as np
 import pytest
 
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import ImageRecord, Images
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.labeling.mask_review import MaskGuess
 from continuous_learning.labeling.review import ReviewOp
+from continuous_learning.labeling.shapes import MASK, ShapeInput
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
@@ -65,3 +68,19 @@ def test_a_rejected_anomaly_suggestion_never_becomes_an_example(setup):
     for image_id in IDS[1:]:
         labels.review(pid, image_id, 0, [ReviewOp("s1", "reject")], annotation_type="anomaly")
     assert labels.support(pid, annotation_type="anomaly") == before == {IDS[0]: normal}
+
+
+def test_a_rejected_mask_suggestion_never_becomes_an_example(setup):
+    labels, pid = setup
+    labels.projects.add_type(pid, "segmentation")
+    Classes(labels.projects).add(pid, "Cell", annotation_type="segmentation")
+    kept = [ShapeInput(None, "c004", MASK, mask=np.ones((1, 1), dtype=bool))]
+    labels.set_shapes(pid, IDS[0], kept, 0, annotation_type="segmentation", complete=True)
+    before = labels.shape_dataset(pid)
+    guesses = [MaskGuess("c004", np.ones((1, 1), dtype=bool), 0.9, "likely")]
+    answers = [(image_id, guesses, 1, "j1") for image_id in IDS[1:]]
+    labels.suggest_masks_many(pid, answers, kind="mask", annotation_type="segmentation")
+    for image_id in IDS[1:]:
+        labels.review(pid, image_id, 0, [ReviewOp("s1", "reject")], annotation_type="segmentation")
+    assert labels.shape_dataset(pid) == before
+    assert [line["image_id"] for line in before] == [IDS[0]]

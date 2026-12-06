@@ -807,9 +807,15 @@ def mask_paths(objects: Sequence[JsonObject]) -> set[str]:
         objects: stored objects (labels, suggestions or a reference).
 
     Returns:
-        The ``png`` of every object that has one.
+        The ``png`` of every object that has one, and the ``png`` its ``from`` keeps (the suggestion an answer
+        was made from, which Undo gives back).
     """
-    return {str(item["png"]) for item in objects if isinstance(item.get("png"), str)}
+    found = {str(item["png"]) for item in objects if isinstance(item.get("png"), str)}
+    for item in objects:
+        origin = item.get("from")
+        if isinstance(origin, dict) and isinstance(origin.get("png"), str):
+            found.add(str(origin["png"]))
+    return found
 
 
 def kept_shape(item: JsonObject) -> ShapeInput:

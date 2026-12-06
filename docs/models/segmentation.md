@@ -161,6 +161,16 @@ its pixels overlap the union of the objects of the class by IoU 0.5); every othe
 rejected suggestion is kept, and a later guess of the same class that overlaps it by IoU 0.5 is left out until the
 rejection is forgotten.
 
+**Review.** A person answers one suggestion at a time, as for boxes. *Accept* adds the suggestion to the label as
+`confirmed` (`accepted_batch` for "Accept Likely in this image", which answers several suggestions in one write);
+*Correct* adds it as `corrected` with another class, with pixels the person edited, or both; *Reject* keeps it in
+`rejected_suggestions` and never makes a label. A mask becomes one mask object; a region is answered as one unit
+and becomes one mask object per connected part (two pixels that share an edge are in the same part). Every object
+keeps `from` (model, run, level, class, score, the suggestion and its PNG), so *Undo* gives the suggestion back as
+the model made it, even when the pixels were edited. A class marked "not here" on the image refuses an object of its
+class (`absent_has_shapes`), and an answer to a suggestion that a newer version replaced is refused
+(`suggestion_changed`) with nothing written. *Forget* on a class takes back its rejected masks and regions.
+
 A version has its card (family, output, parameters, counts, split, levels, artefact, timing), its `answers.json` (per
 image the class, score, level, box and area of each suggestion, without pixels) and, while no version was made
 current, writes the suggestions; once a person made one current only that version does. Predict runs the current

@@ -47,6 +47,9 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+import numpy as np
+from numpy.typing import NDArray
+
 from continuous_learning.labeling.label_index import LabelEntry
 
 LIKELY = "likely"
@@ -79,12 +82,15 @@ class ReviewOp:
         class_id: the class chosen instead, for ``correct`` (None otherwise).
         bbox: boxes only: the box the person moved or resized before answering, relative ``[x, y, w, h]``
             (None keeps the suggested one).
+        mask: masks and regions only, for ``correct``: the pixels after the person edited the suggestion,
+            ``(height, width)`` booleans (None keeps the suggested pixels).
     """
 
     suggestion_id: str
     action: str
     class_id: str | None = None
     bbox: tuple[float, float, float, float] | None = None
+    mask: NDArray[np.bool_] | None = None
 
 
 @dataclass(frozen=True)

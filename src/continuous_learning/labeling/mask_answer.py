@@ -1,0 +1,363 @@
+"""Answering suggested masks and regions: accept, correct, reject and undo, one review unit at a time.
+
+The suggestions of a segmentation model (``mask_review.py``) wait in the label of the image, apart from the
+objects. A person answers one at a time, as for boxes (``box_review.py``):
+
+- ``accept`` adds the suggestion to the label as ``confirmed`` (``accepted_batch`` for the batch action,
+  "Accept Likely in this image"): a ``mask`` becomes one mask object, a ``region`` becomes one mask object per
+  connected part of its pixels. Each object keeps ``from``: model, run, level, class, score, the id and the
+  PNG of the suggestion, so Undo gives it back as it was;
+- ``correct`` adds it as ``corrected`` with another class of the type, with pixels the person edited first
+  (``ReviewOp.mask``), or both; naming the suggested class with no edit is an ``accept``;
+- ``reject`` moves the suggestion to ``rejected_suggestions`` with ``rejected_at``: kept, never a label; the
+  next suggestions leave out a mask of the same class that overlaps it (IoU ``MASK_IOU``) until a person
+  forgets it.
+
+A write records ``updated.via`` and ``updated.suggestion`` (or ``updated.suggestions`` for several answered
+together), so ``undo_masks`` takes the last answer back: the objects it added go and the suggestion returns,
+or the rejected suggestion returns. A class marked "not here" on the image refuses an object of its class
+(``absent_has_shapes``).
+"""
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
+
+from continuous_learning.core.errors import (
+    AbsentHasShapes,
+    InvalidRequest,
+    MaskInvalid,
+    NoSuggestion,
+    NothingToUndo,
+    ShapeDegenerate,
+)
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.labeling.box_review import (
+    ACCEPTED_BATCH,
+    BATCH,
+    CONFIRMED,
+    CORRECTED,
+    HISTORY_MAX,
+    HUMAN,
+    BoxBlock,
+    suggestion_rank,
+)
+from continuous_learning.labeling.boxes import next_id
+from continuous_learning.labeling.mask_files import relative_path
+from continuous_learning.labeling.mask_parts import connected_parts
+from continuous_learning.labeling.mask_review import KIND_MASK, KINDS
+from continuous_learning.labeling.review import ACCEPT, CORRECT, REJECT, UNDO, ReviewOp
+from continuous_learning.labeling.shapes import MASK, Mask, encode_png, mask_extent, mask_name
+
+PARTS_MAX = 1000  # the most objects one region makes when it is accepted
+
+__all__ = ["PARTS_MAX", "MaskAnswer", "review_many_masks", "review_mask", "undo_masks"]
+
+
+@dataclass(frozen=True)
+class MaskAnswer:
+    """What an answer gives: the block after it, its ``updated`` and the PNG files to write before the label.
+
+    Attributes:
+        block: the block of the label after the answer.
+        updated: the ``updated`` of the write.
+        files: the bytes of each new PNG by file name (``masks/<image id>/<name>`` is the ``png``).
+    """
+
+    block: BoxBlock
+    updated: JsonObject
+    files: dict[str, bytes]
+
+
+def origin_of(guess: JsonObject) -> JsonObject:
+    """Give the ``from`` of an object made from a suggestion: what the person saw.
+
+    Args:
+        guess: the suggestion.
+
+    Returns:
+        ``{model, run, level, class, score, kind, suggestion, png, bbox, area}``; the last three are the
+        suggestion as the model made it, so Undo gives it back even when the person edited the pixels.
+    """
+    return {
+        "model": guess.get("model"),
+        "run": guess.get("run"),
+        "level": guess.get("level"),
+        "class": guess.get("class"),
+        "score": guess.get("score"),
+        "kind": guess.get("kind"),
+        "suggestion": guess.get("id"),
+        "png": guess.get("png"),
+        "bbox": guess.get("bbox"),
+        "area": guess.get("area"),
+    }
+
+
+def pieces_of(
+    guess: JsonObject, edited: Mask | None, load: Callable[[JsonObject], Mask]
+) -> list[tuple[JsonObject, Mask | None]]:
+    """Give the geometry of each object an accepted suggestion becomes.
+
+    Args:
+        guess: the suggestion.
+        edited: the pixels the person edited, or None.
+        load: reads the pixels of a suggestion (the PNG file of the stored suggestion).
+
+    Returns:
+        ``({png, bbox, area}, pixels)`` per object; ``pixels`` is None when the object keeps the file of the
+        suggestion (a mask nobody edited, or a region with one part nobody edited); otherwise ``png`` is
+        empty until the caller names the new file.
+
+    Raises:
+        MaskInvalid: if the edited pixels are not of the size of the image.
+        ShapeDegenerate: if the edited pixels are empty.
+        InvalidRequest: if a region has more than ``PARTS_MAX`` parts.
+    """
+    kept: JsonObject = {key: guess[key] for key in ("png", "bbox", "area")}
+    if edited is None and guess.get("kind") == KIND_MASK:
+        return [(kept, None)]
+    base = load(guess)
+    if edited is not None:
+        if edited.shape != base.shape:
+            raise MaskInvalid(0)
+        if not edited.any():
+            raise ShapeDegenerate(0)
+    pixels = base if edited is None else edited
+    parts: list[Mask] = []
+    for part in [pixels] if guess.get("kind") == KIND_MASK else connected_parts(pixels):
+        parts.append(part)
+        if len(parts) > PARTS_MAX:
+            raise InvalidRequest("mask")
+    if edited is None and len(parts) == 1:
+        return [(kept, None)]
+    pieces: list[tuple[JsonObject, Mask | None]] = []
+    for part in parts:
+        bbox, area = mask_extent(part)
+        pieces.append(({"png": "", "bbox": bbox, "area": area}, part))
+    return pieces
+
+
+def object_of(
+    object_id: str, class_id: str, geometry: JsonObject, source: str, stamp: str, origin: JsonObject
+) -> JsonObject:
+    """Build the stored mask object an answer adds.
+
+    Args:
+        object_id: the id of the object.
+        class_id: its class.
+        geometry: ``{png, bbox, area}``.
+        source: the provenance (``confirmed``, ``corrected`` or ``accepted_batch``).
+        stamp: the time of the write.
+        origin: the ``from`` of the object.
+
+    Returns:
+        The object, with ``via: batch`` for ``accepted_batch``.
+    """
+    made: JsonObject = {
+        "id": object_id,
+        "kind": MASK,
+        "class": class_id,
+        **geometry,
+        "source": source,
+        "at": stamp,
+    }
+    if source == ACCEPTED_BATCH:
+        made["via"] = BATCH
+    made["from"] = origin
+    return made
+
+
+def review_mask(
+    block: BoxBlock,
+    op: ReviewOp,
+    batch: bool,
+    stamp: str,
+    image_id: str,
+    load: Callable[[JsonObject], Mask],
+) -> MaskAnswer:
+    """Answer one suggested mask or region: accept it, correct it or reject it.
+
+    Args:
+        block: the segmentation block before the answer.
+        op: the answer; ``class_id`` (for ``correct``) must already be a class of the type; ``mask`` is the
+            pixels after the person edited them (``correct`` only).
+        batch: True for the batch action (``accept`` only): the objects are ``accepted_batch``.
+        stamp: the time of the write.
+        image_id: the image id.
+        load: reads the pixels of a stored suggestion.
+
+    Returns:
+        The block after the answer, its ``updated`` (``{by, at, via, suggestion}``) and the PNG files.
+
+    Raises:
+        InvalidRequest: if the action is unknown, ``batch`` is used for anything but ``accept``, ``bbox`` or
+            ``mask`` comes where it does not belong, or ``correct`` changes neither the class nor the pixels.
+        NoSuggestion: if the image has no live mask or region suggestion with that id.
+        AbsentHasShapes: if the object would have a class marked "not here" on the image.
+        MaskInvalid: if edited pixels are not of the size of the image.
+        ShapeDegenerate: if edited pixels are empty.
+    """
+    if op.action not in (ACCEPT, CORRECT, REJECT) or (batch and op.action != ACCEPT):
+        raise InvalidRequest("action")
+    if op.bbox is not None:
+        raise InvalidRequest("bbox")
+    if op.mask is not None and op.action != CORRECT:
+        raise InvalidRequest("mask")
+    guess = next(
+        (
+            item
+            for item in block.suggestions
+            if item.get("id") == op.suggestion_id and item.get("kind") in KINDS
+        ),
+        None,
+    )
+    if guess is None:
+        raise NoSuggestion(op.suggestion_id)
+    left = tuple(item for item in block.suggestions if item is not guess)
+    if op.action == REJECT:
+        rejected = (*block.rejected_suggestions, {**guess, "rejected_at": stamp})[-HISTORY_MAX:]
+        updated: JsonObject = {"by": HUMAN, "at": stamp, "via": REJECT, "suggestion": op.suggestion_id}
+        return MaskAnswer(replace(block, suggestions=left, rejected_suggestions=rejected), updated, {})
+    suggested = str(guess.get("class") or "")
+    if op.action == ACCEPT:
+        class_id, source = suggested, ACCEPTED_BATCH if batch else CONFIRMED
+    else:
+        changed_class = op.class_id is not None and op.class_id != suggested
+        if not changed_class and op.mask is None:
+            raise InvalidRequest("class_id")
+        class_id, source = (op.class_id if changed_class and op.class_id else suggested), CORRECTED
+    if class_id in block.absent:
+        raise AbsentHasShapes(class_id)
+    taken = {str(item["id"]) for item in block.objects if "id" in item}
+    objects: list[JsonObject] = []
+    files: dict[str, bytes] = {}
+    origin = origin_of(guess)
+    for geometry, pixels in pieces_of(guess, op.mask, load):
+        object_id = next_id(taken)
+        taken.add(object_id)
+        if pixels is not None:
+            name = mask_name(object_id, pixels)
+            files[name] = encode_png(pixels)
+            geometry = {**geometry, "png": relative_path(image_id, name)}
+        objects.append(object_of(object_id, class_id, geometry, source, stamp, origin))
+    updated = {"by": source, "at": stamp, "via": op.action, "suggestion": op.suggestion_id}
+    return MaskAnswer(replace(block, objects=(*block.objects, *objects), suggestions=left), updated, files)
+
+
+def review_many_masks(
+    block: BoxBlock,
+    ops: Sequence[ReviewOp],
+    batch: bool,
+    stamp: str,
+    image_id: str,
+    load: Callable[[JsonObject], Mask],
+) -> MaskAnswer:
+    """Answer several suggestions of one image in one write ("Accept Likely in this image").
+
+    Every answer is the same action on a different suggestion; they are applied in order and the image is
+    written once.
+
+    Args:
+        block: the segmentation block before the answers.
+        ops: the answers (at least one).
+        batch: True for the batch action (``accept`` only).
+        stamp: the time of the write.
+        image_id: the image id.
+        load: reads the pixels of a stored suggestion.
+
+    Returns:
+        The block after the answers, its ``updated`` (with ``suggestions``, the ids answered, when there is
+        more than one, so ``undo_masks`` takes them all back together) and the PNG files to write.
+
+    Raises:
+        InvalidRequest: if there is no answer, the answers are not all the same action, a suggestion is
+            answered twice, or ``review_mask`` refuses one of them.
+        NoSuggestion: if one of the suggestions is not live on the image.
+        AbsentHasShapes: if an object would have a class marked "not here" on the image.
+    """
+    if not ops or len({item.action for item in ops}) != 1:
+        raise InvalidRequest("ops")
+    ids = [item.suggestion_id for item in ops]
+    if len(set(ids)) != len(ids):
+        raise InvalidRequest("ops")
+    answer = MaskAnswer(block, {}, {})
+    files: dict[str, bytes] = {}
+    for item in ops:
+        answer = review_mask(answer.block, item, batch, stamp, image_id, load)
+        files |= answer.files
+    updated = {**answer.updated, "suggestion": ids[0], "suggestions": ids} if len(ids) > 1 else answer.updated
+    return MaskAnswer(answer.block, updated, files)
+
+
+def undo_one(block: BoxBlock, via: str, unit: str) -> BoxBlock:
+    """Take back one answer: its objects go and the suggestion returns, or the rejection is withdrawn.
+
+    Args:
+        block: the segmentation block now.
+        via: the answer (``accept``, ``correct`` or ``reject``).
+        unit: the id of the suggestion that was answered.
+
+    Returns:
+        The block with the suggestion back.
+
+    Raises:
+        NothingToUndo: if the objects the answer added are gone, or the rejection is gone.
+    """
+    if via == REJECT:
+        back = next((item for item in reversed(block.rejected_suggestions) if item.get("id") == unit), None)
+        if back is None:
+            raise NothingToUndo(unit)
+        restored = {key: value for key, value in back.items() if key != "rejected_at"}
+        rejected = tuple(item for item in block.rejected_suggestions if item is not back)
+        suggestions = tuple(sorted((*block.suggestions, restored), key=suggestion_rank))
+        return replace(block, suggestions=suggestions, rejected_suggestions=rejected)
+    made = [
+        item
+        for item in block.objects
+        if item.get("kind") == MASK
+        and isinstance(item.get("from"), dict)
+        and item["from"].get("suggestion") == unit
+    ]
+    if not made:
+        raise NothingToUndo(unit)
+    origin = made[0]["from"]
+    restored = {
+        "id": unit,
+        "kind": origin.get("kind") or KIND_MASK,
+        "class": origin.get("class"),
+        "png": origin.get("png"),
+        "bbox": origin.get("bbox"),
+        "area": origin.get("area"),
+        "score": origin.get("score"),
+        "level": origin.get("level"),
+        "model": origin.get("model"),
+        "run": origin.get("run"),
+    }
+    objects = tuple(item for item in block.objects if not any(item is each for each in made))
+    suggestions = tuple(sorted((*block.suggestions, restored), key=suggestion_rank))
+    return replace(block, objects=objects, suggestions=suggestions)
+
+
+def undo_masks(block: BoxBlock, updated: JsonObject | None, stamp: str) -> tuple[BoxBlock, JsonObject]:
+    """Take back the last answer to a suggested mask or region (or to several at once).
+
+    Args:
+        block: the segmentation block now.
+        updated: its ``updated``, which says which answer was last and for which suggestion or suggestions.
+        stamp: the time of the write.
+
+    Returns:
+        The block after the undo and its ``updated`` (``via: undo``).
+
+    Raises:
+        NothingToUndo: if the last write of the image is not an answer to a suggested mask or region, or the
+            objects it added were removed since.
+    """
+    via = (updated or {}).get("via")
+    unit = (updated or {}).get("suggestion")
+    many = (updated or {}).get("suggestions")
+    if unit is None or via not in (ACCEPT, CORRECT, REJECT):
+        raise NothingToUndo(str(unit))
+    units = [str(item) for item in many] if isinstance(many, list) and many else [str(unit)]
+    for each in reversed(units):
+        block = undo_one(block, str(via), each)
+    return block, {"by": HUMAN, "at": stamp, "via": UNDO}
