@@ -246,6 +246,9 @@
 .sg-box.is-pending { opacity: 0.45; pointer-events: none; }
 /* a suggested mask or region: its pixels are the fill (the colour of its class); the dashed box only frames them */
 .sg-fill { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; pointer-events: none; image-rendering: pixelated; }
+/* the pad of the brush on a suggested mask (Correct): it covers the image and takes the pointer, so a stroke can start anywhere */
+.sg-paint { position: absolute; inset: 0; z-index: 4; pointer-events: auto; cursor: crosshair; touch-action: none; }
+.sg-paint .brush-ring { z-index: 5; }
 .sg-box.sg-mask { cursor: pointer; }
 .sg-box.sg-mask.is-selected { background: transparent; }
 /* white line, black line and the dashed line of the level between them, each a constant number of screen pixels */

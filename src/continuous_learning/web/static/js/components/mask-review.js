@@ -11,6 +11,10 @@
  * `suggestion_changed`) or another tab (409 `label_conflict`) reads the image again. One toast per answer offers Undo,
  * and Ctrl+Z takes the last answer of the image back with the route of the server.
  *
+ * In Correct the person can also paint and erase the pixels of the suggestion (`mask-fix.js`): the answer then carries
+ * the edited pixels as a PNG of the size of the image and the object is saved as `corrected`; Esc gives the pixels back
+ * as the model made them, and Ctrl+Z takes the strokes back one by one before the answer.
+ *
  * The slider and the level toggles only filter, and only when the version gives real scores (`provides_scores`):
  * a filtered suggestion is not drawn, not walked and not answered by the keys, but it stays in the label file.
  * "Accept Likely in this image" answers the Likely suggestions that are shown, as `accepted_batch`, in one request and
@@ -28,6 +32,8 @@ import { boxesUnder, clickTarget, drawOrder, pressTarget } from "./box-pick.js";
 import { keepChipsInside } from "./chip-fit.js";
 import { channels } from "./mask-layer.js";
 import { createSuggestions } from "./label-suggestion.js";
+import { createMaskFix } from "./mask-fix.js";
+import { anySet, rescaleSet, rgbaOfSet } from "./mask-fix-pixels.js";
 import { levelText, suggestionChip } from "./provenance-chip.js";
 
 const DENSE_FROM = 3;  // from this many suggestions only the selected or hovered one shows its tag; the others a small tick
@@ -87,6 +93,23 @@ export function createMaskReview({ host, projectId, type, session, classOf, imag
   const visible = (item) => shown(item) && !hiddenIds.has(item.id);
   const reachable = () => waiting().filter(visible);
   const classIdOf = (item) => edits.get(item.id) ?? item.class_id;
+  /** The brush of Correct: it paints the pixels of the selected suggestion while the person corrects it. */
+  const fix = createMaskFix({
+    target: () => (editing ? items.find((item) => item.id === selectedId && !item.pending && item.set) ?? null : null),
+    image: () => size,
+    onEdit: (item, done) => {
+      if (!edits.has(item.id)) {
+        edits.set(item.id, classIdOf(item));
+      }
+      item.fillKey = null;
+      if (done) {
+        render();
+      } else {
+        fillOf(item);
+      }
+    },
+    onTool: () => render(),
+  });
 
   /**
    * Say what a suggested mask or region is, for a screen reader and the tooltip.
@@ -243,7 +266,8 @@ export function createMaskReview({ host, projectId, type, session, classOf, imag
     const drawn = drawOrder(items.filter(visible).map((item) => ({ id: item.id, bbox: item.bbox, item })));
     surface.classList.toggle("is-dense", drawn.length >= DENSE_FROM);
     const fills = drawn.map((entry) => fillOf(entry.item)).filter(Boolean);
-    surface.replaceChildren(...fills, ...drawn.map((entry) => node(entry.item)));
+    const paintable = editing && items.some((item) => item.id === selectedId && !item.pending && item.set);
+    surface.replaceChildren(...fills, ...drawn.map((entry) => node(entry.item)), ...(paintable ? [fix.element] : []));
     keepChipsInside(surface, ".sg-tag");
     onChange();
   }
@@ -336,16 +360,35 @@ export function createMaskReview({ host, projectId, type, session, classOf, imag
   }
 
   /**
+   * Write the pixels of a suggestion as a PNG of the size of the image, in base64 (white where set).
+   * @param {Object} item - the suggestion, with its pixels read.
+   * @returns {string} the PNG without the `data:` prefix.
+   */
+  function pngOf(item) {
+    const full = size.width > 1 ? size : item.setSize;
+    const canvas = document.createElement("canvas");
+    canvas.width = full.width;
+    canvas.height = full.height;
+    const pixels = rgbaOfSet(rescaleSet(item.set, item.setSize, full));
+    canvas.getContext("2d").putImageData(new ImageData(pixels, full.width, full.height), 0, 0);
+    return canvas.toDataURL("image/png").split(",")[1];
+  }
+
+  /**
    * Build the answer of the server for one suggestion from what the person did to it.
    * @param {Object} item - the suggestion.
    * @param {boolean} reject - true for Reject.
-   * @returns {Object} `{id, action, class_id?}`.
+   * @returns {Object} `{id, action, class_id?, png?}`.
    */
   function operation(item, reject) {
     if (reject) {
       return { id: item.id, action: "reject" };
     }
     const changedClass = edits.has(item.id) && edits.get(item.id) !== item.class_id;
+    const painted = item.set && fix.touched(item);
+    if (painted) {
+      return { id: item.id, action: "correct", png: pngOf(item), ...(changedClass ? { class_id: edits.get(item.id) } : {}) };
+    }
     return changedClass ? { id: item.id, action: "correct", class_id: edits.get(item.id) } : { id: item.id, action: "accept" };
   }
 
@@ -433,6 +476,10 @@ export function createMaskReview({ host, projectId, type, session, classOf, imag
     const item = items.find((entry) => entry.id === selectedId);
     const id = imageId();
     if (!item || item.pending || id === null) {
+      return false;
+    }
+    if (!reject && item.set && fix.touched(item) && !anySet(item.set)) {
+      showToast(t("ui.maskreview.fix.empty"), { kind: "warn" });
       return false;
     }
     const op = operation(item, reject);
@@ -678,11 +725,42 @@ export function createMaskReview({ host, projectId, type, session, classOf, imag
         return;
       }
       if (!on) {
+        const item = items.find((entry) => entry.id === selectedId);
+        if (item) {
+          fix.restore(item);
+        }
         edits.delete(selectedId);
+        fix.hideRing();
       }
       editing = on;
       render();
     },
+    /**
+     * Give the brush of Correct to the strip: its tool, its size and the steps back.
+     * @returns {Object} `tool`, `setTool`, `size`, `setSize`, `resize`, `undoStroke`, `restore`, `touched` and `reduced`.
+     */
+    brush: () => ({
+      tool: fix.tool,
+      setTool: fix.setTool,
+      size: fix.size,
+      setSize: fix.setSize,
+      resize: fix.resize,
+      undoStroke: () => {
+        const item = items.find((entry) => entry.id === selectedId && !entry.pending);
+        return Boolean(editing && item?.set && fix.undo(item));
+      },
+      restore: () => {
+        const item = items.find((entry) => entry.id === selectedId && !entry.pending);
+        if (item?.set && fix.restore(item)) {
+          announce(t("ui.maskreview.fix.restored"));
+        }
+      },
+      touched: () => {
+        const item = items.find((entry) => entry.id === selectedId && !entry.pending);
+        return Boolean(item?.set && fix.touched(item));
+      },
+      reduced: () => fix.reduced(items.find((entry) => entry.id === selectedId && !entry.pending) ?? null),
+    }),
     walk(step) {
       const rest = reachable();
       if (rest.length === 0) {
