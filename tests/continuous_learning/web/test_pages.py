@@ -4020,3 +4020,9 @@ def test_the_phone_row_of_a_suggestion_keeps_its_chip_above_the_answers():
     )
     assert ".label-current:has(.answer-buttons) > .suggest-chip { max-inline-size: 100%; }" in css
     assert ".label-current:has(.answer-buttons) > .suggest-chip, " not in css
+
+
+def test_a_measured_version_of_regions_says_the_miou_of_its_baseline():
+    card = read_static("js", "components", "version-card.js")
+    assert "withBaseline(shapeMeasureTiles(" in card and "card.baseline?.miou" in card
+    assert "ui.models.measure.baseline_regions" in card

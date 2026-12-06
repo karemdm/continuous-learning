@@ -69,7 +69,7 @@
         "type": "boolean", "default": false,
         "x-label": {"pt": "Refinar bordas", "en": "Refine edges"},
         "x-help": {
-          "pt": "Ajusta a borda das regiões às cores da imagem, numa grade quatro vezes mais fina que a dos pedaços.",
+          "pt": "Ajusta a borda das regiões às cores da imagem, num grid quatro vezes mais fino que o dos pedaços.",
           "en": "Fits the edge of the regions to the colours of the image, on a grid four times finer than the pieces."
         }
       },

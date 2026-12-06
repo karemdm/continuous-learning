@@ -152,13 +152,27 @@ export function exportable(card) {
 }
 
 /**
+ * Add, under the tiles of a measured version of regions, the mIoU of the trivial baseline of its card.
+ * @param {HTMLElement} tiles - the tiles of the measure.
+ * @param {Object} card - a version card (`measure`, `baseline`).
+ * @returns {HTMLElement} the tiles, followed by the sentence of the baseline when the card has one.
+ */
+export function withBaseline(tiles, card) {
+  const prior = card.baseline?.miou;
+  if (!prior || measureStatus(card.measure ?? { status: "none" }) !== "measured") {
+    return tiles;
+  }
+  return el("div", {}, tiles, el("p", { class: "muted", text: t("ui.models.measure.baseline_regions", { value: formatDecimal(prior.value) }) }));
+}
+
+/**
  * Make the tiles that say what the version measured on the reference images.
  * @param {Object} card - a version card.
  * @returns {HTMLElement} the tiles, or the sentence that says why there is no measure.
  */
 export function measureTiles(card) {
   if (isShapeCard(card)) {
-    return shapeMeasureTiles(card.measure ?? { status: "none" });
+    return withBaseline(shapeMeasureTiles(card.measure ?? { status: "none" }), card);
   }
   if (isBoxCard(card)) {
     return boxMeasureTiles(card.measure ?? { status: "none" });

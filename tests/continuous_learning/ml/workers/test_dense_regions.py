@@ -194,3 +194,14 @@ def test_a_mask_of_another_size_is_stretched_to_the_image(tmp_path):
 def test_self_check_needs_the_weights_file_without_random_weights():
     with pytest.raises(FileNotFoundError):
         worker.Family({"params": {}}).self_check(Session("j1", io.StringIO()))
+
+
+def test_a_fit_on_cached_images_never_builds_the_network(tmp_path, monkeypatch):
+    view, items = dataset(tmp_path)
+    cache = tmp_path / "cache"
+    worker.Family(spec(tmp_path / "one", dataset=str(view), predict=items, cache=str(cache))).fit(
+        Session("j1", io.StringIO())
+    )
+    again = worker.Family(spec(tmp_path / "two", dataset=str(view), predict=items, cache=str(cache)))
+    monkeypatch.setattr(again, "load", lambda: pytest.fail("the network was built"))
+    assert again.fit(Session("j1", io.StringIO()))["trained"] is True

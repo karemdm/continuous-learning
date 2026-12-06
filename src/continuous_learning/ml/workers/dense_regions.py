@@ -20,7 +20,8 @@ Spec (written by the server): ``component.dino`` (timm ``model``, ``weights``, `
   ``inputs.weights``.
 
 The tokens are kept in half precision whether they come from the cache or not, so a cached image gives the
-same file. With a cache folder, a second learning on the same images only fits the head again.
+same file. With a cache folder, a second learning on the same images only fits the head again: the network
+is built only when an image is not in the cache.
 """
 
 import json
@@ -41,6 +42,7 @@ DEFAULT_MODEL = "vit_small_patch14_dinov2.lvd142m"
 HEAD_FILE = "weights/head.npz"
 REGIONS = "regions"
 SELF_CHECK_SIZE = 56  # four patches a side
+PATCH = 14  # the side of a DINOv2 patch in pixels
 SELF_CHECK_CLASSES = ["a"]
 
 
@@ -158,11 +160,9 @@ class Family:
         """Give the patch grid of the input size.
 
         Returns:
-            ``(h, w)`` in patches.
+            ``(h, w)`` in patches (DINOv2 has patches of 14 pixels).
         """
-        patch = self.model.patch_embed.patch_size
-        side = patch[0] if isinstance(patch, tuple | list) else int(patch)
-        return self.size // side, self.size // side
+        return self.size // PATCH, self.size // PATCH
 
     def encode(self, image: Image.Image) -> np.ndarray:
         """Give the patch tokens of one image, rounded to half precision.
@@ -203,6 +203,8 @@ class Family:
                     return tokens
             except (OSError, ValueError, KeyError):
                 pass
+        if self.model is None:  # the network is built on the first image the cache does not have
+            self.load()
         tokens = self.encode(image)
         if target is not None:
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -280,7 +282,6 @@ class Family:
             ValueError: when no patch of the support has a label.
         """
         started = time.monotonic()
-        self.load()
         lines = read_lines(Path(str(self.inputs["dataset"])))
         objects = sum(
             1
@@ -336,7 +337,6 @@ class Family:
             arrays = {name: stored[name] for name in stored.files}
         self.classes = [str(name) for name in arrays["classes"]]
         self.size = int(arrays["resolution"])
-        self.load()
         head = _dense_head.head_of(arrays)
         result = self.predict_folder(head, list(self.inputs.get("predict") or []), REGIONS, session)
         return {**result, "cache_hits": self.hits, "predict_seconds": round(time.monotonic() - started, 3)}

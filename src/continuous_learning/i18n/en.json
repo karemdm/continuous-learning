@@ -2697,6 +2697,7 @@
   "ui.models.output.no_scores": "This model gives no score for its regions, so every suggestion is Uncertain.",
   "ui.models.measure.mask_n": "{images} images, {masks} masks",
   "ui.models.measure.region_n": "{images} images",
+  "ui.models.measure.baseline_regions": "For comparison: marking each class where it usually is in the example images, without looking at the image, gives mIoU {value}.",
   "ui.models.measure.not_enough_masks": "Not enough data to measure: each class needs at least {floor} reference masks.",
   "ui.models.measure.not_enough_regions": "Not enough data to measure: each class needs at least {floor} images kept to measure that show it.",
   "ui.models.versions.measured_masks": "Mask mAP50 {value} · n {n}",

@@ -2697,6 +2697,7 @@
   "ui.models.output.no_scores": "Este modelo não dá nota para as suas regiões, então toda sugestão fica como Incerta.",
   "ui.models.measure.mask_n": "{images} imagens, {masks} máscaras",
   "ui.models.measure.region_n": "{images} imagens",
+  "ui.models.measure.baseline_regions": "Para comparar: marcar cada classe onde ela costuma estar nas imagens de exemplo, sem olhar a imagem, dá mIoU {value}.",
   "ui.models.measure.not_enough_masks": "Dados insuficientes para medir: cada classe precisa de pelo menos {floor} máscaras de referência.",
   "ui.models.measure.not_enough_regions": "Dados insuficientes para medir: cada classe precisa de pelo menos {floor} imagens reservadas para medir que a mostrem.",
   "ui.models.versions.measured_masks": "mAP50 de máscaras {value} · n {n}",
