@@ -47,7 +47,8 @@ is the plumbing they run on (section 2): manifests and their validator, the cata
 computer, the device probe, one queue lane per device, the worker protocol and runner, the test family
 `fake-memory`, which embeds with a hash of the bytes and needs no PyTorch, the test family `fake-detect`, which
 predicts boxes around the mean box of each class from a hash of the bytes (NumPy only, so the detection path runs
-without PyTorch), and the shared networks: the components `dinov2`, `siglip2`, `convnext`, `efficientnet` and `sam21` (SAM 2.1)
+without PyTorch), the test families `fake-instance` and `fake-semantic`, which do the same for the masks and
+regions of segmentation, and the shared networks: the components `dinov2`, `siglip2`, `convnext`, `efficientnet` and `sam21` (SAM 2.1)
 with their consented weights download, the embed job, the workspace embedding cache, the
 near-duplicate groups and `continuous-learning bench` ([classification.md](classification.md#backbone-and-embeddings)).
 
@@ -110,6 +111,9 @@ src/continuous_learning/ml/
   workers/probe.py           devices and installed modules, run in the ML Python
   workers/fake.py            worker of the test family fake-memory (NumPy only)
   workers/fake_detect.py     worker of the test family fake-detect (NumPy only): fit, predict, self_check
+  workers/fake_instance.py   worker of the test family fake-instance (NumPy + Pillow): object masks, `instances/`
+  workers/fake_semantic.py   worker of the test family fake-semantic (NumPy + Pillow): class probabilities, `regions/`
+  workers/_fake_masks.py     what the two fake segmentation workers share: mean box, folders, self_check
   workers/_embedding.py      the embedding loop of the backbone workers (NumPy + Pillow): decode, batches, segments
   workers/backbone.py        worker of the backbone components (torch + timm; ViTs and CNNs): embed, export, self_check
   workers/sam.py             worker of the SAM 2.1 component (the `sam2` package): encode, decode, serve, clicks, masks, self_check
@@ -358,9 +362,11 @@ polygons and also rasterised when the manifest asks for `masks`.
 | `class_scores` | `scores.npy` + `ids.json` + `classes.json` | float32 (n, C), one row per image, columns in `classes.json` order |
 | `novelty` | `novelty.npy` | float32 (n,), k-NN distance to the support ("Don't know") |
 | `boxes` | `boxes.jsonl` | one line per image it could read: `{"image_id", "boxes": [{bbox, class, score}]}`, bbox relative `x, y, w, h`, score 0 to 1 |
-| `instance_masks` | `instances/<image_id>.npz` | RLE masks + class + score per instance |
-| `region_probs` | `regions/<image_id>.npz` | float16 (C, h, w) at patch or model resolution; the core upsamples |
+| `instance_masks` | `instances/<image_id>.npz` | arrays `size` (h, w), `classes` (n strings), `scores` (float32, n), `counts` + `offsets` (the COCO run-lengths of the n masks joined, column-major, background first) |
+| `region_probs` | `regions/<image_id>.npz` | arrays `classes` (C strings) and `probs` (float16 (C, h, w) in 0 to 1, at patch or model resolution; the core stretches it to the image with bilinear interpolation and applies a threshold per class) |
 | `anomaly_maps` | `anomaly/<image_id>.npy` + `image_scores.npy` | float16 heat map; float32 image score |
+
+The files of masks are `.npz` without pickles, one per image, read one image at a time (`ml/mask_predictions.py`): a file for an image that was not asked for, a size that is not the image, a class of another job, a score or probability out of 0 to 1 or runs that do not add up to the pixels stop the job with `worker_protocol`. The core keeps at most 100 masks per image, applies the score threshold and the mask NMS per class of the parameters, and gives each pixel of a region the class of its highest probability among the classes that reach the threshold of the class.
 
 The core checks every file before using it: a line of `boxes.jsonl` that names an image it did not ask for, a
 class of another job, a score out of 0 to 1 or a box that is not four finite numbers stops the job with
@@ -442,7 +448,9 @@ heads and the levels are shared, and `POST .../learn` takes the family.
   declared. Those of detection are in `tests/continuous_learning/ml/detection_contract.py` (the pytest fixture
   `detection_contract`; a family's test calls `check_family("<family_id>", tmp_path, monkeypatch)`): the worker
   module is loaded from the file its manifest names and driven in-process, and its `boxes.jsonl` files are read
-  with the core's own reader, so a file the core would refuse fails the test. `fake-detect` passes them.
+  with the core's own reader, so a file the core would refuse fails the test. `fake-detect` passes them. Those of segmentation are in `tests/continuous_learning/ml/mask_contract.py` (fixture
+  `mask_contract`): the same checks, with a dataset view of polygons and mask PNG files, and the files read with
+  `ml/mask_predictions.py`; `fake-instance` and `fake-semantic` pass them.
 - Real-weight tests are marked `ml` and opt-in; the fake backbone stays in `tests/`.
 
 ## 3. Model versions across families

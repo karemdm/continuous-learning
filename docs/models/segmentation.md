@@ -140,6 +140,17 @@ the DINOv2 matching or the detector.
 
 **Continual learning**: as detection (exemplars grow; fine-tune periodic with replay).
 
+## Test families
+
+`fake-instance` and `fake-semantic` are test families (hidden in the interface). Both keep the mean box of each
+class, taken from the masks and polygons of the dataset view, and predict from a hash of the bytes of the image
+and the seed, so the whole segmentation path (dataset view, prediction files, suggestions, card and measure)
+runs without PyTorch. `fake-instance` writes `instances/<image id>.npz`: for every class `objects_per_class`
+rectangles around its mean box, each with a near copy that the mask NMS of the core removes; with `score_by_fit`
+the score is the overlap with the mean box. `fake-semantic` writes `regions/<image id>.npz`: a `grid` x `grid`
+float16 grid with a high probability for a class inside its mean box and a low one elsewhere; its manifest
+declares `provides_scores: true`. Both ask for polygons as mask files (`needs.rasterise`).
+
 ## Networks not included
 
 Checked and left out. A network can return if its reason changes.

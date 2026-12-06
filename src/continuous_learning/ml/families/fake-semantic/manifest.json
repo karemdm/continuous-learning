@@ -1,0 +1,146 @@
+{
+  "manifest_version": 1,
+  "id": "fake-semantic",
+  "family_version": 1,
+  "functionality": "segmentation",
+  "approach": "finetune",
+  "name": {
+    "pt": "Fake de regiões (teste, sem rede neural)",
+    "en": "Fake regions (test, no neural network)"
+  },
+  "summary": {
+    "pt": "Probabilidades por classe determinísticas em torno da caixa média de cada classe, a partir de um hash dos bytes. Testa o caminho da segmentação por região sem PyTorch.",
+    "en": "Deterministic per-class probabilities around the mean box of each class, from a hash of the bytes. Tests the region segmentation path without PyTorch."
+  },
+  "extra": "",
+  "requires": [
+    "numpy"
+  ],
+  "components": [],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "none",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/karemdm/continuous-learning",
+    "verified": true
+  },
+  "devices": {
+    "cuda": "good",
+    "mps": "good",
+    "cpu": "good"
+  },
+  "needs": {
+    "data": [
+      "masks"
+    ],
+    "rasterise": true,
+    "min_per_class": 1,
+    "uses_normal_class": false
+  },
+  "produces": [
+    "region_probs"
+  ],
+  "operations": {
+    "fit": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "predict": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "self_check": {
+      "where": "worker",
+      "lane": "device"
+    }
+  },
+  "artefact": "weights",
+  "variants": [
+    {
+      "id": "mean",
+      "label": "Mean box",
+      "params_m": 0,
+      "default_for": [
+        "cuda",
+        "mps",
+        "cpu"
+      ]
+    }
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "grid": {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 64,
+        "default": 16,
+        "x-label": {
+          "pt": "Grade de probabilidades",
+          "en": "Probability grid"
+        },
+        "x-help": {
+          "pt": "Lado da grade de probabilidades; o núcleo a estica até a imagem.",
+          "en": "Side of the probability grid; the core stretches it to the image."
+        }
+      },
+      "region_threshold": {
+        "type": "number",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.5,
+        "x-label": {
+          "pt": "Limiar de região",
+          "en": "Region threshold"
+        },
+        "x-help": {
+          "pt": "Probabilidade mínima para um pixel ter uma classe.",
+          "en": "The least probability for a pixel to have a class."
+        }
+      },
+      "validation_share": {
+        "type": "number",
+        "minimum": 0.1,
+        "maximum": 0.5,
+        "default": 0.25,
+        "x-label": {
+          "pt": "Parte para validação",
+          "en": "Validation share"
+        },
+        "x-advanced": true
+      },
+      "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647,
+        "default": 0,
+        "x-label": {
+          "pt": "Semente",
+          "en": "Seed"
+        },
+        "x-advanced": true
+      },
+      "delay_ms": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 5000,
+        "default": 0,
+        "x-label": {
+          "pt": "Pausa por imagem (ms)",
+          "en": "Pause per image (ms)"
+        },
+        "x-help": {
+          "pt": "Deixa o worker lento de propósito, para ver o progresso e testar o cancelamento.",
+          "en": "Makes the worker slow on purpose, to watch the progress and try the cancel."
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "experimental",
+  "group": "other",
+  "worker": "../../workers/fake_semantic.py",
+  "provides_scores": true
+}

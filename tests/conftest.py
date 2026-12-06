@@ -190,6 +190,18 @@ def detection_contract():
     return module
 
 
+MASK_CONTRACT = Path(__file__).parent / "continuous_learning" / "ml" / "mask_contract.py"
+
+
+@pytest.fixture(scope="session")
+def mask_contract():
+    """The shared contract checks of the segmentation families (``tests/continuous_learning/ml``)."""
+    spec = importlib.util.spec_from_file_location("mask_contract", MASK_CONTRACT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 COLOURS = ((200, 40, 40), (40, 200, 40), (40, 40, 200), (200, 200, 40))
 
 
