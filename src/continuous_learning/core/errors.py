@@ -639,6 +639,13 @@ class NothingToExport(AppError):
         super().__init__("nothing_to_export")
 
 
+class ExportOutputFormat(AppError):
+    """A format of polygons and masks that does not write the output asked for."""
+
+    def __init__(self, export_format: str, output: str) -> None:
+        super().__init__("export_output_format", {"format": export_format, "output": output})
+
+
 class JobNotFound(AppError):
     """There is no job with the id (it may have left the history of finished jobs)."""
 
@@ -1268,6 +1275,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "export_folder_not_writable",
         "export_parent_not_found",
         "nothing_to_export",
+        "export_output_format",
         "job_not_found",
         "job_finished",
         "task_not_found",

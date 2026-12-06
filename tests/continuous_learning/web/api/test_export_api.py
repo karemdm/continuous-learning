@@ -241,3 +241,39 @@ def test_export_of_polygons_and_masks_takes_a_format_and_defaults_to_coco(
     wait_for(client, plain.json()["id"])
     refused = post(client, shapes_pid, tmp_path / "bad", type="segmentation", format="pascal")
     assert refused.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("output", "annotation_format", "name"),
+    [
+        ("semantic", "masks", "classes.txt"),
+        ("semantic", "mask_classes", "classes.txt"),
+        ("instance", "masks", "instances.json"),
+    ],
+)
+def test_export_of_polygons_and_masks_writes_the_output_chosen(
+    client, shapes_pid, tmp_path, output, annotation_format, name
+):
+    out = tmp_path / f"out_{output}_{annotation_format}"
+    response = post(client, shapes_pid, out, type="segmentation", format=annotation_format, output=output)
+    assert response.status_code == 202, response.text
+    assert response.json()["params"]["output"] == output
+    assert wait_for(client, response.json()["id"])["state"] == "done"
+    assert (out / name).is_file()
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["output"] == output
+
+
+@pytest.mark.parametrize(
+    ("output", "annotation_format"), [("semantic", "coco"), ("instance", "mask_classes")]
+)
+def test_a_format_that_does_not_write_the_output_is_refused(
+    client, shapes_pid, tmp_path, output, annotation_format
+):
+    refused = post(
+        client, shapes_pid, tmp_path / "bad", type="segmentation", format=annotation_format, output=output
+    )
+    assert (refused.status_code, refused.json()["code"]) == (422, "export_output_format")
+    assert refused.json()["params"] == {"format": annotation_format, "output": output}
+    wrong = post(client, shapes_pid, tmp_path / "bad", type="segmentation", output="panoptic")
+    assert wrong.status_code == 422

@@ -33,6 +33,7 @@ class ExportBody(Strict):
     layout: Literal["folders", "csv"] = "folders"
     masks: bool = False
     format: Literal["coco", "yolo", "cvat", "masks", "mask_classes"] | None = None
+    output: Literal["instance", "semantic"] = "instance"
     confirmed: bool = False
     type: str | None = None
     task: int | None = Field(default=None, ge=1)
@@ -57,7 +58,9 @@ def export_project(
             ``masks`` (also copy the segmentation masks), ``format`` (for a ``type`` of boxes: ``coco``,
             ``yolo`` or ``cvat``; for polygons and masks: ``coco``, ``yolo``, ``cvat``, ``masks`` or
             ``mask_classes``; ``coco`` when none; ``layout``
-            and ``masks`` do not apply), ``confirmed``
+            and ``masks`` do not apply), ``output`` (for polygons and masks: ``instance``, each object, the
+            default, with ``coco``, ``yolo``, ``cvat`` or ``masks``; or ``semantic``, the class of each pixel,
+            with ``masks`` or ``mask_classes``), ``confirmed``
             (True after the person was warned that the folder is a system folder or the root of a drive) and
             ``type`` (whose classes and labels are exported; ``classification`` when not given, or the first
             type of a project that has no classification) and ``task`` (only the images of this task).
@@ -69,8 +72,9 @@ def export_project(
 
     Returns:
         The queued ``export_dataset`` job (202); its result has the folder and the counts. 422
-        ``nothing_to_export``, ``export_folder_inside_workspace``, ``folder_not_found`` or
-        ``type_not_available``; 409 ``export_folder_not_empty``; 404 ``type_not_found`` or ``task_not_found``.
+        ``nothing_to_export``, ``export_output_format``, ``export_folder_inside_workspace``,
+        ``folder_not_found`` or ``type_not_available``; 409 ``export_folder_not_empty``; 404
+        ``type_not_found`` or ``task_not_found``.
     """
     project = projects.get(project_id)
     annotation_type = body.type or default_type(project)
@@ -84,5 +88,6 @@ def export_project(
         annotation_type,
         body.task,
         body.format or (DEFAULT_BOX_FORMAT if annotation_type in BOX_TYPES | SHAPE_TYPES else ""),
+        body.output,
     )
     return job_out(submit_export(scheduler, images, labels, project_id, folder, options, tasks))

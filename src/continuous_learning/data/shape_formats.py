@@ -83,6 +83,15 @@ CVAT_FILE = "annotations.xml"
 MASKS = "masks"
 MASK_CLASSES = "mask_classes"
 FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, MASKS, MASK_CLASSES)
+# The outputs of an export: each object, or the class of each pixel (the later object winning an overlap)
+INSTANCE = "instance"
+SEMANTIC = "semantic"
+OUTPUTS: tuple[str, ...] = (INSTANCE, SEMANTIC)
+# The formats that write each output (``masks`` writes the id of the object or the class of each pixel)
+OUTPUT_FORMATS: dict[str, tuple[str, ...]] = {
+    INSTANCE: (COCO, YOLO, CVAT, MASKS),
+    SEMANTIC: (MASKS, MASK_CLASSES),
+}
 STEM_FORMATS: frozenset[str] = frozenset({YOLO, MASKS, MASK_CLASSES})  # the files are named after the stem
 COCO_FILE = "annotations.json"
 MASKS_FOLDER = "masks"

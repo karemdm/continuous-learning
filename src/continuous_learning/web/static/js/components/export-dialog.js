@@ -3,7 +3,9 @@
  * only the labelled ones, or the selection of the grid) and in which layout (class folders, or one folder of
  * images with a CSV), with the masks as an option. For boxes, polygons and masks the format is the one chosen in
  * the Export menu: it is the title of the dialog ("Export as COCO") and only a link ("Choose another format")
- * shows the formats again; one quiet line says what is written and the rest is under "What is written". The server refuses a
+ * shows the formats again; one quiet line says what is written and the rest is under "What is written". Polygons and
+ * masks also choose the output: separate objects or the class of each pixel, and only the formats that write it
+ * are offered (the per-class masks choose the class of each pixel). The server refuses a
  * folder that has anything in it, so nothing is ever overwritten; that refusal is written under the field (with
  * the names of the folders, the whole path is the tooltip) and the dialog stays open. The button that starts the
  * export is always enabled: an empty path is answered under the field, with no request.
@@ -31,6 +33,11 @@ export const BOX_FORMATS = ["coco", "yolo", "cvat"];
 /** The formats of an export of polygons and masks, in the order of the buttons; the first is the default. */
 export const SHAPE_FORMATS = ["coco", "yolo", "cvat", "masks", "mask_classes"];
 const FORMAT_KEY = "export_format";
+const OUTPUT_KEY = "export_output";
+/** The outputs of an export of polygons and masks and the formats that write each; the first is the default. */
+export const OUTPUT_FORMATS = { instance: ["coco", "yolo", "cvat", "masks"], semantic: ["masks", "mask_classes"] };
+const OUTPUT_TEXT = { instance: "ui.export.output.instance", semantic: "ui.export.output.semantic" };
+const OUTPUT_HINT = { instance: "ui.export.output.instance_hint", semantic: "ui.export.output.semantic_hint" };
 const FORMAT_HELP = {
   boxes: { coco: "ui.export.format.coco_help", yolo: "ui.export.format.yolo_help", cvat: "ui.export.format.cvat_help" },
   shapes: {
@@ -81,12 +88,16 @@ const NEVER = { boxes: "ui.export.never_boxes", shapes: "ui.export.never_shapes"
  * @param {string} [form.type] - the annotation type whose labels are exported.
  * @param {number|null} [form.task] - the id of the task to export (all of the project when null).
  * @param {string|null} [form.format] - `coco`, `yolo` or `cvat` for a type of boxes, and also `masks` or `mask_classes` for polygons and masks (then `layout` and `masks` do not apply).
+ * @param {string|null} [form.output] - for polygons and masks, `instance` (separate objects) or `semantic` (the class of each pixel).
  * @returns {Object} the body for `POST /api/projects/{id}/export`.
  */
-export function exportBody({ folder, scope, layout, masks, ids, confirmed = false, type = CLASSIFICATION, task = null, format = null }) {
+export function exportBody({ folder, scope, layout, masks, ids, confirmed = false, type = CLASSIFICATION, task = null, format = null, output = null }) {
   const body = { folder, scope, layout, masks, confirmed, type };
   if (format !== null) {
     body.format = format;
+  }
+  if (output !== null) {
+    body.output = output;
   }
   if (task !== null) {
     body.task = task;
@@ -95,6 +106,22 @@ export function exportBody({ folder, scope, layout, masks, ids, confirmed = fals
     body.ids = ids;
   }
   return body;
+}
+
+/**
+ * Give the output an export of polygons and masks starts with.
+ * @param {string} format - the format chosen in the Export menu.
+ * @param {string} remembered - the output used last.
+ * @returns {string} `semantic` for the per-class masks, the remembered one for mask PNG, else `instance`.
+ */
+export function startOutput(format, remembered) {
+  if (!OUTPUT_FORMATS.instance.includes(format)) {
+    return "semantic";
+  }
+  if (!OUTPUT_FORMATS.semantic.includes(format)) {
+    return "instance";
+  }
+  return remembered in OUTPUT_FORMATS ? remembered : "instance";
 }
 
 /**
@@ -127,6 +154,7 @@ export async function openExportDialog({ project, layout, selected = [], task = 
   if (boxes && !formats.includes(chosen.layout)) {
     chosen.layout = formats[0];
   }
+  chosen.output = shapes ? startOutput(chosen.layout, readSetting(OUTPUT_KEY, "instance")) : null;
   const layoutText = LAYOUT_TEXT;
   const layoutHelpText = boxes ? FORMAT_HELP[kind] : LAYOUT_HELP;
   const radios = (name, items, current, onChange) =>
@@ -153,6 +181,7 @@ export async function openExportDialog({ project, layout, selected = [], task = 
     layoutDetail.textContent = boxes ? t(layoutHelpText[chosen.layout]) : "";
     for (const button of switcher.children) {
       button.setAttribute("aria-pressed", String(button.dataset.format === chosen.layout));
+      button.hidden = shapes && !OUTPUT_FORMATS[chosen.output].includes(button.dataset.format);
     }
     const heading = document.querySelector("dialog[open] .dialog-title");
     if (boxes && heading) {
@@ -163,10 +192,30 @@ export async function openExportDialog({ project, layout, selected = [], task = 
     chosen.layout = value;
     paintLayout();
   } })));
+  const outputBlock = shapes
+    ? el(
+        "fieldset",
+        { class: "labeled-conflicts export-output" },
+        el("legend", { class: "field-label", text: t("ui.export.output.title") }),
+        ...radios(
+          "output",
+          Object.keys(OUTPUT_FORMATS).map((value) => [value, t(OUTPUT_TEXT[value]), t(OUTPUT_HINT[value])]),
+          chosen.output,
+          (value) => {
+            chosen.output = value;
+            if (!OUTPUT_FORMATS[value].includes(chosen.layout)) {
+              chosen.layout = OUTPUT_FORMATS[value][0];
+            }
+            paintLayout();
+          },
+        ),
+      )
+    : null;
   const layoutBlock = boxes
     ? el(
         "div",
         { class: "form" },
+        outputBlock,
         layoutHelp,
         otherFormat,
         switcher,
@@ -234,11 +283,14 @@ export async function openExportDialog({ project, layout, selected = [], task = 
     try {
       const job = await api(`/api/projects/${project.id}/export`, {
         method: "POST",
-        body: exportBody({ folder: typed, scope: chosen.scope, layout: boxes ? "folders" : chosen.layout, masks: boxes ? false : masks.checked, ids: selected, confirmed: warning.confirmed(typed), type: project.type, task: task?.id ?? null, format: boxes ? chosen.layout : null }),
+        body: exportBody({ folder: typed, scope: chosen.scope, layout: boxes ? "folders" : chosen.layout, masks: boxes ? false : masks.checked, ids: selected, confirmed: warning.confirmed(typed), type: project.type, task: task?.id ?? null, format: boxes ? chosen.layout : null, output: chosen.output }),
         quiet: true,
       });
       writeSetting(FOLDER_KEY, typed);
       writeSetting(boxes ? FORMAT_KEY : LAYOUT_KEY, chosen.layout);
+      if (shapes) {
+        writeSetting(OUTPUT_KEY, chosen.output);
+      }
       if (!boxes) {
         writeSetting(MASKS_KEY, masks.checked ? "on" : "off");
       }

@@ -381,7 +381,14 @@ def test_an_instance_export_writes_object_ids_and_the_class_of_each(stack, tmp_p
 
 
 def test_one_binary_mask_per_class_and_image(stack, tmp_path, instances):
-    done = export(stack, instances, tmp_path / "out", annotation_type=SEGMENTATION, format="mask_classes")
+    done = export(
+        stack,
+        instances,
+        tmp_path / "out",
+        annotation_type=SEGMENTATION,
+        format="mask_classes",
+        output="semantic",
+    )
     assert done.state == "done"
     root = tmp_path / "out"
     cell = read_png(root / "masks" / "Cell" / "a.png")
@@ -417,7 +424,14 @@ def test_instance_ids_import_back_as_the_objects_that_were_painted(stack, tmp_pa
 
 
 def test_binary_masks_per_class_import_back_with_the_overlap_kept(stack, tmp_path, instances):
-    export(stack, instances, tmp_path / "out", annotation_type=SEGMENTATION, format="mask_classes")
+    export(
+        stack,
+        instances,
+        tmp_path / "out",
+        annotation_type=SEGMENTATION,
+        format="mask_classes",
+        output="semantic",
+    )
     again = stack[0].create("Again", types=[SEGMENTATION]).id
     import_into(stack, again, tmp_path / "out", "masks", SEGMENTATION)
     before, _ = stored(stack, instances, SEGMENTATION)

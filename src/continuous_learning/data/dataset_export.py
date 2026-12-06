@@ -64,6 +64,7 @@ from continuous_learning.core.errors import (
     ExportFolderInsideWorkspace,
     ExportFolderNotEmpty,
     ExportFolderNotWritable,
+    ExportOutputFormat,
     ExportParentNotFound,
     FolderNotFound,
     NothingToExport,
@@ -105,9 +106,6 @@ SELECTED = "selected"
 SCOPES: tuple[str, ...] = (ALL, LABELED, SELECTED)
 IMAGES_FOLDER = "images"
 MASKS_FOLDER = "masks"
-# The outputs of an export of polygons and masks: each object, or the class of each pixel
-INSTANCE = "instance"
-SEMANTIC = "semantic"
 UNLABELED_FOLDER = UNLABELED_NAME
 CSV_FILE = "labels.csv"
 MANIFEST_FILE = "manifest.json"
@@ -163,7 +161,7 @@ class ExportOptions:
     annotation_type: str = CLASSIFICATION
     task: int | None = None
     format: str = ""
-    output: str = INSTANCE
+    output: str = shape_formats.INSTANCE
 
 
 @dataclass(frozen=True)
@@ -412,6 +410,8 @@ def plan_export(
             ``format``, is not a set of boxes, polygons and masks).
         BoxFormatUnknown: if an annotation type of boxes (or of polygons and masks) is exported with a format
             that is not one of ``box_formats.FORMATS`` (``shape_formats.FORMATS``).
+        ExportOutputFormat: if polygons and masks are exported with a format that does not write the output
+            (``shape_formats.OUTPUT_FORMATS``).
         NothingToExport: if no image matches.
     """
     project = images.projects.get(project_id)
@@ -426,6 +426,8 @@ def plan_export(
         ensure_shape_type(options.annotation_type)
         if options.format not in shape_formats.FORMATS:
             raise BoxFormatUnknown(options.format)
+        if options.format not in shape_formats.OUTPUT_FORMATS.get(options.output, ()):
+            raise ExportOutputFormat(options.format, options.output)
     else:
         ensure_image_class_type(options.annotation_type)
     only = None if tasks is None or options.task is None else tasks.image_ids(project_id, options.task)
@@ -721,6 +723,7 @@ def _manifest(plan: ExportPlan, written: Sequence[ExportItem], masks: int) -> Js
         "scope": plan.options.scope,
         "layout": plan.options.format or plan.options.layout,
         **({"format": plan.options.format} if plan.options.format else {}),
+        **({"output": plan.options.output} if plan.options.annotation_type in SHAPE_TYPES else {}),
         "tasks": [
             {"id": task.id, "name": task.name, "job_size": task.job_size, "images": in_task[task.id]}
             for task in plan.tasks
@@ -1085,7 +1088,7 @@ def _write_mask_pngs(
         if plan.options.format == shape_formats.MASK_CLASSES:
             for path, data in shape_formats.binary_pngs(picture, folders):
                 _write_bytes(written, root / path, data)
-        elif plan.options.output == SEMANTIC:
+        elif plan.options.output == shape_formats.SEMANTIC:
             found = shape_formats.class_png(picture)
             if found is not None:
                 _write_bytes(written, root / found[0], found[1])
@@ -1202,6 +1205,8 @@ def submit_export(
     }
     if options.format:
         params["format"] = options.format
+    if options.annotation_type in SHAPE_TYPES:
+        params["output"] = options.output
     if options.task is not None:
         params["task"] = options.task
     return scheduler.submit(EXPORT_DATASET, run, project_id, params)

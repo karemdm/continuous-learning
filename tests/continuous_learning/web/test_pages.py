@@ -2739,6 +2739,18 @@ def test_the_export_dialog_of_boxes_says_how_many_labeled_images_are_in_each_sta
         assert "{progress}" in text and "{complete}" in text and "{none}" in text
 
 
+def test_the_export_dialog_of_polygons_and_masks_chooses_the_output_and_offers_its_formats():
+    dialog = read_static("js", "components", "export-dialog.js")
+    assert 'instance: ["coco", "yolo", "cvat", "masks"], semantic: ["masks", "mask_classes"]' in dialog
+    assert "export function startOutput(" in dialog and "output: chosen.output" in dialog
+    assert "button.hidden = shapes && !OUTPUT_FORMATS[chosen.output]" in dialog
+    for lang in ("en", "pt"):
+        words = texts(lang)
+        for key in ("title", "instance", "instance_hint", "semantic", "semantic_hint"):
+            assert words[f"ui.export.output.{key}"]
+        assert words["error.export_output_format"]
+
+
 def test_the_order_menu_and_the_reasons_are_words_never_numbers():
     script = read_static("js", "components", "review-filter.js")
     assert "ordering" in script and "ui.review.order.help_useful" in script and "setOrderReady" in script
