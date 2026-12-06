@@ -109,6 +109,7 @@
   "error.not_enough_examples": "Poucos exemplos para aprender: esta família pede pelo menos {per_class} exemplos por classe. Classes que já chegaram lá: {classes} (mínimo: {minimum}).",
   "error.not_enough_normal": "Marque ao menos {minimum} imagem como Normal para aprender ({normal} até agora).",
   "error.no_anomaly_map": "Esta imagem não tem mapa para mostrar.",
+  "error.no_measure_overlay": "Esta imagem não tem sobreposição para mostrar.",
   "error.no_suggestion": "Esta imagem não tem sugestão para responder.",
   "error.suggestion_changed": "A sugestão mudou para o m{model}. Confira e tente de novo.",
   "error.nothing_to_undo": "Não há revisão desta imagem para desfazer.",

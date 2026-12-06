@@ -21,11 +21,13 @@ device; the server prepares the data, follows the protocol and keeps the results
    region when its pixels do, against the union of the objects of the class), counted only where a wrong guess
    would be seen: the images marked complete and the classes marked absent. A family whose regions are hard
    masks (``provides_scores: false``) has no score, so every region is *Uncertain*.
-6. **Version**: ``models/m<N>/`` gets the artefact, the answers (``answers.json``: per image the class, score,
+6. **Measure**: the reference images still in the evaluation are measured on the predictions the worker wrote
+   for them (``ml/segment_measure.py``): mask mAP50 for objects, mIoU for regions, with the intervals of the
+   group bootstrap; the views of the worst images are kept next to the card.
+7. **Version**: ``models/m<N>/`` gets the artefact, the answers (``answers.json``: per image the class, score,
    level, box and area of each suggestion, no pixels) and the immutable card. While no version was made
    current (the live loop) the answers are written as suggestions of kind ``mask`` or ``region``; once a
-   person made one current only that version writes them. The measure of the reference is not part of this
-   module (``ml/measure_masks.py`` and ``ml/measure_regions.py`` give it).
+   person made one current only that version writes them.
 
 **Predict** (``submit_predict``): the current version runs again on the images nobody labelled and writes
 their suggestions; a cancel keeps what was there.
@@ -55,7 +57,7 @@ from continuous_learning.data.images import Images
 from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels, ensure_shape_type
 from continuous_learning.labeling.mask_review import KIND_MASK, KIND_REGION, MaskGuess
-from continuous_learning.labeling.shapes import Mask, decode_png, polygon_of, polygon_to_mask
+from continuous_learning.labeling.shapes import Mask
 from continuous_learning.ml.box_data import VIEW_FILE, BoxSupport, main_class, view_lines, write_view
 from continuous_learning.ml.box_levels import LEVEL_RULE, calibration_outcomes, level_of, score_calibration
 from continuous_learning.ml.box_matching import MAX_DETECTIONS
@@ -76,7 +78,7 @@ from continuous_learning.ml.finetune import (
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.heads import LIKELY, UNCERTAIN, finite_or_none
 from continuous_learning.ml.learn import OBJECTS_UNIT, LearnState
-from continuous_learning.ml.mask_data import rasterise, rasterised, trainable_masks
+from continuous_learning.ml.mask_data import rasterise, rasterised, reference_masks, trainable_masks
 from continuous_learning.ml.mask_matching import ImageMasks, MaskPrediction, MaskReference, match_image_masks
 from continuous_learning.ml.mask_predictions import (
     DEFAULT_NMS_IOU,
@@ -92,6 +94,8 @@ from continuous_learning.ml.mask_predictions import (
 )
 from continuous_learning.ml.models import list_cards, reserve_number, version_dir, write_card
 from continuous_learning.ml.runner import Limits, run_worker
+from continuous_learning.ml.segment_measure import Reading as MeasureReading
+from continuous_learning.ml.segment_measure import measure_reference, write_views
 from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.split import split_support
 from continuous_learning.ml.versions import (
@@ -113,6 +117,7 @@ WEIGHTS_FOLDER = "weights"
 MIN_CLASSES = 1
 READING = "reading"  # the steps of a segmentation training, written in its run log as ``step``
 FINDING = "finding"
+MEASURING = "measuring"
 WRITING = "writing"
 IOU = 0.5  # the overlap from which a mask or a region is right
 
@@ -309,26 +314,6 @@ def guesses_of(path: Path, reading: Reading, size: tuple[int, int], threshold: f
         score = float(plane[inside].mean() if inside.any() else plane.max())
         level = level_of(score, threshold) if reading.provides_scores else UNCERTAIN
         found.append(MaskGuess(class_id, mask, score, level))
-    return found
-
-
-def reference_masks(line: JsonObject) -> list[MaskReference]:
-    """Read the pixels of the objects of a dataset view line.
-
-    Args:
-        line: a line of ``ml.mask_data.view_lines`` (``w``, ``h`` and ``objects`` of kind mask or polygon).
-
-    Returns:
-        One reference per object, in order.
-    """
-    width, height = int(line["w"]), int(line["h"])
-    found: list[MaskReference] = []
-    for item in line["objects"]:
-        if item["kind"] == "mask":
-            pixels = decode_png(Path(str(item["png"])).read_bytes(), width, height)
-        else:
-            pixels = polygon_to_mask(polygon_of(item), width, height)
-        found.append(MaskReference(str(item["class"]), pixels))
     return found
 
 
@@ -549,8 +534,8 @@ def run_train(
         origin: ``train`` (a person asked) or ``auto``; it goes in the run log.
 
     Returns:
-        ``{cancelled, model, type, family, variant, output, counts, levels, seconds}``; only ``cancelled``
-        after a cancel.
+        ``{cancelled, model, type, family, variant, output, counts, measure, levels, seconds}``; only
+        ``cancelled`` after a cancel.
 
     Raises:
         NotEnoughExamples: if no class has enough objects when the job starts.
@@ -646,6 +631,24 @@ def run_train(
             context.job_id,
             live,
         )
+        log.write(step=MEASURING)
+        measured = measure_reference(
+            MeasureReading(
+                labels,
+                project_dir,
+                project_id,
+                annotation_type,
+                images.load(project_id),
+                out / reading.folder,
+                reading.classes,
+                {**dict.fromkeys(reading.classes, reading.region_threshold), **reading.thresholds},
+                reading.nms_iou,
+            ),
+            reading.output,
+            entries,
+            groups,
+            reading.score_threshold,
+        )
     except AppError as error:
         log.write(state="failed", finished=now_iso(), error=error.code)
         raise
@@ -683,6 +686,7 @@ def run_train(
             "masks": sum(levels.values()),
             **levels,
         },
+        "measure": measured.summary,
         "artefact": {
             "kind": family.artefact,
             "files": [path.relative_to(target.parent).as_posix() for path in files],
@@ -698,6 +702,7 @@ def run_train(
         "warnings": len(outcome.warnings),
     }
     write_card(project_dir, number, card, list(by_image))
+    write_views(project_dir, number, measured.images, measured.maps)
     shutil.rmtree(folder, ignore_errors=True)
     log.write(state="done", finished=now_iso(), model=number)
     return {
@@ -708,6 +713,7 @@ def run_train(
         "variant": choice.variant["id"],
         "output": reading.output,
         "counts": card["counts"],
+        "measure": measured.summary,
         "levels": levels,
         "seconds": card["timing"]["seconds"],
     }

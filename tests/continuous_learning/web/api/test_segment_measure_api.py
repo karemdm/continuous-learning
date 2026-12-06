@@ -1,0 +1,84 @@
+from tests.continuous_learning.web.api.test_models_api import TRIANGLE, poll
+
+from continuous_learning.data.images import Candidate
+from continuous_learning.labeling.shapes import POLYGON, ShapeInput
+
+BASE = "/types/segmentation"
+
+
+def masks_with_reference(client, tmp_path, make_image):
+    """A segmentation project: 12 images with a polygon of each class (complete), 12 kept to measure."""
+    state = client.app.state
+    pid = client.post("/api/projects", json={"name": "Masks", "types": ["segmentation"]}).json()["id"]
+    classes = [
+        state.classes.add(pid, name, annotation_type="segmentation").id for name in ("Scratch", "Dent")
+    ]
+    paths = [make_image(tmp_path / "src" / f"{n}.jpg", seed=n, size=(80, 60)) for n in range(25)]
+    state.images.ingest(
+        pid, [Candidate(path, path.name, "src") for path in paths], lambda *_: None, lambda: False
+    )
+    names = {record.name: image_id for image_id, record in state.images.load(pid).items()}
+    ids = [names[f"{n}.jpg"] for n in range(25)]
+    shapes = [ShapeInput(None, class_id, POLYGON, points=TRIANGLE) for class_id in classes]
+    for image_id in ids[:12]:
+        state.labels.set_shapes(pid, image_id, shapes, 0, annotation_type="segmentation", complete=True)
+    for image_id in ids[12:24]:
+        state.labels.import_shape_reference(
+            pid, image_id, shapes, True, "measure_all", annotation_type="segmentation"
+        )
+    return pid, ids
+
+
+def train(client, pid, family):
+    response = client.post(f"/api/projects/{pid}{BASE}/train", json={"family": family, "device": "cpu"})
+    assert response.status_code == 202, response.json()
+    assert poll(client, response.json()["id"])["state"] == "done"
+
+
+def test_the_worst_images_of_objects_are_paged_and_have_no_overlay(client, tmp_path, make_image):
+    pid, ids = masks_with_reference(client, tmp_path, make_image)
+    base = f"/api/projects/{pid}{BASE}/models/1"
+    assert client.get(f"{base}/measure/images").status_code == 404  # no version yet
+    train(client, pid, "fake-instance")
+    card = client.get(base).json()
+    assert card["measure"]["status"] == "measured" and card["measure"]["output"] == "instance_masks"
+    page = client.get(f"{base}/measure/images", params={"limit": 5}).json()
+    assert (page["output"], page["total"], len(page["images"])) == ("instance_masks", 12, 5)
+    assert page["images"][0]["image_id"] in ids[12:24]
+    rest = client.get(f"{base}/measure/images", params={"offset": 10, "limit": 5}).json()
+    assert len(rest["images"]) == 2
+    refused = client.get(f"{base}/measure/images/{ids[12]}/overlay")
+    assert refused.status_code == 404
+    assert (refused.json()["code"], refused.json()["params"]["reason"]) == (
+        "no_measure_overlay",
+        "no_regions",
+    )
+    other = f"/api/projects/{pid}/types/classification/models/1/measure/images"
+    assert client.get(other).status_code == 404
+
+
+def test_the_overlay_of_regions_compares_the_prediction_with_the_reference_now(client, tmp_path, make_image):
+    pid, ids = masks_with_reference(client, tmp_path, make_image)
+    base = f"/api/projects/{pid}{BASE}/models/1"
+    train(client, pid, "fake-semantic")
+    card = client.get(base).json()
+    assert card["measure"]["output"] == "region_probs" and card["measure"]["miou"]["value"] is not None
+    page = client.get(f"{base}/measure/images").json()
+    assert page["output"] == "region_probs" and page["images"][0]["classes"]
+    shown = client.get(f"{base}/measure/images/{ids[12]}/overlay")
+    assert shown.status_code == 200 and shown.headers["content-type"] == "image/png"
+    assert shown.content.startswith(b"\x89PNG")
+    taught = client.get(f"{base}/measure/images/{ids[0]}/overlay")
+    assert taught.json()["params"]["reason"] in ("no_map", "no_reference")
+    unknown = client.get(f"{base}/measure/images/nothere/overlay")
+    assert unknown.status_code == 404 and unknown.json()["code"] == "no_measure_overlay"
+
+
+def test_a_version_made_before_its_views_were_kept_says_so(client, tmp_path, make_image):
+    pid, _ = masks_with_reference(client, tmp_path, make_image)
+    base = f"/api/projects/{pid}{BASE}/models/1"
+    train(client, pid, "fake-instance")
+    views = client.app.state.images.projects.path_of(pid) / "models" / "m1" / "measure_views.json"
+    views.unlink()
+    gone = client.get(f"{base}/measure/images")
+    assert gone.status_code == 409 and gone.json()["code"] == "errors_not_available"

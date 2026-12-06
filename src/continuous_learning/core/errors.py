@@ -895,6 +895,13 @@ class NoAnomalyMap(AppError):
         super().__init__("no_anomaly_map", {"image": image_id, "reason": reason})
 
 
+class NoMeasureOverlay(AppError):
+    """An image has no overlay of the measure to show: ``reason`` says why (``no_regions``, ``no_map``...)."""
+
+    def __init__(self, image_id: str, reason: str) -> None:
+        super().__init__("no_measure_overlay", {"image": image_id, "reason": reason})
+
+
 class NoSuggestion(AppError):
     """An image has no suggestion to accept (none, "Don't know", or a person already labelled it)."""
 
@@ -1291,6 +1298,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "not_enough_examples",
         "not_enough_normal",
         "no_anomaly_map",
+        "no_measure_overlay",
         "no_suggestion",
         "suggestion_changed",
         "nothing_to_undo",

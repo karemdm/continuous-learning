@@ -213,6 +213,15 @@ project of objects (polygons and masks) gives the reference of regions as the un
   first), and `agreement_map` gives the pixels of the overlay of the answer over the reference (same class, only in the
   answer, only in the reference, wrong class).
 
+**Where the measure of a segmentation version comes from.** A training measures the reference images still in the
+evaluation on the predictions its worker wrote for them (`ml/segment_measure.py`): the card has `measure` (mask mAP50
+for `instance_masks`, mIoU for `region_probs`, with `output` and `without_answer`, the reference images the worker did
+not answer), and next to the card the version keeps the views of the worst images (`measure_views.json`, without
+pixels) and, for regions, the class map it predicted for each measured image (one 8-bit PNG each). `GET
+.../models/{n}/measure/images` pages the worst images, and `GET .../models/{n}/measure/images/{image_id}/overlay`
+gives a PNG with the codes of `agreement_map`, worked out against the reference of the moment it is asked for; both
+are read only.
+
 ### 2.4 Comparing two versions
 
 Every version keeps what it answered for every image nobody labelled when it was made (`answers.json`), so any

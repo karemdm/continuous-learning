@@ -78,6 +78,14 @@ class SegmentKit:
             ShapeInput(None, self.class_ids[1], POLYGON, points=tuple(map(tuple, TRIANGLE))),
         ]
 
+    def add_reference(self, count: int) -> list[str]:
+        ids = self.add_images(count)
+        for image_id in ids:
+            self.labels.import_shape_reference(
+                self.pid, image_id, self.shapes(), True, "measure_all", annotation_type=SEGMENTATION
+            )
+        return ids
+
     def populate(self, teach: int, unlabelled: int) -> dict[str, list[str]]:
         taught = self.add_images(teach)
         for image_id in taught:

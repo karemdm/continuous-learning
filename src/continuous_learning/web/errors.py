@@ -119,6 +119,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "not_enough_examples": HTTPStatus.CONFLICT,
     "not_enough_normal": HTTPStatus.CONFLICT,
     "no_anomaly_map": HTTPStatus.NOT_FOUND,
+    "no_measure_overlay": HTTPStatus.NOT_FOUND,
     "no_suggestion": HTTPStatus.CONFLICT,
     "suggestion_changed": HTTPStatus.CONFLICT,
     "nothing_to_undo": HTTPStatus.CONFLICT,

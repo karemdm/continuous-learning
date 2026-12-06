@@ -109,6 +109,7 @@
   "error.not_enough_examples": "Not enough examples to learn: this family needs at least {per_class} examples per class. Classes that reached it: {classes} (minimum: {minimum}).",
   "error.not_enough_normal": "Label at least {minimum} image as Normal to learn ({normal} so far).",
   "error.no_anomaly_map": "This image has no map to show.",
+  "error.no_measure_overlay": "This image has no overlay to show.",
   "error.no_suggestion": "This image has no suggestion to answer.",
   "error.suggestion_changed": "The suggestion changed to m{model}. Check it and try again.",
   "error.nothing_to_undo": "There is no review of this image to undo.",

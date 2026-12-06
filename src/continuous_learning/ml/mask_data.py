@@ -19,10 +19,18 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.shapes import MASK, POLYGON, encode_png, polygon_of, polygon_to_mask
+from continuous_learning.labeling.shapes import (
+    MASK,
+    POLYGON,
+    decode_png,
+    encode_png,
+    polygon_of,
+    polygon_to_mask,
+)
 from continuous_learning.ml.box_data import BoxSupport, trainable_boxes
+from continuous_learning.ml.mask_matching import MaskReference
 
-__all__ = ["RASTER_FOLDER", "rasterise", "rasterised", "trainable_masks"]
+__all__ = ["RASTER_FOLDER", "rasterise", "rasterised", "reference_masks", "trainable_masks"]
 
 RASTER_FOLDER = "masks"  # in the folder of the job: ``masks/<image id>/<n>.png``
 
@@ -82,3 +90,23 @@ def rasterised(family_needs: Mapping[str, object]) -> bool:
         True when ``needs.rasterise`` is true.
     """
     return family_needs.get("rasterise") is True
+
+
+def reference_masks(line: JsonObject) -> list[MaskReference]:
+    """Read the pixels of the objects of a dataset view line.
+
+    Args:
+        line: a line of ``ml.mask_data.view_lines`` (``w``, ``h`` and ``objects`` of kind mask or polygon).
+
+    Returns:
+        One reference per object, in order.
+    """
+    width, height = int(line["w"]), int(line["h"])
+    found: list[MaskReference] = []
+    for item in line["objects"]:
+        if item["kind"] == "mask":
+            pixels = decode_png(Path(str(item["png"])).read_bytes(), width, height)
+        else:
+            pixels = polygon_to_mask(polygon_of(item), width, height)
+        found.append(MaskReference(str(item["class"]), pixels))
+    return found
