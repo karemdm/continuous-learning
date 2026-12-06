@@ -171,6 +171,48 @@ A detector is measured on the reference boxes (`ml/measure_boxes.py`, NumPy only
   reference lists every object) and **Missed** (a reference box left). `GET .../models/{n}/errors` works them out on
   demand from the answers of the version and the frozen subset, never under the saved threshold, and writes nothing.
 
+#### Instance segmentation
+
+An instance segmentation model is measured on the reference masks (`ml/measure_masks.py`, NumPy only, the same rules as
+detection):
+
+- **Matching and AP** are those of boxes with the IoU of the pixels (`ml/mask_matching.py`): per image and class the
+  predictions are taken from the best score down (at most 100) and each takes the free reference mask with the highest
+  mask IoU if it reaches 0.5, so a mask is matched once. **Mask mAP50** (primary) is the mean over classes of the AP
+  (101 recall points, the precision envelope). Every reference mask is one object; there are no crowd regions.
+- **Recall and precision** are given at one score threshold (IoU 0.5), all masks together and per class, each with its
+  interval; precision counts only the images whose reference lists every object.
+- The interval is the same seeded **group bootstrap**, the floor is 10 reference **masks** per class (below it:
+  **Not enough data**, no mAP), and n is given as images and masks with the source.
+- A large reference is measured on the same **frozen, stratified subset** of at most 300 images. The images are read
+  **one at a time**, so only the masks of one image are in memory.
+- For the "worst images" view the measure gives, for every image, its **IoU** (the mean over its reference masks of the
+  best IoU with a prediction of the class that passes the score threshold, 0 for a missed object), its matches, its
+  false positives and its misses, with the images listed from the worst.
+
+#### Semantic segmentation
+
+The measure follows the **output of the model**, not the type of the project: a model that answers `instance_masks` is
+measured as above, one that answers `region_probs` is measured on regions (`ml/measure_regions.py`, NumPy only). A
+project of objects (polygons and masks) gives the reference of regions as the union of the objects of each class
+(`reference_from_objects`; where two classes overlap, the later class takes the pixel).
+
+- The answer becomes a **class map**: the argmax of the probabilities, or background where the best probability is under
+  the threshold. Only the confusion matrix of each image is kept, so images are streamed and memory does not grow with
+  their number.
+- **Per-class IoU** is `tp / (tp + fp + fn)` and **Dice** `2 tp / (2 tp + fp + fn)` over all the pixels of the evaluation.
+  **mIoU** (primary) and **mean Dice** are means over classes; a class with no pixel in the reference or in the answer is
+  left out of the mean. **Pixel accuracy** (background included) is secondary: a large background makes it high.
+- On an image whose reference is not complete, its background pixels are ignored (the model may have found a real region
+  nobody drew); the measure says on how many images the background counted.
+- The interval is the seeded **group bootstrap**; the floor is 10 reference **images** that show the class (below it:
+  **Not enough data**, no mIoU; the classes that have enough keep their IoU and Dice); n is images and pixels.
+  Diffuse borders give a modest IoU even between people, so the interval and n always show.
+- The same measure with the class map of a person as the answer gives the **agreement** of a person with the reference.
+- For the views, every image has its IoU and its true positive, false positive and false negative pixels per class (worst
+  first), and `agreement_map` gives the pixels of the overlay of the answer over the reference (same class, only in the
+  answer, only in the reference, wrong class).
+
 ### 2.4 Comparing two versions
 
 Every version keeps what it answered for every image nobody labelled when it was made (`answers.json`), so any
