@@ -3710,8 +3710,7 @@ def test_the_brush_lives_in_the_polygon_workspace_with_its_keys_and_texts():
         )
         for language in ("en", "pt")
     }
-    assert texts["en"]["ui.brush.protect"] == "Protect other classes"
-    assert texts["pt"]["ui.brush.protect"] == "Proteger outras classes"
+    assert "ui.brush.protect" not in texts["en"] and "ui.brush.protect" not in texts["pt"]
     assert texts["en"]["ui.brush.holes"] == "Fill holes"
     assert texts["pt"]["ui.brush.holes"] == "Preencher buracos"
     assert texts["en"]["ui.brush.alt_hint"] == "Alt+click: fill inside outline"
@@ -3784,8 +3783,8 @@ def test_click_to_segment_is_a_tool_of_the_segmentation_types_with_its_keys_and_
     assert "editor.segmentImage?.(image.id, queue.itemAt(index + 1)?.id ?? null);" in screen
     assert 'window.addEventListener("pagehide", closeSegment, { signal });' in screen
     assert 'navigator.sendBeacon?.("/api/ml/sam/close")' in screen
-    # a label of the person is never changed: in a semantic type the other classes are taken out of the mask
-    assert 'added = combine(added, host.pixels(shape), "subtract");' in sam
+    # a label of the person is never changed: an accepted mask is a new object
+    assert "const list = [...host.shapes(), made];" in sam and "semantic" not in sam
     assert 'source: "human"' in sam
     # "Best guess" only when the server rated every candidate (best is null otherwise)
     assert "if (index === best) {" in sam

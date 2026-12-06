@@ -12,9 +12,8 @@
  * ring sits 56 px above it (below it near the top of the canvas); a second finger drops the stroke; while a pen is
  * near, fingers do not paint.
  *
- * Instance types: a stroke paints the selected mask, or a new one with the current class; Esc or Done ends the object.
- * Semantic types: a stroke paints the region of the current class and takes its pixels from the other classes, unless
- * "Protect other classes" is on. The eraser takes pixels from the selected mask, or from every mask it crosses.
+ * A stroke paints the selected mask, or a new one with the current class; Esc or Done ends the object. The eraser
+ * takes pixels from the selected mask, or from every mask it crosses.
  * @module components/mask-brush
  */
 
@@ -59,7 +58,6 @@ const REDUCED_SCALE = 0.5;
 const PRESET_TEXTS = { S: "ui.brush.preset.small", M: "ui.brush.preset.medium", L: "ui.brush.preset.large" };
 const SIZE_KEY = "brush_size";
 const SMOOTH_KEY = "brush_smooth";
-const PROTECT_KEY = "brush_protect";
 const FINGER_KEY = "brush_under_finger";
 
 /**
@@ -80,7 +78,6 @@ function readNumber(key, fallback, low, high) {
  * @param {Object} host - what the editor gives it.
  * @param {HTMLElement} host.surface - the surface of the shapes.
  * @param {Object} host.layer - the mask layer (`mask-layer.js`).
- * @param {boolean} host.semantic - true in a semantic type (one region per class).
  * @param {Function} host.shapes - gives the shapes now.
  * @param {Function} host.visible - gives the shapes that are not hidden.
  * @param {Function} host.selected - gives the selected shape, or null.
@@ -98,16 +95,14 @@ function readNumber(key, fallback, low, high) {
  * @param {Function} host.paintHud - writes the HUD again.
  * @param {Function} host.say - shows and says a short sentence (`key`, `params`).
  * @param {Function} host.coarse - tells whether a finger is the pointer.
- * @param {Function} host.rasterize - draws polygons onto values of the grid (for Protect other classes).
  * @returns {Object} the brush: `options`, `setTool`, `tool`, `active`, `painting`, `hidden`, `hud`, `resize`,
  *   `penToggle`, `penMove`, `penDown`, `escape`, `cancel`, `fillHoles`, `setZoom`, `refresh` and `size`.
  */
 export function createMaskBrush(host) {
-  const { surface, layer, semantic } = host;
+  const { surface, layer } = host;
   let tool = "select";
   let size = readNumber(SIZE_KEY, SIZE_DEFAULT, SIZE_MIN, SIZE_MAX);
   let smooth = readNumber(SMOOTH_KEY, SMOOTH_DEFAULT, 0, SMOOTH_MAX);
-  let protect = readSetting(PROTECT_KEY, "off") === "on";
   let underFinger = readSetting(FINGER_KEY, "off") === "on";
   /** Where the ring is: relative `[x, y]`, or null before the pointer or a key placed it. */
   let cursor = null;
@@ -139,13 +134,11 @@ export function createMaskBrush(host) {
   const smoothSlider = el("input", { type: "range", class: "brush-smooth-slider", min: "0", max: String(SMOOTH_MAX), step: "1" });
   const smoothValue = el("span", { class: "brush-smooth-value" });
   const smoothLabel = el("label", { class: "brush-field" }, el("span", { class: "brush-field-name" }), smoothSlider, smoothValue);
-  const protectBox = el("input", { type: "checkbox", class: "brush-protect" });
-  const protectLabel = el("label", { class: "poly-option brush-protect-option", hidden: !semantic }, protectBox, el("span"));
   const fingerBox = el("input", { type: "checkbox", class: "brush-finger" });
   const fingerLabel = el("label", { class: "poly-option brush-finger-option" }, fingerBox, el("span"));
   const holesButton = el("button", { type: "button", class: "btn btn-secondary btn-sm brush-holes" });
   const reduced = el("span", { class: "brush-reduced", hidden: true });
-  const options = el("div", { class: "brush-options", hidden: true }, modes, sizeLabel, sizeField, sizeUnit, presets, smoothLabel, protectLabel, fingerLabel, holesButton, reduced);
+  const options = el("div", { class: "brush-options", hidden: true }, modes, sizeLabel, sizeField, sizeUnit, presets, smoothLabel, fingerLabel, holesButton, reduced);
 
   brushButton.addEventListener("click", () => setTool("brush"));
   eraserButton.addEventListener("click", () => setTool("eraser"));
@@ -161,10 +154,6 @@ export function createMaskBrush(host) {
     smooth = Number(smoothSlider.value);
     writeSetting(SMOOTH_KEY, String(smooth));
     paintOptions();
-  });
-  protectBox.addEventListener("change", () => {
-    protect = protectBox.checked;
-    writeSetting(PROTECT_KEY, protect ? "on" : "off");
   });
   fingerBox.addEventListener("change", () => {
     underFinger = fingerBox.checked;
@@ -206,22 +195,16 @@ export function createMaskBrush(host) {
     }
     smoothSlider.value = String(smooth);
     smoothValue.textContent = formatNumber(smooth);
-    protectBox.checked = protect;
     fingerBox.checked = underFinger;
     reduced.hidden = layer.grid().scale >= REDUCED_SCALE;
   }
 
   /**
-   * Give the target of the brush: the selected mask, or in a semantic type the region of the current class.
+   * Give the target of the brush: the selected mask.
    * @returns {Object|null} the mask, or null (a new one is made).
    */
   function brushTarget() {
     const chosen = host.selected();
-    if (semantic) {
-      const item = host.currentClass();
-      const own = host.visible().filter((shape) => shape.kind === "mask" && shape.class_id === item?.id);
-      return chosen?.kind === "mask" && chosen.class_id === item?.id ? chosen : own[own.length - 1] ?? null;
-    }
     return chosen?.kind === "mask" ? chosen : null;
   }
 
@@ -310,13 +293,7 @@ export function createMaskBrush(host) {
     }
     const single = targets.length === 1 || (mode === "brush" && targets.length === 0);
     const base = single && targets[0] ? valuesOfMasks([targets[0]]) : null;
-    let others = null;
-    if (mode === "brush" && semantic && protect) {
-      const apart = host.visible().filter((shape) => shape.class_id !== classId);
-      others = valuesOfMasks(apart.filter((shape) => shape.kind === "mask"));
-      host.rasterize(apart.filter((shape) => shape.kind === "polygon"), others, grid);
-    }
-    stroke = { mode, targets, classId, single, base, others, box: null, last: onGrid(point), smoothed: onGrid(point), how, moved: false };
+    stroke = { mode, targets, classId, single, base, box: null, last: onGrid(point), smoothed: onGrid(point), how, moved: false };
     const color = host.classOf(classId)?.color ?? "#808080";
     layer.stroke.style.opacity = String(host.alpha());
     const context = layer.stroke.getContext("2d");
@@ -360,7 +337,7 @@ export function createMaskBrush(host) {
     if (stroke.mode === "eraser") {
       return set && !painted;
     }
-    return set || (painted && !(stroke.others && stroke.others[index] === 1));
+    return set || painted;
   }
 
   /**
@@ -485,38 +462,16 @@ export function createMaskBrush(host) {
     let kind = "paint";
     let select;
     if (done.mode === "brush") {
-      let added = painted;
-      if (done.others && painted) {
-        const kept = new Uint8Array(part.w * part.h);
-        for (let row = 0; row < part.h; row += 1) {
-          for (let column = 0; column < part.w; column += 1) {
-            const index = (part.y + row) * grid.width + part.x + column;
-            kept[row * part.w + column] = buffer[index] && !done.others[index] ? 1 : 0;
-          }
-        }
-        added = bitsFrom(kept, part, grid);
-      }
       const target = done.targets[0] ?? null;
       if (target) {
-        const next = combine(host.pixels(target), added, "union");
+        const next = combine(host.pixels(target), painted, "union");
         list = next === host.pixels(target) ? list : withBits(list, target, next);
         select = target.id;
-      } else if (added) {
-        const made = { id: host.newId(), kind: "mask", class_id: done.classId, source: "human", bits: added, ...bitsExtent(added) };
+      } else if (painted) {
+        const made = { id: host.newId(), kind: "mask", class_id: done.classId, source: "human", bits: painted, ...bitsExtent(painted) };
         list = [...list, made];
         select = made.id;
         kind = "mask";
-      }
-      if (semantic && !protect && painted) {
-        for (const shape of host.visible()) {
-          if (shape.kind === "mask" && shape.class_id !== done.classId) {
-            const before = host.pixels(shape);
-            const after = combine(before, painted, "subtract");
-            if (after !== before) {
-              list = withBits(list, shape, after);
-            }
-          }
-        }
       }
     } else {
       kind = "erase";
@@ -728,8 +683,6 @@ export function createMaskBrush(host) {
     smoothLabel.querySelector(".brush-field-name").textContent = t("ui.brush.smooth");
     smoothLabel.title = t("ui.brush.smooth_hint");
     smoothSlider.setAttribute("aria-label", t("ui.brush.smooth"));
-    protectLabel.querySelector("span").textContent = t("ui.brush.protect");
-    protectLabel.title = t("ui.brush.protect_hint");
     fingerLabel.querySelector("span").textContent = t("ui.brush.under_finger");
     holesButton.textContent = t("ui.brush.holes");
     holesButton.title = t("ui.brush.holes_hint");
@@ -760,7 +713,7 @@ export function createMaskBrush(host) {
       const item = host.currentClass();
       const digit = item ? host.digitOf(item.id) : null;
       const name = item ? (digit === null ? item.name : `${item.name} (${digit})`) : "";
-      const key = tool === "eraser" ? "ui.brush.hud.eraser" : chosen?.kind === "mask" && !semantic ? "ui.brush.hud.extend" : "ui.brush.hud.brush";
+      const key = tool === "eraser" ? "ui.brush.hud.eraser" : chosen?.kind === "mask" ? "ui.brush.hud.extend" : "ui.brush.hud.brush";
       const sizeText = t("ui.brush.size_value", { size: formatNumber(size) });
       const penText = focused && (pen || byKeys) ? t(pen ? "ui.brush.pen_down" : "ui.brush.pen_up") : "";
       const altText = tool === "brush" && !host.coarse() ? t("ui.brush.alt_hint") : "";

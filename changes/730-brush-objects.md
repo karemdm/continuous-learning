@@ -1,0 +1,1 @@
+- The mask brush and the SAM tool work the same in every segmentation project: a stroke paints the selected mask or a new object, and an accepted SAM mask is a new object. The "Protect other classes" option is gone.

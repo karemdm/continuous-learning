@@ -8,8 +8,7 @@
  * first ("Part", "Piece", "Whole"), shown in a popover; `,` and `.` walk them; "Best guess" marks the one the
  * network rates highest, only when it rated them all. The current candidate is a preview on the canvas, never a
  * label: Enter (or Accept) keeps it as a mask of the person, Esc drops the prompts, Backspace removes the last one.
- * A label of the person is never changed: in the semantic types an accepted mask leaves out the pixels of the other
- * classes and joins the region of its class.
+ * A label of the person is never changed: an accepted mask is a new object.
  *
  * The encoder runs once per image (`POST .../ml/sam/prepare`, a job on the device lane): while it runs a pill says
  * so, with Cancel; clicks wait as hollow markers and are decoded when it is done. The next image is prepared ahead.
@@ -23,7 +22,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { channels } from "./mask-layer.js";
-import { bitsExtent, bitsFrom, combine, unpack } from "./mask-pixels.js";
+import { bitsExtent, unpack } from "./mask-pixels.js";
 
 /** A pointer that moves more than this many screen pixels draws a box instead of a point. */
 export const DRAG_PX = 4;
@@ -127,7 +126,6 @@ export function isWide(area) {
  * @param {HTMLElement} host.surface - the surface of the shapes.
  * @param {HTMLElement|null} host.frame - the canvas element (the pill and the popover stay put while it zooms).
  * @param {Object} host.layer - the mask layer (`mask-layer.js`).
- * @param {boolean} host.semantic - true in a semantic type (one region per class).
  * @param {Object|null} host.service - the calls to the server: `prepare(ids, consent)`, `decode(body)`,
  *   `job(id)`, `cancel(id)`, `consent(error)` (asks the person, resolves true to download) and `close()`; null
  *   when the screen has none (the tool then stays out of the rail).
@@ -142,13 +140,12 @@ export function isWide(area) {
  * @param {Function} host.paintHud - writes the HUD again.
  * @param {Function} host.say - shows and says a short sentence (`key`, `params`).
  * @param {Function} host.coarse - tells whether a finger is the pointer.
- * @param {Function} host.rasterize - draws polygons onto values of the grid (the other classes are left out).
  * @param {Function} host.picture - gives the image element on screen, or null (for the thumbnails).
  * @returns {Object} the tool: `options`, `setTool`, `active`, `busy`, `hud`, `setImage`, `accept`, `discard`,
  *   `removeLast`, `walk`, `escape`, `cancel`, `refresh` and `close`.
  */
 export function createMaskSam(host) {
-  const { surface, layer, semantic, service } = host;
+  const { surface, layer, service } = host;
   let tool = "select";
   let imageId = null;
   let nextId = null;
@@ -623,46 +620,9 @@ export function createMaskSam(host) {
       }
       return false;
     }
-    let added = item.bits;
-    let list = host.shapes();
-    if (semantic) {
-      // a label of the person is never changed: the pixels of the other classes are left out of the new mask
-      for (const shape of host.visible()) {
-        if (shape.kind === "mask" && shape.class_id !== classId) {
-          added = combine(added, host.pixels(shape), "subtract");
-        }
-      }
-      const others = host.visible().filter((shape) => shape.kind === "polygon" && shape.class_id !== classId);
-      if (others.length > 0 && added) {
-        const grid = layer.grid();
-        const values = new Uint8Array(grid.width * grid.height);
-        host.rasterize(others, values, grid);
-        const own = unpack(added);
-        for (let row = 0; row < added.h; row += 1) {
-          for (let column = 0; column < added.w; column += 1) {
-            if (values[(added.y + row) * grid.width + added.x + column]) {
-              own[row * added.w + column] = 0;
-            }
-          }
-        }
-        added = bitsFrom(own, { x: added.x, y: added.y, w: added.w, h: added.h }, grid);
-      }
-    }
-    if (!added) {
-      host.say("ui.sam.nothing_left", {});
-      return false;
-    }
-    const region = semantic ? host.visible().find((shape) => shape.kind === "mask" && shape.class_id === classId) : null;
-    let select;
-    if (region) {
-      const joined = combine(host.pixels(region), added, "union");
-      list = list.map((shape) => (shape.id === region.id ? { ...shape, bits: joined, ...bitsExtent(joined) } : shape));
-      select = region.id;
-    } else {
-      const made = { id: host.newId(), kind: "mask", class_id: classId, source: "human", bits: added, ...bitsExtent(added) };
-      list = [...list, made];
-      select = made.id;
-    }
+    const made = { id: host.newId(), kind: "mask", class_id: classId, source: "human", bits: item.bits, ...bitsExtent(item.bits) };
+    const list = [...host.shapes(), made];
+    const select = made.id;
     clearPrompts();
     host.commit(list, "mask", select);
     host.say("ui.sam.accepted", {});

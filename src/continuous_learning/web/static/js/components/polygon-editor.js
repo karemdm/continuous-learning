@@ -160,7 +160,6 @@ export function polygonClick({ count, onFirst, double }) {
  * @param {Function} options.classOf - gives the class of an id (`{id, name, color}`), or undefined.
  * @param {Function} options.digitOf - gives the shortcut digit (1 to 9) of a class id, or null.
  * @param {Function} options.maskUrl - gives the address of the PNG of a mask from its id.
- * @param {boolean} [options.semantic=false] - a semantic type: the brush paints one region per class.
  * @param {Function} [options.announce] - says a sentence to a screen reader.
  * @param {Object|null} [options.segment=null] - the calls of click-to-segment to the server (`mask-sam.js`), or null.
  * @returns {Object} the editor, with the methods of the box editor (`setImage`, `setBoxes`, `boxes`, `select`,
@@ -171,7 +170,7 @@ export function polygonClick({ count, onFirst, double }) {
  *   (`brush`, the brush and the eraser, `sam`, click-to-segment, `segmentImage`, and `maskPng`, the pixels a save sends), plus `hud` and `options`, the
  *   elements the screen places.
  */
-export function createPolygonEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf, maskUrl, semantic = false, announce = () => {}, segment = null }) {
+export function createPolygonEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf, maskUrl, announce = () => {}, segment = null }) {
   const uid = (editors += 1);
   let shapes = [];
   let hiddenIds = new Set();
@@ -235,7 +234,6 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
   const brush = createMaskBrush({
     surface,
     layer,
-    semantic,
     shapes: () => shapes,
     visible,
     selected: () => shapes.find((shape) => shape.id === selectedId) ?? null,
@@ -261,13 +259,11 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
     paintHud: () => paintHud(),
     say: (key) => say(key),
     coarse,
-    rasterize,
   });
   const sam = createMaskSam({
     surface,
     frame: canvasElement,
     layer,
-    semantic,
     service: segment,
     shapes: () => shapes,
     visible,
@@ -288,7 +284,6 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
     paintHud: () => paintHud(),
     say: (key, params) => say(key, params),
     coarse,
-    rasterize,
     picture: () => canvasElement?.querySelector(".canvas-img") ?? null,
   });
   const options = el("div", { class: "poly-options" }, polygonOptions, brush.options, sam.options);  // always shown: no jump of the image on a change of tool
@@ -499,37 +494,6 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
   }
 
   /**
-   * Draw polygons onto values of the working grid (the pixels Protect other classes keeps).
-   * @param {Object[]} polygons - the polygons.
-   * @param {Uint8Array} values - the values of the grid, set to 1 inside the polygons.
-   * @param {{width: number, height: number}} grid - the grid.
-   */
-  function rasterize(polygons, values, grid) {
-    if (polygons.length === 0) {
-      return;
-    }
-    const canvas = document.createElement("canvas");
-    canvas.width = grid.width;
-    canvas.height = grid.height;
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    context.fillStyle = "#ffffff";
-    for (const polygon of polygons) {
-      const path = new Path2D();
-      for (const ring of ringsOf(polygon)) {
-        ring.forEach(([x, y], index) => (index === 0 ? path.moveTo(x * grid.width, y * grid.height) : path.lineTo(x * grid.width, y * grid.height)));
-        path.closePath();
-      }
-      context.fill(path, "evenodd");
-    }
-    const data = context.getImageData(0, 0, grid.width, grid.height).data;
-    for (let index = 0; index < values.length; index += 1) {
-      if (data[index * 4 + 3] >= 128) {
-        values[index] = 1;
-      }
-    }
-  }
-
-  /**
    * Tell whether a point is on a shape: a mask by its pixels once they are read, a polygon by its rings.
    * @param {Object} shape - the shape.
    * @param {{x: number, y: number}} point - the point, relative.
@@ -661,7 +625,7 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
       doneButton.hidden = true;
       return;
     }
-    doneButton.hidden = !brush.active() || semantic || selectedId === null;
+    doneButton.hidden = !brush.active() || selectedId === null;
     if (brush.active()) {
       const now = brush.hud(canvasElement?.matches(":focus-visible") ?? false);  // the keyboard pen: only when the keys brought the focus
       hudText.textContent = message !== null ? t(message.key, message.params) : t(now.key, now.params);
@@ -1431,16 +1395,6 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
         }
         say("ui.sam.class", { name });
         sam.refresh();
-        return false;
-      }
-      if (brush.active() && semantic) {
-        // in semantic segmentation the brush paints the region of the current class: a digit changes the
-        // region the next stroke goes to, never the class of the region selected
-        if (selectedId !== null) {
-          select(null);
-        }
-        say("ui.brush.class.brush", { name });
-        paintHud();
         return false;
       }
       const shape = shapes.find((item) => item.id === selectedId);
