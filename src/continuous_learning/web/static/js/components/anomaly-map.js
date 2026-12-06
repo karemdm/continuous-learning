@@ -1,0 +1,123 @@
+/**
+ * "Show where" of the anomaly type: the score map of the image on screen drawn over it in the heatmap layer of the
+ * canvas, with the legend of the ramp in words. It is off by default and remembered per project. The map is read
+ * from `GET .../maps/{image}` only while it is on; a map is never stretched per image (the server places the values
+ * on the scale of the version). When there is no map the control stays visible and says why: the image is kept to
+ * measure, there is no version yet, or the version did not score this image.
+ * @module components/anomaly-map
+ */
+
+import { ApiError, api } from "../shell/api.js";
+import { el } from "../shell/dom.js";
+import { HEAT_TOKENS, gridPixels, parseHex } from "../shell/heat.js";
+import { t } from "../shell/i18n.js";
+import { readSetting, writeSetting } from "../shell/store.js";
+
+const KEY = "where_";
+const REASONS = {
+  kept_to_measure: "ui.anomaly.where.kept_to_measure",
+  no_version: "ui.anomaly.where.no_version",
+  no_map: "ui.anomaly.where.no_map",
+};
+
+/**
+ * Create "Show where" for a project.
+ * @param {Object} options - how it works.
+ * @param {string} options.projectId - the project (the choice is remembered for it).
+ * @param {string} options.base - the type path of the API.
+ * @param {HTMLElement} options.layer - the heatmap layer of the canvas.
+ * @param {Function} options.onChange - called with `{on, reason}` when the state of the control changes: `on` is
+ *   whether the map is drawn, `reason` the key of the text that says why there is no map (null when there is one
+ *   or when it was not asked for).
+ * @returns {{legend: HTMLElement, isOn: Function, toggle: Function, setImage: Function}} the legend (hidden until a
+ *   map is drawn), whether the map is on, `toggle()`, and `setImage(imageId)` (null when there is no image).
+ */
+export function createAnomalyMap({ projectId, base, layer, onChange }) {
+  let on = readSetting(KEY + projectId, "off") === "on";
+  let imageId = null;
+  let token = 0;
+  let reason = null;
+  const canvas = el("canvas", { class: "overlay-heat anomaly-map", "aria-hidden": "true" });
+  canvas.hidden = true;
+  layer.append(canvas);
+  const ramp = el("div", { class: "legend-ramp", "aria-hidden": "true" });
+  const scale = el("div", { class: "legend-scale" }, el("span", { text: t("ui.anomaly.where.low") }), el("span", { text: t("ui.anomaly.where.high") }));
+  const legend = el("div", { class: "legend anomaly-legend", role: "group", "aria-label": t("ui.anomaly.where.legend") }, el("span", { class: "legend-title", text: t("ui.anomaly.where.legend") }), ramp, scale, el("span", { class: "legend-note", text: t("ui.anomaly.where.note") }));
+  legend.hidden = true;
+
+  /**
+   * Read the stops of the ramp from the tokens of the theme in use.
+   * @returns {number[][]} the seven colours.
+   */
+  function stops() {
+    const style = getComputedStyle(document.documentElement);
+    return HEAT_TOKENS.map((name) => parseHex(style.getPropertyValue(name)));
+  }
+
+  /**
+   * Draw a map: one pixel per patch; the browser smooths it over the image.
+   * @param {{grid: number[], values: number[]}} map - the answer of the maps route.
+   */
+  function draw({ grid, values }) {
+    const [rows, columns] = grid;
+    canvas.width = columns;
+    canvas.height = rows;
+    canvas.getContext("2d").putImageData(new ImageData(gridPixels(stops(), values), columns, rows), 0, 0);
+  }
+
+  /**
+   * Show or hide the map and the legend and tell the page.
+   * @param {boolean} shown - a map is drawn.
+   */
+  function paint(shown) {
+    canvas.hidden = !shown;
+    legend.hidden = !shown;
+    onChange({ on, reason });
+  }
+
+  /**
+   * Read the map of the image on screen and draw it (when the control is on).
+   * @returns {Promise<void>} resolves when it is drawn or the reason it is not is known.
+   */
+  async function refresh() {
+    token += 1;
+    const mine = token;
+    reason = null;
+    if (imageId === null) {
+      reason = "no_map";
+      paint(false);
+      return;
+    }
+    try {
+      const map = await api(`${base}/maps/${imageId}`, { quiet: true });
+      if (mine !== token) {
+        return;
+      }
+      if (on) {
+        draw(map);
+      }
+      paint(on);
+    } catch (error) {
+      if (mine !== token) {
+        return;
+      }
+      reason = error instanceof ApiError && error.params?.reason in REASONS ? error.params.reason : "no_map";
+      paint(false);
+    }
+  }
+
+  return {
+    legend,
+    isOn: () => on,
+    toggle() {
+      on = !on;
+      writeSetting(KEY + projectId, on ? "on" : "off");
+      return refresh();
+    },
+    setImage(next) {
+      imageId = next;
+      return refresh();
+    },
+    reasonText: (key) => t(REASONS[key] ?? REASONS.no_map),
+  };
+}

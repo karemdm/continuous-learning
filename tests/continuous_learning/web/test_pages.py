@@ -3846,3 +3846,30 @@ def test_the_anomaly_suggestion_chip_says_the_side_first():
     assert "anomaly: project.type === ANOMALY" in screen
     info = read_static("js", "components", "label-info.js")
     assert "suggestion.anomaly === true" in info
+
+
+@needs_node
+def test_the_score_map_colours_follow_the_ramp_and_stay_inside_it():
+    names = "HEAT_TOKENS, parseHex, rampColor, gridPixels"
+    expression = (
+        "(() => { const stops = [[0, 0, 0], [100, 100, 100], [200, 200, 200]];"
+        " return [parseHex('#fde725'), parseHex('nope'), rampColor(stops, 0), rampColor(stops, 0.25),"
+        " rampColor(stops, 1), rampColor(stops, 7), rampColor(stops, -1), rampColor(stops, NaN),"
+        " Array.from(gridPixels(stops, [0, 1])), HEAT_TOKENS.length]; })()"
+    )
+    found = node_json(("shell", "heat.js"), names, expression)
+    assert found[:2] == [[253, 231, 37], [0, 0, 0]]
+    assert found[2:8] == [[0, 0, 0], [50, 50, 50], [200, 200, 200], [200, 200, 200], [0, 0, 0], [0, 0, 0]]
+    assert found[8] == [0, 0, 0, 255, 200, 200, 200, 255]
+    assert found[9] == 7
+
+
+def test_show_where_is_off_by_default_remembered_and_says_why_it_is_disabled():
+    code = read_static("js", "components", "anomaly-map.js")
+    assert 'readSetting(KEY + projectId, "off") === "on"' in code
+    assert 'writeSetting(KEY + projectId, on ? "on" : "off")' in code
+    for reason in ("kept_to_measure", "no_version", "no_map"):
+        assert f"ui.anomaly.where.{reason}" in code
+    screen = read_static("js", "components", "label-screen.js")
+    assert 'event.code === "KeyM"' in screen and 'canvas.layer("heatmap")' in screen
+    assert "rail.setDisabled" in screen

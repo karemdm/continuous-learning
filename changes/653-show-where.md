@@ -1,0 +1,1 @@
+- Label of the anomaly type: "Show where" (key M) draws the score map over the image on the fixed scale of the version, with a legend in words; it is off by default, remembered per project, and says why when there is no map (#653).

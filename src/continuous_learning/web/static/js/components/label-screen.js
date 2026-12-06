@@ -34,6 +34,7 @@ import { anchorToasts, showToast } from "../shell/toast.js";
 import { ANOMALY, typePath } from "../shell/types.js";
 import { createClassPicker } from "./class-picker.js";
 import { createFilterBar } from "./filter-bar.js";
+import { createAnomalyMap } from "./anomaly-map.js";
 import { createImageTune } from "./image-tune.js";
 import { createLabelCanvas } from "./label-canvas.js";
 import { createLabelInfo } from "./label-info.js";
@@ -311,10 +312,26 @@ export async function mountLabel(root, project, signal, scope = null) {
     items: [
       { id: "queue", icon: "queue", label: "ui.label.queue.show", caption: "ui.label.queue.caption", pressed: queueOpen, onClick: () => setQueueOpen(!queueOpen) },
       ...(TOOLS[project.type] ?? []).map((tool) => ({ ...tool, pressed: true })),
+      ...(project.type === ANOMALY ? [{ id: "where", icon: "layers", label: "ui.anomaly.where.label", caption: "ui.anomaly.where.caption", onClick: () => where.toggle() }] : []),
       { id: "tune", icon: "sliders", label: "ui.label.tune.open", caption: "ui.label.tune.caption", onClick: () => tune.toggle() },
     ],
   });
   q("#label-rail").append(rail.element);
+  // "Show where" (anomaly only): the score map in the heatmap layer; off by default, remembered per project
+  const where = project.type === ANOMALY
+    ? createAnomalyMap({
+      projectId: project.id,
+      base,
+      layer: canvas.layer("heatmap"),
+      onChange: ({ on, reason }) => {
+        rail.setPressed("where", on);
+        rail.setDisabled("where", reason !== null, reason === null ? "" : where.reasonText(reason));
+      },
+    })
+    : null;
+  if (where) {
+    q("#label-work").append(where.legend);
+  }
   const tune = createImageTune({
     projectId: project.id,
     onChange: (values) => {
@@ -831,6 +848,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       loadSuggestion(image);
     }
     if (!image) {
+      where?.setImage(null);
       canvas.clear();
       q("#label-canvas").classList.add("is-empty");
       showListEmpty();
@@ -838,6 +856,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     }
     q("#label-canvas").classList.remove("is-empty");
     const item = image.label ? byId.get(image.label.class_id) : null;
+    where?.setImage(image.id);
     canvas.show({ thumb: `/api/images/${image.id}/thumb`, src: `/api/images/${image.id}/file`, alt: item ? `${image.name}, ${item.name}` : image.name, width: image.width, height: image.height });
     for (let step = 1; step <= PRELOAD_AHEAD; step += 1) {
       const next = queue.itemAt(index + step);
@@ -1408,6 +1427,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       { match: (event) => event.code === "KeyU" && !event.shiftKey && filter.kind === "review", label: "U", description: () => t("ui.review.keys.undo"), handler: undo },
       { match: (event) => event.code === "KeyN" && event.shiftKey && reviewFilter.newer() !== null, label: "Shift + N", description: () => t("ui.review.keys.newer"), handler: () => reviewFilter.show() },
       { match: (event) => event.code === "KeyR" && event.shiftKey, label: "Shift + R", description: () => t("ui.review.keys.open"), handler: () => { if (hasModel) { chooseReview({ segment: "review" }); } } },
+      ...(where ? [{ match: (event) => event.code === "KeyM" && !event.shiftKey, label: "M", description: () => t("ui.anomaly.where.key"), handler: () => where.toggle() }] : []),
       { match: isLetter, label: "A–Z", description: () => t("ui.label.keys.type"), handler: (event) => openSearch(event.key) },
     ],
     signal,
