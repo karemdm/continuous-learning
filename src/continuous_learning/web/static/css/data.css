@@ -468,6 +468,8 @@
 .tasks-table .cell-progress .mini-bar { inline-size: 7rem; }
 .tasks-table .progress-text { min-inline-size: 7rem; margin-inline-start: var(--space-2); text-align: start; }
 
+#data-search { flex: 1 1 14rem; max-inline-size: 22rem; min-inline-size: min(10rem, 100%); }
+.library-bar .image-search .input { inline-size: 100%; min-block-size: var(--control-sm); font-size: var(--text-base); }
 .scope-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .scope-field { flex-direction: row; align-items: center; gap: var(--space-2); }
 .scope-field .field-label { margin: 0; font-size: var(--text-base); color: var(--text-2); }

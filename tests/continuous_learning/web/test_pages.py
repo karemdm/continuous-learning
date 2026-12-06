@@ -865,6 +865,25 @@ def test_the_scope_of_the_grid_is_a_task_and_a_job_and_never_a_job_alone():
     assert result == [{}, {"task": "2"}, {"task": "2", "job": "3"}, {}]
 
 
+@needs_node
+def test_the_file_name_search_asks_for_the_trimmed_text_and_nothing_when_blank():
+    expression = "[searchQuery(''), searchQuery('   '), searchQuery('  IMG_01 '), SEARCH_MAX]"
+    result = node_json(("components", "image-search.js"), "searchQuery, SEARCH_MAX", expression)
+    assert result == [{}, {}, {"q": "IMG_01"}, 200]
+
+
+def test_the_data_page_searches_by_file_name_next_to_the_scope_and_composes_it_with_the_filters():
+    page = read_static("js", "components", "data-library.js")
+    assert "createImageSearch(" in page and "...searchQuery(nameText)" in page
+    assert page.count("grid.setScope(gridScope(") >= 4 and 'q("#data-search")' in page
+    assert (
+        "imageSearch.refresh()" in page and "ui.data.search_empty" in page and "imageSearch.clear()" in page
+    )
+    box = read_static("js", "components", "image-search.js")
+    assert 'type: "search"' in box and "SEARCH_DELAY_MS" in box and '"Escape"' in box
+    assert 'id="data-search"' in (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+
+
 def test_label_opens_on_a_job_from_the_address_and_scopes_the_queue_and_the_progress():
     router = read_static("js", "main.js")
     assert "showLabel(page, () => renderRoute(false), route.scope)" in router

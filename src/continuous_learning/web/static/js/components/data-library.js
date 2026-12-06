@@ -27,6 +27,7 @@ import { startBatchLabel } from "./batch-label.js";
 import { filesFromDrop, hasFiles } from "./dropped-files.js";
 import { createFilterBar } from "./filter-bar.js";
 import { folderDialog } from "./folder-dialog.js";
+import { createImageSearch, searchQuery } from "./image-search.js";
 import { cancelExport, createExportCard, findExports, followExport } from "./export-card.js";
 import { openExportDialog } from "./export-dialog.js";
 import { createImageGrid } from "./image-grid.js";
@@ -88,6 +89,7 @@ export async function mountLibrary(root, project, signal) {
   let filterBar = null;  // the filter bar, once it is made (the grid can report before)
   let currentModel = null;  // the number of the model the suggestions come from, null while there is none
   let scope = WHOLE;
+  let nameText = "";  // what the file name search applies ("" is no search)
   let tab = readSetting(TAB_KEY, "images") === "tasks" ? "tasks" : "images";
   let projectImages = 0;  // images of the project (kept while no filter or scope narrows the list)
   let showReference = readSetting(SHOW_REFERENCE_KEY, "off") === "on";
@@ -129,6 +131,14 @@ export async function mountLibrary(root, project, signal) {
     onChange: (next) => showScope(next, false, false),
   });
   q("#data-scope").append(scopeBar.element);
+  const imageSearch = createImageSearch({
+    onChange: (text) => {
+      nameText = text;
+      paint();
+      grid.setScope(gridScope(scope));
+    },
+  });
+  q("#data-search").append(imageSearch.element);
   const taskPanel = createTaskList({
     project,
     signal,
@@ -156,19 +166,30 @@ export async function mountLibrary(root, project, signal) {
   }
 
   /**
+   * Give the query parameters the grid asks the server with: the type, the task and job, the reference toggle and
+   * the file name search.
+   * @param {{task: number|null, job: number|null}} part - the task and job to show.
+   * @returns {Object<string, string>} the parameters.
+   */
+  function gridScope(part) {
+    return { type: project.type, ...scopeQuery(part), ...referenceQuery(), ...searchQuery(nameText) };
+  }
+
+  /**
    * Write the texts that depend on the state: the count, the selection bar and which blocks are visible.
    */
   function paint() {
     const { total, loaded, selected, loading, failed } = info;
     settled = settled || !loading;
-    const narrowed = filter.kind !== "all" || scope.task !== null;
-    const active = (filter.kind !== "all" ? 1 : 0) + (scope.task !== null ? 1 : 0);
+    const searching = nameText !== "";
+    const narrowed = filter.kind !== "all" || scope.task !== null || searching;
+    const active = (filter.kind !== "all" ? 1 : 0) + (scope.task !== null ? 1 : 0) + (searching ? 1 : 0);
     referenceBar?.setActive(filter.kind === "reference");
     q("#filters-count").textContent = active > 0 ? ` (${active})` : "";  // how many filters narrow the list, on the button that hides them
     if (!narrowed && !loading) {
       projectImages = total;
     }
-    const bare = total === 0 && !narrowed && !failed;  // nothing to list (yet): no library, no filters
+    const bare = total === 0 && !narrowed && !failed && !loading;  // nothing to list (yet): no library, no filters (the toolbar stays while a list is read again)
     const empty = settled && bare && session === null && !loading;
     q("#data-loading").hidden = settled;
     q("#data-empty").hidden = !empty;
@@ -368,7 +389,7 @@ export async function mountLibrary(root, project, signal) {
     if (setSelects) {
       scopeBar.set(next);
     }
-    grid.setScope({ type: project.type, ...scopeQuery(next), ...referenceQuery() });
+    grid.setScope(gridScope(next));
     readReview();
     if (reveal) {
       showTab("images");  // "Show images" of a task or job: the grid is in the Images tab
@@ -579,7 +600,7 @@ export async function mountLibrary(root, project, signal) {
     onToggle: (on) => {
       showReference = on;
       writeSetting(SHOW_REFERENCE_KEY, on ? "on" : "off");
-      grid.setScope({ type: project.type, ...scopeQuery(scope), ...referenceQuery() });
+      grid.setScope(gridScope(scope));
     },
     onReserve: () => reserveShare(),
     onCount: (kept) => filterBar?.setReferenceCount(kept),
@@ -666,6 +687,16 @@ export async function mountLibrary(root, project, signal) {
    * Say why the grid is empty, with the one button that helps (the sentence and the button come from `emptyList`).
    */
   function paintNoMatch() {
+    if (nameText !== "") {  // a name that nothing has: the one way out is to clear it
+      q("#library-nomatch-text").textContent = t("ui.data.search_empty", { query: nameText });
+      const clear = q("#library-nomatch-action");
+      clear.textContent = t("ui.data.search_clear");
+      clear.onclick = () => {
+        imageSearch.clear();
+        q("#data-search-input").focus();
+      };
+      return;
+    }
     const classNames = (filter.classIds ?? []).map((id) => classes.find((item) => item.id === id)?.name).filter(Boolean);
     const empty = emptyList({ kind: filter.kind, hasModel: currentModel !== null, level: filter.level ?? null, includeHeld: Boolean(filter.includeReference), review, waiting: (review?.to_label ?? 0) + (review?.to_review ?? 0), classNames, status: filter.status?.[0] ?? null });
     q("#library-nomatch-text").textContent = empty.text;
@@ -876,6 +907,7 @@ export async function mountLibrary(root, project, signal) {
       paintMenus();
       taskPanel.refresh();
       scopeBar.refresh();
+      imageSearch.refresh();
       filters.refresh();
       reviewFilter.refresh();
       legend.refresh();
@@ -898,7 +930,7 @@ export async function mountLibrary(root, project, signal) {
     tab = "images";
     taskPanel.setViewing(scope);
     scopeBar.set(scope);
-    grid.setScope({ type: project.type, ...scopeQuery(scope), ...referenceQuery() });
+    grid.setScope(gridScope(scope));
   }
   inLabel.textContent = t("ui.review.in_label");
   window.addEventListener("focus", () => readReview(), dropOptions);  // another tab may have reviewed

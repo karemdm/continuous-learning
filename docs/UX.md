@@ -366,7 +366,7 @@ choice is remembered for the next export.
 **Grid**: boxes of a fixed square shape (`aspect-ratio`), `object-fit: contain`, `alt` = file name, the name appears on
 hover and focus, the thumbnail size is a small segmented control **S | M | L** (kept in the browser; 2 to 3 per row on phones, about 8 on a
 1440 px screen at M, more on wider ones). Pages of 120 images load as the end comes near (`IntersectionObserver`) with a
-visible "Load more images" button as the fallback; "Showing 120 of 5,000 images" says how many are loaded. One toolbar holds the Task and Job selects, the filters as a segmented control (**All | Unlabeled | Labeled | Reference**),
+visible "Load more images" button as the fallback; "Showing 120 of 5,000 images" says how many are loaded. One toolbar holds the Task and Job selects, a **search box** for the file name, the filters as a segmented control (**All | Unlabeled | Labeled | Reference**),
 the **class filter** (see below), a second segmented
 control for the suggestion levels once a model has learned, **Select all shown (N)** and the count; on phones the controls
 sit behind one **Filters** button (up to 1099 px wide, with the number of filters in use: "Filters (1)"); above that the filters are one row.
@@ -409,6 +409,9 @@ that says how many jobs the files make). A name already in use or a size that is
   their button carries the number of images.
 - **Task and Job selects** above the grid show the images of the project, of one task or of one job; **Show images**
   in the panel sets them, and the selected box is outlined.
+- **Search by file name** next to the selects: the grid shows the images whose file name contains the text, ignoring case,
+  a moment after the typing stops (Enter applies it at once, Esc clears it). It composes with the task, job, segment and class
+  filters and counts as one filter in "Filters (n)". When nothing matches, the empty state names the text and offers **Clear the search**.
 - **Import**: one menu in the header; the empty state has the three buttons from 900 px up and one **Add images** menu below that.
 - A big upload is sent in batches into one task (first batch opens it, the others add to it, the last closes it); a
   cancelled or failed upload closes the task it opened, with the images that arrived.
