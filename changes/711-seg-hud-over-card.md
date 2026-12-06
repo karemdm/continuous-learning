@@ -1,0 +1,1 @@
+- Segmentation tools on a phone: the HUD sits at the top of the image, left of the Fit button, instead of over the image status card (#711).

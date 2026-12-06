@@ -1356,6 +1356,13 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   font-size: var(--text-base);
 }
 .poly-hud[hidden], .poly-hud [hidden] { display: none; }
+/* from 768 px the HUD stays on one line: the hint and the counter give way (an ellipsis) before a button is pushed
+   to a line of its own; the buttons keep their size */
+@media (min-width: 768px) {
+  .poly-hud { flex-wrap: nowrap; }
+  .poly-hud > .btn { flex: none; white-space: nowrap; }
+  .poly-hud-text, .poly-hud-count { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 .poly-hud.is-message .poly-hud-text { font-weight: var(--weight-strong); }
 .poly-hud-text { min-inline-size: 0; }
 .poly-hud-count { font-family: var(--mono); color: var(--text-2); white-space: nowrap; }
@@ -1377,6 +1384,8 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 @media (max-width: 767px) {
   .label-stage > .poly-options { grid-row: 4; margin-block-start: var(--space-2); }
   .poly-hud { font-size: var(--text-sm); }
+  /* the HUD sits at the top of the image, left of the Fit button: the bottom belongs to the image status card (#711) */
+  .poly-hud { inset-block: var(--space-2) auto; max-inline-size: calc(100% - var(--hit-min) - var(--space-4)); }
   .poly-hud-text { display: none; }  /* a phone has no keys: the counter and the two buttons stay */
   .poly-hud.is-message .poly-hud-text { display: inline; }  /* a message (the brush on a phone, a refusal) still shows */
   .poly-hud:has(> .poly-hud-count[hidden]) { display: none; }  /* nothing to count: no empty pill */
