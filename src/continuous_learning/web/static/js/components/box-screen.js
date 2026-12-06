@@ -41,6 +41,7 @@ import { createErrorLayer } from "./box-error-layer.js";
 import { createBoxReview } from "./box-review.js";
 import { createBoxThreshold } from "./box-threshold.js";
 import { KIND_WORDS, createMaskReview } from "./mask-review.js";
+import { SIZE_MAX, SIZE_MIN, SLIDER_STEPS, sizeOfSlider, sliderOfSize } from "./mask-pixels.js";
 import { createMaskThreshold } from "./mask-threshold.js";
 import { createBoxSession } from "./box-session.js";
 import { classSwatch } from "./class-chip.js";
@@ -911,6 +912,34 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
+   * Build the brush of Correct for a suggested mask or region: brush and eraser, the size and a button that gives the
+   * pixels back as the model made them (issue #808).
+   * @returns {HTMLElement} the group of tools.
+   */
+  function fixTools() {
+    const brush = review.brush();
+    const words = { brush: ["ui.maskreview.fix.brush", "ui.maskreview.fix.brush_key"], eraser: ["ui.maskreview.fix.eraser", "ui.maskreview.fix.eraser_key"] };
+    const tools = Object.keys(words).map((tool) => el("button", { type: "button", class: "segmented-btn", "data-fix": tool, text: t(words[tool][0]), title: t(words[tool][1]), "aria-pressed": String(brush.tool() === tool), onclick: () => brush.setTool(tool) }));
+    const value = el("span", { class: "fix-size-value", text: t("ui.brush.size_value", { size: formatNumber(brush.size()) }) });
+    const slider = el("input", { type: "range", class: "fix-size", min: "0", max: String(SLIDER_STEPS), step: "1", value: String(sliderOfSize(brush.size())), "aria-label": t("ui.maskreview.fix.size"), title: t("ui.maskreview.fix.size_hint"), "aria-valuemin": String(SIZE_MIN), "aria-valuemax": String(SIZE_MAX) });
+    slider.addEventListener("input", () => {
+      brush.setSize(sizeOfSlider(Number(slider.value)));
+      value.textContent = t("ui.brush.size_value", { size: formatNumber(brush.size()) });
+    });
+    const restore = el("button", { type: "button", class: "btn btn-secondary btn-sm", "data-fix": "restore", text: t("ui.maskreview.fix.restore"), title: t("ui.maskreview.fix.restore_hint"), onclick: () => brush.restore() });
+    restore.disabled = !brush.touched();
+    return el(
+      "span",
+      { class: "fix-tools", role: "group", "aria-label": t("ui.maskreview.fix.group") },
+      el("span", { class: "segmented fix-modes" }, ...tools),
+      slider,
+      value,
+      restore,
+      ...(brush.reduced() ? [el("span", { class: "muted fix-reduced", text: t("ui.brush.reduced") })] : []),
+    );
+  }
+
+  /**
    * Build the strip of the suggested box that is selected: its place in the list, its chip and the answers.
    * @param {Object} guess - the suggested box.
    * @returns {HTMLElement[]} the parts of the strip.
@@ -928,6 +957,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
         el("button", { type: "button", class: "btn btn-secondary", text: t("ui.boxreview.correct"), title: t(shaped ? "ui.maskreview.correct_key" : "ui.boxreview.correct_key"), "aria-pressed": String(editing), onclick: () => review.setEditing(!editing) }),
         el("button", { type: "button", class: "btn btn-secondary", text: t("ui.review.reject"), title: t("ui.review.reject_key"), onclick: () => answerSuggestion(true) }),
       ),
+      ...(shaped && editing ? [fixTools()] : []),
       el("span", { class: editing ? "muted current-how current-editing" : "muted current-how", text: t(editing ? (shaped ? "ui.maskreview.editing" : "ui.boxreview.editing") : (shaped ? "ui.maskreview.hint" : "ui.boxreview.hint")), title: t(editing ? (shaped ? "ui.maskreview.editing" : "ui.boxreview.editing") : (shaped ? "ui.maskreview.hint" : "ui.boxreview.hint")) }),
     ];
   }
@@ -1699,6 +1729,22 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
+   * The keys of the brush on a suggested mask or region while it is corrected (issue #808): R brush, Shift + E eraser,
+   * `[` and `]` the size and Ctrl+Z one stroke back. They only answer while Correct is on, so the keys of the mask tools
+   * keep their meaning the rest of the time.
+   * @returns {Object[]} the shortcuts.
+   */
+  function fixKeys() {
+    const on = () => review.editing() && review.active();
+    return [
+      { match: (event) => on() && event.code === "KeyR" && !event.shiftKey, label: "R", description: () => t("ui.maskreview.keys.fix_brush"), handler: () => review.brush().setTool("brush") },
+      { match: (event) => on() && event.code === "KeyE" && event.shiftKey, label: "Shift + E", description: () => t("ui.maskreview.keys.fix_eraser"), handler: () => review.brush().setTool("eraser") },
+      { match: (event) => on() && BRACKETS.has(event.key), label: "[ / ]", description: () => t("ui.maskreview.keys.fix_size"), handler: (event) => review.brush().resize(event.key === "]" || event.key === "}", event.shiftKey) },
+      { match: (event) => on() && event.code === "KeyZ" && !event.shiftKey && review.brush().touched(), mod: true, label: "Ctrl / ⌘ + Z", description: () => t("ui.maskreview.keys.fix_undo"), handler: () => review.brush().undoStroke() },
+    ];
+  }
+
+  /**
    * The keys of the polygon tool (issue #225): P picks the tool, M switches between adding and cutting a hole, and
    * `,` and `.` walk the vertices of the selected polygon (then the arrows move the vertex and Delete removes it).
    * @returns {Object[]} the shortcuts.
@@ -1736,6 +1782,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   // ---------- keys ----------
   registerScopedHotkeys(
     [
+      ...(shaped ? fixKeys() : []),
       ...(shaped ? [...segmentKeys(), ...brushKeys(), ...drawingKeys()] : []),
       { match: (event) => review.acceptable() > 0 && event.shiftKey && event.code === "KeyA", label: "Shift + A", description: () => say("ui.boxes.keys.review_accept_all"), handler: () => threshold.askAcceptAll() },
       { codes: ["BracketLeft"], label: "[", description: () => say("ui.boxes.keys.threshold"), handler: () => threshold.step(-1) },

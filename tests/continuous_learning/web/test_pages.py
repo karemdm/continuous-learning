@@ -2400,6 +2400,67 @@ def test_the_segmentation_screen_reviews_masks_with_a_bar_that_needs_real_scores
     assert "line.hidden = !scored" in bar and "ui.maskreview.no_scores" in bar and 'type: "range"' in bar
 
 
+@needs_node
+def test_the_pixels_of_a_suggestion_are_corrected_on_the_grid_and_sent_at_the_size_of_the_image():
+    """Issue #808: the brush works on the grid of the suggestion; the answer has the size of the image."""
+    expression = (
+        "(() => {"
+        " const grid = {width: 4, height: 2};"
+        " const set = Uint8Array.from([1, 1, 0, 0, 1, 1, 0, 0]);"
+        " const same = rescaleSet(set, grid, grid);"
+        " const twice = rescaleSet(set, grid, {width: 8, height: 4});"
+        " const painted = Uint8Array.from(set); painted[3] = 1;"
+        " const history = [];"
+        " for (let step = 0; step < STROKES_MAX + 5; step += 1) { remember(history, set); }"
+        " return {same: Array.from(same), same_is_a_copy: same !== set, twice: Array.from(twice),"
+        " any: [anySet(set), anySet(new Uint8Array(4))],"
+        " differs: [differs(set, painted), differs(set, same), differs(set, new Uint8Array(2))],"
+        " rgba: Array.from(rgbaOfSet(Uint8Array.from([1, 0]))), kept: history.length}; })()"
+    )
+    names = "rescaleSet, anySet, differs, rgbaOfSet, remember, STROKES_MAX"
+    fixed = node_json(("components", "mask-fix-pixels.js"), names, expression)
+    assert fixed["same"] == [1, 1, 0, 0, 1, 1, 0, 0] and fixed["same_is_a_copy"] is True
+    # a larger copy keeps the shape: the left half stays set, the right half stays unset
+    assert len(fixed["twice"]) == 32
+    assert fixed["twice"][:4] == [1, 1, 1, 1] and fixed["twice"][4:8] == [0, 0, 0, 0]
+    assert fixed["any"] == [True, False] and fixed["differs"] == [True, False, True]
+    assert fixed["rgba"] == [255, 255, 255, 255, 0, 0, 0, 255]  # white where set, black elsewhere, opaque
+    assert fixed["kept"] == 30  # Ctrl+Z reaches back this many strokes
+    # the brush paints with 1 and the eraser with 0 through the same function
+    stamp = "stampSegment(%s, {width: 4, height: 2}, %s, %s, %s)"
+    grid = node_json(
+        ("components", "mask-pixels.js"),
+        "stampSegment",
+        "(() => { const set = Uint8Array.from([1, 1, 0, 0, 1, 1, 0, 0]);"
+        " const painted = Uint8Array.from(set); "
+        + stamp
+        % ("painted", "[3.5, 0.5]", "[3.5, 0.5]", "0.5")
+        + ";"
+        " const erased = Uint8Array.from(set); "
+        + stamp
+        % ("erased", "[0.5, 0.5]", "[1.5, 1.5]", "1, 0")
+        + ";"
+        " return [Array.from(painted), Array.from(erased)]; })()",
+    )
+    assert grid == [[1, 1, 0, 1, 1, 1, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0]]
+
+
+def test_correct_on_a_suggested_mask_paints_and_erases_and_sends_the_pixels_with_the_answer():
+    review = read_static("js", "components", "mask-review.js")
+    assert "createMaskFix({" in review and "fix.element" in review
+    assert 'action: "correct", png: pngOf(item)' in review and "fix.touched(item)" in review
+    # nothing left of the suggestion is not an answer; Esc gives the pixels back as the model made them
+    assert "ui.maskreview.fix.empty" in review and "fix.restore(item)" in review
+    pad = read_static("js", "components", "mask-fix.js")
+    assert 'event.button === 2 || tool === "eraser"' in pad and "setPointerCapture" in pad
+    assert "stroke.erase ? 0 : 1" in pad and "remember(item.history, item.set)" in pad
+    screen = read_static("js", "components", "box-screen.js")
+    assert "shaped && editing ? [fixTools()] : []" in screen and "function fixKeys()" in screen
+    assert '"KeyR"' in screen and "ui.maskreview.keys.fix_undo" in screen
+    css = read_static("css", "overlays.css")
+    assert ".sg-paint { position: absolute; inset: 0;" in css and "touch-action: none" in css
+
+
 def test_the_box_screen_has_the_review_queue_and_the_threshold_of_the_design():
     screen = read_static("js", "components", "box-screen.js")
     assert 'kind: "unlabeled"' not in screen and "createBoxThreshold" in screen

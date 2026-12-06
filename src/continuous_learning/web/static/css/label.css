@@ -1041,6 +1041,19 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .data-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .legend-fold .provenance-legend { position: absolute; inset-block-start: calc(100% + var(--space-1)); inset-inline-end: 0; z-index: 5; min-inline-size: 16rem; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--elev-2, none); }
 .answer-buttons { display: inline-flex; flex-wrap: wrap; gap: var(--space-1_5); margin-inline-start: var(--space-2); }
+/* Correct on a suggested mask or region: the brush, the eraser, the size and the way back (issue #808); the hint of the
+   keys moves to the tooltip of the group so the strip keeps its one line */
+.fix-tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1_5); margin-inline-start: var(--space-2); min-inline-size: 0; }
+.fix-tools .fix-size { inline-size: 6rem; min-inline-size: 3rem; }
+.fix-tools .fix-size-value { min-inline-size: 3.5em; font-variant-numeric: tabular-nums; }
+.label-current:has(.fix-tools) > .current-how { display: none; }
+@container (max-width: 1100px) {
+  .label-current:has(.fix-tools) > .current-state { display: none; }
+  .fix-tools .fix-reduced { display: none; }
+}
+@container (max-width: 760px) {
+  .fix-tools .fix-size, .fix-tools .fix-size-value { display: none; }
+}
 /* a narrow stage keeps the strip on one line: the state sentence and "Pick another class" (the picker is beside it)
    give way first */
 @container (max-width: 760px) {

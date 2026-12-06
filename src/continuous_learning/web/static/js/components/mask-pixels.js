@@ -238,9 +238,10 @@ export function combine(a, b, how) {
  * @param {number[]} from - `[x, y]` on the grid.
  * @param {number[]} to - `[x, y]` on the grid.
  * @param {number} radius - half the size of the brush, pixels of the grid.
+ * @param {number} [value] - what the pixels under the brush take: 1 to paint (the default), 0 to erase.
  * @returns {{x: number, y: number, w: number, h: number}|null} the box of the pixels it may have set, or null.
  */
-export function stampSegment(values, grid, from, to, radius) {
+export function stampSegment(values, grid, from, to, radius, value = 1) {
   const { width, height } = grid;
   const r = Math.max(0.5, radius);
   const left = Math.max(0, Math.floor(Math.min(from[0], to[0]) - r));
@@ -262,7 +263,7 @@ export function stampSegment(values, grid, from, to, radius) {
       const ex = cx - (from[0] + along * dx);
       const ey = cy - (from[1] + along * dy);
       if (ex * ex + ey * ey <= limit) {
-        values[y * width + x] = 1;
+        values[y * width + x] = value;
       }
     }
   }
