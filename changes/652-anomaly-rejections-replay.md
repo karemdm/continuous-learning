@@ -1,0 +1,1 @@
+- Offline replay `tools/eval_ano_rejections.py` of anomaly rejections: with the mask no rejected image is flagged again on the rejected side, and adding rejected images to the bank does not improve the AUROC (#652).

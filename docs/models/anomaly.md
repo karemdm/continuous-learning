@@ -183,3 +183,28 @@ and the next version offers the side again.
 
 The 409 `suggestion_changed` guard of classification holds: an answer to a suggestion a newer version replaced
 writes nothing.
+
+The offline replay `tools/eval_ano_rejections.py` checks this with the app's own scoring, threshold, levels,
+suggestion and mask. Per seed it labels 50 random images (version 1), rejects 10 or 30 suggestions whose side is
+wrong (with noise 0.2, a fifth of the rejections hit a right side instead), labels 10 more images (version 2)
+and compares the mask with a variant that also adds each rejected "abnormal" to the bank. 5 seeds, image AUROC
+on a group-aware reference kept apart. Rule fixed before running: the mask holds when no rejected image is shown
+on the rejected side again and none is Likely; the bank variant is used only if its AUROC is never lower and
+higher on most sets.
+
+| Data | Rejections | Noise | Flagged again without the mask | Flagged again with the mask | Right side shown | Likely shown | AUROC, mask | AUROC, rejected in the bank |
+|---|---|---|---|---|---|---|---|---|
+| KolektorSDD | 10 | 0.0 | 0.820 (41/50) | 0.000 (0/50) | 1.000 (50/50) | 0 | 0.959 | 0.950 (-0.010) |
+| KolektorSDD | 10 | 0.2 | 0.820 (41/50) | 0.000 (0/50) | 0.800 (40/50) | 0 | 0.959 | 0.953 (-0.007) |
+| KolektorSDD | 30 | 0.0 | 0.777 (73/94) | 0.000 (0/94) | 1.000 (94/94) | 0 | 0.959 | 0.951 (-0.009) |
+| KolektorSDD | 30 | 0.2 | 0.820 (100/122) | 0.000 (0/122) | 0.754 (92/122) | 0 | 0.959 | 0.934 (-0.025) |
+| Magnetic Tile | 10 | 0.0 | 0.940 (47/50) | 0.000 (0/50) | 1.000 (50/50) | 0 | 0.882 | 0.884 (+0.002) |
+| Magnetic Tile | 10 | 0.2 | 0.920 (46/50) | 0.000 (0/50) | 0.800 (40/50) | 0 | 0.882 | 0.882 (+0.000) |
+| Magnetic Tile | 30 | 0.0 | 0.953 (143/150) | 0.000 (0/150) | 1.000 (150/150) | 0 | 0.882 | 0.889 (+0.007) |
+| Magnetic Tile | 30 | 0.2 | 0.947 (142/150) | 0.000 (0/150) | 0.800 (120/150) | 0 | 0.882 | 0.874 (-0.008) |
+
+Without the mask, most rejected images (78% to 95%) would be flagged on the same side again; with it none is,
+and none is Likely. With wrong rejections the shown side follows the reviewer, so the error stays visible as
+Uncertain and Info > Rejected can undo it. Adding the rejected images to the bank lowers the AUROC on
+KolektorSDD in every setting and changes it by less than 0.01 on Magnetic Tile, so a rejection stays out of the
+bank. On KolektorSDD fewer than 30 wrong suggestions were left in some seeds, hence n below 150.
