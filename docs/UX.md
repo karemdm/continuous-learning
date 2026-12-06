@@ -503,7 +503,9 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   Data grid have a solid frame for a person's label, a dashed one for a suggestion and none for nothing yet; the
   selection ring always wins. The legend line (a sample of each chip and its meaning) sits under the queue.
   In the anomaly type the chip says the side first: "Abnormal · Crack · Likely" for a defect class, "Normal · Uncertain"
-  for the reserved class (the answer bar and the Info tab); the side is never a score.
+  for the reserved class (the answer bar and the Info tab); the side is never a score. The Info tab adds "Looks like"
+  with one sentence of why, by side and level (for example "Different from the Normal images by more than the
+  threshold of this version"). The Learn button counts what it learns from: "Learn from 320 Normal images".
 - **Suggestions to review** (built, Label): above the work area the review filter splits the images in scope
   into three exclusive segments that add up to them, `[ To label 41 | Suggestions to review 134 | Labeled 83 ]`
   (a radiogroup, arrow keys, Home and End; Shift+R opens the review), with "Show everything" at the end and "By
@@ -999,7 +1001,9 @@ route), with the reason when Learn is not available ("Label at least 1 image as 
 **Versions** lists the image AUROC with its interval and n per side (Normal and abnormal images) in the measure
 column; the card of a version adds two muted lines under its measure: "Threshold: automatic, from N Normal images" (or
 "Not enough Normal images to choose a threshold (5 needed)") and, when no suggestion can be Likely yet, "No Likely yet"
-with about how many defect images are missing. Compare and Runs are those of classification.
+with about how many defect images are missing. Under the image AUROC the card says the shares at the threshold as
+counts ("At the threshold: defects found 9 of 10; Normal images flagged 0 of 10"). Compare shows the paired
+difference of the image AUROC and its verdict; Runs show the image AUROC of each version and the steps of the run.
 
 For an annotation type that has no models (segmentation until its families arrive), Models and Evaluate show the standard empty state,
 centred (40 px muted icon, a 16 px title, one 14 px sentence, a primary **Open Label** button and an **Open Data**
