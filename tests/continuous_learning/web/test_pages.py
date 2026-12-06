@@ -3996,3 +3996,14 @@ def test_a_segmentation_run_says_what_it_learned_and_measured_by_its_output():
     )
     assert line["reserve"] is False and "maskrun" in line["learned"] and "maskrun" in line["measured"]
     assert empty["reserve"] is True and "maskrun" in empty["learned"]
+
+
+def test_the_phone_row_of_a_suggestion_keeps_its_chip_above_the_answers():
+    css = read_static("css", "label.css")
+    # on a phone the chip says what Accept accepts, so only the state sentence and the hint give way
+    assert (
+        ".label-current:has(.answer-buttons) > .current-state, "
+        ".label-current:has(.answer-buttons) > .current-how { display: none; }" in css
+    )
+    assert ".label-current:has(.answer-buttons) > .suggest-chip { max-inline-size: 100%; }" in css
+    assert ".label-current:has(.answer-buttons) > .suggest-chip, " not in css
