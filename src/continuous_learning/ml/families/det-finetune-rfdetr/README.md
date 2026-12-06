@@ -21,10 +21,11 @@ XL and 2XL are under the Roboflow Platform Model License (PML 1.0) and are not o
   of the core). The validation boxes only pick the best epoch (mAP50 at IoU 0.5) and calibrate the *Likely*
   level; the measure is on the reference boxes, apart.
 - **Training**: the loss of the model (focal classification, L1 and generalised IoU on the boxes, Hungarian
-  matching); AdamW with weight decay 1e-4, the backbone at 1.5 times the learning rate (or frozen), gradients
-  clipped to 0.1, batches accumulated to about 16 images, cosine schedule, random mirror; early stop after
-  `patience` epochs without a better validation mAP50; the best epoch is kept. Images are decoded batch by
-  batch, so the memory does not grow with the project.
+  matching); AdamW with weight decay 1e-4, the backbone at 1.5 times the learning rate with the layer-wise
+  decay of the authors (each ViT block at 0.8 times the rate of the next, the patch and position embeddings
+  the lowest) or frozen, gradients clipped to 0.1, batches accumulated to about 16 images, cosine schedule,
+  random mirror; early stop after `patience` epochs without a better validation mAP50; the best epoch is kept.
+  Images are decoded batch by batch, so the memory does not grow with the project.
 - **Boxes**: the 100 best queries of each image, their best class and its sigmoid score; the core applies the
   score threshold and the suppression.
 - **Levels**: *Likely* from the score, calibrated on the validation boxes with the rule of the detection
