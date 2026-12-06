@@ -1407,6 +1407,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-app .btn.btn-sm,
   .label-app .segmented > button,
   .label-app .tab,
+  .label-app .chip,
   .label-app .input,
   .label-app .picker-input,
   .label-app input[type="range"],

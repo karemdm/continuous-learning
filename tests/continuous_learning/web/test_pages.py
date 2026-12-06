@@ -3897,6 +3897,7 @@ def test_the_label_workspace_keeps_44_px_touch_targets_between_768_and_1099_px()
     selectors = (
         ".label-app .btn,",
         ".label-app .tab,",
+        ".label-app .chip,",
         'input[type="range"],',
         ".label-app .segmented > button",
     )
