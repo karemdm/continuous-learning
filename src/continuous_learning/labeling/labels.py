@@ -185,6 +185,7 @@ from continuous_learning.labeling.shapes import (
     polygon_of,
     polygon_to_mask,
     shape_counts,
+    shape_dataset_item,
     shape_signature,
 )
 from continuous_learning.projects.classes import find
@@ -3373,6 +3374,44 @@ class Labels:
                     continue
                 record = self._read(project_id, image_id).record(annotation_type)
                 line = dataset_item(image_id, record.objects, record.complete, record.absent, allowed)
+                if line is not None:
+                    lines.append(line)
+        return lines
+
+    def shape_dataset(self, project_id: str, *, annotation_type: str = SEGMENTATION) -> list[JsonObject]:
+        """Give the dataset view of an annotation type of polygons and masks: what a family learns from.
+
+        Each line is ``shape_dataset_item`` of one image. As for boxes, only the images marked complete are
+        read: Complete (every object is drawn) and No object (complete with no object); an In progress image
+        may miss objects, which would be taught as background, so it is left out. Reference labels are never
+        read.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type; its label must be a set of polygons and masks.
+
+        Returns:
+            One line per image, in import order.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a set of polygons and masks.
+            DamagedFile: if ``images.json`` or a label file cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        ensure_shape_type(annotation_type)
+        folder = self.projects.path_of(project_id)
+        known = self.images.load(project_id)
+        lines: list[JsonObject] = []
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+            for image_id in known:
+                entry = entries.get(image_id)
+                if entry is None or not entry.complete:
+                    continue
+                record = self._read(project_id, image_id).record(annotation_type)
+                line = shape_dataset_item(folder, image_id, record.objects, record.complete, record.absent)
                 if line is not None:
                     lines.append(line)
         return lines

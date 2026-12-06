@@ -2247,3 +2247,36 @@ def test_a_reference_of_shapes_on_a_labelled_image_counts_as_seen(labels, shapes
         labels.import_shape_reference(
             pid, image_id(9), [], False, "measure_all", annotation_type=SEGMENTATION
         )
+
+
+def test_the_shape_dataset_reads_the_support_of_complete_images_only(labels, shapes_project, boxes_project):
+    pid, ids = shapes_project
+    pixels = block_mask(5, 5, 15, 25)
+    labels.set_shapes(
+        pid,
+        ids[0],
+        [ShapeInput(None, "c002", POLYGON, points=TRIANGLE), ShapeInput(None, "c003", MASK, mask=pixels)],
+        0,
+        annotation_type=SEGMENTATION,
+        complete=True,
+    )
+    labels.set_shapes(  # In progress: never listed
+        pid, ids[1], [ShapeInput(None, "c002", POLYGON, points=TRIANGLE)], 0, annotation_type=SEGMENTATION
+    )
+    labels.set_shapes(pid, ids[2], [], 0, annotation_type=SEGMENTATION, complete=True)  # No object
+    view = labels.shape_dataset(pid)
+    assert [line["image_id"] for line in view] == [ids[0], ids[2]]
+    polygon, mask = view[0]["objects"]
+    assert (polygon["kind"], polygon["class"], len(polygon["points"])) == ("polygon", "c002", 3)
+    assert mask["kind"] == "mask" and mask["png"].endswith(mask_name("o2", pixels))
+    assert view[0]["complete"] and view[1] == {
+        "image_id": ids[2],
+        "objects": [],
+        "absent": [],
+        "complete": True,
+    }
+    with pytest.raises(TypeNotAvailable):
+        labels.shape_dataset(pid, annotation_type="classification")
+    bpid, _ = boxes_project
+    with pytest.raises(TypeNotAvailable):
+        labels.shape_dataset(bpid, annotation_type="detection")

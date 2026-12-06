@@ -32,6 +32,7 @@ import io
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 from numpy.typing import NDArray
@@ -40,7 +41,7 @@ from PIL import Image, UnidentifiedImageError
 from continuous_learning.core.errors import MaskInvalid, MaskTooLarge, ShapeDegenerate, ShapeInvalid
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.boxes import CORRECTED, FROM_MODEL, next_id
-from continuous_learning.labeling.mask_files import relative_path
+from continuous_learning.labeling.mask_files import relative_path, resolve
 
 HUMAN = "human"
 IMPORT = "import"  # ``via`` of an object that came with an imported dataset
@@ -586,6 +587,52 @@ def polygon_of(item: JsonObject) -> Polygon:
     points = tuple((float(x), float(y)) for x, y in item.get("points", []))
     holes = tuple(tuple((float(x), float(y)) for x, y in ring) for ring in item.get("holes", []))
     return Polygon(points, holes)
+
+
+def shape_dataset_item(
+    project_dir: Path, image_id: str, objects: Sequence[JsonObject], complete: bool, absent: Sequence[str]
+) -> JsonObject | None:
+    """Build the line of the dataset view of one image for a family of masks (docs/models/README.md 2.4).
+
+    Every polygon and mask of the label is part of the support (a reference lives apart and is never read
+    here). A mask carries the absolute path of its PNG, so the worker never opens the project folder. An image
+    with no object, no ``complete`` and no ``absent`` is unknown: it is not in the view, so it is never a
+    negative.
+
+    Args:
+        project_dir: the folder of the project.
+        image_id: the image id.
+        objects: the objects of its label.
+        complete: the ``complete`` mark of its label.
+        absent: the classes marked "not here".
+
+    Returns:
+        ``{"image_id", "objects", "absent", "complete"}`` with ``{kind, class, points, holes}`` per polygon
+        and ``{kind, class, png}`` per mask, or None for an unknown image. A mask whose file is not where the
+        label says is left out and the image loses ``complete`` (its object would become background).
+    """
+    kept: list[JsonObject] = []
+    whole = complete
+    for item in objects:
+        kind = item.get("kind")
+        if kind == POLYGON:
+            kept.append(
+                {
+                    "kind": POLYGON,
+                    "class": str(item["class"]),
+                    "points": [list(point) for point in item.get("points", [])],
+                    "holes": [[list(point) for point in ring] for ring in item.get("holes", [])],
+                }
+            )
+        elif kind == MASK:
+            path = resolve(project_dir, image_id, str(item.get("png", "")))
+            if path is None or not path.is_file():
+                whole = False
+                continue
+            kept.append({"kind": MASK, "class": str(item["class"]), "png": str(path)})
+    if not kept and not whole and not absent:
+        return None
+    return {"image_id": image_id, "objects": kept, "absent": list(absent), "complete": whole}
 
 
 def shape_counts(objects: Sequence[JsonObject]) -> tuple[tuple[str, int], ...]:

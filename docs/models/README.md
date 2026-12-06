@@ -376,10 +376,14 @@ review queue and the uncertainty levels.
 |---|---|---|
 | `image_classes` | `image_classes` of the label | whole-image class |
 | `boxes` | `objects` with `kind: box` | |
-| `masks` | `objects` with `kind: mask` or `polygon`; imported masks (`images.json` `masks`) once turned into objects | instance and semantic |
+| `masks` | `objects` with `kind: mask` or `polygon`; imported masks (`images.json` `masks`) once turned into objects | instance and semantic; with `needs.rasterise: true` the polygons reach the worker as mask PNG files |
 | `normal_images` | images whose `image_classes` is the reserved "Normal" class | anomaly |
 | `defect_masks` | optional masks on non-normal images | only for evaluation (pixel metrics), never for fitting |
 | `none` | nothing | interactive helpers |
+
+A segmentation family reads `dataset.jsonl` with one line per image marked complete: `{image_id, path, w, h, group, objects, absent,
+complete}`, each object `{kind: mask, class, png}` (the path of a 1-bit PNG of the size of the image) or `{kind: polygon, class, points, holes}`.
+Where objects of two classes overlap the later one wins; negative pixels come only from images marked complete.
 
 States of an image of boxes (one each, first match wins): **To label** (no box, not complete, nothing absent), **No object**
 (complete, no box), **Complete** (complete, boxes) and **In progress** (boxes or an absent mark, not complete). The labeled images

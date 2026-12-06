@@ -32,6 +32,7 @@ from continuous_learning.labeling.shapes import (
     rle_decode,
     rle_encode,
     shape_counts,
+    shape_dataset_item,
     shape_signature,
     simplify,
     trace,
@@ -364,3 +365,26 @@ def test_signature_reference_and_import_of_stored_shapes():
     ]
     imported = as_imported(kept, "now")
     assert {(item["source"], item["via"], item["at"]) for item in imported} == {("human", "import", "now")}
+
+
+def test_a_dataset_item_lists_polygons_and_mask_paths_and_drops_a_missing_file(tmp_path):
+    folder = tmp_path / "masks" / "img1"
+    folder.mkdir(parents=True)
+    (folder / "o1-abcd.png").write_bytes(b"png")
+    polygon = {"kind": "polygon", "id": "o2", "class": "c1", "points": [[0, 0], [1, 0], [0, 1]], "holes": []}
+    mask = {"kind": "mask", "id": "o1", "class": "c2", "png": "masks/img1/o1-abcd.png"}
+    gone = {"kind": "mask", "id": "o3", "class": "c2", "png": "masks/img1/o3-ffff.png"}
+    item = shape_dataset_item(tmp_path, "img1", [polygon, mask], True, ["c3"])
+    assert item == {
+        "image_id": "img1",
+        "objects": [
+            {"kind": "polygon", "class": "c1", "points": [[0, 0], [1, 0], [0, 1]], "holes": []},
+            {"kind": "mask", "class": "c2", "png": str(folder / "o1-abcd.png")},
+        ],
+        "absent": ["c3"],
+        "complete": True,
+    }
+    lost = shape_dataset_item(tmp_path, "img1", [mask, gone], True, [])
+    assert lost is not None and len(lost["objects"]) == 1 and lost["complete"] is False
+    assert shape_dataset_item(tmp_path, "img1", [gone], False, []) is None
+    assert shape_dataset_item(tmp_path, "img1", [], True, [])["complete"] is True
