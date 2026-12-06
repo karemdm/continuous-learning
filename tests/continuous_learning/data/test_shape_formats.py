@@ -1,7 +1,7 @@
 """The files of an export with polygons and masks, and the round trip through the import.
 
-The readers used to check the files do not share code with the writers: a polygon is drawn with Pillow and a
-run-length is decoded by hand, as the COCO API does (column-major runs, background first).
+The COCO file of an export is read back with the COCO API (pycocotools), which does not share code with the
+writer; the other formats are read by the importers and by small independent readers.
 """
 
 import json
@@ -10,7 +10,9 @@ from xml.etree import ElementTree
 
 import numpy as np
 import pytest
-from PIL import Image, ImageDraw
+from PIL import Image
+from pycocotools import mask as coco_mask
+from pycocotools.coco import COCO
 
 from continuous_learning.core.errors import BoxFormatUnknown, DamagedFile
 from continuous_learning.core.scheduler import Scheduler
@@ -81,14 +83,16 @@ def corners(x0, y0, x1, y1):
 
 
 def decoded(rle):
-    """Decode an uncompressed COCO run-length by hand."""
+    """Decode an uncompressed COCO run-length with the COCO API.
+
+    Args:
+        rle: The run-length as written in annotations.json (size and counts).
+
+    Returns:
+        The boolean mask, height by width.
+    """
     height, width = rle["size"]
-    flat = np.zeros(height * width, dtype=bool)
-    at, value = 0, False
-    for run in rle["counts"]:
-        flat[at : at + run] = value
-        at, value = at + run, not value
-    return flat.reshape((width, height)).T
+    return coco_mask.decode(coco_mask.frPyObjects(rle, height, width)).astype(bool)
 
 
 @pytest.fixture
@@ -287,24 +291,15 @@ def test_exporting_and_importing_again_gives_the_same_pixels(stack, tmp_path, in
     assert manifest["files"]["labels"] == ("annotations.json" if fmt == "coco" else "labels")
 
 
-def test_the_coco_file_of_an_export_is_read_by_an_independent_decoder(stack, tmp_path, instances):
+def test_the_coco_file_of_an_export_is_read_by_the_coco_api(stack, tmp_path, instances):
     export(stack, instances, tmp_path / "out", annotation_type=SEGMENTATION, format="coco")
-    data = json.loads((tmp_path / "out" / "annotations.json").read_text(encoding="utf-8"))
-    pictures = {item["id"]: item for item in data["images"]}
-    by_image: dict[int, list[np.ndarray]] = {}
-    for item in data["annotations"]:
-        segmentation = item["segmentation"]
-        if isinstance(segmentation, dict):
-            mask = decoded(segmentation)
-        else:
-            canvas = Image.new("1", (WIDTH, HEIGHT), 0)
-            for part in segmentation:
-                ImageDraw.Draw(canvas).polygon(list(zip(part[0::2], part[1::2], strict=True)), fill=1)
-            mask = np.asarray(canvas, dtype=bool)
-        by_image.setdefault(item["image_id"], []).append(mask)
-    assert pictures[1]["file_name"] == "a.jpg" and len(by_image[1]) == 3 and 2 not in by_image
-    assert any((mask == ring_mask()).all() for mask in by_image[1])
-    assert any(iou(mask, rect_mask(4, 4, 24, 24)) > 0.9 for mask in by_image[1])  # Pillow draws the edge too
+    coco = COCO(str(tmp_path / "out" / "annotations.json"))
+    assert coco.imgs[1]["file_name"] == "a.jpg"
+    assert [cat["name"] for cat in coco.loadCats(coco.getCatIds())] == ["Cell", "Dust"]
+    masks = [coco.annToMask(ann).astype(bool) for ann in coco.loadAnns(coco.getAnnIds(imgIds=[1]))]
+    assert len(masks) == 3 and not coco.getAnnIds(imgIds=[2])
+    assert any((mask == ring_mask()).all() for mask in masks)
+    assert any(iou(mask, rect_mask(4, 4, 24, 24)) > 0.9 for mask in masks)
 
 
 def test_the_images_are_flat_and_an_export_can_be_limited_to_the_labelled_ones(stack, tmp_path, instances):
