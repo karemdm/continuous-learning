@@ -311,7 +311,7 @@ The second dialog (wide, sticky footer) says what was found ("13 images found (1
 3 class names"), then the notes that apply: the boxes that cannot be used with their reasons (polygon, crowd region, not
 four numbers, entirely outside the image: they are not counted in the names), the images that would be marked complete (or, when the option "These files list every object in each image" under the
 table is unchecked, the note that none is: the images with boxes stay In progress and the ones without boxes stay
-unlabeled), the images of a YOLO folder with no label file,
+unlabeled), the images of a YOLO folder with no label file, and, for a YOLO folder of polygons (YOLO-seg), the checkbox **Turn the polygons into their boxes** (the smallest box that holds each polygon; it goes back to off when the format changes) and, when the files hold only polygons and the option is off, a primary button that stays off,
 the boxes that start or end outside the image ("Boxes outside the image are clipped (1)": they are cut to it when the
 import runs), the images the file lists that were not found (a closed list) and, apart, the names that match more than one
 file ("found in more than one folder": a closed list and the hint to type the folder of the images). When no image is found at
@@ -352,7 +352,7 @@ image)* and *CVAT XML (for images)*, all with the same download glyph): the form
 is titled by it ("Export as COCO", "Export for CVAT (XML)", "Export as YOLO") and has no format radios; the link **Choose
 another format** shows a segmented control COCO | YOLO | CVAT XML that changes the title. One quiet line says which files
 are written and **What is written** (closed) holds the rest (an empty YOLO `.txt` is a No object image on import, `manifest.json` is
-always written, boxes kept to measure are not exported, nothing is overwritten). The primary button is always enabled; an
+always written, nothing is overwritten). A checkbox, **Also export the boxes kept to measure**, adds the reference boxes of the images kept to measure (an image whose label has boxes keeps its own); without it they are not exported. The primary button is always enabled; an
 empty folder is answered under the field ("Choose a folder for the export."), and the refusal of a folder that does not
 exist names the two folders by their last part (the whole path is the tooltip). The result is the strip described under
 the import report. Importing the folder again gives the same boxes.

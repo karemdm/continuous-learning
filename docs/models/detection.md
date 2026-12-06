@@ -41,7 +41,7 @@ image with no shape); an image with a refused shape is not marked. Unchecked, th
 **Export** to COCO (`annotations.json`), YOLO (`labels/*.txt`, `classes.txt`, `data.yaml`) or CVAT XML for images
 ([ARCHITECTURE 3.2.1](../ARCHITECTURE.md#321-labelled-datasets-import-with-classes-and-export)): the images are flat in
 `images/`, the coordinates are written in each format's own units and read back by the import to the same boxes. Only the
-boxes of the label are exported, never the reference boxes. No format says that an image is complete: on import, the
+boxes of the label are exported; the boxes an import kept to measure leave too when the export option asks for them. No format says that an image is complete: on import, the
 option "These files list every object in each image" marks the images again (Complete, or No object with no box).
 
 **Suggestions.** The boxes a version predicts for an image nobody labelled become suggestions of kind `box`

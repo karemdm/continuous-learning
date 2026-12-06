@@ -256,6 +256,7 @@ function openSource(kind, project, onStarted, previous, tasks) {
     item.input.addEventListener("change", () => {
       writeSetting(`${kind}_${state.format}`, path.value.trim());
       state.format = item.format;
+      state.polygonsAsBoxes = false;  // only a YOLO folder has the option
       paintFormat();
     });
   }
@@ -431,6 +432,16 @@ export function shapeNotes(data) {
 }
 
 /**
+ * Tell whether the files hold polygons but not one box that can be imported (a YOLO-seg folder read as boxes).
+ * Images alone, or marked No object, can still be imported, so this is the only dead end besides no image.
+ * @param {Object} data - the preview.
+ * @returns {boolean} true when there is no box, no image marked complete and at least one polygon left out.
+ */
+function onlyShapes(data) {
+  return data.boxes === 0 && data.complete === 0 && (data.refused?.box_shape ?? 0) > 0;
+}
+
+/**
  * Open the second dialog: the table of names, what the boxes are for and the apply.
  * @param {{id: string, name: string, classes?: Array}} project - the project.
  * @param {Object} state - the source and its settings.
@@ -579,9 +590,8 @@ function openPreview(project, state, first, onStarted, tasks) {
         ? t("ui.shapeimport.facts", { images: formatNumber(data.images), withShapes: formatNumber(data.with_shapes), withoutShapes: formatNumber(data.without_shapes), masks: formatNumber(data.masks), polygons: formatNumber(data.polygons), count: data.groups.length })
         : t("ui.boximport.facts", { images: formatNumber(data.images), withBoxes: formatNumber(data.with_boxes), withoutBoxes: formatNumber(data.without_boxes), boxes: formatNumber(data.boxes), count: data.groups.length });
     paintNotes();
-    // Nothing would be imported: no image, or no box and no image the files mark complete (#331, #825).
-    handle.element.querySelector(".dialog-foot .btn-primary").disabled =
-      data.images === 0 || (data.boxes === 0 && data.complete === 0);
+    // Nothing would be imported: no image (#331), or only polygons that are left out (#825).
+    handle.element.querySelector(".dialog-foot .btn-primary").disabled = data.images === 0 || onlyShapes(data);
     for (const part of [table.element, summary, advanced, listedField]) {
       part.hidden = data.images === 0;  // nothing to map or to set
     }
@@ -610,7 +620,7 @@ function openPreview(project, state, first, onStarted, tasks) {
    */
   async function apply() {
     failure.textContent = "";
-    if (current.images === 0 || (current.boxes === 0 && current.complete === 0)) {
+    if (current.images === 0 || onlyShapes(current)) {
       failure.textContent = t("ui.boximport.nothing");
       return false;
     }

@@ -2,6 +2,7 @@ import csv
 import json
 import random
 import threading
+from collections import Counter
 from pathlib import Path, PurePosixPath
 
 import pytest
@@ -41,7 +42,8 @@ from continuous_learning.data.importing.labeled_import import (
     build_preview,
     submit_import_labeled,
 )
-from continuous_learning.labeling.labels import Labels
+from continuous_learning.labeling.boxes import BoxInput
+from continuous_learning.labeling.labels import HUMAN, Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
@@ -883,6 +885,38 @@ def test_the_boxes_kept_to_measure_are_exported_when_asked(stack, tmp_path, make
     labels_on_disk = sorted(item.name for item in (tmp_path / "yolo" / "labels").iterdir())
     assert labels_on_disk == ["img0.txt", "img1.txt", "img2.txt", "img3.txt"]
     assert (tmp_path / "yolo" / "labels" / "img0.txt").read_text(encoding="utf-8") != ""
+
+
+def test_a_label_with_boxes_of_its_own_exports_only_those_when_reference_is_asked(
+    stack, tmp_path, make_image
+):
+    """The reference is for the images that have no box of their own; the manifest counts follow (#692)."""
+    root = tmp_path / "src"
+    expected = build_yolo(root, make_image, 4)
+    pid = new_project(stack, "Own and reference")
+    projects, images, labels, classes, scheduler = stack
+    scan = scan_boxes(root, "yolo")
+    choices = [ClassChoice(name, NEW) for name in NAMES]
+    job = submit_import_boxes(
+        scheduler, images, labels, classes, pid, scan, choices, False, {}, purpose="measure_all"
+    )
+    assert scheduler.wait(job.id, WAIT).state == "done"
+    by_name = {item.name: item.id for item in projects.get(pid).classes_of("detection")}
+    image_id = next(key for key, record in images.load(pid).items() if record.name == "img0.jpg")
+    labels.set_boxes(pid, image_id, [BoxInput(None, by_name[NAMES[2]], [0.1, 0.1, 0.5, 0.5], HUMAN)], 0)
+    wanted = Counter(name for file, boxes in expected.items() if file != "img0.jpg" for name, _ in boxes)
+    wanted[NAMES[2]] += 1
+    done = export(
+        stack, pid, tmp_path / "yolo", annotation_type="detection", format="yolo", include_reference=True
+    )
+    assert done.result["counts"]["boxes"] == sum(wanted.values())
+    own = (tmp_path / "yolo" / "labels" / "img0.txt").read_text(encoding="utf-8").splitlines()
+    assert len(own) == 1 and own[0].split()[0] == str(NAMES.index(NAMES[2]))
+    manifest = json.loads((tmp_path / "yolo" / "manifest.json").read_text(encoding="utf-8"))
+    assert {item["name"]: item["boxes"] for item in manifest["classes"]} == {
+        name: wanted.get(name, 0) for name in NAMES
+    }
+    assert manifest["counts"]["boxes"] == sum(wanted.values())
 
 
 def test_an_export_of_boxes_needs_a_known_format_and_a_type_of_boxes(stack, tmp_path, boxes_source):
