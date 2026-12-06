@@ -278,6 +278,14 @@
 .canvas-frame { position: absolute; }
 .canvas-layer { position: absolute; inset: 0; pointer-events: none; }
 .canvas-defs { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }
+.canvas-layer .anomaly-map { display: block; inline-size: 100%; block-size: 100%; }
+.canvas-layer .anomaly-map[hidden] { display: none; }
+.anomaly-legend { position: absolute; z-index: 3; inset-block-end: var(--space-2); inset-inline-start: calc(44px + var(--space-3)); inline-size: min(16rem, calc(100% - 44px - var(--space-6))); }
+.anomaly-legend[hidden] { display: none; }
+@media (max-width: 767px) {  /* a phone: a compact legend at the top of the image, clear of the answer bar */
+  .anomaly-legend { inset-block-end: auto; inset-block-start: var(--space-2); padding: var(--space-2); }
+  .anomaly-legend .legend-note { display: none; }
+}
 .canvas-img { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; }
 .canvas-img.is-loading { filter: blur(2px); }
 .canvas-failure { position: absolute; inset-inline: var(--space-3); inset-block-start: var(--space-3); margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--danger-soft); color: var(--danger); font-weight: var(--weight-medium); }
@@ -323,6 +331,8 @@
 .tool-button .icon { inline-size: 20px; block-size: 20px; color: currentColor; }
 .tool-button[aria-pressed="true"] { background: var(--brand-soft); color: var(--brand); box-shadow: inset 2px 0 0 var(--brand); }
 .tool-button[aria-pressed="true"] .icon { color: var(--brand); }
+.tool-button.is-disabled { color: var(--muted); cursor: not-allowed; }
+.tool-button.is-disabled:hover { background: transparent; color: var(--muted); }
 .tool-caption { display: none; }  /* the name is the tooltip and the accessible name */
 .tool-dot { display: none; position: absolute; inset-block-start: 5px; inset-inline-end: 5px; inline-size: 0.6rem; block-size: 0.6rem; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 2px var(--surface); }
 .tool-button.is-marked .tool-dot { display: block; }
@@ -739,7 +749,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-toolbar { grid-row: 5; margin-block-start: var(--space-2); }
   .label-name { display: none; }  /* the file name is in the Info tab */
   .tool-rail { inline-size: auto; overflow: visible; gap: var(--space-1); }  /* the rail is a column beside the image, so it never covers a narrow photo */
-  .tool-button { inline-size: var(--control-md); min-block-size: var(--control-md); padding: 0; background: color-mix(in srgb, var(--surface) 88%, transparent); }
+  .tool-button { inline-size: var(--hit-min); min-block-size: var(--hit-min); padding: 0; background: color-mix(in srgb, var(--surface) 88%, transparent); }
   .tool-button[data-tool="classify"] { display: none; }  /* the only tool is always on; nothing to switch */
   .tool-caption { display: none; }
   .tune { inset-inline-start: calc(var(--control-md) + var(--space-3)); inline-size: calc(100% - var(--control-md) - var(--space-4)); }
