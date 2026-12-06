@@ -50,6 +50,8 @@
 .label-scope-text { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 @media (max-width: 1099px) { .label-head:has(.label-scope-host:not([hidden])) { flex-wrap: wrap; } .label-head:has(.label-scope-host:not([hidden])) .label-progress { flex-basis: 18rem; } }
 .label-progress { flex: 1 1 12rem; min-inline-size: 0; }
+/* the strip wraps to a second row before the progress text meets the Learn button */
+@media (max-width: 1399px) { .label-head { flex-wrap: wrap; } .label-progress { flex-basis: 16rem; min-inline-size: 13rem; } }
 .label-progress .progress { display: flex; align-items: center; gap: var(--space-3); padding: 0; border: 0; background: none; }
 .label-progress .progress-text { flex: none; display: inline-flex; align-items: center; font-size: var(--text-base); white-space: nowrap; }
 .label-progress .progress-done { margin-inline-end: var(--space-2); }
@@ -883,6 +885,9 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .suggest-chip.is-dont_know { border-style: dotted; }
 .suggest-chip .class-swatch { flex: none; }
 .suggest-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* in the Info list the chip has room under its label: the name wraps instead of being cut */
+.info-list .suggest-chip { flex-wrap: wrap; padding-block: var(--space-0_5, 2px); }
+.info-list .suggest-name { overflow: visible; text-overflow: clip; white-space: normal; }
 .suggest-level { flex: none; display: inline-flex; align-items: center; gap: 2px; font-weight: var(--weight-medium); }
 .suggest-icon { display: inline-grid; }
 .suggest-icon .icon { inline-size: 1rem; block-size: 1rem; stroke-width: 2.5; }

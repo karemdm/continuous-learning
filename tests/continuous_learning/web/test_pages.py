@@ -3935,3 +3935,10 @@ def test_the_label_header_wraps_below_1100_px_with_a_valid_rule():
         "@media (max-width: 1099px) { .label-head:has(.label-scope-host:not([hidden])) { flex-wrap: wrap; }"
     )
     assert rule in css
+
+
+def test_the_label_header_wraps_before_the_progress_meets_the_learn_button_and_the_info_chip_wraps():
+    css = read_static("css", "label.css")
+    assert "@media (max-width: 1399px) { .label-head { flex-wrap: wrap; }" in css
+    assert ".info-list .suggest-chip { flex-wrap: wrap;" in css
+    assert ".info-list .suggest-name { overflow: visible;" in css
