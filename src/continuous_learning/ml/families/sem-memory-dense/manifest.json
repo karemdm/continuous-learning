@@ -1,0 +1,108 @@
+{
+  "manifest_version": 1,
+  "id": "sem-memory-dense",
+  "family_version": 1,
+  "functionality": "segmentation",
+  "approach": "memory",
+  "name": {"pt": "Regiões por exemplo (DINOv2 + cabeça densa)", "en": "Regions by example (DINOv2 + dense head)"},
+  "summary": {
+    "pt": "Dá uma classe a cada pedaço da imagem, a partir das suas máscaras: o DINOv2 descreve cada pedaço e uma cabeça pequena aprende as classes, sem treinar a rede. Cada máscara nova entra nos exemplos e a cabeça é ajustada de novo. Bom para regiões sem forma fixa (manchas, corrosão, opacidades).",
+    "en": "Gives each piece of the image a class, from your masks: DINOv2 describes every piece and a small head learns the classes; the network is not trained. Every new mask joins the examples and the head is fitted again. Good for regions without a fixed shape (stains, corrosion, opacities)."
+  },
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "components": ["dinov2"],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/facebookresearch/dinov2",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "good", "cpu": "good"},
+  "needs": {"data": ["masks"], "rasterise": true, "min_per_class": 1, "uses_normal_class": false},
+  "produces": ["region_probs"],
+  "provides_scores": true,
+  "operations": {
+    "fit": {"where": "worker", "lane": "device"},
+    "predict": {"where": "worker", "lane": "device"},
+    "self_check": {"where": "worker", "lane": "device"}
+  },
+  "artefact": "head",
+  "variants": [
+    {"id": "vits14", "label": "DINOv2 ViT-S/14", "params_m": 22,
+     "component_variants": ["dinov2:vits14"], "default_for": ["cpu"]},
+    {"id": "vitb14", "label": "DINOv2 ViT-B/14", "params_m": 86,
+     "component_variants": ["dinov2:vitb14"], "default_for": ["cuda", "mps"]}
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "resolution": {
+        "type": "integer", "enum": [448, 672], "default": 448,
+        "x-label": {"pt": "Tamanho", "en": "Size"},
+        "x-help": {
+          "pt": "Lado da imagem que a rede vê: 448 dá um grid de 32 x 32 pedaços, 672 um de 48 x 48. 672 acha regiões menores e custa cerca do dobro do tempo.",
+          "en": "Side of the image the network sees: 448 gives a grid of 32 x 32 pieces, 672 one of 48 x 48. 672 finds smaller regions and takes about twice the time."
+        }
+      },
+      "head": {
+        "type": "string", "enum": ["logistic", "mlp"], "default": "logistic",
+        "x-label": {"pt": "Cabeça", "en": "Head"},
+        "x-help": {
+          "pt": "logistic: uma regressão logística por pedaço, rápida e estável com poucos exemplos. mlp: uma camada escondida, para classes que uma reta não separa; pede mais máscaras.",
+          "en": "logistic: one logistic regression per piece, fast and steady with few examples. mlp: one hidden layer, for classes a straight line does not separate; needs more masks."
+        }
+      },
+      "patch_label_threshold": {
+        "type": "number", "minimum": 0.3, "maximum": 0.9, "default": 0.5,
+        "x-label": {"pt": "Parte para rotular um pedaço", "en": "Share to label a piece"},
+        "x-help": {
+          "pt": "Um pedaço aprende uma classe quando ela cobre pelo menos esta parte dele; um pedaço mais misturado fica de fora do treino.",
+          "en": "A piece learns a class when it covers at least this share of it; a more mixed piece is left out of the training."
+        },
+        "x-advanced": true
+      },
+      "refine_edges": {
+        "type": "boolean", "default": false,
+        "x-label": {"pt": "Refinar bordas", "en": "Refine edges"},
+        "x-help": {
+          "pt": "Ajusta a borda das regiões às cores da imagem, numa grade quatro vezes mais fina que a dos pedaços.",
+          "en": "Fits the edge of the regions to the colours of the image, on a grid four times finer than the pieces."
+        }
+      },
+      "keep_patches": {
+        "type": "boolean", "default": false,
+        "x-label": {"pt": "Guardar os pedaços", "en": "Keep the pieces"},
+        "x-help": {
+          "pt": "Guarda a descrição dos pedaços de cada imagem, para o próximo aprendizado só ajustar a cabeça. Ocupa disco, até um teto; as mais antigas saem primeiro.",
+          "en": "Keeps the description of the pieces of every image, so the next learning only fits the head again. Takes disk space, up to a ceiling; the oldest go first."
+        },
+        "x-advanced": true
+      },
+      "region_threshold": {
+        "type": "number", "minimum": 0.05, "maximum": 0.95, "default": 0.5,
+        "x-label": {"pt": "Limiar de região", "en": "Region threshold"},
+        "x-help": {
+          "pt": "Probabilidade mínima para um pixel ter uma classe. Em 0,5 vale o limiar que cada classe escolheu nos seus próprios exemplos.",
+          "en": "The least probability for a pixel to have a class. At 0.5 each class uses the threshold it chose on your own examples."
+        },
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number", "minimum": 0.1, "maximum": 0.5, "default": 0.2,
+        "x-label": {"pt": "Parte para validação", "en": "Validation share"}, "x-advanced": true
+      },
+      "seed": {
+        "type": "integer", "minimum": 0, "maximum": 2147483647, "default": 0,
+        "x-label": {"pt": "Semente", "en": "Seed"}, "x-advanced": true
+      }
+    }
+  },
+  "maturity": "proven",
+  "group": "dino",
+  "recommended_for": ["cpu", "mps", "cuda"],
+  "worker": "../../workers/dense_regions.py"
+}

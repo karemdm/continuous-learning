@@ -92,7 +92,7 @@ Data.
 
 | Family id | Network | Licence | Variants and weights | CPU / GPU | Input | ONNX | Maturity | Status |
 |---|---|---|---|---|---|---|---|---|
-| `sem-memory-dense` | Logistic regression or one-layer MLP per patch on frozen DINOv2 patches; bilinear upsampling, optional edge refinement | Apache-2.0 | DINOv2 ViT-S/14, ViT-B/14 | good at 448 / good | 448 (32x32 patches), 672; patch label = mask fraction | yes (backbone + head) | proven (DINOv3 linear 47.0 ADE20k with S/16) | planned |
+| `sem-memory-dense` | Logistic regression or one-layer MLP per patch on frozen DINOv2 patches; bilinear upsampling, optional edge refinement ([card](../../src/continuous_learning/ml/families/sem-memory-dense/README.md)) | Apache-2.0 | DINOv2 ViT-S/14, ViT-B/14 | good at 448 / good | 448 (32x32 patches), 672; patch label = mask fraction | planned (backbone + head) | proven (DINOv3 linear 47.0 ADE20k with S/16) | available |
 | `sem-matching-patchknn` | k-NN of each patch against labelled patches | Apache-2.0 | same | good / good | same | backbone only | practical | planned |
 | `sem-finetune-unet` | U-Net with a timm encoder (segmentation_models_pytorch) | MIT [Verify]; encoder weights per checkpoint [Verify] | ResNet / EfficientNet / ConvNeXt encoders | slow / good | any multiple of 32 | yes | proven (supervised) | planned |
 | `sem-finetune-segformer` | SegFormer | NVIDIA non-commercial licence [Verify]: research only | B0 to B5 | slow / good | 512 px | yes [Verify] | proven (supervised) | planned |
@@ -117,7 +117,21 @@ Parameters: `variant`, `resolution` (448 default, 672 on GPU for small findings)
 at 448 px. Fine-tuning (`sem-finetune-unet`) recommended on GPU from about 50 images with masks.
 
 **Continual learning**: patches of new masks join the training set and the head is refitted (seconds); patch grids
-are cached (fp16, opt-in, with a disk ceiling).
+are cached (fp16, opt-in with `keep_patches`, with a disk ceiling).
+
+### The family `sem-memory-dense` (available)
+
+DINOv2 gives the patch grid of every image (squashed to `resolution`); the polygons and masks of each image marked
+complete are pooled into the grid, and a patch learns the class that covers at least `patch_label_threshold` of it
+(mixed patches are left out). The head (`logistic` or `mlp`) is fitted in NumPy on the standardised tokens, each
+class weighted by the inverse of its share of the patches. The threshold of each class is chosen on the support only
+(three folds of images, best patch IoU) and the probabilities are remapped so it falls at 0.5, the default
+`region_threshold`; the manifest says `provides_scores: true`, so the levels and the threshold slider of the review
+apply. `refine_edges` fits the edges to the image with a guided filter on a grid four times finer. With `keep_patches`
+the grids are kept in `cache/embeddings/patches/` (cleared with the cache of embeddings), under a disk ceiling. The
+card of every version of regions also measures a trivial baseline on the same reference images, the position prior
+of the support (`baseline`), for context. Method, variants and limits: the
+[card](../../src/continuous_learning/ml/families/sem-memory-dense/README.md).
 
 ## Separate objects (`ins-*`)
 

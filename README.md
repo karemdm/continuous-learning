@@ -26,7 +26,8 @@ the application: what it does, how it is built, the models it uses and how to wo
 | Polygons and masks from other tools | Export polygons and masks to COCO (polygons and run-length), YOLO-seg, CVAT XML or mask PNG from the same Export menu; importing an export gives the same pixels | available for segmentation |
 | Click-to-segment | Click on an object and SAM 2.1 (`int-sam21`) proposes its mask: positive and negative clicks or a box, three candidates to choose from, accept or discard; the image is encoded once and the next one ahead; a +/- toggle on a phone | available for segmentation |
 | Detection by example | Find boxes from a few drawn ones with no training: SAM 2.1 and DINOv2 (`det-matching-ntt`) or OWLv2 (`det-matching-owlv2`, experimental); thresholds and the Likely level are calibrated on the examples; learns again on its own after enough new images | available for detection |
-| Regions and anomaly | Amorphous regions; defects learned from normal images (the anomaly type can be added with the reserved class Normal; its family is not offered yet) | planned |
+| Regions by example | The class of each pixel from a few masks, without training the network: DINOv2 describes every patch and a small head learns the classes (`sem-memory-dense`); a threshold per class chosen on the examples; good for stains, corrosion and opacities | available for segmentation |
+| Anomaly | Defects learned from normal images (the anomaly type can be added with the reserved class Normal; its family is not offered yet) | planned |
 | Fine-tuning and ONNX export | Detection: fine-tune RF-DETR (`det-finetune-rfdetr`) or D-FINE (`det-finetune-dfine`), both experimental, on all your boxes with full replay, warm start from the previous version, and export of the model to ONNX; other annotation types | available for detection; planned for other types |
 
 Key ideas: a frozen foundation backbone (DINOv2) turns each image into an embedding that is computed once and

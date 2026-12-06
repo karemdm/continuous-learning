@@ -32,7 +32,8 @@ com CPU, em qualquer sistema operacional.
 | Clicar para segmentar | Clique no objeto e o SAM 2.1 (`int-sam21`) propõe a mask: cliques positivos e negativos ou uma caixa, três candidatas para escolher, aceitar ou descartar; a imagem é codificada uma vez e a próxima já fica pronta; botão +/- no celular | disponível para segmentação |
 | Detecção por exemplo | Acha caixas a partir de poucas desenhadas, sem treino: SAM 2.1 e DINOv2 (`det-matching-ntt`) ou OWLv2 (`det-matching-owlv2`, experimental); limiares e nível Provável calibrados nos exemplos; aprende de novo sozinha depois de imagens novas suficientes. Famílias que faltam são instaladas pelo app, com consentimento | disponível para detecção |
 | Fine-tuning e exportação ONNX | Detecção: fine-tuning de RF-DETR (`det-finetune-rfdetr`) ou D-FINE (`det-finetune-dfine`), ambos experimentais, com todas as caixas e full replay, warm start da versão anterior e exportação do modelo para ONNX | disponível para detecção; planejado para os outros tipos |
-| Regiões e anomaly | Ver [models/](models/README.md); o tipo anomaly já pode ser adicionado (classe reservada Normal), a família ainda não é oferecida | planejado |
+| Regiões por exemplo | A classe de cada pixel a partir de poucas masks, sem treinar a rede: o DINOv2 descreve cada patch e uma cabeça pequena aprende as classes (`sem-memory-dense`); um limiar por classe escolhido nos exemplos; bom para manchas, corrosão e opacidades | disponível para segmentação |
+| Anomaly | Ver [models/](models/README.md); o tipo anomaly já pode ser adicionado (classe reservada Normal), a família ainda não é oferecida | planejado |
 
 ## O ciclo
 

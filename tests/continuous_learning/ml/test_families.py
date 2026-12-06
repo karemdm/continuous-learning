@@ -169,7 +169,7 @@ def test_a_family_id_seen_twice_is_damaged():
     catalogue = Families(roots=(FAMILIES_DIR, FAMILIES_DIR))
     assert [item.reason for item in catalogue.damaged] == [
         "repeats another family"
-    ] * 15  # every in-tree family
+    ] * 16  # every in-tree family
 
 
 def test_list_get_and_requires():
@@ -192,7 +192,11 @@ def test_list_get_and_requires():
         "det-matching-owlv2",
         "fake-detect",
     ]
-    assert [family.id for family in catalogue.select("segmentation")] == ["fake-instance", "fake-semantic"]
+    assert [family.id for family in catalogue.select("segmentation")] == [
+        "fake-instance",
+        "fake-semantic",
+        "sem-memory-dense",
+    ]
     assert catalogue.get("fake-memory").id == "fake-memory"
     with pytest.raises(FamilyNotFound):
         catalogue.get("cls-memory-nothing")

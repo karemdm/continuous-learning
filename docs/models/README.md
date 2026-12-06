@@ -40,7 +40,9 @@ but not built. Six families are available, `cls-memory-dinov2`, `cls-memory-sigl
 [classification.md](classification.md#the-family-cls-finetune-timm-available)), `cls-finetune-dinov2`
 (fine-tuning DINOv2 ViT-B/14 with LoRA or its last blocks,
 [classification.md](classification.md#the-family-cls-finetune-dinov2-available)) and `det-matching-ntt` (detection
-by example with SAM 2.1 and DINOv2, no training, [detection.md](detection.md#families)), and the helper
+by example with SAM 2.1 and DINOv2, no training, [detection.md](detection.md#families)), `sem-memory-dense`
+(regions by example on DINOv2 patches, [segmentation.md](segmentation.md#the-family-sem-memory-dense-available)), and
+the helper
 `int-sam21` (click-to-segment with SAM 2.1, [interactive.md](interactive.md#click-to-segment-int-sam21)); the others are what the next
 model features will use. What exists
 is the plumbing they run on (section 2): manifests and their validator, the catalogue with a status per
@@ -129,6 +131,8 @@ src/continuous_learning/ml/
   workers/finetune.py        worker of the fine-tuning families (torch + timm; LoRA in plain torch): fit, predict, export, self_check
   workers/anomalydino.py     worker of ano-anomalydino (torch + timm): Normal patch bank (fit), score maps (predict), self_check
   workers/_anomaly.py        its scoring (NumPy): k-NN merge, top-1% aggregation, foreground mask and when to use it
+  workers/dense_regions.py   worker of sem-memory-dense (torch + timm): DINOv2 patch grids, head, regions: fit, predict, self_check
+  workers/_dense_head.py     its head (NumPy): patch labels, logistic or MLP head, threshold per class, edge refinement
   components.py              component files, variants, extractor fingerprint
   components/<id>.json       a shared network (backbone, segmenter or detector): preprocessing, output, pinned weights
                              per variant; a detector also its architecture (`config`, merged with the variant's)

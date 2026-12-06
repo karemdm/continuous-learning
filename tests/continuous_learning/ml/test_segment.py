@@ -345,3 +345,34 @@ def test_a_version_that_cannot_predict_still_becomes_current_without_a_job(kit):
         kit.scheduler, kit.images, kit.labels, kit.pid, SEGMENTATION, 1, kit.families, kit.devices
     )
     assert refused is None and read_current(kit.project_dir, SEGMENTATION) == 1
+
+
+def test_a_version_of_regions_keeps_the_measure_of_the_position_prior_on_its_card(kit):
+    kit.populate(teach=8, unlabelled=1)
+    kit.add_reference(3)
+    done = kit.scheduler.wait(kit.train(family_id="fake-semantic").id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    baseline = list_cards(kit.project_dir)[0]["baseline"]
+    assert baseline["name"] == "position_prior" and {"status", "n"} <= set(baseline)
+
+
+def test_a_version_of_objects_has_no_baseline(kit):
+    kit.populate(teach=6, unlabelled=1)
+    kit.add_reference(2)
+    kit.scheduler.wait(kit.train().id, WAIT)
+    assert "baseline" not in list_cards(kit.project_dir)[0]
+
+
+def test_kept_patches_give_the_worker_a_cache_folder_and_bring_it_under_its_ceiling(
+    kit, monkeypatch, tmp_path
+):
+    calls = []
+    monkeypatch.setattr(segment, "patch_cache_folder", lambda *_: tmp_path / "patches")
+    monkeypatch.setattr(segment, "enforce_ceiling", lambda root, keep: calls.append(sorted(keep)))
+    found = kit.populate(teach=6, unlabelled=1)
+    done = kit.scheduler.wait(kit.train(family_id="fake-semantic").id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    assert calls == [sorted(found["taught"])]
+    write_current(kit.project_dir, SEGMENTATION, 1)
+    assert kit.scheduler.wait(kit.predict().id, WAIT).state == "done"
+    assert calls[-1] == sorted(found["taught"])

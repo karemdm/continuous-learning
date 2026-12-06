@@ -1,0 +1,1 @@
+- Regions by example: the family `sem-memory-dense` learns the class of each pixel from a few masks on frozen DINOv2 patches with a logistic or MLP head, a threshold per class chosen on the examples, optional edge refinement and kept patch grids under a disk ceiling; the card of a version of regions also measures the position prior on the reference images (#233).

@@ -130,18 +130,19 @@ def read_output(folder: Path, name: str, items: list[dict[str, str]]) -> dict[st
     return found
 
 
-def check_self_check(module: ModuleType, params: dict[str, Any]) -> None:
+def check_self_check(module: ModuleType, params: dict[str, Any], extra: dict[str, Any] | None = None) -> None:
     """``self_check`` passes on tiny inputs."""
-    assert module.Family({"params": params, "seed": 0}).self_check(session()[0])["ok"] is True
+    spec = {**(extra or {}), "params": params, "seed": 0}
+    assert module.Family(spec).self_check(session()[0])["ok"] is True
 
 
 def check_fit_and_predict(
-    module: ModuleType, params: dict[str, Any], folder: Path, name: str
+    module: ModuleType, params: dict[str, Any], folder: Path, name: str, extra: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     """``fit`` writes the artefact and both prediction folders; ``predict`` with the artefact agrees."""
     validation = write_images(folder / "validation", 2, start=10)
     targets = write_images(folder / "predict", 3, start=20)
-    spec = build_spec(folder, params, validation=validation, predict=targets)
+    spec = build_spec(folder, params, extra=extra, validation=validation, predict=targets)
     result = module.Family(spec).fit(session()[0])
     assert result["trained"] is True and result["objects"] == 8
     assert any((folder / "out" / "weights").iterdir())
@@ -157,31 +158,37 @@ def check_fit_and_predict(
     return predicted
 
 
-def check_determinism(module: ModuleType, params: dict[str, Any], folder: Path, name: str) -> None:
+def check_determinism(
+    module: ModuleType, params: dict[str, Any], folder: Path, name: str, extra: dict[str, Any] | None = None
+) -> None:
     """Two runs with the same seed give the same files."""
     runs = []
     for run in ("one", "two"):
         targets = write_images(folder / run / "predict", 3, start=20)
-        module.Family(build_spec(folder / run, params, predict=targets)).fit(session()[0])
+        module.Family(build_spec(folder / run, params, extra=extra, predict=targets)).fit(session()[0])
         runs.append(read_output(folder / run, name, targets))
     assert runs[0] == runs[1]
 
 
-def check_cancel(module: ModuleType, params: dict[str, Any], folder: Path, name: str) -> None:
+def check_cancel(
+    module: ModuleType, params: dict[str, Any], folder: Path, name: str, extra: dict[str, Any] | None = None
+) -> None:
     """A cancel before the first image predicts nothing and reports the training as not done."""
     targets = write_images(folder / "predict", 3, start=20)
     cancelled, _ = session()
     cancelled.request_cancel()
-    result = module.Family(build_spec(folder, params, predict=targets)).fit(cancelled)
+    result = module.Family(build_spec(folder, params, extra=extra, predict=targets)).fit(cancelled)
     assert result["trained"] is False
     assert read_output(folder, name, targets) == {}
 
 
-def check_bad_image(module: ModuleType, params: dict[str, Any], folder: Path, name: str) -> None:
+def check_bad_image(
+    module: ModuleType, params: dict[str, Any], folder: Path, name: str, extra: dict[str, Any] | None = None
+) -> None:
     """One unreadable image gives a ``bad_image`` warning and the others are predicted."""
     targets = write_images(folder / "predict", 2, start=20)
     broken = {"id": "00000000000000ff", "path": str(folder / "missing.png")}
-    spec = build_spec(folder, params, predict=[targets[0], broken, targets[1]])
+    spec = build_spec(folder, params, extra=extra, predict=[targets[0], broken, targets[1]])
     live, out = session()
     assert module.Family(spec).fit(live)["trained"] is True
     warnings = [json.loads(line) for line in out.getvalue().splitlines() if '"warning"' in line]
@@ -189,15 +196,22 @@ def check_bad_image(module: ModuleType, params: dict[str, Any], folder: Path, na
     assert set(read_output(folder, name, [*targets, broken])) == {item["id"] for item in targets}
 
 
-def check_family(family_id: str, folder: Path, monkeypatch, params: dict[str, Any] | None = None) -> None:
+def check_family(
+    family_id: str,
+    folder: Path,
+    monkeypatch,
+    params: dict[str, Any] | None = None,
+    extra: dict[str, Any] | None = None,
+) -> None:
     """Run every contract check of a segmentation family.
 
-    ``params`` overrides the default parameters (a smaller grid, for example, to keep the test fast).
+    ``params`` overrides the default parameters (a smaller grid, for example, to keep the test fast);
+    ``extra`` joins every spec (a family with a network gets ``{"test": {"random_weights": true}}``).
     """
     module, defaults, name = load_worker(family_id, monkeypatch)
     values = {**defaults, **(params or {})}
-    check_self_check(module, values)
-    check_fit_and_predict(module, values, folder / "fit", name)
-    check_determinism(module, values, folder / "determinism", name)
-    check_cancel(module, values, folder / "cancel", name)
-    check_bad_image(module, values, folder / "bad", name)
+    check_self_check(module, values, extra)
+    check_fit_and_predict(module, values, folder / "fit", name, extra)
+    check_determinism(module, values, folder / "determinism", name, extra)
+    check_cancel(module, values, folder / "cancel", name, extra)
+    check_bad_image(module, values, folder / "bad", name, extra)

@@ -61,7 +61,14 @@ from continuous_learning.labeling.shapes import Mask
 from continuous_learning.ml.box_data import VIEW_FILE, BoxSupport, main_class, view_lines, write_view
 from continuous_learning.ml.box_levels import LEVEL_RULE, calibration_outcomes, level_of, score_calibration
 from continuous_learning.ml.box_matching import MAX_DETECTIONS
-from continuous_learning.ml.detect import DetectChoice, choose, component_specs, held_back, to_suggest
+from continuous_learning.ml.detect import (
+    DINO_ROLE,
+    DetectChoice,
+    choose,
+    component_specs,
+    held_back,
+    to_suggest,
+)
 from continuous_learning.ml.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.families import Families, Family, check_ready, runnable_kinds
 from continuous_learning.ml.finetune import (
@@ -92,10 +99,17 @@ from continuous_learning.ml.mask_predictions import (
     region_class_map,
     suppress_masks,
 )
-from continuous_learning.ml.models import list_cards, reserve_number, version_dir, write_card
+from continuous_learning.ml.models import list_cards, read_support, reserve_number, version_dir, write_card
+from continuous_learning.ml.patch_cache import enforce_ceiling, patch_cache_folder
+from continuous_learning.ml.region_baseline import baseline_summary, position_prior, write_prior
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.segment_measure import Reading as MeasureReading
-from continuous_learning.ml.segment_measure import measure_reference, write_views
+from continuous_learning.ml.segment_measure import (
+    SegmentMeasure,
+    measure_reference,
+    reference_images,
+    write_views,
+)
 from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.split import split_support
 from continuous_learning.ml.versions import (
@@ -120,6 +134,7 @@ FINDING = "finding"
 MEASURING = "measuring"
 WRITING = "writing"
 IOU = 0.5  # the overlap from which a mask or a region is right
+BASELINE_FOLDER = "baseline"  # in the run folder: the files of the position prior of a version of regions
 
 __all__ = ["OUTPUTS", "is_segmenter", "output_of", "segment_learn_state", "submit_predict", "submit_train"]
 
@@ -507,6 +522,32 @@ def reviewable_images(answers: Mapping[str, JsonObject], entries: Mapping[str, L
     )
 
 
+def measure_baseline(
+    reading: MeasureReading,
+    output: str,
+    lines: Sequence[JsonObject],
+    entries: Mapping[str, LabelEntry | None],
+    groups: Mapping[str, str],
+) -> SegmentMeasure | None:
+    """Measure the position prior of the support on the reference, for context on the card of regions.
+
+    Args:
+        reading: how to read the files (its ``folder`` gets the files of the prior) and the reference.
+        output: the output of the version; only ``region_probs`` has a baseline.
+        lines: the dataset view the version learned from.
+        entries: image id to label index entry.
+        groups: image id to near-duplicate group.
+
+    Returns:
+        The measure of the prior, or None for a version of objects.
+    """
+    if output != "region_probs":
+        return None
+    prior = position_prior(lines, list(reading.classes))
+    write_prior(reading.folder, reference_images(entries), reading.classes, prior)
+    return measure_reference(reading, output, entries, groups, 0.0)
+
+
 def run_train(
     images: Images,
     labels: Labels,
@@ -593,6 +634,9 @@ def run_train(
         write_view(folder / "validation.jsonl", validation)
         inputs["validation_dataset"] = str(folder / "validation.jsonl")
     component = component_specs(root, choice, consent, context)
+    cache = patch_cache_folder(root, choice.params, component.get(DINO_ROLE) or {})
+    if cache is not None:
+        inputs["cache"] = str(cache)
     spec = worker_spec(
         context.job_id,
         family,
@@ -607,6 +651,8 @@ def run_train(
     try:
         outcome = run_worker(python, spec, folder, context, limits, log)
         result = outcome.result
+        if cache is not None:
+            enforce_ceiling(root, list(by_image))
         if outcome.cancelled or not result.get("trained"):
             shutil.rmtree(folder, ignore_errors=True)
             log.write(state="cancelled", finished=now_iso())
@@ -649,6 +695,23 @@ def run_train(
             groups,
             reading.score_threshold,
         )
+        baseline = measure_baseline(
+            MeasureReading(
+                labels,
+                project_dir,
+                project_id,
+                annotation_type,
+                images.load(project_id),
+                folder / BASELINE_FOLDER,
+                reading.classes,
+                dict.fromkeys(reading.classes, DEFAULT_REGION_THRESHOLD),
+                reading.nms_iou,
+            ),
+            reading.output,
+            trained_on,
+            entries,
+            groups,
+        )
     except AppError as error:
         log.write(state="failed", finished=now_iso(), error=error.code)
         raise
@@ -687,6 +750,7 @@ def run_train(
             **levels,
         },
         "measure": measured.summary,
+        **({} if baseline is None else {"baseline": baseline_summary(baseline.summary)}),
         "artefact": {
             "kind": family.artefact,
             "files": [path.relative_to(target.parent).as_posix() for path in files],
@@ -836,6 +900,10 @@ def run_predict(
         "predict": items_of(images, project_id, targets),
     }
     root = images.projects.workspace.root
+    component = component_specs(root, choice, False, context)
+    cache = patch_cache_folder(root, choice.params, component.get(DINO_ROLE) or {})
+    if cache is not None:
+        inputs["cache"] = str(cache)
     spec = worker_spec(
         context.job_id,
         choice.family,
@@ -843,11 +911,13 @@ def run_predict(
         choice.device,
         "predict",
         choice.params,
-        component_specs(root, choice, False, context),
+        component,
         inputs,
     )
     folder = run_dir(root, context.job_id)
     outcome = run_worker(python, spec, folder, context, limits)
+    if cache is not None:
+        enforce_ceiling(root, read_support(project_dir, number) or [])
     if outcome.cancelled:
         shutil.rmtree(folder, ignore_errors=True)
         return {"cancelled": True, "model": number}
