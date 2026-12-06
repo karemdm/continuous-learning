@@ -1,0 +1,1 @@
+- Anomaly: opening a project without a label index, or with a stale one, no longer logs damaged_file; the index is a disposable cache (#805).

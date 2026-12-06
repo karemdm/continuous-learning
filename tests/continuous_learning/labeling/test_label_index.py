@@ -68,6 +68,17 @@ def test_a_bad_cache_means_no_cache(tmp_path, content):
     assert load_cache(tmp_path / "missing.json") == {}
 
 
+@pytest.mark.parametrize("content", [None, '{"format_version": 9, "rows": {}}', "not json"])
+def test_a_missing_or_stale_cache_logs_nothing(tmp_path, caplog, content):
+    """Issue #805: a cache that is missing or stale is disposable; the log must not read as corruption."""
+    cache = tmp_path / "cache.json"
+    if content is not None:
+        cache.write_text(content, encoding="utf-8")
+    with caplog.at_level("WARNING"):
+        assert load_cache(cache) == {}
+    assert caplog.records == []
+
+
 def test_cache_with_one_bad_row_is_ignored_whole(tmp_path):
     cache = tmp_path / "cache.json"
     cache.write_text(json.dumps({"format_version": 1, "rows": {A: "bad"}}), encoding="utf-8")
