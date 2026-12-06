@@ -121,6 +121,7 @@
   "error.model_in_use": "Model m{model} cannot be deleted now: {reason}. Wait for it to finish and try again.",
   "error.model_not_predictable": "Model {model} learns from examples: learn again to refresh its suggestions.",
   "error.model_not_exportable": "Model {model} was learned before versions kept their head: learn again to export the new version.",
+  "error.anomaly_not_exportable": "Model {model} of the anomaly type keeps a bank of Normal patches, not a model with a head: it has no ONNX export.",
   "error.models_not_comparable": "Versions m{a} and m{b} cannot be compared: {reason}.",
   "error.export_not_installed": "Exporting to ONNX needs additional components that are not installed ({missing}). Installing them from the app is not available; the install guide (README, Install section) explains how. Nothing else is affected.",
   "error.install_consent_required": "Installing the additional components needs your consent ({licence}).",

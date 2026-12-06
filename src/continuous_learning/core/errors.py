@@ -988,6 +988,13 @@ class ModelNotExportable(AppError):
         super().__init__("model_not_exportable", {"model": model})
 
 
+class AnomalyNotExportable(AppError):
+    """The anomaly type keeps a bank of Normal patches, not a model with a head: it has no ONNX export."""
+
+    def __init__(self, model: int) -> None:
+        super().__init__("anomaly_not_exportable", {"model": model})
+
+
 class ModelsNotComparable(AppError):
     """Two versions cannot be compared (no answers kept, another type, no common reference image)."""
 
@@ -1310,6 +1317,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "cache_not_clearable",
         "model_not_predictable",
         "model_not_exportable",
+        "anomaly_not_exportable",
         "models_not_comparable",
         "errors_not_available",
         "run_not_found",

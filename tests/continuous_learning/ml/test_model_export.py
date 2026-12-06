@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from continuous_learning.core.errors import (
+    AnomalyNotExportable,
     ExportFolderInsideWorkspace,
     ExportFolderNotEmpty,
     ExportNotInstalled,
@@ -105,6 +106,29 @@ def test_refusals_before_queueing(train_kit, tmp_path):
     write_card(project_dir, 4, {**detector, "family": "det-finetune-rfdetr", "variant": "nano"})
     with pytest.raises(ModelNotExportable):  # a detector without weights
         export(train_kit, tmp_path / "m", train_kit.devices, number=4)
+
+
+def test_an_anomaly_version_says_the_type_has_no_export_instead_of_asking_to_learn_again(train_kit, tmp_path):
+    """Issue #803: a bank has no head, so learning again never made it exportable."""
+    train_kit.images.projects.add_type(train_kit.pid, "anomaly")
+    project_dir = train_kit.images.projects.path_of(train_kit.pid)
+    artefact = {"kind": "bank", "files": ["bank.npz"]}
+    write_card(project_dir, 1, {"type": "anomaly", "family": "ano-anomalydino", "artefact": artefact})
+    with pytest.raises(AnomalyNotExportable) as raised:
+        me.submit_model_export(
+            train_kit.scheduler,
+            train_kit.images,
+            train_kit.families,
+            train_kit.components,
+            train_kit.devices,
+            train_kit.pid,
+            "anomaly",
+            1,
+            str(tmp_path / "out"),
+            limits=FAST,
+        )
+    assert raised.value.code == "anomaly_not_exportable"
+    assert "ONNX" in raised.value.translate("en") and "learn again" not in raised.value.translate("en")
 
 
 def test_a_detector_that_exports_is_queued_once_its_weights_are_cached(train_kit, tmp_path):

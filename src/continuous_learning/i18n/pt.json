@@ -121,6 +121,7 @@
   "error.model_in_use": "O modelo m{model} não pode ser apagado agora: {reason}. Espere terminar e tente de novo.",
   "error.model_not_predictable": "O modelo {model} aprende por exemplos: aprenda de novo para atualizar as sugestões.",
   "error.model_not_exportable": "O modelo {model} foi aprendido antes de as versões guardarem a head: aprenda de novo para exportar a nova versão.",
+  "error.anomaly_not_exportable": "O modelo {model} do tipo anomalia guarda um banco de patches Normal, não um modelo com head: ele não tem exportação ONNX.",
   "error.models_not_comparable": "As versões m{a} e m{b} não podem ser comparadas: {reason}.",
   "error.export_not_installed": "Exportar para ONNX precisa de componentes adicionais que não estão instalados ({missing}). A instalação pelo app não está disponível para eles; o guia de instalação (README, seção Install) explica como fazer. Nada mais é afetado.",
   "error.install_consent_required": "Instalar os componentes adicionais precisa do seu consentimento ({licence}).",

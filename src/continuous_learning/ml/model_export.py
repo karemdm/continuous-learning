@@ -39,6 +39,7 @@ from functools import partial
 from pathlib import Path
 
 from continuous_learning.core.errors import (
+    AnomalyNotExportable,
     ExportFolderNotEmpty,
     ExportNotInstalled,
     MlPythonUnavailable,
@@ -66,7 +67,7 @@ from continuous_learning.ml.models import HEAD_FILE, version_dir
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.weights import require_consent, require_consent_all, weights_path
-from continuous_learning.projects.projects import require_type
+from continuous_learning.projects.projects import ANOMALY, require_type
 
 EXPORT = "ml_export_model"
 EXTRA = "onnx"
@@ -491,6 +492,7 @@ def submit_model_export(
         ProjectNotFound: if the project does not exist.
         TypeNotFound: if the project does not have the annotation type.
         ModelNotFound: if the version does not exist.
+        AnomalyNotExportable: if the type is anomaly (a bank of Normal patches has no ONNX export).
         ModelNotExportable: if the version is a memory one learned before its head was kept, or a detector
             whose family does not export.
         WeightsConsentRequired: if the weights of the backbone of a memory version are no longer cached.
@@ -504,6 +506,8 @@ def submit_model_export(
     require_type(project, annotation_type)
     project_dir = images.projects.path_of(project_id)
     card = version_card(project_dir, annotation_type, number)
+    if annotation_type == ANOMALY:
+        raise AnomalyNotExportable(number)
     finetuned = card.get("approach") == FINETUNE
     if not finetuned and not (version_dir(project_dir, number) / HEAD_FILE).is_file():
         raise ModelNotExportable(number)
