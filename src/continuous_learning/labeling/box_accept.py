@@ -1,10 +1,11 @@
-"""Accept the Likely suggested boxes of a scope as a light job ("Accept as they are" of the batch dialog).
+"""Accept the Likely suggested boxes, masks and regions of a scope as a light job ("Accept as they are").
 
 The job answers every Likely suggestion of the images pending review with the batch action: the boxes are
 written as ``accepted_batch`` (reviewed, never examples) or, when the person ticked "Also use as examples",
-with the explicit ``use_as_example`` flag. One image is one atomic write (``Labels.review``); an image that
-cannot be written (it changed meanwhile, a class is marked "not here") is skipped and listed with its reason,
-and the others go on. A cancel stops between two images and keeps what was written.
+with the explicit ``use_as_example`` flag. Masks and regions are always ``accepted_batch`` (a region becomes
+one mask object per connected part) and never examples. One image is one atomic write (``Labels.review``);
+an image that cannot be written (it changed meanwhile, a class is marked "not here") is skipped and listed
+with its reason, and the others go on. A cancel stops between two images and keeps what was written.
 """
 
 from collections.abc import Sequence
@@ -12,10 +13,11 @@ from collections.abc import Sequence
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.scheduler import JobContext
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.labels import Labels
+from continuous_learning.labeling.labels import SHAPE_TYPES, Labels
 from continuous_learning.labeling.review import ACCEPT, LIKELY, ReviewOp
 
 ACCEPT_LIKELY = "box_accept_likely"
+ACCEPT_LIKELY_MASKS = "mask_accept_likely"
 
 
 def run_accept_likely(
@@ -26,20 +28,24 @@ def run_accept_likely(
     use_as_example: bool,
     context: JobContext,
 ) -> JsonObject:
-    """Accept the Likely suggested boxes of the images of a scope (the function the scheduler calls).
+    """Accept the Likely suggestions of the images of a scope (the function the scheduler calls).
 
     Args:
         labels: the label store.
         project_id: the project.
-        annotation_type: the annotation type (of boxes).
+        annotation_type: the annotation type (of boxes, or of polygons and masks).
         only: only these image ids (a task or a job), or None for the whole project.
-        use_as_example: True for the explicit opt-in that the accepted boxes also teach.
+        use_as_example: True for the explicit opt-in that the accepted boxes also teach (boxes only).
         context: the job context.
 
     Returns:
         ``{accepted, images, skipped: [{image_id, code}], cancelled}``.
     """
-    pool = labels.pending_box_suggestions(project_id, annotation_type, only)
+    pool = (
+        labels.pending_mask_suggestions(project_id, annotation_type, only)
+        if annotation_type in SHAPE_TYPES
+        else labels.pending_box_suggestions(project_id, annotation_type, only)
+    )
     accepted = 0
     images = 0
     skipped: list[JsonObject] = []

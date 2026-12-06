@@ -104,8 +104,23 @@ def provides_scores_of(project_dir: Path, record: LabelRecord) -> bool | None:
     first = next((item for item in record.suggestions if item.get("kind") in KINDS), None)
     if first is None or not isinstance(first.get("model"), int):
         return None
+    return version_gives_scores(project_dir, int(first["model"]))
+
+
+def version_gives_scores(project_dir: Path, number: int | None) -> bool | None:
+    """Tell whether a version of segmentation gives real scores (a soft mask) or only hard masks.
+
+    Args:
+        project_dir: the project folder.
+        number: the version, or None.
+
+    Returns:
+        The ``provides_scores`` of its card, or None without a version or when the card cannot be read.
+    """
+    if number is None:
+        return None
     try:
-        found = read_card(project_dir, int(first["model"])).get("provides_scores")
+        found = read_card(project_dir, number).get("provides_scores")
     except (DamagedFile, OSError):
         return None
     return found if isinstance(found, bool) else None

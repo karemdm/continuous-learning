@@ -392,7 +392,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     onBatch: () => openBatch(),
     onLevels: (levels) => { review.setLevels(levels); paintCurrent(); },
   });
-  let appliedThreshold = 0;  // the cutoff the review of masks applies now (the steps come from each image)
+  let scopeScored = false;  // the version that suggested gives real scores, as the summary of the scope says (masks)
+  let appliedThreshold = 0;  // the cutoff the review of masks applies now (the steps come from the scope)
   const errorLayer = createErrorLayer({
     host: canvas.layer("errors"),
     base: typePath(project.id, project.type),
@@ -1243,12 +1244,14 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
-   * Open the dialog that accepts the Likely boxes of the scope as they are, after a sample was checked.
+   * Open the dialog that accepts the Likely boxes (or masks and regions) of the scope as they are, after a sample was
+   * checked.
    */
   function openBatch() {
     openBoxBatch({
       base,
       scope,
+      shaped,
       likely: likelyInScope,
       className: (id) => byId.get(id)?.name ?? id,
       onDone: () => window.location.reload(),  // the labels changed under every cached image: start from what is stored
@@ -1256,13 +1259,11 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
-   * Read the cutoffs of the threshold slider (placed by rank of the scores of the suggestions of the scope).
+   * Read the cutoffs of the threshold slider (placed by rank of the scores of the suggestions of the scope), and for
+   * masks and regions whether the version that suggested gives real scores (without them the slider stays out).
    * @returns {Promise<void>} resolves when the slider has them (it keeps its steps when they cannot be read).
    */
   async function readSteps() {
-    if (shaped) {
-      return;  // the slider of masks takes its steps from the scores of the image on screen
-    }
     if ((counts?.to_review ?? 0) === 0 && threshold.value() === 0) {
       threshold.setBatch(0);
       return;
@@ -1271,8 +1272,11 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       const query = new URLSearchParams(scope ? scopeQuery(scope) : {});
       const out = await api(`${base}/suggestions/summary?${query}`, { quiet: true });
       likelyInScope = { boxes: out.boxes.likely ?? 0, images: out.images.likely ?? 0 };
+      scopeScored = out.provides_scores === true;
       threshold.setBatch(likelyInScope.boxes, out.likely ?? null);
-      threshold.setSteps(out.thresholds);
+      if (!shaped || scopeScored) {
+        threshold.setSteps(out.thresholds);
+      }
       review.setThreshold(threshold.value());
       review.setLevels(threshold.levels());
       paintThreshold();
@@ -1317,7 +1321,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
    */
   function paintThreshold() {
     if (shaped) {
-      threshold.setScored(review.scored());
+      threshold.setScored(review.scored() || scopeScored);
       threshold.setScores(review.scores());
       if (threshold.value() !== appliedThreshold) {
         appliedThreshold = threshold.value();

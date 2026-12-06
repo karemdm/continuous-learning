@@ -194,6 +194,19 @@ with `accept`, `correct` or `reject`; `png`, a base64 PNG of the size of the ima
 `correct`); `POST .../undo` and `POST .../forget` work as for boxes. The threshold slider and the region levels of
 the review show only when `provides_scores` is true: for hard masks every region is Uncertain and the screen says so.
 
+A whole scope (the project, a task or a job) is reviewed as for boxes. `GET .../suggestions/summary` counts the
+suggested masks and regions and the images per level and gives the `thresholds` of the slider, score cutoffs placed
+by rank of the scores of the scope, so each step adds a similar number of suggestions and the place is kept per
+project; it also says whether the version that suggested gives real scores (`provides_scores`). `GET
+.../suggestions/sample` draws a seeded sample of masks and regions (`masks`), class by class in turn, and `GET
+.../suggestions/bound` gives the error bound of a checked sample. `POST .../suggestions/accept-likely` queues the
+light job `mask_accept_likely`, which accepts every Likely mask and region of the scope as `accepted_batch` (a
+region becomes one mask object per connected part); they stay as reviewed and are never examples, so
+`use_as_example` is refused. One image is one write, and an image that cannot be written is skipped and listed with
+its reason. On the Label screen the button "Accept the likely..." of the bar opens the dialog: the counts, a sample
+of crops with the pixels tinted over the image to mark right or wrong, and the sentence on how rare the wrong ones
+may still be.
+
 **Learning again on its own** (off by default, `.../auto-learn`) works as for boxes: it counts the new images marked
 complete, starts at 10 of them and then every `every` new ones, and queues the training of the family, variant and
 parameters of the newest version. It never makes a version current.

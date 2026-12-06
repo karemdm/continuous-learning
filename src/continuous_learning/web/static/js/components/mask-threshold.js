@@ -4,10 +4,13 @@
  * image".
  *
  * The slider and the toggles are there only when the version that suggested gives real scores (`provides_scores`):
- * their steps are the scores of the suggestions of the image on screen (the number of a score is never shown). For hard
+ * their steps are the cutoffs the server places by rank of the scores of the whole scope (`thresholds` of
+ * `GET .../suggestions/summary`, as for boxes), so each step adds a similar number of suggestions and the place is kept
+ * per project; until the scope answers they are the scores of the suggestions of the image on screen (the number of a
+ * score is never shown). For hard
  * masks every suggestion is Uncertain, so the bar leaves them out and says so. The slider only hides: nothing stored
  * changes. `[` and `]` move it one step. "Accept Likely in this image" (Shift+A) asks once and is disabled while no
- * Likely suggestion is shown.
+ * Likely suggestion is shown. "Accept the likely..." opens the batch dialog (`box-batch.js`) for the whole scope.
  * @module components/mask-threshold
  */
 
@@ -27,12 +30,14 @@ const LEVELS = ["likely", "uncertain"];
  * @param {string} options.projectId - the project (the levels shown are kept per project).
  * @param {Function} options.onChange - called with the score from which suggestions are shown when the slider moves.
  * @param {Function} options.onAcceptAll - called when the person confirms "Accept Likely in this image".
+ * @param {Function} options.onBatch - called when the person opens "Accept the likely...".
  * @param {Function} options.onLevels - called with the Set of levels to show when the person toggles one.
- * @returns {Object} the bar, with the same face as `createBoxThreshold`: `element`, `actions`, `dock()`, `setTally`,
- *   `value()`, `levels()`, `step(direction)`, `askAcceptAll()`, `asking()` and `refresh()`, plus `setScored(on)` and
- *   `setScores(scores)`; `setSteps` and `setBatch` do nothing (there is no scope to count).
+ * @returns {Object} the bar, with the same face as `createBoxThreshold`: `element`, `actions`, `dock()`, `setSteps`,
+ *   `setBatch`, `setTally`, `value()`, `levels()`, `step(direction)`, `askAcceptAll()`, `asking()` and `refresh()`, plus
+ *   `setScored(on)` and `setScores(scores)` (the steps of the image on screen, used until the scope gives its own).
  */
-export function createMaskThreshold({ projectId, onChange, onAcceptAll, onLevels }) {
+export function createMaskThreshold({ projectId, onChange, onAcceptAll, onBatch, onLevels }) {
+  const key = `mask_threshold_${projectId}`;
   const levelsKey = `mask_levels_${projectId}`;
   const saved = readSetting(levelsKey, LEVELS.join(",")).split(",").filter((level) => LEVELS.includes(level));
   let shownLevels = new Set(saved.length > 0 ? saved : LEVELS);
@@ -42,6 +47,8 @@ export function createMaskThreshold({ projectId, onChange, onAcceptAll, onLevels
   let scored = false;
   let asking = false;
   let seen = "";
+  let scopeSteps = false;  // true once the scope gave its cutoffs: the scores of the image no longer set the steps
+  let batchCount = 0;
   const levelButtons = new Map(LEVELS.map((level) => [level, el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-level", onclick: () => toggle(level) }, el("span", { "aria-hidden": "true" }, icon(LEVEL_ICONS[level])), el("span", { class: "threshold-level-word" }))]));
   const toggles = el("div", { class: "threshold-levels", role: "group" }, ...levelButtons.values());
   const few = el("span", { class: "threshold-end" });
@@ -51,11 +58,13 @@ export function createMaskThreshold({ projectId, onChange, onAcceptAll, onLevels
   const count = el("span", { class: "threshold-count", role: "status", "aria-live": "polite" });
   const more = el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => showMore() });
   const accept = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-accept", onclick: () => askAcceptAll() });
+  const batch = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-batch", onclick: () => onBatch() });
   const why = el("span", { class: "threshold-why muted", id: "threshold-why", hidden: true });
   accept.setAttribute("aria-describedby", why.id);
+  batch.setAttribute("aria-describedby", why.id);
   const note = el("p", { class: "threshold-note muted", hidden: true });
   const ask = el("div", { class: "threshold-ask", role: "group", hidden: true });
-  const actions = el("span", { class: "threshold-actions" }, accept);
+  const actions = el("span", { class: "threshold-actions" }, accept, batch);
   const foot = el("div", { class: "threshold-foot" }, count, more, why, actions);
   const element = el("div", { class: "box-threshold mask-threshold", role: "group", hidden: true }, line, note, foot, ask);
 
@@ -65,6 +74,9 @@ export function createMaskThreshold({ projectId, onChange, onAcceptAll, onLevels
    */
   function move(next) {
     place = Math.max(0, Math.min(steps.length - 1, next));
+    if (scopeSteps) {
+      writeSetting(key, String(place));
+    }
     paint();
     onChange(steps[place]);
   }
@@ -130,10 +142,15 @@ export function createMaskThreshold({ projectId, onChange, onAcceptAll, onLevels
     accept.disabled = tally.acceptable === 0;
     accept.title = tally.acceptable === 0 ? t("ui.maskreview.accept_all.none") : "";
     accept.setAttribute("aria-disabled", String(tally.acceptable === 0));
-    why.textContent = tally.total > 0 && accept.disabled ? t("ui.maskreview.accept_all.none") : "";
+    batch.textContent = t("ui.maskbatch.button");
+    batch.disabled = batchCount === 0;
+    batch.title = batchCount === 0 ? t("ui.maskreview.accept_all.none") : "";
+    batch.setAttribute("aria-disabled", String(batchCount === 0));
+    why.textContent = (tally.total > 0 && accept.disabled) || batch.disabled ? t("ui.maskreview.accept_all.none") : "";
     why.hidden = why.textContent === "";
-    element.hidden = tally.total === 0;
+    element.hidden = tally.total === 0 && batchCount === 0;
     actions.hidden = element.hidden;
+    element.classList.toggle("is-batch-only", tally.total === 0);
     ask.hidden = !asking;
     slider.disabled = steps.length <= 1;
   }
@@ -170,10 +187,25 @@ export function createMaskThreshold({ projectId, onChange, onAcceptAll, onLevels
         foot.append(actions);
       }
     },
-    /** Nothing to take: the steps of the slider come from the image on screen (`setScores`). */
-    setSteps() {},
-    /** Nothing to count: there is no batch dialog for masks. */
-    setBatch() {},
+    /**
+     * Take the cutoffs of the scope (the slider keeps the place the person left it, as far as the new steps reach).
+     * @param {number[]} thresholds - the cutoffs, ascending from 0, placed by rank of the scores of the scope.
+     */
+    setSteps(thresholds) {
+      steps = thresholds.length > 0 ? [...thresholds] : [0];
+      scopeSteps = true;
+      const saved = Number(readSetting(key, "0"));
+      place = Math.max(0, Math.min(steps.length - 1, Number.isFinite(saved) ? saved : 0));
+      paint();
+    },
+    /**
+     * Take the number of Likely masks and regions the scope has (the batch dialog needs at least one).
+     * @param {number} count - the Likely suggestions pending review in the scope.
+     */
+    setBatch(count) {
+      batchCount = count;
+      paint();
+    },
     /**
      * Say whether the version that suggested gives real scores: the slider and the levels show only when it does.
      * @param {boolean} on - `provides_scores` of the version.
@@ -186,15 +218,16 @@ export function createMaskThreshold({ projectId, onChange, onAcceptAll, onLevels
     },
     /**
      * Take the scores of the suggestions of the image on screen: they are the steps of the slider (the lowest step
-     * shows every suggestion). The place is kept while the scores stay the same.
+     * shows every suggestion) until the scope gives its cutoffs (`setSteps`). The place is kept while the scores stay
+     * the same.
      * @param {number[]} scores - the scores, ascending.
      */
     setScores(scores) {
-      const key = scores.join(",");
-      if (key === seen) {
+      const joined = scores.join(",");
+      if (scopeSteps || joined === seen) {
         return;
       }
-      seen = key;
+      seen = joined;
       steps = [0, ...new Set(scores)];
       place = 0;
       paint();

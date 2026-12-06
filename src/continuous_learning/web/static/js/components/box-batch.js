@@ -7,6 +7,10 @@
  * 1 in 10 may still be wrong", the `k` comes from the core). Then "Accept as they are" queues a light job (progress,
  * Cancel); the boxes become `accepted_batch`, which is not an example, unless the person ticks "Also use as examples".
  * Images the job could not write are listed with the reason. Nothing is ever called safe.
+ *
+ * The same dialog serves the segmentation type (`shaped`): the sample is of masks and regions, each crop shows the
+ * pixels of the suggestion tinted over the image, the words say masks, and there is no "Also use as examples" (masks
+ * and regions never teach this way).
  * @module components/box-batch
  */
 
@@ -21,13 +25,41 @@ import { scopeQuery } from "./scope-bar.js";
 const SAMPLE = 30;
 const PAD = 0.16;  // how much of the box size shows around it on each side in a crop
 const CROP = 144;  // the width of a crop, in CSS pixels
+const TINT = [255, 64, 160];  // the colour the pixels of a sampled mask are tinted with
+const TINT_ALPHA = 150;
 
 /**
- * Draw the crop of a sampled box: the image around it with the box outlined.
- * @param {{image_id: string, bbox: number[]}} item - the sampled box (relative `[x, y, w, h]`).
+ * Tint the pixels of a sampled mask over a crop that is already drawn.
+ * @param {HTMLCanvasElement} canvas - the crop.
+ * @param {HTMLImageElement} pixels - the PNG of the mask (the size of the image; a pixel is set when it is not black).
+ * @param {number[]} region - the part of the image the crop shows, relative to the image: `[left, top, width, height]`.
+ */
+function tintMask(canvas, pixels, region) {
+  const [left, top, width, height] = region;
+  const layer = el("canvas", { width: String(canvas.width), height: String(canvas.height) });
+  const paint = layer.getContext("2d", { willReadFrequently: true });
+  const wide = pixels.naturalWidth;
+  const high = pixels.naturalHeight;
+  paint.drawImage(pixels, left * wide, top * high, width * wide, height * high, 0, 0, layer.width, layer.height);
+  const picture = paint.getImageData(0, 0, layer.width, layer.height);
+  for (let at = 0; at < picture.data.length; at += 4) {
+    const set = picture.data[at] > 127;
+    picture.data[at] = TINT[0];
+    picture.data[at + 1] = TINT[1];
+    picture.data[at + 2] = TINT[2];
+    picture.data[at + 3] = set ? TINT_ALPHA : 0;
+  }
+  paint.putImageData(picture, 0, 0);
+  canvas.getContext("2d").drawImage(layer, 0, 0);
+}
+
+/**
+ * Draw the crop of a sampled box, mask or region: the image around it, with the box outlined or the pixels tinted.
+ * @param {{image_id: string, bbox: number[]}} item - the sampled suggestion (relative `[x, y, w, h]`).
+ * @param {?string} maskUrl - the PNG of the suggestion (masks and regions), or null for a box.
  * @returns {HTMLCanvasElement} the canvas (it fills in when the thumbnail has loaded).
  */
-function cropOf(item) {
+function cropOf(item, maskUrl) {
   const canvas = el("canvas", { class: "batch-crop", width: String(CROP * 2), height: String(CROP * 2), "aria-hidden": "true" });
   const picture = new Image();
   picture.addEventListener("load", () => {
@@ -41,6 +73,12 @@ function cropOf(item) {
     const scale = canvas.width / side;
     const draw = canvas.getContext("2d");
     draw.drawImage(picture, left, top, side, side, 0, 0, canvas.width, canvas.height);
+    if (maskUrl) {
+      const pixels = new Image();
+      pixels.addEventListener("load", () => tintMask(canvas, pixels, [left / width, top / height, side / width, side / height]));
+      pixels.src = maskUrl;
+      return;
+    }
     const frame = [(x * width - left) * scale, (y * height - top) * scale, w * width * scale, h * height * scale];
     draw.lineWidth = 6;  // a white line of 2 px between two black ones of 1 px (the canvas is drawn at twice its size)
     draw.strokeStyle = "#000";
@@ -71,29 +109,32 @@ function reasonLines(skipped) {
  * @param {Object} options - how it works.
  * @param {string} options.base - the type path of the project (`/api/projects/{id}/types/{type}`).
  * @param {{task: number|null, job: number|null}|null} options.scope - the task and job being worked on, or null.
- * @param {{boxes: number, images: number}} options.likely - the Likely boxes and the images that have one.
+ * @param {{boxes: number, images: number}} options.likely - the Likely boxes (or masks and regions) and the images that
+ *   have one.
+ * @param {boolean} [options.shaped] - true for the segmentation type (masks and regions).
  * @param {Function} options.className - gives the name of a class by its id.
  * @param {Function} options.onDone - called when the dialog closes after the job wrote some boxes (the screen
  *   starts again from what is stored).
  * @returns {{element: HTMLDialogElement, close: Function}} the dialog.
  */
-export function openBoxBatch({ base, scope, likely, className, onDone }) {
+export function openBoxBatch({ base, scope, likely, className, onDone, shaped = false }) {
+  const own = shaped ? "ui.maskbatch." : "ui.boxbatch.";  // the words that name the thing; the rest is shared
   const query = new URLSearchParams(scope ? scopeQuery(scope) : {});
   const marks = new Map();  // the position in the sample to true (right) or false (wrong)
   const sampleHost = el("div", { class: "batch-sample", hidden: true });
   const verdict = el("p", { class: "batch-verdict", role: "status", "aria-live": "polite" });
   const example = el("input", { type: "checkbox", id: "batch-example" });
   const exampleRow = el("div", { class: "batch-example" }, el("span", { class: "batch-example-line" }, example, el("label", { for: "batch-example", text: t("ui.boxbatch.example") })), el("p", { class: "muted", text: t("ui.boxbatch.example_hint") }));
-  const openSample = el("button", { type: "button", class: "btn btn-primary", text: t("ui.boxbatch.sample", { count: Math.min(SAMPLE, likely.boxes) }), onclick: () => drawSample() });
+  const openSample = el("button", { type: "button", class: "btn btn-primary", text: t(`${own}sample`, { count: Math.min(SAMPLE, likely.boxes) }), onclick: () => drawSample() });
   const progress = el("div", { class: "batch-progress", hidden: true });
   const form = el(
     "div",
     { class: "form batch-form" },
-    el("p", { text: t("ui.boxbatch.intro", { boxes: formatNumber(likely.boxes), images: formatNumber(likely.images) }) }),
-    el("p", { class: "muted", text: t("ui.boxbatch.note") }),
+    el("p", { text: t(`${own}intro`, { boxes: formatNumber(likely.boxes), images: formatNumber(likely.images) }) }),
+    el("p", { class: "muted", text: t(`${own}note`) }),
     openSample,
     sampleHost,
-    exampleRow,
+    ...(shaped ? [] : [exampleRow]),
     verdict,
   );
   const body = el("div", { class: "batch-dialog" }, form, progress);
@@ -110,7 +151,7 @@ export function openBoxBatch({ base, scope, likely, className, onDone }) {
     const checked = marks.size;
     const wrong = [...marks.values()].filter((right) => !right).length;
     if (checked === 0) {
-      verdict.textContent = sampled > 0 ? t("ui.boxbatch.bound.none") : "";
+      verdict.textContent = sampled > 0 ? t(`${own}bound.none`) : "";
       return;
     }
     try {
@@ -165,7 +206,7 @@ export function openBoxBatch({ base, scope, likely, className, onDone }) {
     const wrong = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-pressed": "false", text: t("ui.boxbatch.wrong"), onclick: () => mark(place, false, card) });
     right.dataset.right = "true";
     wrong.dataset.right = "false";
-    card.append(cropOf(item), el("span", { class: "batch-class", text: className(item.class_id) }), el("span", { class: "batch-buttons" }, right, wrong));
+    card.append(cropOf(item, shaped ? `${base}/suggestions/${item.image_id}/masks/${item.id}.png` : null), el("span", { class: "batch-class", text: className(item.class_id) }), el("span", { class: "batch-buttons" }, right, wrong));
     return card;
   }
 
@@ -183,11 +224,12 @@ export function openBoxBatch({ base, scope, likely, className, onDone }) {
       const out = await api(`${base}/suggestions/sample?${params}`, { quiet: true });
       marks.clear();
       paintWeight();
-      sampled = out.boxes.length;
+      const drawn = shaped ? out.masks : out.boxes;
+      sampled = drawn.length;
       sampleHost.hidden = false;
       sampleHost.replaceChildren(
-        el("p", { class: "muted", text: out.boxes.length === 0 ? t("ui.boxbatch.sample_empty") : t("ui.boxbatch.sample_note", { count: out.boxes.length }) }),
-        el("ul", { class: "batch-grid" }, ...out.boxes.map(cardOf)),
+        el("p", { class: "muted", text: drawn.length === 0 ? t(`${own}sample_empty`) : t(`${own}sample_note`, { count: drawn.length }) }),
+        el("ul", { class: "batch-grid" }, ...drawn.map(cardOf)),
       );
       await paintVerdict();
     } catch (error) {
@@ -204,11 +246,11 @@ export function openBoxBatch({ base, scope, likely, className, onDone }) {
    */
   function showEnd(job) {
     if (job.state === "failed") {
-      progress.replaceChildren(el("p", { class: "notice notice-error", role: "alert", text: job.error_code ? codeText(job.error_code, job.error_params) : t("ui.boxbatch.failed") }));
+      progress.replaceChildren(el("p", { class: "notice notice-error", role: "alert", text: job.error_code ? codeText(job.error_code, job.error_params) : t(`${own}failed`) }));
       return;
     }
     const result = job.result ?? {};
-    const text = t(result.cancelled ? "ui.boxbatch.stopped" : "ui.boxbatch.done", { boxes: formatNumber(result.accepted ?? 0), images: formatNumber(result.images ?? 0) });
+    const text = t(result.cancelled ? `${own}stopped` : `${own}done`, { boxes: formatNumber(result.accepted ?? 0), images: formatNumber(result.images ?? 0) });
     const skipped = result.skipped ?? [];
     progress.replaceChildren(el("p", { role: "status", text }));
     if (skipped.length > 0) {
@@ -230,10 +272,10 @@ export function openBoxBatch({ base, scope, likely, className, onDone }) {
     form.hidden = true;
     progress.hidden = false;
     const cancel = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_cancel") });
-    const line = el("p", { role: "status", "aria-live": "polite", text: t("ui.boxbatch.running") });
+    const line = el("p", { role: "status", "aria-live": "polite", text: t(`${own}running`) });
     progress.replaceChildren(line, cancel);
     try {
-      const request = { use_as_example: example.checked };
+      const request = shaped ? {} : { use_as_example: example.checked };
       if (scope?.task) {
         request.task = scope.task;
         if (scope.job) {
@@ -251,7 +293,7 @@ export function openBoxBatch({ base, scope, likely, className, onDone }) {
       });
       const ended = await pollJob(job.id, (now) => {
         const total = now.progress?.total ?? 0;
-        line.textContent = total > 0 ? t("ui.boxbatch.running_of", { done: formatNumber(now.progress.done), total: formatNumber(total) }) : t("ui.boxbatch.running");
+        line.textContent = total > 0 ? t(`${own}running_of`, { done: formatNumber(now.progress.done), total: formatNumber(total) }) : t(`${own}running`);
       }, closing.signal);
       if (ended !== null) {
         showEnd(ended);
@@ -265,7 +307,7 @@ export function openBoxBatch({ base, scope, likely, className, onDone }) {
 
   const closing = new AbortController();
   const dialog = openDialog({
-    title: t("ui.boxbatch.title"),
+    title: t(`${own}title`),
     body,
     actions: [{ label: t("ui.boxbatch.accept"), kind: "primary", onClick: accept }],
     onClose: () => {

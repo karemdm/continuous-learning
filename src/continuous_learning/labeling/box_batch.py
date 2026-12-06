@@ -1,8 +1,10 @@
 """What a person reads about the suggested boxes of a scope before reviewing them: counts, steps and a sample.
 
 The functions work on the pool of a scope: ``[(image_id, suggestions)]`` with the suggestions of kind ``box``
-of every image pending review (``Labels.pending_box_suggestions``). Nothing here is a label and nothing is
-written.
+of every image pending review (``Labels.pending_box_suggestions``), or the suggestions of kind ``mask`` and
+``region`` of the segmentation type (``Labels.pending_mask_suggestions``): both carry ``class``, ``bbox``,
+``score`` and ``level``, so the same counts, steps and sample serve them. Nothing here is a label and nothing
+is written.
 
 - ``summarize`` counts boxes and images per level and gives the ``thresholds`` of the slider of the Label
   screen: score cutoffs placed by *rank* of the scores of the scope, so every step of the slider adds a
@@ -101,7 +103,7 @@ def sample(pool: Pool, level: str, count: int, seed: int) -> list[JsonObject]:
         seed: the seed of the draw.
 
     Returns:
-        ``[{image_id, id, class_id, bbox, level}]``, at most ``count`` (fewer when the scope has fewer).
+        ``[{image_id, id, kind, class_id, bbox, level}]``, at most ``count`` (fewer when the scope has fewer).
     """
     by_class: dict[str, list[JsonObject]] = defaultdict(list)
     for image_id, suggestions in pool:
@@ -111,6 +113,7 @@ def sample(pool: Pool, level: str, count: int, seed: int) -> list[JsonObject]:
                     {
                         "image_id": image_id,
                         "id": str(item["id"]),
+                        "kind": str(item.get("kind", "box")),
                         "class_id": str(item["class"]),
                         "bbox": [float(value) for value in item["bbox"]],
                         "level": level,

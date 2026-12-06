@@ -3398,6 +3398,44 @@ class Labels:
             TypeNotFound: if the project does not have the annotation type.
             DamagedFile: if a label file cannot be read.
         """
+        return self._pending_suggestions(project_id, annotation_type, only, frozenset({"box"}))
+
+    def pending_mask_suggestions(
+        self, project_id: str, annotation_type: str, only: Sequence[str] | None = None
+    ) -> list[tuple[str, tuple[JsonObject, ...]]]:
+        """Read the suggested masks and regions of the images pending review (none kept to measure).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type of polygons and masks.
+            only: when given, only these image ids (a task or a job); ids the project does not have are
+                skipped.
+
+        Returns:
+            ``[(image_id, suggestions)]`` in import order, the suggestions of kind ``mask`` and ``region`` in
+            review order.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if a label file cannot be read.
+        """
+        return self._pending_suggestions(project_id, annotation_type, only, MASK_SUGGESTION_KINDS)
+
+    def _pending_suggestions(
+        self, project_id: str, annotation_type: str, only: Sequence[str] | None, kinds: frozenset[str]
+    ) -> list[tuple[str, tuple[JsonObject, ...]]]:
+        """Read the suggestions of some kinds of the images pending review.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            only: when given, only these image ids; ids the project does not have are skipped.
+            kinds: the kinds of suggestion to keep.
+
+        Returns:
+            ``[(image_id, suggestions)]`` in import order; an image with none of the kinds is left out.
+        """
         require_type(self.projects.get(project_id), annotation_type)
         known = self.images.load(project_id)
         wanted: Iterable[str] = known if only is None else [item for item in only if item in known]
@@ -3407,9 +3445,9 @@ class Labels:
         found: list[tuple[str, tuple[JsonObject, ...]]] = []
         for image_id in waiting:
             record = self.get(project_id, image_id, annotation_type=annotation_type)
-            boxes = tuple(item for item in record.suggestions if item.get("kind") == "box")
-            if boxes:
-                found.append((image_id, boxes))
+            kept = tuple(item for item in record.suggestions if item.get("kind") in kinds)
+            if kept:
+                found.append((image_id, kept))
         return found
 
     def review_summary(

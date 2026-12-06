@@ -25,7 +25,7 @@ from continuous_learning.core.errors import (
 )
 from continuous_learning.core.scheduler import LIGHT
 from continuous_learning.data.images import Images
-from continuous_learning.labeling.box_accept import ACCEPT_LIKELY, run_accept_likely
+from continuous_learning.labeling.box_accept import ACCEPT_LIKELY, ACCEPT_LIKELY_MASKS, run_accept_likely
 from continuous_learning.labeling.box_batch import SAMPLE_DEFAULT, SAMPLE_MAX, error_bound, sample, summarize
 from continuous_learning.labeling.box_review import standing_rejections
 from continuous_learning.labeling.labels import (
@@ -62,6 +62,7 @@ from continuous_learning.web.api.mask_suggestions import (
     provides_scores_of,
     rejected_count,
     suggestion_png,
+    version_gives_scores,
 )
 from continuous_learning.web.api.ml_api import ComponentsDep, DevicesDep, FamiliesDep
 from continuous_learning.web.api.projects_api import TYPE_PATH, Strict, TasksDep
@@ -222,6 +223,9 @@ class ReviewOpIn(Strict):
     png: str | None = Field(default=None, max_length=PNG_TEXT_MAX)
 
 
+SCOPE_TYPES = BOX_TYPES | SHAPE_TYPES  # the types whose suggestions a scope can count, sample and accept
+
+
 class BoxLikelyOut(BaseModel):
     """Whether the version that suggests can call a box Likely, and what is missing when it cannot.
 
@@ -235,11 +239,13 @@ class BoxLikelyOut(BaseModel):
 
 
 class BoxSummaryOut(BaseModel):
-    """Answer of ``GET .../suggestions/summary``: the suggested boxes of a scope (never labels).
+    """Answer of ``GET .../suggestions/summary``: the suggested boxes, masks or regions of a scope.
 
-    ``boxes`` and ``images`` count per level (``likely`` and ``uncertain``); ``thresholds`` are the cutoffs of
-    the slider of the Label screen, ascending from 0 and placed by rank of the scores of the scope; ``likely``
-    is the calibration of the version that suggests (null without one).
+    ``boxes`` and ``images`` count per level (``likely`` and ``uncertain``; for segmentation ``boxes`` counts
+    masks and regions); ``thresholds`` are the cutoffs of the slider of the Label screen, ascending
+    from 0 and placed by rank of the scores of the scope; ``likely`` is the calibration of the version that
+    suggests (null without one); ``provides_scores`` (segmentation only) says whether that version gives
+    real scores, so the cutoffs mean something (null when it cannot be told). Never labels.
     """
 
     model: int | None
@@ -247,6 +253,7 @@ class BoxSummaryOut(BaseModel):
     images: dict[str, int]
     thresholds: list[float]
     likely: BoxLikelyOut | None = None
+    provides_scores: bool | None = None
 
 
 def likely_of(project_dir: Path, number: int | None) -> BoxLikelyOut | None:
@@ -288,6 +295,25 @@ class BoxSampleOut(BaseModel):
     level: str
     seed: int
     boxes: list[BoxSampleItem]
+
+
+class MaskSampleItem(BaseModel):
+    """One mask or region of a sample: where it is (image and suggestion) and what it says."""
+
+    image_id: str
+    id: str
+    kind: str
+    class_id: str
+    bbox: list[float]
+    level: str
+
+
+class MaskSampleOut(BaseModel):
+    """Answer of ``GET .../suggestions/sample`` for the segmentation type: ``masks`` in the order drawn."""
+
+    level: str
+    seed: int
+    masks: list[MaskSampleItem]
 
 
 class BoxBoundOut(BaseModel):
@@ -643,13 +669,13 @@ def scope_pool(
     task: int | None,
     job: int | None,
 ) -> list[tuple[str, tuple[dict[str, Any], ...]]]:
-    """Read the suggested boxes of the images pending review in the project, a task or a job.
+    """Read the suggested boxes, masks or regions of the images pending review in a project, task or job.
 
     Args:
         labels: the label store.
         tasks: the task store.
         project_id: the project.
-        annotation_type: the annotation type (of boxes).
+        annotation_type: the annotation type (of boxes, or of polygons and masks).
         task: the task, or None for the whole project.
         job: the job of the task, or None.
 
@@ -657,11 +683,13 @@ def scope_pool(
         ``[(image_id, suggestions)]``.
 
     Raises:
-        InvalidRequest: if the type is not of boxes or ``job`` comes without ``task``.
+        InvalidRequest: if the type is not of boxes or of masks, or ``job`` comes without ``task``.
     """
-    if annotation_type not in BOX_TYPES or (job is not None and task is None):
-        raise InvalidRequest("annotation_type" if annotation_type not in BOX_TYPES else "job")
+    if annotation_type not in SCOPE_TYPES or (job is not None and task is None):
+        raise InvalidRequest("annotation_type" if annotation_type not in SCOPE_TYPES else "job")
     only = None if task is None else tasks.image_ids(project_id, task, job)
+    if annotation_type in SHAPE_TYPES:
+        return labels.pending_mask_suggestions(project_id, annotation_type, only)
     return labels.pending_box_suggestions(project_id, annotation_type, only)
 
 
@@ -674,11 +702,11 @@ def get_box_summary(
     task: Annotated[int | None, Query(ge=1)] = None,
     job: Annotated[int | None, Query(ge=1)] = None,
 ) -> BoxSummaryOut:
-    """Count the suggested boxes of a scope per level and place the steps of the threshold slider.
+    """Count the suggested boxes, masks or regions of a scope per level and place the steps of the slider.
 
     Args:
         project_id: the project.
-        annotation_type: the annotation type (of boxes).
+        annotation_type: the annotation type (of boxes, or of polygons and masks).
         labels: the label store.
         tasks: the task store.
         task: count only this task (404 ``task_not_found``).
@@ -686,7 +714,7 @@ def get_box_summary(
 
     Returns:
         Boxes and images per level, the thresholds and the version the suggestions come from. An image kept
-        to measure is never counted. 422 ``invalid_request`` for a type that is not of boxes.
+        to measure is never counted. 422 ``invalid_request`` for a type that is not of boxes or of masks.
     """
     pool = scope_pool(labels, tasks, project_id, annotation_type, task, job)
     found = summarize(pool)
@@ -698,6 +726,7 @@ def get_box_summary(
         images=found.images,
         thresholds=list(found.thresholds),
         likely=likely_of(folder, model),
+        provides_scores=version_gives_scores(folder, model) if annotation_type in SHAPE_TYPES else None,
     )
 
 
@@ -712,12 +741,12 @@ def get_box_sample(
     seed: Annotated[int, Query(ge=0)] = 0,
     task: Annotated[int | None, Query(ge=1)] = None,
     job: Annotated[int | None, Query(ge=1)] = None,
-) -> BoxSampleOut:
-    """Draw a seeded sample of the suggested boxes of a level, a few of every class.
+) -> BoxSampleOut | MaskSampleOut:
+    """Draw a seeded sample of the suggested boxes, masks or regions of a level, a few of every class.
 
     Args:
         project_id: the project.
-        annotation_type: the annotation type (of boxes).
+        annotation_type: the annotation type (of boxes, or of polygons and masks).
         labels: the label store.
         tasks: the task store.
         level: ``likely`` (default) or ``uncertain``.
@@ -727,9 +756,16 @@ def get_box_sample(
         job: draw only from this job of the task; it needs ``task``.
 
     Returns:
-        The boxes drawn, class by class in turn; fewer than ``n`` when the scope has fewer.
+        The boxes (``boxes``) or the masks and regions (``masks``) drawn, class by class in turn; fewer than
+        ``n`` when the scope has fewer.
     """
     pool = scope_pool(labels, tasks, project_id, annotation_type, task, job)
+    if annotation_type in SHAPE_TYPES:
+        return MaskSampleOut(
+            level=level,
+            seed=seed,
+            masks=[MaskSampleItem(**item) for item in sample(pool, level, n, seed)],
+        )
     return BoxSampleOut(
         level=level, seed=seed, boxes=[BoxSampleItem(**item) for item in sample(pool, level, n, seed)]
     )
@@ -741,20 +777,20 @@ def get_box_bound(
     checked: Annotated[int, Query(ge=1, le=SAMPLE_MAX)],
     wrong: Annotated[int, Query(ge=0, le=SAMPLE_MAX)] = 0,
 ) -> BoxBoundOut:
-    """Say how rare the wrong boxes of a batch may still be after a sample was checked.
+    """Say how rare the wrong boxes or masks of a batch may still be after a sample was checked.
 
     Args:
-        annotation_type: the annotation type (of boxes).
-        checked: how many boxes of the sample the person checked.
+        annotation_type: the annotation type (of boxes, or of polygons and masks).
+        checked: how many of the sample the person checked.
         wrong: how many of them were wrong (at most ``checked``).
 
     Returns:
-        ``k`` for "up to about 1 in k may still be wrong": the rule of three for no wrong box, the Wilson 95%
-        bound otherwise. 422 ``invalid_request`` for a type that is not of boxes or ``wrong`` above
-        ``checked``.
+        ``k`` for "up to about 1 in k may still be wrong": the rule of three for no wrong one, the Wilson 95%
+        bound otherwise. 422 ``invalid_request`` for a type that is not of boxes or of masks or ``wrong``
+        above ``checked``.
     """
-    if annotation_type not in BOX_TYPES or wrong > checked:
-        raise InvalidRequest("annotation_type" if annotation_type not in BOX_TYPES else "wrong")
+    if annotation_type not in SCOPE_TYPES or wrong > checked:
+        raise InvalidRequest("annotation_type" if annotation_type not in SCOPE_TYPES else "wrong")
     return BoxBoundOut(checked=checked, wrong=wrong, k=error_bound(checked, wrong) or 1)
 
 
@@ -767,23 +803,27 @@ def accept_likely(
     tasks: TasksDep,
     scheduler: SchedulerDep,
 ) -> JobOut:
-    """Queue the light job that accepts every Likely suggested box of a scope as it is (never one click each).
+    """Queue the light job that accepts every Likely suggestion of a scope as it is (never one click each).
 
     Args:
         project_id: the project.
-        annotation_type: the annotation type (of boxes).
-        body: the scope (task and job) and ``use_as_example``, the explicit opt-in that the boxes also teach.
+        annotation_type: the annotation type (of boxes, or of polygons and masks).
+        body: the scope (task and job) and ``use_as_example``, the explicit opt-in that the boxes also teach
+            (boxes only: masks and regions never teach this way).
         labels: the label store.
         tasks: the task store.
         scheduler: the job queue.
 
     Returns:
-        The queued ``box_accept_likely`` job; its result has ``accepted``, ``images`` and ``skipped`` (images
-        that could not be written, with the reason). 404 ``task_not_found`` for a task the project lacks, 422
-        ``invalid_request`` for a type that is not of boxes or a ``job`` without a ``task``.
+        The queued ``box_accept_likely`` (or ``mask_accept_likely``) job; its result has ``accepted``,
+        ``images`` and ``skipped`` (images that could not be written, with the reason). 404 ``task_not_found``
+        for a task the project lacks, 422 ``invalid_request`` for a type that is not of boxes or of masks, a
+        ``job`` without a ``task``, or ``use_as_example`` for masks.
     """
-    if annotation_type not in BOX_TYPES or (body.job is not None and body.task is None):
-        raise InvalidRequest("annotation_type" if annotation_type not in BOX_TYPES else "job")
+    if annotation_type not in SCOPE_TYPES or (body.job is not None and body.task is None):
+        raise InvalidRequest("annotation_type" if annotation_type not in SCOPE_TYPES else "job")
+    if annotation_type in SHAPE_TYPES and body.use_as_example:
+        raise InvalidRequest("use_as_example")
     only = None if body.task is None else tasks.image_ids(project_id, body.task, body.job)
     run = partial(run_accept_likely, labels, project_id, annotation_type, only, body.use_as_example)
     params: dict[str, Any] = {"type": annotation_type, "use_as_example": body.use_as_example}
@@ -791,7 +831,8 @@ def accept_likely(
         params["task"] = body.task
     if body.job is not None:
         params["job"] = body.job
-    return job_out(scheduler.submit(ACCEPT_LIKELY, run, project_id, params, lane=LIGHT))
+    kind = ACCEPT_LIKELY_MASKS if annotation_type in SHAPE_TYPES else ACCEPT_LIKELY
+    return job_out(scheduler.submit(kind, run, project_id, params, lane=LIGHT))
 
 
 @router.get(TYPE_PATH + "/suggestions/{image_id}")

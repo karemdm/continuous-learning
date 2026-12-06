@@ -162,3 +162,70 @@ def test_a_bad_answer_is_refused(client, tmp_path, make_image):
         json={"rev": 0, "ops": [{"id": "s1", "action": "correct", "class_id": "c001", "png": edit}]},
     )
     assert refused.status_code in (404, 422)
+
+
+def scope(pid, name):
+    return f"/api/projects/{pid}{BASE}/suggestions/{name}"
+
+
+def test_the_summary_sample_and_bound_of_a_scope_of_masks(client, tmp_path, make_image):
+    pid, ids = masks_with_reference(client, tmp_path, make_image)
+    train(client, pid, "fake-semantic")
+    suggest(client, pid, ids[24])
+    suggest(client, pid, ids[12])  # kept to measure and unseen: never counted
+    found = client.get(scope(pid, "summary")).json()
+    assert (found["boxes"], found["images"]) == ({"likely": 1, "uncertain": 1}, {"likely": 1, "uncertain": 1})
+    assert found["provides_scores"] is True and found["model"] == 1
+    assert found["thresholds"][0] == 0.0 and found["thresholds"] == sorted(found["thresholds"])
+    assert len(found["thresholds"]) > 1
+    params = {"level": "likely", "n": 5, "seed": 3}
+    drawn = client.get(scope(pid, "sample"), params=params).json()
+    assert drawn == client.get(scope(pid, "sample"), params=params).json()
+    assert "boxes" not in drawn and len(drawn["masks"]) == 1
+    assert drawn["masks"][0]["image_id"] == ids[24] and {"id", "kind", "class_id", "bbox"} <= set(
+        drawn["masks"][0]
+    )
+    assert client.get(scope(pid, "bound"), params={"checked": 30}).json()["k"] == 10
+    assert client.get(scope(pid, "bound"), params={"checked": 3, "wrong": 4}).status_code == 422
+    assert client.get(scope(pid, "summary"), params={"job": 1}).status_code == 422
+    flat = f"/api/projects/{pid}/types/classification/suggestions"
+    assert client.get(f"{flat}/summary").status_code == 422
+
+
+def test_a_version_of_hard_masks_has_no_scores_in_the_summary(client, tmp_path, make_image):
+    pid, ids = masks_with_reference(client, tmp_path, make_image)
+    assert client.get(scope(pid, "summary")).json()["provides_scores"] is None  # no version yet
+    train(client, pid, "fake-instance")
+    suggest(client, pid, ids[24])
+    assert client.get(scope(pid, "summary")).json()["provides_scores"] is False
+
+
+def test_accept_likely_of_a_scope_of_masks_writes_a_batch_that_never_teaches(client, tmp_path, make_image):
+    pid, ids = masks_with_reference(client, tmp_path, make_image)
+    train(client, pid, "fake-semantic")
+    suggest(client, pid, ids[24])
+    assert client.post(scope(pid, "accept-likely"), json={"use_as_example": True}).status_code == 422
+    assert client.post(scope(pid, "accept-likely"), json={"job": 1}).status_code == 422
+    queued = client.post(scope(pid, "accept-likely"), json={})
+    assert queued.status_code == 202 and queued.json()["kind"] == "mask_accept_likely"
+    client.app.state.scheduler.wait(queued.json()["id"], 60)
+    done = client.get(f"/api/jobs/{queued.json()['id']}").json()
+    assert done["state"] == "done" and (done["result"]["accepted"], done["result"]["images"]) == (1, 1)
+    label = client.get(f"/api/projects/{pid}{BASE}/labels/{ids[24]}").json()
+    assert [item["source"] for item in label["objects"]] == ["accepted_batch"]
+    assert [item["id"] for item in client.get(paths(pid, ids[24])).json()["masks"]] == [
+        "s1"
+    ]  # Uncertain stays
+    assert client.get(scope(pid, "summary")).json()["boxes"] == {"likely": 0, "uncertain": 1}
+
+
+def test_accept_likely_of_a_region_makes_one_object_per_connected_part(client, tmp_path, make_image):
+    pid, ids = masks_with_reference(client, tmp_path, make_image)
+    train(client, pid, "fake-semantic")
+    suggest(client, pid, ids[24], kind="region")
+    queued = client.post(scope(pid, "accept-likely"), json={})
+    client.app.state.scheduler.wait(queued.json()["id"], 60)
+    done = client.get(f"/api/jobs/{queued.json()['id']}").json()
+    assert (done["result"]["accepted"], done["result"]["images"]) == (1, 1)
+    label = client.get(f"/api/projects/{pid}{BASE}/labels/{ids[24]}").json()
+    assert len(label["objects"]) == 2 and {item["source"] for item in label["objects"]} == {"accepted_batch"}
