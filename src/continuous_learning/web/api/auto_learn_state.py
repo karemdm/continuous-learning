@@ -11,8 +11,7 @@ from fastapi import Depends, Request
 from pydantic import BaseModel
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.labeling.labels import BOX_TYPES, CLASSIFIER_TYPES
-from continuous_learning.ml.auto_learn import AutoLearn, AutoState
+from continuous_learning.ml.auto_learn import AUTO_TYPES, AutoLearn, AutoState
 
 
 class AutoOut(BaseModel):
@@ -66,9 +65,9 @@ def auto_out(request: Request, project_id: str, annotation_type: str) -> AutoOut
         annotation_type: the annotation type.
 
     Returns:
-        The state, or None for a type that cannot learn on its own (neither classes of images nor boxes).
+        The state, or None for a type that cannot learn on its own (not classes of images, boxes or anomaly).
     """
-    if annotation_type not in BOX_TYPES and annotation_type not in CLASSIFIER_TYPES:
+    if annotation_type not in AUTO_TYPES:
         return None
     found: AutoState = auto_learn_of(request).state(project_id, annotation_type)
     return AutoOut(**vars(found))
@@ -88,7 +87,7 @@ def after_label_write(request: Request, project_id: str, annotation_type: str) -
         Nothing: the route runs here.
     """
     yield
-    if annotation_type not in BOX_TYPES and annotation_type not in CLASSIFIER_TYPES:
+    if annotation_type not in AUTO_TYPES:
         return
     try:
         auto_learn_of(request).check(project_id, annotation_type)

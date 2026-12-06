@@ -207,7 +207,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   const line = el("p", { class: "learn-line" });
   const hint = el("p", { class: "learn-hint", hidden: true }, el("span", { class: "learn-hint-text" }));
   const live = el("p", { class: "sr-only", role: "status" });
-  const autoRow = autoLearn ? createAutoLearnRow({ base, signal, onSaved: () => refresh(), onOpenVersions: (number) => openVersion(number), onLearnOnce: () => start(false) }) : null;
+  const autoRow = autoLearn ? createAutoLearnRow({ base, signal, normal: type === "anomaly", onSaved: () => refresh(), onOpenVersions: (number) => openVersion(number), onLearnOnce: () => start(false) }) : null;
   const failed = el("div", { class: "notice notice-danger learn-failure", role: "alert", hidden: true });
   const working = el("div", { class: "learn-working", hidden: true }, el("div", { class: "learn-head" }, title, cancel), bar, numbers);
   const summary = el("summary", { class: "learn-summary" }, el("span", { class: "learn-summary-text" }), el("span", { class: "learn-summary-more" }));

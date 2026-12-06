@@ -34,6 +34,10 @@ const IMAGE_KEYS = {
   "ui.learn.auto.state.no_version": "ui.learn.auto.state.no_version_images",
   "ui.learn.auto.state.error": "ui.learn.auto.state.error_images",
 };
+// the anomaly type: below its minimum it waits for images labelled Normal (no threshold, so no suggestion)
+const NORMAL_KEYS = {
+  "ui.learn.auto.state.below_min": "ui.learn.auto.state.below_min_normal",
+};
 const STATE_TEXTS = {
   off: "ui.learn.auto.state.off",
   counting: "ui.learn.auto.state.counting",
@@ -72,11 +76,14 @@ export function parseEvery(text) {
 /**
  * Write the state line of the setting.
  * @param {Object} auto - the `auto` block: `{enabled, every, state, count, since, support, missing, current, next, reason}`.
+ * @param {boolean} [images] - a type of boxes (its examples are complete images).
+ * @param {boolean} [normal] - the anomaly type (its minimum is images labelled Normal).
  * @returns {string} the sentence, for example "On. 12 of 20 new examples since m3."
  */
-export function stateText(auto, images = false) {
+export function stateText(auto, images = false, normal = false) {
   const due = auto.state === "counting" && auto.count >= auto.every;
-  const key = imageKey(due ? "ui.learn.auto.state.due" : (STATE_TEXTS[auto.state] ?? STATE_TEXTS.counting), images);
+  const plain = due ? "ui.learn.auto.state.due" : (STATE_TEXTS[auto.state] ?? STATE_TEXTS.counting);
+  const key = (normal && NORMAL_KEYS[plain]) || imageKey(plain, images);
   if (auto.state === "below_min") {
     return t(key, { count: auto.support });
   }
@@ -108,10 +115,11 @@ export function imageKey(key, images) {
  * @param {Function} options.onOpenVersions - called by Open Versions of the paused state.
  * @param {Function} options.onLearnOnce - called by Embed now and Learn again once (the manual path asks for the consent).
  * @param {boolean} [options.images] - a type of boxes: the examples counted are complete images.
+ * @param {boolean} [options.normal] - the anomaly type: its minimum is images labelled Normal.
  * @returns {{element: HTMLElement, update: Function, refreshTexts: Function}} the row, `update(auto)` (draw the `auto`
  *   block of the state; null hides the row) and `refreshTexts()` (draw it again after the language changed).
  */
-export function createAutoLearnRow({ base, signal, onSaved, onOpenVersions, onLearnOnce, images = false }) {
+export function createAutoLearnRow({ base, signal, onSaved, onOpenVersions, onLearnOnce, images = false, normal = false }) {
   let auto = null;
   let timer = null;
   let announced = "";
@@ -166,7 +174,7 @@ export function createAutoLearnRow({ base, signal, onSaved, onOpenVersions, onLe
     const kind = KINDS[auto.state] ?? KINDS.counting;
     state.className = `auto-state is-${kind.tone}`;
     stateIcon.replaceChildren(...(kind.icon ? [icon(kind.icon)] : []));
-    const words = stateText(auto, images);
+    const words = stateText(auto, images, normal);
     stateWords.textContent = words;
     paintAction();
     if (announced !== auto.state) {

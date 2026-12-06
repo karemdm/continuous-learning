@@ -140,6 +140,15 @@ better, no clear difference, worse, or not enough data. Not enough data also com
 defect side has fewer than 10 images. The answer lists both sides with their images and groups. A version made
 before the scores were kept cannot be compared (`answers_not_kept`).
 
+### Learning again on its own
+
+The setting "Learn again on its own" works as in classification: off by default, it learns again after every N
+new examples, waits for any learning of the type, pauses while an older version is kept current and never
+changes a label. An example is an image labeled Normal or with a defect class (unit: images). It starts once
+5 images are labeled Normal (below that there is no threshold, so no suggestion) and after a first version made
+with Learn. The learning uses the family, variant and parameters of the newest version, never downloads weights
+(it pauses until they are there) and needs no embedding. Runs shows it with the origin "Auto".
+
 ### Most useful first
 
 `ml/anomaly_order.py` ranks the images nobody labelled by how close their score is to the threshold, in units of

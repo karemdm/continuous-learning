@@ -145,3 +145,20 @@ def test_boxes_have_no_auto_block_without_the_type_and_one_with_it(client, proje
     client.put(f"/api/projects/{pid}/types/detection/auto-learn", json={"enabled": True, "every": 5})
     auto = client.get(f"/api/projects/{pid}/types/detection/models").json()["state"]["auto"]
     assert (auto["state"], auto["support"]) == ("below_min", 0)
+
+
+def test_the_anomaly_type_has_an_auto_block_and_a_normal_label_looks_at_it(client, project):
+    pid, rest = project
+    assert client.post(f"/api/projects/{pid}/types", json={"type": "anomaly"}).status_code == 201
+    client.put(f"/api/projects/{pid}/types/anomaly/auto-learn", json={"enabled": True, "every": 5})
+    found = client.get(f"/api/projects/{pid}/types/anomaly/models").json()["state"]["auto"]
+    assert (found["state"], found["support"]) == ("below_min", 0)
+    classes = client.get(f"/api/projects/{pid}/types/anomaly/classes").json()
+    normal = next(item["id"] for item in classes if item["reserved"])
+    written = client.put(
+        f"/api/projects/{pid}/types/anomaly/labels/{rest[0][0]}",
+        json={"class_id": normal, "rev": 0, "source": "human"},
+    )
+    assert written.status_code == 200
+    found = client.get(f"/api/projects/{pid}/types/anomaly/models").json()["state"]["auto"]
+    assert (found["state"], found["support"]) == ("below_min", 1)

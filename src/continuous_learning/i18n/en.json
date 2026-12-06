@@ -1145,6 +1145,7 @@
   "ui.learn.auto.state.counting": "On. {count} of {n} new examples since m{model}.",
   "ui.learn.auto.state.due": "On. {count} of {n} new examples since m{model}. It starts as soon as the running learning or the pause between learnings ends.",
   "ui.learn.auto.state.below_min": "On. It starts once there are 30 examples, the least for the model to give Likely answers. There are {count} now.",
+  "ui.learn.auto.state.below_min_normal": "On. It starts once 5 images are labeled Normal: with fewer there are no suggestions.",
   "ui.learn.auto.state.no_version": "On. It starts after the first version, which you make with Learn and suggest.",
   "ui.learn.auto.state.queued": "Learning again is waiting for the running job.",
   "ui.learn.auto.state.running": "Learning again. Version m{next} will replace the suggestions.",

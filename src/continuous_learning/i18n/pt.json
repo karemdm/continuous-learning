@@ -1145,6 +1145,7 @@
   "ui.learn.auto.state.counting": "Ligado. {count} de {n} novos exemplos desde o m{model}.",
   "ui.learn.auto.state.due": "Ligado. {count} de {n} novos exemplos desde o m{model}. Começa assim que o aprendizado em andamento ou o intervalo entre aprendizados terminar.",
   "ui.learn.auto.state.below_min": "Ligado. Começa quando houver 30 exemplos, o mínimo para o modelo ter respostas Prováveis. Agora há {count}.",
+  "ui.learn.auto.state.below_min_normal": "Ligado. Começa quando houver 5 imagens marcadas como Normal: com menos, não há sugestões.",
   "ui.learn.auto.state.no_version": "Ligado. Começa depois da primeira versão, que você cria com Aprender e sugerir.",
   "ui.learn.auto.state.queued": "Aprendendo de novo, na fila atrás do job em andamento.",
   "ui.learn.auto.state.running": "Aprendendo de novo. A versão m{next} vai substituir as sugestões.",

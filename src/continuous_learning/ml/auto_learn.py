@@ -20,6 +20,12 @@ embedding and the weights are available (an automatic learning never queues ``ml
 downloads, because the consent is a person's); ``every`` new examples came since the newest version; the last
 automatic learning ended more than ``COOLDOWN`` seconds ago. Anything else does nothing; the state says why.
 
+The anomaly type (#652) follows the same rule with its own learning: an example is an image labelled Normal or
+with a defect class (unit: images), the minimum is ``MIN_NORMAL`` images labelled Normal (below it there is no
+threshold, so no suggestion), the job is the ``learn_and_suggest`` of the family of the newest version
+(``ml/anomaly_learn.py``) with its variant and parameters, and "the weights are on this computer" means the
+backbone of that variant; there is no embedding to wait for.
+
 A type of boxes (#215) follows the same rule with its own unit and job: an example is an image of the
 support, Complete or No object (the images a detection family learns from; an In progress image does not
 count), the minimum is ``MIN_BOX_SUPPORT`` such images (the levels of boxes are calibrated on the
@@ -42,7 +48,8 @@ from continuous_learning.core.errors import UNKNOWN_CODE, AppError, DamagedFile
 from continuous_learning.core.scheduler import ACTIVE_STATES, FAILED, FINISHED_STATES, RUNNING, Job, Scheduler
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.images import Images
-from continuous_learning.labeling.labels import BOX_TYPES, Labels, ensure_classifier_type
+from continuous_learning.labeling.labels import BOX_TYPES, CLASSIFIER_TYPES, Labels, ensure_classifier_type
+from continuous_learning.ml import anomaly_learn
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.detect import box_learn_state, choose, submit_train
 from continuous_learning.ml.devices import AUTO, DeviceProbe
@@ -51,11 +58,11 @@ from continuous_learning.ml.embeddings import EmbeddingStore
 from continuous_learning.ml.families import Families
 from continuous_learning.ml.finetune import TRAIN
 from continuous_learning.ml.heads import HEAD_AUTO, LIKELY_MIN_SUPPORT
-from continuous_learning.ml.learn import LEARN, MemoryFamily, learn_state, submit_learn
+from continuous_learning.ml.learn import LEARN, LearnState, MemoryFamily, learn_state, submit_learn
 from continuous_learning.ml.models import models_dir, read_card
 from continuous_learning.ml.versions import list_runs, read_current, run_of
 from continuous_learning.ml.weights import is_cached, missing_weights
-from continuous_learning.projects.projects import require_type
+from continuous_learning.projects.projects import ANOMALY, require_type
 
 FORMAT_VERSION = 1
 AUTO_FILE = "auto_learn.json"
@@ -64,6 +71,8 @@ MIN_EVERY = 5
 MAX_EVERY = 1000
 MIN_SUPPORT = LIKELY_MIN_SUPPORT  # examples a type needs before it learns on its own
 MIN_BOX_SUPPORT = 10  # Complete or No object images a type of boxes needs before it learns on its own
+# The annotation types that learn again on their own: classes of whole images, boxes and anomaly
+AUTO_TYPES: frozenset[str] = CLASSIFIER_TYPES | BOX_TYPES | {ANOMALY}
 COOLDOWN = 60.0  # seconds between the end of an automatic learning and the start of the next
 AUTO_ORIGIN = "auto"  # the ``origin`` of a learning started here
 DAMAGED = "damaged_file"
@@ -220,6 +229,27 @@ class AutoMemory:
     errors: dict[tuple[str, str], tuple[str, int]] = field(default_factory=dict)
 
 
+def below_min(annotation_type: str, learn: LearnState) -> bool:
+    """Tell whether a type has too few examples to learn on its own.
+
+    Args:
+        annotation_type: the annotation type.
+        learn: its learn state.
+
+    Returns:
+        True when it cannot learn, and below ``MIN_SUPPORT`` examples (classes), ``MIN_BOX_SUPPORT``
+        complete images (boxes) or while the anomaly type has fewer than ``MIN_NORMAL`` images labelled Normal
+        (its learn state then gives a ``reason``: no threshold, so no suggestion).
+    """
+    if not learn.can_learn:
+        return True
+    if annotation_type in BOX_TYPES:
+        return learn.support < MIN_BOX_SUPPORT
+    if annotation_type == ANOMALY:
+        return learn.reason is not None
+    return learn.support < MIN_SUPPORT
+
+
 def seconds_since(stamp: str | None, now: datetime) -> float:
     """Tell how long ago a stored time was.
 
@@ -336,7 +366,8 @@ class AutoLearn:
         """
         require_type(self.images.projects.get(project_id), annotation_type)
         boxes = annotation_type in BOX_TYPES
-        if not boxes:
+        anomaly = annotation_type == ANOMALY
+        if not boxes and not anomaly:
             ensure_classifier_type(annotation_type)
         project_dir = self.images.projects.path_of(project_id)
         setting = read_auto_learn(project_dir, annotation_type)
@@ -344,7 +375,7 @@ class AutoLearn:
             return AutoState(False, setting.every, OFF), None
         every = setting.every
         busy = self.active(project_id, annotation_type)
-        state_of = box_learn_state if boxes else learn_state
+        state_of = box_learn_state if boxes else anomaly_learn.learn_state if anomaly else learn_state
         learn = state_of(self.images, self.labels, project_id, annotation_type)
         base = AutoState(True, every, COUNTING, learn.new_since_last, learn.latest, learn.support)
         if busy is not None:
@@ -356,7 +387,7 @@ class AutoLearn:
         current = read_current(project_dir, annotation_type)
         if current is not None and current != learn.latest:
             return replace(base, state=PINNED, current=current), None
-        if learn.support < (MIN_BOX_SUPPORT if boxes else MIN_SUPPORT) or not learn.can_learn:
+        if below_min(annotation_type, learn):
             return replace(base, state=BELOW_MIN), None
         if learn.latest is None:
             return replace(base, state=NO_VERSION), None
@@ -395,7 +426,7 @@ class AutoLearn:
             if job.state not in ACTIVE_STATES:
                 continue
             learning = job.kind in (LEARN, TRAIN) and job.params.get("type") == annotation_type
-            if learning or (job.kind == EMBED and annotation_type not in BOX_TYPES):
+            if learning or (job.kind == EMBED and annotation_type in CLASSIFIER_TYPES):
                 return job
         return None
 
@@ -443,6 +474,8 @@ class AutoLearn:
         """
         if annotation_type in BOX_TYPES:
             return self.box_conditions(project_id, annotation_type, base, card)
+        if annotation_type == ANOMALY:
+            return self.anomaly_conditions(project_id, annotation_type, base, card)
         try:
             extractor = self.extractor_of(card)
         except (AppError, ValueError, KeyError, TypeError) as error:
@@ -488,6 +521,40 @@ class AutoLearn:
                 base, state=ERROR, reason=error.code if isinstance(error, AppError) else DAMAGED
             ), None
         if missing_weights(self.images.projects.workspace.root, choice.parts):
+            return replace(base, state=NO_WEIGHTS), None
+        if base.count < base.every or self.cooling(project_id, annotation_type):
+            return base, None
+        return replace(base, state=READY), card
+
+    def anomaly_conditions(
+        self, project_id: str, annotation_type: str, base: AutoState, card: JsonObject
+    ) -> tuple[AutoState, JsonObject | None]:
+        """Check what an anomaly learning needs: its family, the weights of its backbone, new images.
+
+        Args:
+            project_id: the project.
+            annotation_type: the anomaly type.
+            base: the state so far.
+            card: the card of the newest version (its family, variant and parameters are used again).
+
+        Returns:
+            The state and, when it is ``ready``, the card.
+        """
+        try:
+            choice = anomaly_learn.choose(
+                self.families,
+                self.devices,
+                self.components,
+                str(card["family"]),
+                str(card["variant"]),
+                AUTO,
+                dict(card.get("params") or {}),
+            )
+        except (AppError, ValueError, KeyError, TypeError) as error:
+            return replace(
+                base, state=ERROR, reason=error.code if isinstance(error, AppError) else DAMAGED
+            ), None
+        if not is_cached(self.images.projects.workspace.root, choice.component, choice.component_variant):
             return replace(base, state=NO_WEIGHTS), None
         if base.count < base.every or self.cooling(project_id, annotation_type):
             return base, None
@@ -548,6 +615,8 @@ class AutoLearn:
         """
         if annotation_type in BOX_TYPES:
             return self.start_boxes(project_id, annotation_type, state, card)
+        if annotation_type == ANOMALY:
+            return self.start_anomaly(project_id, annotation_type, state, card)
         project_dir = self.images.projects.path_of(project_id)
         found = card["extractor"]
         family = MemoryFamily(
@@ -611,6 +680,45 @@ class AutoLearn:
                 AUTO,
                 dict(card.get("params") or {}),
                 components=self.components,
+                consent=False,
+                origin=AUTO_ORIGIN,
+            )
+        except AppError as error:
+            self.memory.errors[key] = (error.code, state.support)
+            return replace(state, state=ERROR, reason=error.code)
+        self.memory.queued[key] = (job.id, state.support)
+        return replace(state, state=QUEUED)
+
+    def start_anomaly(
+        self, project_id: str, annotation_type: str, state: AutoState, card: JsonObject
+    ) -> AutoState:
+        """Queue the learning of an automatic version of the anomaly type, as the newest version learned.
+
+        Args:
+            project_id: the project.
+            annotation_type: the anomaly type.
+            state: the state that said ``ready``.
+            card: the card of the newest version.
+
+        Returns:
+            ``queued``, or ``error`` with the code when the job could not be queued (it is tried again after
+            ``every`` more examples).
+        """
+        key = (project_id, annotation_type)
+        try:
+            job = anomaly_learn.submit_learn(
+                self.scheduler,
+                self.images,
+                self.labels,
+                self.families,
+                self.devices,
+                self.components,
+                project_id,
+                annotation_type,
+                str(card["family"]),
+                str(card["variant"]),
+                AUTO,
+                dict(card.get("params") or {}),
                 consent=False,
                 origin=AUTO_ORIGIN,
             )

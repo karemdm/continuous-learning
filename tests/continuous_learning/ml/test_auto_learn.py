@@ -6,6 +6,7 @@ from functools import partial
 from pathlib import Path
 
 import pytest
+from tests.continuous_learning.ml.test_anomaly_learn import AnomalyKit
 
 from continuous_learning.core.errors import DamagedFile, NotEnoughExamples, ProjectNotFound
 from continuous_learning.core.scheduler import FINISHED_STATES, Scheduler
@@ -33,7 +34,7 @@ from continuous_learning.ml.learn import LEARN
 from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.versions import list_runs, read_current, write_current
 from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.projects import Projects
+from continuous_learning.projects.projects import ANOMALY, Projects
 
 WAIT = 60
 
@@ -362,3 +363,77 @@ def test_a_type_of_boxes_whose_family_is_gone_says_so(box_kit, monkeypatch):
     monkeypatch.setattr(auto_learn, "submit_train", partial(refuse, [], origin=None))
     failed = box_kit.auto().check(box_kit.pid, BOXES)
     assert (failed.state, failed.reason) == ("error", "not_enough_examples")
+
+
+@pytest.fixture
+def ano_kit(tmp_path, fake_components):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        kit = AnomalyKit(workspace, fake_components, tmp_path / "src")
+        kit.memory = AutoMemory()
+        yield kit
+        kit.scheduler.shutdown()
+
+
+def ano_auto(kit):
+    return AutoLearn(
+        kit.memory, kit.scheduler, kit.images, kit.labels, kit.components, kit.devices, families=kit.families
+    )
+
+
+def ano_label(kit, count, defect=False, start=100):
+    for index in range(start, start + count):
+        image_id = kit.add(f"x{index}", f"xpart{index}", index, defect=defect)
+        kit.label(image_id, kit.defect if defect else kit.normal)
+
+
+def ano_open(kit, count=3):
+    for index in range(count):
+        kit.add(f"o{index}", f"opart{index}", 900 + index, defect=index == 0)
+
+
+def ano_started(kit):
+    return [job for job in kit.scheduler.list(kit.pid) if job.params.get("origin") == "auto"]
+
+
+def test_the_anomaly_type_counts_new_normal_and_defect_images_and_learns_again_with_origin_auto(ano_kit):
+    write_auto_learn(ano_kit.project_dir, ANOMALY, AutoLearnSetting(True, 5))
+    ano_open(ano_kit)
+    ano_label(ano_kit, 3)
+    assert ano_auto(ano_kit).check(ano_kit.pid, ANOMALY).state == "below_min"  # fewer than 5 Normal images
+    ano_label(ano_kit, 3, start=200)
+    assert ano_auto(ano_kit).check(ano_kit.pid, ANOMALY).state == "no_version"
+    assert ano_kit.learn().state == "done"
+    ano_label(ano_kit, 2, defect=True, start=300)
+    ano_label(ano_kit, 2, start=400)
+    counting = ano_auto(ano_kit).check(ano_kit.pid, ANOMALY)
+    assert (counting.state, counting.count, counting.support, counting.since) == ("counting", 4, 10, 1)
+    ano_label(ano_kit, 1, defect=True, start=500)
+    assert ano_auto(ano_kit).check(ano_kit.pid, ANOMALY).state == "queued"
+    (job,) = ano_started(ano_kit)
+    assert (job.kind, job.params["family"], job.params["type"]) == (LEARN, "ano-anomalydino", ANOMALY)
+    assert ano_kit.scheduler.wait(job.id, WAIT).state == "done"
+    origins = sorted(run["origin"] for run in list_runs(ano_kit.project_dir, ANOMALY))
+    assert origins == ["auto", "train"]
+    assert [card["number"] for card in list_cards(ano_kit.project_dir, ANOMALY)] == [1, 2]
+    assert (
+        ano_auto(ano_kit).check(ano_kit.pid, ANOMALY).state == "counting"
+    )  # the cooldown, then 0 new images
+
+
+def test_the_anomaly_type_pauses_without_the_weights_and_says_when_its_family_is_gone(ano_kit, monkeypatch):
+    ano_open(ano_kit)
+    ano_label(ano_kit, 6)
+    assert ano_kit.learn().state == "done"
+    write_auto_learn(ano_kit.project_dir, ANOMALY, AutoLearnSetting(True, 5))
+    ano_label(ano_kit, 5, start=200)
+    monkeypatch.setattr(auto_learn, "is_cached", lambda *_: False)
+    assert ano_auto(ano_kit).check(ano_kit.pid, ANOMALY).state == "no_weights"
+    monkeypatch.undo()
+    monkeypatch.setattr(auto_learn.anomaly_learn, "choose", partial(refuse, [], origin=None))
+    found = ano_auto(ano_kit).check(ano_kit.pid, ANOMALY)
+    assert (found.state, found.reason) == ("error", "not_enough_examples")
+    monkeypatch.undo()
+    monkeypatch.setattr(auto_learn.anomaly_learn, "submit_learn", partial(refuse, [], origin=None))
+    failed = ano_auto(ano_kit).check(ano_kit.pid, ANOMALY)
+    assert (failed.state, failed.reason) == ("error", "not_enough_examples")
+    assert ano_started(ano_kit) == []
