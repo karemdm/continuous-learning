@@ -83,6 +83,29 @@ export function isBoxRun(run) {
 }
 
 /**
+ * Write the line that says what a version of polygons and masks learned from and what it measured (mask mAP50 for
+ * separate objects, mIoU for the class of each pixel).
+ * @param {Object} card - the version card (`number`, `counts`, `support`, `measure`, `output`).
+ * @param {string} name - the name of its family.
+ * @returns {{learned: string, measured: string, reserve: boolean}} the two sentences, and whether to offer to
+ *   reserve reference images (nothing was measured).
+ */
+export function maskRunLine(card, name) {
+  const learned = t("ui.models.maskrun.learned", { model: card.number, family: name, objects: formatNumber(card.counts?.instances ?? 0), images: formatNumber(card.support?.n ?? 0) });
+  const measure = card.measure ?? {};
+  const status = measureStatus(measure);
+  const regions = card.output === "region_probs";
+  if (status === "measured") {
+    const found = regions ? measure.miou : measure.map50;
+    return { learned, measured: t(regions ? "ui.models.maskrun.measured_regions" : "ui.models.maskrun.measured_masks", { images: formatNumber(measure.n.images), value: formatDecimal(found.value), low: formatDecimal(found.low), high: formatDecimal(found.high) }), reserve: false };
+  }
+  if (status === "not_enough_data") {
+    return { learned, measured: t(regions ? "ui.models.maskrun.not_enough_regions" : "ui.models.maskrun.not_enough_masks", { floor: measure.floor }), reserve: true };
+  }
+  return { learned, measured: t("ui.models.boxrun.no_reference"), reserve: true };
+}
+
+/**
  * Give the state of each step of a detection training.
  * @param {Object} run - the run (`state`, `step`).
  * @returns {Array<{step: string, state: string}>} one entry per step (`MEMORY_STEPS` for a learning from examples,
@@ -111,6 +134,9 @@ export function boxSteps(run) {
  *   reserve reference images (nothing was measured).
  */
 export function boxRunLine(card, name) {
+  if (card.type === "segmentation") {
+    return maskRunLine(card, name);
+  }
   const learned = t("ui.models.boxrun.learned", { model: card.number, family: name, boxes: formatNumber(card.counts?.instances ?? 0), images: formatNumber(card.support?.n ?? 0) });
   const measure = card.measure ?? {};
   const status = measureStatus(measure);
@@ -135,7 +161,7 @@ export function drawBoxRun(run, { family, stopping, onCancel, onOpenModel = null
   const name = `${localized(family?.name) || run.family} · ${family?.variants.find((item) => item.id === run.variant)?.label ?? run.variant}`;
   const cancel = run.state === "running" && onCancel ? el("button", { type: "button", class: "btn btn-secondary", disabled: stopping, onclick: onCancel }, icon("stop"), el("span", { text: stopping ? t("ui.models.run.stopping") : t("ui.models.run.cancel") })) : null;
   const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: name }), stateBadge(run.state)), cancel);
-  const steps = el("ol", { class: "box-steps", "aria-label": t("ui.models.boxrun.steps") }, ...boxSteps(run).map((item) => el("li", { class: `box-step box-step-${item.state}`, "aria-current": item.state === "current" ? "step" : null }, icon(STEP_MARK[item.state]), el("span", { text: t(`ui.models.boxrun.step.${item.step}`) }), item.state === "current" || item.state === "stopped" ? el("span", { class: "sr-only", text: t(`ui.models.boxrun.state.${item.state}`) }) : null)));
+  const steps = el("ol", { class: "box-steps", "aria-label": t("ui.models.boxrun.steps") }, ...boxSteps(run).map((item) => el("li", { class: `box-step box-step-${item.state}`, "aria-current": item.state === "current" ? "step" : null }, icon(STEP_MARK[item.state]), el("span", { text: t(`ui.models.boxrun.step.${run.type === "segmentation" && item.step === "finding" ? "finding_masks" : item.step}`) }), item.state === "current" || item.state === "stopped" ? el("span", { class: "sr-only", text: t(`ui.models.boxrun.state.${item.state}`) }) : null)));
   let line = null;
   if (card) {
     const said = boxRunLine(card, localized(family?.name) || run.family);

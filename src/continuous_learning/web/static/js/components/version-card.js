@@ -12,7 +12,7 @@ import { formatDate, formatDecimal, formatNumber, formatPercent } from "../shell
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { anomalyLevelNotes, measureStatus, rangeText } from "../shell/measure.js";
-import { BOX_TYPES } from "../shell/types.js";
+import { BOX_TYPES, SHAPE_TYPES } from "../shell/types.js";
 import { createMenu } from "./menu.js";
 import { examplesList } from "./train-panel.js";
 import { reserveLink } from "./reserve-link.js";
@@ -28,7 +28,7 @@ import { paramRows, tile } from "./run-detail.js";
 export function suggestedLevels(suggested) {
   const likely = suggested.likely ?? 0;
   const uncertain = suggested.uncertain ?? 0;
-  const rest = (suggested.boxes ?? suggested.n ?? 0) - likely - uncertain;
+  const rest = (suggested.boxes ?? suggested.masks ?? suggested.n ?? 0) - likely - uncertain;
   const values = { likely: formatNumber(likely), uncertain: formatNumber(uncertain), rest: formatNumber(rest) };
   return t(rest > 0 ? "ui.models.card.suggested_rest" : "ui.models.card.suggested", values);
 }
@@ -68,6 +68,50 @@ export function isBoxCard(card) {
 }
 
 /**
+ * Tell whether a card is a version of polygons and masks (its measure is mask mAP50 or mIoU, by its output).
+ * @param {Object} card - a version card.
+ * @returns {boolean} true for a segmentation version.
+ */
+export function isShapeCard(card) {
+  return SHAPE_TYPES.has(card.type);
+}
+
+/** The tiles of the measure of a segmentation version, by the output of the model: the key of the measure and its label. */
+const SHAPE_TILES = {
+  instance_masks: [["map50", "ui.evaluate.mask.map"], ["recall", "ui.evaluate.box.recall"], ["precision", "ui.evaluate.box.precision"]],
+  region_probs: [["miou", "ui.evaluate.region.miou"], ["dice", "ui.evaluate.region.dice"], ["pixel_accuracy", "ui.evaluate.region.accuracy"]],
+};
+
+/**
+ * Write the n of a measure of a segmentation version: its images and, for separate objects, its masks.
+ * @param {Object} measure - the measure of the card (`n`, `output`).
+ * @returns {string} for example "12 images, 24 masks" or "12 images".
+ */
+export function shapeN(measure) {
+  const images = formatNumber(measure.n?.images ?? 0);
+  return measure.output === "region_probs" ? t("ui.models.measure.region_n", { images }) : t("ui.models.measure.mask_n", { images, masks: formatNumber(measure.n?.instances ?? 0) });
+}
+
+/**
+ * Make the tiles of a segmentation version: mask mAP50 with recall and precision for separate objects, mIoU with
+ * Dice and pixel accuracy for the class of each pixel, each with its interval and n.
+ * @param {Object} measure - the measure of the card.
+ * @returns {HTMLElement} the tiles, or the sentence that says why there is no measure.
+ */
+export function shapeMeasureTiles(measure) {
+  const status = measureStatus(measure);
+  if (status === "none") {
+    return el("p", { class: "muted" }, t("ui.models.measure.none"), " ", reserveLink());
+  }
+  if (status === "not_enough_data") {
+    return el("p", { class: "notice-inline", text: t(measure.output === "region_probs" ? "ui.models.measure.not_enough_regions" : "ui.models.measure.not_enough_masks", { floor: measure.floor }) });
+  }
+  const n = shapeN(measure);
+  const part = (label, key) => (measure[key] ? el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), el("span", { class: "metric-note muted", text: n })) : null);
+  return el("div", { class: "metrics" }, ...(SHAPE_TILES[measure.output] ?? SHAPE_TILES.instance_masks).map(([key, label]) => part(t(label), key)));
+}
+
+/**
  * Write the n of a measure of boxes: its images and its boxes.
  * @param {{images: number, instances: number}|undefined} n - the n of the measure.
  * @returns {string} for example "1,214 images, 3,880 boxes".
@@ -101,6 +145,9 @@ export function boxMeasureTiles(measure) {
  * @returns {boolean} true when the export button is offered.
  */
 export function exportable(card) {
+  if (isShapeCard(card)) {
+    return false;  // no export for polygons and masks yet
+  }
   return isFinetuned(card) || (!isBoxCard(card) && card.artefact?.kind === "head");
 }
 
@@ -110,6 +157,9 @@ export function exportable(card) {
  * @returns {HTMLElement} the tiles, or the sentence that says why there is no measure.
  */
 export function measureTiles(card) {
+  if (isShapeCard(card)) {
+    return shapeMeasureTiles(card.measure ?? { status: "none" });
+  }
   if (isBoxCard(card)) {
     return boxMeasureTiles(card.measure ?? { status: "none" });
   }
@@ -164,30 +214,33 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   if (!isCurrent) {
     buttons.push(el("button", { type: "button", class: "btn btn-primary", onclick: () => actions.makeCurrent(card.number) }, icon("check"), el("span", { text: t("ui.models.versions.make_current") })));
   }
-  if (isCurrent && finetuned) {
+  const shapes = isShapeCard(card);
+  if (isCurrent && (finetuned || shapes)) {
     buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: predicting?.busy === true, onclick: () => actions.predict(card.number) }, icon("sparkle"), el("span", { text: t("ui.models.predict.button") })));
   }
   if (exportable(card)) {
     buttons.push(el("button", { type: "button", class: "btn btn-secondary", onclick: () => actions.export(card.number) }, icon("download"), el("span", { text: t("ui.models.export.button") })));
   }
   const reasonId = `compare-reason-${card.number}`;
-  buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: !canCompare, title: canCompare ? null : t("ui.models.compare.needs_two"), "aria-describedby": canCompare ? null : reasonId, onclick: () => actions.compare(card.number) }, icon("copy"), el("span", { text: t("ui.models.compare.with") })));
-  if (!canCompare) {
-    buttons.push(el("span", { id: reasonId, class: "sr-only", text: t("ui.models.compare.needs_two") }));
+  if (!shapes) {  // two versions of polygons and masks are compared in their own view
+    buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: !canCompare, title: canCompare ? null : t("ui.models.compare.needs_two"), "aria-describedby": canCompare ? null : reasonId, onclick: () => actions.compare(card.number) }, icon("copy"), el("span", { text: t("ui.models.compare.with") })));
+    if (!canCompare) {
+      buttons.push(el("span", { id: reasonId, class: "sr-only", text: t("ui.models.compare.needs_two") }));
+    }
   }
   const runLink = card.run?.job && actions.openRun ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.versions.run", { number: card.run.seq ?? "–" }), onclick: () => actions.openRun(card.run.job) }) : null;
-  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: title }), runLink, isCurrent ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null, card.needs_reinstall ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.needs_reinstall_help"), text: t("ui.models.versions.needs_reinstall") }) : null, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items: [{ label: t("ui.models.delete.button"), icon: "trash", danger: true, onSelect: () => actions.remove(card.number) }] })), el("div", { class: "card-actions" }, ...buttons));
-  const note = isCurrent && !finetuned ? el("p", { class: "muted", text: t("ui.models.predict.memory") }) : null;
+  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: title }), runLink, isCurrent ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null, shapes && card.output ? el("span", { class: "badge", text: t(card.output === "region_probs" ? "ui.models.output.region_probs" : "ui.models.output.instance_masks") }) : null, card.needs_reinstall ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.needs_reinstall_help"), text: t("ui.models.versions.needs_reinstall") }) : null, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items: [{ label: t("ui.models.delete.button"), icon: "trash", danger: true, onSelect: () => actions.remove(card.number) }] })), el("div", { class: "card-actions" }, ...buttons));
+  const note = isCurrent && !finetuned && !shapes ? el("p", { class: "muted", text: t("ui.models.predict.memory") }) : card.output === "region_probs" && card.provides_scores === false ? el("p", { class: "muted", text: t("ui.models.output.no_scores") }) : null;
   const status = predicting ? el("p", { class: "muted", role: "status", text: predicting.text }) : null;
   const suggested = card.suggested ? suggestedLevels(card.suggested) : "";
-  const boxes = isBoxCard(card);
-  const examplesNote = boxes ? t("ui.models.card.box_note", { boxes: formatNumber(card.counts?.instances ?? 0) }) : "";
+  const boxes = isBoxCard(card) || shapes;
+  const examplesNote = shapes ? t("ui.models.card.object_note", { objects: formatNumber(card.counts?.instances ?? 0) }) : boxes ? t("ui.models.card.box_note", { boxes: formatNumber(card.counts?.instances ?? 0) }) : "";
   const accepted = review && review.reviewed > 0
     ? el("p", { class: "muted version-accepted", "data-round": String(card.number), text: t("ui.models.card.accepted", { round: card.number, accepted: formatNumber(review.accepted), reviewed: formatNumber(review.reviewed), share: formatPercent(review.fraction) }) })
     : null;
   const rejections = card.rejections > 0 ? el("p", { class: "muted version-rejections", text: t("ui.models.card.rejections", { count: card.rejections }) }) : null;
-  const learned = el("div", { class: "metrics" }, tile(t(boxes ? "ui.models.card.images" : "ui.models.card.examples"), formatNumber(card.support?.n ?? 0), [examplesNote, finetuned && card.split ? t("ui.models.run.split", { train: card.split.train, validation: card.split.validation }) : "", card.support_missing > 0 ? t("ui.models.card.examples_missing", { count: card.support_missing }) : "", card.support_missing === null ? t("ui.models.card.examples_unknown") : ""].filter(Boolean).join(" · ")), finetuned && card.validation ? tile(t("ui.models.card.validation"), formatDecimal(card.validation.macro_f1), t("ui.models.card.validation_note", { n: formatNumber(card.validation.n), epoch: card.best_epoch ?? "–" })) : null, !finetuned && typeof card.head?.loo_accuracy === "number" ? tile(t("ui.models.card.own_examples"), formatDecimal(card.head.loo_accuracy), t("ui.models.versions.val_loo_help")) : null, tile(t("ui.models.card.suggestions"), formatNumber(card.suggested?.boxes ?? card.suggested?.n ?? 0), suggested));
-  const perClass = el("div", { class: "side-block" }, el("h4", { class: "side-label", text: t(boxes ? "ui.models.train.boxes" : "ui.models.train.examples") }), examplesList(classes, card.support?.per_class ?? {}));
+  const learned = el("div", { class: "metrics" }, tile(t(boxes ? "ui.models.card.images" : "ui.models.card.examples"), formatNumber(card.support?.n ?? 0), [examplesNote, finetuned && card.split ? t("ui.models.run.split", { train: card.split.train, validation: card.split.validation }) : "", card.support_missing > 0 ? t("ui.models.card.examples_missing", { count: card.support_missing }) : "", card.support_missing === null ? t("ui.models.card.examples_unknown") : ""].filter(Boolean).join(" · ")), finetuned && card.validation ? tile(t("ui.models.card.validation"), formatDecimal(card.validation.macro_f1), t("ui.models.card.validation_note", { n: formatNumber(card.validation.n), epoch: card.best_epoch ?? "–" })) : null, !finetuned && typeof card.head?.loo_accuracy === "number" ? tile(t("ui.models.card.own_examples"), formatDecimal(card.head.loo_accuracy), t("ui.models.versions.val_loo_help")) : null, tile(t("ui.models.card.suggestions"), formatNumber(card.suggested?.boxes ?? card.suggested?.masks ?? card.suggested?.n ?? 0), suggested));
+  const perClass = el("div", { class: "side-block" }, el("h4", { class: "side-label", text: t(shapes ? "ui.models.train.objects" : boxes ? "ui.models.train.boxes" : "ui.models.train.examples") }), examplesList(classes, card.support?.per_class ?? {}));
   const rows = [[t("ui.models.card.created"), formatDate(card.created)]];
   if (!finetuned && card.head?.head) {
     rows.push([t("ui.models.card.head"), card.head.head]);
@@ -216,10 +269,15 @@ export function isAnomalyCard(card) {
 export function referenceCell(card) {
   const measure = card.measure ?? { status: "none" };
   const status = measureStatus(measure);
-  const boxes = isBoxCard(card);
+  const shapes = isShapeCard(card);
+  const boxes = isBoxCard(card) || shapes;
   const n = boxes ? formatNumber(measure.n?.images ?? 0) : formatNumber(measure.n);
   if (status === "measured" && isAnomalyCard(card)) {
     return t("ui.models.versions.measured_anomaly", { value: rangeText(measure.auroc), normal: formatNumber(measure.normal), abnormal: formatNumber(measure.abnormal) });
+  }
+  if (status === "measured" && shapes) {
+    const regions = measure.output === "region_probs";
+    return t(regions ? "ui.models.versions.measured_regions" : "ui.models.versions.measured_masks", { value: rangeText(regions ? measure.miou : measure.map50), n });
   }
   if (status === "measured") {
     return boxes ? t("ui.models.versions.measured_boxes", { value: rangeText(measure.map50), n }) : t("ui.models.versions.measured", { value: rangeText(measure.macro_f1), n });

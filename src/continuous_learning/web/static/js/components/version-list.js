@@ -10,12 +10,12 @@ import { el } from "../shell/dom.js";
 import { formatDate, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { BOX_TYPES } from "../shell/types.js";
+import { SHAPE_TYPES, isObjectType } from "../shell/types.js";
 import { createComparePanel } from "./compare-panel.js";
 import { createMenu } from "./menu.js";
 import { createUnknownPanel } from "./unknown-panel.js";
 import { confirmMakeCurrent, deleteVersionDialog, makeCurrent, openModelExport, predictCurrent } from "./version-actions.js";
-import { drawVersionCard, isAnomalyCard, isFinetuned, referenceCell, versionName } from "./version-card.js";
+import { drawVersionCard, isAnomalyCard, isFinetuned, isShapeCard, referenceCell, versionName } from "./version-card.js";
 
 /**
  * Create the Versions tab.
@@ -33,8 +33,8 @@ export function createVersionList(ctx) {
   const table = el("div", { class: "table-frame versions-table" });
   const detail = el("div", { class: "runs-detail" });
   const compare = createComparePanel(ctx);
-  const unknown = BOX_TYPES.has(ctx.project.type) ? null : createUnknownPanel({ project: ctx.project });
-  const element = el("div", { class: "runs" }, empty, banner, table, detail, compare.element, ...(unknown ? [unknown.element] : []));
+  const unknown = isObjectType(ctx.project.type) ? null : createUnknownPanel({ project: ctx.project });
+  const element = el("div", { class: "runs" }, empty, banner, table, detail, ...(SHAPE_TYPES.has(ctx.project.type) ? [] : [compare.element]), ...(unknown ? [unknown.element] : []));
 
   /**
    * Ask, then make a version current.
@@ -112,7 +112,8 @@ export function createVersionList(ctx) {
     }
     banner.textContent = current === null ? t("ui.models.versions.none_current") : t("ui.models.versions.current_is", { model: current });
     opened = cards.some((card) => card.number === opened) ? opened : (current ?? Math.max(...cards.map((card) => card.number)));
-    const boxes = BOX_TYPES.has(ctx.project.type);
+    const boxes = isObjectType(ctx.project.type);
+    const shapes = SHAPE_TYPES.has(ctx.project.type);
     const rows = cards.map((card) => {
       const runLink = card.run?.job ? el("button", { type: "button", class: "btn btn-link run-back", text: t("ui.models.versions.run", { number: card.run.seq ?? "–" }), onclick: () => ctx.openRun(card.run.job) }) : null;
       const open = el("button", { type: "button", class: "btn btn-link", "aria-current": card.number === opened ? "true" : null, text: `m${card.number}`, onclick: () => {
@@ -126,11 +127,11 @@ export function createVersionList(ctx) {
       }
       return el("tr", { "aria-selected": card.number === opened ? "true" : "false" }, el("td", {}, open, runLink), el("td", { title: versionName(card, ctx.families), text: versionName(card, ctx.families) }), el("td", { class: "num", "data-label": t(boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples"), text: formatNumber(card.support?.n ?? 0) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { "data-label": t("ui.models.versions.card_measure"), title: referenceCell(card), text: referenceCell(card) }), el("td", {}, make), el("td", { class: "row-menu" }, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items })));
     });
-    const head = ["ui.models.versions.col_version", "ui.models.versions.col_family", boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples", "ui.models.versions.col_created", boxes ? "ui.models.versions.col_reference_boxes" : isAnomalyCard({ type: ctx.project.type }) ? "ui.models.versions.col_reference_anomaly" : "ui.models.versions.col_reference", "ui.models.versions.col_current", "ui.models.versions.col_actions"];
+    const head = ["ui.models.versions.col_version", "ui.models.versions.col_family", boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples", "ui.models.versions.col_created", shapes ? "ui.models.versions.col_reference_masks" : boxes ? "ui.models.versions.col_reference_boxes" : isAnomalyCard({ type: ctx.project.type }) ? "ui.models.versions.col_reference_anomaly" : "ui.models.versions.col_reference", "ui.models.versions.col_current", "ui.models.versions.col_actions"];
     const narrow = new Set([3]);
     table.replaceChildren(el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.versions.caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: `${narrow.has(index) ? "hide-narrow" : ""}${index === 2 ? " num" : ""}`.trim() }, index === head.length - 1 ? el("span", { class: "sr-only", text: t(key) }) : t(key))))), el("tbody", {}, ...rows)));
     const card = cards.find((item) => item.number === opened);
-    detail.replaceChildren(drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, canCompare: cards.length >= 2, view, actions, predicting: isFinetuned(card) && card.number === current ? predicting : null, review: rounds.get(card.number) ?? null }));
+    detail.replaceChildren(drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, canCompare: cards.length >= 2, view, actions, predicting: (isFinetuned(card) || isShapeCard(card)) && card.number === current ? predicting : null, review: rounds.get(card.number) ?? null }));
   }
 
   /**

@@ -12,7 +12,7 @@
 
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { BOXES_UNIT, deviceKind, deviceOptions, runsAsTraining, variantLabel, writeChoice } from "../shell/families.js";
+import { BOXES_UNIT, OBJECTS_UNIT, deviceKind, deviceOptions, runsAsTraining, variantLabel, writeChoice } from "../shell/families.js";
 import { formatDuration, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -21,7 +21,7 @@ import { pollJob } from "../shell/poll.js";
 import { estimateSeconds, pastRate } from "../shell/train-estimate.js";
 import { projectHref, readQuery } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
-import { typePath } from "../shell/types.js";
+import { SHAPE_TYPES, typePath } from "../shell/types.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
 import { classSwatch } from "./class-chip.js";
 import { askConsent, createLearnPanel } from "./learn-panel.js";
@@ -32,6 +32,11 @@ import { drawRunDetail } from "./run-detail.js";
 
 const MEMORY_FIELDS = ["head", "no_orientation", "symmetries"];
 const MAX_CHIPS = 12;  // more classes than this: the first 12 and "+N" with the rest in a popover
+
+/** The texts of the side column for each unit of the examples: a title, the empty sentence, the count and the button. */
+const EXAMPLE_WORDS = { title: "ui.models.train.examples", none: "ui.models.train.no_examples", count: "ui.models.train.example_count", start: "ui.models.train.start" };
+const BOX_WORDS = { title: "ui.models.train.boxes", none: "ui.models.train.no_boxes", count: "ui.models.train.box_count", start: "ui.models.train.start_boxes" };
+const OBJECT_WORDS = { title: "ui.models.train.objects", none: "ui.models.train.no_objects", count: "ui.models.train.object_count", start: "ui.models.train.start_objects" };
 
 /**
  * Make one chip of a class: the swatch, the name and the count (muted).
@@ -244,10 +249,12 @@ export function createTrainPanel(ctx) {
     const info = ctx.info();
     const family = picker.family();
     const total = Object.values(info.state.per_class).reduce((sum, count) => sum + count, 0);
-    const boxes = info.state.unit === BOXES_UNIT;
-    examplesTitle.textContent = t(boxes ? "ui.models.train.boxes" : "ui.models.train.examples");
-    examples.replaceChildren(total > 0 ? examplesList(project.classes, info.state.per_class) : el("p", { class: "muted", text: t(boxes ? "ui.models.train.no_boxes" : "ui.models.train.no_examples") }));
-    examples.prepend(el("p", { class: "side-count", text: boxes ? t("ui.models.train.box_count", { count: total, shown: formatNumber(total), images: formatNumber(info.state.support) }) : t("ui.models.train.example_count", { count: total, shown: formatNumber(total) }) }));
+    const shapes = info.state.unit === OBJECTS_UNIT;
+    const boxes = info.state.unit === BOXES_UNIT || shapes;  // the examples are objects drawn on images
+    const words = shapes ? OBJECT_WORDS : boxes ? BOX_WORDS : EXAMPLE_WORDS;
+    examplesTitle.textContent = t(words.title);
+    examples.replaceChildren(total > 0 ? examplesList(project.classes, info.state.per_class) : el("p", { class: "muted", text: t(words.none) }));
+    examples.prepend(el("p", { class: "side-count", text: t(words.count, { count: total, shown: formatNumber(total), images: formatNumber(info.state.support) }) }));
     if (fine() && info.state.latest !== null) {
       const again = boxes ? t("ui.models.train.again_images", { count: info.state.new_since_last, model: info.state.latest }) : t("ui.learn.again.text", { count: info.state.new_since_last, model: info.state.latest });
       examples.children[0].after(el("p", { class: "muted", text: info.state.new_since_last > 0 ? again : t(boxes ? "ui.models.train.again_none_images" : "ui.learn.again.none", { model: info.state.latest }) }));
@@ -273,8 +280,8 @@ export function createTrainPanel(ctx) {
     start.hidden = !fine();
     learn.button.hidden = fine();
     start.disabled = blocked || total === 0;  // nothing to learn from: no weights question, the card says why
-    start.title = total === 0 ? t(boxes ? "ui.models.train.no_boxes" : "ui.models.train.no_examples") : "";
-    start.querySelector("span").textContent = t(boxes ? "ui.models.train.start_boxes" : "ui.models.train.start", { count: total, shown: formatNumber(total) });
+    start.title = total === 0 ? t(words.none) : "";
+    start.querySelector("span").textContent = t(words.start, { count: total, shown: formatNumber(total) });
     drawPace(boxes ? info.state.support : total);
     boxAuto.update(boxes && fine() ? info.state.auto ?? null : null);
     boxAuto.refreshTexts();
@@ -351,7 +358,7 @@ export function createTrainPanel(ctx) {
       if (pinned !== null && pinned !== model) {
         showToast(t("ui.models.train.done_pinned", { model, current: pinned }), { kind: "ok" });
       } else if (none) {
-        showToast(t("ui.models.train.done_no_boxes", { model }), { kind: "info" });
+        showToast(SHAPE_TYPES.has(project.type) ? t("ui.models.train.done_no_objects", { model }) : t("ui.models.train.done_no_boxes", { model }), { kind: "info" });
       } else {
         showToast(t("ui.models.train.done", { model }), { kind: "ok" });
       }

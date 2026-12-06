@@ -30,6 +30,8 @@ const ANOMALY = "anomaly";
 const TEST_PREFIX = "fake-";
 /** What one example of the learn state is for a type of boxes (`state.unit`). */
 export const BOXES_UNIT = "boxes";
+/** What one example of the learn state is for a type of polygons and masks (`state.unit`). */
+export const OBJECTS_UNIT = "objects";
 
 /**
  * Pick the text of a `{pt, en}` pair in the language of the interface.

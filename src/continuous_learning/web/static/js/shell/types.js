@@ -21,6 +21,15 @@ export const BOX_TYPES = new Set(["detection"]);
 /** The annotation types whose label is a set of polygons and masks, one object each. */
 export const SHAPE_TYPES = new Set(["segmentation"]);
 
+/**
+ * Tell whether the label of an annotation type is a set of objects (boxes, or polygons and masks).
+ * @param {string} type - the annotation type id.
+ * @returns {boolean} true for a type of boxes or of polygons and masks.
+ */
+export function isObjectType(type) {
+  return BOX_TYPES.has(type) || SHAPE_TYPES.has(type);
+}
+
 const STORAGE_PREFIX = "type_";
 
 /**
