@@ -108,6 +108,18 @@ export function dismissActionToasts() {
 }
 
 /**
+ * Close the toasts of some groups: they were raised about something (an image) that is no longer on screen.
+ * @param {string[]} groups - the groups (the `group` option of `showToast`).
+ */
+export function dismissToastGroups(groups) {
+  document.querySelectorAll("#toasts .toast[data-group]").forEach((toast) => {
+    if (groups.includes(toast.dataset.group)) {
+      toast.remove();
+    }
+  });
+}
+
+/**
  * Keep the toasts above a part of the page (the bottom bar of a workspace) instead of in the corner, left aligned
  * with it, so they never hide its controls.
  * @param {HTMLElement} target - the element the toasts stay above.

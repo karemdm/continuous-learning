@@ -384,7 +384,7 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
    */
   async function failed(id, item, op, run, error) {
     if (error instanceof ApiError && (error.code === "suggestion_changed" || error.code === "label_conflict")) {
-      showToast(t(error.code === "suggestion_changed" ? "ui.boxreview.changed" : "ui.boxreview.conflict"), { kind: "warn" });
+      showToast(t(error.code === "suggestion_changed" ? "ui.boxreview.changed" : "ui.boxreview.conflict"), { kind: "warn", group: "review-notice" });
       if (error.code === "suggestion_changed") {
         onChanged(error.params?.model ?? null);
       }
@@ -481,7 +481,7 @@ export function createBoxReview({ host, projectId, type, session, classOf, image
       showToast(t("ui.boxreview.accepted_all.done", { count: group.length }), { kind: "ok", plain: true, group: "review-answer", actionLabel: t("ui.label.undo"), onAction: () => undo(id), timeout: UNDO_TOAST_MS });
     } catch (error) {
       if (error instanceof ApiError && (error.code === "suggestion_changed" || error.code === "label_conflict")) {
-        showToast(t(error.code === "suggestion_changed" ? "ui.boxreview.changed" : "ui.boxreview.conflict"), { kind: "warn" });
+        showToast(t(error.code === "suggestion_changed" ? "ui.boxreview.changed" : "ui.boxreview.conflict"), { kind: "warn", group: "review-notice" });
         if (error.code === "suggestion_changed") {
           onChanged(error.params?.model ?? null);
         }

@@ -216,7 +216,8 @@
    (it ends in an ellipsis) so the accept buttons stay inside the strip */
 @container (max-width: 800px) {
   .label-current { gap: var(--space-2); }
-  .label-current > .suggest-chip { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .label-current > .suggest-chip { flex: 0 0 auto; max-inline-size: 14rem; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* the class name is read in full up to 14 rem; the level is the icon (its word is in the tooltip) */
+  .label-current > .suggest-chip .suggest-word { display: none; }
   .label-current > .threshold-actions { gap: var(--space-1); }
   .label-current > .threshold-actions .btn { padding-inline: var(--space-2); font-size: var(--text-sm); }
 }
@@ -1277,6 +1278,8 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .box-threshold .threshold-actions { order: 7; }
   .box-threshold .threshold-why.is-reason { order: 8; flex: 1 1 100%; }  /* why Likely is not there yet: its own row */
 }
+.box-threshold.is-answered { min-block-size: 66px; }  /* the height of the bar with its reason line */
+.box-threshold.is-answered .threshold-line, .box-threshold.is-answered .threshold-actions, .box-threshold.is-answered .threshold-ask { visibility: hidden; }  /* the bar keeps its size, so the image keeps its place */
 .box-threshold.is-batch-only { grid-template-columns: minmax(0, 1fr); }
 .box-threshold.is-batch-only .threshold-line, .box-threshold.is-batch-only .threshold-count, .box-threshold.is-batch-only .threshold-accept { display: none; }
 /* the dialog of "Accept the likely": a sample of cropped boxes to mark right or wrong, the bound, the job */

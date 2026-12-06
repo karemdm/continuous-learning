@@ -280,6 +280,7 @@
   transform-origin: 0 100%;
   pointer-events: none;
 }
+.sg-box:not(.is-selected) > .sg-tag { z-index: 3; }  /* the tag of a box inside the selected one stays above the selected box (z-index 2) */
 .sg-box.is-selected > .sg-tag { margin-block-end: calc(var(--k) * 13); }  /* above the ring */
 .sg-tick { display: none; position: absolute; inset-block-start: 0; inset-inline-start: 0; inline-size: 6px; block-size: 6px; background: var(--c); outline: 1px solid var(--handle-fill); transform: scale(calc(1 / var(--zoom, 1))); transform-origin: 0 0; }
 .sg-surface.is-dense .sg-box:not(.is-selected):not(:hover) > .sg-tag { display: none; }

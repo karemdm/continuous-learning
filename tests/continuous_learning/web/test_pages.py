@@ -1237,7 +1237,7 @@ def test_the_chip_check_lists_the_images_marked_as_having_no_object_where_a_vers
     empty = read_static("js", "components", "review-empty.js")
     assert "level === CHECK" in empty and "ui.review.empty.check" in empty
     strip = read_static("js", "components", "box-screen.js")
-    assert "guess.check ?" in strip and "ui.boxreview.check_note" in strip
+    assert "guess?.check" in strip and "ui.boxreview.check_note" in strip
 
 
 @needs_node
@@ -3226,7 +3226,7 @@ def test_the_review_bar_wraps_and_the_toast_stays_above_the_toolbar():
     assert ".box-threshold { display: flex; flex-wrap: wrap;" in label
     assert (
         "@container (max-width: 800px)" in label
-        and ".label-current > .suggest-chip { flex: 0 1 auto;" in label
+        and ".label-current > .suggest-chip { flex: 0 0 auto;" in label
     )
     toast = read_static("js", "shell", "toast.js")
     assert "new MutationObserver(place)" in toast  # the toolbar can move when the bar below it grows a row
@@ -4029,3 +4029,44 @@ def test_a_measured_version_of_regions_says_the_miou_of_its_baseline():
     card = read_static("js", "components", "version-card.js")
     assert "withBaseline(shapeMeasureTiles(" in card and "card.baseline?.miou" in card
     assert "ui.models.measure.baseline_regions" in card
+
+
+def test_the_bar_of_the_threshold_keeps_its_place_when_the_last_suggestion_is_answered():
+    # issue #683: the bar went away and the image grew into its room, so the image moved
+    bar = read_static("js", "components", "box-threshold.js")
+    screen = read_static("js", "components", "box-screen.js")
+    css = read_static("css", "label.css")
+    assert "reserve(on)" in bar and "ui.boxreview.threshold.answered" in bar and "is-answered" in bar
+    assert "threshold.reserve(answeredFor !== null)" in screen
+    assert ".box-threshold.is-answered { min-block-size: 66px; }" in css
+
+
+def test_a_tag_inside_the_selected_suggestion_stays_above_it():
+    # issue #684: the selected box (z-index 2) hid the tag of a smaller box inside it
+    css = read_static("css", "overlays.css")
+    assert ".sg-box:not(.is-selected) > .sg-tag { z-index: 3; }" in css
+
+
+def test_the_toasts_of_an_image_close_when_another_image_opens():
+    # issue #685: the answers and the "all answered" sentence of the previous image stayed over the next one
+    toast = read_static("js", "shell", "toast.js")
+    screen = read_static("js", "components", "box-screen.js")
+    review = read_static("js", "components", "box-review.js")
+    assert "export function dismissToastGroups(groups)" in toast
+    assert "dismissToastGroups(IMAGE_TOAST_GROUPS)" in screen
+    assert 'IMAGE_TOAST_GROUPS = ["review-answer", "review-notice", "complete-pending"]' in screen
+    assert 'kind: "warn", group: "review-notice"' in review
+
+
+def test_the_class_chip_of_the_review_strip_keeps_its_name_on_a_narrow_strip():
+    # issue #686: the buttons squeezed the chip to one letter; it now keeps its width
+    css = read_static("css", "label.css")
+    assert ".label-current > .suggest-chip { flex: 0 0 auto; max-inline-size: 14rem;" in css
+    assert ".label-current > .suggest-chip .suggest-word { display: none; }" in css
+
+
+def test_the_check_note_has_its_own_line_at_any_width():
+    # issue #712: the note was a hint of the strip, so it was hidden below 900 px
+    screen = read_static("js", "components", "box-screen.js")
+    assert "paintCheckNote(" in screen and "box-check-note" not in screen
+    assert "note.dataset.kind = CHECK_NOTE" in screen

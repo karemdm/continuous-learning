@@ -54,7 +54,7 @@ export function noLikelyText(likely) {
  * @param {Function} options.onLevels - called with the Set of levels to show when the person toggles one.
  * @returns {Object} the bar: `element`, `actions` (the two buttons of acceptance, which the screen may put in the strip
  *   of the image; `dock()` brings them back under the slider), `setSteps(thresholds)`, `setTally(tally)`, `value()`, `step(direction)`,
- *   `setBatch(count, likely)`, `askAcceptAll()`, `visible(on)` and `refresh()` (texts again).
+ *   `setBatch(count, likely)`, `reserve(on)`, `askAcceptAll()`, `visible(on)` and `refresh()` (texts again).
  */
 export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, onLevels }) {
   const key = `box_threshold_${projectId}`;
@@ -64,6 +64,7 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, 
   let asking = false;
   let ready = false;  // false until the first cutoffs arrive: the count is a skeleton and the slider waits
   let batchBoxes = 0;
+  let reserved = false;  // the image on screen had suggestions and all are answered: the bar keeps its place
   let likely = null;  // the calibration of Likely of the version that suggests, when known
   const levelsKey = `box_levels_${projectId}`;
   const saved = readSetting(levelsKey, BOX_LEVELS.join(",")).split(",").filter((level) => BOX_LEVELS.includes(level));
@@ -155,7 +156,8 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, 
     const text = t("ui.boxreview.threshold.count", { count: tally.total, shown: formatNumber(tally.shown), total: formatNumber(tally.total) });
     slider.setAttribute("aria-valuetext", text);
     const hidden = tally.total > 0 && tally.shown === 0;
-    count.textContent = !ready ? "" : hidden ? t("ui.boxreview.threshold.hidden", { count: tally.total }) : text;
+    const answered = reserved && tally.total === 0 && batchBoxes === 0;
+    count.textContent = !ready ? "" : answered ? t("ui.boxreview.threshold.answered") : hidden ? t("ui.boxreview.threshold.hidden", { count: tally.total }) : text;
     count.classList.toggle("is-skeleton", !ready);
     slider.classList.toggle("is-waiting", !ready);
     more.textContent = t("ui.boxreview.threshold.more");
@@ -168,12 +170,13 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, 
     batch.disabled = batchBoxes === 0;
     batch.title = batchBoxes === 0 ? noLikelyText(likely) : "";
     batch.setAttribute("aria-disabled", String(batchBoxes === 0));
-    why.textContent = (tally.total > 0 && accept.disabled) || batch.disabled ? noLikelyText(likely) : "";
+    why.textContent = !answered && ((tally.total > 0 && accept.disabled) || batch.disabled) ? noLikelyText(likely) : "";
     why.hidden = why.textContent === "";
     why.classList.toggle("is-reason", Boolean(likely) && likely.status !== "calibrated");
-    element.hidden = tally.total === 0 && batchBoxes === 0;
+    element.hidden = tally.total === 0 && batchBoxes === 0 && !reserved;
     actions.hidden = element.hidden;
-    element.classList.toggle("is-batch-only", tally.total === 0);
+    element.classList.toggle("is-batch-only", tally.total === 0 && !answered);
+    element.classList.toggle("is-answered", answered);
     ask.hidden = !asking;
     slider.disabled = steps.length <= 1;
   }
@@ -255,6 +258,14 @@ export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, 
       paint();
     },
     value: () => steps[place],
+    /**
+     * Keep the bar in its place, with one line that says every suggestion is answered, while the image on screen
+     * has none left to answer (the image would grow into the room of the bar otherwise).
+     * @param {boolean} on - true while the image on screen had suggestions and all of them were answered.
+     */
+    reserve(on) {
+      reserved = on;
+    },
     /**
      * Give the levels the toggles show.
      * @returns {Set<string>} `likely` and `uncertain`, or one of them.

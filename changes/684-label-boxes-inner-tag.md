@@ -1,0 +1,1 @@
+- Label (boxes): the tag of a box inside the selected suggestion stays readable (#684).

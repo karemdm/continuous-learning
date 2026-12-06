@@ -1,0 +1,1 @@
+- Label (boxes): the class chip of the review strip shows the class name instead of one letter (#686).

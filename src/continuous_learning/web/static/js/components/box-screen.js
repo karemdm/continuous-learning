@@ -32,7 +32,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { ALL, takeRequestedReview, withClassIds } from "../shell/image-filter.js";
 import { readSetting, writeSetting } from "../shell/store.js";
-import { anchorToasts, showToast } from "../shell/toast.js";
+import { anchorToasts, dismissToastGroups, showToast } from "../shell/toast.js";
 import { SHAPE_TYPES, chooseType, typePath } from "../shell/types.js";
 import { createBoxEditor, nextOpacity } from "./box-editor.js";
 import { openBoxBatch } from "./box-batch.js";
@@ -94,6 +94,8 @@ const AUTO_KEY = "label_auto_advance";
 const UNDO_TOAST_MS = 5000;
 /** The toasts that offer Undo replace each other: a run of images marked complete leaves one toast, not a stack over the image. */
 const UNDO_GROUP = "box-undo";
+const CHECK_NOTE = "check";  // `data-kind` of the line under the strip that explains a flagged box
+const IMAGE_TOAST_GROUPS = ["review-answer", "review-notice", "complete-pending"];  // toasts that belong to the image they were raised on
 
 /**
  * Tell whether an image counts as labeled in a type of boxes: it has a box, the complete mark or a class marked
@@ -394,6 +396,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   });
   let scopeScored = false;  // the version that suggested gives real scores, as the summary of the scope says (masks)
   let appliedThreshold = 0;  // the cutoff the review of masks applies now (the steps come from the scope)
+  let answeredFor = null;  // the image whose suggestions were all answered: the bar of the threshold keeps its place on it
   const errorLayer = createErrorLayer({
     host: canvas.layer("errors"),
     base: typePath(project.id, project.type),
@@ -713,6 +716,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     }
     writeSetting(helpKey, "seen");
     const note = q("#label-note");
+    delete note.dataset.kind;
     note.hidden = false;
     note.replaceChildren(el("span", { text: say("ui.boxes.help") }), el("button", { type: "button", class: "btn btn-secondary", text: t("ui.close"), onclick: () => { note.hidden = true; } }));
   }
@@ -828,6 +832,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     draw?.update({ canUndo: !q("#label-undo").disabled, complete: Boolean(currentState()?.complete), selected: box !== null });
     const count = shapes.count();
     const held = heldPieces(image);
+    paintCheckNote(box || !image || (held && !review.revealed(image.id)) ? null : review.selected());
     if (!image) {
       holder.replaceChildren();
       info.update(null);
@@ -880,6 +885,23 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   }
 
   /**
+   * Say on its own line under the strip why a flagged box is there (the image marked as empty in which the model
+   * found something), at any width; the line goes away when another box or image is on screen.
+   * @param {Object|null} guess - the suggested box that is selected, or null when none is shown.
+   */
+  function paintCheckNote(guess) {
+    const note = q("#label-note");
+    if (guess?.check) {
+      note.hidden = false;
+      note.dataset.kind = CHECK_NOTE;
+      note.replaceChildren(el("span", { text: t("ui.boxreview.check_note") }));
+    } else if (note.dataset.kind === CHECK_NOTE) {
+      note.hidden = true;
+      delete note.dataset.kind;
+    }
+  }
+
+  /**
    * Build the strip of the suggested box that is selected: its place in the list, its chip and the answers.
    * @param {Object} guess - the suggested box.
    * @returns {HTMLElement[]} the parts of the strip.
@@ -890,7 +912,6 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     return [
       el("span", { class: "current-state", text: t(shaped ? "ui.maskreview.position" : "ui.boxreview.position", { kind: shaped ? t(KIND_WORDS[guess.kind]) : "", index: formatNumber(review.index() + 1), total: formatNumber(review.count()) }) }),
       suggestionChip(byId.get(look.classId) ?? null, guess.level),
-      ...(guess.check ? [el("span", { class: "muted current-how box-check-note", text: t("ui.boxreview.check_note") })] : []),
       el(
         "span",
         { class: "answer-buttons", role: "group", "aria-label": t("ui.review.answers") },
@@ -1329,8 +1350,16 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       }
     }
     const tally = review.tally();
-    threshold.setTally({ ...tally, acceptable: review.acceptable() });
     const image = queue.current();
+    if (!shaped) {
+      if (tally.total > 0) {
+        answeredFor = image?.id ?? null;
+      } else if (image?.id !== answeredFor) {
+        answeredFor = null;
+      }
+      threshold.reserve(answeredFor !== null);  // the bar keeps its place when the last suggestion is answered
+    }
+    threshold.setTally({ ...tally, acceptable: review.acceptable() });
     if (image?.suggestion && tally.total === 0) {
       queue.update(image.id, { suggestion: null });  // every suggested box of the image was answered
     }
@@ -1468,6 +1497,8 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   function showImage(index, image) {
     paintQueue();
     q("#label-note").hidden = true;
+    delete q("#label-note").dataset.kind;
+    dismissToastGroups(IMAGE_TOAST_GROUPS);  // what was said about the previous image is not about this one
     q("#label-name").textContent = image ? image.name : "";
     q("#label-name").title = image ? image.name : "";
     q("#label-sep").hidden = !image;

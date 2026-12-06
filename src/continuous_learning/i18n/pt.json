@@ -1993,6 +1993,7 @@
   "ui.boxes.complete.mark": "Marcar como completa",
   "ui.boxes.complete.undo": "Completa (desfazer)",
   "ui.boxes.complete.hint": "Todo objeto de toda classe está desenhado: o resto da imagem ensina o que é fundo (Ctrl+Enter)",
+  "ui.boxreview.threshold.answered": "Todas as sugestões desta imagem foram respondidas.",
   "ui.boxreview.all_answered": "Todas as caixas sugeridas desta imagem foram respondidas. Desenhe as que faltam e marque como completa (Ctrl+Enter) para a imagem ensinar o modelo.",
   "ui.boxes.complete.done": "Marcada como completa.",
   "ui.boxes.complete.done_held": "Marcada como completa. Ela saiu da medida.",

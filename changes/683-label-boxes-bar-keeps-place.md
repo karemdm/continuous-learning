@@ -1,0 +1,1 @@
+- Label (boxes): the review bar keeps its place when the last suggestion of an image is answered, so the image no longer moves (#683).

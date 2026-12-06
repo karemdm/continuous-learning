@@ -1993,6 +1993,7 @@
   "ui.boxes.complete.mark": "Mark complete",
   "ui.boxes.complete.undo": "Complete (undo)",
   "ui.boxes.complete.hint": "Every object of every class is drawn: the rest of the image teaches background (Ctrl+Enter)",
+  "ui.boxreview.threshold.answered": "Every suggestion of this image is answered.",
   "ui.boxreview.all_answered": "Every suggested box of this image is answered. Draw any box still missing, then Mark complete (Ctrl+Enter) so the image teaches the model.",
   "ui.boxes.complete.done": "Marked complete.",
   "ui.boxes.complete.done_held": "Marked complete. It left the measure.",
