@@ -70,7 +70,7 @@ class RawShape:
         data: the geometry: the rings relative to the image; the COCO run-length object; ``(counts, left, top,
             width, height)`` of a CVAT mask in pixels; ``(path, values)`` of a mask file.
         order: the place of the shape in the source (CVAT z-order then document order, COCO annotation id,
-            YOLO-seg line, mask value); a later shape wins where shapes of a semantic type overlap.
+            YOLO-seg line, mask value); the order of the objects of the image.
         crowd: True for a COCO ``iscrowd`` region.
     """
 

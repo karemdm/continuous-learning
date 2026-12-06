@@ -2,8 +2,7 @@
  * The labelling part of the report of an import with classes: how many images got a class, which ones kept
  * another class (every conflict is listed, with the class it had and the class the file came with), the
  * classes that were created, and the files that were not imported. `import-report.js` draws the figures and
- * puts the details under them. An import with polygons and masks counts regions instead of boxes and lists the
- * images whose regions overlapped (in semantic segmentation the later one was kept), with the pixels of each pair.
+ * puts the details under them. An import with polygons and masks counts objects instead of boxes.
  * @module components/labeled-report
  */
 
@@ -102,7 +101,6 @@ function boxFigures(labels) {
         { kind: "ok", value: labels.objects, label: t("ui.shapeimport.report.objects", { count: labels.objects }), hint: t("ui.shapeimport.report.objects_hint") },
         { kind: "ok", value: labels.reference, label: t("ui.labeled.report.reference", { count: labels.reference }), hint: t("ui.labeled.report.reference_hint") },
         { kind: "ok", value: labels.reference_objects, label: t("ui.shapeimport.report.reference_objects", { count: labels.reference_objects }), hint: t("ui.boximport.report.reference_boxes_hint") },
-        { kind: "ignored", value: labels.overlap_images ?? 0, label: t("ui.shapeimport.report.overlap_images", { count: labels.overlap_images ?? 0 }), hint: t("ui.shapeimport.report.overlap_images_hint") },
       ]
     : [
         { kind: "ok", value: labels.boxes, label: t("ui.boximport.report.boxes", { count: labels.boxes }), hint: t("ui.boximport.report.boxes_hint") },
@@ -165,29 +163,6 @@ function details(summary, items) {
   );
 }
 
-/**
- * List the images whose regions overlapped, with the pixels each class covered of another.
- * @param {Object} labels - the `labels` of the job result.
- * @returns {HTMLElement[]} nothing, or a closed `<details>` with one line per image.
- */
-function overlapList(labels) {
-  const count = labels.overlap_images ?? 0;
-  if (!labels.shapes || count === 0) {
-    return [];
-  }
-  const items = labels.overlaps.map((item) =>
-    el(
-      "li",
-      { class: "refused-item" },
-      el("code", { class: "refused-name", text: item.image }),
-      el("span", { text: item.pairs.map((pair) => t("ui.shapeimport.report.overlap_pair", { under: pair.under, over: pair.over, pixels: pair.pixels })).join("; ") }),
-    ),
-  );
-  if (labels.overlaps_omitted > 0) {
-    items.push(el("li", { class: "muted", text: t("ui.labeled.missing_more", { count: labels.overlaps_omitted }) }));
-  }
-  return [details(t("ui.shapeimport.report.overlaps_open", { count }), items)];
-}
 
 /**
  * Build the notes and lists that go under the figures.
@@ -227,7 +202,6 @@ export function labelDetails(labels) {
     }
     nodes.push(details(t(reportKey(labels, "refused_open"), { count: refused }), items));
   }
-  nodes.push(...overlapList(labels));
   if (labels.missing_count > 0) {
     const items = labels.missing.map((name) => el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: name || "?" })));
     if (labels.missing_omitted > 0) {

@@ -6,15 +6,11 @@ the proposed classes, the same choices (an existing class, a new class or ignore
 the labels are for (``teach_some``, ``measure_all``, ``teach_all``, drawn by the rarest class of each image)
 and the same ``import_images`` job, with progress and cancel.
 
-**What is stored.** A type of instances keeps each object: a polygon of one ring stays a polygon (its vertices
+**What is stored.** Each object is kept: a polygon of one ring stays a polygon (its vertices
 relative to the image, clamped to it); a polygon in several parts, a run-length and the regions of a mask file
 become masks, and in a mask file each part of a value (pixels joined by a side) is one object. A COCO
-``iscrowd`` region is many objects, not one, and is refused (``shape_crowd``). A semantic type keeps one mask
-per class: the shapes of the image are painted in the order of the source (CVAT z-order then document order,
-COCO annotation id, YOLO-seg line order), the later one winning where two overlap, so each pixel has one
-class; inside one polygon the even-odd rule cuts the holes. Overlaps between different classes are reported:
-the preview counts the images that have some ("the later one is kept") and the result lists those images with
-the overlapped pixels for each pair of classes. Overlapping instances are kept as they are.
+``iscrowd`` region is many objects, not one, and is refused (``shape_crowd``). Overlapping objects are kept
+as they are; the export chooses whether the files describe each object or the class of each pixel.
 
 **Refused shapes.** A shape the reader could not use is counted with its reason (``shape_scan``); a shape with
 no pixel inside the image is refused when the import is applied (``shape_empty``), as is one whose geometry
@@ -27,9 +23,7 @@ ignored leaves it unmarked. Only an image marked complete teaches.
 The result of the job is the one of ``import_images`` plus ``labels``: the counts of the import with boxes
 (``set``, ``replaced``, ``kept``, ``same``, ``unlabeled``, ``in_import``, ``taught``, ``reference``,
 ``complete``, ``refused``, ``refused_items``, ``skipped``, ``classes_created``, ``conflicts``, ``missing``...)
-with ``objects`` and ``reference_objects`` for the shapes written, ``shapes: true``, and ``overlaps`` (up to
-200 images, each ``{image, pairs: [{under, over, pixels}]}`` with class names), ``overlaps_omitted`` and
-``overlap_images``.
+with ``objects`` and ``reference_objects`` for the shapes written and ``shapes: true``.
 """
 
 from collections import Counter
@@ -107,19 +101,16 @@ from continuous_learning.labeling.shapes import (
     IMPORT,
     MASK,
     POLYGON,
-    Mask,
     ShapeInput,
     clean_ring,
 )
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.projects import SEGMENTATION, ProjectClass
+from continuous_learning.projects.projects import ProjectClass
 from continuous_learning.projects.tasks import ImportTarget
 
-REFUSED_KEPT = 200  # refused shapes and overlapped images listed in the result; the counts cover all
+REFUSED_KEPT = 200  # refused shapes listed in the result; the counts cover all
 NO_SHAPE = ""  # the class of the draw for an image with no shape
-MASKS_STORED = "masks"  # what a semantic type stores
-AS_FOUND = "as_found"  # what a type of instances stores: polygons stay polygons, masks stay masks
 
 
 @dataclass(frozen=True)
@@ -161,9 +152,6 @@ class ShapePreview:
         polygons: of those, the polygons of one ring (a polygon in several parts counts as a mask).
         masks: the others: run-lengths, CVAT masks, regions of mask files and polygons in several parts.
         refused: shapes that cannot be used, by reason.
-        stored_as: ``masks`` (a semantic type: one mask per class) or ``as_found``.
-        overlaps: images where shapes of different names overlap (semantic types only).
-        overlap_images: their file names, up to ``MISSING_KEPT``.
         prefix: the prefix shared by every name, or None.
         strip_prefix: True when the suggestions were made with the prefix removed.
         missing: the images listed that were not found, up to ``MISSING_KEPT``.
@@ -186,9 +174,6 @@ class ShapePreview:
     polygons: int
     masks: int
     refused: dict[str, int]
-    stored_as: str
-    overlaps: int
-    overlap_images: list[str]
     prefix: str | None
     strip_prefix: bool
     missing: list[str]
@@ -258,12 +243,10 @@ class Objects:
     Attributes:
         shapes: the polygons and masks.
         refused: the reason of each shape that could not be used.
-        overlaps: overlapped pixels by ``(class under, class over)`` (semantic types).
     """
 
     shapes: list[ShapeInput]
     refused: list[str]
-    overlaps: Counter[tuple[str, str]]
 
 
 @dataclass
@@ -295,8 +278,6 @@ class _Tally:
         refused: shapes refused, by reason.
         items: the first refused shapes with their image.
         conflicts: the images that had another label.
-        overlaps: the first images with overlapping classes and their pixels.
-        overlap_images: how many images had overlapping classes.
     """
 
     outcomes: Counter[str] = field(default_factory=Counter)
@@ -306,8 +287,6 @@ class _Tally:
     refused: Counter[str] = field(default_factory=Counter)
     items: list[JsonObject] = field(default_factory=list)
     conflicts: list[JsonObject] = field(default_factory=list)
-    overlaps: list[JsonObject] = field(default_factory=list)
-    overlap_images: int = 0
 
     def refuse(self, image: str, reason: str) -> None:
         """Count a refused shape and keep the first ones with their image.
@@ -352,7 +331,7 @@ def scan_shapes(path: Path, annotation_format: str, images_folder: Path | None =
 
 
 def is_polygon(shape: RawShape) -> bool:
-    """Tell whether a shape is stored as a polygon by a type of instances.
+    """Tell whether a shape is stored as a polygon.
 
     Args:
         shape: the shape.
@@ -363,41 +342,10 @@ def is_polygon(shape: RawShape) -> bool:
     return shape.kind == RINGS and len(shape.data) == 1
 
 
-def paint(
-    layers: Sequence[tuple[str, Mask]], width: int, height: int
-) -> tuple[dict[str, Mask], Counter[tuple[str, str]]]:
-    """Paint shapes in order into one class per pixel, the later one winning, and count the overlaps.
-
-    Args:
-        layers: ``(class, pixels)`` of each shape, in the order of the source.
-        width: the width of the image in pixels.
-        height: the height of the image in pixels.
-
-    Returns:
-        The pixels of each class that kept some, in the order the classes were first met, and the pixels
-        painted over by ``(class under, class over)``; a class painted over itself is not an overlap.
-    """
-    numbers: dict[str, int] = {}
-    painted = np.zeros((height, width), dtype=np.int32)
-    overlaps: Counter[tuple[str, str]] = Counter()
-    for key, mask in layers:
-        number = numbers.setdefault(key, len(numbers) + 1)
-        under = painted[mask]
-        covered = under[(under != 0) & (under != number)]
-        if covered.size:
-            names = {value: name for name, value in numbers.items()}
-            values, counts = np.unique(covered, return_counts=True)
-            for value, count in zip(values.tolist(), counts.tolist(), strict=True):
-                overlaps[(names[value], key)] += count
-        painted[mask] = number
-    kept = {key: painted == number for key, number in numbers.items()}
-    return {key: mask for key, mask in kept.items() if mask.any()}, overlaps
-
-
 def _instance(
     class_id: str, shape: RawShape, width: int, height: int, files: dict[Path, np.ndarray]
 ) -> list[ShapeInput] | str:
-    """Turn one shape into the objects of a type of instances.
+    """Turn one shape into its objects.
 
     Args:
         class_id: the class.
@@ -444,34 +392,22 @@ def build_objects(
         height: the height of the image in pixels.
 
     Returns:
-        The objects, the reasons of the shapes refused and, for a semantic type, the overlaps.
+        The objects and the reasons of the shapes refused.
     """
     files: dict[Path, np.ndarray] = {}
     refused: list[str] = []
     found: list[ShapeInput] = []
-    layers: list[tuple[str, Mask]] = []
     for class_id, shape in shapes:
         try:
-            if annotation_type == SEGMENTATION:
-                made = _instance(class_id, shape, width, height, files)
-                if isinstance(made, str):
-                    refused.append(made)
-                else:
-                    found.extend(made)
-                continue
-            mask = shape_mask(shape, width, height, files)
+            made = _instance(class_id, shape, width, height, files)
         except (ValueError, OSError, SyntaxError):
             refused.append(SHAPE_INVALID)
             continue
-        if mask.any():
-            layers.append((class_id, mask))
+        if isinstance(made, str):
+            refused.append(made)
         else:
-            refused.append(SHAPE_EMPTY)
-    if annotation_type == SEGMENTATION:
-        return Objects(found, refused, Counter())
-    painted, overlaps = paint(layers, width, height)
-    regions = [ShapeInput(None, class_id, MASK, mask=mask, via=IMPORT) for class_id, mask in painted.items()]
-    return Objects(regions, refused, overlaps)
+            found.extend(made)
+    return Objects(found, refused)
 
 
 def _lists_all(refused: Sequence[str], has_kept: bool, had_shapes: bool) -> bool:
@@ -488,29 +424,6 @@ def _lists_all(refused: Sequence[str], has_kept: bool, had_shapes: bool) -> bool
     return not refused and (has_kept or not had_shapes)
 
 
-def _overlaps_of(entry_shapes: Sequence[RawShape], width: int, height: int) -> bool:
-    """Tell whether shapes of different names of an image overlap.
-
-    Args:
-        entry_shapes: the shapes of the image.
-        width: the width of the image in pixels.
-        height: the height of the image in pixels.
-
-    Returns:
-        True when a shape paints over pixels of another name; a shape that cannot be read is left out.
-    """
-    if len({normalize_name(shape.name) for shape in entry_shapes}) < 2:
-        return False
-    files: dict[Path, np.ndarray] = {}
-    layers: list[tuple[str, Mask]] = []
-    for shape in entry_shapes:
-        try:
-            layers.append((normalize_name(shape.name), shape_mask(shape, width, height, files)))
-        except (ValueError, OSError, SyntaxError):
-            continue
-    return bool(paint(layers, width, height)[1])
-
-
 def build_shape_preview(
     scan: ShapeScan,
     classes: Sequence[ProjectClass],
@@ -523,28 +436,24 @@ def build_shape_preview(
     Args:
         scan: what the reader found.
         classes: the classes of the annotation type of the project.
-        annotation_type: the segmentation type (a semantic one counts the images with overlaps).
+        annotation_type: the segmentation type.
         use_prefix: make the suggestions with the shared prefix removed from the names.
         all_listed: True when the files list every object of each image.
 
     Returns:
         The preview.
     """
-    instances = annotation_type == SEGMENTATION
     names: dict[str, list[str | int]] = {}
     first: dict[str, str] = {}
     refused: Counter[str] = Counter()
     with_shapes = complete = polygons = 0
-    overlapped: list[str] = []
     for entry in scan.images:
         refused.update(entry.refused)
-        usable = [shape for shape in entry.shapes if not (instances and shape.crowd)]
+        usable = [shape for shape in entry.shapes if not shape.crowd]
         refused[SHAPE_CROWD] += len(entry.shapes) - len(usable)
         polygons += sum(1 for shape in usable if is_polygon(shape))
         with_shapes += 1 if usable else 0
         complete += 1 if all_listed and _lists_all(entry.refused, bool(usable), bool(entry.shapes)) else 0
-        if not instances and _overlaps_of(usable, *entry.size):
-            overlapped.append(entry.candidate.name)
         seen: set[str] = set()
         for shape in usable:
             key = normalize_name(shape.name)
@@ -575,9 +484,6 @@ def build_shape_preview(
         polygons=polygons,
         masks=total - polygons,
         refused={reason: count for reason, count in refused.items() if count},
-        stored_as=AS_FOUND if instances else MASKS_STORED,
-        overlaps=len(overlapped),
-        overlap_images=overlapped[:MISSING_KEPT],
         prefix=prefix,
         strip_prefix=use_prefix and prefix is not None,
         missing=scan.missing[:MISSING_KEPT],
@@ -617,9 +523,8 @@ def build_shape_plan(
 
     Returns:
         The plan: every image of the scan with the shapes of the names that were not ignored; a crowd region
-        of a type of instances is refused, and the shapes of an ignored name are counted as skipped.
+        is refused, and the shapes of an ignored name are counted as skipped.
     """
-    instances = annotation_type == SEGMENTATION
     skipped = 0
     planned: list[PlannedShapes] = []
     for entry in scan.images:
@@ -629,7 +534,7 @@ def build_shape_plan(
             class_id = by_name.get(normalize_name(shape.name))
             if not class_id:
                 skipped += 1
-            elif instances and shape.crowd:
+            elif shape.crowd:
                 refused.append(SHAPE_CROWD)
             else:
                 kept.append((class_id, shape))
@@ -693,24 +598,6 @@ def _items(
             present = {class_id for class_id, _ in item.planned.shapes}
             item.stratum = min(present, key=lambda name: (count[name], name))
     return items
-
-
-def _overlap_entry(image: str, overlaps: Counter[tuple[str, str]], names: dict[str, str]) -> JsonObject:
-    """Describe the overlaps of an image for the result of the job.
-
-    Args:
-        image: the file name of the image.
-        overlaps: the pixels by ``(class under, class over)``.
-        names: the name of each class id.
-
-    Returns:
-        ``{image, pairs: [{under, over, pixels}]}``, most pixels first.
-    """
-    pairs = [
-        {"under": names.get(under, under), "over": names.get(over, over), "pixels": pixels}
-        for (under, over), pixels in overlaps.most_common()
-    ]
-    return {"image": image, "pairs": pairs}
 
 
 def _label_one(
@@ -792,8 +679,6 @@ def _label_all(
         plan.seed,
     )
     records = images.load(project_id)
-    project = images.projects.get(project_id)
-    names = {item.id: item.name for item in project.classes_of(plan.annotation_type)}
     for done, item in enumerate(items):
         if context.cancelled():
             return tally, True
@@ -802,10 +687,6 @@ def _label_all(
         objects = build_objects(item.planned.shapes, plan.annotation_type, record.width, record.height)
         for reason in objects.refused:
             tally.refuse(record.name, reason)
-        if objects.overlaps:
-            tally.overlap_images += 1
-            if len(tally.overlaps) < REFUSED_KEPT:
-                tally.overlaps.append(_overlap_entry(record.name, objects.overlaps, names))
         if not objects.shapes and not item.planned.complete:
             tally.outcomes["unlabeled"] += 1
             continue
@@ -889,9 +770,6 @@ def run_import_shapes(
         "missing_omitted": max(0, len(plan.missing) - MISSING_KEPT),
         "missing_count": len(plan.missing),
         "unlisted": plan.unlisted,
-        "overlaps": tally.overlaps,
-        "overlaps_omitted": max(0, tally.overlap_images - len(tally.overlaps)),
-        "overlap_images": tally.overlap_images,
     }
     return result
 

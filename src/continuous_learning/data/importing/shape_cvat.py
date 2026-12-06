@@ -10,7 +10,7 @@ video export is unsupported). Inside an ``<image>``:
 A ``<box>``, ``<polyline>``, ``<points>``, ``<ellipse>``, ``<cuboid>`` or ``<skeleton>`` is not a region and
 is refused (``shape_kind``); a ``<tag>`` labels the whole image and is ignored; a shape with no label or with
 values that are not numbers is refused (``shape_invalid``). The shapes are ordered by ``z_order`` and then by
-their place in the file, the order in which overlapping regions of a semantic type are painted.
+their place in the file, the order of the objects of each image.
 """
 
 from pathlib import Path

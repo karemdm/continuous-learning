@@ -1,0 +1,1 @@
+- The import of polygons and masks no longer reports overlapping regions: every object is kept as it is, and the export chooses whether the files describe each object or the class of each pixel.

@@ -1,9 +1,7 @@
 """The import with polygons and masks: preview, plan, job and the round trip of each format.
 
 The round trip writes known shapes in each format, imports them and compares what the label store holds
-with what was written: the IoU of each class (semantic) or object (instances) must be above 0.99. For a
-semantic type the IoU is measured outside the overlapped pixels, where the source order decides (the later
-shape wins); those pixels are checked apart, against the later class.
+with what was written: the IoU of each object must be above 0.99.
 """
 
 import json
@@ -19,11 +17,9 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import Candidate, Images
 from continuous_learning.data.importing.labeled_import import IGNORE, NEW, ClassChoice
 from continuous_learning.data.importing.shape_import import (
-    AS_FOUND,
     build_objects,
     build_shape_plan,
     build_shape_preview,
-    paint,
     run_import_shapes,
     scan_shapes,
     submit_import_shapes,
@@ -215,7 +211,7 @@ def run(stack, pid, fmt, source, annotation_type, purpose="teach_all", choices=N
 def test_round_trip_instances_keeps_every_object_and_its_kind(stack, pid, pictures, fmt):
     source = WRITERS[fmt](pictures)
     done = run(stack, pid, fmt, source, SEGMENTATION)
-    assert done.result["labels"]["overlap_images"] == 0  # instances keep their overlaps
+    assert "overlaps" not in done.result["labels"]  # overlapping objects are kept as they are
     found, _ = stored_masks(stack, pid, ids_by_name(stack, pid)["a.jpg"], SEGMENTATION)
     wanted = [("Cell", POLYGON, rect_mask(*CELL_RECT)), ("Dust", POLYGON, rect_mask(*DUST_RECT))]
     if fmt != "yolo":
@@ -240,7 +236,6 @@ def test_the_preview_counts_polygons_masks_and_unknown_names(stack, pid, picture
     preview = build_shape_preview(scan_shapes(source, "coco"), classes, SEGMENTATION)
     assert (preview.images, preview.with_shapes, preview.without_shapes, preview.complete) == (2, 1, 1, 2)
     assert (preview.shapes, preview.polygons, preview.masks) == (3, 2, 1)
-    assert preview.stored_as == AS_FOUND and preview.overlaps == 0 and preview.overlap_images == []
     assert [(group.name, group.shapes, group.images, group.known) for group in preview.groups] == [
         ("Cell", 2, 1, True),
         ("Dust", 1, 1, True),
@@ -294,15 +289,6 @@ def test_objects_refuse_empty_and_unfit_shapes_and_store_long_polygons_as_masks(
     )
     assert made.refused == [SHAPE_EMPTY, SHAPE_INVALID, SHAPE_CROWD, SHAPE_EMPTY]
     assert [item.kind for item in made.shapes] == [MASK]
-
-
-def test_paint_lets_the_later_shape_win_and_counts_only_other_classes():
-    first, second = rect_mask(0, 0, 10, 10), rect_mask(5, 5, 15, 15)
-    regions, overlaps = paint([("a", first), ("a", second), ("b", rect_mask(8, 8, 12, 12))], WIDTH, HEIGHT)
-    assert overlaps == {("a", "b"): 16}
-    assert regions["a"].sum() == 100 + 100 - 25 - 16 and regions["b"].sum() == 16
-    hidden, _ = paint([("a", first), ("b", first)], WIDTH, HEIGHT)
-    assert list(hidden) == ["b"]
 
 
 def test_teach_some_keeps_the_rest_as_reference_and_a_second_run_changes_nothing(stack, pid, pictures):

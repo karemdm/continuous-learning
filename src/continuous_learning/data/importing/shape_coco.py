@@ -8,10 +8,9 @@ The images are found as for boxes (``box_coco.py``). The ``segmentation`` of an 
 - a run-length ``{"size": [height, width], "counts": ...}``, ``counts`` a list of runs (uncompressed) or the
   compressed string of the COCO API; it is checked against the size of the image when it is used.
 
-``iscrowd`` marks a region of many objects (``RawShape.crowd``): a semantic type takes its pixels, a type of
-instances refuses it. An annotation with no ``segmentation`` (a box only) is refused (``shape_kind``). The
-annotations are ordered by their ``id`` (then by place in the file), the order in which overlapping regions
-of a semantic type are painted.
+``iscrowd`` marks a region of many objects (``RawShape.crowd``), which the import refuses. An annotation
+with no ``segmentation`` (a box only) is refused (``shape_kind``). The annotations are ordered by their ``id``
+(then by place in the file), the order of the objects of each image.
 """
 
 from pathlib import Path

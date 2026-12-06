@@ -43,7 +43,7 @@ def test_the_preview_counts_shapes_and_refused(client, pid, coco):
     assert response.status_code == 200, response.text
     body = response.json()
     assert (body["images"], body["with_shapes"], body["polygons"], body["masks"]) == (2, 1, 2, 0)
-    assert body["overlaps"] == 0 and body["overlap_images"] == [] and body["stored_as"] == "as_found"
+    assert "overlaps" not in body and "stored_as" not in body
     assert body["refused"] == {"shape_kind": 1}
     assert [(group["name"], group["shapes"], group["known"]) for group in body["groups"]] == [
         ("Cell", 1, True),
@@ -74,5 +74,5 @@ def test_the_apply_imports_the_images_with_their_masks(client, pid, coco):
     job = client.get(f"/api/jobs/{job_id}").json()
     labels = job["result"]["labels"]
     assert job["params"]["source"] == "shapes" and labels["shapes"] and labels["objects"] == 2
-    assert labels["overlap_images"] == 0 and labels["overlaps"] == []  # each object is kept
+    assert "overlaps" not in labels  # each object is kept
     assert labels["classes_created"] == ["Cell", "Dust"] and labels["refused"] == {"shape_kind": 1}

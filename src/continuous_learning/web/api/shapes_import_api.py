@@ -66,9 +66,6 @@ class ShapePreviewOut(BaseModel):
     polygons: int
     masks: int
     refused: dict[str, int]
-    stored_as: str
-    overlaps: int
-    overlap_images: list[str]
     prefix: str | None
     strip_prefix: bool
     missing: list[str]
@@ -147,7 +144,7 @@ def preview_shapes(project_id: str, body: ShapeTarget, projects: ProjectsDep) ->
     Returns:
         Each class name found with its shape and image counts, the proposed mapping and whether the source
         names it; the images with and without shapes; the polygons and masks; the shapes refused by reason;
-        what the type stores; the images with overlapping classes (semantic types); the images not found.
+        the images not found.
 
     Raises:
         TypeNotAvailable: (422) if the annotation type does not label with polygons and masks.

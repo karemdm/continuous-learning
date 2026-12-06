@@ -15,9 +15,8 @@
  *    the task. The footer has Back on the left and the import on the right (the X and Esc close). "Import" sends the choices; the new classes are
  *    created by the server and the import runs as any other (progress card, cancel, report).
  *
- * With polygons and masks the preview also says how many masks and polygons were found, how they will be stored
- * ("Polygons will be stored as masks" in semantic segmentation), the names the names file does not have and, in
- * semantic segmentation, the images whose regions overlap (painted in file order, the later one kept).
+ * With polygons and masks the preview also says how many masks and polygons were found, that each object is kept
+ * as it is, and the names the names file does not have.
  * @module components/boxes-dialog
  */
 
@@ -410,32 +409,20 @@ function notes(data, listed) {
 }
 
 /**
- * Write what the preview found about the polygons and masks: how they will be stored, the names the names file
- * does not have and the images whose regions overlap.
+ * Write what the preview found about the polygons and masks: how they will be stored and the names the names
+ * file does not have.
  * @param {Object} data - the preview of polygons and masks.
  * @returns {HTMLElement[]} the notes (each only when it applies).
  */
 export function shapeNotes(data) {
   const found = [];
-  if (data.stored_as === "masks" && data.polygons > 0) {
-    found.push(el("p", { class: "muted", role: "status", text: t("ui.shapeimport.stored.masks") }));
-  } else if (data.stored_as !== "masks" && data.shapes > 0) {
+  if (data.shapes > 0) {
     found.push(el("p", { class: "muted", role: "status", text: t("ui.shapeimport.stored.as_found") }));
   }
   const unknown = data.groups.filter((group) => group.known === false).map((group) => group.name);
   if (unknown.length > 0) {
     const names = unknown.slice(0, 8).join(", ") + (unknown.length > 8 ? "…" : "");
     found.push(el("p", { class: "report-note", role: "status", text: t("ui.shapeimport.unknown", { count: unknown.length, names }) }));
-  }
-  if (data.overlaps > 0) {
-    const items = data.overlap_images.map((name) => el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: name || "?" })));
-    if (data.overlaps > data.overlap_images.length) {
-      items.push(el("li", { class: "muted", text: t("ui.labeled.missing_more", { count: data.overlaps - data.overlap_images.length }) }));
-    }
-    found.push(
-      el("p", { class: "report-note", role: "status", text: t("ui.shapeimport.overlaps", { count: data.overlaps }) }),
-      details(t("ui.shapeimport.overlaps_open", { count: data.overlaps }), items),
-    );
   }
   return found;
 }

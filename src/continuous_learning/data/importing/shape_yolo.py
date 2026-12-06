@@ -2,8 +2,8 @@
 
 The folder, the label file of each image and the class names are found as for boxes (``box_yolo.py``). A line
 is a class number and at least 3 points relative to the image (0 to 1). A line of five or six numbers is a box
-(``shape_kind``); any other line is refused (``shape_invalid``). The lines keep their order, the order in
-which overlapping regions of a semantic type are painted. An image with no label file is not imported
+(``shape_kind``); any other line is refused (``shape_invalid``). The lines keep their order, the order of
+the objects of each image. An image with no label file is not imported
 (``unlisted``); one whose label file is empty is imported with no shape.
 """
 
