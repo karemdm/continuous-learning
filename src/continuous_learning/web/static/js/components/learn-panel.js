@@ -19,7 +19,6 @@
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { createAutoLearnBar } from "./auto-learn-bar.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
-import { currentProject } from "../shell/current-project.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
@@ -197,6 +196,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   let autoTimer = null;
   let failure = null;
   let failureCode = "";
+  let normalId = null;  // the id of the reserved Normal class (anomaly type), to count its images
 
   const reason = el("span", { class: "learn-reason muted", id: `learn-reason-${projectId}` });
   const button = el("button", { type: "button", class: `btn ${primary ? "btn-primary" : "btn-secondary"} learn-button`, onclick: () => (toTrain ? openTrain() : start(false)) }, icon("sparkle"), el("span", { class: "learn-label" }));
@@ -238,8 +238,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
    */
   function learnLabel(newest, state) {
     if (type === "anomaly" && state) {
-      const normal = (currentProject()?.classes ?? []).find((item) => item.reserved === true);
-      const count = normal ? (state.per_class[normal.id] ?? 0) : 0;
+      const count = normalId === null ? 0 : (state.per_class[normalId] ?? 0);
       return newest
         ? t("ui.learn.button_again_normal", { count, shown: formatNumber(count), model: newest.number + 1 })
         : t("ui.learn.button_normal", { count, shown: formatNumber(count) });
@@ -368,6 +367,9 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
         learnable = learnsKind(answer.families, type);
       }
       info = learnable ? await api(`${base}/models`, { quiet: true }) : { models: [], state: null };
+      if (type === "anomaly" && learnable) {
+        normalId = (await api(`${base}/classes`, { quiet: true })).find((item) => item.reserved === true)?.id ?? null;
+      }
     } catch (error) {
       return;
     }

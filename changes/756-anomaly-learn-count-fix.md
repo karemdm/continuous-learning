@@ -1,0 +1,1 @@
+- Anomaly Learn button: counts the Normal images from the reserved Normal class (it showed 0), and 0 reads right in Portuguese (#653).

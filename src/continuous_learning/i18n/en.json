@@ -1076,6 +1076,8 @@
   "ui.learn.button": "Learn and suggest",
   "ui.learn.help": "Learn from your examples and suggest a class for the images nobody has labeled. A suggestion is never a label until you accept it.",
   "ui.learn.button_again": "Learn again (m{model})",
+  "ui.learn.button_normal.zero": "Learn from 0 Normal images",
+  "ui.learn.button_again_normal.zero": "Learn again from 0 Normal images (m{model})",
   "ui.learn.button_normal.one": "Learn from {shown} Normal image",
   "ui.learn.button_normal.other": "Learn from {shown} Normal images",
   "ui.learn.button_again_normal.one": "Learn again from {shown} Normal image (m{model})",

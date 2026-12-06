@@ -3912,6 +3912,7 @@ def test_the_learn_button_of_the_anomaly_type_counts_its_normal_images():
     panel = read_static("js", "components", "learn-panel.js")
     assert 'type === "anomaly" && state' in panel
     assert "item.reserved === true" in panel
+    assert "state.per_class[normalId]" in panel
     assert 't("ui.learn.button_normal", { count, shown: formatNumber(count) })' in panel
     assert 't("ui.learn.button_again_normal"' in panel
     assert "learnLabel(newest, state)" in panel

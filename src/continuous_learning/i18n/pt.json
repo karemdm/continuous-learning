@@ -1076,6 +1076,8 @@
   "ui.learn.button": "Aprender e sugerir",
   "ui.learn.help": "Aprende com os seus exemplos e sugere uma classe para as imagens sem rótulo. Uma sugestão nunca vira rótulo até você aceitar.",
   "ui.learn.button_again": "Aprender de novo (m{model})",
+  "ui.learn.button_normal.zero": "Aprender com 0 imagens Normal",
+  "ui.learn.button_again_normal.zero": "Aprender de novo com 0 imagens Normal (m{model})",
   "ui.learn.button_normal.one": "Aprender com {shown} imagem Normal",
   "ui.learn.button_normal.other": "Aprender com {shown} imagens Normal",
   "ui.learn.button_again_normal.one": "Aprender de novo com {shown} imagem Normal (m{model})",
