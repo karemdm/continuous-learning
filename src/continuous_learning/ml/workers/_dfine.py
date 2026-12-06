@@ -34,6 +34,7 @@ class DFineEngine(RfDetrEngine):  # type: ignore[misc,unused-ignore]  # a siblin
     CONFIG_CLASS = "DFineConfig"
     MODEL_CLASS = "DFineForObjectDetection"
     BACKBONE_FACTOR = BACKBONE_LR_FACTOR
+    LAYER_DECAY = 1.0  # the HGNetV2 backbone learns at one rate
     KEEP_CLASS_ROWS = False  # the new class heads of D-FINE already learn from the start
 
     def fit_size(self, asked: int) -> int:

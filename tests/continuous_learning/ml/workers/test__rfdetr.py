@@ -88,19 +88,76 @@ def test_a_parameter_finds_its_tensor_in_the_layout_of_the_authors():
     assert _rfdetr.checkpoint_name("model.missing", checkpoint) is None
 
 
-def test_a_class_head_of_another_size_starts_from_the_pretrained_rows():
+def test_a_class_head_of_another_size_starts_from_the_chosen_pretrained_rows():
     torch = pytest.importorskip("torch")
-    model = torch.nn.ModuleDict({"head": torch.nn.Linear(4, 5), "other": torch.nn.Linear(4, 2)})
+    model = torch.nn.ModuleDict({"head": torch.nn.Linear(4, 3), "other": torch.nn.Linear(4, 2)})
     rows = torch.arange(12, dtype=torch.float32).reshape(3, 4)
     checkpoint = {"head.weight": rows, "head.bias": torch.tensor([7.0, 8.0, 9.0]), "other.weight": rows}
-    _rfdetr.keep_class_rows(torch, model, checkpoint, ["head.weight", "head.bias", "other.weight"])
-    assert torch.equal(model["head"].weight, torch.cat([rows, rows[:2]]))  # repeated past the 3 rows
-    assert model["head"].bias.tolist() == [7.0, 8.0, 9.0, 7.0, 8.0]
-    assert torch.equal(model["other"].weight, rows[:2])
-    model = torch.nn.ModuleDict({"other": torch.nn.Linear(3, 2)})
-    before = model["other"].weight.detach().clone()
-    _rfdetr.keep_class_rows(torch, model, checkpoint, ["other.weight"])  # another width: left as it is
-    assert torch.equal(model["other"].weight, before)
+    other = model["other"].weight.detach().clone()
+    _rfdetr.keep_class_rows(torch, model, checkpoint, ["head.weight", "head.bias", "other.weight"], [2, 0, 2])
+    assert torch.equal(model["head"].weight, rows[[2, 0, 2]])
+    assert model["head"].bias.tolist() == [9.0, 7.0, 9.0]
+    assert torch.equal(model["other"].weight, other)  # two rows for three classes: left as it is
+    model = torch.nn.ModuleDict({"head": torch.nn.Linear(3, 3)})
+    before = model["head"].weight.detach().clone()
+    _rfdetr.keep_class_rows(torch, model, checkpoint, ["head.weight"], [0, 1, 2])  # another width
+    assert torch.equal(model["head"].weight, before)
+
+
+def test_the_backbone_learns_slower_the_closer_a_parameter_is_to_the_image():
+    embeddings = _rfdetr.layer_factor("model.backbone.backbone.embeddings.patch_embeddings.weight", 12, 0.8)
+    first = _rfdetr.layer_factor("model.backbone.backbone.encoder.layer.0.mlp.fc1.weight", 12, 0.8)
+    last = _rfdetr.layer_factor("model.backbone.backbone.encoder.layer.11.mlp.fc1.weight", 12, 0.8)
+    projector = _rfdetr.layer_factor("model.backbone.projector.projector_layer.conv1.conv.weight", 12, 0.8)
+    assert embeddings == pytest.approx(0.8**13) and first == pytest.approx(0.8**12)
+    assert last == pytest.approx(0.8) and projector == 1.0
+    assert _rfdetr.layer_factor("model.backbone.backbone.embeddings.cls_token", 12, 1.0) == 1.0
+
+
+@pytest.mark.ml
+def test_the_optimiser_gives_the_embeddings_the_lowest_rate_and_the_heads_the_base_rate():
+    pytest.importorskip("transformers")
+    component = Components().get("rfdetr")
+    config = component.variant_config(component.variant("nano"))
+    config.pop("resolution")
+    spec = {"component": {"detector": {"config": config}}, "test": {"random_weights": True}}
+    engine = _rfdetr.RfDetrEngine(spec)
+    engine.build(["c001"], pretrained=False)
+    rates = {id(item): group["lr"] for group in engine.optimizer.param_groups for item in group["params"]}
+    named = dict(engine.model.named_parameters())
+    patch = named["model.backbone.backbone.embeddings.patch_embeddings.projection.weight"]
+    assert rates[id(patch)] == pytest.approx(1e-4 * 1.5 * 0.8**13)
+    assert rates[id(named["class_embed.weight"])] == pytest.approx(1e-4)
+
+
+def test_the_pretrained_head_size_is_read_from_the_checkpoint():
+    checkpoint = {
+        "class_embed.weight": np.zeros((91, 4)),
+        "transformer.enc_out_class_embed.0.bias": np.zeros(91),
+    }
+    assert _rfdetr.head_rows(checkpoint, ["model.enc_out_class_embed.0.bias"]) == 91
+    assert _rfdetr.head_rows(checkpoint, ["model.missing"]) == 0
+
+
+def test_the_iou_of_centre_boxes():
+    boxes = np.array([[0.5, 0.5, 0.2, 0.2], [0.9, 0.9, 0.1, 0.1]], np.float32)
+    truth = np.array([[0.5, 0.5, 0.2, 0.2], [0.55, 0.5, 0.2, 0.2]], np.float32)
+    overlap = _rfdetr.centre_iou(boxes, truth)
+    assert overlap.shape == (2, 2)
+    assert overlap[0].tolist() == pytest.approx([1.0, 0.03 / 0.05])
+    assert overlap[1].tolist() == pytest.approx([0.0, 0.0])
+
+
+def test_each_class_starts_from_the_pretrained_class_that_scores_its_boxes_highest():
+    boxes = np.array([[0.2, 0.2, 0.2, 0.2], [0.7, 0.7, 0.2, 0.2], [0.5, 0.5, 0.9, 0.9]], np.float32)
+    scores = np.array([[0.1, 0.9, 0.0, 0.2], [0.0, 0.1, 0.1, 0.8], [0.9, 0.9, 0.9, 0.9]], np.float32)
+    truth = np.array([[0.21, 0.2, 0.2, 0.2], [0.7, 0.69, 0.2, 0.2]], np.float32)
+    rows = _rfdetr.pick_rows([(scores, boxes)], [(truth, np.array([0, 1]))], classes=3, sources=4)
+    assert rows == [1, 3, 2]  # class 2 has no box: the first rows, as the authors do
+    far = np.array([[0.9, 0.1, 0.05, 0.05]], np.float32)  # no query covers it: no vote
+    assert _rfdetr.pick_rows([(scores, boxes)], [(far, np.array([0]))], classes=1, sources=4) == [0]
+    empty = (np.zeros((0, 4), np.float32), np.zeros(0, np.int64))
+    assert _rfdetr.pick_rows([(scores, boxes)], [empty], classes=5, sources=4) == [0, 1, 2, 3, 0]
 
 
 @pytest.mark.ml
@@ -134,3 +191,10 @@ def test_a_checkpoint_in_the_layout_of_the_authors_loads_with_new_class_heads(tm
     for group in range(config["group_detr"]):
         name = f"model.enc_out_class_embed.{group}.weight"
         assert torch.equal(loaded[name], expected[name][:1])
+    # with training images, each class starts from the pretrained row that scores its boxes highest
+    pixels = np.random.default_rng(0).normal(size=(3, size, size)).astype(np.float32)
+    whole = np.array([[0.5, 0.5, 1.0, 1.0]], np.float32)  # any query of the image covers part of it
+    engine.build(["c001", "c002"], pretrained=True, examples=[(pixels, (whole, np.array([1])))])
+    assert len(engine.rows) == 2 and engine.rows[0] == 0 and 0 <= engine.rows[1] < 3
+    loaded = engine.model.state_dict()
+    assert torch.equal(loaded["class_embed.weight"], expected["class_embed.weight"][engine.rows])

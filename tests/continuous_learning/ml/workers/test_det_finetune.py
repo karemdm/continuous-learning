@@ -150,6 +150,37 @@ def test_an_unreadable_training_image_is_warned_and_skipped(tmp_path):
     assert out.getvalue().count('"bad_image"') >= 2
 
 
+class RecordingEngine(worker.FakeEngine):
+    """The NumPy engine, keeping the row examples each ``build`` got."""
+
+    def build(self, classes, pretrained, start=None, examples=None):
+        self.given = list(examples or [])
+        super().build(classes, pretrained, start, examples)
+
+
+def test_the_row_examples_are_the_first_readable_training_images_with_their_centre_boxes(tmp_path):
+    family = worker.Family(spec_of(tmp_path))
+    samples = family.samples(worker.read_lines(Path(family.inputs["dataset"])))
+    Path(samples[0][0]["path"]).unlink()  # unreadable: skipped
+    samples.append(
+        ({"path": str(tmp_path / "none.png")}, np.zeros((0, 4), np.float32), np.zeros(0, np.int64))
+    )
+    examples = family.row_examples(samples)
+    assert len(examples) == 3 and examples[0][0].shape == (3, family.engine.size, family.engine.size)
+    centres, labels = examples[0][1]
+    assert centres[0].tolist() == pytest.approx([0.25, 0.4, 0.3, 0.4]) and labels.tolist() == [0]
+    assert len(family.row_examples(samples[1:3] * 10)) == worker.ROW_EXAMPLES
+
+
+def test_fit_gives_the_network_the_row_examples_of_the_training_images(tmp_path):
+    spec = spec_of(tmp_path)
+    family = worker.Family(spec)
+    family.engine = RecordingEngine(spec)
+    live, _ = session()
+    family.fit(live)
+    assert len(family.engine.given) == 4
+
+
 def test_map50_counts_a_duplicate_as_a_false_positive():
     truth = {"a": (np.array([[0.1, 0.1, 0.2, 0.2]], np.float32), np.array([0]))}
     box = np.array([[0.1, 0.1, 0.2, 0.2], [0.1, 0.1, 0.2, 0.2]], np.float32)

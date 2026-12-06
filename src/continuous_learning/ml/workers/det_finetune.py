@@ -67,6 +67,7 @@ EXPORT_BATCH = 2
 EFFECTIVE_BATCH = 16  # images per optimiser step on a large set, accumulating the batches
 STEPS_PER_EPOCH = 4  # a small set still gets at least about this many optimiser steps an epoch
 MIN_STEPS = 300  # optimiser steps a training makes at least: a new class head needs hundreds
+ROW_EXAMPLES = 8  # training images the network reads to pick the pretrained class rows of each class
 ENGINES: dict[str, type[_rfdetr.RfDetrEngine]] = {"rfdetr": _rfdetr.RfDetrEngine, "dfine": _dfine.DFineEngine}
 Target = tuple[np.ndarray, np.ndarray]
 Found = tuple[np.ndarray, np.ndarray, np.ndarray]
@@ -120,8 +121,14 @@ class Engine(Protocol):
     def plan(self, accumulate: int, epochs: int) -> None:
         """Set the batches per optimiser step and the epochs of the schedule, before ``build``."""
 
-    def build(self, classes: list[str], pretrained: bool, start: Path | None = None) -> None:
-        """Build the network for the classes (from ``start`` on a warm start)."""
+    def build(
+        self,
+        classes: list[str],
+        pretrained: bool,
+        start: Path | None = None,
+        examples: list[tuple[np.ndarray, Target]] | None = None,
+    ) -> None:
+        """Build the network for the classes (from ``start`` on a warm start; ``examples`` pick the rows)."""
 
     def train_step(self, pixels: np.ndarray, targets: list[Target]) -> float:
         """Learn from one batch and give its loss."""
@@ -174,13 +181,20 @@ class FakeEngine:
         self.seen = np.zeros(0, np.float32)
         self.planned = (1, 1)
 
-    def build(self, classes: list[str], pretrained: bool, start: Path | None = None) -> None:
+    def build(
+        self,
+        classes: list[str],
+        pretrained: bool,
+        start: Path | None = None,
+        examples: list[tuple[np.ndarray, Target]] | None = None,
+    ) -> None:
         """Start with no knowledge of the classes, or with the means of an earlier version.
 
         Args:
             classes: the class ids.
             pretrained: ignored.
             start: the ``model.npz`` of an earlier version with the same classes (a warm start).
+            examples: ignored.
         """
         count = len(classes)
         self.boxes = np.tile(np.asarray([[0.25, 0.25, 0.5, 0.5]], np.float32), (count, 1))
@@ -613,6 +627,31 @@ class Family:
         items = [{"id": str(line["image_id"]), "path": str(line["path"])} for line, _, _ in samples]
         return items, {str(line["image_id"]): (boxes, labels) for line, boxes, labels in samples}
 
+    def row_examples(
+        self, samples: list[tuple[dict[str, Any], np.ndarray, np.ndarray]]
+    ) -> list[tuple[np.ndarray, Target]]:
+        """Read the first training images with boxes, for the network to pick the pretrained class rows.
+
+        Args:
+            samples: the training images and their boxes.
+
+        Returns:
+            Up to ``ROW_EXAMPLES`` pairs of the image ``(3, size, size)`` and its relative ``(cx, cy, w, h)``
+            boxes with their class numbers; an image that cannot be read is skipped.
+        """
+        examples: list[tuple[np.ndarray, Target]] = []
+        for line, boxes, labels in samples:
+            if len(examples) >= ROW_EXAMPLES:
+                break
+            if not len(boxes):
+                continue
+            try:
+                pixels = self.pixels(str(line["path"]), False)
+            except (OSError, ValueError, Image.DecompressionBombError):
+                continue
+            examples.append((pixels, (to_centres(boxes), labels)))
+        return examples
+
     def fit(self, session: Any) -> dict[str, Any]:
         """Fine-tune, keep the best epoch on the validation boxes, write the weights and the predictions.
 
@@ -630,7 +669,9 @@ class Family:
         patience = int(self.params.get("patience", 0))
         epochs, floor = planned_epochs(asked, len(samples), self.batch_size, self.min_steps)
         self.engine.plan(accumulation(len(samples), self.batch_size), epochs)
-        self.engine.build(self.classes, pretrained=True, start=self.start_weights(session))
+        start = self.start_weights(session)
+        examples = self.row_examples(samples) if start is None else []
+        self.engine.build(self.classes, pretrained=True, start=start, examples=examples)
         history: list[dict[str, Any]] = []
         best: tuple[float, int, Any] | None = None
         session.log(f"{len(samples)} training images, {len(check_items)} validation images, {epochs} epochs")
