@@ -296,5 +296,8 @@ export function referenceCell(card) {
   if (status === "measured") {
     return boxes ? t("ui.models.versions.measured_boxes", { value: rangeText(measure.map50), n }) : t("ui.models.versions.measured", { value: rangeText(measure.macro_f1), n });
   }
+  if (status === "not_enough_data" && isAnomalyCard(card)) {
+    return t("ui.models.versions.not_enough_anomaly", { normal: formatNumber(measure.normal ?? 0), abnormal: formatNumber(measure.abnormal ?? 0), floor: formatNumber(measure.floor ?? 0) });
+  }
   return status === "not_enough_data" ? t("ui.models.versions.not_enough", { n }) : t("ui.models.versions.no_reference");
 }

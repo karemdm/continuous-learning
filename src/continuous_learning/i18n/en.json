@@ -1449,6 +1449,7 @@
   "ui.models.versions.measured": "macro-F1 {value} · n {n}",
   "ui.models.versions.no_reference": "No images kept to measure",
   "ui.models.versions.not_enough": "Not enough data (n {n})",
+  "ui.models.versions.not_enough_anomaly": "Not enough data: {normal} Normal and {abnormal} abnormal images kept to measure, {floor} of each needed",
   "ui.models.versions.val_loo_help": "Each example is answered by the others. It shows whether the examples agree with each other; it is not the measure, which is the column of the images kept to measure.",
   "ui.models.versions.measured_boxes": "mAP50 {value} · n {n}",
   "ui.models.versions.measured_anomaly": "AUROC {value} · n {normal} Normal, {abnormal} abnormal",

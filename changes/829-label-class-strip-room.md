@@ -1,0 +1,1 @@
+- Label (classification): the strip of a suggestion no longer starts with the 'no label yet' sentence, so the chip and the note of the rejected classes are not cut at 900 px (#829).

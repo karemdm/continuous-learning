@@ -1449,6 +1449,7 @@
   "ui.models.versions.measured": "macro-F1 {value} · n {n}",
   "ui.models.versions.no_reference": "Sem imagens reservadas para medir",
   "ui.models.versions.not_enough": "Dados insuficientes (n {n})",
+  "ui.models.versions.not_enough_anomaly": "Dados insuficientes: {normal} imagens Normal e {abnormal} anômalas reservadas para medir, são necessárias {floor} de cada",
   "ui.models.versions.val_loo_help": "Cada exemplo é respondido pelos outros. Mostra se os exemplos concordam entre si, não é a medida: a medida é a coluna das imagens reservadas.",
   "ui.models.versions.measured_boxes": "mAP50 {value} · n {n}",
   "ui.models.versions.measured_anomaly": "AUROC {value} · n {normal} Normal, {abnormal} anômalas",

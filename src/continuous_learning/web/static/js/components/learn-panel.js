@@ -135,7 +135,7 @@ export function askConsent(params, accept = "ui.learn.consent.accept", name = ""
  * @returns {string} for example "m2 learned from 8 examples (k-NN)."
  */
 export function learnedText(card) {
-  const head = t(NAMES[card.approach === "finetune" ? "finetune" : card.head?.head] ?? "ui.learn.head.prototype");
+  const head = t(NAMES[headKind(card)] ?? "ui.learn.head.prototype");
   return t("ui.learn.summary.learned", { model: card.number, examples: card.support?.n ?? 0, head });
 }
 

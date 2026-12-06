@@ -4072,6 +4072,13 @@ def test_the_check_note_has_its_own_line_at_any_width():
     assert "note.dataset.kind = CHECK_NOTE" in screen
 
 
+def test_the_strip_of_a_suggestion_drops_the_no_label_sentence_to_give_room_to_the_chip_and_the_note():
+    # issue #829: at 900 px the sentence took the room and the chip and the rejection note were cut
+    screen = read_static("js", "components", "label-screen.js")
+    assert "strip(guess, guessed), answerButtons(guessed), rejectedLine(guess, guessed)" in screen
+    assert ': [el("span", { class: "current-state", text: t("ui.label.current.none") })]' in screen
+
+
 def test_the_segmentation_hud_stays_on_one_line_and_clear_of_the_card_and_the_tool_grid():
     """HUD: one line from 768 px (#699), is at the top on a phone (#711), the grid hides the hint (#700)."""
     label = read_static("css", "label.css")
@@ -4112,3 +4119,20 @@ def test_the_box_screen_repaints_every_text_when_the_language_changes():
         and "paintStrip();" in handler
     )
     assert "function paintHelp()" in screen
+
+
+def test_an_anomaly_version_is_named_by_its_bank_in_the_train_panel():
+    """Issue #806: a version without a head said "prototype"; it is the bank of Normal patches."""
+    panel = read_static("js", "components", "learn-panel.js")
+    text = panel[panel.index("export function learnedText(card) {") :]
+    assert "NAMES[headKind(card)]" in text[: text.index("\n}\n")]
+    assert "card.head?.head] ??" not in text[: text.index("\n}\n")]
+
+
+def test_an_anomaly_version_without_enough_data_says_how_many_images_each_side_needs():
+    """Issue #807: the row said "Not enough data (35)", a bare count of the reserved images."""
+    card = read_static("js", "components", "version-card.js")
+    cell = card[card.index("export function referenceCell(card) {") :]
+    cell = cell[: cell.index("\n}\n")]
+    assert 'status === "not_enough_data" && isAnomalyCard(card)' in cell
+    assert "ui.models.versions.not_enough_anomaly" in cell and "floor: formatNumber(measure.floor" in cell
