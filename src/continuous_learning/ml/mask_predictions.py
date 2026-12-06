@@ -309,9 +309,9 @@ def region_class_map(
 ) -> ClassMap:
     """Stretch the probabilities to the image and give each pixel a class.
 
-    threshold of the class; it is ``BACKGROUND`` when none does. The upsampling is bilinear and done in bands of
-    rows, so a large image is never held with all its classes as floats.
-    rows, so a large image is never held with all its classes as floats.
+    A pixel takes the class of the highest probability among the classes whose probability reaches the
+    threshold of the class; it is ``BACKGROUND`` when none does. The upsampling is bilinear and done in
+    bands of rows, so a large image is never held with all its classes as floats.
 
     Args:
         region: the probabilities of the image.
