@@ -1,0 +1,1 @@
+- Anomaly: exporting a version says the anomaly type has no ONNX export instead of asking to learn again (#803).
