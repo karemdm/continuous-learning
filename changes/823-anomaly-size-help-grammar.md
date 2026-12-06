@@ -1,0 +1,1 @@
+- Anomaly family: the Portuguese help of the image size reads "custa cerca do dobro do tempo" (#823).

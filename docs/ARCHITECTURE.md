@@ -2,8 +2,7 @@
 
 Design of Continuous Learning: components, on-disk data, model versions, job queue, worker protocol, API,
 frontend, performance budgets, install extras, testing and CI. Evidence is in [RESEARCH.md](RESEARCH.md),
-user-facing behaviour in [UX.md](UX.md), models, families and evaluation in [models/](models/README.md). Parts
-that are not built yet are marked **planned**; the rest describes what the application does today.
+user-facing behaviour in [UX.md](UX.md), models, families and evaluation in [models/](models/README.md). The documents describe what the application does today.
 
 Naming: product **Continuous Learning**, repository `continuous-learning`, Python package
 `continuous_learning`, CLI `continuous-learning` (alias `cl`), environment variables `CONTINUOUS_LEARNING_*`,
@@ -1488,7 +1487,6 @@ GitHub Actions jobs:
 |---|---|
 | `checks` | ruff check + format, mypy strict, pytest with coverage over 80% (`-m "not ml and not integration"`); ubuntu and windows on Python 3.12 on every pull request, plus macOS on every push to `main` (its runners often queue for long, so it does not hold pull requests); checkout and temp directory in a path with accents and spaces |
 | `package` | build the wheel, version from setuptools-scm, venv without extras, `continuous-learning --version`, start the server, fetch the pages, assert `sys.modules` has no torch |
-| `ui` | planned, not in the workflow yet: node:test + jsdom, Playwright with the runner's Chrome |
 | `ml-workers` | torch CPU, `-m ml`, no skip for missing packages, own coverage of at least 75% (planned with the workers); Windows weekly and non-blocking |
 | `slow` | weekly statistical tests |
 

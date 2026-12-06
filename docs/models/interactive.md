@@ -59,16 +59,6 @@ commit, with `hydra-core` and `iopath`), not the third-party `sam2` package of P
 | Family id | Network | Licence | Size | CPU / GPU | ONNX | Notes | Status |
 |---|---|---|---|---|---|---|---|
 | `int-sam21` | SAM 2.1 tiny, small, base+, large | Apache-2.0 code and weights [Fact] | tiny 38.9 M [Fact] | tiny, small / all | encoder and decoder separately; official OpenVINO notebook [Fact] | default; [card](../../src/continuous_learning/ml/families/int-sam21/README.md) | available |
-| `int-mobilesam` | MobileSAM | Code Apache-2.0; weights [Verify] | 9.66 M [Fact] | good / good | export script [Fact] | fast mode; COCO mask AP 39.4 vs 46.1 for SAM [Fact] | planned |
-| `int-efficientsam` | EfficientSAM Ti, S | Apache-2.0; weights [Verify] | [Verify] | good / good | official ONNX [Fact] | | planned |
-| `int-efficientvitsam` | EfficientViT-SAM L0 | Apache-2.0 [Fact] | 34.8 M [Fact] | unmeasured / good | [Verify] | | planned |
-| `int-edgesam` | EdgeSAM | NTU S-Lab License 1.0: research only [Fact] | 9.6 M [Fact] | good / good | [Verify] | licence flagged | planned |
-| `int-samhq` | SAM-HQ (B, L, H, Light ViT-Tiny, SAM 2.1 HQ large) | Apache-2.0 code and weights, not gated [Fact] | Light about 10 M [Estimate] | tiny / all | [Verify] | sharper thin structures and edges | planned (#473) |
-| `int-edgetam` | EdgeTAM | Apache-2.0 code and weights, not gated [Fact] | [Verify] | good / good | [Verify] | SAM 2 compatible; 22x faster than SAM 2 on video [Fact] | planned (#474) |
-| `int-simpleclick` | SimpleClick ViT-B, L, H | MIT code [Fact]; weights on Google Drive, licence unverified | B about 86 M [Estimate] | B slow / good | [Verify] | click-only with refinement; no cached embedding | planned (#476) |
-| `int-segnext` | SegNext `vitb_sax1`, `vitb_sax2`, `vitb_sax2_ft` | MIT code [Fact]; weights on Google Drive, licence unverified | 408 to 435 M files [Fact] | [Verify] / good | [Verify] | click, box and scribble prompts | planned (#477) |
-| `int-efficienttam` | EfficientTAM Tiny, Small | Apache-2.0 code and weights, not gated [Fact] | [Verify] | good / good | [Verify] | SAM 2 style; keep only if `bench` beats `int-edgetam` | planned (#478) |
-| `int-sam3` | SAM 3 | SAM License, gated [Fact] | 0.9 B | no (about 8.5 s per image [Verify]) / good | [Verify] | | planned |
 
 Parameters: `variant`, `multimask` (on: three candidates, the person picks). An accepted mask stays a mask; the
 labels API converts a mask to a polygon with a tolerance when one is needed.

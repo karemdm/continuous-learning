@@ -27,8 +27,8 @@ the application: what it does, how it is built, the models it uses and how to wo
 | Click-to-segment | Click on an object and SAM 2.1 (`int-sam21`) proposes its mask: positive and negative clicks or a box, three candidates to choose from, accept or discard; the image is encoded once and the next one ahead; a +/- toggle on a phone | available for segmentation |
 | Detection by example | Find boxes from a few drawn ones with no training: SAM 2.1 and DINOv2 (`det-matching-ntt`) or OWLv2 (`det-matching-owlv2`, experimental); thresholds and the Likely level are calibrated on the examples; learns again on its own after enough new images | available for detection |
 | Regions by example | The class of each pixel from a few masks, without training the network: DINOv2 describes every patch and a small head learns the classes (`sem-memory-dense`); a threshold per class chosen on the examples; good for stains, corrosion and opacities | available for segmentation |
-| Anomaly | Defects learned from normal images (the anomaly type can be added with the reserved class Normal; its family is not offered yet) | planned |
-| Fine-tuning and ONNX export | Detection: fine-tune RF-DETR (`det-finetune-rfdetr`) or D-FINE (`det-finetune-dfine`), both experimental, on all your boxes with full replay, warm start from the previous version, and export of the model to ONNX; other annotation types | available for detection; planned for other types |
+| Anomaly | Defects learned from normal images: the anomaly type, with the reserved class Normal, scores how far each image and region is from the normal ones (`ano-anomalydino`, k-NN of DINOv2 patches) | available for anomaly |
+| Fine-tuning and ONNX export | Detection: fine-tune RF-DETR (`det-finetune-rfdetr`) or D-FINE (`det-finetune-dfine`), both experimental, on all your boxes with full replay, warm start from the previous version, and export of the model to ONNX | available for detection |
 
 Key ideas: a frozen foundation backbone (DINOv2) turns each image into an embedding that is computed once and
 cached, and a light head refits in milliseconds, so every labelled image is kept and nothing is forgotten;
@@ -105,7 +105,7 @@ open a workspace at a time. `--open` opens the browser on **Projects**. The inte
 
 ## Quick start
 
-1. **Create a project** (name, description and the annotation types: image classification and detection with boxes).
+1. **Create a project** (name, description and the annotation type: image classification, detection with boxes, segmentation, or anomaly).
 2. **Add the classes** the model should tell apart (open the project; give each one a colour).
 3. **Import images** in **Data**: choose files, drop files or a whole folder anywhere on the page, or type the path of a
    a folder. A progress bar (with the time left and a safe Cancel) is followed by a report with the

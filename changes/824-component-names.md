@@ -1,0 +1,1 @@
+- App settings, Components and caches: every installed component shows a readable name in Portuguese and English, including D-FINE, RF-DETR and detection by example (OWLv2), instead of the raw extra name (#824).

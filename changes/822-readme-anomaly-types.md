@@ -1,0 +1,1 @@
+- README: the anomaly type is listed as available with the family `ano-anomalydino`, and the Quick start names the four annotation types (classification, detection, segmentation and anomaly); the models tables show AnomalyDINO as available and list only the families and types the application has (#822).

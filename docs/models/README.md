@@ -62,34 +62,13 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Classification | memory | DINOv2 + automatic head | Apache-2.0 | good | GPU ViT-B/14, CPU ViT-S/14 | available |
 | Classification | memory | SigLIP 2 ViT-B/16 + automatic head | Apache-2.0 | slow | ViT-B/16 on every device | available |
 | Classification | memory | ConvNeXt-T / EfficientNet-B0 (timm, ImageNet) + automatic head | Apache-2.0 | good | ConvNeXt-T on every device | available |
-| Classification | memory | DINOv3 + automatic head | DINOv3 License; timm copies ungated, `custom` | good (S) | | planned |
 | Classification | finetune | EfficientNet-B0 or DINOv2 ViT-S/14, last blocks + linear head (timm) | Apache-2.0 | slow, warned | GPU ViT-S/14, CPU EfficientNet-B0 | available |
 | Classification | finetune | DINOv2 ViT-B/14, LoRA or last blocks + linear head | Apache-2.0 | slow, warned | LoRA, rank 8 | available |
-| Detection | derived | Boxes from regions or anomaly map | inherits | good | | planned |
 | Detection | matching | SAM 2.1 + DINOv2 (No-Time-to-Train style) | Apache-2.0 | batch only | GPU, few boxes | available |
 | Detection | matching | OWLv2 B/16 or L/14 image-conditioned, no text (`det-matching-owlv2`) | Apache-2.0 | batch only | GPU, experimental | in progress |
 | Detection | finetune | RF-DETR Nano to Large (`det-finetune-rfdetr`) | Apache-2.0 (XL/2XL: PML 1.0, not offered) | Nano, warned | GPU and CPU once there are enough boxes | in progress |
 | Detection | finetune | D-FINE Nano to X-Large (`det-finetune-dfine`) | Apache-2.0 (COCO weights only) | Nano, warned | GPU and CPU once there are enough boxes | in progress |
-| Detection | matching | SAM 3 exemplars | SAM License, gated | not viable | | planned |
-| Instance seg. | derived | Detector boxes + SAM 2.1 box prompt | Apache-2.0 | batch only | GPU and CPU | planned |
-| Instance seg. | matching | SAM 2.1 + DINOv2 (No-Time-to-Train style) | Apache-2.0 | batch only | | planned |
-| Instance seg. | finetune | RF-DETR segmentation head | Apache-2.0 [Verify] | slow, warned | | planned |
-| Instance seg. | finetune | Mask R-CNN (torchvision) | BSD-3 code; COCO weights [Verify] | slow, warned | | planned |
-| Semantic seg. | memory | Dense linear / MLP head on DINOv2 patches | Apache-2.0 | good at 448 px | GPU ViT-B/14, CPU ViT-S/14 | planned |
-| Semantic seg. | matching | Patch k-NN on labelled patches | Apache-2.0 | good | | planned |
-| Semantic seg. | finetune | U-Net (segmentation_models_pytorch) | MIT [Verify]; encoder weights per checkpoint [Verify] | slow, warned | | planned |
-| Semantic seg. | finetune | SegFormer | NVIDIA non-commercial licence [Verify]: research only | slow, warned | | planned |
-| Semantic seg. | matching | INSID3 (in-context, frozen DINOv3) | Code Apache-2.0; DINOv3 timm copies ungated, `custom` licence | slow | | planned |
-| Anomaly | normal_only | AnomalyDINO (patch k-NN on DINOv2) | Apache-2.0 | good at 448 px | GPU and CPU | planned |
-| Anomaly | normal_only | PatchCore (own implementation or Anomalib) | Apache-2.0 | fair | | planned |
-| Anomaly | normal_only | PaDiM / EfficientAD (Anomalib) | Apache-2.0 (Anomalib); EfficientAD weights [Verify] | fair | | planned |
-| Anomaly | derived | Defect type: anomaly region + classification memory | inherits | good | | planned |
-| Interactive | n/a | SAM 2.1 tiny / small / base+ / large | Apache-2.0 | tiny, small | GPU small, CPU tiny | planned |
-| Interactive | n/a | MobileSAM | Code Apache-2.0; weights [Verify] | good | | planned |
-| Interactive | n/a | EfficientSAM Ti / S | Apache-2.0; weights [Verify] | good | | planned |
-| Interactive | n/a | EfficientViT-SAM L0 | Apache-2.0 | unmeasured | | planned |
-| Interactive | n/a | EdgeSAM | NTU S-Lab License 1.0: research only | good | | planned |
-| Interactive | n/a | SAM 3 | SAM License, gated | not viable | | planned |
+| Anomaly | normal_only | AnomalyDINO (patch k-NN on DINOv2) | Apache-2.0 | good at 448 px | GPU and CPU | available |
 
 Never integrated: DINOv2 XRay-DINO and Cell-DINO weights (FAIR Noncommercial), cloud-only detectors (DINO-X, T-Rex2,
 Grounding DINO 1.5/1.6: data would leave the machine). Ultralytics YOLO-seg (AGPL-3.0) and Matcher (academic only) are

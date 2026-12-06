@@ -40,7 +40,7 @@
         "type": "integer", "enum": [224, 448, 672], "default": 448,
         "x-label": {"pt": "Tamanho", "en": "Size"},
         "x-help": {
-          "pt": "Lado da imagem que a rede vê. 672 acha defeitos menores e custa cerca de o dobro do tempo.",
+          "pt": "Lado da imagem que a rede vê. 672 acha defeitos menores e custa cerca do dobro do tempo.",
           "en": "Side of the image the network sees. 672 finds smaller defects and takes about twice the time."
         },
         "x-default-by-device": {"cpu": 448, "cuda": 672, "mps": 448}
