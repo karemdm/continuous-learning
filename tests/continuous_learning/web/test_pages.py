@@ -3942,3 +3942,15 @@ def test_the_label_header_wraps_before_the_progress_meets_the_learn_button_and_t
     assert "@media (max-width: 1399px) { .label-head { flex-wrap: wrap; }" in css
     assert ".info-list .suggest-chip { flex-wrap: wrap;" in css
     assert ".info-list .suggest-name { overflow: visible;" in css
+
+
+@needs_node
+def test_a_run_of_the_anomaly_type_shows_the_image_auroc_not_the_macro_f1():
+    anomaly = (
+        "{status: 'measured', n: 14, normal: 10, abnormal: 4, auroc: {value: 0.91, low: 0.7, high: 1.0}}"
+    )
+    expression = f"[primaryOf({anomaly}), primaryOf({{status: 'not_enough_data'}}).key]"
+    primary, other = node_json(("components", "run-list.js"), "primaryOf", expression)
+    assert primary["key"] == "ui.models.compare.auroc" and primary["n"] == 14
+    assert primary["estimate"]["value"] == 0.91
+    assert other == "ui.evaluate.macro"
