@@ -1,0 +1,1 @@
+- Tests of the segmentation export read annotations.json and the run-length of masks and polygons with holes through the COCO API (pycocotools) instead of a hand-written decoder (#728).
