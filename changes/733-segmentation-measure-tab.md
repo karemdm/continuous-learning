@@ -1,1 +1,0 @@
-- Measure tab for segmentation: the primary numbers with their interval, the table per class, the worst images first and, for the class of each pixel, the overlay of where the model and the reference differ (#733).

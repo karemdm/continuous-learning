@@ -11,6 +11,29 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-06
+
+- Label: the popover of "Learn again on its own" opens towards the right of its button, so it is no longer cut off at the left edge of the window below 1400 px (#812).
+- Runs of the anomaly type: the note under the table names the image AUROC instead of macro-F1 (#800).
+- Label on a phone: the chip with the suggested class and level shows above Accept, Pick another class and Reject (#798).
+- Anomaly learn: the size asked for reaches the family as its resolution (it was dropped and the learning ran at the default), and 224 is a size AnomalyDINO accepts.
+- Label screen for the segmentation type: suggested masks and regions are drawn over the image and answered with Accept, Correct (another class), Reject and Undo, with the keys of the boxes and "Accept Likely in this image"; the slider and the level toggles show only when the version gives real scores, and for hard masks the bar says every suggestion is Uncertain (#766, #786).
+- Label: the legend of the score map sits at the bottom right of the image, so the undo toast at the bottom left no longer covers it.
+- Label: a letter typed while the Info tab is in front opens the Classes tab and goes into the class search.
+- Label: the image open while the first learning ends gets its chip, level, outline and score map at once, not after another image is opened.
+- Learn again on its own works for segmentation: it counts the new images marked complete and queues the training of the newest version's family (#767).
+- Models screen for segmentation: the examples are objects, a version shows its output (separate objects or class of each pixel), its measure and a Predict button, and the picker, the run card and Make current work for the type (#767).
+- Segmentation: training, prediction, the list of versions and making a version current work through the API for polygons and masks; the Learn state counts objects, and a version made current writes its mask or region suggestions (#767).
+- Segmentation review, core: a person can accept, correct (another class or edited pixels), reject and undo a suggested mask or region; a region is answered as one unit and becomes one mask object per connected part; "Accept Likely in this image" is one write; a rejected mask is kept and Forget takes it back (#766).
+- Segmentation review, routes: the suggestions of an image list their masks and regions (no pixels) with the rejections and whether the version gives scores, the pixels of a suggestion have a route, and `review` takes edited pixels in a correction; an answer to a suggestion that a newer version replaced is refused (#766).
+- The level chips of the review filter (Likely, Uncertain, Don't know) keep 44 px on a touch screen between 768 and 1099 px (#757).
+- Version card of the anomaly type: the shares at the threshold as counts (defects found, Normal images flagged) (#653).
+- UX.md: the Learn button count, Info Looks like and why, and the shares at the threshold of the anomaly card (#653).
+- Label: the header strip wraps to a second row below 1400 px so the progress text never meets the Learn button, and the suggestion chip of Info wraps its name instead of cutting it.
+- Runs of the anomaly type show the image AUROC of the version instead of the macro-F1 (#653).
+- Measure tab for segmentation: the primary numbers with their interval, the table per class, the worst images first and, for the class of each pixel, the overlay of where the model and the reference differ (#733).
+- Segmentation measure: a training measures the reference (mask mAP50 for separate objects, mIoU for the class of each pixel), writes it in the card and keeps the worst images; two read-only routes give them and the overlay of the regions (#733).
+
 ## 0.4.2 - 2026-12-06
 
 - Label header: with a task open, the title, the scope, the Learn button and the progress wrap instead of overlapping below 1100 px (a broken CSS rule).

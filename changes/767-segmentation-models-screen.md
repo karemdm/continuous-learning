@@ -1,1 +1,0 @@
-- Models screen for segmentation: the examples are objects, a version shows its output (separate objects or class of each pixel), its measure and a Predict button, and the picker, the run card and Make current work for the type (#767).

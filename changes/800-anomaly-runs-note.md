@@ -1,1 +1,0 @@
-- Runs of the anomaly type: the note under the table names the image AUROC instead of macro-F1 (#800).

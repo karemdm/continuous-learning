@@ -1,1 +1,0 @@
-- Segmentation review, core: a person can accept, correct (another class or edited pixels), reject and undo a suggested mask or region; a region is answered as one unit and becomes one mask object per connected part; "Accept Likely in this image" is one write; a rejected mask is kept and Forget takes it back (#766).

@@ -1,1 +1,0 @@
-- Version card of the anomaly type: the shares at the threshold as counts (defects found, Normal images flagged) (#653).

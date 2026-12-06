@@ -1,1 +1,0 @@
-- Label on a phone: the chip with the suggested class and level shows above Accept, Pick another class and Reject (#798).

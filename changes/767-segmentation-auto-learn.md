@@ -1,1 +1,0 @@
-- Learn again on its own works for segmentation: it counts the new images marked complete and queues the training of the newest version's family (#767).

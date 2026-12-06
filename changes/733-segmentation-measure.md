@@ -1,1 +1,0 @@
-- Segmentation measure: a training measures the reference (mask mAP50 for separate objects, mIoU for the class of each pixel), writes it in the card and keeps the worst images; two read-only routes give them and the overlay of the regions (#733).

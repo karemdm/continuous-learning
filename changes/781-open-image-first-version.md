@@ -1,1 +1,0 @@
-- Label: the image open while the first learning ends gets its chip, level, outline and score map at once, not after another image is opened.

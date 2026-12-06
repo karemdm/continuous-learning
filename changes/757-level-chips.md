@@ -1,1 +1,0 @@
-- The level chips of the review filter (Likely, Uncertain, Don't know) keep 44 px on a touch screen between 768 and 1099 px (#757).

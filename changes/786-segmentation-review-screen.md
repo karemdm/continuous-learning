@@ -1,1 +1,0 @@
-- Label screen for the segmentation type: suggested masks and regions are drawn over the image and answered with Accept, Correct (another class), Reject and Undo, with the keys of the boxes and "Accept Likely in this image"; the slider and the level toggles show only when the version gives real scores, and for hard masks the bar says every suggestion is Uncertain (#766, #786).
