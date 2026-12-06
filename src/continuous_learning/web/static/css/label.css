@@ -282,7 +282,7 @@
 .canvas-defs { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }
 .canvas-layer .anomaly-map { display: block; inline-size: 100%; block-size: 100%; }
 .canvas-layer .anomaly-map[hidden] { display: none; }
-.anomaly-legend { position: absolute; z-index: 3; inset-block-end: var(--space-2); inset-inline-start: calc(44px + var(--space-3)); inline-size: min(16rem, calc(100% - 44px - var(--space-6))); }
+.anomaly-legend { position: absolute; z-index: 3; inset-block-end: var(--space-2); inset-inline-end: var(--space-2); inline-size: min(16rem, calc(100% - 44px - var(--space-6))); }
 .anomaly-legend[hidden] { display: none; }
 @media (max-width: 767px) {  /* a phone: a compact legend at the top of the image, clear of the answer bar */
   .anomaly-legend { inset-block-end: auto; inset-block-start: var(--space-2); padding: var(--space-2); }

@@ -1,0 +1,1 @@
+- Label: the legend of the score map sits at the bottom right of the image, so the undo toast at the bottom left no longer covers it.
