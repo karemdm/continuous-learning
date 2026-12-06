@@ -1467,6 +1467,49 @@ def test_a_new_guess_skips_the_rejected_class_until_it_is_forgotten(labels, pid,
         labels.forget_rejection(pid, ids[1], 0, "c002")
 
 
+def anomaly_classes(projects, classes, pid):
+    projects.add_type(pid, "anomaly")
+    classes.add(pid, "Crack", annotation_type="anomaly")
+    found = projects.get(pid).classes_of("anomaly")
+    normal = next(item.id for item in found if item.reserved)
+    return normal, [item.id for item in found if not item.reserved]
+
+
+def side_guess(chosen, other, model):
+    top = [{"class": chosen, "score": 0.8}, {"class": other, "score": 0.2}]
+    return {**guess(chosen, model=model), "top": top}
+
+
+def test_a_rejected_abnormal_is_suggested_normal_whatever_defect_class_comes_next(
+    labels, projects, classes, pid, ids
+):
+    normal, (defect, crack) = anomaly_classes(projects, classes, pid)
+    labels.suggest_many(pid, [(ids[0], side_guess(defect, normal, 1))], annotation_type="anomaly")
+    rejected = labels.review(pid, ids[0], 0, [ReviewOp("s1", "reject")], annotation_type="anomaly")
+    labels.suggest_many(pid, [(ids[0], side_guess(crack, normal, 2))], annotation_type="anomaly")
+    shown = labels.get(pid, ids[0], annotation_type="anomaly").suggestions[0]
+    assert (shown["class"], shown["level"], shown["rejected"]) == (normal, "uncertain", [crack])
+    labels.forget_rejection(pid, ids[0], rejected.rev, defect, annotation_type="anomaly")
+    labels.suggest_many(pid, [(ids[0], side_guess(crack, normal, 3))], annotation_type="anomaly")
+    assert labels.get(pid, ids[0], annotation_type="anomaly").suggestions[0]["class"] == crack
+
+
+def test_a_rejected_normal_is_suggested_abnormal_and_both_sides_rejected_is_dont_know(
+    labels, projects, classes, pid, ids
+):
+    normal, (defect, _) = anomaly_classes(projects, classes, pid)
+    labels.suggest_many(pid, [(ids[0], side_guess(normal, defect, 1))], annotation_type="anomaly")
+    labels.review(pid, ids[0], 0, [ReviewOp("s1", "reject")], annotation_type="anomaly")
+    labels.suggest_many(pid, [(ids[0], side_guess(normal, defect, 2))], annotation_type="anomaly")
+    record = labels.get(pid, ids[0], annotation_type="anomaly")
+    assert (record.suggestions[0]["class"], record.suggestions[0]["level"]) == (defect, "uncertain")
+    labels.review(pid, ids[0], record.rev, [ReviewOp("s1", "reject")], annotation_type="anomaly")
+    labels.suggest_many(pid, [(ids[0], side_guess(defect, normal, 3))], annotation_type="anomaly")
+    shown = labels.get(pid, ids[0], annotation_type="anomaly").suggestions[0]
+    assert (shown["class"], shown["level"]) == (None, "dont_know")
+    assert labels.support(pid, annotation_type="anomaly") == {}  # a rejection is never an example
+
+
 def test_correcting_and_rejecting_a_suggestion(labels, pid, ids):
     labels.suggest_many(pid, [(ids[0], guess("c002")), (ids[1], guess("c001", "uncertain"))])
     corrected = labels.review(pid, ids[0], 0, [ReviewOp("s1", "correct", "c001")])

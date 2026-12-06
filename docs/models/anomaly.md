@@ -157,3 +157,20 @@ AUROC random reaches with 50 labels, on 2 of 3 public sets. On KolektorSDD (399 
 Magnetic Tile (1344 images) neither the unsure order nor the mix reached it; MVTec AD, the third set, was not
 available, so the goal could not be met. Labelling near the threshold finds more defect images per round,
 but it does not make the bank or the threshold better sooner than random order.
+
+### Rejections
+
+A rejection is about the side of one image, kept in `rejected_suggestions` as in classification. Rejecting an
+abnormal suggestion says "not abnormal here": every defect class counts as rejected on that image
+(`review.side_rejections`), so the next version suggests Normal there, at most Uncertain, even when it would
+name another defect class. Rejecting Normal says "not Normal here": the next version suggests its defect class,
+at most Uncertain. With both sides rejected the image is "Don't know". The id of an image is the hash of its
+bytes, so a rejection holds while the image is unchanged.
+
+A rejection is never an example: the bank is built only from the images a person labelled Normal, and the
+measure reads the scores of the images kept to measure, never the suggestions. The card counts the suggested
+images that have a rejection in `rejections`. Info > Rejected lists the rejections of the image with Forget,
+and the next version offers the side again.
+
+The 409 `suggestion_changed` guard of classification holds: an answer to a suggestion a newer version replaced
+writes nothing.

@@ -34,6 +34,12 @@ never enters the support or a head. The next suggestion of that image skips the 
 and the level is at most Uncertain (a model that was wrong here has not earned Likely here); when every class
 of ``top`` was rejected the image is "Don't know" with no class. The measure never sees the mask: it reads the
 answers of the model, not the suggestions.
+
+In the anomaly type a rejection is about the side: rejecting a defect class says "not abnormal here", so every
+defect class counts as rejected on that image (``side_rejections``) and the next version suggests Normal, at
+most Uncertain, even when it would name another defect class; rejecting Normal says "not Normal here", so the
+next version suggests its defect class, at most Uncertain. The id of an image is the hash of its bytes, so a
+rejection holds while the image is unchanged.
 """
 
 from collections import Counter
@@ -139,6 +145,22 @@ def rejected_classes(items: Iterable[dict[str, Any]], label_class: str | None = 
             found.remove(name)
         found.append(name)
     return tuple(found[-REJECTED_MAX:])
+
+
+def side_rejections(rejected: Collection[str], defect_classes: Collection[str]) -> tuple[str, ...]:
+    """Widen the rejections of an image of the anomaly type to the side they reject.
+
+    Args:
+        rejected: the classes a person rejected on the image (``rejected_classes``).
+        defect_classes: the defect classes of the type (every class but the reserved Normal).
+
+    Returns:
+        ``rejected`` as given when it names no defect class; else ``rejected`` followed by every other defect
+        class, so a rejected "abnormal" is never offered again with another defect class.
+    """
+    if not any(name in defect_classes for name in rejected):
+        return tuple(rejected)
+    return (*rejected, *(name for name in defect_classes if name not in rejected))
 
 
 def apply_rejections(guess: dict[str, Any], rejected: Collection[str]) -> dict[str, Any]:

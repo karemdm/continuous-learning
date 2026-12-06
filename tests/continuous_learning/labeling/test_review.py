@@ -19,6 +19,7 @@ from continuous_learning.labeling.review import (
     review_rank,
     shown_level_counts,
     shows_suggestion,
+    side_rejections,
 )
 
 LABELED = LabelEntry("a", 1, "c001", "human", suggested="c002", level="likely")
@@ -175,6 +176,13 @@ def test_a_class_is_offered_after_the_three_shown_ones_are_rejected():
 def test_the_stored_ranking_shows_at_most_the_top_classes():
     assert len(apply_rejections(LONG, ())["top"]) == TOP_SHOWN
     assert len(apply_rejections(LONG, ("c001",))["top"]) == TOP_SHOWN
+
+
+def test_side_rejections_widen_a_rejected_defect_class_to_every_defect_class():
+    assert side_rejections((), ("d1", "d2")) == ()
+    assert side_rejections(("n",), ("d1", "d2")) == ("n",)  # a rejected Normal stays as it is
+    assert side_rejections(("d2",), ("d1", "d2", "d3")) == ("d2", "d1", "d3")
+    assert side_rejections(("n", "d1"), ("d1", "d2")) == ("n", "d1", "d2")
 
 
 def test_the_level_counts_use_the_capped_level_of_the_mask():

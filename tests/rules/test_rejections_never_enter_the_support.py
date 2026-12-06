@@ -1,4 +1,7 @@
-"""A rejection is never an example: the support is the same with and without it, whatever was rejected."""
+"""A rejection is never an example: the support is the same with and without it, whatever was rejected.
+
+In the anomaly type the support is what builds the bank of Normal images, so a rejection never enters it.
+"""
 
 import pytest
 
@@ -42,3 +45,23 @@ def test_rejected_suggestions_never_become_examples(setup):
         labels.review(pid, image_id, 0, [ReviewOp("s1", "reject")])
     assert labels.support(pid) == before == {IDS[0]: "c001"}
     assert labels.support(pid, include_batch_accepted=True) == before
+
+
+def test_a_rejected_anomaly_suggestion_never_becomes_an_example(setup):
+    labels, pid = setup
+    labels.projects.add_type(pid, "anomaly")
+    found = labels.projects.get(pid).classes_of("anomaly")
+    normal = next(item.id for item in found if item.reserved)
+    defect = next(item.id for item in found if not item.reserved)
+    labels.set_class(pid, IDS[0], normal, 0, annotation_type="anomaly")
+    before = labels.support(pid, annotation_type="anomaly")
+    guess = {"score": 0.9, "level": "likely", "model": 1, "run": "j1"}
+    sides = [defect, normal, defect]
+    labels.suggest_many(
+        pid,
+        [(image_id, {**guess, "class": side}) for image_id, side in zip(IDS[1:], sides, strict=True)],
+        annotation_type="anomaly",
+    )
+    for image_id in IDS[1:]:
+        labels.review(pid, image_id, 0, [ReviewOp("s1", "reject")], annotation_type="anomaly")
+    assert labels.support(pid, annotation_type="anomaly") == before == {IDS[0]: normal}

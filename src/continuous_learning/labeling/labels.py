@@ -165,6 +165,7 @@ from continuous_learning.labeling.review import (
     review_counts,
     review_rank,
     shows_suggestion,
+    side_rejections,
 )
 from continuous_learning.labeling.shapes import (
     MASK,
@@ -2599,7 +2600,8 @@ class Labels:
         already has a class keeps its file as it is: a guess is only for images nobody labelled. Each image
         is one write under the lock of the project, so a person who labels meanwhile is never kept waiting
         for the whole batch. The classes a person rejected on an image (and that still exist) are taken out
-        of its guess (``review.apply_rejections``): the next class is offered, at most Uncertain.
+        of its guess (``review.apply_rejections``): the next class is offered, at most Uncertain. In the
+        anomaly type a rejected defect class rejects every defect class there (``review.side_rejections``).
 
         Args:
             project_id: the project id.
@@ -2632,10 +2634,13 @@ class Labels:
                 current = stored.record(annotation_type)
                 if current.class_label is not None:
                     continue
-                existing = {item.id for item in project.classes_of(annotation_type)}
-                rejected = [
+                classes = project.classes_of(annotation_type)
+                existing = {item.id for item in classes}
+                rejected: Sequence[str] = [
                     name for name in rejected_classes(current.rejected_suggestions) if name in existing
                 ]
+                if annotation_type == ANOMALY:
+                    rejected = side_rejections(rejected, [item.id for item in classes if not item.reserved])
                 shown = apply_rejections(guess, rejected)
                 changed = replace(
                     current, suggestions=({"id": SUGGESTION_ID, "kind": SUGGESTION_KIND, **shown},)

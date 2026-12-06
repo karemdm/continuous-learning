@@ -22,7 +22,11 @@ needs the network. Its steps, written in the run log (kind ``memory``: the bank 
 4. **Writing** the suggestions: every image nobody labelled, but the ones kept to measure, gets the side and
    the level of ``ml/anomaly.py`` and a class (``defect_class_of``); its score map is kept with the version
    (``maps/<image id>.npy``, float16 patch grid). The images kept to measure get no suggestion, no level and
-   no map. A person's label is never touched (``Labels.suggest_many`` skips a labelled image). The version
+   no map. A person's label is never touched (``Labels.suggest_many`` skips a labelled image). A rejection
+   weighs on the suggestion of its image only (``review.side_rejections``): a rejected "abnormal" is suggested
+   Normal, a rejected Normal its defect class, both at most Uncertain, and the card counts those images in
+   ``rejections``. A rejection is never an example: the bank is only the images a person labelled Normal, and
+   the measure reads the scores, never the suggestions. The version
    also keeps the score of each image kept to measure (``reference_scores.json``, never shown), which Compare
    reads (``ml/compare_anomaly.py``). The most useful order (``ml/anomaly_order.py``, on the global
    embeddings the worker wrote with the scores, never with an image kept to measure) is kept only while
@@ -52,7 +56,7 @@ from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import Images
 from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.labeling.review import shown_level_counts
+from continuous_learning.labeling.review import shown_level_counts, side_rejections
 from continuous_learning.ml.anomaly import (
     ABNORMAL,
     MIN_NORMAL,
@@ -873,7 +877,11 @@ def learn_steps(
         for image_id in suggested_ids
     ]
     keep_maps(out, target, suggested_ids)
-    rejected = {image_id: entry.rejected for image_id, entry in entries.items() if entry is not None}
+    rejected = {
+        image_id: side_rejections(entry.rejected, defect_classes)
+        for image_id, entry in entries.items()
+        if entry is not None and entry.rejected
+    }
     counts = shown_level_counts(dict(guesses), rejected)
     licences, research_only = licences_of(choice.family)
     per_class = {name: int(count) for name, count in sorted(Counter(support.values()).items())}

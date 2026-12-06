@@ -14,6 +14,7 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import Candidate, Images
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.labeling.review import ReviewOp
 from continuous_learning.ml import anomaly_learn
 from continuous_learning.ml.anomaly import MIN_NORMAL, Levels, Threshold
 from continuous_learning.ml.anomaly_learn import (
@@ -23,6 +24,7 @@ from continuous_learning.ml.anomaly_learn import (
     MAPS_FOLDER,
     NEED_NORMAL,
     NEED_NORMAL_FOR_SUGGESTIONS,
+    bank_ids,
     choose,
     defect_class_of,
     folders_are_parts,
@@ -322,6 +324,58 @@ def test_a_learning_already_queued_is_followed_not_queued_twice(kit):
     if ended.state == "cancelled":
         assert list_cards(kit.project_dir, TYPE) == []
         assert list_runs(kit.project_dir, TYPE)[0]["state"] == "cancelled"
+
+
+def reject(kit, image_id):
+    record = kit.labels.get(kit.pid, image_id, annotation_type=TYPE)
+    kit.labels.review(kit.pid, image_id, record.rev, [ReviewOp("s1", "reject")], annotation_type=TYPE)
+
+
+def test_a_rejection_flips_the_side_of_its_image_only(kit):
+    made = populate(kit)
+    assert kit.learn().state == "done"
+    abnormal, normal = made["open"][4], made["open"][0]
+    reject(kit, abnormal)
+    reject(kit, normal)
+    assert kit.learn().state == "done"
+    card = list_cards(kit.project_dir, TYPE)[-1]
+    shown = {
+        image_id: kit.labels.get(kit.pid, image_id, annotation_type=TYPE).suggestions[0]
+        for image_id in made["open"]
+    }
+    assert (shown[abnormal]["class"], shown[abnormal]["level"]) == (kit.normal, "uncertain")
+    assert (shown[normal]["class"], shown[normal]["level"]) == (kit.defect, "uncertain")
+    assert shown[made["open"][5]]["class"] == kit.defect  # an image nobody rejected is still flagged
+    assert card["rejections"] == 2
+    levels = sum(card["suggested"][level] for level in ("likely", "uncertain", "dont_know"))
+    assert levels == card["suggested"]["n"]
+
+
+def test_a_rejection_never_enters_the_bank(kit):
+    made = populate(kit)
+    assert kit.learn().state == "done"
+    first = list_cards(kit.project_dir, TYPE)[-1]
+    for image_id in made["open"]:
+        reject(kit, image_id)
+    assert kit.learn().state == "done"
+    second = list_cards(kit.project_dir, TYPE)[-1]
+    assert second["support"] == first["support"] and second["bank"] == first["bank"]
+    banked = bank_ids(version_dir(kit.project_dir, second["number"]))
+    assert sorted(banked) == sorted(made["normal"])  # only the images a person labelled Normal
+
+
+def test_rejections_never_change_the_measure(kit):
+    made = populate(kit)
+    assert kit.learn().state == "done"
+    first = list_cards(kit.project_dir, TYPE)[-1]
+    for image_id in made["open"]:
+        reject(kit, image_id)
+    assert kit.learn().state == "done"
+    second = list_cards(kit.project_dir, TYPE)[-1]
+    assert second["measure"] == first["measure"] and second["levels"] == first["levels"]
+    assert read_reference_scores(kit.project_dir, second["number"]) == read_reference_scores(
+        kit.project_dir, first["number"]
+    )
 
 
 def test_nearest_defects_uses_the_global_embeddings_of_the_worker():

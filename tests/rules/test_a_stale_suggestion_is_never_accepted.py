@@ -3,7 +3,7 @@
 A new version can land while a person reviews (by a click or by learning on its own): it replaces the stored
 suggestion under the same id ``s1`` and does not change ``rev``. An answer carries the run of the suggestion
 the screen showed; when the stored one comes from another run, the answer is refused and nothing is written,
-so the label never holds a class that the person did not see.
+so the label never holds a class that the person did not see. The anomaly type shares the guard.
 """
 
 import pytest
@@ -50,5 +50,23 @@ def test_an_answer_to_a_replaced_suggestion_writes_nothing(setup, action):
     with pytest.raises(SuggestionChanged):
         labels.review(pid, IMAGE, before.rev, [op], run="j0002")
     after = labels.get(pid, IMAGE)
+    assert after == before
+    assert after.class_label is None and after.rejected_suggestions == ()
+
+
+@pytest.mark.parametrize("action", ACTIONS)
+def test_an_answer_to_a_replaced_anomaly_suggestion_writes_nothing(setup, action):
+    labels, pid = setup
+    labels.projects.add_type(pid, "anomaly")
+    found = labels.projects.get(pid).classes_of("anomaly")
+    normal = next(item.id for item in found if item.reserved)
+    defect = next(item.id for item in found if not item.reserved)
+    labels.suggest_many(pid, [(IMAGE, guess(defect, 2, "j0002"))], annotation_type="anomaly")
+    labels.suggest_many(pid, [(IMAGE, guess(normal, 3, "j0003"))], annotation_type="anomaly")
+    before = labels.get(pid, IMAGE, annotation_type="anomaly")
+    op = ReviewOp("s1", action, normal if action == CORRECT else None)
+    with pytest.raises(SuggestionChanged):
+        labels.review(pid, IMAGE, before.rev, [op], annotation_type="anomaly", run="j0002")
+    after = labels.get(pid, IMAGE, annotation_type="anomaly")
     assert after == before
     assert after.class_label is None and after.rejected_suggestions == ()
