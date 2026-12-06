@@ -2,9 +2,9 @@
  * The measure of a version of polygons and masks in Evaluate: where the reference comes from and its n, the tiles
  * of the primary numbers with their interval (mask mAP50 for separate objects, mIoU for the class of each pixel),
  * the table per class, and the worst images first. A worst image opens its viewer; for the class of each pixel the
- * viewer can lay the difference of the predicted regions and the reference over the image: a hatch of the
- * suggestion colour where only the model has a region, a hatch of the reference colour where only the reference
- * has one, and a plain tint where both have a different class. Nothing here changes a label or promotes a version.
+ * viewer can lay the difference of the predicted regions and the reference over the image: a two-tone hatch (the
+ * suggestion colour next to its black companion) where only the model has a region, the same in the reference colour
+ * where only the reference has one, and a plain tint where both have a different class. Nothing here changes a label or promotes a version.
  * @module components/evaluate-masks
  */
 
@@ -23,6 +23,8 @@ export const PAGE = 12;
 export const CODE = { match: 1, extra: 2, missed: 3, wrong: 4 };
 /** The words of the legend, in the order of the codes. */
 const LEGEND = [["match", "ui.evaluate.mask.legend.match"], ["extra", "ui.evaluate.mask.legend.extra"], ["missed", "ui.evaluate.mask.legend.missed"], ["wrong", "ui.evaluate.mask.legend.wrong"]];
+/** The pixels of one period of the two-tone hatch: the coloured line, its companion line, then the gap (as `--hatch-extra`). */
+const HATCH = { line: 2, companion: 4, period: 8 };
 /** The tiles of each output: the key of the measure and its label. */
 const TILES = {
   instance_masks: [["map50", "ui.evaluate.mask.map"], ["recall", "ui.evaluate.box.recall"], ["precision", "ui.evaluate.box.precision"]],
@@ -39,11 +41,27 @@ export function isRegions(measure) {
 }
 
 /**
+ * Give the pixel of a two-tone hatch: the coloured line, the line of its companion, and the gap.
+ * @param {number} along - the position across the stripes (`x + y` or `x - y`).
+ * @param {number[]} colour - the RGB of the coloured line.
+ * @param {number[]} companion - the RGB of the companion line.
+ * @returns {number[]} `[r, g, b, a]`; transparent in the gap.
+ */
+function hatchPixel(along, colour, companion) {
+  const step = ((along % HATCH.period) + HATCH.period) % HATCH.period;
+  if (step < HATCH.line) {
+    return [...colour, 235];
+  }
+  return step < HATCH.companion ? [...companion, 235] : [0, 0, 0, 0];
+}
+
+/**
  * Give the colour of a pixel of the overlay for a code of the agreement.
  * @param {number} code - 0 to 4 (`CODE`).
  * @param {number} x - the column.
  * @param {number} y - the row.
- * @param {{suggest: number[], reference: number[]}} colours - the RGB of the two colours of the canvas.
+ * @param {{suggest: number[], reference: number[], companion: number[]}} colours - the RGB of the two colours of the
+ * canvas and of the companion line that sits next to each hatch line.
  * @returns {number[]} `[r, g, b, a]`; transparent for no region and for the gaps of a hatch.
  */
 export function overlayPixel(code, x, y, colours) {
@@ -51,10 +69,10 @@ export function overlayPixel(code, x, y, colours) {
     return [...colours.reference, 56];
   }
   if (code === CODE.extra) {
-    return (x + y) % 6 < 2 ? [...colours.suggest, 235] : [0, 0, 0, 0];
+    return hatchPixel(x + y, colours.suggest, colours.companion);
   }
   if (code === CODE.missed) {
-    return (((x - y) % 6) + 6) % 6 < 2 ? [...colours.reference, 235] : [0, 0, 0, 0];
+    return hatchPixel(x - y, colours.reference, colours.companion);
   }
   if (code === CODE.wrong) {
     return [...colours.suggest, 110];
@@ -67,7 +85,7 @@ export function overlayPixel(code, x, y, colours) {
  * @param {Uint8ClampedArray} codes - the red channel of the PNG of codes, one value per pixel (taken every 4 bytes).
  * @param {number} width - the width in pixels.
  * @param {number} height - the height in pixels.
- * @param {{suggest: number[], reference: number[]}} colours - the RGB of the two colours of the canvas.
+ * @param {{suggest: number[], reference: number[], companion: number[]}} colours - the RGB of the colours of the canvas.
  * @returns {Uint8ClampedArray} RGBA pixels.
  */
 export function overlayPixels(codes, width, height, colours) {
@@ -163,7 +181,7 @@ function paintOverlay(canvas, url) {
       const context = probe.getContext("2d", { willReadFrequently: true });
       context.drawImage(picture, 0, 0);
       const codes = context.getImageData(0, 0, probe.width, probe.height).data;
-      const colours = { suggest: colourOf("--suggest-on-canvas"), reference: colourOf("--reference-on-canvas") };
+      const colours = { suggest: colourOf("--suggest-on-canvas"), reference: colourOf("--reference-on-canvas"), companion: colourOf("--handle-ring") };
       canvas.width = probe.width;
       canvas.height = probe.height;
       canvas.getContext("2d").putImageData(new ImageData(overlayPixels(codes, probe.width, probe.height, colours), probe.width, probe.height), 0, 0);

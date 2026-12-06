@@ -4095,20 +4095,30 @@ def test_a_run_of_the_anomaly_type_shows_the_image_auroc_not_the_macro_f1():
 
 
 @needs_node
-def test_the_overlay_of_regions_hatches_the_differences_and_tints_the_matches():
-    colours = "{suggest: [200, 0, 0], reference: [0, 200, 0]}"
-    calls = [
-        f"overlayPixel({code}, {x}, {y}, {colours})"
-        for code, x, y in ((1, 0, 0), (2, 0, 0), (2, 3, 0), (3, 0, 0), (3, 3, 0), (4, 5, 5), (0, 0, 0))
-    ]
+def test_the_overlay_of_regions_hatches_the_differences_in_two_tones_and_tints_the_matches():
+    colours = "{suggest: [200, 0, 0], reference: [0, 200, 0], companion: [0, 0, 0]}"
+    cases = (
+        (1, 0, 0),
+        (2, 0, 0),
+        (2, 2, 0),
+        (2, 5, 0),
+        (3, 0, 0),
+        (3, 3, 0),
+        (3, 5, 0),
+        (4, 5, 5),
+        (0, 0, 0),
+    )
+    calls = [f"overlayPixel({code}, {x}, {y}, {colours})" for code, x, y in cases]
     pixels = f"Array.from(overlayPixels(new Uint8ClampedArray([1,0,0,255, 0,0,0,255]), 2, 1, {colours}))"
     expression = f"[{', '.join(calls)}, isRegions({{output: 'region_probs'}}), isRegions({{}}), {pixels}]"
-    match, extra, gap, missed, missed_gap, wrong, none, regions, objects, tinted = node_json(
+    *shown, regions, objects, tinted = node_json(
         ("components", "evaluate-masks.js"), "overlayPixel, overlayPixels, isRegions", expression
     )
-    assert match == [0, 200, 0, 56] and extra == [200, 0, 0, 235] and gap == [0, 0, 0, 0]
-    assert missed == [0, 200, 0, 235] and missed_gap == [0, 0, 0, 0]
-    assert wrong == [200, 0, 0, 110] and none == [0, 0, 0, 0]
+    match, extra, extra_companion, extra_gap, missed, missed_companion, missed_gap, wrong, none = shown
+    assert match == [0, 200, 0, 56] and wrong == [200, 0, 0, 110] and none == [0, 0, 0, 0]
+    # a hatch is the coloured line, its black companion, then the gap
+    assert extra == [200, 0, 0, 235] and extra_companion == [0, 0, 0, 235] and extra_gap == [0, 0, 0, 0]
+    assert missed == [0, 200, 0, 235] and missed_companion == [0, 0, 0, 235] and missed_gap == [0, 0, 0, 0]
     assert (regions, objects) == (True, False)
     assert tinted == [0, 200, 0, 56, 0, 0, 0, 0]
 

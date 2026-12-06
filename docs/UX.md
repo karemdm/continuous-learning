@@ -1568,6 +1568,10 @@ arrive.
   (viridis-like: `#440154`, `#443983`, `#31688e`, `#21918c`, `#35b779`, `#90d743`, `#fde725`), `--heat-opacity` 0.55
   (45% on colour images) with a slider and a legend. The test requires lightness to rise at every stop and each
   step to be at least 12 apart under normal vision and the three simulations (13.7 at worst). No red-green.
+- **Differences of regions** (Measure tab, class of each pixel): the overlay of a worst image draws where only the model has a
+  region with `--hatch-extra` (the `--suggest-on-canvas` line next to its black companion), where only the reference has
+  one with `--hatch-missed` (the `--reference-on-canvas` line next to its companion), a plain tint where both have a
+  different class and a faint tint where they agree, so it reads on any photo. The legend uses the same tokens.
 - **Score map of the anomaly type** ("Show where"): a button of the tool rail of Label (key `M`, 44 px on a phone) draws
   the map of the image in the `heatmap` layer of the canvas, one pixel per patch smoothed by the browser, with the ramp
   above at `--heat-opacity`. The values are already on the fixed scale of the version (0 like Normal, 1 most
