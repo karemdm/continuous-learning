@@ -1,3 +1,5 @@
+import tracemalloc
+
 import numpy as np
 import pytest
 
@@ -195,3 +197,14 @@ def test_the_upsampling_is_bilinear_and_the_same_in_bands(monkeypatch):
     assert (whole[:, 4:] == 0).all()
     monkeypatch.setattr("continuous_learning.ml.mask_predictions.BAND_VALUES", 8)
     assert np.array_equal(region_class_map(region, (8, 6), default_threshold=0.5), whole)
+
+
+def test_a_large_image_with_many_classes_is_stretched_in_bands_with_bounded_memory():
+    probs = np.random.default_rng(0).random((8, 32, 32)).astype(np.float16)
+    region = RegionProbs(tuple(f"c{number}" for number in range(8)), probs)
+    tracemalloc.start()
+    found = region_class_map(region, (3000, 2000))
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert found.shape == (2000, 3000) and found.max() == 7
+    assert peak < 200 * 1024 * 1024  # all the planes at once would be 8 x 6 M floats (192 MB) and more

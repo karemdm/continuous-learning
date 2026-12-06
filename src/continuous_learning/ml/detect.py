@@ -44,7 +44,7 @@ their suggestions; a cancel keeps what was there.
 import shutil
 import time
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
@@ -234,6 +234,7 @@ def choose(
     device: str,
     params: dict[str, Any],
     components: Components | None = None,
+    trainable: Callable[[Family], bool] = is_detector,
 ) -> DetectChoice:
     """Resolve the family, variant, device and parameters of a detection training.
 
@@ -246,13 +247,15 @@ def choose(
         params: the parameter values given.
         components: the component catalogue (the networks a variant names in ``component_variants``); None
             reads the in-tree one.
+        trainable: tells whether the core can follow a family (a detector by default; ``ml/segment.py`` gives
+            the one of the segmentation families).
 
     Returns:
         The choice.
 
     Raises:
         FamilyNotFound: if the family does not exist.
-        FamilyNotTrainable: if it is not a detector that trains in a worker.
+        FamilyNotTrainable: if ``trainable`` refuses it (by default: not a detector that trains in a worker).
         DeviceUnavailable: if the device was not detected.
         MlPythonUnavailable: if the ML Python does not answer.
         FamilyNotInstalled: if a module is missing.
@@ -261,7 +264,7 @@ def choose(
         ComponentNotFound: if a component the variant names is not in the catalogue.
     """
     family = families.get(family_id)
-    if not is_detector(family):
+    if not trainable(family):
         raise FamilyNotTrainable(family.id)
     probe = devices.get()
     resolved = resolve_device(device, probe, runnable_kinds(family))

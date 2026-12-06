@@ -1,0 +1,1 @@
+- Segmentation jobs: a training of a family that gives separate objects or the class of each pixel reads its prediction files, calibrates the levels on the validation images, makes a version with its answers and card, and writes mask or region suggestions; predict refreshes them (#231).
