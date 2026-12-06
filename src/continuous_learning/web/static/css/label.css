@@ -1108,6 +1108,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .looks-like-class .class-swatch { flex: none; }
 .looks-like-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .looks-like-note { margin: 0; font-size: var(--text-base); }
+.looks-like-why { margin: 0; font-size: var(--text-base); }
 
 /* ---------- the side panel: the splitter and 28 px class rows without tints ---------- */
 
@@ -1391,4 +1392,21 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 @media (max-width: 767px) {
   .brush-smooth-slider, .brush-options .brush-field:has(.brush-smooth-slider) { display: none; }
   .brush-size-slider { inline-size: 7rem; }
+}
+
+/* 768 to 1099 on a touch screen: every button, tab, field and slider of the Label workspace keeps the 44 px of a
+   touch target (--hit-min); the icon-only squares of the toolbar grow with them */
+@media (pointer: coarse) and (min-width: 768px) and (max-width: 1099px) {
+  body[data-workspace] .page-head .btn,
+  .label-app .btn,
+  .label-app .btn.btn-sm,
+  .label-app .segmented > button,
+  .label-app .tab,
+  .label-app .input,
+  .label-app .picker-input,
+  .label-app input[type="range"],
+  .label-app summary { min-block-size: var(--hit-min); }
+  .label-app .btn.btn-icon,
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { inline-size: var(--hit-min); min-inline-size: var(--hit-min); }
+  .label-app .segmented > button, body[data-workspace] .page-head .btn { min-inline-size: var(--hit-min); }
 }

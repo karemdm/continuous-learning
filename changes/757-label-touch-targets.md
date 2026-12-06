@@ -1,0 +1,1 @@
+- Label and the top bar keep the 44 px of a touch target on a touch screen between 768 and 1099 px: toolbar, tool options, tabs, class search, keyboard button and type switcher (#757).

@@ -3889,3 +3889,20 @@ def test_the_anomaly_card_says_how_the_threshold_was_chosen_and_when_no_answer_i
     assert found[2] == ["ui.models.card.anomaly_threshold"]
     assert found[3] == ["ui.models.card.anomaly_threshold", "ui.models.card.anomaly_no_likely_missing"]
     assert found[4] == ["ui.models.card.anomaly_threshold", "ui.models.card.anomaly_no_likely"]
+
+
+def test_the_label_workspace_keeps_44_px_touch_targets_between_768_and_1099_px():
+    css = read_static("css", "label.css")
+    block = css[css.index("@media (pointer: coarse) and (min-width: 768px) and (max-width: 1099px)") :]
+    selectors = (
+        ".label-app .btn,",
+        ".label-app .tab,",
+        'input[type="range"],',
+        ".label-app .segmented > button",
+    )
+    for selector in selectors:
+        assert selector in block
+    assert "min-block-size: var(--hit-min)" in block
+    assert "inline-size: var(--hit-min)" in block
+    shell = read_static("css", "shell.css")
+    assert ".topbar .btn, .topbar-type .chip { min-block-size: var(--hit-min)" in shell

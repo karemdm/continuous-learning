@@ -259,3 +259,8 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
   .toasts { inset-block-end: 4.5rem; }
   .toasts.toasts-anchored { inset-block-end: 4.5rem; inset-inline: var(--space-2) auto; }  /* on a phone: left, above the bottom bar, not over the image */
 }
+
+/* 768 to 1099 on a touch screen: the buttons of the top bar keep the 44 px of a touch target */
+@media (pointer: coarse) and (min-width: 768px) and (max-width: 1099px) {
+  .topbar .btn, .topbar-type .chip { min-block-size: var(--hit-min); min-inline-size: var(--hit-min); }
+}
