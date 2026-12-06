@@ -123,6 +123,9 @@ export function measureTiles(card) {
   }
   const n = t("ui.models.measure.n", { n: formatNumber(measure.n) });
   const part = (label, key) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), el("span", { class: "metric-note muted", text: n }));
+  if (measure.auroc) {
+    return el("div", { class: "metrics" }, part(t("ui.models.compare.auroc"), "auroc"));
+  }
   return el("div", {}, el("div", { class: "metrics" }, part(t("ui.evaluate.macro"), "macro_f1"), part(t("ui.evaluate.accuracy"), "accuracy"), part(t("ui.evaluate.balanced"), "balanced_accuracy")), el("p", { class: "muted", text: t("ui.evaluate.gloss.metrics") }));
 }
 

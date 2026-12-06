@@ -3796,6 +3796,15 @@ def test_click_to_segment_is_a_tool_of_the_segmentation_types_with_its_keys_and_
         assert all(key in found or f"{key}.other" in found for found in texts.values()), key
 
 
+def test_an_anomaly_version_shows_its_image_auroc_in_the_card_the_learn_line_and_compare():
+    learn = read_static("js", "components", "learn-panel.js")
+    assert 'return card.head?.head ?? "bank";' in learn and "ui.learn.result.measured_auroc" in learn
+    card = read_static("js", "components", "version-card.js")
+    assert "if (measure.auroc) {" in card and 'part(t("ui.models.compare.auroc"), "auroc")' in card
+    panel = read_static("js", "components", "compare-panel.js")
+    assert 'anomaly: "ui.models.compare.intro_anomaly"' in panel
+
+
 def test_compare_of_the_anomaly_type_draws_the_image_auroc_and_the_two_sides():
     panel = read_static("js", "components", "compare-panel.js")
     assert 'result.primary === "auroc"' in panel and "drawAnomalyVerdict(result, families, cards)" in panel

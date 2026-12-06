@@ -35,12 +35,25 @@ const LEARN = "learn_and_suggest";
 /** The area of the texts of the consent dialog for each thing that can be downloaded. */
 const CONSENT_AREA = { weights: "learn", example: "example" };
 const AUTO_POLL = 3000;  // ms between two reads of the state while a learning that started on its own runs
-const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn", finetune: "ui.learn.head.finetune" };
+const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn", finetune: "ui.learn.head.finetune", bank: "ui.learn.head.bank" };
 // what the learning still misses, by the reason of the learn state (the anomaly type: Normal images)
 const REASON_KEYS = {
   need_normal: "ui.learn.reason.need_normal",
   need_normal_for_suggestions: "ui.learn.reason.need_normal_for_suggestions",
 };
+
+/**
+ * Name the way a version learned: its head, fine-tuning, or the bank of Normal patches of the anomaly type (a card
+ * without a head).
+ * @param {Object} card - a model card.
+ * @returns {string} a key of `NAMES`.
+ */
+function headKind(card) {
+  if (card.approach === "finetune") {
+    return "finetune";
+  }
+  return card.head?.head ?? "bank";
+}
 
 /**
  * Write the sentence that tells what a model measured, always with the number of images behind it.
@@ -50,10 +63,14 @@ const REASON_KEYS = {
  */
 export function resultLine(card) {
   const measure = card.measure ?? { status: "none", n: 0 };
-  const head = { model: card.number, examples: card.support.n, head: t(NAMES[card.approach === "finetune" ? "finetune" : card.head.head] ?? "ui.learn.head.prototype") };
+  const head = { model: card.number, examples: card.support.n, head: t(NAMES[headKind(card)] ?? "ui.learn.head.prototype") };
   const start = t("ui.learn.result.start", head);
   if (measure.status === "measured") {
     const part = (key) => ({ value: formatDecimal(measure[key].value), low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) });
+    if (measure.auroc) {
+      const auroc = part("auroc");
+      return `${start}${t("ui.learn.result.measured_auroc", { n: measure.n, auroc: auroc.value, low: auroc.low, high: auroc.high })}`;
+    }
     const accuracy = part("accuracy");
     const f1 = part("macro_f1");
     return `${start}${t("ui.learn.result.measured", { n: measure.n, accuracy: accuracy.value, low: accuracy.low, high: accuracy.high, f1: f1.value, f1_low: f1.low, f1_high: f1.high })}`;

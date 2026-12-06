@@ -35,6 +35,8 @@ const VERDICT_HELP = {
   not_enough_data: "ui.models.compare.help.not_enough_data",
 };
 /** The name of each side of a comparison of the anomaly type. */
+// the sentence over the two lists, by annotation type (the types of boxes, polygons and masks share one)
+const INTRO_TEXT = { classification: "ui.models.compare.intro", anomaly: "ui.models.compare.intro_anomaly" };
 const SIDE_TEXT = { normal: "ui.models.compare.side_normal", abnormal: "ui.models.compare.side_abnormal" };
 /** The look of the verdict strip: its tone and the icon that goes with the word (never the colour alone). */
 const STRIP = {
@@ -404,8 +406,8 @@ export function createComparePanel(ctx) {
    */
   function fill() {
     const cards = ctx.info().models;
-    const boxes = cards.some((card) => card.type && card.type !== "classification");
-    intro.textContent = t(boxes ? "ui.models.compare.intro_boxes" : "ui.models.compare.intro");
+    const kind = cards.find((card) => card.type)?.type ?? "classification";
+    intro.textContent = t(INTRO_TEXT[kind] ?? "ui.models.compare.intro_boxes");
     const [first, second] = [a ?? cards[0]?.number, b ?? cards.find((card) => card.number !== (a ?? cards[0]?.number))?.number ?? cards[0]?.number];
     for (const [select, value] of [[selectA, first], [selectB, second]]) {
       select.replaceChildren(...cards.map((card) => el("option", { value: String(card.number), text: `m${card.number} · ${versionName(card, ctx.families)}` })));
