@@ -2753,6 +2753,16 @@ def test_the_export_dialog_of_boxes_says_how_many_labeled_images_are_in_each_sta
         assert "{progress}" in text and "{complete}" in text and "{none}" in text
 
 
+def test_the_boxes_import_blocks_only_the_polygon_dead_end_and_forgets_the_option_on_a_format_change():
+    """Images alone can still be imported; only polygons left out stop the button (#825)."""
+    dialog = read_static("js", "components", "boxes-dialog.js")
+    assert "function onlyShapes(data)" in dialog and "(data.refused?.box_shape ?? 0) > 0" in dialog
+    assert "data.images === 0 || onlyShapes(data)" in dialog
+    assert "(current.boxes === 0 && current.complete === 0)" not in dialog
+    change = dialog[dialog.index("state.format = item.format;") :][:200]
+    assert "state.polygonsAsBoxes = false;" in change
+
+
 def test_the_export_dialog_of_polygons_and_masks_chooses_the_output_and_offers_its_formats():
     dialog = read_static("js", "components", "export-dialog.js")
     assert 'instance: ["coco", "yolo", "cvat", "masks"], semantic: ["masks", "mask_classes"]' in dialog

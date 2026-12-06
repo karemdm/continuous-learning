@@ -1,0 +1,1 @@
+- Export of boxes: the guides now say that the option also exports the boxes kept to measure, and a test covers a label with boxes of its own plus a reference (only its own leave, with the counts per class in the manifest) (#692).

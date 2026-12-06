@@ -671,7 +671,7 @@ shared (`data/importing/labeled_import.py`).
   label file; an image marked `complete` with no box has an empty one); **CVAT** `annotations.xml` (CVAT for images 1.1:
   the labels with the colours of the classes, one `<image>` per image and one `<box>` per box with the corners in
   pixels). `manifest.json` adds `format` and the boxes per class (`classes[].boxes`, `counts.boxes`); `labels.csv` is not
-  written. Only the label's boxes are exported, never the reference boxes kept to measure. The coordinates are written
+  written. Only the label's boxes are exported, unless the body has `reference: true` (`ExportOptions.include_reference`): an image whose label has no box and that keeps reference boxes (an import kept it to measure) then leaves with them and with their `complete` mark, and an image whose label has boxes keeps its own. The coordinates are written
   with enough digits to come back to the same `1e-6` of the image. What a format cannot say is lost on a round trip:
   `complete` and `absent` are not written: an image with no box comes back as No object when the import says the files
   list every object (the default), and an image that was In progress comes back Complete. Round trip (tested for the three): export, import into a new project and
@@ -685,7 +685,7 @@ a `BoxScan`: the images the file lists that exist, with the boxes of each, alrea
 
 - **Sources.** COCO: a `.json` (`images`, `annotations`, `categories`; `bbox` in pixels, `iscrowd` refused). YOLO: a
   folder (labels next to the images or in a mirrored `labels` folder; names from `classes.txt`, `obj.names` or the
-  `names` of a `data.yaml`; without them the class number is the name; a polygon line is refused; an image with no label
+  `names` of a `data.yaml`; without them the class number is the name; a polygon line is refused as `box_shape`, unless `polygons_as_boxes` (preview and import body, YOLO only) reads it as the smallest box that holds its points; an image with no label
   file is not imported and is counted, `unlisted`). CVAT XML: "CVAT for images 1.1" with `<box>` (other shapes refused;
   a video export or a file with a DOCTYPE or an entity is refused: the tree is built from the events of expat, which
   reports the declaration before it is used). The images are looked for next to the file, under `images` there, in
