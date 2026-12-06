@@ -3058,10 +3058,12 @@ def test_the_runs_table_has_seven_columns_and_names_map50_for_boxes():
     script = read_static("js", "components", "run-list.js")
     assert "col_duration" not in script and '["duration"' not in script and '["origin"' not in script
     assert "formatDay(" in script and "ui.models.runs.col_measure_map" in script
-    assert 'boxes ? "ui.models.runs.measure_note_map"' in script
+    assert 'return "ui.models.runs.measure_note_map"' in script and "text: t(measureNoteKey(runs))" in script
     for language in ("en", "pt"):
         assert "mAP50" in texts(language)["ui.models.runs.col_measure_map"]
         assert "macro-F1" not in texts(language)["ui.models.runs.measure_note_map"]
+        assert "AUROC" in texts(language)["ui.models.runs.measure_note_auroc"]
+        assert "macro-F1" not in texts(language)["ui.models.runs.measure_note_auroc"]
 
 
 def test_a_device_the_family_cannot_use_keeps_its_reason_for_the_keyboard_and_the_screen_reader():

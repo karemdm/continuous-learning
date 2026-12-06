@@ -77,6 +77,18 @@ export function primaryOf(measure) {
 }
 
 /**
+ * Pick the footnote that says what the measure column is: macro-F1, mAP50 or the image AUROC of the anomaly type.
+ * @param {Array<Object>} runs - the runs of the list.
+ * @returns {string} the key of the text.
+ */
+export function measureNoteKey(runs) {
+  if (runs.some((run) => isBoxMeasure(run.measure))) {
+    return "ui.models.runs.measure_note_map";
+  }
+  return runs.some((run) => run.measure?.auroc) ? "ui.models.runs.measure_note_auroc" : "ui.models.runs.measure_note";
+}
+
+/**
  * Make the cell of the reference measure: the value, or a muted dash that says why there is none in its tooltip.
  * @param {Object} run - a run.
  * @returns {HTMLElement} the `td`.
@@ -381,7 +393,7 @@ export function createRunList(ctx) {
     }));
     const total = feed.total?.() ?? runs.length;
     const showing = el("p", { class: "muted", text: t("ui.models.runs.showing", { shown: formatNumber(runs.length), total: formatNumber(total) }) });
-    paging.replaceChildren(...[showing, showMeasure ? el("p", { class: "muted", text: t(boxes ? "ui.models.runs.measure_note_map" : "ui.models.runs.measure_note") }) : null, runs.length < total ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.runs.more", { n: PAGE }), onclick: more }) : null].filter(Boolean));
+    paging.replaceChildren(...[showing, showMeasure ? el("p", { class: "muted", text: t(measureNoteKey(runs)) }) : null, runs.length < total ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.runs.more", { n: PAGE }), onclick: more }) : null].filter(Boolean));
     detail.replaceChildren(drawCard(current));
   }
 
