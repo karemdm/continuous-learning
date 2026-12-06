@@ -15,6 +15,7 @@ that read files, every ``SAVE_EVERY`` writes and when the server stops, never on
 rows for each click would cost more than the label itself).
 """
 
+import json
 import logging
 import os
 from collections.abc import Callable
@@ -22,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.storage import JsonObject, read_json, write_json
+from continuous_learning.core.storage import JsonObject, write_json
 
 LOGGER = logging.getLogger(__name__)
 
@@ -261,9 +262,11 @@ def load_cache(cache_file: Path) -> dict[str, tuple[LabelEntry | None, Stamp]]:
         The rows by image id; empty when the file is missing, damaged or of another version.
     """
     try:
-        data = read_json(cache_file, FORMAT_VERSION)
+        data = json.loads(cache_file.read_text(encoding="utf-8"))
+        if data["format_version"] != FORMAT_VERSION:
+            return {}
         return {key: decode_row(key, text) for key, text in data["rows"].items()}
-    except (AppError, KeyError, TypeError, ValueError, AttributeError):
+    except (OSError, KeyError, TypeError, ValueError, AttributeError):
         return {}
 
 
