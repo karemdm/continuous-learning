@@ -4077,3 +4077,13 @@ def test_the_strip_of_a_suggestion_drops_the_no_label_sentence_to_give_room_to_t
     screen = read_static("js", "components", "label-screen.js")
     assert "strip(guess, guessed), answerButtons(guessed), rejectedLine(guess, guessed)" in screen
     assert ': [el("span", { class: "current-state", text: t("ui.label.current.none") })]' in screen
+
+
+def test_the_segmentation_hud_stays_on_one_line_and_clear_of_the_card_and_the_tool_grid():
+    """HUD: one line from 768 px (#699), is at the top on a phone (#711), the grid hides the hint (#700)."""
+    label = read_static("css", "label.css")
+    assert "@media (min-width: 768px) {" in label and ".poly-hud { flex-wrap: nowrap; }" in label
+    assert ".poly-hud-text, .poly-hud-count { flex: 0 1 auto; overflow: hidden;" in label
+    assert ".poly-hud { inset-block: var(--space-2) auto;" in label
+    draw = read_static("css", "draw.css")
+    assert "body.is-drawing:has(.draw-tool-panel:not([hidden])) .toasts { visibility: hidden; }" in draw

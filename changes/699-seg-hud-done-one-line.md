@@ -1,0 +1,1 @@
+- Segmentation tools: the HUD stays on one line from 768 px, its hint and counter shorten with an ellipsis before the Done button is pushed to a line of its own (#699).

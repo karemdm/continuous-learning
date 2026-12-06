@@ -1,0 +1,1 @@
+- Draw mode on a phone: the message of a tool waits out of sight while the tool grid is open, so the tools can be tapped (#700).

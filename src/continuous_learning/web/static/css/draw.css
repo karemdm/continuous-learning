@@ -144,6 +144,9 @@ body.is-drawing .toasts.toasts-anchored {
   inset-inline: var(--space-2) auto;
 }
 
+/* the tool grid is open: a message waits out of its way (it would cover the second row of tools) */
+body.is-drawing:has(.draw-tool-panel:not([hidden])) .toasts { visibility: hidden; }
+
 /* the Class slot opens the class sheet */
 button.draw-class { background: transparent; color: inherit; font: inherit; font-size: var(--text-md); text-align: start; cursor: pointer; }
 button.draw-class:hover { background: var(--surface-2); }
