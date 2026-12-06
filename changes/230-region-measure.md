@@ -1,1 +1,0 @@
-- Semantic segmentation measure: mIoU, mean Dice, per-class IoU and pixel accuracy with a seeded group bootstrap interval, floor per class, streamed images, class maps from the probabilities or from the union of the objects of each class, and the data of the worst-images and overlay views (#230).

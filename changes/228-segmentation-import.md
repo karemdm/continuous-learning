@@ -1,1 +1,0 @@
-- Polygons and masks import from COCO (polygons, RLE, crowd), YOLO-seg, CVAT XML 1.1 and folders of mask PNG files into segmentation projects, as examples or as reference, with a preview of the classes, the conversions and the overlapping regions (the later one is kept in semantic segmentation) (#228).

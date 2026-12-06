@@ -1,1 +1,0 @@
-- Detection docs say what to expect from a small reference, the tuned score threshold on a small support and the "more images" estimate of Likely (#701).

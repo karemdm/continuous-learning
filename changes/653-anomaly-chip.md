@@ -1,1 +1,0 @@
-- Label of the anomaly type: the suggestion chip says the side first, "Abnormal · Crack · Likely" or "Normal · Uncertain", in the answer bar and in Info (#653).

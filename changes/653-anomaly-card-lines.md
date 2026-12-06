@@ -1,1 +1,0 @@
-- Version card of the anomaly type: says how the threshold was chosen ("automatic, from N Normal images", or why there is none) and, when no suggestion can be Likely yet, what is missing (#653).

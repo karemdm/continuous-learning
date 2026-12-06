@@ -1,1 +1,0 @@
-- Anomaly type: "Learn again on its own" now works as in classification, counting the images newly labeled Normal or with a defect class, from 5 images labelled Normal and a first version (#652).

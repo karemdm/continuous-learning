@@ -1,1 +1,0 @@
-- The Models screen and the result line of Learn no longer break on a version of the anomaly type: the card shows its image AUROC, the line names the bank of Normal patches, and Compare says it compares the image AUROC (#651).

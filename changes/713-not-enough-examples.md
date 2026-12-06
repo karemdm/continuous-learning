@@ -1,1 +1,0 @@
-- The "not enough examples" message says the minimum per class and how many classes reached it, instead of "0 so far" (#713).

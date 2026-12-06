@@ -1,1 +1,0 @@
-- Segmentation projects export their polygons and masks to COCO (polygons and run-length) and YOLO-seg from the Export menu, with the same subsets as boxes; importing the files gives the same pixels (#229).

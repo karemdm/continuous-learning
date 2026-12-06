@@ -1,1 +1,0 @@
-- Anomaly type: a rejected "abnormal" is suggested Normal by the next versions, whatever defect class they would name, and a rejected Normal its defect class, both at most Uncertain; a rejection never enters the bank of Normal images nor the measure (#652).

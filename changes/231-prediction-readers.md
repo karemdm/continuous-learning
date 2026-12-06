@@ -1,1 +1,0 @@
-- Prediction files of a segmentation family (instances and regions) are read and checked by the core: file format, score and probability ranges, class and size checks, per-class mask NMS, and a per-class region threshold with bilinear upsampling in bands (#231).

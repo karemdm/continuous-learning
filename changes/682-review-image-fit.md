@@ -1,1 +1,0 @@
-- Label: the image fits the free height between the review strip and the bottom bar on a short window, also when the strips are redrawn as an image opens (#682).

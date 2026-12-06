@@ -1,2 +1,0 @@
-- Click-to-segment API (`int-sam21`): `prepare` encodes the image on screen and the next one with SAM 2.1 as a job on the device lane, `decode` turns points and a box into candidate masks (smallest first, with the predicted IoU and a best guess) in a warm worker that keeps the network loaded, and `close` stops it; nothing is saved until the person accepts a mask (#227).
-- `continuous-learning bench --family int-sam21` measures the SAM 2.1 encoder per image, the decoder per click and, on images with a mask next to them, the clicks needed to reach IoU 0.9 (#227).

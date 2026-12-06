@@ -1,1 +1,0 @@
-- The dataset view of a segmentation family: polygons and masks of the images marked complete, with the path of each mask, polygons painted into mask files when the family asks (#231).

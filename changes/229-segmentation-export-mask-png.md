@@ -1,1 +1,0 @@
-- Segmentation projects export mask PNG files: the class of each pixel for regions, the id of each object (with the class of each id) for instances, or one binary mask per class (#229).

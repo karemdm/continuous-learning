@@ -1,1 +1,0 @@
-- Segmentation types open the Label workspace with a polygon tool: draw with clicks and close on the first point, Enter or a double click; cut holes; drag, add and remove vertices with mouse or keys; snapping to other polygons, edges and the border; undo, autosave and the phone draw mode as for boxes; imported masks show and can change class or be deleted (#225).

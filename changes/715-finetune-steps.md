@@ -1,1 +1,0 @@
-- Fine-tuning (RF-DETR, D-FINE): a small project steps the optimiser several times an epoch and a training makes at least 300 steps, running more epochs than asked when needed; before, about 14 images gave one step an epoch and the CPU default learnt almost nothing (#715).

@@ -1,1 +1,0 @@
-- A long step of a worker (one forward pass on a slow or shared CPU) no longer fails the job with `worker_timeout`: the worker writes a `heartbeat` line every 30 s from a thread of its own, and a worker that sends only heartbeats for 1 hour is stopped with `worker_stalled` (#680).
