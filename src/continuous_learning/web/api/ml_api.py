@@ -67,8 +67,10 @@ class FamilyOut(BaseModel):
     ``not_available`` (no detected device it runs on) or ``licence_gate``. ``defaults`` gives, per device
     kind (``cpu``, ``mps``, ``cuda``), the variant and the parameter values a job gets when it names none.
     ``group`` is the group the picker shows it under and ``recommended_for`` the device kinds it is the
-    recommended family on. For ``needs_extra``, ``can_install`` says whether the application installs the
-    extra itself (``POST /api/ml/install``); the screen never shows a command to run.
+    recommended family on. ``provides_scores`` is true for a family whose ``region_probs`` are real per-pixel
+    probabilities, so the review shows the threshold slider and the region levels only then. For
+    ``needs_extra``, ``can_install`` says whether the application installs the extra itself
+    (``POST /api/ml/install``); the screen never shows a command to run.
     """
 
     id: str
@@ -94,6 +96,7 @@ class FamilyOut(BaseModel):
     defaults: dict[str, dict[str, Any]]
     group: str = "other"
     recommended_for: list[str] = Field(default_factory=list)
+    provides_scores: bool = False
     can_install: bool = False
     can_remove: bool = False
 
@@ -308,6 +311,7 @@ def family_out(
         defaults=defaults,
         group=family.group,
         recommended_for=list(family.recommended_for),
+        provides_scores=family.provides_scores,
         can_install=found.status == NEEDS_EXTRA and can_install(family),
         can_remove=found.status != NEEDS_EXTRA and family.extra in removable,
     )

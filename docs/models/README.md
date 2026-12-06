@@ -223,6 +223,7 @@ components and the shared contract tests of the other functionalities (section 2
 | `maturity` | `proven`, `practical` or `experimental`, taken from [RESEARCH.md](../RESEARCH.md); `experimental` families are under "More families" in the UI |
 | `group` | The family the picker shows the network under: `dino`, `clip`, `distilled`, `cnn`, `domain` or `other` (the closed list `GROUPS` of `ml/families.py`; a manifest without it is `other`). Its name and its line on when to use it are the texts `ui.models.group.<id>.name` and `.when` |
 | `recommended_for` | The device kinds (`cpu`, `mps`, `cuda`) on which this is the recommended network of its functionality; at most one per functionality and device kind, never a research-only or gated one (tested) |
+| `provides_scores` | Required in a family that produces `region_probs`: `true` when they are real per-pixel probabilities, `false` for hard masks (the planes are 0 or 1). The core exposes it (`GET /api/families`), so the review shows the threshold slider and the region levels only when it is `true`; `true` is refused in a family that does not produce regions |
 | `worker` | The worker module, relative to the family folder (default `worker.py`); it must lie inside `ml/` |
 
 Allowed values: `approach` in `memory`, `matching`, `finetune`, `normal_only`, `derived`, `none`; `needs.data` in

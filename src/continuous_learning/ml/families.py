@@ -149,6 +149,9 @@ class Family:
         components: shared networks it uses.
         group: the group of ``GROUPS`` the picker shows it under (``other`` when the manifest names none).
         recommended_for: the device kinds this family is the recommended one on, for its functionality.
+        provides_scores: for a family that produces ``region_probs``, True when they are real per-pixel
+            probabilities (the review may show the threshold slider and the region levels), False for hard
+            masks; always False for any other output.
     """
 
     id: str
@@ -172,6 +175,7 @@ class Family:
     components: tuple[str, ...] = ()
     group: str = OTHER_GROUP
     recommended_for: tuple[str, ...] = ()
+    provides_scores: bool = False
 
 
 @dataclass(frozen=True)
@@ -471,6 +475,33 @@ def _recommended(data: dict[str, Any]) -> tuple[str, ...]:
     return kinds
 
 
+def _provides_scores(data: dict[str, Any], produces: Sequence[str]) -> bool:
+    """Read ``provides_scores``: whether the probabilities of a ``region_probs`` family are real scores.
+
+    Args:
+        data: the manifest.
+        produces: the prediction types of the family.
+
+    Returns:
+        The declared value; False when the field is missing in a family that does not produce regions.
+
+    Raises:
+        ManifestError: if it is not a boolean, is missing in a ``region_probs`` family, or is true in a family
+            that does not produce ``region_probs``.
+    """
+    regions = "region_probs" in produces
+    if "provides_scores" not in data:
+        if regions:
+            raise ManifestError("provides_scores", "is required for a family that produces region_probs")
+        return False
+    found = data["provides_scores"]
+    if not isinstance(found, bool):
+        raise ManifestError("provides_scores", "must be true or false")
+    if found and not regions:
+        raise ManifestError("provides_scores", "can be true only for a family that produces region_probs")
+    return found
+
+
 def validate_manifest(data: Any, folder: Path) -> Family:
     """Check a manifest against the family contract.
 
@@ -534,6 +565,7 @@ def validate_manifest(data: Any, folder: Path) -> Family:
         components=tuple(str(item) for item in data.get("components", [])),
         group=_subset([data.get("group", OTHER_GROUP)], frozenset(GROUPS), "group")[0],
         recommended_for=_recommended(data),
+        provides_scores=_provides_scores(data, produces),
     )
 
 

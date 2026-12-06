@@ -96,6 +96,9 @@ def test_the_fake_manifest_loads():
         ({"recommended_for": "cpu"}, "recommended_for"),
         ({"recommended_for": ["tpu"]}, "recommended_for"),
         ({"recommended_for": ["cpu"], "licence__research_only": True}, "recommended_for"),
+        ({"produces": ["region_probs"]}, "provides_scores"),
+        ({"produces": ["region_probs"], "provides_scores": "yes"}, "provides_scores"),
+        ({"provides_scores": True}, "provides_scores"),
         ({"worker": "../../../errors.py"}, "worker"),
         ({"worker": "missing.py"}, "worker"),
         ({"worker": 3}, "worker"),
@@ -128,7 +131,10 @@ def test_a_segmentation_family_is_ins_or_sem_and_declares_its_output(tmp_path, m
     shutil.copytree(FAKE, folder)
     (folder / "worker.py").write_text("", encoding="utf-8")
     monkeypatch.setattr(families_module, "ML_DIR", tmp_path)
-    data = changed(id=folder.name, functionality="segmentation", produces=[output], worker="worker.py")
+    scores = {"provides_scores": True} if output == "region_probs" else {}
+    data = changed(
+        id=folder.name, functionality="segmentation", produces=[output], worker="worker.py", **scores
+    )
     assert validate_manifest(data, folder).produces == (output,)
     with pytest.raises(ManifestError) as caught:
         validate_manifest(changed(id=folder.name, functionality="segmentation", produces=["boxes"]), folder)
@@ -314,6 +320,14 @@ def test_a_family_without_a_group_is_other_and_recommended_on_no_device():
     assert (family.group, family.recommended_for) == ("other", ())
     named = validate_manifest(changed(group="dino", recommended_for=["cpu", "cuda"]), FAKE)
     assert (named.group, named.recommended_for) == ("dino", ("cpu", "cuda"))
+
+
+def test_a_region_family_declares_whether_its_probabilities_are_scores():
+    assert validate_manifest(changed(), FAKE).provides_scores is False
+    assert validate_manifest(changed(provides_scores=False), FAKE).provides_scores is False
+    soft = validate_manifest(changed(produces=["region_probs"], provides_scores=True), FAKE)
+    hard = validate_manifest(changed(produces=["region_probs"], provides_scores=False), FAKE)
+    assert (soft.provides_scores, hard.provides_scores) == (True, False)
 
 
 def test_the_families_to_reinstall_are_those_that_lost_their_extra():

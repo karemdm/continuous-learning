@@ -1,0 +1,1 @@
+- A manifest of a family that produces region_probs declares provides_scores (real per-pixel probabilities or hard masks), and the families list exposes it (#231).

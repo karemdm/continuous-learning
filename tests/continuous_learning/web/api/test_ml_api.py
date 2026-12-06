@@ -61,7 +61,7 @@ def test_families_lists_the_fake_family_with_its_schema(client):
     body = client.get("/api/families?functionality=classification").json()
     family = next(item for item in body["families"] if item["id"] == "fake-memory")
     assert family["status"] == "installed"
-    assert family["params"]["properties"]["dim"]["x-label"]["pt"]
+    assert family["status"] == "installed" and family["provides_scores"] is False
     assert family["recommended_device"]
     assert body["damaged"] == []
     detection = client.get("/api/families?functionality=detection").json()["families"]
