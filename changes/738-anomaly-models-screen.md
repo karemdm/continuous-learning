@@ -1,0 +1,1 @@
+- Models of the anomaly type: the Train tab starts a learning (the "Learn" button) instead of posting to the training route, and the Versions list shows the image AUROC with its interval and n per side, the value of the version card (#738).

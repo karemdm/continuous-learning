@@ -13,13 +13,19 @@ export const FINETUNE = "finetune";
 /**
  * Tell whether a family learns through a training job (the Train button and the run card): every fine-tuning family,
  * and any family whose `fit` runs in a worker (a detection family that matches by example, for instance). A memory
- * family of classification learns at once in the server instead.
+ * family of classification learns at once in the server instead, and so does the anomaly type: its
+ * bank is built by the learning job (`POST .../learn`), never by `POST .../train` (that route answers 422).
  * @param {Object|null} family - a family of the catalogue.
  * @returns {boolean} true when learning is a training job.
  */
 export function runsAsTraining(family) {
+  if (family?.functionality === ANOMALY) {
+    return false;
+  }
   return family?.approach === FINETUNE || family?.operations?.fit?.where === "worker";
 }
+/** The functionality of the anomaly type: its learning is the "Learn" job, not a training. */
+const ANOMALY = "anomaly";
 /** Families whose id starts with this are for tests only: offered only when the server runs in test mode. */
 const TEST_PREFIX = "fake-";
 /** What one example of the learn state is for a type of boxes (`state.unit`). */

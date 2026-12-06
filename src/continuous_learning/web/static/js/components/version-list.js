@@ -15,7 +15,7 @@ import { createComparePanel } from "./compare-panel.js";
 import { createMenu } from "./menu.js";
 import { createUnknownPanel } from "./unknown-panel.js";
 import { confirmMakeCurrent, deleteVersionDialog, makeCurrent, openModelExport, predictCurrent } from "./version-actions.js";
-import { drawVersionCard, isFinetuned, referenceCell, versionName } from "./version-card.js";
+import { drawVersionCard, isAnomalyCard, isFinetuned, referenceCell, versionName } from "./version-card.js";
 
 /**
  * Create the Versions tab.
@@ -126,7 +126,7 @@ export function createVersionList(ctx) {
       }
       return el("tr", { "aria-selected": card.number === opened ? "true" : "false" }, el("td", {}, open, runLink), el("td", { title: versionName(card, ctx.families), text: versionName(card, ctx.families) }), el("td", { class: "num", "data-label": t(boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples"), text: formatNumber(card.support?.n ?? 0) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { "data-label": t("ui.models.versions.card_measure"), title: referenceCell(card), text: referenceCell(card) }), el("td", {}, make), el("td", { class: "row-menu" }, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items })));
     });
-    const head = ["ui.models.versions.col_version", "ui.models.versions.col_family", boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples", "ui.models.versions.col_created", boxes ? "ui.models.versions.col_reference_boxes" : "ui.models.versions.col_reference", "ui.models.versions.col_current", "ui.models.versions.col_actions"];
+    const head = ["ui.models.versions.col_version", "ui.models.versions.col_family", boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples", "ui.models.versions.col_created", boxes ? "ui.models.versions.col_reference_boxes" : isAnomalyCard({ type: ctx.project.type }) ? "ui.models.versions.col_reference_anomaly" : "ui.models.versions.col_reference", "ui.models.versions.col_current", "ui.models.versions.col_actions"];
     const narrow = new Set([3]);
     table.replaceChildren(el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.versions.caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: `${narrow.has(index) ? "hide-narrow" : ""}${index === 2 ? " num" : ""}`.trim() }, index === head.length - 1 ? el("span", { class: "sr-only", text: t(key) }) : t(key))))), el("tbody", {}, ...rows)));
     const card = cards.find((item) => item.number === opened);

@@ -188,7 +188,17 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
 }
 
 /**
- * Write the reference macro-F1 of a version for a table cell (mAP50 for a version of boxes).
+ * Tell whether a card is a version of the anomaly type (its measure is the image AUROC).
+ * @param {Object} card - a version card.
+ * @returns {boolean} true for an anomaly version.
+ */
+export function isAnomalyCard(card) {
+  return card.type === "anomaly";
+}
+
+/**
+ * Write the reference macro-F1 of a version for a table cell (mAP50 for a version of boxes, the image AUROC
+ * for an anomaly version).
  * @param {Object} card - a version card.
  * @returns {string} the value with its interval and n (images), "Not enough data (n)" or "No reference".
  */
@@ -197,6 +207,9 @@ export function referenceCell(card) {
   const status = measureStatus(measure);
   const boxes = isBoxCard(card);
   const n = boxes ? formatNumber(measure.n?.images ?? 0) : formatNumber(measure.n);
+  if (status === "measured" && isAnomalyCard(card)) {
+    return t("ui.models.versions.measured_anomaly", { value: rangeText(measure.auroc), normal: formatNumber(measure.normal), abnormal: formatNumber(measure.abnormal) });
+  }
   if (status === "measured") {
     return boxes ? t("ui.models.versions.measured_boxes", { value: rangeText(measure.map50), n }) : t("ui.models.versions.measured", { value: rangeText(measure.macro_f1), n });
   }

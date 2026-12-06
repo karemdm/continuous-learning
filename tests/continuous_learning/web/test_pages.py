@@ -2906,9 +2906,22 @@ def test_a_family_that_learns_in_a_worker_uses_the_training_job_and_its_run_card
     expression = (
         '[runsAsTraining({approach: "finetune", operations: {}}),'
         ' runsAsTraining({approach: "matching", operations: {fit: {where: "worker"}}}),'
-        ' runsAsTraining({approach: "memory", operations: {fit: {where: "core"}}}), runsAsTraining(null)]'
+        ' runsAsTraining({approach: "memory", operations: {fit: {where: "core"}}}), runsAsTraining(null),'
+        ' runsAsTraining({functionality: "anomaly", approach: "normal_only",'
+        ' operations: {fit: {where: "worker"}}})]'
     )
-    assert node_json(("shell", "families.js"), "runsAsTraining", expression) == [True, True, False, False]
+    found = node_json(("shell", "families.js"), "runsAsTraining", expression)
+    assert found == [True, True, False, False, False]
+
+
+def test_the_anomaly_type_learns_with_learn_and_lists_its_image_auroc_in_versions():
+    card = read_static("js", "components", "version-card.js")
+    assert 'return card.type === "anomaly";' in card
+    assert 'if (status === "measured" && isAnomalyCard(card)) {' in card
+    assert "rangeText(measure.auroc)" in card
+    listing = read_static("js", "components", "version-list.js")
+    assert "ui.models.versions.col_reference_anomaly" in listing
+    assert "ui.models.versions.measured_anomaly" in card
 
 
 def test_box_screen_e_key_corrects_in_review_and_toggles_errors_only_outside_it():
