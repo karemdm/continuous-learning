@@ -752,6 +752,20 @@ export async function mountLabel(root, project, signal, scope = null) {
   }
 
   /**
+   * Read again what the open image gets from the first version: its suggestion (chip, level, outline) and its score
+   * map were asked for before any version existed, so they would stay empty until another image was opened.
+   */
+  function readOpenAgain() {
+    const image = queue.current();
+    if (!image || image.label) {
+      return;
+    }
+    suggestions.forget(image.id);
+    loadSuggestion(image);
+    where?.setImage(image.id);
+  }
+
+  /**
    * Compare the version the suggestions come from now with the one on screen. The first version just fills the list
    * (nothing was under the hands of the person); a newer one changes the line of the model to "Updated by mN" with
    * Show, and the list, the open image and the focus stay as they are until the person presses it.
@@ -769,6 +783,8 @@ export async function mountLabel(root, project, signal, scope = null) {
       paintLegend();
       if (filter.kind === "review" && queue.state().total === 0) {
         queue.reload(filter);  // the "Learn first" empty state is replaced in place by the list
+      } else {
+        readOpenAgain();
       }
       return;
     }
