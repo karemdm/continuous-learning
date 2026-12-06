@@ -152,7 +152,7 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.components.env.",  # ui.components.env.<rebuild or delete>.<text>, kind.<kind>, note.<kind>
         "ui.storage.kind.",  # ui.storage.kind.<pip, hub or thumbs>.<text>
         "ui.shapes.",  # ui.shapes.<key of ui.boxes or ui.draw>: words of a segmentation type (shape-words.js)
-        "ui.boxbatch.",  # ui.<boxbatch or maskbatch>.<words that name the thing in the batch dialog> (box-batch.js)
+        "ui.boxbatch.",  # ui.<boxbatch or maskbatch>.<words of the batch dialog> (box-batch.js)
         "ui.maskbatch.",
     )
     unused = sorted(
