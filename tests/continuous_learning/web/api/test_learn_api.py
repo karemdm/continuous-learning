@@ -6,11 +6,12 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.ml.anomaly_learn import NEED_NORMAL, NEED_NORMAL_FOR_SUGGESTIONS
+from continuous_learning.ml.anomaly import Threshold, map_values
+from continuous_learning.ml.anomaly_learn import MAPS_FOLDER, NEED_NORMAL, NEED_NORMAL_FOR_SUGGESTIONS
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import Device, Probe
 from continuous_learning.ml.families import Families
-from continuous_learning.ml.models import card_path, write_card
+from continuous_learning.ml.models import card_path, read_card, version_dir, write_card
 from continuous_learning.ml.versions import write_current
 
 WAIT = 60
@@ -574,3 +575,41 @@ def test_the_map_route_needs_a_version_and_the_anomaly_type(client, parts):
     client.post(f"/api/projects/{pid}/types", json={"type": "classification"})
     wrong = client.get(f"/api/projects/{pid}/{TYPE}/maps/{by_name['u0.png']}")
     assert wrong.status_code == 422
+
+
+def learn_parts(client, pid, by_name, normal, defect):
+    label_anomaly(client, pid, [by_name[f"n{number}.png"] for number in range(10)], normal)
+    label_anomaly(client, pid, [by_name[f"d{number}.png"] for number in range(3)], defect)
+    client.app.state.labels.import_reference(
+        pid, by_name["u1.png"], defect, "measure_some", annotation_type="anomaly"
+    )
+    response = client.post(f"/api/projects/{pid}/{ANOMALY_TYPE}/learn", json={"component": "fakenet"})
+    assert poll(client, response.json()["id"])["state"] == "done"
+
+
+def test_an_image_kept_to_measure_gets_no_chip_level_or_map_after_learning(client, parts):
+    pid, by_name, normal, defect = parts
+    learn_parts(client, pid, by_name, normal, defect)
+    kept = by_name["u1.png"]
+    items = {item["id"]: item for item in client.get(f"/api/projects/{pid}/images").json()["items"]}
+    assert items[kept]["suggestion"] is None
+    assert (
+        client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/suggestions/{kept}").json()["has_suggestion"] is False
+    )
+    refused = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/maps/{kept}")
+    assert (refused.status_code, refused.json()["params"]["reason"]) == (404, "kept_to_measure")
+    open_image = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/suggestions/{by_name['u0.png']}").json()
+    assert open_image["has_suggestion"] is True
+
+
+def test_the_map_of_an_image_is_on_the_scale_of_the_version_that_suggests(client, parts):
+    pid, by_name, normal, defect = parts
+    learn_parts(client, pid, by_name, normal, defect)
+    shown = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/maps/{by_name['u0.png']}").json()
+    project_dir = client.app.state.projects.path_of(pid)
+    levels = read_card(project_dir, shown["model"])["levels"]
+    path = version_dir(project_dir, shown["model"]) / MAPS_FOLDER / f"{by_name['u0.png']}.npy"
+    patches = np.load(path).astype(np.float64)
+    threshold = Threshold(levels["threshold"], levels["median"], int(levels["normal_images"]))
+    expected = map_values(patches, threshold)
+    assert shown["values"] == [round(float(value), 3) for value in expected.reshape(-1)]
