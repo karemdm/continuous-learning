@@ -6,10 +6,11 @@ worker module loads in a Python without them and its tests run on the NumPy engi
 The network is built from the architecture the component gives (``component.detector.config``: the
 ``RfDetrConfig`` of the variant, without its class names) with one output per class of the job. The pretrained
 weights are the ``model.safetensors`` the server downloaded with the person's consent (pinned revision and
-SHA-256); the tensors of the class heads, whose shape depends on the number of classes, are left out and start
-new. The worker never downloads anything. ``spec["test"]["random_weights"]`` builds the network without
-weights (the self-check and the contract tests with the real network). A **warm start** begins from the
-weights of an earlier version of the same variant and classes (``start``) instead of the pretrained ones.
+SHA-256); the class heads, whose shape depends on the number of classes, start from the first rows of the
+pretrained ones (``keep_class_rows``), as the authors do. The worker never downloads anything.
+``spec["test"]["random_weights"]`` builds the network without weights (the self-check and the contract tests
+with the real network). A **warm start** begins from the weights of an earlier version of the same variant and
+classes (``start``) instead of the pretrained ones.
 
 **Training** follows the recipe of the RF-DETR authors: AdamW with weight decay 1e-4, the backbone at 1.5
 times the learning rate of the rest (or frozen with ``freeze_backbone``), gradients clipped to a norm of 0.1,
@@ -97,6 +98,7 @@ class RfDetrEngine:
     CONFIG_CLASS = "RfDetrConfig"
     MODEL_CLASS = "RfDetrForObjectDetection"
     BACKBONE_FACTOR = BACKBONE_LR_FACTOR
+    KEEP_CLASS_ROWS = True  # the class heads of another size start from the pretrained rows
 
     def __init__(self, spec: dict[str, Any]) -> None:
         component: dict[str, Any] = (spec.get("component") or {}).get("detector") or {}
@@ -214,15 +216,18 @@ class RfDetrEngine:
             The network.
         """
         load_file = importlib.import_module("safetensors.torch").load_file
+        checkpoint = load_file(str(path))
         model, info = getattr(transformers, self.MODEL_CLASS).from_pretrained(
             None,
             config=config,
-            state_dict=load_file(str(path)),
+            state_dict=checkpoint,
             ignore_mismatched_sizes=True,
             output_loading_info=True,
             dtype=self.torch.float32,
         )
         mismatched = [key[0] if isinstance(key, tuple) else key for key in info.get("mismatched_keys", [])]
+        if self.KEEP_CLASS_ROWS:
+            keep_class_rows(self.torch, model, checkpoint, mismatched)
         self.dropped = sorted({*info.get("unexpected_keys", []), *mismatched})
         return model
 
@@ -415,6 +420,53 @@ class RfDetrEngine:
         """
         torch, transformers = self.modules()
         return {"torch": str(torch.__version__), "transformers": str(transformers.__version__)}
+
+
+def checkpoint_name(name: str, checkpoint: dict[str, Any]) -> str | None:
+    """Find the tensor of a checkpoint that a parameter of the network was loaded from.
+
+    The layout of the authors names the parameters of the model with another first part
+    (``transformer.enc_out_class_embed.0.weight`` for ``model.enc_out_class_embed.0.weight``).
+
+    Args:
+        name: the name of the parameter in the network.
+        checkpoint: the tensors of the checkpoint, by name.
+
+    Returns:
+        The name in the checkpoint, or None when there is not exactly one.
+    """
+    if name in checkpoint:
+        return name
+    tail = name.split(".", 1)[-1]
+    found = [key for key in checkpoint if "." in name and key.split(".", 1)[-1] == tail]
+    return found[0] if len(found) == 1 else None
+
+
+def keep_class_rows(torch: Any, model: Any, checkpoint: dict[str, Any], mismatched: list[str]) -> None:
+    """Start the class heads of another size from the first rows of the pretrained ones, as the authors do.
+
+    A class head started anew scores every query about 0.01, so the first stage keeps proposals picked by
+    chance and the decoder starts from them; the pretrained rows already score the objects of the image high.
+    The rows are repeated when the job has more classes than the checkpoint.
+
+    Args:
+        torch: the ``torch`` module.
+        model: the network, loaded with the class heads started anew.
+        checkpoint: the tensors of the checkpoint, by name.
+        mismatched: the names of the parameters whose shape differs from the checkpoint.
+    """
+    parameters = dict(model.named_parameters())
+    with torch.no_grad():
+        for name in mismatched:
+            source = checkpoint_name(name, checkpoint)
+            target = parameters.get(name)
+            if source is None or target is None:
+                continue
+            rows = checkpoint[source]
+            if rows.dim() != target.dim() or tuple(rows.shape[1:]) != tuple(target.shape[1:]):
+                continue
+            repeats = [math.ceil(target.shape[0] / rows.shape[0])] + [1] * (rows.dim() - 1)
+            target.copy_(rows.repeat(*repeats)[: target.shape[0]].to(target.dtype))
 
 
 def fix_positions(torch: Any, model: Any, size: int) -> None:

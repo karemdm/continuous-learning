@@ -34,6 +34,7 @@ class DFineEngine(RfDetrEngine):  # type: ignore[misc,unused-ignore]  # a siblin
     CONFIG_CLASS = "DFineConfig"
     MODEL_CLASS = "DFineForObjectDetection"
     BACKBONE_FACTOR = BACKBONE_LR_FACTOR
+    KEEP_CLASS_ROWS = False  # the new class heads of D-FINE already learn from the start
 
     def fit_size(self, asked: int) -> int:
         """Give the input side the network runs at for a resolution asked for.

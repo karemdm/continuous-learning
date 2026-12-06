@@ -74,6 +74,35 @@ def test_the_plan_sets_the_batches_per_step_and_the_epochs_of_the_schedule():
     assert (engine.accumulate, engine.epochs) == (1, 1)
 
 
+def test_a_parameter_finds_its_tensor_in_the_layout_of_the_authors():
+    checkpoint = {
+        "class_embed.weight": 1,
+        "transformer.enc_out_class_embed.0.weight": 2,
+        "a.x.w": 3,
+        "b.x.w": 4,
+    }
+    assert _rfdetr.checkpoint_name("class_embed.weight", checkpoint) == "class_embed.weight"
+    found = _rfdetr.checkpoint_name("model.enc_out_class_embed.0.weight", checkpoint)
+    assert found == "transformer.enc_out_class_embed.0.weight"
+    assert _rfdetr.checkpoint_name("c.x.w", checkpoint) is None  # two candidates: none is taken
+    assert _rfdetr.checkpoint_name("model.missing", checkpoint) is None
+
+
+def test_a_class_head_of_another_size_starts_from_the_pretrained_rows():
+    torch = pytest.importorskip("torch")
+    model = torch.nn.ModuleDict({"head": torch.nn.Linear(4, 5), "other": torch.nn.Linear(4, 2)})
+    rows = torch.arange(12, dtype=torch.float32).reshape(3, 4)
+    checkpoint = {"head.weight": rows, "head.bias": torch.tensor([7.0, 8.0, 9.0]), "other.weight": rows}
+    _rfdetr.keep_class_rows(torch, model, checkpoint, ["head.weight", "head.bias", "other.weight"])
+    assert torch.equal(model["head"].weight, torch.cat([rows, rows[:2]]))  # repeated past the 3 rows
+    assert model["head"].bias.tolist() == [7.0, 8.0, 9.0, 7.0, 8.0]
+    assert torch.equal(model["other"].weight, rows[:2])
+    model = torch.nn.ModuleDict({"other": torch.nn.Linear(3, 2)})
+    before = model["other"].weight.detach().clone()
+    _rfdetr.keep_class_rows(torch, model, checkpoint, ["other.weight"])  # another width: left as it is
+    assert torch.equal(model["other"].weight, before)
+
+
 @pytest.mark.ml
 def test_a_checkpoint_in_the_layout_of_the_authors_loads_with_new_class_heads(tmp_path):
     torch = pytest.importorskip("torch")
@@ -98,3 +127,10 @@ def test_a_checkpoint_in_the_layout_of_the_authors_loads_with_new_class_heads(tm
     same = [name for name in loaded if torch.equal(loaded[name], expected[name])]
     assert len(same) > 0.9 * len(loaded)
     assert "class_embed.weight" not in same and "class_embed.weight" in engine.dropped
+    # the class heads of the job start from the first pretrained rows, not anew (an untrained head scores
+    # every query about 0.01 and the network learnt nothing on a small set)
+    assert torch.equal(loaded["class_embed.weight"], expected["class_embed.weight"][:1])
+    assert torch.equal(loaded["class_embed.bias"], expected["class_embed.bias"][:1])
+    for group in range(config["group_detr"]):
+        name = f"model.enc_out_class_embed.{group}.weight"
+        assert torch.equal(loaded[name], expected[name][:1])

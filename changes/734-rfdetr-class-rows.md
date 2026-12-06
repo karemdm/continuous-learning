@@ -1,0 +1,1 @@
+- Fine-tuning (RF-DETR): the class heads of the job start from the first rows of the pretrained heads, as the authors of RF-DETR do, instead of anew; a head started anew scored every query about 0.01, so the first stage kept proposals picked by chance and RF-DETR learnt nothing on a small set (#734).

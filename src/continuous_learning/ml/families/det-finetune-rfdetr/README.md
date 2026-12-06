@@ -1,10 +1,11 @@
 # det-finetune-rfdetr
 
 Fine-tuning for detection: a pretrained RF-DETR detector (a DINOv2 backbone with windowed attention, a
-deformable-attention decoder, no NMS of its own) gets new class heads, one output per class, and is trained on
-every box of the project (full replay: each version learns from all the boxes a person drew, corrected or
-confirmed; never from reference boxes). For about 30 boxes per class and more; below that, `det-matching-ntt`
-finds objects by example without training.
+deformable-attention decoder, no NMS of its own) gets new class heads, one output per class (started from the
+first rows of the pretrained heads, as the authors do), and is trained on every box of the project (full
+replay: each version learns from all the boxes a person drew, corrected or confirmed; never from reference
+boxes). For about 30 boxes per class and more; below that, `det-matching-ntt` finds objects by example without
+training.
 
 | Variant | Input | Weights | Licence | Default on |
 |---|---|---|---|---|
