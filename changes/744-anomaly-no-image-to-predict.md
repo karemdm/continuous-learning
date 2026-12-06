@@ -1,0 +1,1 @@
+- Anomaly learning with every image labeled no longer fails: with no image left to predict the version is still made, with no suggestion (#744).

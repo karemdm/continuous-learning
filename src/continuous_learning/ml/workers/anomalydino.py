@@ -183,6 +183,19 @@ class Family:
             session.progress(phase, min(total, start + self.batch_size), total)
         return read, tokens, vectors
 
+    def stack_vectors(self, vectors: list[np.ndarray]) -> np.ndarray:
+        """Stack the global embeddings in a float16 matrix, empty but with the right width when none.
+
+        Args:
+            vectors: the embedding of each image read, float32 ``(dim,)``.
+
+        Returns:
+            float16 ``(len(vectors), dim)``.
+        """
+        if not vectors:
+            return np.zeros((0, int(self.model.num_features)), dtype=np.float16)
+        return np.asarray(np.stack(vectors), dtype=np.float16)
+
     def nearest(self, query: np.ndarray, bank: Any, keep: Any = None) -> np.ndarray:
         """Give the patch scores of one image against the bank.
 
@@ -259,9 +272,7 @@ class Family:
             grid=np.asarray(shape, dtype=np.int32),
             masked=np.asarray(masked),
         )
-        np.save(
-            self.out_dir / NORMAL_VECTORS_FILE, np.asarray(vectors, dtype=np.float16).reshape(len(read), -1)
-        )
+        np.save(self.out_dir / NORMAL_VECTORS_FILE, self.stack_vectors(vectors))
         normal_scores = self.leave_one_out(session, tokens, groups, owners, stacked, shape, masked)
         np.save(self.out_dir / "normal_scores.npy", normal_scores)
         loo_ids = ids if len(normal_scores) else []
@@ -339,7 +350,7 @@ class Family:
             heat, scores[index] = self.score(item, shape, masked, bank)
             np.save(maps_dir / f"{image['id']}.npy", heat.astype(np.float16))
         np.save(self.out_dir / "image_scores.npy", scores)
-        np.save(self.out_dir / VECTORS_FILE, np.asarray(vectors, dtype=np.float16).reshape(len(read), -1))
+        np.save(self.out_dir / VECTORS_FILE, self.stack_vectors(vectors))
         (self.out_dir / "ids.json").write_text(json.dumps([image["id"] for image in read]), encoding="utf-8")
         seconds = time.perf_counter() - started
         return {

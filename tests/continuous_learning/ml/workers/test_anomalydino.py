@@ -140,3 +140,18 @@ def test_self_check(python, tmp_path):
     code, lines = run(python, tmp_path, spec("self_check", {}))
     assert code == 0, lines
     assert lines[-1]["result"]["ok"] is True
+
+
+def test_predict_with_no_image_writes_empty_results(python, tmp_path):
+    normal = images(tmp_path, 2)
+    code, _ = run(python, tmp_path, spec("fit", {"images": normal}, mask="off"))
+    assert code == 0
+    predict_dir = tmp_path / "predict"
+    predict_dir.mkdir()
+    bank = str(tmp_path / "out" / "bank.npz")
+    code, lines = run(python, predict_dir, spec("predict", {"images": [], "bank": bank}))
+    assert code == 0, lines
+    assert lines[-1]["result"]["scored"] == 0
+    assert np.load(predict_dir / "out" / "vectors.npy").shape == (0, 384)
+    assert np.load(predict_dir / "out" / "image_scores.npy").shape == (0,)
+    assert json.loads((predict_dir / "out" / "ids.json").read_text()) == []
