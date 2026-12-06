@@ -49,6 +49,7 @@ from continuous_learning.labeling.labels import (
     ensure_image_class_type,
     is_image_id,
 )
+from continuous_learning.labeling.mask_review import MaskGuess
 from continuous_learning.labeling.review import ReviewOp
 from continuous_learning.labeling.shapes import (
     MASK,
@@ -2280,3 +2281,65 @@ def test_the_shape_dataset_reads_the_support_of_complete_images_only(labels, sha
     bpid, _ = boxes_project
     with pytest.raises(TypeNotAvailable):
         labels.shape_dataset(bpid, annotation_type="detection")
+
+
+def mask_guess(class_id, mask, score=0.5, level="uncertain"):
+    return MaskGuess(class_id, mask, score, level)
+
+
+def test_suggested_masks_are_stored_as_png_files_apart_from_the_label(labels, shapes_project):
+    pid, ids = shapes_project
+    folder = labels.projects.path_of(pid)
+    first = [
+        mask_guess("c002", block_mask(0, 0, 10, 10), 0.9, "likely"),
+        mask_guess("c003", block_mask(5, 5, 20, 30)),
+    ]
+    written = labels.suggest_masks_many(
+        pid,
+        [(ids[0], first, 3, "j1"), ("unknown", first, 3, "j1")],
+        kind="mask",
+        annotation_type=SEGMENTATION,
+    )
+    assert written == 1
+    record = labels.get(pid, ids[0], annotation_type=SEGMENTATION)
+    assert [(item["id"], item["kind"], item["level"]) for item in record.suggestions] == [
+        ("s1", "mask", "uncertain"),
+        ("s2", "mask", "likely"),
+    ]
+    assert (record.rev, record.state, record.objects) == (0, "unlabeled", ())
+    assert len(mask_files_of(labels, pid, ids[0])) == 2
+    same = labels.suggest_masks_many(
+        pid, [(ids[0], first, 3, "j1")], kind="mask", annotation_type=SEGMENTATION
+    )
+    assert same == 0  # nothing changed: no write
+    second = [mask_guess("c002", block_mask(0, 0, 12, 12), 0.4)]
+    labels.suggest_masks_many(pid, [(ids[0], second, 4, "j2")], kind="mask", annotation_type=SEGMENTATION)
+    assert len(mask_files_of(labels, pid, ids[0])) == 1  # the files of the old suggestions went
+    assert (folder / "masks" / ids[0]).is_dir()
+    labels.set_shapes(
+        pid,
+        ids[1],
+        [ShapeInput(None, "c002", MASK, mask=block_mask(0, 0, 4, 4))],
+        0,
+        annotation_type=SEGMENTATION,
+    )
+    skipped = labels.suggest_masks_many(
+        pid, [(ids[1], second, 4, "j2")], kind="mask", annotation_type=SEGMENTATION
+    )
+    assert skipped == 0  # a labelled image never gets suggestions
+
+
+def test_suggested_masks_check_the_kind_the_type_and_the_classes(labels, shapes_project, boxes_project):
+    pid, ids = shapes_project
+    guesses = [mask_guess("c002", block_mask(0, 0, 10, 10))]
+    with pytest.raises(InvalidRequest):
+        labels.suggest_masks_many(pid, [(ids[0], guesses, 1, "j")], kind="box", annotation_type=SEGMENTATION)
+    with pytest.raises(TypeNotAvailable):
+        labels.suggest_masks_many(pid, [], kind="mask", annotation_type="classification")
+    with pytest.raises(ClassNotFound):
+        labels.suggest_masks_many(
+            pid,
+            [(ids[0], [mask_guess("c999", block_mask(0, 0, 4, 4))], 1, "j")],
+            kind="region",
+            annotation_type=SEGMENTATION,
+        )

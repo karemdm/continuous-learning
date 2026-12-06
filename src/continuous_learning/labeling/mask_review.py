@@ -1,0 +1,180 @@
+"""Suggestions of kind ``mask`` and ``region``: what a segmentation model guesses for an unlabelled image.
+
+A segmentation model writes its guesses as ``suggestions`` of the segmentation block of the label file, apart
+from the polygons and masks a person made. A suggestion keeps its pixels in a 1-bit PNG of the size of the
+image under ``masks/<image id>/`` (the same folder and the same pruning as the masks of a label), never inline
+in the JSON::
+
+    {"id": "s2", "kind": "mask", "class": "c003", "png": "masks/<image id>/s2-1a2b3c4d.png",
+     "bbox": [0.1, 0.2, 0.3, 0.1], "area": 0.02, "score": 0.64, "level": "uncertain", "model": 4,
+     "run": "j0012"}
+
+- ``mask`` is one object of a model that gives separate objects (``instance_masks``);
+- ``region`` is the union of the pixels of one class of a model that gives the class of each pixel
+  (``region_probs``); its ``score`` is the mean probability inside the region.
+
+``bbox`` and ``area`` are relative to the image. The level is ``likely`` or ``uncertain``, never shown as a
+number. The suggestions of an image are ordered Uncertain first, then Likely, best score first inside a level
+(``box_review.suggestion_rank``). A mask that overlaps a mask a person rejected on the image, of the same
+class and by ``MASK_IOU`` or more, is left out until the rejection is forgotten.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.labeling.box_review import SUGGESTION_PREFIX, suggestion_rank
+from continuous_learning.labeling.mask_files import relative_path, resolve
+from continuous_learning.labeling.shapes import Mask, decode_png, encode_png, iou, mask_extent, mask_name
+
+KIND_MASK = "mask"
+KIND_REGION = "region"
+KINDS = frozenset({KIND_MASK, KIND_REGION})
+MASK_IOU = 0.5  # a new suggestion that overlaps a rejected mask of its class this much is left out
+
+__all__ = [
+    "KINDS",
+    "KIND_MASK",
+    "KIND_REGION",
+    "MASK_IOU",
+    "MaskGuess",
+    "mask_suggestions",
+    "standing_mask_rejections",
+    "without_rejected_masks",
+]
+
+
+@dataclass(frozen=True)
+class MaskGuess:
+    """One guess of a model for an image: the pixels of an object or of a class, with its score and level.
+
+    Attributes:
+        class_id: the class id.
+        mask: ``(height, width)`` booleans, the size of the image, with at least one pixel set.
+        score: the confidence of the model, 0 to 1.
+        level: ``likely`` or ``uncertain``.
+    """
+
+    class_id: str
+    mask: Mask
+    score: float
+    level: str
+
+
+def standing_mask_rejections(rejected: Sequence[JsonObject], kind: str) -> list[JsonObject]:
+    """Give the rejected suggestions of a kind that still weigh: not forgotten.
+
+    Args:
+        rejected: the ``rejected_suggestions`` of the image.
+        kind: ``mask`` or ``region``.
+
+    Returns:
+        Those rejections, oldest first.
+    """
+    return [item for item in rejected if item.get("kind") == kind and item.get("forgotten_at") is None]
+
+
+def rejected_pixels(project_dir: Path, image_id: str, item: JsonObject, size: tuple[int, int]) -> Mask | None:
+    """Read the pixels of a rejected suggestion.
+
+    Args:
+        project_dir: the folder of the project.
+        image_id: the image id.
+        item: the rejected suggestion.
+        size: the width and height of the image in pixels.
+
+    Returns:
+        The mask, or None when its file is missing or is not a mask of the image.
+    """
+    path = resolve(project_dir, image_id, str(item.get("png", "")))
+    if path is None:
+        return None
+    try:
+        return decode_png(path.read_bytes(), size[0], size[1])
+    except (OSError, AppError):
+        return None
+
+
+def without_rejected_masks(
+    guesses: Sequence[MaskGuess],
+    rejected: Sequence[JsonObject],
+    kind: str,
+    project_dir: Path,
+    image_id: str,
+) -> list[MaskGuess]:
+    """Leave out the guesses a person already rejected on the image: same class, IoU at least ``MASK_IOU``.
+
+    Args:
+        guesses: the answer of a model for the image.
+        rejected: the ``rejected_suggestions`` of the image (forgotten ones do not count).
+        kind: ``mask`` or ``region``.
+        project_dir: the folder of the project (the pixels of a rejection are read from it).
+        image_id: the image id.
+
+    Returns:
+        The guesses left, in the same order.
+    """
+    standing = standing_mask_rejections(rejected, kind)
+    if not standing or not guesses:
+        return list(guesses)
+    height, width = guesses[0].mask.shape
+    pixels = [
+        (str(item.get("class")), rejected_pixels(project_dir, image_id, item, (width, height)))
+        for item in standing
+    ]
+    return [
+        guess
+        for guess in guesses
+        if not any(
+            other is not None and name == guess.class_id and iou(other, guess.mask) >= MASK_IOU
+            for name, other in pixels
+        )
+    ]
+
+
+def mask_suggestions(
+    guesses: Sequence[MaskGuess], image_id: str, kind: str, model: int, run: str
+) -> tuple[tuple[JsonObject, ...], dict[str, bytes]]:
+    """Turn the answer of a model for one image into its suggestions and the PNG files they point at.
+
+    Args:
+        guesses: the guesses; a guess with no pixel set is left out.
+        image_id: the image id.
+        kind: ``mask`` or ``region``.
+        model: the number of the version that answered.
+        run: the job that computed the answer.
+
+    Returns:
+        The suggestions in review order, with ids ``s1``, ``s2``... in that order, and the PNG bytes by file
+        name (``masks/<image id>/<name>`` is the ``png`` of the suggestion).
+    """
+    ordered = sorted(
+        (guess for guess in guesses if guess.mask.any()),
+        key=lambda guess: suggestion_rank({"level": guess.level, "score": guess.score}),
+    )
+    suggestions: list[JsonObject] = []
+    files: dict[str, bytes] = {}
+    for number, guess in enumerate(ordered, start=1):
+        suggestion_id = f"{SUGGESTION_PREFIX}{number}"
+        name = mask_name(suggestion_id, guess.mask)
+        bbox, area = mask_extent(guess.mask)
+        files[name] = encode_png(guess.mask)
+        suggestions.append(
+            {
+                "id": suggestion_id,
+                "kind": kind,
+                "class": guess.class_id,
+                "png": relative_path(image_id, name),
+                "bbox": bbox,
+                "area": area,
+                "score": round(float(np.clip(guess.score, 0.0, 1.0)), 6),
+                "level": guess.level,
+                "model": model,
+                "run": run,
+            }
+        )
+    return tuple(suggestions), files

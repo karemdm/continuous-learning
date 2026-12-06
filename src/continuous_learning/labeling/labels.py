@@ -146,6 +146,10 @@ from continuous_learning.labeling.label_index import (
     scan,
 )
 from continuous_learning.labeling.mask_files import prune, remove_image, resolve, write_mask
+from continuous_learning.labeling.mask_review import (
+    KINDS as MASK_SUGGESTION_KINDS,
+)
+from continuous_learning.labeling.mask_review import MaskGuess, mask_suggestions, without_rejected_masks
 from continuous_learning.labeling.reserve import NO_CLASS, choose_reserved, default_seed
 from continuous_learning.labeling.review import (
     ACCEPT,
@@ -2700,6 +2704,72 @@ class Labels:
                     continue
                 self._store(
                     project_id, stored.with_record(replace(current, suggestions=guesses)), annotation_type
+                )
+                written += 1
+        return written
+
+    def suggest_masks_many(
+        self,
+        project_id: str,
+        answers: Iterable[tuple[str, Sequence[MaskGuess], int, str]],
+        *,
+        kind: str,
+        annotation_type: str = SEGMENTATION,
+    ) -> int:
+        """Store the masks or regions a model guessed for many images as suggestions, apart from labels.
+
+        Only an image nobody labelled in the annotation type gets them (no object, no ``complete``, no class
+        marked absent); they replace its previous suggestions, ``rejected_suggestions`` stay, and ``rev`` and
+        the objects never change. The pixels go to PNG files under ``masks/<image id>/``, written before the
+        label, and the files no label points at are removed with the write. A guess that repeats a rejection
+        of the image (same class, IoU 0.5) is left out until the rejection is forgotten. Each image is one
+        write under the lock of the project; ``answers`` is read one image at a time, so the masks of every
+        image are never in memory together.
+
+        Args:
+            project_id: the project id.
+            answers: ``(image id, guesses, model, run)``; ids the project does not list are skipped.
+            kind: ``mask`` (separate objects) or ``region`` (the pixels of a class).
+            annotation_type: the annotation type; its label must be a set of polygons and masks.
+
+        Returns:
+            How many images got new suggestions.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a set of polygons and masks.
+            InvalidRequest: if ``kind`` is not ``mask`` or ``region``.
+            ClassNotFound: if a guess names a class the annotation type does not have.
+            DamagedFile: if a label file cannot be read.
+            WriteFailed: if a file stays locked by another program.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        ensure_shape_type(annotation_type)
+        if kind not in MASK_SUGGESTION_KINDS:
+            raise InvalidRequest("kind")
+        known = self.images.load(project_id)
+        folder = self.projects.path_of(project_id)
+        written = 0
+        for image_id, guesses, model, run in answers:
+            if image_id not in known:
+                continue
+            with self.projects.lock(project_id):
+                project = self.projects.get(project_id)
+                for guess in guesses:
+                    find(project, guess.class_id, annotation_type)
+                stored = self._read(project_id, image_id)
+                current = stored.record(annotation_type)
+                if current.state == LABELED:
+                    continue
+                shown = without_rejected_masks(guesses, current.rejected_suggestions, kind, folder, image_id)
+                suggestions, files = mask_suggestions(shown, image_id, kind, model, run)
+                if suggestions == current.suggestions:
+                    continue
+                for name, data in files.items():
+                    write_mask(folder, image_id, name, data)
+                self._store(
+                    project_id, stored.with_record(replace(current, suggestions=suggestions)), annotation_type
                 )
                 written += 1
         return written

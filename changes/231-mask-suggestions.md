@@ -1,0 +1,1 @@
+- Suggestions of kind mask and region for segmentation projects: a model's guesses for an unlabelled image are stored as PNG files apart from the label, with a level, and a mask a person rejected is not suggested again (#231).
