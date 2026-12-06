@@ -3962,3 +3962,37 @@ def test_a_run_of_the_anomaly_type_shows_the_image_auroc_not_the_macro_f1():
     assert primary["key"] == "ui.models.compare.auroc" and primary["n"] == 14
     assert primary["estimate"]["value"] == 0.91
     assert other == "ui.evaluate.macro"
+
+
+@needs_node
+def test_the_overlay_of_regions_hatches_the_differences_and_tints_the_matches():
+    colours = "{suggest: [200, 0, 0], reference: [0, 200, 0]}"
+    calls = [
+        f"overlayPixel({code}, {x}, {y}, {colours})"
+        for code, x, y in ((1, 0, 0), (2, 0, 0), (2, 3, 0), (3, 0, 0), (3, 3, 0), (4, 5, 5), (0, 0, 0))
+    ]
+    pixels = f"Array.from(overlayPixels(new Uint8ClampedArray([1,0,0,255, 0,0,0,255]), 2, 1, {colours}))"
+    expression = f"[{', '.join(calls)}, isRegions({{output: 'region_probs'}}), isRegions({{}}), {pixels}]"
+    match, extra, gap, missed, missed_gap, wrong, none, regions, objects, tinted = node_json(
+        ("components", "evaluate-masks.js"), "overlayPixel, overlayPixels, isRegions", expression
+    )
+    assert match == [0, 200, 0, 56] and extra == [200, 0, 0, 235] and gap == [0, 0, 0, 0]
+    assert missed == [0, 200, 0, 235] and missed_gap == [0, 0, 0, 0]
+    assert wrong == [200, 0, 0, 110] and none == [0, 0, 0, 0]
+    assert (regions, objects) == (True, False)
+    assert tinted == [0, 200, 0, 56, 0, 0, 0, 0]
+
+
+@needs_node
+def test_a_segmentation_run_says_what_it_learned_and_measured_by_its_output():
+    common = "number: 3, type: 'segmentation', counts: {instances: 40}, support: {n: 12}"
+    measured = "measure: {status: 'measured', n: {images: 12}, miou: {value: 0.5, low: 0.4, high: 0.6}}"
+    regions = f"{{{common}, output: 'region_probs', {measured}}}"
+    objects = f"{{{common}, output: 'instance_masks', measure: {{status: 'none'}}}}"
+    line, empty = node_json(
+        ("components", "run-detail.js"),
+        "boxRunLine",
+        f"[boxRunLine({regions}, 'F'), boxRunLine({objects}, 'F')]",
+    )
+    assert line["reserve"] is False and "maskrun" in line["learned"] and "maskrun" in line["measured"]
+    assert empty["reserve"] is True and "maskrun" in empty["learned"]

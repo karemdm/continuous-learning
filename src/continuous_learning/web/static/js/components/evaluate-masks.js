@@ -1,0 +1,254 @@
+/**
+ * The measure of a version of polygons and masks in Evaluate: where the reference comes from and its n, the tiles
+ * of the primary numbers with their interval (mask mAP50 for separate objects, mIoU for the class of each pixel),
+ * the table per class, and the worst images first. A worst image opens its viewer; for the class of each pixel the
+ * viewer can lay the difference of the predicted regions and the reference over the image: a hatch of the
+ * suggestion colour where only the model has a region, a hatch of the reference colour where only the reference
+ * has one, and a plain tint where both have a different class. Nothing here changes a label or promotes a version.
+ * @module components/evaluate-masks
+ */
+
+import { api, errorText } from "../shell/api.js";
+import { el } from "../shell/dom.js";
+import { formatDecimal, formatNumber } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
+import { measureStatus } from "../shell/measure.js";
+import { boxRange } from "./evaluate-boxes.js";
+import { classChip } from "./class-chip.js";
+import { classOf } from "./evaluate-measure.js";
+
+/** The worst images listed at first. */
+export const PAGE = 12;
+/** The codes of the overlay PNG (`agreement_map`): same class, only the model, only the reference, a different class. */
+export const CODE = { match: 1, extra: 2, missed: 3, wrong: 4 };
+/** The words of the legend, in the order of the codes. */
+const LEGEND = [["match", "ui.evaluate.mask.legend.match"], ["extra", "ui.evaluate.mask.legend.extra"], ["missed", "ui.evaluate.mask.legend.missed"], ["wrong", "ui.evaluate.mask.legend.wrong"]];
+/** The tiles of each output: the key of the measure and its label. */
+const TILES = {
+  instance_masks: [["map50", "ui.evaluate.mask.map"], ["recall", "ui.evaluate.box.recall"], ["precision", "ui.evaluate.box.precision"]],
+  region_probs: [["miou", "ui.evaluate.region.miou"], ["dice", "ui.evaluate.region.dice"], ["pixel_accuracy", "ui.evaluate.region.accuracy"]],
+};
+
+/**
+ * Tell which output a measure is of.
+ * @param {Object} measure - the measure of a card.
+ * @returns {boolean} true for the class of each pixel (`region_probs`).
+ */
+export function isRegions(measure) {
+  return measure.output === "region_probs";
+}
+
+/**
+ * Give the colour of a pixel of the overlay for a code of the agreement.
+ * @param {number} code - 0 to 4 (`CODE`).
+ * @param {number} x - the column.
+ * @param {number} y - the row.
+ * @param {{suggest: number[], reference: number[]}} colours - the RGB of the two colours of the canvas.
+ * @returns {number[]} `[r, g, b, a]`; transparent for no region and for the gaps of a hatch.
+ */
+export function overlayPixel(code, x, y, colours) {
+  if (code === CODE.match) {
+    return [...colours.reference, 56];
+  }
+  if (code === CODE.extra) {
+    return (x + y) % 6 < 2 ? [...colours.suggest, 235] : [0, 0, 0, 0];
+  }
+  if (code === CODE.missed) {
+    return (((x - y) % 6) + 6) % 6 < 2 ? [...colours.reference, 235] : [0, 0, 0, 0];
+  }
+  if (code === CODE.wrong) {
+    return [...colours.suggest, 110];
+  }
+  return [0, 0, 0, 0];
+}
+
+/**
+ * Turn the codes of an overlay into the pixels of a canvas.
+ * @param {Uint8ClampedArray} codes - the red channel of the PNG of codes, one value per pixel (taken every 4 bytes).
+ * @param {number} width - the width in pixels.
+ * @param {number} height - the height in pixels.
+ * @param {{suggest: number[], reference: number[]}} colours - the RGB of the two colours of the canvas.
+ * @returns {Uint8ClampedArray} RGBA pixels.
+ */
+export function overlayPixels(codes, width, height, colours) {
+  const out = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const at = y * width + x;
+      out.set(overlayPixel(codes[at * 4], x, y, colours), at * 4);
+    }
+  }
+  return out;
+}
+
+/**
+ * Read a colour of the page as RGB.
+ * @param {string} name - the custom property (for example `--suggest-on-canvas`).
+ * @returns {number[]} `[r, g, b]`.
+ */
+function colourOf(name) {
+  const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  probe.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#808080";
+  probe.fillRect(0, 0, 1, 1);
+  return [...probe.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+}
+
+/**
+ * Draw one tile of a primary number.
+ * @param {string} label - the name of the number.
+ * @param {{value: number, low: number, high: number}} estimate - the number and its interval.
+ * @param {string} note - the n.
+ * @param {boolean} main - the primary number.
+ * @returns {HTMLElement} the tile.
+ */
+function tile(label, estimate, note, main) {
+  return el("li", { class: `metric box-tile${main ? " box-tile-main" : ""}` }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(estimate.value) }), el("span", { class: "metric-range", text: boxRange(estimate) }), el("span", { class: "metric-note muted", text: note }));
+}
+
+/**
+ * Write the n of the measure.
+ * @param {Object} measure - the measure of the card.
+ * @returns {string} the images, and the masks of separate objects.
+ */
+function nText(measure) {
+  const images = formatNumber(measure.n?.images ?? 0);
+  return isRegions(measure) ? t("ui.models.measure.region_n", { images }) : t("ui.models.measure.mask_n", { images, masks: formatNumber(measure.n?.instances ?? 0) });
+}
+
+/**
+ * Draw the tiles, or the sentence that says what is missing.
+ * @param {Object} measure - the measure of the card.
+ * @returns {HTMLElement} the tiles or the notice.
+ */
+function drawTiles(measure) {
+  if (measureStatus(measure) === "not_enough_data") {
+    return el("div", { class: "box-short", role: "status" }, el("span", { class: "ring-dashed ring-lg", "aria-hidden": "true" }), el("p", { text: t(isRegions(measure) ? "ui.models.measure.not_enough_regions" : "ui.models.measure.not_enough_masks", { floor: measure.floor }) }));
+  }
+  const note = nText(measure);
+  const keys = TILES[isRegions(measure) ? "region_probs" : "instance_masks"];
+  return el("ul", { class: "box-tiles", "aria-label": t("ui.evaluate.box.tiles") }, ...keys.filter(([key]) => measure[key]).map(([key, label], index) => tile(t(label), measure[key], note, index === 0)));
+}
+
+/**
+ * Draw the table per class.
+ * @param {Object} measure - the measure of the card.
+ * @param {Array<Object>} classes - the classes of the type.
+ * @returns {HTMLElement} the table.
+ */
+function drawClasses(measure, classes) {
+  const regions = isRegions(measure);
+  const first = regions ? "iou" : "ap50";
+  const second = regions ? "dice" : "recall";
+  const rows = (measure.classes ?? []).map((row) => {
+    const main = row[first] ? el("td", { class: "num", text: boxRange(row[first]) }) : el("td", { class: "num" }, el("span", { class: "short-cell" }, el("span", { class: "ring-dashed", "aria-hidden": "true" }), el("span", { text: t("ui.evaluate.box.row_short", { n: formatNumber(regions ? row.images : row.instances), floor: measure.floor }) })));
+    return el("tr", {}, el("td", {}, classChip(classOf(classes, row.class))), el("td", { class: "num", text: formatNumber(row.images) }), el("td", { class: "num", text: formatNumber(regions ? row.pixels : row.instances) }), main, el("td", { class: "num", text: row[second] ? boxRange(row[second]) : "–" }));
+  });
+  const head = ["ui.evaluate.class", "ui.evaluate.images", regions ? "ui.evaluate.mask.pixels" : "ui.evaluate.mask.masks", regions ? "ui.evaluate.region.iou" : "ui.evaluate.box.ap", regions ? "ui.evaluate.region.dice" : "ui.evaluate.box.recall"];
+  return el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.box.classes_caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: index === 0 ? null : "num", text: t(key) })))), el("tbody", {}, ...rows)));
+}
+
+/**
+ * Load the overlay of an image into a canvas.
+ * @param {HTMLCanvasElement} canvas - the canvas over the image.
+ * @param {string} url - the route of the overlay PNG.
+ * @returns {Promise<void>} resolves when it is drawn; rejects when the image has no overlay.
+ */
+function paintOverlay(canvas, url) {
+  return new Promise((resolve, reject) => {
+    const picture = new Image();
+    picture.onload = () => {
+      const probe = document.createElement("canvas");
+      probe.width = picture.naturalWidth;
+      probe.height = picture.naturalHeight;
+      const context = probe.getContext("2d", { willReadFrequently: true });
+      context.drawImage(picture, 0, 0);
+      const codes = context.getImageData(0, 0, probe.width, probe.height).data;
+      const colours = { suggest: colourOf("--suggest-on-canvas"), reference: colourOf("--reference-on-canvas") };
+      canvas.width = probe.width;
+      canvas.height = probe.height;
+      canvas.getContext("2d").putImageData(new ImageData(overlayPixels(codes, probe.width, probe.height, colours), probe.width, probe.height), 0, 0);
+      resolve();
+    };
+    picture.onerror = () => reject(new Error("no overlay"));
+    picture.src = url;
+  });
+}
+
+/**
+ * Draw the viewer of one image of the evaluation: the image and, for regions, the overlay with its switch and legend.
+ * @param {Object} options - what to show.
+ * @param {string} options.base - the type path of the API.
+ * @param {number} options.number - the version.
+ * @param {Object} options.view - the view of the image (`image_id`, `iou`, ...).
+ * @param {boolean} options.regions - the version gives the class of each pixel.
+ * @returns {HTMLElement} the viewer.
+ */
+function drawViewer({ base, number, view, regions }) {
+  const canvas = el("canvas", { class: "mask-overlay", "aria-hidden": "true", hidden: !regions });
+  const note = el("p", { class: "muted", role: "status" });
+  const toggle = el("input", { type: "checkbox", id: `mask-overlay-${number}`, checked: true });
+  toggle.addEventListener("change", () => {
+    canvas.hidden = !toggle.checked;
+  });
+  const legend = el("ul", { class: "mask-legend", "aria-label": t("ui.evaluate.mask.legend.title") }, ...LEGEND.map(([key, label]) => el("li", { class: `mask-legend-item mask-legend-${key}` }, el("span", { class: "mask-swatch", "aria-hidden": "true" }), el("span", { text: t(label) }))));
+  const stage = el("div", { class: "mask-stage" }, el("img", { src: `/api/images/${view.image_id}/file`, alt: "", decoding: "async" }), canvas);
+  if (regions) {
+    paintOverlay(canvas, `${base}/models/${number}/measure/images/${view.image_id}/overlay`).catch(() => {
+      canvas.hidden = true;
+      toggle.disabled = true;
+      note.textContent = errorText({ code: "no_measure_overlay", params: {} });
+    });
+  }
+  const iou = view.iou === null || view.iou === undefined ? "–" : formatDecimal(view.iou);
+  return el("div", { class: "errors-viewer mask-viewer" }, el("p", { class: "muted", text: t("ui.evaluate.mask.iou_of", { value: iou }) }), stage, regions ? el("div", { class: "field-inline" }, toggle, el("label", { for: toggle.id, text: t("ui.evaluate.mask.show_overlay") })) : null, regions ? legend : null, note);
+}
+
+/**
+ * Draw the worst images: a row of thumbnails with their IoU, and the viewer of the one picked.
+ * @param {Object} options - what to show.
+ * @param {string} options.base - the type path of the API.
+ * @param {number} options.number - the version.
+ * @param {boolean} options.regions - the version gives the class of each pixel.
+ * @returns {HTMLElement} the section (it fills in when the images arrive).
+ */
+function drawWorst({ base, number, regions }) {
+  const list = el("ul", { class: "mask-worst", "aria-label": t("ui.evaluate.mask.worst") });
+  const viewer = el("div", { class: "mask-viewer-host" });
+  const section = el("section", { class: "mask-worst-section", "aria-labelledby": `mask-worst-${number}` }, el("h3", { id: `mask-worst-${number}`, text: t("ui.evaluate.mask.worst") }), el("p", { class: "muted", text: t("ui.evaluate.mask.worst_help") }), list, viewer);
+  api(`${base}/models/${number}/measure/images?limit=${PAGE}`, { quiet: true }).then((page) => {
+    const buttons = page.images.map((view) => {
+      const button = el("button", { type: "button", class: "errors-thumb", onclick: () => {
+        buttons.forEach((other) => other.removeAttribute("aria-current"));
+        button.setAttribute("aria-current", "true");
+        viewer.replaceChildren(drawViewer({ base, number, view, regions }));
+      } }, el("img", { src: `/api/images/${view.image_id}/thumb`, alt: "", loading: "lazy", decoding: "async" }), el("span", { class: "errors-thumb-counts", text: t("ui.evaluate.mask.iou_of", { value: view.iou === null ? "–" : formatDecimal(view.iou) }) }));
+      return button;
+    });
+    list.replaceChildren(...buttons.map((button) => el("li", {}, button)));
+    if (buttons.length === 0) {
+      section.replaceChildren(el("p", { class: "muted", text: t("ui.evaluate.mask.no_images") }));
+    }
+  }).catch((error) => {
+    section.replaceChildren(el("p", { class: "muted", text: errorText(error) }));
+  });
+  return section;
+}
+
+/**
+ * Draw the measure of a version of polygons and masks.
+ * @param {Object} card - the version card.
+ * @param {Array<Object>} classes - the classes of the type.
+ * @param {{base: string, dataHref: string}} options - the type path of the API and where images are kept to measure.
+ * @returns {HTMLElement} the measure, or the honest sentence when there is none.
+ */
+export function drawMaskMeasure(card, classes, { base, dataHref }) {
+  const measure = card.measure ?? { status: "none" };
+  if (measureStatus(measure) === "none") {
+    return el("div", { class: "eval-measure" }, el("p", { class: "muted", text: t("ui.models.boxrun.no_reference") }), el("a", { class: "btn btn-secondary btn-sm", href: dataHref, text: t("ui.models.boxrun.reserve") }));
+  }
+  const subset = measure.subset ?? { total: measure.n.images, used: measure.n.images };
+  const source = t(subset.used < subset.total ? "ui.evaluate.mask.source_sample" : "ui.evaluate.mask.source", { total: formatNumber(subset.total), used: formatNumber(subset.used) });
+  const chips = el("div", { class: "box-chips" }, el("span", { class: "badge", text: source }), el("span", { class: "badge", text: t(isRegions(measure) ? "ui.models.output.region_probs" : "ui.models.output.instance_masks") }), measure.without_answer > 0 ? el("span", { class: "badge badge-warn", text: t("ui.evaluate.mask.without_answer", { count: measure.without_answer }) }) : null);
+  const help = el("p", { class: "muted", text: t("ui.evaluate.box.range_help") });
+  return el("div", { class: "eval-measure" }, chips, help, drawTiles(measure), el("div", { class: "box-classes-table" }, el("h3", { text: t("ui.evaluate.box.classes_title") }), drawClasses(measure, classes)), drawWorst({ base, number: card.number, regions: isRegions(measure) }));
+}
