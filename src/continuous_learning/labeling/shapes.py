@@ -1,7 +1,6 @@
 """Polygons and masks of a label: checking the geometry, turning one into the other, run-length and PNG.
 
-The annotation types of segmentation (``instance_segmentation`` and ``semantic_segmentation``) keep two kinds
-of item in ``objects`` (see ``labels.py``)::
+The ``segmentation`` annotation type keeps two kinds of item in ``objects`` (see ``labels.py``)::
 
     {"id": "o1", "kind": "polygon", "class": "c003", "points": [[0.1, 0.2], [0.4, 0.2], [0.3, 0.6]],
      "holes": [[[0.2, 0.3], [0.3, 0.3], [0.25, 0.4]]], "source": "human", "at": "2026-12-01T10:00:00+00:00"}

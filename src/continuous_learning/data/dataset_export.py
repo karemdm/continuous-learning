@@ -36,10 +36,12 @@ their stems are unique, because the label file is named after the stem), the ann
 Only the boxes of the label are exported, never the reference boxes kept to measure. The formats read back by
 the import give the same boxes (tested for the three).
 
-**Polygons and masks** (``instance_segmentation``, ``semantic_segmentation``) go the same way with the
-formats of ``shape_formats.py``: COCO, YOLO-seg, CVAT XML, mask PNG (``masks``: ``masks/<stem>.png`` with
-``classes.txt``, and ``instances.json`` for instances) and ``mask_classes`` (``masks/<class>/<stem>.png``,
-one binary PNG per class).
+**Polygons and masks** (``segmentation``) go the same way with the formats of ``shape_formats.py``, for the
+output chosen: ``instance`` (each object) writes COCO, YOLO-seg, CVAT XML or mask PNG (``masks``:
+``masks/<stem>.png`` with the id of the object of each pixel, ``classes.txt`` and ``instances.json``);
+``semantic`` (the class of each pixel, the later object winning where two overlap) writes mask PNG
+(``masks/<stem>.png`` with the class of each pixel and ``classes.txt``) or ``mask_classes``
+(``masks/<class>/<stem>.png``, one binary PNG per class).
 """
 
 import csv

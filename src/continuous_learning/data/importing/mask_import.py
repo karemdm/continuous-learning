@@ -5,8 +5,8 @@ has a segmentation type, the person maps each pixel value of those files to a cl
 the values and the number of images that have each) and chooses, as for an import with boxes, which images
 teach and which are kept to measure (``reference_split``). The job then reads the file of each image:
 
-- ``semantic_segmentation``: one mask per class, the union of the pixels of its values;
-- ``instance_segmentation``: one mask per part of each class (pixels joined by a side), largest first.
+one object per part of each class (pixels joined by a side), largest first: a file that gives only the
+class of each pixel cannot tell two touching objects of a class apart, so they become one object.
 
 A value without a class is background. Every image with a mask file is marked complete (the file gives a
 class to every pixel), so an image where no mapped value shows is No object. The images that teach get
@@ -55,7 +55,7 @@ from continuous_learning.labeling.labels import (
 from continuous_learning.labeling.shapes import MASK, Mask, ShapeInput, mask_to_polygons, rasterize
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.projects import SEGMENTATION, require_type
+from continuous_learning.projects.projects import require_type
 
 BACKGROUND = "background"  # stratum of an image where no mapped value shows
 UNIT = "labels"  # unit of the progress while the images are labelled
@@ -66,7 +66,7 @@ class MaskPlan:
     """What the job does with the paired masks of a project.
 
     Attributes:
-        annotation_type: ``instance_segmentation`` or ``semantic_segmentation``.
+        annotation_type: the segmentation type of the project.
         classes: the class id of each pixel value; the other values are background.
         purpose: ``teach_some``, ``measure_all`` or ``teach_all``.
         per_class: images per class that teach, for ``teach_some``.
@@ -155,17 +155,15 @@ def parts(mask: Mask) -> list[Mask]:
     return found
 
 
-def shapes_of(values: np.ndarray, classes: Mapping[int, str], annotation_type: str) -> list[ShapeInput]:
+def shapes_of(values: np.ndarray, classes: Mapping[int, str]) -> list[ShapeInput]:
     """Turn the pixel values of a mask file into the objects of a label.
 
     Args:
         values: the pixel values (``mask_values``).
         classes: the class id of each value; the other values are background.
-        annotation_type: ``instance_segmentation`` (one object per part) or ``semantic_segmentation`` (one
-            object per class).
 
     Returns:
-        The masks, in the order of the classes first met in ``classes``.
+        One mask per part of each class, in the order of the classes first met in ``classes``.
     """
     by_class: dict[str, list[int]] = {}
     for value, class_id in classes.items():
@@ -175,8 +173,7 @@ def shapes_of(values: np.ndarray, classes: Mapping[int, str], annotation_type: s
         mask = np.isin(values, wanted)
         if not mask.any():
             continue
-        pieces = parts(mask) if annotation_type == SEGMENTATION else [mask]
-        shapes.extend(ShapeInput(None, class_id, MASK, mask=piece) for piece in pieces)
+        shapes.extend(ShapeInput(None, class_id, MASK, mask=piece) for piece in parts(mask))
     return shapes
 
 
@@ -230,7 +227,7 @@ def run_label_masks(
         if values.shape != (record.height, record.width):
             outcomes["unreadable"] += 1
             continue
-        items.append((image_id, shapes_of(values, plan.classes, plan.annotation_type)))
+        items.append((image_id, shapes_of(values, plan.classes)))
     taught = choose_taught(
         [
             Labelled(image_id, _stratum(shapes), group_of(image_id, records[image_id].group, by_image))
@@ -301,7 +298,7 @@ def submit_label_masks(
         images: the image store.
         labels: the label store.
         project_id: the project id.
-        annotation_type: ``instance_segmentation`` or ``semantic_segmentation``.
+        annotation_type: the segmentation type of the project.
         classes: the class id of each pixel value (at least one).
         purpose: ``teach_some``, ``measure_all`` or ``teach_all`` (the default).
         per_class: images per class that teach, for ``teach_some``.

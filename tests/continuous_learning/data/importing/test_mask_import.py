@@ -96,16 +96,16 @@ def test_parts_split_a_mask_and_keep_its_holes():
 
 def test_shapes_of_give_one_object_per_part_of_each_class():
     values = two_blocks()
-    instances = shapes_of(values, {1: "c001", 2: "c002", 9: "c002"}, SEGMENTATION)
+    instances = shapes_of(values, {1: "c001", 2: "c002", 9: "c002"})
     assert [(item.class_id, item.kind) for item in instances] == [
         ("c001", MASK),
         ("c001", MASK),
         ("c002", MASK),
     ]
-    joined = shapes_of(values, {1: "c001", 2: "c001"}, SEGMENTATION)
+    joined = shapes_of(values, {1: "c001", 2: "c001"})
     assert {item.class_id for item in joined} == {"c001"}
     assert sum(int(item.mask.sum()) for item in joined if item.mask is not None) == 48 + 64 + 150
-    assert shapes_of(values, {7: "c001"}, SEGMENTATION) == []
+    assert shapes_of(values, {7: "c001"}) == []
 
 
 def test_values_found_counts_the_images_of_each_value(stack, masked):

@@ -439,8 +439,7 @@ def build_objects(
 
     Args:
         shapes: ``(class id, shape)`` in the order of the source.
-        annotation_type: ``instance_segmentation`` (each object kept) or ``semantic_segmentation`` (one mask
-            per class, the later shape winning).
+        annotation_type: the segmentation type (each object kept).
         width: the width of the image in pixels.
         height: the height of the image in pixels.
 
