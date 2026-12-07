@@ -21,7 +21,9 @@ in a column of a CSV. Both readers (``labeled_folder.py``, ``labeled_csv.py``) t
 ``teach_some`` (the default: ``per_class`` images of each class, drawn at random and spread over the groups
 (near-duplicate groups by embedding when the project has them, import folders otherwise), become examples
 and every other labelled image is kept as a *reference label* to measure),
-``measure_all`` (every label is kept to measure) or ``teach_all`` (every label is an example). The draw is
+``measure_all`` (every label is kept to measure) or ``teach_all`` (every label is an example). In an anomaly
+project ``teach_some`` draws from the Normal images only: the model learns what Normal looks like, so every
+image of a defect class is kept to measure. The draw is
 ``reference_split.choose_taught``: reproducible from a seed (the one of the project unless the request
 gives one), which the result records, and independent of the order of the files, so importing the same
 dataset again keeps the choice. An image taught by the import has no reference.
@@ -63,6 +65,7 @@ from continuous_learning.data.importing.reference_split import (
     MEASURE_ALL,
     PURPOSES,
     TEACH_ALL,
+    TEACH_SOME,
     Labelled,
     choose_taught,
     default_seed,
@@ -706,9 +709,15 @@ def _label_all(
     """
     tally: Counter[str] = Counter()
     chosen, conflicts = _first_classes(images, plan, project_id, resolved, tally)
-    taught = choose_taught(chosen.values(), plan.purpose, plan.per_class, plan.seed)
+    classes = images.projects.get(project_id).classes_of(plan.annotation_type)
+    teachable = list(chosen.values())
+    if plan.annotation_type == ANOMALY and plan.purpose == TEACH_SOME:
+        # the anomaly type learns from Normal images only: every image of a defect class is kept to measure
+        normal = {item.id for item in classes if item.reserved}
+        teachable = [item for item in teachable if item.class_id in normal]
+    taught = choose_taught(teachable, plan.purpose, plan.per_class, plan.seed)
     via = REFERENCE_SOME if plan.purpose != MEASURE_ALL else REFERENCE_ALL
-    names = {item.id: item.name for item in images.projects.get(project_id).classes_of(plan.annotation_type)}
+    names = {item.id: item.name for item in classes}
     records = images.load(project_id)
     for done, (image_id, item) in enumerate(chosen.items()):
         if context.cancelled():

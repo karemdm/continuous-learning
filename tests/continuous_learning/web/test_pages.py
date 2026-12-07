@@ -1112,6 +1112,25 @@ def test_a_name_with_no_class_picked_is_not_counted_as_labelled_and_blocks_the_i
 
 
 @needs_node
+def test_teaching_from_a_few_in_an_anomaly_project_gives_defect_no_example():
+    totals = "[{key: 'id:c001', name: 'Normal', images: 14}, {key: 'id:c002', name: 'Defect', images: 12}]"
+    only = "Infinity, new Set(['id:c001'])"
+    expression = (
+        f"[splitCounts({totals}, 'teach_some', 10, {only}), splitCounts({totals}, 'teach_some', 10), "
+        f"splitCounts({totals}, 'teach_all', 10, {only})]"
+    )
+    anomaly, plain, everything = node_json(("components", "labeled-purpose.js"), "splitCounts", expression)
+    assert [(row["name"], row["taught"], row["reference"]) for row in anomaly["rows"]] == [
+        ("Normal", 10, 4),
+        ("Defect", 0, 12),
+    ]
+    assert (anomaly["taught"], anomaly["reference"]) == (10, 16)
+    assert plain["taught"] == 20 and everything["taught"] == 26
+    dialog = read_static("js", "components", "labeled-dialog.js")
+    assert "createPurposeChooser({ onChange: () => {}, anomaly })" in dialog and "teachKeys" in dialog
+
+
+@needs_node
 def test_the_next_step_follows_the_classes_the_images_and_the_labels():
     expression = (
         "[[0, 0, 0], [2, 0, 0], [2, 5, 0], [2, 5, 2], [2, 5, 5]]"

@@ -21,6 +21,7 @@ import { createFolderWarning } from "../shell/folder-warning.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
+import { ANOMALY } from "../shell/types.js";
 import { createMappingTable } from "./labeled-mapping.js";
 import { createPurposeChooser } from "./labeled-purpose.js";
 import { createTaskFields } from "./task-fields.js";
@@ -267,7 +268,10 @@ function openPreview(project, state, first, onStarted, tasks) {
   const unclassified = el("input", { type: "checkbox", id: "labeled-unclassified" });
   unclassified.checked = options.unclassified === "import";
   const unclassifiedRow = el("label", { class: "check", for: "labeled-unclassified" }, unclassified, el("span"));
-  const purpose = createPurposeChooser({ onChange: () => {} });
+  const anomaly = project.type === ANOMALY;
+  const normal = anomaly ? classes.find((item) => item.reserved) : null;
+  const teachKeys = normal ? new Set([`id:${normal.id}`]) : null;  // the model of the anomaly type learns from Normal images only
+  const purpose = createPurposeChooser({ onChange: () => {}, anomaly });
   const table = createMappingTable({ classes, onChange: paintSummary });
   const conflicts = ["keep", "replace"].map((value) => {
     const input = el("input", { type: "radio", name: "labeled-conflicts", id: `labeled-conflicts-${value}`, value });
@@ -312,7 +316,7 @@ function openPreview(project, state, first, onStarted, tasks) {
       summary.textContent += ` ${t("ui.labeled.unassigned")}`;
     }
     purpose.hide(sum.labelled === 0);
-    purpose.paint(table.classTotals());
+    purpose.paint(table.classTotals(), Infinity, teachKeys);
     if (sum.created.length > 0) {
       summary.textContent += ` ${t("ui.labeled.summary_new", { count: sum.created.length, names: sum.created.slice(0, 6).join(", ") + (sum.created.length > 6 ? "…" : "") })}`;
     }

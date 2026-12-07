@@ -115,7 +115,8 @@ open a workspace at a time. `--open` opens the browser on **Projects**. The inte
    **Import a labelled dataset**: pick the folder level that is the class, check the preview and map each name to a
    class (in an anomaly project, folders named like Free, Good, Normal or OK go to Normal and the others to a defect
    class). The import asks what the labels are for: teach from a few images of each class (10 by default) and keep the
-   rest as hidden **reference labels** that only measure the model, keep all to measure, or teach from all. **Export**
+   rest as hidden **reference labels** that only measure the model, keep all to measure, or teach from all (in an
+   anomaly project only Normal images teach, so every Defect image is kept to measure). **Export**
    writes the project back as class folders or as a CSV with the images. In a detection project the same button
    imports images with their boxes from COCO, YOLO or CVAT XML (the same preview, mapping and choice of what the boxes
    are for; a box with no area or outside the image is refused and listed).
