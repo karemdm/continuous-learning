@@ -4023,7 +4023,7 @@ def test_the_polygon_tool_closes_on_the_first_vertex_or_a_double_click_and_never
 def test_a_cut_starts_only_on_a_polygon_and_says_so_before_any_point_is_drawn():
     editor = read_static("js", "components", "polygon-editor.js")
     assert 'if (mode === "cut" && !startCut(point)) {' in editor
-    # none selected: the polygon under the first point is selected; none there: the HUD says why, nothing drawn
+    # none selected: the polygon under the first point is selected; none there: the HUD says why
     assert "function startCut(point) {" in editor and "select(id);" in editor
     assert 'say(selected === null ? "ui.shapes.cut.no_target" : "ui.shapes.cut.outside");' in editor
     for language in ("en", "pt"):
