@@ -1,0 +1,1 @@
+- Evaluate (anomaly): the learning curve draws the image AUROC of each version, not a macro-F1 the anomaly measure does not have (#934).

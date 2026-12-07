@@ -2254,6 +2254,22 @@ def test_the_learning_curve_uses_only_measured_versions_ordered_by_examples_per_
 
 
 @needs_node
+def test_the_learning_curve_of_an_anomaly_version_is_its_image_auroc():
+    auroc = "{value: 0.9, low: 0.8, high: 1}"
+    support = "{n: 10, per_class: {a: 8, b: 2}}"
+    cards = f"[{{number: 1, support: {support}, measure: {{status: 'measured', auroc: {auroc}}}}}]"
+    expression = f"curvePoints({cards}, 1).map((point) => [point.number, point.value, point.low, point.high])"
+    points = node_json(("shell", "measure.js"), "curvePoints", expression)
+    assert points == [[1, 0.9, 0.8, 1]]  # not NaN: the measure of the type has no macro_f1
+    curve = read_static("js", "components", "learning-curve.js")
+    assert 'metric: "ui.models.compare.auroc"' in curve and "ui.evaluate.curve.anomaly_title" in curve
+    assert "project.type === ANOMALY ? ANOMALY_CURVE" in read_static("js", "pages", "evaluate.js")
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert "AUROC" in texts["ui.evaluate.curve.anomaly_title"]
+
+
+@needs_node
 def test_the_confusion_matrix_rows_add_up_and_empty_rows_have_no_share():
     confusion = "{classes: ['a', 'b', 'c'], counts: [[18, 2, 0], [1, 14, 0], [0, 0, 0]]}"
     expression = f"confusionRows({confusion}).map((row) => [row.truth, row.total, row.cells.map((cell) => [cell.count, cell.share, cell.right])])"  # noqa: E501 (JavaScript)
