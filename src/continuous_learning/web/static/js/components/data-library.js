@@ -99,6 +99,12 @@ export async function mountLibrary(root, project, signal) {
   let session = null;
   let info = { total: 0, loaded: 0, selected: 0, hasMore: false, loading: true, failed: false };
   let shownReport = null;
+  // an import report stays until the person leaves the page (a reload keeps it); it is not there again at the next visit
+  signal.addEventListener("abort", () => {
+    if (shownReport?.report.jobId) {
+      writeSetting(DISMISSED_KEY, shownReport.report.jobId);
+    }
+  }, { once: true });
   let settled = false;  // the first answer of the grid has arrived
 
   const progress = createImportCard({ onCancel: () => session?.cancel().catch(() => showToast(t("ui.error.network"), { kind: "error" })) });

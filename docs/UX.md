@@ -77,7 +77,7 @@ home) and **App settings** (`#/settings`). Everything else belongs to a project 
 | **Overview** | `#/p/<id>/overview` | blue | "Where is this project and what is the next step?" | built: the next step, the counts and the tasks |
 | **Data** | `#/p/<id>/data` | teal | "Which images do I have?" | built |
 | **Label** | `#/p/<id>/label[/<task>[/<job>]]` | violet | "How do I teach the model?" | built; opens on a task or a job |
-| **Models** | `#/p/<id>/models` | amber | "Does the model know enough?" | built: Train, Runs and Versions (4.2) |
+| **Models** | `#/p/<id>/models/<tab>` | amber | "Does the model know enough?" | built: Train, Runs and Versions (4.2) |
 | **Evaluate** | `#/p/<id>/evaluate` | magenta | "Is the model good enough?" | built: the images kept to measure, the measure of a version and the learning curve (4.2) |
 | **Settings** | `#/p/<id>/settings` | neutral | "How is this project set up?" | built: annotation types, classes, rename and delete |
 
@@ -429,7 +429,7 @@ the next job; when the job is fully labeled the screen says so and offers the ne
 one line.
 
 **Import report**: a strip of one line (40 px) with the counts inline ("Import finished: 0 added, 10 duplicates, 5 kept
-their boxes."), then **Show the new images**, **Details** and **Hide report**. The figures (tiles of a 12 px label and
+their boxes."), then **Show the new images**, **Details** and **Hide report**. The report stays while the person is on the page (a reload keeps it) and is not there again at the next visit. The figures (tiles of a 12 px label and
 a 20 px number, two to four columns, zeros left out unless the zero is the reason, "0 added"), where the images came
 from, the task and the refused files open under **Details**; only a failed import starts open. Colour carries
 meaning: green for a clean finish, blue for information (duplicates, nothing new, boxes or classes kept), amber when
@@ -940,7 +940,9 @@ result as examples or as reference labels (see 4.5.1). The application never upl
 
 ### 4.2 Learn (Models: Train and Runs)
 
-Models (`#/p/<id>/models`) has the tabs **Train** and **Runs**. The tab that was open is remembered per project.
+Models (`#/p/<id>/models/<tab>`) has the tabs **Train**, **Runs** and **Versions**. The tab is in the address (`models/train`,
+`models/runs`, `models/versions`): a click on a tab is a step of the history, so Back, a reload and a shared link come to the
+same tab. The address without a tab opens the tab that was open last, which is remembered per project.
 
 **Train** is a picker with three steps (the same for every annotation type), all always visible, and a column "This run" beside it (under it on a phone,
 where the Start button stays above the bottom bar). The summary of the choice is on top ("Classification › DINOv2 memory › ViT-S/14") with a **Reset** that goes back to the defaults. Choosing upstream filters
@@ -975,7 +977,7 @@ page on a phone), so the picker and the rest of the app never disagree. A type w
    muted line for the part that does not change and the number of parameters, and a **Recommended** chip on one of them.
 
 The summary on top ("Classification › DINOv2 memory › ViT-S/14") has one
-button per part that goes to its step. The choice stays in the address (`#/p/<id>/models?tab=train&family=dino&
+button per part that goes to its step. The choice stays in the address (`#/p/<id>/models/train?family=dino&
 network=cls-memory-dinov2&size=vits14`) without a new history entry; a value that cannot be used is dropped and the
 recommendation applies. The parameters never go in the address.
 3. **Parameters**: a form drawn from the parameter schema of the family: a number field with its limits, a choice
@@ -1017,7 +1019,7 @@ failed one says why ("Failed: ...", or "Interrupted when the app closed"). Cance
 The table and the card sit side by side from 1440 px; under that the card is below the table, and under 1024 px the
 Examples, Started and Origin columns are left to the card. On a phone each run is a card that opens in place.
 Arrow Up and Down, Home and End move the selection between rows; 50 runs are read at a time with **Show 50 more**; a
-polite live region says when a run changes state. `#/p/<id>/models?run=<job>` opens a run, and the card and the table
+polite live region says when a run changes state. `#/p/<id>/models/runs?run=<job>` opens a run, and the card and the table
 of Versions link each version to its run. Past cancelled or failed learnings left no trace and are not shown. Nothing
 in Runs makes a version current, sets a threshold or promotes. With no run the tab says so and offers **Go to Train**.
 

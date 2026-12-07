@@ -1606,6 +1606,64 @@ def test_addresses_are_read_and_old_ones_are_rewritten_to_the_project_routes():
 
 
 @needs_node
+def test_the_tab_of_models_is_part_of_its_address():
+    names = "parseHash, legacyRedirect, modelsHref"
+    expression = """(() => {
+  const tab = (hash) => parseHash(hash).tab;
+  return {
+    tabs: ["#/p/p0001/models", "#/p/p0001/models/train", "#/p/p0001/models/runs", "#/p/p0001/models/versions", "#/p/p0001/models/nope", "#/p/p0001/data/runs"].map(tab),
+    old_query: [tab("#/p/p0001/models?tab=versions"), tab("#/p/p0001/models?tab=nope"), tab("#/p/p0001/models/runs?tab=versions")],
+    href: [modelsHref("p0001"), modelsHref("p0001", "versions"), modelsHref("p0001", "nope"), modelsHref("p0001", "train", { family: "cls-memory-dinov2" })],
+    keep: ["#/p/p0001/models", "#/p/p0001/models/versions", "#/p/p0001/models/runs?run=j1"].map((hash) => legacyRedirect(hash, null)),
+    rewrite: ["#/p/p0001/models?tab=runs", "#/p/p0001/models/nope", "#/p/p0001/models/versions/x", "#/models"].map((hash) => legacyRedirect(hash, "p0001")),
+  };
+})()"""  # noqa: E501 (JavaScript lines)
+    result = node_json(("shell", "routes.js"), names, expression)
+    assert result["tabs"] == [None, "train", "runs", "versions", None, None]  # only Models has tabs
+    assert result["old_query"] == ["versions", None, "runs"]  # the path wins over an old `?tab=`
+    assert result["href"] == [
+        "#/p/p0001/models",
+        "#/p/p0001/models/versions",
+        "#/p/p0001/models",
+        "#/p/p0001/models/train?family=cls-memory-dinov2",
+    ]
+    assert result["keep"] == [None, None, None]
+    assert result["rewrite"] == [
+        "#/p/p0001/models/runs",  # an old link with the tab in the query
+        "#/p/p0001/models",
+        "#/p/p0001/models/versions",
+        "#/p/p0001/models",
+    ]
+
+
+def test_a_click_on_a_models_tab_is_a_step_of_the_history_and_the_first_tab_replaces_the_address():
+    models = read_static("js", "pages", "models.js")
+    assert 'window.history[opening ? "replaceState" : "pushState"]' in models
+    assert "tabs = createTabs(project, panels, (name) => placeTab(project.id, name, opening));" in models
+    assert "parseHash(window.location.hash).tab" in models
+    assert "readQuery(window.location.hash).tab" not in models
+    train = read_static("js", "components", "train-panel.js")
+    assert 'modelsHref(projectId, "train", writeChoice(choice))' in train  # the family choice keeps the tab
+
+
+def test_the_title_is_the_new_section_and_the_page_shows_a_placeholder_while_the_project_is_read():
+    main = read_static("js", "main.js")
+    assert "currentProject()?.id === route.projectId ? currentProject().name" in main
+    assert "startLoading(view, SECTION_SHAPES[route.section]" in main and "waiting?.();" in main
+    project = read_static("js", "pages", "project.js")
+    assert 'startLoading(root.querySelector("#project-loading"), "cards"' in project
+    assert "draw().finally(stopLoading);" in project
+    template = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    assert 'id="project-loading"' in template
+
+
+def test_an_import_report_is_shown_until_the_person_leaves_the_data_page():
+    library = read_static("js", "components", "data-library.js")
+    assert 'signal.addEventListener("abort", () => {' in library
+    assert "writeSetting(DISMISSED_KEY, shownReport.report.jobId);" in library
+
+
+@needs_node
 def test_g_then_a_letter_goes_to_a_section_and_any_other_key_disarms_it():
     url = STATIC_DIR.joinpath("js", "shell", "hotkeys.js").as_uri()
     script = f"""

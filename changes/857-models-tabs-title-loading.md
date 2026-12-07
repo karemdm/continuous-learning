@@ -1,0 +1,1 @@
+- Models: the tab is in the address (`models/train`, `runs`, `versions`), so Back, a reload and a shared link keep it; the title is the new section as soon as the address changes, a project's pages show a placeholder while they load, and an import report is not shown again after the person leaves Data (#857).

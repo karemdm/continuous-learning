@@ -2,7 +2,8 @@
  * The addresses of the interface and how to read them.
  *
  * Application pages: `#/projects` (the list, the home) and `#/settings`. Everything about one project lives under
- * `#/p/<id>/<section>`: `overview`, `data`, `label[/<task>[/<job>]]`, `models`, `evaluate` and `settings`.
+ * `#/p/<id>/<section>`: `overview`, `data`, `label[/<task>[/<job>]]`, `models[/<tab>]` (`train`, `runs` or
+ * `versions`), `evaluate` and `settings`.
  * The first addresses of the application (`#/data`, `#/label/<task>/<job>`, `#/projects/<id>`, ...) are still
  * understood: `legacyRedirect` gives the new address, using the project the person opened last. These functions
  * are pure (no page, no storage), so they are tested alone.
@@ -11,6 +12,8 @@
 
 /** The sections of a project, in the order of the navigation. */
 export const SECTIONS = ["overview", "data", "label", "models", "evaluate", "settings"];
+/** The tabs of Models, in order: the address `#/p/<id>/models/<tab>` opens one of them. */
+export const MODELS_TABS = ["train", "runs", "versions"];
 
 const PROJECT_ID = /^p\d+$/;
 const NUMBER = /^\d+$/;
@@ -28,6 +31,18 @@ export function projectHref(projectId, section = "overview", task = null, job = 
   const base = `#/p/${projectId}/${section}`;
   const path = section !== "label" || task === null ? base : job === null ? `${base}/${task}` : `${base}/${task}/${job}`;
   return path + queryString(query);
+}
+
+/**
+ * Build the address of Models, with its tab.
+ * @param {string} projectId - the project id.
+ * @param {string|null} [tab] - one of MODELS_TABS; null (or any other word) leaves the tab to the page, which opens the
+ *   one the person used last.
+ * @param {Object<string, string>} [query] - the query of the address.
+ * @returns {string} for example "#/p/p0001/models/versions".
+ */
+export function modelsHref(projectId, tab = null, query = {}) {
+  return `#/p/${projectId}/models${MODELS_TABS.includes(tab) ? `/${tab}` : ""}${queryString(query)}`;
 }
 
 /**
@@ -81,15 +96,16 @@ export function withQueryKey(hash, key, value) {
 /**
  * Read an address.
  * @param {string} hash - `window.location.hash`.
- * @returns {{kind: string, projectId: string|null, section: string|null, scope: {task: number, job: number|null}|null, query: Object<string, string>}}
+ * @returns {{kind: string, projectId: string|null, section: string|null, scope: {task: number, job: number|null}|null, tab: string|null, query: Object<string, string>}}
  *   `kind` is "projects", "settings" (the settings of the application), "project" (a section of a project) or
  *   "not-found" (an address under `#/p/` that names no valid project); `scope` is the task and job of a Label
- *   address, or null; `query` is what follows the "?" of the address.
+ *   address, or null; `tab` is the tab of a Models address (its old `?tab=` counts too), or null; `query` is what
+ *   follows the "?" of the address.
  */
 export function parseHash(hash) {
   const query = readQuery(hash);
   const parts = hash.split("?")[0].replace(/^#\/?/, "").split("/");
-  const none = { projectId: null, section: null, scope: null, query };
+  const none = { projectId: null, section: null, scope: null, tab: null, query };
   if (parts[0] === "settings") {
     return { kind: "settings", ...none };
   }
@@ -102,7 +118,8 @@ export function parseHash(hash) {
   }
   const section = SECTIONS.includes(name) ? name : "overview";
   const scope = section === "label" && NUMBER.test(task ?? "") ? { task: Number(task), job: NUMBER.test(job ?? "") ? Number(job) : null } : null;
-  return { kind: "project", projectId: id, section, scope, query };
+  const tab = section === "models" ? [task, query.tab].find((word) => MODELS_TABS.includes(word)) ?? null : null;
+  return { kind: "project", projectId: id, section, scope, tab, query };
 }
 
 /**
@@ -118,6 +135,12 @@ export function legacyRedirect(hash, currentId) {
     const parsed = parseHash(hash);
     if (parsed.kind !== "project") {
       return null;
+    }
+    if (parsed.section === "models") {
+      const query = { ...parsed.query };
+      delete query.tab;  // the tab is part of the path now
+      const asked = modelsHref(parsed.projectId, parsed.tab, query);
+      return asked === hash ? null : asked;
     }
     const wanted = projectHref(parsed.projectId, parsed.section, parsed.scope?.task ?? null, parsed.scope?.job ?? null, parsed.query);
     return wanted === hash ? null : wanted;
