@@ -1113,10 +1113,12 @@ def test_the_label_scope_is_kept_per_project_as_text_and_read_back():
 def test_an_image_with_objects_or_marked_complete_counts_as_labeled_in_the_scope_progress():
     expression = (
         "[hasLabel({label: {class_id: 'c1'}, boxes: 0, complete: false}),"
-        " hasLabel({label: null, boxes: 3, complete: true}), hasLabel({label: null, boxes: 0, complete: true}),"
+        " hasLabel({label: null, boxes: 3, complete: true}),"
+        " hasLabel({label: null, boxes: 0, complete: true}),"
         " hasLabel({label: null, boxes: 0, complete: false}), hasLabel({label: null})]"
     )
-    assert node_json(("components", "label-scope.js"), "hasLabel", expression) == [True, True, True, False, False]
+    seen = node_json(("components", "label-scope.js"), "hasLabel", expression)
+    assert seen == [True, True, True, False, False]
 
 
 def test_label_has_the_task_and_job_selects_and_opens_where_the_person_left_it():
