@@ -100,7 +100,7 @@ export function classTotals(groups, choices, classes) {
     const name = choice.action === "existing" ? (byId.get(choice.classId) ?? "?") : choice.newName.trim();
     const key = choice.action === "existing" ? `id:${choice.classId}` : `new:${name.toLowerCase()}`;
     const item = found.get(key) ?? { key, name, images: 0 };
-    item.images += group.images;
+    item.images += group.drawn ?? group.images;  // boxes: the images the draw counts for the name (as the apply)
     found.set(key, item);
   }
   return [...found.values()];

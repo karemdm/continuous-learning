@@ -118,6 +118,14 @@ def test_the_preview_counts_names_images_and_what_the_format_says(stack, pid, yo
     assert preview.names == ["Crack", "Free"] and preview.names_file is not None
 
 
+def test_the_preview_counts_each_image_once_for_the_draw_of_what_teaches(stack, pid, yolo):
+    """Crack is in 4 images and Free in 3, but each image is drawn for its rarest name (#882)."""
+    preview = build_box_preview(scan_boxes(yolo, "yolo"), stack[0].get(pid).classes_of(DETECTION))
+    crack, free = preview.groups
+    assert (crack.images, free.images) == (4, 3)
+    assert (crack.drawn, free.drawn) == (2, 3) and crack.drawn + free.drawn == preview.with_boxes
+
+
 def test_the_preview_counts_the_boxes_that_would_be_cut_to_the_image(stack, pid):
     boxes = [
         RawBox("a", (0.1, 0.1, 0.2, 0.2)),  # inside

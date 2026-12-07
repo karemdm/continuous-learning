@@ -2955,6 +2955,18 @@ def test_the_shapes_import_counts_in_the_singular_answers_on_enter_and_shows_pro
         assert words["ui.labeled.starting"]
 
 
+def test_the_split_line_of_an_import_counts_the_images_the_apply_draws_and_agrees_in_number():
+    """The classes of the preview add up the images drawn per name, and 1 image keeps the singular (#882)."""
+    mapping = read_static("js", "components", "labeled-mapping.js")
+    assert "item.images += group.drawn ?? group.images;" in mapping
+    purpose = read_static("js", "components", "labeled-purpose.js")
+    assert 't("ui.labeled.purpose.keep_count", { count: split.reference })' in purpose
+    for lang in ("en", "pt"):
+        words = texts(lang)
+        assert words["ui.labeled.purpose.keep_count.one"] != words["ui.labeled.purpose.keep_count.other"]
+        assert words["ui.labeled.purpose.teach_count.one"] != words["ui.labeled.purpose.teach_count.other"]
+
+
 def test_the_polygon_option_of_a_yolo_import_shows_only_when_the_folder_has_polygons():
     """A folder of plain boxes gets no polygon option; the classes of a run are listed by count (#861)."""
     dialog = read_static("js", "components", "boxes-dialog.js")
