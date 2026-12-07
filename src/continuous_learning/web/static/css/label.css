@@ -745,6 +745,9 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
      tools and the bar of the review */
   .label-stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto 46dvh auto auto auto; row-gap: 0; }
   .label-stage > * { grid-column: 1; }
+  /* the stage of shapes is tall (the image, the option strip and the bar of actions): sticky it would cover the tabs
+     under it, so it scrolls away with the page and the Classes, Shapes and Info tabs stay in reach */
+  .label-stage:has(> .poly-options) { position: static; }
   .label-note { grid-row: 1; margin-block-end: var(--space-2); }
   .label-work { grid-row: 4; min-block-size: 10rem; }
   .label-stage-head { grid-row: 2; justify-self: stretch; justify-content: space-between; margin: 0 0 var(--space-1); padding: 0; }  /* a line above the image, never over it */
