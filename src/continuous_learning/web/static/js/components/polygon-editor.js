@@ -87,6 +87,9 @@ const RING = { white: 15, selected: 13, black: 9 };
 const HOVER_BOOST = 0.15;
 const SELECT_BOOST = 0.2;
 const DIM = 0.4;
+/** The opacity of the outline of a mask: at rest, dimmed (another shape is hovered), and when hovered or selected it is 1. */
+const EDGE_ALPHA = 0.85;
+const EDGE_DIM = 0.4;
 let editors = 0;  // a number per editor, so the ids of its SVG patterns never meet another one's
 
 /**
@@ -498,7 +501,8 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
       const apart = isolatedClass !== null && shape.class_id !== isolatedClass;
       const dimmed = (hoverId !== null && !hovered && !selected) || (apart && !selected && !hovered);
       const alpha = (fillShare + (selected ? SELECT_BOOST : hovered ? HOVER_BOOST : 0)) * (dimmed ? DIM : 1);
-      items.push({ bits, color: classOf(shape.class_id)?.color ?? "#808080", alpha });
+      const edge = dimmed ? EDGE_DIM : selected || hovered ? 1 : EDGE_ALPHA;
+      items.push({ bits, color: classOf(shape.class_id)?.color ?? "#808080", alpha, edge });
     }
     layer.render(items);
   }

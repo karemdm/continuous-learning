@@ -1117,6 +1117,9 @@ export async function mountBoxes(root, project, signal, scope, restart) {
    */
   function setTool(tool) {
     editor.setTool(tool);
+    if (rail.element.contains(document.activeElement)) {
+      canvas.element.focus({ preventScroll: true });  // a tool picked on the rail: Enter and Esc then act on the image (issue #848)
+    }
     if (shaped && editor.brush.active() && !brushHinted && window.matchMedia(PHONE).matches) {
       brushHinted = true;  // once: painting works on a phone, it is only easier on a bigger screen (issue #226)
       showToast(t("ui.brush.phone_hint"), { timeout: UNDO_TOAST_MS, group: DRAW_HINT });

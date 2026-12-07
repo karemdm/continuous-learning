@@ -1,0 +1,1 @@
+- Label (segmentation): Enter and Esc act on the image right after a tool is picked on the rail or an option of click-to-segment is clicked (#848).
