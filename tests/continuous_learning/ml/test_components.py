@@ -93,6 +93,15 @@ def test_the_in_tree_rfdetr_is_a_detector_of_five_apache_variants_with_their_arc
     assert component.default_variant("cpu").id == "nano" and component.default_variant("cuda").id == "base"
 
 
+def test_the_in_tree_resnet_is_a_backbone_of_two_apache_timm_variants():
+    component = Components().get("resnet")
+    assert component.kind == "backbone" and component.extra == "ml"
+    assert [variant.id for variant in component.variants] == ["r18", "r34"]
+    for variant in component.variants:
+        assert variant.weights.repo == f"timm/{variant.model}" and variant.weights.licence == "Apache-2.0"
+    assert component.default_variant("cpu").id == "r18" and component.default_variant("cuda").id == "r34"
+
+
 def test_the_in_tree_owlv2_is_a_padded_detector_of_two_apache_ensemble_variants():
     component = Components().get("owlv2")
     assert component.kind == "detector" and component.extra == "owl"

@@ -169,7 +169,7 @@ def test_a_family_id_seen_twice_is_damaged():
     catalogue = Families(roots=(FAMILIES_DIR, FAMILIES_DIR))
     assert [item.reason for item in catalogue.damaged] == [
         "repeats another family"
-    ] * 20  # every in-tree family
+    ] * 21  # every in-tree family
 
 
 def test_list_get_and_requires():
@@ -198,13 +198,23 @@ def test_list_get_and_requires():
         "fake-instance",
         "fake-semantic",
         "ins-derived-boxsam",
+        "sem-finetune-unet",
         "sem-matching-patchknn",
         "sem-memory-dense",
     ]
     assert catalogue.get("fake-memory").id == "fake-memory"
     with pytest.raises(FamilyNotFound):
         catalogue.get("cls-memory-nothing")
-    assert catalogue.requires() == ["numpy", "sam2", "scipy", "timm", "torch", "transformers"]
+    assert catalogue.requires() == [
+        "numpy",
+        "safetensors",
+        "sam2",
+        "scipy",
+        "segmentation_models_pytorch",
+        "timm",
+        "torch",
+        "transformers",
+    ]
 
 
 def test_resolve_params_fills_defaults_per_device():

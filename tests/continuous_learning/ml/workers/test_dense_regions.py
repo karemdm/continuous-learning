@@ -166,31 +166,6 @@ def test_a_broken_cache_file_is_encoded_again(tmp_path):
         assert stored["tokens"].dtype == np.float16 and stored["tokens"].shape[:2] == (4, 4)
 
 
-def test_polygons_with_holes_and_other_classes_paint_the_class_map():
-    line = {
-        "objects": [
-            {
-                "kind": "polygon",
-                "class": "a",
-                "points": [[0, 0], [1, 0], [1, 1], [0, 1]],
-                "holes": [[[0.25, 0.25], [0.75, 0.25], [0.75, 0.75], [0.25, 0.75]]],
-            },
-            {"kind": "polygon", "class": "z", "points": [[0, 0], [1, 0], [1, 1]]},
-            {"kind": "box", "class": "a"},
-        ]
-    }
-    found = worker.class_map(line, ["a"], (20, 20))
-    assert found[1, 1] == 1 and found[10, 10] == 0
-
-
-def test_a_mask_of_another_size_is_stretched_to_the_image(tmp_path):
-    Image.fromarray(np.ones((5, 5), dtype=bool)).save(tmp_path / "m.png")
-    found = worker.class_map(
-        {"objects": [{"kind": "mask", "class": "a", "png": str(tmp_path / "m.png")}]}, ["a"], (8, 6)
-    )
-    assert found.shape == (6, 8) and found.all()
-
-
 def test_self_check_needs_the_weights_file_without_random_weights():
     with pytest.raises(FileNotFoundError):
         worker.Family({"params": {}}).self_check(Session("j1", io.StringIO()))

@@ -32,10 +32,11 @@ from typing import Any
 
 import _dense_head
 import _embedding
+import _mask_view
 import numpy as np
 import timm
 import torch
-from PIL import Image, ImageDraw, UnidentifiedImageError
+from PIL import Image, UnidentifiedImageError
 
 DEFAULT_RESOLUTION = 448
 DEFAULT_MODEL = "vit_small_patch14_dinov2.lvd142m"
@@ -56,57 +57,6 @@ def read_lines(path: Path) -> list[dict[str, Any]]:
         One object per non-empty line.
     """
     return [json.loads(text) for text in path.read_text(encoding="utf-8").splitlines() if text.strip()]
-
-
-def class_map(line: dict[str, Any], classes: list[str], size: tuple[int, int]) -> np.ndarray:
-    """Paint the objects of one image of the dataset view into a map of labels.
-
-    Args:
-        line: the line of the image (``objects`` with ``kind`` ``mask`` or ``polygon``).
-        classes: the class ids of the job; label ``i + 1`` is ``classes[i]``, 0 the background.
-        size: the width and height of the image.
-
-    Returns:
-        uint8 ``(height, width)``; the later object wins where two overlap, an object of another class is
-        skipped.
-    """
-    width, height = size
-    found = np.zeros((height, width), dtype=np.uint8)
-    for item in line.get("objects") or []:
-        name = str(item.get("class"))
-        if name not in classes:
-            continue
-        pixels = object_pixels(item, size)
-        if pixels is not None:
-            found[pixels] = classes.index(name) + 1
-    return found
-
-
-def object_pixels(item: dict[str, Any], size: tuple[int, int]) -> np.ndarray | None:
-    """Give the pixels of one object.
-
-    Args:
-        item: ``{kind: mask, png}`` or ``{kind: polygon, points, holes}``.
-        size: the width and height of the image.
-
-    Returns:
-        Booleans ``(height, width)``, or None for another kind.
-    """
-    width, height = size
-    if item.get("kind") == "mask":
-        with Image.open(str(item["png"])) as image:
-            grey = image.convert("L")
-            if grey.size != size:
-                grey = grey.resize(size, Image.Resampling.NEAREST)
-            return np.asarray(grey) > 0
-    if item.get("kind") == "polygon" and item.get("points"):
-        canvas = Image.new("L", size, 0)
-        draw = ImageDraw.Draw(canvas)
-        draw.polygon([(x * width, y * height) for x, y in item["points"]], fill=1)
-        for hole in item.get("holes") or []:
-            draw.polygon([(x * width, y * height) for x, y in hole], fill=0)
-        return np.asarray(canvas) > 0
-    return None
 
 
 class Family:
@@ -256,7 +206,7 @@ class Family:
                 continue
             grid = self.tokens_of(str(line["image_id"]), image)
             fractions = _dense_head.patch_fractions(
-                class_map(line, self.classes, image.size), grid.shape[:2], count
+                _mask_view.class_map(line, self.classes, image.size), grid.shape[:2], count
             )
             found = _dense_head.patch_labels(fractions, self.label_threshold).reshape(-1)
             keep = found >= 0
