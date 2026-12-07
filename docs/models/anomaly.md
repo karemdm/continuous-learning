@@ -11,9 +11,10 @@ chosen threshold also reported; pixel metrics need defect masks on check images)
 |---|---|---|---|---|---|---|---|---|
 | `ano-anomalydino` | k-NN of DINOv2 patches against a bank of normal patches; top-1% aggregation; foreground mask | Apache-2.0 (method repo and DINOv2) [Fact]; own implementation validated against Anomalib | DINOv2 ViT-S/14 (best on simple scenes), ViT-B/14 (complex scenes) | good at 448 / good | 448 or 672 | backbone; bank stays NumPy | proven: MVTec AD 1-shot I-AUROC 96.5 / 96.6 at 448 / 672 [Fact]; ours 94.8 at 448 (below) | available |
 | `ano-patchcore` | k-NN of WideResNet-50-2 patches (layers 2 and 3) against a greedy coreset of the Normal patches; Euclidean distance; image score is the largest patch score | Apache-2.0 (Anomalib and [patchcore-inspection](https://github.com/amazon-science/patchcore-inspection)) [Fact]; own implementation validated against Anomalib; backbone BSD-3-Clause, trained on ImageNet-1k, whose data terms are research oriented, so the weights are research and non-commercial use [Verify] | WideResNet-50-2 (`wrn50`, timm `wide_resnet50_2.tv_in1k`, 276 MB, pinned commit and SHA-256) | good / good | 224, 256 (default) or 320 | backbone; bank stays NumPy | practical: MVTec AD I-AUROC up to 99.6 with many normals, 83.4 at 1 shot [Fact: AnomalyDINO Tab. 2] | available |
+| `ano-padim` | One Gaussian (mean and covariance) per position of the patch grid on ResNet features of layers 1 to 3; Mahalanobis distance; image score is the largest patch score | Apache-2.0 (Anomalib) [Fact]; own implementation validated against Anomalib; backbones Apache-2.0 (ResNet-18) and BSD-3-Clause (WideResNet-50-2), trained on ImageNet-1k, whose data terms are research oriented, so the weights are research and non-commercial use [Verify] | ResNet-18 (`resnet18`, component variant `r18`, timm `resnet18.a1_in1k`, 47 MB), WideResNet-50-2 (`wrn50`, 276 MB), pinned commits and SHA-256 | good / good | 224 or 256 (default) | backbone; bank stays NumPy | practical: needs aligned images (same pose and framing) [Fact: docs table]; weaker on non-aligned objects [Estimate] | available |
 
 Parameters: `variant`, `resolution` (448 default; `ano-patchcore`: 256), `k` (1), `aggregation` (`top1pct`),
-`foreground_mask` (on), `coreset_ratio` (`ano-patchcore`, 0.1; a coreset keeps at least 1024 rows), `threshold` (`auto` = chosen by cross-validation on normal images, never on the
+`foreground_mask` (on), `features` (`ano-padim`, 100), `coreset_ratio` (`ano-patchcore`, 0.1; a coreset keeps at least 1024 rows), `threshold` (`auto` = chosen by cross-validation on normal images, never on the
 check set).
 
 **Levels, in words** (`ml/anomaly.py`): the threshold decides the side, normal or abnormal; the level has the same
@@ -212,3 +213,15 @@ component `wideresnet` (the weights of the pinned commit are downloaded with con
 backbones); the weights were trained on ImageNet-1k, so they carry the research terms of that dataset (the same
 holds for the ConvNeXt and EfficientNet backbones of classification). Worker: `ml/workers/patchcore.py`, coreset in
 `ml/workers/_coreset.py`.
+
+## `ano-padim`
+
+PaDiM joins the features of layers 1, 2 and 3 of a ResNet trained on ImageNet on one patch grid (the input over 8),
+keeps `features` of their channels at random (100 by default, the same for every image) and gives each position of
+the grid one Gaussian from the Normal images: a mean and a covariance with 0.01 added to the diagonal. A patch of a
+new image scores its Mahalanobis distance to the Gaussian of its position; the image scores its largest patch. There
+is no foreground mask, and because every position has its own Gaussian the images have to be aligned (the same
+framing); with a moving object or a changing pose it does worse than `ano-patchcore`. The fit is closed form, so the
+leave-one-out score of a Normal image leaves out its whole physical part exactly, by subtracting its sums from the
+total. The artefact (`bank.npz`) holds a `features` x `features` matrix per position, so it grows with the square of
+`features` and with the grid. Worker: `ml/workers/padim.py`, Gaussian in `ml/workers/_gaussian.py`.

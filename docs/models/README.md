@@ -74,6 +74,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Segmentation | finetune | U-Net with a ResNet or EfficientNet encoder (`sem-finetune-unet`) | MIT code, Apache-2.0 weights | ResNet-18, warned | GPU and CPU once there are enough masks | available (experimental) |
 | Anomaly | normal_only | AnomalyDINO (patch k-NN on DINOv2) | Apache-2.0 | good at 448 px | GPU and CPU | available |
 | Anomaly | normal_only | PatchCore (patch k-NN on WideResNet-50-2, coreset bank; `ano-patchcore`) | Apache-2.0 (backbone BSD-3-Clause, ImageNet-1k) | good | many Normal images, comparison family | available |
+| Anomaly | normal_only | PaDiM (Gaussian per position on ResNet-18 or WideResNet-50-2; `ano-padim`) | Apache-2.0 (WideResNet-50-2: BSD-3-Clause; ImageNet-1k) | good | aligned images, light baseline | available |
 | Segmentation | memory | DINOv2 patches + dense head (`sem-memory-dense`) | Apache-2.0 | good at 448 px | ViT-B/14 on GPU, ViT-S/14 on CPU | available |
 | Segmentation | matching | DINOv2 patches voted by their nearest labelled patches (`sem-matching-patchknn`) | Apache-2.0 | good at 448 px | ViT-B/14 on GPU, ViT-S/14 on CPU | available |
 | Segmentation | matching | DINOv3 ViT-S/16 patches matched to class prototypes, INSID3 style (`sem-matching-insid3`) | Apache-2.0 code, DINOv3 License weights | slow | ViT-S/16 on every device, experimental | available (experimental) |
