@@ -26,7 +26,7 @@ import { icon } from "../shell/icons.js";
 import { t } from "../shell/i18n.js";
 import { learnsKind, visibleFamilies } from "../shell/families.js";
 import { startLoading } from "../shell/loading.js";
-import { curvePoints, measureStatus } from "../shell/measure.js";
+import { curvePoints, isUnscored, measureStatus } from "../shell/measure.js";
 import { projectHref } from "../shell/routes.js";
 import { BOX_TYPES, SHAPE_TYPES, isObjectType, typePath, withTypes } from "../shell/types.js";
 
@@ -129,7 +129,8 @@ function mountEvaluate(root, project, data, signal) {
       return;
     }
     if (shapes) {
-      subtitle.textContent = t("ui.evaluate.mask.model_on", { model: card.number, images: formatNumber(card.measure?.n?.images ?? 0) });
+      const kept = { model: card.number, images: formatNumber(card.measure?.n?.images ?? 0) };
+      subtitle.textContent = isUnscored(card.measure) ? t("ui.evaluate.mask.model_unscored", kept) : t("ui.evaluate.mask.model_on", kept);
       errorsHost.replaceChildren();
       measure.replaceChildren(drawMaskMeasure(card, project.classes, { base: data.base, dataHref }));
       return;

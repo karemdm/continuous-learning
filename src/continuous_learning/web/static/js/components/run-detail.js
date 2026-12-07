@@ -15,7 +15,7 @@ import { bestEpoch, localized, secondsLeft } from "../shell/families.js";
 import { formatDate, formatDecimal, formatDuration, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { measureStatus } from "../shell/measure.js";
+import { isUnscored, measureStatus } from "../shell/measure.js";
 import { drawCurves } from "./run-chart.js";
 
 /** The steps of a detection training, in order (the `step` of its run log). */
@@ -101,6 +101,9 @@ export function maskRunLine(card, name) {
   }
   if (status === "not_enough_data") {
     return { learned, measured: t(regions ? "ui.models.maskrun.not_enough_regions" : "ui.models.maskrun.not_enough_masks", { floor: measure.floor }), reserve: true };
+  }
+  if (isUnscored(measure)) {
+    return { learned, measured: t("ui.models.maskrun.unscored"), reserve: false };
   }
   return { learned, measured: t("ui.models.boxrun.no_reference"), reserve: true };
 }
