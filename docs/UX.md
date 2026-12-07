@@ -1280,6 +1280,8 @@ table of names, "What are these labels for?", with three radio cards that say th
   sentence follow the mapping of the names to classes and the number per class, live; a class with fewer images than
   the number teaches with all of them. The third card says that measuring the model then needs images the person
   labels later as a check.
+- In an anomaly project the model learns from Normal images only, so the number is "Normal images that teach", the
+  first card says that every Defect image stays hidden and measures, and the table gives Defect no images to teach.
 - The images that teach are drawn at random, balanced by class and spread over the import folders; the draw is
   reproducible (a seed per project) and does not depend on the order of the files, so importing the same dataset
   again keeps the choice. The report of the import says how many images teach and how many were kept to measure.

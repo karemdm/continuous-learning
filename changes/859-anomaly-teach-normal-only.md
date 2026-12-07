@@ -1,0 +1,1 @@
+- Anomaly import of a labeled dataset: "Teach from a few" teaches with Normal images only. The number is "Normal images that teach", the table gives Defect no images to teach, and every Defect image is kept to measure (#859).

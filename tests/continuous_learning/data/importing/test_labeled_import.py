@@ -486,6 +486,38 @@ def test_teaching_from_a_few_keeps_the_rest_as_reference_and_a_repeat_keeps_the_
     assert set(stack[2].support(pid)) == taught and stack[2].summary(pid).reference.total == 7
 
 
+def test_teaching_from_a_few_in_an_anomaly_project_teaches_with_normal_images_only(stack, tmp_path, dataset):
+    projects, _, labels, _, scheduler = stack
+    anomaly = projects.create("Tiles anomaly", types=["anomaly"]).id
+    normal, defect = projects.get(anomaly).classes_of("anomaly")
+    root = dataset.build(tmp_path / "src", {"Free": 12, "Crack": 4})
+    found = scan_folder(check_folder(str(root)), ROOT, 1)
+    choices = [ClassChoice("Free", EXISTING, normal.id), ClassChoice("Crack", EXISTING, defect.id)]
+    job = submit_import_labeled(
+        scheduler,
+        stack[1],
+        labels,
+        stack[3],
+        anomaly,
+        found.scan,
+        choices,
+        False,
+        False,
+        {},
+        purpose="teach_some",
+        per_class=5,
+        annotation_type="anomaly",
+    )
+    result = scheduler.wait(job.id, WAIT).result["labels"]
+    assert (result["taught"], result["reference"]) == (5, 11)
+    summary = labels.summary(anomaly, annotation_type="anomaly")
+    assert summary.per_class == {normal.id: 5, defect.id: 0}  # no Defect image teaches
+    assert summary.reference.per_class == {
+        normal.id: 7,
+        defect.id: 4,
+    }  # every Defect image is kept to measure
+
+
 def test_keeping_all_to_measure_teaches_nothing_and_teaching_all_teaches_everything(
     stack, pid, tmp_path, dataset
 ):
