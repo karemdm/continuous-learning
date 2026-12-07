@@ -1,0 +1,1 @@
+- Evaluate: switching the language on the page now redraws the whole body in the new language, in both directions, instead of only the title and the sidebar (#936).
