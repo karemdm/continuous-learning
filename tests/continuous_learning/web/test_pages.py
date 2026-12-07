@@ -297,6 +297,14 @@ def test_the_data_stylesheet_uses_only_tokens_and_no_raw_colours():
     assert not used - defined, f"undefined custom properties: {sorted(used - defined)}"
 
 
+def test_the_import_and_export_menus_of_data_open_from_the_left_edge_of_their_button():
+    """A wide menu right-aligned to its button slid under the sidebar (#884)."""
+    css = (STATIC_DIR / "css" / "data.css").read_text(encoding="utf-8")
+    assert ".data-actions [data-import-menu] .menu-list { inset-inline: 0 auto;" in css
+    desktop = css[css.index("@media (min-width: 768px) {") :][:160]
+    assert ".data-actions [data-export-menu] .menu-list { inset-inline: 0 auto; }" in desktop
+
+
 def test_the_scales_of_the_tokens_follow_the_design_system():
     css = re.sub(
         r"/\*.*?\*/", "", (STATIC_DIR / "css" / "tokens.css").read_text(encoding="utf-8"), flags=re.S
