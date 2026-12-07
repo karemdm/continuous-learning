@@ -1,1 +1,0 @@
-- Label (segmentation): masks drawn with the brush or click-to-segment have a thin outline in the class colour, so they are as visible as polygons (#853).

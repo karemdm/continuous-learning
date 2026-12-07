@@ -1,1 +1,0 @@
-- The overlay of the class of each pixel in the Measure tab draws the differences with the two-tone hatch of the design (the suggestion or reference colour next to its black companion line), as the legend does (#788).

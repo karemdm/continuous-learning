@@ -1,1 +1,0 @@
-- Export (pt): the report reads "Exportação em Pastas por classe: ..." and the class folders note lists reference_class and images/_unlabeled (#890).

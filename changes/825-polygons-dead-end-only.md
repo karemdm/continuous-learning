@@ -1,1 +1,0 @@
-- Import with boxes: the Import button stays off only when the files hold polygons and no box (images alone, or marked No object, can still be imported), and the option to turn polygons into boxes goes back to off when the format changes (#825).

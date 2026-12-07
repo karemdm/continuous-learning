@@ -1,1 +1,0 @@
-- Anomaly Evaluate: a measure with not enough data shows the sentence with the Normal and abnormal counts and the floor instead of a raw script error (#891).

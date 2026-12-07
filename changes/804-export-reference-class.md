@@ -1,1 +1,0 @@
-- Dataset export: labels.csv gets a reference_class column, when an image has a class kept to measure, so the reference classes of an imported dataset (the Normal and defect folders of an anomaly project) are no longer dropped (#804).

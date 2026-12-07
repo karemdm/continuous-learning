@@ -1,1 +1,0 @@
-- Label (boxes): the note of a flagged box shows on its own line at any width (#712).

@@ -1,1 +1,0 @@
-- Label (boxes): switching the language repaints the queue chips, Show everything, the dismiss button, the strip and the threshold bar at once (#821).

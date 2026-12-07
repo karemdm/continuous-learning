@@ -1,1 +1,0 @@
-- App settings: the cards use the whole width of the page (Appearance and Shortcuts side by side, Components and caches across) and stack in one column on a phone (#864).

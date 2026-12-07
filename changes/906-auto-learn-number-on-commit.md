@@ -1,1 +1,0 @@
-- Learn again on its own: the number of new examples is saved when the field is left or Enter is pressed, not on every keystroke, so typing 100 no longer starts a learning at 10 (#906).

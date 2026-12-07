@@ -1,1 +1,0 @@
-- Evaluate of segmentation: when images are kept to measure but none could be scored (they show only classes the model did not learn), the screen says so instead of also saying that no images are kept, and the Runs row no longer offers to keep some (#881).

@@ -1,1 +1,0 @@
-- Delete project: the dialog, the menu and the toast no longer promise a trash the app cannot open; they say the app cannot bring the project back and that a copy of its data stays on disk, to be recovered by hand (#828).

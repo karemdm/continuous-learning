@@ -1,1 +1,0 @@
-- Label (segmentation): on a phone the Classes, Shapes and Info tabs are no longer hidden under the image and its action bar (#849).

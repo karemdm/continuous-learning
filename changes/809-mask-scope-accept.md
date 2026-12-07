@@ -1,1 +1,0 @@
-- Segmentation review: "Accept the likely..." accepts the Likely masks and regions of a whole project, task or job after a sample was checked (crops with the pixels tinted, the error bound, `accepted_batch` objects that never teach), and the slider takes its steps from the scores of the scope, placed by rank as for boxes, with the place kept per project (#809, #810).

@@ -11,6 +11,87 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.1 - 2026-12-07
+
+- Label: the note at the end of the list (images still not labeled, or all done) is written again when the counts change, so it no longer says images are left after every one was labeled (#925).
+- Label (boxes and masks): pressing Ctrl+Z twice quickly after answering a suggestion no longer says the label was changed by another person; the second press says there is nothing to undo (#915).
+- Evaluate: a version of the anomaly type that has a measure shows its image AUROC with the interval, instead of a script error (#911).
+- Learn again on its own: the number of new examples is saved when the field is left or Enter is pressed, not on every keystroke, so typing 100 no longer starts a learning at 10 (#906).
+- Settings: the network weights that a segmentation or an anomaly version runs count as in use, so "Delete unused weights" no longer removes them (#899).
+- Anomaly Evaluate: a measure with not enough data shows the sentence with the Normal and abnormal counts and the floor instead of a raw script error (#891).
+- Export (pt): the report reads "Exportação em Pastas por classe: ..." and the class folders note lists reference_class and images/_unlabeled (#890).
+- Label: the auto-learn popover moves left when its button sits near the right edge, so it stays inside the window and its switch can be reached at 1280 px (#889).
+- Label (boxes) on a phone: the status filters of the Labeled tab wrap onto a second row, so the last one (No object) is no longer cut off without a cue (#888).
+- Data: the image viewer is a modal dialog for screen readers (role, aria-modal, name and description) and says what the image is next to its file name: its class, Kept to measure, the suggestion or the state of its boxes (#887).
+- Label (boxes): after Ctrl+Enter (Nothing to find here) with the next image open, Ctrl+Z and the Undo button go back to the marked image and take the mark off, as in classes (#886).
+- Data: a project without Segmentation or Anomaly is not asked about masks in the folder and labeled imports or in the class folders export (#885).
+- Data: the Import and Export menus open from the left edge of their button instead of sliding under the sidebar (#884).
+- Label: the last image labeled with a key keeps showing its class: a read of its label that began before the key no longer puts back 'Not labeled yet' (#883).
+- Import with boxes: the preview counts how many images teach and how many are kept to measure the way the import draws them (each image once, for its rarest class name), and says "1 is kept" in the singular (#882).
+- Evaluate of segmentation: when images are kept to measure but none could be scored (they show only classes the model did not learn), the screen says so instead of also saying that no images are kept, and the Runs row no longer offers to keep some (#881).
+- Label: the progress of a segmentation or boxes project counts the images that have objects or are marked complete, so it agrees with the Labeled tab (#880).
+- Label: a task or job that does not exist links back to the Label of the same project and hides the keyboard shortcuts button; an unknown address such as `#/foo` is rewritten to `#/projects` (#876).
+- Import of polygons and masks: the path error is cleared when the format changes (#875).
+- App settings: the cards use the whole width of the page (Appearance and Shortcuts side by side, Components and caches across) and stack in one column on a phone (#864).
+- Import with boxes (YOLO): the option to turn polygons into boxes shows only when the folder has polygons, and the boxes per class of Models > Train are listed with the largest class first (#861).
+- Anomaly Label: "Show where the image differs" no longer turns on while there is no map; asking for it says why there is none. An image that came with a mask now shows the defect region over it, with a new "Defect" button in the tool rail (key `D`, on by default, disabled with a reason on an image with no mask). The region is only shown, not edited (#860).
+- Anomaly import of a labeled dataset: "Teach from a few" teaches with Normal images only. The number is "Normal images that teach", the table gives Defect no images to teach, and every Defect image is kept to measure (#859).
+- Anomaly projects: importing a labeled dataset now proposes Normal for the folders named like Free, Good, Normal or OK and a defect class for every other folder, instead of a new class for each folder. A name that says "Existing class" with no class picked is no longer counted as assigned and Import waits until it has one (#858).
+- Label (segmentation): the eye and "more" buttons of a shape row are named with its number, and the name and size wrap instead of being cut, so a screen reader and the eye can tell rows of one class apart (#856).
+- Import with polygons or masks: the images are also found in an `images` folder beside the folder of the COCO or CVAT file, Enter works in the images field, "1 mask" is no longer plural, the button says the import is starting and the first dialog has the width of the preview (#855).
+- Segmentation screens use their own words: Overview speaks of regions and has no second Tasks tile, Settings > Classes drops the "normal" class advice and says the Images column leaves out the images kept to measure, and Label > Info names the row Shapes; the Portuguese Label strings no longer mix in "mask" and "prompt", the key hint names its keys and the undo message is one status (#854, #852).
+- Label (segmentation): masks drawn with the brush or click-to-segment have a thin outline in the class colour, so they are as visible as polygons (#853).
+- Label (segmentation): the option strip keeps the height of two rows, so switching between Polygon, Brush and Eraser no longer moves or rescales the image (#850).
+- Label (segmentation): on a phone the Classes, Shapes and Info tabs are no longer hidden under the image and its action bar (#849).
+- Label (segmentation): Enter and Esc act on the image right after a tool is picked on the rail or an option of click-to-segment is clicked (#848).
+- Label (classification): the strip of a suggestion no longer starts with the 'no label yet' sentence, so the chip and the note of the rejected classes are not cut at 900 px (#829).
+- Delete project: the dialog, the menu and the toast no longer promise a trash the app cannot open; they say the app cannot bring the project back and that a copy of its data stays on disk, to be recovered by hand (#828).
+- Folder import: a mask named like its photo plus _label, -label, _segmentation or -segmentation (the KolektorSDD convention, PartN_label.bmp) is kept as the mask of the photo instead of being imported as an image, a BMP mask is kept as a PNG, and the option to detect masks is offered in every view of a project that has a type other than boxes, such as Detection in a project that also has Segmentation (#827).
+- Data: a search box finds images by part of the file name, and it works with the task, job, segment and class filters; the images list takes `q` for it (#826).
+- Import with boxes: a YOLO-seg folder (one polygon per object) is no longer a dead end. The preview offers
+  "Turn the polygons into their boxes", which imports the smallest box that holds each polygon
+  (`polygons_as_boxes` in the preview and the import body); without it the polygons are still refused as
+  `box_shape`, and the primary button is now disabled when nothing would be imported.
+- Import with boxes: the Import button stays off only when the files hold polygons and no box (images alone, or marked No object, can still be imported), and the option to turn polygons into boxes goes back to off when the format changes (#825).
+- App settings, Components and caches: every installed component shows a readable name in Portuguese and English, including D-FINE, RF-DETR and detection by example (OWLv2), instead of the raw extra name (#824).
+- Anomaly family: the Portuguese help of the image size reads "custa cerca do dobro do tempo" (#823).
+- README: the anomaly type is listed as available with the family `ano-anomalydino`, and the Quick start names the four annotation types (classification, detection, segmentation and anomaly); the models tables show AnomalyDINO as available and list only the families and types the application has (#822).
+- Label (boxes): switching the language repaints the queue chips, Show everything, the dismiss button, the strip and the threshold bar at once (#821).
+- Segmentation: "Most useful first" and rejected regions as negatives were measured offline on the family `sem-memory-dense` (`tools/eval_seg_data.py`, `tools/eval_seg_order.py`, `tools/eval_seg_rejections.py`); neither saved labels steadily, so a version of regions keeps no order (`ml/region_order.py` stays off) and a rejected region is still only hidden on its image (#816, #232).
+- Segmentation review: "Accept the likely..." accepts the Likely masks and regions of a whole project, task or job after a sample was checked (crops with the pixels tinted, the error bound, `accepted_batch` objects that never teach), and the slider takes its steps from the scores of the scope, placed by rank as for boxes, with the place kept per project (#809, #810).
+- Segmentation review: in Correct (E) on the Label screen, the person can paint and erase the pixels of a suggested mask or region with a brush and an eraser (R, Shift+E, `[` and `]` for the size, Ctrl+Z one stroke back, Restore, Esc), and the answer carries the edited pixels so the object is saved as `corrected` (#808).
+- Anomaly: a version without enough reserved images says how many Normal and abnormal images are kept to measure and how many each side needs (#807).
+- Anomaly: the Train panel names the bank of Normal patches instead of a prototype for a version without a head (#806).
+- Anomaly: opening a project without a label index, or with a stale one, no longer logs damaged_file; the index is a disposable cache (#805).
+- Dataset export: labels.csv gets a reference_class column, when an image has a class kept to measure, so the reference classes of an imported dataset (the Normal and defect folders of an anomaly project) are no longer dropped (#804).
+- Anomaly: exporting a version says the anomaly type has no ONNX export instead of asking to learn again (#803).
+- The overlay of the class of each pixel in the Measure tab draws the differences with the two-tone hatch of the design (the suggestion or reference colour next to its black companion line), as the legend does (#788).
+- Anomaly: the measure and Compare resample the images kept to measure by physical part, as the leave-one-out scores do, not image by image or by near-duplicates alone (#739).
+- Segmentation export: the result card and `manifest.json` count the objects that lose pixels under a later one in the mask PNG of object ids (`overlapping`) and the masks with several parts that YOLO-seg writes as several lines (`multipart`) (#729).
+- Tests of the segmentation export read annotations.json and the run-length of masks and polygons with holes through the COCO API (pycocotools) instead of a hand-written decoder (#728).
+- Data page of a segmentation project: the thumbnails count shapes instead of boxes, the batch class dialog ("Label N selected") that does not apply to regions is gone, and the image that opens in the viewer shows its polygons and masks in their class colours (#718).
+- Label (boxes): the note of a flagged box shows on its own line at any width (#712).
+- Segmentation tools on a phone: the HUD sits at the top of the image, left of the Fit button, instead of over the image status card (#711).
+- Label (segmentation): click-to-segment can keep the candidate as polygons (Keep as: Mask or Polygon, remembered), traced by the new `POST .../ml/sam/outline` (#710).
+- Label (segmentation): click-to-segment offers 'Use the region suggestion, then fix with the brush' when the image has a suggested region (#709).
+- Label (segmentation): click-to-segment shows 'Next image ready' beside the image counter once the next image is encoded (#708).
+- Draw mode on a phone: the message of a tool waits out of sight while the tool grid is open, so the tools can be tapped (#700).
+- Segmentation tools: the HUD stays on one line from 768 px, its hint and counter shorten with an ellipsis before the Done button is pushed to a line of its own (#699).
+- Label (segmentation): a selected polygon has Convert to mask in the option strip, and a polygon traced from a mask has a Simplify slider that redraws it with fewer vertices; each is one undo step (#696).
+- Models: the warning of a long training also shows when the chosen GPU is marked slow for the family, not only for the CPU (#693).
+- Export of boxes: an option in the dialog (and `reference` in `POST /api/projects/{id}/export`) also exports the
+  boxes an import kept to measure, so a dataset leaves the app whole instead of leaving those images with no boxes.
+- Export of boxes: the guides now say that the option also exports the boxes kept to measure, and a test covers a label with boxes of its own plus a reference (only its own leave, with the counts per class in the manifest) (#692).
+- Label (boxes): the hint of the images missing for Likely says "about N" as an estimate that changes with each version, and says when the project probably holds too few images (#691).
+- Label on a phone: the state strip is a row above the image instead of lying over it (#689).
+- A disabled choice of a segmented control (the GPU option) is muted instead of struck through, and a long choice in the Models picker wraps inside its box (#688).
+- Zero takes the plural form in counts of both languages, for example "0 imagens · 0 tasks" (#687).
+- Label (boxes): the class chip of the review strip shows the class name instead of one letter (#686).
+- Label (boxes): the answers and notices of an image close when another image opens (#685).
+- Label (boxes): the tag of a box inside the selected suggestion stays readable (#684).
+- Label (boxes): the review bar keeps its place when the last suggestion of an image is answered, so the image no longer moves (#683).
+- Regions by example: the family `sem-memory-dense` learns the class of each pixel from a few masks on frozen DINOv2 patches with a logistic or MLP head, a threshold per class chosen on the examples, optional edge refinement and kept patch grids under a disk ceiling; the card of a version of regions also measures the position prior on the reference images (#233).
+
 ## 0.5.0 - 2026-12-06
 
 - Label: the popover of "Learn again on its own" opens towards the right of its button, so it is no longer cut off at the left edge of the window below 1400 px (#812).

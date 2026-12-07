@@ -1,1 +1,0 @@
-- Segmentation review: in Correct (E) on the Label screen, the person can paint and erase the pixels of a suggested mask or region with a brush and an eraser (R, Shift+E, `[` and `]` for the size, Ctrl+Z one stroke back, Restore, Esc), and the answer carries the edited pixels so the object is saved as `corrected` (#808).

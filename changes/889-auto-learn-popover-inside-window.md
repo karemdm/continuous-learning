@@ -1,1 +1,0 @@
-- Label: the auto-learn popover moves left when its button sits near the right edge, so it stays inside the window and its switch can be reached at 1280 px (#889).
