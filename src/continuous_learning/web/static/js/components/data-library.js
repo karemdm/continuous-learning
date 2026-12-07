@@ -27,7 +27,6 @@ import { startBatchLabel } from "./batch-label.js";
 import { filesFromDrop, hasFiles } from "./dropped-files.js";
 import { createFilterBar } from "./filter-bar.js";
 import { folderDialog } from "./folder-dialog.js";
-import { createIdsChip, idsFromRoute, idsQuery, routeWithIds } from "./ids-chip.js";
 import { createImageSearch, searchQuery } from "./image-search.js";
 import { cancelExport, createExportCard, findExports, followExport } from "./export-card.js";
 import { openExportDialog } from "./export-dialog.js";
@@ -91,7 +90,6 @@ export async function mountLibrary(root, project, signal) {
   let filterBar = null;  // the filter bar, once it is made (the grid can report before)
   let currentModel = null;  // the number of the model the suggestions come from, null while there is none
   let scope = WHOLE;
-  let ids = idsFromRoute(window.location.hash);  // `?ids=i001,i002`: the images of a link (the version card of an anomaly model)
   let nameText = "";  // what the file name search applies ("" is no search)
   let tab = readSetting(TAB_KEY, "images") === "tasks" ? "tasks" : "images";
   let projectImages = 0;  // images of the project (kept while no filter or scope narrows the list)
@@ -148,9 +146,6 @@ export async function mountLibrary(root, project, signal) {
     },
   });
   q("#data-search").append(imageSearch.element);
-  const idsChip = createIdsChip({ onClear: () => setIds([]) });
-  idsChip.set(ids);
-  q("#data-ids").append(idsChip.element);
   const taskPanel = createTaskList({
     project,
     signal,
@@ -184,19 +179,7 @@ export async function mountLibrary(root, project, signal) {
    * @returns {Object<string, string>} the parameters.
    */
   function gridScope(part) {
-    return { type: project.type, ...scopeQuery(part), ...referenceQuery(), ...searchQuery(nameText), ...idsQuery(ids) };
-  }
-
-  /**
-   * Cut the list to some image ids (or to all the images again with none), keep them in the address and ask the grid.
-   * @param {string[]} next - the ids.
-   */
-  function setIds(next) {
-    ids = next;
-    window.history.replaceState(null, "", routeWithIds(window.location.hash, ids));
-    idsChip.set(ids);
-    paint();
-    grid.setScope(gridScope(scope));
+    return { type: project.type, ...scopeQuery(part), ...referenceQuery(), ...searchQuery(nameText) };
   }
 
   /**
@@ -206,8 +189,8 @@ export async function mountLibrary(root, project, signal) {
     const { total, loaded, selected, loading, failed } = info;
     settled = settled || !loading;
     const searching = nameText !== "";
-    const narrowed = filter.kind !== "all" || scope.task !== null || searching || ids.length > 0;
-    const active = (filter.kind !== "all" ? 1 : 0) + (scope.task !== null ? 1 : 0) + (searching ? 1 : 0) + (ids.length > 0 ? 1 : 0);
+    const narrowed = filter.kind !== "all" || scope.task !== null || searching;
+    const active = (filter.kind !== "all" ? 1 : 0) + (scope.task !== null ? 1 : 0) + (searching ? 1 : 0);
     referenceBar?.setActive(filter.kind === "reference");
     q("#filters-count").textContent = active > 0 ? ` (${active})` : "";  // how many filters narrow the list, on the button that hides them
     if (!narrowed && !loading) {
@@ -714,13 +697,6 @@ export async function mountLibrary(root, project, signal) {
       };
       return;
     }
-    if (ids.length > 0) {  // the images of a link are not in this list: the way out is to clear that filter
-      q("#library-nomatch-text").textContent = t("ui.data.ids.empty");
-      const clear = q("#library-nomatch-action");
-      clear.textContent = t("ui.data.ids.clear");
-      clear.onclick = () => setIds([]);
-      return;
-    }
     const classNames = (filter.classIds ?? []).map((id) => classes.find((item) => item.id === id)?.name).filter(Boolean);
     const empty = emptyList({ kind: filter.kind, hasModel: currentModel !== null, level: filter.level ?? null, includeHeld: Boolean(filter.includeReference), review, waiting: (review?.to_label ?? 0) + (review?.to_review ?? 0), classNames, status: filter.status?.[0] ?? null });
     q("#library-nomatch-text").textContent = empty.text;
@@ -932,7 +908,6 @@ export async function mountLibrary(root, project, signal) {
       taskPanel.refresh();
       scopeBar.refresh();
       imageSearch.refresh();
-      idsChip.refresh();
       filters.refresh();
       reviewFilter.refresh();
       legend.refresh();

@@ -1,0 +1,177 @@
+{
+  "manifest_version": 1,
+  "id": "det-derived-regions",
+  "family_version": 1,
+  "functionality": "detection",
+  "approach": "derived",
+  "name": {
+    "pt": "Caixas das regiões (derivada de um modelo de regiões)",
+    "en": "Boxes from regions (derived from a region model)"
+  },
+  "summary": {
+    "pt": "Tira as caixas dos mapas de um modelo de regiões que o projeto já tem: cada pedaço conectado de uma classe vira uma caixa. Não usa rede nova nem exemplos de caixas para treinar; segue a versão de regiões em que se apoia. Serve para objetos que são manchas.",
+    "en": "Takes the boxes from the maps of a region model the project already has: every connected piece of a class becomes a box. No new network and no box examples to train on; it follows the region version it rests on. Fits objects that are blobs."
+  },
+  "extra": "",
+  "requires": [
+    "numpy"
+  ],
+  "components": [],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "none",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/karemdm/continuous-learning",
+    "verified": true
+  },
+  "devices": {
+    "cuda": "good",
+    "mps": "good",
+    "cpu": "good"
+  },
+  "needs": {
+    "data": [
+      "boxes"
+    ],
+    "min_per_class": 1,
+    "uses_normal_class": false
+  },
+  "produces": [
+    "boxes"
+  ],
+  "operations": {
+    "fit": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "predict": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "self_check": {
+      "where": "worker",
+      "lane": "device"
+    }
+  },
+  "artefact": "none",
+  "variants": [
+    {
+      "id": "components",
+      "label": "Connected components",
+      "params_m": 0,
+      "default_for": [
+        "cuda",
+        "mps",
+        "cpu"
+      ]
+    }
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "region_threshold": {
+        "type": "number",
+        "minimum": 0.05,
+        "maximum": 0.95,
+        "default": 0.5,
+        "x-label": {
+          "pt": "Limiar de região",
+          "en": "Region threshold"
+        },
+        "x-help": {
+          "pt": "Probabilidade mínima de um pedaço do mapa para entrar numa caixa.",
+          "en": "The least probability for a piece of the map to join a box."
+        }
+      },
+      "min_area": {
+        "type": "number",
+        "minimum": 0.0,
+        "maximum": 0.5,
+        "default": 0.001,
+        "x-label": {
+          "pt": "Área mínima",
+          "en": "Minimum area"
+        },
+        "x-help": {
+          "pt": "Parte da imagem que um pedaço precisa cobrir para virar caixa (0,001 é 0,1%). Pedaços menores ficam de fora.",
+          "en": "The share of the image a piece must cover to become a box (0.001 is 0.1%). Smaller pieces are left out."
+        }
+      },
+      "morphology": {
+        "type": "string",
+        "enum": [
+          "none",
+          "open",
+          "close",
+          "open_close"
+        ],
+        "default": "none",
+        "x-label": {
+          "pt": "Limpeza",
+          "en": "Clean-up"
+        },
+        "x-help": {
+          "pt": "none: nada. open: tira pontas e pedaços finos. close: tapa buracos pequenos. open_close: os dois.",
+          "en": "none: nothing. open: removes specks and thin pieces. close: fills small gaps. open_close: both."
+        },
+        "x-advanced": true
+      },
+      "score_threshold": {
+        "type": "number",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.3,
+        "x-label": {
+          "pt": "Limiar de score",
+          "en": "Score threshold"
+        },
+        "x-help": {
+          "pt": "O score de uma caixa é a probabilidade média do seu pedaço. Caixas com score menor não viram sugestão.",
+          "en": "The score of a box is the mean probability of its piece. Boxes with a lower score do not become suggestions."
+        }
+      },
+      "nms_iou": {
+        "type": "number",
+        "minimum": 0.1,
+        "maximum": 0.95,
+        "default": 0.5,
+        "x-label": {
+          "pt": "IoU do NMS",
+          "en": "NMS IoU"
+        },
+        "x-help": {
+          "pt": "Uma caixa que cobre outra melhor da mesma classe a partir deste IoU é removida.",
+          "en": "A box that overlaps a better box of its class by this IoU or more is removed."
+        },
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number",
+        "minimum": 0.1,
+        "maximum": 0.5,
+        "default": 0.2,
+        "x-label": {
+          "pt": "Parte para validação",
+          "en": "Validation share"
+        },
+        "x-advanced": true
+      },
+      "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647,
+        "default": 0,
+        "x-label": {
+          "pt": "Semente",
+          "en": "Seed"
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "experimental",
+  "group": "other",
+  "worker": "../../workers/derived_regions.py"
+}

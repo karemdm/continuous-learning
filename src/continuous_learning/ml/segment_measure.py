@@ -20,10 +20,6 @@ pixels per class: no pixel of a mask) and, for regions, one 8-bit PNG per measur
 ``measure_maps/`` with the class of each predicted pixel (0 is no class, ``n`` is the class at position
 ``n - 1`` of the card). The overlay of the Measure tab compares it with the reference of the moment it is
 asked for (``agreement_codes``).
-
-For objects it also keeps ``measure_matches.json`` (``write_matches``): the score of every prediction and the
-reference mask it was matched to, which is what the comparison of two versions (``ml/compare_segment.py``)
-needs to work out the mask mAP50 of both on the same images.
 """
 
 import io
@@ -41,7 +37,7 @@ from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes import shape_dataset_item
 from continuous_learning.ml.mask_data import reference_masks
-from continuous_learning.ml.mask_matching import ImageMasks, MaskMatches, MaskPrediction, MaskReference
+from continuous_learning.ml.mask_matching import ImageMasks, MaskPrediction, MaskReference
 from continuous_learning.ml.mask_predictions import (
     read_instances,
     read_regions,
@@ -61,23 +57,19 @@ from continuous_learning.ml.models import version_dir
 
 FORMAT_VERSION = 1
 VIEWS_FILE = "measure_views.json"
-MATCHES_FILE = "measure_matches.json"
 MAPS_FOLDER = "measure_maps"
 INSTANCES = "instance_masks"
 REGIONS = "region_probs"
 MAX_CLASSES = 254  # a kept map is an 8-bit PNG and 0 is no class
 
 __all__ = [
-    "KeptMatches",
     "SegmentMeasure",
     "agreement_codes",
     "measure_reference",
     "overlay_png",
     "read_map",
-    "read_matches",
     "read_views",
     "reference_images",
-    "write_matches",
     "write_views",
 ]
 
@@ -92,14 +84,11 @@ class SegmentMeasure:
         images: the worst images first (a view each: ``image_id``, ``iou`` and the matches or the classes).
         maps: for regions, image id to the class map the model predicted (an index into the classes of the
             version, ``BACKGROUND`` where none); empty for objects.
-        matches: for objects, the matched predictions of every class (``write_matches`` keeps them for the
-            comparison of two versions); None for regions and without a reference mask.
     """
 
     summary: JsonObject
     images: list[JsonObject]
     maps: dict[str, ClassMap]
-    matches: MaskMatches | None = None
 
 
 @dataclass(frozen=True)
@@ -287,14 +276,14 @@ def measure_reference(
     index = reference_index(loader, ids, entries, groups)
     if output == INSTANCES:
         found = measure_instance_masks(index, loader.instances, REFERENCE, score_threshold)
-        summary, views, kept = found.summary, found.images, found.matches
+        summary, views = found.summary, found.images
     else:
         if len(reading.classes) > MAX_CLASSES:
             raise ValueError(f"at most {MAX_CLASSES} classes can be measured")
         measured = measure_regions(index, loader.regions, list(reading.classes), REFERENCE)
-        summary, views, kept = measured.summary, measured.images, None
+        summary, views = measured.summary, measured.images
     summary = {**summary, "output": output, "without_answer": len(wanted) - len(ids)}
-    return SegmentMeasure(summary, views, loader.maps, kept)
+    return SegmentMeasure(summary, views, loader.maps)
 
 
 def write_views(
@@ -423,75 +412,3 @@ def overlay_png(
     buffer = io.BytesIO()
     Image.fromarray(agreement_codes(truth, predicted)).save(buffer, format="PNG", optimize=True)
     return buffer.getvalue()
-
-
-@dataclass(frozen=True)
-class KeptMatches:
-    """The matched predictions a version kept of the images it was measured on.
-
-    Attributes:
-        references: image id to the class to the number of reference masks (only classes that have one);
-            every measured image is a key, with ``{}`` when it had no reference mask.
-        predictions: class to ``(image id, score, matched reference)`` of each prediction, best score first;
-            the reference is its position among the reference masks of the image, ``UNMATCHED`` for a false
-            positive.
-    """
-
-    references: dict[str, dict[str, int]]
-    predictions: dict[str, list[tuple[str, float, int]]]
-
-
-def write_matches(project_dir: Path, number: int, found: MaskMatches | None) -> None:
-    """Keep the matched predictions of a measure next to the card, replacing the ones of an earlier measure.
-
-    Args:
-        project_dir: the project folder.
-        number: the version (its folder exists).
-        found: the matches of the measure; None removes the file (a version of regions, or no reference).
-    """
-    path = version_dir(project_dir, number) / MATCHES_FILE
-    if found is None:
-        path.unlink(missing_ok=True)
-        return
-    references: dict[str, dict[str, int]] = {image_id: {} for image_id in found.image_ids}
-    predictions: dict[str, list[list[object]]] = {}
-    for match in found.classes:
-        for position, count in enumerate(match.references):
-            if count > 0:
-                references[found.image_ids[position]][match.label] = int(count)
-        predictions[match.label] = [
-            [found.image_ids[int(image)], round(float(score), 6), int(partner)]
-            for image, score, partner in zip(match.image, match.score, match.reference[0], strict=True)
-        ]
-    write_json(path, {"format_version": FORMAT_VERSION, "references": references, "predictions": predictions})
-
-
-def read_matches(project_dir: Path, number: int) -> KeptMatches | None:
-    """Read the matched predictions kept with a version.
-
-    Args:
-        project_dir: the project folder.
-        number: the version.
-
-    Returns:
-        The matches, or None when the version kept none (a version of regions, made before they were kept, or
-        measured without a reference mask).
-
-    Raises:
-        DamagedFile: if the file cannot be read.
-        UnsupportedFormatVersion: if it is newer than this version understands.
-    """
-    path = version_dir(project_dir, number) / MATCHES_FILE
-    if not path.is_file():
-        return None
-    data = read_json(path, FORMAT_VERSION)
-    return KeptMatches(
-        {
-            str(key): {str(name): int(count) for name, count in value.items()}
-            for key, value in data["references"].items()
-        },
-        {
-            str(label): [(str(row[0]), float(row[1]), int(row[2])) for row in rows]
-            for label, rows in data["predictions"].items()
-        },
-    )

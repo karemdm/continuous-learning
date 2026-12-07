@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from continuous_learning.core.errors import (
+    DerivedSourceMissing,
     FamilyNotTrainable,
     FamilyParamsInvalid,
     ModelNotCurrent,
@@ -24,7 +25,7 @@ from continuous_learning.labeling.boxes import BoxInput
 from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.labeling.labels import HUMAN, Labels
 from continuous_learning.labeling.review import ReviewOp
-from continuous_learning.ml import detect
+from continuous_learning.ml import derived, detect
 from continuous_learning.ml.box_predictions import DEFAULT_NMS_IOU, DEFAULT_SCORE_THRESHOLD, PredictedBox
 from continuous_learning.ml.components import Components, variant_parts
 from continuous_learning.ml.devices import DeviceProbe
@@ -620,3 +621,90 @@ def test_an_owlv2_worker_gets_its_architecture_and_a_region_cache_named_after_va
     assert detect.cache_inputs(tmp_path, choice) == {
         "cache": str(tmp_path / detect.MATCHING_CACHE / "owlv2-large-1008")
     }
+
+
+def add_region_version(kit, names=("Scratch", "Dent"), number=1):
+    """A version of ``fake-semantic`` in the segmentation type, written by hand, current."""
+    if "segmentation" not in kit.projects.get(kit.pid).types:
+        kit.projects.add_type(kit.pid, "segmentation")
+    ids = [kit.classes.add(kit.pid, name, annotation_type="segmentation").id for name in names]
+    weights = version_dir(kit.project_dir, number) / "weights" / "fake.json"
+    weights.parent.mkdir(parents=True)
+    model = {name: {"bbox": list(SHAPES[index]), "n": 1} for index, name in enumerate(ids)}
+    weights.write_text(json.dumps({"classes": model}), encoding="utf-8")
+    family = Families().get("fake-semantic")
+    card = {
+        "type": "segmentation",
+        "family": "fake-semantic",
+        "family_version": 1,
+        "approach": "finetune",
+        "variant": "mean",
+        "params": resolve_params(family, {}, "cpu"),
+        "classes": ids,
+        "artefact": {"kind": "weights", "files": ["weights/fake.json"]},
+        "licences": ["MIT"],
+        "research_only": False,
+    }
+    write_card(kit.project_dir, number, card)
+    write_current(kit.project_dir, "segmentation", number)
+    return ids
+
+
+def test_a_derived_training_follows_the_region_version_and_inherits_its_licence(kit):
+    kit.populate(teach=12, references=12, unlabelled=3)
+    add_region_version(kit)
+    done = kit.scheduler.wait(kit.train(family_id="det-derived-regions").id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    card = [item for item in list_cards(kit.project_dir) if item["type"] == "detection"][0]
+    assert (card["family"], card["approach"]) == ("det-derived-regions", "derived")
+    assert card["source"]["model"] == 1 and card["source"]["family"] == "fake-semantic"
+    assert set(card["source"]["class_map"]) == set(kit.class_ids)
+    assert "MIT" in card["licences"] and "Apache-2.0" in card["licences"]
+    measure = card["measure"]
+    assert measure["status"] == "measured" and measure["n"]["images"] == 12
+    assert 0.0 <= measure["map50"]["value"] <= 1.0
+    assert card["suggested"]["boxes"] > 0
+    assert not derived.stale(kit.project_dir, kit.families, card)
+
+
+def test_a_derived_version_is_stale_when_the_region_version_changes(kit):
+    kit.populate(teach=12, references=12, unlabelled=2)
+    add_region_version(kit)
+    done = kit.scheduler.wait(kit.train(family_id="det-derived-regions").id, WAIT)
+    assert done.state == "done"
+    card = [item for item in list_cards(kit.project_dir) if item["type"] == "detection"][0]
+    newer = dict(list_cards(kit.project_dir, "segmentation")[0])
+    newer.pop("number"), newer.pop("format_version")
+    folder = version_dir(kit.project_dir, 7) / "weights"
+    folder.mkdir(parents=True)
+    (folder / "fake.json").write_text("{}", encoding="utf-8")
+    write_card(kit.project_dir, 7, newer)
+    write_current(kit.project_dir, "segmentation", 7)
+    assert derived.stale(kit.project_dir, kit.families, card)
+
+
+def test_the_current_derived_version_predicts_again_on_its_recorded_source(kit):
+    found = kit.populate(teach=12, references=12, unlabelled=3)
+    add_region_version(kit)
+    done = kit.scheduler.wait(kit.train(family_id="det-derived-regions").id, WAIT)
+    number = done.result["model"]
+    write_current(kit.project_dir, "detection", number)
+    job = detect.submit_predict(kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid)
+    again = kit.scheduler.wait(job.id, WAIT)
+    assert again.state == "done", (again.error_code, again.error_params)
+    assert again.result["predicted"] == len(found["unlabelled"]) + len(found["references"])
+
+
+def test_a_derived_training_without_a_region_version_is_refused_with_the_reason(kit):
+    kit.populate(teach=4, references=0, unlabelled=0)
+    with pytest.raises(DerivedSourceMissing) as error:
+        kit.train(family_id="det-derived-regions")
+    assert error.value.params["reason"] == "no_version"
+
+
+def test_a_derived_training_needs_a_class_with_the_name_of_a_box_class(kit):
+    kit.populate(teach=4, references=0, unlabelled=0)
+    add_region_version(kit, names=("Stain", "Rust"))
+    with pytest.raises(DerivedSourceMissing) as error:
+        kit.train(family_id="det-derived-regions")
+    assert error.value.params["reason"] == "no_common_class"

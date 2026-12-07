@@ -1,0 +1,1 @@
+- Detection: the family det-derived-regions takes boxes from the maps of the region model a project already has (connected components, no new network): parameters for the region threshold, minimum area and clean-up, the source version and class map recorded on the card, licences inherited and a stale mark when the source changes (#242).
