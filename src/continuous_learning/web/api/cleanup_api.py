@@ -19,6 +19,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml import caches, cleanup
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import SchedulerDep
+from continuous_learning.web.api.ml_api import FamiliesDep
 from continuous_learning.web.api.projects_api import Strict
 
 router = APIRouter(prefix="/api/cache")
@@ -45,18 +46,21 @@ def workspace_root(request: Request) -> Path:
 
 
 @router.get("")
-def cache_report(request: Request, scheduler: SchedulerDep, images: ImagesDep) -> JsonObject:
+def cache_report(
+    request: Request, scheduler: SchedulerDep, images: ImagesDep, families: FamiliesDep
+) -> JsonObject:
     """Say what the caches hold.
 
     Args:
         request: the request.
         scheduler: the job queue.
         images: the image store.
+        families: the family catalogue.
 
     Returns:
         ``busy`` and the ``embeddings`` and ``weights`` sections of ``cleanup.report``.
     """
-    return cleanup.report(scheduler, workspace_root(request), images)
+    return cleanup.report(scheduler, workspace_root(request), images, families)
 
 
 @router.post("/embeddings/clear")
@@ -78,34 +82,40 @@ def clear_embeddings(
 
 
 @router.post("/weights/clear")
-def clear_weights(request: Request, scheduler: SchedulerDep, images: ImagesDep) -> JsonObject:
+def clear_weights(
+    request: Request, scheduler: SchedulerDep, images: ImagesDep, families: FamiliesDep
+) -> JsonObject:
     """Delete the weights no version uses.
 
     Args:
         request: the request.
         scheduler: the job queue.
         images: the image store.
+        families: the family catalogue.
 
     Returns:
         ``{"bytes": freed, "files": n}``; 409 ``cache_busy``.
     """
-    return cleanup.clear_weights(scheduler, workspace_root(request), images)
+    return cleanup.clear_weights(scheduler, workspace_root(request), images, families)
 
 
 @storage_router.get("")
-def storage_report(request: Request, scheduler: SchedulerDep, images: ImagesDep) -> JsonObject:
+def storage_report(
+    request: Request, scheduler: SchedulerDep, images: ImagesDep, families: FamiliesDep
+) -> JsonObject:
     """Say which caches hold something, without sizes or paths.
 
     Args:
         request: the request.
         scheduler: the job queue.
         images: the image store.
+        families: the family catalogue.
 
     Returns:
         ``busy``, ``weights`` (``used`` and ``unused``: how many files) and ``caches`` (whether each kind has
         content), from ``caches.report``.
     """
-    return caches.report(scheduler, workspace_root(request), images)
+    return caches.report(scheduler, workspace_root(request), images, families)
 
 
 @storage_router.post("/{kind}/clear")
@@ -114,6 +124,7 @@ def clear_cache(
     request: Request,
     scheduler: SchedulerDep,
     images: ImagesDep,
+    families: FamiliesDep,
 ) -> JsonObject:
     """Clear one cache of the allowlist.
 
@@ -122,9 +133,10 @@ def clear_cache(
         request: the request.
         scheduler: the job queue.
         images: the image store.
+        families: the family catalogue.
 
     Returns:
         ``{"kind": kind}``; 409 ``cache_busy`` or ``cache_not_clearable`` (a folder is a link); 422 for a
         kind that is not in the allowlist.
     """
-    return caches.clear(scheduler, workspace_root(request), images, kind)
+    return caches.clear(scheduler, workspace_root(request), images, families, kind)

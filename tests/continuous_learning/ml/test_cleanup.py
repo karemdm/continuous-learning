@@ -17,6 +17,9 @@ from continuous_learning.ml.cleanup import (
     weights_files,
 )
 from continuous_learning.ml.embeddings import EmbeddingStore
+from continuous_learning.ml.families import Families
+
+FAMILIES = Families()
 
 
 def unit(count, dim=8):
@@ -75,12 +78,41 @@ def test_only_active_jobs_keep_the_caches(world):
 
 def test_a_network_is_in_use_when_any_card_names_it(world):
     _, images = world
-    assert networks_in_use(images) == {"dinov2-vits14", "timm-small"}
+    assert networks_in_use(images, FAMILIES) == {"dinov2-vits14", "timm-small"}
+
+
+def test_a_family_version_uses_the_networks_its_variant_runs(tmp_path):
+    root = tmp_path / "ws"
+    one, two, three = (root / "projects" / name for name in ("p1", "p2", "p3"))
+    card(one, 1, family="sem-memory-dense", variant="vits14")
+    card(two, 1, family="ano-anomalydino", variant="vitb14")
+    card(three, 1, family="det-matching-ntt", variant="tiny-vits14")
+    projects = {"p1": one, "p2": two, "p3": three}
+    images = SimpleNamespace(
+        projects=SimpleNamespace(
+            list_projects=lambda: [SimpleNamespace(id=pid) for pid in projects],
+            path_of=lambda pid: projects[pid],
+        ),
+    )
+    assert networks_in_use(images, FAMILIES) == {"dinov2-vits14", "dinov2-vitb14", "sam21-tiny"}
+
+
+def test_a_card_of_an_unknown_family_or_variant_names_no_network(tmp_path):
+    root = tmp_path / "ws"
+    one = root / "projects" / "p1"
+    card(one, 1, family="gone-family", variant="x")
+    card(one, 2, family="sem-memory-dense", variant="gone-variant")
+    images = SimpleNamespace(
+        projects=SimpleNamespace(list_projects=lambda: [SimpleNamespace(id="p1")], path_of=lambda pid: one),
+    )
+    assert networks_in_use(images, FAMILIES) == set()
 
 
 def test_weights_are_sorted_into_used_and_unused(world):
     root, images = world
-    found = {item.name: (item.network, item.bytes, item.used) for item in weights_files(root, images)}
+    found = {
+        item.name: (item.network, item.bytes, item.used) for item in weights_files(root, images, FAMILIES)
+    }
     assert found == {
         "dinov2-large-bbbb2222.safetensors.part": ("dinov2-large-bbbb2222.safetensors.part", 40, False),
         "dinov2-vits14-04d27f34.safetensors": ("dinov2-vits14", 300, True),
@@ -88,13 +120,13 @@ def test_weights_are_sorted_into_used_and_unused(world):
         "siglip2-base-aaaa1111.safetensors": ("siglip2-base", 500, False),
         "timm-small-11112222.bin": ("timm-small", 200, True),
     }
-    assert weights_files(root / "nowhere", images) == []
+    assert weights_files(root / "nowhere", images, FAMILIES) == []
 
 
 def test_a_half_downloaded_file_of_a_used_network_is_unused(world):
     root, images = world
     (root / "cache" / "weights" / "dinov2-vits14-99999999.safetensors.part").write_bytes(b"x")
-    names = {item.name: item.used for item in weights_files(root, images)}
+    names = {item.name: item.used for item in weights_files(root, images, FAMILIES)}
     assert names["dinov2-vits14-99999999.safetensors.part"] is False
 
 
@@ -107,12 +139,12 @@ def test_the_vectors_of_a_project_are_counted_in_every_extractor(world):
 
 def test_the_report_says_what_clearing_frees(world):
     root, images = world
-    data = report(queue(), root, images)
+    data = report(queue(), root, images, FAMILIES)
     assert data["busy"] is None
     assert data["embeddings"]["vectors"] == 4 and data["embeddings"]["bytes"] > 0
     assert [(p["id"], p["vectors"]) for p in data["embeddings"]["projects"]] == [("p1", 3), ("p2", 2)]
     assert data["weights"]["used_bytes"] == 500 and data["weights"]["unused_bytes"] == 547
-    assert report(queue(("ml_embed", "running")), root, images)["busy"] == "ml_embed"
+    assert report(queue(("ml_embed", "running")), root, images, FAMILIES)["busy"] == "ml_embed"
 
 
 def test_clearing_one_project_drops_its_vectors_only(world):
@@ -124,9 +156,9 @@ def test_clearing_one_project_drops_its_vectors_only(world):
 
 def test_clearing_all_empties_the_cache_and_a_second_time_frees_nothing(world):
     root, images = world
-    before = report(queue(), root, images)["embeddings"]["bytes"]
+    before = report(queue(), root, images, FAMILIES)["embeddings"]["bytes"]
     assert clear_embeddings(queue(), root, images) == {"bytes": before}
-    assert report(queue(), root, images)["embeddings"]["bytes"] == 0
+    assert report(queue(), root, images, FAMILIES)["embeddings"]["bytes"] == 0
     assert clear_embeddings(queue(), root, images) == {"bytes": 0}
 
 
@@ -139,10 +171,10 @@ def test_an_unknown_project_is_refused_before_anything_goes(world):
 
 def test_clearing_weights_keeps_the_used_ones(world):
     root, images = world
-    assert clear_weights(queue(), root, images) == {"bytes": 547, "files": 3}
+    assert clear_weights(queue(), root, images, FAMILIES) == {"bytes": 547, "files": 3}
     left = sorted(path.name for path in (root / "cache" / "weights").iterdir())
     assert left == ["dinov2-vits14-04d27f34.safetensors", "timm-small-11112222.bin"]
-    assert clear_weights(queue(), root, images) == {"bytes": 0, "files": 0}
+    assert clear_weights(queue(), root, images, FAMILIES) == {"bytes": 0, "files": 0}
 
 
 def test_a_file_that_cannot_be_deleted_stays_and_is_not_counted(world, monkeypatch):
@@ -155,7 +187,7 @@ def test_a_file_that_cannot_be_deleted_stays_and_is_not_counted(world, monkeypat
         return original(self, *args, **kwargs)
 
     monkeypatch.setattr(type(root), "unlink", refuse)
-    assert clear_weights(queue(), root, images) == {"bytes": 540, "files": 2}
+    assert clear_weights(queue(), root, images, FAMILIES) == {"bytes": 540, "files": 2}
     assert (root / "cache" / "weights" / "odd.txt").exists()
 
 
@@ -166,6 +198,6 @@ def test_nothing_is_cleared_while_a_job_runs(world):
         clear_embeddings(busy, root, images)
     assert raised.value.code == "cache_busy" and raised.value.params == {"reason": "ml_embed"}
     with pytest.raises(CacheBusy):
-        clear_weights(busy, root, images)
+        clear_weights(busy, root, images, FAMILIES)
     assert len(list((root / "cache" / "weights").iterdir())) == 5
     assert EmbeddingStore(root, "fpA").ids() == {"a", "b", "c"}

@@ -7,6 +7,7 @@ import pytest
 
 from continuous_learning.core.errors import CacheBusy, CacheNotClearable
 from continuous_learning.ml import caches
+from continuous_learning.ml.families import Families
 
 
 def queue(*states):
@@ -30,12 +31,13 @@ def home(tmp_path):
 
 IMAGES = SimpleNamespace(projects=SimpleNamespace(list_projects=lambda: []))
 IDLE = queue()
+FAMILIES = Families()
 
 
 def test_the_allowlist_is_closed(home):
     assert caches.KINDS == ("weights", "pip", "hub", "embeddings", "thumbs")
     with pytest.raises(ValueError):
-        caches.clear(IDLE, home, IMAGES, "projects")
+        caches.clear(IDLE, home, IMAGES, FAMILIES, "projects")
 
 
 @pytest.mark.parametrize(
@@ -48,7 +50,7 @@ def test_the_allowlist_is_closed(home):
     ],
 )
 def test_one_kind_empties_its_folders_and_no_other(home, kind, gone, kept):
-    assert caches.clear(IDLE, home, IMAGES, kind) == {"kind": kind}
+    assert caches.clear(IDLE, home, IMAGES, FAMILIES, kind) == {"kind": kind}
     for name in gone:
         assert (home / "cache" / name).is_dir() and not any((home / "cache" / name).iterdir())
     for name in kept:
@@ -57,26 +59,26 @@ def test_one_kind_empties_its_folders_and_no_other(home, kind, gone, kept):
 
 
 def test_the_report_says_which_caches_hold_something_without_sizes(home):
-    first = caches.report(IDLE, home, IMAGES)
+    first = caches.report(IDLE, home, IMAGES, FAMILIES)
     assert first == {
         "busy": None,
         "weights": {"used": 0, "unused": 0},
         "caches": {"pip": True, "hub": True, "embeddings": True, "thumbs": True},
     }
-    caches.clear(IDLE, home, IMAGES, "pip")
-    assert caches.report(IDLE, home, IMAGES)["caches"]["pip"] is False
+    caches.clear(IDLE, home, IMAGES, FAMILIES, "pip")
+    assert caches.report(IDLE, home, IMAGES, FAMILIES)["caches"]["pip"] is False
 
 
 def test_a_missing_folder_is_nothing_to_clear(tmp_path):
     root = tmp_path / "ws"
     root.mkdir()
-    assert caches.clear(IDLE, root, IMAGES, "pip") == {"kind": "pip"}
-    assert caches.report(IDLE, root, IMAGES)["caches"]["pip"] is False
+    assert caches.clear(IDLE, root, IMAGES, FAMILIES, "pip") == {"kind": "pip"}
+    assert caches.report(IDLE, root, IMAGES, FAMILIES)["caches"]["pip"] is False
 
 
 def test_nothing_is_cleared_while_a_job_runs(home):
     with pytest.raises(CacheBusy):
-        caches.clear(queue(("ml_embed", "running")), home, IMAGES, "thumbs")
+        caches.clear(queue(("ml_embed", "running")), home, IMAGES, FAMILIES, "thumbs")
     assert (home / "cache" / "thumbs" / "top.bin").is_file()
 
 
@@ -97,9 +99,9 @@ def test_a_cache_folder_that_is_a_link_is_refused_and_its_target_stays(home, tmp
     (home / "cache" / "pip").rename(home / "cache" / "pip-old")
     make_link(home / "cache" / "pip", outside)
     with pytest.raises(CacheNotClearable):
-        caches.clear(IDLE, home, IMAGES, "pip")
+        caches.clear(IDLE, home, IMAGES, FAMILIES, "pip")
     assert (outside / "mine.txt").read_text() == "mine"
-    assert caches.report(IDLE, home, IMAGES)["caches"]["pip"] is False
+    assert caches.report(IDLE, home, IMAGES, FAMILIES)["caches"]["pip"] is False
 
 
 def test_a_link_above_the_folder_is_refused(home, tmp_path):
@@ -109,7 +111,7 @@ def test_a_link_above_the_folder_is_refused(home, tmp_path):
     (home / "cache").rename(tmp_path / "moved")
     make_link(home / "cache", outside)
     with pytest.raises(CacheNotClearable):
-        caches.clear(IDLE, home, IMAGES, "thumbs")
+        caches.clear(IDLE, home, IMAGES, FAMILIES, "thumbs")
     assert (outside / "thumbs" / "mine.txt").read_text() == "mine"
 
 
@@ -118,7 +120,7 @@ def test_a_link_inside_a_cache_is_removed_and_never_followed(home, tmp_path):
     outside.mkdir()
     (outside / "mine.txt").write_text("mine")
     make_link(home / "cache" / "thumbs" / "linked", outside)
-    caches.clear(IDLE, home, IMAGES, "thumbs")
+    caches.clear(IDLE, home, IMAGES, FAMILIES, "thumbs")
     assert not (home / "cache" / "thumbs" / "linked").exists()
     assert (outside / "mine.txt").read_text() == "mine"
 
@@ -130,7 +132,7 @@ def test_a_cache_that_is_a_file_is_refused(home):
     (home / "cache" / "pip").rmdir()
     (home / "cache" / "pip").write_text("file")
     with pytest.raises(CacheNotClearable):
-        caches.clear(IDLE, home, IMAGES, "pip")
+        caches.clear(IDLE, home, IMAGES, FAMILIES, "pip")
 
 
 def test_the_person_pip_cache_is_not_a_folder_of_the_allowlist():

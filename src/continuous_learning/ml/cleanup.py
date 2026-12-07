@@ -8,8 +8,9 @@ Two kinds of files are cleared, and nothing else:
   vector for both; it is computed again where it is needed;
 - **weights** (``<workspace>/cache/weights``): the pretrained networks that were downloaded. A file is
   *in use* when a version card of any project names its component and variant (a memory version predicts with
-  that backbone, a fine-tuned one started from it); every other file, including a half-downloaded ``.part``
-  file, is *unused* and can go. The next job that needs it downloads it again (and asks for consent again).
+  that backbone, a fine-tuned one started from it) or names a family variant that runs it (a segmentation or
+  anomaly version); every other file, including a half-downloaded ``.part`` file, is *unused* and can go. The
+  next job that needs it downloads it again (and asks for consent again).
 
 Labels, images, versions, runs and projects are never touched. Nothing is cleared while a job is queued or
 running (``CacheBusy``): a job may be reading the cache.
@@ -26,6 +27,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.images import Images
 from continuous_learning.ml.delete import folder_bytes
 from continuous_learning.ml.embeddings import EMBEDDINGS_FOLDER, EmbeddingStore, drop_everywhere
+from continuous_learning.ml.families import Families
 from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.weights import PART, WEIGHTS_FOLDER
 
@@ -78,11 +80,40 @@ def ensure_idle(scheduler: Scheduler) -> None:
         raise CacheBusy(reason)
 
 
-def networks_in_use(images: Images) -> set[str]:
+def family_networks(card: JsonObject, families: Families) -> set[str]:
+    """List the networks (``<component>-<variant>``) that a version of a family names by its variant.
+
+    The card of a segmentation or an anomaly version holds the ``family`` and the ``variant``; the manifest of
+    the family says which backbones the variant runs (``component_variants``, ``component_variant``, else the
+    first component with the variant of the same id).
+
+    Args:
+        card: the version card.
+        families: the family catalogue.
+
+    Returns:
+        The names; empty when the card names no family or the family is no longer installed.
+    """
+    family = families.families.get(str(card.get("family")))
+    if family is None:
+        return set()
+    variant = next((item for item in family.variants if item["id"] == card.get("variant")), None)
+    if variant is None:
+        return set()
+    names = list(variant.get("component_variants") or [])
+    if not names and variant.get("component_variant"):
+        names = [variant["component_variant"]]
+    if not names and family.components:
+        names = [f"{family.components[0]}:{variant['id']}"]
+    return {str(name).replace(":", "-") for name in names}
+
+
+def networks_in_use(images: Images, families: Families) -> set[str]:
     """List the networks (``<component>-<variant>``) that a version of any project names.
 
     Args:
         images: the image store (it reaches the projects).
+        families: the family catalogue (a version of a family names its variant, not its networks).
 
     Returns:
         The names; a card that cannot be read is left out by ``list_cards``.
@@ -97,15 +128,17 @@ def networks_in_use(images: Images) -> set[str]:
                 found.add(f"{extractor.get('component')}-{extractor.get('variant')}")
             if isinstance(component, dict):
                 found.add(f"{component.get('id')}-{component.get('variant')}")
+            found |= family_networks(card, families)
     return found
 
 
-def weights_files(workspace_root: Path, images: Images) -> list[WeightsFile]:
+def weights_files(workspace_root: Path, images: Images, families: Families) -> list[WeightsFile]:
     """List the files of the weights cache and whether a version uses each.
 
     Args:
         workspace_root: the workspace.
         images: the image store.
+        families: the family catalogue.
 
     Returns:
         The files in name order (empty when nothing was downloaded).
@@ -113,7 +146,7 @@ def weights_files(workspace_root: Path, images: Images) -> list[WeightsFile]:
     folder = workspace_root / WEIGHTS_FOLDER
     if not folder.is_dir():
         return []
-    used = networks_in_use(images)
+    used = networks_in_use(images, families)
     found: list[WeightsFile] = []
     for path in sorted(folder.iterdir()):
         if not path.is_file():
@@ -151,13 +184,14 @@ def project_vectors(workspace_root: Path, image_ids: set[str]) -> tuple[int, int
     return vectors, size
 
 
-def report(scheduler: Scheduler, workspace_root: Path, images: Images) -> JsonObject:
+def report(scheduler: Scheduler, workspace_root: Path, images: Images, families: Families) -> JsonObject:
     """Say what the caches hold and what clearing would free.
 
     Args:
         scheduler: the job queue.
         workspace_root: the workspace.
         images: the image store.
+        families: the family catalogue.
 
     Returns:
         ``busy`` (why nothing can be cleared now, or None); ``embeddings``: ``bytes``, ``vectors`` and
@@ -171,7 +205,7 @@ def report(scheduler: Scheduler, workspace_root: Path, images: Images) -> JsonOb
     for project in images.projects.list_projects():
         count, size = project_vectors(workspace_root, set(images.load(project.id)))
         projects.append({"id": project.id, "name": project.name, "vectors": count, "bytes": size})
-    files = weights_files(workspace_root, images)
+    files = weights_files(workspace_root, images, families)
     return {
         "busy": busy_reason(scheduler),
         "embeddings": {"bytes": folder_bytes(base), "vectors": vectors, "projects": projects},
@@ -218,13 +252,16 @@ def clear_embeddings(
     return {"bytes": max(0, before - folder_bytes(base))}
 
 
-def clear_weights(scheduler: Scheduler, workspace_root: Path, images: Images) -> JsonObject:
+def clear_weights(
+    scheduler: Scheduler, workspace_root: Path, images: Images, families: Families
+) -> JsonObject:
     """Delete the weights no version uses.
 
     Args:
         scheduler: the job queue.
         workspace_root: the workspace.
         images: the image store.
+        families: the family catalogue.
 
     Returns:
         ``{"bytes": freed, "files": how many files went}``.
@@ -235,7 +272,7 @@ def clear_weights(scheduler: Scheduler, workspace_root: Path, images: Images) ->
     ensure_idle(scheduler)
     freed = 0
     removed = 0
-    for item in weights_files(workspace_root, images):
+    for item in weights_files(workspace_root, images, families):
         if item.used:
             continue
         try:
