@@ -42,6 +42,7 @@ def has_torch(python):
     params=[
         pytest.param("fake", id="fake"),
         pytest.param("dinov2", id="dinov2-random-weights", marks=pytest.mark.ml),
+        pytest.param("dinov3", id="dinov3-random-weights", marks=pytest.mark.ml),
         pytest.param("siglip2", id="siglip2-random-weights", marks=pytest.mark.ml),
         pytest.param("convnext", id="convnext-random-weights", marks=pytest.mark.ml),
         pytest.param("efficientnet", id="efficientnet-random-weights", marks=pytest.mark.ml),

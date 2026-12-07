@@ -1,0 +1,71 @@
+{
+  "manifest_version": 1,
+  "id": "cls-memory-dinov3",
+  "family_version": 1,
+  "functionality": "classification",
+  "approach": "memory",
+  "name": {"pt": "DINOv3 com memória", "en": "DINOv3 memory"},
+  "summary": {
+    "pt": "Aprende pelos exemplos, sem treinar a rede: o DINOv3 descreve cada imagem com números (embeddings) e um método leve, escolhido pelos seus exemplos, compara essas descrições.",
+    "en": "Learns from examples; the network is not trained: DINOv3 describes each image with numbers (embeddings) and a light method, chosen from your own examples, compares them."
+  },
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "components": ["dinov3"],
+  "licence": {
+    "code": "dinov3-license",
+    "weights": "dinov3-license",
+    "kind": "custom",
+    "gated": false,
+    "research_only": false,
+    "source": "https://ai.meta.com/resources/models-and-libraries/dinov3-license",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "good", "cpu": "good"},
+  "needs": {"data": ["image_classes"], "min_per_class": 2, "uses_normal_class": false},
+  "produces": ["class_scores", "novelty"],
+  "operations": {
+    "embed": {"where": "worker", "lane": "device"},
+    "fit": {"where": "core", "lane": "light", "head": "auto"},
+    "predict": {"where": "core", "lane": "light"},
+    "export": {"where": "worker", "lane": "cpu", "formats": ["onnx"]}
+  },
+  "artefact": "head",
+  "variants": [
+    {"id": "vits16", "label": "ViT-S/16", "params_m": 22, "default_for": ["cpu", "mps", "cuda"]}
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "head": {
+        "type": "string", "enum": ["auto", "prototype", "ridge", "knn"], "default": "auto",
+        "x-label": {"pt": "Cabeça", "en": "Head"},
+        "x-help": {
+          "pt": "Protótipo compara com a média dos exemplos de cada classe; ridge traça uma fronteira simples entre as classes; k-NN olha os exemplos mais parecidos. Automática: usa ridge; com 10 exemplos ou mais em todas as classes, testa os três respondendo cada exemplo com os outros e fica com o melhor.",
+          "en": "Prototype compares with the mean of the examples of each class; ridge draws a simple boundary between the classes; k-NN looks at the most similar examples. Automatic: uses ridge; with 10 or more examples in every class it tests the three by answering each example with the others and keeps the best."
+        },
+        "x-advanced": true
+      },
+      "no_orientation": {
+        "type": "boolean", "default": false,
+        "x-label": {"pt": "Imagens sem orientação", "en": "Images have no orientation"},
+        "x-help": {
+          "pt": "Para texturas, peças e imagens sem \"em cima\": o embedding de cada imagem é a média das rotações. Não serve para cenas naturais.",
+          "en": "For textures, parts and pictures with no \"up\": the embedding of each image is the mean over its rotations. Not for natural scenes."
+        }
+      },
+      "symmetries": {
+        "type": "integer", "enum": [4, 8], "default": 4,
+        "x-label": {"pt": "Simetrias médias", "en": "Symmetries averaged"},
+        "x-help": {
+          "pt": "4: rotações de 0, 90, 180 e 270 graus. 8: também as imagens espelhadas. Vale só com \"Imagens sem orientação\".",
+          "en": "4: rotations by 0, 90, 180 and 270 degrees. 8: also the mirror images. Only used with \"Images have no orientation\"."
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "practical",
+  "group": "dino",
+  "worker": "../../workers/backbone.py"
+}

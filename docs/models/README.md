@@ -31,9 +31,10 @@ that use the same component at the same preprocessing share one cache.
 ### 1.1 Overview of families
 
 Status: **available** means the family can be used in the application today; **planned** means it is designed
-but not built. Six families are available, `cls-memory-dinov2`, `cls-memory-siglip2` and `cls-memory-timm`
-(classification by examples on DINOv2, SigLIP 2 or ConvNeXt / EfficientNet embeddings,
+but not built. Seven families are available, `cls-memory-dinov2`, `cls-memory-dinov3`, `cls-memory-siglip2` and `cls-memory-timm`
+(classification by examples on DINOv2, DINOv3, SigLIP 2 or ConvNeXt / EfficientNet embeddings,
 [classification.md](classification.md#the-family-cls-memory-dinov2-available),
+[classification.md](classification.md#the-family-cls-memory-dinov3-available),
 [classification.md](classification.md#the-family-cls-memory-siglip2-available) and
 [classification.md](classification.md#the-family-cls-memory-timm-available)), `cls-finetune-timm`
 (classification by fine-tuning EfficientNet-B0 or DINOv2 ViT-S/14,
@@ -51,7 +52,7 @@ computer, the device probe, one queue lane per device, the worker protocol and r
 `fake-memory`, which embeds with a hash of the bytes and needs no PyTorch, the test family `fake-detect`, which
 predicts boxes around the mean box of each class from a hash of the bytes (NumPy only, so the detection path runs
 without PyTorch), the test families `fake-instance` and `fake-semantic`, which do the same for the masks and
-regions of segmentation, and the shared networks: the components `dinov2`, `siglip2`, `convnext`, `efficientnet` and `sam21` (SAM 2.1)
+regions of segmentation, and the shared networks: the components `dinov2`, `dinov3`, `siglip2`, `convnext`, `efficientnet` and `sam21` (SAM 2.1)
 with their consented weights download, the embed job, the workspace embedding cache, the
 near-duplicate groups and `continuous-learning bench` ([classification.md](classification.md#backbone-and-embeddings)).
 
@@ -61,6 +62,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Functionality | Approach | Family | Licence | CPU | Default | Status |
 |---|---|---|---|---|---|---|
 | Classification | memory | DINOv2 + automatic head | Apache-2.0 | good | GPU ViT-B/14, CPU ViT-S/14 | available |
+| Classification | memory | DINOv3 ViT-S/16 + automatic head | DINOv3 License (custom) | good | ViT-S/16 on every device | available |
 | Classification | memory | SigLIP 2 ViT-B/16 + automatic head | Apache-2.0 | slow | ViT-B/16 on every device | available |
 | Classification | memory | ConvNeXt-T / EfficientNet-B0 (timm, ImageNet) + automatic head | Apache-2.0 | good | ConvNeXt-T on every device | available |
 | Classification | finetune | EfficientNet-B0 or DINOv2 ViT-S/14, last blocks + linear head (timm) | Apache-2.0 | slow, warned | GPU ViT-S/14, CPU EfficientNet-B0 | available |
