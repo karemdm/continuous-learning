@@ -22,6 +22,7 @@ DINOV3 = COMPONENTS_DIR / "dinov3.json"
 PE = COMPONENTS_DIR / "pe.json"
 CONVNEXT = COMPONENTS_DIR / "convnext.json"
 EFFICIENTNET = COMPONENTS_DIR / "efficientnet.json"
+WIDERESNET = COMPONENTS_DIR / "wideresnet.json"
 
 
 def probe(modules, ok=True):
@@ -95,6 +96,18 @@ def test_the_in_tree_cnns_are_pinned_imagenet_networks_run_by_the_backbone_worke
     with pytest.raises(ValueError):
         convnext.size_of(448)
     assert efficientnet.variant("b0").dim == 1280
+
+
+def test_the_in_tree_wideresnet_is_a_pinned_imagenet_network_with_the_sizes_of_patchcore():
+    component = load_component(WIDERESNET)
+    variant = component.variant("wrn50")
+    assert variant.model == "wide_resnet50_2.tv_in1k" and variant.alias == "wideresnet-50"
+    assert variant.weights is not None and variant.weights.licence == "BSD-3-Clause"
+    assert len(variant.weights.sha256) == 64 and len(variant.weights.revision) == 40
+    assert component.worker == load_component(DINOV2).worker
+    assert component.size_of(None) == 256 and component.size_of(320) == 320
+    with pytest.raises(ValueError):
+        component.size_of(448)
 
 
 def test_the_in_tree_rfdetr_is_a_detector_of_five_apache_variants_with_their_architecture():

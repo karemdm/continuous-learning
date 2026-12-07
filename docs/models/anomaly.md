@@ -10,9 +10,10 @@ chosen threshold also reported; pixel metrics need defect masks on check images)
 | Family id | Method | Licence | Variants and weights | CPU / GPU | Input | ONNX | Maturity | Status |
 |---|---|---|---|---|---|---|---|---|
 | `ano-anomalydino` | k-NN of DINOv2 patches against a bank of normal patches; top-1% aggregation; foreground mask | Apache-2.0 (method repo and DINOv2) [Fact]; own implementation validated against Anomalib | DINOv2 ViT-S/14 (best on simple scenes), ViT-B/14 (complex scenes) | good at 448 / good | 448 or 672 | backbone; bank stays NumPy | proven: MVTec AD 1-shot I-AUROC 96.5 / 96.6 at 448 / 672 [Fact]; ours 94.8 at 448 (below) | available |
+| `ano-patchcore` | k-NN of WideResNet-50-2 patches (layers 2 and 3) against a greedy coreset of the Normal patches; Euclidean distance; image score is the largest patch score | Apache-2.0 (Anomalib and [patchcore-inspection](https://github.com/amazon-science/patchcore-inspection)) [Fact]; own implementation validated against Anomalib; backbone BSD-3-Clause, trained on ImageNet-1k, whose data terms are research oriented, so the weights are research and non-commercial use [Verify] | WideResNet-50-2 (`wrn50`, timm `wide_resnet50_2.tv_in1k`, 276 MB, pinned commit and SHA-256) | good / good | 224, 256 (default) or 320 | backbone; bank stays NumPy | practical: MVTec AD I-AUROC up to 99.6 with many normals, 83.4 at 1 shot [Fact: AnomalyDINO Tab. 2] | available |
 
-Parameters: `variant`, `resolution` (448 default), `k` (1), `aggregation` (`top1pct`), `foreground_mask` (on),
-`coreset_ratio` (PatchCore, 0.1), `threshold` (`auto` = chosen by cross-validation on normal images, never on the
+Parameters: `variant`, `resolution` (448 default; `ano-patchcore`: 256), `k` (1), `aggregation` (`top1pct`),
+`foreground_mask` (on), `coreset_ratio` (`ano-patchcore`, 0.1; a coreset keeps at least 1024 rows), `threshold` (`auto` = chosen by cross-validation on normal images, never on the
 check set).
 
 **Levels, in words** (`ml/anomaly.py`): the threshold decides the side, normal or abnormal; the level has the same
@@ -194,3 +195,20 @@ and none is Likely. With wrong rejections the shown side follows the reviewer, s
 Uncertain and Info > Rejected can undo it. Adding the rejected images to the bank lowers the AUROC on
 KolektorSDD in every setting and changes it by less than 0.01 on Magnetic Tile, so a rejection stays out of the
 bank. On KolektorSDD fewer than 30 wrong suggestions were left in some seeds, hence n below 150.
+
+## `ano-patchcore`
+
+PatchCore keeps the mid-level features of every Normal image (layers 2 and 3 of a WideResNet-50-2 trained on
+ImageNet, each averaged over 3 x 3 neighbours, the second one resized to the grid of the first, 1536 numbers per
+patch on a grid of the input over 8) and shrinks them to a coreset: a greedy k-centre selection, computed on a random
+projection to 128 numbers, that keeps the patches that cover all the others (`coreset_ratio`, at least 1024 rows or
+the whole bank when it is smaller). A patch of a new image scores its Euclidean distance to the nearest bank patch;
+the image scores its largest patch. There is no foreground mask. Nothing is trained and the bank is the artefact
+(`bank.npz`, float32).
+
+The leave-one-out score of a Normal image is taken against the coreset rows that come from other physical parts. It
+fits many Normal images best (hundreds): with 1 to 5 the DINOv2 family is the better choice. The backbone is the
+component `wideresnet` (the weights of the pinned commit are downloaded with consent like those of the other
+backbones); the weights were trained on ImageNet-1k, so they carry the research terms of that dataset (the same
+holds for the ConvNeXt and EfficientNet backbones of classification). Worker: `ml/workers/patchcore.py`, coreset in
+`ml/workers/_coreset.py`.
