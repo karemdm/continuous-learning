@@ -1,0 +1,1 @@
+- Anomaly: new family `ano-patchcore` (PatchCore): a WideResNet-50-2 describes the patches of the Normal images, a coreset of them is kept as the bank and a patch of a new image scores its distance to the nearest one; the comparison family when there are hundreds of Normal images (#492).

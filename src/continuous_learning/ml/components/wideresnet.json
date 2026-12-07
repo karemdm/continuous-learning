@@ -1,0 +1,46 @@
+{
+  "component_version": 1,
+  "id": "wideresnet",
+  "kind": "backbone",
+  "name": {"pt": "WideResNet", "en": "WideResNet"},
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "worker": "../workers/backbone.py",
+  "licence": {
+    "code": "BSD-3-Clause",
+    "weights": "BSD-3-Clause",
+    "source": "https://huggingface.co/timm/wide_resnet50_2.tv_in1k",
+    "verified": true
+  },
+  "preprocessing": {
+    "decode_mode": "rgb8_exif",
+    "resize": "squash",
+    "interpolation": "bilinear",
+    "size": 256,
+    "sizes": [224, 256, 320, 384],
+    "multiple_of": 32,
+    "mean": [0.485, 0.456, 0.406],
+    "std": [0.229, 0.224, 0.225]
+  },
+  "output": {"token": "avg", "normalise": "l2", "dtype": "float32"},
+  "variants": [
+    {
+      "id": "wrn50",
+      "alias": "wideresnet-50",
+      "label": "WideResNet-50-2",
+      "model": "wide_resnet50_2.tv_in1k",
+      "dim": 2048,
+      "params_m": 69,
+      "default_for": ["cpu", "mps", "cuda"],
+      "batch": {"cpu": 8, "mps": 16, "cuda": 32},
+      "weights": {
+        "file": "model.safetensors",
+        "repo": "timm/wide_resnet50_2.tv_in1k",
+        "revision": "343c5fa59ca8a131e0cdf42144a641b36a0387c2",
+        "sha256": "df6fb6c4824769769de18e14088475fd6ee94236849aa4e5d8022ba9d9a9a16c",
+        "bytes": 275835296,
+        "licence": "BSD-3-Clause"
+      }
+    }
+  ]
+}

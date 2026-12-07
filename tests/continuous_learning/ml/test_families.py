@@ -297,6 +297,17 @@ def test_the_memory_family_runs_its_head_in_the_core_and_its_backbone_in_a_worke
     assert resolve_params(family, {"no_orientation": True, "symmetries": 8}, "cpu")["symmetries"] == 8
 
 
+def test_the_patchcore_family_keeps_a_coreset_bank_of_normal_patches_in_a_worker():
+    family = load_manifest(FAMILIES_DIR / "ano-patchcore")
+    assert (family.functionality, family.approach, family.artefact) == ("anomaly", "normal_only", "bank")
+    assert family.components == ("wideresnet",) and family.group == "cnn" and family.recommended_for == ()
+    assert family.operations["fit"] == family.operations["predict"] == {"where": "worker", "lane": "device"}
+    assert [item["id"] for item in family.variants] == ["wrn50"]
+    assert resolve_params(family, {}, "cpu") == {"resolution": 256, "coreset_ratio": 0.1}
+    assert resolve_params(family, {"coreset_ratio": 0.5}, "cuda")["coreset_ratio"] == 0.5
+    assert family.worker.name == "patchcore.py"
+
+
 def test_the_dinov2_fine_tuning_family_trains_vitb14_with_lora_by_default():
     timm = load_manifest(FAMILIES_DIR / "cls-finetune-timm")
     family = load_manifest(FAMILIES_DIR / "cls-finetune-dinov2")

@@ -1,0 +1,61 @@
+{
+  "manifest_version": 1,
+  "id": "ano-patchcore",
+  "family_version": 1,
+  "functionality": "anomaly",
+  "approach": "normal_only",
+  "name": {"pt": "PatchCore", "en": "PatchCore"},
+  "summary": {
+    "pt": "Aprende como é o normal só com imagens Normal, sem treinar a rede: uma rede convolucional (WideResNet-50-2) descreve cada pedaço das imagens Normal, uma amostra que cobre todos eles fica guardada, e o pedaço de uma imagem nova que não se parece com nenhum é marcado como diferente. É a referência quando há centenas de imagens Normal.",
+    "en": "Learns what normal looks like from Normal images alone; the network is not trained: a convolutional network (WideResNet-50-2) describes every piece of the Normal images, a sample that covers all of them is kept, and a piece of a new image that looks like none of them is marked as different. It is the reference when there are hundreds of Normal images."
+  },
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "components": ["wideresnet"],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "BSD-3-Clause",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/open-edge-platform/anomalib",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "good", "cpu": "good"},
+  "needs": {"data": ["normal_images"], "min_per_class": 1, "uses_normal_class": true},
+  "produces": ["anomaly_maps"],
+  "operations": {
+    "fit": {"where": "worker", "lane": "device"},
+    "predict": {"where": "worker", "lane": "device"}
+  },
+  "artefact": "bank",
+  "variants": [
+    {"id": "wrn50", "label": "WideResNet-50-2", "params_m": 69, "default_for": ["cpu", "cuda", "mps"]}
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "resolution": {
+        "type": "integer", "enum": [224, 256, 320], "default": 256,
+        "x-label": {"pt": "Tamanho", "en": "Size"},
+        "x-help": {
+          "pt": "Lado da imagem que a rede vê. 320 acha defeitos menores e custa mais tempo e memória.",
+          "en": "Side of the image the network sees. 320 finds smaller defects and takes more time and memory."
+        }
+      },
+      "coreset_ratio": {
+        "type": "number", "minimum": 0.01, "maximum": 1.0, "default": 0.1,
+        "x-label": {"pt": "Amostra guardada", "en": "Kept sample"},
+        "x-help": {
+          "pt": "Parte dos pedaços das imagens Normal que fica guardada. Mais pedaços acham defeitos mais sutis e custam mais tempo e memória; 1 guarda todos.",
+          "en": "Share of the pieces of the Normal images that is kept. More pieces find subtler defects and take more time and memory; 1 keeps all of them."
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "practical",
+  "group": "cnn",
+  "recommended_for": [],
+  "worker": "../../workers/patchcore.py"
+}
