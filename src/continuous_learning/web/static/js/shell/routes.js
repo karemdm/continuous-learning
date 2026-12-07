@@ -11,7 +11,7 @@
  */
 
 /** The sections of a project, in the order of the navigation. */
-export const SECTIONS = ["overview", "data", "label", "models", "evaluate", "settings"];
+const SECTIONS = ["overview", "data", "label", "models", "evaluate", "settings"];
 /** The tabs of Models, in order: the address `#/p/<id>/models/<tab>` opens one of them. */
 export const MODELS_TABS = ["train", "runs", "versions"];
 
@@ -50,7 +50,7 @@ export function modelsHref(projectId, tab = null, query = {}) {
  * @param {Object<string, string>} query - the pairs; an empty value leaves the key out.
  * @returns {string} "" when there is nothing to write, else the text with its "?".
  */
-export function queryString(query) {
+function queryString(query) {
   const pairs = Object.entries(query).filter(([, value]) => value !== "");
   const text = pairs.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value).replace(/%2C/g, ",")}`).join("&");
   return text === "" ? "" : `?${text}`;

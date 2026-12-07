@@ -21,7 +21,7 @@ import { chosenType, loadTypes } from "./types.js";
  * @param {string} name - the name of the current project (empty outside a project).
  * @returns {Array<{text: string, href: string|null}>} the crumbs, the last one without an address.
  */
-export function crumbsFor(route, name) {
+function crumbsFor(route, name) {
   const projects = { text: t("area.projects"), href: "#/projects" };
   if (route.kind === "settings") {
     return [{ text: t("ui.nav.app_settings"), href: null }];

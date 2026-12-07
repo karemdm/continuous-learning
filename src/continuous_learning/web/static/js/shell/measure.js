@@ -10,7 +10,7 @@ import { formatDecimal, formatNumber } from "./format.js";
 import { t } from "./i18n.js";
 
 /** The Normal images a threshold of the anomaly type needs (`MIN_NORMAL` of `ml/anomaly.py`). */
-export const MIN_NORMAL_IMAGES = 5;
+const MIN_NORMAL_IMAGES = 5;
 
 /**
  * Write a value with its 95% interval.
@@ -46,7 +46,7 @@ export function signedValue(value, digits = 2) {
 }
 
 /** The half width of the scale of a difference: fixed, so two comparisons read side by side. */
-export const DIFFERENCE_SCALE = 0.2;
+const DIFFERENCE_SCALE = 0.2;
 
 /**
  * Give the half width of the scale of differences: 0.2, widened to the next step of 0.1 when a bound goes past it, so

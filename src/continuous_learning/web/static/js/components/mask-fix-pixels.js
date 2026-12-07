@@ -9,7 +9,7 @@
 export const STROKES_MAX = 30;
 
 /** A piece the eraser cut off a suggestion is a crumb, not an object, below this share of the image (as on the server). */
-export const CRUMB_SHARE = 0.001;
+const CRUMB_SHARE = 0.001;
 
 /**
  * Tell whether any pixel is set.

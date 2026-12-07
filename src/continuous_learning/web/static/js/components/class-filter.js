@@ -18,9 +18,9 @@ import { openClassMultiDialog } from "./class-multi-dialog.js";
 
 /** The most chips drawn before "+N" (two on a phone). */
 export const MAX_CHIPS = 8;
-export const MAX_CHIPS_PHONE = 2;
+const MAX_CHIPS_PHONE = 2;
 /** The characters of a class name shown in a chip; the full name is in its tooltip and its label. */
-export const NAME_CHARS = 18;
+const NAME_CHARS = 18;
 const PHONE = "(max-width: 767px)";
 
 /**

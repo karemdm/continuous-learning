@@ -70,7 +70,7 @@ function shapeBody(shape) {
  * @param {string} shape - one of `SHAPES`.
  * @returns {HTMLElement} the placeholder; its status is read once as "Loading".
  */
-export function loadingSkeleton(shape) {
+function loadingSkeleton(shape) {
   return el("div", { class: "models-skeleton", role: "status" }, el("span", { class: "sr-only", text: t("ui.loading") }), ...shapeBody(shape));
 }
 

@@ -51,7 +51,7 @@ const DELIMITERS = [["", "ui.labeled.csv.auto"], [",", "ui.labeled.csv.comma"], 
  * @param {boolean} suggested - true for the level the server suggests.
  * @returns {string} for example "The grandparent folder of the image (for example MT_Crack): 6 names".
  */
-export function levelText(item, suggested) {
+function levelText(item, suggested) {
   const kind = item.anchor === "root" ? (item.level === 1 ? "root_first" : "root_deeper") : item.level === 1 ? "file_parent" : item.level === 2 ? "file_grand" : "file_higher";
   const text = `${t(LEVEL_TEXT[kind], { level: item.level, example: item.example })} · ${t("ui.labeled.level.names", { count: item.names })}`;
   return suggested ? `${text} ${t("ui.labeled.level.suggested")}` : text;
@@ -62,7 +62,7 @@ export function levelText(item, suggested) {
  * @param {Object} state - the source and its settings.
  * @returns {{kind: string, body: Object}} the kind (folder or csv) and the fields every request of it has.
  */
-export function sourceBody(state) {
+function sourceBody(state) {
   if (state.kind === "csv") {
     const body = { path: state.path, strip_prefix: state.stripPrefix, type: state.type };
     if (state.fileColumn) {

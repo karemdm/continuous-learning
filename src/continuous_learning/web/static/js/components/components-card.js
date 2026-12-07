@@ -34,7 +34,7 @@ const ACTIONS = {
  * @param {string} extra - the extra id.
  * @returns {string} the plain name, or the id when the extra has none.
  */
-export function componentName(extra) {
+function componentName(extra) {
   return KNOWN_EXTRAS.includes(extra) ? t(`ui.components.name.${extra}`) : extra;
 }
 
@@ -44,7 +44,7 @@ export function componentName(extra) {
  * @param {string} query - the text of the search box.
  * @returns {boolean} true when the query is empty or is found in the component name, the extra id or a family name.
  */
-export function matchesComponent(item, query) {
+function matchesComponent(item, query) {
   const needle = query.trim().toLowerCase();
   if (!needle) {
     return true;
@@ -57,7 +57,7 @@ export function matchesComponent(item, query) {
  * @param {Array<Object>} families - the families of one extra.
  * @returns {Array<{group: string, names: Array<string>}>} the groups, each with the names of its families.
  */
-export function groupFamilies(families) {
+function groupFamilies(families) {
   const groups = new Map();
   for (const family of families) {
     const key = family.group ?? "other";

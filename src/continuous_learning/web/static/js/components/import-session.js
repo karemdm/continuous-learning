@@ -15,10 +15,10 @@ import { pathOf } from "./dropped-files.js";
 import { groupUnits } from "./upload-units.js";
 
 /** The kind of job this page follows. */
-export const IMPORT_KIND = "import_images";
+const IMPORT_KIND = "import_images";
 /** Largest batch of an upload, in files and in bytes (a single bigger file goes alone). */
-export const BATCH_MAX_FILES = 200;
-export const BATCH_MAX_BYTES = 64 * 1024 * 1024;
+const BATCH_MAX_FILES = 200;
+const BATCH_MAX_BYTES = 64 * 1024 * 1024;
 
 /**
  * Split files into batches that fit the limits, in order. A photo and its masks (see `groupUnits`) are never split.
@@ -27,7 +27,7 @@ export const BATCH_MAX_BYTES = 64 * 1024 * 1024;
  * @param {number} [maxFiles] - most files in a batch.
  * @returns {File[][]} the batches; empty when there are no files. A unit bigger than the limits goes alone.
  */
-export function splitBatches(files, maxBytes = BATCH_MAX_BYTES, maxFiles = BATCH_MAX_FILES) {
+function splitBatches(files, maxBytes = BATCH_MAX_BYTES, maxFiles = BATCH_MAX_FILES) {
   const batches = [];
   let batch = [];
   let bytes = 0;
@@ -73,7 +73,7 @@ function sumCounts(list) {
  *   zeros; `labels` is the labelling report of an import with classes or boxes, else null; `format` is the
  *   format of an import with boxes (`coco`, `yolo` or `cvat`), else null.
  */
-export function reportFromJob(job) {
+function reportFromJob(job) {
   const result = job.result ?? {};
   return {
     jobId: job.id,
@@ -100,7 +100,7 @@ export function reportFromJob(job) {
  * @returns {Object} one report; its state is the first batch that did not end `done`, else `cancelled` when asked
  *   to, else `done`.
  */
-export function mergeReports(reports, cancelled) {
+function mergeReports(reports, cancelled) {
   const bad = reports.find((report) => report.state !== "done");
   const state = bad ? bad.state : cancelled ? "cancelled" : "done";
   return {

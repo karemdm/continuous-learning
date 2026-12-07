@@ -46,7 +46,7 @@ function base64Of(blob) {
 }
 
 /** The width of the outline of a mask on screen, in screen pixels (about 1.5, like the line of a polygon). */
-export const EDGE_SCREEN_PX = 1.5;
+const EDGE_SCREEN_PX = 1.5;
 
 /**
  * Give the width of the outline of a mask in pixels of the grid, so it is about the same on screen at any zoom of a big image.

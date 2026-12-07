@@ -65,7 +65,7 @@ export function isFinetuned(card) {
  * @param {Object} card - a version card.
  * @returns {boolean} true for a detection version.
  */
-export function isBoxCard(card) {
+function isBoxCard(card) {
   return BOX_TYPES.has(card.type);
 }
 
@@ -89,7 +89,7 @@ const SHAPE_TILES = {
  * @param {Object} measure - the measure of the card (`n`, `output`).
  * @returns {string} for example "12 images, 24 masks" or "12 images".
  */
-export function shapeN(measure) {
+function shapeN(measure) {
   const images = formatNumber(measure.n?.images ?? 0);
   return measure.output === "region_probs" ? t("ui.models.measure.region_n", { images }) : t("ui.models.measure.mask_n", { images, masks: formatNumber(measure.n?.instances ?? 0) });
 }
@@ -118,7 +118,7 @@ export function shapeMeasureTiles(measure) {
  * @param {{images: number, instances: number}|undefined} n - the n of the measure.
  * @returns {string} for example "1,214 images, 3,880 boxes".
  */
-export function boxN(n) {
+function boxN(n) {
   return t("ui.models.measure.box_n", { images: formatNumber(n?.images ?? 0), boxes: formatNumber(n?.instances ?? 0) });
 }
 
@@ -127,7 +127,7 @@ export function boxN(n) {
  * @param {Object} measure - the measure of the card.
  * @returns {HTMLElement} the tiles, or the sentence that says why there is no measure.
  */
-export function boxMeasureTiles(measure) {
+function boxMeasureTiles(measure) {
   const status = measureStatus(measure);
   if (status === "none") {
     return el("p", { class: "muted" }, t("ui.models.measure.none"), " ", reserveLink());

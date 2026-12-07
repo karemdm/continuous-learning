@@ -92,7 +92,7 @@ export function pickHandle(rect, x, y) {
  * @param {boolean} coarse - true for a finger (touch or a phone screen).
  * @returns {string[]} all eight, or only the corners of a small box under a finger.
  */
-export function handlesFor(width, height, coarse) {
+function handlesFor(width, height, coarse) {
   return coarse && (width < TOUCH_HIT_PX || height < TOUCH_HIT_PX) ? CORNERS : HANDLES;
 }
 

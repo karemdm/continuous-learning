@@ -89,7 +89,7 @@ export function examplesList(classes, perClass) {
  * @param {string} projectId - the project.
  * @param {{group: string|null, network: string|null, size: string|null}} choice - the choice.
  */
-export function placeChoice(projectId, choice) {
+function placeChoice(projectId, choice) {
   const query = readQuery(window.location.hash);
   const tab = parseHash(window.location.hash).tab;
   if (query.run || (tab && tab !== "train")) {

@@ -21,7 +21,7 @@ import { scopeQuery } from "./scope-bar.js";
 const PAGE = 500;
 const PROJECT = "project";
 /** Most images of a scope read one by one to count the classes (a bigger job shows the totals without classes). */
-export const COUNT_LIMIT = 5000;
+const COUNT_LIMIT = 5000;
 
 /**
  * Show why Label could not open: the message, a way out and no keyboard shortcuts (there is nothing to label). When

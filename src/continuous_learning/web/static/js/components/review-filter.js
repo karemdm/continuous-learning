@@ -48,7 +48,7 @@ const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "la
  */
 
 /** The orders of the menu Order, the usual one first. */
-export const ORDERS = ["default", "useful"];
+const ORDERS = ["default", "useful"];
 /** The segments that have the menu Order. */
 const ORDERED_SEGMENTS = ["to_label", "review"];
 

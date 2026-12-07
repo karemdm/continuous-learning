@@ -162,7 +162,7 @@ function drawAnomalyVerdict(result, families, cards) {
  * @param {boolean} [ticks=true] - draw the axis labels under it (the rows of a table share the axis of its header).
  * @returns {SVGSVGElement} the bar.
  */
-export function differenceBar(estimate, scale, ticks = true) {
+function differenceBar(estimate, scale, ticks = true) {
   const height = ticks ? BAR.height : 14;
   const root = svgNode("svg", { class: `difference-bar${ticks ? "" : " difference-bar-small"}`, viewBox: `-10 0 ${BAR.width + 20} ${height}`, role: "img", "aria-label": differenceWords(estimate), focusable: "false" });
   const at = (value) => placeOnScale(value, scale) * BAR.width;
@@ -338,7 +338,7 @@ function drawBoxVerdict(result, families, cards, classes, projectId) {
  * @param {string} [projectId=""] - the project (remembers that the help was seen).
  * @returns {HTMLElement} the verdict drawn for its primary metric.
  */
-export function drawVerdict(result, families, cards, classes, projectId = "") {
+function drawVerdict(result, families, cards, classes, projectId = "") {
   if (result.primary === "map50") {
     return drawBoxVerdict(result, families, cards, classes, projectId);
   }

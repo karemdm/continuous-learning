@@ -22,7 +22,7 @@ const CHUNK = 10_000;  // the most images the bulk label takes per call
  * @param {string} [type] - the annotation type of the class.
  * @returns {Promise<string[]>} the ids, in import order.
  */
-export async function imageIdsOfClass(projectId, classId, type = CLASSIFICATION) {
+async function imageIdsOfClass(projectId, classId, type = CLASSIFICATION) {
   const ids = [];
   let total = Infinity;
   while (ids.length < total) {
@@ -44,7 +44,7 @@ export async function imageIdsOfClass(projectId, classId, type = CLASSIFICATION)
  * @param {string} [type] - the annotation type of both classes.
  * @returns {Promise<{updated: number, failed: number}>} how many images changed and how many could not.
  */
-export async function moveClassImages(projectId, fromId, toId, type = CLASSIFICATION) {
+async function moveClassImages(projectId, fromId, toId, type = CLASSIFICATION) {
   const ids = await imageIdsOfClass(projectId, fromId, type);
   let updated = 0;
   let failed = 0;

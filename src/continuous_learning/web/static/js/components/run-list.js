@@ -21,7 +21,7 @@ import { boxSteps, isBoxRun, paramRows, stateBadge, tile } from "./run-detail.js
 import { examplesList } from "./train-panel.js";
 
 /** How many runs a page reads. */
-export const PAGE = 50;
+const PAGE = 50;
 /** The columns of the table, their text and the widths at which they are hidden. */
 /**
  * Say where a run started from: its setting "Learn again on its own" for a run that began on its own.
