@@ -1,0 +1,200 @@
+{
+  "manifest_version": 1,
+  "id": "ins-matching-ntt",
+  "family_version": 1,
+  "functionality": "segmentation",
+  "approach": "matching",
+  "name": {
+    "pt": "Objetos por exemplo (SAM 2.1 + DINOv2)",
+    "en": "Objects by example (SAM 2.1 + DINOv2)"
+  },
+  "summary": {
+    "pt": "Encontra objetos parecidos com as suas masks e devolve a mask de cada um, sem treinar a rede: o SAM 2.1 recorta as regiões de cada imagem e o DINOv2 compara cada região com os exemplos de cada classe. Cada mask nova entra nos exemplos.",
+    "en": "Finds objects that look like your masks and returns the mask of each, with no network trained: SAM 2.1 cuts the regions of each image and DINOv2 compares each region with the examples of each class. Every new mask joins the examples."
+  },
+  "extra": "sam",
+  "requires": [
+    "torch",
+    "timm",
+    "sam2"
+  ],
+  "components": [
+    "sam21",
+    "dinov2"
+  ],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/facebookresearch/sam2",
+    "verified": true
+  },
+  "devices": {
+    "cuda": "good",
+    "mps": "slow",
+    "cpu": "batch"
+  },
+  "needs": {
+    "data": [
+      "masks"
+    ],
+    "rasterise": true,
+    "min_per_class": 1,
+    "uses_normal_class": false
+  },
+  "produces": [
+    "instance_masks"
+  ],
+  "operations": {
+    "fit": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "predict": {
+      "where": "worker",
+      "lane": "device"
+    }
+  },
+  "artefact": "references",
+  "variants": [
+    {
+      "id": "tiny-vits14",
+      "label": "SAM 2.1 Hiera-T + DINOv2 ViT-S/14",
+      "params_m": 61,
+      "component_variants": [
+        "sam21:tiny",
+        "dinov2:vits14"
+      ],
+      "default_for": [
+        "cpu"
+      ]
+    },
+    {
+      "id": "small-vitb14",
+      "label": "SAM 2.1 Hiera-S + DINOv2 ViT-B/14",
+      "params_m": 132,
+      "component_variants": [
+        "sam21:small",
+        "dinov2:vitb14"
+      ],
+      "default_for": [
+        "cuda",
+        "mps"
+      ]
+    },
+    {
+      "id": "base_plus-vitb14",
+      "label": "SAM 2.1 Hiera-B+ + DINOv2 ViT-B/14",
+      "params_m": 167,
+      "component_variants": [
+        "sam21:base_plus",
+        "dinov2:vitb14"
+      ]
+    },
+    {
+      "id": "large-vitb14",
+      "label": "SAM 2.1 Hiera-L + DINOv2 ViT-B/14",
+      "params_m": 310,
+      "component_variants": [
+        "sam21:large",
+        "dinov2:vitb14"
+      ]
+    }
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "points_per_side": {
+        "type": "integer",
+        "minimum": 8,
+        "maximum": 64,
+        "default": 32,
+        "x-default-by-device": {
+          "cpu": 16
+        },
+        "x-label": {
+          "pt": "Pontos por lado",
+          "en": "Points per side"
+        },
+        "x-help": {
+          "pt": "O SAM 2.1 procura regiões a partir de um grid com este número de pontos em cada lado. Menos pontos: mais rápido, mas objetos pequenos podem ficar de fora. Na CPU o padrão é 16 (quatro vezes menos decodificações).",
+          "en": "SAM 2.1 looks for regions from a grid with this many points on each side. Fewer points: faster, but small objects may be missed. On a processor the default is 16 (four times fewer decodes)."
+        },
+        "x-fingerprint": "extractor",
+        "x-advanced": true
+      },
+      "top_k_exemplars": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20,
+        "default": 5,
+        "x-label": {
+          "pt": "Exemplos comparados",
+          "en": "Examples compared"
+        },
+        "x-help": {
+          "pt": "Cada região é comparada com os exemplos mais parecidos de cada classe: a média destes N melhores dá o score.",
+          "en": "Each region is compared with the most similar examples of each class: the mean of these N best gives the score."
+        },
+        "x-advanced": true
+      },
+      "score_threshold": {
+        "type": "number",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.3,
+        "x-label": {
+          "pt": "Limiar de score",
+          "en": "Score threshold"
+        },
+        "x-help": {
+          "pt": "Masks com score menor não viram sugestão.",
+          "en": "Masks with a lower score do not become suggestions."
+        }
+      },
+      "nms_iou": {
+        "type": "number",
+        "minimum": 0.1,
+        "maximum": 0.95,
+        "default": 0.5,
+        "x-label": {
+          "pt": "IoU do NMS",
+          "en": "NMS IoU"
+        },
+        "x-help": {
+          "pt": "Uma mask que cobre outra melhor da mesma classe a partir deste IoU é removida.",
+          "en": "A mask that overlaps a better mask of its class by this IoU or more is removed."
+        },
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number",
+        "minimum": 0.1,
+        "maximum": 0.5,
+        "default": 0.2,
+        "x-label": {
+          "pt": "Parte para validação",
+          "en": "Validation share"
+        },
+        "x-advanced": true
+      },
+      "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647,
+        "default": 0,
+        "x-label": {
+          "pt": "Semente",
+          "en": "Seed"
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "practical",
+  "group": "dino",
+  "recommended_for": [],
+  "worker": "../../workers/ins_matching_ntt.py"
+}

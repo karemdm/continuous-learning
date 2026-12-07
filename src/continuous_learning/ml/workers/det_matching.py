@@ -188,11 +188,13 @@ def read_lines(path: Path) -> list[dict[str, Any]]:
 
 
 class Family:
-    """The worker of ``det-matching-ntt``.
+    """The worker of ``det-matching-ntt``; ``ins_matching_ntt`` extends it to keep the masks of the regions.
 
     Args:
         spec: the content of ``spec.json``.
     """
+
+    keep_masks = False  # True: ``compute_regions`` and ``guided`` also give the ``masks`` of the regions
 
     def __init__(self, spec: dict[str, Any]) -> None:
         params: dict[str, Any] = spec.get("params") or {}
@@ -282,16 +284,23 @@ class Family:
         shape = (int(grid.shape[0]), int(grid.shape[1]))
         vectors = [_matching.pool(grid, _matching.mask_weights(mask, shape)) for mask in masks["masks"]]
         boxes = [relative_box(box, height, width) for box in masks["boxes"]]
-        return {
+        result: dict[str, np.ndarray] = {
             "boxes": np.asarray(boxes, dtype=np.float32).reshape(-1, 4),
             # kept in half precision, as the cache keeps them, so a cached image scores the same
             "vectors": np.asarray(vectors, dtype=np.float16)
             .astype(np.float32)
             .reshape(len(vectors), grid.shape[2]),
         }
+        if self.keep_masks:
+            result["masks"] = masks["masks"]
+        return result
 
     def regions(
-        self, item: dict[str, Any], session: Any, boxes: list[list[float]] | None = None
+        self,
+        item: dict[str, Any],
+        session: Any,
+        boxes: list[list[float]] | None = None,
+        masks: list[np.ndarray | None] | None = None,
     ) -> tuple[dict[str, np.ndarray], np.ndarray] | None:
         """Give the regions of an image (cached when possible) and the embeddings of its exemplar boxes.
 
@@ -299,6 +308,7 @@ class Family:
             item: ``{id, path}``.
             session: the protocol session.
             boxes: the relative boxes of a support image whose exemplars are needed; None for other images.
+            masks: for each of those boxes the pixels of its object, or None to decode the box with SAM.
 
         Returns:
             The regions and the exemplar embeddings ``(B, D)``, or None for an unreadable image (warned).
@@ -331,7 +341,10 @@ class Family:
         else:
             result = self.compute_regions(rgb, found, grid, session)
             self.store(target, result, session)
-        exemplars = [self.exemplar(found, grid, box, height, width) for box in boxes or []]
+        exemplars = [
+            self.exemplar(found, grid, box, height, width, None if masks is None else masks[number])
+            for number, box in enumerate(boxes or [])
+        ]
         vectors = np.asarray(exemplars, dtype=np.float32).reshape(len(exemplars), grid.shape[2])
         return result, vectors
 
@@ -353,9 +366,15 @@ class Family:
         part.replace(target)
 
     def exemplar(
-        self, found: dict[str, np.ndarray], grid: np.ndarray, box: list[float], height: int, width: int
+        self,
+        found: dict[str, np.ndarray],
+        grid: np.ndarray,
+        box: list[float],
+        height: int,
+        width: int,
+        mask: np.ndarray | None = None,
     ) -> np.ndarray:
-        """Embed one exemplar box: SAM decodes its mask from the box prompt, the tokens under it are pooled.
+        """Embed one exemplar: the tokens under its mask are pooled (SAM decodes a box prompt).
 
         Args:
             found: the SAM embedding of the image.
@@ -363,10 +382,15 @@ class Family:
             box: relative ``x, y, w, h``.
             height: image height.
             width: image width.
+            mask: the pixels of the object when a person drew them; None decodes the box.
 
         Returns:
             float32 ``(D,)``.
         """
+        if mask is not None and mask.any():
+            shape = (int(grid.shape[0]), int(grid.shape[1]))
+            drawn: np.ndarray = _matching.pool(grid, _matching.mask_weights(mask, shape))
+            return drawn
         x, y, w, h = box
         pixels = np.asarray([x * width, y * height, (x + w) * width, (y + h) * height], dtype=np.float32)
         masks, _ = self.sam.decode(
@@ -376,6 +400,24 @@ class Family:
         shape = (int(grid.shape[0]), int(grid.shape[1]))
         vector: np.ndarray = _matching.pool(grid, _matching.mask_weights(mask, shape))
         return vector
+
+    def support_objects(
+        self, line: dict[str, Any], index: dict[str, int]
+    ) -> tuple[list[dict[str, Any]], list[list[float]], list[np.ndarray | None] | None]:
+        """Read the exemplar objects of one support image.
+
+        Args:
+            line: a line of the dataset view.
+            index: class id to its number.
+
+        Returns:
+            The objects of a class of the job, their relative boxes and the pixels each one has (None: boxes
+            only, which SAM decodes).
+        """
+        objects = [
+            item for item in line.get("objects") or [] if item.get("kind") == "box" and item["class"] in index
+        ]
+        return objects, [[float(value) for value in item["bbox"]] for item in objects], None
 
     def build_bank(self, session: Any) -> tuple[_matching.Bank, list[_matching.SupportImage]] | None:
         """Read the support: regions, exemplars and negatives of every image of the dataset view.
@@ -397,13 +439,8 @@ class Family:
         for number, line in enumerate(lines):
             if session.cancelled():
                 return None
-            objects = [
-                item
-                for item in line.get("objects") or []
-                if item.get("kind") == "box" and item["class"] in index
-            ]
-            boxes = [[float(value) for value in item["bbox"]] for item in objects]
-            found = self.regions(line, session, boxes)
+            objects, boxes, drawn = self.support_objects(line, index)
+            found = self.regions(line, session, boxes, drawn)
             session.progress(PHASE_EMBEDDINGS, number + 1, len(lines))
             if found is None:
                 continue
@@ -614,6 +651,7 @@ class Family:
         shape = (int(grid.shape[0]), int(grid.shape[1]))
         boxes: list[list[float]] = []
         vectors: list[np.ndarray] = []
+        chosen: list[np.ndarray] = []
         for row, col in points:
             pixel = np.asarray(
                 [[(col + 0.5) / shape[1] * width, (row + 0.5) / shape[0] * height]], dtype=np.float32
@@ -629,13 +667,17 @@ class Family:
             box = np.asarray(_sam_masks.mask_box(kept[best]), dtype=np.float32)
             boxes.append(relative_box(box, height, width))
             vectors.append(pooled[best])
-        return {
+            chosen.append(kept[best])
+        found_regions: dict[str, np.ndarray] = {
             "boxes": np.asarray(boxes, dtype=np.float32).reshape(len(boxes), 4),
             # half precision, as the cached automatic regions, so both kinds score alike
             "vectors": np.asarray(vectors, dtype=np.float16)
             .astype(np.float32)
             .reshape(len(vectors), int(grid.shape[2])),
         }
+        if self.keep_masks:
+            found_regions["masks"] = np.asarray(chosen, dtype=bool).reshape(len(chosen), height, width)
+        return found_regions
 
     def with_guided(
         self, item: dict[str, Any], regions: dict[str, np.ndarray], exemplars: np.ndarray
@@ -654,10 +696,13 @@ class Family:
         if not extra["boxes"].shape[0]:
             return regions
         dim = int(extra["vectors"].shape[1])
-        return {
+        both = {
             "boxes": np.concatenate([regions["boxes"].reshape(-1, 4), extra["boxes"]]),
             "vectors": np.concatenate([regions["vectors"].reshape(-1, dim), extra["vectors"]]),
         }
+        if self.keep_masks:
+            both["masks"] = np.concatenate([regions["masks"], extra["masks"]])
+        return both
 
     def predict_file(
         self, bank: _matching.Bank, items: list[dict[str, Any]], name: str, session: Any

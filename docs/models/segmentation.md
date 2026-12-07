@@ -145,6 +145,7 @@ variants and limits: the [card](../../src/continuous_learning/ml/families/sem-ma
 
 | Family id | Network | Licence | Variants and weights | CPU / GPU | ONNX | Maturity | Status |
 |---|---|---|---|---|---|---|---|
+| `ins-matching-ntt` | SAM 2.1 automatic masks + DINOv2 exemplar matching, masks kept ([card](../../src/continuous_learning/ml/families/ins-matching-ntt/README.md)) | Apache-2.0 | SAM 2.1 Hiera-T, S, B+, L with DINOv2 ViT-S/14 or ViT-B/14 | batch (tiny + ViT-S) / good | not applicable (no weights of its own) | practical | available |
 | `ins-derived-boxsam` | No new network: each box of the current detection version is a SAM 2.1 box prompt ([card](../../src/continuous_learning/ml/families/ins-derived-boxsam/README.md)) | Apache-2.0 plus the licence of the detector (inherited into the card) | SAM 2.1 Hiera-T, S, B+, L | batch (tiny) / good | not applicable (no weights of its own) | practical | available |
 
 SAM alone does not tell classes apart in few-shot segmentation (FSSDINO [Fact]); class identity always comes from
@@ -152,6 +153,14 @@ the DINOv2 matching or the detector.
 
 **Recommended**: GPU under 30 instances per class `ins-matching-ntt`, from 30 `ins-derived-boxsam` on top of
 `det-finetune-rfdetr`; CPU `ins-derived-boxsam` with SAM 2.1 tiny as a background job.
+
+### The family `ins-matching-ntt` (available)
+
+The method of `det-matching-ntt` (detection by example) with the masks kept: every mask or polygon a person drew
+is an exemplar (its pixels are pooled on the DINOv2 patches), SAM 2.1 cuts the regions of each image and the mask
+of every region that matches a class is a suggestion. The exemplar set grows with each mask and nothing is
+trained. Parameters: `points_per_side`, `top_k_exemplars`, `score_threshold`, `nms_iou`. Method and limits: the
+[card](../../src/continuous_learning/ml/families/ins-matching-ntt/README.md).
 
 ### The family `ins-derived-boxsam` (available)
 
