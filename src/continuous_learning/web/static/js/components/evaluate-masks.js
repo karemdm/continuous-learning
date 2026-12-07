@@ -12,7 +12,7 @@ import { api, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { measureStatus } from "../shell/measure.js";
+import { isUnscored, measureStatus } from "../shell/measure.js";
 import { boxRange } from "./evaluate-boxes.js";
 import { classChip } from "./class-chip.js";
 import { classOf } from "./evaluate-measure.js";
@@ -261,6 +261,9 @@ function drawWorst({ base, number, regions }) {
  */
 export function drawMaskMeasure(card, classes, { base, dataHref }) {
   const measure = card.measure ?? { status: "none" };
+  if (isUnscored(measure)) {
+    return el("div", { class: "eval-measure" }, el("p", { class: "muted", text: t("ui.evaluate.mask.unscored", { images: formatNumber(measure.n.images) }) }));
+  }
   if (measureStatus(measure) === "none") {
     return el("div", { class: "eval-measure" }, el("p", { class: "muted", text: t("ui.models.boxrun.no_reference") }), el("a", { class: "btn btn-secondary btn-sm", href: dataHref, text: t("ui.models.boxrun.reserve") }));
   }

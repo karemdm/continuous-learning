@@ -2132,6 +2132,22 @@ def test_a_number_is_written_with_its_interval_and_a_missing_one_with_a_dash():
 
 
 @needs_node
+def test_images_kept_but_none_scored_is_told_apart_from_no_images_kept():
+    expression = (
+        "[isUnscored({status: 'none', n: {images: 2, pixels: 0}}), isUnscored({status: 'none'}),"
+        " isUnscored({status: 'none', n: {images: 0}}), isUnscored({status: 'measured', n: {images: 2}})]"
+    )
+    assert node_json(("shell", "measure.js"), "isUnscored", expression) == [True, False, False, False]
+
+
+def test_evaluate_of_regions_does_not_ask_to_keep_images_when_some_are_kept_but_not_scored():
+    masks = read_static("js", "components", "evaluate-masks.js")
+    assert "isUnscored(measure)" in masks and "ui.evaluate.mask.unscored" in masks
+    assert "ui.models.maskrun.unscored" in read_static("js", "components", "run-detail.js")
+    assert "ui.evaluate.mask.model_unscored" in read_static("js", "pages", "evaluate.js")
+
+
+@needs_node
 def test_the_learning_curve_uses_only_measured_versions_ordered_by_examples_per_class():
     cards = (
         "[{number: 1, support: {n: 120, per_class: {a: 60, b: 60}}, measure: {status: 'measured', macro_f1: {value: 0.6, low: 0.5, high: 0.7}}},"  # noqa: E501 (JavaScript)

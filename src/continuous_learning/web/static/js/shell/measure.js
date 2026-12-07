@@ -79,6 +79,16 @@ export function measureStatus(measure) {
 }
 
 /**
+ * Tell whether images were kept to measure a version but none of them could be scored (a measure of regions with
+ * no reference pixel of a class the version learned), so asking to keep images would not help.
+ * @param {Object} measure - the `measure` of a version card.
+ * @returns {boolean} true when the status is `none` although images were counted.
+ */
+export function isUnscored(measure) {
+  return measureStatus(measure) === "none" && (measure?.n?.images ?? 0) > 0;
+}
+
+/**
  * Average the examples a version learned from over its classes (the x of the learning curve): images per class, or
  * boxes per class for a version of boxes.
  * @param {Object} card - a version card (`support.n`, `support.per_class`, `counts.instances`).
