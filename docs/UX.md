@@ -842,7 +842,7 @@ those classes as chips with a remove button. The strip over the image is always 
 for a selected box its chip), so the image never moves when the first box is drawn or the next image has boxes. An
 image with no boxes shows "Unknown", "No boxes" and the button [Nothing to find here `Ctrl+Enter`] on one line
 (never wrapped): one click marks it complete with no boxes, with a toast "Marked complete. Undo" (5 s) that undoes
-it even after the next image opened. "No boxes yet. Draw one (B)." is said once, in the empty Shapes tab. The how-to
+it even after the next image opened; `Ctrl+Z` and the Undo button do the same while the image on screen has nothing to undo (they go back to the image that was marked and take the mark off, as in classes). "No boxes yet. Draw one (B)." is said once, in the empty Shapes tab. The how-to
 line ("Draw a box (B): it gets the class ... Keys 1 to 9 change the class.") shows in the strip only until the first
 box of the project is drawn and only when the canvas is at least 900 px wide. Every mark is part of the state of the
 image, so undo, redo and the `rev` rules apply. One line of help shows once per project: "Images you mark complete

@@ -2865,6 +2865,15 @@ def test_the_mask_and_click_strings_of_the_segmentation_label_are_in_one_languag
     assert not en["ui.label.undo.done"].startswith("Undone")
 
 
+def test_undo_goes_back_to_the_image_marked_complete_when_the_next_one_has_nothing_to_undo():
+    """After Ctrl+Enter the next image has an empty history: Ctrl+Z and Undo used to do nothing (#886)."""
+    screen = read_static("js", "components", "box-screen.js")
+    assert "markedId = queue.current().id;" in screen and "function undoTarget()" in screen
+    assert 'q("#label-undo").disabled = !image || undoTarget() === null;' in screen
+    travel = screen[screen.index("function travel(back)") :]
+    assert "undoOn(target);" in travel[: travel.index("\n  }\n")]
+
+
 def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_mark_complete(client):
     css = read_static("css", "label.css")
     # 768 to 1399 px: the secondary buttons show their icon only, Mark complete keeps its text
