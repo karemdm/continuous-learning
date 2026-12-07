@@ -7,6 +7,11 @@
 
 .data-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .data-actions .menu > .btn { min-block-size: var(--control-md); }
+/* the menus open from the left edge of their button, inside the screen, so they never slide under the sidebar (on a phone Export sits at the right edge and keeps its right edge) */
+.data-actions [data-import-menu] .menu-list { inset-inline: 0 auto; max-inline-size: calc(100vw - 2 * var(--space-4)); }
+@media (min-width: 768px) {
+  .data-actions [data-export-menu] .menu-list { inset-inline: 0 auto; }
+}
 /* why "Learn" is disabled: one 12/16 line under the row of buttons, not three lines beside the button */
 .data-actions .data-learn, .data-actions .learn-host { display: contents; }
 .data-actions .learn-reason { order: 9; flex: 1 1 100%; max-inline-size: none; font-size: var(--text-sm); line-height: 1rem; color: var(--text-2); text-align: end; }
@@ -18,7 +23,6 @@
   .data-actions { inline-size: 100%; }
   .data-actions > * { flex: 1 1 auto; }
   .data-actions .menu, .data-actions .menu > .btn, .data-actions .btn { inline-size: 100%; }
-  .data-actions [data-import-menu] .menu-list { inset-inline: 0 auto; max-inline-size: calc(100vw - 2 * var(--space-4)); }  /* from the left edge of Import, inside the screen */
 }
 @media (max-width: 899px) {
   .add-buttons { display: none; }
