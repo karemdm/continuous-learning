@@ -15,7 +15,7 @@ import { icon } from "../shell/icons.js";
 import { showToast } from "../shell/toast.js";
 import { requestFilter } from "../shell/image-filter.js";
 import { sectionHref, setCurrentProject } from "../shell/current-project.js";
-import { BOX_TYPES, typePath } from "../shell/types.js";
+import { BOX_TYPES, SHAPE_TYPES, typePath } from "../shell/types.js";
 import { chooseClassToMoveTo } from "./class-move.js";
 import { classRow } from "./class-row.js";
 import { chooseColor } from "./color-dialog.js";
@@ -32,6 +32,19 @@ function reportError(error) {
     throw error;
   }
   showToast(errorText(error), { kind: "error" });
+}
+
+/**
+ * Give the key of the sentence that opens the classes of a type: the kinds of object to find for boxes and regions,
+ * and what to tell apart (with a "normal" or "other" class) for the rest.
+ * @param {string} type - the annotation type.
+ * @returns {string} the text key.
+ */
+function introKey(type) {
+  if (SHAPE_TYPES.has(type)) {
+    return "ui.project.classes.intro_shapes";
+  }
+  return BOX_TYPES.has(type) ? "ui.project.classes.intro_boxes" : "ui.project.classes.intro";
 }
 
 /**
@@ -55,6 +68,7 @@ export function mountClassPanel(root, project, onChange = () => {}) {
   const list = el("ul", { class: "class-list", "aria-label": t("ui.project.classes.title") });
   const empty = el("p", { class: "muted class-empty", text: t("ui.project.classes.none") });
   const count = el("span", { class: "count", "aria-live": "polite" });
+  const counted = el("p", { class: "muted", hidden: true });  // says that the images kept to measure are not in the column
 
   const nameInput = el("input", {
     id: "class-name",
@@ -411,16 +425,20 @@ export function mountClassPanel(root, project, onChange = () => {}) {
   );
   root.replaceChildren(
     el("div", { class: "section-head" }, el("h2", { class: "section-title", text: t("ui.project.classes.title") }), count),
-    el("p", { class: "muted prose", text: t(BOX_TYPES.has(project.type) ? "ui.project.classes.intro_boxes" : "ui.project.classes.intro") }),
+    el("p", { class: "muted prose", text: t(introKey(project.type)) }),
     form,
     empty,
     el("div", { class: "class-table" }, listHead, list),
+    counted,
     live,
   );
   draw();
   api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true })
     .then((summary) => {
       counts = summary.per_class;
+      const kept = summary.reference?.total ?? 0;
+      counted.hidden = kept === 0;
+      counted.textContent = t("ui.project.classes.counted", { reference: formatNumber(kept), total: formatNumber(summary.total_images ?? 0) });
       draw();
     })
     .catch(() => {});  // the counts are a help: without them the column shows a dash

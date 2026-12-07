@@ -63,7 +63,7 @@ export function createLabelInfo({ onForget = null } = {}) {
     row("ui.label.info.size", facts.size);
     row("ui.label.info.position", facts.position);
     if (facts.boxes !== undefined) {
-      row("ui.boxes.info.boxes", facts.boxes);
+      row(facts.term ?? "ui.boxes.info.boxes", facts.boxes);
     } else {
       row(
         "ui.label.info.class",
