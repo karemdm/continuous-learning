@@ -3176,6 +3176,14 @@ def test_the_auto_learn_block_is_one_box_and_long_class_lists_fold_into_a_plus_n
         assert "ui.learn.auto.on" not in texts and "ui.models.train.more_classes.other" in texts
 
 
+def test_the_auto_learn_number_is_saved_when_it_is_left_not_on_every_keystroke():
+    row = read_static("js", "components", "auto-learn-row.js")
+    assert 'input.addEventListener("input", () => typing());' in row
+    assert 'input.addEventListener("change", () => changed());' in row
+    typing = row[row.index("function typing()") : row.index("function changed(")]
+    assert "timer = window.setTimeout" not in typing and "validEvery();" in typing
+
+
 def test_every_page_draws_its_loading_shape_after_150_ms_and_offers_a_retry_after_8_s(client):
     loading = read_static("js", "shell", "loading.js")
     assert "SHOW_AFTER_MS = 150" in loading and "SLOW_AFTER_MS = 8000" in loading
