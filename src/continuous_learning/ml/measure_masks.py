@@ -101,10 +101,13 @@ class MaskMeasure:
     Attributes:
         summary: the numbers, for the model card (see ``measure_instance_masks``).
         images: for every image of the evaluation, worst first, its IoU, matches and misses.
+        matches: the matched predictions of every class, with which images were read (what a comparison of two
+            versions needs); None when there was no reference mask.
     """
 
     summary: JsonObject
     images: list[JsonObject]
+    matches: MaskMatches | None = None
 
 
 def image_views(found: MaskMatches, score_threshold: float) -> list[JsonObject]:
@@ -247,9 +250,9 @@ def measure_instance_masks(
     views = image_views(found, score_threshold)
     if any(not row["enough"] for row in rows):
         result["status"] = NOT_ENOUGH_DATA
-        return MaskMeasure(result, views)
+        return MaskMeasure(result, views, found)
     map50_b = np.nanmean(np.stack(class_aps, axis=1)[:, :, 0], axis=1)
     result["map50"] = estimate(summary.map50, *(float(x) for x in interval(map50_b)))
     result["recall"], result["precision"] = recall_precision(tp_all, fp_all, ref_all, mask, weights)
     result["curve"] = precision_recall_curve(found.classes, complete) if complete.any() else None
-    return MaskMeasure(result, views)
+    return MaskMeasure(result, views, found)

@@ -1,1 +1,0 @@
-- Add the segmentation family `sem-matching-patchknn`: regions by k-NN of each DINOv2 patch against the labelled patches of the masks (a bank, nothing trained), with `k` and `bank_size` (stratified sample and a memory ceiling), comparable with the dense head on the same images.
