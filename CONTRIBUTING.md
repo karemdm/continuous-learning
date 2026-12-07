@@ -18,7 +18,7 @@
 ## Code rules
 
 - **Tests mirror the source**: `src/continuous_learning/x/y.py` -> `tests/continuous_learning/x/test_y.py`. A rule
-  test enforces it. JavaScript tests (`tests/js/<path>.test.mjs`) are planned; there are none yet.
+  test enforces it. The rule test does not check JavaScript, and there are no JavaScript tests.
 - **No nested `def` or `class`.**
 - **Imports at the top** of the file.
 - **Google-style docstrings** with `Args:` and `Returns:` (and `Raises:` where it applies).

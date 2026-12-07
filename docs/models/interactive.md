@@ -83,7 +83,7 @@ Checked and left out (licence and weights read at the source, 2026-12-01). `SAM 
 
 | Network | Source | Reason |
 |---|---|---|
-| SAM 3 | [facebook/sam3](https://huggingface.co/facebook/sam3) | Gated on Hugging Face (manual approval) and SAM License [Fact]; waits for #57; about 8.5 s per image on CPU [Verify] |
+| SAM 3 | [facebook/sam3](https://huggingface.co/facebook/sam3) | Gated on Hugging Face (manual approval) and SAM License [Fact]; waits for #57 |
 | TinySAM | [xinghaochen/TinySAM](https://github.com/xinghaochen/TinySAM) (Apache-2.0 [Fact]) | Weights on Hugging Face ([xinghaochen/tinysam](https://huggingface.co/xinghaochen/tinysam)); same class as MobileSAM, to be compared as a variant inside #243 with `bench` rather than a new family [Estimate] |
 | SlimSAM | [czg1225/SlimSAM](https://github.com/czg1225/SlimSAM) (Apache-2.0 [Fact]) | Weights on Hugging Face ([Zigeng/SlimSAM](https://huggingface.co/Zigeng/SlimSAM)); pruned SAM of the MobileSAM class, to be compared inside #243 with `bench` [Estimate] |
 | RepViT-SAM | [THU-MIG/RepViT](https://github.com/THU-MIG/RepViT) (Apache-2.0 [Fact]) | Same class as MobileSAM; last push 2024-06 [Fact]; no Hugging Face weights found in the README [Verify]; fold into the #243 comparison if wanted |

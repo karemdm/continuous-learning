@@ -391,7 +391,7 @@ distance to the support in the same embedding space.
 ### Networks not included
 
 A network is left out when its weights need an account, form or payment, or when it duplicates a family above or only
-varies one without adding a function; research-only licences alone are not a reason (checked at the source, 2026-12-02).
+varies one without adding a function; research-only licences alone are not a reason.
 
 | Network | Source | Reason |
 |---|---|---|
@@ -430,8 +430,7 @@ varies one without adding a function; research-only licences alone are not a rea
 ## Continual learning
 
 Memory: each new label adds a row; a new class adds a column; the head is recomputed from scratch. Fine-tune:
-on request, full replay of the support, from the pretrained weights each time (warm start from the parent of
-the same family and variant is planned); a class can be added at any time. Only the current version, chosen
+on request, full replay of the support, from the pretrained weights each time; a class can be added at any time. Only the current version, chosen
 by a person, writes suggestions; two versions are compared on the same reference images
 ([evaluation.md](evaluation.md#24-comparing-two-versions)).
 

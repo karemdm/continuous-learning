@@ -7,8 +7,7 @@ from the examples, what the product shows, and the rules that stop an evaluation
 **Status**: reference labels (2, 2.1) are built for the classification type: the labelled import keeps labels to
 measure, Data shows and filters them, Label hides them, and a person's label on a reference image feeds the
 agreement statistic. Near-duplicate groups by embedding (section 5) are computed by the embed job and used by the
-labelled import. **Learn and suggest** measures the model it just learned on the reference (2.3). The check set, the evaluation snapshot, verdicts and the simulated learning curve (2.2 on) are
-planned.
+labelled import. **Learn and suggest** measures the model it just learned on the reference (2.3).
 
 In the screens the images that carry reference labels are called **images kept to measure** (pt: "imagens reservadas para medir"); "reference" names only their hidden labels.
 
@@ -73,7 +72,7 @@ classification type writes it.
   reproducibly from a seed of the project, and always leaves one image of each class as an example. An image
   without a label, or that already has a reference, is listed in `failed` with `not_reservable`. "Use as examples"
   undoes it.
-- Editing a reference ("This reference is wrong") is planned; an example never turns into a reference silently.
+- An example never turns into a reference silently.
 
 ### 2.1 What the labelled import asks
 
@@ -129,8 +128,7 @@ label that no person has labeled) and the numbers go into its card (`models/m<N>
   accuracy 0.93 (0.92-0.95), macro-F1 0.91 (0.89-0.93)".
 
 The reference never enters the support, and the images that a person labeled leave the reference (they become
-examples), so learning again measures on what is left. The check set and the learning curve (2.2) are still
-planned. A fine-tuned version is measured in the same way; its validation images (part of the examples) only
+examples), so learning again measures on what is left. A fine-tuned version is measured in the same way; its validation images (part of the examples) only
 choose the best epoch and calibrate the levels, and their metrics are reported apart in the card, never as the
 measure.
 
@@ -262,7 +260,6 @@ two versions of a type, whatever their families, can be compared on **the same i
   answers and cards of both versions and the groups; without it, the light job `ml_compare` computes it and the route
   answers 202 with the job when it does not end within 2 s.
 
-The counter of candidates tested on one snapshot and the check set are planned.
 
 ## 3. What is shown, and where
 
@@ -292,7 +289,7 @@ expensive functionalities (detection and segmentation on CPU): a frozen, stratif
 |---|---|
 | One image has one role in an evaluation: **support**, **check** or **reference evaluation**. Precedence: a person's label (support) > check > reference | The same image cannot teach and grade |
 | **Groups, not images.** Support, check, reference evaluation and the simulation pools never share a near-duplicate group; a reference image in a group that has a support image is left out of the measure (and counted as "left out: similar to an example") | Near-duplicates inflate any metric |
-| Groups for evaluation are the **near-duplicate groups by embedding** (connected components of cosine at least 0.95, section 5), computed by the `embed` job. The import folder is **not** used as the group when the dataset's folders are its classes (class folders would put every image of a class in one group and exclude the whole reference). Using the same base name across folders as an extra hint is planned | Folder = class is the usual layout of labelled datasets (Magnetic Tile: `MT_Blowhole/Imgs`) |
+| Groups for evaluation are the **near-duplicate groups by embedding** (connected components of cosine at least 0.95, section 5), computed by the `embed` job. The import folder is **not** used as the group when the dataset's folders are its classes (class folders would put every image of a class in one group and exclude the whole reference). | Folder = class is the usual layout of labelled datasets (Magnetic Tile: `MT_Blowhole/Imgs`) |
 | Exact duplicates are one image already (same bytes, one id); the same file under two classes keeps the first class and is reported as a conflict | |
 | The evaluation snapshot is frozen when it is created. Active learning ("Suggest next 20", rounds) never proposes images of the reference evaluation or of the check set | Otherwise the loop would pull the hardest images out of the measure and inflate it |
 | A person can still label any image by hand; if it was in the reference evaluation it leaves it and the snapshot gets a new number, marked not comparable | Honest, without forbidding work |

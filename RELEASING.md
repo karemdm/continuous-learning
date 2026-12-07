@@ -1,7 +1,7 @@
 # Releasing
 
 The version is never typed in the code: it is read from the git tag (setuptools-scm,
-`[tool.setuptools_scm]` in pyproject.toml). Until the first tag exists a build carries version `0.0`.
+`[tool.setuptools_scm]` in pyproject.toml). Without a tag a build carries a placeholder version.
 The team may tag a release.
 
 1. **Check `main`.** The last CI run of `main` is green.
@@ -27,7 +27,6 @@ published release is never retagged: release the next patch version.
 
 ## Which number changes
 
-Releases vary mostly in the **third** number. Each completed user-visible operation ships as its own patch
-release (v0.1.0, v0.1.1, v0.1.2, ...). The **minor** number changes only when a new roadmap theme starts
-(v0.2.0 is the first delivery of "Learn and suggest"). A pure infrastructure pull request gets no release
-of its own: it ships with the next operation.
+Each completed user-visible operation ships as its own **patch** release (the third number). The **minor**
+number changes only when a new theme starts. A pure infrastructure pull request gets no release of its own: it
+ships with the next operation.
