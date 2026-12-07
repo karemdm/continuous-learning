@@ -48,7 +48,23 @@ export function createAutoLearnBar({ content }) {
   const button = el("button", { type: "button", class: "btn btn-ghost auto-bar-button", "aria-haspopup": "dialog", "aria-controls": panelId }, label, state, el("span", { class: "auto-bar-dot", "aria-hidden": "true", text: "·" }), set);
   const panel = el("div", { class: "auto-pop", id: panelId, role: "dialog", hidden: true }, ...content);
   const element = el("div", { class: "auto-bar", hidden: true }, button, panel);
-  const popover = createPopover({ wrapper: element, button, panel });
+  const popover = createPopover({ wrapper: element, button, panel, onOpen: fit });
+
+  /**
+   * Keep the panel inside the window: it opens towards the right from the button, and moves left when the bar sits
+   * near the right edge (the header wraps at some widths) so that its switch can be reached. A bottom sheet needs nothing.
+   */
+  function fit() {
+    panel.style.insetInlineStart = "";
+    if (getComputedStyle(panel).position === "fixed") {
+      return;
+    }
+    panel.hidden = false;  // it has no size while hidden
+    const margin = 16;
+    const left = element.getBoundingClientRect().left;
+    const shift = Math.min(0, window.innerWidth - margin - panel.offsetWidth - left);
+    panel.style.insetInlineStart = `${Math.max(margin - left, shift)}px`;
+  }
 
   /**
    * Draw the words of the button.

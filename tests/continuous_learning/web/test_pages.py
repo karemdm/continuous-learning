@@ -740,7 +740,10 @@ def test_a_phone_answers_a_suggestion_in_a_bar_under_the_image_with_short_labels
 
 def test_label_keeps_the_auto_learn_setting_in_a_header_bar_with_a_popover_out_of_the_page_flow():
     bar = read_static("js", "components", "auto-learn-bar.js")
-    assert "createPopover({ wrapper: element, button, panel })" in bar and '"aria-haspopup": "dialog"' in bar
+    assert (
+        "createPopover({ wrapper: element, button, panel, onOpen: fit })" in bar
+        and '"aria-haspopup": "dialog"' in bar
+    )
     panel = read_static("js", "components", "learn-panel.js")
     # folded (Label): the model line and the row of the setting move into the popover (Models keeps its card)
     assert "createAutoLearnBar({ content: [folded, autoRow.element] })" in panel
@@ -760,6 +763,14 @@ def test_label_keeps_the_auto_learn_setting_in_a_header_bar_with_a_popover_out_o
         assert {"label", "off", "on", "working", "attention", "set_up"} <= {
             key.rsplit(".", 1)[1] for key in texts if key.startswith("ui.learn.auto.bar.")
         }
+
+
+def test_the_auto_learn_popover_moves_left_when_the_bar_is_near_the_right_edge():
+    """At 1280 px the header wraps and the bar sits at the right: the panel stayed 120 px outside (#889)."""
+    bar = read_static("js", "components", "auto-learn-bar.js")
+    assert "createPopover({ wrapper: element, button, panel, onOpen: fit })" in bar
+    assert "window.innerWidth - margin - panel.offsetWidth - left" in bar
+    assert 'getComputedStyle(panel).position === "fixed"' in bar  # the bottom sheet of a phone needs nothing
 
 
 def test_the_queue_toolbar_has_two_rows_and_the_model_line_is_a_tooltip():
