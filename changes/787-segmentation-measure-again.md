@@ -1,0 +1,1 @@
+- Evaluate (segmentation): a version measured on images that have left the reference shows the strip "Measure again", which predicts on the images in the evaluation now and replaces the measure and the worst images (#787).

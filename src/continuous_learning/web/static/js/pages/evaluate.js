@@ -135,7 +135,15 @@ function mountEvaluate(root, project, data, signal) {
       const kept = { model: card.number, images: formatNumber(card.measure?.n?.images ?? 0) };
       subtitle.textContent = isUnscored(card.measure) ? t("ui.evaluate.mask.model_unscored", kept) : t("ui.evaluate.mask.model_on", kept);
       errorsHost.replaceChildren();
-      measure.replaceChildren(drawMaskMeasure(card, project.classes, { base: data.base, dataHref }));
+      const onMeasure = async () => {
+        const made = await measureAgain({ base: data.base, number: card.number, host: errorsHost, signal });
+        if (made) {
+          const fresh = await api(`${data.base}/models/${card.number}`, { quiet: true });
+          cards.splice(cards.findIndex((item) => item.number === card.number), 1, fresh);
+          paintMeasure();
+        }
+      };
+      measure.replaceChildren(drawMaskMeasure(card, project.classes, { base: data.base, dataHref, reference: data.reference?.total ?? null, onMeasure }));
       return;
     }
     if (boxes) {

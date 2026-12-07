@@ -13,7 +13,7 @@ import { el } from "../shell/dom.js";
 import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { isUnscored, measureStatus } from "../shell/measure.js";
-import { boxRange } from "./evaluate-boxes.js";
+import { boxRange, referenceLeft } from "./evaluate-boxes.js";
 import { classChip } from "./class-chip.js";
 import { classOf } from "./evaluate-measure.js";
 
@@ -266,10 +266,12 @@ function drawWorst({ base, number, regions }) {
  * Draw the measure of a version of polygons and masks.
  * @param {Object} card - the version card.
  * @param {Array<Object>} classes - the classes of the type.
- * @param {{base: string, dataHref: string}} options - the type path of the API and where images are kept to measure.
+ * @param {{base: string, dataHref: string, reference: number|null, onMeasure: Function|null}} options - the type path of
+ *   the API, where images are kept to measure, the reference images now and what "Measure again" does (null: no
+ *   button).
  * @returns {HTMLElement} the measure, or the honest sentence when there is none.
  */
-export function drawMaskMeasure(card, classes, { base, dataHref }) {
+export function drawMaskMeasure(card, classes, { base, dataHref, reference = null, onMeasure = null }) {
   const measure = card.measure ?? { status: "none" };
   if (isUnscored(measure)) {
     return el("div", { class: "eval-measure" }, el("p", { class: "muted", text: t("ui.evaluate.mask.unscored", { images: formatNumber(measure.n.images) }) }));
@@ -281,5 +283,7 @@ export function drawMaskMeasure(card, classes, { base, dataHref }) {
   const source = t(subset.used < subset.total ? "ui.evaluate.mask.source_sample" : "ui.evaluate.mask.source", { total: formatNumber(subset.total), used: formatNumber(subset.used) });
   const chips = el("div", { class: "box-chips" }, el("span", { class: "badge", text: source }), el("span", { class: "badge", text: t(isRegions(measure) ? "ui.models.output.region_probs" : "ui.models.output.instance_masks") }), measure.without_answer > 0 ? el("span", { class: "badge badge-warn", text: t("ui.evaluate.mask.without_answer", { count: measure.without_answer }) }) : null);
   const help = el("p", { class: "muted", text: t("ui.evaluate.box.range_help") });
-  return el("div", { class: "eval-measure" }, chips, help, drawTiles(measure), el("div", { class: "box-classes-table" }, el("h3", { text: t("ui.evaluate.box.classes_title") }), drawClasses(measure, classes)), drawWorst({ base, number: card.number, regions: isRegions(measure) }));
+  const left = referenceLeft(measure, reference);
+  const changed = left ? el("div", { class: "notice notice-info", role: "status" }, el("p", { text: t("ui.evaluate.box.changed", { n: formatNumber(left.made), m: formatNumber(left.left) }) }), el("span", { class: "badge", text: t("ui.evaluate.box.as_measured") }), onMeasure ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_again"), onclick: onMeasure }) : null) : null;
+  return el("div", { class: "eval-measure" }, chips, changed, help, drawTiles(measure), el("div", { class: "box-classes-table" }, el("h3", { text: t("ui.evaluate.box.classes_title") }), drawClasses(measure, classes)), drawWorst({ base, number: card.number, regions: isRegions(measure) }));
 }

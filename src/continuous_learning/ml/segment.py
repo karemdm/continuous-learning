@@ -75,6 +75,7 @@ from continuous_learning.ml.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.families import Families, Family, check_ready, runnable_kinds
 from continuous_learning.ml.finetune import (
     FINETUNE,
+    MEASURE,
     PREDICT,
     TRAIN,
     EpochLog,
@@ -101,7 +102,14 @@ from continuous_learning.ml.mask_predictions import (
     region_class_map,
     suppress_masks,
 )
-from continuous_learning.ml.models import list_cards, read_support, reserve_number, version_dir, write_card
+from continuous_learning.ml.models import (
+    list_cards,
+    read_support,
+    reserve_number,
+    version_dir,
+    write_card,
+    write_measure,
+)
 from continuous_learning.ml.patch_cache import enforce_ceiling, patch_cache_folder
 from continuous_learning.ml.region_baseline import baseline_summary, position_prior, write_prior
 from continuous_learning.ml.region_order import region_order
@@ -1020,3 +1028,152 @@ def submit_predict(
     )
     params = {"type": annotation_type, "model": number, "family": family.id, "device": resolved}
     return scheduler.submit(PREDICT, run, project_id, params, lane=resolved)
+
+
+def run_measure(
+    images: Images,
+    labels: Labels,
+    python: Path,
+    project_id: str,
+    annotation_type: str,
+    choice: DetectChoice,
+    card: JsonObject,
+    limits: Limits | None,
+    context: JobContext,
+) -> JsonObject:
+    """Measure a segmentation version again on its reference images now (the function the scheduler calls).
+
+    The version predicts on the images still in the evaluation (some left it since it was made, some came),
+    the measure and the views of the Measure tab are made as in the training and replace the ones kept with
+    the version. No label, suggestion or answer changes.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        python: the ML Python.
+        project_id: the project.
+        annotation_type: the annotation type of polygons and masks.
+        choice: the family, variant, device and parameters of the version.
+        card: the card of the version.
+        limits: the watchdog times.
+        context: the job context.
+
+    Returns:
+        ``{cancelled, model, measure}``.
+
+    Raises:
+        WorkerProtocol: if the worker wrote a file the core refuses.
+    """
+    project_dir = images.projects.path_of(project_id)
+    number = int(card["number"])
+    classes = [str(name) for name in card["classes"]]
+    reading = reading_of(choice, classes)
+    weights = version_dir(project_dir, number) / str(card["artefact"]["files"][0])
+    entries = open_entries(labels, project_id, annotation_type)
+    inputs: JsonObject = {
+        "classes": classes,
+        "weights": str(weights),
+        "predict": items_of(images, project_id, reference_images(entries)),
+    }
+    root = images.projects.workspace.root
+    component = component_specs(root, choice, False, context)
+    cache = patch_cache_folder(root, choice.params, component.get(DINO_ROLE) or {})
+    if cache is not None:
+        inputs["cache"] = str(cache)
+    spec = worker_spec(
+        context.job_id,
+        choice.family,
+        str(choice.variant["id"]),
+        choice.device,
+        "predict",
+        choice.params,
+        component,
+        inputs,
+    )
+    folder = run_dir(root, context.job_id)
+    try:
+        outcome = run_worker(python, spec, folder, context, limits)
+        if cache is not None:
+            enforce_ceiling(root, read_support(project_dir, number) or [])
+        if outcome.cancelled:
+            return {"cancelled": True, "model": number}
+        found_groups = load_groups(project_dir)
+        measured = measure_reference(
+            MeasureReading(
+                labels,
+                project_dir,
+                project_id,
+                annotation_type,
+                images.load(project_id),
+                folder / "out" / reading.folder,
+                reading.classes,
+                {**dict.fromkeys(reading.classes, reading.region_threshold), **reading.thresholds},
+                reading.nms_iou,
+            ),
+            reading.output,
+            entries,
+            {} if found_groups is None else found_groups.by_image,
+            reading.score_threshold,
+        )
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    write_views(project_dir, number, measured.images, measured.maps)
+    write_measure(project_dir, number, measured.summary, now_iso())
+    return {"cancelled": False, "model": number, "measure": measured.summary}
+
+
+def submit_measure(
+    scheduler: Scheduler,
+    images: Images,
+    labels: Labels,
+    families: Families,
+    devices: DeviceProbe,
+    project_id: str,
+    annotation_type: str,
+    model: int,
+    device: str = AUTO,
+    limits: Limits | None = None,
+) -> Job:
+    """Queue "Measure again" of a segmentation version: a new prediction on the reference images it has now.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        families: the family catalogue.
+        devices: the device probe.
+        project_id: the project.
+        annotation_type: the annotation type of polygons and masks.
+        model: the version (any, not only the current one).
+        device: ``auto`` or a device id.
+        limits: the watchdog times.
+
+    Returns:
+        The queued ``ml_measure`` job.
+
+    Raises:
+        ProjectNotFound: if the project does not exist.
+        TypeNotFound: if the project does not have the annotation type.
+        TypeNotAvailable: if the label of the annotation type is not a set of polygons and masks.
+        ModelNotFound: if the version does not exist.
+        ModelNotPredictable: if the version was not made by a segmenter that predicts in a worker.
+        FamilyNotFound: if its family is no longer in the catalogue.
+    """
+    require_type(images.projects.get(project_id), annotation_type)
+    ensure_shape_type(annotation_type)
+    card = version_card(images.projects.path_of(project_id), annotation_type, model)
+    family = families.get(str(card["family"]))
+    if not is_segmenter(family) or not card.get("artefact", {}).get("files"):
+        raise ModelNotPredictable(model)
+    probe = devices.get()
+    resolved = resolve_device(device, probe, runnable_kinds(family))
+    check_ready(family, probe, resolved)
+    variant = next(
+        (item for item in family.variants if item["id"] == card["variant"]), {"id": card["variant"]}
+    )
+    choice = DetectChoice(family, variant, resolved, dict(card["params"]))
+    run = partial(
+        run_measure, images, labels, devices.python, project_id, annotation_type, choice, card, limits
+    )
+    params = {"type": annotation_type, "model": model, "family": family.id, "device": resolved}
+    return scheduler.submit(MEASURE, run, project_id, params, lane=resolved)
