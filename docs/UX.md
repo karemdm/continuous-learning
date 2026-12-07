@@ -776,6 +776,8 @@ label: it changes no count of Overview, no support and no export.
   tested with 300 classes. On a phone the image stays on top while the classes scroll under it; that panel is
   compact (position and save state over the image, the "how" line hidden, the image 46% of the screen height) so four
   classes show under it, and the search box scrolls with the list.
+  In a segmentation project the image, its option strip and the bar of actions are too tall to stay on top, so there
+  the image scrolls away with the page and the Classes, Shapes and Info tabs are reached by scrolling down.
   Long names typed by the person (project, class) wrap anywhere instead of widening the page.
 - **Keys** (listed under `?`, never fire in a text field or dialog, off with the Settings switch): `1`-`9`,
   `Shift + 1-9`, letters and `/` (search; `A` only accepts the suggestion and does nothing while it is still loading,

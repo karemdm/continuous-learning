@@ -4259,6 +4259,13 @@ def test_the_segmentation_hud_stays_on_one_line_and_clear_of_the_card_and_the_to
     assert "body.is-drawing:has(.draw-tool-panel:not([hidden])) .toasts { visibility: hidden; }" in draw
 
 
+def test_the_stage_of_shapes_is_not_sticky_on_a_phone_so_the_tabs_stay_in_reach():
+    """The tall stage of a segmentation project covered the Classes, Shapes and Info tabs (#849)."""
+    label = read_static("css", "label.css")
+    assert ".label-stage:has(> .poly-options) { position: static; }" in label
+    assert ".label-stage { position: sticky; inset-block-start: 0;" in label  # the others keep it
+
+
 def test_the_state_strip_of_the_label_screen_is_a_row_above_the_image_on_a_phone():
     # issue #689: the strip lay over the bottom of the photo
     css = read_static("css", "label.css")
