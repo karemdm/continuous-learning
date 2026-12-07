@@ -31,7 +31,7 @@ the application: what it does, how it is built, the models it uses and how to wo
 | Regions by example | The class of each pixel from a few masks, without training the network: DINOv2 describes every patch and a small head learns the classes (`sem-memory-dense`); a threshold per class chosen on the examples; good for stains, corrosion and opacities | available for segmentation |
 | Regions by neighbours | The same DINOv2 patches, each one voted by its most similar labelled patches (`sem-matching-patchknn`); nothing is trained and every new mask joins the bank; compare it with the dense head on the same images | available for segmentation |
 | Anomaly | Defects learned from normal images: the anomaly type, with the reserved class Normal, scores how far each image and region is from the normal ones (`ano-anomalydino`, k-NN of DINOv2 patches; `ano-patchcore`, k-NN of CNN patches with a coreset bank; `ano-padim`, a Gaussian per position of CNN features) | available for anomaly |
-| Fine-tuning and ONNX export | Detection: fine-tune RF-DETR (`det-finetune-rfdetr`) or D-FINE (`det-finetune-dfine`); regions: fine-tune a U-Net (`sem-finetune-unet`); all experimental, on all your boxes or masks with full replay, warm start from the previous version, and export of the model to ONNX | available for detection and regions |
+| Fine-tuning and ONNX export | Detection: fine-tune RF-DETR (`det-finetune-rfdetr`) or D-FINE (`det-finetune-dfine`); regions: fine-tune a U-Net (`sem-finetune-unet`); objects: fine-tune Mask R-CNN (`ins-finetune-maskrcnn`); all experimental, on all your boxes or masks with full replay, warm start from the previous version, and export of the model to ONNX | available for detection and regions |
 
 Key ideas: a frozen foundation backbone (DINOv2) turns each image into an embedding that is computed once and
 cached, and a light head refits in milliseconds, so every labelled image is kept and nothing is forgotten;
@@ -58,6 +58,7 @@ pip install ".[ml]"      # adds torch and timm, for the models
 pip install ".[sam]"     # adds SAM 2.1, for Detection by example with SAM 2.1 + DINOv2 (needs git)
 pip install ".[owl]"     # adds transformers, for Detection by example with OWLv2 (experimental)
 pip install ".[rfdetr]"  # adds transformers and scipy, for fine-tuning with RF-DETR (experimental)
+pip install ".[maskrcnn]" # adds torchvision, for fine-tuning objects with Mask R-CNN (experimental)
 pip install ".[segtrain]" # adds segmentation_models_pytorch, for fine-tuning regions with a U-Net (experimental)
 pip install ".[dfine]"   # adds transformers and scipy, for fine-tuning with D-FINE (experimental)
 pip install ".[onnx]"    # adds ONNX Runtime, for exporting fine-tuned models to ONNX

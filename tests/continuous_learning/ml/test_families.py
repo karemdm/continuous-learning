@@ -198,6 +198,7 @@ def test_list_get_and_requires():
         "fake-instance",
         "fake-semantic",
         "ins-derived-boxsam",
+        "ins-finetune-maskrcnn",
         "ins-matching-ntt",
         "sem-finetune-unet",
         "sem-matching-insid3",
@@ -216,6 +217,7 @@ def test_list_get_and_requires():
         "segmentation_models_pytorch",
         "timm",
         "torch",
+        "torchvision",
         "transformers",
     ]
 

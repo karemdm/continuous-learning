@@ -1,0 +1,81 @@
+{
+  "component_version": 1,
+  "id": "maskrcnn",
+  "kind": "detector",
+  "name": {
+    "pt": "Mask R-CNN",
+    "en": "Mask R-CNN"
+  },
+  "extra": "maskrcnn",
+  "requires": [
+    "torch",
+    "torchvision"
+  ],
+  "worker": "../workers/ins_finetune.py",
+  "licence": {
+    "code": "BSD-3-Clause",
+    "weights": "not stated by torchvision [Verify]",
+    "source": "https://github.com/pytorch/vision",
+    "verified": false
+  },
+  "preprocessing": {
+    "decode_mode": "rgb8_exif",
+    "resize": "squash",
+    "interpolation": "bilinear",
+    "size": 512,
+    "sizes": [
+      384,
+      512,
+      640,
+      800
+    ],
+    "multiple_of": 32,
+    "mean": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "std": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "output": {
+    "token": "boxes",
+    "normalise": "none",
+    "dtype": "float32"
+  },
+  "near_duplicates": false,
+  "config": {},
+  "variants": [
+    {
+      "id": "r50fpn",
+      "alias": "maskrcnn-r50-fpn",
+      "label": "Mask R-CNN ResNet-50 FPN",
+      "model": "maskrcnn_resnet50_fpn",
+      "dim": 256,
+      "params_m": 44.4,
+      "default_for": [
+        "cpu",
+        "mps",
+        "cuda"
+      ],
+      "batch": {
+        "cpu": 2,
+        "mps": 2,
+        "cuda": 4
+      },
+      "config": {
+        "resolution": 512
+      },
+      "weights": {
+        "file": "maskrcnn_resnet50_fpn_coco-bf2d0c1e.pth",
+        "direct": "https://download.pytorch.org/models/maskrcnn_resnet50_fpn_coco-bf2d0c1e.pth",
+        "sha256": "bf2d0c1efbc936eeee2bc95a48e80ebc86b891f61b0106485937fc29f9315fc0",
+        "bytes": 178090079,
+        "licence": "not stated by torchvision [Verify]"
+      }
+    }
+  ]
+}

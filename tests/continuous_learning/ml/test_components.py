@@ -23,6 +23,7 @@ PE = COMPONENTS_DIR / "pe.json"
 CONVNEXT = COMPONENTS_DIR / "convnext.json"
 EFFICIENTNET = COMPONENTS_DIR / "efficientnet.json"
 WIDERESNET = COMPONENTS_DIR / "wideresnet.json"
+MASKRCNN = COMPONENTS_DIR / "maskrcnn.json"
 
 
 def probe(modules, ok=True):
@@ -133,6 +134,22 @@ def test_the_in_tree_resnet_is_a_backbone_of_two_apache_timm_variants():
     assert component.default_variant("cpu").id == "r18" and component.default_variant("cuda").id == "r34"
 
 
+def test_the_in_tree_maskrcnn_is_a_detector_whose_weights_come_from_the_official_host():
+    component = Components().get("maskrcnn")
+    assert component.kind == "detector" and component.extra == "maskrcnn"
+    weights = component.variant("r50fpn").weights
+    assert weights.url("https://hub.example") == weights.direct
+    assert weights.direct.startswith("https://download.pytorch.org/models/") and weights.revision == ""
+    assert component.variant_config(component.variant("r50fpn"))["resolution"] == 512
+
+
+def test_a_direct_address_outside_the_official_host_is_refused():
+    data = json.loads(MASKRCNN.read_text(encoding="utf-8"))
+    data["variants"][0]["weights"]["direct"] = "https://example.com/model.pth"
+    with pytest.raises(ComponentError, match="direct"):
+        validate_component(data, MASKRCNN)
+
+
 def test_the_in_tree_owlv2_is_a_padded_detector_of_two_apache_ensemble_variants():
     component = Components().get("owlv2")
     assert component.kind == "detector" and component.extra == "owl"
@@ -223,7 +240,15 @@ def test_the_catalogue_finds_by_id_variant_or_alias(fake_components):
         catalogue.get("siglip2"),
         catalogue.get("siglip2").variant("vitb16"),
     )
-    assert catalogue.requires() == ["mobile_sam", "sam2", "scipy", "timm", "torch", "transformers"]
+    assert catalogue.requires() == [
+        "mobile_sam",
+        "sam2",
+        "scipy",
+        "timm",
+        "torch",
+        "torchvision",
+        "transformers",
+    ]
     with pytest.raises(ComponentNotFound):
         catalogue.find("nothing")
     with pytest.raises(ComponentNotFound):

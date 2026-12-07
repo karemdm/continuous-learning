@@ -160,6 +160,7 @@ the same images in Evaluate. Method and limits: the
 |---|---|---|---|---|---|---|---|
 | `ins-matching-ntt` | SAM 2.1 automatic masks + DINOv2 exemplar matching, masks kept ([card](../../src/continuous_learning/ml/families/ins-matching-ntt/README.md)) | Apache-2.0 | SAM 2.1 Hiera-T, S, B+, L with DINOv2 ViT-S/14 or ViT-B/14 | batch (tiny + ViT-S) / good | not applicable (no weights of its own) | practical | available |
 | `ins-derived-boxsam` | No new network: each box of the current detection version is a SAM 2.1 box prompt ([card](../../src/continuous_learning/ml/families/ins-derived-boxsam/README.md)) | Apache-2.0 plus the licence of the detector (inherited into the card) | SAM 2.1 Hiera-T, S, B+, L | batch (tiny) / good | not applicable (no weights of its own) | practical | available |
+| `ins-finetune-maskrcnn` | Mask R-CNN ResNet-50 FPN (torchvision) with new box and mask heads, fine-tuned on all your objects ([card](../../src/continuous_learning/ml/families/ins-finetune-maskrcnn/README.md)) | BSD-3-Clause code; the COCO weights terms are not stated [Verify] | Mask R-CNN ResNet-50 FPN (COCO) | slow / good | none (documented in the card) | experimental | available |
 
 SAM alone does not tell classes apart in few-shot segmentation (FSSDINO [Fact]); class identity always comes from
 the DINOv2 matching or the detector.
