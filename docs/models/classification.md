@@ -7,12 +7,13 @@ The class of the whole image (one or several classes per image). Data: `image_cl
 
 The shared part every `memory` family uses: a backbone **component** (`ml/components/<id>.json`) and the
 **embed job**. The family `cls-memory-dinov2` (next section) is built on the component `dinov2`; the component
-`siglip2` is a second backbone with the same contract.
+`siglip2` and `dinov3` are further backbones with the same contract.
 
 | Component | Variant | timm model | Size of the embedding | Weights (pinned) | Default on |
 |---|---|---|---|---|---|
 | `dinov2` | ViT-S/14 (`vits14`, `dinov2-s`) | `vit_small_patch14_dinov2.lvd142m` | 384 | 88 MB, `model.safetensors`, Apache-2.0 | CPU |
 | `dinov2` | ViT-B/14 (`vitb14`, `dinov2-b`) | `vit_base_patch14_dinov2.lvd142m` | 768 | 346 MB, `model.safetensors`, Apache-2.0 | CUDA, MPS |
+| `dinov3` | ViT-S/16 (`vits16`, `dinov3-s`) | `vit_small_patch16_dinov3.lvd1689m` | 384 | 86 MB, `model.safetensors`, DINOv3 License (custom, accepted for non-commercial use) [Fact: model card of `timm/vit_small_patch16_dinov3.lvd1689m`] | CPU, CUDA, MPS |
 | `siglip2` | ViT-B/16 (`vitb16`, `siglip2-b`) | `vit_base_patch16_siglip_224.v2_webli` (SigLIP 2 image tower) | 768 | 372 MB, `model.safetensors`, Apache-2.0 [Fact: model card of `timm/vit_base_patch16_siglip_224.v2_webli`] | CPU, CUDA, MPS |
 | `convnext` | ConvNeXt-T (`tiny`, `convnext-t`) | `convnext_tiny.fb_in22k_ft_in1k` (ImageNet-22k, fine-tuned on ImageNet-1k) | 768 | 114 MB, `model.safetensors`, Apache-2.0 [Fact: model card of `timm/convnext_tiny.fb_in22k_ft_in1k`] | CPU, CUDA, MPS |
 | `efficientnet` | EfficientNet-B0 (`b0`, `efficientnet-b0`) | `efficientnet_b0.ra_in1k` (ImageNet-1k) | 1280 | 21 MB, `model.safetensors`, Apache-2.0 [Fact: model card of `timm/efficientnet_b0.ra_in1k`] | CPU, CUDA, MPS |
@@ -155,6 +156,26 @@ least -0.005 (it is 0: the reference is measured without the mask). M2 and M3 ar
 with a lower bound above 0 and never lose more than 0.005. Both gain in some settings and lose clearly in others
 (M3 loses 0.039 with 5 examples per class and 100 noisy rejections; M2 with w = 0.25 loses 0.010 with 20 examples
 per class and 10 rejections), so they were measured and not adopted: only the mask is used.
+
+## The family `cls-memory-dinov3` (available)
+
+The same learning from examples as `cls-memory-dinov2`, with the component `dinov3` as the backbone: the DINOv3
+ViT-S/16 (patch 16, CLS token after the last norm, 224 x 224 by default, 448 or 672 on request). Everything after
+the embedding is shared with the other memory families (the job `learn_and_suggest`, the automatic head, the
+levels, the option "Images have no orientation", the measure and the card), and the embeddings live in their own
+cache, so they never mix with those of another backbone.
+
+- **Weights and licence.** The app uses the copy published by timm on the Hugging Face hub, which downloads
+  without an account or a token (`gated: false`); the official `facebook/dinov3-*` repositories are gated and are
+  not used. The DINOv3 License is a custom licence, recorded as `dinov3-license` (kind `custom`) in the family and
+  in the card of every version; the project is research and non-commercial, so it is accepted, and the consent
+  to download shows the size (86 MB) and the licence first. A family under a custom licence is never the
+  recommended one.
+- **Choosing it.** Models > Train, family step: "DINOv3 memory", one size (ViT-S/16, 22 M parameters). The API
+  takes it in the body of `POST .../learn` (`{"family": "cls-memory-dinov3"}`).
+- **Why another backbone.** DINOv3 is trained with self-supervision on a larger image set than DINOv2; whether it
+  suits a dataset better is measured, not assumed: learn once with each and compare the two versions in
+  Evaluate.
 
 ## The family `cls-memory-siglip2` (available)
 

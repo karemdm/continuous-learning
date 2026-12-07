@@ -169,7 +169,7 @@ def test_a_family_id_seen_twice_is_damaged():
     catalogue = Families(roots=(FAMILIES_DIR, FAMILIES_DIR))
     assert [item.reason for item in catalogue.damaged] == [
         "repeats another family"
-    ] * 19  # every in-tree family
+    ] * 20  # every in-tree family
 
 
 def test_list_get_and_requires():
@@ -178,6 +178,7 @@ def test_list_get_and_requires():
         "cls-finetune-dinov2",
         "cls-finetune-timm",
         "cls-memory-dinov2",
+        "cls-memory-dinov3",
         "cls-memory-siglip2",
         "cls-memory-timm",
         "fake-memory",
@@ -321,6 +322,16 @@ def test_the_siglip2_memory_family_shares_the_memory_loop_with_its_own_backbone(
         ("vitb16", "siglip2:vitb16")
     ]
     assert family.worker == dinov2.worker
+
+
+def test_the_dinov3_memory_family_records_its_custom_licence_and_is_never_recommended():
+    dinov2 = load_manifest(FAMILIES_DIR / "cls-memory-dinov2")
+    family = load_manifest(FAMILIES_DIR / "cls-memory-dinov3")
+    assert (family.functionality, family.approach, family.artefact) == ("classification", "memory", "head")
+    assert family.components == ("dinov3",) and family.licence["weights"] == "dinov3-license"
+    assert family.licence["kind"] == "custom" and family.licence["gated"] is False
+    assert family.operations == dinov2.operations and family.params == dinov2.params
+    assert [item["id"] for item in family.variants] == ["vits16"] and family.worker == dinov2.worker
 
 
 def test_a_family_without_a_group_is_other_and_recommended_on_no_device():

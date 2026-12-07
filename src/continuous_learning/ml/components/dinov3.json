@@ -1,0 +1,46 @@
+{
+  "component_version": 1,
+  "id": "dinov3",
+  "kind": "backbone",
+  "name": {"pt": "DINOv3", "en": "DINOv3"},
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "worker": "../workers/backbone.py",
+  "licence": {
+    "code": "dinov3-license",
+    "weights": "dinov3-license",
+    "source": "https://ai.meta.com/resources/models-and-libraries/dinov3-license",
+    "verified": true
+  },
+  "preprocessing": {
+    "decode_mode": "rgb8_exif",
+    "resize": "squash",
+    "interpolation": "bicubic",
+    "size": 224,
+    "sizes": [224, 448, 672],
+    "multiple_of": 16,
+    "mean": [0.485, 0.456, 0.406],
+    "std": [0.229, 0.224, 0.225]
+  },
+  "output": {"token": "cls", "normalise": "l2", "dtype": "float32"},
+  "variants": [
+    {
+      "id": "vits16",
+      "alias": "dinov3-s",
+      "label": "ViT-S/16",
+      "model": "vit_small_patch16_dinov3.lvd1689m",
+      "dim": 384,
+      "params_m": 22,
+      "default_for": ["cpu", "mps", "cuda"],
+      "batch": {"cpu": 16, "mps": 32, "cuda": 64},
+      "weights": {
+        "file": "model.safetensors",
+        "repo": "timm/vit_small_patch16_dinov3.lvd1689m",
+        "revision": "3bf4720a82ec2066db88137180ff1f83a675cef0",
+        "sha256": "2a1ec16ae28ffa07bc0ead0241ee7df9fc26451fe6f9f839b7b3afa0a906b040",
+        "bytes": 86362376,
+        "licence": "dinov3-license"
+      }
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+- Classification family cls-memory-dinov3: learn from examples on the DINOv3 ViT-S/16 embeddings (timm copy, no account needed; DINOv3 License recorded in the card).

@@ -18,6 +18,7 @@ from continuous_learning.ml.devices import Device, Probe
 
 DINOV2 = COMPONENTS_DIR / "dinov2.json"
 SIGLIP2 = COMPONENTS_DIR / "siglip2.json"
+DINOV3 = COMPONENTS_DIR / "dinov3.json"
 CONVNEXT = COMPONENTS_DIR / "convnext.json"
 EFFICIENTNET = COMPONENTS_DIR / "efficientnet.json"
 
@@ -125,6 +126,19 @@ def test_the_in_tree_dfine_is_a_detector_of_five_apache_coco_variants_at_640():
         1.0,
     ]
     assert component.default_variant("cpu").id == "nano" and component.default_variant("cuda").id == "medium"
+
+
+def test_the_in_tree_dinov3_is_one_pinned_small_variant_under_its_own_licence():
+    component = load_component(DINOV3)
+    assert component.id == "dinov3" and component.output["token"] == "cls"
+    assert component.preprocessing["multiple_of"] == 16
+    small = component.variant("vits16")
+    assert small.model == "vit_small_patch16_dinov3.lvd1689m" and small.dim == 384
+    assert (
+        small.weights.repo == "timm/vit_small_patch16_dinov3.lvd1689m"
+        and small.weights.licence == "dinov3-license"
+    )
+    assert component.default_variant("cpu").id == "vits16"
 
 
 def test_dinov2_and_siglip2_embeddings_never_share_a_cache():
