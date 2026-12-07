@@ -5,7 +5,8 @@
  * stepper, hidden while the setting is off) and one 12/16 line that says what the setting is doing and why nothing is
  * happening.
  *
- * The setting is saved by `PUT .../auto-learn` 400 ms after the last change; the state line comes from the `auto`
+ * The setting is saved by `PUT .../auto-learn` 400 ms after the last change of the switch or a step, and when the person
+ * leaves the number or presses Enter (never while typing: 10 on the way to 100 must not start a learning); the state line comes from the `auto`
  * block of `GET .../models` (the panel reads it, so there is no polling of its own) and always has words next to its
  * icon. The count updates silently on each label; only a change of state is announced, once. Nothing here writes a
  * label: the server learns again, and the new version is announced by the screen as any other.
@@ -234,6 +235,18 @@ export function createAutoLearnRow({ base, signal, onSaved, onOpenVersions, onLe
   }
 
   /**
+   * Note that the person is typing: the number is checked but not saved, so a slip on the way to the number meant
+   * (10 on the way to 100) never starts a learning. It is saved when the field is left or Enter is pressed.
+   */
+  function typing() {
+    editing = true;
+    window.clearTimeout(timer);
+    status.textContent = "";
+    paint();
+    validEvery();
+  }
+
+  /**
    * Note a change of the person and save it after the pause (or at once with `now`).
    * @param {boolean} [now] - save without waiting (Enter).
    */
@@ -291,7 +304,8 @@ export function createAutoLearnRow({ base, signal, onSaved, onOpenVersions, onLe
     }
   });
   help.tabIndex = -1;
-  input.addEventListener("input", () => changed());
+  input.addEventListener("input", () => typing());
+  input.addEventListener("change", () => changed());
   input.addEventListener("keydown", (event) => {
     if (event.key === "PageUp" || event.key === "PageDown") {
       event.preventDefault();
