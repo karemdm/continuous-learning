@@ -4212,6 +4212,36 @@ def test_the_polygon_strip_converts_to_a_mask_and_simplifies_what_came_from_a_ma
         assert key in texts["en"] and key in texts["pt"], key
 
 
+@needs_node
+def test_a_mask_gets_an_outline_that_is_the_same_width_on_screen_at_any_zoom():
+    expression = (
+        "(() => { const values = Uint8Array.from([1, 1, 1, 1, 1, 1, 1, 1, 1]);"
+        " const edges = [];"
+        " for (let row = 0; row < 3; row += 1) { for (let column = 0; column < 3; column += 1) {"
+        " edges.push(onEdge(values, 3, 3, column, row, 1)); } }"
+        " const hole = Uint8Array.from([1, 1, 1, 1, 0, 1, 1, 1, 1]);"
+        " return [edges, onEdge(hole, 3, 3, 0, 0, 1), edgeWidth(640, 640), edgeWidth(4096, 800),"
+        " edgeWidth(640, 0), edgeWidth(100, 1000)]; })()"
+    )
+    shown = node_json(("components", "mask-layer.js"), "edgeWidth, onEdge", expression)
+    assert shown[0] == [True] * 4 + [False] + [True] * 4  # in a 3 x 3 box only the middle is inside
+    assert shown[1:] == [True, 2, 8, 960, 1]
+
+
+def test_a_tool_picked_on_the_rail_gives_the_focus_to_the_image_so_enter_and_esc_act_on_it():
+    screen = read_static("js", "components", "box-screen.js")
+    sam = read_static("js", "components", "mask-sam.js")
+    editor = read_static("js", "components", "polygon-editor.js")
+    layer = read_static("js", "components", "mask-layer.js")
+    assert "if (rail.element.contains(document.activeElement)) {" in screen
+    assert "canvas.element.focus({ preventScroll: true });" in screen
+    # a mouse click lets go of the option buttons (a key press keeps the focus): Enter accepts the candidate
+    assert sam.count("letGo(event, ") == 4  # the function and its three buttons
+    assert "if (event.detail > 0) {" in sam
+    assert "const edge = dimmed ? EDGE_DIM : selected || hovered ? 1 : EDGE_ALPHA;" in editor
+    assert "outlined(item.bits, item.color, thick)" in layer
+
+
 def test_an_anomaly_version_shows_its_image_auroc_in_the_card_the_learn_line_and_compare():
     learn = read_static("js", "components", "learn-panel.js")
     assert 'return card.head?.head ?? "bank";' in learn and "ui.learn.result.measured_auroc" in learn

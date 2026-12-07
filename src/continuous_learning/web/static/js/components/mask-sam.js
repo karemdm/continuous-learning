@@ -153,6 +153,17 @@ export function polygonsOf(traced, size, classId, ids) {
 }
 
 /**
+ * Let go of a button the mouse pressed, so Enter and Esc still act on the candidate (a key press keeps the focus).
+ * @param {MouseEvent} event - the click.
+ * @param {HTMLElement} button - the button.
+ */
+export function letGo(event, button) {
+  if (event.detail > 0) {
+    button.blur();
+  }
+}
+
+/**
  * Create the click-to-segment tool.
  * @param {Object} host - what the editor gives it.
  * @param {HTMLElement} host.surface - the surface of the shapes.
@@ -236,6 +247,7 @@ export function createMaskSam(host) {
       mode = button.dataset.mode;
       writeSetting(MODE_KEY, mode);
       paintOptions();
+      letGo(event, button);
     }
   });
   keeps.addEventListener("click", (event) => {
@@ -244,11 +256,13 @@ export function createMaskSam(host) {
       keep = button.dataset.keep;
       writeSetting(KEEP_KEY, keep);
       paintOptions();
+      letGo(event, button);
     }
   });
-  signButton.addEventListener("click", () => {
+  signButton.addEventListener("click", (event) => {
     negative = !negative;
     paintOptions();
+    letGo(event, signButton);
   });
   acceptButton.addEventListener("click", () => accept());
   discardButton.addEventListener("click", () => discard());

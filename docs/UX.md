@@ -914,6 +914,11 @@ was measured, with Cancel, and the markers stay hollow until it is ready; the ne
 first click says "Computing the mask…"; a failure shows a strip with Try again. Nothing is suggested on images kept
 to measure, and a label of the person is never overwritten.
 
+A tool picked on the rail with the mouse or Enter gives the focus to the image, and a mouse click on an option button of
+click-to-segment lets it go, so Enter and Esc keep acting on the candidate and on the polygon being drawn. Masks (brush
+and click-to-segment) are drawn with a thin outline in the class colour (about 1.5 screen px at any zoom, stronger when
+hovered or selected, faint when another shape is hovered) over the fill, so they read as present as polygons do.
+
 Keyboard alternatives for drawing: arrow keys move a vertex or box 1 px (Shift 10 px); click-click instead of
 drag (WCAG 2.5.7).
 
