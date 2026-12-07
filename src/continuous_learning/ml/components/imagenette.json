@@ -1,0 +1,45 @@
+{
+  "component_version": 1,
+  "id": "imagenette",
+  "kind": "dataset",
+  "name": {"pt": "Imagenette (imagens de penalidade)", "en": "Imagenette (penalty images)"},
+  "extra": "ml",
+  "requires": ["torch"],
+  "worker": "../workers/backbone.py",
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "source": "https://github.com/fastai/imagenette",
+    "verified": true
+  },
+  "preprocessing": {
+    "decode_mode": "rgb8_exif",
+    "resize": "squash",
+    "interpolation": "bilinear",
+    "size": 256,
+    "sizes": [256],
+    "multiple_of": 4,
+    "mean": [0.485, 0.456, 0.406],
+    "std": [0.229, 0.224, 0.225]
+  },
+  "output": {"token": "avg", "normalise": "l2", "dtype": "float32"},
+  "variants": [
+    {
+      "id": "160",
+      "alias": "imagenette-160",
+      "label": "Imagenette 160 px",
+      "model": "imagenette2-160",
+      "dim": 1,
+      "params_m": 0,
+      "default_for": ["cpu", "mps", "cuda"],
+      "batch": {"cpu": 1, "mps": 1, "cuda": 1},
+      "weights": {
+        "file": "imagenette2-160.tgz",
+        "direct": "https://s3.amazonaws.com/fast-ai-imageclas/imagenette2-160.tgz",
+        "sha256": "64d0c4859f35a461889e0147755a999a48b49bf38a7e0f9bd27003f10db02fe5",
+        "bytes": 99003388,
+        "licence": "Apache-2.0"
+      }
+    }
+  ]
+}

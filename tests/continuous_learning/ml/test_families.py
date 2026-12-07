@@ -311,6 +311,7 @@ def test_the_patchcore_family_keeps_a_coreset_bank_of_normal_patches_in_a_worker
     assert family.worker.name == "patchcore.py"
 
 
+<<<<<<< HEAD
 def test_the_padim_family_keeps_a_gaussian_per_position_in_a_worker():
     family = load_manifest(FAMILIES_DIR / "ano-padim")
     assert (family.functionality, family.approach, family.artefact) == ("anomaly", "normal_only", "bank")
@@ -322,6 +323,20 @@ def test_the_padim_family_keeps_a_gaussian_per_position_in_a_worker():
     assert family.operations["fit"] == family.operations["predict"] == {"where": "worker", "lane": "device"}
     assert resolve_params(family, {}, "cpu") == {"resolution": 256, "features": 100}
     assert family.worker.name == "padim.py"
+=======
+def test_the_efficientad_family_trains_a_student_against_its_teacher_and_downloads_the_penalty_images():
+    family = load_manifest(FAMILIES_DIR / "ano-efficientad")
+    assert (family.functionality, family.approach, family.artefact) == ("anomaly", "normal_only", "bank")
+    assert family.components == ("efficientad", "imagenette") and family.devices["cpu"] == "slow"
+    assert family.needs["min_per_class"] == 10 and family.recommended_for == ()
+    assert [(item["id"], item["component_variant"]) for item in family.variants] == [
+        ("small", "efficientad:small"),
+        ("medium", "efficientad:medium"),
+    ]
+    assert all(item["extra_components"] == ["imagenette:160"] for item in family.variants)
+    assert resolve_params(family, {}, "cpu") == {"steps": 2000}
+    assert family.worker.name == "efficientad.py"
+>>>>>>> f24b122 (feat: anomaly family ano-efficientad (#494))
 
 
 def test_the_dinov2_fine_tuning_family_trains_vitb14_with_lora_by_default():

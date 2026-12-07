@@ -1,0 +1,62 @@
+{
+  "component_version": 1,
+  "id": "efficientad",
+  "kind": "backbone",
+  "name": {"pt": "Professor do EfficientAD", "en": "EfficientAD teacher"},
+  "extra": "ml",
+  "requires": ["torch"],
+  "worker": "../workers/backbone.py",
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "source": "https://github.com/open-edge-platform/anomalib/releases/tag/efficientad_pretrained_weights",
+    "verified": true
+  },
+  "preprocessing": {
+    "decode_mode": "rgb8_exif",
+    "resize": "squash",
+    "interpolation": "bilinear",
+    "size": 256,
+    "sizes": [256],
+    "multiple_of": 4,
+    "mean": [0.485, 0.456, 0.406],
+    "std": [0.229, 0.224, 0.225]
+  },
+  "output": {"token": "avg", "normalise": "l2", "dtype": "float32"},
+  "variants": [
+    {
+      "id": "small",
+      "alias": "efficientad-s",
+      "label": "EfficientAD-S",
+      "model": "small",
+      "dim": 384,
+      "params_m": 1.0,
+      "default_for": ["cpu", "mps", "cuda"],
+      "batch": {"cpu": 4, "mps": 8, "cuda": 16},
+      "weights": {
+        "file": "efficientad_pretrained_weights.zip",
+        "direct": "https://github.com/open-edge-platform/anomalib/releases/download/efficientad_pretrained_weights/efficientad_pretrained_weights.zip",
+        "sha256": "c09aeaa2b33f244b3261a5efdaeae8f8284a949470a4c5a526c61275fe62684a",
+        "bytes": 39960466,
+        "licence": "Apache-2.0"
+      }
+    },
+    {
+      "id": "medium",
+      "alias": "efficientad-m",
+      "label": "EfficientAD-M",
+      "model": "medium",
+      "dim": 384,
+      "params_m": 7.0,
+      "default_for": [],
+      "batch": {"cpu": 2, "mps": 4, "cuda": 8},
+      "weights": {
+        "file": "efficientad_pretrained_weights.zip",
+        "direct": "https://github.com/open-edge-platform/anomalib/releases/download/efficientad_pretrained_weights/efficientad_pretrained_weights.zip",
+        "sha256": "c09aeaa2b33f244b3261a5efdaeae8f8284a949470a4c5a526c61275fe62684a",
+        "bytes": 39960466,
+        "licence": "Apache-2.0"
+      }
+    }
+  ]
+}

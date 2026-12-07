@@ -301,6 +301,7 @@ def bad(kit, change):
         (lambda d: d["variants"][0].update(default_for=["tpu"]), "variants.0.default_for"),
         (lambda d: d["variants"][0]["weights"].update(revision="main"), "variants.0.weights.revision"),
         (lambda d: d["variants"][0]["weights"].update(sha256="xyz"), "variants.0.weights.sha256"),
+        (lambda d: d["variants"][0]["weights"].update(direct="http://host/file"), "variants.0.weights.direct"),
         (lambda d: d["variants"][0]["weights"].update(bytes=0), "variants.0.weights.bytes"),
         (lambda d: d["variants"][0]["weights"].update(file="../m.bin"), "variants.0.weights.file"),
         (lambda d: d["variants"][0].update(weights="x"), "variants.0.weights"),
@@ -315,6 +316,17 @@ def test_the_validator_names_the_field_at_fault(tmp_path, component_kit, change,
     with pytest.raises(ComponentError) as raised:
         validate_component(bad(component_kit, change), root / "fakenet.json")
     assert raised.value.field == field
+
+
+def test_weights_can_have_their_own_https_address_instead_of_a_hub_commit():
+    teacher = load_component(COMPONENTS_DIR / "efficientad.json")
+    weights = teacher.variant("small").weights
+    assert weights is not None and weights.repo == "" and weights.revision == ""
+    assert weights.url("https://hub") == weights.direct and weights.direct.startswith("https://github.com/")
+    assert teacher.variant("medium").weights == weights
+    penalty = load_component(COMPONENTS_DIR / "imagenette.json")
+    assert penalty.kind == "dataset" and penalty.variant("160").weights is not None
+    assert penalty.variant("160").weights.file.endswith(".tgz")
 
 
 def test_a_file_that_is_not_an_object_or_not_json_is_refused(tmp_path):

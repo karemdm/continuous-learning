@@ -328,6 +328,8 @@ class AnomalyChoice:
         component_variant: its variant.
         device: the resolved device.
         params: the resolved parameters.
+        extras: the other files the variant downloads (``extra_components``: ``component:variant``), such as
+            the images EfficientAD trains against.
     """
 
     family: Family
@@ -336,6 +338,7 @@ class AnomalyChoice:
     component_variant: Variant
     device: str
     params: dict[str, Any]
+    extras: tuple[tuple[Component, Variant], ...] = ()
 
 
 def choose(
@@ -393,23 +396,42 @@ def choose(
             raise FamilyParamsInvalid(family.id, "variant")
     named, _, inner = str(variant.get("component_variant", "")).partition(":")
     component = components.get(named or family.components[0])
+    extras = []
+    for name in variant.get("extra_components", []):
+        extra_id, _, extra_variant = str(name).partition(":")
+        extra = components.get(extra_id)
+        extras.append(
+            (extra, extra.variant(extra_variant) if extra_variant else extra.default_variant(resolved))
+        )
     return AnomalyChoice(
-        family, variant, component, component.variant(inner or str(variant["id"])), resolved, values
+        family,
+        variant,
+        component,
+        component.variant(inner or str(variant["id"])),
+        resolved,
+        values,
+        tuple(extras),
     )
 
 
-def component_spec(weights: Path | None, choice: AnomalyChoice) -> JsonObject:
+def component_spec(
+    weights: Path | None, choice: AnomalyChoice, extras: dict[str, Path] | None = None
+) -> JsonObject:
     """Describe the backbone for the worker.
 
     Args:
         weights: the cached pretrained weights (None for a network without a download).
         choice: the learning choice.
+        extras: the cached files of the extra components, by component id.
 
     Returns:
-        ``{id, variant, model, weights, mean, std, interpolation}``.
+        ``{id, variant, model, weights, mean, std, interpolation}``, and ``extras`` (component id to path)
+        when the variant has any.
     """
     preprocessing = choice.component.preprocessing
+    found: JsonObject = {"extras": {name: str(path) for name, path in extras.items()}} if extras else {}
     return {
+        **found,
         "id": choice.component.id,
         "variant": choice.component_variant.id,
         "model": choice.component_variant.model,
@@ -871,9 +893,16 @@ def learn_steps(
         weights = ensure_weights(
             root, choice.component, choice.component_variant, consent, context.progress, context.cancelled
         )
+        extra_files = {}
+        for extra, extra_variant in choice.extras:
+            found_file = ensure_weights(
+                root, extra, extra_variant, consent, context.progress, context.cancelled
+            )
+            if found_file is not None:
+                extra_files[extra.id] = found_file
     except DownloadCancelled:
         return {"cancelled": True}
-    component = component_spec(weights, choice)
+    component = component_spec(weights, choice, extra_files)
     log.write(step=LEARNING)
     bank_items = [
         {**item, "group": groups[str(item["id"])]} for item in items_of(images, project_id, normal_ids)
@@ -1115,7 +1144,11 @@ def submit_learn(
         normal = normal_class(images.projects.get(project_id), annotation_type)
         raise NotEnoughNormal(state.per_class.get(normal, 0), MIN_NORMAL_TO_LEARN)
     choice = choose(families, devices, components, family_id, variant_id, device, params)
-    require_consent_all(scheduler.workspace.root, [(choice.component, choice.component_variant)], consent)
+    require_consent_all(
+        scheduler.workspace.root,
+        [(choice.component, choice.component_variant), *choice.extras],
+        consent,
+    )
     run = partial(
         run_learn,
         images,
