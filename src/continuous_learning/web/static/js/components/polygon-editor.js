@@ -166,6 +166,9 @@ export function polygonClick({ count, onFirst, double }) {
  * @param {Function} options.maskUrl - gives the address of the PNG of a mask from its id.
  * @param {Function} [options.announce] - says a sentence to a screen reader.
  * @param {Object|null} [options.segment=null] - the calls of click-to-segment to the server (`mask-sam.js`), or null.
+ * @param {Function} [options.hasRegion] - tells whether the image has a suggested region (click-to-segment offers it).
+ * @param {Function} [options.useRegion] - accepts the suggested region and moves to the brush.
+ * @param {Function} [options.onNextReady] - called with true when the next image is encoded, false when it is not.
  * @returns {Object} the editor, with the methods of the box editor (`setImage`, `setBoxes`, `boxes`, `select`,
  *   `selected`, `setHover`, `setTool`, `tool`, `setZoom`, `setFill`, `setPeek`, `nudge`, `resizeBy`, `addAtCentre`,
  *   `deleteSelected`, `deleteAll`, `setVisibility`, `duplicate`, `deleteBox`, `setClassOfSelected`, `cancel`, `walk`,
@@ -174,7 +177,7 @@ export function polygonClick({ count, onFirst, double }) {
  *   (`brush`, the brush and the eraser, `sam`, click-to-segment, `segmentImage`, and `maskPng`, the pixels a save sends), plus `hud` (the zone of the hint and
  *   its buttons) and `options`, the elements the screen places.
  */
-export function createPolygonEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf, maskUrl, announce = () => {}, segment = null }) {
+export function createPolygonEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf, maskUrl, announce = () => {}, segment = null, hasRegion = () => false, useRegion = () => undefined, onNextReady = () => undefined }) {
   const uid = (editors += 1);
   let shapes = [];
   let hiddenIds = new Set();
@@ -293,6 +296,9 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
     },
     paintHud: () => paintHud(),
     say: (key, params) => say(key, params),
+    hasRegion: () => hasRegion(),
+    useRegion: () => useRegion(),
+    nextReady: (on) => onNextReady(on),
     coarse,
     picture: () => canvasElement?.querySelector(".canvas-img") ?? null,
   });
@@ -1614,6 +1620,10 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
      * @param {string|null} next - the next image, or null.
      */
     segmentImage: (id, next) => sam.setImage(id, next),
+    /**
+     * Draw the option strip of click-to-segment again (the suggestions of the image changed).
+     */
+    refreshSegment: () => sam.refresh(),
     /**
      * Give the PNG a save sends for a mask: none when its pixels are the stored ones.
      * @param {Object} item - the mask as saved now.

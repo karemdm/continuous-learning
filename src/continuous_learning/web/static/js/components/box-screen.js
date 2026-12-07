@@ -367,6 +367,9 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     maskUrl: (id) => maskAt(queue.current()?.id ?? "", id),
     announce: (text) => announce(text),
     segment: segmentService(),
+    hasRegion: () => review.list().some((item) => item.kind === "region"),
+    useRegion: () => useRegionSuggestion(),
+    onNextReady: (on) => paintNextReady(on),
   }) : createBoxEditor({
     host: canvas.layer("labels"),
     onCommit: (boxes, kind) => changed(boxes, kind),
@@ -414,7 +417,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     session,
     classOf: (id) => byId.get(id),
     imageId: () => queue.current()?.id ?? null,
-    onChange: () => { paintCurrent(); paintThreshold(); if (panelReady) { paintShapes(); } },
+    onChange: () => { paintCurrent(); paintThreshold(); editor.refreshSegment?.(); if (panelReady) { paintShapes(); } },
     onSaved: reviewSaved,
     onChanged: (model) => {
       if (model !== null && model !== loadedModel) {
@@ -757,6 +760,26 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     holder.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, state === "saved" ? icon("check") : null), el("span", { text: t(`ui.label.save.${state}`) }));
     draw?.save.replaceChildren(state === "saved" ? icon("check") : el("span", { class: "draw-saving" }));
     draw?.save.setAttribute("data-state", state);
+  }
+
+  /**
+   * Show or hide "Next image ready" near the image counter (the encoding of the next image is cached, issue #708).
+   * @param {boolean} on - true when it is ready.
+   */
+  function paintNextReady(on) {
+    const mark = q("#label-next-ready");
+    mark.hidden = !on;
+    mark.replaceChildren(...(on ? [el("span", { class: "label-next-mark", "aria-hidden": "true" }, icon("check")), el("span", { text: t("ui.sam.next_ready") })] : []));
+  }
+
+  /**
+   * Use the suggested region of the image from click-to-segment: accept it as a label and move to the brush (issue #709).
+   */
+  function useRegionSuggestion() {
+    if (review.acceptRegion()) {
+      setTool("brush");
+      announce(t("ui.sam.region.done"));
+    }
   }
 
   /**

@@ -180,6 +180,9 @@ export function letGo(event, button) {
  * @param {Function} host.toImage - turns a pointer into a relative point.
  * @param {Function} host.newId - gives a new id.
  * @param {Function} host.imageSize - gives the image in pixels, `{width, height}`.
+ * @param {Function} host.hasRegion - tells whether the image has a suggested region to use.
+ * @param {Function} host.useRegion - accepts the suggested region and moves to the brush.
+ * @param {Function} host.nextReady - takes true when the encoding of the next image is cached, false when it is not.
  * @param {Function} host.commit - takes the new list of shapes, the kind of change and the id to select.
  * @param {Function} host.paintHud - writes the HUD again.
  * @param {Function} host.say - shows and says a short sentence (`key`, `params`).
@@ -213,6 +216,8 @@ export function createMaskSam(host) {
   let slow = false;
   let pollTimer = 0;
   let failure = null;
+  /** What the screen was last told about the next image, so it hears only a change. */
+  let nextShown = false;
   const ready = new Set();
 
   const markers = el("div", { class: "sam-markers" });
@@ -231,7 +236,8 @@ export function createMaskSam(host) {
   const discardButton = el("button", { type: "button", class: "btn btn-secondary btn-sm sam-discard", disabled: true });
   const strip = el("span", { class: "sam-strip", role: "status", hidden: true });
   const retryButton = el("button", { type: "button", class: "btn btn-secondary btn-sm sam-retry", hidden: true });
-  const options = el("div", { class: "sam-options", hidden: true }, modes, keeps, signButton, acceptButton, discardButton, strip, retryButton);
+  const regionButton = el("button", { type: "button", class: "btn btn-link btn-sm sam-region", hidden: true });
+  const options = el("div", { class: "sam-options", hidden: true }, modes, keeps, signButton, acceptButton, discardButton, strip, retryButton, regionButton);
 
   const pillText = el("span", { class: "sam-pill-text" });
   const pillCancel = el("button", { type: "button", class: "btn btn-ghost btn-sm sam-pill-cancel" });
@@ -267,6 +273,7 @@ export function createMaskSam(host) {
   acceptButton.addEventListener("click", () => accept());
   discardButton.addEventListener("click", () => discard());
   retryButton.addEventListener("click", () => prepare(false));
+  regionButton.addEventListener("click", () => host.useRegion());
   pillCancel.addEventListener("click", () => cancelJob());
   popoverList.addEventListener("click", (event) => {
     const button = event.target.closest(".sam-candidate");
@@ -314,6 +321,9 @@ export function createMaskSam(host) {
     strip.hidden = text === "";
     strip.classList.toggle("is-error", failure !== null);
     retryButton.hidden = status !== "failed";
+    regionButton.hidden = !host.hasRegion();
+    regionButton.textContent = t("ui.sam.region.use");
+    regionButton.title = t("ui.sam.region.hint");
     retryButton.textContent = t("ui.retry");
   }
 
@@ -484,9 +494,22 @@ export function createMaskSam(host) {
   }
 
   /**
+   * Tell the screen whether the encoding of the next image is cached (it shows "Next image ready" near the counter).
+   * It is only said for the tool on screen, and it goes when the next image changes or its encoding fails.
+   */
+  function paintNext() {
+    const now = active() && nextId !== null && ready.has(nextId);
+    if (now !== nextShown) {
+      nextShown = now;
+      host.nextReady(now);
+    }
+  }
+
+  /**
    * Draw everything of the tool again.
    */
   function paint() {
+    paintNext();
     paintMarkers();
     paintPreview();
     paintPopover();
