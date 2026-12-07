@@ -159,7 +159,12 @@ validation images with the rule of classification and detection, counted only on
 the classes marked absent (a mask is right when it overlaps a reference mask of its class by IoU 0.5; a region when
 its pixels overlap the union of the objects of the class by IoU 0.5); every other suggestion is *Uncertain*. A
 rejected suggestion is kept, and a later guess of the same class that overlaps it by IoU 0.5 is left out until the
-rejection is forgotten.
+rejection is forgotten. A rejection never becomes a negative example: teaching the patches of the rejected regions as
+the background of the next version was replayed offline (`tools/eval_seg_rejections.py`, a simulated reviewer who
+rejects the wrong regions, with and without careless rejections of right ones) and it did not raise the mIoU on the
+images kept apart steadily: on people it lowered it, because a rejected region often holds part of a right one, and on
+surface defects it either left more wrong regions or left fewer with a gain that was not steady across seeds; so a
+rejection only hides its region.
 
 **Review.** A person answers one suggestion at a time, as for boxes. *Accept* adds the suggestion to the label as
 `confirmed` (`accepted_batch` for "Accept Likely in this image", which answers several suggestions in one write);
@@ -254,6 +259,24 @@ Checked and left out. A network can return if its reason changes.
 | Florence-2 | [microsoft/Florence-2-base](https://huggingface.co/microsoft/Florence-2-base) | MIT, ungated [Fact] but a language-model decoder; overlaps Grounded SAM 2 and conflicts with the no-LLM decision [Verify] |
 | HQ-SAM, MedSAM, MedSAM2, EfficientSAM, EdgeSAM | [HQ-SAM on HF](https://huggingface.co/syscv-community/sam-hq-vit-base), [MedSAM](https://huggingface.co/wanglab/medsam-vit-base), [MedSAM2](https://github.com/bowang-lab/MedSAM2) | Apache-2.0 and ungated for HQ-SAM and MedSAM [Fact], but they are click or box prompted helpers, so they belong to the interactive functionality (#244), not to a segmentation family |
 | DETR panoptic | [facebook/detr-resnet-50-panoptic](https://huggingface.co/facebook/detr-resnet-50-panoptic) | Apache-2.0, ungated [Fact]; superseded by EoMT and Mask2Former-class models, no new capability |
+
+## Most useful first
+
+`ml/region_order.py` ranks the images nobody labelled by the doubt of a version of regions with scores: the mean
+over the cells of the region file of `1 - |2 p - 1|` for the most likely class (the family remaps each class so
+its threshold falls at 0.5), most uncertain first (reason `unsure`), one image per group of near-copies first. The
+images kept to measure never enter it.
+
+The order is **off**: a version of the segmentation type keeps no order (`WRITES_ORDER` in `ml/segment.py`), so
+the useful sort shows the default order. The offline replay `tools/eval_seg_order.py` (patch grids of the family
+from `tools/eval_seg_data.py`, with the family's own head) labels rounds of images with four orders (random, the
+most uncertain cells, farthest first on the mean patch token, and blocks of farthest first among the most
+uncertain) and measures the patch mIoU on images kept apart. The goal was at least 15% fewer labels than random
+order to reach the mIoU random reaches at the target, on 2 of 3 public sets (Penn-Fudan pedestrians,
+KolektorSDD, Magnetic Tile). No order saved labels steadily: the most uncertain cells lost on pedestrians,
+farthest first missed the goal on pedestrians, and the mix passed the target but fell below random order later
+in the replay on Magnetic Tile; on KolektorSDD the thin defects cover almost no patch at the default size, so no
+order could be measured there.
 
 ## Evaluation
 

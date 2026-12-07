@@ -24,8 +24,9 @@ from continuous_learning.ml.families import Families
 from continuous_learning.ml.mask_predictions import REGIONS_FOLDER
 from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.promote import make_current
+from continuous_learning.ml.ranking import UNSURE
 from continuous_learning.ml.runner import Limits
-from continuous_learning.ml.versions import list_runs, read_answers, read_current, write_current
+from continuous_learning.ml.versions import list_runs, read_answers, read_current, read_order, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
@@ -376,3 +377,27 @@ def test_kept_patches_give_the_worker_a_cache_folder_and_bring_it_under_its_ceil
     write_current(kit.project_dir, SEGMENTATION, 1)
     assert kit.scheduler.wait(kit.predict().id, WAIT).state == "done"
     assert calls[-1] == sorted(found["taught"])
+
+
+def test_a_version_of_regions_keeps_the_most_useful_order_without_the_images_kept_to_measure(
+    kit, monkeypatch
+):
+    monkeypatch.setattr(segment, "WRITES_ORDER", True)
+    found = kit.populate(teach=8, unlabelled=3)
+    kept = kit.add_reference(2)
+    done = kit.scheduler.wait(kit.train(family_id="fake-semantic").id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    order = read_order(kit.project_dir, 1)
+    assert order is not None and sorted(image_id for image_id, _ in order) == sorted(found["unlabelled"])
+    assert {reason for _, reason in order} == {UNSURE} and not set(kept) & {image_id for image_id, _ in order}
+
+
+def test_no_order_is_kept_while_it_is_off_nor_for_a_version_of_objects(kit, monkeypatch):
+    assert segment.WRITES_ORDER is False  # the replay found no steady saving (docs/models/segmentation.md)
+    kit.populate(teach=6, unlabelled=2)
+    monkeypatch.setattr(segment, "WRITES_ORDER", True)
+    kit.scheduler.wait(kit.train().id, WAIT)
+    assert read_order(kit.project_dir, 1) is None
+    monkeypatch.setattr(segment, "WRITES_ORDER", False)
+    kit.scheduler.wait(kit.train(family_id="fake-semantic").id, WAIT)
+    assert read_order(kit.project_dir, 2) is None
