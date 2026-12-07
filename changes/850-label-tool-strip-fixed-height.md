@@ -1,0 +1,1 @@
+- Label (segmentation): the option strip keeps the height of two rows, so switching between Polygon, Brush and Eraser no longer moves or rescales the image (#850).
