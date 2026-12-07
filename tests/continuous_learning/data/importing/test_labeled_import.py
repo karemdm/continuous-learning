@@ -14,6 +14,7 @@ from continuous_learning.data.importing.labeled_import import (
     EXISTING,
     IGNORE,
     NEW,
+    UNLABELED,
     ClassChoice,
     Scan,
     build_plan,
@@ -24,6 +25,7 @@ from continuous_learning.data.importing.labeled_import import (
     shared_prefix,
     strip_prefix,
     submit_import_labeled,
+    suggest_class,
 )
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.groups import save_groups
@@ -159,6 +161,40 @@ def test_anomaly_preview_maps_names_to_normal_or_a_defect_class_never_a_new_clas
         assert by_name[name].class_id == normal.id
     for name in ("MT_Crack", "Scratch"):
         assert by_name[name].class_id == defect.id
+
+
+UNLABELED_FOLDERS = (
+    "_unlabeled",
+    "Unlabeled",
+    "unlabeled",
+    "UNLABELLED",
+    "Unknown",
+    "no label",
+    "No_Label",
+    "Sem rótulo",
+)
+
+
+@pytest.mark.parametrize("types", [["anomaly"], ["segmentation"]])
+@pytest.mark.parametrize("folder", UNLABELED_FOLDERS)
+def test_a_folder_that_says_the_images_have_no_label_is_proposed_as_unlabeled(stack, types, folder):
+    projects = stack[0]
+    pid = projects.create("Tiles", types=types).id
+    classes_of = projects.get(pid).classes_of(types[0])
+    assert suggest_class(classes_of, folder, folder).action == UNLABELED
+    assert (
+        suggest_class(classes_of, f"MT_{folder}", folder).action == UNLABELED
+    )  # with a shared prefix cut off
+
+
+def test_a_name_that_only_contains_the_word_is_not_unlabeled_and_a_class_of_that_name_wins(stack):
+    projects, _, _, classes, _ = stack
+    pid = projects.create("Tiles", types=["segmentation"]).id
+    assert suggest_class([], "Unknown defect", "Unknown defect").action == NEW
+    assert suggest_class([], "labeled", "labeled").action == NEW
+    unknown = classes.add(pid, "Unknown", annotation_type="segmentation")
+    found = suggest_class(projects.get(pid).classes_of("segmentation"), "unknown", "unknown")
+    assert found.action == EXISTING and found.class_id == unknown.id
 
 
 def test_anomaly_preview_uses_the_defect_class_that_has_the_name_of_the_folder(stack, tmp_path, dataset):
