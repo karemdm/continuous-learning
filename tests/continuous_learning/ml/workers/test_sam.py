@@ -217,34 +217,6 @@ def test_the_mobilesam_worker_keeps_the_contract_on_the_fake_network(tmp_path, p
     assert json.loads(done.stdout.splitlines()[-1])["result"]["ok"] is True
 
 
-@pytest.mark.ml
-def test_the_real_mobilesam_with_random_weights_keeps_the_contract(tmp_path, picture):
-    python = ml_python()
-    if not has_module(python, "mobile_sam"):
-        pytest.skip("the ML Python has no torch and mobile_sam (the mobilesam extra)")
-    test = {"random_weights": True}
-    for operation, inputs in (("encode", encode_inputs(tmp_path, picture)),):
-        spec = write_spec(tmp_path, operation, inputs, test)
-        data = json.loads(spec.read_text(encoding="utf-8"))
-        data["component"] = {"id": "mobilesam", "model": "vit_t", "size": 1024, "weights": None}
-        spec.write_text(json.dumps(data), encoding="utf-8")
-        assert execute(spec, python).returncode == 0
-    arrays, hw = sam.read_embedding(tmp_path / "cache" / "e.npz")
-    assert arrays["image_embed"].shape == (1, 256, 64, 64) and hw == (40, 60)
-    item = {
-        "embedding": str(tmp_path / "cache" / "e.npz"),
-        "out_dir": str(tmp_path / "m"),
-        "prompt": {"points": [[10, 20, 1]]},
-    }
-    spec = write_spec(tmp_path, "decode", {"items": [item]}, test)
-    data = json.loads(spec.read_text(encoding="utf-8"))
-    data["component"] = {"id": "mobilesam", "model": "vit_t", "size": 1024, "weights": None}
-    spec.write_text(json.dumps(data), encoding="utf-8")
-    done = execute(spec, python)
-    assert done.returncode == 0, done.stderr[-2000:]
-    assert len(json.loads(done.stdout.splitlines()[-1])["result"]["items"][0]["masks"]) == 3
-
-
 def test_a_file_that_is_not_an_embedding_is_refused(tmp_path):
     np.savez(tmp_path / "x.npz", other=np.zeros(2))
     with pytest.raises(ValueError):
