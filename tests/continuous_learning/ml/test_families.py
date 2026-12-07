@@ -196,6 +196,7 @@ def test_list_get_and_requires():
     assert [family.id for family in catalogue.select("segmentation")] == [
         "fake-instance",
         "fake-semantic",
+        "sem-matching-patchknn",
         "sem-memory-dense",
     ]
     assert catalogue.get("fake-memory").id == "fake-memory"
