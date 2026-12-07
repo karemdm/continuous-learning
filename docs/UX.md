@@ -645,6 +645,7 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   "45 boxes in this image" is only the live text for screen readers. Lock, Change class and the All | Yours |
   Suggestions chips with the sort are not built yet (the chips arrive with the suggestion review). The Classes tab
   starts right under its search field; only the footer ("Go to the next image after labeling") sits at the bottom.
+  At the end of the list a note under the strip says how many images are still not labeled (with a button to show them), that the job is done, or that every image is labeled; it is written again whenever the counts change while it is on screen.
 - **Queue** (built; left, collapsible with the rail button and its own Close, the choice is kept in the browser; open
   the first time only from 1600 px so a narrower window keeps the room for the image): follows the active type (an image
   is "done" per type); a horizontal filmstrip under the canvas from 768 to 1099 px and under the classes on phones.

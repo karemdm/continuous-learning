@@ -235,6 +235,7 @@ export async function mountLabel(root, project, signal, scope = null) {
   let retryLast = null;
   let recent = readRecent(project.id);
   let summaryTimer = null;
+  let endNote = false;  // true while the note on screen is the end of the list: it is written again when the counts change
   let autoAdvance = readSetting(AUTO_KEY, "on") !== "off";
 
   const progress = createLabelProgress({ classes, legend: false });
@@ -736,6 +737,9 @@ export async function mountLabel(root, project, signal, scope = null) {
     queue.setLabel(image.id, classId === null ? null : { class_id: classId, source, rev: session.cached(image.id)?.rev ?? 0 });
     progress.update(summary);
     picker.setCounts(counts);
+    if (endNote) {
+      showEnd();
+    }
     if (queue.current()?.id === image.id) {
       picker.setCurrent(classId);
       paintCurrent();
@@ -758,6 +762,9 @@ export async function mountLabel(root, project, signal, scope = null) {
       summary = await readSummary();
       progress.update(summary);
       picker.setCounts(summary.per_class);
+      if (endNote) {
+        showEnd();
+      }
       review = (await readReview()) ?? review;
       reviewFilter.setCounts(review, loadedModel);
       paintLegend();
@@ -840,6 +847,7 @@ export async function mountLabel(root, project, signal, scope = null) {
    * @param {{label: string, onClick: Function}} [action] - a button.
    */
   function showNote(text, action) {
+    endNote = false;
     const note = q("#label-note");
     note.hidden = text === null;
     note.replaceChildren(...(text === null ? [] : [el("span", { text }), action ? el("button", { type: "button", class: "btn btn-secondary", text: action.label, onclick: action.onClick }) : null].filter(Boolean)));
@@ -1154,6 +1162,14 @@ export async function mountLabel(root, project, signal, scope = null) {
       }
       return;
     }
+    showEnd();
+  }
+
+  /**
+   * Say that the list ended, from the counts now: how many images are still not labeled, that the job is done, or
+   * that everything is. The note follows the counts while it is on screen (`endNote`).
+   */
+  function showEnd() {
     if (summary.unlabeled > 0) {
       showNote(t("ui.label.end.more", { count: summary.unlabeled }), filter.kind === "unlabeled" ? { label: t("ui.label.end.reload"), onClick: () => queue.reload(filter) } : { label: t("ui.label.end.show_unlabeled"), onClick: () => { filter = withClassIds({ kind: "unlabeled", classIds: [] }, classIds); filters.set(filter); queue.reload(filter); } });
     } else if (scope?.job != null) {
@@ -1165,6 +1181,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     } else {
       showNote(t("ui.label.end.done"), { label: t("ui.label.go_data"), onClick: () => { window.location.hash = sectionHref("data"); } });
     }
+    endNote = true;
   }
 
   /**
