@@ -239,7 +239,6 @@ and the number of exported images of each).
   trash/<id>-<time>/          deleted projects, recoverable by hand (their images stay in store/)
   settings.json               {language, theme, hotkeys, ml_python, limits, weights_cache, disk_budget_gb}
   queue.json                  {format_version, jobs}: waiting, running and the last 200 finished jobs
-  registry.log.jsonl          promotion and rollback events of ALL projects (append-only)
   store/<id[:2]>/<image_id>.<ext>   original images, content-addressed, one copy per workspace
   store/masks/<id[:2]>/<mask_id>.<ext>   segmentation masks found next to images, same idea (never listed as images)
   tmp/upload-*/               browser uploads while they are imported (removed after)
@@ -961,11 +960,10 @@ mask mAP50; semantic mIoU; anomaly image AUROC (AUPRO informative). Fixed before
 - Changing the class set, merging (sum of columns) and deleting a class (needs a destination) are all tested.
 - First version: the verdict is informative only (the baseline is "no model").
 
-**Promotion**: `POST .../promote` requires `confirm=true`; with "Worse" or "Not enough data" it also requires
-`force=true` and a reason text, recorded in `registry.log.jsonl`. **No code path promotes by itself**: a rule
-test greps for `promote(` outside the router and `registry.py`. **Rollback** moves `current.json` to the
-previous `history` item or a chosen `n`; nothing is deleted; event logged. A version can be deleted only if it is
-not `current` and not in another model's `parent` chain.
+**Making a version current**: `POST .../models/{n}/current` (`ml/promote.py`, `make_current`) records the choice
+in `models/current.json` (`write_current` in `ml/versions.py`) and queues the job that writes its answers as
+suggestions. **No code path does it by itself.** Choosing an earlier version again is the same call; nothing is
+deleted. A version can be deleted only if it is not the current one.
 
 ---
 
@@ -1537,7 +1535,7 @@ Short rationales behind the choices that shape the architecture.
 | Light core, ML in subprocess workers | Fast install and CI; crashes and RAM are isolated; the workers can pin their own versions. scikit-learn is only a test oracle |
 | One JSON per label with `rev` | Small atomic autosave and several browser tabs without rewriting a big file |
 | One heavy job per device lane, no preemption | Responsive UI and predictable resources |
-| Promotion never automatic | Regression control: `force` needs a reason, logged append-only; rollback only moves a pointer |
+| Making a version current is never automatic | Regression control: a person chooses it; choosing an earlier version again only moves a pointer |
 | Own annotation tool | The loop needs latency under 100 ms; exchange with other tools is by standard files (CVAT, COCO, YOLO) |
 | Original images stored once per workspace | The same bytes in two projects cost one file; thumbnails are plain cache; a project keeps only its index |
 | Warm worker deferred | Statefulness and RAM risk; only if `bench` shows frequent embedding of few images |

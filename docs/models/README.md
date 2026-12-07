@@ -30,31 +30,29 @@ that use the same component at the same preprocessing share one cache.
 
 ### 1.1 Overview of families
 
-Status: **available** means the family can be used in the application today; **planned** means it is designed
-but not built. Seven families are available, `cls-memory-dinov2`, `cls-memory-dinov3`, `cls-memory-siglip2` and `cls-memory-timm`
-(classification by examples on DINOv2, DINOv3, SigLIP 2 or ConvNeXt / EfficientNet embeddings,
-[classification.md](classification.md#the-family-cls-memory-dinov2-available),
-[classification.md](classification.md#the-family-cls-memory-dinov3-available),
-[classification.md](classification.md#the-family-cls-memory-siglip2-available) and
-[classification.md](classification.md#the-family-cls-memory-timm-available)), `cls-finetune-timm`
-(classification by fine-tuning EfficientNet-B0 or DINOv2 ViT-S/14,
-[classification.md](classification.md#the-family-cls-finetune-timm-available)), `cls-finetune-dinov2`
-(fine-tuning DINOv2 ViT-B/14 with LoRA or its last blocks,
-[classification.md](classification.md#the-family-cls-finetune-dinov2-available)) and `det-matching-ntt` (detection
-by example with SAM 2.1 and DINOv2, no training, [detection.md](detection.md#families)), `sem-memory-dense`
-(regions by example on DINOv2 patches, [segmentation.md](segmentation.md#the-family-sem-memory-dense-available)), `sem-matching-patchknn`
-(the same patches voted by their nearest labelled patches, [segmentation.md](segmentation.md#the-family-sem-matching-patchknn-available)), and
-the helper
-`int-sam21` (click-to-segment with SAM 2.1, [interactive.md](interactive.md#click-to-segment-int-sam21)); the others are what the next
-model features will use. What exists
-is the plumbing they run on (section 2): manifests and their validator, the catalogue with a status per
-computer, the device probe, one queue lane per device, the worker protocol and runner, the test family
-`fake-memory`, which embeds with a hash of the bytes and needs no PyTorch, the test family `fake-detect`, which
-predicts boxes around the mean box of each class from a hash of the bytes (NumPy only, so the detection path runs
-without PyTorch), the test families `fake-instance` and `fake-semantic`, which do the same for the masks and
-regions of segmentation, and the shared networks: the components `dinov2`, `dinov3`, `siglip2`, `convnext`, `efficientnet` and `sam21` (SAM 2.1)
-with their consented weights download, the embed job, the workspace embedding cache, the
-near-duplicate groups and `continuous-learning bench` ([classification.md](classification.md#backbone-and-embeddings)).
+Every family below has a manifest and a worker and can be used in the application. Those marked experimental
+(`maturity` in the manifest) are offered under "More families". The families with a card are listed in the
+table; the shared networks are **components** (`dinov2`, `dinov3`, `siglip2`, `convnext`, `efficientnet`, `sam21`, `owlv2`,
+`rfdetr`, `dfine`) with their consented weights download.
+
+- Classification by examples: `cls-memory-dinov2`, `cls-memory-dinov3`, `cls-memory-siglip2` and `cls-memory-timm` (DINOv2, DINOv3, SigLIP 2 or
+  ConvNeXt / EfficientNet embeddings, [classification.md](classification.md#the-family-cls-memory-dinov2-available)).
+- Classification by fine-tuning: `cls-finetune-timm` (EfficientNet-B0 or DINOv2 ViT-S/14) and `cls-finetune-dinov2`
+  (DINOv2 ViT-B/14 with LoRA or its last blocks).
+- Detection: `det-matching-ntt` (by example with SAM 2.1 and DINOv2, no training), `det-matching-owlv2`,
+  `det-finetune-rfdetr`, `det-finetune-dfine` and `det-derived-regions`, see [detection.md](detection.md#families).
+- Regions: `sem-memory-dense` (DINOv2 patches) and `sem-matching-patchknn` (the same patches voted by their nearest
+  labelled patches), see [segmentation.md](segmentation.md).
+- Anomaly: `ano-anomalydino`, see [anomaly.md](anomaly.md).
+- Helper: `int-sam21` (click-to-segment with SAM 2.1, [interactive.md](interactive.md#click-to-segment-int-sam21)).
+- Test families that need no PyTorch: `fake-memory`, which embeds with a hash of the bytes, `fake-detect`, which
+  predicts boxes around the mean box of each class, and `fake-instance` and `fake-semantic`, which do the same for
+  the masks and regions of segmentation.
+
+The plumbing they run on is in section 2: manifests and their validator, the catalogue with a status per
+computer, the device probe, one queue lane per device, the worker protocol and runner, the embed job, the workspace
+embedding cache, the near-duplicate groups and `continuous-learning bench`
+([classification.md](classification.md#backbone-and-embeddings)).
 
 Licence column: code / weights. "Research only" licences are accepted (the project is research, non-commercial) and
 recorded in every model card. Gated = needs a token kept in the OS keyring and an explicit licence acceptance.
@@ -69,10 +67,13 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Classification | finetune | DINOv2 ViT-B/14, LoRA or last blocks + linear head | Apache-2.0 | slow, warned | LoRA, rank 8 | available |
 | Detection | derived | connected components of the maps of a region version (`det-derived-regions`) | inherits its source | good | every device, experimental | available |
 | Detection | matching | SAM 2.1 + DINOv2 (No-Time-to-Train style) | Apache-2.0 | batch only | GPU, few boxes | available |
-| Detection | matching | OWLv2 B/16 or L/14 image-conditioned, no text (`det-matching-owlv2`) | Apache-2.0 | batch only | GPU, experimental | in progress |
-| Detection | finetune | RF-DETR Nano to Large (`det-finetune-rfdetr`) | Apache-2.0 (XL/2XL: PML 1.0, not offered) | Nano, warned | GPU and CPU once there are enough boxes | in progress |
-| Detection | finetune | D-FINE Nano to X-Large (`det-finetune-dfine`) | Apache-2.0 (COCO weights only) | Nano, warned | GPU and CPU once there are enough boxes | in progress |
+| Detection | matching | OWLv2 B/16 or L/14 image-conditioned, no text (`det-matching-owlv2`) | Apache-2.0 | batch only | GPU, experimental | available (experimental) |
+| Detection | finetune | RF-DETR Nano to Large (`det-finetune-rfdetr`) | Apache-2.0 (XL/2XL: PML 1.0, not offered) | Nano, warned | GPU and CPU once there are enough boxes | available (experimental) |
+| Detection | finetune | D-FINE Nano to X-Large (`det-finetune-dfine`) | Apache-2.0 (COCO weights only) | Nano, warned | GPU and CPU once there are enough boxes | available (experimental) |
 | Anomaly | normal_only | AnomalyDINO (patch k-NN on DINOv2) | Apache-2.0 | good at 448 px | GPU and CPU | available |
+| Segmentation | memory | DINOv2 patches + dense head (`sem-memory-dense`) | Apache-2.0 | good at 448 px | ViT-B/14 on GPU, ViT-S/14 on CPU | available |
+| Segmentation | matching | DINOv2 patches voted by their nearest labelled patches (`sem-matching-patchknn`) | Apache-2.0 | good at 448 px | ViT-B/14 on GPU, ViT-S/14 on CPU | available |
+| Interactive | none | click-to-segment with SAM 2.1 (`int-sam21`) | Apache-2.0 | good | Hiera-S on GPU, Hiera-T on CPU | available |
 
 Never integrated: DINOv2 XRay-DINO and Cell-DINO weights (FAIR Noncommercial), cloud-only detectors (DINO-X, T-Rex2,
 Grounding DINO 1.5/1.6: data would leave the machine). Ultralytics YOLO-seg (AGPL-3.0) and Matcher (academic only) are
@@ -146,8 +147,7 @@ src/continuous_learning/ml/
   model_export.py            the ml_export_model job: ONNX + model.json in a folder (fine-tuned classifier or detector, or memory with its head)
   bench.py                   continuous-learning bench: images/s and peak RAM
   families/<family_id>/
-    manifest.json            declaration (section 2.1)
-    worker.py                implementation (section 2.3); imports torch and its own dependencies
+    manifest.json            declaration (section 2.1); its "worker" field points to the module in workers/ that runs it
     README.md                short card: method, sources, licence, limits
 ```
 
@@ -195,7 +195,7 @@ components and the shared contract tests of the other functionalities (section 2
   ],
   "params": { "...": "section 2.2" },
   "maturity": "proven",
-  "worker": "worker.py"
+  "worker": "../../workers/backbone.py"
 }
 ```
 
@@ -219,7 +219,7 @@ components and the shared contract tests of the other functionalities (section 2
 | `group` | The family the picker shows the network under: `dino`, `clip`, `distilled`, `cnn`, `domain` or `other` (the closed list `GROUPS` of `ml/families.py`; a manifest without it is `other`). Its name and its line on when to use it are the texts `ui.models.group.<id>.name` and `.when` |
 | `recommended_for` | The device kinds (`cpu`, `mps`, `cuda`) on which this is the recommended network of its functionality; at most one per functionality and device kind, never a research-only or gated one (tested) |
 | `provides_scores` | Required in a family that produces `region_probs`: `true` when they are real per-pixel probabilities, `false` for hard masks (the planes are 0 or 1). The core exposes it (`GET /api/families`), so the review shows the threshold slider and the region levels only when it is `true`; `true` is refused in a family that does not produce regions |
-| `worker` | The worker module, relative to the family folder (default `worker.py`); it must lie inside `ml/` |
+| `worker` | The worker module (section 2.3), relative to the family folder, as `../../workers/det_finetune.py` (default `worker.py` in the folder); it must lie inside `ml/`; it imports torch and its own dependencies |
 
 Allowed values: `approach` in `memory`, `matching`, `finetune`, `normal_only`, `derived`, `none`; `needs.data` in
 section 2.4; `produces` in section 2.3.2 plus `embeddings`; `operations` keys in `embed`, `fit`, `predict`,
@@ -287,7 +287,7 @@ also reports `family`, `family_version` and the sha256 of the worker file. The s
 ```json
 {
   "protocol": 1, "job": "j0042", "op": "fit", "family": "det-finetune-rfdetr", "family_version": 1,
-  "worker": "<package>/ml/families/det-finetune-rfdetr/worker.py", "variant": "base",
+  "worker": "<package>/ml/workers/det_finetune.py", "variant": "base",
   "params": {"resolution": 560, "epochs": 30, "lr": 0.0001},
   "device": "cuda:0", "threads": 0, "seed": 1234,
   "inputs": {"dataset": "dataset.jsonl", "classes": ["c001", "c003"], "parent_weights": null},
@@ -418,7 +418,7 @@ are unknown, never negatives (open world, ARCHITECTURE.md 3.2).
      never `continuous_learning`; `tests/rules/test_workers_isolated.py` checks this by AST.
    - One heavy job per device lane, whatever the family (no family may bypass the queue).
 
-**Adding a family** = a new folder with `manifest.json`, `worker.py`, `README.md` and the contract tests, plus
+**Adding a family** = a new folder with `manifest.json` (its `worker` field names the module in `ml/workers/`), `README.md` and the contract tests, plus
 i18n keys and, if new, an extra in `pyproject.toml`. The registry, queue, verdict, review and UI need no change.
 A `memory` classification family on a new backbone is smaller still: a component file (`ml/components/<id>.json`,
 weights pinned by commit and SHA-256, the pooling in `output.token`) run by the shared backbone worker, and a
