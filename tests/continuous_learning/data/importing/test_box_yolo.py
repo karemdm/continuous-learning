@@ -56,6 +56,15 @@ def test_a_yolo_seg_folder_is_read_as_boxes_only_when_asked(tmp_path, make_image
     assert [box.name for box in read.images[0].boxes] == ["Crack"]
     assert read.images[0].boxes[0].bbox == pytest.approx((0.1, 0.1, 0.8, 0.8))
     assert read.images[0].refused == []
+    assert refused.polygons == 1 and read.polygons == 1  # counted whether read or not
+
+
+def test_a_yolo_folder_of_boxes_has_no_polygons(tmp_path, make_image):
+    root = tmp_path / "det"
+    root.mkdir()
+    make_image(root / "a.jpg", seed=1, size=SIZE)
+    (root / "a.txt").write_text("0 0.5 0.5 0.2 0.2\n0 0.5 0.5 0.2 0.2 0.9\nbad\n", encoding="utf-8")
+    assert scan_yolo(root).polygons == 0
 
 
 def test_the_label_is_next_to_the_image_or_in_the_mirrored_labels_folder(tmp_path):

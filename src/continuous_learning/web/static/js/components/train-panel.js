@@ -70,13 +70,15 @@ function moreChips(rest) {
 }
 
 /**
- * Make the list of the examples per class, each with its swatch and name; past 12 classes it shows the first 12 and "+N".
+ * Make the list of the examples per class, each with its swatch and name, the class with most examples first (equal
+ * counts keep the order of the classes); past 12 classes it shows the first 12 and "+N".
  * @param {Array<{id: string, name: string, color: string}>} classes - the classes of the type.
  * @param {Object<string, number>} perClass - examples by class id.
  * @returns {HTMLElement} the list.
  */
 export function examplesList(classes, perClass) {
-  const items = classes.filter((item) => (perClass[item.id] ?? 0) > 0).map((item) => classChip(item, perClass[item.id]));
+  const counted = classes.filter((item) => (perClass[item.id] ?? 0) > 0);
+  const items = counted.sort((a, b) => perClass[b.id] - perClass[a.id]).map((item) => classChip(item, perClass[item.id]));
   const shown = items.length > MAX_CHIPS ? [...items.slice(0, MAX_CHIPS), moreChips(items.slice(MAX_CHIPS))] : items;
   return el("ul", { class: "class-chips" }, ...shown);
 }

@@ -593,6 +593,9 @@ function openPreview(project, state, first, onStarted, tasks) {
         ? t("ui.shapeimport.facts", { images: formatNumber(data.images), withShapes: formatNumber(data.with_shapes), withoutShapes: formatNumber(data.without_shapes), masks: t("ui.shapeimport.count_masks", { count: data.masks }), polygons: t("ui.shapeimport.count_polygons", { count: data.polygons }), count: data.groups.length })
         : t("ui.boximport.facts", { images: formatNumber(data.images), withBoxes: formatNumber(data.with_boxes), withoutBoxes: formatNumber(data.without_boxes), boxes: formatNumber(data.boxes), count: data.groups.length });
     paintNotes();
+    if (polygonsField) {
+      polygonsField.hidden = !(data.polygons > 0);  // the option is only for a folder that has polygons
+    }
     // Nothing would be imported: no image (#331), or only polygons that are left out (#825).
     handle.element.querySelector(".dialog-foot .btn-primary").disabled = data.images === 0 || onlyShapes(data);
     for (const part of [table.element, summary, advanced, listedField]) {

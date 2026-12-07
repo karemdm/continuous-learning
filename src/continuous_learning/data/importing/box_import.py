@@ -154,6 +154,7 @@ class BoxPreview:
         ambiguous: the images listed whose name matches more than one file, up to ``MISSING_KEPT``.
         ambiguous_count: how many.
         orphans: label files of a YOLO folder with no image next to them.
+        polygons: lines of a YOLO folder that are polygons (0 when it has none or for another format).
     """
 
     format: str
@@ -175,6 +176,7 @@ class BoxPreview:
     ambiguous: list[str] = field(default_factory=list)
     ambiguous_count: int = 0
     orphans: int = 0
+    polygons: int = 0
 
 
 @dataclass(frozen=True)
@@ -490,6 +492,7 @@ def build_box_preview(
         ambiguous=scan.ambiguous[:MISSING_KEPT],
         ambiguous_count=len(scan.ambiguous),
         orphans=scan.orphans,
+        polygons=scan.polygons,
     )
 
 

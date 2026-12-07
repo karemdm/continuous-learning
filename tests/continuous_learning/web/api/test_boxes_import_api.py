@@ -136,10 +136,11 @@ def test_without_the_option_the_images_stay_in_progress(client, pid, coco):
 def test_the_preview_of_a_yolo_seg_folder_offers_the_box_around_each_polygon(client, pid, yolo_seg):
     refused = preview(client, pid, yolo_seg, format="yolo").json()
     assert (refused["images"], refused["boxes"], refused["with_boxes"]) == (2, 0, 0)
-    assert refused["refused"] == {"box_shape": 2}
+    assert refused["refused"] == {"box_shape": 2} and refused["polygons"] == 2
     asked = preview(client, pid, yolo_seg, format="yolo", polygons_as_boxes=True).json()
     assert (asked["images"], asked["boxes"], asked["with_boxes"], asked["refused"]) == (2, 2, 2, {})
     assert [(item["name"], item["boxes"]) for item in asked["groups"]] == [("Crack", 2)]
+    assert asked["polygons"] == 2  # still offered once ticked
 
 
 def test_importing_a_yolo_seg_folder_as_boxes_keeps_the_box_around_each_polygon(client, pid, yolo_seg):
