@@ -240,7 +240,15 @@ def test_the_catalogue_finds_by_id_variant_or_alias(fake_components):
         catalogue.get("siglip2"),
         catalogue.get("siglip2").variant("vitb16"),
     )
-    assert catalogue.requires() == ["mobile_sam", "sam2", "scipy", "timm", "torch", "torchvision", "transformers"]
+    assert catalogue.requires() == [
+        "mobile_sam",
+        "sam2",
+        "scipy",
+        "timm",
+        "torch",
+        "torchvision",
+        "transformers",
+    ]
     with pytest.raises(ComponentNotFound):
         catalogue.find("nothing")
     with pytest.raises(ComponentNotFound):
