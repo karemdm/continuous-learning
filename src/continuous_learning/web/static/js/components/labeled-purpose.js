@@ -116,7 +116,10 @@ export function createPurposeChooser({ onChange, anomaly = false }) {
     numberField.hidden = purpose !== "teach_some";
     note.textContent = purpose === "teach_all" ? t("ui.labeled.purpose.teach_all.warning") : t("ui.labeled.purpose.hidden_note");
     const split = splitCounts(totals, purpose, perClass, limit, teachKeys);
-    total.textContent = t("ui.labeled.purpose.total", { taught: formatNumber(split.taught), reference: formatNumber(split.reference) });
+    total.textContent = t("ui.labeled.purpose.total", {
+      taught: t("ui.labeled.purpose.teach_count", { count: split.taught }),
+      reference: t("ui.labeled.purpose.keep_count", { count: split.reference }),
+    });
     const labels = { class: t("ui.labeled.purpose.col.class"), taught: t("ui.labeled.purpose.col.taught"), reference: t("ui.labeled.purpose.col.reference") };
     for (const cell of head.children) {
       cell.textContent = labels[cell.dataset.col];

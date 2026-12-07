@@ -116,6 +116,8 @@ class BoxGroup:
         images: images that have at least one.
         example: the file name of the first such image, to recognise the group.
         suggestion: the proposed mapping.
+        drawn: images the draw of what teaches counts for this name: the ones where it is the rarest name
+            (each image is in one group, as in the apply), so the groups add up to the images with boxes.
     """
 
     name: str
@@ -124,6 +126,7 @@ class BoxGroup:
     images: int
     example: str
     suggestion: Suggestion
+    drawn: int = 0
 
 
 @dataclass(frozen=True)
@@ -419,6 +422,24 @@ def _lists_all(entry: ImageBoxes, has_kept: bool) -> bool:
     return not entry.refused and (has_kept or not entry.boxes)
 
 
+def _drawn_per_name(keys_by_image: Sequence[set[str]]) -> Counter[str]:
+    """Count, per name, the images the draw of what teaches counts for it: where it is the rarest name.
+
+    This is the rule of the apply (``_rarest``), so the preview can say how many images teach and how many
+    are kept to measure as the apply will.
+
+    Args:
+        keys_by_image: the names (normalised) of the usable boxes of each image with boxes.
+
+    Returns:
+        The images per name; the counts add up to the number of images.
+    """
+    count: Counter[str] = Counter()
+    for keys in keys_by_image:
+        count.update(keys)
+    return Counter(min(keys, key=lambda name: (count[name], name)) for keys in keys_by_image)
+
+
 def build_box_preview(
     scan: BoxScan, classes: Sequence[ProjectClass], use_prefix: bool = False, all_listed: bool = True
 ) -> BoxPreview:
@@ -438,6 +459,7 @@ def build_box_preview(
     first: dict[str, str] = {}
     refused: Counter[str] = Counter()
     with_boxes = complete = clipped = 0
+    keys_by_image: list[set[str]] = []
     for entry in scan.images:
         refused.update(entry.refused)
         usable = [box for box in entry.boxes if not is_outside(box.bbox) and not has_no_area(box.bbox)]
@@ -458,6 +480,9 @@ def build_box_preview(
             if key not in seen:
                 seen.add(key)
                 names[key][2] = int(names[key][2]) + 1
+        if seen:
+            keys_by_image.append(seen)
+    drawn = _drawn_per_name(keys_by_image)
     prefix = shared_prefix([str(item[0]) for item in names.values()])
     groups = []
     for key, (name, boxes, images) in names.items():
@@ -470,6 +495,7 @@ def build_box_preview(
                 int(images),
                 first[key],
                 suggest_class(classes, str(name), label),
+                drawn[key],
             )
         )
     return BoxPreview(

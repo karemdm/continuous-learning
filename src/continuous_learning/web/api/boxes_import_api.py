@@ -50,6 +50,7 @@ class BoxGroupOut(BaseModel):
     images: int
     example: str
     suggestion: SuggestionOut
+    drawn: int = 0
 
 
 class BoxPreviewOut(BaseModel):
@@ -115,6 +116,7 @@ def group_out(group: BoxGroup) -> BoxGroupOut:
         boxes=group.boxes,
         images=group.images,
         example=group.example,
+        drawn=group.drawn,
         suggestion=SuggestionOut(
             action=suggestion.action, class_id=suggestion.class_id, name=suggestion.name
         ),
