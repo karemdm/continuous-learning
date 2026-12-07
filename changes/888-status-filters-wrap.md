@@ -1,0 +1,1 @@
+- Label (boxes) on a phone: the status filters of the Labeled tab wrap onto a second row, so the last one (No object) is no longer cut off without a cue (#888).

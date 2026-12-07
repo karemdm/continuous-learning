@@ -730,7 +730,7 @@ classes marked "not here", and the counts add up to the images in scope:
   deliberate act: it teaches the model that there is nothing in the image.
 
 **Labeled** is In progress + Complete + No object (the images the export writes). Under it, a row of chips `All | In progress |
-Complete | No object` with counts (28 px, 36 on touch; on a phone a one-row scroller with 40 px targets); the selected chip has the
+Complete | No object` with counts (28 px, 36 on touch; on a phone the chips wrap onto a second row, with 40 px targets, so the last one is never cut); the selected chip has the
 brand fill and border, a polite live region says "Complete, 45 images." and one dismissable line says "Complete and No object teach the
 model. In progress does not count as background." The thumbnail mark is a half-filled circle (In progress, warning colour), a check
 (Complete, ok colour) or an empty circle (No object); the icon is never alone, the tooltip and the aria text say the state. Empty

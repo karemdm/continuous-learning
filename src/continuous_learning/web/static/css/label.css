@@ -1074,7 +1074,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .review-source { block-size: 44px; }
   .review-show { min-block-size: 44px; min-inline-size: 64px; }
   .review-levels .chip-level { min-block-size: 36px; }
-  .review-statuses { flex-wrap: nowrap; overflow-x: auto; min-inline-size: 0; max-inline-size: 100%; }
+  .review-statuses { min-inline-size: 0; max-inline-size: 100%; }  /* wraps onto a second row: a scroller hid the last chip with no cue (#888) */
   .review-statuses .chip-status { min-block-size: 40px; flex: none; }
   .answer-buttons .btn { min-block-size: 44px; }
   .review-order-select { min-block-size: 44px; }
