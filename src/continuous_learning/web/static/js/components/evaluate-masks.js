@@ -148,6 +148,15 @@ function drawTiles(measure) {
 }
 
 /**
+ * Pick the words of the table per class: a region version counts images and pixels, a mask version images and masks.
+ * @param {boolean} regions - the measure is of regions.
+ * @returns {{caption: string, short: string}} the keys of the caption and of the row under the floor.
+ */
+export function classWords(regions) {
+  return regions ? { caption: "ui.evaluate.mask.classes_caption_regions", short: "ui.evaluate.mask.row_short_regions" } : { caption: "ui.evaluate.mask.classes_caption_masks", short: "ui.evaluate.mask.row_short_masks" };
+}
+
+/**
  * Draw the table per class.
  * @param {Object} measure - the measure of the card.
  * @param {Array<Object>} classes - the classes of the type.
@@ -155,14 +164,15 @@ function drawTiles(measure) {
  */
 function drawClasses(measure, classes) {
   const regions = isRegions(measure);
+  const words = classWords(regions);
   const first = regions ? "iou" : "ap50";
   const second = regions ? "dice" : "recall";
   const rows = (measure.classes ?? []).map((row) => {
-    const main = row[first] ? el("td", { class: "num", text: boxRange(row[first]) }) : el("td", { class: "num" }, el("span", { class: "short-cell" }, el("span", { class: "ring-dashed", "aria-hidden": "true" }), el("span", { text: t("ui.evaluate.box.row_short", { n: formatNumber(regions ? row.images : row.instances), floor: measure.floor }) })));
+    const main = row[first] ? el("td", { class: "num", text: boxRange(row[first]) }) : el("td", { class: "num" }, el("span", { class: "short-cell" }, el("span", { class: "ring-dashed", "aria-hidden": "true" }), el("span", { text: t(words.short, { n: formatNumber(regions ? row.images : row.instances), floor: measure.floor }) })));
     return el("tr", {}, el("td", {}, classChip(classOf(classes, row.class))), el("td", { class: "num", text: formatNumber(row.images) }), el("td", { class: "num", text: formatNumber(regions ? row.pixels : row.instances) }), main, el("td", { class: "num", text: row[second] ? boxRange(row[second]) : "–" }));
   });
   const head = ["ui.evaluate.class", "ui.evaluate.images", regions ? "ui.evaluate.mask.pixels" : "ui.evaluate.mask.masks", regions ? "ui.evaluate.region.iou" : "ui.evaluate.box.ap", regions ? "ui.evaluate.region.dice" : "ui.evaluate.box.recall"];
-  return el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.box.classes_caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: index === 0 ? null : "num", text: t(key) })))), el("tbody", {}, ...rows)));
+  return el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t(words.caption) }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: index === 0 ? null : "num", text: t(key) })))), el("tbody", {}, ...rows)));
 }
 
 /**
