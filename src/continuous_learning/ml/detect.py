@@ -917,6 +917,7 @@ def run_train(
     if calibration["status"] != LIKELY_OK:  # what is missing, as a hint for the screen
         counted = sum(1 for line in [*trained_on, *validation] if line["complete"] or line["absent"])
         calibration["more_images"] = missing_images(*outcomes, counted)
+        calibration["images_left"] = len(targets)  # the images that can still be labelled
     number = reserve_number(project_dir)
     answers = answers_from(nms, choice, threshold, number, context.job_id)
     rechecked = answers_from(to_recheck, choice, threshold, number, context.job_id)

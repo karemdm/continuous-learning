@@ -164,7 +164,7 @@ def missing_images(scores: np.ndarray, right: np.ndarray, images: int) -> int | 
     from it up keep their share of right boxes and their share of all the boxes, and grow with the images at
     the rate measured so far (counted boxes per image marked complete); the smallest number of
     images that brings one of them to the rule of ``score_calibration`` wins. It is the most favourable case
-    (the best part of the ranking kept as it is), so the screen says "at least about".
+    (the best part of the ranking kept as it is), so the screen calls it an estimate.
 
     Args:
         scores: the scores of the calibration boxes whose outcome is known.

@@ -3184,6 +3184,17 @@ def test_the_label_of_boxes_explains_an_empty_list_and_keeps_the_review_compact(
     assert "max-block-size: 46vh" not in css
 
 
+def test_the_hint_of_the_missing_images_is_an_estimate_and_says_when_the_project_has_too_few():
+    threshold = read_static("js", "components", "box-threshold.js")
+    assert "more > left" in threshold and "ui.boxreview.likely.beyond" in threshold
+    for language in ("pt", "en"):
+        path = STATIC_DIR.parents[1] / "i18n" / f"{language}.json"
+        words = json.loads(path.read_text(encoding="utf-8"))
+        assert "ui.boxreview.likely.beyond" in words
+        assert "pelo menos" not in words["ui.boxreview.likely.more.other"]
+        assert "at least" not in words["ui.boxreview.likely.more.other"]
+
+
 def test_the_type_switch_stays_on_phones_as_a_row_of_the_top_bar():
     css = read_static("css", "shell.css")
     assert ".topbar-help { display: none; }" in css

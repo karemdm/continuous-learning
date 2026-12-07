@@ -1,0 +1,1 @@
+- Label (boxes): the hint of the images missing for Likely says "about N" as an estimate that changes with each version, and says when the project probably holds too few images (#691).
