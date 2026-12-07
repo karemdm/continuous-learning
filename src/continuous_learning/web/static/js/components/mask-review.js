@@ -539,17 +539,18 @@ export function createMaskReview({ host, projectId, type, session, classOf, imag
       showToast(t("ui.label.undo.nothing"));
       return;
     }
+    undoable.delete(id);  // at once: a second press while this one is on its way has nothing left to take back (it would send a revision that is already old)
     await (chains.get(id) ?? Promise.resolve());
     try {
       await session.flush();
       const state = session.state(id) ?? (await session.load(id));
       const out = await api(`${base}/suggestions/${id}/undo`, { method: "POST", body: { rev: state.rev }, quiet: true });
-      undoable.delete(id);
       onSaved(id, session.adopt(id, out));
       announce(t("ui.label.undo.done"));
       reader.forget(id);
       await open(id);
     } catch (error) {
+      undoable.add(id);
       showToast(t("ui.label.undo.failed", { reason: errorText(error) }), { kind: "error" });
       await refresh(id);
     }

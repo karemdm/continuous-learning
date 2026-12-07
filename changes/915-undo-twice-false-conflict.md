@@ -1,0 +1,1 @@
+- Label (boxes and masks): pressing Ctrl+Z twice quickly after answering a suggestion no longer says the label was changed by another person; the second press says there is nothing to undo (#915).
