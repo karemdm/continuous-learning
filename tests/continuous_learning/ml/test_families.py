@@ -169,7 +169,7 @@ def test_a_family_id_seen_twice_is_damaged():
     catalogue = Families(roots=(FAMILIES_DIR, FAMILIES_DIR))
     assert [item.reason for item in catalogue.damaged] == [
         "repeats another family"
-    ] * 21  # every in-tree family
+    ] * 22  # every in-tree family
 
 
 def test_list_get_and_requires():
@@ -199,6 +199,7 @@ def test_list_get_and_requires():
         "fake-semantic",
         "ins-derived-boxsam",
         "sem-finetune-unet",
+        "sem-matching-insid3",
         "sem-matching-patchknn",
         "sem-memory-dense",
     ]

@@ -1,0 +1,1 @@
+- Segmentation family sem-matching-insid3: regions by class prototypes on frozen DINOv3 patches, in the style of INSID3 (experimental; DINOv3 License recorded in the card).

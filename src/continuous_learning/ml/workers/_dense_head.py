@@ -8,8 +8,9 @@ rest, so it can be tested without torch:
   of each class in each patch. A patch learns the class that covers at least ``patch_label_threshold`` of it;
   a more mixed patch is left out. Every image of the dataset view is marked complete, so its background is a
   real negative.
-- **Head** (``fit_head``, ``head_probs``): a softmax over the background and the classes, either a logistic
-  regression or a one-layer MLP, on the standardised tokens, fitted by Adam with a small weight decay. Each
+- **Head** (``fit_head``, ``head_probs``): a softmax over the background and the classes, a logistic
+  regression, a one-layer MLP (both fitted by Adam with a small weight decay) or the prototypes of the labels
+  (the mean token of each label, nothing fitted), on the standardised tokens. Each
   class weighs by the inverse of its share of the patches (class imbalance; capped at ``MAX_CLASS_WEIGHT``).
 - **Thresholds** (``calibrate``, ``remap``): on the support only, the images are split in folds by image, a
   head is fitted without each fold and scores it; each class keeps the threshold with the best patch IoU. The
@@ -25,6 +26,8 @@ import numpy as np
 
 LOGISTIC = "logistic"
 MLP = "mlp"
+PROTOTYPE = "prototype"  # no fitting: the mean token of each label (``prototype_layers``)
+PROTOTYPE_SHARPNESS = 10.0  # the softmax of the prototype head is this many times the mean cosine gap
 HIDDEN = 128  # the width of the hidden layer of the MLP
 STEPS = {LOGISTIC: 300, MLP: 200}
 BATCH = 4096  # patches per step of the MLP (the logistic head uses them all)
@@ -218,12 +221,14 @@ def fit_layers(x: np.ndarray, labels: np.ndarray, count: int, kind: str, seed: i
         x: float32 ``(N, D)``.
         labels: int ``(N,)`` in 0 to ``count - 1``.
         count: the number of labels.
-        kind: ``logistic`` or ``mlp``.
+        kind: ``logistic``, ``mlp`` or ``prototype``.
         seed: the seed of the initial layers and of the batches.
 
     Returns:
         The fitted layers.
     """
+    if kind == PROTOTYPE:
+        return prototype_layers(x, labels, count)
     rng = np.random.default_rng(seed)
     weights = list(initial_weights(kind, x.shape[1], count, rng))
     targets = np.eye(count, dtype=np.float32)[labels]
@@ -242,6 +247,34 @@ def fit_layers(x: np.ndarray, labels: np.ndarray, count: int, kind: str, seed: i
             spread = np.sqrt(second[index] / (1 - 0.999**step)) + 1e-8
             weights[index] = (weights[index] - LEARNING_RATE * corrected / spread).astype(np.float32)
     return tuple(weights)
+
+
+def prototype_layers(x: np.ndarray, labels: np.ndarray, count: int) -> tuple[np.ndarray, np.ndarray]:
+    """Give the layers of a prototype head: each label is the mean token of its patches, nothing is fitted.
+
+    The logit of a label is the sharpened, scaled negative squared distance to its prototype, which is linear
+    in the token (so the layers are those of a logistic head). A label with no patch gets a very low bias.
+
+    Args:
+        x: float32 ``(N, D)``, standardised.
+        labels: int ``(N,)`` in 0 to ``count - 1``.
+        count: the number of labels.
+
+    Returns:
+        ``(w1 (D, count), b1 (count,))``.
+    """
+    dim = x.shape[1]
+    centres = np.zeros((count, dim), np.float32)
+    present = np.zeros(count, bool)
+    for label in range(count):
+        found = labels == label
+        if found.any():
+            centres[label] = x[found].mean(axis=0)
+            present[label] = True
+    scale = PROTOTYPE_SHARPNESS / dim
+    bias = -0.5 * (centres * centres).sum(axis=1) * scale
+    bias[~present] = -1e4
+    return (centres.T * scale).astype(np.float32), bias.astype(np.float32)
 
 
 def standardise(tokens: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
