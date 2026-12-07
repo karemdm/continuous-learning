@@ -117,6 +117,8 @@ class LearnState:
         reason: what is missing, as a code the screens put in words (the anomaly type: ``need_normal``
             before it can learn, ``need_normal_for_suggestions`` before it can suggest), or None.
         needed: how many more images ``reason`` asks for (None without a reason).
+        detection_ready: True when the project has a current detection version (a segmentation family that
+            derives its masks from the boxes needs one).
     """
 
     support: int
@@ -129,6 +131,7 @@ class LearnState:
     min_classes: int = MIN_CLASSES
     reason: str | None = None
     needed: int | None = None
+    detection_ready: bool = False
 
 
 def learn_state(images: Images, labels: Labels, project_id: str, annotation_type: str) -> LearnState:

@@ -19,9 +19,10 @@ const REASON_TEXT = {
   licence: "ui.models.reason.licence",
   few_examples: "ui.models.reason.few_examples",
   few_boxes: "ui.models.reason.few_boxes",
+  no_detection: "ui.models.reason.no_detection",
   not_verified: "ui.models.reason.not_verified",
 };
-const LINE_TEXT = { memory: "ui.models.picker.line.memory", finetune: "ui.models.picker.line.finetune", matching: "ui.models.picker.line.matching" };
+const LINE_TEXT = { memory: "ui.models.picker.line.memory", finetune: "ui.models.picker.line.finetune", matching: "ui.models.picker.line.matching", derived: "ui.models.picker.line.derived" };
 const WARNED = new Set(["gated", "research_only", "not_verified"]);
 const MATURITY_TEXT = { proven: "ui.models.maturity.proven", practical: "ui.models.maturity.practical", experimental: "ui.models.maturity.experimental" };
 const APPROACH_ORDER = { memory: 0, finetune: 1 };

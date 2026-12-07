@@ -117,6 +117,8 @@ STATUS_BY_CODE: dict[str, int] = {
     "sam_not_prepared": HTTPStatus.CONFLICT,
     "sam_decode_failed": HTTPStatus.UNPROCESSABLE_ENTITY,
     "not_enough_examples": HTTPStatus.CONFLICT,
+    "detection_version_missing": HTTPStatus.CONFLICT,
+    "detection_classes_missing": HTTPStatus.CONFLICT,
     "not_enough_normal": HTTPStatus.CONFLICT,
     "no_anomaly_map": HTTPStatus.NOT_FOUND,
     "no_measure_overlay": HTTPStatus.NOT_FOUND,

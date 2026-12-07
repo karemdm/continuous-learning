@@ -1,0 +1,76 @@
+{
+  "manifest_version": 1,
+  "id": "ins-derived-boxsam",
+  "family_version": 1,
+  "functionality": "segmentation",
+  "approach": "derived",
+  "name": {"pt": "Objetos a partir das caixas (detecção + SAM 2.1)", "en": "Objects from the boxes (detection + SAM 2.1)"},
+  "summary": {
+    "pt": "Cada caixa da versão atual de detecção vira uma mask de objeto: o SAM 2.1 recebe a caixa como prompt e devolve o contorno. Nenhuma rede nova é treinada; a classe vem sempre do detector. Se o SAM falha, a caixa vira a mask. Uma nova versão de detecção deixa esta desatualizada.",
+    "en": "Each box of the current detection version becomes an object mask: SAM 2.1 takes the box as a prompt and returns the outline. No new network is trained; the class always comes from the detector. When SAM fails, the box becomes the mask. A new detection version makes this one out of date."
+  },
+  "extra": "sam",
+  "requires": ["torch", "sam2"],
+  "components": ["sam21"],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/facebookresearch/sam2",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "slow", "cpu": "batch"},
+  "needs": {"data": ["none"], "min_per_class": 0, "uses_normal_class": false, "source": "detection"},
+  "produces": ["instance_masks"],
+  "operations": {
+    "fit": {"where": "worker", "lane": "device"},
+    "predict": {"where": "worker", "lane": "device"},
+    "self_check": {"where": "worker", "lane": "device"}
+  },
+  "artefact": "none",
+  "variants": [
+    {"id": "tiny", "label": "SAM 2.1 Hiera-T", "params_m": 38.9, "component_variants": ["sam21:tiny"],
+     "default_for": ["cpu"]},
+    {"id": "small", "label": "SAM 2.1 Hiera-S", "params_m": 46, "component_variants": ["sam21:small"],
+     "default_for": ["cuda", "mps"]},
+    {"id": "base_plus", "label": "SAM 2.1 Hiera-B+", "params_m": 80.8, "component_variants": ["sam21:base_plus"]},
+    {"id": "large", "label": "SAM 2.1 Hiera-L", "params_m": 224.4, "component_variants": ["sam21:large"]}
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "score_threshold": {
+        "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.3,
+        "x-label": {"pt": "Limiar de score", "en": "Score threshold"},
+        "x-help": {
+          "pt": "Masks com score menor não viram sugestão. O score é o da caixa do detector vezes a qualidade que o SAM dá à mask.",
+          "en": "Masks with a lower score do not become suggestions. The score is the one of the detector box times the quality SAM gives the mask."
+        }
+      },
+      "min_area": {
+        "type": "number", "minimum": 0.0, "maximum": 0.5, "default": 0.001,
+        "x-label": {"pt": "Área mínima", "en": "Minimum area"},
+        "x-help": {
+          "pt": "Masks menores que esta parte da imagem são descartadas (0,001 é 0,1% da imagem).",
+          "en": "Masks smaller than this share of the image are dropped (0.001 is 0.1% of the image)."
+        },
+        "x-advanced": true
+      },
+      "nms_iou": {
+        "type": "number", "minimum": 0.1, "maximum": 0.95, "default": 0.5,
+        "x-label": {"pt": "IoU do NMS", "en": "NMS IoU"},
+        "x-help": {
+          "pt": "Uma mask que cobre outra melhor da mesma classe a partir deste IoU é removida.",
+          "en": "A mask that overlaps a better mask of its class by this IoU or more is removed."
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "practical",
+  "group": "other",
+  "recommended_for": [],
+  "worker": "../../workers/ins_derived_boxsam.py"
+}

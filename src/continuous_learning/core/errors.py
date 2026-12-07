@@ -881,6 +881,20 @@ class NotEnoughExamples(AppError):
         )
 
 
+class DetectionVersionMissing(AppError):
+    """A family that derives its masks from the boxes of a detection version has none to read."""
+
+    def __init__(self) -> None:
+        super().__init__("detection_version_missing", {})
+
+
+class DetectionClassesMissing(AppError):
+    """No class of the segmentation type has a class of the same name in the current detection version."""
+
+    def __init__(self, version: int) -> None:
+        super().__init__("detection_classes_missing", {"version": version})
+
+
 class NotEnoughNormal(AppError):
     """The anomaly type has too few images labelled Normal to learn what Normal looks like."""
 
@@ -1311,6 +1325,8 @@ ERROR_CODES: frozenset[str] = frozenset(
         "job_not_empty_confirm",
         "interrupted",
         "not_enough_examples",
+        "detection_version_missing",
+        "detection_classes_missing",
         "not_enough_normal",
         "no_anomaly_map",
         "no_measure_overlay",
