@@ -1,4 +1,5 @@
 import hashlib
+import io
 import threading
 
 import pytest
@@ -185,6 +186,7 @@ def test_list_is_paginated_in_import_order(client, pid, folder):
         "group",
         "task",
         "boxes",
+        "masks",
         "complete",
         "absent",
         "label",
@@ -378,6 +380,32 @@ def test_import_folder_keeps_masks_by_default_and_reports_them(client, pid, fold
     assert job["params"]["detect_masks"] == 1
     assert job["result"]["counts"]["masks"] == 1 and job["result"]["counts"]["added"] == 4
     assert client.get(f"/api/projects/{pid}/images").json()["total"] == 4
+
+
+def test_the_defect_region_of_an_image_is_its_mask_drawn_in_the_defect_colour(client, tmp_path, make_image):
+    anomaly = client.post("/api/projects", json={"name": "Tiles", "types": ["anomaly"]}).json()["id"]
+    root = tmp_path / "tiles"
+    make_image(root / "0.jpg", seed=0, size=(120, 80))
+    make_image(root / "1.jpg", seed=1, size=(120, 80))
+    mask = Image.new("L", (120, 80), 0)
+    mask.paste(255, (10, 20, 40, 50))
+    mask.save(root / "0.png")
+    import_done(client, anomaly, root)
+    items = {item["name"]: item for item in client.get(f"/api/projects/{anomaly}/images").json()["items"]}
+    assert (items["0.jpg"]["masks"], items["1.jpg"]["masks"]) == (1, 0)
+    url = f"/api/projects/{anomaly}/images/{items['0.jpg']['id']}/defect-region.png"
+    response = client.get(url)
+    assert response.status_code == 200 and response.headers["content-type"] == "image/png"
+    overlay = Image.open(io.BytesIO(response.content)).convert("RGBA")
+    assert overlay.size == (120, 80)
+    assert overlay.getpixel((20, 30)) == (217, 72, 15, 255)  # the defect colour inside the region
+    assert overlay.getpixel((90, 70))[3] == 0  # transparent outside
+    assert client.get(url, headers={"If-None-Match": response.headers["etag"]}).status_code == 304
+    assert (
+        client.get(f"/api/projects/{anomaly}/images/{items['1.jpg']['id']}/defect-region.png").status_code
+        == 404
+    )
+    assert client.get(f"/api/projects/{anomaly}/images/nope/defect-region.png").status_code == 404
 
 
 def test_import_folder_can_turn_mask_detection_off(client, pid, folder):

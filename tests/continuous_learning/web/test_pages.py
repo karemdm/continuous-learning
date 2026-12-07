@@ -4167,6 +4167,21 @@ def test_show_where_is_off_by_default_remembered_and_says_why_it_is_disabled():
     assert "rail.setDisabled" in screen
 
 
+def test_show_where_does_not_toggle_without_a_map_and_the_defect_region_says_why_it_is_disabled():
+    code = read_static("js", "components", "anomaly-map.js")
+    assert "if (reason !== null)" in code and "onBlocked(t(REASONS[reason]" in code
+    region = read_static("js", "components", "anomaly-region.js")
+    assert 'readSetting(KEY + projectId, "on") !== "off"' in region
+    assert 'writeSetting(KEY + projectId, on ? "on" : "off")' in region
+    assert "/defect-region.png" in region and 'onBlocked(t("ui.anomaly.region.none"))' in region
+    screen = read_static("js", "components", "label-screen.js")
+    assert 'rail.setPressed("where", on && reason === null)' in screen
+    assert 'canvas.layer("labels")' in screen and "region?.setImage(image)" in screen
+    assert 'event.code === "KeyD"' in screen
+    css = read_static("css", "label.css")
+    assert ".canvas-layer .anomaly-region" in css
+
+
 @needs_node
 def test_the_anomaly_card_says_how_the_threshold_was_chosen_and_when_no_answer_is_likely():
     expression = (

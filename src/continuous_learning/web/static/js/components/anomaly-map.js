@@ -29,10 +29,14 @@ const REASONS = {
  * @param {Function} options.onChange - called with `{on, reason}` when the state of the control changes: `on` is
  *   whether the map is drawn, `reason` the key of the text that says why there is no map (null when there is one
  *   or when it was not asked for).
+ * @param {Function} options.onBlocked - called with the text that says why there is no map, when the person asks for it
+ *   and there is none.
  * @returns {{legend: HTMLElement, isOn: Function, toggle: Function, setImage: Function}} the legend (hidden until a
- *   map is drawn), whether the map is on, `toggle()`, and `setImage(imageId)` (null when there is no image).
+ *   map is drawn), whether the map is on, `toggle()` (while there is no map it changes nothing, so the control never
+ *   looks pressed without one, and calls `onBlocked` with the text that says why), and `setImage(imageId)` (null when there is no
+ *   image).
  */
-export function createAnomalyMap({ projectId, base, layer, onChange }) {
+export function createAnomalyMap({ projectId, base, layer, onChange, onBlocked }) {
   let on = readSetting(KEY + projectId, "off") === "on";
   let imageId = null;
   let token = 0;
@@ -109,10 +113,14 @@ export function createAnomalyMap({ projectId, base, layer, onChange }) {
   return {
     legend,
     isOn: () => on,
-    toggle() {
+    async toggle() {
+      if (reason !== null) {
+        onBlocked(t(REASONS[reason] ?? REASONS.no_map));
+        return;
+      }
       on = !on;
       writeSetting(KEY + projectId, on ? "on" : "off");
-      return refresh();
+      await refresh();
     },
     setImage(next) {
       imageId = next;

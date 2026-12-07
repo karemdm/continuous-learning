@@ -1,7 +1,10 @@
+import io
+
 import numpy as np
 import pytest
 from PIL import Image
 
+from continuous_learning.core.errors import ImageRefused
 from continuous_learning.data import masks as module
 from continuous_learning.data.masks import MAX_VALUES, Pairs, confirm_pairs, find_pairs, read_mask
 
@@ -211,3 +214,24 @@ def test_the_content_check_is_remembered_until_a_file_changes(tmp_path, monkeypa
     noise(mask)  # the mask file changes: it is looked at again
     assert confirm_pairs(Pairs({1: 0}), [photo, mask])[1] == 1
     assert len(calls) == 2
+
+
+@pytest.mark.parametrize("mode", ["L", "RGB", "P", "1"])
+def test_the_region_overlay_marks_every_pixel_that_is_not_zero(tmp_path, mode):
+    path = save(tmp_path / "m.png", mode, values=(0, 255))
+    overlay = Image.open(io.BytesIO(module.region_overlay(path, (1, 2, 3)))).convert("RGBA")
+    pixels = np.asarray(overlay)
+    assert overlay.size == SIZE
+    marked = pixels[..., 3] == 255
+    assert 0 < marked.sum() < marked.size  # half of the pixels
+    assert (pixels[marked][:, :3] == (1, 2, 3)).all()
+
+
+def test_the_region_overlay_ignores_the_alpha_channel_and_refuses_a_broken_file(tmp_path):
+    path = tmp_path / "a.png"
+    Image.new("RGBA", SIZE, (0, 0, 0, 255)).save(path)  # black and opaque: nothing is marked
+    assert not np.asarray(Image.open(io.BytesIO(module.region_overlay(path, (1, 2, 3)))))[..., 3].any()
+    broken = tmp_path / "b.png"
+    broken.write_bytes(b"not an image")
+    with pytest.raises(ImageRefused):
+        module.region_overlay(broken, (1, 2, 3))

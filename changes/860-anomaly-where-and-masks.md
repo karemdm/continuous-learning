@@ -1,0 +1,1 @@
+- Anomaly Label: "Show where the image differs" no longer turns on while there is no map; asking for it says why there is none. An image that came with a mask now shows the defect region over it, with a new "Defect" button in the tool rail (key `D`, on by default, disabled with a reason on an image with no mask). The region is only shown, not edited (#860).

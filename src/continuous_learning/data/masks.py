@@ -26,6 +26,7 @@ steps, and is conservative in both: when in doubt a file is imported as an image
    taken for a mask.
 """
 
+import io
 import os
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -50,6 +51,7 @@ DOMINANT = 0.95  # share of the pixels the two main values hold in such a mask
 # Pillow format name -> extension kept in the store
 MASK_FORMATS = {"PNG": ".png", "TIFF": ".tiff", "BMP": ".png"}  # a BMP is stored as a PNG
 INDEXED_MODES = frozenset({"1", "L", "P", "LA", "PA", "RGB", "RGBA"})  # counted by Pillow's colour table
+OVERLAY_ALPHA = 255  # the opacity is set by the screen, so the file keeps full colour where marked
 WIDE_MODES = frozenset({"I", "I;16", "I;16L", "I;16B", "I;16N", "F"})  # counted with NumPy
 
 
@@ -362,3 +364,40 @@ def read_mask(path: Path, width: int, height: int) -> str | None:
             return extension if _looks_like_mask(_value_counts(image)) else None
     except (OSError, SyntaxError, ValueError, EOFError, UnidentifiedImageError, Image.DecompressionBombError):
         return None
+
+
+def region_overlay(path: Path, color: tuple[int, int, int]) -> bytes:
+    """Draw the marked pixels of a kept mask as a PNG that can be laid over its image.
+
+    Every pixel that is not zero (in any channel) is marked: the region of the defect in a mask of defects.
+
+    Args:
+        path: the stored mask (PNG or TIFF).
+        color: the red, green and blue of the marked pixels.
+
+    Returns:
+        A PNG of the size of the mask: the colour where the mask is marked, transparent elsewhere.
+
+    Raises:
+        ImageRefused: if the file cannot be read.
+    """
+    try:
+        with Image.open(path) as image:
+            pixels = np.asarray(
+                image.convert("RGB") if "A" in image.mode else image
+            )  # the alpha is not a value
+    except (
+        OSError,
+        SyntaxError,
+        ValueError,
+        EOFError,
+        UnidentifiedImageError,
+        Image.DecompressionBombError,
+    ) as error:
+        raise ImageRefused("unreadable_file") from error
+    marked = pixels.any(axis=2) if pixels.ndim == 3 else pixels > 0
+    overlay = np.zeros((*marked.shape, 4), dtype=np.uint8)
+    overlay[marked] = (*color, OVERLAY_ALPHA)
+    buffer = io.BytesIO()
+    Image.fromarray(overlay, "RGBA").save(buffer, format="PNG")
+    return buffer.getvalue()
