@@ -338,6 +338,8 @@
 .lightbox-stage { flex: 1; min-block-size: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); align-items: center; gap: var(--space-2); padding: var(--space-2); background: var(--canvas); }
 .lightbox-figure { margin: 0; block-size: 100%; min-block-size: 0; display: grid; place-items: center; }
 .lightbox-img { max-inline-size: 100%; max-block-size: 100%; object-fit: contain; }
+.lightbox-figure > * { grid-area: 1 / 1; }
+.lightbox-shapes { pointer-events: none; }
 .lightbox-nav { min-inline-size: 3rem; min-block-size: 4rem; padding-inline: var(--space-2); }
 .lightbox-foot { display: flex; justify-content: flex-end; padding: var(--space-3) var(--space-4); border-block-start: 1px solid var(--border); }
 @media (max-width: 767px) {

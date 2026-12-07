@@ -223,6 +223,21 @@ def test_the_data_page_reads_the_counts_of_the_segments_again_when_an_import_end
     assert "readReview();" in follow
 
 
+def test_the_data_page_of_a_segmentation_project_speaks_of_shapes_and_draws_them_in_the_viewer():
+    grid = read_static("js", "components", "image-grid.js")
+    assert "SHAPE_TYPES.has(scope.type)" in grid and "stateText(image, wordsFor(shaped))" in grid
+    assert 'icon(shaped ? "polygon" : "box")' in grid
+    library = read_static("js", "components", "data-library.js")
+    # one class for a whole image does not apply to regions: they are labelled in Label
+    assert 'q("#selection-label").hidden = selected === 0 || SHAPE_TYPES.has(project.type);' in library
+    assert "shapes: SHAPE_TYPES.has(project.type) ? createShapeOverlay(" in library
+    lightbox = read_static("js", "components", "lightbox.js")
+    assert "shapes?.show(image);" in lightbox and "new ResizeObserver(fitShapes).observe(picture)" in lightbox
+    overlay = read_static("js", "components", "shape-overlay.js")
+    assert "/labels/${encodeURIComponent(image.id)}/masks/" in overlay and 'fill("evenodd")' in overlay
+    assert ".lightbox-shapes { pointer-events: none; }" in read_static("css", "data.css")
+
+
 def test_the_data_page_remembers_its_tab_and_size_and_draws_its_menus_again_on_a_language_change():
     library = read_static("js", "components", "data-library.js")
     assert 'readSetting(TAB_KEY, "images")' in library and "writeSetting(TAB_KEY, next)" in library
@@ -882,6 +897,25 @@ def test_the_data_page_searches_by_file_name_next_to_the_scope_and_composes_it_w
     box = read_static("js", "components", "image-search.js")
     assert 'type: "search"' in box and "SEARCH_DELAY_MS" in box and '"Escape"' in box
     assert 'id="data-search"' in (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+
+
+@needs_node
+def test_the_marks_of_an_image_say_what_the_type_draws_and_the_overlay_keeps_the_ratio():
+    expression = (
+        '[stateText({boxes: 2, complete: true}, (key) => "say:" + key), stateText({boxes: 0}, () => "x")]'
+    )
+    said, empty = node_json(("components", "status-mark.js"), "stateText", expression)
+    assert said == "say:ui.boxes.count, say:ui.status.complete" and empty == ""
+    sizes = node_json(
+        ("components", "shape-overlay.js"),
+        "overlaySize",
+        "[overlaySize(4000, 2000), overlaySize(80, 60), overlaySize(1000, 3200)]",
+    )
+    assert sizes == [
+        {"width": 1600, "height": 800},
+        {"width": 80, "height": 60},
+        {"width": 500, "height": 1600},
+    ]
 
 
 def test_label_opens_on_a_job_from_the_address_and_scopes_the_queue_and_the_progress():

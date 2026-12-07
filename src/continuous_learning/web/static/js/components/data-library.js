@@ -39,6 +39,7 @@ import { openBoxesImport, openShapesImport } from "./boxes-dialog.js";
 import { openLabeledImport } from "./labeled-dialog.js";
 import { openLightbox } from "./lightbox.js";
 import { createMenu } from "./menu.js";
+import { createShapeOverlay } from "./shape-overlay.js";
 import { createProvenanceLegend } from "./provenance-legend.js";
 import { emptyList } from "./review-empty.js";
 import { createReviewFilter } from "./review-filter.js";
@@ -226,7 +227,7 @@ export async function mountLibrary(root, project, signal) {
     q("#selection-remove").hidden = selected === 0;
     q("#selection-export").hidden = selected === 0;
     q("#selection-export-text").textContent = t("ui.export.selection", { count: selected });
-    q("#selection-label").hidden = selected === 0;
+    q("#selection-label").hidden = selected === 0 || SHAPE_TYPES.has(project.type);  // regions are labelled in Label, with no class for the whole image
     q("#selection-label-text").textContent = t("ui.data.selection.label_n", { count: selected });
     const promotable = grid.selectedImages().filter(canPromote).length;
     const reservable = grid.selectedImages().filter(canReserve).length;
@@ -465,6 +466,7 @@ export async function mountLibrary(root, project, signal) {
       total: () => grid.state().total,
       loadMore: () => grid.loadMore(),
       onClose: (last) => grid.focusIndex(last),
+      shapes: SHAPE_TYPES.has(project.type) ? createShapeOverlay({ projectId: project.id, type: project.type, colorOf: (id) => classes.find((item) => item.id === id)?.color ?? "" }) : null,
     });
   }
 

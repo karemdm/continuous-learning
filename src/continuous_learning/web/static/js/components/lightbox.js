@@ -4,7 +4,8 @@
  * grid when it closes.
  *
  * The thumbnail shows at once and is replaced by the original when it has loaded, so moving between images
- * feels immediate. Going past the last loaded image asks the grid for the next page.
+ * feels immediate. Going past the last loaded image asks the grid for the next page. In a segmentation project the
+ * shapes of the image (`shapes`, from `shape-overlay.js`) are drawn over the picture, following its size.
  * @module components/lightbox
  */
 
@@ -21,8 +22,10 @@ import { icon } from "../shell/icons.js";
  * @param {Function} options.total - gives how many images the grid has in all.
  * @param {Function} options.loadMore - asks the grid for the next page; resolves when it was added.
  * @param {Function} options.onClose - called once when it closed, with the position last shown.
+ * @param {{element: HTMLCanvasElement, show: Function}} [options.shapes] - the overlay of polygons and masks to draw
+ *   over each image (`createShapeOverlay`); none for the other types.
  */
-export function openLightbox({ index, imageAt, total, loadMore, onClose }) {
+export function openLightbox({ index, imageAt, total, loadMore, onClose, shapes = null }) {
   let current = index;
   let token = 0;
   const title = el("h2", { class: "lightbox-title", id: "lightbox-title" });
@@ -36,9 +39,20 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose }) {
     "dialog",
     { class: "lightbox", "aria-labelledby": "lightbox-title" },
     el("div", { class: "lightbox-head" }, el("div", { class: "lightbox-text" }, title, meta), closeX),
-    el("div", { class: "lightbox-stage" }, previous, el("figure", { class: "lightbox-figure" }, picture), next),
+    el("div", { class: "lightbox-stage" }, previous, el("figure", { class: "lightbox-figure" }, picture, ...(shapes ? [shapes.element] : [])), next),
     el("div", { class: "lightbox-foot" }, closeText),
   );
+
+  /**
+   * Give the shapes the size of the picture on screen (the thumbnail first, then the original).
+   */
+  const fitShapes = () => {
+    shapes.element.style.inlineSize = `${picture.clientWidth}px`;
+    shapes.element.style.blockSize = `${picture.clientHeight}px`;
+  };
+  if (shapes) {
+    new ResizeObserver(fitShapes).observe(picture);
+  }
 
   /**
    * Show the image at the current position.
@@ -66,6 +80,7 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose }) {
       }
     });
     original.src = `/api/images/${image.id}/file`;
+    shapes?.show(image);
     previous.disabled = current === 0;
     next.disabled = current >= total() - 1;
   };
