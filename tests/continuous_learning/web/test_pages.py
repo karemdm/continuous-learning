@@ -4022,6 +4022,89 @@ def test_click_to_segment_is_a_tool_of_the_segmentation_types_with_its_keys_and_
         assert all(key in found or f"{key}.other" in found for found in texts.values()), key
 
 
+CONVERT_NAMES = "polygonBits, simplifyOutline, simplifyRing"
+
+
+@needs_node
+def test_a_polygon_becomes_the_pixels_whose_centres_it_holds_and_a_hole_stays_empty():
+    expression = (
+        "(() => { const grid = { width: 10, height: 10 };"
+        " const square = polygonBits({ points: [[0.2, 0.2], [0.6, 0.2], [0.6, 0.6], [0.2, 0.6]] }, grid);"
+        " const ring = polygonBits({ points: [[0, 0], [1, 0], [1, 1], [0, 1]],"
+        " holes: [[[0.3, 0.3], [0.7, 0.3], [0.7, 0.7], [0.3, 0.7]]] }, grid);"
+        " return [[square.x, square.y, square.w, square.h, square.count], ring.count,"
+        " polygonBits({ points: [[0.51, 0.51], [0.52, 0.51], [0.52, 0.52]] }, grid)]; })()"
+    )
+    shown = node_json(("components", "polygon-convert.js"), CONVERT_NAMES, expression)
+    assert shown == [[2, 2, 4, 4, 16], 100 - 16, None]
+
+
+@needs_node
+def test_simplify_keeps_the_corners_and_drops_the_vertices_inside_the_tolerance():
+    expression = (
+        "(() => { const edge = [[0, 0], [5, 0.2], [10, 0], [10, 10], [0, 10]];"
+        " const tiny = [[0, 0], [1, 0], [0, 1]];"
+        " return [simplifyRing(edge, 0.5), simplifyRing(edge, 0), simplifyRing(edge, 0.1).length,"
+        " simplifyRing(tiny, 5),"
+        " simplifyOutline([[[0, 0], [0.5, 0.01], [1, 0], [1, 1], [0, 1]]], 1,"
+        " { width: 100, height: 100 })]; })()"
+    )
+    shown = node_json(("components", "polygon-convert.js"), CONVERT_NAMES, expression)
+    assert shown[0] == [[0, 0], [10, 0], [10, 10], [0, 10]]
+    assert len(shown[1]) == 5 and shown[2] == 5 and shown[3] == [[0, 0], [1, 0], [0, 1]]
+    assert shown[4] == [[[0, 0], [1, 0], [1, 1], [0, 1]]]
+
+
+@needs_node
+def test_click_to_segment_keeps_a_candidate_as_polygons_with_their_own_ids_and_outline():
+    expression = (
+        "(() => { const part = { points: [[0, 0], [0.5, 0.001], [1, 0], [1, 1], [0, 1]], holes: [] };"
+        " const made = polygonsOf([part, part], { width: 100, height: 100 }, 'c001', idsFrom('o3', 2));"
+        " return [idsFrom('o3', 3), idsFrom('o1', 0), made.map((item) => [item.id, item.kind, item.class_id,"
+        " item.source, item.points.length, item.outline[0].length, item.tolerance])]; })()"
+    )
+    shown = node_json(("components", "mask-sam.js"), SAM_NAMES + ", idsFrom, polygonsOf", expression)
+    assert shown[:2] == [["o3", "o4", "o5"], []]
+    assert shown[2] == [
+        ["o3", "polygon", "c001", "human", 4, 5, 0.5],
+        ["o4", "polygon", "c001", "human", 4, 5, 0.5],
+    ]
+
+
+def test_the_polygon_strip_converts_to_a_mask_and_simplifies_what_came_from_a_mask():
+    editor = read_static("js", "components", "polygon-editor.js")
+    sam = read_static("js", "components", "mask-sam.js")
+    screen = read_static("js", "components", "box-screen.js")
+    assert 'commit(shapes.map((shape) => (shape.id === polygon.id ? made : shape)), "convert");' in editor
+    assert 'kind !== "simplify"' in editor  # a polygon the person edited no longer follows its traced outline
+    assert 'simplifySlider.addEventListener("change"' in editor  # one undo step per release
+    assert "service.outline({ image_id: target, png: item.png })" in sam
+    assert 'readSetting(KEEP_KEY, "mask")' in sam
+    assert "outline: (body) => api(`${path}/outline`" in screen
+    css = read_static("css", "label.css")
+    assert ".poly-convert" in css and "min-block-size: 36px" in css
+    texts = {
+        language: json.loads(
+            (STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8")
+        )
+        for language in ("en", "pt")
+    }
+    assert (
+        texts["en"]["ui.shapes.convert"] == "Convert to mask"
+        and texts["pt"]["ui.shapes.convert"] == "Converter em mask"
+    )
+    assert (
+        texts["en"]["ui.sam.keep.polygon"] == "Polygon" and texts["pt"]["ui.sam.keep.polygon"] == "Polígono"
+    )
+    keys = re.findall(
+        r'"(ui\.(?:shapes\.(?:convert|simplif|done\.(?:convert|simplify))|sam\.keep|sam\.outline_failed|sam\.accepted_polygon)[a-z_.]*)"',
+        editor + sam,
+    )
+    assert keys
+    for key in keys:
+        assert key in texts["en"] and key in texts["pt"], key
+
+
 def test_an_anomaly_version_shows_its_image_auroc_in_the_card_the_learn_line_and_compare():
     learn = read_static("js", "components", "learn-panel.js")
     assert 'return card.head?.head ?? "bank";' in learn and "ui.learn.result.measured_auroc" in learn

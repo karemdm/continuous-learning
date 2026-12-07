@@ -1703,6 +1703,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     return {
       prepare: (imageIds, consent) => api(`${path}/prepare`, { method: "POST", body: { image_ids: imageIds, consent }, quiet: true }),
       decode: (body) => api(`${path}/decode`, { method: "POST", body, quiet: true }),
+      outline: (body) => api(`${path}/outline`, { method: "POST", body, quiet: true }),
       job: (id) => api(`/api/jobs/${encodeURIComponent(id)}`, { quiet: true }),
       cancel: (id) => api(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST", quiet: true }),
       consent: (error) => askConsent(error.params, "ui.sam.consent_accept", `SAM 2.1 ${error.params?.variant ?? ""}`.trim()),
