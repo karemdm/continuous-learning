@@ -4473,15 +4473,15 @@ def test_click_to_segment_tells_a_click_from_a_box_and_writes_the_prompts():
         "[isDrag([0, 0], [3, 2]), isDrag([0, 0], [4, 3]), relativeBox([0.8, -0.2], [0.2, 0.5]),"
         " decodeBody('i1', [{point: [0.1, 0.2], positive: true},"
         " {point: [0.3, 0.4], positive: false}], null),"
-        " decodeBody('i1', [], [0, 0, 1, 1])]"
+        " decodeBody('i1', [], [0, 0, 1, 1], 'mobilesam')]"
     )
     shown = node_json(("components", "mask-sam.js"), SAM_NAMES, expression)
     assert shown == [
         False,
         True,
         [0.2, 0, 0.8, 0.5],
-        {"image_id": "i1", "points": [[0.1, 0.2, 1], [0.3, 0.4, 0]]},
-        {"image_id": "i1", "points": [], "box": [0, 0, 1, 1]},
+        {"image_id": "i1", "component": "sam21", "points": [[0.1, 0.2, 1], [0.3, 0.4, 0]]},
+        {"image_id": "i1", "component": "mobilesam", "points": [], "box": [0, 0, 1, 1]},
     ]
 
 
@@ -4632,7 +4632,7 @@ def test_a_tool_picked_on_the_rail_gives_the_focus_to_the_image_so_enter_and_esc
     assert "if (rail.element.contains(document.activeElement)) {" in screen
     assert "canvas.element.focus({ preventScroll: true });" in screen
     # a mouse click lets go of the option buttons (a key press keeps the focus): Enter accepts the candidate
-    assert sam.count("letGo(event, ") == 4  # the function and its three buttons
+    assert sam.count("letGo(event, ") == 5  # the function and its four buttons
     assert "if (event.detail > 0) {" in sam
     assert "const edge = dimmed ? EDGE_DIM : selected || hovered ? 1 : EDGE_ALPHA;" in editor
     assert "outlined(item.bits, item.color, thick)" in layer

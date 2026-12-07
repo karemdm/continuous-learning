@@ -1,0 +1,75 @@
+{
+  "component_version": 1,
+  "id": "mobilesam",
+  "kind": "segmenter",
+  "name": {
+    "pt": "MobileSAM",
+    "en": "MobileSAM"
+  },
+  "extra": "mobilesam",
+  "requires": [
+    "torch",
+    "mobile_sam"
+  ],
+  "worker": "../workers/sam.py",
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "MIT",
+    "source": "https://github.com/ChaoningZhang/MobileSAM",
+    "verified": true
+  },
+  "preprocessing": {
+    "decode_mode": "rgb8_exif",
+    "resize": "pad",
+    "interpolation": "bilinear",
+    "size": 1024,
+    "sizes": [
+      1024
+    ],
+    "multiple_of": 16,
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "output": {
+    "token": "features",
+    "normalise": "none",
+    "dtype": "float32"
+  },
+  "near_duplicates": false,
+  "variants": [
+    {
+      "id": "vit_t",
+      "alias": "mobilesam",
+      "label": "TinyViT-5M",
+      "model": "vit_t",
+      "dim": 256,
+      "params_m": 9.66,
+      "default_for": [
+        "cpu",
+        "mps",
+        "cuda"
+      ],
+      "batch": {
+        "cpu": 1,
+        "mps": 2,
+        "cuda": 8
+      },
+      "weights": {
+        "file": "mobile_sam.pt",
+        "repo": "dhkim2810/MobileSAM",
+        "revision": "4e2e5245fe9dc63096d575d36e70eb39b03b3aba",
+        "sha256": "6dbb90523a35330fedd7f1d3dfc66f995213d81b29a5ca8108dbcdd4e37d6c2f",
+        "bytes": 40728226,
+        "licence": "MIT"
+      }
+    }
+  ]
+}

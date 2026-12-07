@@ -1,4 +1,6 @@
-"""The worker of the ``sam21`` component (SAM 2.1): encode, decode, serve, clicks, masks and self_check.
+"""The worker of the ``sam21`` (SAM 2.1) and ``mobilesam`` (MobileSAM) components.
+
+It runs encode, decode, serve, clicks, masks and self_check.
 
 ``run.py`` loads this module by path and builds ``Family(spec)``. The spec the server wrote holds
 ``component`` (the config name of the variant, the input size, the path of the cached weights file),
@@ -49,6 +51,7 @@ from pathlib import Path
 from typing import Any
 
 import _embedding
+import _mobilesam
 import _protocol
 import _sam_clicks
 import _sam_masks
@@ -56,6 +59,7 @@ import numpy as np
 from PIL import Image
 
 SIZE = 1024
+MOBILESAM = "mobilesam"
 LOW_RES = 256  # side of the mask logits of SAM 2.1 (a quarter of the input)
 SELF_CHECK_SIZE = (96, 128)
 PHASE_ENCODE = "encode"
@@ -318,6 +322,20 @@ class Sam2Adapter:
         return low.float().cpu().numpy(), scores.float().cpu().numpy()
 
 
+def real_adapter(spec: dict[str, Any]) -> Sam2Adapter | _mobilesam.MobileSamAdapter:
+    """Pick the reference network of the component the spec names.
+
+    Args:
+        spec: the content of ``spec.json``.
+
+    Returns:
+        The MobileSAM adapter for the ``mobilesam`` component, the SAM 2.1 adapter for any other.
+    """
+    if (spec.get("component") or {}).get("id") == MOBILESAM:
+        return _mobilesam.MobileSamAdapter(spec)
+    return Sam2Adapter(spec)
+
+
 def write_embedding(path: Path, arrays: dict[str, np.ndarray], hw: tuple[int, int], precision: str) -> None:
     """Write an embedding file in one step.
 
@@ -371,7 +389,7 @@ class DecodeTimer:
         adapter: the network.
     """
 
-    def __init__(self, adapter: FakeAdapter | Sam2Adapter) -> None:
+    def __init__(self, adapter: FakeAdapter | Sam2Adapter | _mobilesam.MobileSamAdapter) -> None:
         self.adapter = adapter
         self.count = 0
         self.seconds = 0.0
@@ -398,7 +416,7 @@ class DecodeTimer:
 
 
 class Family:
-    """The ``sam21`` worker.
+    """The worker of the SAM components.
 
     Args:
         spec: the content of ``spec.json``.
@@ -418,7 +436,9 @@ class Family:
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
         self.inputs: dict[str, Any] = spec.get("inputs") or {}
         fake = bool((spec.get("test") or {}).get("fake"))
-        self.adapter: FakeAdapter | Sam2Adapter = FakeAdapter(spec) if fake else Sam2Adapter(spec)
+        self.adapter: FakeAdapter | Sam2Adapter | _mobilesam.MobileSamAdapter = (
+            FakeAdapter(spec) if fake else real_adapter(spec)
+        )
         self.spec = spec
         self.embeddings: OrderedDict[tuple[str, int], tuple[dict[str, np.ndarray], tuple[int, int]]] = (
             OrderedDict()

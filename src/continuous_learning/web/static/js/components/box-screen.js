@@ -1766,12 +1766,13 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   function segmentService() {
     const path = `/api/projects/${encodeURIComponent(project.id)}/ml/sam`;
     return {
-      prepare: (imageIds, consent) => api(`${path}/prepare`, { method: "POST", body: { image_ids: imageIds, consent }, quiet: true }),
+      prepare: (imageIds, consent, component) => api(`${path}/prepare`, { method: "POST", body: { image_ids: imageIds, consent, component }, quiet: true }),
+      engines: () => api("/api/ml/sam/engines", { quiet: true }),
       decode: (body) => api(`${path}/decode`, { method: "POST", body, quiet: true }),
       outline: (body) => api(`${path}/outline`, { method: "POST", body, quiet: true }),
       job: (id) => api(`/api/jobs/${encodeURIComponent(id)}`, { quiet: true }),
       cancel: (id) => api(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST", quiet: true }),
-      consent: (error) => askConsent(error.params, "ui.sam.consent_accept", `SAM 2.1 ${error.params?.variant ?? ""}`.trim()),
+      consent: (error) => askConsent(error.params, "ui.sam.consent_accept", `${error.params?.component === "mobilesam" ? "MobileSAM" : "SAM 2.1"} ${error.params?.variant ?? ""}`.trim()),
       close: () => navigator.sendBeacon?.("/api/ml/sam/close"),
     };
   }

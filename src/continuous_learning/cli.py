@@ -19,7 +19,7 @@ from continuous_learning.ml.bench import (
     DEFAULT_COMPONENT,
     DEFAULT_FAMILY_N,
     DEFAULT_N,
-    INTERACTIVE_FAMILY,
+    INTERACTIVE_FAMILIES,
     run_bench,
     run_family_bench,
     run_interactive_bench,
@@ -82,7 +82,7 @@ def build_parser() -> argparse.ArgumentParser:
     bench.add_argument(
         "--family",
         default=None,
-        help="a family to measure instead: a detection family such as det-matching-ntt, or int-sam21",
+        help="a family to measure instead: det-matching-ntt, int-sam21, int-mobilesam...",
     )
     bench.add_argument("--images", type=Path, default=None, help="a folder of images (default: generated)")
     bench.add_argument(
@@ -175,7 +175,7 @@ def bench(args: argparse.Namespace) -> int:
         components = Components()
         with Workspace.open(settings.workspace) as workspace:
             devices = DeviceProbe(settings.ml_python_path(), components.requires())
-            if args.family == INTERACTIVE_FAMILY:
+            if args.family in INTERACTIVE_FAMILIES:
                 result = run_interactive_bench(
                     workspace.root,
                     components,
@@ -184,6 +184,7 @@ def bench(args: argparse.Namespace) -> int:
                     args.n or DEFAULT_FAMILY_N,
                     args.images,
                     args.download,
+                    family=args.family,
                 )
             elif args.family:
                 families = Families()
@@ -215,7 +216,7 @@ def bench(args: argparse.Namespace) -> int:
     except AppError as error:
         print(error.translate(), file=sys.stderr)
         return 1
-    if args.family == INTERACTIVE_FAMILY:
+    if args.family in INTERACTIVE_FAMILIES:
         print(interactive_line(result))
         return 0
     if args.family:

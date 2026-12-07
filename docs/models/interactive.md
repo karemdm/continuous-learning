@@ -9,13 +9,13 @@ runs in a warm worker in `serve` mode while the annotation view is open.
 
 ## Click-to-segment (`int-sam21`)
 
-- **Prepare** (`POST /api/projects/{id}/ml/sam/prepare`, body `{image_ids, device, consent}`): the image on screen
+- **Prepare** (`POST /api/projects/{id}/ml/sam/prepare`, body `{image_ids, component, device, consent}`): the image on screen
   first, then the next one. Each image says whether its embedding is cached; the missing ones are encoded by one
   `ml_sam_encode` job on the lane of the device (an encoding already queued or running for them is followed,
   never queued twice). The answer carries `encode_seconds`, the encoder time per image `bench` measured for the
   variant and device, or null before it was measured. The weights follow the consent rule above.
-- **Decode** (`POST /api/projects/{id}/ml/sam/decode`, body `{image_id, points: [[x, y, label]], box, device,
-  multimask}`, coordinates relative to the image, label 1 adds and 0 removes): the warm worker turns the prompts
+- **Decode** (`POST /api/projects/{id}/ml/sam/decode`, body `{image_id, points: [[x, y, label]], box, component,
+  device, multimask}`, coordinates relative to the image, label 1 adds and 0 removes): the warm worker turns the prompts
   into candidates, smallest first, each a PNG mask at the size of the image with its share of the image and the
   IoU the network predicts (`iou_pred`, null when it gives none). `best` is the index of the highest `iou_pred`,
   null as soon as one is missing. Three candidates for one or two prompts, one after. Nothing is saved: a
@@ -30,8 +30,12 @@ runs in a warm worker in `serve` mode while the annotation view is open.
   with the last two embeddings in memory. It stops when the annotation view closes (`POST /api/ml/sam/close`),
   after 10 minutes without a click, and when the server stops; a worker that died is started again by the next
   click. It runs outside the job queue: a decode is light, the encoder stays a job on the device lane.
+- **Networks** (`GET /api/ml/sam/engines`): the networks the tool can run (`sam21`, the default, and `mobilesam`),
+  each with the licence of its weights. `component` in the bodies above (and `?component=` in `GET /api/ml/sam`)
+  picks one; embeddings are cached per component and variant, so switching never mixes them.
 - **Screen**: the Click-to-segment tool (S) of Label uses these routes; markers, candidates and keys are in
-  [docs/UX.md](../UX.md) 4.1.
+  [docs/UX.md](../UX.md) 4.1. A switch in the option strip changes the network, with the licence of its weights as
+  a chip next to its name; the image on screen is prepared again for the network chosen and the points stay.
 
 ## The SAM 2.1 component (`sam21`)
 
@@ -58,16 +62,30 @@ commit, with `hydra-core` and `iopath`), not the third-party `sam2` package of P
 - **Devices**: tiny and small are the sizes for CPU, every size runs on GPU; the default is tiny on CPU and small on
   GPU. `bench` for the encoder is reported with the families that use the component.
 
+## The MobileSAM component (`mobilesam`)
+
+MobileSAM is SAM with a tiny ViT image encoder (9.66 M parameters in all) and the original prompt encoder and mask
+decoder, so the encode step is lighter and the protocol is the one above. The component `mobilesam` (kind
+`segmenter`, extra `mobilesam`) pins one variant, `vit_t`: the file `mobile_sam.pt` from the Hugging Face repository
+`dhkim2810/MobileSAM` (card MIT; the same file ships in the Apache-2.0 code repository
+[ChaoningZhang/MobileSAM](https://github.com/ChaoningZhang/MobileSAM)), with its commit, SHA-256 and size. The
+licences are read and recorded as `verified`. The `mobilesam` extra installs the `mobile_sam` package from that
+repository, pinned to a commit (needs `git` at install time). Input keeps the shape: the longest side goes to 1024
+and the rest is padded; the embedding is one array (`image_embed`) cached in `cache/sam/mobilesam/vit_t/`.
+`bench --family int-mobilesam` records the same measures as `int-sam21`, under its own key, so the two are
+compared on the same images.
+
 ## Families
 
 | Family id | Network | Licence | Size | CPU / GPU | ONNX | Notes | Status |
 |---|---|---|---|---|---|---|---|
 | `int-sam21` | SAM 2.1 tiny, small, base+, large | Apache-2.0 code and weights [Fact] | tiny 38.9 M [Fact] | tiny, small / all | encoder and decoder separately; official OpenVINO notebook [Fact] | default; [card](../../src/continuous_learning/ml/families/int-sam21/README.md) | available |
+| `int-mobilesam` | MobileSAM vit_t | Apache-2.0 code, MIT weights card [Fact] | 9.66 M [Fact] | vit_t / all | encoder and decoder of the original SAM format | fast mode, same protocol; [card](../../src/continuous_learning/ml/families/int-mobilesam/README.md) | available |
 
 Parameters: `variant`, `multimask` (on: three candidates, the person picks). An accepted mask stays a mask; the
 labels API converts a mask to a polygon with a tolerance when one is needed.
 
-**Recommended**: GPU `int-sam21` small; CPU `int-sam21` tiny, with `int-mobilesam` offered as "fast mode".
+**Recommended**: GPU `int-sam21` small; CPU `int-sam21` tiny, with `int-mobilesam` as the fast mode (the switch of the S tool).
 
 On diffuse stains SAM tends to pick the whole part or an arbitrary piece, so brush, eraser and polygon (the
 polygon tool of Label, docs/UX.md 4.1) stay first class, and "accept the region suggestion and fix with the brush" is offered next to click-to-segment.
@@ -78,7 +96,7 @@ middle of the largest error, positive on a miss and negative on a spill; at most
 
 ## Networks not included
 
-Checked and left out (licence and weights read at the source, 2026-12-01). `SAM 2.1` (#227), `MobileSAM` (#243),
+Checked and left out (licence and weights read at the source, 2026-12-01). `SAM 2.1` (#227), `MobileSAM` (`int-mobilesam`),
 `EfficientSAM`, `EfficientViT-SAM`, `EdgeSAM` and `SAM 3` (#244, #57) are already tracked above.
 
 | Network | Source | Reason |

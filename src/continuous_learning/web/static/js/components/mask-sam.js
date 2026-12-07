@@ -42,6 +42,9 @@ const NAMES = ["ui.sam.candidate.part", "ui.sam.candidate.piece", "ui.sam.candid
 const MODE_KEY = "sam_mode";
 /** The setting that says what an accepted candidate becomes: `mask` or `polygon` (issue #710). */
 const KEEP_KEY = "sam_keep";
+/** The setting that says which network segments: a component id (`sam21`, the default, or `mobilesam`, the fast mode). */
+const ENGINE_KEY = "sam_engine";
+const DEFAULT_ENGINE = "sam21";
 /** The opacity of the preview fill (the design asks 50 %). */
 const PREVIEW_ALPHA = 0.5;
 const ENDED = new Set(["done", "failed", "cancelled", "interrupted"]);
@@ -93,10 +96,11 @@ export function stepCandidate(index, step, count) {
  * @param {string} imageId - the image.
  * @param {Array<{point: number[], positive: boolean}>} points - the points, relative.
  * @param {number[]|null} box - the box, relative, or null.
- * @returns {Object} `{image_id, points: [[x, y, label]], box?}`.
+ * @param {string} [component] - the network that decodes (`sam21` or `mobilesam`).
+ * @returns {Object} `{image_id, points: [[x, y, label]], box?, component}`.
  */
-export function decodeBody(imageId, points, box) {
-  const body = { image_id: imageId, points: points.map((item) => [item.point[0], item.point[1], item.positive ? 1 : 0]) };
+export function decodeBody(imageId, points, box, component = DEFAULT_ENGINE) {
+  const body = { image_id: imageId, component, points: points.map((item) => [item.point[0], item.point[1], item.positive ? 1 : 0]) };
   if (box) {
     body.box = box;
   }
@@ -208,6 +212,9 @@ export function createMaskSam(host) {
   let mode = readSetting(MODE_KEY, "points") === "box" ? "box" : "points";
   let negative = false;
   let keep = readSetting(KEEP_KEY, "mask") === "polygon" ? "polygon" : "mask";
+  /** The networks the server offers (`{component, label, licence, research_only}`) and the one in use. */
+  let engines = [];
+  let engine = readSetting(ENGINE_KEY, DEFAULT_ENGINE);
   /** True while the outline of the candidate being kept as a polygon is asked from the server. */
   let tracing = false;
   let gesture = null;
@@ -231,13 +238,14 @@ export function createMaskSam(host) {
   const keepMask = el("button", { type: "button", class: "segmented-btn sam-keep-btn", "data-keep": "mask" });
   const keepPolygon = el("button", { type: "button", class: "segmented-btn sam-keep-btn", "data-keep": "polygon" });
   const keeps = el("div", { class: "segmented sam-keeps", role: "group" }, keepMask, keepPolygon);
+  const enginePicker = el("div", { class: "segmented sam-engines", role: "group", hidden: true });
   const signButton = el("button", { type: "button", class: "btn btn-secondary btn-sm sam-sign", "aria-pressed": "false" });
   const acceptButton = el("button", { type: "button", class: "btn btn-primary btn-sm sam-accept", disabled: true });
   const discardButton = el("button", { type: "button", class: "btn btn-secondary btn-sm sam-discard", disabled: true });
   const strip = el("span", { class: "sam-strip", role: "status", hidden: true });
   const retryButton = el("button", { type: "button", class: "btn btn-secondary btn-sm sam-retry", hidden: true });
   const regionButton = el("button", { type: "button", class: "btn btn-link btn-sm sam-region", hidden: true });
-  const options = el("div", { class: "sam-options", hidden: true }, modes, keeps, signButton, acceptButton, discardButton, strip, retryButton, regionButton);
+  const options = el("div", { class: "sam-options", hidden: true }, modes, keeps, enginePicker, signButton, acceptButton, discardButton, strip, retryButton, regionButton);
 
   const pillText = el("span", { class: "sam-pill-text" });
   const pillCancel = el("button", { type: "button", class: "btn btn-ghost btn-sm sam-pill-cancel" });
@@ -265,6 +273,13 @@ export function createMaskSam(host) {
       letGo(event, button);
     }
   });
+  enginePicker.addEventListener("click", (event) => {
+    const button = event.target.closest(".sam-engine");
+    if (button && button.dataset.engine !== engine) {
+      setEngine(button.dataset.engine);
+      letGo(event, button);
+    }
+  });
   signButton.addEventListener("click", (event) => {
     negative = !negative;
     paintOptions();
@@ -288,6 +303,44 @@ export function createMaskSam(host) {
    */
   function active() {
     return tool === "segment" && service !== null;
+  }
+
+  /**
+   * Write the picker of the network: one button per network with the licence of its weights as a chip.
+   */
+  function paintEngines() {
+    enginePicker.hidden = engines.length < 2;
+    enginePicker.setAttribute("aria-label", t("ui.sam.engine.label"));
+    enginePicker.replaceChildren(
+      ...engines.map((item) => {
+        const chip = el("span", { class: `sam-engine-licence${item.research_only ? " is-restricted" : ""}`, text: item.licence });
+        const button = el("button", { type: "button", class: "segmented-btn sam-engine", "data-engine": item.component, "aria-pressed": String(item.component === engine), title: `${t("ui.sam.engine.licence")} ${item.licence}` }, el("span", { text: t(`ui.sam.engine.${item.component}`) }), chip);
+        return button;
+      }),
+    );
+  }
+
+  /**
+   * Switch the network (the embeddings of the other one do not apply): prepare the image on screen again, the
+   * points stay and are decoded by the new network when it is ready.
+   * @param {string} next - the component id.
+   */
+  function setEngine(next) {
+    engine = next;
+    writeSetting(ENGINE_KEY, engine);
+    window.clearTimeout(pollTimer);
+    const running = job;
+    job = null;
+    if (running) {
+      service.cancel(running.id).catch(() => undefined);
+    }
+    ready.clear();
+    candidates = [];
+    asked += 1;
+    status = "idle";
+    paintEngines();
+    paint();
+    prepare(false);
   }
 
   /**
@@ -551,7 +604,7 @@ export function createMaskSam(host) {
     paint();
     let answer;
     try {
-      answer = await service.prepare([target, ...(nextId && !ready.has(nextId) ? [nextId] : [])], consent);
+      answer = await service.prepare([target, ...(nextId && !ready.has(nextId) ? [nextId] : [])], consent, engine);
     } catch (error) {
       if (imageId !== target) {
         return;
@@ -665,7 +718,7 @@ export function createMaskSam(host) {
     }, SLOW_MS);
     let answer;
     try {
-      answer = await service.decode(decodeBody(target, points, box));
+      answer = await service.decode(decodeBody(target, points, box, engine));
     } catch (error) {
       clearTimeout(late);
       if (mine !== asked || imageId !== target) {
@@ -881,6 +934,19 @@ export function createMaskSam(host) {
     }
   });
 
+  if (service?.engines) {
+    service
+      .engines()
+      .then((list) => {
+        engines = list ?? [];
+        if (!engines.some((item) => item.component === engine)) {
+          engine = DEFAULT_ENGINE;
+        }
+        paintEngines();
+      })
+      .catch(() => undefined);
+  }
+
   return {
     options,
     active,
@@ -985,7 +1051,10 @@ export function createMaskSam(host) {
       gesture = null;
       clearPrompts();
     },
-    refresh: () => paint(),
+    refresh: () => {
+      paintEngines();
+      paint();
+    },
     /**
      * Stop following the encoder and ask the server to stop the warm worker (the view closes).
      */

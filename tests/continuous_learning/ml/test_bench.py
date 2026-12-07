@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import FolderNotFound, WeightsConsentRequired
+from continuous_learning.core.errors import ComponentNotFound, FolderNotFound, WeightsConsentRequired
 from continuous_learning.ml import bench
 from continuous_learning.ml.bench import (
     BENCH_FILE,
@@ -155,14 +155,14 @@ def test_the_references_of_a_family_bench_have_one_class_and_no_exemplar(tmp_pat
         assert stored["vectors"].shape == (0, 0) and stored["labels"].shape == (0,)
 
 
-def sam_catalogue(folder):
-    """The real ``sam21.json`` with one variant, no weights to download and no required module."""
-    data = json.loads((COMPONENTS_DIR / "sam21.json").read_text(encoding="utf-8"))
+def sam_catalogue(folder, name="sam21"):
+    """The real component file with one variant, no weights to download and no required module."""
+    data = json.loads((COMPONENTS_DIR / f"{name}.json").read_text(encoding="utf-8"))
     data["requires"] = []
     data["worker"] = str((COMPONENTS_DIR / data["worker"]).resolve())
     data["variants"] = [{**data["variants"][0], "weights": None}]
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "sam21.json").write_text(json.dumps(data), encoding="utf-8")
+    (folder / f"{name}.json").write_text(json.dumps(data), encoding="utf-8")
     return Components((folder,))
 
 
@@ -178,6 +178,21 @@ def test_the_click_to_segment_bench_measures_the_encoder_and_the_decoder(tmp_pat
     assert result["clicks_to_90"] is None and result["reached_90"] is None
     assert echoed[0].startswith("int-sam21 ") and measured(tmp_path, "int-sam21:tiny:cpu") == result
     assert not (tmp_path / "runs" / "bench").exists()
+
+
+def test_the_fast_mode_bench_runs_mobilesam_and_records_its_own_family(tmp_path, devices):
+    components = sam_catalogue(tmp_path / "c", "mobilesam")
+    result = run_interactive_bench(
+        tmp_path, components, devices, "cpu", 2, limits=FAST, test={"fake": True}, family="int-mobilesam"
+    )
+    assert (result["family"], result["variant"]) == ("int-mobilesam", "vit_t")
+    assert measured(tmp_path, "int-mobilesam:vit_t:cpu") == result
+    assert measured(tmp_path, "int-sam21:tiny:cpu") is None
+
+
+def test_the_interactive_bench_refuses_a_family_that_is_not_click_to_segment(tmp_path, devices):
+    with pytest.raises(ComponentNotFound):
+        run_interactive_bench(tmp_path, sam_catalogue(tmp_path / "c"), devices, family="det-matching-ntt")
 
 
 def test_the_click_to_segment_bench_counts_clicks_on_reference_masks(tmp_path, devices, dataset):

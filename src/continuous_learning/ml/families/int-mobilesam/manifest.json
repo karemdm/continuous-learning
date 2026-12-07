@@ -1,0 +1,94 @@
+{
+  "manifest_version": 1,
+  "id": "int-mobilesam",
+  "family_version": 1,
+  "functionality": "interactive",
+  "approach": "none",
+  "name": {
+    "pt": "Clique para segmentar, modo rápido (MobileSAM)",
+    "en": "Click-to-segment, fast mode (MobileSAM)"
+  },
+  "summary": {
+    "pt": "Um clique, alguns cliques ou uma caixa viram uma mask enquanto você anota, com o MobileSAM: o mesmo decoder do SAM com um encoder bem menor, para o modo rápido. É uma ferramenta, não um modelo: cada mask aceita é sua e nenhuma versão é criada.",
+    "en": "A click, a few clicks or a box become a mask while you label, with MobileSAM: the SAM decoder with a much smaller encoder, for the fast mode. A tool, not a model: every mask you accept is yours and no version is made."
+  },
+  "extra": "mobilesam",
+  "requires": [
+    "torch",
+    "mobile_sam"
+  ],
+  "components": [
+    "mobilesam"
+  ],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "MIT",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/ChaoningZhang/MobileSAM",
+    "verified": true
+  },
+  "devices": {
+    "cuda": "good",
+    "mps": "good",
+    "cpu": "good"
+  },
+  "needs": {
+    "data": [
+      "none"
+    ],
+    "min_per_class": 0,
+    "uses_normal_class": false
+  },
+  "produces": [
+    "instance_masks"
+  ],
+  "operations": {
+    "encode": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "decode": {
+      "where": "worker",
+      "lane": "light"
+    }
+  },
+  "artefact": "none",
+  "variants": [
+    {
+      "id": "vit_t",
+      "label": "MobileSAM TinyViT-5M",
+      "params_m": 9.66,
+      "component_variants": [
+        "mobilesam:vit_t"
+      ],
+      "default_for": [
+        "cpu",
+        "cuda",
+        "mps"
+      ]
+    }
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "multimask": {
+        "type": "boolean",
+        "default": true,
+        "x-label": {
+          "pt": "Três candidatas",
+          "en": "Three candidates"
+        },
+        "x-help": {
+          "pt": "Com um ou dois prompts o decoder devolve três masks de tamanhos diferentes (Parte, Pedaço, Inteiro) e você escolhe; a partir do terceiro, uma só.",
+          "en": "With one or two prompts the decoder returns three masks of different extent (Part, Piece, Whole) and you choose; from the third on, a single one."
+        }
+      }
+    }
+  },
+  "maturity": "proven",
+  "group": "other",
+  "recommended_for": [],
+  "worker": "../../workers/sam.py"
+}

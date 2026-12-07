@@ -44,7 +44,7 @@ table; the shared networks are **components** (`dinov2`, `dinov3`, `siglip2`, `p
 - Regions: `sem-memory-dense` (DINOv2 patches), `sem-matching-patchknn` (the same patches voted by their nearest
   labelled patches) and `sem-matching-insid3` (DINOv3 patches matched to the mean patch of each class), see [segmentation.md](segmentation.md).
 - Anomaly: `ano-anomalydino`, see [anomaly.md](anomaly.md).
-- Helper: `int-sam21` (click-to-segment with SAM 2.1, [interactive.md](interactive.md#click-to-segment-int-sam21)).
+- Helper: `int-sam21` and `int-mobilesam` (click-to-segment with SAM 2.1, or MobileSAM as the fast mode, [interactive.md](interactive.md#click-to-segment-int-sam21)).
 - Test families that need no PyTorch: `fake-memory`, which embeds with a hash of the bytes, `fake-detect`, which
   predicts boxes around the mean box of each class, and `fake-instance` and `fake-semantic`, which do the same for
   the masks and regions of segmentation.
@@ -79,6 +79,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Segmentation | matching | DINOv2 patches voted by their nearest labelled patches (`sem-matching-patchknn`) | Apache-2.0 | good at 448 px | ViT-B/14 on GPU, ViT-S/14 on CPU | available |
 | Segmentation | matching | DINOv3 ViT-S/16 patches matched to class prototypes, INSID3 style (`sem-matching-insid3`) | Apache-2.0 code, DINOv3 License weights | slow | ViT-S/16 on every device, experimental | available (experimental) |
 | Interactive | none | click-to-segment with SAM 2.1 (`int-sam21`) | Apache-2.0 | good | Hiera-S on GPU, Hiera-T on CPU | available |
+| Interactive | none | click-to-segment in fast mode with MobileSAM (`int-mobilesam`) | Apache-2.0 code, MIT weights | good | TinyViT-5M | available |
 
 Never integrated: DINOv2 XRay-DINO and Cell-DINO weights (FAIR Noncommercial), cloud-only detectors (DINO-X, T-Rex2,
 Grounding DINO 1.5/1.6: data would leave the machine). Ultralytics YOLO-seg (AGPL-3.0) and Matcher (academic only) are

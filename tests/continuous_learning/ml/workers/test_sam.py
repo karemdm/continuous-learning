@@ -42,14 +42,18 @@ def ml_python():
 
 
 @cache
-def has_sam2(python):
+def has_module(python, module):
     try:
         found = subprocess.run(
-            [python, "-c", "import torch, sam2"], capture_output=True, timeout=300, check=False
+            [python, "-c", f"import torch, {module}"], capture_output=True, timeout=300, check=False
         )
     except OSError:
         return False
     return found.returncode == 0
+
+
+def has_sam2(python):
+    return has_module(python, "sam2")
 
 
 def write_spec(tmp_path, op, inputs, test, weights=None, params=None, cancel=False):
@@ -195,6 +199,22 @@ def test_a_prompt_without_point_or_box_ends_with_an_error_line(tmp_path, picture
 def test_self_check_passes_on_the_fake_network(tmp_path):
     result, _ = start(tmp_path, "self_check", {}, FAKE)
     assert result["ok"] is True and result["checks"] == ["shape", "determinism", "decode"]
+
+
+def test_the_worker_picks_the_network_of_the_component_in_the_spec():
+    mobile = sam.real_adapter({"component": {"id": "mobilesam", "model": "vit_t"}})
+    assert type(mobile).__name__ == "MobileSamAdapter" and mobile.model_type == "vit_t"
+    assert type(sam.real_adapter({"component": {"id": "sam21", "model": "m"}})).__name__ == "Sam2Adapter"
+
+
+def test_the_mobilesam_worker_keeps_the_contract_on_the_fake_network(tmp_path, picture):
+    spec = write_spec(tmp_path, "self_check", {}, FAKE)
+    data = json.loads(spec.read_text(encoding="utf-8"))
+    data["component"] = {"id": "mobilesam", "model": "vit_t", "size": 1024, "weights": None}
+    spec.write_text(json.dumps(data), encoding="utf-8")
+    done = execute(spec)
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert json.loads(done.stdout.splitlines()[-1])["result"]["ok"] is True
 
 
 def test_a_file_that_is_not_an_embedding_is_refused(tmp_path):
