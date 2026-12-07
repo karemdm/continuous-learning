@@ -219,11 +219,11 @@ span.chip, .badge {
   font-weight: var(--weight-medium);
   line-height: 1.25;
 }
-.chip-ok, .badge-ok { background: var(--ok-soft); color: var(--ok); }
+.badge-ok { background: var(--ok-soft); color: var(--ok); }
 .chip-warn, .badge-warn { background: var(--warn-soft); color: var(--warn); }
-.chip-danger, .badge-danger { background: var(--danger-soft); color: var(--danger); }
+.badge-danger { background: var(--danger-soft); color: var(--danger); }
 .badge-info { background: var(--info-soft); color: var(--info); }
-.badge-brand, .chip-task { background: var(--brand-soft); color: var(--brand); }
+.badge-brand { background: var(--brand-soft); color: var(--brand); }
 
 /* a count: a plain number in a small neutral box, no colour of its own */
 .count {
@@ -296,8 +296,6 @@ span.chip, .badge {
   box-shadow: var(--elev-3);
   overflow: auto;
 }
-.dialog-sm { inline-size: min(25rem, calc(100vw - 2 * var(--space-4))); }
-.dialog-lg { inline-size: min(50rem, calc(100vw - 2 * var(--space-4))); }
 .dialog::backdrop { background: var(--backdrop); }
 .dialog-head { position: sticky; inset-block-start: 0; z-index: 3; background: var(--float-bg); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-block-size: 48px; padding: var(--space-2) var(--space-5); border-block-end: 1px solid var(--border); }
 .dialog-title { font-size: var(--text-lg); line-height: 1.5; font-weight: var(--weight-strong); }
@@ -307,16 +305,13 @@ span.chip, .badge {
 .dialog-foot { position: sticky; inset-block-end: 0; z-index: 3; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-5); border-block-start: 1px solid var(--border); background: var(--float-bg); }
 
 @media (max-width: 767px) {
-  .dialog, .dialog-sm, .dialog-lg { inline-size: 100%; max-inline-size: 100%; max-block-size: 90dvh; margin: auto 0 0; border-end-start-radius: 0; border-end-end-radius: 0; }
+  .dialog { inline-size: 100%; max-inline-size: 100%; max-block-size: 90dvh; margin: auto 0 0; border-end-start-radius: 0; border-end-end-radius: 0; }
   .dialog-head { position: relative; padding-block-start: var(--space-4); }
   .dialog-head::before { content: ""; position: absolute; inset-block-start: var(--space-1_5); inset-inline: 0; margin-inline: auto; inline-size: 2.5rem; block-size: 4px; border-radius: var(--radius-pill); background: var(--border-strong); }
 }
 
 /* a drawer: a panel on the right edge, full height, for what belongs beside the page (header, scrolling body, sticky foot) */
 .drawer { position: fixed; inset-block: 0; inset-inline-end: 0; z-index: 90; display: flex; flex-direction: column; inline-size: min(28rem, 100vw); background: var(--float-bg); border-inline-start: 1px solid var(--border); box-shadow: var(--elev-3); }
-.drawer-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-block-size: 48px; padding: var(--space-2) var(--space-4); border-block-end: 1px solid var(--border); }
-.drawer-body { flex: 1; min-block-size: 0; overflow: auto; padding: var(--space-4); }
-.drawer-foot { position: sticky; inset-block-end: 0; display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-block-start: 1px solid var(--border); background: inherit; }
 @media (max-width: 767px) { .drawer { inline-size: 100vw; border-inline-start: 0; } }
 
 .shortcuts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); align-items: center; margin: 0; }
