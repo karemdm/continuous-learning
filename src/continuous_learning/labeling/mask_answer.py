@@ -96,21 +96,21 @@ def origin_of(guess: JsonObject) -> JsonObject:
 
 
 def specks_of(parts: Sequence[Mask], base: Mask) -> set[int]:
-    """Find the parts of an edited region that are specks the eraser cut off the model's pixels.
+    """Find the parts of an edited suggestion that are specks the eraser cut off the model's pixels.
 
     A speck is a part smaller than ``SPECK_SHARE`` of the image that lies inside a larger part of the
     suggestion (so the edit cut it off, the person did not draw it, and the model did not give it as a part of
-    its own). The largest part is never a speck: an edit that leaves only crumbs keeps the biggest.
+    its own). The largest part is a speck too when it is: an edit that leaves only crumbs leaves no object.
 
     Args:
-        parts: the connected parts of the edited pixels, the largest first.
+        parts: the connected parts of the edited pixels.
         base: the pixels of the suggestion.
 
     Returns:
         The positions in ``parts`` of the specks.
     """
     limit = SPECK_SHARE * base.size
-    small = [number for number, part in enumerate(parts) if number > 0 and int(part.sum()) < limit]
+    small = [number for number, part in enumerate(parts) if int(part.sum()) < limit]
     if not small:
         return set()
     wholes = list(connected_parts(base))
@@ -137,12 +137,12 @@ def pieces_of(
     Returns:
         ``({png, bbox, area}, pixels)`` per object; ``pixels`` is None when the object keeps the file of the
         suggestion (a mask nobody edited, or a region with one part nobody edited); otherwise ``png`` is
-        empty until the caller names the new file. A region the person edited gives no object for the specks
-        the eraser left (``specks_of``).
+        empty until the caller names the new file. An edit gives no object for the specks the eraser left
+        (``specks_of``).
 
     Raises:
         MaskInvalid: if the edited pixels are not of the size of the image.
-        ShapeDegenerate: if the edited pixels are empty.
+        ShapeDegenerate: if the edited pixels are empty or only specks of the suggestion are left.
         InvalidRequest: if a region has more than ``PARTS_MAX`` parts.
     """
     kept: JsonObject = {key: guess[key] for key in ("png", "bbox", "area")}
@@ -162,9 +162,11 @@ def pieces_of(
             raise InvalidRequest("mask")
     if edited is None and len(parts) == 1:
         return [(kept, None)]
-    if edited is not None and guess.get("kind") != KIND_MASK:
+    if edited is not None:
         specks = specks_of(parts, base)
         parts = [part for number, part in enumerate(parts) if number not in specks]
+        if not parts:
+            raise ShapeDegenerate(0)
     pieces: list[tuple[JsonObject, Mask | None]] = []
     for part in parts:
         bbox, area = mask_extent(part)
@@ -230,7 +232,7 @@ def review_mask(
         NoSuggestion: if the image has no live mask or region suggestion with that id.
         AbsentHasShapes: if the object would have a class marked "not here" on the image.
         MaskInvalid: if edited pixels are not of the size of the image.
-        ShapeDegenerate: if edited pixels are empty.
+        ShapeDegenerate: if edited pixels are empty or only specks of the suggestion are left.
     """
     if op.action not in (ACCEPT, CORRECT, REJECT) or (batch and op.action != ACCEPT):
         raise InvalidRequest("action")

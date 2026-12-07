@@ -2737,6 +2737,30 @@ def test_the_pixels_of_a_suggestion_are_corrected_on_the_grid_and_sent_at_the_si
     assert grid == [[1, 1, 0, 1, 1, 1, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0]]
 
 
+@needs_node
+def test_a_crumb_of_a_suggestion_is_not_an_object_but_pixels_the_person_painted_are():
+    """Issue #944: the guard of the browser says what the server says (``specks_of``)."""
+    expression = (
+        "(() => { const given = new Uint8Array(2000).fill(0); given.fill(1, 0, 1500);"
+        " const crumb = new Uint8Array(2000); crumb.fill(1, 0, 1);"
+        " const piece = new Uint8Array(2000); piece.fill(1, 0, 5);"
+        " const painted = new Uint8Array(2000); painted[1999] = 1;"
+        " return [onlyCrumb(crumb, given), onlyCrumb(piece, given), onlyCrumb(painted, given),"
+        " onlyCrumb(new Uint8Array(2000), given), onlyCrumb(given, given)]; })()"
+    )
+    crumb, piece, painted, empty, whole = node_json(
+        ("components", "mask-fix-pixels.js"), "onlyCrumb", expression
+    )
+    assert (crumb, piece) == (True, False)  # 1 pixel of 2 000 is under a thousandth, 5 are over it
+    assert (painted, empty, whole) == (
+        False,
+        False,
+        False,
+    )  # painted, nothing (its own message) and nothing erased
+    review = read_static("js", "components", "mask-review.js")
+    assert "onlyCrumb(item.set, item.original)" in review and "ui.maskreview.fix.crumb" in review
+
+
 def test_correct_on_a_suggested_mask_paints_and_erases_and_sends_the_pixels_with_the_answer():
     review = read_static("js", "components", "mask-review.js")
     assert "createMaskFix({" in review and "fix.element" in review

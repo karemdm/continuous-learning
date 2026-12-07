@@ -2622,6 +2622,7 @@
   "ui.maskreview.fix.restore_hint": "Give back the pixels the model made",
   "ui.maskreview.fix.restored": "Pixels restored as the model made them.",
   "ui.maskreview.fix.empty": "No pixel is left in this suggestion. Paint some, restore it or reject it.",
+  "ui.maskreview.fix.crumb": "Almost nothing is left in this suggestion. Paint more, restore it or reject it.",
   "ui.maskreview.keys.fix_brush": "Brush on the suggestion (while correcting)",
   "ui.maskreview.keys.fix_eraser": "Eraser on the suggestion (while correcting)",
   "ui.maskreview.keys.fix_size": "Brush size on the suggestion (Shift: bigger steps)",

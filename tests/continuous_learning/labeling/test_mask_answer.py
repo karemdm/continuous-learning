@@ -6,6 +6,7 @@ from continuous_learning.core.errors import (
     InvalidRequest,
     NoSuggestion,
     NothingToUndo,
+    ShapeDegenerate,
 )
 from continuous_learning.labeling.box_review import BoxBlock
 from continuous_learning.labeling.mask_answer import (
@@ -93,6 +94,12 @@ def wide(top, left, bottom, right):
     return mask
 
 
+def large(top, left, bottom, right):
+    mask = np.zeros((1000, 1000), dtype=bool)
+    mask[top:bottom, left:right] = True
+    return mask
+
+
 def test_the_specks_an_eraser_cuts_off_a_region_are_not_objects():
     base = wide(10, 10, 50, 50)
     edited = base.copy()
@@ -117,13 +124,41 @@ def test_a_small_part_the_person_painted_or_the_model_gave_stays():
     assert len(pieces_of(suggestion(1, "region"), painted, lambda item: base)) == 3
 
 
-def test_an_edit_that_leaves_only_crumbs_keeps_the_largest():
+@pytest.mark.parametrize("kind", ["region", "mask"])
+def test_an_edit_that_leaves_only_a_crumb_of_the_suggestion_leaves_no_object(kind):
+    base = large(100, 100, 500, 500)
+    edited = np.zeros_like(base)
+    edited[100:106, 100:106] = True  # what is left after erasing almost all of it: 6 x 6 pixels of 1 000 000
+    with pytest.raises(ShapeDegenerate):
+        pieces_of(suggestion(1, kind), edited, lambda item: base)
+
+
+def test_an_edit_that_leaves_only_crumbs_of_a_region_leaves_no_object():
     base = wide(10, 10, 50, 50)
     edited = np.zeros_like(base)
     edited[10:13, 10] = True
     edited[30:32, 40] = True
-    pieces = pieces_of(suggestion(1, "region"), edited, lambda item: base)
-    assert [int(pixels.sum()) for _, pixels in pieces] == [3]
+    with pytest.raises(ShapeDegenerate):
+        pieces_of(suggestion(1, "region"), edited, lambda item: base)
+
+
+def test_a_small_piece_the_person_painted_is_an_object_even_when_all_the_rest_was_erased():
+    base = wide(10, 10, 50, 50)
+    painted = np.zeros_like(base)
+    painted[80:86, 80:86] = True  # outside the suggestion: drawn, not left over
+    for kind in ("region", "mask"):
+        pieces = pieces_of(suggestion(1, kind), painted, lambda item: base)
+        assert [int(pixels.sum()) for _, pixels in pieces] == [36]
+
+
+def test_a_correction_that_leaves_a_crumb_saves_nothing_and_keeps_the_suggestion():
+    base = large(100, 100, 500, 500)
+    edited = np.zeros_like(base)
+    edited[100:106, 100:106] = True
+    current = block(suggestion(1, "mask"))
+    with pytest.raises(ShapeDegenerate):
+        answer(current, ReviewOp("s1", "correct", mask=edited), load=lambda item: base)
+    assert current.objects == () and len(current.suggestions) == 1
 
 
 def test_the_parts_of_a_region_are_capped():
