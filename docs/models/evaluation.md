@@ -11,17 +11,15 @@ labelled import. **Learn and suggest** measures the model it just learned on the
 
 In the screens the images that carry reference labels are called **images kept to measure** (pt: "imagens reservadas para medir"); "reference" names only their hidden labels.
 
-## 1. Three sources of evaluation, in order of preference
+## 1. Where the evaluation comes from
 
 | Source | What it is | When | Strength | Weakness |
 |---|---|---|---|---|
 | **Reference** | Labels that came with an imported dataset and were kept **to measure**, not to teach | A labelled dataset was imported (folders, CSV, masks next to images) | Large, independent of the model, no extra work | Labels made by others, not reviewed here; can disagree with how this person labels |
-| **Check set** | Images the person labels **blind** (no suggestion shown), reserved before learning | No reference, or to measure on the person's own labelling | Same labelling as the support | Small: most verdicts are "No clear difference" or "Not enough data" |
-| **Cross-validation** | Group k-fold on the support | Nothing else is above the floor | Always available | Optimistic, changes with every label, not comparable between versions; shown as "very uncertain estimate" |
 
-Every number on screen says which source and how many images it used: "macro-F1 0.81 (0.78 to 0.84), measured on
-1,214 reference images". The verdict uses the reference when it is above the floor for the functionality, else the
-check set, else it says "Not enough data" (cross-validation never approves a version).
+Every number on screen says which images it used and how many: "macro-F1 0.81 (0.78 to 0.84), measured on
+1,214 reference images". The verdict uses the reference when it is above the floor for the functionality, else it
+says "Not enough data".
 
 ## 2. Reference labels in the data model
 
@@ -82,7 +80,7 @@ After the class mapping, one question: **"What are these labels for?"**
 |---|---|---|
 | **Teach from a few, keep the rest to measure** | N images per class (N in 1, 3, 5, 10, 20, 50; default 10) become examples (`human`, `via: import`); every other labelled image becomes reference. The N are drawn at random, stratified by class and spread over the import folders, from the seed of the project; the dialog shows the counts per class ("10 per class = 60 examples; 1,284 kept to measure") | **Yes** |
 | **Keep all to measure** | Every label becomes reference; the person labels from zero and the model is measured against the dataset | |
-| **Teach from all** | Every label is an example. The dialog says that evaluation then needs a check set | |
+| **Teach from all** | Every label is an example. The dialog says that measuring then needs images labelled later | |
 
 The draw is reproducible and does not depend on the order of the files (an image is ranked by a hash of the seed and
 its id), so importing the same dataset again keeps the same examples and the same references. The seed, the number
@@ -95,20 +93,14 @@ concerns the classes of the classification type; masks found next to the images 
 imports with boxes and with polygons and masks (COCO, YOLO or YOLO-seg, CVAT XML, mask PNG) ask the same question; an
 image is drawn by the rarest class it has in the import.
 
-### 2.2 Simulated learning curve
+### 2.2 Learning curve
 
-With a reference, the app can answer "how many examples does this need?" without the person labelling anything:
-
-1. The reference is split once, by group and stratified by class, into a **simulation pool** (50%) and an
-   **evaluation pool** (50%); the split is frozen with the project seed.
-2. For k in 1, 3, 5, 10, 20, 50 per class (only values the pool allows) and 5 seeds, k images per class are drawn
-   from the simulation pool, the family is fitted and measured on the evaluation pool.
-3. The curve shows the mean and the spread across seeds for each k, with the person's real versions as points on
-   the same axes ("your 43 examples"). Several families of one functionality appear as several curves on the same
-   draws, which is the fairest comparison the app can make.
-
-Cost: memory, matching and normal-only families reuse the cached embeddings, so the whole curve is a light NumPy
-job (seconds to minutes). Fine-tuned families are simulated only on request, on GPU, at chosen k values.
+The Evaluate screen draws the **learning curve** of the versions that exist: the macro-F1 of each version on the
+reference images (mAP50 for boxes, the image AUROC for the anomaly type), with its 95% interval as a band, against
+the examples per class it learned from, so a person sees whether more examples still help. There is one line per
+family; versions that learned from the same number of examples sit side by side. All versions share the reference
+images, so the points are correlated: overlapping bands do not tell two versions apart, Compare (2.4) does. The
+curve is read from the versions; nothing is simulated.
 
 ### 2.3 What is measured now
 
@@ -160,7 +152,7 @@ A detector is measured on the reference boxes (`ml/measure_boxes.py`, NumPy only
 - A large reference is measured on the **frozen, stratified subset** of at most 300 images (on CPU): the images are
   picked by a hash of their id, so the same reference gives the same subset in any order, and every class keeps its
   share (a rare class keeps at least one image). The measure says how many images it was capped from.
-- n is always given as images and boxes, with the source (reference, check set or cross-validation).
+- n is always given as images and boxes, with the reference as the source.
 - For the "false positives and misses" view the measure also gives, for every image, its matches (with IoU),
   the predictions without a reference box and the reference boxes without a prediction, at IoU 0.5 and the score
   threshold. `ml/box_errors.py` gives every box that is not a match one kind: **Duplicate** (a second box on a matched
@@ -181,7 +173,7 @@ detection):
 - **Recall and precision** are given at one score threshold (IoU 0.5), all masks together and per class, each with its
   interval; precision counts only the images whose reference lists every object.
 - The interval is the same seeded **group bootstrap**, the floor is 10 reference **masks** per class (below it:
-  **Not enough data**, no mAP), and n is given as images and masks with the source.
+  **Not enough data**, no mAP), and n is given as images and masks.
 - A large reference is measured on the same **frozen, stratified subset** of at most 300 images. The images are read
   **one at a time**, so only the masks of one image are in memory.
 - For the "worst images" view the measure gives, for every image, its **IoU** (the mean over its reference masks of the
@@ -266,10 +258,10 @@ two versions of a type, whatever their families, can be compared on **the same i
 | Area | What |
 |---|---|
 | **Data** | Import choice (2.1); "Reference" chip, filter and counts per class; "Use as examples" / "Keep as reference" |
-| **Learn** | One line under the button: the latest measure with its source, n and interval; "Simulate how many examples are needed" (2.2) |
-| **Evaluate, Measure section** | Source chip (Reference / Check set / Cross-validation) and n; primary metric with 95% interval; per-class table (metric, n, interval; classes below the floor marked "Not enough data"); functionality-specific view (below); simulated curve with the versions on it; agreement person vs reference |
-| **Models, Versions (Compare)** | Families of one functionality on the same snapshot and the same simulation draws: metric, interval, verdict against current, cost, licence |
-| **Models, Versions (timeline and verdict)** | Versions in order, with the source of the verdict named |
+| **Learn** | One line under the button: the latest measure with n and interval |
+| **Evaluate, Measure section** | n; primary metric with 95% interval; per-class table (metric, n, interval; classes below the floor marked "Not enough data"); functionality-specific view (below); the learning curve of the versions (2.2); agreement person vs reference |
+| **Models, Versions (Compare)** | Two versions on the same reference images: the paired verdict (2.4) |
+| **Models, Versions (timeline and verdict)** | Versions in order |
 
 | Functionality | Primary | Also shown | Functionality view |
 |---|---|---|---|
@@ -279,22 +271,20 @@ two versions of a type, whatever their families, can be compared on **the same i
 | Semantic segmentation | mIoU | Dice, per-class IoU | overlay of predicted and reference regions, worst images first |
 | Anomaly | image AUROC | AUPRO at FPR 30% and pixel AUROC (only with reference masks), F1 at the chosen threshold, share of right answers among Likely normal and Likely abnormal ([anomaly.md](anomaly.md)) | score distribution of normal vs defective, the threshold on it |
 
-Floors (see [RESEARCH.md](../RESEARCH.md)) apply to the reference as to the check set. A large reference is capped for
+Floors (see [RESEARCH.md](../RESEARCH.md)) apply to the reference. A large reference is capped for
 expensive functionalities (detection and segmentation on CPU): a frozen, stratified evaluation subset of at most
-300 images [Estimate: tuned by `bench`], so a measure never costs hours.
+300 images, so a measure never costs hours.
 
 ## 4. Leakage rules
 
 | Rule | Why |
 |---|---|
-| One image has one role in an evaluation: **support**, **check** or **reference evaluation**. Precedence: a person's label (support) > check > reference | The same image cannot teach and grade |
-| **Groups, not images.** Support, check, reference evaluation and the simulation pools never share a near-duplicate group; a reference image in a group that has a support image is left out of the measure (and counted as "left out: similar to an example") | Near-duplicates inflate any metric |
+| One image has one role in an evaluation: **support** or **reference**. A person's label (support) wins over the reference | The same image cannot teach and grade |
+| **Groups, not images.** Support and reference never share a near-duplicate group; a reference image in a group that has a support image is left out of the measure (and counted as "left out: similar to an example") | Near-duplicates inflate any metric |
 | Groups for evaluation are the **near-duplicate groups by embedding** (connected components of cosine at least 0.95, section 5), computed by the `embed` job. The import folder is **not** used as the group when the dataset's folders are its classes (class folders would put every image of a class in one group and exclude the whole reference). | Folder = class is the usual layout of labelled datasets (Magnetic Tile: `MT_Blowhole/Imgs`) |
 | Exact duplicates are one image already (same bytes, one id); the same file under two classes keeps the first class and is reported as a conflict | |
-| The evaluation snapshot is frozen when it is created. Active learning ("Suggest next 20", rounds) never proposes images of the reference evaluation or of the check set | Otherwise the loop would pull the hardest images out of the measure and inflate it |
-| A person can still label any image by hand; if it was in the reference evaluation it leaves it and the snapshot gets a new number, marked not comparable | Honest, without forbidding work |
-| Head, lambda, threshold, "risk" slider and family parameters are tuned only by cross-validation on the support; never on the reference or the check set | The evaluation stays blind |
-| Every candidate measured on a snapshot increments its counter, across families and simulations; from 5, "Better" becomes "Better, but many candidates tested" | Comparing many families is peeking too |
+| A person can still label any image by hand; if it was in the reference it leaves it and becomes an example | Honest, without forbidding work |
+| Head, lambda, threshold, "risk" slider and family parameters are tuned only by leave-one-out on the support; never on the reference | The evaluation stays blind |
 | The reference answer is never shown in Label or Review; looking at it in Data is recorded | Anchoring |
 | Public datasets may have been seen by a pretrained backbone during its pre-training; the app cannot check this and the help text says so | Numbers on public data can be optimistic [Estimate] |
 

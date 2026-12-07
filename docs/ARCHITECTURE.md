@@ -109,10 +109,10 @@ The code under `src/continuous_learning/` is organised by functionality:
 | Package | What it holds |
 |---|---|
 | `core/` | `config`, `errors`, `storage` (atomic JSON), `workspace`, `system_folders`, `scheduler` (the job queue) |
-| `projects/` | `projects`, `classes`, `annotation_types`, `tasks` |
-| `data/` | `images`, `thumbnails`, `masks`, `dataset_export`, `box_formats` (the COCO, YOLO and CVAT XML files of an export) |
+| `projects/` | `projects`, `classes`, `annotation_types`, `tasks`, `segmentation_merge` |
+| `data/` | `images`, `thumbnails`, `masks`, `examples`, `dataset_export`, `box_formats` and `shape_formats` (the COCO, YOLO and CVAT XML files of an export) |
 | `data/importing/` | `jobs` (the `import_images` job), `labeled_import`, `labeled_folder`, `labeled_csv`, `reference_split`, and for boxes `box_import`, `box_scan`, `box_coco`, `box_yolo`, `box_cvat`; for polygons and masks `shape_import`, `shape_scan`, `shape_coco`, `shape_yolo`, `shape_cvat`, `shape_masks`, `mask_import` |
-| `labeling/` | `labels`, `label_index` |
+| `labeling/` | `labels`, `label_index`, `boxes`, `shapes` (the objects of a label), the review and acceptance of suggested boxes (`box_review`, `box_batch`, `box_accept`, `box_status`), masks (`mask_files`, `mask_parts`, `mask_answer`, `mask_review`), `review`, `reserve` |
 | `ml/` | embeddings, heads, learning, the most useful order (`ranking`), fine-tuning (`finetune`, `split`), model versions (`models`, `versions`, `promote`, `compare`, `compare_boxes`, `model_export`), the anomaly threshold, levels and measure (`anomaly`), the learning of the anomaly type (`anomaly_learn`), device probe, families and components, and `workers/` (the only code that imports torch) |
 | `web/` | `app`, `pages`, `guard`, `errors`, `api/` (one router per resource), `templates/`, `static/` |
 | `i18n/` | the pt and en texts |
@@ -1137,21 +1137,18 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Compare | `GET .../types/{type}/models/compare?a=&b=` | paired group bootstrap of the primary metric (macro-F1, mAP50 for boxes, or the image AUROC for anomaly, with `sides`: the Normal and defect images and groups, at least 10 each) on the reference images both answered: `verdict` (`better`, `no_clear_difference`, `worse`, `not_enough_data`), the difference with its interval, `n` and `groups` ([models/evaluation.md](models/evaluation.md#24-comparing-two-versions)); for boxes, from the cache of the pair or the light job `ml_compare` (202 with the job past 2 s); 409 `models_not_comparable` |
 | Model export | `POST .../types/{type}/models/{n}/export` `{folder, confirmed?}` | job `ml_export_model` (cpu lane): `model.onnx` and `model.json` to a new or empty folder; 409 `export_not_installed` without the `onnx` package in the ML Python |
 
-ES modules without a build step. Layers (import rule enforced by a test), bottom to top:
-`shell` < `annotate` < `project` < `pages`; `main.js` imports all.
+ES modules without a build step: `main.js` loads the shell and the pages, a page builds its screen from the
+`components/` it needs, and both use the shared modules of `shell/` (`api.js` is the only place that talks to the
+server).
 
 ```
 js/main.js
 js/theme-init.js   (classic script in <head>: applies the saved theme before the first paint)
-js/shell/    api.js store.js i18n.js theme.js toast.js dialog.js hotkeys.js     
-js/annotate/ canvas.js viewport.js layers.js history.js classbar.js
-             tool_class.js tool_box.js tool_polygon.js tool_brush.js tool_sam.js
-             suggestions.js review_queue.js autosave.js
-js/project/  images.js grid.js memory.js models.js verdict.js rounds.js queue.js importexport.js settings.js
-js/pages/    projects.js new.js
-templates/   base.html index.html project.html annotate.html
-templates/_icons.html   line icons as a Jinja macro (no icon font, no CDN)
-static/css/  tokens.css (colour tokens, light/dark by data-theme and prefers-color-scheme) app.css (layout, components)
+js/shell/        the frame and what every screen shares: api, store, i18n, theme, toast, dialog, hotkeys, routes, topbar, sidebar, poll, progress, upload, measure, format, dom, icons and the like
+js/components/   one module per widget or dialog of a screen: the label screen and its canvas, box and mask editors, the data library, import and export dialogs, the model picker, train, learn and evaluate panels, the learning curve, version lists
+js/pages/        projects.js project.js data.js label.js models.js evaluate.js
+templates/       base.html index.html _icons.html (line icons as a Jinja macro: no icon font, no CDN)
+static/css/      tokens.css (colour tokens, light/dark by data-theme and prefers-color-scheme) and app.css, shell.css, projects.css, data.css, label.css, draw.css, models.css, overlays.css
 i18n/pt.json en.json   (in the package root, not under web/)
 ```
 
