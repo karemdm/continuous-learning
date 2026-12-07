@@ -308,6 +308,19 @@ def test_the_patchcore_family_keeps_a_coreset_bank_of_normal_patches_in_a_worker
     assert family.worker.name == "patchcore.py"
 
 
+def test_the_padim_family_keeps_a_gaussian_per_position_in_a_worker():
+    family = load_manifest(FAMILIES_DIR / "ano-padim")
+    assert (family.functionality, family.approach, family.artefact) == ("anomaly", "normal_only", "bank")
+    assert family.components == ("resnet", "wideresnet") and family.group == "cnn"
+    assert [(item["id"], item["component_variant"]) for item in family.variants] == [
+        ("resnet18", "resnet:r18"),
+        ("wrn50", "wideresnet:wrn50"),
+    ]
+    assert family.operations["fit"] == family.operations["predict"] == {"where": "worker", "lane": "device"}
+    assert resolve_params(family, {}, "cpu") == {"resolution": 256, "features": 100}
+    assert family.worker.name == "padim.py"
+
+
 def test_the_dinov2_fine_tuning_family_trains_vitb14_with_lora_by_default():
     timm = load_manifest(FAMILIES_DIR / "cls-finetune-timm")
     family = load_manifest(FAMILIES_DIR / "cls-finetune-dinov2")

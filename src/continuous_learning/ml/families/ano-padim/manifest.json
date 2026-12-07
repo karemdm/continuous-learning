@@ -1,0 +1,64 @@
+{
+  "manifest_version": 1,
+  "id": "ano-padim",
+  "family_version": 1,
+  "functionality": "anomaly",
+  "approach": "normal_only",
+  "name": {"pt": "PaDiM", "en": "PaDiM"},
+  "summary": {
+    "pt": "Aprende como é o normal só com imagens Normal, sem treinar a rede: uma rede convolucional descreve cada posição da imagem, e cada posição ganha uma média e uma variação dos Normal; o que foge disso é marcado como diferente. Leve e rápida, mas exige imagens alinhadas (mesmo enquadramento).",
+    "en": "Learns what normal looks like from Normal images alone; the network is not trained: a convolutional network describes every position of the image, and every position gets the mean and the spread of the Normal images; what falls outside is marked as different. Light and fast, but it needs aligned images (the same framing)."
+  },
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "components": ["resnet", "wideresnet"],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/open-edge-platform/anomalib",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "good", "cpu": "good"},
+  "needs": {"data": ["normal_images"], "min_per_class": 1, "uses_normal_class": true},
+  "produces": ["anomaly_maps"],
+  "operations": {
+    "fit": {"where": "worker", "lane": "device"},
+    "predict": {"where": "worker", "lane": "device"}
+  },
+  "artefact": "bank",
+  "variants": [
+    {"id": "resnet18", "component_variant": "resnet:r18", "label": "ResNet-18", "params_m": 11.7,
+     "default_for": ["cpu", "cuda", "mps"]},
+    {"id": "wrn50", "component_variant": "wideresnet:wrn50", "label": "WideResNet-50-2", "params_m": 69,
+     "default_for": []}
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "resolution": {
+        "type": "integer", "enum": [224, 256], "default": 256,
+        "x-label": {"pt": "Tamanho", "en": "Size"},
+        "x-help": {
+          "pt": "Lado da imagem que a rede vê. 256 vê mais detalhe e custa mais tempo e memória.",
+          "en": "Side of the image the network sees. 256 sees more detail and takes more time and memory."
+        }
+      },
+      "features": {
+        "type": "integer", "minimum": 20, "maximum": 200, "default": 100,
+        "x-label": {"pt": "Números por posição", "en": "Numbers per position"},
+        "x-help": {
+          "pt": "Quantos números descrevem cada posição da imagem. Mais números separam melhor e custam mais memória, ao quadrado.",
+          "en": "How many numbers describe each position of the image. More numbers separate better and take more memory, squared."
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "practical",
+  "group": "cnn",
+  "recommended_for": [],
+  "worker": "../../workers/padim.py"
+}

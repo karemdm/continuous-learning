@@ -1,0 +1,1 @@
+- Anomaly: new family `ano-padim` (PaDiM): a ResNet-18 or WideResNet-50-2 describes every position of the Normal images, each position gets a mean and a covariance, and a patch scores its Mahalanobis distance; light and fast, for aligned images (#493).
