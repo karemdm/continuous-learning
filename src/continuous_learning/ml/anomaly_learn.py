@@ -72,7 +72,13 @@ from continuous_learning.ml.components import Component, Components, Variant
 from continuous_learning.ml.detect import licences_of
 from continuous_learning.ml.devices import AUTO, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.families import Families, Family, check_ready, resolve_params, runnable_kinds
-from continuous_learning.ml.finetune import data_fingerprint, items_of, open_entries, worker_spec
+from continuous_learning.ml.finetune import (
+    data_fingerprint,
+    items_of,
+    open_entries,
+    version_card,
+    worker_spec,
+)
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.heads import LEVELS, UNCERTAIN, wilson_lower
 from continuous_learning.ml.learn import IMAGES_UNIT, LEARN, LEARNING, MEASURING, READING, WRITING, LearnState
@@ -268,6 +274,49 @@ def leave_out_groups(
     return {image_id: image_id for image_id in ids}, BY_IMAGE
 
 
+def part_groups(
+    ids: Sequence[str], folders: Mapping[str, str], near: Mapping[str, str], by_part: bool
+) -> dict[str, str]:
+    """Give the physical part of each image kept to measure, the group its resampling keeps whole.
+
+    The same rule as ``leave_out_groups``: when the scores were made leaving out whole parts (the import
+    folders are parts) an image belongs to its import folder joined with its near-duplicates; else to its
+    near-duplicates alone (an image without a group is its own).
+
+    Args:
+        ids: the images.
+        folders: the import folder of each.
+        near: the near-duplicate group of each (``ml/groups.py``).
+        by_part: whether the import folders are the parts (``left_out`` of the card is ``part``).
+
+    Returns:
+        Image id to its group.
+    """
+    if by_part:
+        return joined(ids, [folders, near])
+    return {image_id: near.get(image_id, image_id) for image_id in ids}
+
+
+def parts_were_used(project_dir: Path, annotation_type: str, numbers: Sequence[int]) -> bool:
+    """Tell whether a version left out whole parts (the import folders) when it scored the Normal images.
+
+    Args:
+        project_dir: the project folder.
+        annotation_type: the annotation type.
+        numbers: the versions.
+
+    Returns:
+        True when the bank of one of them was left out by ``part``.
+
+    Raises:
+        ModelNotFound: if a version does not exist.
+    """
+    return any(
+        version_card(project_dir, annotation_type, number).get("bank", {}).get("left_out") == BY_PART
+        for number in numbers
+    )
+
+
 @dataclass(frozen=True)
 class AnomalyChoice:
     """What a learning of the anomaly type runs: family, variant, network, device and parameters.
@@ -404,7 +453,7 @@ def measure_anomaly(
     Args:
         scores: the image score of each image kept to measure.
         abnormal: whether its reference is a defect class.
-        groups: its near-duplicate group.
+        groups: its physical part (the import folder joined with its near-duplicates, or the near-duplicates).
         threshold: the threshold of the version (None: no shares).
 
     Returns:
@@ -854,7 +903,9 @@ def learn_steps(
     )
     threshold = levels.threshold.value
     measured_ids = kept_ids(entries, todo, scores)
-    measured = measure_kept(entries, measured_ids, scores, normal, near, threshold)
+    measure_folders = {image_id: records[image_id].group for image_id in measured_ids if image_id in records}
+    parts = part_groups(measured_ids, measure_folders, near, left_out == BY_PART)
+    measured = measure_kept(entries, measured_ids, scores, normal, parts, threshold)
     log.write(step=WRITING)
     number = reserve_number(project_dir)
     target = version_dir(project_dir, number)
@@ -969,7 +1020,7 @@ def measure_kept(
     ids: Sequence[str],
     scores: Mapping[str, float],
     normal: str,
-    near: Mapping[str, str],
+    groups: Mapping[str, str],
     threshold: float | None,
 ) -> JsonObject:
     """Measure a version on the images kept to measure (``measure_anomaly``).
@@ -979,7 +1030,7 @@ def measure_kept(
         ids: the images kept to measure the worker scored (``kept_ids``).
         scores: the image scores of the version.
         normal: the id of the Normal class.
-        near: the near-duplicate group of each image.
+        groups: the physical part of each image kept to measure (``part_groups``).
         threshold: the threshold of the version.
 
     Returns:
@@ -989,7 +1040,7 @@ def measure_kept(
     measured = measure_anomaly(
         [scores[image_id] for image_id in ids],
         abnormal,
-        [near.get(image_id, image_id) for image_id in ids],
+        [groups.get(image_id, image_id) for image_id in ids],
         threshold,
     )
     measured["without_score"] = sum(1 for entry in entries.values() if kept_to_measure(entry)) - len(ids)

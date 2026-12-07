@@ -20,7 +20,7 @@ from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.labels import BOX_TYPES, SHAPE_TYPES, Labels, ensure_box_type
 from continuous_learning.ml import detect, segment
-from continuous_learning.ml.anomaly_learn import normal_class
+from continuous_learning.ml.anomaly_learn import normal_class, part_groups, parts_were_used
 from continuous_learning.ml.box_errors import errors_page
 from continuous_learning.ml.box_errors_cache import CACHE, fingerprint
 from continuous_learning.ml.box_matching import ImageBoxes
@@ -376,7 +376,11 @@ def compare(
     entries = open_entries(labels, project_id, annotation_type)
     if annotation_type == ANOMALY:
         normal = normal_class(images.projects.get(project_id), annotation_type)
-        return compare_anomaly(project_dir, annotation_type, a, b, entries, groups, normal)
+        ids = [image_id for image_id, entry in entries.items() if entry is not None and entry.in_evaluation]
+        folders = {image_id: record.group for image_id, record in images.load(project_id).items()}
+        by_part = parts_were_used(project_dir, annotation_type, [a, b])
+        parts = part_groups(ids, folders, groups, by_part)
+        return compare_anomaly(project_dir, annotation_type, a, b, entries, parts, normal)
     return compare_versions(project_dir, annotation_type, a, b, entries, groups)
 
 
