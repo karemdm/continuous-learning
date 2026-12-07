@@ -22,7 +22,7 @@ import { readQuery, withQueryKey } from "../shell/routes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { labelableImages, progressSentence } from "../shell/progress.js";
 import { showToast } from "../shell/toast.js";
-import { BOX_TYPES, SHAPE_TYPES, loadTypes, typePath } from "../shell/types.js";
+import { BOX_TYPES, SHAPE_TYPES, loadTypes, offersMasks, typePath } from "../shell/types.js";
 import { startBatchLabel } from "./batch-label.js";
 import { filesFromDrop, hasFiles } from "./dropped-files.js";
 import { createFilterBar } from "./filter-bar.js";
@@ -415,21 +415,12 @@ export async function mountLibrary(root, project, signal) {
       projectId: project.id,
       tasks,
       count: files.length,
-      masks: offersMasks(),
+      masks: offersMasks(project),
       onStart: ({ task_name: taskName, job_size: jobSize, detect_masks: detectMasks }) => {
         const options = { onChange: progress.update, signal, detectMasks, taskName: taskName ?? null, jobSize };
         follow(uploadFiles(project.id, files, options), skipped);
       },
     });
-  }
-
-  /**
-   * Tell whether the import of files offers to keep segmentation masks: any type of the project that is not made of boxes can use them.
-   * @returns {boolean} true unless every type of the project is a type of boxes.
-   */
-  function offersMasks() {
-    const types = project.typeList?.length ? project.typeList.map((item) => item.id) : [project.type];
-    return types.some((type) => !BOX_TYPES.has(type));
   }
 
   /**
@@ -447,7 +438,7 @@ export async function mountLibrary(root, project, signal) {
   function startImport(kind) {
     const started = (job) => follow(trackJob(job, { onChange: progress.update, signal }));
     if (kind === "folder") {
-      folderDialog(project.id, tasks, started, offersMasks());
+      folderDialog(project.id, tasks, started, offersMasks(project));
     } else if (kind === "labeled") {
       (BOX_TYPES.has(project.type) ? openBoxesImport : SHAPE_TYPES.has(project.type) ? openShapesImport : openLabeledImport)(project, started, null, tasks);
     } else {

@@ -20,7 +20,7 @@ import { createFolderWarning } from "../shell/folder-warning.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
-import { BOX_TYPES, CLASSIFICATION, SHAPE_TYPES, typePath } from "../shell/types.js";
+import { BOX_TYPES, CLASSIFICATION, SHAPE_TYPES, offersMasks, typePath } from "../shell/types.js";
 
 const FOLDER_KEY = "export_folder";
 const LAYOUT_KEY = "export_layout";
@@ -263,7 +263,7 @@ export async function openExportDialog({ project, layout, selected = [], task = 
     ),
     layoutBlock,
     boxes && !shapes ? el("label", { class: "check", for: "export-reference" }, reference, el("span", { text: t("ui.export.reference") })) : null,
-    el("label", { class: "check", for: "export-masks", hidden: boxes }, masks, el("span", { text: t("ui.export.masks") })),
+    el("label", { class: "check", for: "export-masks", hidden: boxes || !offersMasks(project) }, masks, el("span", { text: t("ui.export.masks") })),
     boxes ? null : el("p", { class: "muted", text: t("ui.export.never") }),
   );
   paintLayout();
@@ -289,7 +289,7 @@ export async function openExportDialog({ project, layout, selected = [], task = 
     try {
       const job = await api(`/api/projects/${project.id}/export`, {
         method: "POST",
-        body: exportBody({ folder: typed, scope: chosen.scope, layout: boxes ? "folders" : chosen.layout, masks: boxes ? false : masks.checked, ids: selected, confirmed: warning.confirmed(typed), type: project.type, task: task?.id ?? null, format: boxes ? chosen.layout : null, output: chosen.output, reference: !shapes && reference.checked }),
+        body: exportBody({ folder: typed, scope: chosen.scope, layout: boxes ? "folders" : chosen.layout, masks: !boxes && offersMasks(project) && masks.checked, ids: selected, confirmed: warning.confirmed(typed), type: project.type, task: task?.id ?? null, format: boxes ? chosen.layout : null, output: chosen.output, reference: !shapes && reference.checked }),
         quiet: true,
       });
       writeSetting(FOLDER_KEY, typed);
@@ -297,7 +297,7 @@ export async function openExportDialog({ project, layout, selected = [], task = 
       if (shapes) {
         writeSetting(OUTPUT_KEY, chosen.output);
       }
-      if (!boxes) {
+      if (!boxes && offersMasks(project)) {
         writeSetting(MASKS_KEY, masks.checked ? "on" : "off");
       }
       window.setTimeout(() => onStarted(job), 0);
