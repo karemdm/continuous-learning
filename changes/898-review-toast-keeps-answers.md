@@ -1,0 +1,1 @@
+- Label (review) on a phone: the toast of an answer stays above Accept, Correct and Reject instead of covering them (#898).
