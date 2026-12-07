@@ -33,13 +33,15 @@ from continuous_learning.ml.anomaly_learn import (
     leave_out_groups,
     measure_anomaly,
     normal_class,
+    part_groups,
+    parts_were_used,
     share,
     submit_learn,
 )
 from continuous_learning.ml.compare_anomaly import read_reference_scores
 from continuous_learning.ml.devices import DeviceProbe
 from continuous_learning.ml.families import Families
-from continuous_learning.ml.models import list_cards, version_dir
+from continuous_learning.ml.models import list_cards, version_dir, write_card
 from continuous_learning.ml.runner import RUN_SCRIPT
 from continuous_learning.ml.versions import list_runs, read_answers, read_order
 from continuous_learning.projects.classes import Classes
@@ -182,6 +184,21 @@ def test_leave_out_groups_fall_back_to_near_duplicates_then_to_the_image():
     assert how == BY_NEAR_DUPLICATE and groups == {"a": "a", "b": "a", "c": "c"}
     groups, how = leave_out_groups(ids, {}, dict.fromkeys(ids, "a"))
     assert how == BY_IMAGE and groups == {"a": "a", "b": "b", "c": "c"}
+
+
+def test_part_groups_resample_the_part_when_the_folders_are_parts_else_the_near_duplicates():
+    ids = ["a", "b", "c", "d"]
+    folders = {"a": "p1", "b": "p1", "c": "p2", "d": "p3"}
+    near = {"c": "x", "d": "x"}
+    assert part_groups(ids, folders, near, True) == {"a": "a", "b": "a", "c": "c", "d": "c"}
+    assert part_groups(ids, folders, near, False) == {"a": "a", "b": "b", "c": "x", "d": "x"}
+
+
+def test_parts_were_used_reads_the_rule_of_the_bank_from_the_cards(tmp_path):
+    write_card(tmp_path, 1, {"type": ANOMALY, "bank": {"left_out": BY_NEAR_DUPLICATE}})
+    write_card(tmp_path, 2, {"type": ANOMALY, "bank": {"left_out": BY_PART}})
+    assert parts_were_used(tmp_path, ANOMALY, [1]) is False
+    assert parts_were_used(tmp_path, ANOMALY, [1, 2]) is True
 
 
 def test_share_gives_a_wilson_interval_around_the_share():

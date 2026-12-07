@@ -44,7 +44,8 @@ never stretched per image.
 **Leave-one-out by physical part** (`ml/anomaly_learn.py`): the leave-one-out score of a Normal image leaves out
 every image of the same physical part, not only the image itself. The part is the import folder when the Normal
 images span at least 5 folders and no folder holds half of them, joined with the near-duplicate groups; otherwise the
-near-duplicate group; otherwise the image alone. The version card says which rule was used (`bank.left_out`).
+near-duplicate group; otherwise the image alone. The version card says which rule was used (`bank.left_out`). The measure of the image AUROC and Compare resample
+the images kept to measure by the same physical part.
 
 **Measured** (the app's own worker, 448 px, ViT-S/14, mask `auto`; seeded splits in halves, by physical part for
 KolektorSDD and by image for Magnetic Tile): one half gives the bank (a sample of its Normal images, left out by
@@ -119,10 +120,10 @@ Measured by the core from standard prediction files, with the primary metric abo
 
 Compare (`ml/compare_anomaly.py`) works on the images kept to measure that both versions scored: each version
 keeps the score of every such image (`reference_scores.json`, never shown). The difference is the image AUROC
-of B minus that of A, with a paired group bootstrap (images of one group are drawn together, 1000 resamples,
-fixed seed), and the verdict follows the rule of every type ([evaluation.md](evaluation.md#24-comparing-two-versions)):
+of B minus that of A, with a paired group bootstrap (the images of one physical part, as in the leave-one-out above, are drawn together,
+1000 resamples, fixed seed), and the verdict follows the rule of every type ([evaluation.md](evaluation.md#24-comparing-two-versions)):
 better, no clear difference, worse, or not enough data. Not enough data also comes when the Normal side or the
-defect side has fewer than 10 images. The answer lists both sides with their images and groups. A version made
+defect side has fewer than 10 images. The answer lists both sides with their images and parts. A version made
 before the scores were kept cannot be compared (`answers_not_kept`).
 
 ### Learning again on its own

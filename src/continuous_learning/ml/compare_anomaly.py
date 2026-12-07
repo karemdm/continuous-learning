@@ -6,9 +6,10 @@ The comparison takes the images that are still kept to measure **and** that both
 are judged on exactly the same images. The primary metric of the type is the image AUROC (Normal against
 every defect class, ``ml/anomaly.py``).
 
-**Verdict.** A **paired** group bootstrap, as ``ml/compare.py``: the near-duplicate groups are resampled with
-replacement (the same draw for both versions, seeded), the AUROC of each version is computed on every
-resample, and the 95% interval of the difference B - A decides (``better``, ``worse``,
+**Verdict.** A **paired** group bootstrap, as ``ml/compare.py``: the physical parts (the import folder joined
+with the near-duplicates, as the leave-one-out scores of the version) are resampled with replacement (the same
+draw for both versions, seeded), the AUROC of each version is computed on every resample, and the 95%
+interval of the difference B - A decides (``better``, ``worse``,
 ``no_clear_difference``); ``not_enough_data`` when a side (Normal, defect) has fewer than ``FLOOR_PER_SIDE``
 common images. There is no McNemar confirmation: a score is not right or wrong on its own, only its rank
 against the other side counts.
@@ -73,7 +74,7 @@ def read_reference_scores(project_dir: Path, number: int) -> dict[str, float] | 
 
 
 def group_rows(groups: Sequence[str]) -> list[np.ndarray]:
-    """Give the rows of each near-duplicate group.
+    """Give the rows of each physical part.
 
     Args:
         groups: the group of each image.
@@ -99,7 +100,7 @@ def paired_auroc_difference(
         first: the image scores of version A.
         second: the image scores of version B, on the same images.
         abnormal: whether each image is a defect image.
-        groups: the near-duplicate group of each image.
+        groups: the physical part of each image.
         resamples: bootstrap resamples.
         seed: the seed of the resampling.
 
@@ -147,7 +148,7 @@ def side_of(card: JsonObject, scores: Sequence[float], abnormal: Sequence[bool])
 
 
 def sides_of(abnormal: Sequence[bool], groups: Sequence[str]) -> list[JsonObject]:
-    """Count the images and the near-duplicate groups of each side.
+    """Count the images and the physical parts of each side.
 
     Args:
         abnormal: whether each image is a defect image.
@@ -180,7 +181,7 @@ def compare_anomaly(
         a: the version compared against.
         b: the version judged.
         entries: image id to label index entry.
-        groups: image id to near-duplicate group.
+        groups: image id to its physical part (``anomaly_learn.part_groups``).
         normal: the id of the reserved Normal class.
 
     Returns:
