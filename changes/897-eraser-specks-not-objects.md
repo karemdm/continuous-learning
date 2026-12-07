@@ -1,0 +1,1 @@
+- Label (segmentation): correcting a region with the eraser no longer saves the specks the stroke cut off as extra objects; the larger pieces stay (#897).

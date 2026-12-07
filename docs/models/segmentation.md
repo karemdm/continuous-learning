@@ -170,7 +170,9 @@ rejection only hides its region.
 `confirmed` (`accepted_batch` for "Accept Likely in this image", which answers several suggestions in one write);
 *Correct* adds it as `corrected` with another class, with pixels the person edited, or both; *Reject* keeps it in
 `rejected_suggestions` and never makes a label. A mask becomes one mask object; a region is answered as one unit
-and becomes one mask object per connected part (two pixels that share an edge are in the same part). Every object
+and becomes one mask object per connected part (two pixels that share an edge are in the same part); when the person
+edited the pixels, a tiny piece the eraser cut off a larger part (under a thousandth of the image) is dropped, not saved as an
+object. Every object
 keeps `from` (model, run, level, class, score, the suggestion and its PNG), so *Undo* gives the suggestion back as
 the model made it, even when the pixels were edited. A class marked "not here" on the image refuses an object of its
 class (`absent_has_shapes`), and an answer to a suggestion that a newer version replaced is refused
