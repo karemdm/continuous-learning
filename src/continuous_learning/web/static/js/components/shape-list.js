@@ -169,11 +169,12 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
    * Build the eye and the "more" button of a row.
    * @param {Object} box - the box.
    * @param {string} name - the class name.
+   * @param {string} number - the place of the row ("#2"), so that rows of one class have different button names.
    * @param {string} tab - the tabindex of the buttons ("0" on the row that takes the focus).
    * @param {boolean} guess - true for a suggestion (its menu rejects it).
    * @returns {HTMLElement[]} the eye button and the menu.
    */
-  function actionsOf(box, name, tab, guess) {
+  function actionsOf(box, name, number, tab, guess) {
     const off = hidden.has(rowKey(box.id, guess));
     const eye = el(
       "button",
@@ -182,7 +183,7 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
         class: "btn btn-ghost btn-icon shape-eye",
         tabindex: tab,
         "aria-pressed": String(off),
-        "aria-label": words("ui.boxes.hide_one", { name }),
+        "aria-label": words("ui.boxes.hide_one", { name, number }),
         title: words("ui.boxes.hide_hint"),
         onclick: (event) => {
           event.stopPropagation();
@@ -192,7 +193,7 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
       icon(off ? "eye_off" : "eye"),
     );
     const more = createMenu({
-      label: words("ui.boxes.more_one", { name }),
+      label: words("ui.boxes.more_one", { name, number }),
       items: guess
         ? [{ label: t("ui.review.reject"), icon: "close", danger: true, onSelect: () => onDelete(box.id, true) }]
         : [
@@ -266,7 +267,8 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
     const item = classOf(box.class_id);
     const name = item ? item.name : box.class_id;
     const tab = key === selectedKey || (selectedKey === null && index === 0) ? "0" : "-1";
-    const [eye, more] = actionsOf(box, name, tab, guess);
+    const number = words("ui.boxes.shapes.number", { number: index + 1 });
+    const [eye, more] = actionsOf(box, name, number, tab, guess);
     const source = guess
       ? el("span", { class: "shape-source shape-level muted", text: levelText(box.level), title: words("ui.boxes.shapes.suggested") })
       : el("span", { class: "shape-source muted", title: words(`ui.boxes.source.${box.source ?? "human"}`) }, icon(SOURCE_ICON[box.source ?? "human"] ?? "check"));
@@ -283,7 +285,7 @@ export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, 
       },
       eye,
       classSwatch(item ?? { color: "transparent" }),
-      el("span", { class: "shape-name", title: `${name}, ${sizeOf(box)}` }, name, el("span", { class: "shape-meta muted" }, guess ? sizeOf(box) : `${words("ui.boxes.shapes.number", { number: index + 1 })} · ${sizeOf(box)}`)),
+      el("span", { class: "shape-name", title: `${name} ${number}, ${sizeOf(box)}` }, name, el("span", { class: "shape-meta muted" }, guess ? sizeOf(box) : `${number} · ${sizeOf(box)}`)),
       source,
       more,
     );
