@@ -1673,6 +1673,7 @@
   "ui.evaluate.matrix.missing": "A matriz de confusão não foi guardada para esta versão: aprenda ou treine de novo para obtê-la.",
   "ui.evaluate.curve.heading": "Curva de aprendizado",
   "ui.evaluate.curve.title": "macro-F1 por exemplos",
+  "ui.evaluate.curve.anomaly_title": "AUROC da imagem por exemplos",
   "ui.evaluate.curve.axis": "x: exemplos por classe",
   "ui.evaluate.curve.x": "Exemplos por classe",
   "ui.evaluate.curve.family": "Família",

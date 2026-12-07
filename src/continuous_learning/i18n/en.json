@@ -1673,6 +1673,7 @@
   "ui.evaluate.matrix.missing": "The confusion matrix was not kept for this version: learn or train again to get it.",
   "ui.evaluate.curve.heading": "Learning curve",
   "ui.evaluate.curve.title": "Macro-F1 by examples",
+  "ui.evaluate.curve.anomaly_title": "Image AUROC by examples",
   "ui.evaluate.curve.axis": "x: examples per class",
   "ui.evaluate.curve.x": "Examples per class",
   "ui.evaluate.curve.family": "Family",

@@ -113,7 +113,8 @@ export function isBoxMeasure(measure) {
 
 /**
  * Pick the points of the learning curve: the versions that were measured, with their examples per class and their
- * model family (one line per family). The value is the macro-F1, or mAP50 for a version of boxes (one type per curve).
+ * model family (one line per family). The value is the macro-F1, mAP50 for a version of boxes or the image AUROC for a
+ * version of the anomaly type (one type per curve).
  * @param {Array<Object>} cards - the version cards.
  * @param {number|null} current - the current version number.
  * @param {Array<Object>} [families=[]] - the family catalogue, to name the families.
@@ -125,7 +126,7 @@ export function curvePoints(cards, current, families = []) {
     .filter((card) => measureStatus(card.measure) === "measured")
     .map((card) => {
       const family = families.find((item) => item.id === card.family);
-      const value = isBoxMeasure(card.measure) ? card.measure.map50 : card.measure.macro_f1;
+      const value = isBoxMeasure(card.measure) ? card.measure.map50 : (card.measure.auroc ?? card.measure.macro_f1);
       return { number: card.number, family: card.family ?? "", familyName: localized(family?.name) || card.family || "", x: examplesPerClass(card), ...value, current: card.number === current };
     })
     .sort((a, b) => a.x - b.x || a.number - b.number);

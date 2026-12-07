@@ -1,5 +1,5 @@
 /**
- * The learning curve: the macro-F1 of each version on the reference images (with its 95% interval as a band) against
+ * The learning curve: the macro-F1 (the image AUROC for the anomaly type) of each version on the reference images (with its 95% interval as a band) against
  * the examples per class it learned from, so a person sees whether more examples still help. There is one line per
  * model family (its colour and marker come from the chart tokens, never from the class palette) and a legend names
  * them; versions that learned from the same number of examples sit side by side. The drawing takes the width of its
@@ -25,6 +25,8 @@ const SHAPES = ["circle", "square", "diamond", "triangle"];
 export const BOX_CURVE = { title: "ui.evaluate.curve.box_title", axis: "ui.evaluate.curve.box_axis", x: "ui.evaluate.curve.box_x", metric: "ui.evaluate.box.map" };
 /** The texts of the curve of classification (macro-F1 against images per class). */
 const IMAGE_CURVE = { title: "ui.evaluate.curve.title", axis: "ui.evaluate.curve.axis", x: "ui.evaluate.curve.x", metric: "ui.evaluate.macro" };
+/** The texts of the curve of the anomaly type (the image AUROC against images per class). */
+export const ANOMALY_CURVE = { title: "ui.evaluate.curve.anomaly_title", axis: "ui.evaluate.curve.axis", x: "ui.evaluate.curve.x", metric: "ui.models.compare.auroc" };
 /** About how many whole numbers of examples the x axis labels. */
 const X_TICKS = 6;
 
