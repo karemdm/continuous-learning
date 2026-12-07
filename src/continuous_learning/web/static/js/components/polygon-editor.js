@@ -168,8 +168,8 @@ export function polygonClick({ count, onFirst, double }) {
  *   `deleteSelected`, `deleteAll`, `setVisibility`, `duplicate`, `deleteBox`, `setClassOfSelected`, `cancel`, `walk`,
  *   `describe`, `sizeText`, `render`), the ones of polygons (`drawing`, `closeDraft`, `removeLastPoint`,
  *   `walkPoint`, `insertPoint`, `pickedPoints`, `mode`, `setMode`, `toggleMode`, `refresh`), the ones of masks
- *   (`brush`, the brush and the eraser, `sam`, click-to-segment, `segmentImage`, and `maskPng`, the pixels a save sends), plus `hud` and `options`, the
- *   elements the screen places.
+ *   (`brush`, the brush and the eraser, `sam`, click-to-segment, `segmentImage`, and `maskPng`, the pixels a save sends), plus `hud` (the zone of the hint and
+ *   its buttons) and `options`, the elements the screen places.
  */
 export function createPolygonEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf, maskUrl, announce = () => {}, segment = null }) {
   const uid = (editors += 1);
@@ -220,6 +220,7 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
   const hud = el("div", { class: "poly-hud", hidden: true }, hudText, hudCount, removeButton, closeButton);
   const doneButton = el("button", { type: "button", class: "btn btn-primary btn-sm poly-hud-done" }, icon("check"), el("span"));
   hud.append(doneButton);
+  const hint = el("div", { class: "poly-hint" }, hud);  // from 768 px the zone is under the image and keeps its height; on a phone the HUD floats over the image
   removeButton.addEventListener("click", () => removeLastPoint());
   closeButton.addEventListener("click", () => close());
   doneButton.addEventListener("click", () => select(null));  // done with this object: the next stroke starts a new one
@@ -1213,7 +1214,7 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
   canvasElement?.addEventListener("blur", () => brush.setFocus(false));
   refresh();
   return {
-    hud,
+    hud: hint,
     options,
     /**
      * Give the editor the size of the image (in pixels of the original).

@@ -855,9 +855,11 @@ vertex; a click on the first vertex (its ring turns `--selected-on-canvas` when 
 or a double click closes; fewer than three vertices never close ("A polygon needs at least 3 points").
 `Backspace` removes the last vertex and `Esc` drops the polygon being drawn. A vertex near a vertex of
 another polygon snaps to it (a ring shows where); with **Snap to edges** on, it also snaps to the nearest point of an
-edge; `Ctrl` held turns snapping off. A vertex within a few screen pixels of the border goes onto the border. A HUD at
-the bottom left of the image says what the keys do, counts the points and, while drawing, offers **Remove last** and
-**Close** (the ways without a keyboard or a double click; on a phone only the counter and the two buttons show).
+edge; `Ctrl` held turns snapping off. A vertex within a few screen pixels of the border goes onto the border. A HUD
+says what the keys do, counts the points and, while drawing, offers **Remove last** and **Close** (the ways without a
+keyboard or a double click). From 768 px it is a band under the image with the room of three lines, so the image never
+moves and the sentence is never cut by a button; on a phone it floats at the top of the image and only the counter
+and the two buttons show.
 The option strip under the header (always two rows high from 768 px, so changing the tool never moves or rescales the
 image) has **Add | Cut** (`M`) and **Snap to edges**: in Cut, the next polygon drawn
 inside the selected polygon becomes a hole of it (a hole that crosses the outline or another hole is refused with a

@@ -1372,12 +1372,15 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   font-size: var(--text-base);
 }
 .poly-hud[hidden], .poly-hud [hidden] { display: none; }
-/* from 768 px the HUD stays on one line: the hint and the counter give way (an ellipsis) before a button is pushed
-   to a line of its own; the buttons keep their size */
+/* from 768 px the hint is not over the image: it has a zone under it that always keeps the room of three lines, so the
+   image does not move when the hint comes and goes. The sentence wraps (nothing is cut) and the counter and the buttons
+   keep a place of their own at the end of the line (#851). On a phone the HUD floats over the image, as before. */
 @media (min-width: 768px) {
-  .poly-hud { flex-wrap: nowrap; }
-  .poly-hud > .btn { flex: none; white-space: nowrap; }
-  .poly-hud-text, .poly-hud-count { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .label-canvas:has(> .poly-hint) { flex-direction: column; gap: var(--space-1); }
+  .poly-hint { flex: none; display: flex; min-block-size: 4rem; }
+  .poly-hint > .poly-hud { position: static; flex: 1; max-inline-size: none; flex-wrap: nowrap; background: var(--surface-2); box-shadow: none; }
+  .poly-hud > .btn, .poly-hud-count { flex: none; white-space: nowrap; }
+  .poly-hud-text { flex: 1 1 0; line-height: 1.3; }
 }
 .poly-hud.is-message .poly-hud-text { font-weight: var(--weight-strong); }
 .poly-hud-text { min-inline-size: 0; }

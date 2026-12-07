@@ -4361,8 +4361,10 @@ def test_the_strip_of_a_suggestion_drops_the_no_label_sentence_to_give_room_to_t
 def test_the_segmentation_hud_stays_on_one_line_and_clear_of_the_card_and_the_tool_grid():
     """HUD: one line from 768 px (#699), is at the top on a phone (#711), the grid hides the hint (#700)."""
     label = read_static("css", "label.css")
-    assert "@media (min-width: 768px) {" in label and ".poly-hud { flex-wrap: nowrap; }" in label
-    assert ".poly-hud-text, .poly-hud-count { flex: 0 1 auto; overflow: hidden;" in label
+    assert (
+        "@media (min-width: 768px) {" in label and ".poly-hud > .btn, .poly-hud-count { flex: none;" in label
+    )
+    assert ".poly-hud-text { flex: 1 1 0; line-height: 1.3; }" in label
     assert ".poly-hud { inset-block: var(--space-2) auto;" in label
     draw = read_static("css", "draw.css")
     assert "body.is-drawing:has(.draw-tool-panel:not([hidden])) .toasts { visibility: hidden; }" in draw
@@ -4379,6 +4381,16 @@ def test_the_option_strip_of_shapes_keeps_one_height_so_a_change_of_tool_does_no
     """The brush and the eraser wrap onto a second row; the strip holds two rows from 768 px (#850)."""
     label = read_static("css", "label.css")
     assert ".poly-options { align-content: flex-start; min-block-size: 5rem; }" in label
+
+
+def test_the_hint_of_shapes_is_a_band_under_the_image_from_768_px_and_never_over_it():
+    """The HUD no longer covers the image or shares its line with the buttons (#851)."""
+    label = read_static("css", "label.css")
+    assert ".label-canvas:has(> .poly-hint) { flex-direction: column;" in label
+    assert ".poly-hint { flex: none; display: flex; min-block-size: 4rem; }" in label
+    assert ".poly-hint > .poly-hud { position: static;" in label
+    editor = read_static("js", "components", "polygon-editor.js")
+    assert 'const hint = el("div", { class: "poly-hint" }, hud);' in editor and "    hud: hint," in editor
 
 
 def test_the_state_strip_of_the_label_screen_is_a_row_above_the_image_on_a_phone():
