@@ -5,9 +5,10 @@
  * of each is labeled and the classes with their images. Settings: the annotation types of the project with their
  * counts.
  *
- * The next step is a fixed rule over four numbers (classes, images, labeled images of the type worked on and the
- * reference labels kept hidden to measure): no classes, no images, nothing to label but references, nothing labeled,
- * some labeled, all labeled and ready to learn. The reference images are not work to be done, so they leave the
+ * The next step is a fixed rule over a few numbers (classes, images, labeled images of the type worked on, the
+ * reference labels kept hidden to measure and the suggestions waiting for review): no classes, no images, nothing
+ * to label but references, only suggestions left to review, nothing labeled, some labeled, all labeled and ready
+ * to learn. The reference images are not work to be done, so they leave the
  * count of what is left. It never needs the server to decide, so the page
  * answers at once. Only the types that exist can be added to a project; the ones that arrive later are not listed.
  * @module components/project-summary
@@ -40,11 +41,14 @@ export { labelableImages };
  * @param {number} counts.images - images of the project.
  * @param {number} counts.labeled - images with a label in that type.
  * @param {number} [counts.references] - images that keep a hidden reference label (they measure; they are not work).
- * @returns {"classes"|"images"|"measure"|"label"|"keep"|"ready"|"done"} no classes yet, no images yet, every image
- *   is a reference, nothing labeled yet, some labeled, everything that can be labeled is (and references remain: ready
- *   to learn), or every image labeled.
+ * @param {number} [counts.toReview] - images with a model suggestion waiting for review (0 for a type without them).
+ * @param {number} [counts.toLabel] - images with no label and no suggestion (every image left when the type has no
+ *   suggestions to count).
+ * @returns {"classes"|"images"|"measure"|"label"|"review"|"keep"|"ready"|"done"} no classes yet, no images yet, every
+ *   image is a reference, suggestions wait for review and no image is left without one, nothing labeled yet, some
+ *   labeled, everything that can be labeled is (and references remain: ready to learn), or every image labeled.
  */
-export function pickNextStep({ classes, images, labeled, references = 0 }) {
+export function pickNextStep({ classes, images, labeled, references = 0, toReview = 0, toLabel = 0 }) {
   if (classes === 0) {
     return "classes";
   }
@@ -52,6 +56,9 @@ export function pickNextStep({ classes, images, labeled, references = 0 }) {
     return "images";
   }
   const work = labelableImages(images, references);
+  if (toReview > 0 && toLabel === 0 && labeled < work) {
+    return "review";  // the suggestions are what is left to do: keep labeling would send the person past them
+  }
   if (labeled === 0) {
     return work === 0 ? "measure" : "label";
   }
@@ -92,9 +99,10 @@ function drawNextStep(host, { counts, kind, onAddClasses }) {
     references: formatNumber(counts.references),
     left: formatNumber(Math.max(0, work - counts.labeled)),
     percent: formatPercent(progressFraction(counts.labeled, work)),
+    review: formatNumber(counts.toReview ?? 0),
   });
   const data = el("a", { class: step === "images" ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("data") }, icon("upload"), t("ui.next.open_data"));
-  const label = el("a", { class: ["label", "keep"].includes(step) ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("label") }, icon("tag"), t("ui.next.open_label"));
+  const label = el("a", { class: ["label", "keep", "review"].includes(step) ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("label") }, icon("tag"), t("ui.next.open_label"));
   const models = el("a", { class: step === "ready" ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("models") }, icon("tag"), t("ui.next.open_models"));
   const classes = step === "classes" ? el("button", { type: "button", class: "btn btn-primary", onclick: onAddClasses }, icon("plus"), t("ui.next.add_classes")) : null;
   host.hidden = false;
@@ -447,11 +455,12 @@ export async function mountProjectSummary({ nextStep, metrics, labels, types, ta
   const current = project.typeList.find((item) => item.id === project.type);
   // a type of boxes also counts the images marked complete (they teach what is background)
   const complete = BOX_TYPES.has(project.type) ? (summary.complete ?? 0) : null;
-  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete };
+  const waiting = BOX_TYPES.has(project.type) ? null : (summary.suggestions ?? null);  // what the card "Labels" counts
+  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0 };
   drawNextStep(nextStep, { counts: numbers, kind: BOX_TYPES.has(project.type) ? "boxes" : SHAPE_TYPES.has(project.type) ? "shapes" : "", onAddClasses });
   drawMetrics(metrics, numbers);
   if (labels) {
-    drawLabels(labels, BOX_TYPES.has(project.type) ? null : (summary.suggestions ?? null), project.id);
+    drawLabels(labels, waiting, project.id);
   }
   drawTypes(types, { project, images: labelableImages(images, references), catalogue, onAdd: (type) => addType(project.id, type, onTypeAdded) });
   drawTasks(tasks, { tasks: list, projectId: project.id });

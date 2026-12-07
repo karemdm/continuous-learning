@@ -453,8 +453,8 @@ the interface offers one at a time today.
   ("Boxes: 120 on 31 images"). Switching keeps the section. It is in the top bar, not in the sidebar.
 - **Project page**: a **Types** section above Classes with one card per type (icon, name, "43 examples", current
   model family and version, **Open in Label**, **Learn**) and an **Add a type** card. The Classes panel belongs to a
-  type. The page also shows one **next step** (add classes, import images, label a few, keep labeling, every image
-  labeled) with **Open Data** and **Open Label**, the counts (images, tasks, labeled), the types with their labeled
+  type. The page also shows one **next step** (add classes, import images, label a few, review the suggestions
+  when they are all that is left, keep labeling, every image labeled) with **Open Data** and **Open Label**, the counts (images, tasks, labeled), the types with their labeled
   counts (types that do not exist yet are listed as arriving later), and the tasks with a bar, **Show images** and
   **Label**; Delete is the only item of a quiet "More actions" menu.
 - **New project**: type checkboxes (classification selected by default) instead of one radio; types can be added
