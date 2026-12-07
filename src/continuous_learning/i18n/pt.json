@@ -1901,7 +1901,7 @@
   "ui.shapes.close_here": "Clique para fechar (Enter)",
   "ui.shapes.hud.start": "Clique: adicionar ponto de {name} · Enter: quadrado no meio · M: adicionar ou recortar buraco",
   "ui.shapes.hud.drawing": "Clique: adicionar ponto · Enter ou clique duplo: fechar · Backspace: remover o último ponto · Esc: cancelar · M: adicionar ou recortar buraco",
-  "ui.shapes.hud.cut": "Recortar: desenhe o buraco dentro do polígono selecionado · M: voltar a Adicionar",
+  "ui.shapes.hud.cut": "Recortar: desenhe o buraco dentro de um polígono (o selecionado ou o que estiver sob o primeiro ponto) · M: voltar a Adicionar",
   "ui.shapes.hud.edit": "Arraste um ponto ou o polígono · Shift+clique: mais pontos · , e .: percorrer os pontos · Enter: adicionar um ponto depois dele · Alt+clique: próxima forma aqui",
   "ui.shapes.hud.select": "Alt+clique: próxima forma aqui · Delete: apagar",
   "ui.shapes.snapped": "Encaixado",

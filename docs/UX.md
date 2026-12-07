@@ -863,7 +863,8 @@ moves and the sentence is never cut by a button; on a phone it floats at the top
 and the two buttons show.
 The option strip under the header (always two rows high from 768 px, so changing the tool never moves or rescales the
 image) has **Add | Cut** (`M`) and **Snap to edges**: in Cut, the next polygon drawn
-inside the selected polygon becomes a hole of it (a hole that crosses the outline or another hole is refused with a
+inside a polygon (the selected one, or the one under its first point, which is then selected; with none there the
+message comes before any point is drawn) becomes a hole of it (a hole that crosses the outline or another hole is refused with a
 message), then the mode goes back to Add. With Select (`V`): a click picks the smallest shape under the pointer and
 `Alt`+click the next one there; a drag moves the polygon (kept on the image); a vertex drags on its own, `Shift`+click
 picks more vertices; the hollow handle on the nearest edge adds a vertex by click or drag; `,` and `.` walk the

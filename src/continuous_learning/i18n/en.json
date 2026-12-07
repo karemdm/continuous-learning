@@ -1901,7 +1901,7 @@
   "ui.shapes.close_here": "Click to close (Enter)",
   "ui.shapes.hud.start": "Click: add point of {name} · Enter: square in the middle · M: add or cut hole",
   "ui.shapes.hud.drawing": "Click: add point · Enter or double click: close · Backspace: remove last point · Esc: cancel · M: add or cut hole",
-  "ui.shapes.hud.cut": "Cut: draw the hole inside the selected polygon · M: back to Add",
+  "ui.shapes.hud.cut": "Cut: draw the hole inside a polygon (the selected one, or the one under your first point) · M: back to Add",
   "ui.shapes.hud.edit": "Drag a point or the polygon · Shift+click: more points · , and .: walk the points · Enter: add a point after it · Alt+click: next shape here",
   "ui.shapes.hud.select": "Alt+click: next shape here · Delete: delete it",
   "ui.shapes.snapped": "Snapped",
