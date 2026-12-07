@@ -836,6 +836,9 @@ the support, one image per near-duplicate group first, reason `variety`; measure
 A version of the anomaly type keeps none: its order (`ml/anomaly_order.py`, closeness to the threshold mixed
 with variety) did not save labels against random order in the replay, so it is off and the list keeps its
 default ([models/anomaly.md](models/anomaly.md#most-useful-first)).
+A version of the segmentation type keeps none either: its order (`ml/region_order.py`, most uncertain cells of the
+region file first) did not save labels steadily in the replay, so it is off
+([models/segmentation.md](models/segmentation.md#most-useful-first)).
 `GET .../images?suggested=...&sort=useful` reads the order of the version whose suggestions are shown (the
 current one, else the newest), keeps the filter and the total as they are, drops what is labelled since (the
 filter does), lists the images the file does not hold after it in import order and the images kept to measure

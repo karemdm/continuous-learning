@@ -27,7 +27,9 @@ device; the server prepares the data, follows the protocol and keeps the results
 7. **Version**: ``models/m<N>/`` gets the artefact, the answers (``answers.json``: per image the class, score,
    level, box and area of each suggestion, no pixels) and the immutable card. While no version was made
    current (the live loop) the answers are written as suggestions of kind ``mask`` or ``region``; once a
-   person made one current only that version writes them.
+   person made one current only that version writes them. The most useful order of a version of regions
+   with scores (``ml/region_order.py``, most uncertain cells first) is kept only while ``WRITES_ORDER`` is
+   on; it is off because the replay found no steady saving against random order.
 
 **Predict** (``submit_predict``): the current version runs again on the images nobody labelled and writes
 their suggestions; a cancel keeps what was there.
@@ -102,6 +104,7 @@ from continuous_learning.ml.mask_predictions import (
 from continuous_learning.ml.models import list_cards, read_support, reserve_number, version_dir, write_card
 from continuous_learning.ml.patch_cache import enforce_ceiling, patch_cache_folder
 from continuous_learning.ml.region_baseline import baseline_summary, position_prior, write_prior
+from continuous_learning.ml.region_order import region_order
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.segment_measure import Reading as MeasureReading
 from continuous_learning.ml.segment_measure import (
@@ -117,6 +120,7 @@ from continuous_learning.ml.versions import (
     TRAIN_ORIGIN,
     read_current,
     write_answers,
+    write_order,
     writes_suggestions,
 )
 from continuous_learning.ml.weights import require_consent_all
@@ -135,6 +139,9 @@ MEASURING = "measuring"
 WRITING = "writing"
 IOU = 0.5  # the overlap from which a mask or a region is right
 BASELINE_FOLDER = "baseline"  # in the run folder: the files of the position prior of a version of regions
+# The most useful order of regions is kept only when it saves labels against random order; the replay of
+# tools/eval_seg_order.py did not show a steady saving, so a version keeps none (docs/models/segmentation.md)
+WRITES_ORDER = False
 
 __all__ = ["OUTPUTS", "is_segmenter", "output_of", "segment_learn_state", "submit_predict", "submit_train"]
 
@@ -720,6 +727,9 @@ def run_train(
     shutil.move(str(out / WEIGHTS_FOLDER), str(target))
     files = sorted(path for path in target.rglob("*") if path.is_file())
     write_answers(project_dir, number, answers)
+    if WRITES_ORDER and reading.output == "region_probs" and reading.provides_scores:
+        ordered = region_order(out / reading.folder, targets, reading.classes, entries, groups)
+        write_order(project_dir, number, ordered)
     levels = level_counts(answers, entries)
     counts = support.counts()
     predict_seconds = float(result.get("predict_seconds") or 0.0)
