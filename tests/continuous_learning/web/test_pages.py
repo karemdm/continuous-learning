@@ -4270,6 +4270,36 @@ def test_a_tool_picked_on_the_rail_gives_the_focus_to_the_image_so_enter_and_esc
     assert "outlined(item.bits, item.color, thick)" in layer
 
 
+def test_click_to_segment_says_when_the_next_image_is_ready_and_offers_the_region_suggestion():
+    sam = read_static("js", "components", "mask-sam.js")
+    screen = read_static("js", "components", "box-screen.js")
+    review = read_static("js", "components", "mask-review.js")
+    page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    # the tick is for the tool on screen only, and it is said once per change
+    assert "const now = active() && nextId !== null && ready.has(nextId);" in sam
+    assert "if (now !== nextShown) {" in sam
+    assert 'id="label-next-ready" class="label-next-ready" role="status"' in page
+    assert "onNextReady: (on) => paintNextReady(on)," in screen
+    # the link shows only for an image with a suggested region, and accepting goes on with the brush
+    assert "regionButton.hidden = !host.hasRegion();" in sam
+    assert 'hasRegion: () => review.list().some((item) => item.kind === "region"),' in screen
+    assert "if (review.acceptRegion()) {" in screen and 'setTool("brush");' in screen
+    assert 'reachable().find((item) => item.kind === "region")' in review
+    assert "editor.refreshSegment?.();" in screen
+    texts = {
+        language: json.loads(
+            (STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8")
+        )
+        for language in ("en", "pt")
+    }
+    assert texts["en"]["ui.sam.next_ready"] == "Next image ready"
+    assert texts["pt"]["ui.sam.next_ready"] == "Próxima imagem pronta"
+    assert texts["en"]["ui.sam.region.use"] == "Use the region suggestion, then fix with the brush"
+    assert texts["pt"]["ui.sam.region.use"] == "Usar a sugestão de região e corrigir com o pincel"
+    for key in ("ui.sam.next_ready", "ui.sam.region.use", "ui.sam.region.hint", "ui.sam.region.done"):
+        assert key in sam + screen
+
+
 def test_an_anomaly_version_shows_its_image_auroc_in_the_card_the_learn_line_and_compare():
     learn = read_static("js", "components", "learn-panel.js")
     assert 'return card.head?.head ?? "bank";' in learn and "ui.learn.result.measured_auroc" in learn

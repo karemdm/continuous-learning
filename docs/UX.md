@@ -910,7 +910,7 @@ tool, kept between sessions) makes it a polygon instead, one per part of the mas
 `Esc` or Discard drops the prompts, `Backspace` removes the last prompt and the tool stays for the next object. A
 mask over 80% of the image shows a strip that suggests a negative click or the brush. The image is encoded once
 (a job on the device lane): a pill says "Computing the image (first time, about N s)" or "a few seconds" before it
-was measured, with Cancel, and the markers stay hollow until it is ready; the next image is encoded ahead. A slow
+was measured, with Cancel, and the markers stay hollow until it is ready; the next image is encoded ahead, and a small tick "Next image ready" (a status text, so a screen reader says it) appears beside the image counter once it is cached; it goes when the next image changes, the encoding fails or the tool is left. When the image has a suggested region the option strip shows the link "Use the region suggestion, then fix with the brush": it accepts the region as a label (the same answer as Accept in review) and moves to the brush (R). A slow
 first click says "Computing the mask…"; a failure shows a strip with Try again. Nothing is suggested on images kept
 to measure, and a label of the person is never overwritten.
 

@@ -781,7 +781,19 @@ export function createMaskReview({ host, projectId, type, session, classOf, imag
       return answer(true);
     },
     list() {
-      return waiting().map((item) => ({ id: item.id, class_id: classIdOf(item), bbox: [...item.bbox], level: item.level, edited: edits.has(item.id) }));
+      return waiting().map((item) => ({ id: item.id, class_id: classIdOf(item), bbox: [...item.bbox], level: item.level, kind: item.kind, edited: edits.has(item.id) }));
+    },
+    /**
+     * Select the first suggested region that is shown and accept it as it is (click-to-segment offers this).
+     * @returns {boolean} true when a region was answered.
+     */
+    acceptRegion() {
+      const region = reachable().find((item) => item.kind === "region");
+      if (!region) {
+        return false;
+      }
+      selectedId = region.id;
+      return answer(false);
     },
     setHidden(ids, classId) {
       hiddenIds = new Set(ids);
