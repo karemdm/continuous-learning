@@ -29,14 +29,14 @@ def load_worker(name):
 
 
 worker = load_worker("fake_instance")
-Family, image_masks, overlap, rectangle, runs, write_instances = (
+Family, image_masks, overlap, rectangle, write_instances = (
     worker.Family,
     worker.image_masks,
     worker.overlap,
     worker.rectangle,
-    worker.runs,
     worker.write_instances,
 )
+runs = load_worker("_instances").runs
 MODEL = {"a": {"bbox": [0.25, 0.25, 0.5, 0.5], "n": 3}}
 
 

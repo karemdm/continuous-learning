@@ -144,12 +144,24 @@ variants and limits: the [card](../../src/continuous_learning/ml/families/sem-ma
 
 | Family id | Network | Licence | Variants and weights | CPU / GPU | ONNX | Maturity | Status |
 |---|---|---|---|---|---|---|---|
+| `ins-derived-boxsam` | No new network: each box of the current detection version is a SAM 2.1 box prompt ([card](../../src/continuous_learning/ml/families/ins-derived-boxsam/README.md)) | Apache-2.0 plus the licence of the detector (inherited into the card) | SAM 2.1 Hiera-T, S, B+, L | batch (tiny) / good | not applicable (no weights of its own) | practical | available |
 
 SAM alone does not tell classes apart in few-shot segmentation (FSSDINO [Fact]); class identity always comes from
 the DINOv2 matching or the detector.
 
 **Recommended**: GPU under 30 instances per class `ins-matching-ntt`, from 30 `ins-derived-boxsam` on top of
 `det-finetune-rfdetr`; CPU `ins-derived-boxsam` with SAM 2.1 tiny as a background job.
+
+### The family `ins-derived-boxsam` (available)
+
+The boxes of the current detection version become instance masks: SAM 2.1 decodes each box as a prompt and the
+mask that stays mostly inside its box and has the best predicted IoU is kept (the box itself when SAM fails). The
+class is always the one of the detector, matched to the classes of the segmentation type by name. Parameters:
+the SAM variant, `score_threshold`, `min_area` and `nms_iou`. The card records the source detection version, its
+family and its licences, and shows mask mAP50 with its interval and n on the reference masks. It cannot run
+without a current detection version (the picker says so), and a new current detection version marks the version
+out of date. Method and limits: the
+[card](../../src/continuous_learning/ml/families/ins-derived-boxsam/README.md).
 
 **Continual learning**: as detection (exemplars grow; fine-tune periodic with replay).
 

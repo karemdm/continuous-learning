@@ -66,9 +66,12 @@ from continuous_learning.ml.box_matching import MAX_DETECTIONS
 from continuous_learning.ml.detect import (
     DINO_ROLE,
     DetectChoice,
+    cache_inputs,
     choose,
     component_specs,
     held_back,
+    keep_sam_cache,
+    licences_of,
     to_suggest,
 )
 from continuous_learning.ml.devices import AUTO, DeviceProbe, resolve_device
@@ -114,6 +117,14 @@ from continuous_learning.ml.patch_cache import enforce_ceiling, patch_cache_fold
 from continuous_learning.ml.region_baseline import baseline_summary, position_prior, write_prior
 from continuous_learning.ml.region_order import region_order
 from continuous_learning.ml.runner import Limits, run_worker
+from continuous_learning.ml.segment_derived import (
+    BOXES_FILE,
+    Source,
+    derives,
+    read_source,
+    source_ready,
+    write_boxes,
+)
 from continuous_learning.ml.segment_measure import Reading as MeasureReading
 from continuous_learning.ml.segment_measure import (
     SegmentMeasure,
@@ -122,7 +133,7 @@ from continuous_learning.ml.segment_measure import (
     write_views,
 )
 from continuous_learning.ml.self_check import run_dir
-from continuous_learning.ml.split import split_support
+from continuous_learning.ml.split import Split, split_support
 from continuous_learning.ml.versions import (
     FINETUNE_RUN,
     TRAIN_ORIGIN,
@@ -214,10 +225,53 @@ def is_segmenter(family: Family) -> bool:
     return (
         family.functionality == SEGMENTATION
         and output_of(family) is not None
-        and "masks" in family.needs.get("data", [])
+        and ("masks" in family.needs.get("data", []) or derives(family))
         and operations.get("fit", {}).get("where") == "worker"
         and operations.get("predict", {}).get("where") == "worker"
     )
+
+
+def version_inputs(
+    images: Images, project_id: str, annotation_type: str, family: Family, card: JsonObject, folder: Path
+) -> JsonObject:
+    """Give a worker what a version predicts from: its weights, or for a derived one the boxes of its source.
+
+    Args:
+        images: the image store.
+        project_id: the project.
+        annotation_type: the annotation type of polygons and masks.
+        family: the family of the version.
+        card: the card of the version.
+        folder: the run folder (the boxes of a derived version are written in it).
+
+    Returns:
+        ``{weights}`` or ``{boxes}``.
+
+    Raises:
+        ModelNotFound: if the detection version a derived version points to does not exist any more.
+        DetectionClassesMissing: if its classes no longer share a name with the type.
+    """
+    if derives(family):
+        source = read_source(images, project_id, annotation_type, int(card["source"]["version"]))
+        write_boxes(folder / BOXES_FILE, source)
+        return {"boxes": str(folder / BOXES_FILE)}
+    project_dir = images.projects.path_of(project_id)
+    return {"weights": str(version_dir(project_dir, int(card["number"])) / str(card["artefact"]["files"][0]))}
+
+
+def predictable(family: Family, card: JsonObject) -> bool:
+    """Tell whether a version can predict again: it has weights, or it derives from a source it points to.
+
+    Args:
+        family: the family of the version.
+        card: the card of the version.
+
+    Returns:
+        True when the artefact has files, or the family derives and the card names its source.
+    """
+    if derives(family):
+        return isinstance(card.get("source"), dict)
+    return bool(card.get("artefact", {}).get("files"))
 
 
 def segment_learn_state(images: Images, labels: Labels, project_id: str, annotation_type: str) -> LearnState:
@@ -258,17 +312,24 @@ def segment_learn_state(images: Images, labels: Labels, project_id: str, annotat
         new_since_last=0 if last is None else max(0, len(view) - learned),
         unit=OBJECTS_UNIT,
         min_classes=MIN_CLASSES,
+        detection_ready=source_ready(images, project_id),
     )
 
 
-def mask_support(labels: Labels, project_id: str, annotation_type: str, family: Family) -> BoxSupport:
+def mask_support(
+    labels: Labels, project_id: str, annotation_type: str, family: Family, source: Source | None = None
+) -> BoxSupport:
     """Read the examples a segmentation family learns from, refusing too few.
+
+    A family that derives its masks from a detection version learns nothing: its support is the images with
+    masks (they calibrate the levels) and its classes are the ones the detection version shares with the type.
 
     Args:
         labels: the label store.
         project_id: the project.
         annotation_type: the annotation type of polygons and masks.
         family: the family (its ``needs.min_per_class``).
+        source: the detection version a derived family reads.
 
     Returns:
         The examples of the classes with enough objects.
@@ -276,8 +337,11 @@ def mask_support(labels: Labels, project_id: str, annotation_type: str, family: 
     Raises:
         NotEnoughExamples: if no class has ``needs.min_per_class`` objects.
     """
+    view = labels.shape_dataset(project_id, annotation_type=annotation_type)
+    if source is not None:
+        return BoxSupport(trainable_masks(view, 0).lines, sorted(set(source.classes.values())), {})
     minimum = int(family.needs.get("min_per_class", 1))
-    support = trainable_masks(labels.shape_dataset(project_id, annotation_type=annotation_type), minimum)
+    support = trainable_masks(view, minimum)
     if len(support.classes) < MIN_CLASSES:
         raise NotEnoughExamples(len(support.classes), MIN_CLASSES, minimum)
     return support
@@ -601,15 +665,18 @@ def run_train(
     root = images.projects.workspace.root
     project_dir = images.projects.path_of(project_id)
     family = choice.family
-    support = mask_support(labels, project_id, annotation_type, family)
+    source = read_source(images, project_id, annotation_type) if derives(family) else None
+    support = mask_support(labels, project_id, annotation_type, family, source)
     reading = reading_of(choice, support.classes)
     by_image = {str(line["image_id"]): line for line in support.lines}
     found_groups = load_groups(project_dir)
     groups = {} if found_groups is None else found_groups.by_image
     main = {image_id: main_class(line) for image_id, line in by_image.items()}
-    split = split_support(
-        main, groups, float(choice.params.get("validation_share", 0.2)), int(choice.params.get("seed", 0))
-    )
+    seed = int(choice.params.get("seed", 0))
+    if source is None:
+        split = split_support(main, groups, float(choice.params.get("validation_share", 0.2)), seed)
+    else:  # nothing is trained, so every image with masks is free to calibrate the levels
+        split = Split([], sorted(by_image), seed, 1.0)
     log = EpochLog(
         project_dir,
         context.job_id,
@@ -652,6 +719,11 @@ def run_train(
     cache = patch_cache_folder(root, choice.params, component.get(DINO_ROLE) or {})
     if cache is not None:
         inputs["cache"] = str(cache)
+    if source is not None:
+        write_boxes(folder / BOXES_FILE, source)
+        inputs["boxes"] = str(folder / BOXES_FILE)
+        inputs.update(cache_inputs(root, choice))
+        inputs.pop("cache", None)
     spec = worker_spec(
         context.job_id,
         family,
@@ -668,6 +740,8 @@ def run_train(
         result = outcome.result
         if cache is not None:
             enforce_ceiling(root, list(by_image))
+        if source is not None:
+            keep_sam_cache(root, choice, [])
         if outcome.cancelled or not result.get("trained"):
             shutil.rmtree(folder, ignore_errors=True)
             log.write(state="cancelled", finished=now_iso())
@@ -732,8 +806,10 @@ def run_train(
         raise
     log.write(step=WRITING)
     target = version_dir(project_dir, number) / WEIGHTS_FOLDER
-    shutil.move(str(out / WEIGHTS_FOLDER), str(target))
-    files = sorted(path for path in target.rglob("*") if path.is_file())
+    files: list[Path] = []
+    if source is None:
+        shutil.move(str(out / WEIGHTS_FOLDER), str(target))
+        files = sorted(path for path in target.rglob("*") if path.is_file())
     write_answers(project_dir, number, answers)
     if WRITES_ORDER and reading.output == "region_probs" and reading.provides_scores:
         ordered = region_order(out / reading.folder, targets, reading.classes, entries, groups)
@@ -741,6 +817,16 @@ def run_train(
     levels = level_counts(answers, entries)
     counts = support.counts()
     predict_seconds = float(result.get("predict_seconds") or 0.0)
+    own_licences, research_only = licences_of(family)
+    inherited = (
+        {}
+        if source is None
+        else {
+            "source": source.pointer(),
+            "licences": list(dict.fromkeys([*own_licences, *source.licences])),
+            "research_only": research_only or source.research_only,
+        }
+    )
     card: JsonObject = {
         "type": annotation_type,
         "family": family.id,
@@ -782,6 +868,7 @@ def run_train(
             "seconds": round(time.monotonic() - started, 2),
         },
         "warnings": len(outcome.warnings),
+        **inherited,
     }
     write_card(project_dir, number, card, list(by_image))
     write_views(project_dir, number, measured.images, measured.maps)
@@ -844,12 +931,16 @@ def submit_train(
         TypeNotAvailable: if the label of the annotation type is not a set of polygons and masks.
         FamilyNotTrainable: if the family is not a segmenter that trains in a worker.
         NotEnoughExamples: if no class has ``needs.min_per_class`` objects.
+        DetectionVersionMissing: if the family derives from a detection version and the project has no current
+            one.
+        DetectionClassesMissing: if no class of the type shares its name with a class of that version.
         WeightsConsentRequired: if the weights of a component must be downloaded and ``consent`` is false.
     """
     require_type(images.projects.get(project_id), annotation_type)
     ensure_shape_type(annotation_type)
     choice = choose(families, devices, family_id, variant_id, device, params or {}, None, is_segmenter)
-    mask_support(labels, project_id, annotation_type, choice.family)
+    source = read_source(images, project_id, annotation_type) if derives(choice.family) else None
+    mask_support(labels, project_id, annotation_type, choice.family, source)
     require_consent_all(scheduler.workspace.root, choice.parts, consent)
     run = partial(
         run_train,
@@ -909,15 +1000,15 @@ def run_predict(
     number = int(card["number"])
     classes = [str(name) for name in card["classes"]]
     reading = reading_of(choice, classes)
-    weights = version_dir(project_dir, number) / str(card["artefact"]["files"][0])
+    root = images.projects.workspace.root
+    folder = run_dir(root, context.job_id)
     entries = open_entries(labels, project_id, annotation_type)
     targets = to_suggest(entries)
     inputs: JsonObject = {
         "classes": classes,
-        "weights": str(weights),
+        **version_inputs(images, project_id, annotation_type, choice.family, card, folder),
         "predict": items_of(images, project_id, targets),
     }
-    root = images.projects.workspace.root
     component = component_specs(root, choice, False, context)
     cache = patch_cache_folder(root, choice.params, component.get(DINO_ROLE) or {})
     if cache is not None:
@@ -932,7 +1023,6 @@ def run_predict(
         component,
         inputs,
     )
-    folder = run_dir(root, context.job_id)
     outcome = run_worker(python, spec, folder, context, limits)
     if cache is not None:
         enforce_ceiling(root, read_support(project_dir, number) or [])
@@ -1014,7 +1104,7 @@ def submit_predict(
         raise ModelNotCurrent(0 if number is None else number, current)
     card = version_card(project_dir, annotation_type, number)
     family = families.get(str(card["family"]))
-    if not is_segmenter(family) or not card.get("artefact", {}).get("files"):
+    if not is_segmenter(family) or not predictable(family, card):
         raise ModelNotPredictable(number)
     probe = devices.get()
     resolved = resolve_device(device, probe, runnable_kinds(family))
@@ -1068,14 +1158,14 @@ def run_measure(
     number = int(card["number"])
     classes = [str(name) for name in card["classes"]]
     reading = reading_of(choice, classes)
-    weights = version_dir(project_dir, number) / str(card["artefact"]["files"][0])
+    root = images.projects.workspace.root
+    folder = run_dir(root, context.job_id)
     entries = open_entries(labels, project_id, annotation_type)
     inputs: JsonObject = {
         "classes": classes,
-        "weights": str(weights),
+        **version_inputs(images, project_id, annotation_type, choice.family, card, folder),
         "predict": items_of(images, project_id, reference_images(entries)),
     }
-    root = images.projects.workspace.root
     component = component_specs(root, choice, False, context)
     cache = patch_cache_folder(root, choice.params, component.get(DINO_ROLE) or {})
     if cache is not None:
@@ -1090,7 +1180,6 @@ def run_measure(
         component,
         inputs,
     )
-    folder = run_dir(root, context.job_id)
     try:
         outcome = run_worker(python, spec, folder, context, limits)
         if cache is not None:
@@ -1163,7 +1252,7 @@ def submit_measure(
     ensure_shape_type(annotation_type)
     card = version_card(images.projects.path_of(project_id), annotation_type, model)
     family = families.get(str(card["family"]))
-    if not is_segmenter(family) or not card.get("artefact", {}).get("files"):
+    if not is_segmenter(family) or not predictable(family, card):
         raise ModelNotPredictable(model)
     probe = devices.get()
     resolved = resolve_device(device, probe, runnable_kinds(family))

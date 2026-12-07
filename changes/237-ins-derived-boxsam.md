@@ -1,0 +1,1 @@
+- New family `ins-derived-boxsam` for polygons and masks: each box of the current detection version becomes an object mask through a SAM 2.1 box prompt, with the box as fallback; it cannot run without a current detection version and a new one marks the version out of date (#237).

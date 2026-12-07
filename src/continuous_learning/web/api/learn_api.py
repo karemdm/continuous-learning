@@ -49,8 +49,9 @@ from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.learn import FAMILY_ID, LearnState, learn_state, memory_family, submit_learn
 from continuous_learning.ml.models import list_cards, read_card, read_support, version_dir
 from continuous_learning.ml.segment import segment_learn_state
+from continuous_learning.ml.segment_derived import is_stale
 from continuous_learning.ml.versions import list_runs, read_current, run_of, suggesting_version
-from continuous_learning.projects.projects import ANOMALY
+from continuous_learning.projects.projects import ANOMALY, DETECTION
 from continuous_learning.web.api.auto_learn_state import AfterLabelWrite, AutoOut, auto_out
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
@@ -113,6 +114,7 @@ class LearnStateOut(BaseModel):
     min_classes: int
     reason: str | None = None
     needed: int | None = None
+    detection_ready: bool = False
     advice: dict[str, Any] | None = None
     auto: AutoOut | None = None
 
@@ -375,6 +377,7 @@ def state_out(state: LearnState) -> LearnStateOut:
         min_classes=state.min_classes,
         reason=state.reason,
         needed=state.needed,
+        detection_ready=state.detection_ready,
     )
 
 
@@ -637,6 +640,7 @@ def models(
     else:
         state = learn_state(images, labels, project_id, annotation_type)
     project_dir = images.projects.path_of(project_id)
+    project_types = images.projects.get(project_id).types
     known = images.load(project_id)
     made_by = run_of(list_runs(project_dir, annotation_type))
     stored = list_cards(project_dir, annotation_type)
@@ -658,6 +662,7 @@ def models(
                 "support_missing": gone,
                 "run": made_by.get(int(card["number"])),
                 "needs_reinstall": card.get("family") in reinstall,
+                "source_stale": is_stale(project_dir, card, DETECTION in project_types),
             }
         )
     return ModelsOut(

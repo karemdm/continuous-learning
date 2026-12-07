@@ -13,10 +13,8 @@ from typing import Any
 
 import numpy as np
 from _fake_masks import FakeMasks, image_rng
-from numpy.typing import NDArray
+from _instances import Found, Mask, write_instances
 
-Mask = NDArray[np.bool_]
-Found = list[tuple[str, Mask, float]]
 JITTER = 0.05  # how far a predicted centre moves from the mean, relative to the image
 COPY_SCORE = 0.9  # the near copy keeps this share of the score
 MIN_SIDE = 0.05
@@ -54,21 +52,6 @@ def overlap(first: Mask, second: Mask) -> float:
     """
     union = int(np.count_nonzero(first | second))
     return int(np.count_nonzero(first & second)) / union if union else 0.0
-
-
-def runs(mask: Mask) -> list[int]:
-    """Encode a mask as COCO run-lengths (column-major, the first run of background).
-
-    Args:
-        mask: ``(height, width)`` booleans.
-
-    Returns:
-        The runs, which add up to the pixels of the image.
-    """
-    flat = mask.ravel(order="F")
-    change = np.flatnonzero(flat[1:] != flat[:-1]) + 1
-    counts = [int(item) for item in np.diff(np.concatenate(([0], change, [flat.size])))]
-    return [0, *counts] if flat[0] else counts
 
 
 def image_masks(
@@ -110,25 +93,6 @@ def image_masks(
             found.append((name, mask, round(score, 6)))
             found.append((name, near, round(score * COPY_SCORE, 6)))
     return found
-
-
-def write_instances(path: Path, size: tuple[int, int], found: Found) -> None:
-    """Write the ``instances/<image id>.npz`` file of an image.
-
-    Args:
-        path: the file.
-        size: the width and height of the image in pixels.
-        found: ``(class id, mask, score)`` of each object.
-    """
-    encoded = [runs(mask) for _, mask, _ in found]
-    np.savez(
-        path,
-        size=np.array([size[1], size[0]], dtype=np.int32),
-        classes=np.array([name for name, _, _ in found], dtype="U32"),
-        scores=np.array([score for _, _, score in found], dtype=np.float32),
-        counts=np.array([item for part in encoded for item in part], dtype=np.int64),
-        offsets=np.cumsum([0, *[len(part) for part in encoded]]).astype(np.int64),
-    )
 
 
 class Family(FakeMasks):  # type: ignore[misc]  # a neighbour module, not on the path of mypy
