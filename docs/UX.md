@@ -663,8 +663,12 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
 - **Canvas**: the image sits on the neutral dark `--canvas` in both themes.
 - **Phones** (built for classify and review): the image takes 46% of the height (375 x 812: 373 px) with the name line
   (position and save state), the current label and the rail floating over it, the tools under it and the classes under
-  those (four visible without scrolling). *Draw* mode is planned: a full-screen canvas with a bottom tool bar and classes
-  in a bottom sheet; drawing is not done in the stacked layout.
+  those (four visible without scrolling). *Draw* mode is a full-screen canvas with a bottom tool bar and classes in a
+  bottom sheet. On the segmentation types the options of the tool in use sit in a row over the bottom bar (polygon:
+  Add, Cut and Snap to edges; brush and eraser: the size slider with S, M and L, and Paint under the finger;
+  click-to-segment: Points or Box, Mask or Polygon, Accept and Discard), all 44 px targets; Fill holes is in the "more"
+  menu. A finger paints with the ring 56 px above it (below it within 56 px of the top of the canvas); two fingers
+  pinch and pan and never draw.
 - **Reserved keys**: letters `V B P R S E N` for tools, digits stay for classes, `Alt+1` to `Alt+9` for tools when the
   digits are off.
 - **Image tools** for low-contrast images (built): brightness (40 to 250%), contrast (40 to 400%) and gamma (0.4 to 3)

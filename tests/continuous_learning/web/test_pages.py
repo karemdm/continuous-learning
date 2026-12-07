@@ -4963,3 +4963,17 @@ def test_an_anomaly_version_without_enough_data_says_how_many_images_each_side_n
     cell = cell[: cell.index("\n}\n")]
     assert 'status === "not_enough_data" && isAnomalyCard(card)' in cell
     assert "ui.models.versions.not_enough_anomaly" in cell and "floor: formatNumber(measure.floor" in cell
+
+
+def test_draw_mode_shows_the_options_of_the_tool_in_a_row_of_44_px_targets_and_fill_holes_is_in_more():
+    """Draw mode of a segmentation type: size slider and presets over the bar, no hint, a 44 px HUD (#248)."""
+    draw = read_static("css", "draw.css")
+    assert ".label-stage.is-draw > .poly-options {" in draw
+    assert "grid-template-rows: auto minmax(0, 1fr) auto auto;" in draw
+    assert ".label-stage.is-draw > .draw-bar { display: flex; grid-row: 4; }" in draw
+    assert ".brush-size-slider { flex: 1; min-inline-size: 0; block-size: 44px; }" in draw
+    assert ".label-stage.is-draw .poly-hud .btn { min-block-size: 44px; }" in draw
+    assert "inset-block: calc(44px + 60px + env(safe-area-inset-top, 0px)) auto;" in draw
+    screen = read_static("js", "components", "box-screen.js")
+    assert "!brushHinted && !draw?.isOpen() &&" in screen
+    assert 'label: t("ui.brush.holes"), icon: "brush", onSelect: () => editor.brush.fillHoles()' in screen

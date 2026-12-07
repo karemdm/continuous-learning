@@ -1,0 +1,1 @@
+- Label (segmentation) on a phone: Draw mode shows the options of the tool in use over the bottom bar (brush size slider with S, M and L, eraser, polygon modes, click-to-segment) with 44 px targets, and Fill holes is in the more menu (#248).
