@@ -309,13 +309,16 @@ function openSource(kind, project, onStarted, previous, tasks) {
     }
   }
 
-  path.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      document.querySelector("dialog[open] .dialog-foot .btn-primary")?.click();
-    }
-  });
-  openDialog({ title: text("title"), body, initialFocus: "#boxes-path", actions: [{ label: t("ui.labeled.preview"), kind: "primary", onClick: preview }] });
+  for (const field of [path, images]) {
+    field.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        document.querySelector("dialog[open] .dialog-foot .btn-primary")?.click();
+      }
+    });
+  }
+  const first = openDialog({ title: text("title"), body, initialFocus: "#boxes-path", actions: [{ label: t("ui.labeled.preview"), kind: "primary", onClick: preview }] });
+  first.element.classList.add("dialog-wide");  // as wide as the preview, so the dialog does not jump
 }
 
 /**
@@ -587,7 +590,7 @@ function openPreview(project, state, first, onStarted, tasks) {
     const data = current;
     facts.textContent =
       kind === "shapes"
-        ? t("ui.shapeimport.facts", { images: formatNumber(data.images), withShapes: formatNumber(data.with_shapes), withoutShapes: formatNumber(data.without_shapes), masks: formatNumber(data.masks), polygons: formatNumber(data.polygons), count: data.groups.length })
+        ? t("ui.shapeimport.facts", { images: formatNumber(data.images), withShapes: formatNumber(data.with_shapes), withoutShapes: formatNumber(data.without_shapes), masks: t("ui.shapeimport.count_masks", { count: data.masks }), polygons: t("ui.shapeimport.count_polygons", { count: data.polygons }), count: data.groups.length })
         : t("ui.boximport.facts", { images: formatNumber(data.images), withBoxes: formatNumber(data.with_boxes), withoutBoxes: formatNumber(data.without_boxes), boxes: formatNumber(data.boxes), count: data.groups.length });
     paintNotes();
     // Nothing would be imported: no image (#331), or only polygons that are left out (#825).
@@ -628,6 +631,9 @@ function openPreview(project, state, first, onStarted, tasks) {
       advanced.open = true;  // the wrong field is inside
       return false;
     }
+    const applyButton = handle.element.querySelector(".dialog-foot .btn-primary");
+    const applyLabel = applyButton.textContent;
+    applyButton.textContent = t("ui.labeled.starting");  // the button is out of use while the source is read
     try {
       const job = await api(`/api/projects/${project.id}/labeled-import/${KINDS[kind].endpoint}`, {
         method: "POST",
@@ -638,6 +644,7 @@ function openPreview(project, state, first, onStarted, tasks) {
       window.setTimeout(() => onStarted(job), 0);
       return undefined;
     } catch (error) {
+      applyButton.textContent = applyLabel;
       if (!(error instanceof ApiError)) {
         throw error;
       }

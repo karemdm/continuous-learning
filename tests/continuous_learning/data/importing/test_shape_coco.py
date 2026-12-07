@@ -48,3 +48,18 @@ def test_a_coco_file_gives_the_shapes_of_each_image_by_annotation_id(tmp_path, m
     (entry,) = scan.images
     assert [shape.name for shape in entry.shapes] == ["Cell", "8", "Dust"]  # ordered by id 3, 7, 9
     assert entry.refused == [SHAPE_KIND] and entry.size == SIZE
+
+
+def test_the_images_are_found_in_an_images_folder_beside_the_annotations_folder(tmp_path, make_image):
+    make_image(tmp_path / "images" / "a.jpg", size=SIZE)
+    (tmp_path / "annotations").mkdir()
+    data = {
+        "images": [{"id": 1, "file_name": "a.jpg"}],
+        "annotations": [{"id": 1, "image_id": 1, "category_id": 1, "segmentation": [SQUARE]}],
+        "categories": [{"id": 1, "name": "Cell"}],
+    }
+    path = tmp_path / "annotations" / "ann.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    scan = scan_coco_shapes(path)
+    found = [entry.candidate.path for entry in scan.images]
+    assert scan.missing == [] and found == [tmp_path / "images" / "a.jpg"]

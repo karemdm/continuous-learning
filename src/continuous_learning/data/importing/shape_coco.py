@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from continuous_learning.data.importing.box_coco import coco_categories, finite_number, load_coco
-from continuous_learning.data.importing.box_scan import COCO, ImageIndex
+from continuous_learning.data.importing.box_scan import COCO, ImageIndex, annotation_roots
 from continuous_learning.data.importing.shape_scan import (
     COCO_RLE,
     RINGS,
@@ -91,7 +91,7 @@ def scan_coco_shapes(path: Path, images_folder: Path | None = None) -> ShapeScan
     """
     data = load_coco(path)
     names = coco_categories(data)
-    located = Located(ImageIndex([*([images_folder] if images_folder is not None else []), path.parent]))
+    located = Located(ImageIndex(annotation_roots(path, images_folder)))
     found = {}
     for item in data["images"]:
         if not isinstance(item, dict) or not isinstance(item.get("id"), int | str):

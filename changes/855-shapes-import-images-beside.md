@@ -1,0 +1,1 @@
+- Import with polygons or masks: the images are also found in an `images` folder beside the folder of the COCO or CVAT file, Enter works in the images field, "1 mask" is no longer plural, the button says the import is starting and the first dialog has the width of the preview (#855).

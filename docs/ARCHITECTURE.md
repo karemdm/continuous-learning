@@ -690,7 +690,7 @@ a `BoxScan`: the images the file lists that exist, with the boxes of each, alrea
   `names` of a `data.yaml`; without them the class number is the name; a polygon line is refused as `box_shape`, unless `polygons_as_boxes` (preview and import body, YOLO only) reads it as the smallest box that holds its points; an image with no label
   file is not imported and is counted, `unlisted`). CVAT XML: "CVAT for images 1.1" with `<box>` (other shapes refused;
   a video export or a file with a DOCTYPE or an entity is refused: the tree is built from the events of expat, which
-  reports the declaration before it is used). The images are looked for next to the file, under `images` there, in
+  reports the declaration before it is used). The images are looked for next to the file, under `images` there, in an `images` folder beside its folder, in
   `images_folder` and, when exactly one image has the file name, anywhere under those folders; never outside them.
   Coordinates are converted with the size the app shows for the image (header only, EXIF orientation applied), then
   clamped when applied; a box with no area or entirely outside is refused (`box_degenerate`, `box_outside`), a polygon or

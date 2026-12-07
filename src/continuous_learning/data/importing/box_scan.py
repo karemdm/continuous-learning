@@ -127,6 +127,26 @@ def relative_box(
     return x / size[0], y / size[1], width / size[0], height / size[1]
 
 
+def annotation_roots(path: Path, images_folder: Path | None) -> list[Path]:
+    """List the folders the images of an annotation file are looked for in.
+
+    The folder given by the person comes first, then the folder of the file, then an ``images`` folder next
+    to the folder of the file (the layout with ``annotations/`` and ``images/`` side by side).
+
+    Args:
+        path: the annotation file.
+        images_folder: the folder of the images when they are not next to the file, or None.
+
+    Returns:
+        The folders, in order of preference.
+    """
+    roots = [*([images_folder] if images_folder is not None else []), path.parent]
+    sibling = path.parent.parent / "images"
+    if sibling.is_dir():
+        roots.append(sibling)
+    return roots
+
+
 class ImageIndex:
     """Finds the file of an image an annotation file names, under the folders it may be in.
 

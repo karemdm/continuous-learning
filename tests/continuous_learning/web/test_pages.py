@@ -2877,6 +2877,19 @@ def test_the_boxes_import_blocks_only_the_polygon_dead_end_and_forgets_the_optio
     assert "state.polygonsAsBoxes = false;" in change
 
 
+def test_the_shapes_import_counts_in_the_singular_answers_on_enter_and_shows_progress():
+    """Enter in either field starts the preview, 1 mask is not plural, the apply says it started (#855)."""
+    dialog = read_static("js", "components", "boxes-dialog.js")
+    assert "for (const field of [path, images])" in dialog
+    assert 't("ui.shapeimport.count_masks", { count: data.masks })' in dialog
+    assert 't("ui.labeled.starting")' in dialog and 'first.element.classList.add("dialog-wide")' in dialog
+    for lang in ("en", "pt"):
+        words = texts(lang)
+        assert words["ui.shapeimport.count_masks.one"].startswith("{count} ")
+        assert words["ui.shapeimport.count_masks.one"] != words["ui.shapeimport.count_masks.other"]
+        assert words["ui.labeled.starting"]
+
+
 def test_the_export_dialog_of_polygons_and_masks_chooses_the_output_and_offers_its_formats():
     dialog = read_static("js", "components", "export-dialog.js")
     assert 'instance: ["coco", "yolo", "cvat", "masks"], semantic: ["masks", "mask_classes"]' in dialog
