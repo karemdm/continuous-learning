@@ -252,6 +252,26 @@ two versions of a type, whatever their families, can be compared on **the same i
   answers and cards of both versions and the groups; without it, the light job `ml_compare` computes it and the route
   answers 202 with the job when it does not end within 2 s.
 
+**Segmentation** (`ml/compare_segment.py`). The same paired group bootstrap, chosen by the output of the two
+versions, which must be the same (`models_not_comparable`, reason `different_output`, otherwise):
+
+- **Separate objects** (`instance_masks`): the difference of the **mask mAP50** (mask IoU 0.5). A version keeps with
+  its measure the score of each prediction and the reference mask it was matched to (`measure_matches.json`), so the
+  comparison reads no mask. The common images are those both versions were measured on and that are still kept to
+  measure; an image whose reference masks changed between the two measures is left out (`reference_changed`). Better
+  also needs at least 6 reference masks found by B and not by A at their saved score thresholds (Worse as many the
+  other way), otherwise No clear difference with `blocked`. The recall at the saved thresholds is shown with a paired
+  interval and never decides.
+- **Class of each pixel** (`region_probs`): the difference of the **mIoU**. The class map each version predicted for
+  its measured images (`measure_maps/`) is compared with the reference as it is when the comparison is asked; the
+  pixels of each class are counted per image and the images are resampled by group.
+- Only the classes known to both versions count (`only_in` lists the others). **Not enough data** when a class has
+  fewer than 10 common reference masks (objects) or common images that show it (regions); a class at or above the
+  floor keeps its own difference, not adjusted for looking at many classes. **Approximate** with fewer than 30 images
+  or groups.
+- A version measured before it kept these files cannot be compared (`answers_not_kept`); Measure again makes it
+  comparable. Nothing is written and no version becomes current.
+
 
 ## 3. What is shown, and where
 

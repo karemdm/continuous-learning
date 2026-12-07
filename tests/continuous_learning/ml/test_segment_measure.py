@@ -10,8 +10,10 @@ from continuous_learning.ml.segment_measure import (
     agreement_codes,
     measure_reference,
     read_map,
+    read_matches,
     read_views,
     reference_images,
+    write_matches,
     write_views,
 )
 
@@ -41,6 +43,14 @@ def test_a_training_of_objects_measures_the_reference_and_keeps_the_worst_images
     assert views is not None and {item["image_id"] for item in views} == set(held)
     assert {"iou", "matches", "unmatched_predictions", "unmatched_references"} <= set(views[0])
     assert read_map(kit.project_dir, 1, held[0]) is None  # objects keep no class map
+    kept = read_matches(kit.project_dir, 1)
+    assert kept is not None and set(kept.references) == set(held)
+    assert kept.references[held[0]] == {kit.class_ids[0]: 1, kit.class_ids[1]: 1}
+    assert sum(len(rows) for rows in kept.predictions.values()) > 0
+    scores = [row[1] for row in kept.predictions[kit.class_ids[0]]]
+    assert scores == sorted(scores, reverse=True)
+    write_matches(kit.project_dir, 1, None)
+    assert read_matches(kit.project_dir, 1) is None
 
 
 def test_a_training_of_regions_measures_miou_and_keeps_the_predicted_maps(kit):
@@ -55,6 +65,7 @@ def test_a_training_of_regions_measures_miou_and_keeps_the_predicted_maps(kit):
     assert views is not None and len(views) == 12 and views[0]["classes"]
     predicted = read_map(kit.project_dir, 1, held[0])
     assert predicted is not None and predicted.shape == (60, 80) and predicted.min() >= -1
+    assert read_matches(kit.project_dir, 1) is None  # regions keep maps, not matches
     codes = agreement_codes(predicted, predicted)
     assert set(np.unique(codes)) <= {0, 1}
     with pytest.raises(ValueError):

@@ -35,6 +35,7 @@ from continuous_learning.ml.compare_boxes_cache import (
     read_cached,
     run_compare,
 )
+from continuous_learning.ml.compare_segment import compare_segment
 from continuous_learning.ml.delete import delete_version, version_impact
 from continuous_learning.ml.devices import AUTO
 from continuous_learning.ml.finetune import (
@@ -342,9 +343,10 @@ def compare(
 ) -> dict[str, Any]:
     """Compare two versions on the reference images both answered: is B better than A?
 
-    Classification is answered at once. Boxes are answered from the cache of the pair when it is still valid,
-    else by the light job ``ml_compare`` when it ends within ``BUDGET_SECONDS``; otherwise the answer is 202
-    with the job, and the client asks again once it is done. Nothing but that cache is written.
+    Classification, the anomaly type and segmentation are answered at once. Boxes are answered from the cache
+    of the pair when it is still valid, else by the light job ``ml_compare`` when it ends within
+    ``BUDGET_SECONDS``; otherwise the answer is 202 with the job, and the client asks again once it is done.
+    Nothing but that cache is written.
 
     Args:
         project_id: the project.
@@ -358,7 +360,8 @@ def compare(
 
     Returns:
         Both versions, ``primary`` (``macro_f1`` for classification, ``map50`` for boxes, ``auroc`` for the
-        anomaly type, ``ml/compare_anomaly.py``), the difference of
+        anomaly type, ``ml/compare_anomaly.py``, ``mask_map50`` or ``miou`` for segmentation,
+        ``ml/compare_segment.py``), the difference of
         the primary metric (B - A) with its paired group-bootstrap interval, the ``verdict`` (``better``,
         ``no_clear_difference``, ``worse`` or ``not_enough_data``), ``n`` and ``groups``
         (``ml/compare.py``, ``ml/compare_boxes.py``); 202 ``{job}`` while a comparison of boxes runs; 404
@@ -374,6 +377,18 @@ def compare(
             response.status_code = status.HTTP_202_ACCEPTED
         return answer
     entries = open_entries(labels, project_id, annotation_type)
+    if annotation_type in SHAPE_TYPES:
+        return compare_segment(
+            labels,
+            images.load(project_id),
+            project_id,
+            annotation_type,
+            a,
+            b,
+            entries,
+            groups,
+            found is not None,
+        )
     if annotation_type == ANOMALY:
         normal = normal_class(images.projects.get(project_id), annotation_type)
         ids = [image_id for image_id, entry in entries.items() if entry is not None and entry.in_evaluation]
