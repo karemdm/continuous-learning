@@ -600,6 +600,15 @@ def test_the_label_calls_use_the_routes_of_the_classification_type():
         assert not re.search(r"/api/projects/\$\{[a-zA-Z.]+\}/(labels|classes)", script), name
 
 
+def test_a_read_that_began_before_a_write_does_not_undo_the_label_of_the_last_image():
+    """Keys pressed fast: a stale read of the next image showed it as unlabeled (#883)."""
+    session = read_static("js", "components", "label-session.js")
+    assert "changes += 1;" in session
+    assert "if (at === changes) {" in session and "    changes: () => changes," in session
+    screen = read_static("js", "components", "label-screen.js")
+    assert "const wrote = session.changes();" in screen and "session.changes() !== wrote" in screen
+
+
 def test_the_queue_can_be_scoped_by_extra_query_parameters():
     script = read_static("js", "components", "label-queue.js")
     assert "setScope" in script and "URLSearchParams(scope)" in script

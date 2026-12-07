@@ -901,10 +901,11 @@ export async function mountLabel(root, project, signal, scope = null) {
         session.load(next.id).catch(() => undefined);
       }
     }
+    const wrote = session.changes();
     session.load(image.id).then(
       (info) => {
-        if (signal.aborted || queue.current()?.id !== image.id) {
-          return;
+        if (signal.aborted || queue.current()?.id !== image.id || session.changes() !== wrote) {
+          return;  // or a write was queued since the read began: the read shows the label as it was before it
         }
         if (takeLabel(image, info)) {  // another tab changed it since the list was loaded
           picker.setCurrent(info.classId);
