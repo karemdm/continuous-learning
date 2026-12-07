@@ -28,6 +28,7 @@ from continuous_learning.data.importing.box_scan import (
     ImageBoxes,
     ImageIndex,
     RawBox,
+    annotation_roots,
     image_size,
     relative_box,
 )
@@ -138,7 +139,7 @@ def scan_cvat(path: Path, images_folder: Path | None = None) -> BoxScan:
         raise BoxFileUnsupported(str(path))
     if root.find("track") is not None and root.find("image") is None:
         raise BoxFileUnsupported(str(path))
-    index = ImageIndex([*([images_folder] if images_folder is not None else []), path.parent])
+    index = ImageIndex(annotation_roots(path, images_folder))
     by_file: dict[Path, ImageBoxes] = {}
     missing: list[str] = []
     ambiguous: list[str] = []

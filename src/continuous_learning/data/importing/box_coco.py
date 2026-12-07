@@ -26,6 +26,7 @@ from continuous_learning.data.importing.box_scan import (
     ImageBoxes,
     ImageIndex,
     RawBox,
+    annotation_roots,
     image_size,
     relative_box,
 )
@@ -130,7 +131,7 @@ def scan_coco(path: Path, images_folder: Path | None = None) -> BoxScan:
     """
     data = load_coco(path)
     names = coco_categories(data)
-    index = ImageIndex([*([images_folder] if images_folder is not None else []), path.parent])
+    index = ImageIndex(annotation_roots(path, images_folder))
     found: dict[Any, ImageBoxes] = {}
     sizes: dict[Any, tuple[int, int]] = {}
     missing: list[str] = []

@@ -1,4 +1,4 @@
-from continuous_learning.data.importing.box_scan import ImageIndex, image_size, relative_box
+from continuous_learning.data.importing.box_scan import ImageIndex, annotation_roots, image_size, relative_box
 
 
 def test_the_size_is_the_one_the_app_shows(tmp_path, make_image):
@@ -53,3 +53,12 @@ def test_a_name_with_other_case_gives_the_file_as_it_is_on_disk(tmp_path, make_i
     make_image(tmp_path / "root.jpg", seed=1)
     found = ImageIndex([tmp_path]).find("ROOT.JPG")
     assert found is None or str(found) == str(tmp_path / "root.jpg")
+
+
+def test_the_roots_of_an_annotation_file_include_an_images_folder_beside_its_folder(tmp_path):
+    (tmp_path / "annotations").mkdir()
+    file = tmp_path / "annotations" / "ann.json"
+    typed = tmp_path / "typed"
+    assert annotation_roots(file, None) == [tmp_path / "annotations"]
+    (tmp_path / "images").mkdir()
+    assert annotation_roots(file, typed) == [typed, tmp_path / "annotations", tmp_path / "images"]
