@@ -17,6 +17,7 @@ the application: what it does, how it is built, the models it uses and how to wo
 | Labelled datasets | Import folders named after the class or a CSV; export class folders or a CSV with the images and masks | available |
 | Boxes from other tools | Import images with their boxes from COCO, YOLO or CVAT XML (preview, map the names to classes, teach from a few and keep the rest hidden to measure, report with the refused boxes) and export them to the same three formats; importing an export gives the same boxes | available for detection |
 | Learn and suggest | Learn from your examples (prototype, ridge or k-NN on DINOv2 embeddings, chosen by leave-one-out) and suggest a class for each unlabeled image (Likely, Uncertain, Don't know) with the three nearest examples; measured on the reference labels with n and an interval | available for classification |
+| Classification families | By examples, without training the network: DINOv2, DINOv3, SigLIP 2 or ConvNeXt / EfficientNet embeddings with a light head (`cls-memory-dinov2`, `cls-memory-dinov3`, `cls-memory-siglip2`, `cls-memory-timm`); by fine-tuning: EfficientNet-B0 or DINOv2 ViT-S/14 (`cls-finetune-timm`) and DINOv2 ViT-B/14 with LoRA or its last blocks (`cls-finetune-dinov2`) | available for classification |
 | Next images to label | Most useful first: the images least like the ones already labeled come first, one per group of near-copies, and the images kept to measure last | available |
 | Review | Accept, correct or reject suggestions; for boxes: dashed boxes with the level in words, a queue, a slider from few and safe to many and risky, Likely and Uncertain toggles, accept the likely ones from a sample of 30 with a stated error bound, Undo, and rejected boxes that are not suggested again | available |
 | Evaluate, Versions and Compare | Model versions, the measure on the images kept to measure with n and an interval (mAP50 for boxes), measure a version again, errors of a version over the images, compare two versions with a paired group bootstrap, learning curve | available |
@@ -111,7 +112,7 @@ open a workspace at a time. `--open` opens the browser on **Projects**. The inte
 1. **Create a project** (name, description and the annotation type: image classification, detection with boxes, segmentation, or anomaly).
 2. **Add the classes** the model should tell apart (open the project; give each one a colour).
 3. **Import images** in **Data**: choose files, drop files or a whole folder anywhere on the page, or type the path of a
-   a folder. A progress bar (with the time left and a safe Cancel) is followed by a report with the
+   folder. A progress bar (with the time left and a safe Cancel) is followed by a report with the
    images added, the duplicates and the refused files and why; the new images appear in the grid, which you can filter,
    select and open large.
    Datasets that already come with their classes (folders named after the class, or a CSV) are imported with
