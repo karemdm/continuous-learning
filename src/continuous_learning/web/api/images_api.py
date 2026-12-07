@@ -41,6 +41,8 @@ StatusName = Literal["to_label", "in_progress", "complete", "no_object"]
 ReasonName = Literal["unsure", "looks_new", "variety"]
 PAGE_DEFAULT = 200
 PAGE_MAX = 500
+IDS_MAX = 500  # the most image ids the ``ids`` filter takes
+IDS_QUERY_MAX = 20000  # the longest ``ids`` text (500 ids with room to spare)
 NAME_QUERY_MAX = 200  # the longest text of the file name filter
 REMOVE_MAX = 10_000
 CACHE_FOREVER = "public, max-age=31536000, immutable"  # the id is the hash of the bytes: it never changes
@@ -449,6 +451,7 @@ def list_images(
     sort: Literal["import", "review", "useful"] = "import",
     check: bool = False,
     q: Annotated[str | None, Query(max_length=NAME_QUERY_MAX)] = None,
+    ids: Annotated[str | None, Query(max_length=IDS_QUERY_MAX)] = None,
 ) -> ImageListOut:
     """List the images of a project, a page at a time, in import order (or the review order).
 
@@ -512,6 +515,10 @@ def list_images(
         q: only the images whose file name contains this text, ignoring case (and surrounding spaces); blank
             is no filter; 422 ``invalid_request`` above 200 characters. It composes (AND) with every other
             filter.
+        ids: only these images: a comma list of image ids (up to 500, 422 ``invalid_request`` above; blank
+            items are skipped); an id the project does not have matches nothing. It composes (AND) with every
+            other filter, including ``task`` and ``job``; the images come in the order of
+            the ids (of the task when it is given).
 
     Returns:
         The page and the total of matching images, each with its task, its label in the annotation type
@@ -522,6 +529,10 @@ def list_images(
         raise InvalidRequest("job")
     annotation_type = annotation_type or default_type(labels.projects.get(project_id))
     only = None if task is None else tasks.image_ids(project_id, task, job)
+    wanted = parse_ids(ids)
+    if wanted is not None:
+        keep = set(wanted)
+        only = tuple(wanted) if only is None else tuple(image_id for image_id in only if image_id in keep)
     useful = sort == "useful" and suggested is not None
     number, kept = useful_of(labels, project_id, annotation_type) if useful else (None, None)
     reasons = dict(kept or [])
@@ -551,6 +562,26 @@ def list_images(
     ]
     order = OrderOut(ready=kept is not None, model=number) if useful else None
     return ImageListOut(total=total, offset=offset, limit=limit, items=items, order=order)
+
+
+def parse_ids(ids: str | None) -> list[str] | None:
+    """Read the comma list of the ``ids`` filter.
+
+    Args:
+        ids: the query text (None when the filter is not used).
+
+    Returns:
+        The ids without blanks or repeats, in the order given (None when the filter is not used).
+
+    Raises:
+        InvalidRequest: (422) if the list has more than ``IDS_MAX`` ids.
+    """
+    if ids is None:
+        return None
+    wanted = list(dict.fromkeys(part.strip() for part in ids.split(",") if part.strip()))
+    if len(wanted) > IDS_MAX:
+        raise InvalidRequest("ids")
+    return wanted
 
 
 def useful_of(
