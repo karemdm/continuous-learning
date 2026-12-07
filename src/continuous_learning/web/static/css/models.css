@@ -114,13 +114,11 @@
 .chart-last { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .chart { display: block; inline-size: 100%; block-size: auto; max-block-size: 14rem; }
 .chart-grid { stroke: var(--border); stroke-width: 1; }
-.chart-axis { stroke: var(--border-strong); stroke-width: 1; }
 .chart-tick { fill: var(--muted); font-size: 11px; font-family: var(--font); }
 .chart-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart-line-loss { stroke: var(--brand); }
 .chart-line-f1 { stroke: var(--ok); }
 .chart-line-curve { stroke: var(--tone, var(--brand)); }
-.chart-line-ref { stroke: var(--text-2); stroke-dasharray: 4 3; }
 .chart-dot { stroke: var(--surface); stroke-width: 1; }
 .chart-dot.chart-line-loss { fill: var(--brand); }
 .chart-dot.chart-line-curve { fill: var(--tone, var(--brand)); }
@@ -133,8 +131,6 @@
 .run-params > summary { cursor: pointer; min-block-size: var(--hit-min); display: flex; align-items: center; color: var(--brand); font-weight: var(--weight-medium); }
 .run-params .facts { margin-block-start: var(--space-2); }
 .runs { display: grid; gap: var(--space-5); }
-.runs-table { max-block-size: 22rem; }
-.runs-table .btn-link { min-block-size: var(--hit-min); }
 
 @media (prefers-reduced-motion: no-preference) {
   .chart-line { transition: stroke-dashoffset 0.2s ease; }
@@ -396,7 +392,6 @@
 
 /* ---------- the errors view of a version of boxes (read only) ---------- */
 
-.errors-entry { display: flex; }
 .errors { display: grid; gap: var(--space-3); }
 .errors-summary { margin: 0; font-weight: var(--weight-medium); }
 .errors-strip { flex-direction: row; flex-wrap: wrap; align-items: center; margin: 0; }

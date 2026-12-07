@@ -163,7 +163,6 @@
 .status-icon.is-in_progress { color: var(--warn); }
 .status-icon.is-complete { color: var(--ok); }
 .status-icon.is-no_object { color: var(--text-2); }
-.queue-class { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .queue-boxes { display: inline-flex; align-items: center; gap: var(--space-1); font-variant-numeric: tabular-nums; }
 .queue-boxes .icon { inline-size: 0.9rem; block-size: 0.9rem; }
 .queue-sentinel { grid-column: 1 / -1; block-size: 1px; }
@@ -557,7 +556,6 @@
 /* ---------- filter chips (Label queue and Data grid) ---------- */
 
 .filter-bar { align-items: center; }
-.chip-group-divider { align-self: stretch; inline-size: 1px; margin-inline: var(--space-1); background: var(--border); }
 
 /* ---------- the class filter: "+ Class", a chip per class with its "x", "+N" and "Clear" ---------- */
 
