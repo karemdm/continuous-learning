@@ -1,0 +1,1 @@
+- Data: a project without Segmentation or Anomaly is not asked about masks in the folder and labeled imports or in the class folders export (#885).

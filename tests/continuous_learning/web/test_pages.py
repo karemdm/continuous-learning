@@ -3470,12 +3470,23 @@ def test_delete_project_texts_do_not_promise_a_trash_the_app_cannot_open():
 
 def test_the_mask_option_follows_the_types_of_the_project_not_the_one_on_view():
     """Detection first in a project that also has Segmentation still offers the masks (#827)."""
+    types = read_static("js", "shell", "types.js")
+    assert "export function offersMasks(project)" in types
+    assert "ids.some((id) => SHAPE_TYPES.has(id) || id === ANOMALY)" in types
     library = read_static("js", "components", "data-library.js")
-    assert "function offersMasks()" in library and "types.some((type) => !BOX_TYPES.has(type))" in library
-    assert (
-        "masks: offersMasks()" in library
-        and "folderDialog(project.id, tasks, started, offersMasks())" in library
-    )
+    assert "masks: offersMasks(project)" in library
+    assert "folderDialog(project.id, tasks, started, offersMasks(project))" in library
+
+
+def test_a_project_without_segmentation_is_not_asked_about_masks_when_it_imports_or_exports():
+    """Classification alone has no mask option in the labeled import or the class folders export (#885)."""
+    labeled = read_static("js", "components", "labeled-dialog.js")
+    assert "detectMasks: offersMasks(project) && " in labeled
+    assert 'masksRow.hidden = state.kind !== "folder" || !offersMasks(project);' in labeled
+    assert "const masksRow2 = offersMasks(project) ?" in labeled
+    export = read_static("js", "components", "export-dialog.js")
+    assert "hidden: boxes || !offersMasks(project)" in export
+    assert "masks: !boxes && offersMasks(project) && masks.checked" in export
 
 
 def test_the_first_drag_on_a_box_image_draws_and_the_how_to_shows_with_no_box_yet():
@@ -3583,7 +3594,7 @@ def test_the_final_detection_fixes_stay_in_the_scripts():
     assert "? [el(" in picker and "stepSize.replaceChildren(null" not in picker
     for name in ("task-dialogs.js", "folder-dialog.js"):
         assert "offerMasks" in read_static("js", "components", name)
-    assert "!BOX_TYPES.has(type)" in read_static("js", "components", "data-library.js")
+    assert "SHAPE_TYPES.has(id)" in read_static("js", "shell", "types.js")
     compare = read_static("js", "components", "compare-panel.js")
     assert "function keepApart()" in compare and "option.disabled" in compare
 

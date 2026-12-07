@@ -30,6 +30,17 @@ export function isObjectType(type) {
   return BOX_TYPES.has(type) || SHAPE_TYPES.has(type);
 }
 
+/**
+ * Tell whether the project has a type that works with segmentation masks (polygons and masks, or the defect masks of anomaly).
+ * A project of classes or boxes alone has none, so it is not asked about masks.
+ * @param {{type: string, typeList?: Array<{id: string}>}} project - the project, with its `typeList` when it has one.
+ * @returns {boolean} true when any type of the project is a shape type or the anomaly type.
+ */
+export function offersMasks(project) {
+  const ids = project.typeList?.length ? project.typeList.map((item) => item.id) : [project.type];
+  return ids.some((id) => SHAPE_TYPES.has(id) || id === ANOMALY);
+}
+
 const STORAGE_PREFIX = "type_";
 
 /**

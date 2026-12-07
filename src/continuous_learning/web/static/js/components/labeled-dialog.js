@@ -21,7 +21,7 @@ import { createFolderWarning } from "../shell/folder-warning.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
-import { ANOMALY } from "../shell/types.js";
+import { ANOMALY, offersMasks } from "../shell/types.js";
 import { createMappingTable } from "./labeled-mapping.js";
 import { createPurposeChooser } from "./labeled-purpose.js";
 import { createTaskFields } from "./task-fields.js";
@@ -109,7 +109,7 @@ export function openLabeledImport(project, onStarted, previous = null, tasks = [
     type: project.type,
     kind: readSetting(KIND_KEY, "folder") === "csv" ? "csv" : "folder",
     path: "",
-    detectMasks: readSetting(MASKS_KEY, "on") !== "off",
+    detectMasks: offersMasks(project) && readSetting(MASKS_KEY, "on") !== "off",  // a project without segmentation is not asked
     stripPrefix: false,
   };
   state.path = readSetting(PATH_KEYS[state.kind], "") ?? "";
@@ -136,7 +136,7 @@ export function openLabeledImport(project, onStarted, previous = null, tasks = [
     path.setAttribute("placeholder", t(PLACEHOLDER_TEXT[state.kind]));
     path.value = readSetting(PATH_KEYS[state.kind], "") ?? "";
     help.textContent = t(SOURCE_HELP[state.kind]);
-    masksRow.hidden = state.kind !== "folder";
+    masksRow.hidden = state.kind !== "folder" || !offersMasks(project);
   }
 
   for (const item of kinds) {
@@ -179,7 +179,9 @@ export function openLabeledImport(project, onStarted, previous = null, tasks = [
       const data = await requestPreview(project.id, next);
       writeSetting(PATH_KEYS[next.kind], typed);
       writeSetting(KIND_KEY, next.kind);
-      writeSetting(MASKS_KEY, next.detectMasks ? "on" : "off");
+      if (offersMasks(project)) {
+        writeSetting(MASKS_KEY, next.detectMasks ? "on" : "off");
+      }
       window.setTimeout(() => openPreview(project, next, data, onStarted, tasks), 0);
       return undefined;
     } catch (failure) {
@@ -362,7 +364,8 @@ function openPreview(project, state, first, onStarted, tasks) {
         state.detectMasks = masks.checked;
         reload();
       });
-      settings.append(field("labeled-level", t("ui.labeled.level.label"), level), el("label", { class: "check", for: "labeled-masks2" }, masks, el("span", { text: t("ui.data.folder.masks") })), ...exportNote(current.export));
+      const masksRow2 = offersMasks(project) ? [el("label", { class: "check", for: "labeled-masks2" }, masks, el("span", { text: t("ui.data.folder.masks") }))] : [];
+      settings.append(field("labeled-level", t("ui.labeled.level.label"), level), ...masksRow2, ...exportNote(current.export));
       return;
     }
     const columns = current.columns.map((name) => [name, name || t("ui.labeled.csv.unnamed")]);
