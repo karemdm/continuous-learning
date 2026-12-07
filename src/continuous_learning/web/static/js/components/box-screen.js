@@ -468,6 +468,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     moreItems: () => [
       { label: t("ui.draw.previous"), icon: "back", disabled: queue.index() <= 0, onSelect: () => queue.move(-1) },
       { label: t("ui.draw.next"), icon: "open", disabled: queue.index() < 0 || queue.index() >= queue.state().total - 1, onSelect: () => queue.move(1) },
+      ...(shaped && editor.brush.active() ? [{ label: t("ui.brush.holes"), icon: "brush", onSelect: () => editor.brush.fillHoles() }] : []),
       { label: say("ui.boxes.redo"), icon: "redo", disabled: redo.disabled, onSelect: () => travel(false) },
       { label: say("ui.boxes.delete_all", { count: formatNumber(editor.boxes().length) }), icon: "trash", disabled: editor.boxes().length === 0, onSelect: () => removeAllBoxes() },
     ],
@@ -1173,7 +1174,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     if (rail.element.contains(document.activeElement)) {
       canvas.element.focus({ preventScroll: true });  // a tool picked on the rail: Enter and Esc then act on the image (issue #848)
     }
-    if (shaped && editor.brush.active() && !brushHinted && window.matchMedia(PHONE).matches) {
+    if (shaped && editor.brush.active() && !brushHinted && !draw?.isOpen() && window.matchMedia(PHONE).matches) {  // Draw mode is the way to paint with a finger
       brushHinted = true;  // once: painting works on a phone, it is only easier on a bigger screen (issue #226)
       showToast(t("ui.brush.phone_hint"), { timeout: UNDO_TOAST_MS, group: DRAW_HINT });
     }
