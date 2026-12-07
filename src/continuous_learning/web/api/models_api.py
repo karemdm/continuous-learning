@@ -736,14 +736,15 @@ def measure_again(
     components: ComponentsDep,
     devices: DevicesDep,
 ) -> JobOut:
-    """Measure a version of boxes again on the reference images it has now (a new prediction run).
+    """Measure a version again on the reference images it has now (a new prediction run).
 
     Images leave the reference when a person labels them, so the measure of the card can be older than the
-    reference. No label, suggestion or threshold changes; the new measure replaces the one the card shows.
+    reference. No label, suggestion or threshold changes; the new measure (and, for polygons and masks, its
+    views) replaces the one the card shows.
 
     Args:
         project_id: the project.
-        annotation_type: the annotation type of boxes.
+        annotation_type: the annotation type of boxes, polygons or masks.
         number: the version.
         body: the device (``model`` is ignored: the version is the one of the path).
         scheduler: the job queue.
@@ -755,8 +756,14 @@ def measure_again(
 
     Returns:
         202 with the queued ``ml_measure`` job; 404 ``model_not_found``; 409 ``model_not_predictable``; 422
-        ``type_not_available`` for a type that is not of boxes.
+        ``type_not_available`` for a type that is not of boxes, polygons or masks.
     """
+    if annotation_type in SHAPE_TYPES:
+        return job_out(
+            segment.submit_measure(
+                scheduler, images, labels, families, devices, project_id, annotation_type, number, body.device
+            )
+        )
     job = detect.submit_measure(
         scheduler,
         images,

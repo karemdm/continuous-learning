@@ -7,6 +7,7 @@ import pytest
 from continuous_learning.core.errors import (
     FamilyNotTrainable,
     ModelNotCurrent,
+    ModelNotFound,
     ModelNotPredictable,
     NotEnoughExamples,
     TypeNotAvailable,
@@ -26,6 +27,7 @@ from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.promote import make_current
 from continuous_learning.ml.ranking import UNSURE
 from continuous_learning.ml.runner import Limits
+from continuous_learning.ml.segment_measure import read_views
 from continuous_learning.ml.versions import list_runs, read_answers, read_current, read_order, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
@@ -401,3 +403,63 @@ def test_no_order_is_kept_while_it_is_off_nor_for_a_version_of_objects(kit, monk
     monkeypatch.setattr(segment, "WRITES_ORDER", False)
     kit.scheduler.wait(kit.train(family_id="fake-semantic").id, WAIT)
     assert read_order(kit.project_dir, 2) is None
+
+
+def test_measuring_again_predicts_on_the_reference_it_has_now_and_keeps_the_card_as_it_was(kit):
+    kit.populate(teach=6, unlabelled=1)
+    held = kit.add_reference(12)
+    kit.scheduler.wait(kit.train().id, WAIT)
+    before = list_cards(kit.project_dir)[0]["measure"]
+    for image_id in held[:3]:  # labelled since: they leave the reference
+        kit.labels.set_shapes(kit.pid, image_id, kit.shapes(), 0, annotation_type=SEGMENTATION)
+    answers = read_answers(kit.project_dir, 1)
+    job = segment.submit_measure(
+        kit.scheduler,
+        kit.images,
+        kit.labels,
+        kit.families,
+        kit.devices,
+        kit.pid,
+        SEGMENTATION,
+        1,
+        "cpu",
+        FAST,
+    )
+    assert (job.kind, job.params["model"]) == ("ml_measure", 1)
+    done = kit.scheduler.wait(job.id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    after = list_cards(kit.project_dir)[0]
+    assert before["n"]["images"] == 12 and after["measure"]["n"]["images"] == 9
+    assert after["measured_again"] and "measured_again" not in before
+    assert {item["image_id"] for item in read_views(kit.project_dir, 1)} == set(held[3:])
+    assert read_answers(kit.project_dir, 1) == answers  # no answer changes
+
+
+def test_a_cancelled_measure_again_of_a_segmentation_version_changes_nothing(kit):
+    kit.populate(teach=6, unlabelled=0)
+    kit.add_reference(12)
+    kit.scheduler.wait(kit.train().id, WAIT)
+    job = segment.submit_measure(
+        kit.scheduler,
+        kit.images,
+        kit.labels,
+        kit.families,
+        kit.devices,
+        kit.pid,
+        SEGMENTATION,
+        1,
+        "cpu",
+        FAST,
+    )
+    kit.scheduler.cancel(job.id)
+    kit.scheduler.wait(job.id, WAIT)
+    assert "measured_again" not in list_cards(kit.project_dir)[0]
+
+
+def test_a_version_that_does_not_exist_cannot_be_measured_again(kit):
+    kit.populate(teach=6, unlabelled=0)
+    kit.scheduler.wait(kit.train().id, WAIT)
+    with pytest.raises(ModelNotFound):
+        segment.submit_measure(
+            kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, SEGMENTATION, 9, "cpu"
+        )

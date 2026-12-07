@@ -1,5 +1,5 @@
 /**
- * "Measure again" of a version of boxes: a job that predicts again on the reference images the version has now.
+ * "Measure again" of a version of boxes, polygons or masks: a job that predicts again on the reference images the version has now.
  * While it runs the card shows the job (Cancel); when it ends the caller reads the card again. Nothing is promoted and
  * no threshold changes: only the numbers of the measure are made again.
  * @module components/measure-again

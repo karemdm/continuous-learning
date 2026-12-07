@@ -282,6 +282,21 @@ def test_segmentation_learns_is_made_current_and_predicts_through_the_routes(cli
     assert client.get(f"{base}/models/current").json()["current"] == 1
 
 
+def test_measuring_a_segmentation_version_again_is_a_job_that_replaces_its_measure(
+    client, tmp_path, make_image
+):
+    pid, ids = masks_project(client, tmp_path, make_image)
+    base = f"/api/projects/{pid}{MASKS}"
+    response = client.post(f"{base}/train", json={"family": "fake-instance", "device": "cpu"})
+    assert poll(client, response.json()["id"])["state"] == "done"
+    assert "measured_again" not in client.get(f"{base}/models/1").json()
+    again = client.post(f"{base}/models/1/measure", json={"device": "cpu"})
+    assert again.status_code == 202 and again.json()["kind"] == "ml_measure"
+    assert poll(client, again.json()["id"])["state"] == "done"
+    assert client.get(f"{base}/models/1").json()["measured_again"]
+    assert client.post(f"{base}/models/9/measure", json={"device": "cpu"}).status_code == 404
+
+
 def test_detection_versions_are_compared_on_map50_from_a_job_then_from_the_cache(
     client, tmp_path, make_image, monkeypatch
 ):

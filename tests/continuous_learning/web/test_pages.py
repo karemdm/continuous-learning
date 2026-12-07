@@ -2239,6 +2239,13 @@ def test_evaluate_of_regions_does_not_ask_to_keep_images_when_some_are_kept_but_
     assert "ui.evaluate.mask.model_unscored" in read_static("js", "pages", "evaluate.js")
 
 
+def test_the_measure_of_a_segmentation_version_offers_to_measure_again_when_the_reference_changed():
+    masks = read_static("js", "components", "evaluate-masks.js")
+    assert "referenceLeft(measure, reference)" in masks and "ui.evaluate.box.measure_again" in masks
+    page = read_static("js", "pages", "evaluate.js")
+    assert page.count("measureAgain({ base: data.base") == 2 and "reference: data.reference?.total" in page
+
+
 @needs_node
 def test_the_table_per_class_of_a_segmentation_version_has_no_words_of_boxes():
     regions, masks = node_json(
