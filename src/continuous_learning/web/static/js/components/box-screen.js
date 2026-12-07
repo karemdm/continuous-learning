@@ -270,6 +270,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   let toolBeforeSpace = null;
   let hideKey = null;  // the H key while it is down: `{was, at}` (whether the shapes were hidden, and when)
   let autoAdvance = readSetting(AUTO_KEY, "on") !== "off";
+  let markedId = null;  // the image marked complete just before the next one opened: Undo goes back to it when the one on screen has nothing to undo
   const helpKey = `box_help_${project.id}`;
   const hintKey = `box_hint_${project.id}`;
 
@@ -645,9 +646,26 @@ export async function mountBoxes(root, project, signal, scope, restart) {
         showToast(t(wasHeld ? "ui.boxes.complete.done_held" : "ui.boxes.complete.done"), { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), onAction: () => undoOn(imageId), timeout: UNDO_TOAST_MS, group: UNDO_GROUP });
       }
       if (autoAdvance) {
+        markedId = queue.current().id;
         queue.move(1);
       }
     }
+  }
+
+  /**
+   * Give the image whose last change Undo takes back: the one on screen, or else the one marked complete before it.
+   * @returns {string|null} the id of the image, or null when there is nothing to undo.
+   */
+  function undoTarget() {
+    const image = queue.current();
+    if (image && (session.canUndo(image.id) || review.canUndo(image.id))) {
+      return image.id;
+    }
+    if (markedId !== null && session.canUndo(markedId)) {
+      return markedId;
+    }
+    markedId = null;
+    return null;
   }
 
   /**
@@ -859,7 +877,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     holder.classList.toggle("is-labeled", Boolean(item));
     holder.style.setProperty("--c", item ? item.color : "transparent");
     q("#label-clear").disabled = box === null && !review.active();
-    q("#label-undo").disabled = !image || !session.canUndo(image.id);
+    q("#label-undo").disabled = !image || undoTarget() === null;
     redo.disabled = !image || !session.canRedo(image.id);
     draw?.setClass(byId.get(currentId) ?? null);
     draw?.update({ canUndo: !q("#label-undo").disabled, complete: Boolean(currentState()?.complete), selected: box !== null });
@@ -1620,6 +1638,13 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     if (back && image && review.canUndo(image.id)) {
       review.undo(image.id);  // the last write was an answer to a suggested box: the server takes it back
       return;
+    }
+    if (back && image && !session.canUndo(image.id) && markedId !== null) {
+      const target = undoTarget();
+      if (target !== null) {
+        undoOn(target);  // the image marked complete before this one opened: go back to it, as in classes
+        return;
+      }
     }
     const before = image ? session.state(image.id) : null;
     const state = image ? (back ? session.undo(image.id) : session.redo(image.id)) : null;
