@@ -87,6 +87,45 @@ def test_a_region_with_two_parts_makes_two_objects_and_the_batch_marks_them():
     assert len(result.files) == 2 and result.block.suggestions == ()
 
 
+def wide(top, left, bottom, right):
+    mask = np.zeros((100, 100), dtype=bool)
+    mask[top:bottom, left:right] = True
+    return mask
+
+
+def test_the_specks_an_eraser_cuts_off_a_region_are_not_objects():
+    base = wide(10, 10, 50, 50)
+    edited = base.copy()
+    edited[:, 20:50] = False  # the stroke leaves a column of 4 pixels at the right edge of the region
+    edited[10:14, 49] = True
+    assert len(pieces_of(suggestion(1, "region"), None, lambda item: base)) == 1
+    pieces = pieces_of(suggestion(1, "region"), edited, lambda item: base)
+    assert [int(pixels.sum()) for _, pixels in pieces] == [int(edited[:, :20].sum())]
+
+
+def test_two_real_halves_of_an_edited_region_stay_two_objects():
+    base = wide(10, 10, 50, 50)
+    edited = base.copy()
+    edited[:, 29:31] = False
+    assert len(pieces_of(suggestion(1, "region"), edited, lambda item: base)) == 2
+
+
+def test_a_small_part_the_person_painted_or_the_model_gave_stays():
+    base = wide(10, 10, 50, 50) | wide(80, 80, 82, 82)  # the model gave a small part of its own
+    painted = base.copy()
+    painted[60:62, 5:7] = True  # and the person painted another
+    assert len(pieces_of(suggestion(1, "region"), painted, lambda item: base)) == 3
+
+
+def test_an_edit_that_leaves_only_crumbs_keeps_the_largest():
+    base = wide(10, 10, 50, 50)
+    edited = np.zeros_like(base)
+    edited[10:13, 10] = True
+    edited[30:32, 40] = True
+    pieces = pieces_of(suggestion(1, "region"), edited, lambda item: base)
+    assert [int(pixels.sum()) for _, pixels in pieces] == [3]
+
+
 def test_the_parts_of_a_region_are_capped():
     stripes = np.zeros((2 * PARTS_MAX + 2, 3), dtype=bool)
     stripes[::2, :] = True

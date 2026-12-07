@@ -49,6 +49,9 @@ from continuous_learning.labeling.review import ACCEPT, CORRECT, REJECT, UNDO, R
 from continuous_learning.labeling.shapes import MASK, Mask, encode_png, mask_extent, mask_name
 
 PARTS_MAX = 1000  # the most objects one region makes when it is accepted
+SPECK_SHARE = (
+    0.001  # a piece the eraser cut off a region is a speck, not an object, below this share of the image
+)
 
 __all__ = ["PARTS_MAX", "MaskAnswer", "review_many_masks", "review_mask", "undo_masks"]
 
@@ -92,6 +95,35 @@ def origin_of(guess: JsonObject) -> JsonObject:
     }
 
 
+def specks_of(parts: Sequence[Mask], base: Mask) -> set[int]:
+    """Find the parts of an edited region that are specks the eraser cut off the model's pixels.
+
+    A speck is a part smaller than ``SPECK_SHARE`` of the image that lies inside a larger part of the
+    suggestion (so the edit cut it off, the person did not draw it, and the model did not give it as a part of
+    its own). The largest part is never a speck: an edit that leaves only crumbs keeps the biggest.
+
+    Args:
+        parts: the connected parts of the edited pixels, the largest first.
+        base: the pixels of the suggestion.
+
+    Returns:
+        The positions in ``parts`` of the specks.
+    """
+    limit = SPECK_SHARE * base.size
+    small = [number for number, part in enumerate(parts) if number > 0 and int(part.sum()) < limit]
+    if not small:
+        return set()
+    wholes = list(connected_parts(base))
+    specks: set[int] = set()
+    for number in small:
+        part = parts[number]
+        inside = not (part & ~base).any()
+        home = next((whole for whole in wholes if (whole & part).any()), None)
+        if inside and home is not None and int(home.sum()) > int(part.sum()):
+            specks.add(number)
+    return specks
+
+
 def pieces_of(
     guess: JsonObject, edited: Mask | None, load: Callable[[JsonObject], Mask]
 ) -> list[tuple[JsonObject, Mask | None]]:
@@ -105,7 +137,8 @@ def pieces_of(
     Returns:
         ``({png, bbox, area}, pixels)`` per object; ``pixels`` is None when the object keeps the file of the
         suggestion (a mask nobody edited, or a region with one part nobody edited); otherwise ``png`` is
-        empty until the caller names the new file.
+        empty until the caller names the new file. A region the person edited gives no object for the specks
+        the eraser left (``specks_of``).
 
     Raises:
         MaskInvalid: if the edited pixels are not of the size of the image.
@@ -129,6 +162,9 @@ def pieces_of(
             raise InvalidRequest("mask")
     if edited is None and len(parts) == 1:
         return [(kept, None)]
+    if edited is not None and guess.get("kind") != KIND_MASK:
+        specks = specks_of(parts, base)
+        parts = [part for number, part in enumerate(parts) if number not in specks]
     pieces: list[tuple[JsonObject, Mask | None]] = []
     for part in parts:
         bbox, area = mask_extent(part)
