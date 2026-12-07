@@ -33,7 +33,7 @@ import { icon } from "../shell/icons.js";
 import { ALL, takeRequestedReview, withClassIds } from "../shell/image-filter.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { anchorToasts, dismissToastGroups, showToast } from "../shell/toast.js";
-import { SHAPE_TYPES, chooseType, typePath } from "../shell/types.js";
+import { BOX_TYPES, SHAPE_TYPES, chooseType, typePath } from "../shell/types.js";
 import { createBoxEditor, nextOpacity } from "./box-editor.js";
 import { openBoxBatch } from "./box-batch.js";
 import { completeBlocker, enterAction } from "./box-keys.js";
@@ -65,7 +65,7 @@ import { emptyList } from "./review-empty.js";
 import { createShapeList } from "./shape-list.js";
 import { wordsFor } from "./shape-words.js";
 import { createPolygonEditor } from "./polygon-editor.js";
-import { askConsent } from "./learn-panel.js";
+import { askConsent, createLearnPanel } from "./learn-panel.js";
 
 const DEFAULT_TOOL = "box";  // a drag draws a box from the first image on: moving and selecting are the V tool
 const QUEUE_KEY = "label_queue";
@@ -476,6 +476,18 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   q("#label-queue").append(queue.element);
   errorLayer.setModel(loadedModel);  // after the queue: the layer asks which image is on screen as it opens
   const info = createLabelInfo({ onForget: (classId) => forgetRejected(classId) });
+  const learn = createLearnPanel({
+    projectId: project.id,
+    type: project.type,
+    fold: true,
+    autoLearn: true,
+    toTrain: BOX_TYPES.has(project.type),  // boxes learn in Models > Train, as in Data
+    signal,
+    onLearned: () => refreshSummary(),  // a new version is offered with Show (see `checkVersion`), never swapped in
+  });
+  q("#label-learn").append(learn.button);
+  q("#label-auto").append(learn.autoBar);  // fold + autoLearn always draw the bar
+  q("#label-learn-card").append(learn.card);
   const shapes = createShapeList({
     classOf: (id) => byId.get(id),
     describe: (box, guess) => (guess ? review.describeOne(box.id) : editor.describe(box)),
@@ -1298,6 +1310,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       reviewFilter.setCounts(counts, loadedModel);
       checkVersion();
       readSteps();
+      learn.refresh();
     } catch (error) {
       /* the numbers on screen stay */
     }
@@ -1567,7 +1580,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     showEmptyState({
       title: t(EMPTY_TITLES[filter.kind] ?? "ui.boxes.empty.title.other"),
       text: empty.text,
-      action: { label: empty.label, onClick: () => (empty.next === null ? document.querySelector("#label-learn button")?.focus() : empty.next.classes ? showAllClasses() : chooseReview(empty.next)) },
+      action: { label: empty.label, onClick: () => (empty.next === null ? learn.button.querySelector("button")?.focus() : empty.next.classes ? showAllClasses() : chooseReview(empty.next)) },
       link: null,
     });
   }
@@ -1950,6 +1963,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       tabs.refresh();
       tune.refresh();
       shapes.refresh();
+      learn.refreshTexts();
       paintButtons();
       paintQueue();
       paintZoom(canvas.zoom());
