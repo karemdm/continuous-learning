@@ -2661,6 +2661,10 @@ def test_compare_does_not_send_the_same_pair_twice_in_a_row():
 
 
 def test_compare_draws_segmentation_versions_by_mask_map50_and_miou_in_both_languages():
+    assert "SHAPE_TYPES.has(ctx.project.type) ? [] : [compare.element]" not in read_static(
+        "js", "components", "version-list.js"
+    )
+    assert "if (!shapes) {  // two versions" not in read_static("js", "components", "version-card.js")
     panel = read_static("js", "components", "compare-panel.js")
     assert "mask_map50:" in panel and "miou:" in panel and "result.primary in MEASURES" in panel
     keys = {
