@@ -45,6 +45,7 @@ EXTRA_REQUIREMENTS: dict[str, tuple[str, ...]] = {
     "onnx": ("onnx>=1.16", "onnxruntime>=1.17"),
     "rfdetr": ("torch>=2.2", "transformers>=5.9,<6", "scipy>=1.11"),
     "dfine": ("torch>=2.2", "transformers>=5.9,<6", "scipy>=1.11"),
+    "maskrcnn": ("torch>=2.2", "torchvision>=0.17", "safetensors>=0.4"),
     "segtrain": ("torch>=2.2", "timm>=1.0", "segmentation-models-pytorch>=0.5", "safetensors>=0.4"),
     "owl": ("torch>=2.2", "transformers>=5.9,<6"),
 }

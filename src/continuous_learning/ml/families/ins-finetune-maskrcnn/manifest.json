@@ -1,0 +1,221 @@
+{
+  "manifest_version": 1,
+  "id": "ins-finetune-maskrcnn",
+  "family_version": 1,
+  "functionality": "segmentation",
+  "approach": "finetune",
+  "name": {
+    "pt": "Fine-tuning (Mask R-CNN)",
+    "en": "Fine-tuning (Mask R-CNN)"
+  },
+  "summary": {
+    "pt": "Treina um Mask R-CNN pré-treinado no COCO com todos os seus objetos e dá uma mask a cada objeto. Para cerca de 30 objetos por classe ou mais; cada classe nova pede um novo treino. O treino é longo sem GPU.",
+    "en": "Trains a Mask R-CNN pretrained on COCO on all your objects and gives each object a mask. For about 30 objects per class or more; each new class needs a new training. The training is long without a GPU."
+  },
+  "extra": "maskrcnn",
+  "requires": [
+    "torch",
+    "torchvision",
+    "safetensors"
+  ],
+  "components": [
+    "maskrcnn"
+  ],
+  "licence": {
+    "code": "BSD-3-Clause",
+    "weights": "not stated by torchvision [Verify]",
+    "kind": "custom",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/pytorch/vision",
+    "verified": false
+  },
+  "devices": {
+    "cuda": "good",
+    "mps": "slow",
+    "cpu": "slow"
+  },
+  "needs": {
+    "data": [
+      "masks"
+    ],
+    "rasterise": true,
+    "min_per_class": 10,
+    "uses_normal_class": false
+  },
+  "produces": [
+    "instance_masks"
+  ],
+  "operations": {
+    "fit": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "predict": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "self_check": {
+      "where": "worker",
+      "lane": "device"
+    }
+  },
+  "artefact": "weights",
+  "variants": [
+    {
+      "id": "r50fpn",
+      "label": "Mask R-CNN ResNet-50 FPN",
+      "params_m": 44.4,
+      "component_variants": [
+        "maskrcnn:r50fpn"
+      ],
+      "default_for": [
+        "cpu",
+        "cuda",
+        "mps"
+      ]
+    }
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "epochs": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 300,
+        "default": 30,
+        "x-default-by-device": {
+          "cpu": 10
+        },
+        "x-label": {
+          "pt": "Epochs",
+          "en": "Epochs"
+        },
+        "x-help": {
+          "pt": "Quantas vezes no máximo o treino percorre as imagens.",
+          "en": "The most passes the training makes over the images."
+        }
+      },
+      "batch_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 32,
+        "default": 4,
+        "x-default-by-device": {
+          "cpu": 2
+        },
+        "x-label": {
+          "pt": "Tamanho do batch",
+          "en": "Batch size"
+        },
+        "x-advanced": true
+      },
+      "learning_rate": {
+        "type": "number",
+        "minimum": 1e-06,
+        "maximum": 0.05,
+        "default": 0.005,
+        "x-label": {
+          "pt": "Taxa de aprendizado",
+          "en": "Learning rate"
+        },
+        "x-help": {
+          "pt": "A do SGD com momentum; o fim do treino cai em cosseno até perto de zero.",
+          "en": "Of the SGD with momentum; it falls along a cosine to near zero at the end of the training."
+        },
+        "x-advanced": true
+      },
+      "resolution": {
+        "type": "integer",
+        "enum": [
+          384,
+          512,
+          640,
+          800
+        ],
+        "default": 512,
+        "x-default-by-device": {
+          "cuda": 800
+        },
+        "x-label": {
+          "pt": "Resolução",
+          "en": "Resolution"
+        },
+        "x-help": {
+          "pt": "O lado menor da imagem na entrada da rede. Maior ajuda objetos pequenos e é mais lento.",
+          "en": "The short side of the image at the input of the network. Larger helps small objects and is slower."
+        },
+        "x-advanced": true
+      },
+      "patience": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100,
+        "default": 8,
+        "x-label": {
+          "pt": "Paciência",
+          "en": "Patience"
+        },
+        "x-help": {
+          "pt": "Para depois de tantas epochs sem melhorar o AP50 de masks da validação (0: nunca para antes).",
+          "en": "Stops after this many epochs without a better validation mask AP50 (0: never stops early)."
+        },
+        "x-advanced": true
+      },
+      "score_threshold": {
+        "type": "number",
+        "minimum": 0.05,
+        "maximum": 0.95,
+        "default": 0.5,
+        "x-label": {
+          "pt": "Limiar de score",
+          "en": "Score threshold"
+        },
+        "x-help": {
+          "pt": "Masks com score menor não viram sugestão.",
+          "en": "Masks with a lower score do not become suggestions."
+        }
+      },
+      "nms_iou": {
+        "type": "number",
+        "minimum": 0.3,
+        "maximum": 0.95,
+        "default": 0.5,
+        "x-label": {
+          "pt": "IoU do NMS",
+          "en": "NMS IoU"
+        },
+        "x-help": {
+          "pt": "Uma mask que cobre outra melhor da mesma classe a partir deste IoU é removida.",
+          "en": "A mask that overlaps a better mask of its class by this IoU or more is removed."
+        },
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number",
+        "minimum": 0.1,
+        "maximum": 0.5,
+        "default": 0.2,
+        "x-label": {
+          "pt": "Parte para validação",
+          "en": "Validation share"
+        },
+        "x-advanced": true
+      },
+      "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647,
+        "default": 0,
+        "x-label": {
+          "pt": "Semente",
+          "en": "Seed"
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "experimental",
+  "group": "cnn",
+  "worker": "../../workers/ins_finetune.py"
+}

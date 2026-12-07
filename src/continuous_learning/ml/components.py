@@ -53,6 +53,7 @@ TOKENS = frozenset({"cls", "map", "avg", "features", "boxes"})
 NORMALISATIONS = frozenset({"l2", "none"})
 DTYPES = frozenset({"float32"})
 HEX40 = 40
+DIRECT_HOSTS = ("https://download.pytorch.org/models/",)  # the only hosts, besides the hub, a file comes from
 HEX64 = 64
 FP_LENGTH = 16  # hex digits of the extractor fingerprint
 
@@ -82,6 +83,8 @@ class Weights:
         sha256: the SHA-256 of the file.
         bytes: its size.
         licence: its licence.
+        direct: the full address of a file the official project hosts itself (torchvision), or empty for a
+            file of the hub; the SHA-256 is checked either way.
     """
 
     file: str
@@ -90,6 +93,7 @@ class Weights:
     sha256: str
     bytes: int
     licence: str
+    direct: str = ""
 
     def url(self, base: str) -> str:
         """Give the download address of the pinned file.
@@ -98,8 +102,10 @@ class Weights:
             base: the hub address (``https://huggingface.co``).
 
         Returns:
-            ``<base>/<repo>/resolve/<revision>/<file>``.
+            ``direct`` when the variant has one, else ``<base>/<repo>/resolve/<revision>/<file>``.
         """
+        if self.direct:
+            return self.direct
         return f"{base.rstrip('/')}/{self.repo}/resolve/{self.revision}/{self.file}"
 
 
@@ -330,9 +336,12 @@ def _weights(data: Any, where: str) -> Weights | None:
     if not isinstance(data, dict):
         raise ComponentError(where, "is not an object")
     prefix = where + "."
-    revision = _require(data, "revision", str, prefix)
+    direct = data.get("direct", "")
+    if direct and (not isinstance(direct, str) or not direct.startswith(DIRECT_HOSTS)):
+        raise ComponentError(prefix + "direct", f"must be an address under {DIRECT_HOSTS[0]}")
+    revision = data.get("revision", "") if direct else _require(data, "revision", str, prefix)
     sha256 = _require(data, "sha256", str, prefix)
-    if not _is_hex(revision, HEX40):
+    if not direct and not _is_hex(revision, HEX40):
         raise ComponentError(prefix + "revision", "must be a pinned commit (40 hex digits)")
     if not _is_hex(sha256, HEX64):
         raise ComponentError(prefix + "sha256", "must be 64 hex digits")
@@ -344,11 +353,12 @@ def _weights(data: Any, where: str) -> Weights | None:
         raise ComponentError(prefix + "file", "must be a plain file name")
     return Weights(
         file=name,
-        repo=_require(data, "repo", str, prefix),
+        repo=data.get("repo", "") if direct else _require(data, "repo", str, prefix),
         revision=revision,
         sha256=sha256,
         bytes=size,
         licence=_require(data, "licence", str, prefix),
+        direct=direct,
     )
 
 

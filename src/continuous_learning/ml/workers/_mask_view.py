@@ -59,3 +59,28 @@ def class_map(line: dict[str, Any], classes: list[str], size: tuple[int, int]) -
         if pixels is not None:
             found[pixels] = classes.index(name) + 1
     return found
+
+
+def instances(
+    line: dict[str, Any], classes: list[str], size: tuple[int, int]
+) -> list[tuple[int, np.ndarray]]:
+    """Give the objects of one image of the dataset view, one mask each.
+
+    Args:
+        line: the line of the image (``objects`` with ``kind`` ``mask`` or ``polygon``).
+        classes: the class ids of the job.
+        size: the width and height of the image.
+
+    Returns:
+        ``(index of the class in classes, booleans (height, width))`` per object that has pixels; an object
+        of another class or of another kind is skipped.
+    """
+    found: list[tuple[int, np.ndarray]] = []
+    for item in line.get("objects") or []:
+        name = str(item.get("class"))
+        if name not in classes:
+            continue
+        pixels = object_pixels(item, size)
+        if pixels is not None and pixels.any():
+            found.append((classes.index(name), pixels))
+    return found
