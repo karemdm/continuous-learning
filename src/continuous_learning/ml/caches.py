@@ -24,6 +24,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.images import THUMBS_FOLDER, Images
 from continuous_learning.ml import cleanup
 from continuous_learning.ml.embeddings import EMBEDDINGS_FOLDER
+from continuous_learning.ml.families import Families
 from continuous_learning.ml.install import CACHE_FOLDER
 
 WEIGHTS = "weights"
@@ -118,19 +119,20 @@ def empty_folder(folder: Path) -> None:
             shutil.rmtree(child, ignore_errors=True)
 
 
-def report(scheduler: Scheduler, root: Path, images: Images) -> JsonObject:
+def report(scheduler: Scheduler, root: Path, images: Images, families: Families) -> JsonObject:
     """Say which caches hold something, without sizes or paths.
 
     Args:
         scheduler: the job queue.
         root: the home of the application.
         images: the image store.
+        families: the family catalogue.
 
     Returns:
         ``busy`` (the kinds of the active jobs, or None); ``weights``: ``used`` and ``unused`` (how many
         files); ``caches``: for ``pip``, ``hub``, ``embeddings`` and ``thumbs``, whether each ``has_content``.
     """
-    files = cleanup.weights_files(root, images)
+    files = cleanup.weights_files(root, images, families)
     return {
         "busy": cleanup.busy_reason(scheduler),
         "weights": {
@@ -141,13 +143,14 @@ def report(scheduler: Scheduler, root: Path, images: Images) -> JsonObject:
     }
 
 
-def clear(scheduler: Scheduler, root: Path, images: Images, kind: str) -> JsonObject:
+def clear(scheduler: Scheduler, root: Path, images: Images, families: Families, kind: str) -> JsonObject:
     """Clear one cache.
 
     Args:
         scheduler: the job queue.
         root: the home of the application.
         images: the image store.
+        families: the family catalogue.
         kind: one of ``KINDS``.
 
     Returns:
@@ -162,7 +165,7 @@ def clear(scheduler: Scheduler, root: Path, images: Images, kind: str) -> JsonOb
         raise ValueError(kind)
     cleanup.ensure_idle(scheduler)
     if kind == WEIGHTS:
-        cleanup.clear_weights(scheduler, root, images)
+        cleanup.clear_weights(scheduler, root, images, families)
         return {"kind": kind}
     folders = [safe_folder(root, relative) for relative in FOLDERS[kind]]  # every folder is checked first
     for folder in folders:
