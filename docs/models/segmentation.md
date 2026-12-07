@@ -103,9 +103,10 @@ Data.
 | Family id | Network | Licence | Variants and weights | CPU / GPU | Input | ONNX | Maturity | Status |
 |---|---|---|---|---|---|---|---|---|
 | `sem-memory-dense` | Logistic regression or one-layer MLP per patch on frozen DINOv2 patches; bilinear upsampling, optional edge refinement ([card](../../src/continuous_learning/ml/families/sem-memory-dense/README.md)) | Apache-2.0 | DINOv2 ViT-S/14, ViT-B/14 | good at 448 / good | 448 (32x32 patches), 672; patch label = mask fraction | planned (backbone + head) | proven (DINOv3 linear 47.0 ADE20k with S/16) | available |
+| `sem-matching-patchknn` | k-NN of each patch against the labelled patches of the masks (a bank), on the same frozen DINOv2 patches; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-patchknn/README.md)) | Apache-2.0 | DINOv2 ViT-S/14, ViT-B/14 | good at 448 / good | 448, 672; patch label = mask fraction | no | proven (k-NN on DINOv2 patches) | available |
 
 Parameters: `variant`, `resolution` (448 default, 672 on GPU for small findings), `head` (`logistic`, `mlp`),
-`patch_label_threshold`, `refine_edges`; fine-tune: `encoder`, `epochs`, `lr`, `tile_size`.
+`patch_label_threshold`, `refine_edges`; `sem-matching-patchknn`: `k`, `bank_size` instead of `head`; fine-tune: `encoder`, `epochs`, `lr`, `tile_size`.
 
 **Recommended**: GPU `sem-memory-dense` ViT-B/14 at 448 px (672 for small findings); CPU `sem-memory-dense` ViT-S/14
 at 448 px. Fine-tuning (`sem-finetune-unet`) recommended on GPU from about 50 images with masks.
@@ -126,6 +127,18 @@ the grids are kept in `cache/embeddings/patches/` (cleared with the cache of emb
 card of every version of regions also measures a trivial baseline on the same reference images, the position prior
 of the support (`baseline`), for context. Method, variants and limits: the
 [card](../../src/continuous_learning/ml/families/sem-memory-dense/README.md).
+
+### The family `sem-matching-patchknn` (available)
+
+The training-free alternative to the dense head, on the same DINOv2 patch grid, patch labels and patch cache. The
+labelled patches of the support are L2-normalised and kept as a bank (`bank.npz`); each patch of a new image takes
+the vote of its `k` most similar bank patches (cosine similarity), each label weighted by the inverse of its share
+of the patches. When the support has more patches than `bank_size`, or than the memory ceiling allows, a stratified
+sample stays (every label gets the same room; a small class keeps all its patches), the same for a seed. The
+threshold of each class is chosen on the support only, with a bank built without each fold of images, and the
+probabilities are remapped so it falls at 0.5, as in the dense head; it gives the same `region_probs`, so a version
+can be compared with `sem-memory-dense` on the same images. Every new mask joins the bank on the next learning. Method,
+variants and limits: the [card](../../src/continuous_learning/ml/families/sem-matching-patchknn/README.md).
 
 ## Separate objects (`ins-*`)
 
