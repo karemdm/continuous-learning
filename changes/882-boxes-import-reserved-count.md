@@ -1,1 +1,0 @@
-- Import with boxes: the preview counts how many images teach and how many are kept to measure the way the import draws them (each image once, for its rarest class name), and says "1 is kept" in the singular (#882).

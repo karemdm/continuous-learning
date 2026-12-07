@@ -1,1 +1,0 @@
-- Anomaly: the Train panel names the bank of Normal patches instead of a prototype for a version without a head (#806).

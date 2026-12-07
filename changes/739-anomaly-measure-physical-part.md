@@ -1,1 +1,0 @@
-- Anomaly: the measure and Compare resample the images kept to measure by physical part, as the leave-one-out scores do, not image by image or by near-duplicates alone (#739).

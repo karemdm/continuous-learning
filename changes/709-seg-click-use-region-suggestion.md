@@ -1,1 +1,0 @@
-- Label (segmentation): click-to-segment offers 'Use the region suggestion, then fix with the brush' when the image has a suggested region (#709).

@@ -1,1 +1,0 @@
-- Label (boxes): the answers and notices of an image close when another image opens (#685).

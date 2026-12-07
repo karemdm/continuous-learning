@@ -1,1 +1,0 @@
-- Import with boxes (YOLO): the option to turn polygons into boxes shows only when the folder has polygons, and the boxes per class of Models > Train are listed with the largest class first (#861).

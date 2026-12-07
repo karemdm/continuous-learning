@@ -1,1 +1,0 @@
-- Anomaly: a version without enough reserved images says how many Normal and abnormal images are kept to measure and how many each side needs (#807).

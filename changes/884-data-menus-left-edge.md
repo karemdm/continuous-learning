@@ -1,1 +1,0 @@
-- Data: the Import and Export menus open from the left edge of their button instead of sliding under the sidebar (#884).

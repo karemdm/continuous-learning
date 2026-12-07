@@ -1,1 +1,0 @@
-- Data: a search box finds images by part of the file name, and it works with the task, job, segment and class filters; the images list takes `q` for it (#826).

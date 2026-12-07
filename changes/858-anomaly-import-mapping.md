@@ -1,1 +1,0 @@
-- Anomaly projects: importing a labeled dataset now proposes Normal for the folders named like Free, Good, Normal or OK and a defect class for every other folder, instead of a new class for each folder. A name that says "Existing class" with no class picked is no longer counted as assigned and Import waits until it has one (#858).

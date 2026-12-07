@@ -1,1 +1,0 @@
-- Label (segmentation): click-to-segment shows 'Next image ready' beside the image counter once the next image is encoded (#708).

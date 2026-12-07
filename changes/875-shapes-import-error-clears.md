@@ -1,1 +1,0 @@
-- Import of polygons and masks: the path error is cleared when the format changes (#875).

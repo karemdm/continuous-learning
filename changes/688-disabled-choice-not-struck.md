@@ -1,1 +1,0 @@
-- A disabled choice of a segmented control (the GPU option) is muted instead of struck through, and a long choice in the Models picker wraps inside its box (#688).

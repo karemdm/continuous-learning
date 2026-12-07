@@ -1,1 +1,0 @@
-- Data: the image viewer is a modal dialog for screen readers (role, aria-modal, name and description) and says what the image is next to its file name: its class, Kept to measure, the suggestion or the state of its boxes (#887).

@@ -1,1 +1,0 @@
-- Label: the last image labeled with a key keeps showing its class: a read of its label that began before the key no longer puts back 'Not labeled yet' (#883).

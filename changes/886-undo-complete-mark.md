@@ -1,1 +1,0 @@
-- Label (boxes): after Ctrl+Enter (Nothing to find here) with the next image open, Ctrl+Z and the Undo button go back to the marked image and take the mark off, as in classes (#886).
