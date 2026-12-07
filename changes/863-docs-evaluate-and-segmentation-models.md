@@ -1,0 +1,1 @@
+- Docs: the Evaluate page is no longer called Measure or Evolve (Measure is a section of it; Compare and the version timeline are in Models), and segmentation is no longer listed as a type without models (#863).

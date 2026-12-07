@@ -270,9 +270,9 @@ The counter of candidates tested on one snapshot and the check set are planned.
 |---|---|
 | **Data** | Import choice (2.1); "Reference" chip, filter and counts per class; "Use as examples" / "Keep as reference" |
 | **Learn** | One line under the button: the latest measure with its source, n and interval; "Simulate how many examples are needed" (2.2) |
-| **Evolve, Measure tab** | Source chip (Reference / Check set / Cross-validation) and n; primary metric with 95% interval; per-class table (metric, n, interval; classes below the floor marked "Not enough data"); functionality-specific view (below); simulated curve with the versions on it; agreement person vs reference |
-| **Evolve, Compare tab** | Families of one functionality on the same snapshot and the same simulation draws: metric, interval, verdict against current, cost, licence |
-| **Evolve, timeline and verdict** | Versions in order, with the source of the verdict named |
+| **Evaluate, Measure section** | Source chip (Reference / Check set / Cross-validation) and n; primary metric with 95% interval; per-class table (metric, n, interval; classes below the floor marked "Not enough data"); functionality-specific view (below); simulated curve with the versions on it; agreement person vs reference |
+| **Models, Versions (Compare)** | Families of one functionality on the same snapshot and the same simulation draws: metric, interval, verdict against current, cost, licence |
+| **Models, Versions (timeline and verdict)** | Versions in order, with the source of the verdict named |
 
 | Functionality | Primary | Also shown | Functionality view |
 |---|---|---|---|
