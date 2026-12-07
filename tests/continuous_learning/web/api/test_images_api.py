@@ -544,3 +544,28 @@ def test_the_list_without_a_type_reads_the_first_type_of_a_project_without_class
     boxes = client.post("/api/projects", json={"name": "Boxes", "types": ["detection"]}).json()["id"]
     assert client.get(f"/api/projects/{boxes}/images").status_code == 200
     assert client.get(f"/api/projects/{boxes}/images", params={"type": "classification"}).status_code == 404
+
+
+def test_list_filters_by_ids_and_composes_with_the_other_filters(client, pid, folder):
+    import_done(client, pid, folder)
+    url = f"/api/projects/{pid}/images"
+    everything = [item["id"] for item in client.get(url).json()["items"]]
+    body = client.get(url, params={"ids": f"{everything[2]},{everything[0]}"}).json()
+    assert body["total"] == 2 and [item["id"] for item in body["items"]] == [everything[2], everything[0]]
+    assert client.get(url, params={"ids": f" {everything[1]} ,, {everything[1]}"}).json()["total"] == 1
+    assert client.get(url, params={"ids": "   "}).json()["total"] == 0  # a blank list matches nothing
+    assert client.get(url, params={"ids": "i999,nothing"}).json()["total"] == 0  # unknown ids match nothing
+    mixed = client.get(url, params={"ids": f"{everything[3]},i999"}).json()
+    assert [item["id"] for item in mixed["items"]] == [everything[3]]
+    assert client.get(url, params={"ids": everything[0], "state": "labeled"}).json()["total"] == 0
+    assert client.get(url, params={"ids": everything[0], "q": "nothing"}).json()["total"] == 0
+    assert client.get(url, params={"ids": ",".join(everything), "limit": 1}).json()["total"] == 4
+
+
+def test_more_than_five_hundred_ids_are_a_422(client, pid, folder):
+    import_done(client, pid, folder)
+    url = f"/api/projects/{pid}/images"
+    many = [f"i{number:04d}" for number in range(501)]
+    response = client.get(url, params={"ids": ",".join(many)})
+    assert response.status_code == 422 and response.json()["params"] == {"fields": "ids"}
+    assert client.get(url, params={"ids": ",".join(many[:500])}).status_code == 200

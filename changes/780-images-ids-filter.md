@@ -1,0 +1,1 @@
+- Images: the list takes `ids` (a comma list, up to 500) as a filter that composes with the others; an id the project does not have matches nothing (#780).
