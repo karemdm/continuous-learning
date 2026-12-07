@@ -74,7 +74,7 @@ function fromStored(raw) {
  * @param {string} [options.type] - the annotation type whose labels are written.
  * @param {Function} options.onSave - called with `"saving"`, `"saved"` or `"error"` (and the error) as writes run.
  * @param {Function} options.onSettled - called when the queue is empty again (the page refreshes its counts).
- * @returns {Object} the session: `load`, `cached`, `remember`, `write`, `undo` and `canUndo`.
+ * @returns {Object} the session: `load`, `cached`, `changes`, `remember`, `write`, `undo` and `canUndo`.
  */
 export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, onSettled }) {
   const base = typePath(projectId, type);
@@ -84,6 +84,8 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
   const undoStack = [];
   let tail = Promise.resolve();
   let pending = 0;
+  /** How many writes were queued so far: a read that began before one is out of date when it ends (#883). */
+  let changes = 0;
 
   /**
    * Read the label of an image from the API (and keep it).
@@ -91,8 +93,11 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
    * @returns {Promise<LabelInfo>} the label with its current `rev`.
    */
   async function load(imageId) {
+    const at = changes;
     const info = fromApi(await api(`${base}/labels/${imageId}`, { quiet: true }));
-    known.set(imageId, info);
+    if (at === changes) {  // a write queued meanwhile knows better: do not give back its old `rev`
+      known.set(imageId, info);
+    }
     return info;
   }
 
@@ -102,6 +107,7 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
    * @returns {Promise<Object>} the outcome of the job.
    */
   function enqueue(job) {
+    changes += 1;
     pending += 1;
     onSave("saving");
     const run = tail.then(job);
@@ -245,6 +251,11 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
   return {
     load,
     cached: (imageId) => known.get(imageId),
+    /**
+     * Count the writes queued so far.
+     * @returns {number} the count; a read that began at another count may be out of date.
+     */
+    changes: () => changes,
     /**
      * Forget the rejections of a class on an image (Info > Rejected), or give them back.
      * @param {string} imageId - the image id.
