@@ -2,8 +2,7 @@
  * Compare two versions: pick the one compared against (A) and the one judged (B), and read the verdict of the paired
  * group bootstrap on the reference images both answered: Better, No clear difference, Worse or Not enough data, always
  * with n, the number of near-duplicate groups and the interval of the difference. The panel follows `result.primary`:
- * the macro-F1 for classification, the image AUROC for the anomaly type, mAP50 for boxes, the mask mAP50 for separate
- * objects and the mIoU for the class of each pixel (with the difference bar, the table per class, the notices and the
+ * the macro-F1 for classification, the image AUROC for the anomaly type, mAP50 for boxes (with the difference bar, the table per class, the notices and the
  * recall at the saved thresholds). A comparison of boxes that takes longer runs as a job: the strip shows its progress
  * and Cancel, and the result replaces it in place. The verdict never promotes anything: only a person makes a version
  * current, and the sentence says so.
@@ -37,16 +36,7 @@ const VERDICT_HELP = {
 };
 /** The name of each side of a comparison of the anomaly type. */
 // the sentence over the two lists, by annotation type (the types of boxes, polygons and masks share one)
-const INTRO_TEXT = { classification: "ui.models.compare.intro", anomaly: "ui.models.compare.intro_anomaly", segmentation: "ui.models.compare.intro_segmentation" };
-/**
- * The words and fields of each comparison that lists the classes (boxes, separate objects and regions): the figure
- * of a side, what a class counts, and the texts that differ.
- */
-const MEASURES = {
-  map50: { side: "map50", count: "instances", metric: null, difference: "difference_boxes", sentence: "sentence_boxes", short: "short_boxes", note: "n_boxes_note", column: "boxes", few: "few_boxes", blocked: "blocked" },
-  mask_map50: { side: "map50", count: "instances", metric: "metric_mask_map50", difference: "difference_masks", sentence: "sentence_masks", short: "short_masks", note: "n_masks_note", column: "masks", few: "few_masks", blocked: "blocked_masks" },
-  miou: { side: "miou", count: "pixels", metric: "metric_miou", difference: "difference_miou", sentence: "sentence_miou", short: "short_regions", note: "n_pixels_note", column: "pixels", few: "few_pixels", blocked: "blocked" },
-};
+const INTRO_TEXT = { classification: "ui.models.compare.intro", anomaly: "ui.models.compare.intro_anomaly" };
 const SIDE_TEXT = { normal: "ui.models.compare.side_normal", abnormal: "ui.models.compare.side_abnormal" };
 /** The look of the verdict strip: its tone and the icon that goes with the word (never the colour alone). */
 const STRIP = {
@@ -96,7 +86,7 @@ function verdictStrip(result) {
   const words = [el("strong", { class: "compare-strip-word", text: t(VERDICT_TEXT[result.verdict], names) })];
   if (result.blocked) {
     const found = result.difference?.low > 0 ? result.discordant.b_only : result.discordant.a_only;
-    words.push(el("span", { class: "compare-strip-note", text: t(result.primary === "macro_f1" ? "ui.models.compare.blocked_images" : `ui.models.compare.${(MEASURES[result.primary] ?? MEASURES.map50).blocked}`, { found: formatNumber(found), floor: formatNumber(result.discordant.floor) }) }));
+    words.push(el("span", { class: "compare-strip-note", text: t(result.primary === "macro_f1" ? "ui.models.compare.blocked_images" : "ui.models.compare.blocked", { found: formatNumber(found), floor: formatNumber(result.discordant.floor) }) }));
   }
   return el("div", { class: `compare-strip ${look.tone}`.trim(), "data-verdict": result.verdict }, icon(look.icon), el("div", { class: "compare-strip-text" }, ...words));
 }
@@ -216,8 +206,7 @@ function noticeChips(result) {
     chips.push(["ui.models.compare.no_groups", "ui.models.compare.no_groups_help"]);
   }
   if (result.small_sample) {
-    const few = (MEASURES[result.primary] ?? MEASURES.map50).few;
-    chips.push([`ui.models.compare.${few}`, `ui.models.compare.${few}_help`]);
+    chips.push(["ui.models.compare.few_boxes", "ui.models.compare.few_boxes_help"]);
   }
   if (chips.length === 0) {
     return null;
@@ -244,14 +233,12 @@ function notCovered(projectId) {
  * @param {number} scale - the half width of the difference scale.
  * @param {string} a - the name of the version compared against.
  * @param {string} b - the name of the version judged.
- * @param {string} primary - the primary metric of the comparison (what a class counts).
  * @returns {HTMLElement} the row.
  */
-function boxClassRow(item, names, scale, a, b, primary) {
-  const count = (MEASURES[primary] ?? MEASURES.map50).count;
-  const cells = [el("th", { scope: "row", text: className(names, item.class) }), el("td", { class: "num", text: formatNumber(item[count]) })];
+function boxClassRow(item, names, scale, a, b) {
+  const cells = [el("th", { scope: "row", text: className(names, item.class) }), el("td", { class: "num", text: formatNumber(item.instances) })];
   if (!item.enough) {
-    return el("tr", { class: "compare-row-short" }, ...cells, el("td", { class: "num", text: "–" }), el("td", { class: "num", text: "–" }), el("td", {}, el("span", { class: "compare-short" }, icon("status_none"), el("span", { text: t("ui.models.compare.not_enough_n", { n: formatNumber(primary === "miou" ? item.images : item[count]) }) }))), el("td", { text: "" }));
+    return el("tr", { class: "compare-row-short" }, ...cells, el("td", { class: "num", text: "–" }), el("td", { class: "num", text: "–" }), el("td", {}, el("span", { class: "compare-short" }, icon("status_none"), el("span", { text: t("ui.models.compare.not_enough_n", { n: formatNumber(item.instances) }) }))), el("td", { text: "" }));
   }
   const note = item.verdict === "worse" ? t("ui.models.compare.worse_on", { b, class: className(names, item.class) }) : "";
   return el("tr", {}, ...cells, el("td", { class: "num", "data-label": a, text: formatDecimal(item.a) }), el("td", { class: "num", "data-label": b, text: formatDecimal(item.b) }), el("td", { class: "compare-cell-difference", title: differenceWords(item.difference) }, differenceBar(item.difference, scale, false), el("span", { text: signedRange(item.difference) })), el("td", { text: note }));
@@ -267,7 +254,7 @@ function boxClassRow(item, names, scale, a, b, primary) {
 function boxClassTable(result, names, scale) {
   const a = `m${result.a.model}`;
   const b = `m${result.b.model}`;
-  const columns = [[t("ui.models.compare.class"), ""], [t(`ui.models.compare.${(MEASURES[result.primary] ?? MEASURES.map50).column}`), "num"], [a, "num"], [b, "num"], [t("ui.models.compare.difference_short"), ""], [t("ui.models.compare.note"), ""]];
+  const columns = [[t("ui.models.compare.class"), ""], [t("ui.models.compare.boxes"), "num"], [a, "num"], [b, "num"], [t("ui.models.compare.difference_short"), ""], [t("ui.models.compare.note"), ""]];
   const axis = el("span", { class: "compare-axis", "aria-hidden": "true" }, ...[-scale, 0, scale].map((value) => el("span", { text: signedValue(value, 1) })));
   const head = el("thead", {}, el("tr", {}, ...columns.map(([text, cls]) => (text === t("ui.models.compare.difference_short") ? el("th", { scope: "col", class: cls }, el("span", { text }), axis) : el("th", { scope: "col", class: cls, text })))));
   const apart = [];
@@ -282,7 +269,7 @@ function boxClassTable(result, names, scale) {
       apart.push(el("tr", { class: "compare-row-new" }, el("th", { scope: "row", text: className(names, id) }), el("td", { colspan: "4", text: t("ui.models.compare.new_in", { b: mine }) }), el("td", { text: t("ui.models.compare.new_note", { a: `m${result[other].model}` }) })));
     }
   }
-  const rows = result.classes.map((item) => boxClassRow(item, names, scale, a, b, result.primary));
+  const rows = result.classes.map((item) => boxClassRow(item, names, scale, a, b));
   return el("div", { class: "table-frame compare-table" }, el("table", { class: "table" }, el("caption", { class: "compare-caption", text: t("ui.models.compare.looks") }), head, el("tbody", {}, ...rows, ...apart)));
 }
 
@@ -297,7 +284,7 @@ function differenceCard(result, scale) {
   const b = `m${result.b.model}`;
   const recall = result.recall?.difference;
   const recallLine = !recall || recall.value === null ? null : el("p", { class: "compare-recall" }, el("span", { text: t("ui.models.compare.recall", { a, b, ra: formatDecimal(result.a.recall), rb: formatDecimal(result.b.recall), ta: formatDecimal(result.a.threshold), tb: formatDecimal(result.b.threshold) }) }), el("span", { text: ` ${signedRange(recall)}` }));
-  const label = el("figcaption", { class: "metric-label", text: t(`ui.models.compare.${(MEASURES[result.primary] ?? MEASURES.map50).difference}`, { b, a }) });
+  const label = el("figcaption", { class: "metric-label", text: t("ui.models.compare.difference_boxes", { b, a }) });
   if (!result.difference) {
     return el("figure", { class: "compare-bar-card" }, label, el("span", { class: "metric-value", text: "–" }), recallLine);
   }
@@ -315,15 +302,14 @@ function differenceCard(result, scale) {
  */
 function drawBoxVerdict(result, families, cards, classes, projectId) {
   const b = `m${result.b.model}`;
-  const words = MEASURES[result.primary] ?? MEASURES.map50;
   const names = new Map(classes.map((item) => [item.id, item.name]));
   const scale = differenceScale([result.difference, ...result.classes.map((item) => item.difference)].filter(Boolean));
   const parts = [verdictStrip(result)];
   if (result.difference) {
-    parts.push(el("p", { class: "compare-sentence", text: t(`ui.models.compare.${words.sentence}`, { d: signedValue(result.difference.value), lo: signedValue(result.difference.low), hi: signedValue(result.difference.high), n: formatNumber(result.n.images), g: formatNumber(result.groups) }) }));
+    parts.push(el("p", { class: "compare-sentence", text: t("ui.models.compare.sentence_boxes", { d: signedValue(result.difference.value), lo: signedValue(result.difference.low), hi: signedValue(result.difference.high), n: formatNumber(result.n.images), g: formatNumber(result.groups) }) }));
   } else {
     const short = result.classes.filter((item) => !item.enough).map((item) => className(names, item.class));
-    parts.push(el("p", { class: "compare-sentence", text: t(`ui.models.compare.${words.short}`, { floor: result.floor, classes: short.join(", "), n: formatNumber(result.n.images), g: formatNumber(result.groups) }) }));
+    parts.push(el("p", { class: "compare-sentence", text: t("ui.models.compare.short_boxes", { floor: result.floor, classes: short.join(", "), n: formatNumber(result.n.images), g: formatNumber(result.groups) }) }));
   }
   if (result.verdict !== "worse") {
     for (const item of result.classes.filter((row) => row.verdict === "worse")) {
@@ -335,8 +321,8 @@ function drawBoxVerdict(result, families, cards, classes, projectId) {
   }
   parts.push(el("div", { class: "compare-chip-row" }, noticeChips(result), notCovered(projectId)));
   const cardOf = (number) => cards.find((card) => card.number === number) ?? { family: "" };
-  const side = (item) => tile(`m${item.model} · ${words.metric ? t(`ui.models.compare.${words.metric}`) : "mAP50"}`, item[words.side] === null ? "–" : formatDecimal(item[words.side]), versionName(cardOf(item.model), families));
-  const tiles = el("div", { class: "metrics compare-tiles" }, side(result.a), side(result.b), tile(t("ui.models.compare.n"), formatNumber(result.n.images), t(`ui.models.compare.${words.note}`, { count: formatNumber(result.n[words.count]), groups: formatNumber(result.groups) })));
+  const side = (item) => tile(`m${item.model} · mAP50`, item.map50 === null ? "–" : formatDecimal(item.map50), versionName(cardOf(item.model), families));
+  const tiles = el("div", { class: "metrics compare-tiles" }, side(result.a), side(result.b), tile(t("ui.models.compare.n"), formatNumber(result.n.images), t("ui.models.compare.n_boxes_note", { boxes: formatNumber(result.n.instances), groups: formatNumber(result.groups) })));
   parts.push(el("div", { class: "compare-columns" }, tiles, differenceCard(result, scale)));
   parts.push(el("p", { class: "muted compare-line", text: t("ui.models.compare.never") }));
   parts.push(boxClassTable(result, names, scale));
@@ -353,7 +339,7 @@ function drawBoxVerdict(result, families, cards, classes, projectId) {
  * @returns {HTMLElement} the verdict drawn for its primary metric.
  */
 export function drawVerdict(result, families, cards, classes, projectId = "") {
-  if (result.primary in MEASURES) {
+  if (result.primary === "map50") {
     return drawBoxVerdict(result, families, cards, classes, projectId);
   }
   if (result.primary === "auroc") {

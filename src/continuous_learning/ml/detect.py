@@ -95,6 +95,7 @@ from continuous_learning.ml.box_predictions import (
     read_boxes,
 )
 from continuous_learning.ml.components import Component, Components, Variant, variant_parts
+from continuous_learning.ml.derived import Source, is_derived, open_source
 from continuous_learning.ml.devices import AUTO, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.families import Families, Family, check_ready, resolve_params, runnable_kinds
 from continuous_learning.ml.finetune import (
@@ -114,7 +115,15 @@ from continuous_learning.ml.heads import LIKELY, LIKELY_OK, UNCERTAIN, finite_or
 from continuous_learning.ml.learn import BOXES_UNIT, LearnState
 from continuous_learning.ml.measure import SEED
 from continuous_learning.ml.measure_boxes import REFERENCE, SUBSET_CAP, evaluation_subset, measure_boxes
-from continuous_learning.ml.models import list_cards, reserve_number, version_dir, write_card, write_measure
+from continuous_learning.ml.models import (
+    list_cards,
+    read_support,
+    reserve_number,
+    version_dir,
+    write_card,
+    write_measure,
+)
+from continuous_learning.ml.patch_cache import enforce_ceiling, patch_cache_folder
 from continuous_learning.ml.runner import Context, Limits, run_worker
 from continuous_learning.ml.sam_cache import DEFAULT_PRECISION, SamCache
 from continuous_learning.ml.self_check import run_dir
@@ -173,6 +182,7 @@ class DetectChoice:
     params: dict[str, Any]
     parts: tuple[tuple[Component, Variant], ...] = ()
     tuned: Mapping[str, Any] = field(default_factory=dict)
+    source: Source | None = None
 
     def value(self, name: str, default: float) -> float:
         """Give a numeric parameter of the core, the value the family tuned when it was left at ``auto``.
@@ -371,6 +381,101 @@ def keep_sam_cache(root: Path, choice: DetectChoice, keep: Sequence[str]) -> Non
     for component, variant in choice.parts:
         if component.kind == SEGMENTER:
             SamCache(root, component.id, variant.id, DEFAULT_PRECISION).enforce_ceiling(keep)
+
+
+def attach_source(
+    images: Images,
+    families: Families,
+    devices: DeviceProbe,
+    components: Components | None,
+    project_id: str,
+    annotation_type: str,
+    choice: DetectChoice,
+    card: JsonObject | None = None,
+) -> DetectChoice:
+    """Give a family that derives boxes the region version it follows (any other choice stays as it is).
+
+    Args:
+        images: the image store.
+        families: the family catalogue.
+        devices: the device probe.
+        components: the component catalogue; None reads the in-tree one.
+        project_id: the project.
+        annotation_type: the annotation type of boxes.
+        choice: the choice.
+        card: the card of a version being predicted or measured again: its recorded source is followed; None
+            takes the current region version (a new training).
+
+    Returns:
+        The choice with its ``source``.
+
+    Raises:
+        DerivedSourceMissing: if there is no region version to follow.
+        FamilyNotInstalled: if the source family lacks a module.
+        FamilyDeviceNotSupported: if the source family does not run on the device.
+        WeightsConsentRequired: if the networks of the source are not downloaded.
+    """
+    if not is_derived(choice.family):
+        return choice
+    recorded: dict[str, Any] = dict((card or {}).get("source") or {})
+    source = open_source(
+        images.projects.get(project_id),
+        images.projects.path_of(project_id),
+        families,
+        components or Components(),
+        annotation_type,
+        devices.get(),
+        choice.device,
+        recorded.get("model") if card is not None else None,
+        recorded.get("class_map") if card is not None else None,
+    )
+    require_consent_all(images.projects.workspace.root, source.parts, False)
+    return replace(choice, source=source)
+
+
+def source_inputs(root: Path, choice: DetectChoice, context: JobContext) -> JsonObject:
+    """Describe the region version a derived family follows, as the spec of its ``predict``.
+
+    Args:
+        root: the workspace.
+        choice: the choice (its ``source``).
+        context: the job context.
+
+    Returns:
+        ``{source, class_map}`` for a family that derives boxes; empty for the others.
+    """
+    source = choice.source
+    if source is None:
+        return {}
+    spec_choice = DetectChoice(source.family, source.variant, choice.device, source.params, source.parts)
+    component = component_specs(root, spec_choice, False, context)
+    inputs: JsonObject = {"classes": source.classes, "weights": str(source.weights)}
+    cache = patch_cache_folder(root, source.params, component.get(DINO_ROLE) or {})
+    if cache is not None:
+        inputs["cache"] = str(cache)
+    spec = worker_spec(
+        context.job_id,
+        source.family,
+        str(source.variant["id"]),
+        choice.device,
+        "predict",
+        source.params,
+        component,
+        inputs,
+    )
+    return {"source": spec, "class_map": source.class_map}
+
+
+def keep_source_cache(root: Path, project_dir: Path, choice: DetectChoice) -> None:
+    """Bring the patch cache of the region version back under its ceiling after a derived job.
+
+    Args:
+        root: the workspace.
+        project_dir: the project folder.
+        choice: the choice (its ``source``).
+    """
+    if choice.source is not None and choice.source.params.get("keep_patches"):
+        enforce_ceiling(root, read_support(project_dir, choice.source.number) or [])
 
 
 def box_support(labels: Labels, project_id: str, annotation_type: str, family: Family) -> BoxSupport:
@@ -874,6 +979,7 @@ def run_train(
         log.write(state="cancelled", finished=now_iso())
         return {"cancelled": True}
     inputs.update(cache_inputs(root, choice))
+    inputs.update(source_inputs(root, choice, context))
     spec = worker_spec(
         context.job_id,
         family,
@@ -901,6 +1007,7 @@ def run_train(
         raise
     finally:
         keep_sam_cache(root, choice, list(by_image))
+        keep_source_cache(root, project_dir, choice)
     tuned = result.get("tuned")
     if isinstance(tuned, dict):
         choice = replace(
@@ -937,6 +1044,10 @@ def run_train(
         )
     levels = level_counts(answers, entries)
     licences, research_only = licences_of(family)
+    if choice.source is not None:  # a derived version inherits the licences of its source
+        inherited = choice.source.card
+        licences = list(dict.fromkeys([*licences, *(str(name) for name in inherited.get("licences") or [])]))
+        research_only = research_only or bool(inherited.get("research_only"))
     counts = support.counts()
     predict_seconds = float(result.get("predict_seconds") or 0.0)
     card: JsonObject = {
@@ -983,6 +1094,8 @@ def run_train(
         "licences": licences,
         "research_only": research_only,
     }
+    if choice.source is not None:
+        card["source"] = choice.source.describe()
     write_card(project_dir, number, card, list(by_image))
     if writes_suggestions(project_dir, annotation_type, number):  # the live loop: no version was made current
         labels.suggest_boxes_many(project_id, iter(answers.items()), annotation_type=annotation_type)
@@ -1056,6 +1169,7 @@ def submit_train(
     choice = choose(families, devices, family_id, variant_id, device, params or {}, components)
     box_support(labels, project_id, annotation_type, choice.family)
     require_consent_all(scheduler.workspace.root, choice.parts, consent)
+    choice = attach_source(images, families, devices, components, project_id, annotation_type, choice)
     run = partial(
         run_train,
         images,
@@ -1121,6 +1235,7 @@ def run_predict(
     root = images.projects.workspace.root
     component = component_specs(root, choice, False, context)
     inputs.update(cache_inputs(root, choice))
+    inputs.update(source_inputs(root, choice, context))
     spec = worker_spec(
         context.job_id,
         choice.family,
@@ -1133,6 +1248,7 @@ def run_predict(
     )
     folder = run_dir(root, context.job_id)
     outcome = run_worker(python, spec, folder, context, limits)
+    keep_source_cache(root, project_dir, choice)
     if outcome.cancelled:
         shutil.rmtree(folder, ignore_errors=True)
         return {"cancelled": True, "model": number}
@@ -1218,8 +1334,15 @@ def submit_predict(
     )
     parts = variant_parts(components or Components(), variant) if family.components else ()
     require_consent_all(scheduler.workspace.root, parts, False)
-    choice = DetectChoice(
-        family, variant, resolved, dict(card["params"]), parts, dict(card.get("tuned") or {})
+    choice = attach_source(
+        images,
+        families,
+        devices,
+        components,
+        project_id,
+        annotation_type,
+        DetectChoice(family, variant, resolved, dict(card["params"]), parts, dict(card.get("tuned") or {})),
+        card,
     )
     run = partial(
         run_predict, images, labels, devices.python, project_id, annotation_type, choice, card, limits
@@ -1277,6 +1400,7 @@ def run_measure(
     root = images.projects.workspace.root
     component = component_specs(root, choice, False, context)
     inputs.update(cache_inputs(root, choice))
+    inputs.update(source_inputs(root, choice, context))
     spec = worker_spec(
         context.job_id,
         choice.family,
@@ -1289,6 +1413,7 @@ def run_measure(
     )
     folder = run_dir(root, context.job_id)
     outcome = run_worker(python, spec, folder, context, limits)
+    keep_source_cache(root, project_dir, choice)
     if outcome.cancelled:
         shutil.rmtree(folder, ignore_errors=True)
         return {"cancelled": True, "model": number}
@@ -1363,8 +1488,15 @@ def submit_measure(
     )
     parts = variant_parts(components or Components(), variant) if family.components else ()
     require_consent_all(scheduler.workspace.root, parts, False)
-    choice = DetectChoice(
-        family, variant, resolved, dict(card["params"]), parts, dict(card.get("tuned") or {})
+    choice = attach_source(
+        images,
+        families,
+        devices,
+        components,
+        project_id,
+        annotation_type,
+        DetectChoice(family, variant, resolved, dict(card["params"]), parts, dict(card.get("tuned") or {})),
+        card,
     )
     run = partial(
         run_measure, images, labels, devices.python, project_id, annotation_type, choice, card, limits

@@ -1,0 +1,167 @@
+import importlib.util
+import io
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+from continuous_learning.ml.families import Families, resolve_params
+from continuous_learning.ml.runner import RUN_SCRIPT
+from continuous_learning.ml.workers._protocol import Session
+
+WORKERS = Path(RUN_SCRIPT).parent
+
+
+def load_worker(name):
+    """Import a worker the way run.py does: its neighbours are on the path."""
+    sys.path.insert(0, str(WORKERS))
+    try:
+        spec = importlib.util.spec_from_file_location(f"{name}_under_test", WORKERS / f"{name}.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(WORKERS))
+    return module
+
+
+worker = load_worker("derived_regions")
+CLASS_MAP = {"c001": "s1", "c002": "s2"}
+
+
+def source_spec(folder, classes=("s1", "s2")):
+    """The ``predict`` spec of ``fake-semantic`` on a mean box per class."""
+    weights = folder / "fake.json"
+    folder.mkdir(parents=True, exist_ok=True)
+    model = {
+        "s1": {"bbox": [0.0, 0.0, 0.5, 0.5], "n": 1},
+        "s2": {"bbox": [0.5, 0.5, 0.5, 0.5], "n": 1},
+    }
+    weights.write_text(json.dumps({"classes": model}), encoding="utf-8")
+    family = Families().get("fake-semantic")
+    return {
+        "worker": str(family.worker),
+        "op": "predict",
+        "seed": 0,
+        "params": resolve_params(family, {}, "cpu"),
+        "inputs": {"classes": list(classes), "weights": str(weights)},
+    }
+
+
+def defaults():
+    return resolve_params(Families().get("det-derived-regions"), {}, "cpu")
+
+
+def test_the_manifest_declares_a_derived_family_of_boxes_with_no_network():
+    family = Families().get("det-derived-regions")
+    assert (family.functionality, family.approach, family.produces) == ("detection", "derived", ("boxes",))
+    assert family.components == () and family.operations["predict"]["where"] == "worker"
+    assert family.needs["data"] == ["boxes"]
+
+
+def test_the_defaults_cut_at_half_and_keep_pieces_of_a_tenth_of_a_percent():
+    params = defaults()
+    assert (params["region_threshold"], params["min_area"], params["morphology"]) == (0.5, 0.001, "none")
+
+
+def test_fit_and_predict_give_the_boxes_of_the_source_maps(detection_contract, tmp_path):
+    contract = detection_contract
+    validation = contract.write_images(tmp_path / "validation", 2, start=10)
+    targets = contract.write_images(tmp_path / "predict", 3, start=20)
+    spec = contract.build_spec(
+        tmp_path,
+        defaults(),
+        validation=validation,
+        predict=targets,
+        class_map=CLASS_MAP,
+        source=source_spec(tmp_path / "src"),
+    )
+    result = worker.Family(spec).fit(contract.session()[0])
+    assert result["trained"] is True and result["skipped"] == [] and result["boxes"] > 0
+    assert (tmp_path / "out" / "weights" / "derived.json").is_file()
+    found = contract.read_output(tmp_path, "boxes.jsonl", targets)
+    assert set(found) == {item["id"] for item in targets}
+    held = contract.read_output(tmp_path, "validation.boxes.jsonl", validation)
+    assert set(held) == {item["id"] for item in validation}
+    train = contract.write_images(tmp_path / "train", 4)
+    assert len(contract.read_output(tmp_path, "support.boxes.jsonl", train)) == 4
+    for boxes in found.values():
+        first = [box for box in boxes if box.class_id == "c001"]
+        assert first and all(box.bbox[0] < 0.25 and box.bbox[1] < 0.25 and box.score > 0.5 for box in first)
+        assert {box.class_id for box in boxes} <= {"c001", "c002"}
+    again = tmp_path / "again"
+    predict = {**spec, "op": "predict", "out_dir": str(again / "out")}
+    predict["inputs"] = {
+        "classes": ["c001", "c002"],
+        "class_map": CLASS_MAP,
+        "source": source_spec(tmp_path / "src"),
+        "predict": targets,
+    }
+    worker.Family(predict).predict(contract.session()[0])
+    assert contract.read_output(again, "boxes.jsonl", targets) == found
+
+
+def test_a_class_without_a_region_namesake_gets_no_box(detection_contract, tmp_path):
+    contract = detection_contract
+    targets = contract.write_images(tmp_path / "predict", 2, start=20)
+    spec = contract.build_spec(
+        tmp_path, defaults(), predict=targets, class_map={"c001": "s1"}, source=source_spec(tmp_path / "src")
+    )
+    worker.Family(spec).fit(contract.session()[0])
+    found = contract.read_output(tmp_path, "boxes.jsonl", targets)
+    assert {box.class_id for boxes in found.values() for box in boxes} == {"c001"}
+
+
+def test_every_box_scores_at_least_the_region_threshold(detection_contract, tmp_path):
+    contract = detection_contract
+    targets = contract.write_images(tmp_path / "predict", 3, start=20)
+    scores = []
+    for number, threshold in enumerate((0.5, 0.95)):
+        folder = tmp_path / f"run{number}"
+        spec = contract.build_spec(
+            folder,
+            {**defaults(), "region_threshold": threshold},
+            predict=targets,
+            class_map=CLASS_MAP,
+            source=source_spec(tmp_path / "src"),
+        )
+        worker.Family(spec).fit(contract.session()[0])
+        found = contract.read_output(folder, "boxes.jsonl", targets)
+        scores.append([box.score for boxes in found.values() for box in boxes])
+        assert all(score >= threshold for score in scores[-1])
+    assert scores[0]
+
+
+def test_two_runs_with_the_same_inputs_give_the_same_boxes(detection_contract, tmp_path):
+    contract = detection_contract
+    targets = contract.write_images(tmp_path / "predict", 3, start=20)
+    runs = []
+    for name in ("one", "two"):
+        spec = contract.build_spec(
+            tmp_path / name,
+            defaults(),
+            predict=targets,
+            class_map=CLASS_MAP,
+            source=source_spec(tmp_path / "src"),
+        )
+        worker.Family(spec).fit(contract.session()[0])
+        found = contract.read_output(tmp_path / name, "boxes.jsonl", targets)
+        runs.append([[(*box.bbox, box.score) for box in found[item["id"]]] for item in targets])
+    for first, second in zip(*runs, strict=True):
+        assert np.allclose(np.array(first), np.array(second))
+
+
+def test_a_cancel_reports_the_training_as_not_done(detection_contract, tmp_path):
+    contract = detection_contract
+    targets = contract.write_images(tmp_path / "predict", 2, start=20)
+    spec = contract.build_spec(
+        tmp_path, defaults(), predict=targets, class_map=CLASS_MAP, source=source_spec(tmp_path / "src")
+    )
+    cancelled, _ = contract.session()
+    cancelled.request_cancel()
+    assert worker.Family(spec).fit(cancelled)["trained"] is False
+
+
+def test_self_check_passes():
+    result = worker.Family({"params": defaults()}).self_check(Session("j1", io.StringIO()))
+    assert result["ok"] is True

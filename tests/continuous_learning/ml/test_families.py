@@ -169,7 +169,7 @@ def test_a_family_id_seen_twice_is_damaged():
     catalogue = Families(roots=(FAMILIES_DIR, FAMILIES_DIR))
     assert [item.reason for item in catalogue.damaged] == [
         "repeats another family"
-    ] * 16  # every in-tree family
+    ] * 17  # every in-tree family
 
 
 def test_list_get_and_requires():
@@ -186,6 +186,7 @@ def test_list_get_and_requires():
     assert (finetune.approach, finetune.artefact, finetune.devices["cpu"]) == ("finetune", "weights", "slow")
     assert [item["component_variant"] for item in finetune.variants] == ["efficientnet:b0", "dinov2:vits14"]
     assert [family.id for family in catalogue.select("detection")] == [
+        "det-derived-regions",
         "det-finetune-dfine",
         "det-finetune-rfdetr",
         "det-matching-ntt",

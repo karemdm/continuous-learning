@@ -1,0 +1,142 @@
+import sys
+from pathlib import Path
+
+import pytest
+
+from continuous_learning.core.errors import DerivedSourceMissing
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.ml import derived
+from continuous_learning.ml.components import Components
+from continuous_learning.ml.devices import DeviceProbe
+from continuous_learning.ml.families import Families
+from continuous_learning.ml.models import version_dir, write_card
+from continuous_learning.ml.versions import write_current
+from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.projects import Projects
+
+
+class Kit:
+    """A project with a type of boxes and one of segmentation, and the in-tree catalogue."""
+
+    def __init__(self, workspace, probe) -> None:
+        self.projects = Projects(workspace)
+        self.pid = self.projects.create("Parts", types=["detection", "segmentation"]).id
+        self.classes = Classes(self.projects, lambda *_: 0)
+        self.families = Families()
+        self.dir = self.projects.path_of(self.pid)
+        self.probe = probe
+
+    def add_classes(self, annotation_type, *names):
+        return [self.classes.add(self.pid, name, annotation_type=annotation_type).id for name in names]
+
+    def add_version(self, number, family="fake-semantic", files=("weights/fake.json",)):
+        folder = version_dir(self.dir, number)
+        folder.mkdir(parents=True, exist_ok=True)
+        card = {
+            "type": "segmentation",
+            "family": family,
+            "variant": "mean",
+            "params": {},
+            "classes": [],
+            "artefact": {"kind": "weights", "files": list(files)},
+        }
+        write_card(self.dir, number, card)
+
+    def open(self, number=None, mapped=None):
+        return derived.open_source(
+            self.projects.get(self.pid),
+            self.dir,
+            self.families,
+            Components(),
+            "detection",
+            self.probe,
+            "cpu",
+            number,
+            mapped,
+        )
+
+
+@pytest.fixture(scope="module")
+def probe():
+    return DeviceProbe(Path(sys.executable), ["numpy"]).get()
+
+
+@pytest.fixture
+def kit(tmp_path, probe):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        yield Kit(workspace, probe)
+
+
+def test_only_a_family_of_approach_derived_that_gives_boxes_derives(kit):
+    assert derived.is_derived(kit.families.get("det-derived-regions"))
+    assert not derived.is_derived(kit.families.get("det-matching-ntt"))
+    assert not derived.is_derived(kit.families.get("fake-detect"))
+
+
+def test_classes_are_paired_by_name_ignoring_case(kit):
+    boxes = kit.add_classes("detection", "Scratch", "Dent", "Hole")
+    regions = kit.add_classes("segmentation", "scratch", "DENT")
+    paired = derived.class_map(kit.projects.get(kit.pid), "detection")
+    assert paired == {boxes[0]: regions[0], boxes[1]: regions[1]}
+
+
+def test_the_current_version_is_picked_else_the_newest_usable_one(kit):
+    kit.add_version(1)
+    kit.add_version(2)
+    kit.add_version(3, files=())  # kept no artefact: not usable
+    kit.add_version(4, family="fake-detect")  # not a region family
+    assert derived.latest_region_version(kit.dir, kit.families) == 2
+    write_current(kit.dir, "segmentation", 1)
+    assert derived.latest_region_version(kit.dir, kit.families) == 1
+
+
+def test_no_region_version_gives_the_reason(kit):
+    assert derived.latest_region_version(kit.dir, kit.families) is None
+    with pytest.raises(DerivedSourceMissing) as error:
+        kit.open()
+    assert error.value.params["reason"] == derived.NO_VERSION
+
+
+def test_no_class_in_common_gives_the_reason(kit):
+    kit.add_classes("detection", "Scratch")
+    kit.add_classes("segmentation", "Stain")
+    kit.add_version(1)
+    with pytest.raises(DerivedSourceMissing) as error:
+        kit.open()
+    assert error.value.params["reason"] == derived.NO_COMMON_CLASS
+
+
+def test_a_deleted_source_version_gives_the_reason(kit):
+    kit.add_classes("detection", "Scratch")
+    with pytest.raises(DerivedSourceMissing) as error:
+        kit.open(number=9, mapped={"c001": "c002"})
+    assert error.value.params["reason"] == derived.SOURCE_DELETED
+
+
+def test_the_source_describes_itself_for_the_card(kit):
+    boxes = kit.add_classes("detection", "Scratch")
+    regions = kit.add_classes("segmentation", "Scratch")
+    kit.add_version(1)
+    source = kit.open()
+    assert source.describe() == {
+        "type": "segmentation",
+        "model": 1,
+        "family": "fake-semantic",
+        "variant": "mean",
+        "class_map": {boxes[0]: regions[0]},
+    }
+
+
+def test_a_recorded_class_map_is_kept(kit):
+    kit.add_classes("detection", "Scratch")
+    kit.add_version(1)
+    assert kit.open(number=1, mapped={"c001": "c009"}).class_map == {"c001": "c009"}
+
+
+def test_a_card_is_stale_when_the_source_changes_and_never_without_one(kit):
+    kit.add_version(1)
+    card = {"source": {"model": 1}}
+    assert not derived.stale(kit.dir, kit.families, card)
+    kit.add_version(2)
+    assert derived.stale(kit.dir, kit.families, card)
+    assert not derived.stale(kit.dir, kit.families, {"family": "fake-detect"})

@@ -932,6 +932,13 @@ class FamilyNotTrainable(AppError):
         super().__init__("family_not_trainable", {"family": family})
 
 
+class DerivedSourceMissing(AppError):
+    """A family that derives boxes has no region model to derive them from."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__("derived_source_missing", {"reason": reason})
+
+
 class FamilyNotMemory(AppError):
     """The family asked to learn from examples does not (it is not a ``memory`` classification family)."""
 
@@ -1205,6 +1212,7 @@ ML_ERROR_CODES: frozenset[str] = frozenset(
         "weights_checksum_mismatch",
         "family_not_trainable",
         "family_not_memory",
+        "derived_source_missing",
         "export_not_installed",
         "install_consent_required",
         "extra_install_unavailable",

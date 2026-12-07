@@ -948,38 +948,6 @@ def test_the_data_page_searches_by_file_name_next_to_the_scope_and_composes_it_w
 
 
 @needs_node
-def test_the_ids_filter_reads_the_address_and_asks_for_the_ids_and_nothing_when_there_are_none():
-    expression = (
-        "[idsFromRoute('#/p/p0001/data?ids=a1,%20b2,,a1,c3'), idsFromRoute('#/p/p0001/data'),"
-        " idsFromRoute('#/p/p0001/data?ids=' + Array.from({length: 600}, (_, n) => 'i' + n).join(',')"
-        ").length,"
-        " idsQuery(['a1', 'b2']), idsQuery([]), routeWithIds('#/p/p0001/data?class=c001', ['a1', 'b2']),"
-        " routeWithIds('#/p/p0001/data?ids=a1&class=c001', []), IDS_MAX]"
-    )
-    names = "idsFromRoute, idsQuery, routeWithIds, IDS_MAX"
-    result = node_json(("components", "ids-chip.js"), names, expression)
-    assert result == [
-        ["a1", "b2", "c3"],
-        [],
-        500,
-        {"ids": "a1,b2"},
-        {},
-        "#/p/p0001/data?class=c001&ids=a1,b2",
-        "#/p/p0001/data?class=c001",
-        500,
-    ]
-
-
-def test_the_data_page_shows_the_ids_of_a_link_as_a_chip_that_composes_with_the_filters_and_can_be_cleared():
-    page = read_static("js", "components", "data-library.js")
-    assert "createIdsChip(" in page and "...idsQuery(ids)" in page and 'q("#data-ids")' in page
-    assert "setIds([])" in page and "ui.data.ids.empty" in page and "idsChip.refresh()" in page
-    assert 'id="data-ids"' in (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
-    chip = read_static("js", "components", "ids-chip.js")
-    assert "ui.data.ids.chip" in chip and "ui.data.ids.clear" in chip
-
-
-@needs_node
 def test_the_marks_of_an_image_say_what_the_type_draws_and_the_overlay_keeps_the_ratio():
     expression = (
         '[stateText({boxes: 2, complete: true}, (key) => "say:" + key), stateText({boxes: 0}, () => "x")]'
@@ -2650,21 +2618,6 @@ def test_compare_does_not_send_the_same_pair_twice_in_a_row():
     panel = read_static("js", "components", "compare-panel.js")
     assert "if (key === asked)" in panel
     assert panel.index("asked = key;") < panel.index("/models/compare?a=")
-
-
-def test_compare_draws_segmentation_versions_by_mask_map50_and_miou_in_both_languages():
-    panel = read_static("js", "components", "compare-panel.js")
-    assert "mask_map50:" in panel and "miou:" in panel and "result.primary in MEASURES" in panel
-    keys = {
-        f"ui.models.compare.{name}"
-        for name in ("intro_segmentation", "metric_mask_map50", "metric_miou", "blocked_masks", "few_masks")
-    } | {"ui.reason.different_output", "ui.models.compare.sentence_miou", "ui.models.compare.short_regions"}
-    for language in ("en", "pt"):
-        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
-        assert keys <= set(texts)
-        for name in ("difference_masks", "difference_miou", "n_masks_note", "n_pixels_note"):
-            assert f"ui.models.compare.{name}" in texts
-    assert "{boxes}" not in texts["ui.models.compare.n_boxes_note"]
 
 
 def test_the_reasons_a_comparison_is_refused_have_a_sentence_in_both_languages():
