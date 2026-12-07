@@ -1395,6 +1395,11 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   font-size: var(--text-base);
 }
 .poly-options[hidden] { display: none; }
+/* the strip keeps the height of two rows (the brush and the eraser wrap onto a second one) so a change of tool never moves
+   or rescales the image under the pointer; a phone has the strip under the image, where nothing moves (#850) */
+@media (min-width: 768px) {
+  .poly-options { align-content: flex-start; min-block-size: 5rem; }
+}
 .poly-options .segmented > button { min-block-size: calc(var(--control-sm) - 2px); }
 .poly-option { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: var(--control-sm); cursor: pointer; }
 @media (max-width: 767px) {

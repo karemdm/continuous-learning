@@ -4266,6 +4266,12 @@ def test_the_stage_of_shapes_is_not_sticky_on_a_phone_so_the_tabs_stay_in_reach(
     assert ".label-stage { position: sticky; inset-block-start: 0;" in label  # the others keep it
 
 
+def test_the_option_strip_of_shapes_keeps_one_height_so_a_change_of_tool_does_not_move_the_image():
+    """The brush and the eraser wrap onto a second row; the strip holds two rows from 768 px (#850)."""
+    label = read_static("css", "label.css")
+    assert ".poly-options { align-content: flex-start; min-block-size: 5rem; }" in label
+
+
 def test_the_state_strip_of_the_label_screen_is_a_row_above_the_image_on_a_phone():
     # issue #689: the strip lay over the bottom of the photo
     css = read_static("css", "label.css")

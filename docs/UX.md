@@ -858,7 +858,8 @@ another polygon snaps to it (a ring shows where); with **Snap to edges** on, it 
 edge; `Ctrl` held turns snapping off. A vertex within a few screen pixels of the border goes onto the border. A HUD at
 the bottom left of the image says what the keys do, counts the points and, while drawing, offers **Remove last** and
 **Close** (the ways without a keyboard or a double click; on a phone only the counter and the two buttons show).
-The option strip under the header has **Add | Cut** (`M`) and **Snap to edges**: in Cut, the next polygon drawn
+The option strip under the header (always two rows high from 768 px, so changing the tool never moves or rescales the
+image) has **Add | Cut** (`M`) and **Snap to edges**: in Cut, the next polygon drawn
 inside the selected polygon becomes a hole of it (a hole that crosses the outline or another hole is refused with a
 message), then the mode goes back to Add. With Select (`V`): a click picks the smallest shape under the pointer and
 `Alt`+click the next one there; a drag moves the polygon (kept on the image); a vertex drags on its own, `Shift`+click
