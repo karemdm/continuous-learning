@@ -29,7 +29,8 @@ gives one), which the result records, and independent of the order of the files,
 dataset again keeps the choice. An image taught by the import has no reference.
 
 A name can also be imported with no label (``unlabeled``): an export names the folder of its images without a
-class ``_unlabeled`` and the preview suggests that. Files with no name at all (too near the root, an empty CSV
+class ``_unlabeled`` and the preview suggests that, as for ``Unlabeled``, ``Unknown`` or ``no label`` in any
+case (unless the project has a class of that name). Files with no name at all (too near the root, an empty CSV
 cell) are skipped unless the apply asks to import them without a label.
 
 The classes and labels are those of one annotation type of the project, ``classification`` by default; only an
@@ -115,6 +116,28 @@ MISSING_KEPT = 200
 # Words that name the images with no defect (``MT_Free``, ``good``, ``OK``): in an anomaly project a name with
 # one of them is proposed for Normal and every other name for a defect class.
 NORMAL_WORDS = frozenset({"normal", "good", "free", "ok", "nodefect", "defectfree", "healthy", "bom", "boa"})
+# Names (whole; case, accents and the separators ``_``, ``-`` and ``.`` do not matter) of a folder of
+# images with no label: the folder of an export (``_unlabeled``) and the names people give to such a folder.
+UNLABELED_WORDS = frozenset(
+    {
+        "unlabeled",
+        "unlabelled",
+        "no label",
+        "no labels",
+        "not labeled",
+        "not labelled",
+        "unknown",
+        "unclassified",
+        "no class",
+        "sem rotulo",
+        "sem rotulos",
+        "nao rotulado",
+        "nao rotulados",
+        "sem classe",
+        "desconhecido",
+        "desconhecida",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -374,6 +397,22 @@ def _is_normal_name(*names: str) -> bool:
     return False
 
 
+def _is_unlabeled_name(*names: str) -> bool:
+    """Tell whether a name says the images of the folder have no label (``_unlabeled``, ``Unknown``).
+
+    Args:
+        names: the names to look at (the name found and the one without the shared prefix).
+
+    Returns:
+        True when a name, whole, is in ``UNLABELED_WORDS`` (case, accents and separators do not matter).
+    """
+    for name in names:
+        text = normalize_name(name).translate(str.maketrans(SEPARATORS, "    "))
+        if " ".join(text.split()) in UNLABELED_WORDS:
+            return True
+    return False
+
+
 def _suggest_anomaly(classes: Sequence[ProjectClass], name: str, label: str) -> Suggestion | None:
     """Propose the mapping of one name in an anomaly project: Normal or a defect class, never a new class.
 
@@ -406,12 +445,15 @@ def suggest_class(classes: Sequence[ProjectClass], name: str, label: str) -> Sug
         label: the name that would be used for a new class.
 
     Returns:
-        ``unlabeled`` for the name an export gives to images with no class; in an anomaly project ``existing``
+        ``unlabeled`` for the name an export gives to images with no class and the like (``Unlabeled``,
+        ``Unknown``, ``no label``) unless a class has that name; in an anomaly project ``existing``
         with Normal (a name like ``Free``, ``Good`` or ``OK``) or with a defect class (any other name); in the
         other types ``existing`` when the label (or the whole name) matches a class, else ``new`` with the
         label.
     """
     if normalize_name(name) == normalize_name(UNLABELED_NAME):
+        return Suggestion(UNLABELED)
+    if _is_unlabeled_name(name, label) and match_class(classes, label, name) is None:
         return Suggestion(UNLABELED)
     if classes and all(item.annotation_type == ANOMALY for item in classes):
         suggestion = _suggest_anomaly(classes, name, label)

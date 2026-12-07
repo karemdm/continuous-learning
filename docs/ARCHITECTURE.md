@@ -625,7 +625,7 @@ shared (`data/importing/labeled_import.py`).
   with its images and masks (masks are paired by name and then checked by content, `masks.confirm_pairs`, the
   check the import makes, cached; a file named like a mask that is a picture counts as an image and in
   `masks_unsure`, so the counts of the preview are the ones of the result) and a *suggestion*: an existing class (matched ignoring
-  case and accents), a new class, or `unlabeled` for the name `_unlabeled` (what an export calls images without a class).
+  case and accents), a new class, or `unlabeled` for the name `_unlabeled` (what an export calls images without a class) and for `Unlabeled`, `Unknown`, `no label` and the like, in any case, unless a class has that name.
   A prefix shared by every name (`MT_`) is only *offered*; the suggestions use it only when the request says
   `strip_prefix`.
 - **Annotation type**: the preview and the apply take `type` (default `classification`), whose classes are matched
