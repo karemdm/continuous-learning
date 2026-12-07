@@ -1,0 +1,1 @@
+- Models: the card of an anomaly version links to the Normal images that score above the threshold of their own bank (when there are some); Data opens with them as the filter (#780).

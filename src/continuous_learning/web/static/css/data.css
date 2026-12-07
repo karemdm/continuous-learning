@@ -508,3 +508,6 @@
   .tasks-table .progress-text { min-inline-size: 0; }
   .tasks-table .col-actions { flex: 1 1 100%; inline-size: auto; text-align: start; white-space: normal; }
 }
+
+.ids-chip { display: flex; align-items: center; gap: var(--space-2); }
+.ids-chip[hidden] { display: none; }
