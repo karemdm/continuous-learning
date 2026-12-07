@@ -3830,6 +3830,13 @@ def test_the_errors_toggle_has_a_name_and_a_count_in_the_plural():
     assert "count: tally.total" in read_static("js", "components", "box-threshold.js")
 
 
+def test_the_status_filters_of_the_labeled_tab_wrap_on_a_phone_instead_of_hiding_the_last_chip():
+    css = read_static("css", "label.css")
+    phone = css[css.index("@media (pointer: coarse) {") :]
+    rule = next(line for line in phone.splitlines() if line.strip().startswith(".review-statuses {"))
+    assert "nowrap" not in rule and "overflow-x" not in rule  # a scroller cut "No object" with no cue (#888)
+
+
 def test_a_phone_keeps_the_review_levels_in_one_row_and_the_boxes_bar_in_two_rows():
     css = read_static("css", "label.css")
     # one row of four chips, not a 2 x 2 grid
