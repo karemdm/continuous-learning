@@ -5,19 +5,32 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import DetectionClassesMissing, DetectionVersionMissing
+from continuous_learning.core.errors import (
+    DetectionClassesMissing,
+    DetectionVersionMissing,
+    SuggestionChanged,
+)
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import Candidate, Images
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.labeling.review import ReviewOp
 from continuous_learning.labeling.shapes import MASK, ShapeInput
 from continuous_learning.ml import finetune, segment
+from continuous_learning.ml.auto_learn import (
+    MIN_BOX_SUPPORT,
+    AutoLearn,
+    AutoLearnSetting,
+    AutoMemory,
+    write_auto_learn,
+)
+from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import DeviceProbe
 from continuous_learning.ml.families import Families
 from continuous_learning.ml.models import list_cards, write_card
 from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.segment_derived import boxes_of, derives, is_stale, read_source, source_ready
-from continuous_learning.ml.versions import read_answers, write_answers, write_current
+from continuous_learning.ml.versions import list_runs, read_answers, write_answers, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
@@ -212,3 +225,45 @@ def test_predicting_again_reads_the_pinned_source_and_a_version_without_one_cann
     assert done.state == "done", (done.error_code, done.error_params)
     assert done.result["predicted"] == len(unlabelled) and done.result["current"] is True
     assert segment.predictable(kit.families.get(FAMILY), {"artefact": {"files": []}}) is False
+
+
+def test_a_derived_version_is_learned_again_on_its_own_after_n_new_complete_images(kit):
+    kit.label(kit.add_images(MIN_BOX_SUPPORT))
+    kit.detection_version(list(kit.images.load(kit.pid)))
+    assert kit.scheduler.wait(kit.train().id, WAIT).state == "done"
+    write_auto_learn(kit.project_dir, "segmentation", AutoLearnSetting(True, 5))
+    auto = AutoLearn(
+        AutoMemory(), kit.scheduler, kit.images, kit.labels, Components(), kit.devices, families=kit.families
+    )
+    kit.label(kit.add_images(4))
+    assert auto.check(kit.pid, "segmentation").state == "counting"
+    kit.label(kit.add_images(1))
+    kit.detection_version(list(kit.images.load(kit.pid)), number=9)
+    assert auto.check(kit.pid, "segmentation").state == "queued"
+    (job,) = [item for item in kit.scheduler.list(kit.pid) if item.params.get("origin") == "auto"]
+    assert job.params["family"] == FAMILY
+    assert kit.scheduler.wait(job.id, WAIT).state == "done", job.id
+    origins = sorted(run["origin"] for run in list_runs(kit.project_dir, "segmentation"))
+    assert origins == ["auto", "train"]
+    assert [card["source"]["version"] for card in list_cards(kit.project_dir, "segmentation")] == [1, 9]
+
+
+def test_an_answer_to_a_suggestion_of_an_older_derived_version_is_refused_and_writes_nothing(kit):
+    kit.label(kit.add_images(4))
+    unlabelled = kit.add_images(2)
+    kit.detection_version(list(kit.images.load(kit.pid)))
+    assert kit.scheduler.wait(kit.train().id, WAIT).state == "done"
+    shown = kit.labels.get(kit.pid, unlabelled[0], annotation_type="segmentation")
+    first_run = shown.suggestions[0]["run"]
+    assert kit.scheduler.wait(kit.train().id, WAIT).state == "done"  # a newer version replaces the suggestion
+    with pytest.raises(SuggestionChanged):
+        kit.labels.review(
+            kit.pid,
+            unlabelled[0],
+            shown.rev,
+            [ReviewOp("s1", "accept")],
+            annotation_type="segmentation",
+            run=first_run,
+        )
+    after = kit.labels.get(kit.pid, unlabelled[0], annotation_type="segmentation")
+    assert after.objects == () and after.suggestions[0]["run"] != first_run
