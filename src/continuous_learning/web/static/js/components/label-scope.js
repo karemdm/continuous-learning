@@ -69,6 +69,16 @@ export async function scopeExists(projectId, type, scope, tasks) {
 }
 
 /**
+ * Tell whether an image of the list has a label in the annotation type: a class (classification) or at least one
+ * object or the mark that it has none (boxes and regions), as the server counts the labeled ones.
+ * @param {{label: ?Object, boxes: ?number, complete: ?boolean}} image - the item of the images list.
+ * @returns {boolean} true when the image is labeled.
+ */
+export function hasLabel(image) {
+  return Boolean(image.label) || (image.boxes ?? 0) > 0 || Boolean(image.complete);
+}
+
+/**
  * Read the numbers of the whole project in the shape of the labels summary, counted like a task or a job: against
  * the images a person can label (those kept to measure are not work), so every screen says the same thing.
  * @param {string} base - the path of the annotation type of the project (`/api/projects/<id>/<type>`).
@@ -101,9 +111,11 @@ export async function readScopeSummary(projectId, type, scope) {
     const page = await api(`/api/projects/${projectId}/images?${query}&offset=${offset}&limit=${PAGE}`, { quiet: true });
     total = page.total;
     for (const image of page.items) {
-      if (image.label) {
+      if (hasLabel(image)) {
         labeled += 1;
-        perClass[image.label.class_id] = (perClass[image.label.class_id] ?? 0) + 1;
+        if (image.label) {
+          perClass[image.label.class_id] = (perClass[image.label.class_id] ?? 0) + 1;
+        }
       } else if (image.reference && !image.reference.seen) {
         references += 1;
       }
