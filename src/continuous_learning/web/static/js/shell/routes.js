@@ -109,7 +109,7 @@ export function parseHash(hash) {
  * Give the address an old or incomplete one stands for.
  * @param {string} hash - `window.location.hash`.
  * @param {string|null} currentId - the project the person opened last (null when there is none).
- * @returns {string|null} the address to go to, or null when this one is already right.
+ * @returns {string|null} the address to go to (an unknown one becomes `#/projects`), or null when this one is already right.
  */
 export function legacyRedirect(hash, currentId) {
   const parts = hash.split("?")[0].replace(/^#\/?/, "").split("/");
@@ -133,5 +133,11 @@ export function legacyRedirect(hash, currentId) {
     const job = task !== null && NUMBER.test(third ?? "") ? Number(third) : null;
     return projectHref(currentId, first, task, job);
   }
-  return null;
+  if (first === "") {
+    return null;  // no address yet: the list opens as it is
+  }
+  if (first === "settings" || first === "projects") {
+    return parts.length === 1 ? null : `#/${first}`;  // a tail the page does not know is dropped
+  }
+  return "#/projects";  // an unknown address is the list
 }

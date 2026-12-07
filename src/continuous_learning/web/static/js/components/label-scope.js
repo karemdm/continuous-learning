@@ -15,12 +15,34 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { labelableImages } from "../shell/progress.js";
+import { projectHref } from "../shell/routes.js";
 import { scopeQuery } from "./scope-bar.js";
 
 const PAGE = 500;
 const PROJECT = "project";
 /** Most images of a scope read one by one to count the classes (a bigger job shows the totals without classes). */
 export const COUNT_LIMIT = 5000;
+
+/**
+ * Show why Label could not open: the message, a way out and no keyboard shortcuts (there is nothing to label). When
+ * the address named a task or a job that is not there, the way out is the Label of the same project, so the person
+ * keeps the project; otherwise it stays "Go to Projects".
+ * @param {HTMLElement} root - the page (the cloned `view-label` template).
+ * @param {string} message - the text of the error.
+ * @param {string} projectId - the project of the address.
+ * @param {boolean} scoped - true when the address named a task or a job.
+ */
+export function showLabelError(root, message, projectId, scoped) {
+  root.querySelector("#label-error-text").textContent = message;
+  root.querySelector("#label-error").hidden = false;
+  root.querySelector("#label-keys").hidden = true;
+  if (scoped) {
+    const link = root.querySelector("#label-error-link");
+    link.href = projectHref(projectId, "label");
+    link.dataset.i18n = "ui.soon.go_label";
+    link.textContent = t("ui.soon.go_label");
+  }
+}
 
 /**
  * Write a scope as the text kept in the browser.

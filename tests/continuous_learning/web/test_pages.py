@@ -962,6 +962,19 @@ def test_label_opens_on_a_job_from_the_address_and_scopes_the_queue_and_the_prog
     )
 
 
+def test_a_label_address_with_no_such_task_or_job_links_back_to_the_label_of_the_project():
+    """The error keeps the project and hides the keyboard shortcuts button (#876)."""
+    scope = read_static("js", "components", "label-scope.js")
+    assert "export function showLabelError(root, message, projectId, scoped)" in scope
+    assert 'link.href = projectHref(projectId, "label");' in scope
+    assert 'root.querySelector("#label-keys").hidden = true;' in scope
+    for name in ("label-screen.js", "box-screen.js"):
+        screen = read_static("js", "components", name)
+        assert "project.id, scope !== null);" in screen and "showLabelError" in screen, name
+    page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    assert 'id="label-error-link"' in page
+
+
 def test_every_page_that_shows_a_project_reads_its_types_from_the_type_route():
     for name in ("data.js", "label.js", "project.js", "projects.js"):
         assert "withTypes" in read_static("js", "pages", name), name
@@ -1496,6 +1509,7 @@ def test_addresses_are_read_and_old_ones_are_rewritten_to_the_project_routes():
     no_project: ["#/data", "#/label/3/2"].map((hash) => legacyRedirect(hash, null)),
     keep: ["", "#/projects", "#/settings", "#/p/p0001/data", "#/p/p0001/label/3/2"].map((hash) => legacyRedirect(hash, "p0001")),
     complete: ["#/p/p0001", "#/p/p0001/", "#/p/p0001/nope", "#/p/p0001/data/"].map((hash) => legacyRedirect(hash, null)),
+    unknown: ["#/foo", "#/foo/bar", "#/projects/", "#/settings/x", "#/nada?x=1"].map((hash) => legacyRedirect(hash, "p0001")),
   };
 })()"""  # noqa: E501 (JavaScript lines)
     result = node_json(("shell", "routes.js"), names, expression)
@@ -1544,6 +1558,7 @@ def test_addresses_are_read_and_old_ones_are_rewritten_to_the_project_routes():
         "#/p/p0001/overview",
         "#/p/p0001/data",
     ]
+    assert result["unknown"] == ["#/projects", "#/projects", "#/projects", "#/settings", "#/projects"]  # #876
 
 
 @needs_node
