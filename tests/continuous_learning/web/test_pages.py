@@ -3600,6 +3600,13 @@ def test_evaluate_without_a_version_says_so_and_links_to_models():
         assert all(texts[f"ui.evaluate.none.{key}"] for key in ("title", "text", "go"))
 
 
+def test_evaluate_is_drawn_again_when_the_language_changes():
+    """The router draws Evaluate again with the new language, as its script writes the body (#936)."""
+    router = read_static("js", "main.js")
+    language = router[router.index('"cl:language"') :]
+    assert '["overview", "settings", "models", "evaluate"].includes(route.section)' in language
+
+
 def test_every_not_measured_dead_end_links_to_the_keep_to_measure_dialog():
     """The dead ends open the Data dialog, which sends the share or the images (#608)."""
     for parts in (

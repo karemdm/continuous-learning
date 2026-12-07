@@ -258,7 +258,7 @@ async function boot() {
     syncControls();
     drawChrome();
     // these pages are drawn by scripts from the data, so they are drawn again (Models keeps its tab and its run); Data and Label follow the language themselves
-    if (["projects", "not-found"].includes(route.kind) || (route.kind === "project" && ["overview", "settings", "models"].includes(route.section))) {
+    if (["projects", "not-found"].includes(route.kind) || (route.kind === "project" && ["overview", "settings", "models", "evaluate"].includes(route.section))) {
       renderRoute(false);
     }
   });
