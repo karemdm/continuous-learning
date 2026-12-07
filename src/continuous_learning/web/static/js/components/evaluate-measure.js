@@ -12,6 +12,7 @@ import { t } from "../shell/i18n.js";
 import { cellText, confusionRows, measureStatus, rangeText } from "../shell/measure.js";
 import { classChip, classSwatch } from "./class-chip.js";
 import { reserveLink } from "./reserve-link.js";
+import { measureTiles } from "./version-card.js";
 
 /**
  * Find the name and colour of a class.
@@ -100,6 +101,10 @@ export function drawMeasure(card, classes, view, redraw) {
   if (status === "not_enough_data") {
     const below = measure.classes.filter((item) => !item.enough);
     return el("div", { class: "eval-measure" }, el("p", { class: "notice-inline", role: "status", text: t("ui.evaluate.measure.not_enough", { n: formatNumber(measure.n), floor: measure.floor, classes: below.map((item) => classOf(classes, item.class).name).join(", ") }) }), drawPerClass(measure, classes));
+  }
+  if (measure.auroc) {
+    // the anomaly type measures Normal against abnormal: the AUROC, not the scores of a classification
+    return el("div", { class: "eval-measure" }, measureTiles(card), el("p", { class: "muted", text: t("ui.evaluate.measure.how", { groups: formatNumber(measure.groups ?? 0), resamples: formatNumber(measure.resamples ?? 0) }) }));
   }
   const n = t("ui.models.measure.n", { n: formatNumber(measure.n) });
   const tile = (label, key) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), el("span", { class: "metric-note muted", text: n }));
