@@ -54,7 +54,7 @@ import { createLabelInfo } from "./label-info.js";
 import { createLabelProgress } from "./label-progress.js";
 import { createLabelQueue } from "./label-queue.js";
 import { SEGMENTS, createReviewFilter } from "./review-filter.js";
-import { createScopeStrip, formatScope, parseScope, readProjectSummary, readScopeSummary, scopeExists } from "./label-scope.js";
+import { createScopeStrip, formatScope, parseScope, readProjectSummary, readScopeSummary, scopeExists, showLabelError } from "./label-scope.js";
 import { createLabelTabs } from "./label-tabs.js";
 import { createMenu } from "./menu.js";
 import { suggestionChip } from "./provenance-chip.js";
@@ -194,8 +194,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     }
     summary = await readSummary();
   } catch (error) {
-    q("#label-error-text").textContent = errorText(error);
-    q("#label-error").hidden = false;
+    showLabelError(root, errorText(error), project.id, scope !== null);
     return;
   }
   if (signal.aborted) {

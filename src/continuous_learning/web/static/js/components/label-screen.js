@@ -47,7 +47,7 @@ import { SEGMENTS, createReviewFilter } from "./review-filter.js";
 import { createLabelProgress } from "./label-progress.js";
 import { createLabelQueue } from "./label-queue.js";
 import { emptyList } from "./review-empty.js";
-import { createScopeStrip, formatScope, parseScope, readProjectSummary, readScopeSummary, scopeExists } from "./label-scope.js";
+import { createScopeStrip, formatScope, parseScope, readProjectSummary, readScopeSummary, scopeExists, showLabelError } from "./label-scope.js";
 import { createLabelSession } from "./label-session.js";
 import { createLabelTabs } from "./label-tabs.js";
 import { WHOLE, createScopeBar, scopeQuery } from "./scope-bar.js";
@@ -169,8 +169,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     }
     summary = await readSummary();
   } catch (error) {
-    q("#label-error-text").textContent = error instanceof ApiError ? errorText(error) : String(error);
-    q("#label-error").hidden = false;
+    showLabelError(root, error instanceof ApiError ? errorText(error) : String(error), project.id, scope !== null);
     return;
   }
   if (signal.aborted) {

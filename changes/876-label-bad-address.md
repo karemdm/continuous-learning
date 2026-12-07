@@ -1,0 +1,1 @@
+- Label: a task or job that does not exist links back to the Label of the same project and hides the keyboard shortcuts button; an unknown address such as `#/foo` is rewritten to `#/projects` (#876).
