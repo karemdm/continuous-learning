@@ -131,6 +131,7 @@ from continuous_learning.ml.segment_measure import (
     SegmentMeasure,
     measure_reference,
     reference_images,
+    write_matches,
     write_views,
 )
 from continuous_learning.ml.self_check import run_dir
@@ -877,6 +878,7 @@ def run_train(
     }
     write_card(project_dir, number, card, list(by_image))
     write_views(project_dir, number, measured.images, measured.maps)
+    write_matches(project_dir, number, measured.matches)
     shutil.rmtree(folder, ignore_errors=True)
     log.write(state="done", finished=now_iso(), model=number)
     return {
@@ -1212,6 +1214,7 @@ def run_measure(
     finally:
         shutil.rmtree(folder, ignore_errors=True)
     write_views(project_dir, number, measured.images, measured.maps)
+    write_matches(project_dir, number, measured.matches)
     write_measure(project_dir, number, measured.summary, now_iso())
     return {"cancelled": False, "model": number, "measure": measured.summary}
 
