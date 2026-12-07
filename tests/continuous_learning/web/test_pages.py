@@ -2620,6 +2620,21 @@ def test_compare_does_not_send_the_same_pair_twice_in_a_row():
     assert panel.index("asked = key;") < panel.index("/models/compare?a=")
 
 
+def test_compare_draws_segmentation_versions_by_mask_map50_and_miou_in_both_languages():
+    panel = read_static("js", "components", "compare-panel.js")
+    assert "mask_map50:" in panel and "miou:" in panel and "result.primary in MEASURES" in panel
+    keys = {
+        f"ui.models.compare.{name}"
+        for name in ("intro_segmentation", "metric_mask_map50", "metric_miou", "blocked_masks", "few_masks")
+    } | {"ui.reason.different_output", "ui.models.compare.sentence_miou", "ui.models.compare.short_regions"}
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert keys <= set(texts)
+        for name in ("difference_masks", "difference_miou", "n_masks_note", "n_pixels_note"):
+            assert f"ui.models.compare.{name}" in texts
+    assert "{boxes}" not in texts["ui.models.compare.n_boxes_note"]
+
+
 def test_the_reasons_a_comparison_is_refused_have_a_sentence_in_both_languages():
     reasons = {"ui.reason.no_common_reference", "ui.reason.answers_not_kept"}
     for language in ("en", "pt"):
