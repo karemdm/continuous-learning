@@ -231,11 +231,14 @@ class BoxLikelyOut(BaseModel):
 
     ``status`` is the one of its calibration (``calibrated``, ``too_few_examples`` or ``unreachable``);
     ``more_images`` is about how many more checked images would let it calibrate if its boxes stay as they
-    are (``ml/box_levels.missing_images``), null when no such number can be given.
+    are (``ml/box_levels.missing_images``), null when no such number can be given; ``images_left`` is how many
+    images of the project were still to label when the version was made (null on an older version), so the
+    screen can tell when that number is more than the project holds.
     """
 
     status: str
     more_images: int | None = None
+    images_left: int | None = None
 
 
 class BoxSummaryOut(BaseModel):
@@ -276,7 +279,12 @@ def likely_of(project_dir: Path, number: int | None) -> BoxLikelyOut | None:
     if not isinstance(found, dict) or not isinstance(found.get("status"), str):
         return None
     more = found.get("more_images")
-    return BoxLikelyOut(status=found["status"], more_images=more if isinstance(more, int) else None)
+    left = found.get("images_left")
+    return BoxLikelyOut(
+        status=found["status"],
+        more_images=more if isinstance(more, int) else None,
+        images_left=left if isinstance(left, int) else None,
+    )
 
 
 class BoxSampleItem(BaseModel):

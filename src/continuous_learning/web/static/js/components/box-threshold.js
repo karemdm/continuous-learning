@@ -29,7 +29,7 @@ const BOX_LEVELS = ["likely", "uncertain"];
 /**
  * Say why no Likely box can be accepted: the version cannot call a box Likely yet (and what is missing), or the
  * scope simply has none left.
- * @param {?{status: string, more_images: ?number}} likely - the calibration of the version that suggests.
+ * @param {?{status: string, more_images: ?number, images_left: ?number}} likely - the calibration of the version that suggests.
  * @returns {string} the text.
  */
 export function noLikelyText(likely) {
@@ -37,7 +37,11 @@ export function noLikelyText(likely) {
     return t("ui.boxreview.accept_all.none");
   }
   const more = likely.more_images;
+  const left = likely.images_left;
   if (Number.isInteger(more) && more > 0) {
+    if (Number.isInteger(left) && more > left) {
+      return t("ui.boxreview.likely.beyond");
+    }
     return t("ui.boxreview.likely.more", { count: more });
   }
   return t(likely.status === "too_few_examples" ? "ui.boxreview.likely.too_few" : "ui.boxreview.likely.unreachable");
