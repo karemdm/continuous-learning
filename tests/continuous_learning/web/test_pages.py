@@ -238,6 +238,16 @@ def test_the_data_page_of_a_segmentation_project_speaks_of_shapes_and_draws_them
     assert ".lightbox-shapes { pointer-events: none; }" in read_static("css", "data.css")
 
 
+def test_the_image_viewer_is_a_named_modal_dialog_that_says_what_the_image_is():
+    lightbox = read_static("js", "components", "lightbox.js")
+    assert 'role: "dialog", "aria-modal": "true", "aria-labelledby": "lightbox-title"' in lightbox
+    assert '"aria-describedby": "lightbox-meta"' in lightbox and "describe(image)," in lightbox
+    grid = read_static("js", "components", "image-grid.js")
+    assert "export function describeImage(image, classes, shaped)" in grid
+    library = read_static("js", "components", "data-library.js")
+    assert "describe: (image) => describeImage(image," in library
+
+
 def test_the_data_page_remembers_its_tab_and_size_and_draws_its_menus_again_on_a_language_change():
     library = read_static("js", "components", "data-library.js")
     assert 'readSetting(TAB_KEY, "images")' in library and "writeSetting(TAB_KEY, next)" in library

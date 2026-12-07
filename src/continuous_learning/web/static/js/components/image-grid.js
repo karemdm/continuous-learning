@@ -88,6 +88,35 @@ function paintClass(cell, image, classes, shaped) {
 }
 
 /**
+ * Say what an image is, as its thumbnail does for a screen reader: the class a person gave it, or Kept to measure,
+ * or the suggestion of the model, and for a type of boxes its state (Complete, No object, boxes, ...).
+ * @param {Object} image - the image as the API gave it.
+ * @param {Map<string, {name: string, color: string}>} classes - the classes by id.
+ * @param {boolean} shaped - the annotation type shown is made of polygons and masks.
+ * @returns {string} the words, for example "church" or "Suggested: church, Likely"; empty for an image nothing is known about.
+ */
+export function describeImage(image, classes, shaped) {
+  const item = image.label ? classes.get(image.label.class_id) : undefined;
+  const reference = item === undefined && image.reference && !image.reference.seen ? image.reference : null;
+  const guess = item === undefined && reference === null && image.suggestion?.level ? image.suggestion : null;
+  const parts = [];
+  if (item) {
+    parts.push(personText(item, image.label.source));
+  } else if (reference) {
+    const shown = reference.class_id ? classes.get(reference.class_id) : undefined;
+    parts.push(shown ? t("ui.data.reference.chip", { name: shown.name }) : t("ui.data.reference.badge"));
+  } else if (guess) {
+    const guessed = guess.level !== "dont_know" ? (classes.get(guess.class_id) ?? null) : null;
+    const rejected = (guess.rejected ?? []).map((id) => classes.get(id)).filter(Boolean);
+    parts.push(suggestionText(guessed, guess.level, rejected));
+  }
+  if (stateOf(image) !== "to_label") {
+    parts.push(stateText(image, wordsFor(shaped)));
+  }
+  return parts.join(", ");
+}
+
+/**
  * Build the box of one image.
  * @param {Object} image - the image as the API gave it.
  * @param {number} index - its position in the grid.

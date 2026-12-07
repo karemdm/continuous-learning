@@ -24,12 +24,14 @@ import { icon } from "../shell/icons.js";
  * @param {Function} options.onClose - called once when it closed, with the position last shown.
  * @param {{element: HTMLCanvasElement, show: Function}} [options.shapes] - the overlay of polygons and masks to draw
  *   over each image (`createShapeOverlay`); none for the other types.
+ * @param {Function} [options.describe] - gives what an image is (its class, Kept to measure or its suggestion) to
+ *   say next to its name; none shows only the name, position and size.
  */
-export function openLightbox({ index, imageAt, total, loadMore, onClose, shapes = null }) {
+export function openLightbox({ index, imageAt, total, loadMore, onClose, shapes = null, describe = () => "" }) {
   let current = index;
   let token = 0;
   const title = el("h2", { class: "lightbox-title", id: "lightbox-title" });
-  const meta = el("p", { class: "muted lightbox-meta", "aria-live": "polite" });
+  const meta = el("p", { class: "muted lightbox-meta", id: "lightbox-meta", "aria-live": "polite" });
   const picture = el("img", { class: "lightbox-img", alt: "", decoding: "async" });
   const previous = el("button", { type: "button", class: "btn btn-secondary lightbox-nav", "aria-label": t("ui.data.lightbox.previous") }, icon("back"));
   const next = el("button", { type: "button", class: "btn btn-secondary lightbox-nav", "aria-label": t("ui.data.lightbox.next") }, icon("open"));
@@ -37,7 +39,7 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, shapes 
   const closeText = el("button", { type: "button", class: "btn btn-secondary", text: t("ui.close") });
   const dialog = el(
     "dialog",
-    { class: "lightbox", "aria-labelledby": "lightbox-title" },
+    { class: "lightbox", role: "dialog", "aria-modal": "true", "aria-labelledby": "lightbox-title", "aria-describedby": "lightbox-meta" },
     el("div", { class: "lightbox-head" }, el("div", { class: "lightbox-text" }, title, meta), closeX),
     el("div", { class: "lightbox-stage" }, previous, el("figure", { class: "lightbox-figure" }, picture, ...(shapes ? [shapes.element] : [])), next),
     el("div", { class: "lightbox-foot" }, closeText),
@@ -68,7 +70,8 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, shapes 
     meta.textContent = [
       t("ui.data.lightbox.position", { index: formatNumber(current + 1), total: formatNumber(total()) }),
       t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }),
-    ].join(" · ");
+      describe(image),
+    ].filter(Boolean).join(" · ");
     picture.alt = image.name;
     picture.classList.add("is-loading");
     picture.src = `/api/images/${image.id}/thumb`;
