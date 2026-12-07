@@ -1,0 +1,97 @@
+{
+  "manifest_version": 1,
+  "id": "sem-matching-insid3",
+  "family_version": 1,
+  "functionality": "segmentation",
+  "approach": "matching",
+  "name": {"pt": "Regiões por protótipos (DINOv3, estilo INSID3)", "en": "Regions by prototypes (DINOv3, INSID3 style)"},
+  "summary": {
+    "pt": "Dá uma classe a cada pedaço da imagem comparando-o com o pedaço médio de cada classe nas suas máscaras, no estilo do INSID3: o DINOv3 descreve cada pedaço e nada é treinado, nem a rede nem uma cabeça. Cada máscara nova entra nos protótipos. Experimental; lento no CPU; os pesos têm a licença do DINOv3.",
+    "en": "Gives each piece of the image a class by comparing it with the mean piece of each class in your masks, in the style of INSID3: DINOv3 describes every piece and nothing is trained, neither the network nor a head. Every new mask joins the prototypes. Experimental; slow on CPU; the weights are under the DINOv3 licence."
+  },
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "components": ["dinov3"],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "dinov3-license",
+    "kind": "custom",
+    "gated": false,
+    "research_only": false,
+    "source": "https://ai.meta.com/resources/models-and-libraries/dinov3-license",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "good", "cpu": "slow"},
+  "needs": {"data": ["masks"], "rasterise": true, "min_per_class": 1, "uses_normal_class": false},
+  "produces": ["region_probs"],
+  "provides_scores": true,
+  "operations": {
+    "fit": {"where": "worker", "lane": "device"},
+    "predict": {"where": "worker", "lane": "device"},
+    "self_check": {"where": "worker", "lane": "device"}
+  },
+  "artefact": "head",
+  "variants": [
+    {"id": "vits16", "label": "DINOv3 ViT-S/16", "params_m": 22,
+     "component_variants": ["dinov3:vits16"], "default_for": ["cpu", "cuda", "mps"]}
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "resolution": {
+        "type": "integer", "enum": [448, 672], "default": 448,
+        "x-label": {"pt": "Tamanho", "en": "Size"},
+        "x-help": {
+          "pt": "Lado da imagem que a rede vê: 448 dá um grid de 28 x 28 pedaços, 672 um de 42 x 42. 672 acha regiões menores e custa cerca do dobro do tempo.",
+          "en": "Side of the image the network sees: 448 gives a grid of 28 x 28 pieces, 672 one of 42 x 42. 672 finds smaller regions and takes about twice the time."
+        }
+      },
+      "patch_label_threshold": {
+        "type": "number", "minimum": 0.3, "maximum": 0.9, "default": 0.5,
+        "x-label": {"pt": "Parte para rotular um pedaço", "en": "Share to label a piece"},
+        "x-help": {
+          "pt": "Um pedaço aprende uma classe quando ela cobre pelo menos esta parte dele; um pedaço mais misturado fica de fora do treino.",
+          "en": "A piece learns a class when it covers at least this share of it; a more mixed piece is left out of the training."
+        },
+        "x-advanced": true
+      },
+      "refine_edges": {
+        "type": "boolean", "default": false,
+        "x-label": {"pt": "Refinar bordas", "en": "Refine edges"},
+        "x-help": {
+          "pt": "Ajusta a borda das regiões às cores da imagem, num grid quatro vezes mais fino que o dos pedaços.",
+          "en": "Fits the edge of the regions to the colours of the image, on a grid four times finer than the pieces."
+        }
+      },
+      "keep_patches": {
+        "type": "boolean", "default": false,
+        "x-label": {"pt": "Guardar os pedaços", "en": "Keep the pieces"},
+        "x-help": {
+          "pt": "Guarda a descrição dos pedaços de cada imagem, para o próximo aprendizado só ajustar a cabeça. Ocupa disco, até um teto; as mais antigas saem primeiro.",
+          "en": "Keeps the description of the pieces of every image, so the next learning only fits the head again. Takes disk space, up to a ceiling; the oldest go first."
+        },
+        "x-advanced": true
+      },
+      "region_threshold": {
+        "type": "number", "minimum": 0.05, "maximum": 0.95, "default": 0.5,
+        "x-label": {"pt": "Limiar de região", "en": "Region threshold"},
+        "x-help": {
+          "pt": "Probabilidade mínima para um pixel ter uma classe. Em 0,5 vale o limiar que cada classe escolheu nos seus próprios exemplos.",
+          "en": "The least probability for a pixel to have a class. At 0.5 each class uses the threshold it chose on your own examples."
+        },
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number", "minimum": 0.1, "maximum": 0.5, "default": 0.2,
+        "x-label": {"pt": "Parte para validação", "en": "Validation share"}, "x-advanced": true
+      },
+      "seed": {
+        "type": "integer", "minimum": 0, "maximum": 2147483647, "default": 0,
+        "x-label": {"pt": "Semente", "en": "Seed"}, "x-advanced": true
+      }
+    }
+  },
+  "maturity": "experimental",
+  "group": "dino",
+  "worker": "../../workers/insid3_regions.py"
+}

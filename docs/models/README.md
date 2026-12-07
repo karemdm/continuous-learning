@@ -41,8 +41,8 @@ table; the shared networks are **components** (`dinov2`, `dinov3`, `siglip2`, `c
   (DINOv2 ViT-B/14 with LoRA or its last blocks).
 - Detection: `det-matching-ntt` (by example with SAM 2.1 and DINOv2, no training), `det-matching-owlv2`,
   `det-finetune-rfdetr`, `det-finetune-dfine` and `det-derived-regions`, see [detection.md](detection.md#families).
-- Regions: `sem-memory-dense` (DINOv2 patches) and `sem-matching-patchknn` (the same patches voted by their nearest
-  labelled patches), see [segmentation.md](segmentation.md).
+- Regions: `sem-memory-dense` (DINOv2 patches), `sem-matching-patchknn` (the same patches voted by their nearest
+  labelled patches) and `sem-matching-insid3` (DINOv3 patches matched to the mean patch of each class), see [segmentation.md](segmentation.md).
 - Anomaly: `ano-anomalydino`, see [anomaly.md](anomaly.md).
 - Helper: `int-sam21` (click-to-segment with SAM 2.1, [interactive.md](interactive.md#click-to-segment-int-sam21)).
 - Test families that need no PyTorch: `fake-memory`, which embeds with a hash of the bytes, `fake-detect`, which
@@ -74,6 +74,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Anomaly | normal_only | AnomalyDINO (patch k-NN on DINOv2) | Apache-2.0 | good at 448 px | GPU and CPU | available |
 | Segmentation | memory | DINOv2 patches + dense head (`sem-memory-dense`) | Apache-2.0 | good at 448 px | ViT-B/14 on GPU, ViT-S/14 on CPU | available |
 | Segmentation | matching | DINOv2 patches voted by their nearest labelled patches (`sem-matching-patchknn`) | Apache-2.0 | good at 448 px | ViT-B/14 on GPU, ViT-S/14 on CPU | available |
+| Segmentation | matching | DINOv3 ViT-S/16 patches matched to class prototypes, INSID3 style (`sem-matching-insid3`) | Apache-2.0 code, DINOv3 License weights | slow | ViT-S/16 on every device, experimental | available (experimental) |
 | Interactive | none | click-to-segment with SAM 2.1 (`int-sam21`) | Apache-2.0 | good | Hiera-S on GPU, Hiera-T on CPU | available |
 
 Never integrated: DINOv2 XRay-DINO and Cell-DINO weights (FAIR Noncommercial), cloud-only detectors (DINO-X, T-Rex2,
@@ -123,6 +124,7 @@ src/continuous_learning/ml/
   workers/dense_regions.py   worker of sem-memory-dense (torch + timm): DINOv2 patch grids, head, regions: fit, predict, self_check
   workers/_dense_head.py     its head (NumPy): patch labels, logistic or MLP head, threshold per class, edge refinement
   workers/patchknn_regions.py  worker of sem-matching-patchknn (torch + timm): the same patch grids, a bank of labelled patches and a k-NN vote
+  workers/insid3_regions.py  worker of sem-matching-insid3 (torch + timm): the dense worker with a prototype head on DINOv3 patches
   workers/_patchknn_bank.py  its bank (NumPy): stratified sample, k-NN vote, threshold per class
   components.py              component files, variants, extractor fingerprint
   components/<id>.json       a shared network (backbone, segmenter or detector): preprocessing, output, pinned weights

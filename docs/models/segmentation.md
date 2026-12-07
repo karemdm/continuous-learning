@@ -104,10 +104,11 @@ Data.
 |---|---|---|---|---|---|---|---|---|
 | `sem-memory-dense` | Logistic regression or one-layer MLP per patch on frozen DINOv2 patches; bilinear upsampling, optional edge refinement ([card](../../src/continuous_learning/ml/families/sem-memory-dense/README.md)) | Apache-2.0 | DINOv2 ViT-S/14, ViT-B/14 | good at 448 / good | 448 (32x32 patches), 672; patch label = mask fraction | no | proven (DINOv3 linear 47.0 ADE20k with S/16) | available |
 | `sem-matching-patchknn` | k-NN of each patch against the labelled patches of the masks (a bank), on the same frozen DINOv2 patches; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-patchknn/README.md)) | Apache-2.0 | DINOv2 ViT-S/14, ViT-B/14 | good at 448 / good | 448, 672; patch label = mask fraction | no | proven (k-NN on DINOv2 patches) | available |
+| `sem-matching-insid3` | Prototypes (the mean patch of each label) of the masks on frozen DINOv3 patches, in the style of INSID3; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-insid3/README.md)) | Apache-2.0 code, DINOv3 License (custom) weights | DINOv3 ViT-S/16 (ungated timm copy) | slow / good | 448 (28x28 patches), 672; patch label = mask fraction | no | experimental | available |
 | `sem-finetune-unet` | U-Net (`segmentation_models_pytorch`) fine-tuned on all your masks, cross entropy plus Dice ([card](../../src/continuous_learning/ml/families/sem-finetune-unet/README.md)) | MIT code, Apache-2.0 encoder weights | ResNet-18, ResNet-34, EfficientNet-B0 | slow / good | 256 to 640 stretched, or tiles of 256 to 512 at the scale of the image | available | experimental | available |
 
 Parameters: `variant`, `resolution` (448 default, 672 on GPU for small findings), `head` (`logistic`, `mlp`),
-`patch_label_threshold`, `refine_edges`; `sem-matching-patchknn`: `k`, `bank_size` instead of `head`; fine-tune (`sem-finetune-unet`): `variant` (the encoder), `epochs`, `learning_rate`, `batch_size`, `resolution`, `tile_size`, `patience`.
+`patch_label_threshold`, `refine_edges`; `sem-matching-patchknn`: `k`, `bank_size` instead of `head`; `sem-matching-insid3`: no `head`; fine-tune (`sem-finetune-unet`): `variant` (the encoder), `epochs`, `learning_rate`, `batch_size`, `resolution`, `tile_size`, `patience`.
 
 **Recommended**: GPU `sem-memory-dense` ViT-B/14 at 448 px (672 for small findings); CPU `sem-memory-dense` ViT-S/14
 at 448 px. Fine-tuning (`sem-finetune-unet`) recommended on GPU from about 50 images with masks.
@@ -140,6 +141,18 @@ threshold of each class is chosen on the support only, with a bank built without
 probabilities are remapped so it falls at 0.5, as in the dense head; it gives the same `region_probs`, so a version
 can be compared with `sem-memory-dense` on the same images. Every new mask joins the bank on the next learning. Method,
 variants and limits: the [card](../../src/continuous_learning/ml/families/sem-matching-patchknn/README.md).
+
+### The family `sem-matching-insid3` (available, experimental)
+
+A second training-free alternative, on DINOv3 patches (16 pixels, ViT-S/16) with the same patch labels, patch cache,
+thresholds and `region_probs` as `sem-memory-dense`. After removing the mean token of the support, each label keeps
+the mean of its patches (a prototype) and each patch of a new image takes a softmax over its distances to the
+prototypes; no weight is fitted. It is an own, simpler implementation of the idea of INSID3 (training-free in-context
+segmentation on frozen DINOv3), not the method of the paper step by step. The weights are the ungated timm copy of
+DINOv3, under the DINOv3 License (custom, accepted for this non-commercial tool and recorded in the card as
+`dinov3-license`); the family is never the recommended one and is slow on CPU. Compare it with `sem-memory-dense` on
+the same images in Evaluate. Method and limits: the
+[card](../../src/continuous_learning/ml/families/sem-matching-insid3/README.md).
 
 ## Separate objects (`ins-*`)
 

@@ -56,6 +56,26 @@ def test_both_heads_learn_separable_patches(kind):
     assert ((fitted.thresholds >= 0.1) & (fitted.thresholds <= 0.9)).all()
 
 
+def test_the_prototype_head_needs_no_fitting_and_separates_the_patches():
+    tokens, labels = separable()
+    fitted = head.fit_head(tokens, labels, 3, head.PROTOTYPE, 0, owners=np.arange(len(labels)) % 6)
+    again = head.fit_head(tokens, labels, 3, head.PROTOTYPE, 99, owners=np.arange(len(labels)) % 6)
+    assert all(np.array_equal(a, b) for a, b in zip(fitted.weights, again.weights, strict=True))
+    probs = head.head_probs(fitted, tokens)
+    assert probs.shape == (len(labels), 2)
+    guesses = np.where(probs.max(axis=1) >= 0.5, probs.argmax(axis=1) + 1, 0)
+    assert (guesses == labels).mean() > 0.95
+
+
+def test_a_label_with_no_patch_never_wins_in_the_prototype_head():
+    tokens, labels = separable()
+    weights = head.prototype_layers(
+        (tokens - tokens.mean(axis=0)) / tokens.std(axis=0), np.minimum(labels, 1), 3
+    )
+    logits = tokens @ weights[0] + weights[1]
+    assert (logits.argmax(axis=1) != 2).all()
+
+
 def test_the_same_seed_gives_the_same_head():
     tokens, labels = separable()
     first = head.fit_head(tokens, labels, 3, head.MLP, 4)

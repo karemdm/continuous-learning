@@ -26,6 +26,7 @@ is built only when an image is not in the cache.
 
 import json
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -43,7 +44,9 @@ DEFAULT_MODEL = "vit_small_patch14_dinov2.lvd142m"
 HEAD_FILE = "weights/head.npz"
 REGIONS = "regions"
 SELF_CHECK_SIZE = 56  # four patches a side
-PATCH = 14  # the side of a DINOv2 patch in pixels
+PATCH = 14  # the side of a DINOv2 patch in pixels (the default: DINOv3 has 16, read from the model name)
+SELF_CHECK_CELLS = 4  # patches a side of the self-check image
+PATCH_NAME = re.compile(r"patch(\d+)")
 SELF_CHECK_CLASSES = ["a"]
 
 
@@ -66,15 +69,19 @@ class Family:
         spec: the content of ``spec.json``.
     """
 
+    default_model = DEFAULT_MODEL  # the network when the spec names none (tests, self-check)
+
     def __init__(self, spec: dict[str, Any]) -> None:
         component: dict[str, Any] = (spec.get("component") or {}).get("dino") or {}
         params: dict[str, Any] = spec.get("params") or {}
-        self.model_name = str(component.get("model", DEFAULT_MODEL))
+        self.model_name = str(component.get("model", self.default_model))
         self.weights = component.get("weights")
         self.mean = [float(value) for value in component.get("mean", [0.485, 0.456, 0.406])]
         self.std = [float(value) for value in component.get("std", [0.229, 0.224, 0.225])]
         self.interpolation = str(component.get("interpolation", "bicubic"))
         self.size = int(params.get("resolution", DEFAULT_RESOLUTION))
+        found = PATCH_NAME.search(self.model_name)
+        self.patch = int(found.group(1)) if found else PATCH
         self.kind = str(params.get("head", _dense_head.LOGISTIC))
         self.label_threshold = float(params.get("patch_label_threshold", 0.5))
         self.refine_edges = bool(params.get("refine_edges", False))
@@ -110,9 +117,9 @@ class Family:
         """Give the patch grid of the input size.
 
         Returns:
-            ``(h, w)`` in patches (DINOv2 has patches of 14 pixels).
+            ``(h, w)`` in patches (14 pixels for DINOv2, 16 for DINOv3).
         """
-        return self.size // PATCH, self.size // PATCH
+        return self.size // self.patch, self.size // self.patch
 
     def encode(self, image: Image.Image) -> np.ndarray:
         """Give the patch tokens of one image, rounded to half precision.
@@ -253,7 +260,7 @@ class Family:
             resolution=np.asarray(self.size),
             **_dense_head.head_arrays(head),
         )
-        session.log(f"fitted a {head.kind} head on {labels.size} patches of {len(lines)} images")
+        session.log(f"fitted a {self.kind} head on {labels.size} patches of {len(lines)} images")
         trained = time.monotonic()
         validation = self.predict_folder(
             head, list(self.inputs.get("validation") or []), f"validation.{REGIONS}", session
@@ -357,7 +364,7 @@ class Family:
         Returns:
             ``{ok, checks}``.
         """
-        self.size = SELF_CHECK_SIZE
+        self.size = SELF_CHECK_CELLS * self.patch
         self.classes = list(SELF_CHECK_CLASSES)
         self.cache = None
         self.load()
