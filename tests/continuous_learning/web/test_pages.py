@@ -2903,6 +2903,14 @@ def test_the_shapes_import_counts_in_the_singular_answers_on_enter_and_shows_pro
         assert words["ui.labeled.starting"]
 
 
+def test_the_polygon_option_of_a_yolo_import_shows_only_when_the_folder_has_polygons():
+    """A folder of plain boxes gets no polygon option; the classes of a run are listed by count (#861)."""
+    dialog = read_static("js", "components", "boxes-dialog.js")
+    assert "polygonsField.hidden = !(data.polygons > 0)" in dialog
+    panel = read_static("js", "components", "train-panel.js")
+    assert "perClass[b.id] - perClass[a.id]" in panel
+
+
 def test_the_export_dialog_of_polygons_and_masks_chooses_the_output_and_offers_its_formats():
     dialog = read_static("js", "components", "export-dialog.js")
     assert 'instance: ["coco", "yolo", "cvat", "masks"], semantic: ["masks", "mask_classes"]' in dialog

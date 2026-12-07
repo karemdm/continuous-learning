@@ -81,6 +81,7 @@ class BoxScan:
         ambiguous: the images the file lists whose name matches more than one file under the folders searched
             (so none was taken); the person picks the folder in the "image folder" field.
         orphans: label files of a YOLO folder that have no image next to them (the images are elsewhere).
+        polygons: lines of a YOLO folder that are polygons (a YOLO-seg label file), read or not.
     """
 
     format: str
@@ -91,6 +92,7 @@ class BoxScan:
     names_file: str | None = None
     ambiguous: list[str] = field(default_factory=list)
     orphans: int = 0
+    polygons: int = 0
 
 
 def image_size(path: Path) -> Size | None:

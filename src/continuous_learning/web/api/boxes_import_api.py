@@ -74,6 +74,7 @@ class BoxPreviewOut(BaseModel):
     ambiguous: list[str] = Field(default_factory=list)
     ambiguous_count: int = 0
     orphans: int = 0
+    polygons: int = 0
 
 
 class BoxTarget(Strict):
@@ -149,6 +150,7 @@ def preview_out(preview: BoxPreview) -> BoxPreviewOut:
         ambiguous=preview.ambiguous,
         ambiguous_count=preview.ambiguous_count,
         orphans=preview.orphans,
+        polygons=preview.polygons,
     )
 
 

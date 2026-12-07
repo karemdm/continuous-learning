@@ -231,7 +231,7 @@ def scan_yolo(root: Path, polygons_as_boxes: bool = False) -> BoxScan:
     """
     names, names_file = read_names([root, root / LABELS, root.parent])
     items: list[ImageBoxes] = []
-    unlisted = labels_seen = 0
+    unlisted = labels_seen = polygons = 0
     for folder, subfolders, files in os.walk(root):
         subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
         for file_name in sorted(files):
@@ -247,10 +247,12 @@ def scan_yolo(root: Path, polygons_as_boxes: bool = False) -> BoxScan:
             lines = read_lines(label)
             entry = ImageBoxes(Candidate(image, image.name, str(image.parent)))
             for line in lines:
+                polygons += len(line.split()) > WITH_CONFIDENCE
                 made = parse_line(line, names, polygons_as_boxes)
                 if isinstance(made, str):
                     entry.refused.append(made)
                 else:
                     entry.boxes.append(made)
             items.append(entry)
-    return BoxScan(YOLO, items, names, [], unlisted, names_file, orphans=max(0, labels_seen - len(items)))
+    orphans = max(0, labels_seen - len(items))
+    return BoxScan(YOLO, items, names, [], unlisted, names_file, orphans=orphans, polygons=polygons)
