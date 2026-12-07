@@ -617,6 +617,16 @@ def test_a_read_that_began_before_a_write_does_not_undo_the_label_of_the_last_im
     assert "const wrote = session.changes();" in screen and "session.changes() !== wrote" in screen
 
 
+def test_two_fast_undos_of_a_review_answer_send_one_request_and_the_second_finds_nothing_to_undo():
+    """The second Ctrl+Z sent a revision the first was changing: a false "another person" conflict (#915)."""
+    for name in ("box-review.js", "mask-review.js"):
+        script = read_static("js", "components", name)
+        body = script[script.index("async function undo(id)") :]
+        body = body[: body.index("\n  }\n")]
+        assert body.index("undoable.delete(id);") < body.index("await (chains.get(id)"), name
+        assert body.count("undoable.delete(id)") == 1 and "undoable.add(id);" in body, name
+
+
 def test_the_queue_can_be_scoped_by_extra_query_parameters():
     script = read_static("js", "components", "label-queue.js")
     assert "setScope" in script and "URLSearchParams(scope)" in script
