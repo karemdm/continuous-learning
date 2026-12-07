@@ -1830,6 +1830,8 @@
   "ui.next.label.text": "{total} images are waiting for a class. Open Label and give a class to a few of them.",
   "ui.next.label.text_boxes": "{total} images are waiting for boxes. Open Label and draw a box around each object in a few of them, or mark an image as having nothing to find.",
   "ui.next.label.text_shapes": "{total} images are waiting for regions. Open Label and outline each object in a few of them, or mark an image as having nothing to find.",
+  "ui.next.review.title": "Review the suggestions",
+  "ui.next.review.text": "Model suggestions wait for review on {review} images. Open Label to accept, correct or reject them.",
   "ui.next.keep.title": "Keep labeling",
   "ui.next.keep.text": "{labeled} of {total} images are labeled ({percent}). {left} to go.",
   "ui.next.keep.text_references": "{labeled} of {total} images are labeled ({percent}). {left} to go; the other {references} keep a reference label to measure the model.",

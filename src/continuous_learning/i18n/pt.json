@@ -1830,6 +1830,8 @@
   "ui.next.label.text": "{total} imagens esperam por uma classe. Abra Rotular e dê uma classe a algumas delas.",
   "ui.next.label.text_boxes": "{total} imagens esperam por caixas. Abra Rotular e desenhe uma caixa em cada objeto de algumas delas, ou marque uma imagem como sem nada para encontrar.",
   "ui.next.label.text_shapes": "{total} imagens esperam por regiões. Abra Rotular e contorne cada objeto de algumas delas, ou marque uma imagem como sem nada para encontrar.",
+  "ui.next.review.title": "Revise as sugestões",
+  "ui.next.review.text": "Há sugestões do modelo esperando revisão em {review} imagens. Abra Rotular para aceitar, corrigir ou rejeitar.",
   "ui.next.keep.title": "Continue rotulando",
   "ui.next.keep.text": "{labeled} de {total} imagens estão rotuladas ({percent}). Faltam {left}.",
   "ui.next.keep.text_references": "{labeled} de {total} imagens estão rotuladas ({percent}). Faltam {left}; as outras {references} guardam um rótulo de referência para medir o modelo.",

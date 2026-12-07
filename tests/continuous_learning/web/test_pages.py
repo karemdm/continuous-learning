@@ -1223,6 +1223,21 @@ def test_the_next_step_follows_the_classes_the_images_and_the_labels():
 
 
 @needs_node
+def test_the_next_step_points_at_the_review_when_only_suggestions_are_left():
+    cases = "[[100, 5, 0, 95], [100, 5, 30, 65], [100, 5, 30, 0], [100, 100, 0, 0], [100, 0, 0, 100]]"
+    expression = (
+        f"{cases}.map(([images, labeled, toLabel, toReview]) =>"
+        " pickNextStep({classes: 2, images, labeled, toLabel, toReview}))"
+    )
+    steps = node_json(("components", "project-summary.js"), "pickNextStep", expression)
+    # suggestions wait and every image has one: review; images still to label, or none waiting: as before
+    assert steps == ["review", "keep", "keep", "done", "review"]
+    summary = read_static("js", "components", "project-summary.js")
+    assert '["label", "keep", "review"].includes(step)' in summary
+    assert "toReview: waiting?.to_review" in summary
+
+
+@needs_node
 def test_hidden_reference_labels_are_not_work_to_do_in_the_next_step():
     cases = (
         "[[2, 100, 10, 90], [2, 100, 4, 90], [2, 100, 0, 90], "
@@ -3300,8 +3315,12 @@ def test_a_family_card_has_two_badges_one_line_and_the_rest_behind_details():
 
 def test_evaluate_without_reference_images_is_one_empty_state_that_opens_the_import_in_data():
     evaluate = read_static("js", "pages", "evaluate.js")
-    assert "if (!data.reference?.total) {" in evaluate and "drawNoReference(project)" in evaluate
+    assert (
+        "if (!data.reference?.total) {" in evaluate and "drawNoReference(project, data.labeled)" in evaluate
+    )
     assert '{ import: "labeled" }' in evaluate
+    # a project with labeled images also offers to keep some of them (the dialog of the Data line)
+    assert 'labeled > 0 ? el("a", { class: "btn btn-primary reserve-link"' in evaluate
     library = read_static("js", "components", "data-library.js")
     assert 'readQuery(window.location.hash).import === "labeled"' in library
     assert 'startImport("labeled")' in library

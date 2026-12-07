@@ -1,0 +1,1 @@
+- Overview and Evaluate: the next step says to review the suggestions when they are what is left, and the Evaluate empty state offers to keep some labeled images to measure (#862).

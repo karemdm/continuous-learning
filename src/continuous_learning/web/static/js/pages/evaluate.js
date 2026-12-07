@@ -37,22 +37,24 @@ const FLOOR = 10;
  * Read what the page shows.
  * @param {Object} project - the project with its types.
  * @param {Array<Object>} families - the family catalogue, already read (it says whether the type can learn).
- * @returns {Promise<Object>} `{base, families, info, current, reference}`.
+ * @returns {Promise<Object>} `{base, families, info, current, reference, labeled}` (`labeled`: the images a person labeled).
  */
 async function loadEvaluate(project, families) {
   const base = typePath(project.id, project.type);
   const quiet = { quiet: true };
   const [info, current, summary] = await Promise.all([api(`${base}/models`, quiet), api(`${base}/models/current`, quiet), api(`${base}/labels/summary`, quiet)]);
-  return { base, families, info, current: current.current, reference: summary.reference };
+  return { base, families, info, current: current.current, reference: summary.reference, labeled: summary.labeled ?? 0 };
 }
 
 /**
  * Draw the one empty state of a project with no images kept to measure: without them there is nothing to show in the
- * measure or the curve, so those sections are not drawn. The primary button opens the import dialog in Data.
+ * measure or the curve, so those sections are not drawn. The primary button opens the import dialog in Data; when the
+ * project has labeled images, "Keep some to measure" opens the dialog that keeps a share of them.
  * @param {Object} project - the project with its types.
+ * @param {number} labeled - the images a person labeled.
  * @returns {HTMLElement} the state, centred in the content area.
  */
-function drawNoReference(project) {
+function drawNoReference(project, labeled) {
   const boxes = isObjectType(project.type);
   return el(
     "section",
@@ -60,7 +62,8 @@ function drawNoReference(project) {
     el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("tag")),
     el("h2", { id: "evaluate-empty-title", text: t("ui.evaluate.empty.title") }),
     el("p", { text: t(boxes ? "ui.evaluate.empty.text_boxes" : "ui.evaluate.empty.text") }),
-    el("a", { class: "btn btn-primary", href: projectHref(project.id, "data", null, null, { import: "labeled" }), text: t(boxes ? "ui.evaluate.empty.import_boxes" : "ui.evaluate.empty.import") }),
+    el("a", { class: labeled > 0 ? "btn btn-secondary" : "btn btn-primary", href: projectHref(project.id, "data", null, null, { import: "labeled" }), text: t(boxes ? "ui.evaluate.empty.import_boxes" : "ui.evaluate.empty.import") }),
+    labeled > 0 ? el("a", { class: "btn btn-primary reserve-link", href: reserveHref(), text: t("ui.reference.reserve.button") }) : null,
     el("a", { class: "btn btn-link", href: t("ui.evaluate.empty.how_url"), target: "_blank", rel: "noopener", text: t("ui.evaluate.empty.how") }),
   );
 }
@@ -99,7 +102,7 @@ function mountEvaluate(root, project, data, signal) {
     return;
   }
   if (!data.reference?.total) {
-    body.replaceChildren(drawNoReference(project));
+    body.replaceChildren(drawNoReference(project, data.labeled));
     return;
   }
   const select = el("select", { class: "input", id: "evaluate-model", onchange: () => {
