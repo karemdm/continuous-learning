@@ -12,6 +12,8 @@ const WITH_ACTION = "toast-has-action";
 const DEFAULT_MS = 5000;
 const MAX_VISIBLE = 4;
 const ANCHOR_GAP = 8;
+/** The row of answers (Accept, Correct, Reject) of a review: on a phone it sticks above the bottom bar, where a toast would cover it. */
+const ANSWER_ROW = ".label-current:has(.answer-buttons)";
 
 /**
  * Show a toast.
@@ -131,10 +133,18 @@ export function anchorToasts(target, signal) {
     const box = target.getBoundingClientRect();
     region.style.setProperty("--toast-bottom", `${Math.round(window.innerHeight - box.top + ANCHOR_GAP)}px`);
     region.style.setProperty("--toast-left", `${Math.round(Math.max(box.left, ANCHOR_GAP))}px`);
+    // the answers of a review in view (a phone keeps them above the bottom bar): the toasts stay above them
+    const answers = document.querySelector(ANSWER_ROW)?.getBoundingClientRect();
+    if (answers && answers.bottom > 0 && answers.top < window.innerHeight) {
+      region.style.setProperty("--toast-lift", `${Math.round(window.innerHeight - answers.top + ANCHOR_GAP)}px`);
+    } else {
+      region.style.removeProperty("--toast-lift");
+    }
   };
   region.classList.add("toasts-anchored");
   place();
   window.addEventListener("resize", place);
+  document.addEventListener("scroll", place, { capture: true, passive: true });
   const observer = new ResizeObserver(place);
   observer.observe(target);
   // the target can move without changing size (the bar below it grows a row): place again for each new toast
@@ -144,10 +154,12 @@ export function anchorToasts(target, signal) {
     "abort",
     () => {
       window.removeEventListener("resize", place);
+      document.removeEventListener("scroll", place, { capture: true });
       observer.disconnect();
       arrivals.disconnect();
       region.classList.remove("toasts-anchored");
       region.style.removeProperty("--toast-bottom");
+      region.style.removeProperty("--toast-lift");
       region.style.removeProperty("--toast-left");
     },
     { once: true },

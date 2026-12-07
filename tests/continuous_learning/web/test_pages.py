@@ -3658,6 +3658,14 @@ def test_the_review_bar_wraps_and_the_toast_stays_above_the_toolbar():
     assert "new MutationObserver(place)" in toast  # the toolbar can move when the bar below it grows a row
 
 
+def test_on_a_phone_the_toasts_stay_above_the_answers_of_a_review():
+    toast = read_static("js", "shell", "toast.js")
+    assert 'const ANSWER_ROW = ".label-current:has(.answer-buttons)";' in toast
+    assert '"--toast-lift"' in toast and 'document.addEventListener("scroll", place' in toast
+    assert 'removeProperty("--toast-lift")' in toast
+    assert "inset-block-end: var(--toast-lift, 4.5rem)" in read_static("css", "shell.css")
+
+
 def test_an_undo_toast_goes_away_with_its_screen():
     toast = read_static("js", "shell", "toast.js")
     main = read_static("js", "main.js")
