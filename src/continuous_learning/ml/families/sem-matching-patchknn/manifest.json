@@ -215,10 +215,6 @@
   },
   "maturity": "proven",
   "group": "dino",
-  "recommended_for": [
-    "cpu",
-    "mps",
-    "cuda"
-  ],
+  "recommended_for": [],
   "worker": "../../workers/patchknn_regions.py"
 }
