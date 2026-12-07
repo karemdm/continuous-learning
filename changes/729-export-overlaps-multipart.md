@@ -1,0 +1,1 @@
+- Segmentation export: the result card and `manifest.json` count the objects that lose pixels under a later one in the mask PNG of object ids (`overlapping`) and the masks with several parts that YOLO-seg writes as several lines (`multipart`) (#729).

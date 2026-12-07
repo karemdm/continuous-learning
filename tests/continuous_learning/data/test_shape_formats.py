@@ -32,6 +32,8 @@ from continuous_learning.data.shape_formats import (
     cvat_text,
     instance_png,
     label_path,
+    multipart_count,
+    overlap_count,
     shape_mask,
     yolo_label,
     yolo_lines,
@@ -182,6 +184,23 @@ def test_yolo_writes_a_line_per_part_of_a_mask_and_an_empty_file_only_for_a_comp
     assert yolo_label(ShapeImage("b.jpg", WIDTH, HEIGHT, (), True, True)) == ""
     assert yolo_label(ShapeImage("c.jpg", WIDTH, HEIGHT, (), False, False)) is None
     assert label_path(ShapeImage("a.b.jpg", WIDTH, HEIGHT)).as_posix() == "labels/a.b.txt"
+
+
+def test_the_masks_with_several_parts_and_the_objects_under_a_later_one_are_counted(tmp_path):
+    two = tmp_path / "two.png"
+    two.write_bytes(encode_png(rect_mask(2, 2, 10, 10) | rect_mask(30, 20, 40, 30)))
+    one = tmp_path / "one.png"
+    one.write_bytes(encode_png(rect_mask(5, 5, 20, 20)))
+    square = ShapeItem(0, POLYGON, SQUARE)
+    layers = [ShapeItem(0, MASK, png=two), ShapeItem(1, MASK, png=one), square]
+    image = ShapeImage("a.jpg", WIDTH, HEIGHT, layers)
+    assert multipart_count(image) == 1
+    assert overlap_count(image) == 2  # the first two objects are both under the square, the square is on top
+    far = tmp_path / "far.png"
+    far.write_bytes(encode_png(rect_mask(45, 2, 55, 8)))
+    apart = ShapeImage("b.jpg", WIDTH, HEIGHT, [ShapeItem(0, MASK, png=two), ShapeItem(0, MASK, png=far)])
+    assert overlap_count(apart) == 0
+    assert overlap_count(ShapeImage("c.jpg", WIDTH, HEIGHT)) == 0
 
 
 # ---------- the job, and the round trip through the import ----------
@@ -373,6 +392,17 @@ def test_an_instance_export_writes_object_ids_and_the_class_of_each(stack, tmp_p
         {"id": 3, "class": "Cell"},
     ]
     assert (values == 3).sum() == int(ring_mask().sum())
+    assert done.result["counts"]["overlapping"] == 1  # the Cell box is under the Dust box
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["counts"]["overlapping"] == 1
+
+
+@pytest.mark.parametrize("fmt", ["coco", "yolo", "cvat", "mask_classes"])
+def test_the_counts_of_a_format_that_keeps_everything_say_nothing_was_lost(stack, tmp_path, instances, fmt):
+    output = "semantic" if fmt == "mask_classes" else "instance"
+    done = export(stack, instances, tmp_path / "out", annotation_type=SEGMENTATION, format=fmt, output=output)
+    assert done.state == "done"
+    assert "overlapping" not in done.result["counts"] and "multipart" not in done.result["counts"]
 
 
 def test_one_binary_mask_per_class_and_image(stack, tmp_path, instances):

@@ -253,6 +253,12 @@ export function createExportCard({ onCancel, onDismiss }) {
       ),
       el("p", { class: "report-note muted", text: t("ui.export.card.layout", { layout: t(LAYOUT_TEXT[layout]) }) }),
     );
+    if ((counts.overlapping ?? 0) > 0) {
+      more.append(el("p", { class: "report-note", text: t("ui.export.card.overlapping", { count: counts.overlapping }) }));
+    }
+    if ((counts.multipart ?? 0) > 0) {
+      more.append(el("p", { class: "report-note", text: t("ui.export.card.multipart", { count: counts.multipart }) }));
+    }
     if ((counts.failed ?? 0) > 0) {
       const items = (result.failed ?? []).map((item) => el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: item.name }), el("span", { text: codeText(item.code, item.params ?? {}) })));
       more.append(

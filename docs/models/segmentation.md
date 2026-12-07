@@ -76,6 +76,12 @@ bits, the later object winning where two overlap) and `instances.json` gives the
 per class (`masks/<class>/<name>.png`, 0 and 255, the union of the objects of the class) is a second layout of the
 class of each pixel.
 
+Two limits come from the formats, and the result card of the export counts them (`counts.overlapping` and
+`counts.multipart` in the result and in `manifest.json`, present only when above 0): the PNG of object ids keeps only
+the later object where two overlap, so `overlapping` is the number of objects that lose pixels (COCO, CVAT XML and
+the PNG per class keep them); YOLO-seg writes one line per part of a mask, so `multipart` is the number of masks that
+come back as one object per part (COCO and CVAT XML keep a mask whole).
+
 The masks an import paired with the images become labels once each pixel value is given a class: one object per
 connected part of each value. As for boxes, some images teach and the rest can be kept
 to measure; a reference is never shown in Label and never teaches. "Keep to measure" and "use as examples"
