@@ -33,7 +33,7 @@ import { keepChipsInside } from "./chip-fit.js";
 import { channels } from "./mask-layer.js";
 import { createSuggestions } from "./label-suggestion.js";
 import { createMaskFix } from "./mask-fix.js";
-import { anySet, rescaleSet, rgbaOfSet } from "./mask-fix-pixels.js";
+import { anySet, onlyCrumb, rescaleSet, rgbaOfSet } from "./mask-fix-pixels.js";
 import { levelText, suggestionChip } from "./provenance-chip.js";
 
 const DENSE_FROM = 3;  // from this many suggestions only the selected or hovered one shows its tag; the others a small tick
@@ -478,8 +478,8 @@ export function createMaskReview({ host, projectId, type, session, classOf, imag
     if (!item || item.pending || id === null) {
       return false;
     }
-    if (!reject && item.set && fix.touched(item) && !anySet(item.set)) {
-      showToast(t("ui.maskreview.fix.empty"), { kind: "warn" });
+    if (!reject && item.set && fix.touched(item) && (!anySet(item.set) || onlyCrumb(item.set, item.original))) {
+      showToast(t(anySet(item.set) ? "ui.maskreview.fix.crumb" : "ui.maskreview.fix.empty"), { kind: "warn" });
       return false;
     }
     const op = operation(item, reject);

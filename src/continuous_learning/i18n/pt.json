@@ -2622,6 +2622,7 @@
   "ui.maskreview.fix.restore_hint": "Devolver os pixels que o modelo fez",
   "ui.maskreview.fix.restored": "Pixels restaurados como o modelo fez.",
   "ui.maskreview.fix.empty": "Não sobrou nenhum pixel nesta sugestão. Pinte alguns, restaure ou rejeite.",
+  "ui.maskreview.fix.crumb": "Quase nada sobrou nesta sugestão. Pinte mais, restaure ou rejeite.",
   "ui.maskreview.keys.fix_brush": "Pincel na sugestão (ao corrigir)",
   "ui.maskreview.keys.fix_eraser": "Borracha na sugestão (ao corrigir)",
   "ui.maskreview.keys.fix_size": "Tamanho do pincel na sugestão (Shift: passos maiores)",

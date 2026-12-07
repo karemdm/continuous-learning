@@ -8,6 +8,9 @@
 /** The most strokes of one suggestion that Ctrl+Z can take back. */
 export const STROKES_MAX = 30;
 
+/** A piece the eraser cut off a suggestion is a crumb, not an object, below this share of the image (as on the server). */
+export const CRUMB_SHARE = 0.001;
+
 /**
  * Tell whether any pixel is set.
  * @param {Uint8Array} set - the pixels, 1 where set.
@@ -15,6 +18,26 @@ export const STROKES_MAX = 30;
  */
 export function anySet(set) {
   return set.some((value) => value === 1);
+}
+
+/**
+ * Tell whether an edit left only a crumb of the suggestion: some pixels, all of them the model's, under a thousandth of
+ * the image and fewer than the model gave. Pixels the person painted outside the suggestion are an object.
+ * @param {Uint8Array} set - the pixels now.
+ * @param {Uint8Array} original - the pixels as the model made them.
+ * @returns {boolean} true when only a crumb is left.
+ */
+export function onlyCrumb(set, original) {
+  let left = 0;
+  let given = 0;
+  for (let index = 0; index < set.length; index += 1) {
+    if (set[index] === 1 && original[index] !== 1) {
+      return false;
+    }
+    left += set[index] === 1 ? 1 : 0;
+    given += original[index] === 1 ? 1 : 0;
+  }
+  return left > 0 && left < CRUMB_SHARE * set.length && given > left;
 }
 
 /**

@@ -1,0 +1,1 @@
+- Label (segmentation): when the eraser leaves only a crumb of a suggested mask or region (under a thousandth of the image), the correction is not saved as a nearly empty object; it says no pixel is left, like an empty one (#944).
