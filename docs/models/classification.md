@@ -7,7 +7,7 @@ The class of the whole image (one or several classes per image). Data: `image_cl
 
 The shared part every `memory` family uses: a backbone **component** (`ml/components/<id>.json`) and the
 **embed job**. The family `cls-memory-dinov2` (next section) is built on the component `dinov2`; the component
-`siglip2` and `dinov3` are further backbones with the same contract.
+`siglip2`, `dinov3` and `pe` are further backbones with the same contract.
 
 | Component | Variant | timm model | Size of the embedding | Weights (pinned) | Default on |
 |---|---|---|---|---|---|
@@ -15,20 +15,26 @@ The shared part every `memory` family uses: a backbone **component** (`ml/compon
 | `dinov2` | ViT-B/14 (`vitb14`, `dinov2-b`) | `vit_base_patch14_dinov2.lvd142m` | 768 | 346 MB, `model.safetensors`, Apache-2.0 | CUDA, MPS |
 | `dinov3` | ViT-S/16 (`vits16`, `dinov3-s`) | `vit_small_patch16_dinov3.lvd1689m` | 384 | 86 MB, `model.safetensors`, DINOv3 License (custom, accepted for non-commercial use) [Fact: model card of `timm/vit_small_patch16_dinov3.lvd1689m`] | CPU, CUDA, MPS |
 | `siglip2` | ViT-B/16 (`vitb16`, `siglip2-b`) | `vit_base_patch16_siglip_224.v2_webli` (SigLIP 2 image tower) | 768 | 372 MB, `model.safetensors`, Apache-2.0 [Fact: model card of `timm/vit_base_patch16_siglip_224.v2_webli`] | CPU, CUDA, MPS |
+| `pe` | ViT-T/16 (`vit-t384`, `pe-t`) | `vit_pe_core_tiny_patch16_384.fb` (Perception Encoder Core image tower) | 192 | 25 MB, `model.safetensors`, Apache-2.0 [Fact: model card of `timm/vit_pe_core_tiny_patch16_384.fb`] | |
+| `pe` | ViT-S/16 (`vit-s384`, `pe-s`) | `vit_pe_core_small_patch16_384.fb` | 384 | 95 MB, `model.safetensors`, Apache-2.0 [Fact: model card of `timm/vit_pe_core_small_patch16_384.fb`] | CPU, CUDA, MPS |
+| `pe` | ViT-B/16 (`vit-b224`, `pe-b`) | `vit_pe_core_base_patch16_224.fb` | 768 | 375 MB, `model.safetensors`, Apache-2.0 [Fact: model card of `timm/vit_pe_core_base_patch16_224.fb`] | |
+| `pe` | ViT-L/14 (`vit-l336`, `pe-l`) | `vit_pe_core_large_patch14_336.fb` | 1024 | 1,269 MB, `model.safetensors`, Apache-2.0 [Fact: model card of `timm/vit_pe_core_large_patch14_336.fb`] | |
 | `convnext` | ConvNeXt-T (`tiny`, `convnext-t`) | `convnext_tiny.fb_in22k_ft_in1k` (ImageNet-22k, fine-tuned on ImageNet-1k) | 768 | 114 MB, `model.safetensors`, Apache-2.0 [Fact: model card of `timm/convnext_tiny.fb_in22k_ft_in1k`] | CPU, CUDA, MPS |
 | `efficientnet` | EfficientNet-B0 (`b0`, `efficientnet-b0`) | `efficientnet_b0.ra_in1k` (ImageNet-1k) | 1280 | 21 MB, `model.safetensors`, Apache-2.0 [Fact: model card of `timm/efficientnet_b0.ra_in1k`] | CPU, CUDA, MPS |
 
 - **Input**: the whole image resized to 224 x 224 px by default, bicubic, nothing cropped, so a defect near the
   border is not cut away; 8-bit RGB after the EXIF orientation. DINOv2: 448 or 672 on request (multiples of 14),
-  ImageNet mean and std. SigLIP 2: 224 only (the checkpoint has a fixed input size), mean and std 0.5.
+  ImageNet mean and std. SigLIP 2: 224 only (the checkpoint has a fixed input size), mean and std 0.5. Perception Encoder Core: the
+  size of its variant only (384 for ViT-T and ViT-S, 224 for ViT-B, 336 for ViT-L; the variant says it in its
+  `config`), mean and std 0.5.
   ConvNeXt-T: 224, 288 or 384; EfficientNet-B0: 224 or 448; both with the ImageNet mean and std. All of it,
   the component included, is in the extractor fingerprint, so changing it gives a new cache and the vectors of
   two backbones never mix.
 - **Embedding**: fp32, L2-normalised, pooled as the component file says (`output.token`). DINOv2 (`cls`): the
   CLS token after the last norm; DINOv2 trains its image-level objective on the CLS token and its paper measures
   k-NN and linear classifiers on it; mean-pooled patches favour average texture and layout and are left to the
-  dense heads. SigLIP 2 (`map`): the attention-pooling head of the image tower, the vector SigLIP aligns with
-  the text in its training. ConvNeXt and EfficientNet (`avg`): the global average of the last feature map
+  dense heads. SigLIP 2 and Perception Encoder Core (`map`): the attention-pooling head of the image tower, the vector the
+  network aligns with the text in its training. ConvNeXt and EfficientNet (`avg`): the global average of the last feature map
   (after the final norm for ConvNeXt), the features their ImageNet classifier reads.
 - **Weights**: downloaded once into the workspace (`cache/weights/`) from a pinned commit, checked against their
   SHA-256, and only with consent (`weights_consent_required` carries the size and licence to show first).
@@ -176,6 +182,27 @@ cache, so they never mix with those of another backbone.
 - **Why another backbone.** DINOv3 is trained with self-supervision on a larger image set than DINOv2; whether it
   suits a dataset better is measured, not assumed: learn once with each and compare the two versions in
   Evaluate.
+
+## The family `cls-memory-pe` (available)
+
+The same learning from examples as `cls-memory-dinov2`, with the component `pe` as the backbone: the image tower of
+the Perception Encoder Core (PE-Core, Meta), a CLIP-style network trained on images and text, pooled by its attention
+head. Only the image tower is used. Everything after the embedding is shared: the job `learn_and_suggest`, the
+examples, the automatic head, the levels, the option "Images have no orientation", the measure on the reference
+labels and the card. The embeddings live in their own cache (the component is part of the extractor fingerprint).
+
+- **Choosing it.** Models > Train, family step: "Perception Encoder memory", with four sizes: ViT-T/16 (6 M
+  parameters, 25 MB), ViT-S/16 (24 M, 95 MB, the default), ViT-B/16 (93 M, 375 MB) and ViT-L/14 (316 M, 1,269 MB).
+  The first learning with a size asks for the consent to download its weights and shows the size and the licence
+  first. The API takes the family in the body of `POST .../learn` (`{"family": "cls-memory-pe"}`).
+- **Input.** Each checkpoint has one input size (384 px for ViT-T and ViT-S, 224 for ViT-B, 336 for ViT-L), set by the
+  variant; the image is squashed to it, mean and std 0.5.
+- **Near-duplicate groups.** Like SigLIP 2, the vectors of a CLIP-style network sit close to each other, so the
+  component file says `"near_duplicates": false` and the embed job leaves the groups of the project as they are.
+- **Licence.** Apache-2.0, code and weights; no form and no login to download [Fact: model cards of the
+  `timm/vit_pe_core_*.fb` repositories]. Source: https://github.com/facebookresearch/perception_models.
+- **Why another CLIP-style backbone.** It brings a small-to-large ladder under one licence; which size and which
+  backbone suit a dataset is measured, not assumed: learn once with each and compare the versions in Evaluate.
 
 ## The family `cls-memory-siglip2` (available)
 
@@ -373,12 +400,13 @@ examples per class on a GPU. With 25 validation images there is no *Likely* (it 
 |---|---|---|---|---|---|---|---|---|
 | `cls-memory-dinov2` | DINOv2 + automatic head (prototype, ridge, k-NN) | Apache-2.0 code and weights [Fact] | ViT-S/14 22 M, 88 MB; ViT-B/14 86 M, 346 MB (the backbone above); ViT-L/14 about 1.2 GB; `reg4` variants | good / good | 224, 448, 672 px (multiples of 14); optional 2x2 tiling + global | yes (backbone + head fused) | proven | available |
 | `cls-memory-siglip2` | SigLIP 2 ViT-B/16 image tower (attention pooling) + automatic head (section above) | Apache-2.0 code and weights [Fact: model card of `timm/vit_base_patch16_siglip_224.v2_webli`] | ViT-B/16 93 M, 372 MB | slow / good | 224 px (fixed by the checkpoint) | yes (backbone + head fused) | practical | available |
+| `cls-memory-pe` | Perception Encoder Core image tower (attention pooling) + automatic head (section above) | Apache-2.0 code and weights [Fact: model cards of `timm/vit_pe_core_*.fb`] | ViT-T/16 6 M, 25 MB; ViT-S/16 24 M, 95 MB; ViT-B/16 93 M, 375 MB; ViT-L/14 316 M, 1,269 MB | slow / good | 384 (T, S), 224 (B), 336 (L) px, fixed by the checkpoint | yes (backbone + head fused) | practical | available |
 | `cls-memory-timm` | ConvNeXt-T or EfficientNet-B0 (timm, ImageNet weights) + automatic head (section above) | Apache-2.0 code and weights [Fact: model cards of `timm/convnext_tiny.fb_in22k_ft_in1k` and `timm/efficientnet_b0.ra_in1k`] | ConvNeXt-T 28 M, 114 MB; EfficientNet-B0 5.3 M, 21 MB | good / good | ConvNeXt-T 224, 288, 384 px; EfficientNet-B0 224, 448 px | yes (backbone + head fused) | practical | available |
 | `cls-finetune-timm` | EfficientNet-B0 or DINOv2 ViT-S/14, last blocks + linear head fine-tuned (section above) | Apache-2.0 code and weights [Fact] | EfficientNet-B0 5.3 M, 21 MB; ViT-S/14 22 M, 88 MB | slow / good | 224, 448 | yes (`model.onnx` + `model.json`) | practical | available |
 | `cls-finetune-dinov2` | DINOv2 ViT-B/14, LoRA or last blocks + linear head (section above) | Apache-2.0 code and weights [Fact] | ViT-B/14 86 M, 346 MB | slow / good | 224, 448 | yes (`model.onnx` + `model.json`) | practical | available |
 
 In the picker the networks are shown under families (`group` in the manifest): **DINO** (`cls-memory-dinov2`,
-`cls-memory-dinov3`, `cls-finetune-dinov2`), **CLIP-like**, pretrained on images and text (`cls-memory-siglip2`),
+`cls-memory-dinov3`, `cls-finetune-dinov2`), **CLIP-like**, pretrained on images and text (`cls-memory-siglip2`, `cls-memory-pe`),
 **Distilled**, **Efficient CNNs** (`cls-memory-timm`, `cls-finetune-timm`) and **Domain** (networks trained for one kind
 of image), in that order, once the type offers 6 or more networks in 2 or more families of 2 or more; below that they
 are one list. How a network learns (from examples or by fine-tuning) is a chip and a filter, not a family. The
