@@ -2962,6 +2962,13 @@ def test_the_boxes_import_blocks_only_the_polygon_dead_end_and_forgets_the_optio
     assert "state.polygonsAsBoxes = false;" in change
 
 
+def test_the_import_dialog_clears_the_path_error_when_the_format_changes():
+    """The message and the red field belonged to the path of the other format (#875)."""
+    dialog = read_static("js", "components", "boxes-dialog.js")
+    paint = dialog[dialog.index("function paintFormat() {") :][:700]
+    assert 'error.textContent = "";' in paint and 'path.removeAttribute("aria-invalid");' in paint
+
+
 def test_the_shapes_import_counts_in_the_singular_answers_on_enter_and_shows_progress():
     """Enter in either field starts the preview, 1 mask is not plural, the apply says it started (#855)."""
     dialog = read_static("js", "components", "boxes-dialog.js")

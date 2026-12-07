@@ -250,6 +250,8 @@ function openSource(kind, project, onStarted, previous, tasks) {
     path.value = readSetting(`${kind}_${state.format}`, "") ?? "";
     help.textContent = text(`source_help.${state.format}`);
     imagesField.hidden = FOLDER_FORMATS.has(state.format);
+    error.textContent = "";  // the message was about the path of the other format
+    path.removeAttribute("aria-invalid");
   }
 
   for (const item of formats) {
