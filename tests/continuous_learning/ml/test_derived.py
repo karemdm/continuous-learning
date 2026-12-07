@@ -140,3 +140,22 @@ def test_a_card_is_stale_when_the_source_changes_and_never_without_one(kit):
     kit.add_version(2)
     assert derived.stale(kit.dir, kit.families, card)
     assert not derived.stale(kit.dir, kit.families, {"family": "fake-detect"})
+
+
+def test_availability_gives_the_state_the_picker_reads(kit):
+    project = kit.projects.get(kit.pid)
+    check = derived.availability
+    assert check(project, kit.dir, kit.families, "detection") == {
+        "available": False,
+        "reason": "no_version",
+        "model": None,
+    }
+    kit.add_classes("detection", "Scratch")
+    kit.add_version(1)
+    assert check(kit.projects.get(kit.pid), kit.dir, kit.families, "detection")["reason"] == "no_common_class"
+    kit.add_classes("segmentation", "scratch")
+    assert check(kit.projects.get(kit.pid), kit.dir, kit.families, "detection") == {
+        "available": True,
+        "reason": None,
+        "model": 1,
+    }

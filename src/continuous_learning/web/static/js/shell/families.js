@@ -227,6 +227,9 @@ export function unavailableReason(family, state) {
   if (family.needs?.source === "detection" && state && !state.detection_ready) {
     return { key: "no_detection", params: {} };
   }
+  if (family.approach === "derived" && state?.derived && !state.derived.available) {
+    return { key: `derived_${state.derived.reason}`, params: {} };
+  }
   const needed = family.needs?.min_per_class ?? 1;
   if (!state || classesWith(state.per_class, needed) >= (state.min_classes ?? 2)) {
     return null;
@@ -367,10 +370,16 @@ export function orderNetworks(networks, reason, kind) {
  * @param {Array<Object>} networks - the networks offered for the type.
  * @param {Function} reason - gives why a network cannot be chosen now, or null.
  * @param {string} kind - the kind of the chosen device.
+ * @param {Function} [prefer] - tells a network the rule of the type puts first (a family that derives boxes from a
+ *   region model the project already has); the first usable one it names wins.
  * @returns {Object|null} the network, or null when none can be chosen.
  */
-export function recommendedNetwork(networks, reason, kind) {
+export function recommendedNetwork(networks, reason, kind, prefer = () => false) {
   const usable = networks.filter((network) => reason(network) === null);
+  const preferred = usable.find((network) => prefer(network));
+  if (preferred) {
+    return preferred;
+  }
   const named = usable.find((network) => (network.recommended_for ?? []).includes(kind));
   if (named) {
     return named;
