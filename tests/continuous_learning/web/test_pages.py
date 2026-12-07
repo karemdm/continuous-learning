@@ -3111,6 +3111,13 @@ def test_the_queue_toolbar_is_one_row_from_1280_px_and_the_order_explanation_wai
     assert "aria-expanded" in script and "toggleOrderHelp" in script and "option.title" in script
 
 
+def test_the_app_settings_cards_share_the_whole_width_and_stack_on_a_phone():
+    """The cards were a 40 rem column on the left of a wide screen (#864)."""
+    css = read_static("css", "app.css")
+    line = next(row for row in css.splitlines() if row.startswith(".cards-column"))
+    assert "repeat(auto-fit, minmax(min(100%, 24rem), 1fr))" in line and "40rem" not in line
+
+
 def test_settings_keeps_the_types_of_the_project_apart_from_the_types_it_can_add():
     script = read_static("js", "components", "project-summary.js")
     assert "ui.project.types.own" in script and "ui.project.types.can_add" in script

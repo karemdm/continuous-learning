@@ -1335,6 +1335,8 @@ Everything says what was measured on and how many, never a bare percentage. Empt
 images to measure" with the two options (reserve a random 20% or import labels as reference); too small -> a "Not
 enough data" ring and no number.
 
+**App settings** uses the whole width: Appearance and Shortcuts share the first row (each card at least 24 rem wide) and Components and caches runs across the page; on a phone the cards stack in one column.
+
 **Components and caches** (a wide card in App settings, under Appearance and Shortcuts; it shows no size, no total and
 no bar, and no path or command). It says that only what the app can install again or rebuild is removed: labels,
 versions, images and datasets never are. Four parts, in this order.
