@@ -35,6 +35,7 @@ import { ANOMALY, typePath } from "../shell/types.js";
 import { createClassPicker } from "./class-picker.js";
 import { createFilterBar } from "./filter-bar.js";
 import { createAnomalyMap } from "./anomaly-map.js";
+import { createAnomalyRegion } from "./anomaly-region.js";
 import { createImageTune } from "./image-tune.js";
 import { createLabelCanvas } from "./label-canvas.js";
 import { createLabelInfo } from "./label-info.js";
@@ -313,6 +314,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       { id: "queue", icon: "queue", label: "ui.label.queue.show", caption: "ui.label.queue.caption", pressed: queueOpen, onClick: () => setQueueOpen(!queueOpen) },
       ...(TOOLS[project.type] ?? []).map((tool) => ({ ...tool, pressed: true })),
       ...(project.type === ANOMALY ? [{ id: "where", icon: "layers", label: "ui.anomaly.where.label", caption: "ui.anomaly.where.caption", onClick: () => where.toggle() }] : []),
+      ...(project.type === ANOMALY ? [{ id: "region", icon: "segment", label: "ui.anomaly.region.label", caption: "ui.anomaly.region.caption", pressed: true, onClick: () => region.toggle() }] : []),
       { id: "tune", icon: "sliders", label: "ui.label.tune.open", caption: "ui.label.tune.caption", onClick: () => tune.toggle() },
     ],
   });
@@ -324,9 +326,22 @@ export async function mountLabel(root, project, signal, scope = null) {
       base,
       layer: canvas.layer("heatmap"),
       onChange: ({ on, reason }) => {
-        rail.setPressed("where", on);
+        rail.setPressed("where", on && reason === null);
         rail.setDisabled("where", reason !== null, reason === null ? "" : where.reasonText(reason));
       },
+      onBlocked: (text) => showToast(text, { plain: true }),
+    })
+    : null;
+  // "Defect region" (anomaly only): the mask that came with the image, shown over it; on by default
+  const region = project.type === ANOMALY
+    ? createAnomalyRegion({
+      projectId: project.id,
+      layer: canvas.layer("labels"),
+      onChange: ({ on, available }) => {
+        rail.setPressed("region", on && available);
+        rail.setDisabled("region", !available, available ? "" : t("ui.anomaly.region.none"));
+      },
+      onBlocked: (text) => showToast(text, { plain: true }),
     })
     : null;
   if (where) {
@@ -868,6 +883,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     }
     if (!image) {
       where?.setImage(null);
+      region?.setImage(null);
       canvas.clear();
       q("#label-canvas").classList.add("is-empty");
       showListEmpty();
@@ -876,6 +892,7 @@ export async function mountLabel(root, project, signal, scope = null) {
     q("#label-canvas").classList.remove("is-empty");
     const item = image.label ? byId.get(image.label.class_id) : null;
     where?.setImage(image.id);
+    region?.setImage(image);
     canvas.show({ thumb: `/api/images/${image.id}/thumb`, src: `/api/images/${image.id}/file`, alt: item ? `${image.name}, ${item.name}` : image.name, width: image.width, height: image.height });
     for (let step = 1; step <= PRELOAD_AHEAD; step += 1) {
       const next = queue.itemAt(index + step);
@@ -1451,6 +1468,7 @@ export async function mountLabel(root, project, signal, scope = null) {
       { match: (event) => event.code === "KeyN" && event.shiftKey && reviewFilter.newer() !== null, label: "Shift + N", description: () => t("ui.review.keys.newer"), handler: () => reviewFilter.show() },
       { match: (event) => event.code === "KeyR" && event.shiftKey, label: "Shift + R", description: () => t("ui.review.keys.open"), handler: () => { if (hasModel) { chooseReview({ segment: "review" }); } } },
       ...(where ? [{ match: (event) => event.code === "KeyM" && !event.shiftKey, label: "M", description: () => t("ui.anomaly.where.key"), handler: () => where.toggle() }] : []),
+      ...(region ? [{ match: (event) => event.code === "KeyD" && !event.shiftKey, label: "D", description: () => t("ui.anomaly.region.key"), handler: () => region.toggle() }] : []),
       { match: isLetter, label: "A–Z", description: () => t("ui.label.keys.type"), handler: (event) => openSearch(event.key) },
     ],
     signal,

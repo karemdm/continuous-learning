@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.errors import InvalidRequest
+from continuous_learning.core.errors import ImageNotFound, InvalidRequest
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.data.images import ImageRecord, Images, check_folder
@@ -21,13 +21,14 @@ from continuous_learning.data.importing.jobs import (
     submit_import_folder,
     submit_import_uploads,
 )
+from continuous_learning.data.masks import region_overlay
 from continuous_learning.data.thumbnails import THUMB_SIZE, content_type_of
 from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.review import has_suggestion, shows_suggestion
 from continuous_learning.ml.ranking import LOOKS_NEW, UNSURE, VARIETY
 from continuous_learning.ml.versions import read_order, suggesting_version
-from continuous_learning.projects.projects import default_type
+from continuous_learning.projects.projects import ANOMALY, DEFECT_COLOR, default_type
 from continuous_learning.projects.tasks import ImportTarget, Tasks, parse_job_size
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.labels_api import LabelsDep
@@ -89,6 +90,7 @@ class ImageOut(BaseModel):
     group: str
     task: int | None = None
     boxes: int = 0
+    masks: int = 0
     complete: bool = False
     absent: int = 0
     label: ImageLabelOut | None = None
@@ -204,6 +206,7 @@ def image_out(
         group=record.group,
         task=task,
         boxes=0 if entry is None else sum(count for _, count in entry.boxes),
+        masks=len(record.masks),
         complete=entry is not None and entry.complete,
         absent=0 if entry is None else len(entry.absent),
         reference=reference,
@@ -250,6 +253,44 @@ def file_response(request: Request, path: str, media_type: str, etag: str) -> Re
     if quoted in known or "*" in known:
         return Response(status_code=NOT_MODIFIED, headers=headers)
     return FileResponse(path, media_type=media_type, headers=headers)
+
+
+@router.get("/projects/{project_id}/images/{image_id}/defect-region.png")
+def get_defect_region(
+    project_id: str, image_id: str, request: Request, images: ImagesDep, labels: LabelsDep
+) -> Response:
+    """Send the region of the defect that came with an image (its imported mask) as an overlay PNG.
+
+    Args:
+        project_id: the project.
+        image_id: the image id.
+        request: the request.
+        images: the image store.
+        labels: the label store.
+
+    Returns:
+        A PNG of the size of the image: the defect colour where the mask is marked, transparent elsewhere.
+        404 when the project has no such image, the image came with no mask, or it is kept to measure (its
+        mask would tell its class).
+    """
+    record = images.load(project_id).get(image_id)
+    if record is None or not record.masks:
+        raise ImageNotFound(image_id)
+    labelled = labels.get(project_id, image_id, annotation_type=ANOMALY)
+    if labelled.reference is not None and labelled.reference.seen_at is None and labelled.class_label is None:
+        raise ImageNotFound(image_id)
+    mask = record.masks[0]
+    color = (int(DEFECT_COLOR[1:3], 16), int(DEFECT_COLOR[3:5], 16), int(DEFECT_COLOR[5:7], 16))
+    body = region_overlay(images.mask_path(mask.id, mask.ext), color)
+    etag = f"{mask.id}-region"
+    if f'"{etag}"' in request.headers.get("if-none-match", ""):
+        return Response(status_code=NOT_MODIFIED, headers={"ETag": f'"{etag}"'})
+    headers = {
+        "ETag": f'"{etag}"',
+        "Cache-Control": "private, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
+    }
+    return Response(body, media_type="image/png", headers=headers)
 
 
 @router.post("/projects/{project_id}/images/import-folder", status_code=ACCEPTED)

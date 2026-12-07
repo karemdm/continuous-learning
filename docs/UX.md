@@ -1593,8 +1593,13 @@ arrive.
   above at `--heat-opacity`. The values are already on the fixed scale of the version (0 like Normal, 1 most
   different), so a colour means the same on every image. Its legend ("Where it differs", "like Normal" to "most
   different") sits at the bottom of the image, and at the top on a phone. It is off by default and remembered per
-  project; when there is no map the button stays, `aria-disabled`, and says why in its name (the image is kept to
-  measure, no version yet, the version did not score it).
+  project; when there is no map the button stays, `aria-disabled`, never looks pressed, and says why in its name and in
+  a message when it is pressed (the image is kept to measure, no version yet, the version did not score it).
+- **Defect region of the anomaly type** ("Defect"): a button of the tool rail of Label (key `D`) draws the mask that came
+  with the image (imported with the images) in the `labels` layer, the defect class colour on the marked pixels at
+  55% opacity. It is on by default and remembered per project; on an image that came with no mask the button stays,
+  `aria-disabled`, and says so. It is only shown: the type learns the side of a whole image, so there is nothing to
+  edit, and an image kept to measure never shows its region.
 - **Legend component** (`.legend`, in `overlays.css`): a titled box with `.legend-ramp` (the ramp bar),
   `.legend-scale` (low and high end labels), `.legend-note` ("score 0.0 to 1.0, not a probability"),
   `.legend-classes` (class chips with their codes) and `.legend-line` (solid for a person, `.is-suggest` dashed,
