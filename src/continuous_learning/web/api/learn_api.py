@@ -37,7 +37,7 @@ from continuous_learning.labeling.labels import (
     Labels,
 )
 from continuous_learning.labeling.review import ACCEPT, ReviewOp, rejected_classes
-from continuous_learning.ml import anomaly_learn
+from continuous_learning.ml import anomaly_learn, derived
 from continuous_learning.ml.advice import finetune_advice
 from continuous_learning.ml.anomaly import Threshold, map_values
 from continuous_learning.ml.anomaly_learn import ANOMALY_FAMILY, MAPS_FOLDER
@@ -117,6 +117,7 @@ class LearnStateOut(BaseModel):
     detection_ready: bool = False
     advice: dict[str, Any] | None = None
     auto: AutoOut | None = None
+    derived: dict[str, Any] | None = None
 
 
 class ModelsOut(BaseModel):
@@ -622,14 +623,16 @@ def models(
 
     Returns:
         The cards, newest first (each with ``run``: the ``{job, seq}`` of the run that made it, and
-        ``needs_reinstall``: its family lost its extra, so it cannot suggest until it is installed again), the
+        ``needs_reinstall``: its family lost its extra, so it cannot suggest until it is installed again;
+        ``stale``: a version that derives boxes follows an older region version), the
         state (examples, per class, whether it can learn now and how many came after the newest model) and
         the number of the current version, if one was chosen. For a type of boxes the examples per class are
         boxes (``unit`` ``boxes``), for polygons and masks objects (``unit`` ``objects``); for anomaly
         the state says what is missing (``reason`` ``need_normal`` or ``need_normal_for_suggestions``, with
         ``needed`` Normal images more). For a classification type the state has ``advice``: whether
         fine-tuning is recommended now (``ml/advice.py``), and ``auto``: what learning again on its own
-        is doing (``off``, ``counting``, ``queued``, ... see ``AutoOut``; None for boxes).
+        is doing (``off``, ``counting``, ``queued``, ... see ``AutoOut``; None for boxes). For a type of
+        boxes the state has ``derived``: ``{available, reason, model}`` (is ``det-derived-regions`` offered).
     """
     if annotation_type in BOX_TYPES:
         state = box_learn_state(images, labels, project_id, annotation_type)
@@ -651,6 +654,11 @@ def models(
         groups = {} if found is None else found.by_image
         advice = finetune_advice(project_dir, annotation_type, state.per_class, stored, entries, groups)
     reinstall = families_to_reinstall(families, devices.get())
+    source = (
+        derived.availability(images.projects.get(project_id), project_dir, families, annotation_type)
+        if annotation_type in BOX_TYPES
+        else None
+    )
     cards = []
     for card in stored:
         support = read_support(project_dir, int(card["number"]))
@@ -663,12 +671,17 @@ def models(
                 "run": made_by.get(int(card["number"])),
                 "needs_reinstall": card.get("family") in reinstall,
                 "source_stale": is_stale(project_dir, card, DETECTION in project_types),
+                "stale": derived.stale(project_dir, families, card),
             }
         )
     return ModelsOut(
         models=list(reversed(cards)),
         state=state_out(state).model_copy(
-            update={"advice": advice, "auto": auto_out(request, project_id, annotation_type)}
+            update={
+                "advice": advice,
+                "auto": auto_out(request, project_id, annotation_type),
+                "derived": source,
+            }
         ),
         current=read_current(project_dir, annotation_type),
     )

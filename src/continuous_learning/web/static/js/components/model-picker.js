@@ -21,6 +21,8 @@ const REASON_TEXT = {
   few_boxes: "ui.models.reason.few_boxes",
   no_detection: "ui.models.reason.no_detection",
   not_verified: "ui.models.reason.not_verified",
+  derived_no_version: "ui.models.reason.derived_no_version",
+  derived_no_common_class: "ui.models.reason.derived_no_common_class",
 };
 const LINE_TEXT = { memory: "ui.models.picker.line.memory", finetune: "ui.models.picker.line.finetune", matching: "ui.models.picker.line.matching", derived: "ui.models.picker.line.derived" };
 const WARNED = new Set(["gated", "research_only", "not_verified"]);
@@ -63,12 +65,15 @@ export function adviceLine(item, state) {
 }
 
 /**
- * Order the families: the ones that learn at once first, then the fine-tuning ones, each by name.
+ * Order the families: a family that derives boxes from a region model the project has comes first, then the ones that
+ * learn at once, then the fine-tuning ones, each by name.
  * @param {Array<Object>} families - the families of one functionality.
+ * @param {Object|null} [state] - the learn state of the type (`derived`).
  * @returns {Array<Object>} a sorted copy.
  */
-export function sortFamilies(families) {
-  return [...families].sort((a, b) => (APPROACH_ORDER[a.approach] ?? 9) - (APPROACH_ORDER[b.approach] ?? 9) || a.id.localeCompare(b.id));
+export function sortFamilies(families, state = null) {
+  const rank = (family) => (family.approach === "derived" && state?.derived?.available ? -1 : (APPROACH_ORDER[family.approach] ?? 9));
+  return [...families].sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
 }
 
 /**
@@ -198,11 +203,12 @@ export function networkFacts(family) {
  *   moves the defaults to another kind of device; `family()` is the family chosen (or null when none can be used).
  */
 export function createModelPicker({ type, families, state, kind: startKind, onChange, query = {}, onPlace = () => undefined, onInstalled = () => undefined, signal }) {
-  const list = sortFamilies(offered(families, type));
+  const list = sortFamilies(offered(families, type), state);
+  const prefer = (item) => item.approach === "derived" && state?.derived?.available === true;
   const asked = readChoice(query, list);
   let kind = startKind;
   const wanted = list.find((item) => item.id === asked.network && familyReason(item, state, true) === null) ?? null;
-  let family = wanted ?? recommendedNetwork(list, (item) => familyReason(item, state, true), kind);
+  let family = wanted ?? recommendedNetwork(list, (item) => familyReason(item, state, true), kind, prefer);
   const grouped = shouldGroup(list);
   let group = family ? groupOf(family) : (list[0] ? groupOf(list[0]) : null);
   let way = "all";
@@ -262,7 +268,7 @@ export function createModelPicker({ type, families, state, kind: startKind, onCh
    * @returns {HTMLElement} the body of the row.
    */
   function familyBody(item, reason) {
-    const advised = item.id === state?.advice?.family && state.advice.recommended === true;
+    const advised = (item.id === state?.advice?.family && state.advice.recommended === true) || prefer(item);
     const details = el("details", { class: "pick-details" }, el("summary", { text: t("ui.models.picker.details") }), el("p", { class: "muted", text: localized(item.summary) }), el("p", { class: "muted", text: networkFacts(item) }), adviceLine(item, state));
     return el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, familyName(item), familyChips(item, kind, advised), el("span", { class: "muted pick-text", text: t(LINE_TEXT[item.approach] ?? LINE_TEXT.memory) }), el("span", { class: "muted pick-meta", text: familyMeta(item) }), item.licence?.research_only && !reason ? el("span", { class: "pick-note", text: t("ui.models.picker.research_note") }) : null, reason ? el("span", { class: "pick-reason", text: reason }) : null, item.status === "needs_extra" ? createInstallBox({ family: item, onInstalled, signal }) : null, details);
   }
@@ -287,7 +293,7 @@ export function createModelPicker({ type, families, state, kind: startKind, onCh
       return null;
     }
     const groups = groupNetworks(list, reasonOf);
-    const recommended = recommendedNetwork(list, reasonOf, kind);
+    const recommended = recommendedNetwork(list, reasonOf, kind, prefer);
     const buttons = groups.map((item, index) => {
       const on = item.id === group;
       const card = el("button", { type: "button", role: "radio", "data-group": item.id, "aria-checked": String(on), tabindex: on ? "0" : "-1", title: recommended && groupOf(recommended) === item.id ? t("ui.models.picker.recommended") : null, text: `${t(`ui.models.group.${item.id}.name`)} (${item.networks.length})`, onclick: () => chooseGroup(item.id) });
@@ -312,7 +318,7 @@ export function createModelPicker({ type, families, state, kind: startKind, onCh
     group = id;
     way = "all";
     const members = list.filter((item) => groupOf(item) === id);
-    const pick = recommendedNetwork(members, reasonOf, kind) ?? members[0] ?? null;
+    const pick = recommendedNetwork(members, reasonOf, kind, prefer) ?? members[0] ?? null;
     choose(pick?.id ?? null, true);
   }
 
@@ -470,7 +476,7 @@ export function createModelPicker({ type, families, state, kind: startKind, onCh
         return;
       }
       kind = next;
-      const keep = family && familyReason(family, state, true) === null ? family : recommendedNetwork(list, (item) => familyReason(item, state, true), kind);
+      const keep = family && familyReason(family, state, true) === null ? family : recommendedNetwork(list, (item) => familyReason(item, state, true), kind, prefer);
       choose(keep?.id ?? family?.id ?? null, true, keep?.id === family?.id);
     },
   };

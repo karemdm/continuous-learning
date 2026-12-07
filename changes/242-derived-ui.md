@@ -1,0 +1,1 @@
+- Learn (boxes): the family det-derived-regions comes first and Recommended when the project has a region version, and is disabled with the reason when it has none or no class shares a name; a version that follows an older region version shows a Source changed mark on its card and in the list, and the models API gives `state.derived`, `source` and `stale` (#242).

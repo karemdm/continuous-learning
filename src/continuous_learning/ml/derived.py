@@ -226,3 +226,25 @@ def stale(project_dir: Path, families: Families, card: Mapping[str, Any]) -> boo
     if not isinstance(source, dict):
         return False
     return latest_region_version(project_dir, families) != source.get("model")
+
+
+def availability(project: Project, project_dir: Path, families: Families, box_type: str) -> JsonObject:
+    """Say whether a family that derives boxes can be offered now, for the picker.
+
+    Args:
+        project: the project.
+        project_dir: the project folder.
+        families: the family catalogue.
+        box_type: the annotation type of boxes.
+
+    Returns:
+        ``{available, reason, model}``: ``available`` is true when there is a region version and a class of
+        the boxes that has a namesake among its classes; otherwise ``reason`` is ``no_version`` or
+        ``no_common_class``. ``model`` is the version that would be followed (None without one).
+    """
+    number = latest_region_version(project_dir, families)
+    if number is None:
+        return {"available": False, "reason": NO_VERSION, "model": None}
+    if not class_map(project, box_type):
+        return {"available": False, "reason": NO_COMMON_CLASS, "model": number}
+    return {"available": True, "reason": None, "model": number}

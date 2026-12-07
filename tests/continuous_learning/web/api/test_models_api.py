@@ -476,3 +476,48 @@ def test_anomaly_versions_are_compared_on_the_image_auroc(client, tmp_path, colo
     result = answer.json()
     assert result["primary"] == "auroc" and result["verdict"] == "better" and result["n"] == 24
     assert result["b"]["auroc"] == 1.0 and [side["n"] for side in result["sides"]] == [12, 12]
+
+
+def test_the_state_of_boxes_says_whether_boxes_can_be_derived_and_a_derived_card_can_be_stale(client):
+    state = client.app.state
+    pid = client.post("/api/projects", json={"name": "D", "types": ["detection", "segmentation"]}).json()[
+        "id"
+    ]
+    boxes = state.classes.add(pid, "Scratch", annotation_type="detection").id
+    url = f"/api/projects/{pid}{BOXES}/models"
+    assert client.get(url).json()["state"]["derived"] == {
+        "available": False,
+        "reason": "no_version",
+        "model": None,
+    }
+    regions = state.classes.add(pid, "Stain", annotation_type="segmentation").id
+    region_card = {
+        "type": "segmentation",
+        "family": "sem-memory-dense",
+        "variant": "vits14",
+        "params": {},
+        "classes": [regions],
+        "artefact": {"kind": "head", "files": ["weights/head.npz"]},
+        "support": {"n": 0, "per_class": {}},
+    }
+    write_card(state.projects.path_of(pid), 1, region_card)
+    assert client.get(url).json()["state"]["derived"]["reason"] == "no_common_class"
+    renamed = state.classes.add(pid, "Scratch", annotation_type="segmentation").id
+    assert renamed
+    found = client.get(url).json()["state"]["derived"]
+    assert found == {"available": True, "reason": None, "model": 1}
+    card = {
+        "type": "detection",
+        "family": "det-derived-regions",
+        "variant": "components",
+        "params": {},
+        "classes": [boxes],
+        "artefact": {"kind": "none", "files": []},
+        "support": {"n": 0, "per_class": {}},
+        "source": {"type": "segmentation", "model": 1, "family": "sem-memory-dense"},
+    }
+    write_card(state.projects.path_of(pid), 2, card)
+    listed = client.get(url).json()["models"]
+    assert listed[0]["stale"] is False and listed[0]["source"]["model"] == 1
+    write_card(state.projects.path_of(pid), 3, region_card)
+    assert client.get(url).json()["models"][0]["stale"] is True

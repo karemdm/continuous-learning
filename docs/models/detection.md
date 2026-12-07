@@ -178,6 +178,8 @@ size). On a CPU it is a background job (masks, embeddings, matching phases, with
 
 `det-derived-regions` follows the current version of the segmentation type (else its newest version of a region family); a class of the boxes is derived from the region class of the same name, and without a version or a namesake the family is refused with `derived_source_missing` and the reason. The card records the `source` (version, family, variant, class map); predict and Measure again follow that same version, and the version is *stale* when the segmentation type has a different source version since. Nothing is promoted by it.
 
+`GET .../models` answers, for a type of boxes, `state.derived` (`{available, reason, model}`: `reason` is `no_version` or `no_common_class` when the family cannot be used) and, on each card, `source` and `stale`. In the Learn picker `det-derived-regions` comes first and is marked Recommended when `available`, and is disabled with the reason otherwise. A stale version shows a "Source changed" mark on its card and in the list of versions. The anomaly maps as a source are not done: they are not kept per version and have another worker format.
+
 `det-matching-owlv2` keeps everything after the regions from `det-matching-ntt` (exemplars and negatives, the
 doubtful negatives, the score, the tuning, the support boxes) and changes the regions: OWLv2 runs once per image
 (padded to a square, 960 or 1008 px) and its 300 patches of highest objectness, each with its box and class
