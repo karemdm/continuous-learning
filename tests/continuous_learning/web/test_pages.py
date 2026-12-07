@@ -2036,6 +2036,15 @@ def test_the_charts_and_the_matrix_have_a_table_for_the_same_numbers():
     assert "ui.evaluate.matrix.missing" in matrix  # an old version that kept no matrix says so
 
 
+def test_an_anomaly_measure_with_not_enough_data_has_no_class_list_and_says_both_counts():
+    code = (STATIC_DIR / "js" / "components" / "evaluate-measure.js").read_text(encoding="utf-8")
+    anomaly = code.index("Array.isArray(measure.classes)")
+    assert anomaly < code.index(
+        "measure.classes.filter"
+    )  # the anomaly measure is answered before the class list
+    assert "ui.models.versions.not_enough_anomaly" in code[anomaly : code.index("measure.classes.filter")]
+
+
 def test_a_model_export_without_the_onnx_package_shows_the_server_message_under_the_field():
     code = (STATIC_DIR / "js" / "components" / "version-actions.js").read_text(encoding="utf-8")
     assert "/export" in code and "errorText(failure)" in code and "quiet: true" in code

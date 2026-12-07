@@ -84,13 +84,18 @@ export function drawConfusion(confusion, classes, view, redraw) {
  * @param {Array<Object>} classes - the classes of the type.
  * @param {{mode: string}} view - the mode of the matrix.
  * @param {Function} redraw - called after the mode of the matrix changed.
- * @returns {HTMLElement} the tiles, the likely line, the per-class table and the matrix; or the honest sentence.
+ * @returns {HTMLElement} the tiles, the likely line, the per-class table and the matrix; or the honest sentence (for the
+ *   anomaly type, which measures Normal against abnormal and has no list of classes, the sentence with both counts).
  */
 export function drawMeasure(card, classes, view, redraw) {
   const measure = card.measure ?? { status: "none", n: 0, classes: [] };
   const status = measureStatus(measure);
   if (status === "none") {
     return el("p", { class: "muted" }, t("ui.evaluate.measure.none"), " ", reserveLink());
+  }
+  if (status === "not_enough_data" && !Array.isArray(measure.classes)) {
+    // the anomaly type measures two sides (Normal and abnormal), not a list of classes
+    return el("div", { class: "eval-measure" }, el("p", { class: "notice-inline", role: "status", text: t("ui.models.versions.not_enough_anomaly", { normal: formatNumber(measure.normal ?? 0), abnormal: formatNumber(measure.abnormal ?? 0), floor: formatNumber(measure.floor ?? 0) }) }));
   }
   if (status === "not_enough_data") {
     const below = measure.classes.filter((item) => !item.enough);

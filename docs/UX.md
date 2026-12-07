@@ -1316,7 +1316,7 @@ some]"). Review: a summary in the header. Evolve (top to bottom):
 
 1. Verdict bar for the current against the previous version, text first ("Better than v2", "No clear difference",
    "Worse on Crack").
-2. **Metric cards** with interval and n ("0.78 (0.61 to 0.90), 24 images"); "Not enough data" below the floors.
+2. **Metric cards** with interval and n ("0.78 (0.61 to 0.90), 24 images"); "Not enough data" below the floors (in the anomaly type, which has no classes to list, the sentence gives the Normal and abnormal counts and the floor of each side).
 3. **Per-class table**: class, n, metric with interval, trend, **Show errors** (opens the grid filtered to the wrong
    images with the reference visible). Cards on phones.
 4. **Learning curve**: x = number of teaching examples, one point per version, one line per family told apart by
