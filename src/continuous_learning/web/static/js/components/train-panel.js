@@ -19,7 +19,7 @@ import { icon } from "../shell/icons.js";
 import { requestFilter } from "../shell/image-filter.js";
 import { pollJob } from "../shell/poll.js";
 import { estimateSeconds, pastRate } from "../shell/train-estimate.js";
-import { projectHref, readQuery } from "../shell/routes.js";
+import { modelsHref, parseHash, readQuery } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
 import { SHAPE_TYPES, typePath } from "../shell/types.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
@@ -91,10 +91,11 @@ export function examplesList(classes, perClass) {
  */
 export function placeChoice(projectId, choice) {
   const query = readQuery(window.location.hash);
-  if (query.run || (query.tab && query.tab !== "train")) {
+  const tab = parseHash(window.location.hash).tab;
+  if (query.run || (tab && tab !== "train")) {
     return;
   }
-  window.history.replaceState(window.history.state, "", projectHref(projectId, "models", null, null, writeChoice(choice)));
+  window.history.replaceState(window.history.state, "", modelsHref(projectId, "train", writeChoice(choice)));
 }
 
 /**

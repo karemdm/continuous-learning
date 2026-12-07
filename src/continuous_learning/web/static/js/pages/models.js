@@ -1,9 +1,10 @@
 /**
- * The Models page of a project (`#/p/<id>/models`): Train (the picker and the run that goes on), Runs (the
+ * The Models page of a project (`#/p/<id>/models/<tab>`): Train (the picker and the run that goes on), Runs (the
  * trainings with their charts) and Versions (the table of versions, their cards, Make current, Compare, Predict
  * and Export). The markup is `<template id="view-models">` in `index.html`; this module reads what
  * the screens need (the project and its type, the families, the devices, the examples, the runs) and mounts the tabs.
- * Which tab was open is remembered per project, so Back and a new visit come to the same place.
+ * The tab is in the address (a click on a tab is a step of the history, so Back, a reload and a shared link come to the
+ * same tab); the one used last is remembered per project for the address without a tab.
  * @module pages/models
  */
 
@@ -19,13 +20,13 @@ import { t } from "../shell/i18n.js";
 import { learnsKind, visibleFamilies } from "../shell/families.js";
 import { startLoading } from "../shell/loading.js";
 import { findActiveJob } from "../shell/poll.js";
-import { readQuery } from "../shell/routes.js";
+import { MODELS_TABS, modelsHref, parseHash, readQuery } from "../shell/routes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { chosenType, loadTypes, typePath } from "../shell/types.js";
 
 const TRAIN_JOB = "ml_train";
 const TAB_KEY = "models_tab_";
-const TABS = ["train", "runs", "versions"];
+const TABS = MODELS_TABS;
 const TAB_TEXT = { train: "ui.models.tab.train", runs: "ui.models.tab.runs", versions: "ui.models.tab.versions" };
 
 /**
@@ -103,6 +104,23 @@ function createTabs(project, panels, onSelect) {
 }
 
 /**
+ * Write the tab in the address. A click on a tab is a step of the history (Back returns to the tab before, which
+ * redraws the page from its address); the tab the page opens with replaces the address it was given.
+ * @param {string} projectId - the project.
+ * @param {string} tab - the tab now open.
+ * @param {boolean} opening - true while the page picks its first tab.
+ */
+function placeTab(projectId, tab, opening) {
+  const query = opening ? readQuery(window.location.hash) : {};
+  delete query.tab;  // an old address `?tab=runs` becomes `/runs`
+  const wanted = modelsHref(projectId, tab, query);
+  if (window.location.hash === wanted) {
+    return;
+  }
+  window.history[opening ? "replaceState" : "pushState"](window.history.state, "", wanted);
+}
+
+/**
  * Mount the tabs of a project that was read.
  * @param {HTMLElement} root - the page.
  * @param {Object} project - the project with its types.
@@ -154,15 +172,17 @@ function mountModels(root, project, data, signal, restart) {
   panels.train.append(train.element);
   panels.runs.append(runs.element);
   panels.versions.append(versions.element);
-  tabs = createTabs(project, panels, () => undefined);
+  let opening = true;  // the tab the address or the memory gives is written over the address; a click is a new step
+  tabs = createTabs(project, panels, (name) => placeTab(project.id, name, opening));
   root.querySelector("#models-body").replaceChildren(tabs.element, panels.train, panels.runs, panels.versions);
-  const asked = readQuery(window.location.hash).tab;
-  const saved = TABS.includes(asked) ? asked : readSetting(TAB_KEY + project.id, "train");
+  const asked = parseHash(window.location.hash).tab;
+  const saved = asked ?? readSetting(TAB_KEY + project.id, "train");
   tabs.select(TABS.includes(saved) ? saved : "train");
   const deepRun = readQuery(window.location.hash).run ?? null;  // #/p/<id>/models?run=<job> opens that run
   if (deepRun) {
     tabs.select("runs");
   }
+  opening = false;
   feed.refresh().then(() => {
     train.repaint();
     runs.repaint();
@@ -207,7 +227,7 @@ export function showModels(root, restart) {
     root.querySelector("#models-error").hidden = false;
   };
   // the shape of the tab is drawn after 150 ms if the data has not come; the tabs replace it when they are ready
-  const expected = readQuery(window.location.hash).tab ?? readSetting(TAB_KEY + shown.id, "train");
+  const expected = parseHash(window.location.hash).tab ?? readSetting(TAB_KEY + shown.id, "train");
   const stopLoading = startLoading(body, TABS.includes(expected) && expected !== "train" ? "rows" : "train", restart);
   Promise.all([readProject(shown.id), api("/api/families", { quiet: true })])
     .then(async ([project, answer]) => {

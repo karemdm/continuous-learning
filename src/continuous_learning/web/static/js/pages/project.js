@@ -13,10 +13,11 @@ import { mountClassPanel } from "../components/class-panel.js";
 import { deleteProjectDialog, editProjectDialog } from "../components/project-dialogs.js";
 import { mountProjectSummary } from "../components/project-summary.js";
 import { api, errorText } from "../shell/api.js";
-import { setCurrentProject } from "../shell/current-project.js";
+import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
 import { formatDate } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
+import { startLoading } from "../shell/loading.js";
 import { projectHref, readQuery, withQueryKey } from "../shell/routes.js";
 import { withTypes } from "../shell/types.js";
 
@@ -57,13 +58,20 @@ function fillHeader(root, project, section) {
  */
 export async function showProject(root, id, section) {
   root.dataset.section = section;
+  // the name of the project is known when it is the current one: the title is there at once, the cards come after
+  const known = currentProject()?.id === id ? currentProject().name : "";
+  root.querySelector("#project-title").textContent = section === "settings" ? t("area.settings") : known;
+  root.querySelector("#project-context").textContent = section === "settings" ? known : "";
+  const stopLoading = startLoading(root.querySelector("#project-loading"), "cards", () => window.location.reload());
   let project;
   try {
     project = await withTypes(await api(`/api/projects/${id}`, { quiet: true }));
     if (!root.isConnected) {
+      stopLoading();
       return;  // the person already went elsewhere
     }
   } catch (error) {
+    stopLoading();
     root.querySelector("#project-title").textContent = t("ui.project.not_found");
     root.querySelector("#project-error-text").textContent = errorText(error);
     root.querySelector("#project-error").hidden = false;
@@ -108,6 +116,7 @@ export async function showProject(root, id, section) {
   /**
    * Draw everything that depends on the annotation type in use: the classes panel (Settings) and the next step,
    * the types and the tasks.
+   * @returns {Promise<void>} resolves when the summary is drawn.
    */
   function draw() {
     fillHeader(root, project, section);
@@ -120,11 +129,11 @@ export async function showProject(root, id, section) {
         focusClassField();
       }
     }
-    showSummary();
+    return showSummary();
   }
 
   setCurrentProject(project);
-  draw();
+  draw().finally(stopLoading);
   q("#project-edit").addEventListener("click", () =>
     editProjectDialog(project, "name", async (saved) => {
       project = await withTypes(saved);

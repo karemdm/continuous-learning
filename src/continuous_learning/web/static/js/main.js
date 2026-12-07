@@ -21,6 +21,7 @@ import { currentProject, lastProjectId, openProject } from "./shell/current-proj
 import { closeOpenDialog } from "./shell/dialog.js";
 import { hotkeysEnabled, initHotkeys, registerHotkey, setHotkeysEnabled } from "./shell/hotkeys.js";
 import { currentLanguage, initI18n, setLanguage, t, translateDom } from "./shell/i18n.js";
+import { startLoading } from "./shell/loading.js";
 import { legacyRedirect, parseHash, projectHref } from "./shell/routes.js";
 import { initSidebar, updateSidebar } from "./shell/sidebar.js";
 import { showShortcuts } from "./shell/shortcuts-dialog.js";
@@ -31,6 +32,8 @@ import { dismissActionToasts, showToast } from "./shell/toast.js";
 const view = document.getElementById("view");
 /** The key to press after `g` for the sections that have one. */
 const GO_KEYS = { overview: "KeyO", data: "KeyD", label: "KeyL", models: "KeyM", evaluate: "KeyE" };
+/** The shape of the placeholder shown while the project of a section is read (`shell/loading.js`). */
+const SECTION_SHAPES = { overview: "cards", settings: "cards", data: "tiles", label: "stage", models: "train", evaluate: "cards" };
 /** The template of each section of a project. */
 const SECTION_VIEWS = { overview: "view-project", settings: "view-project", data: "view-data", label: "view-label", models: "view-models", evaluate: "view-evaluate" };
 let leavePage = null;  // stops what the page on screen started (the Data page polls and listens)
@@ -97,14 +100,16 @@ function bindSettings(page) {
 }
 
 /**
- * Set the title of the browser tab: "<section> · <project>" inside a project, else the name of the page.
+ * Set the title of the browser tab: "<section> · <project>" inside a project, else the name of the page. While the
+ * project of the address is still being read the title is the section alone, never the name of the project before it.
  */
 function updateTitle() {
   let name = t("area.projects");
   if (route.kind === "settings") {
     name = t("ui.nav.app_settings");
   } else if (route.kind === "project") {
-    name = `${t(`area.${route.section}`)} · ${currentProject()?.name ?? ""}`;
+    const known = currentProject()?.id === route.projectId ? currentProject().name : "";
+    name = known === "" ? t(`area.${route.section}`) : `${t(`area.${route.section}`)} · ${known}`;
   } else if (route.kind === "not-found") {
     name = t("ui.notfound.title");
   }
@@ -147,7 +152,14 @@ async function renderRoute(moveFocus) {
   route = parseHash(window.location.hash);
   let failure = null;
   if (route.kind === "project") {
+    // a project that is not the current one is read first: the title is already the new section's, and the page shows
+    // the shape of what is coming (after 150 ms) instead of the page before it
+    const waiting = currentProject()?.id === route.projectId ? null : startLoading(view, SECTION_SHAPES[route.section], () => renderRoute(false));
+    if (waiting !== null) {
+      updateTitle();
+    }
     const opened = await openProject(route.projectId);
+    waiting?.();
     if (turn !== renderCount) {
       return;  // the person went elsewhere while the project was read
     }
