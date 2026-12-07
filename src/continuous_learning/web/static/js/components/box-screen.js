@@ -854,6 +854,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       position: t("ui.label.position", { index: formatNumber(queue.index() + 1), total: formatNumber(queue.state().total) }),
       item: null,
       boxes: say("ui.boxes.count", { count }),
+      term: shaped ? "ui.shapes.info.boxes" : "ui.boxes.info.boxes",
       how: "",
       hasReference: Boolean(image.reference),
       rejected: rejectedRows(currentState()),

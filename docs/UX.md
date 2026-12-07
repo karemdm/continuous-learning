@@ -186,14 +186,14 @@ folder field: images are imported in Data.
 
 **Overview** (`#/p/<id>/overview`): the name as the title with one context line (description and annotation types),
 then, from top to bottom, the **next step** (one flat band with a title, one sentence and the buttons **Open Data** and
-**Open Label**; the primary one follows the rule), four **numbers** (images, labeled as `36 / 60` with a thin bar,
-classes, tasks; tiles are units, so they have a frame), and two columns: the **tasks** as a small table (name, images,
+**Open Label**; the primary one follows the rule), three **numbers** (images, labeled as `36 / 60` with a thin bar,
+classes; tiles are units, so they have a frame), and two columns: the **tasks** as a small table (name, images,
 jobs, progress bar and percentage, **Show images**, **Label**) and the **classes** with their images and a link to
 manage them. For a 4-class project the page fits one 1440 x 900 screen; on phones the columns stack and the tables
 scroll sideways. Images that keep a hidden reference label (a labeled dataset imported with "Teach with some and keep
 the rest to measure") are not work to be done: the "to go" count leaves them out, and when every one of those is labeled the step is **Ready to learn** with **Open Models** as the primary
 button (**Every image is kept to measure** when all of them are references). Every screen counts the progress the same
-way, labeled images out of all the images ("59 of 128 labeled (46%)": Overview, Label, Data and the task tables).
+way, labeled images out of all the images ("59 of 128 labeled (46%)": Overview, Label, Data and the task tables). The sentence of the next step speaks of a class, of boxes or of regions, by annotation type. In Settings, the classes of a segmentation project are introduced without a "normal" class (the rest of the image is background), and when some images are kept to measure the table says that its Images column leaves them out.
 
 **Settings** (`#/p/<id>/settings`): the title "Settings" with the project name below it, then **General** (name,
 description, dates, and **Edit name and description**), **Annotation types** (two parts: **In this project**, a table with

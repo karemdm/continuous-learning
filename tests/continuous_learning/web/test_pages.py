@@ -2773,6 +2773,39 @@ def test_the_filters_of_a_type_of_boxes_are_the_four_states():
     assert 't("ui.next.stat.complete")' in summary
 
 
+def test_a_segmentation_project_has_its_own_words_in_overview_settings_and_the_info_tab():
+    """No classification or detection wording on the segmentation screens (#854)."""
+    summary = read_static("js", "components", "project-summary.js")
+    assert 'SHAPE_TYPES.has(project.type) ? "shapes"' in summary
+    assert 't("ui.next.stat.tasks")' not in summary
+    panel = read_static("js", "components", "class-panel.js")
+    assert '"ui.project.classes.intro_shapes"' in panel and 't("ui.project.classes.counted"' in panel
+    assert 'term: shaped ? "ui.shapes.info.boxes" : "ui.boxes.info.boxes"' in read_static(
+        "js", "components", "box-screen.js"
+    )
+    for lang in ("en", "pt"):
+        words = texts(lang)
+        for step in ("classes", "label", "ready", "done"):
+            assert words[f"ui.next.{step}.text_shapes"] != words[f"ui.next.{step}.text"]
+        assert "normal" not in words["ui.project.classes.intro_shapes"].lower()
+        assert (
+            "{reference}" in words["ui.project.classes.counted"]
+            and "{total}" in words["ui.project.classes.counted"]
+        )
+
+
+def test_the_mask_and_click_strings_of_the_segmentation_label_are_in_one_language():
+    """pt has no English mask or prompt, the key hint names its keys, the undo text is one status (#852)."""
+    pt, en = texts("pt"), texts("en")
+    for key, text in pt.items():
+        if key.startswith(("ui.sam.", "ui.shapes.describe.")):
+            assert not re.search(r"\b(mask|masks|prompt|prompts)\b", text, re.IGNORECASE), key
+    assert pt["ui.sam.candidates_hint"].startswith("Teclas") and en["ui.sam.candidates_hint"].startswith(
+        "Keys"
+    )
+    assert not en["ui.label.undo.done"].startswith("Undone")
+
+
 def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_mark_complete(client):
     css = read_static("css", "label.css")
     # 768 to 1399 px: the secondary buttons show their icon only, Mark complete keeps its text
@@ -3470,7 +3503,7 @@ def test_the_error_layer_opens_after_the_queue_exists():
 
 def test_the_classes_of_boxes_have_their_own_intro():
     panel = read_static("js", "components", "class-panel.js")
-    assert 'BOX_TYPES.has(project.type) ? "ui.project.classes.intro_boxes"' in panel
+    assert 'BOX_TYPES.has(type) ? "ui.project.classes.intro_boxes"' in panel
     for language in ("en", "pt"):
         words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert "normal" not in words["ui.project.classes.intro_boxes"]

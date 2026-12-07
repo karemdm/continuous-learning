@@ -1,6 +1,6 @@
 /**
  * What the project pages say about the work. Overview: the next step (one band with the buttons to open Data and
- * Label), four numbers, the card "Labels" (labeled by a person, model suggestions per level and to label, as two
+ * Label), three numbers, the card "Labels" (labeled by a person, model suggestions per level and to label, as two
  * separate numbers that are never added, each a link to the same view in Data or Label), the tasks with how much
  * of each is labeled and the classes with their images. Settings: the annotation types of the project with their
  * counts.
@@ -20,7 +20,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { requestFilter, requestReview, requestTask } from "../shell/image-filter.js";
 import { showToast } from "../shell/toast.js";
-import { BOX_TYPES, loadCatalogue, typePath } from "../shell/types.js";
+import { BOX_TYPES, SHAPE_TYPES, loadCatalogue, typePath } from "../shell/types.js";
 import { classSwatch } from "./class-chip.js";
 import { createMenu } from "./menu.js";
 import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
@@ -28,7 +28,7 @@ import { labelJob, progressBar } from "./task-list.js";
 import { sectionHref } from "../shell/current-project.js";
 import { labelableImages, progressFraction } from "../shell/progress.js";
 
-/** The steps whose sentence has a version for the types of boxes (`ui.next.<step>.text_boxes`). */
+/** The steps whose sentence has a version for the types of boxes and of shapes (`ui.next.<step>.text_boxes`, `.text_shapes`). */
 const BOX_STEP_TEXTS = new Set(["classes", "label", "ready", "done"]);
 
 export { labelableImages };
@@ -77,13 +77,13 @@ function metric(label, value, bar = null) {
  * @param {HTMLElement} host - the element to fill.
  * @param {Object} data - what the band needs.
  * @param {Object} data.counts - the numbers (see `pickNextStep`).
- * @param {boolean} data.boxes - true for a type of boxes, whose sentences speak of boxes and not of a class.
+ * @param {string} data.kind - "boxes" or "shapes" for a type whose sentences speak of boxes or regions and not of a class, else "".
  * @param {Function} data.onAddClasses - called when "Add classes" is pressed.
  */
-function drawNextStep(host, { counts, boxes, onAddClasses }) {
+function drawNextStep(host, { counts, kind, onAddClasses }) {
   const step = pickNextStep(counts);
   const work = labelableImages(counts.images, counts.references);
-  const boxed = boxes && BOX_STEP_TEXTS.has(step) ? "_boxes" : step === "keep" && counts.references > 0 ? "_references" : "";
+  const boxed = kind && BOX_STEP_TEXTS.has(step) ? `_${kind}` : step === "keep" && counts.references > 0 ? "_references" : "";
   const text = t(`ui.next.${step}.text${boxed}`, {
     count: counts.images,
     labeled: formatNumber(counts.labeled),
@@ -111,7 +111,7 @@ function drawNextStep(host, { counts, boxes, onAddClasses }) {
 }
 
 /**
- * Draw the numbers of the project (four, and the complete images for a type of boxes).
+ * Draw the numbers of the project (three, and the complete images for a type of boxes).
  * @param {HTMLElement} host - the `dl` to fill.
  * @param {Object} counts - `images`, `labeled`, `references`, `classes`, `tasks` and `complete` (null for a type
  *   without boxes). The labeled tile counts against the images a person can label, as Label, Data and the jobs do.
@@ -127,7 +127,6 @@ function drawMetrics(host, counts) {
       progressBar(counts.labeled, work),
     ),
     metric(t("ui.next.stat.classes"), formatNumber(counts.classes)),
-    metric(t("ui.next.stat.tasks"), formatNumber(counts.tasks)),
     ...(counts.complete === null ? [] : [metric(t("ui.next.stat.complete"), formatNumber(counts.complete))]),
   );
 }
@@ -449,7 +448,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, types, ta
   // a type of boxes also counts the images marked complete (they teach what is background)
   const complete = BOX_TYPES.has(project.type) ? (summary.complete ?? 0) : null;
   const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete };
-  drawNextStep(nextStep, { counts: numbers, boxes: BOX_TYPES.has(project.type), onAddClasses });
+  drawNextStep(nextStep, { counts: numbers, kind: BOX_TYPES.has(project.type) ? "boxes" : SHAPE_TYPES.has(project.type) ? "shapes" : "", onAddClasses });
   drawMetrics(metrics, numbers);
   if (labels) {
     drawLabels(labels, BOX_TYPES.has(project.type) ? null : (summary.suggestions ?? null), project.id);
