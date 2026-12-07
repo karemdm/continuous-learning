@@ -1394,6 +1394,13 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .poly-options[hidden] { display: none; }
 .poly-options .segmented > button { min-block-size: calc(var(--control-sm) - 2px); }
 .poly-option { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: var(--control-sm); cursor: pointer; }
+/* Simplify and Convert to mask of the selected polygon (components/polygon-convert.js, issue #696): 28 px, 36 on touch */
+.poly-field { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: var(--control-sm); white-space: nowrap; }
+.poly-field[hidden], .poly-convert[hidden] { display: none; }
+.poly-simplify-slider { inline-size: clamp(5rem, 10vw, 8rem); }
+.poly-simplify-value { color: var(--text-2); font-family: var(--mono); min-inline-size: 4.5ch; }
+.poly-convert, .sam-keeps .segmented-btn { min-block-size: var(--control-sm); }
+@media (pointer: coarse) { .poly-field, .poly-convert, .sam-keeps .segmented-btn { min-block-size: 36px; } }
 @media (max-width: 767px) {
   .label-stage > .poly-options { grid-row: 5; margin-block-start: var(--space-2); }
   .poly-hud { font-size: var(--text-sm); }

@@ -22,6 +22,10 @@ runs in a warm worker in `serve` mode while the annotation view is open.
   candidate is a suggestion until the person accepts it, and the screen saves it as a label of the person.
   An image not encoded yet is refused with `sam_not_prepared` (409); a decode that fails with
   `sam_decode_failed` (422).
+- **Outline** (`POST /api/projects/{id}/ml/sam/outline`, body `{image_id, png}`, a candidate as a base64 PNG at the size
+  of the image): traces the mask into polygons, one per part and largest first, each `{points, holes}` relative to
+  the image and following the edges of the pixels (no simplification). The screen asks for it when the person keeps
+  a candidate as a polygon. Nothing is saved; a PNG that cannot be read is refused with `mask_invalid` (422).
 - **Warm worker**: one per variant and device, started by the first decode (the network loads once) and kept
   with the last two embeddings in memory. It stops when the annotation view closes (`POST /api/ml/sam/close`),
   after 10 minutes without a click, and when the server stops; a worker that died is started again by the next

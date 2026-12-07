@@ -142,3 +142,35 @@ def test_decode_turns_clicks_into_candidates_without_saving_anything(
     finally:
         assert client.post("/api/ml/sam/close").json() == {"stopped": 1}
     assert client.post("/api/ml/sam/close").json() == {"stopped": 0}
+
+
+def mask_png(boxes, holes=()):
+    """The base64 PNG of a 60 x 40 mask: the (left, top, right, bottom) boxes set, then the holes cleared."""
+    pixels = Image.new("L", (60, 40), 0)
+    for box in boxes:
+        pixels.paste(255, box)
+    for box in holes:
+        pixels.paste(0, box)
+    buffer = io.BytesIO()
+    pixels.save(buffer, format="PNG")
+    return base64.b64encode(buffer.getvalue()).decode("ascii")
+
+
+def test_outline_traces_a_candidate_into_polygons_without_saving_anything(
+    client, monkeypatch, tmp_path, make_image
+):
+    project, (first, _) = ready_app(client, monkeypatch, tmp_path, make_image)
+    url = f"/api/projects/{project}/ml/sam/outline"
+    assert client.post(url, json={"image_id": "nope", "png": mask_png([])}).status_code == 404
+    assert (
+        client.post(url, json={"image_id": first, "png": "not base64!"}).json()["code"] == "invalid_request"
+    )
+    assert client.post(url, json={"image_id": first, "png": mask_png([])}).json() == {"polygons": []}
+    two = client.post(url, json={"image_id": first, "png": mask_png([(6, 5, 30, 15), (36, 25, 54, 35)])})
+    polygons = two.json()["polygons"]
+    assert len(polygons) == 2 and all(len(item["points"]) == 4 and item["holes"] == [] for item in polygons)
+    corners = {tuple(point) for item in polygons for point in item["points"]}
+    assert (6 / 60, 5 / 40) in corners and (54 / 60, 35 / 40) in corners  # relative to the image
+    ring = mask_png([(6, 5, 54, 35)], holes=[(20, 15, 30, 25)])
+    holed = client.post(url, json={"image_id": first, "png": ring}).json()["polygons"]
+    assert len(holed) == 1 and len(holed[0]["holes"]) == 1 and len(holed[0]["holes"][0]) == 4

@@ -23,6 +23,8 @@ import { icon } from "../shell/icons.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { channels } from "./mask-layer.js";
 import { bitsExtent, unpack } from "./mask-pixels.js";
+import { simplifyOutline, TOLERANCE_DEFAULT } from "./polygon-convert.js";
+import { withRings } from "./polygon-geometry.js";
 
 /** A pointer that moves more than this many screen pixels draws a box instead of a point. */
 export const DRAG_PX = 4;
@@ -38,6 +40,8 @@ export const THUMB_PX = 64;
 /** The text keys of the names of three candidates, by area. */
 const NAMES = ["ui.sam.candidate.part", "ui.sam.candidate.piece", "ui.sam.candidate.whole"];
 const MODE_KEY = "sam_mode";
+/** The setting that says what an accepted candidate becomes: `mask` or `polygon` (issue #710). */
+const KEEP_KEY = "sam_keep";
 /** The opacity of the preview fill (the design asks 50 %). */
 const PREVIEW_ALPHA = 0.5;
 const ENDED = new Set(["done", "failed", "cancelled", "interrupted"]);
@@ -121,13 +125,41 @@ export function isWide(area) {
 }
 
 /**
+ * Give the ids of several new objects: the next free id and the ones after it.
+ * @param {string} first - the next free id (`o<n>`).
+ * @param {number} count - how many are needed.
+ * @returns {string[]} `count` ids, the first one `first`.
+ */
+export function idsFrom(first, count) {
+  const start = Number(/^o(\d+)$/.exec(first)?.[1] ?? 0);
+  return Array.from({ length: count }, (_, index) => (index === 0 ? first : `o${start + index}`));
+}
+
+/**
+ * Turn the polygons the server traced from a candidate into the polygons of the person: simplified with the default
+ * tolerance, each one holding its full outline and the tolerance (`outline`, `tolerance`) so Simplify can start again from it (issue #696).
+ * @param {Array<{points: number[][], holes: number[][][]}>} traced - the polygons of the answer, relative.
+ * @param {{width: number, height: number}} size - the image in pixels.
+ * @param {string} classId - the class they take.
+ * @param {string[]} ids - one id for each.
+ * @returns {Object[]} the shapes, `kind: "polygon"`, `source: "human"`, with `outline`.
+ */
+export function polygonsOf(traced, size, classId, ids) {
+  return traced.map((item, index) => {
+    const outline = [item.points, ...item.holes];
+    const rings = simplifyOutline(outline, TOLERANCE_DEFAULT, size);
+    return { ...withRings({ id: ids[index], kind: "polygon", class_id: classId, source: "human" }, rings), outline, tolerance: TOLERANCE_DEFAULT };
+  });
+}
+
+/**
  * Create the click-to-segment tool.
  * @param {Object} host - what the editor gives it.
  * @param {HTMLElement} host.surface - the surface of the shapes.
  * @param {HTMLElement|null} host.frame - the canvas element (the pill and the popover stay put while it zooms).
  * @param {Object} host.layer - the mask layer (`mask-layer.js`).
  * @param {Object|null} host.service - the calls to the server: `prepare(ids, consent)`, `decode(body)`,
- *   `job(id)`, `cancel(id)`, `consent(error)` (asks the person, resolves true to download) and `close()`; null
+ *   `job(id)`, `cancel(id)`, `outline(body)` (the polygons of a candidate), `consent(error)` (asks the person, resolves true to download) and `close()`; null
  *   when the screen has none (the tool then stays out of the rail).
  * @param {Function} host.shapes - gives the shapes now.
  * @param {Function} host.visible - gives the shapes that are not hidden.
@@ -136,6 +168,7 @@ export function isWide(area) {
  * @param {Function} host.pixels - gives the bits of a mask (undefined while they are read, null when none).
  * @param {Function} host.toImage - turns a pointer into a relative point.
  * @param {Function} host.newId - gives a new id.
+ * @param {Function} host.imageSize - gives the image in pixels, `{width, height}`.
  * @param {Function} host.commit - takes the new list of shapes, the kind of change and the id to select.
  * @param {Function} host.paintHud - writes the HUD again.
  * @param {Function} host.say - shows and says a short sentence (`key`, `params`).
@@ -160,6 +193,9 @@ export function createMaskSam(host) {
   let best = null;
   let mode = readSetting(MODE_KEY, "points") === "box" ? "box" : "points";
   let negative = false;
+  let keep = readSetting(KEEP_KEY, "mask") === "polygon" ? "polygon" : "mask";
+  /** True while the outline of the candidate being kept as a polygon is asked from the server. */
+  let tracing = false;
   let gesture = null;
   /** Counts the decodes: an answer older than the last request is dropped. */
   let asked = 0;
@@ -176,12 +212,15 @@ export function createMaskSam(host) {
   const pointsButton = el("button", { type: "button", class: "segmented-btn sam-mode", "data-mode": "points" });
   const boxButton = el("button", { type: "button", class: "segmented-btn sam-mode", "data-mode": "box" });
   const modes = el("div", { class: "segmented sam-modes", role: "group" }, pointsButton, boxButton);
+  const keepMask = el("button", { type: "button", class: "segmented-btn sam-keep-btn", "data-keep": "mask" });
+  const keepPolygon = el("button", { type: "button", class: "segmented-btn sam-keep-btn", "data-keep": "polygon" });
+  const keeps = el("div", { class: "segmented sam-keeps", role: "group" }, keepMask, keepPolygon);
   const signButton = el("button", { type: "button", class: "btn btn-secondary btn-sm sam-sign", "aria-pressed": "false" });
   const acceptButton = el("button", { type: "button", class: "btn btn-primary btn-sm sam-accept", disabled: true });
   const discardButton = el("button", { type: "button", class: "btn btn-secondary btn-sm sam-discard", disabled: true });
   const strip = el("span", { class: "sam-strip", role: "status", hidden: true });
   const retryButton = el("button", { type: "button", class: "btn btn-secondary btn-sm sam-retry", hidden: true });
-  const options = el("div", { class: "sam-options", hidden: true }, modes, signButton, acceptButton, discardButton, strip, retryButton);
+  const options = el("div", { class: "sam-options", hidden: true }, modes, keeps, signButton, acceptButton, discardButton, strip, retryButton);
 
   const pillText = el("span", { class: "sam-pill-text" });
   const pillCancel = el("button", { type: "button", class: "btn btn-ghost btn-sm sam-pill-cancel" });
@@ -196,6 +235,14 @@ export function createMaskSam(host) {
     if (button) {
       mode = button.dataset.mode;
       writeSetting(MODE_KEY, mode);
+      paintOptions();
+    }
+  });
+  keeps.addEventListener("click", (event) => {
+    const button = event.target.closest(".sam-keep-btn");
+    if (button) {
+      keep = button.dataset.keep;
+      writeSetting(KEEP_KEY, keep);
       paintOptions();
     }
   });
@@ -232,13 +279,18 @@ export function createMaskSam(host) {
     pointsButton.setAttribute("aria-pressed", String(mode === "points"));
     boxButton.setAttribute("aria-pressed", String(mode === "box"));
     modes.setAttribute("aria-label", t("ui.sam.mode.label"));
+    keepMask.textContent = t("ui.sam.keep.mask");
+    keepPolygon.textContent = t("ui.sam.keep.polygon");
+    keepMask.setAttribute("aria-pressed", String(keep === "mask"));
+    keepPolygon.setAttribute("aria-pressed", String(keep === "polygon"));
+    keeps.setAttribute("aria-label", t("ui.sam.keep.label"));
     signButton.hidden = !host.coarse();
     signButton.textContent = t(negative ? "ui.sam.sign.negative" : "ui.sam.sign.positive");
     signButton.setAttribute("aria-pressed", String(negative));
     signButton.title = t("ui.sam.sign.hint");
     acceptButton.textContent = t("ui.sam.accept");
     acceptButton.title = t("ui.sam.accept_hint");
-    acceptButton.disabled = candidates.length === 0;
+    acceptButton.disabled = candidates.length === 0 || tracing;
     discardButton.textContent = t("ui.sam.discard");
     discardButton.disabled = points.length === 0 && box === null;
     const wide = candidates.length > 0 && isWide(candidates[chosen].area);
@@ -594,7 +646,7 @@ export function createMaskSam(host) {
       return;
     }
     clearTimeout(late);
-    const read = await Promise.all((answer.candidates ?? []).map(async (item) => ({ area: item.area, bits: await layer.decode(`data:image/png;base64,${item.png}`) })));
+    const read = await Promise.all((answer.candidates ?? []).map(async (item) => ({ area: item.area, png: item.png, bits: await layer.decode(`data:image/png;base64,${item.png}`) })));
     if (mine !== asked || imageId !== target) {
       return;
     }
@@ -608,17 +660,22 @@ export function createMaskSam(host) {
   }
 
   /**
-   * Keep the current candidate as a mask of the person; the tool stays for the next object.
-   * @returns {boolean} true when a mask was kept.
+   * Keep the current candidate as a mask or a polygon of the person (the setting "Keep as"); the tool stays for the
+   * next object.
+   * @returns {boolean} true when it was kept, or its polygon is being traced.
    */
   function accept() {
     const item = candidates[chosen];
     const classId = host.currentClass()?.id ?? null;
-    if (!item?.bits || classId === null) {
+    if (!item?.bits || classId === null || tracing) {
       if (classId === null && item) {
         host.say("ui.sam.no_class", {});
       }
       return false;
+    }
+    if (keep === "polygon") {
+      keepAsPolygon(item, classId);
+      return true;
     }
     const made = { id: host.newId(), kind: "mask", class_id: classId, source: "human", bits: item.bits, ...bitsExtent(item.bits) };
     const list = [...host.shapes(), made];
@@ -627,6 +684,47 @@ export function createMaskSam(host) {
     host.commit(list, "mask", select);
     host.say("ui.sam.accepted", {});
     return true;
+  }
+
+  /**
+   * Keep a candidate as polygons: the server traces its outline, the polygons are simplified with the default
+   * tolerance (one per part of the mask) and added as new objects of the person. The candidate stays if it fails.
+   * @param {Object} item - the candidate.
+   * @param {string} classId - the class of the new polygons.
+   * @returns {Promise<void>} resolves when they are kept or the failure is said.
+   */
+  async function keepAsPolygon(item, classId) {
+    const target = imageId;
+    const mine = asked;
+    tracing = true;
+    paintOptions();
+    let answer;
+    try {
+      answer = await service.outline({ image_id: target, png: item.png });
+    } catch (error) {
+      tracing = false;
+      if (imageId === target) {
+        failure = `${t("ui.sam.outline_failed")}${error?.code ? ` ${errorText(error)}` : ""}`;
+        paint();
+      }
+      return;
+    }
+    tracing = false;
+    if (imageId !== target || mine !== asked) {
+      paint();
+      return;
+    }
+    const traced = answer.polygons ?? [];
+    if (traced.length === 0) {
+      failure = t("ui.sam.outline_failed");
+      paint();
+      return;
+    }
+    const made = polygonsOf(traced, host.imageSize(), classId, idsFrom(host.newId(), traced.length));
+    const list = [...host.shapes(), ...made];
+    clearPrompts();
+    host.commit(list, "polygon", made[0].id);
+    host.say("ui.sam.accepted_polygon", {});
   }
 
   /**

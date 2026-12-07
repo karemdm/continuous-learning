@@ -886,6 +886,12 @@ the pen (the first `Esc` lifts it, the second ends the object). On a phone the r
 are 16/32/64 screen pixels, a second finger cancels the stroke, a pen ignores the palm, and the first pick of the
 brush says that painting is easier on a tablet or a computer. The mask is the truth; the polygon is one way to edit
 it.
+**Polygon option strip, Convert to mask and Simplify**: with a polygon selected the strip adds "Convert to mask"
+(the polygon becomes a mask of the same class, pixels whose centre is inside, holes left empty; one undo step; a
+confirmed suggestion becomes `corrected`), and, only for a polygon that was traced from a mask in this session, a
+"Simplify" slider (0 to 20 px, step 0.5, default 0.5) that redraws it from the full outline with fewer vertices, one
+undo step per release. Moving a vertex or the polygon ends that link, so Simplify never discards an edit. Both
+controls are 28 px high (36 on touch) and reachable with Tab.
 **Click-to-segment** (built) `S`: a click adds a positive point (a black `+` in a white circle), a right click or
 Alt+click a negative one (a `−` in a diamond); the markers use the black and white ring, never the colours of
 success or danger, and a click on a marker removes it. Dragging more than 4 px draws a box prompt (2 px
@@ -893,7 +899,9 @@ success or danger, and a click on a marker removes it. Dragging more than 4 px d
 gets a "+/-" toggle for the next tap, back to "+" after each mask. The candidates (Part, Piece, Whole) show as 64 px
 thumbnails beside the prompts (a strip at the bottom on a phone); `,` and `.` walk them and "Best guess" marks one only
 when every candidate has a predicted IoU, never the number. `Enter` or Accept keeps the mask as a label of the
-person (a new object, without touching the others),
+person (a new object, without touching the others); "Keep as: Mask | Polygon" in the option strip (a setting of the
+tool, kept between sessions) makes it a polygon instead, one per part of the mask, simplified with a tolerance of
+0.5 px, and Simplify then starts from the traced outline,
 `Esc` or Discard drops the prompts, `Backspace` removes the last prompt and the tool stays for the next object. A
 mask over 80% of the image shows a strip that suggests a negative click or the brush. The image is encoded once
 (a job on the device lane): a pill says "Computing the image (first time, about N s)" or "a few seconds" before it

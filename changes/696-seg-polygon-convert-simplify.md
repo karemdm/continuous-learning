@@ -1,0 +1,1 @@
+- Label (segmentation): a selected polygon has Convert to mask in the option strip, and a polygon traced from a mask has a Simplify slider that redraws it with fewer vertices; each is one undo step (#696).

@@ -1,0 +1,1 @@
+- Label (segmentation): click-to-segment can keep the candidate as polygons (Keep as: Mask or Polygon, remembered), traced by the new `POST .../ml/sam/outline` (#710).

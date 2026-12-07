@@ -35,7 +35,7 @@ import { onColor } from "./class-chip.js";
 import { createMaskBrush } from "./mask-brush.js";
 import { createMaskLayer } from "./mask-layer.js";
 import { createMaskSam } from "./mask-sam.js";
-import { bitsHas, maskChanged } from "./mask-pixels.js";
+import { bitsExtent, bitsHas, maskChanged } from "./mask-pixels.js";
 import {
   MIN_POINTS,
   canCut,
@@ -55,6 +55,7 @@ import {
   withRings,
   withVertex,
 } from "./polygon-geometry.js";
+import { polygonBits, simplifyOutline, TOLERANCE_DEFAULT, TOLERANCE_MAX, TOLERANCE_STEP } from "./polygon-convert.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const CLICK_PX = 4;
@@ -228,7 +229,11 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
   const modes = el("div", { class: "segmented poly-modes", role: "group" }, addButton, cutButton);
   const snapBox = el("input", { type: "checkbox", class: "poly-snap-edges" });
   const snapLabel = el("label", { class: "poly-option" }, snapBox, el("span"));
-  const polygonOptions = el("div", { class: "poly-group" }, modes, snapLabel);
+  const convertButton = el("button", { type: "button", class: "btn btn-secondary btn-sm poly-convert", hidden: true });
+  const simplifySlider = el("input", { type: "range", class: "poly-simplify-slider", min: "0", max: String(TOLERANCE_MAX), step: String(TOLERANCE_STEP), value: String(TOLERANCE_DEFAULT) });
+  const simplifyValue = el("span", { class: "poly-simplify-value" });
+  const simplifyLabel = el("label", { class: "poly-field poly-simplify", hidden: true }, el("span", { class: "poly-field-name" }), simplifySlider, simplifyValue);
+  const polygonOptions = el("div", { class: "poly-group" }, modes, snapLabel, simplifyLabel, convertButton);
   const layer = createMaskLayer({ host: surface });
   const canvasElement = host.closest(".canvas");
   const brush = createMaskBrush({
@@ -272,6 +277,7 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
     pixels: (shape) => layer.stored(shape, maskUrl(shape.id)),
     toImage,
     newId: () => nextBoxId(taken),
+    imageSize: () => size,
     commit: (next, kind, id) => {
       const before = selectedId;
       selectedId = id ?? null;
@@ -290,6 +296,9 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
   addButton.addEventListener("click", () => setMode("add"));
   cutButton.addEventListener("click", () => setMode("cut"));
   snapBox.addEventListener("change", () => { snapEdges = snapBox.checked; });
+  convertButton.addEventListener("click", () => convertToMask());
+  simplifySlider.addEventListener("input", () => { simplifyValue.textContent = `${formatNumber(Number(simplifySlider.value))} px`; });
+  simplifySlider.addEventListener("change", () => simplifySelected(Number(simplifySlider.value)));  // one undo step per release
 
   /**
    * Give the size of the image on screen (zoom included).
@@ -677,6 +686,7 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
     drawHandles();
     drawDraft();
     paintHud();
+    paintShapeOptions();
   }
 
   /**
@@ -685,12 +695,14 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
    * @param {string} kind - what changed.
    */
   function commit(next, kind) {
-    shapes = next;
-    for (const shape of next) {
+    const before = new Map(shapes.map((shape) => [shape.id, shape]));
+    // a polygon the person edited no longer follows the outline traced from its mask: Simplify goes
+    shapes = next.map((shape) => (shape.outline && kind !== "simplify" && before.has(shape.id) && before.get(shape.id).points !== shape.points ? { ...shape, outline: undefined } : shape));
+    for (const shape of shapes) {
       taken.add(shape.id);
     }
     render();
-    onCommit(next.map(copy), kind);
+    onCommit(shapes.map(copy), kind);
   }
 
   /**
@@ -1119,11 +1131,71 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
     cutButton.title = t("ui.shapes.mode.cut_hint");
     modes.setAttribute("aria-label", t("ui.shapes.mode"));
     snapLabel.querySelector("span").textContent = t("ui.shapes.snap_edges");
+    convertButton.textContent = t("ui.shapes.convert");
+    convertButton.title = t("ui.shapes.convert_hint");
+    simplifyLabel.querySelector(".poly-field-name").textContent = t("ui.shapes.simplify");
+    simplifyLabel.title = t("ui.shapes.simplify_hint");
     options.setAttribute("aria-label", t("ui.shapes.options"));
     doneButton.querySelector("span").textContent = t("ui.brush.done");
     doneButton.title = t("ui.brush.done_hint");
     brush.refresh();
     render();
+  }
+
+  /**
+   * Give the selected polygon when it came from a mask (it still holds the outline that was traced).
+   * @returns {Object|null} the polygon, or null.
+   */
+  function tracedPolygon() {
+    const polygon = selectedPolygon();
+    return polygon?.outline ? polygon : null;
+  }
+
+  /**
+   * Show the options of the selected polygon: Convert to mask, and Simplify when it came from a mask.
+   */
+  function paintShapeOptions() {
+    convertButton.hidden = selectedPolygon() === null;
+    const traced = tracedPolygon();
+    simplifyLabel.hidden = traced === null;
+    simplifySlider.value = String(traced?.tolerance ?? TOLERANCE_DEFAULT);
+    simplifyValue.textContent = `${formatNumber(Number(simplifySlider.value))} px`;
+  }
+
+  /**
+   * Turn the selected polygon into a mask of the same class (one undo step). A suggestion the person confirmed becomes
+   * `corrected`, as the server does.
+   */
+  function convertToMask() {
+    const polygon = selectedPolygon();
+    if (polygon === null) {
+      return;
+    }
+    const bits = polygonBits(polygon, layer.grid());
+    if (bits === null) {
+      say("ui.shapes.convert_empty");
+      return;
+    }
+    const source = polygon.source === "confirmed" || polygon.source === "accepted_batch" ? "corrected" : polygon.source;
+    const made = { id: polygon.id, kind: "mask", class_id: polygon.class_id, source, bits, ...bitsExtent(bits) };
+    picked = new Set();
+    commit(shapes.map((shape) => (shape.id === polygon.id ? made : shape)), "convert");
+    say("ui.shapes.converted");
+  }
+
+  /**
+   * Simplify the selected polygon again from the outline that was traced from its mask (one undo step).
+   * @param {number} tolerance - the largest distance a vertex may lie from the outline, in pixels.
+   */
+  function simplifySelected(tolerance) {
+    const polygon = tracedPolygon();
+    if (polygon === null) {
+      return;
+    }
+    const rings = simplifyOutline(polygon.outline, tolerance, size);
+    picked = new Set();
+    commit(shapes.map((shape) => (shape.id === polygon.id ? { ...withRings(shape, rings), tolerance } : shape)), "simplify");
+    say("ui.shapes.simplified", { vertices: formatNumber(rings[0].length) });
   }
 
   /**

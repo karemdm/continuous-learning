@@ -81,6 +81,10 @@ connected part of each value. As for boxes, some images teach and the rest can b
 to measure; a reference is never shown in Label and never teaches. "Keep to measure" and "use as examples"
 move polygons and masks between the label and the reference.
 
+A polygon of the label becomes a mask with Convert to mask, and a candidate of click-to-segment can be kept as
+polygons (the server traces it, `POST .../ml/sam/outline`; the screen simplifies it with the tolerance above and
+Simplify changes it, docs/UX.md, 4.1).
+
 Label draws and edits polygons with the polygon tool (holes with Cut, vertices snapped to other polygons and to
 the border) in the same workspace as boxes, and paints masks with the brush and the eraser: a stroke makes or
 extends one object. A painted mask is saved as a 1-bit
