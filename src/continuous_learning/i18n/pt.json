@@ -1498,6 +1498,8 @@
   "ui.models.card.suggested_rest": "{likely} Provável, {uncertain} Incerta, {rest} Não sei",
   "ui.models.card.rejections.other": "Rejeições usadas: {count} imagens. Elas só mudam uma sugestão; nunca são rótulos.",
   "ui.models.card.rejections.one": "Rejeições usadas: {count} imagem. Elas só mudam uma sugestão; nunca são rótulos.",
+  "ui.models.card.normal_above.one": "Imagem Normal acima do limiar ({count})",
+  "ui.models.card.normal_above.other": "Imagens Normal acima do limiar ({count})",
   "ui.models.card.accepted": "Rodada m{round}: {accepted} de {reviewed} sugestões aceitas sem edição ({share}).",
   "ui.models.card.anomaly_threshold": "Limite: automático, a partir de {n} imagens Normal.",
   "ui.models.card.anomaly_no_threshold": "Poucas imagens Normal para escolher um limite (são necessárias {needed}): toda sugestão é Incerta.",

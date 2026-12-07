@@ -1498,6 +1498,8 @@
   "ui.models.card.suggested_rest": "{likely} Likely, {uncertain} Uncertain, {rest} Don't know",
   "ui.models.card.rejections.other": "Rejections used: {count} images. They only change a guess; they are never labels.",
   "ui.models.card.rejections.one": "Rejections used: {count} image. They only change a guess; they are never labels.",
+  "ui.models.card.normal_above.one": "Normal image above the threshold ({count})",
+  "ui.models.card.normal_above.other": "Normal images above the threshold ({count})",
   "ui.models.card.accepted": "Round m{round}: {accepted} of {reviewed} suggestions accepted without edit ({share}).",
   "ui.models.card.anomaly_threshold": "Threshold: automatic, from {n} Normal images.",
   "ui.models.card.anomaly_no_threshold": "Not enough Normal images to choose a threshold ({needed} needed): every suggestion is Uncertain.",

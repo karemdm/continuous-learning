@@ -10,9 +10,11 @@ import { el } from "../shell/dom.js";
 import { FINETUNE, localized } from "../shell/families.js";
 import { formatDate, formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
+import { sectionHref } from "../shell/current-project.js";
 import { icon } from "../shell/icons.js";
 import { anomalyLevelNotes, measureStatus, rangeText } from "../shell/measure.js";
 import { BOX_TYPES, SHAPE_TYPES } from "../shell/types.js";
+import { IDS_KEY, IDS_MAX } from "./ids-chip.js";
 import { createMenu } from "./menu.js";
 import { examplesList } from "./train-panel.js";
 import { reserveLink } from "./reserve-link.js";
@@ -262,7 +264,25 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   const facts = el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]));
   const params = finetuned && Object.keys(card.params ?? {}).length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...paramRows(card, family).flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
   const curves = finetuned && (card.history?.length ?? 0) > 0 ? drawCurves({ history: card.history, epochs: card.history.length }, card.best_epoch ?? null, view) : null;
-  return el("section", { class: "run-card", "aria-label": title }, head, note, status, el("h4", { class: "side-label", text: t("ui.models.card.measure") }), measureTiles(card), ...(isAnomalyCard(card) ? anomalyLevelNotes(card.levels).map((text) => el("p", { class: "muted anomaly-note", text })) : []), el("h4", { class: "side-label", text: t("ui.models.card.learned") }), learned, accepted, rejections, perClass, curves, facts, params);
+  return el("section", { class: "run-card", "aria-label": title }, head, note, status, el("h4", { class: "side-label", text: t("ui.models.card.measure") }), measureTiles(card), ...(isAnomalyCard(card) ? anomalyLevelNotes(card.levels).map((text) => el("p", { class: "muted anomaly-note", text })) : []), normalAboveLink(card), el("h4", { class: "side-label", text: t("ui.models.card.learned") }), learned, accepted, rejections, perClass, curves, facts, params);
+}
+
+/**
+ * Make the link of an anomaly version to the Normal images that score above the threshold of their own bank: it
+ * opens Data with those images as the filter. Shown only when there are some.
+ * @param {Object} card - a version card.
+ * @returns {HTMLAnchorElement|null} the link, or null when the card is not of the anomaly type or lists none.
+ */
+export function normalAboveLink(card) {
+  const ids = (card.normal_above_threshold ?? []).slice(0, IDS_MAX);
+  if (!isAnomalyCard(card) || ids.length === 0) {
+    return null;
+  }
+  return el("a", {
+    class: "btn-link normal-above-link",
+    href: sectionHref("data", null, null, { [IDS_KEY]: ids.join(",") }),
+    text: t("ui.models.card.normal_above", { count: ids.length }),
+  });
 }
 
 /**
