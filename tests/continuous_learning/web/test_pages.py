@@ -2240,6 +2240,29 @@ def test_evaluate_of_regions_does_not_ask_to_keep_images_when_some_are_kept_but_
 
 
 @needs_node
+def test_the_table_per_class_of_a_segmentation_version_has_no_words_of_boxes():
+    regions, masks = node_json(
+        ("components", "evaluate-masks.js"), "classWords", "[classWords(true), classWords(false)]"
+    )
+    assert regions == {
+        "caption": "ui.evaluate.mask.classes_caption_regions",
+        "short": "ui.evaluate.mask.row_short_regions",
+    }
+    assert masks["caption"] == "ui.evaluate.mask.classes_caption_masks"
+    texts = {
+        language: json.loads(
+            (STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8")
+        )
+        for language in ("en", "pt")
+    }
+    assert "boxes" not in texts["en"]["ui.evaluate.mask.row_short_masks"]
+    assert "AP50" not in texts["en"]["ui.evaluate.mask.classes_caption_regions"]
+    assert "boxes" not in texts["en"]["ui.evaluate.mask.classes_caption_masks"]
+    assert "ui.evaluate.box.classes_caption" not in read_static("js", "components", "evaluate-masks.js")
+    assert "ui.evaluate.box.row_short" not in read_static("js", "components", "evaluate-masks.js")
+
+
+@needs_node
 def test_the_learning_curve_uses_only_measured_versions_ordered_by_examples_per_class():
     cards = (
         "[{number: 1, support: {n: 120, per_class: {a: 60, b: 60}}, measure: {status: 'measured', macro_f1: {value: 0.6, low: 0.5, high: 0.7}}},"  # noqa: E501 (JavaScript)

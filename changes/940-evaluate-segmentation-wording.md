@@ -1,0 +1,1 @@
+- Evaluate (segmentation): the table per class says images, pixels, IoU and Dice (or images, masks, AP50 and recall) and the class under the floor counts images or masks, not boxes (#940).
